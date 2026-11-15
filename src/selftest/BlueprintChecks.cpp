@@ -560,6 +560,34 @@ void checkCraftingCards(bool& allPassed) {
         allPassed &= check(coolersWithRepeaters,
                            "Foxwell's Orange escort run in Nyx pays out of its coolers and its repeaters both");
     }
+
+    // --- A contract's tab and legality are the game's own: the contract
+    //     manager's tab, and the Illegal flag of template, handler and
+    //     contract. The debug name misleads: Headhunters' "Deep space hit"
+    //     (HH_..._Criminals_EliminateSpecific) hunts criminals and is
+    //     lawful, their "Defend [LOCATION] From Mercs" is not ---
+    {
+        int tabbed = 0;
+        bool hitSeen = false, hitLawful = true, defendSeen = false, defendUnlawful = true;
+        for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT; i++) {
+            const SCMiner::CraftSource& c = SCMiner::CRAFT_SOURCES[i];
+            if (c.type[0]) tabbed++;
+            if (std::string(c.faction) != "Headhunters") continue;
+            if (std::string(c.title) == "Deep space hit") {
+                hitSeen = true;
+                hitLawful = hitLawful && !c.illegal && std::string(c.type) == "Mercenary";
+            }
+            if (std::string(c.title) == "Defend [LOCATION] From Mercs") {
+                defendSeen = true;
+                defendUnlawful = defendUnlawful && c.illegal;
+            }
+        }
+        allPassed &= check(tabbed > SCMiner::CRAFT_SOURCE_COUNT * 9 / 10,
+                           "contracts are filed under a tab of the contract manager (" + std::to_string(tabbed) +
+                               " of " + std::to_string(SCMiner::CRAFT_SOURCE_COUNT) + ")");
+        allPassed &= check(hitSeen && hitLawful, "Headhunters' Deep space hit is a lawful Mercenary contract");
+        allPassed &= check(defendSeen && defendUnlawful, "Headhunters' Defend [LOCATION] From Mercs is unlawful");
+    }
 }
 
 void checkQualitySlider(bool& allPassed) {

@@ -270,6 +270,112 @@ for line in io.open(ini_path, encoding="utf-8", errors="replace"):
         titles[key.strip().lower()] = value.rstrip("\n")
 
 
+# ---- the contract manager's tab, and whether the contract is unlawful -------
+# The game's contract manager files every offer under a tab - Mercenary,
+# Bounty Hunter, Delivery, Salvage - and splits the lawful offers from the
+# unlawful ones (its "Verified" / "Unverified" switch). Neither can be read
+# off the debug name: going by "illegal" or "criminal" in it, as was done
+# here before, called 537 of the 3,429 rows of 4.10.3 lawful that are not,
+# and 128 unlawful that are lawful - Headhunters' "Deep space hit"
+# (HH_..._Criminals_EliminateSpecific) hunts criminals and is lawful. Both are
+# set in layers, each one overriding the one above it:
+#
+#   the template      <ContractDisplayInfo type="TYPE-GUID" illegal="0|1">
+#   the handler       <contractParams missionTypeOverride="TYPE-GUID">
+#                       <ContractBoolParam param="Illegal" value="0|1" />
+#   the contract      <paramOverrides missionTypeOverride=...> and the same
+#   a sub-contract    <SubContract missionTypeOverride=...> and the same in
+#                     its own <boolParamOverrides>
+#
+# The template's tab alone would put 254 of the 739 contracts with blueprints
+# under another tab than the game's - Shubin's mining orders under Collection
+# rather than Ship Mining. The tab is named by the type's record,
+# records/missiontype/**:
+#   <MissionType.Mercenary LocalisedTypeName="@mobiglas_ui_Mercenary">
+# A type with no text in global.ini (LOC_UNINITIALIZED) names no tab here.
+mission_types = {}       # type GUID -> the tab as the game names it, "" when it has no words
+for path in walk("missiontype"):
+    text = read(path)
+    ref = re.search(r'__ref="([0-9a-f-]{36})"', text)
+    if not ref:
+        continue
+    key = re.search(r'LocalisedTypeName="@?([^"]*)"', text)
+    key = key.group(1) if key else ""
+    words = "" if not key or key.startswith("LOC_") else " ".join(titles.get(key.lower(), "").split())
+    mission_types[ref.group(1)] = "" if "PLACEHOLDER" in words else words
+
+
+def template_files():
+    """Every contract template: the folder of them, and the few that sit
+    elsewhere - AssistShipInCombat in contracts/, SOO2_Intro in the records'
+    own root"""
+    for path in walk(os.path.join("contracts", "contracttemplates")):
+        yield path
+    for sub in ("contracts", ""):
+        root = os.path.join(records, sub)
+        for f in sorted(os.listdir(root)):
+            if f.lower().endswith(".xml"):
+                yield os.path.join(root, f)
+
+
+template_display = {}    # template GUID -> (type GUID, illegal)
+for path in template_files():
+    text = read(path)
+    first_tag = re.match(r"\s*<[^>]*>", text)
+    if not first_tag or '__type="ContractTemplate"' not in first_tag.group(0):
+        continue
+    ref = re.search(r'__ref="([0-9a-f-]{36})"', first_tag.group(0))
+    shown = re.search(r"<ContractDisplayInfo\b[^>]*>", text)
+    if not ref or not shown:
+        continue
+    kind_type = re.search(r'\stype="([0-9a-f-]{36})"', shown.group(0))
+    kind_illegal = re.search(r'\sillegal="([01])"', shown.group(0))
+    template_display[ref.group(1)] = (kind_type.group(1) if kind_type else "",
+                                      kind_illegal.group(1) == "1" if kind_illegal else None)
+print(f"{len(mission_types)} mission types ({sum(1 for w in mission_types.values() if w)} named), "
+      f"{len(template_display)} templates that say how they are shown")
+
+
+def kind_layer(attributes, body):
+    """What one layer says: (type GUID, "" when it leaves the type alone;
+    True or False, None when it leaves legality alone)"""
+    kind_type = re.search(r'missionTypeOverride="([0-9a-f-]{36})"', attributes or "")
+    kind_illegal = re.search(r'<ContractBoolParam param="Illegal" value="([01])"', body or "")
+    return (kind_type.group(1) if kind_type else "",
+            kind_illegal.group(1) == "1" if kind_illegal else None)
+
+
+def handler_kind(part):
+    """The handler's layer, out of its <contractParams> - only handlers have
+    one, so the first in the handler's text is its own"""
+    params = re.search(r"<contractParams\b([^>]*)>(.*?)</contractParams>", part, re.S)
+    return kind_layer(params.group(1), params.group(2)) if params else ("", None)
+
+
+def contract_kinds(block, head, handler):
+    """[(type GUID, illegal, which layer set the flag)] for the contract and
+    each of its sub-contracts, all layers applied. A contract whose template
+    says nothing is lawful and of no type, unless a layer below says
+    otherwise."""
+    tm = re.search(r'template="([0-9a-f-]{36})"', head)
+    kind_type, illegal = template_display.get(tm.group(1) if tm else "", ("", None))
+    source = "template" if illegal is not None else "nothing"
+    # every contract has one <paramOverrides>, and a sub-contract none
+    own = re.search(r"<paramOverrides\b([^>]*)>(.*?)</paramOverrides>", block, re.S)
+    own = kind_layer(own.group(1), own.group(2)) if own else ("", None)
+    for layer_type, layer_illegal, layer_name in (handler + ("handler",), own + ("contract",)):
+        if layer_type:
+            kind_type = layer_type
+        if layer_illegal is not None:
+            illegal, source = layer_illegal, layer_name
+    out = [(kind_type, bool(illegal), source)]
+    for sub in re.finditer(r"<SubContract\b([^>]*)>(.*?)</SubContract>", block, re.S):
+        sub_type, sub_illegal = kind_layer(sub.group(1), sub.group(2))
+        out.append((sub_type or kind_type, bool(illegal) if sub_illegal is None else sub_illegal,
+                    source if sub_illegal is None else "sub-contract"))
+    return out
+
+
 # ---- the outfit's own strings --------------------------------------------
 # A title or a briefing can be nothing but a slot into the OUTFIT's strings:
 #
@@ -728,6 +834,8 @@ def system_of(debug_name):
 per_tag = collections.defaultdict(list)
 contract_pools = {}      # a contract's own id -> the pools it pays out of, in the files' order
 contract_files = 0
+kind_warnings = []       # contracts whose sub-contracts are filed or judged otherwise
+untyped = []             # contracts with blueprints the game files under no named tab
 for path in walk(os.path.join("contracts", "contractgenerator")):
     text = read(path)
     # The contract by the names Game.log gives it, "generator/debug" (see the
@@ -795,6 +903,8 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         # ...and the outfit's own strings, for a title or briefing that is
         # only a slot into them (see fill_contractor_slots)
         org = organization_for(handler_faction, cm.group(1) if cm else "")
+        # ...and its layer of the contracts' tab and legality
+        handler_layer = handler_kind(part)
 
         # <defaultAvailability ... abandonedCooldownTime="45" ...> - how long
         # the contract is blocked, and whether it can be taken again at all
@@ -903,7 +1013,13 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             faction = offering_outfit(block, need, handler_outfit) or handler_faction
             title = clean_title(title_key, org) or debug
             awards = reputation_of(block)
-            illegal = "illegal" in (debug or "").lower() or "criminal" in (debug or "").lower()
+            # The tab it is filed under and whether it is unlawful, the
+            # contract's own and each sub-contract's (see contract_kinds)
+            kinds = [(mission_types.get(t, ""), il, src) for t, il, src in contract_kinds(block, head, handler_layer)]
+            if any(k[:2] != kinds[0][:2] for k in kinds):
+                kind_warnings.append(f"{debug}: its sub-contracts differ in tab or legality: {sorted(set(kinds))}")
+            if not kinds[0][0]:
+                untyped.append(debug)
             # A contract can pay out of several pools - Foxwell's Orange
             # "Protect ... and Escort Employees" in Nyx out of one of coolers
             # and one of repeaters, Eckhart's escorts out of three - and the
@@ -951,7 +1067,7 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                         "systems": where,
                         "region": region_of(debug) or region_of(pool_name),
                         "standing": {"name": standing_names.get(standing, "")},
-                        "type": "",
+                        "type": kinds[0][0],
                         "description": clean_title(desc_key, org),
                         "minutes": minutes,
                         "chance": float(chance or 1),      # the contract's own roll
@@ -961,7 +1077,8 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                         "risk": risk_words,
                         "ships": facts["ships"],
                         "axes": axes,
-                        "illegal": illegal,
+                        "illegal": kinds[0][1],
+                        "kinds": kinds,                    # folded into type and illegal (row_kind)
                         # The first rung of an outfit's ladder: the same
                         # standing as the one above it, but the game offers it
                         # to newcomers rather than everyone (Bit Zeros' "Data
@@ -986,6 +1103,25 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                     })
 print(f"{contract_files} contract files carry blueprint rewards")
 
+mixed_kinds = []         # rows whose contracts are filed or judged differently
+
+
+def row_kind(tag, row, kinds):
+    """(tab, illegal, which layers set the flag) of one row: the contracts
+    behind it are all of one title and one outfit, but not always of one tab
+    or one legality. Then every tab is named, and the row counts as unlawful
+    when any of them is - the player can be handed the unlawful one."""
+    tabs = []
+    for tab, _illegal, _source in kinds:
+        if tab and tab not in tabs:
+            tabs.append(tab)
+    illegal = any(k[1] for k in kinds)
+    sources = sorted({source for _tab, flag, source in kinds if flag == illegal})
+    if len({k[:2] for k in kinds}) > 1:
+        mixed_kinds.append((tag, row["title"], row["faction"], sorted(set(kinds))))
+    return " / ".join(tabs), illegal, ", ".join(sources)
+
+
 out_rows = {}
 for tag, rows in per_tag.items():
     folded = collections.OrderedDict()
@@ -1002,14 +1138,17 @@ for tag, rows in per_tag.items():
             if r.get("contract") and r["contract"] not in cur["contracts"]:
                 cur["contracts"].append(r["contract"])
             cur["repVariants"].append({"standing": r["standing"]["name"], "awards": r.get("repAwards") or {}})
+            cur["kinds"].extend(r["kinds"])
         else:
             folded[key] = dict(r, count=1,
                                regions=[x for x in (r.get("region"), *r.get("systems", [])) if x],
                                contracts=[r["contract"]] if r.get("contract") else [],
-                               repVariants=[{"standing": r["standing"]["name"], "awards": r.get("repAwards") or {}}])
+                               repVariants=[{"standing": r["standing"]["name"], "awards": r.get("repAwards") or {}}],
+                               kinds=list(r["kinds"]))
     # The other pools the contracts behind a row pay out of, each as the
     # blueprints it names - the row's own pool is poolItems
     for row in folded.values():
+        row["type"], row["illegal"], row["illegalFrom"] = row_kind(tag, row, row.pop("kinds"))
         others = []
         for cid in row.get("contracts", []):
             for pg in contract_pools.get(cid, []):
@@ -1039,6 +1178,24 @@ for tag, rows in per_tag.items():
         "factions": len({r["faction"] for r in folded.values() if r["faction"]}),
         "sources": ranked,
     }
+
+# The tabs and the unlawful rows, for the eye
+tab_rows = collections.Counter(s["type"] or "(no tab)" for e in out_rows.values() for s in e["sources"])
+print(f"{sum(tab_rows.values())} rows by tab: " + ", ".join(f"{t} {n}" for t, n in tab_rows.most_common()))
+unlawful = collections.Counter(s["illegalFrom"] for e in out_rows.values() for s in e["sources"] if s["illegal"])
+print(f"{sum(unlawful.values())} rows unlawful, the flag set by: "
+      + ", ".join(f"{t} {n}" for t, n in unlawful.most_common()))
+if untyped:
+    print(f"{len(set(untyped))} contracts with blueprints are filed under no named tab: "
+          + ", ".join(sorted(set(untyped))))
+for w in kind_warnings:
+    print("  WARNING " + w)
+if mixed_kinds:
+    print(f"{len(mixed_kinds)} rows ({len({(t, f) for _g, t, f, _k in mixed_kinds})} titles) stand for contracts "
+          f"filed or judged differently:")
+    for title, faction in sorted({(t, f) for _g, t, f, _k in mixed_kinds}):
+        kinds = sorted({k for _g, t, f, ks in mixed_kinds if (t, f) == (title, faction) for k in ks})
+        print(f"    {faction:28s} {title[:60]:60s} {kinds}")
 
 # What the outfits' own strings filled in, for the eye: every slot with the
 # keys it took, and what is still a bare slot after all
