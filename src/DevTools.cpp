@@ -151,6 +151,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     const char* keepDir = DEV_ENV("BEDROCK_PANEL_KEEP");
     SCMiner::PanelKeep keep;
     int unseen = 0;   // looks in a row without the panel, for the steadier
+    // the steadier reads by line the rows a rock still needs, as the app's does
+    steadier.readRowsWith(panelLines());
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
@@ -158,6 +160,18 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         SCMiner::fiveHarvestFile(std::filesystem::path(files[i]).filename().string());
         const auto started = std::chrono::steady_clock::now();
         const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines());
+        // in sequence mode the look goes to the steadier, which reads the
+        // rows it still needs by line: part of the look's time
+        SCMiner::RockStats rock;
+        bool settled = false;
+        if (sequence) {
+            // the app lets a rock go after 8 looks without the panel
+            // (RockViewHold) and clears the steadier with it
+            const SCMiner::FiveLook& look = SCMiner::lastFiveLook();
+            unseen = look.seen ? 0 : unseen + 1;
+            if (unseen == 8) steadier.clear();
+            settled = steadier.add(look, rock);
+        }
         const double ms = std::chrono::duration<double, std::milli>(
                               std::chrono::steady_clock::now() - started).count();
         if (keepDir) {
@@ -187,15 +201,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             << p.box.x << "," << p.box.y << "," << p.box.width << "," << p.box.height << ","
             << p.headRule << "," << p.bodyRule << "," << (int)ms << "," << quoted(p.note);
         if (sequence) {
-            const SCMiner::FiveLook& look = SCMiner::lastFiveLook();
+            // the look as the steadier took it, with the rows it read
             looks << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()
-                  << "\",\"look\":" << SCMiner::fiveLookJson(look) << "}\n";
-            SCMiner::RockStats rock;
-            // the app lets a rock go after 8 looks without the panel
-            // (RockViewHold) and clears the steadier with it
-            unseen = look.seen ? 0 : unseen + 1;
-            if (unseen == 8) steadier.clear();
-            const bool settled = steadier.add(look, rock);
+                  << "\",\"look\":" << SCMiner::fiveLookJson(steadier.lastLook()) << "}\n";
             char steady[200];
             std::snprintf(steady, sizeof(steady), "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f", settled ? 1 : 0, rock.mass,
                           rock.resistance, rock.instability, rock.resistanceDelta, rock.instabilityDelta, rock.scu);

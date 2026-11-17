@@ -9000,6 +9000,7 @@ int runSelfTest() {
                     const bool rowReaderReady = rowReader.loadEmbedded();
                     SCMiner::FiveSteadier golemLines;
                     SCMiner::FiveSteadier golemGlyphs;
+                    golemLines.readRowsWith(&rowReader);
                     SCMiner::RockStats golemRock, glyphsRock;
                     bool golemGiven = false, glyphsGiven = false;
                     std::string golemRows;
@@ -9008,11 +9009,12 @@ int runSelfTest() {
                         SCMiner::ScanPanel p;
                         SCMiner::FiveLook l;
                         SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
-                        if (i == 0) {
-                            golemRows = "'" + l.mass.lineText + "' '" + l.res.lineText + "' '" + l.inst.lineText + "' '" +
-                                        l.volume.lineText + "'";
-                        }
                         golemGiven = golemLines.add(l, golemRock);
+                        if (i == 0) {
+                            const SCMiner::FiveLook& read = golemLines.lastLook();
+                            golemRows = "'" + read.mass.lineText + "' '" + read.res.lineText + "' '" + read.inst.lineText +
+                                        "' '" + read.volume.lineText + "'";
+                        }
                         SCMiner::FiveLook bare = l;
                         for (SCMiner::FiveFigure* f : {&bare.mass, &bare.res, &bare.inst, &bare.volume}) f->lineMean = -1;
                         glyphsGiven = golemGlyphs.add(bare, glyphsRock);
@@ -9024,6 +9026,37 @@ int runSelfTest() {
                                        "5.0 panel on the app's picture of the Golem, its rows read by line: two looks "
                                        "give 18782, 0%, +35% 28.80 (rows " + golemRows + ", got " + golemLines.note() +
                                            "; the glyphs alone " + golemGlyphs.note() + ")");
+                    // ...and by line only the rows the rock still needs (a row
+                    // costs the second reader 50-60 ms, the app looks every
+                    // 0.7 s): readPanelFive cuts the rows and reads none, the
+                    // steadier reads the four on the first look, on the
+                    // second the mass, the instability and the volume its
+                    // glyphs leave open (the resistance's settled), none once
+                    // the rock and its volume are settled
+                    SCMiner::FiveSteadier golemCost;
+                    golemCost.readRowsWith(&rowReader);
+                    std::string rowsRead;
+                    bool cutNotRead = true, givenThird = false;
+                    SCMiner::setPanelToneMapped(true);
+                    for (int i = 0; i < 3 && rowReaderReady && !golemAppCut.empty(); i++) {
+                        SCMiner::ScanPanel p;
+                        SCMiner::FiveLook l;
+                        SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                        for (const SCMiner::FiveFigure* f : {&l.mass, &l.res, &l.inst, &l.volume})
+                            cutNotRead = cutNotRead && f->lineMean < 0 && !f->row.empty();
+                        SCMiner::RockStats r;
+                        givenThird = golemCost.add(l, r) && r.mass == 18782.0f;
+                        const SCMiner::FiveLook& read = golemCost.lastLook();
+                        int n = 0;
+                        for (const SCMiner::FiveFigure* f : {&read.mass, &read.res, &read.inst, &read.volume})
+                            n += f->lineMean >= 0 ? 1 : 0;
+                        rowsRead += std::to_string(n);
+                    }
+                    SCMiner::setPanelToneMapped(wasToneMapped);
+                    allPassed &= check(rowReaderReady && cutNotRead && rowsRead == "430" && givenThird,
+                                       "5.0 panel on the app's picture of the Golem: the rows read by line only while "
+                                       "the rock needs them, 4, 3 and 0 on three looks (got " + rowsRead + ", " +
+                                           golemCost.note() + ")");
                 }
                 // Several looks at one 5.0 panel read as one (FiveSteadier),
                 // on made-up looks: each glyph place with the scores of the

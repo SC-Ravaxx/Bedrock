@@ -1709,8 +1709,10 @@ void Application::lookForRock() {
     // three figures on its own is taken as before; one that is not takes the
     // rock the steadier has settled over the looks of it so far, and the
     // checks below hold it as they hold any look (LookCheck, anotherRock).
+    // The steadier reads by line the rows of the panel the rock still needs.
     if (panel.labelGlyph == FIVE_PANEL) {
         RockStats settled;
+        fiveSteadier_.readRowsWith(textLines_.ready() ? &textLines_ : nullptr);
         const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
         panel.note += "; " + fiveSteadier_.note();
         if (!panel.found && steady) {

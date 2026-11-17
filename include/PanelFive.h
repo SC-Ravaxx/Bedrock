@@ -59,6 +59,9 @@ struct FiveFigure {
     // -1 where it did not read.
     std::string lineText;
     float lineMean = -1, lineLeast = -1;
+    // ...the row as cut for it, read only where the rock still needs it
+    // (FiveSteadier::add); empty where there is no second reader
+    cv::Mat row;
 };
 struct FiveLook {
     bool seen = false;           // the panel's labels were found
@@ -115,7 +118,9 @@ int fiveLineWords(const std::string& line, FiveRow row, const std::string& figur
 // this size - the second reader's text of the figure's row decides, summed
 // over the rock's looks as well (see FiveSteadier::judge); and where the
 // glyph reader sees two words in front of the resistance or the instability
-// on every look, so does the row's text of the modifier (wordsOf).
+// on every look, so does the row's text of the modifier (wordsOf). Each row
+// costs the second reader 50-60 ms: it reads only the rows the rock still
+// needs (add).
 class FiveSteadier {
 public:
     // One look. True when the mass, the resistance and the instability are
@@ -124,6 +129,11 @@ public:
     bool add(const FiveLook& look, RockStats& rock);
     void clear();
     int looks() const { return looks_; }
+    // The second reader for the rows a look carries (FiveFigure::row); without
+    // it only the texts a look already has count
+    void readRowsWith(TextLineReader* lines) { lines_ = lines; }
+    // The last look as added, with the rows read for it
+    const FiveLook& lastLook() const { return last_; }
     // For the bench and the log: each figure as the sums read it, '?' after
     // one not settled
     std::string note() const;
@@ -164,9 +174,22 @@ private:
     // told, 0 none, 1 a modifier - the glyphs' (RES_DELTA, INST_DELTA), or
     // the line's text in `lineModifier`.
     int wordsOf(int row, std::string& lineModifier) const;
+    // the rock as the sums and the second reader's texts read it, whatever
+    // the last look went into; false while a figure or a modifier is open
+    bool rockOf(RockStats& rock) const;
+    // whether a row (MASS, RES, INST, VOLUME) is still open for the rock:
+    // its figure (or modifier) took the look and is not settled, or the
+    // words in front of it are not told
+    bool rowOpen(int row, const bool* took) const;
+    // a row's text to the tallies of the figures that took the look: the
+    // figure's, the modifier's, and the words' where the look had two
+    void takeRow(int row, const FiveFigure& read, const bool* took, int lookWords);
     Figure figures_[FIGURES];
     int resWords_ = -1, instWords_ = -1;
     std::vector<LineText> words_[2];     // the second reader's votes: "" none, else the modifier
+    TextLineReader* lines_ = nullptr;
+    FiveLook last_;
+    std::string lastRows_;               // the rows read for the last look, for the note
     int looks_ = 0;
     int restarts_ = 0;
     bool toneMapped_ = false;
