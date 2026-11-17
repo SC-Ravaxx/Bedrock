@@ -2139,9 +2139,12 @@ void Application::readTurretOnHud(const cv::Mat& frame) {
     if (now - lastTurretRead_ < std::chrono::seconds(every)) return;
     lastTurretRead_ = now;
     try {
-        turretJob_ = std::async(std::launch::async, [this, picture = frame.clone()]() {
-            return readTurretLaser(picture, textLines_);
-        });
+        // (the game's generation as this thread knows it: the job runs on
+        // another)
+        turretJob_ = std::async(std::launch::async,
+                                [this, picture = frame.clone(), generation = panelGeneration()]() {
+                                    return readTurretLaser(picture, textLines_, nullptr, generation);
+                                });
     } catch (const std::system_error&) {
         // no thread to be had: the reading waits for the next look
     }

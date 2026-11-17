@@ -762,9 +762,24 @@ namespace {
 // 4.10.3 the turret's HUD is drawn smaller, and on a 16:9 screen the line
 // stands above that band - 885 to 898 down at 2560 x 1440, its first letter
 // at 446 - so a second band above it is looked through after the first.
-cv::Rect turretBand(const cv::Size& frame, bool upper) {
+// Star Citizen 5.0 draws the turret's HUD as a row under the crosshair -
+// the laser's table, SCAN RESULTS and COMPOSITION side by side - with the
+// line over the table: at 5120 x 1440 from 2066 to 2297 across and 987 to
+// 1118 down on six of the app's pictures of 17 November 2026, the row
+// swaying with the turret. Both bands above end at 2128, so the line was cut
+// after its first two letters. A third band holds it, and on 5.0 it is
+// looked through first; no 16:9 picture of 5.0 has been seen.
+enum class TurretBand { Lower, Upper, Row };
+
+cv::Rect turretBand(const cv::Size& frame, TurretBand which) {
     const double h = frame.height;
     const double cx = frame.width / 2.0, cy = frame.height / 2.0;
+    if (which == TurretBand::Row) {
+        const cv::Rect band((int)std::lround(cx - 0.42 * h), (int)std::lround(cy + 0.12 * h),
+                            (int)std::lround(0.32 * h), (int)std::lround(0.24 * h));
+        return band & cv::Rect(0, 0, frame.width, frame.height);
+    }
+    const bool upper = which == TurretBand::Upper;
     const double top = upper ? 0.05 : 0.15, height = upper ? 0.15 : 0.35;
     const cv::Rect band((int)std::lround(cx - 0.95 * h), (int)std::lround(cy + top * h),
                         (int)std::lround(0.65 * h), (int)std::lround(height * h));
@@ -773,7 +788,7 @@ cv::Rect turretBand(const cv::Size& frame, bool upper) {
 
 }  // namespace
 
-const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read) {
+const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read, int generation) {
     if (frame.empty() || !lines.ready()) return nullptr;
     cv::Mat bgr;
     if (frame.channels() == 4) cv::cvtColor(frame, bgr, cv::COLOR_BGRA2BGR);
@@ -785,9 +800,12 @@ const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, 
     // the table's and the modules' effects, which are not read. Ten rows at
     // most, at 50 ms a line - and where none of them was the laser's, the
     // light lettering's rows alone, ten more (lightRows). Then the same in
-    // the band above (see turretBand).
-    for (int upper = 0; upper < 2; upper++) {
-        const cv::Rect band = turretBand(bgr.size(), upper == 1);
+    // the band above (see turretBand), and on 5.0 the row's band before both.
+    if (generation < 0) generation = panelGeneration();
+    std::vector<TurretBand> bands = {TurretBand::Lower, TurretBand::Upper};
+    if (generation >= 5) bands.insert(bands.begin(), TurretBand::Row);
+    for (const TurretBand which : bands) {
+        const cv::Rect band = turretBand(bgr.size(), which);
         if (band.width < 50 || band.height < 50) continue;
         const cv::Mat part = bgr(band);
         for (int pass = 0; pass < 2; pass++) {

@@ -87,7 +87,10 @@ const MiningLaser* turretLaserByHudLine(const std::string& line);
 // That table stands over the turret's own gauges and does not match the
 // one-seat ships' by its shape, so the line is looked for row by row. Null
 // when no row there names a laser a turret takes; `read` gets the line.
-const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read = nullptr);
+// `generation`: the game that draws the HUD (panelGeneration(); -1 asks it
+// here) - from 5 on the line stands in the row under the crosshair as well.
+const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read = nullptr,
+                                   int generation = -1);
 // A module's block in the HUD's list - its name, and the lines under it that
 // say what it does - matched as readSeenLoadout matches it. Public for the
 // self-test.

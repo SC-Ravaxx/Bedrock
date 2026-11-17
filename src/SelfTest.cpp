@@ -7678,6 +7678,41 @@ int runSelfTest() {
                                            "...and on a 16:9 screen since 4.10.3, the line higher up (got '" + line + "')");
                     }
                 }
+                // ...and Star Citizen 5.0's turret, whose HUD is a row under
+                // the crosshair: the line over the laser's table stands right
+                // of both bands, from 2066 across at 5120 x 1440 (the app's own
+                // pictures of 17 November 2026, PTU, the row high and low as it
+                // sways). Read on 5.0; on 4.10 the bands are as they were, and
+                // there the same line reads as nothing.
+                {
+                    const struct {
+                        const char* file;
+                        const wchar_t* resource;
+                        int x, y;
+                    } fives[] = {
+                        {"scanpanel/turret_laser_five_high.png", L"SELFTEST_TURRET_FIVE_HIGH", 2000, 960},
+                        {"scanpanel/turret_laser_five_low.png", L"SELFTEST_TURRET_FIVE_LOW", 2000, 1080},
+                    };
+                    const int generation = SCMiner::panelGeneration();
+                    for (const auto& f : fives) {
+                        const cv::Mat cut = testPicture(f.file, f.resource);
+                        allPassed &= check(!cut.empty(), std::string("the 5.0 turret HUD's picture ") + f.file +
+                                                             " is beside the build or inside the exe");
+                        if (cut.empty() || !reader) continue;
+                        cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                        cut.copyTo(screen(cv::Rect(f.x, f.y, cut.cols, cut.rows)));
+                        std::string line, onFour;
+                        SCMiner::setPanelGeneration(5);
+                        const SCMiner::MiningLaser* laser = SCMiner::readTurretLaser(screen, *reader, &line);
+                        SCMiner::setPanelGeneration(4);
+                        const SCMiner::MiningLaser* four = SCMiner::readTurretLaser(screen, *reader, &onFour);
+                        SCMiner::setPanelGeneration(generation);
+                        allPassed &= check(laser && std::string(laser->name) == "Arbor MH2 Mining Laser" && !four,
+                                           std::string("...and 5.0's, in the row under the crosshair (") + f.file +
+                                               "), reads as Arbor MH2 (got '" + line + "'), and as nothing on 4.10 (got '" +
+                                               onFour + "')");
+                    }
+                }
                 if (reader) {
                     const cv::Mat blank(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
                     allPassed &= check(SCMiner::readTurretLaser(blank, *reader) == nullptr,
