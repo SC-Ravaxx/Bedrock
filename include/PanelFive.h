@@ -91,6 +91,15 @@ std::string fiveLookJson(const FiveLook& look);
 // row ends in none of these.
 enum class FiveRow { MASS, RES, INST, VOLUME };
 bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, std::string& modifier);
+// The words in front of the resistance or the instability by the second
+// reader's text of its row: 1 and the modifier ("+25%") where the row reads
+// one right before the figure, 0 where nothing stands before the figure that
+// could be part of one (no numeral, per cent sign or sign: "* 0%" is a speck
+// before 0%), -1 where it cannot tell ("425%65%" is +25% read badly) or
+// the row ends in no figure. `figure` is the glyph reader's text of it: the
+// row tells only where its figure is as long (the box began where the
+// figure begins, not inside what stands in front).
+int fiveLineWords(const std::string& line, FiveRow row, const std::string& figure, std::string& modifier);
 
 // Looks at one 5.0 panel read as one, as PanelSteadier does for 4.10.
 //
@@ -104,7 +113,9 @@ bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, st
 // the rock is given only on a look that went into all three figures' sums.
 // Where the sums stay under the margin - the round numerals 0 3 5 6 8 9 at
 // this size - the second reader's text of the figure's row decides, summed
-// over the rock's looks as well (see FiveSteadier::judge).
+// over the rock's looks as well (see FiveSteadier::judge); and where the
+// glyph reader sees two words in front of the resistance or the instability
+// on every look, so does the row's text of the modifier (wordsOf).
 class FiveSteadier {
 public:
     // One look. True when the mass, the resistance and the instability are
@@ -147,8 +158,15 @@ private:
     void judge(Figure& f) const;
     // whether a glyph stands within the sums' margin of a place's likeliest
     bool open(const Place& p, char glyph, double weight) const;
+    // The words in front of the resistance (0) or the instability (1) for
+    // the rock: the glyph reader's where a look had none or one; else the
+    // second reader's votes from the looks with two (fiveLineWords). -1 not
+    // told, 0 none, 1 a modifier - the glyphs' (RES_DELTA, INST_DELTA), or
+    // the line's text in `lineModifier`.
+    int wordsOf(int row, std::string& lineModifier) const;
     Figure figures_[FIGURES];
     int resWords_ = -1, instWords_ = -1;
+    std::vector<LineText> words_[2];     // the second reader's votes: "" none, else the modifier
     int looks_ = 0;
     int restarts_ = 0;
     bool toneMapped_ = false;

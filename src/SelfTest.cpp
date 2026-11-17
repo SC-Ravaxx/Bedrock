@@ -9168,6 +9168,60 @@ int runSelfTest() {
                                        "5.0 panel over several looks: no mass off a line unsure of itself against the "
                                        "sums, nor off one the sums rule out (got " + unsure.note() + "; " +
                                            ruledOut.note() + ")");
+                    // Two words before the resistance on every look (a speck
+                    // in front of it): the row's text by line tells the
+                    // modifier - none where nothing that could be part of one
+                    // stands before the figure, the one it reads; not where
+                    // numerals stand there ("425%22%" is +25% read badly)
+                    auto speckled = [&](const std::string& resRow) {
+                        SCMiner::FiveLook l = sure;
+                        l.resWords = 2;
+                        l.res.lineText = resRow;
+                        l.res.lineMean = 0.95f;
+                        l.res.lineLeast = 0.95f;
+                        return l;
+                    };
+                    SCMiner::FiveSteadier noneByLine, plusByLine, badlyByLine;
+                    SCMiner::RockStats noneRock, plusRock, badlyRock;
+                    const bool byNone = twice(speckled("* 22%"), noneByLine, noneRock);
+                    const bool byPlus = twice(speckled("+25% 22%"), plusByLine, plusRock);
+                    bool byBadly = false;
+                    for (int i = 0; i < 3; i++) byBadly = badlyByLine.add(speckled("425%22%"), badlyRock) || byBadly;
+                    allPassed &= check(byNone && noneRock.resistance == 22.0f && noneRock.resistanceDelta == 0.0f &&
+                                           byPlus && plusRock.resistance == 22.0f && plusRock.resistanceDelta == 25.0f &&
+                                           plusRock.resistanceAdjusted && !byBadly,
+                                       "5.0 panel over several looks: two words before the resistance on every look, "
+                                       "its row by line tells none or +25%, not 425%22% (got " + noneByLine.note() +
+                                           "; " + plusByLine.note() + "; " + badlyByLine.note() + ")");
+                    // ...and the instability's row case by case: told where it
+                    // reads the modifier or nothing that could be part of one
+                    // before the figure; not where numerals or a sign stand
+                    // there, nor where its figure is not as long as the
+                    // glyphs' (the box began inside what stands in front, as
+                    // "26.72" of "428.72" on the bank)
+                    auto byInstRow = [&](const std::string& instRow, SCMiner::RockStats& r, std::string& note) {
+                        SCMiner::FiveLook l = sure;
+                        l.instWords = 2;
+                        l.inst.lineText = instRow;
+                        l.inst.lineMean = 0.95f;
+                        l.inst.lineLeast = 0.95f;
+                        SCMiner::FiveSteadier s;
+                        const bool given = twice(l, s, r);
+                        note += " " + s.note();
+                        return given;
+                    };
+                    SCMiner::RockStats minusRock, speckRock, otherRock;
+                    std::string rowNotes;
+                    const bool byMinus = byInstRow("-35% 1.25", minusRock, rowNotes);
+                    const bool bySpeck = byInstRow("~1.25", speckRock, rowNotes);
+                    const bool byDigits = byInstRow("35% 1.25", otherRock, rowNotes);
+                    const bool bySign = byInstRow("- 1.25", otherRock, rowNotes);
+                    const bool byLonger = byInstRow("11.25", otherRock, rowNotes);
+                    allPassed &= check(byMinus && minusRock.instabilityDelta == -35.0f && bySpeck &&
+                                           speckRock.instabilityDelta == 0.0f && !byDigits && !bySign && !byLonger,
+                                       "5.0 panel over several looks: two words before the instability, its row by "
+                                       "line tells -35% 1.25 and ~1.25, not 35% 1.25, - 1.25 or 11.25 (got" + rowNotes +
+                                           ")");
                 }
             }
 

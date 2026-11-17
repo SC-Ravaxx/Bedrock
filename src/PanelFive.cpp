@@ -980,9 +980,13 @@ void fiveHarvestFile(const std::string& file) {
     if (Harvest* h = harvest()) h->file = file;
 }
 
-bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, std::string& modifier) {
+namespace {
+// fiveLineFigure, and what stands in front of the figure and its modifier
+// in the row's text (its letters made numerals as the figure's are)
+bool lineFigure(const std::string& line, FiveRow row, std::string& value, std::string& modifier, std::string* before) {
     value.clear();
     modifier.clear();
+    if (before) before->clear();
     // the full-width signs and dashes such a reader's alphabet has, as ASCII
     std::string t = line;
     for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x85", '%'}, {"\xEF\xBC\x8E", '.'},
@@ -1004,19 +1008,41 @@ bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, st
         case FiveRow::MASS:
             if (!std::regex_search(t, m, mass)) return false;
             value = m[1].str();
-            return true;
+            break;
         case FiveRow::RES:
         case FiveRow::INST:
             if (!std::regex_search(t, m, row == FiveRow::RES ? res : inst)) return false;
             value = m[2].str();
             modifier = m[1].matched ? m[1].str() : std::string();
-            return true;
+            break;
         case FiveRow::VOLUME:
             if (!std::regex_search(t, m, volume)) return false;
             value = m[1].str() + m[2].str();
-            return true;
+            break;
+        default:
+            return false;
     }
-    return false;
+    if (before) *before = t.substr(0, (size_t)m.position(0));
+    return true;
+}
+}  // namespace
+
+bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, std::string& modifier) {
+    return lineFigure(line, row, value, modifier, nullptr);
+}
+
+int fiveLineWords(const std::string& line, FiveRow row, const std::string& figure, std::string& modifier) {
+    std::string value, before;
+    if ((row != FiveRow::RES && row != FiveRow::INST) || !lineFigure(line, row, value, modifier, &before)) {
+        modifier.clear();
+        return -1;
+    }
+    if (figure.empty() || value.size() != figure.size()) {
+        modifier.clear();
+        return -1;
+    }
+    if (!modifier.empty()) return 1;
+    return before.find_first_of("0123456789%+-") == std::string::npos ? 0 : -1;
 }
 
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
@@ -1671,7 +1697,34 @@ void FiveSteadier::clear() {
     for (Figure& f : figures_) f = Figure();
     resWords_ = -1;
     instWords_ = -1;
+    words_[0].clear();
+    words_[1].clear();
     looks_ = 0;
+}
+
+int FiveSteadier::wordsOf(int row, std::string& lineModifier) const {
+    lineModifier.clear();
+    const int glyphs = row == 0 ? resWords_ : instWords_;
+    if (glyphs >= 0 && glyphs <= 1) return glyphs;
+    // the second reader's votes, as its texts of a figure are taken
+    // (judge): on two looks or more, three times the rest, and a modifier
+    // only off a line sure of itself
+    static const int least = (int)steadyEnv("SCMINER_FIVE_STEADY_LOOKS", 2);
+    static const double lineSure = steadyEnv("SCMINER_FIVE_LINE_SURE", 0.90);
+    static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
+    const std::vector<LineText>& votes = words_[row];
+    if (votes.empty()) return -1;
+    const LineText* best = &votes[0];
+    double all = 0;
+    for (const LineText& v : votes) {
+        all += v.weight;
+        if (v.weight > best->weight) best = &v;
+    }
+    const double rest = all - best->weight;
+    if (best->looks < least || (rest > 0 && best->weight < lineOver * rest)) return -1;
+    if (!best->text.empty() && best->certainty / best->looks < lineSure) return -1;
+    lineModifier = best->text;
+    return best->text.empty() ? 0 : 1;
 }
 
 bool FiveSteadier::open(const Place& p, char glyph, double weight) const {
@@ -1843,7 +1896,8 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     // Words that are neither none nor the one modifier say nothing about it.
     // On the recording of 17 November 2026 the Golem's resistance line had
     // two words before its figure on 17 of its 27 looks, and each such look
-    // kept the rock from being given.
+    // kept the rock from being given - unless the row's text by line tells
+    // (wordsOf).
     if (look.resWords >= 0 && look.resWords <= 1) resWords_ = look.resWords;
     if (look.instWords >= 0 && look.instWords <= 1) instWords_ = look.instWords;
     // which figures this look went into: the rock is given only on a look
@@ -1914,6 +1968,31 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         it->looks++;
         it->certainty += row.lineMean;
     }
+    // ...and where the glyph reader saw two words in front of the
+    // resistance or the instability, what its row's text says of them
+    // (fiveLineWords), tallied with the figure. On the recording of 17
+    // November 2026 such looks held 15 of its 27 rocks: specks before the
+    // Golem's figures ("* 0%", "~0.00"), each read by line with nothing in
+    // front of the figure.
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST;
+        if (!took[k]) continue;
+        std::vector<LineText>& votes = words_[row];
+        for (LineText& v : votes) v.weight *= fade;
+        const FiveFigure& f = *in[k];
+        if ((row == 0 ? look.resWords : look.instWords) != 2 || f.lineMean < 0) continue;
+        std::string modifier;
+        const int said = fiveLineWords(f.lineText, row == 0 ? FiveRow::RES : FiveRow::INST, f.text, modifier);
+        if (said < 0) continue;
+        auto it = std::find_if(votes.begin(), votes.end(), [&modifier](const LineText& v) { return v.text == modifier; });
+        if (it == votes.end()) {
+            votes.push_back(LineText{modifier});
+            it = votes.end() - 1;
+        }
+        it->weight += 1;
+        it->looks++;
+        it->certainty += f.lineMean;
+    }
     for (Figure& f : figures_) judge(f);
 
     // The rock: the three figures settled, and the modifier in front of the
@@ -1923,17 +2002,20 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     const Figure& inst = figures_[INST];
     if (!took[MASS] || !took[RES] || !took[INST]) return false;
     if (!mass.settled || !res.settled || !inst.settled) return false;
-    if (resWords_ < 0 || resWords_ > 1 || instWords_ < 0 || instWords_ > 1) return false;
-    if (resWords_ == 1 && !figures_[RES_DELTA].settled) return false;
-    if (instWords_ == 1 && !figures_[INST_DELTA].settled) return false;
+    std::string resLine, instLine;
+    const int resWords = wordsOf(0, resLine), instWords = wordsOf(1, instLine);
+    if (resWords < 0 || instWords < 0) return false;
+    if (resWords == 1 && resLine.empty() && !figures_[RES_DELTA].settled) return false;
+    if (instWords == 1 && instLine.empty() && !figures_[INST_DELTA].settled) return false;
     RockStats r;
     r.deltasRead = true;
     float v = 0;
     if (!fiveWhole(mass.text, v) || v <= 0) return false;
     r.mass = v;
     if (!fivePercent(res.text, r.resistance) || !fiveTwoPlaces(inst.text, r.instability)) return false;
-    if (resWords_ == 1 && !fiveDelta(figures_[RES_DELTA].text, r.resistanceDelta)) return false;
-    if (instWords_ == 1 && !fiveDelta(figures_[INST_DELTA].text, r.instabilityDelta)) return false;
+    if (resWords == 1 && !fiveDelta(resLine.empty() ? figures_[RES_DELTA].text : resLine, r.resistanceDelta)) return false;
+    if (instWords == 1 && !fiveDelta(instLine.empty() ? figures_[INST_DELTA].text : instLine, r.instabilityDelta))
+        return false;
     r.resistanceAdjusted = r.resistanceDelta != 0;
     if (figures_[VOLUME].settled && fiveVolume(figures_[VOLUME].text, v) && v > 0) r.scu = v;
     rock = r;
@@ -1954,6 +2036,12 @@ std::string FiveSteadier::note() const {
     }
     if (!byLine.empty()) out += " by line " + byLine;
     out += " w" + std::to_string(resWords_) + std::to_string(instWords_);
+    for (int row = 0; row < 2; row++) {
+        std::string modifier;
+        const int glyphs = row == 0 ? resWords_ : instWords_;
+        if ((glyphs < 0 || glyphs > 1) && wordsOf(row, modifier) >= 0)
+            out += std::string(" line words ") + (row == 0 ? "r " : "i ") + (modifier.empty() ? "none" : modifier);
+    }
     if (!why_.empty()) out += " (" + why_ + ", " + std::to_string(restarts_) + " again)";
     return out;
 }
