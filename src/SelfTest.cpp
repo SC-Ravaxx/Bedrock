@@ -9255,6 +9255,28 @@ int runSelfTest() {
                                        "5.0 panel over several looks: two words before the instability, its row by "
                                        "line tells -35% 1.25 and ~1.25, not 35% 1.25, - 1.25 or 11.25 (got" + rowNotes +
                                            ")");
+                    // A modifier whose glyphs' least sure place matches under
+                    // the bar (0.75) is settled where the row's text by line
+                    // reads it as the sums do on two looks; not where it reads
+                    // another
+                    auto withModifier = [&](const std::string& resRow) {
+                        SCMiner::FiveLook l = sure;
+                        l.resWords = 1;
+                        l.resDelta = figure("+25%", {place("+-", {0.75f, 0.30f}, 1.0f), place("27", {0.75f, 0.40f}, 1.0f),
+                                                     place("56", {0.75f, 0.40f}, 1.0f), place("%", {0.95f}, 0.0f)});
+                        l.res.lineText = resRow;
+                        l.res.lineMean = 0.95f;
+                        l.res.lineLeast = 0.95f;
+                        return l;
+                    };
+                    SCMiner::FiveSteadier modAgrees, modOther;
+                    SCMiner::RockStats modRock, otherModRock;
+                    const bool byModAgrees = twice(withModifier("+25% 22%"), modAgrees, modRock);
+                    const bool byModOther = twice(withModifier("+26% 22%"), modOther, otherModRock);
+                    allPassed &= check(byModAgrees && modRock.resistanceDelta == 25.0f && !byModOther,
+                                       "5.0 panel over several looks: a modifier its glyphs match at 0.75, the row "
+                                       "by line reading +25% as they do on two looks, settles; not where it reads "
+                                       "+26% (got " + modAgrees.note() + "; " + modOther.note() + ")");
                 }
             }
 

@@ -1772,7 +1772,16 @@ void FiveSteadier::judge(Figure& f) const {
     // the glyphs' sums alone none (NOTES_five_glyph).
     static const double lineSure = steadyEnv("SCMINER_FIVE_LINE_SURE", 0.90);
     static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
-    if (f.settled || f.looks < least || worst < score || f.lines.empty()) return;
+    // A modifier whose sums' least sure place matches under the bar, from
+    // 0.70: where the line reads the sums' own text, sure of itself. On the
+    // app's HDR pictures the modifiers' glyphs match at 0.68 to 0.79 where
+    // the line reads them the same on two to five looks at 0.95 to 0.99;
+    // this settled 2 more rocks of the hold-out and 2 of the afternoon's,
+    // 1 of the snapshots', none wrong (NOTES_five_glyph, round 2).
+    static const double modifierBar = steadyEnv("SCMINER_FIVE_MODIFIER_LEAST", 0.70);
+    const bool modifier = &f == &figures_[RES_DELTA] || &f == &figures_[INST_DELTA];
+    if (f.settled || f.looks < least || f.lines.empty()) return;
+    if (worst < score && !(modifier && worst >= modifierBar)) return;
     const LineText* best = &f.lines[0];
     double all = 0;
     for (const LineText& l : f.lines) {
@@ -1781,7 +1790,9 @@ void FiveSteadier::judge(Figure& f) const {
     }
     const double rest = all - best->weight;
     if (best->looks < least || (rest > 0 && best->weight < lineOver * rest)) return;
-    if (best->text != f.text) {
+    if (worst < score) {
+        if (best->text != f.text || best->certainty / best->looks < lineSure) return;
+    } else if (best->text != f.text) {
         if (best->text.size() != f.places.size() || best->certainty / best->looks < lineSure) return;
         for (size_t i = 0; i < f.places.size(); i++) {
             if (!open(f.places[i], best->text[i], f.weight)) return;
