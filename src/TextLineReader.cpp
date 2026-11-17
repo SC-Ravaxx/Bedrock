@@ -239,6 +239,18 @@ TextLineReader::Opinion TextLineReader::judge(const cv::Mat& source, const cv::P
     static const double minMean = DEV_ENV("SCMINER_TEXTLINE_MEAN") ? std::atof(DEV_ENV("SCMINER_TEXTLINE_MEAN"))
                                                                     : MIN_MEAN;
     if (opinion.line.mean < minMean) return opinion;
+    // A row written as no signature is written is no marker's, whatever the
+    // glyphs made of it: on the PTU of 17 November 2026 the server queue's
+    // "100.000000 s." was read as 100,000 (the glyph row ending where a
+    // button crossed it, three figures in) and a mining tag's "290.0m" as
+    // 20,000, where this line reads "100.0000" and "290.0m" (the afternoon's
+    // recording). Not caught so: a line cut at the third figure as well -
+    // read on to the right, it takes in what lies beside a marker's plate
+    // (the cockpit's rivets beside the Golem's radar screen read "6,00022")
+    if (writtenAsNoSignature(opinion.line.text)) {
+        if (accepted) opinion.verdict = Verdict::Refutes;
+        return opinion;
+    }
     const auto number = signatureIn(opinion.line.text);
     if (!number || !known(number->value)) return opinion;
     if (reading.glyphCount - number->digits > MAX_ROW_SURPLUS) return opinion;
@@ -289,6 +301,7 @@ const char* TextLineReader::name(Verdict v) {
         case Verdict::Differs: return "differs";
         case Verdict::Doubts: return "doubts";
         case Verdict::Reads: return "reads";
+        case Verdict::Refutes: return "refutes";
         default: return "none";
     }
 }

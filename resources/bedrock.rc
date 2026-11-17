@@ -48,6 +48,12 @@ SELFTEST_TURRET_FIVE_LOW RCDATA "../tests/scanpanel/turret_laser_five_low.png"
 SELFTEST_MARKER_LAMP RCDATA "../tests/lamp_marker_3170.png"
 SELFTEST_MARKER_MFD RCDATA "../tests/mfd_marker_15420.png"
 SELFTEST_MARKER_CANOPY RCDATA "../tests/canopy_marker_60000.png"
+// ...and 5.0 rows the second reader reads written as no signature is, or
+// as one (the PTU of 17 November 2026, from the recording)
+SELFTEST_FIVE_QUEUE RCDATA "../tests/five_queue_100000.png"
+SELFTEST_FIVE_TAG RCDATA "../tests/five_tag_290m.png"
+SELFTEST_FIVE_MARKER_22000 RCDATA "../tests/five_marker_22000.png"
+SELFTEST_FIVE_MARKER_6000 RCDATA "../tests/five_marker_6000.png"
 // The 2.5 news page's picture: a contract in the mobiGlas, from the game
 NEWS_2_5 RCDATA "news_2_5.jpg"
 // UEX's "Powered by UEX" badge, in the Ore Finder beside the prices that are theirs

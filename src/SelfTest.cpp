@@ -5173,6 +5173,30 @@ int runSelfTest() {
                            "a number without its thousands separator does not count");
         const auto wide = TextLineReader::signatureIn("86\xEF\xBC\x8C" "000");
         allPassed &= check(wide && wide->value == 86000, "the full-width comma counts as a comma");
+        // ...and what it reads as written by no signature: the HUD writes one
+        // as a whole number, a comma every three figures, nothing after it.
+        // The PTU's server queue and a 5.0 mining tag's distance read as
+        // 100,000 and 20,000 on 17 November 2026; 5.0 writes "UNKNOWN 3.6km"
+        // on a marker before the ping lands
+        bool noneOk = true;
+        std::string noneWrong;
+        for (const char* text : {"Your place: 1. Max. estimated wait: 100.000000 s.", "100.0000", "290.0m",
+                                 "IRON (ORE) 290.0m", "5.0km", "UNKNOWN 3.6km", "535.2m", "248.6 m", "100.00 s"}) {
+            if (!TextLineReader::writtenAsNoSignature(text)) {
+                noneOk = false;
+                noneWrong += std::string(" '") + text + "'";
+            }
+        }
+        for (const char* text : {"2,000", "25,800", "11,700", "17,080", "100,000", "2.000", "2. 14.000", "Q2,000",
+                                 "92,000", "2,000l", "2,0o0", "86\xEF\xBC\x8C" "000", "14000", "", "SCAN"}) {
+            if (TextLineReader::writtenAsNoSignature(text)) {
+                noneOk = false;
+                noneWrong += std::string(" '") + text + "'";
+            }
+        }
+        allPassed &= check(noneOk, "a number with decimals and a unit, or a group of four figures and more, is written "
+                                   "as no signature; a marker's, with its pin or a letter at the plate's edge, is not" +
+                                       (noneWrong.empty() ? std::string() : " (wrong:" + noneWrong + ")"));
 
         // The rules the two readers settle a disagreement by, on a made-up
         // reading. They come from moving footage: rules drawn from still
@@ -5194,6 +5218,48 @@ int runSelfTest() {
                                "...but it does where the glyph reader hesitated over a digit");
             allPassed &= check(disagreement(7200, 6, 0.87, 72000) == Verdict::Differs,
                                "...and where the glyph reader lost one");
+        }
+        // ...and on 5.0 rows as the PTU's recording of 17 November 2026 shows
+        // them, with the glyph reader's value and its row: the server queue's
+        // "100.000000 s." (the row cut at "100.000" by a button, read 100,000
+        // by the glyph reader), a mining tag's "290.0m" (28,000), and two
+        // markers it must still agree to - the Golem's radar-screen 6,000
+        // with the cockpit's rivets beside its plate
+        if (loaded) {
+            using Verdict = TextLineReader::Verdict;
+            SCMiner::SignatureAnalyzer table;
+            auto known = [&table](int v) { return table.explainsExactly(v); };
+            static const struct FiveRow {
+                const char* file;
+                const wchar_t* resource;
+                int value;
+                cv::Rect digits;
+                int glyphs;
+                bool marker;
+            } FIVE_ROWS[] = {
+                {"five_queue_100000.png", L"SELFTEST_FIVE_QUEUE", 100000, cv::Rect(149, 12, 103, 22), 6, false},
+                {"five_tag_290m.png", L"SELFTEST_FIVE_TAG", 28000, cv::Rect(62, 39, 48, 13), 5, false},
+                {"five_marker_22000.png", L"SELFTEST_FIVE_MARKER_22000", 22000, cv::Rect(153, 37, 43, 13), 5, true},
+                {"five_marker_6000.png", L"SELFTEST_FIVE_MARKER_6000", 6000, cv::Rect(75, 24, 46, 15), 4, true},
+            };
+            for (const FiveRow& row : FIVE_ROWS) {
+                const cv::Mat picture = testPicture(row.file, row.resource);
+                if (picture.empty()) {
+                    allPassed &= check(false, std::string("tests/") + row.file + " is beside the build or inside the exe");
+                    continue;
+                }
+                SCMiner::GlyphReader::Reading reading;
+                reading.value = row.value;
+                reading.digitBox = row.digits;
+                reading.glyphCount = row.glyphs;
+                reading.minMargin = 5;
+                const auto opinion = lines.judge(picture, cv::Point(0, 0), reading, row.value, known);
+                const bool ok = row.marker ? opinion.verdict == Verdict::Agrees : opinion.verdict == Verdict::Refutes;
+                allPassed &= check(ok, std::string("tests/") + row.file + ": the glyph reader's " +
+                                           std::to_string(row.value) + (row.marker ? " is agreed to" : " is refuted") +
+                                           " (got: " + TextLineReader::name(opinion.verdict) + ", '" +
+                                           opinion.line.text + "')");
+            }
         }
     }
 

@@ -69,6 +69,47 @@ public:
     };
     static std::optional<Number> signatureIn(const std::string& text);
 
+    // Whether a line writes its number as no signature is written: a group
+    // of four figures or more after the separator ("100.000000 s." - the
+    // PTU's server queue, also read "100:0000"), or a decimal or two with a
+    // unit after them ("290.0m", "5.0km" - the distance under a 5.0 mining
+    // tag, a LAMP label). The HUD writes a signature as a whole number with
+    // a comma every three figures and nothing after it. The first number
+    // written with a separator decides: the pin in front of the row, read as
+    // "2." or a figure, writes none. Letters the recogniser makes of a figure
+    // count as the figure only for 'o'; one it adds at the plate's edge
+    // ("2,000l") is not taken for a fourth figure.
+    static bool writtenAsNoSignature(const std::string& text) {
+        std::string t = text;
+        for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x8C", ','},
+                                          std::pair<const char*, char>{"\xEF\xBC\x8E", '.'}}) {
+            for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::string(wide).size(), 1, plain);
+        }
+        for (char& c : t) {
+            if (c == 'o' || c == 'O') c = '0';
+        }
+        auto digit = [&](size_t i) { return i < t.size() && t[i] >= '0' && t[i] <= '9'; };
+        auto unit = [&](size_t i) { return i < t.size() && (t[i] == 'm' || t[i] == 'k' || t[i] == 's'); };
+        for (size_t i = 0; i < t.size(); i++) {
+            if (!digit(i) || (i > 0 && digit(i - 1))) continue;
+            size_t j = i;
+            while (digit(j)) j++;
+            bool separated = false;
+            while (j < t.size() && (t[j] == ',' || t[j] == '.' || t[j] == ':') && digit(j + 1)) {
+                size_t k = j + 1;
+                while (digit(k)) k++;
+                const size_t group = k - j - 1;
+                if (group > 3) return true;
+                if (group < 3 && (unit(k) || (k < t.size() && t[k] == ' ' && unit(k + 1)))) return true;
+                separated = true;
+                j = k;
+            }
+            if (separated) return false;
+            i = j;
+        }
+        return false;
+    }
+
     // Where to read inside the candidate crop: the glyph reader's row with a
     // little room around it - less on the left, where the pin is, which the
     // recogniser otherwise reads as a "2" in front of the number.
@@ -81,6 +122,9 @@ public:
         Differs,   // it read another table value, where the glyph reader hesitated: it overrules
         Doubts,    // it read another table value, where the glyph reader was sure: it does not
         Reads,     // it read a table value where the glyph reader accepted none
+        // the line writes its number as no signature is written
+        // (writtenAsNoSignature): the row the glyph reader read is no marker's
+        Refutes,
     };
     struct Opinion {
         Verdict verdict = Verdict::None;

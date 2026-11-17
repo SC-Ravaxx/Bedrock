@@ -435,8 +435,14 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
             if (o.value) n << " " << o.value;
             n << " " << static_cast<int>(std::lround(o.line.mean * 100)) << "/"
               << static_cast<int>(std::lround(o.line.least * 100)) << " " << static_cast<int>(o.line.ms) << "ms";
+            // what it read, for weighing a rule on the line's text
+            static const bool withText = DEV_ENV("SCMINER_PIPE_TEXT") != nullptr;
+            if (withText) n << " '" << o.line.text << "'";
             return n.str();
         };
+        // Rows the second reader refuted (Verdict::Refutes): the glyph
+        // reader's value on them, as the live scan drops it
+        std::string refuted;
         int linesLeft = SCMiner::TextLineReader::FALLBACK_CANDIDATES;
         // What the second reader tries once the glyph reader has tried every
         // candidate (as live - see Application::processScanWithGUI)
@@ -546,6 +552,20 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
                         const auto opinion = textLines.judge(search, label.tl(), reading, *glyphValue, lineKnown);
                         lineMs += opinion.line.ms;
                         detail += opinionNote(opinion);
+                        // As live: a row the second reader reads written as no
+                        // signature is no marker's, and the next candidate has
+                        // its turn (Application::processScanWithGUI)
+                        if (opinion.verdict == SCMiner::TextLineReader::Verdict::Refutes) {
+                            std::ostringstream r;
+                            r << " refuted " << *glyphValue << " at " << (label.x + area.x) << "," << (label.y + area.y)
+                              << detail;
+                            refuted += r.str();
+                            value.reset();
+                            how.clear();
+                            where = cv::Rect();
+                            detail.clear();
+                            continue;
+                        }
                         if (opinion.verdict == SCMiner::TextLineReader::Verdict::Agrees) {
                             how = "agreed";
                         } else if (opinion.verdict == SCMiner::TextLineReader::Verdict::Differs ||
@@ -640,7 +660,7 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
         } else {
             std::cout << "nothing";
         }
-        std::cout << unknownGood;
+        std::cout << refuted << unknownGood;
         const double frameMs = msSince(frameStart);
         std::cout << " [ms " << static_cast<int>(frameMs) << ": locate " << static_cast<int>(locateMs)
                   << " read " << static_cast<int>(readMs) << " ocr " << static_cast<int>(ocrMs) << " nn "

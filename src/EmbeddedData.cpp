@@ -78,6 +78,10 @@ BEDROCK_BLOB(bedrock_blob_selftest_turret_five_low, BEDROCK_TESTS_DIR "/scanpane
 BEDROCK_BLOB(bedrock_blob_selftest_marker_lamp, BEDROCK_TESTS_DIR "/lamp_marker_3170.png")
 BEDROCK_BLOB(bedrock_blob_selftest_marker_mfd, BEDROCK_TESTS_DIR "/mfd_marker_15420.png")
 BEDROCK_BLOB(bedrock_blob_selftest_marker_canopy, BEDROCK_TESTS_DIR "/canopy_marker_60000.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_queue, BEDROCK_TESTS_DIR "/five_queue_100000.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_tag, BEDROCK_TESTS_DIR "/five_tag_290m.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_marker_22000, BEDROCK_TESTS_DIR "/five_marker_22000.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_marker_6000, BEDROCK_TESTS_DIR "/five_marker_6000.png")
 // ...and the one thing bedrock.rc carries as an ICON rather than RCDATA:
 // the window's icon, which Windows loads through LoadImage and the Linux
 // window asks for by this name
@@ -164,6 +168,12 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"SELFTEST_MARKER_LAMP", bedrock_blob_selftest_marker_lamp_start, bedrock_blob_selftest_marker_lamp_end},
         {"SELFTEST_MARKER_MFD", bedrock_blob_selftest_marker_mfd_start, bedrock_blob_selftest_marker_mfd_end},
         {"SELFTEST_MARKER_CANOPY", bedrock_blob_selftest_marker_canopy_start, bedrock_blob_selftest_marker_canopy_end},
+        {"SELFTEST_FIVE_QUEUE", bedrock_blob_selftest_five_queue_start, bedrock_blob_selftest_five_queue_end},
+        {"SELFTEST_FIVE_TAG", bedrock_blob_selftest_five_tag_start, bedrock_blob_selftest_five_tag_end},
+        {"SELFTEST_FIVE_MARKER_22000", bedrock_blob_selftest_five_marker_22000_start,
+         bedrock_blob_selftest_five_marker_22000_end},
+        {"SELFTEST_FIVE_MARKER_6000", bedrock_blob_selftest_five_marker_6000_start,
+         bedrock_blob_selftest_five_marker_6000_end},
         {"NEWS_2_5", bedrock_blob_news_2_5_start, bedrock_blob_news_2_5_end},
         {"UEX_POWERED", bedrock_blob_uex_powered_start, bedrock_blob_uex_powered_end},
         {"TOUR_MAIN", bedrock_blob_tour_main_start, bedrock_blob_tour_main_end},

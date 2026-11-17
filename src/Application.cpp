@@ -2922,6 +2922,31 @@ void Application::processScanWithGUI() {
                  (glyphReading.unknown && GlyphReader::strictlyGood(glyphReading))) &&
                 !GlyphReader::ambiguousValue(glyphReading, [this](int v) { return analyzer_.isKnownSignature(v); },
                                              GlyphReader::ambiguityLead())) {
+                // The second reader reads the same row. On 230 labelled frames,
+                // where both read, they agreed 172 times and were right every
+                // time - so an agreed value stands on one frame. Where they
+                // differ, TextLineReader::judge says who is heard: the second
+                // reader overrules a glyph reader that hesitated over a digit or
+                // lost one (Differs) - every wrong value the glyph reader showed
+                // was of that kind - and its value is then held to what a repair
+                // is held to: shown once later scans repeat it. Against a glyph
+                // reader that was sure it is only noted (Doubts): in all four
+                // such labelled cases the glyph reader was right.
+                // Not asked again while the value it last agreed to stands
+                // where it stood.
+                const bool agreedHere = *glyphValue == agreedValue_ &&
+                                        (candidate.screenRect & agreedRect_).area() > 0;
+                std::optional<TextLineReader::Opinion> opinion;
+                if (textLines_.ready() && !agreedHere && !candidate.source.empty()) {
+                    opinion = textLines_.judge(candidate.source, candidate.origin, glyphReading, *glyphValue,
+                                               lineKnown);
+                    g_lineMs += opinion->line.ms;
+                    g_line = TextLineReader::name(opinion->verdict);
+                }
+                // ...and where it reads the row written as no signature is -
+                // decimals, a longer group (Refutes) - the row is no marker's,
+                // and the next candidate has its turn
+                if (opinion && opinion->verdict == TextLineReader::Verdict::Refutes) continue;
                 recognizedValue = *glyphValue;
                 confidence = glyphReading.weakest;
                 // A two-ore sum is rarer than a single signature and is only
@@ -2953,38 +2978,20 @@ void Application::processScanWithGUI() {
                 winningPin = glyphReading.pinScore;
                 winningSeparator = glyphReading.separator;
 
-                // The second reader reads the same row. On 230 labelled frames,
-                // where both read, they agreed 172 times and were right every
-                // time - so an agreed value stands on one frame. Where they
-                // differ, TextLineReader::judge says who is heard: the second
-                // reader overrules a glyph reader that hesitated over a digit or
-                // lost one (Differs) - every wrong value the glyph reader showed
-                // was of that kind - and its value is then held to what a repair
-                // is held to: shown once later scans repeat it. Against a glyph
-                // reader that was sure it is only noted (Doubts): in all four
-                // such labelled cases the glyph reader was right.
-                // Not asked again while the value it last agreed to stands
-                // where it stood.
-                const bool agreedHere = *glyphValue == agreedValue_ &&
-                                        (candidate.screenRect & agreedRect_).area() > 0;
-                if (textLines_.ready() && !agreedHere && !candidate.source.empty()) {
-                    const auto opinion = textLines_.judge(candidate.source, candidate.origin, glyphReading,
-                                                          *glyphValue, lineKnown);
-                    g_lineMs += opinion.line.ms;
-                    g_line = TextLineReader::name(opinion.verdict);
-                    if (opinion.verdict == TextLineReader::Verdict::Agrees) {
+                if (opinion) {
+                    if (opinion->verdict == TextLineReader::Verdict::Agrees) {
                         agreedValue_ = *glyphValue;
                         agreedRect_ = candidate.screenRect;
                         bothAgreed = true;
-                    } else if (opinion.verdict == TextLineReader::Verdict::Doubts) {
+                    } else if (opinion->verdict == TextLineReader::Verdict::Doubts) {
                         agreedValue_ = 0;
-                    } else if (opinion.verdict == TextLineReader::Verdict::Differs) {
-                        std::cout << "\n[second reader: " << opinion.value << " where the glyphs read "
+                    } else if (opinion->verdict == TextLineReader::Verdict::Differs) {
+                        std::cout << "\n[second reader: " << opinion->value << " where the glyphs read "
                                   << *glyphValue << "]" << std::flush;
-                        recognizedValue = opinion.value;
-                        confidence = opinion.line.mean * 100.0;
+                        recognizedValue = opinion->value;
+                        confidence = opinion->line.mean * 100.0;
                         agreement = 1;
-                        exactValue = analyzer_.isKnownSignature(opinion.value);
+                        exactValue = analyzer_.isKnownSignature(opinion->value);
                         fromGlyphs = false;
                         repairedRead = true;
                         cleanUnknown = false;
