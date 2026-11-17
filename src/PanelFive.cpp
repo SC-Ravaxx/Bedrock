@@ -1559,6 +1559,21 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         }
         return b;
     };
+    // Another shape is another rock only where every glyph of it matches at
+    // the bar a sure glyph must pass. On the app's pictures and the
+    // recordings of 17 November 2026 a leading glyph that is not there
+    // (716782 and 918782 for 18782, 10% for 0%) matched at 0.50 to 0.71
+    // and started the sums again at every such look. A look with a figure
+    // of another shape not so clearly read is left out: it is neither
+    // another rock nor surely this one.
+    static const double clearGlyph = steadyEnv("SCMINER_FIVE_STEADY_SCORE", 0.80);
+    auto clearlyRead = [](const FiveFigure& f) {
+        for (const FivePlace& p : f.places) {
+            if (p.scores.empty() || *std::max_element(p.scores.begin(), p.scores.end()) < clearGlyph) return false;
+        }
+        return !f.places.empty();
+    };
+    bool unclear = false;
     std::string why = looks_ == 0 ? "first" : "";
     // the laser's modifier come or gone: the figures carry it, so they change
     if (look.resWords >= 0 && look.resWords <= 1 && resWords_ >= 0 && resWords_ <= 1 && look.resWords != resWords_)
@@ -1571,6 +1586,10 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         const Figure& was = figures_[k];
         if (!f.seen || !f.whole || was.looks == 0) continue;
         if (shapeOfText(f.text) != was.shape) {
+            if (!clearlyRead(f)) {
+                unclear = true;
+                continue;
+            }
             why = "shape " + f.text;
             break;
         }
@@ -1595,6 +1614,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
             }
         }
     }
+    if (why.empty() && unclear) return false;
     if (!why.empty()) {
         clear();
         if (why != "first") restarts_++;
@@ -1602,12 +1622,22 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     }
     looks_++;
     toneMapped_ = look.toneMapped;
-    if (look.resWords >= 0) resWords_ = look.resWords;
-    if (look.instWords >= 0) instWords_ = look.instWords;
+    // Words that are neither none nor the one modifier say nothing about it.
+    // On the recording of 17 November 2026 the Golem's resistance line had
+    // two words before its figure on 17 of its 27 looks, and each such look
+    // kept the rock from being given.
+    if (look.resWords >= 0 && look.resWords <= 1) resWords_ = look.resWords;
+    if (look.instWords >= 0 && look.instWords <= 1) instWords_ = look.instWords;
+    // which figures this look went into: the rock is given only on a look
+    // that went into all three, so a rock settled earlier is not given again
+    // on a look of something else
+    bool took[FIGURES] = {};
     for (int k = 0; k < FIGURES; k++) {
         const FiveFigure& f = *in[k];
         Figure& fig = figures_[k];
         if (!f.seen || !f.whole || f.places.empty()) continue;
+        // one shape to the sums of a figure
+        if (fig.looks > 0 && shapeOfText(f.text) != fig.shape) continue;
         if (fig.looks == 0) {
             fig = Figure();
             fig.shape = shapeOfText(f.text);
@@ -1639,6 +1669,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         }
         fig.weight = fig.weight * fade + 1;
         fig.looks++;
+        took[k] = true;
     }
     for (Figure& f : figures_) judge(f);
 
@@ -1647,6 +1678,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     const Figure& mass = figures_[MASS];
     const Figure& res = figures_[RES];
     const Figure& inst = figures_[INST];
+    if (!took[MASS] || !took[RES] || !took[INST]) return false;
     if (!mass.settled || !res.settled || !inst.settled) return false;
     if (resWords_ < 0 || resWords_ > 1 || instWords_ < 0 || instWords_ > 1) return false;
     if (resWords_ == 1 && !figures_[RES_DELTA].settled) return false;

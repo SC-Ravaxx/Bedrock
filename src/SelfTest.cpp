@@ -8969,6 +8969,112 @@ int runSelfTest() {
                                        "5.0 panel on the app's picture of the Golem: the resistance 0% sure (got " +
                                            golemApp.note.substr(0, 160) + ")");
                 }
+                // Several looks at one 5.0 panel read as one (FiveSteadier),
+                // on made-up looks: each glyph place with the scores of the
+                // glyphs allowed there and how far apart they are (2 (1 -
+                // likeness), as the margin takes it)
+                {
+                    auto place = [](const std::string& glyphs, std::vector<float> scores, float apart) {
+                        SCMiner::FivePlace p;
+                        p.glyphs = glyphs;
+                        p.scores = std::move(scores);
+                        const size_t n = glyphs.size();
+                        p.apart.assign(n * n, 0.0f);
+                        for (size_t i = 0; i < n; i++) {
+                            for (size_t j = 0; j < n; j++) {
+                                if (i != j) p.apart[i * n + j] = apart;
+                            }
+                        }
+                        return p;
+                    };
+                    auto figure = [](const std::string& text, std::vector<SCMiner::FivePlace> places) {
+                        SCMiner::FiveFigure f;
+                        f.seen = true;
+                        f.whole = true;
+                        f.text = text;
+                        f.places = std::move(places);
+                        return f;
+                    };
+                    // the mass 68: its six against an eight in the first
+                    // place, its eight against a six in the second, each 0.2
+                    // apart; 22% and 1.25 read clearly, no modifiers
+                    auto look = [&](float six, float eight, float sixLast, float eightLast) {
+                        SCMiner::FiveLook l;
+                        l.seen = true;
+                        l.toneMapped = true;
+                        l.scale = 1.0;
+                        l.mass = figure("68", {place("68", {six, eight}, 0.2f), place("68", {sixLast, eightLast}, 0.2f)});
+                        l.res = figure("22%", {place("27", {0.95f, 0.5f}, 1.0f), place("27", {0.95f, 0.5f}, 1.0f),
+                                               place("%", {0.95f}, 0.0f)});
+                        l.inst = figure("1.25", {place("17", {0.95f, 0.5f}, 1.0f), place(".", {0.95f}, 0.0f),
+                                                 place("27", {0.95f, 0.5f}, 1.0f), place("5", {0.95f}, 0.0f)});
+                        l.resWords = 0;
+                        l.instWords = 0;
+                        return l;
+                    };
+                    const SCMiner::FiveLook sure = look(0.95f, 0.80f, 0.80f, 0.95f);
+                    SCMiner::RockStats rock;
+                    // neither look is sure of the mass - 0.2 and 0.25 of the
+                    // way from halfway, under the bar 0.3 - and their sums
+                    // stand 0.40 from it
+                    SCMiner::FiveSteadier sums;
+                    const bool firstGiven = sums.add(look(0.90f, 0.86f, 0.80f, 0.92f), rock);
+                    const bool secondGiven = sums.add(look(0.92f, 0.80f, 0.87f, 0.92f), rock);
+                    allPassed &= check(!firstGiven && secondGiven && rock.mass == 68.0f && rock.resistance == 22.0f &&
+                                           std::abs(rock.instability - 1.25f) < 1e-4f,
+                                       "5.0 panel over several looks: two looks, neither sure of the mass, settle 68 "
+                                       "together (got " + sums.note() + ")");
+                    // another rock: a look clearly an eight where the sums of
+                    // four looks read a six starts them again, and the last
+                    // rock's 68 is not given on it - summed on, it would be
+                    SCMiner::FiveSteadier other;
+                    bool aGiven = false;
+                    for (int i = 0; i < 4; i++) aGiven = other.add(sure, rock);
+                    const float aMass = rock.mass;
+                    rock = SCMiner::RockStats();
+                    const bool bGiven = other.add(look(0.84f, 0.95f, 0.80f, 0.95f), rock);
+                    allPassed &= check(aGiven && aMass == 68.0f && !bGiven && rock.mass == 0.0f,
+                                       "5.0 panel over several looks: a look clearly of another glyph starts the sums "
+                                       "again, the rock before is not given on it (got " + other.note() + ")");
+                    // a leading glyph that is not there, matching at 0.60,
+                    // makes a figure of another shape but not another rock:
+                    // the sums go on, and the next look gives the rock
+                    SCMiner::FiveSteadier lead;
+                    lead.add(sure, rock);
+                    SCMiner::FiveLook spurious = sure;
+                    spurious.mass = figure("168", {place("17", {0.60f, 0.30f}, 1.0f), place("68", {0.95f, 0.80f}, 0.2f),
+                                                   place("68", {0.80f, 0.95f}, 0.2f)});
+                    rock = SCMiner::RockStats();
+                    const bool onSpurious = lead.add(spurious, rock);
+                    const bool afterSpurious = lead.add(sure, rock);
+                    allPassed &= check(!onSpurious && afterSpurious && rock.mass == 68.0f,
+                                       "5.0 panel over several looks: a leading glyph matching at 0.60 does not start "
+                                       "the sums again (got " + lead.note() + ")");
+                    // two words before the resistance say nothing of its
+                    // modifier: the rock is given on that look too
+                    SCMiner::FiveSteadier words;
+                    words.add(sure, rock);
+                    words.add(sure, rock);
+                    SCMiner::FiveLook twoWords = sure;
+                    twoWords.resWords = 2;
+                    rock = SCMiner::RockStats();
+                    const bool withTwoWords = words.add(twoWords, rock);
+                    allPassed &= check(withTwoWords && rock.mass == 68.0f && rock.resistance == 22.0f,
+                                       "5.0 panel over several looks: two words before the resistance leave the "
+                                       "modifier as the looks before read it (got " + words.note() + ")");
+                    // a look without the mass gives no rock: the sums of the
+                    // looks before are not this look's
+                    SCMiner::FiveSteadier stale;
+                    stale.add(sure, rock);
+                    const bool settledBefore = stale.add(sure, rock);
+                    SCMiner::FiveLook noMass = sure;
+                    noMass.mass = SCMiner::FiveFigure();
+                    rock = SCMiner::RockStats();
+                    const bool onNoMass = stale.add(noMass, rock);
+                    allPassed &= check(settledBefore && !onNoMass && rock.mass == 0.0f,
+                                       "5.0 panel over several looks: the rock only on a look that went into the "
+                                       "mass, the resistance and the instability (got " + stale.note() + ")");
+                }
             }
 
             // What to reach for when the head on the ship will not do. The

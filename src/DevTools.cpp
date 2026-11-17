@@ -150,6 +150,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // what the write took
     const char* keepDir = DEV_ENV("BEDROCK_PANEL_KEEP");
     SCMiner::PanelKeep keep;
+    int unseen = 0;   // looks in a row without the panel, for the steadier
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
@@ -190,6 +191,10 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             looks << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()
                   << "\",\"look\":" << SCMiner::fiveLookJson(look) << "}\n";
             SCMiner::RockStats rock;
+            // the app lets a rock go after 8 looks without the panel
+            // (RockViewHold) and clears the steadier with it
+            unseen = look.seen ? 0 : unseen + 1;
+            if (unseen == 8) steadier.clear();
             const bool settled = steadier.add(look, rock);
             char steady[200];
             std::snprintf(steady, sizeof(steady), "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f", settled ? 1 : 0, rock.mass,

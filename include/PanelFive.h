@@ -82,8 +82,10 @@ std::string fiveLookJson(const FiveLook& look);
 // rarely sure of all three figures. So every glyph's match at every place is
 // summed over the looks of one rock, the older looks fading, and a figure is
 // settled once the sums pass the bars a single look must pass (see
-// FiveSteadier::add). A look clearly of other glyphs, or a figure of another
-// shape, is another rock: the sums start again from it.
+// FiveSteadier::add). A look clearly of other glyphs, or with a figure of
+// another shape read clearly, is another rock: the sums start again from it.
+// A look with a figure of another shape not read clearly is left out, and
+// the rock is given only on a look that went into all three figures' sums.
 class FiveSteadier {
 public:
     // One look. True when the mass, the resistance and the instability are
