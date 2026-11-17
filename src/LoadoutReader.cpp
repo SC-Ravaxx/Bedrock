@@ -2,6 +2,7 @@
 
 #include "DevSwitch.h"
 #include "MiningHardware.h"
+#include "PanelFive.h"
 #include "PanelShapes.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
@@ -1059,6 +1060,9 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
 const char* hudShipOf(char glyph, const std::string& logShip, bool inSeat) {
     if (glyph == 'L' || glyph == 'M') return "prospector";
     if (glyph == 'G' || glyph == 'H') return "golem";
+    // 5.0 draws one panel for every ship: it says nothing of whose HUD it
+    // is, and the log's seat and ship decide as with no panel up
+    if (glyph == FIVE_PANEL) glyph = 0;
     // another ship's panel - a MOLE's - or nobody at the controls
     if (glyph != 0 || !inSeat) return nullptr;
     std::string ship = logShip;

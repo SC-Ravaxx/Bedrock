@@ -6437,6 +6437,16 @@ int runSelfTest() {
                            is(hudShipOf(0, "Argo MOLE", true), nullptr) && is(hudShipOf(0, "", true), nullptr);
         allPassed &= check(whose, "the HUD is the Prospector's or the Golem's by the panel's labels, and with no panel "
                                   "up by the ship the log has the player sitting in - never a MOLE's");
+        // ...and a 5.0 panel, the same for every ship, as no panel: the log
+        // decides (on 17 November 2026 the loadout went unread beside every
+        // 5.0 panel, hudShipOf('5') being nobody's)
+        const bool fiveNone = is(hudShipOf(SCMiner::FIVE_PANEL, "Drake Golem Teach's Special", true), "golem") &&
+                              is(hudShipOf(SCMiner::FIVE_PANEL, "MISC Prospector", true), "prospector") &&
+                              is(hudShipOf(SCMiner::FIVE_PANEL, "MISC Prospector", false), nullptr) &&
+                              is(hudShipOf(SCMiner::FIVE_PANEL, "Argo MOLE", true), nullptr) &&
+                              is(hudShipOf(SCMiner::FIVE_PANEL, "", true), nullptr);
+        allPassed &= check(fiveNone, "a 5.0 panel names no ship: beside one the log's seat says whose HUD it is - the "
+                                     "Golem's or the Prospector's, nobody's out of the seat or in a MOLE");
 
         // ...and the ship a panel shows the player in, where the game's log
         // has no seat to say it (16 November 2026: no crew channel line for

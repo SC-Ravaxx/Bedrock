@@ -106,7 +106,8 @@ bool headColumnAgrees(const MiningLaser& laser, const std::vector<const MiningMo
 // other: by the label column of the scan panel (`glyph`, 0 where no panel
 // was seen), and with no panel up at all by the ship the game's log has the
 // player sitting in. The HUD lists the laser and its modules as soon as the
-// mining mode is on, before any rock is scanned.
+// mining mode is on, before any rock is scanned. A 5.0 panel (FIVE_PANEL)
+// is the same for every ship and counts as none.
 const char* hudShipOf(char glyph, const std::string& logShip, bool inSeat);
 
 // The ship a scan panel's label column belongs to: the Prospector's (L, M),

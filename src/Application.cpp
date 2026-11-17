@@ -2000,7 +2000,8 @@ void Application::readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel)
     if (!gui_ || !textLines_.ready()) return;
     // Whose HUD: the Prospector's or the Golem's, by the scan panel's label
     // column - and with no panel up, by the ship the log has the player
-    // sitting in (hudShipOf). The HUD lists the loadout in mining mode with
+    // sitting in (hudShipOf); a 5.0 panel, the same for every ship, counts
+    // as none. The HUD lists the loadout in mining mode with
     // no rock on it at all; read only beside a panel, the switch would come a
     // rock or two late, as a reading starts on one look, is taken on a later
     // one, and the switch wants two.
