@@ -8991,6 +8991,39 @@ int runSelfTest() {
                     allPassed &= check(eachUnsure && recorded.note().find(" m=27519/2") != std::string::npos,
                                        "5.0 panel over two looks of the recording: neither sure of 27519, the steadier "
                                        "settles it (looks" + lookTexts + ", got " + recorded.note() + ")");
+                    // The app's own picture of the Golem read with the second
+                    // reader as the app reads it: each figure's row by line
+                    // (the instability with its modifier), and two such looks
+                    // give the rock 18782 kg, 0%, +35% 28.80 - the glyphs'
+                    // sums alone do not settle it
+                    SCMiner::TextLineReader rowReader;
+                    const bool rowReaderReady = rowReader.loadEmbedded();
+                    SCMiner::FiveSteadier golemLines;
+                    SCMiner::FiveSteadier golemGlyphs;
+                    SCMiner::RockStats golemRock, glyphsRock;
+                    bool golemGiven = false, glyphsGiven = false;
+                    std::string golemRows;
+                    SCMiner::setPanelToneMapped(true);
+                    for (int i = 0; i < 2 && rowReaderReady && !golemAppCut.empty(); i++) {
+                        SCMiner::ScanPanel p;
+                        SCMiner::FiveLook l;
+                        SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                        if (i == 0) {
+                            golemRows = "'" + l.mass.lineText + "' '" + l.res.lineText + "' '" + l.inst.lineText + "' '" +
+                                        l.volume.lineText + "'";
+                        }
+                        golemGiven = golemLines.add(l, golemRock);
+                        SCMiner::FiveLook bare = l;
+                        for (SCMiner::FiveFigure* f : {&bare.mass, &bare.res, &bare.inst, &bare.volume}) f->lineMean = -1;
+                        glyphsGiven = golemGlyphs.add(bare, glyphsRock);
+                    }
+                    SCMiner::setPanelToneMapped(wasToneMapped);
+                    allPassed &= check(rowReaderReady && golemGiven && golemRock.mass == 18782.0f &&
+                                           golemRock.resistance == 0.0f && std::abs(golemRock.instability - 28.80f) < 1e-3f &&
+                                           golemRock.instabilityDelta == 35.0f && !glyphsGiven,
+                                       "5.0 panel on the app's picture of the Golem, its rows read by line: two looks "
+                                       "give 18782, 0%, +35% 28.80 (rows " + golemRows + ", got " + golemLines.note() +
+                                           "; the glyphs alone " + golemGlyphs.note() + ")");
                 }
                 // Several looks at one 5.0 panel read as one (FiveSteadier),
                 // on made-up looks: each glyph place with the scores of the
@@ -9097,6 +9130,44 @@ int runSelfTest() {
                     allPassed &= check(settledBefore && !onNoMass && rock.mass == 0.0f,
                                        "5.0 panel over several looks: the rock only on a look that went into the "
                                        "mass, the resistance and the instability (got " + stale.note() + ")");
+                    // The second reader's text of a row decides where the
+                    // sums stay under the margin: two looks whose mass the
+                    // glyphs leave open between 6 and 8 at both places (0.1
+                    // of the way from halfway) settle what the line read on
+                    // both - its row with a speck in front (", 68") - or 88
+                    // where it read that, sure of itself; not on the first
+                    auto lined = [&](const SCMiner::FiveLook& base, const std::string& massRow, float mean) {
+                        SCMiner::FiveLook l = base;
+                        l.mass.lineText = massRow;
+                        l.mass.lineMean = mean;
+                        l.mass.lineLeast = mean;
+                        return l;
+                    };
+                    auto twice = [](const SCMiner::FiveLook& l, SCMiner::FiveSteadier& s, SCMiner::RockStats& r) {
+                        const bool first = s.add(l, r);
+                        return !first && s.add(l, r);
+                    };
+                    const SCMiner::FiveLook open68 = look(0.90f, 0.88f, 0.88f, 0.90f);
+                    SCMiner::FiveSteadier agreeing, deciding;
+                    SCMiner::RockStats agreed, decided;
+                    const bool byAgreeing = twice(lined(open68, ", 68", 0.95f), agreeing, agreed);
+                    const bool byDeciding = twice(lined(open68, "88", 0.95f), deciding, decided);
+                    allPassed &= check(byAgreeing && agreed.mass == 68.0f && byDeciding && decided.mass == 88.0f &&
+                                           agreeing.note().find("by line m") != std::string::npos,
+                                       "5.0 panel over several looks: where the glyphs' sums leave 6 and 8 open, the "
+                                       "row's text by line settles the mass on the second look (got " + agreeing.note() +
+                                           "; " + deciding.note() + ")");
+                    // ...and not a text it is unsure of where the sums read
+                    // another, nor one with a glyph the sums rule out (the
+                    // first place clearly a 6, 1.75 from halfway)
+                    SCMiner::FiveSteadier unsure, ruledOut;
+                    SCMiner::RockStats unsureRock, ruledRock;
+                    const bool byUnsure = twice(lined(open68, "88", 0.70f), unsure, unsureRock);
+                    const bool byRuledOut = twice(lined(look(0.95f, 0.60f, 0.88f, 0.90f), "88", 0.95f), ruledOut, ruledRock);
+                    allPassed &= check(!byUnsure && !byRuledOut,
+                                       "5.0 panel over several looks: no mass off a line unsure of itself against the "
+                                       "sums, nor off one the sums rule out (got " + unsure.note() + "; " +
+                                           ruledOut.note() + ")");
                 }
             }
 

@@ -82,6 +82,16 @@ const FiveLook& lastFiveLook();
 // For the bench: a look as one line of JSON
 std::string fiveLookJson(const FiveLook& look);
 
+// A figure as the second reader read its row (FiveFigure::lineText), taken
+// at the row's right end: the mass "2322", the resistance "88%" or the
+// instability "107.82" with the laser's modifier in front of it ("+25%",
+// into `modifier`, empty where none), the volume "15.46" or "754.38m" before
+// SCU. Letters such a reader makes of numerals count as numerals (o O @ 0,
+// l I | 1, B 8), and whatever stands in front is left out. False where the
+// row ends in none of these.
+enum class FiveRow { MASS, RES, INST, VOLUME };
+bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, std::string& modifier);
+
 // Looks at one 5.0 panel read as one, as PanelSteadier does for 4.10.
 //
 // On the app's own pictures (an HDR desktop, tone mapped) a single look is
@@ -92,6 +102,9 @@ std::string fiveLookJson(const FiveLook& look);
 // another shape read clearly, is another rock: the sums start again from it.
 // A look with a figure of another shape not read clearly is left out, and
 // the rock is given only on a look that went into all three figures' sums.
+// Where the sums stay under the margin - the round numerals 0 3 5 6 8 9 at
+// this size - the second reader's text of the figure's row decides, summed
+// over the rock's looks as well (see FiveSteadier::judge).
 class FiveSteadier {
 public:
     // One look. True when the mass, the resistance and the instability are
@@ -113,6 +126,13 @@ private:
         std::vector<double> apart;   // the same for how far apart they are
         double counters = 0, countersWeight = 0;
     };
+    // a text the second reader read for a figure, over the rock's looks
+    struct LineText {
+        std::string text;
+        double weight = 0;           // summed with fading
+        int looks = 0;
+        double certainty = 0;        // the line's mean certainty, summed
+    };
     struct Figure {
         std::string shape;           // the text, each numeral a D
         std::vector<Place> places;
@@ -120,9 +140,13 @@ private:
         int looks = 0;
         std::string text;            // what the sums read
         bool settled = false;
+        std::vector<LineText> lines;
+        bool byLine = false;         // ...settled by the second reader's text
     };
     // what the sums read of a figure, and whether it passes the bars
     void judge(Figure& f) const;
+    // whether a glyph stands within the sums' margin of a place's likeliest
+    bool open(const Place& p, char glyph, double weight) const;
     Figure figures_[FIGURES];
     int resWords_ = -1, instWords_ = -1;
     int looks_ = 0;
