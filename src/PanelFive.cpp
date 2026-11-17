@@ -49,6 +49,8 @@ constexpr double COLUMN_INSET = 3.0;
 constexpr int GLYPH_H = 16;                  // a glyph's cell: 2 above the figures' top,
 constexpr int GLYPH_ABOVE = 2;               // their 12, and 2 under them
 constexpr int CELL_W = 16;                   // ...as harvested, ending where the glyph ends
+constexpr int GLYPH_CELL_W = 12;             // a place's cell as the glyph classifier sees it, ending
+constexpr int GLYPH_CELL_BORDER = 2;         // where the glyph ends, with a border for shifts
 constexpr double WORD_GAP = 4.5;             // wider than this between two pieces: two words
 constexpr int LINE_BORDER = 6;               // nothing round a line's ink
 
@@ -459,7 +461,20 @@ struct Reading {
     bool cut = false;        // it ended at its leftmost place with ink still going on
     std::vector<cv::Rect> boxes;   // each glyph's cell, in the line
     std::vector<FivePlace> places; // ...and every glyph allowed there, how well it matched (FiveSteadier)
+    std::vector<cv::Mat> cells;    // ...and the ink round each glyph (cellAt)
 };
+
+// The ink round a place's glyph: GLYPH_CELL_W wide ending where the glyph
+// ends, GLYPH_H tall from where it matched, and GLYPH_CELL_BORDER more on
+// every side; nothing where the line ends
+cv::Mat cellAt(const cv::Mat& ink, const cv::Rect& box) {
+    const cv::Rect r(box.x + box.width - GLYPH_CELL_W - GLYPH_CELL_BORDER, box.y - GLYPH_CELL_BORDER,
+                     GLYPH_CELL_W + 2 * GLYPH_CELL_BORDER, GLYPH_H + 2 * GLYPH_CELL_BORDER);
+    cv::Mat cell(r.size(), CV_32F, cv::Scalar(0));
+    const cv::Rect in = r & cv::Rect(0, 0, ink.cols, ink.rows);
+    if (in.area() > 0) ink(in).copyTo(cell(in - r.tl()));
+    return cell;
+}
 
 // The slashed zero against the eight, where the glyph was found: how dark the
 // lighter of its two counters is, against the glyph's own range. An eight
@@ -634,6 +649,7 @@ Reading slide(const Line& line, int right, const Format& format, int firstSlack,
             }
             if (zeroOrEightHere) place.counters = (float)countersOf(line.ink, bestBox);
             out.places.push_back(std::move(place));
+            out.cells.push_back(cellAt(line.ink, bestBox));
         }
         backwards += bestC;
         out.boxes.push_back(bestBox);
@@ -652,6 +668,7 @@ Reading slide(const Line& line, int right, const Format& format, int firstSlack,
     out.text.assign(backwards.rbegin(), backwards.rend());
     std::reverse(out.boxes.begin(), out.boxes.end());
     std::reverse(out.places.begin(), out.places.end());
+    std::reverse(out.cells.begin(), out.cells.end());
     out.left = x;
     out.sure = fills(backwards, format) && out.least >= sureScore && out.margin >= sureMargin &&
                out.zeroEight >= 0 && !out.cut;
@@ -788,6 +805,37 @@ void harvestForced(const char* field, const Line& line, int right, const std::st
 // A figure as read, drawn: green where sure
 void drawRead(const Line& line, const Reading& read) {
     for (const cv::Rect& b : read.boxes) drawBox(line.inFrame(b), read.sure ? cv::Scalar(0, 255, 0) : cv::Scalar(0, 0, 255));
+}
+
+// For the bench: every glyph cell of a figure as the matcher saw it, for
+// learning the glyphs from (SCMINER_FIVE_CELLS=<csv>, appended). One line a
+// place: file, figure, place from the left, tone mapped, the figure's text,
+// the glyphs allowed there, the words before the figure, the matcher's best
+// three glyphs with their scores, then the cell (cellAt) row by row.
+void writeCells(const char* field, const Reading& read, int words) {
+    const char* to = DEV_ENV("SCMINER_FIVE_CELLS");
+    if (!to) return;
+    static std::ofstream out(to, std::ios::app);
+    for (size_t i = 0; i < read.places.size() && i < read.cells.size(); i++) {
+        const FivePlace& p = read.places[i];
+        std::vector<size_t> order(p.glyphs.size());
+        for (size_t k = 0; k < order.size(); k++) order[k] = k;
+        std::sort(order.begin(), order.end(), [&p](size_t a, size_t b) { return p.scores[a] > p.scores[b]; });
+        out << g_file << "," << field << "," << i << "," << (panelToneMapped() ? 1 : 0) << "," << read.text << ","
+            << p.glyphs << "," << words;
+        for (size_t k = 0; k < 3; k++) {
+            if (k < order.size()) out << "," << p.glyphs[order[k]] << "," << p.scores[order[k]];
+            else out << ",,";
+        }
+        const cv::Mat& cell = read.cells[i];
+        char value[24];
+        for (int k = 0; k < cell.rows * cell.cols; k++) {
+            std::snprintf(value, sizeof(value), ",%.1f", cell.at<float>(k / cell.cols, k % cell.cols));
+            out << value;
+        }
+        out << "\n";
+    }
+    out << std::flush;
 }
 
 // How well a text fits a figure's glyphs, placed from its right end one by
@@ -1073,6 +1121,19 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             volume.word = scuWord.word;
             drawRead(volumeLine, volume.read);
         }
+    }
+    // the bench's glyph cells, every figure the steadier may take
+    // (SCMINER_FIVE_CELLS)
+    if (DEV_ENV("SCMINER_FIVE_CELLS")) {
+        auto cells = [&](const char* field, const Figure& f, int words) {
+            if (f.word >= 0) writeCells(field, f.read, words);
+        };
+        cells("mass", mass, -1);
+        cells("res", res, resWords);
+        cells("inst", inst, instWords);
+        cells("volume", volume, -1);
+        cells("resDelta", resDeltaSeen, resWords);
+        cells("instDelta", instDeltaSeen, instWords);
     }
     // the bench's harvest: each figure by the truth, glyph by glyph
     if (harvest()) {
