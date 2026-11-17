@@ -53,6 +53,12 @@ struct FiveFigure {
     bool whole = false;          // ...its text fills the format and was not cut
     std::string text;            // the likeliest text
     std::vector<FivePlace> places;   // one per glyph of the text, left to right
+    // The second reader's text of the figure's row (TextLineReader), read on
+    // the box the glyph reader found: the laser's modifier in front of the
+    // figure, SCU after the volume. Its characters' mean and least certainty,
+    // -1 where it did not read.
+    std::string lineText;
+    float lineMean = -1, lineLeast = -1;
 };
 struct FiveLook {
     bool seen = false;           // the panel's labels were found

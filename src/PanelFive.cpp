@@ -1135,6 +1135,53 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         cells("resDelta", resDeltaSeen, resWords);
         cells("instDelta", instDeltaSeen, instWords);
     }
+    // For the bench: each figure's row read by the second reader too
+    // (SCMINER_FIVE_LINES), on the box the glyph reader found - from the
+    // laser's modifier in front of the figure, or the figure, to where its
+    // lettering ends - and the volume with its SCU
+    struct RowRead {
+        std::string text;
+        double mean = -1, least = -1;
+    };
+    RowRead massRow, resRow, instRow, volumeRow;
+    if (DEV_ENV("SCMINER_FIVE_LINES") && lines && lines->ready()) {
+        auto rowOf = [&](const Line& line, int left, int right) {
+            RowRead out;
+            if (line.top < 0 || right <= left) return out;
+            const double tall = line.bottom - line.top;
+            const cv::Rect units((int)std::floor(left - 0.4 * tall), (int)std::floor(line.top - 0.4 * tall),
+                                 (int)std::ceil(right - left + 0.65 * tall), (int)std::ceil(1.8 * tall));
+            const cv::Rect box = line.inFrame(units) & cv::Rect(0, 0, bgr.cols, bgr.rows);
+            if (box.width < 8 || box.height < 6) return out;
+            const TextLineReader::Line read = lines->read(bgr(box));
+            out.text = read.text;
+            out.mean = read.mean;
+            out.least = read.least;
+            return out;
+        };
+        // ...from the first word left of the figure that begins where a
+        // modifier may
+        auto figureRow = [&](const Line& line, const Figure& f, bool modifiers) {
+            if (f.word < 0) return RowRead();
+            const double from = line.unit(X(lay.deltaEnd - 50));
+            int left = f.read.left;
+            for (size_t w = 0; modifiers && w < line.words.size(); w++) {
+                if (line.right(w) <= f.read.left + 1 && line.left(w) >= from) left = (std::min)(left, line.left(w));
+            }
+            return rowOf(line, left, textRight(line, (size_t)f.word));
+        };
+        massRow = figureRow(massLine, mass, false);
+        resRow = figureRow(resLine, res, true);
+        instRow = figureRow(instLine, inst, true);
+        if (volume.word >= 0) volumeRow = rowOf(volumeLine, volume.read.left, volumeLine.right((size_t)volume.word));
+        auto shown = [](const char* name, const RowRead& r) {
+            if (r.mean < 0) return std::string();
+            char text[96];
+            std::snprintf(text, sizeof(text), " %s '%.40s' %.2f/%.2f", name, r.text.c_str(), r.mean, r.least);
+            return std::string(text);
+        };
+        panel.note += "; lines" + shown("m", massRow) + shown("r", resRow) + shown("i", instRow) + shown("v", volumeRow);
+    }
     // the bench's harvest: each figure by the truth, glyph by glyph
     if (harvest()) {
         auto take = [&](const char* field, const Line& line, int word, const std::string& truth, int slack) {
@@ -1260,6 +1307,16 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         seen.instWords = instWords;
         if (resWords == 1) seen.resDelta = taken(resDeltaSeen, DELTA);
         if (instWords == 1) seen.instDelta = taken(instDeltaSeen, DELTA);
+        auto lined = [](FiveFigure& f, const RowRead& row) {
+            if (row.mean < 0) return;
+            f.lineText = row.text;
+            f.lineMean = (float)row.mean;
+            f.lineLeast = (float)row.least;
+        };
+        lined(seen.mass, massRow);
+        lined(seen.res, resRow);
+        lined(seen.inst, instRow);
+        lined(seen.volume, volumeRow);
         if (look) *look = seen;
     }
     endDrawing();
@@ -1534,7 +1591,9 @@ std::string fiveLookJson(const FiveLook& look) {
             for (size_t k = 0; k < p.apart.size(); k++) out << (k ? "," : "") << p.apart[k];
             out << "]}";
         }
-        out << "]}";
+        out << "]";
+        if (f.lineMean >= 0) out << ",\"lt\":" << text(f.lineText) << ",\"lm\":" << f.lineMean << ",\"ll\":" << f.lineLeast;
+        out << "}";
     };
     out << "{\"seen\":" << look.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
         << ",\"rw\":" << look.resWords << ",\"iw\":" << look.instWords;
