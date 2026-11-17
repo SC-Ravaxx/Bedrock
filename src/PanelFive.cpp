@@ -458,6 +458,7 @@ struct Reading {
     int left = 0;            // where the figure begins, in the line
     bool cut = false;        // it ended at its leftmost place with ink still going on
     std::vector<cv::Rect> boxes;   // each glyph's cell, in the line
+    std::vector<FivePlace> places; // ...and every glyph allowed there, how well it matched (FiveSteadier)
 };
 
 // The slashed zero against the eight, where the glyph was found: how dark the
@@ -602,10 +603,37 @@ Reading slide(const Line& line, int right, const Format& format, int firstSlack,
             if (apart > 1e-6) out.margin = (std::min)(out.margin, (best - score) / apart);
         }
         // a zero or an eight where either may stand: their counters say which
-        if ((bestC == '0' || bestC == '8') && allowed.find('0') != std::string::npos &&
-            allowed.find('8') != std::string::npos) {
+        const bool zeroOrEightHere =
+            allowed.find('0') != std::string::npos && allowed.find('8') != std::string::npos;
+        if ((bestC == '0' || bestC == '8') && zeroOrEightHere) {
             const double c = countersOf(line.ink, bestBox);
             out.zeroEight = (std::min)(out.zeroEight, bestC == '0' ? c - zeroCounters() : EIGHT_COUNTERS - c);
+        }
+        // ...and every glyph allowed here at its best shape, for reading
+        // several looks as one (FiveSteadier)
+        {
+            FivePlace place;
+            std::vector<const Known*> shapes;
+            for (const auto& [k, score] : tried) {
+                const size_t at = place.glyphs.find(k->c);
+                if (at == std::string::npos) {
+                    place.glyphs += k->c;
+                    place.scores.push_back((float)score);
+                    shapes.push_back(k);
+                } else if (score > place.scores[at]) {
+                    place.scores[at] = (float)score;
+                    shapes[at] = k;
+                }
+            }
+            const size_t n = shapes.size();
+            place.apart.assign(n * n, 0.0f);
+            for (size_t i = 0; i < n; i++) {
+                for (size_t j = 0; j < n; j++) {
+                    if (i != j) place.apart[i * n + j] = (float)(2.0 * (1.0 - likeness(*shapes[i], *shapes[j], slackLeft, slackRight)));
+                }
+            }
+            if (zeroOrEightHere) place.counters = (float)countersOf(line.ink, bestBox);
+            out.places.push_back(std::move(place));
         }
         backwards += bestC;
         out.boxes.push_back(bestBox);
@@ -623,6 +651,7 @@ Reading slide(const Line& line, int right, const Format& format, int firstSlack,
     }
     out.text.assign(backwards.rbegin(), backwards.rend());
     std::reverse(out.boxes.begin(), out.boxes.end());
+    std::reverse(out.places.begin(), out.places.end());
     out.left = x;
     out.sure = fills(backwards, format) && out.least >= sureScore && out.margin >= sureMargin &&
                out.zeroEight >= 0 && !out.cut;
@@ -671,6 +700,7 @@ struct Drawing {
 Drawing g_drawing;
 std::string g_file;      // the frame being read, for the bench
 std::string g_listWords; // the list's lines as cut, for the bench (SCMINER_FIVE_WORDS)
+FiveLook g_lastLook;     // the last look's figures, sure or not (lastFiveLook)
 Drawing* drawing() {
     static const bool on = DEV_ENV("SCMINER_FIVE_DRAW") != nullptr;
     return on && !g_drawing.picture.empty() ? &g_drawing : nullptr;
@@ -901,7 +931,9 @@ void fiveHarvestFile(const std::string& file) {
     if (Harvest* h = harvest()) h->file = file;
 }
 
-bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines) {
+bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
+    g_lastLook = FiveLook();
+    if (look) *look = FiveLook();
     if (frame.empty() || columnShape().empty()) return false;
     const cv::Mat bgr = bgrOf(frame);
     const double screen = frame.rows / 1440.0;
@@ -984,27 +1016,36 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         Reading read;
         int word = -1;
     };
-    auto figure = [&](const Line& line, double end, const Format& format) {
+    auto figure = [&](const Line& line, double end, const Format& format, bool draw = true) {
         Figure f;
         f.word = endingAt(line, end);
         if (f.word < 0) return f;
         f.read = slide(line, textRight(line, (size_t)f.word), format, 2, sureScore, sureMargin);
-        drawRead(line, f.read);
+        if (draw) drawRead(line, f.read);
         return f;
     };
     // The laser's modifier in front of a figure: none where nothing stands
     // left of the figure, read where one word does and ends where modifiers
     // end; anything else leaves the figure unknown, as its own value could
-    // not be told
-    auto modifier = [&](const Line& line, const Figure& value, Figure& delta) {
-        if (!value.read.sure) return false;
+    // not be told. `words` says which for the steadier, sure or not: 0 none,
+    // 1 the modifier (read into `seen`), 2 neither can be told.
+    auto modifier = [&](const Line& line, const Figure& value, Figure& delta, Figure& seen, int& words) {
+        words = -1;
+        if (value.word < 0) return false;
         std::vector<int> before;
         for (size_t w = 0; w < line.words.size(); w++) {
             if (line.right(w) <= value.read.left + 1) before.push_back((int)w);
         }
+        words = (std::min)((int)before.size(), 2);
+        if (before.size() == 1) {
+            seen = figure(line, lay.deltaEnd, DELTA, false);
+            if (seen.word != before[0]) words = 2;
+        }
+        if (!value.read.sure) return false;
         if (before.empty()) return true;
         if (before.size() != 1) return false;
-        delta = figure(line, lay.deltaEnd, DELTA);
+        delta = seen;
+        if (delta.word >= 0) drawRead(line, delta.read);
         return delta.word == before[0] && delta.read.sure;
     };
     const Line resLine = lineOf(ROW_PITCH, 100, lay.figuresEnd + 8);
@@ -1012,9 +1053,10 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     const Figure mass = figure(massLine, lay.figuresEnd, WHOLE);
     const Figure res = figure(resLine, lay.figuresEnd, PERCENT);
     const Figure inst = figure(instLine, lay.figuresEnd, TWO_PLACES);
-    Figure resDelta, instDelta;
-    const bool resOwn = modifier(resLine, res, resDelta);
-    const bool instOwn = modifier(instLine, inst, instDelta);
+    Figure resDelta, instDelta, resDeltaSeen, instDeltaSeen;
+    int resWords = -1, instWords = -1;
+    const bool resOwn = modifier(resLine, res, resDelta, resDeltaSeen, resWords);
+    const bool instOwn = modifier(instLine, inst, instDelta, instDeltaSeen, instWords);
     // the volume, left of SCU at the line's end. SCU is the line's last word
     // and can end a little further right than the figures: up to 239 on
     // the Prospector and the MOLE, to 241 on the Golem (17 November 2026)
@@ -1133,8 +1175,38 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                 cv::Rect(0, 0, frame.cols, frame.rows);
     panel.oreRow = cv::Rect(cv::Point(X(-4), Y(ORE_TOP - 3)), cv::Point(X(lay.figuresEnd + 4), Y(ORE_TOP + CAP + 3))) &
                    cv::Rect(0, 0, frame.cols, frame.rows);
+    // every figure as read, sure or not, for the steadier
+    {
+        auto taken = [](const Figure& f, const Format& format) {
+            FiveFigure out;
+            if (f.word < 0) return out;
+            out.seen = true;
+            out.sure = f.read.sure;
+            out.text = f.read.text;
+            out.whole = fills(std::string(f.read.text.rbegin(), f.read.text.rend()), format) && !f.read.cut;
+            out.places = f.read.places;
+            return out;
+        };
+        FiveLook& seen = g_lastLook;
+        seen.seen = true;
+        seen.toneMapped = panelToneMapped();
+        seen.scale = s;
+        seen.mass = taken(mass, WHOLE);
+        seen.res = taken(res, PERCENT);
+        seen.inst = taken(inst, TWO_PLACES);
+        seen.volume = taken(volume, VOLUME);
+        seen.resWords = resWords;
+        seen.instWords = instWords;
+        if (resWords == 1) seen.resDelta = taken(resDeltaSeen, DELTA);
+        if (instWords == 1) seen.instDelta = taken(instDeltaSeen, DELTA);
+        if (look) *look = seen;
+    }
     endDrawing();
     return true;
+}
+
+const FiveLook& lastFiveLook() {
+    return g_lastLook;
 }
 
 cv::Rect fiveContentsRegion(const ScanPanel& panel, const cv::Size& frame) {
@@ -1376,6 +1448,234 @@ cv::Rect fivePanelCut(const ScanPanel& panel, const cv::Size& frame) {
     return cv::Rect(cv::Point(X(-60), Y((std::min)(-90.0, lay.volumeTop - 30))),
                     cv::Point(X(lay.listLeft + lay.scuEnd + 60), Y(lay.listTop + 8 * lay.listPitch))) &
            cv::Rect(0, 0, frame.width, frame.height);
+}
+
+std::string fiveLookJson(const FiveLook& look) {
+    std::ostringstream out;
+    out.setf(std::ios::fixed);
+    out.precision(4);
+    auto text = [](const std::string& t) {
+        std::string q = "\"";
+        for (char c : t) {
+            if (c == '"' || c == '\\') q += '\\';
+            q += c;
+        }
+        return q + "\"";
+    };
+    auto figure = [&](const char* name, const FiveFigure& f) {
+        out << ",\"" << name << "\":{\"seen\":" << f.seen << ",\"sure\":" << f.sure << ",\"whole\":" << f.whole
+            << ",\"text\":" << text(f.text) << ",\"p\":[";
+        for (size_t i = 0; i < f.places.size(); i++) {
+            const FivePlace& p = f.places[i];
+            out << (i ? "," : "") << "{\"g\":" << text(p.glyphs) << ",\"c\":" << p.counters << ",\"s\":[";
+            for (size_t k = 0; k < p.scores.size(); k++) out << (k ? "," : "") << p.scores[k];
+            out << "],\"a\":[";
+            for (size_t k = 0; k < p.apart.size(); k++) out << (k ? "," : "") << p.apart[k];
+            out << "]}";
+        }
+        out << "]}";
+    };
+    out << "{\"seen\":" << look.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
+        << ",\"rw\":" << look.resWords << ",\"iw\":" << look.instWords;
+    figure("mass", look.mass);
+    figure("res", look.res);
+    figure("inst", look.inst);
+    figure("volume", look.volume);
+    figure("resDelta", look.resDelta);
+    figure("instDelta", look.instDelta);
+    out << "}";
+    return out.str();
+}
+
+namespace {
+// A figure's shape: its text with each numeral a D and the modifier's sign
+// an S - the same shape over the looks of one rock
+std::string shapeOfText(const std::string& text) {
+    std::string shape;
+    for (char c : text) shape += (c >= '0' && c <= '9') ? 'D' : (c == '+' || c == '-') ? 'S' : c;
+    return shape;
+}
+double steadyEnv(const char* name, double fallback) {
+    const char* set = DEV_ENV(name);
+    return set ? std::atof(set) : fallback;
+}
+}  // namespace
+
+void FiveSteadier::clear() {
+    for (Figure& f : figures_) f = Figure();
+    resWords_ = -1;
+    instWords_ = -1;
+    looks_ = 0;
+}
+
+void FiveSteadier::judge(Figure& f) const {
+    // The bars a single look must pass, on the sums: each place's likeliest
+    // glyph matching at 0.80 or better on average, 0.3 of the way from
+    // halfway to every other glyph allowed there, a zero's or an eight's
+    // counters on their side of the limits - and two looks at the least.
+    static const double score = steadyEnv("SCMINER_FIVE_STEADY_SCORE", 0.80);
+    static const double margin = steadyEnv("SCMINER_FIVE_STEADY_MARGIN", 0.3);
+    static const int least = (int)steadyEnv("SCMINER_FIVE_STEADY_LOOKS", 2);
+    f.text.clear();
+    f.settled = false;
+    if (f.looks == 0 || f.weight <= 0) return;
+    double worst = 1, nearest = 0.5, zeroEight = 9;
+    for (const Place& p : f.places) {
+        const size_t n = p.glyphs.size();
+        if (n == 0 || p.sums.size() != n || p.apart.size() != n * n) return;
+        size_t b = 0;
+        for (size_t i = 1; i < n; i++) {
+            if (p.sums[i] > p.sums[b]) b = i;
+        }
+        worst = (std::min)(worst, p.sums[b] / f.weight);
+        for (size_t d = 0; d < n; d++) {
+            if (d == b || p.apart[b * n + d] <= 1e-6 * f.weight) continue;
+            nearest = (std::min)(nearest, (p.sums[b] - p.sums[d]) / p.apart[b * n + d]);
+        }
+        const char c = p.glyphs[b];
+        if ((c == '0' || c == '8') && p.countersWeight > 0) {
+            const double counters = p.counters / p.countersWeight;
+            const double zero = toneMapped_ ? ZERO_COUNTERS_TONE_MAPPED : ZERO_COUNTERS;
+            zeroEight = (std::min)(zeroEight, c == '0' ? counters - zero : EIGHT_COUNTERS - counters);
+        }
+        f.text += c;
+    }
+    f.settled = f.looks >= least && worst >= score && nearest >= margin && zeroEight >= 0;
+}
+
+bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
+    if (!look.seen) return false;
+    // how much an older look still counts, as in PanelSteadier
+    static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
+    // A look clearly of another glyph somewhere is of another rock: its own
+    // glyph that far from halfway to the one the sums read there, and the
+    // sums as far the other way
+    static const double change = steadyEnv("SCMINER_FIVE_CHANGE", 0.3);
+    const FiveFigure* in[FIGURES] = {&look.mass, &look.res, &look.inst, &look.volume, &look.resDelta, &look.instDelta};
+    auto best = [](const std::vector<float>& v) {
+        size_t b = 0;
+        for (size_t i = 1; i < v.size(); i++) {
+            if (v[i] > v[b]) b = i;
+        }
+        return b;
+    };
+    std::string why = looks_ == 0 ? "first" : "";
+    // the laser's modifier come or gone: the figures carry it, so they change
+    if (look.resWords >= 0 && look.resWords <= 1 && resWords_ >= 0 && resWords_ <= 1 && look.resWords != resWords_)
+        why = "res modifier";
+    if (look.instWords >= 0 && look.instWords <= 1 && instWords_ >= 0 && instWords_ <= 1 &&
+        look.instWords != instWords_)
+        why = "inst modifier";
+    for (int k = 0; k < FIGURES && why.empty(); k++) {
+        const FiveFigure& f = *in[k];
+        const Figure& was = figures_[k];
+        if (!f.seen || !f.whole || was.looks == 0) continue;
+        if (shapeOfText(f.text) != was.shape) {
+            why = "shape " + f.text;
+            break;
+        }
+        for (size_t g = 0; g < f.places.size() && g < was.places.size(); g++) {
+            const FivePlace& now = f.places[g];
+            const Place& then = was.places[g];
+            const size_t n = now.glyphs.size();
+            if (now.glyphs != then.glyphs || now.scores.size() != n || now.apart.size() != n * n ||
+                then.sums.size() != n)
+                continue;
+            const size_t a = best(now.scores);
+            size_t b = 0;
+            for (size_t i = 1; i < n; i++) {
+                if (then.sums[i] > then.sums[b]) b = i;
+            }
+            if (a == b || now.apart[a * n + b] <= 1e-6f || then.apart[b * n + a] <= 1e-6) continue;
+            const double nowMargin = (now.scores[a] - now.scores[b]) / now.apart[a * n + b];
+            const double thenMargin = (then.sums[b] - then.sums[a]) / then.apart[b * n + a];
+            if (nowMargin >= change && thenMargin >= change * fade) {
+                why = std::string("glyph ") + now.glyphs[a] + " for " + then.glyphs[b];
+                break;
+            }
+        }
+    }
+    if (!why.empty()) {
+        clear();
+        if (why != "first") restarts_++;
+        why_ = why;
+    }
+    looks_++;
+    toneMapped_ = look.toneMapped;
+    if (look.resWords >= 0) resWords_ = look.resWords;
+    if (look.instWords >= 0) instWords_ = look.instWords;
+    for (int k = 0; k < FIGURES; k++) {
+        const FiveFigure& f = *in[k];
+        Figure& fig = figures_[k];
+        if (!f.seen || !f.whole || f.places.empty()) continue;
+        if (fig.looks == 0) {
+            fig = Figure();
+            fig.shape = shapeOfText(f.text);
+            for (const FivePlace& p : f.places) {
+                Place place;
+                place.glyphs = p.glyphs;
+                place.sums.assign(p.glyphs.size(), 0.0);
+                place.apart.assign(p.glyphs.size() * p.glyphs.size(), 0.0);
+                fig.places.push_back(place);
+            }
+        }
+        // a place whose glyphs could not all be tried this time leaves the
+        // look out of this figure
+        bool fits = f.places.size() == fig.places.size();
+        for (size_t g = 0; fits && g < f.places.size(); g++) {
+            fits = f.places[g].glyphs == fig.places[g].glyphs && f.places[g].scores.size() == f.places[g].glyphs.size() &&
+                   f.places[g].apart.size() == fig.places[g].apart.size();
+        }
+        if (!fits) continue;
+        for (size_t g = 0; g < f.places.size(); g++) {
+            const FivePlace& p = f.places[g];
+            Place& sum = fig.places[g];
+            for (size_t i = 0; i < sum.sums.size(); i++) sum.sums[i] = sum.sums[i] * fade + p.scores[i];
+            for (size_t i = 0; i < sum.apart.size(); i++) sum.apart[i] = sum.apart[i] * fade + p.apart[i];
+            if (p.counters >= 0) {
+                sum.counters = sum.counters * fade + p.counters;
+                sum.countersWeight = sum.countersWeight * fade + 1;
+            }
+        }
+        fig.weight = fig.weight * fade + 1;
+        fig.looks++;
+    }
+    for (Figure& f : figures_) judge(f);
+
+    // The rock: the three figures settled, and the modifier in front of the
+    // resistance and the instability settled where one stands
+    const Figure& mass = figures_[MASS];
+    const Figure& res = figures_[RES];
+    const Figure& inst = figures_[INST];
+    if (!mass.settled || !res.settled || !inst.settled) return false;
+    if (resWords_ < 0 || resWords_ > 1 || instWords_ < 0 || instWords_ > 1) return false;
+    if (resWords_ == 1 && !figures_[RES_DELTA].settled) return false;
+    if (instWords_ == 1 && !figures_[INST_DELTA].settled) return false;
+    RockStats r;
+    r.deltasRead = true;
+    float v = 0;
+    if (!fiveWhole(mass.text, v) || v <= 0) return false;
+    r.mass = v;
+    if (!fivePercent(res.text, r.resistance) || !fiveTwoPlaces(inst.text, r.instability)) return false;
+    if (resWords_ == 1 && !fiveDelta(figures_[RES_DELTA].text, r.resistanceDelta)) return false;
+    if (instWords_ == 1 && !fiveDelta(figures_[INST_DELTA].text, r.instabilityDelta)) return false;
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    if (figures_[VOLUME].settled && fiveVolume(figures_[VOLUME].text, v) && v > 0) r.scu = v;
+    rock = r;
+    return true;
+}
+
+std::string FiveSteadier::note() const {
+    std::string out = "steady " + std::to_string(looks_) + " looks";
+    const char* names[FIGURES] = {"m", "r", "i", "v", "rd", "id"};
+    for (int k = 0; k < FIGURES; k++) {
+        const Figure& f = figures_[k];
+        if (f.looks == 0) continue;
+        out += std::string(" ") + names[k] + "=" + f.text + (f.settled ? "" : "?") + "/" + std::to_string(f.looks);
+    }
+    out += " w" + std::to_string(resWords_) + std::to_string(instWords_);
+    if (!why_.empty()) out += " (" + why_ + ", " + std::to_string(restarts_) + " again)";
+    return out;
 }
 
 }  // namespace SCMiner

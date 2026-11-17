@@ -1606,7 +1606,8 @@ void Application::lookForRock() {
     // A panel the face reader read counts as up too: in the MOLE's turrets
     // that is the only reader of the figures, and at a look every second and
     // a half the rock comes in late and goes out late.
-    const bool panelUp = rockHold_.misses() < 4 && (rockSteadier_.looks() > 0 || !rockReadings_.empty());
+    const bool panelUp = rockHold_.misses() < 4 &&
+                         (rockSteadier_.looks() > 0 || fiveSteadier_.looks() > 0 || !rockReadings_.empty());
     // Only where a rock panel can come up: in a ship that mines, or before the
     // log has named a ship at all. A full look with nothing on screen costs
     // 216 ms of the whole viewport every second and a half - for nothing in a
@@ -1703,7 +1704,23 @@ void Application::lookForRock() {
     // build tree that has one.
     // ...and the second reader behind the shapes, for a HUD whose numerals
     // they were not cut for - the MOLE's turret (see readPanelByLines)
-    const ScanPanel panel = readScanPanel(frame, rockOcr_, &glyphReader_, &textLines_);
+    ScanPanel panel = readScanPanel(frame, rockOcr_, &glyphReader_, &textLines_);
+    // A 5.0 panel's looks go to the FiveSteadier as well. A look sure of the
+    // three figures on its own is taken as before; one that is not takes the
+    // rock the steadier has settled over the looks of it so far, and the
+    // checks below hold it as they hold any look (LookCheck, anotherRock).
+    if (panel.labelGlyph == FIVE_PANEL) {
+        RockStats settled;
+        const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
+        panel.note += "; " + fiveSteadier_.note();
+        if (!panel.found && steady) {
+            if (textLines_.ready() && panel.oreRow.area() > 0) settled.ore = oreByLine(frame, panel.oreRow, textLines_);
+            panel.stats = settled;
+            panel.found = true;
+            panel.figuresRead = 3 + (settled.ore.empty() ? 0 : 1);
+            panel.note += "; taken settled";
+        }
+    }
     if (panel.found || panel.labels.x >= 0) lastRockPanel_ = std::chrono::steady_clock::now();
     // The app's own picture of the panel, for a bug report: one per rock, and
     // one of a panel seen and not read (PanelKeep.h)
@@ -1912,6 +1929,7 @@ void Application::lookForRock() {
                               << std::endl;
                     rockReadings_.clear();
                     rockSteadier_.clear();
+                    fiveSteadier_.clear();
                     rockUnsettled_ = 0;
                     shownMass_ = 0;
                     otherMass_ = 0;
@@ -1986,6 +2004,7 @@ void Application::rockGone(const char* why) {
     }
     rockReadings_.clear();
     rockSteadier_.clear();
+    fiveSteadier_.clear();
     rockUnsettled_ = 0;
     rangeReadings_.clear();
     clearRockView();

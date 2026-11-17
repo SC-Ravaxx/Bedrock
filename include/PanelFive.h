@@ -29,15 +29,99 @@
 namespace SCMiner {
 
 struct ScanPanel;
+struct RockStats;
 class TextLineReader;
 
 // ScanPanel::labelGlyph of a 5.0 panel
 inline constexpr char FIVE_PANEL = '5';
 
+// One look at a 5.0 panel as read, sure or not, for reading several looks of
+// one rock as one (FiveSteadier). A figure is read glyph by glyph from its
+// right end; each place keeps how well every glyph its format allows there
+// matched.
+struct FivePlace {
+    std::string glyphs;          // the glyphs that may stand here
+    std::vector<float> scores;   // ...how well each matched, at its best shape and shift
+    // ...how far apart each two are as the matching sees them: [i * n + j] is
+    // 2 (1 - likeness of glyph j on a clean glyph i), as the margin takes it
+    std::vector<float> apart;
+    float counters = -1;         // the zero/eight counters where both may stand, -1 elsewhere
+};
+struct FiveFigure {
+    bool seen = false;           // a word ends where the figure ends
+    bool sure = false;           // ...read sure in this one look
+    bool whole = false;          // ...its text fills the format and was not cut
+    std::string text;            // the likeliest text
+    std::vector<FivePlace> places;   // one per glyph of the text, left to right
+};
+struct FiveLook {
+    bool seen = false;           // the panel's labels were found
+    bool toneMapped = false;     // ...on a tone-mapped frame (the zero's counter limit)
+    double scale = 0;
+    FiveFigure mass, res, inst, volume;
+    // Words left of the resistance and the instability: 0 none, 1 the
+    // laser's modifier (resDelta, instDelta), more: neither can be told
+    int resWords = -1, instWords = -1;
+    FiveFigure resDelta, instDelta;
+};
+
 // A 5.0 panel on the screen. False when there is none, and the 4.10 readers
 // then look as before. True when the panel was seen: `labels` and
 // `labelScale` place it, and `found` says whether its figures were read.
-bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines);
+// `look`, when given, gets every figure as read, sure or not.
+bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look = nullptr);
+// ...and the look of the last readPanelFive, for the app, which reads the
+// panel through readScanPanel
+const FiveLook& lastFiveLook();
+// For the bench: a look as one line of JSON
+std::string fiveLookJson(const FiveLook& look);
+
+// Looks at one 5.0 panel read as one, as PanelSteadier does for 4.10.
+//
+// On the app's own pictures (an HDR desktop, tone mapped) a single look is
+// rarely sure of all three figures. So every glyph's match at every place is
+// summed over the looks of one rock, the older looks fading, and a figure is
+// settled once the sums pass the bars a single look must pass (see
+// FiveSteadier::add). A look clearly of other glyphs, or a figure of another
+// shape, is another rock: the sums start again from it.
+class FiveSteadier {
+public:
+    // One look. True when the mass, the resistance and the instability are
+    // settled, with their modifiers; `rock` then holds them, and the volume
+    // where that is settled too.
+    bool add(const FiveLook& look, RockStats& rock);
+    void clear();
+    int looks() const { return looks_; }
+    // For the bench and the log: each figure as the sums read it, '?' after
+    // one not settled
+    std::string note() const;
+
+    enum { MASS, RES, INST, VOLUME, RES_DELTA, INST_DELTA, FIGURES };
+
+private:
+    struct Place {
+        std::string glyphs;
+        std::vector<double> sums;    // each glyph's match, summed with fading
+        std::vector<double> apart;   // the same for how far apart they are
+        double counters = 0, countersWeight = 0;
+    };
+    struct Figure {
+        std::string shape;           // the text, each numeral a D
+        std::vector<Place> places;
+        double weight = 0;           // the looks' weights, summed with fading
+        int looks = 0;
+        std::string text;            // what the sums read
+        bool settled = false;
+    };
+    // what the sums read of a figure, and whether it passes the bars
+    void judge(Figure& f) const;
+    Figure figures_[FIGURES];
+    int resWords_ = -1, instWords_ = -1;
+    int looks_ = 0;
+    int restarts_ = 0;
+    bool toneMapped_ = false;
+    std::string why_;                // why the sums last started again, for the note
+};
 
 // The figures as the panel writes them: "2322", "88%", "+25%" (the laser's
 // modifier), "107.82", and the volume "15.46" or "754.38m". False for

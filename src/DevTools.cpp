@@ -115,7 +115,25 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         return 1;
     }
     out << "file,found,figures,ore,mass,res,res_printed,inst,scu,"
-           "box_x,box_y,box_w,box_h,head,body,ms,note" << std::endl;
+           "box_x,box_y,box_w,box_h,head,body,ms,note";
+    // SCMINER_FIVE_SEQUENCE=1: the frames are looks one after the other at
+    // a 5.0 panel, fed in name order to a FiveSteadier as the app feeds it;
+    // what it settles comes as more columns, and every look's figures, sure
+    // or not, go to <out>.looks.jsonl. A shard is then a run of frames in a
+    // row, not every n-th.
+    const bool sequence = DEV_ENV("SCMINER_FIVE_SEQUENCE") != nullptr;
+    SCMiner::FiveSteadier steadier;
+    std::ofstream looks;
+    size_t from = 0, to = files.size();
+    if (sequence) {
+        out << ",steady,steady_mass,steady_res,steady_inst,steady_resdelta,steady_instdelta,steady_scu,steady_note";
+        looks.open(outCsv + ".looks.jsonl", std::ios::trunc);
+        if (shards > 1) {
+            from = files.size() * (size_t)shard / (size_t)shards;
+            to = files.size() * (size_t)(shard + 1) / (size_t)shards;
+        }
+    }
+    out << std::endl;
 
     // A name or a note can hold a comma, and a quote would end the field
     auto quoted = [](std::string text) {
@@ -133,7 +151,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     const char* keepDir = DEV_ENV("BEDROCK_PANEL_KEEP");
     SCMiner::PanelKeep keep;
     for (size_t i = 0; i < files.size(); i++) {
-        if (shards > 1 && (int)(i % (size_t)shards) != shard) continue;
+        if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
         if (frame.empty()) continue;
         SCMiner::fiveHarvestFile(std::filesystem::path(files[i]).filename().string());
@@ -166,8 +184,19 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         out << std::filesystem::path(files[i]).filename().string() << "," << (p.found ? 1 : 0)
             << "," << p.figuresRead << "," << quoted(r.ore) << "," << figures << ","
             << p.box.x << "," << p.box.y << "," << p.box.width << "," << p.box.height << ","
-            << p.headRule << "," << p.bodyRule << "," << (int)ms << "," << quoted(p.note)
-            << std::endl;
+            << p.headRule << "," << p.bodyRule << "," << (int)ms << "," << quoted(p.note);
+        if (sequence) {
+            const SCMiner::FiveLook& look = SCMiner::lastFiveLook();
+            looks << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()
+                  << "\",\"look\":" << SCMiner::fiveLookJson(look) << "}\n";
+            SCMiner::RockStats rock;
+            const bool settled = steadier.add(look, rock);
+            char steady[200];
+            std::snprintf(steady, sizeof(steady), "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f", settled ? 1 : 0, rock.mass,
+                          rock.resistance, rock.instability, rock.resistanceDelta, rock.instabilityDelta, rock.scu);
+            out << "," << (settled ? std::string(steady) : std::string("0,,,,,,")) << "," << quoted(steadier.note());
+        }
+        out << std::endl;
         if (++done % 25 == 0) std::cout << done << " read" << std::endl;
     }
     std::cout << done << " frames into " << outCsv << std::endl;
