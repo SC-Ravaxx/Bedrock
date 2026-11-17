@@ -8968,6 +8968,29 @@ int runSelfTest() {
                     allPassed &= check(golemAppSeen && golemApp.note.find(" -/0%(") != std::string::npos,
                                        "5.0 panel on the app's picture of the Golem: the resistance 0% sure (got " +
                                            golemApp.note.substr(0, 160) + ")");
+                    // Two looks of the recording of 17 November 2026 (07:58:11
+                    // and 07:58:12, MOLE pilot seat, 27519 kg): neither is sure
+                    // of the mass - its least sure numeral 0.20 and 0.25 of the
+                    // way from halfway on the recording - and the steadier
+                    // settles it over both
+                    SCMiner::FiveSteadier recorded;
+                    bool eachUnsure = true;
+                    std::string lookTexts;
+                    for (const auto& [file, resource] :
+                         {std::pair<const char*, const wchar_t*>{"scanpanel/panel5_mole_075811.png", L"SELFTEST_FIVE_MOLE_811"},
+                          {"scanpanel/panel5_mole_075812.png", L"SELFTEST_FIVE_MOLE_812"}}) {
+                        const cv::Mat cut = testPicture(file, resource);
+                        SCMiner::ScanPanel p;
+                        SCMiner::FiveLook l;
+                        const bool seen = !cut.empty() && SCMiner::readPanelFive(onScreen(cut, 3018, 582), p, nullptr, &l);
+                        eachUnsure = eachUnsure && seen && l.mass.seen && !l.mass.sure && l.mass.text == "27519";
+                        lookTexts += " " + l.mass.text + (l.mass.sure ? "" : "?");
+                        SCMiner::RockStats unused;
+                        recorded.add(l, unused);
+                    }
+                    allPassed &= check(eachUnsure && recorded.note().find(" m=27519/2") != std::string::npos,
+                                       "5.0 panel over two looks of the recording: neither sure of 27519, the steadier "
+                                       "settles it (looks" + lookTexts + ", got " + recorded.note() + ")");
                 }
                 // Several looks at one 5.0 panel read as one (FiveSteadier),
                 // on made-up looks: each glyph place with the scores of the
