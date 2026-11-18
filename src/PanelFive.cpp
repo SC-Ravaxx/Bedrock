@@ -1146,17 +1146,27 @@ int fiveMassFits(float mass, float scu, const std::vector<std::pair<float, std::
     // every iron, torite, ice and inert rock of 17 November within 0.1
     static const char* doubtful[] = {"Gold", "Savrilium", "Bexalite", "Borase", "Aslarite", "Tin", "Quartz", "Silicon"};
     double sum = 0, density = 0;
-    bool wide = false;
+    bool wide = false, exact = true;
     for (const auto& [share, ore] : list) {
         const double d = ore == "Inert" ? 1.0 : oreDensity(ore);
         if (d <= 0) return -1;
         sum += share;
         density += share / 100.0 * d;
         for (const char* o : doubtful) wide = wide || ore == o;
+        exact = exact && d == 1.0;
     }
     // each share is cut after its second place: 100 less a hundredth a line, to 100
     if (!(sum > 100.0 - 0.01 * (double)list.size() - 0.006 && sum < 100.006) || density <= 0) return -1;
-    const double slack = (wide ? 0.03 : 0.003) + 0.5 / (std::max)(1.0, (double)mass) + 0.005 / (std::max)(0.01, (double)scu);
+    // Ice and the inert rest weigh exactly one unit a unit of volume: a rock
+    // of nothing else weighs its volume to the kilogram and the volume's last
+    // place (the shares' own sum taken as the whole), not to 0.3 per cent. At
+    // the app's look times the Golem's mass of a rock of ice was read 5648
+    // for 5646 kg at 39.52 SCU on one look by both readers - 0.04 per cent
+    // off; every rock of ice and inert of the truth fits to the rounding
+    // (NOTES_five_glyph, round 11)
+    if (exact) density /= sum / 100.0;
+    const double slack = (exact ? 0.0001 : wide ? 0.03 : 0.003) + 0.5 / (std::max)(1.0, (double)mass) +
+                         0.005 / (std::max)(0.01, (double)scu);
     for (const RockModel* model : {&ROCKS_USUAL, &ROCKS_V5}) {
         if (std::fabs(mass / (scu * density * model->kgPerScuAtDensityOne) - 1.0) <= slack) return 1;
     }

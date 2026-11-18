@@ -9939,6 +9939,28 @@ int runSelfTest() {
                                            "before (got " +
                                                once.note() + "; " + two.note() + "; " + doubt.note() + "; " + bee.note() + ")");
                     }();
+                    // The mass of a rock of ice and inert (density one, exactly)
+                    // against its volume to the rounding, not to 0.3 per cent: the
+                    // Golem's 5646 kg at 39.52 SCU read 5648 on one look by both
+                    // readers at the app's look times - held; 5646 fits, and so does
+                    // 5265 at 36.85 SCU whose shares add up to 99.98; an iron rock's
+                    // mass 0.2 per cent off still fits as before (in a lambda)
+                    [&] {
+                        const std::vector<std::pair<float, std::string>> iceList = {
+                            {12.33f, "Ice"}, {47.58f, "Ice"}, {40.08f, "Inert"}};
+                        const std::vector<std::pair<float, std::string>> ice2 = {
+                            {13.90f, "Ice"}, {51.39f, "Ice"}, {34.69f, "Inert"}};
+                        const std::vector<std::pair<float, std::string>> iron = {
+                            {13.28f, "Iron"}, {44.92f, "Iron"}, {41.80f, "Inert"}};
+                        const float ironMass = 26.28f * 142.857f * (0.1328f * 7.87f + 0.4492f * 7.87f + 0.418f) * 1.002f;
+                        allPassed &= check(SCMiner::fiveMassFits(5646, 39.52f, iceList) == 1 &&
+                                               SCMiner::fiveMassFits(5648, 39.52f, iceList) == 0 &&
+                                               SCMiner::fiveMassFits(5265, 36.85f, ice2) == 1 &&
+                                               SCMiner::fiveMassFits(ironMass, 26.28f, iron) == 1,
+                                           "5.0 panel: a rock of ice and inert weighs its volume to the rounding - 5646 kg "
+                                           "at 39.52 SCU fits, 5648 does not (0.04 per cent off), 5265 at 36.85 SCU with "
+                                           "shares adding up to 99.98 fits; an iron rock 0.2 per cent off still fits");
+                    }();
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of
