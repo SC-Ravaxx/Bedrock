@@ -312,6 +312,19 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
         }
     }
     if (startsWith(name, "GrimHEX")) return placeByDestination(name, systemHint);
+    // The Keeger Belt's asteroid bases, the People's Service Stations (see
+    // AROUND): Star Citizen 5.0 (build 13215521) logged a player in and
+    // respawned him at People's Service Station Theta, whose terminals wrote
+    // AsteroidClusterBase_Nyx_Social_Keeger_003. Which station the number is
+    // the code does not say; the belt it stands in it does, as a quantum
+    // marker's name does (placeByDestination).
+    {
+        std::string lower = name;
+        for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (startsWith(lower, "asteroidclusterbase_") && lower.find("keeger") != std::string::npos) {
+            return placeByLogName("Keeger Belt", systemHint);
+        }
+    }
     return {};
 }
 

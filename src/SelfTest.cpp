@@ -7187,6 +7187,34 @@ int runSelfTest() {
             feedRock("<2026-09-21T18:23:35.000Z> " + TERMINAL + "GrimHEX" + TEAM);
             allPassed &= check(rock.rockPlace() == "Stanton - Yela Asteroid Belt",
                                "a terminal at Grim HEX: Yela's belt (got " + said(rock.rockPlace()) + ")");
+            // Star Citizen 5.0 (build 13215521, 17 November 2026): a login and a
+            // respawn at People's Service Station Theta, whose terminals write
+            // AsteroidClusterBase_Nyx_Social_Keeger_003 - the Keeger Belt it
+            // stands in, whichever station the number is. Before, the login had
+            // no place for three minutes, and after the respawn the place stayed
+            // Nyx I, where the ship was lost. Lines as that log writes them,
+            // the player's name taken out.
+            [&] {
+                SCMiner::GameState keeger;
+                auto feedKeeger = [&](const std::string& line) {
+                    SCMiner::GameState::Event event;
+                    if (SCMiner::GameState::parse(line, &event)) keeger.apply(event);
+                };
+                const std::string STATION = "AsteroidClusterBase_Nyx_Social_Keeger_003";
+                feedKeeger("<2026-11-17T23:15:55.294Z> " + TERMINAL + STATION + TEAM);
+                feedKeeger("<2026-11-17T23:15:55.757Z> Loading screen for Nyx : SC_Frontend closed after 46.47 seconds");
+                const std::string login = keeger.place(), loginRock = keeger.rockPlace();
+                feedKeeger("<2026-11-17T23:25:00.000Z> PHYSICS INSTANCE STATS BEGIN 7");
+                feedKeeger("<2026-11-17T23:25:00.000Z>   planet cells:   70 [16384] meshes:    0 [    0] name: nyx1");
+                feedKeeger("<2026-11-17T23:25:00.001Z> PHYSICS INSTANCE STATS END");
+                const std::string out = keeger.place();
+                feedKeeger("<2026-11-17T23:28:07.123Z> " + TERMINAL + STATION + TEAM);
+                allPassed &= check(login == "Keeger Belt" && loginRock == "Nyx - Keeger Belt" && out == "Nyx I" &&
+                                       keeger.place() == "Keeger Belt" && keeger.rockPlace() == "Nyx - Keeger Belt",
+                                   "5.0's terminals at a People's Service Station are the Keeger Belt's, at the login and "
+                                   "after Nyx I (got " + said(login) + " / " + said(loginRock) + ", " + said(out) + ", " +
+                                       said(keeger.place()) + " / " + said(keeger.rockPlace()) + ")");
+            }();
             // Yela itself, as a route out of Grim HEX starts: neither moon nor
             // belt until the statistics say which. A round begun before that
             // place line is not a whole one since, and a round without bodies
