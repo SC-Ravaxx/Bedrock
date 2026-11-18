@@ -9842,6 +9842,48 @@ int runSelfTest() {
                                            "0.80 not given, at 0.90 given (got " +
                                                under.note() + "; " + over.note() + ")");
                     }();
+                    // Independent evidence (twoVoices): the rock by label of one
+                    // look above - its rows' cuts are crops of the same pixels
+                    // read by one reader, one voice - is not given; on a second
+                    // look reading the same it is. Not where an earlier look
+                    // read the instability one numeral off (20.80 for 28.80:
+                    // its round numerals are in doubt), not where the second
+                    // look's instability reads a B (2B.80, the line reader's 6
+                    // or 8: no voice), and with the switch off on one look as
+                    // before (in a lambda of its own: its steadiers' frame is
+                    // freed after it)
+                    [&] {
+                        SCMiner::FiveSteadier once, two, doubt, bee, off;
+                        for (SCMiner::FiveSteadier* s : {&once, &two, &doubt, &bee, &off}) s->readByLabel(true);
+                        for (SCMiner::FiveSteadier* s : {&once, &two, &doubt, &bee}) s->twoVoices(true);
+                        const SCMiner::FiveLook first = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                        SCMiner::FiveLook flipped = byLabelOnly("18782", "18782", "+35%  20.80", ironLines);
+                        flipped.inst.lineText = "+35% 20.80";
+                        SCMiner::FiveLook withB = first;
+                        withB.inst.labelText = "+35%  2B.80";
+                        withB.inst.lineText = "+35% 2B.80";
+                        SCMiner::RockStats r, twoR, offR;
+                        const bool onceGiven = once.add(first, r);
+                        two.add(first, r);
+                        const bool twoGiven = two.add(first, twoR);
+                        doubt.add(flipped, r);
+                        doubt.add(first, r);
+                        const bool doubtGiven = doubt.add(first, r);
+                        bee.add(first, r);
+                        const bool beeGiven = bee.add(withB, r);
+                        const bool offGiven = off.add(first, offR);
+                        allPassed &= check(!onceGiven && once.note().find("one voice for the") != std::string::npos &&
+                                               twoGiven && twoR.mass == 18782.0f && twoR.instability > 28.79f &&
+                                               twoR.instability < 28.81f && !doubtGiven &&
+                                               doubt.note().find("instability 20.80 too") != std::string::npos && !beeGiven &&
+                                               bee.note().find("one voice for the instability") != std::string::npos && offGiven,
+                                           "5.0 panel, independent evidence: a rock by label on one look (its rows' cuts one "
+                                           "voice) is not given, on a second look reading the same it is; not after a look "
+                                           "that read the instability one numeral off (20.80 for 28.80), not where the "
+                                           "second look's instability is a B (2B.80), and with the switch off on one look as "
+                                           "before (got " +
+                                               once.note() + "; " + two.note() + "; " + doubt.note() + "; " + bee.note() + ")");
+                    }();
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of

@@ -180,6 +180,11 @@ public:
     // the glyphs leave open is taken from those texts over the looks (add);
     // off by default, on in the app (the bench without: SCMINER_FIVE_NO_BY_LABEL)
     void readByLabel(bool on) { byLabel_ = on; }
+    // On: a rock is given only where each figure rests on independent
+    // evidence (see add) - crops of the same pixels read by one reader are
+    // one voice; off by default, on in the app (the bench without:
+    // SCMINER_FIVE_ONE_VOICE)
+    void twoVoices(bool on) { twoVoices_ = on; }
     // The last look as added, with the rows read for it
     const FiveLook& lastLook() const { return last_; }
     // For the bench and the log: each figure as the sums read it, '?' after
@@ -264,6 +269,24 @@ private:
     // ...or where it gives nothing, of two readings of each figure that
     // agree (see add)
     bool byTwoReadings(const FiveLook& look, RockStats& rock);
+    // add without the evidence (twoVoices): the rules as they were
+    bool addLook(const FiveLook& look, RockStats& rock);
+    // A figure's value one reader read on one look: the mass (0), the
+    // resistance (1) or the instability (2), by line on any cut of its row
+    // or by the glyphs. The looks of the rock so far, emptied by clear().
+    struct Heard {
+        int look = 0;
+        int figure = 0;
+        float value = 0;
+        bool glyph = false;
+    };
+    std::vector<Heard> heard_;
+    int heardLooks_ = 0;
+    bool twoVoices_ = false;
+    // the last look's readings (last_, with the rows read for it)
+    void hear(std::vector<Heard>& into) const;
+    // whether the rock rests on independent evidence; why not, for the note
+    bool evidence(const RockStats& rock, const std::vector<Heard>& now, std::string& why) const;
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note

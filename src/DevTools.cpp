@@ -156,6 +156,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // ...and each row where its label stands as well, as the app's does
     // (FiveSteadier::readByLabel; SCMINER_FIVE_NO_BY_LABEL for the bench without)
     steadier.readByLabel(DEV_ENV("SCMINER_FIVE_NO_BY_LABEL") == nullptr);
+    // ...and a rock only on independent evidence, as the app's (FiveSteadier::twoVoices;
+    // SCMINER_FIVE_ONE_VOICE for the bench without)
+    steadier.twoVoices(DEV_ENV("SCMINER_FIVE_ONE_VOICE") == nullptr);
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);

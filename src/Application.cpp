@@ -1717,6 +1717,9 @@ void Application::lookForRock() {
         // found there: on the seven bench sets 3 more rocks of 138, none wrong
         // (NOTES_five_glyph, round 5)
         fiveSteadier_.readByLabel(true);
+        // ...and gives a rock only on independent evidence: the cuts of one row
+        // are one voice (FiveSteadier::add, NOTES_five_glyph round 10)
+        fiveSteadier_.twoVoices(true);
         const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
         panel.note += "; " + fiveSteadier_.note();
         if (!panel.found && steady) {

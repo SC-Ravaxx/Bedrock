@@ -1947,6 +1947,8 @@ void FiveSteadier::clear() {
     words_[1].clear();
     flips_[0].clear();
     flips_[1].clear();
+    heard_.clear();
+    heardLooks_ = 0;
     ore_.clear();
     list_.clear();
     for (std::vector<LineText>& l : labels_) l.clear();
@@ -2437,7 +2439,168 @@ void FiveSteadier::judge(Figure& f) const {
     f.byLine = true;
 }
 
+// One look, and its rock given only on independent evidence (twoVoices).
+// Round 9 found the panel at every size, but under softer lettering (a
+// 1080-line screen resampled, strokes a pixel bolder, the panel 5 % smaller,
+// another hue, a JPEG re-encode) the line reader read round numerals wrong
+// (8 as 0, 6 as the B it makes an 8, 9 as 0) on every cut of a row alike -
+// the cuts are crops of the same pixels read by one reader - and the rules
+// that settle on one look took two such cuts as two voices: 39 sightings
+// given wrong over the variants. So the rock is given only where
+//  - the resistance and the instability each have two voices: this look's
+//    line reading (every cut of its row together one), this look's glyphs
+//    reading it whole (another reader), each earlier look of the rock that
+//    read it - or the glyph sums settled on it over two looks or more; the
+//    mass has its composition beside it (massFits);
+//  - no line reading of the rock, on this look or an earlier one, has the
+//    figure one numeral off at its length: the round numerals are in doubt
+//    for this rock then;
+//  - this look's glyphs, where they read the figure whole at its length, are
+//    sure of no other numeral in it (0.80, 0.3 of the way from halfway);
+//  - a reading with a B in its figure (the line reader's 6 or 8) counts for
+//    neither (NOTES_five_glyph, round 10).
 bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
+    RockStats r;
+    const bool given = addLook(look, r);
+    if (!look.seen) return false;
+    std::vector<Heard> now;
+    hear(now);
+    bool ok = given;
+    if (ok && twoVoices_) {
+        std::string why;
+        ok = evidence(r, now, why);
+        if (!ok) held_ = why;
+    }
+    for (Heard& h : now) {
+        h.look = heardLooks_;
+        heard_.push_back(h);
+    }
+    heardLooks_++;
+    if (ok) rock = r;
+    return ok;
+}
+
+void FiveSteadier::hear(std::vector<Heard>& into) const {
+    const FiveFigure* figs[3] = {&last_.mass, &last_.res, &last_.inst};
+    const FiveRow kinds[3] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST};
+    for (int k = 0; k < 3; k++) {
+        const FiveFigure& f = *figs[k];
+        // every cut of the row this look carries read: its own row, its row
+        // by label, the tighter cut, the two stretched cuts
+        std::vector<const std::string*> texts;
+        if (f.lineMean >= 0) texts.push_back(&f.lineText);
+        if (f.labelMean >= 0) texts.push_back(&f.labelText);
+        if ((size_t)k < last_.tight.size() && last_.tight[(size_t)k].mean >= 0) texts.push_back(&last_.tight[(size_t)k].text);
+        for (size_t v = 0; v < 2; v++) {
+            const size_t at = (size_t)k * 2 + v;
+            if (at < last_.third.size() && last_.third[at].mean >= 0) texts.push_back(&last_.third[at].text);
+        }
+        for (const std::string* t : texts) {
+            std::string value, modifier;
+            if (!lineFigure(*t, kinds[k], value, modifier, nullptr)) continue;
+            // a B read as a 6 must give the same figure as read as an 8
+            if (t->find('B') != std::string::npos) {
+                std::string six = *t, other;
+                std::replace(six.begin(), six.end(), 'B', '6');
+                if (!lineFigure(six, kinds[k], other, modifier, nullptr) || other != value) continue;
+            }
+            into.push_back(Heard{0, k, (float)std::atof(value.c_str()), false});
+        }
+        // the glyphs' text, where they read the figure whole
+        if (f.seen && f.whole && !f.text.empty()) {
+            std::string digits;
+            for (char c : f.text) {
+                if (c != '%') digits += c;
+            }
+            static const std::regex number("^[0-9]+(\\.[0-9]+)?$");
+            if (std::regex_match(digits, number)) into.push_back(Heard{0, k, (float)std::atof(digits.c_str()), true});
+        }
+    }
+}
+
+bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now, std::string& why) const {
+    static const char* names[3] = {"mass", "resistance", "instability"};
+    const float value[3] = {rock.mass, rock.resistance, rock.instability};
+    auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    auto textOf = [](int k, float v) {
+        char t[32];
+        std::snprintf(t, sizeof(t), k == 0 ? "%.0f" : k == 1 ? "%.0f%%" : "%.2f", (double)v);
+        return std::string(t);
+    };
+    // two voices for the resistance and the instability
+    for (int k = 1; k < 3; k++) {
+        const Figure& f = figures_[k == 1 ? RES : INST];
+        if (f.settled && !f.byLine) {
+            std::string digits;
+            for (char c : f.text) {
+                if (c != '%') digits += c;
+            }
+            if (!digits.empty() && same((float)std::atof(digits.c_str()), value[k])) continue;
+        }
+        bool line = false, glyph = false;
+        for (const Heard& h : now) {
+            if (h.figure != k || !same(h.value, value[k])) continue;
+            (h.glyph ? glyph : line) = true;
+        }
+        int voices = (line ? 1 : 0) + (glyph ? 1 : 0);
+        int last = -1;
+        for (const Heard& h : heard_) {
+            if (h.figure != k || !same(h.value, value[k]) || h.look == last) continue;
+            last = h.look;
+            voices++;
+        }
+        if (voices < 2) {
+            why = std::string("one voice for the ") + names[k];
+            return false;
+        }
+    }
+    // a line reading one numeral off at the figure's length, on any look
+    for (int k = 0; k < 3; k++) {
+        const std::string t = textOf(k, value[k]);
+        for (const std::vector<Heard>* from : {&heard_, &now}) {
+            for (const Heard& h : *from) {
+                if (h.figure != k || h.glyph || same(h.value, value[k])) continue;
+                const std::string o = textOf(k, h.value);
+                if (o.size() != t.size()) continue;
+                int off = 0;
+                for (size_t i = 0; i < t.size(); i++) off += o[i] != t[i];
+                if (off == 1) {
+                    why = std::string("the line read the ") + names[k] + " " + o + " too";
+                    return false;
+                }
+            }
+        }
+    }
+    // this look's glyphs sure of another numeral
+    const FiveFigure* figs[3] = {&last_.mass, &last_.res, &last_.inst};
+    for (int k = 0; k < 3; k++) {
+        const FiveFigure& f = *figs[k];
+        if (!f.seen || !f.whole || f.places.empty()) continue;
+        const std::string t = textOf(k, value[k]);
+        if (f.text.size() != t.size() || f.places.size() != t.size()) continue;
+        for (size_t i = 0; i < t.size(); i++) {
+            const FivePlace& p = f.places[i];
+            const size_t n = p.glyphs.size();
+            if (n == 0 || p.scores.size() != n || p.apart.size() != n * n) continue;
+            size_t b = 0;
+            for (size_t j = 1; j < n; j++) {
+                if (p.scores[j] > p.scores[b]) b = j;
+            }
+            if (p.glyphs[b] == t[i]) continue;
+            const size_t d = p.glyphs.find(t[i]);
+            const bool sure = d == std::string::npos ||
+                              (p.scores[b] >= 0.80f && p.apart[b * n + d] > 1e-6f &&
+                               (p.scores[b] - p.scores[d]) / p.apart[b * n + d] >= 0.3f);
+            if (sure) {
+                why = std::string("the glyphs read the ") + names[k] + " " + f.text;
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     last_ = look;
     lastRows_.clear();
     held_.clear();
