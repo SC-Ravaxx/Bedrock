@@ -20,6 +20,7 @@
 namespace SCMiner {
 
 struct ScanPanel;
+class TextLineReader;
 
 struct LaserRangeLook {
     int metres = 0;               // 0: not read for sure
@@ -27,6 +28,8 @@ struct LaserRangeLook {
     float tilt = 0;               // degrees the figure stands turned, clockwise
     float least = 0;              // the least likeness of its numerals, 0..1
     float lead = 0;               // ...and the least lead over the next likeliest
+                                  // (a figure read by line: the line's least
+                                  // and mean certainty)
     std::string note;             // for the tools: what was read, or why not
 };
 
@@ -36,6 +39,12 @@ struct LaserRangeLook {
 // toneMapped: the frame is an HDR desktop brought down to eight bits by
 // DxgiCapture (ToneMap.h), where the HUD's white sits near 190 instead of
 // 255; the gauge is then read off what an SDR capture of it holds.
-LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped = false);
+// lines: the line reader (TextLineReader). A 5.0 gauge (the panel's
+// labelGlyph FIVE_PANEL) is read by line only - see LaserRange.cpp.
+// ship: whose gauge a 5.0 panel's labels place, "golem" or "prospector"
+// (hudShipOf): 5.0 draws the same panel for every ship. Nothing is read
+// beside a 5.0 panel without it.
+LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped = false,
+                              TextLineReader* lines = nullptr, const char* ship = nullptr);
 
 }  // namespace SCMiner

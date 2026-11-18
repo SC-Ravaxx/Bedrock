@@ -174,6 +174,18 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     return 0;
 }
 
+// The line reader for the gauge's figure, as the app hands it over (see
+// readLaserRange), and whose gauge a 5.0 panel's labels place: the app has
+// the log's ship, the bench SCMINER_RANGE_SHIP (golem, prospector) or, in a
+// replay, a glyph column like "5:golem"
+SCMiner::TextLineReader* gaugeLines() {
+    return panelLines();
+}
+
+const char* gaugeShip() {
+    return DEV_ENV("SCMINER_RANGE_SHIP");
+}
+
 // The gauge alone on the frames an earlier --gaugebench run lists, each with
 // the labels that run found (its CSV's file, found, labels_x, labels_y, scale
 // and glyph): the panel is not read again, so a change to the gauge reader
@@ -211,13 +223,14 @@ int runGaugeReplay(const std::string& dir, const std::string& labelsCsv, const s
         p.labels = cv::Point(std::atoi(field[2].c_str()), std::atoi(field[3].c_str()));
         p.labelScale = std::atof(field[4].c_str());
         p.labelGlyph = field[5] == "-" ? 0 : field[5][0];
+        const std::string ship = field[5].size() > 2 && field[5][1] == ':' ? field[5].substr(2) : std::string();
         SCMiner::LaserRangeLook g;
         double gms = 0;
         if (p.labels.x >= 0) {
             const cv::Mat frame = cv::imread((std::filesystem::path(dir) / field[0]).string(), cv::IMREAD_COLOR);
             if (frame.empty()) continue;
             const auto t1 = std::chrono::steady_clock::now();
-            g = SCMiner::readLaserRange(frame, p, toneMapped);
+            g = SCMiner::readLaserRange(frame, p, toneMapped, gaugeLines(), ship.empty() ? gaugeShip() : ship.c_str());
             gms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
             looked++;
         } else {
@@ -279,7 +292,7 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
         const auto t0 = std::chrono::steady_clock::now();
         const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines());
         const auto t1 = std::chrono::steady_clock::now();
-        const SCMiner::LaserRangeLook g = SCMiner::readLaserRange(frame, p, toneMapped);
+        const SCMiner::LaserRangeLook g = SCMiner::readLaserRange(frame, p, toneMapped, gaugeLines(), gaugeShip());
         const auto t2 = std::chrono::steady_clock::now();
         const double pms = std::chrono::duration<double, std::milli>(t1 - t0).count();
         const double gms = std::chrono::duration<double, std::milli>(t2 - t1).count();

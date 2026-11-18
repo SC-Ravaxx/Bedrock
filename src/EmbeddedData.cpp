@@ -70,6 +70,9 @@ BEDROCK_BLOB(bedrock_blob_selftest_gauge_turret, BEDROCK_TESTS_DIR "/scanpanel/g
 BEDROCK_BLOB(bedrock_blob_selftest_gauge_golem, BEDROCK_TESTS_DIR "/scanpanel/gauge_golem_33.png")
 BEDROCK_BLOB(bedrock_blob_selftest_gauge_golem_78, BEDROCK_TESTS_DIR "/scanpanel/gauge_golem_78.png")
 BEDROCK_BLOB(bedrock_blob_selftest_gauge_golem_118, BEDROCK_TESTS_DIR "/scanpanel/gauge_golem_118.png")
+BEDROCK_BLOB(bedrock_blob_selftest_gauge5_golem_260, BEDROCK_TESTS_DIR "/scanpanel/gauge5_golem_260_hdr.png")
+BEDROCK_BLOB(bedrock_blob_selftest_gauge5_golem_279, BEDROCK_TESTS_DIR "/scanpanel/gauge5_golem_279.png")
+BEDROCK_BLOB(bedrock_blob_selftest_gauge5_golem_288, BEDROCK_TESTS_DIR "/scanpanel/gauge5_golem_288_unsure.png")
 BEDROCK_BLOB(bedrock_blob_selftest_turret_hofstede, BEDROCK_TESTS_DIR "/scanpanel/turret_laser_hofstede.png")
 BEDROCK_BLOB(bedrock_blob_selftest_turret_helix, BEDROCK_TESTS_DIR "/scanpanel/turret_laser_helix.png")
 BEDROCK_BLOB(bedrock_blob_selftest_turret_helix_sand, BEDROCK_TESTS_DIR "/scanpanel/turret_laser_helix_sand.jpg")
@@ -159,6 +162,12 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_gauge_golem_78_end},
         {"SELFTEST_GAUGE_GOLEM_118", bedrock_blob_selftest_gauge_golem_118_start,
          bedrock_blob_selftest_gauge_golem_118_end},
+        {"SELFTEST_GAUGE5_GOLEM_260", bedrock_blob_selftest_gauge5_golem_260_start,
+         bedrock_blob_selftest_gauge5_golem_260_end},
+        {"SELFTEST_GAUGE5_GOLEM_279", bedrock_blob_selftest_gauge5_golem_279_start,
+         bedrock_blob_selftest_gauge5_golem_279_end},
+        {"SELFTEST_GAUGE5_GOLEM_288", bedrock_blob_selftest_gauge5_golem_288_start,
+         bedrock_blob_selftest_gauge5_golem_288_end},
         {"SELFTEST_TURRET_HOFSTEDE", bedrock_blob_selftest_turret_hofstede_start,
          bedrock_blob_selftest_turret_hofstede_end},
         {"SELFTEST_TURRET_HELIX", bedrock_blob_selftest_turret_helix_start, bedrock_blob_selftest_turret_helix_end},

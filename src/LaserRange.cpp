@@ -1,7 +1,10 @@
 #include "LaserRange.h"
 
+#include "DevSwitch.h"
 #include "GaugeDigits.h"
+#include "PanelFive.h"
 #include "ScanPanel.h"
+#include "TextLineReader.h"
 #include "ToneMap.h"
 
 #include <opencv2/core.hpp>
@@ -10,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <initializer_list>
 #include <vector>
 
@@ -154,6 +158,34 @@ const GaugeHud* hudOf(char glyph) {
     }
     return nullptr;
 }
+
+// 5.0 draws one scan panel for every ship (FIVE_PANEL), so the ship comes
+// from the log (hudShipOf); its gauge stands where 4.10's did, placed from
+// the 5.0 labels, whose size unit is FIVE_LABEL_UNITS of 4.10's. Fitted on
+// the 17 November 2026 PTU pictures (round 3, 36 Golem triangles from 94 to
+// 424 m): the Golem's 4.10 track at 1.07 lies 9.7 units rms off them (1.05:
+// 19.8, 1.09: 21.5); the Prospector's one figure inside its 4.10 window,
+// 100 m, stands on its place from 1.05. The MOLE's turret runs another way
+// on 5.0 and has no entry here yet.
+constexpr double FIVE_LABEL_UNITS = 1.07;
+
+const GaugeHud* hudOfShip(const char* ship) {
+    if (!ship) return nullptr;
+    const std::string s = ship;
+    if (s == "golem") return hudOf('H');
+    if (s == "prospector") return hudOf('L');
+    return nullptr;
+}
+
+// How sure the line reader must be of a 5.0 figure: its mean certainty
+// over the characters - TextLineReader's own bar for overruling a glyph
+// reading of a signature (0.93, set on MOLE footage). On round 3's 104 PTU
+// pictures of 17 November 2026 every figure it read at that or over was
+// right: 32 of the 63 figures (the Golem's 31 of 36; the Prospector's past
+// 115 m stand outside its window). Under it came the one wrong figure,
+// 294 for 284 (0.86-0.89, the labels' size taken 2-4 % off), and on 4.10's
+// live HDR set 18 for 10 (0.82).
+constexpr double LINE_SURE = 0.93;
 
 // The digits' pictures, each with its mean taken off and its length, for
 // the likeness below - and the soft ones where there are.
@@ -361,9 +393,44 @@ Numeral numeralAt(const cv::Mat& strip, int i, double firstX) {
     return out;
 }
 
+// The figure beside the triangle for the line reader: cut upright in colour
+// from the frame, from just past the triangle's right edge (2.4 units right
+// of its centre) to room for four numerals, and a numeral's height with a
+// third of it above and below, LINE_PX pixels to the unit.
+constexpr double LINE_X0 = 4.5, LINE_Y0 = -8.6, LINE_Y1 = 6.6;
+constexpr double LINE_PX = 4.0;
+
+cv::Mat figureUpright(const cv::Mat& img, const cv::Point2d& centre, double s, double tilt, double firstX) {
+    const double x1 = firstX + 4 * ADVANCE + 2.0;
+    const double a = tilt * PI / 180.0, c = std::cos(a), sn = std::sin(a);
+    const cv::Matx23d toImg(c * s / LINE_PX, -sn * s / LINE_PX, centre.x + (c * LINE_X0 - sn * LINE_Y0) * s,
+                            sn * s / LINE_PX, c * s / LINE_PX, centre.y + (sn * LINE_X0 + c * LINE_Y0) * s);
+    cv::Mat out;
+    cv::warpAffine(img, out, cv::Mat(toImg),
+                   cv::Size((int)std::lround((x1 - LINE_X0) * LINE_PX), (int)std::lround((LINE_Y1 - LINE_Y0) * LINE_PX)),
+                   cv::INTER_LINEAR | cv::WARP_INVERSE_MAP, cv::BORDER_REPLICATE);
+    return out;
+}
+
+// The metres a line writes: one to three figures, the first not a 0, and
+// nothing else but spaces around them; 0 for anything else. An 'o' is the
+// recogniser's 0.
+int metresWritten(const std::string& text) {
+    std::string digits;
+    for (char ch : text) {
+        if (ch == ' ') continue;
+        if (ch == 'o' || ch == 'O') ch = '0';
+        if (ch < '0' || ch > '9') return 0;
+        digits += ch;
+    }
+    if (digits.empty() || digits.size() > 3 || digits[0] == '0') return 0;
+    return std::atoi(digits.c_str());
+}
+
 }  // namespace
 
-LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped) {
+LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped, TextLineReader* lines,
+                              const char* ship) {
     LaserRangeLook look;
     if (frame.empty() || frame.type() != CV_8UC3) {
         look.note = "no frame";
@@ -373,15 +440,38 @@ LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool
         look.note = "no labels";
         return look;
     }
-    const GaugeHud* hud = hudOf(panel.labelGlyph);
+    // 5.0's panel is the same for every ship: the log's ship names the gauge
+    const bool five = panel.labelGlyph == FIVE_PANEL;
+    const GaugeHud* hud = five ? hudOfShip(ship) : hudOf(panel.labelGlyph);
     if (!hud) {
-        look.note = std::string("no gauge known beside the '") + (panel.labelGlyph ? panel.labelGlyph : '?') + "' labels";
+        look.note = std::string("no gauge known beside the '") + (panel.labelGlyph ? panel.labelGlyph : '?') + "' labels" +
+                    (five ? std::string(" of ") + (ship ? ship : "no ship") : std::string());
         return look;
     }
-    const double s = panel.labelScale;
-    const cv::Rect window = cv::Rect((int)std::floor(panel.labels.x + hud->window.x * s),
-                                     (int)std::floor(panel.labels.y + hud->window.y * s),
-                                     (int)std::ceil(hud->window.width * s), (int)std::ceil(hud->window.height * s)) &
+    // ...and its figure is read by line: the 4.10 numerals' pictures read
+    // under half of 5.0's (round 3)
+    if (five && !(lines && lines->ready())) {
+        look.note = "a 5.0 gauge is read by line, and the line reader is not there";
+        return look;
+    }
+    const double s = panel.labelScale * (five ? FIVE_LABEL_UNITS : 1.0);
+    // (the bench: another window in label units, SCMINER_RANGE_WINDOW=x,y,w,h)
+    cv::Rect2d inUnits = hud->window;
+    if (const char* given = DEV_ENV("SCMINER_RANGE_WINDOW")) {
+        double v[4] = {};
+        const char* at = given;
+        int got = 0;
+        for (; got < 4; got++) {
+            char* end = nullptr;
+            v[got] = std::strtod(at, &end);
+            if (end == at) break;
+            at = *end == ',' ? end + 1 : end;
+        }
+        if (got == 4) inUnits = cv::Rect2d(v[0], v[1], v[2], v[3]);
+    }
+    const cv::Rect window = cv::Rect((int)std::floor(panel.labels.x + inUnits.x * s),
+                                     (int)std::floor(panel.labels.y + inUnits.y * s),
+                                     (int)std::ceil(inUnits.width * s), (int)std::ceil(inUnits.height * s)) &
                             cv::Rect(0, 0, frame.cols, frame.rows);
     if (window.width < 10 || window.height < 10) {
         look.note = "gauge off the screen";
@@ -474,7 +564,29 @@ LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool
     std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.off < b.off; });
     if (candidates.size() > 4) candidates.resize(4);
 
-    std::string tried;
+    // A 5.0 gauge's figure is the line reader's: read where the glyph reader
+    // places it - beside the triangle, turned by the tilt the ink gives -
+    // and taken where the line is sure of it (LINE_SURE) and the triangle
+    // stands on its place for it. The glyphs are its second voice: where
+    // they read another figure for sure, on its place too, that triangle is
+    // passed by. On 4.10's gauges the glyphs read as before.
+    // The bench's switches (dev builds): the line read and taken on 4.10's
+    // gauges too (SCMINER_RANGE_BY=line) or only traced there
+    // (SCMINER_RANGE_LINES410), every candidate read and traced
+    // (SCMINER_RANGE_ALL), the line cut from the SDR levels or the ink map
+    // instead of the frame (SCMINER_RANGE_LINE=sdr / ink), another bar
+    // (SCMINER_RANGE_LINE_SURE)
+    const char* by = DEV_ENV("SCMINER_RANGE_BY");
+    const bool byLine = five || (lines && by && std::string(by) == "line");
+    const bool readLines = lines && lines->ready() && (byLine || DEV_ENV("SCMINER_RANGE_LINES410") != nullptr);
+    const bool everyOne = lines && DEV_ENV("SCMINER_RANGE_ALL") != nullptr;
+    const char* lineFrom = DEV_ENV("SCMINER_RANGE_LINE");
+    const std::string cutFrom = lineFrom ? lineFrom : "";
+    const char* sureGiven = DEV_ENV("SCMINER_RANGE_LINE_SURE");
+    const double lineSure = sureGiven ? std::atof(sureGiven) : LINE_SURE;
+
+    std::string tried, takenAs;
+    bool taken = false;
     for (const Candidate& c : candidates) {
         cv::Point corner;
         const cv::Point2d at = c.centre - shift;   // in src
@@ -506,36 +618,84 @@ LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool
                       numerals[1].digit, numerals[1].likeness, numerals[1].lead, numerals[2].digit, numerals[2].likeness,
                       numerals[2].lead);
         tried += trace;
-        if (text.empty() || text[0] == '0') continue;
-        const int metres = std::atoi(text.c_str());
         const cv::Point2d fromLabels((c.centre.x - panel.labels.x) / s, (c.centre.y - panel.labels.y) / s);
-        // A cell after sure numerals that may or may not hold one: the
-        // figure as read so far stands when the triangle is where it belongs
-        // and nowhere near where any longer one - ten times the metres and
-        // more - would be
-        if (unsure && unsureAt > 0) {
-            bool longer = false;
-            for (int d = 0; d <= 9 && !longer; d++)
-                longer = hud->offTrack(fromLabels, metres * 10 + d, tilt) <= 2 * hud->tolerance;
-            if (longer) continue;
-            tried += " short";
+        // the glyphs' figure
+        int glyphMetres = 0;
+        if (!text.empty() && text[0] != '0') {
+            const int metres = std::atoi(text.c_str());
+            bool stands = true;
+            // A cell after sure numerals that may or may not hold one: the
+            // figure as read so far stands when the triangle is where it
+            // belongs and nowhere near where any longer one - ten times the
+            // metres and more - would be
+            if (unsure && unsureAt > 0) {
+                bool longer = false;
+                for (int d = 0; d <= 9 && !longer; d++)
+                    longer = hud->offTrack(fromLabels, metres * 10 + d, tilt) <= 2 * hud->tolerance;
+                if (longer) stands = false;
+                else tried += " short";
+            }
+            if (stands) {
+                const double off = hud->offTrack(fromLabels, metres, tilt);
+                if (off > hud->tolerance) {
+                    char why[64];
+                    std::snprintf(why, sizeof(why), " %d m off its place by %.1f", metres, off);
+                    tried += why;
+                    stands = false;
+                }
+            }
+            if (stands) glyphMetres = metres;
         }
-        const double off = hud->offTrack(fromLabels, metres, tilt);
-        if (off > hud->tolerance) {
-            char why[64];
-            std::snprintf(why, sizeof(why), " %d m off its place by %.1f", metres, off);
-            tried += why;
-            continue;
+        // ...and the line's
+        int lineMetres = 0;
+        TextLineReader::Line line;
+        if (readLines) {
+            cv::Mat cut;
+            if (cutFrom == "ink") {
+                cv::Mat grey;
+                ink.convertTo(grey, CV_8U);
+                cv::Mat bgr;
+                cv::cvtColor(grey, bgr, cv::COLOR_GRAY2BGR);
+                cut = figureUpright(bgr, at - cv::Point2d(corner), s, tilt, hud->firstX);
+            } else if (cutFrom == "sdr") {
+                cut = figureUpright(src, at, s, tilt, hud->firstX);
+            } else {
+                cut = figureUpright(frame, c.centre, s, tilt, hud->firstX);
+            }
+            line = lines->read(cut);
+            const int written = metresWritten(line.text);
+            const double off = written > 0 ? hud->offTrack(fromLabels, written, tilt) : -1.0;
+            if (written > 0 && off <= hud->tolerance && line.mean >= lineSure) lineMetres = written;
+            std::string shown = line.text;
+            for (char& ch : shown) {
+                if (ch == '[' || ch == ']' || ch == ';' || ch == '"' || ch == '\'') ch = '_';
+            }
+            char said[96];
+            std::snprintf(said, sizeof(said), " %.3f/%.3f %d off %.1f G%d g%s u%.1f,%.1f", line.mean, line.least,
+                          written, std::min(off, 9999.0), glyphMetres, text.empty() ? "-" : text.c_str(), fromLabels.x,
+                          fromLabels.y);
+            tried += " L[" + shown + "]" + said;
         }
-        look.metres = metres;
-        look.pointer = cv::Point2f((float)c.centre.x, (float)c.centre.y);
-        look.tilt = (float)tilt;
-        look.least = (float)least;
-        look.lead = (float)lead;
-        look.note = std::string(hud->name) + " " + text + " m: " + tried;
-        return look;
+        int metres = glyphMetres;
+        if (byLine) {
+            metres = lineMetres;
+            if (lineMetres > 0 && glyphMetres > 0 && glyphMetres != lineMetres) {
+                tried += " glyphs differ";
+                metres = 0;
+            }
+        }
+        if (metres > 0 && !taken) {
+            taken = true;
+            look.metres = metres;
+            look.pointer = cv::Point2f((float)c.centre.x, (float)c.centre.y);
+            look.tilt = (float)tilt;
+            look.least = (float)(byLine ? line.least : least);
+            look.lead = (float)(byLine ? line.mean : lead);
+            takenAs = std::string(hud->name) + " " + std::to_string(metres) + " m: ";
+            if (!everyOne) break;
+        }
     }
-    look.note = std::string(hud->name) + " not read: " + tried;
+    look.note = taken ? takenAs + tried : std::string(hud->name) + " not read: " + tried;
     return look;
 }
 

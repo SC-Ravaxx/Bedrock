@@ -3,6 +3,7 @@
 #include "ScanPanel.h"
 #include "LoadoutReader.h"
 #include "LaserRange.h"
+#include "PanelFive.h"
 #include "MiningHardware.h"
 #include "GamePlaces.h"
 #include "GameFiles.h"
@@ -1724,9 +1725,12 @@ void Application::lookForRock() {
     if (panel.found) glanceQuiet_ = 0;
     // The laser's range, off the gauge the panel's labels place: on every
     // look that found them, whether or not its figures were read, and kept
-    // for the rock on view - see laserRange
+    // for the rock on view - see laserRange. A 5.0 panel is the same for
+    // every ship: the log's seat and ship say whose gauge it places.
+    const char* gaugeShip =
+        panel.labelGlyph == FIVE_PANEL ? hudShipOf(FIVE_PANEL, gameState_.ship(), gameState_.inSeat()) : nullptr;
     const LaserRangeLook range =
-        panel.labels.x >= 0 ? readLaserRange(frame, panel, toneMapped) : LaserRangeLook();
+        panel.labels.x >= 0 ? readLaserRange(frame, panel, toneMapped, &textLines_, gaugeShip) : LaserRangeLook();
     if (range.metres > 0) {
         rangeReadings_.emplace_back(now, range.metres);
         while (rangeReadings_.size() > 5) rangeReadings_.pop_front();

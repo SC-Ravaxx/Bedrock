@@ -8003,6 +8003,64 @@ int runSelfTest() {
             }
         }
 
+        // A 5.0 gauge: the arc, triangle and figure of 4.10's, beside the
+        // 5.0 panel's labels (FIVE_PANEL - the same panel for every ship, so
+        // the log's ship names the gauge), its figure read by line where the
+        // glyph reader places it: 4.10's numeral pictures read under half of
+        // 5.0's figures. Cuts of the PTU of 17 November 2026 put back where
+        // they were on a 5120 x 1440 screen: the app's own HDR snapshot at
+        // 260 m (labels 3189,555 at 5.0 size 1.123) and the recording's 279 m
+        // (3190,561 at 1.123), both left open by the glyphs after two
+        // numerals; and the recording's 288 m (3194,563), which the line reads
+        // right but at 0.87 only
+        {
+            const cv::Mat hdr = testPicture("scanpanel/gauge5_golem_260_hdr.png", L"SELFTEST_GAUGE5_GOLEM_260");
+            const cv::Mat sdr = testPicture("scanpanel/gauge5_golem_279.png", L"SELFTEST_GAUGE5_GOLEM_279");
+            const cv::Mat unsure = testPicture("scanpanel/gauge5_golem_288_unsure.png", L"SELFTEST_GAUGE5_GOLEM_288");
+            SCMiner::TextLineReader lines;
+            const bool loaded = lines.loadEmbedded();
+            allPassed &= check(!hdr.empty() && !sdr.empty() && !unsure.empty() && loaded,
+                               "the 5.0 Golem's LASER RANGE pictures are beside the build or inside the exe, and the "
+                               "line reader loads");
+            if (!hdr.empty() && !sdr.empty() && !unsure.empty() && loaded) {
+                const auto put = [](const cv::Mat& cut, int x, int y) {
+                    cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                    cut.copyTo(screen(cv::Rect(x, y, cut.cols, cut.rows)));
+                    return screen;
+                };
+                const auto fivePanel = [](int x, int y, double size) {
+                    SCMiner::ScanPanel p;
+                    p.labels = cv::Point(x, y);
+                    p.labelScale = size;
+                    p.labelGlyph = SCMiner::FIVE_PANEL;
+                    return p;
+                };
+                const cv::Mat screen260 = put(hdr, 2102, 824), screen279 = put(sdr, 2105, 842),
+                              screen288 = put(unsure, 2107, 846);
+                const SCMiner::ScanPanel at260 = fivePanel(3189, 555, 1.123), at279 = fivePanel(3190, 561, 1.123),
+                                         at288 = fivePanel(3194, 563, 1.123);
+                const SCMiner::LaserRangeLook look260 = SCMiner::readLaserRange(screen260, at260, true, &lines, "golem");
+                const SCMiner::LaserRangeLook look279 = SCMiner::readLaserRange(screen279, at279, false, &lines, "golem");
+                allPassed &= check(look260.metres == 260 && look279.metres == 279,
+                                   "a 5.0 Golem's gauge reads by line: the app's HDR 260 m and the recording's 279 m (got " +
+                                       std::to_string(look260.metres) + ", " + std::to_string(look279.metres) + ": " +
+                                       look260.note + "; " + look279.note + ")");
+                // ...and nothing where the log names no ship, or one whose
+                // gauge stands elsewhere, or with no line reader at hand; nor
+                // a figure the line is not sure of
+                const SCMiner::LaserRangeLook noShip = SCMiner::readLaserRange(screen279, at279, false, &lines, nullptr);
+                const SCMiner::LaserRangeLook other = SCMiner::readLaserRange(screen279, at279, false, &lines, "prospector");
+                const SCMiner::LaserRangeLook noLines = SCMiner::readLaserRange(screen279, at279, false, nullptr, "golem");
+                const SCMiner::LaserRangeLook look288 = SCMiner::readLaserRange(screen288, at288, false, &lines, "golem");
+                allPassed &= check(noShip.metres == 0 && other.metres == 0 && noLines.metres == 0 && look288.metres == 0,
+                                   "...and nothing beside a 5.0 panel with no ship, a Prospector's, no line reader, or "
+                                   "for 288 m read at 0.87 (got " +
+                                       std::to_string(noShip.metres) + ", " + std::to_string(other.metres) + ", " +
+                                       std::to_string(noLines.metres) + ", " + std::to_string(look288.metres) + ": " +
+                                       look288.note + ")");
+            }
+        }
+
         // The shape reader, on a captured panel put back where it was on a
         // 5120 x 1440 screen: the labels found as a picture, the figures read
         // glyph by glyph where the labels say they are, the volume
