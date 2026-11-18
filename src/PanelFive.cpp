@@ -720,6 +720,9 @@ Drawing g_drawing;
 std::string g_file;      // the frame being read, for the bench
 std::string g_listWords; // the list's lines as cut, for the bench (SCMINER_FIVE_WORDS)
 FiveLook g_lastLook;     // the last look's figures, sure or not (lastFiveLook)
+// each figure's row beside its label read a second time on a tighter cut,
+// for the bench (SCMINER_FIVE_LABEL_TWICE: looks.jsonl "twice")
+std::string g_labelTwice;
 Drawing* drawing() {
     static const bool on = DEV_ENV("SCMINER_FIVE_DRAW") != nullptr;
     return on && !g_drawing.picture.empty() ? &g_drawing : nullptr;
@@ -1128,6 +1131,7 @@ int fiveMassFits(float mass, float scu, const std::vector<std::pair<float, std::
 
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
     g_lastLook = FiveLook();
+    g_labelTwice.clear();
     if (look) *look = FiveLook();
     if (frame.empty() || columnShape().empty()) return false;
     const cv::Mat bgr = bgrOf(frame);
@@ -1477,6 +1481,31 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             byLabel(seen.mass, 0, 102, 244);
             byLabel(seen.res, ROW_PITCH, 102, 244);
             byLabel(seen.inst, 2 * ROW_PITCH, 102, 244);
+            // ...and, for the bench, the three figures' rows again on a cut
+            // three units tighter above and below - another cut and, as the
+            // reader brings every row to one height, another scale
+            // (SCMINER_FIVE_LABEL_TWICE: a second voice where the glyph
+            // reader finds no figure, measured before any rule takes it)
+            static const bool twice = DEV_ENV("SCMINER_FIVE_LABEL_TWICE") != nullptr;
+            if (twice && readAll) {
+                const char* names[3] = {"mass", "res", "inst"};
+                for (int k = 0; k < 3; k++) {
+                    const double top = k * ROW_PITCH;
+                    const cv::Rect box = cv::Rect(cv::Point(X(102), Y(top - 2)), cv::Point(X(244), Y(top + CAP + 2))) &
+                                         cv::Rect(0, 0, bgr.cols, bgr.rows);
+                    if (box.width < 8 || box.height < 6) continue;
+                    const TextLineReader::Line again = lines->read(bgr(box).clone());
+                    std::string q;
+                    for (char c : again.text) {
+                        if (c == '"' || c == '\\') q += '\\';
+                        q += c;
+                    }
+                    char mean[32];
+                    std::snprintf(mean, sizeof(mean), "%.4f", again.mean);
+                    g_labelTwice += std::string(g_labelTwice.empty() ? "" : ",") + "\"" + names[k] + "\":{\"t\":\"" + q +
+                                    "\",\"m\":" + mean + "}";
+                }
+            }
             byLabel(seen.volume, lay.volumeTop, lay.listLeft + lay.volumeFrom, lay.listLeft + lay.scuEnd + 10);
             // ...and the composition's lines, each whole - its share, its
             // ore's name and its quality - where the list's lines stand
@@ -1787,6 +1816,9 @@ std::string fiveLookJson(const FiveLook& look) {
     figure("volume", look.volume);
     figure("resDelta", look.resDelta);
     figure("instDelta", look.instDelta);
+    // the figures' rows read a second time (SCMINER_FIVE_LABEL_TWICE): the
+    // bench writes each look right after reading it
+    if (!g_labelTwice.empty()) out << ",\"twice\":{" << g_labelTwice << "}";
     // the composition's lines as read by line, where they were
     if (std::any_of(look.list.begin(), look.list.end(), [](const FiveFigure& f) { return f.labelMean >= 0; })) {
         out << ",\"list\":[";
