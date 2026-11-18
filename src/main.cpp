@@ -4480,8 +4480,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 std::cout << "; columns " << seen.moduleColumns << (seen.iconPastList ? " past" : "") << "; head";
                 for (int r = 0; r < 6; r++) std::cout << (r ? "/" : " ") << seen.head[r];
                 std::cout << (seen.headAgrees ? " agrees" : " differs") << "; " << (int)ms << " ms" << std::endl;
-                // ...and a MOLE turret's laser, where no one-seat table is
-                if (!seen.tableFound) {
+                // ...and a MOLE turret's laser, where no one-seat ship's laser
+                // was named (a turret's table is one, its laser is not)
+                if (!seen.laser) {
                     std::string line;
                     const auto turretStarted = std::chrono::steady_clock::now();
                     const SCMiner::MiningLaser* turret = SCMiner::readTurretLaser(frame, *lines, &line);

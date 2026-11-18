@@ -7817,6 +7817,31 @@ int runSelfTest() {
                                                onFour + "')");
                     }
                 }
+                // ...and that row read as a one-seat ship's HUD, as the app does
+                // where the log has the player at a Prospector's or a Golem's
+                // controls: its table matches the older shape at 1.18 its size,
+                // and the line over it, ARBOR MH2 MINING LASER, names a turret's
+                // laser - no one-seat ship's, not the Arbor MH1 a letter away.
+                // Cut from the app's picture of 13:43:11 (17 November 2026, PTU),
+                // the table and its line, put back where it was.
+                {
+                    const cv::Mat cut =
+                        testPicture("scanpanel/loadout_turret_five.png", L"SELFTEST_LOADOUT_TURRET_FIVE");
+                    allPassed &= check(!cut.empty(), "the 5.0 turret's table picture is beside the build or inside the exe");
+                    if (!cut.empty() && reader) {
+                        cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                        cut.copyTo(screen(cv::Rect(1950, 1040, cut.cols, cut.rows)));
+                        SCMiner::SeenLoadout seen;
+                        SCMiner::readSeenLoadout(screen, *reader, seen);
+                        allPassed &= check(seen.tableFound && seen.tableShape == 'F' && !seen.laser,
+                                           std::string("...and as a one-seat ship's, 5.0's turret table names no laser "
+                                                       "(got table ") +
+                                               (seen.tableFound ? std::string(1, seen.tableShape ? seen.tableShape : '-')
+                                                                : std::string("none")) +
+                                               ", '" + seen.laserText + "' -> " + (seen.laser ? seen.laser->name : "-") +
+                                               ")");
+                    }
+                }
                 if (reader) {
                     const cv::Mat blank(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
                     allPassed &= check(SCMiner::readTurretLaser(blank, *reader) == nullptr,

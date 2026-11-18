@@ -75,7 +75,6 @@ struct TableLayout {
     int ink;                   // ...the ink it is looked for in (channelGrey)
     double bar;                // ...how well it must match
     double smallest;           // ...the smallest size it is taken at, at 1,440 lines
-    bool turretsToo;           // ...and whether a MOLE turret's table has it as well
     double pitch;              // from one row's top to the next
     double headLeft, headWidth, headHeight;      // a figure of the Head column
     double laserFrom, laserFromWide;             // the laser's line: read from here, then from there
@@ -90,11 +89,13 @@ struct TableLayout {
 // The old table matches the second as well, at 0.80 to 0.87 of its size -
 // under the smallest it is taken at. Nothing is taken on the table alone -
 // the line over it has to read as a laser. Since 4.10.3 a MOLE turret's
-// table is drawn as the one-seat ships' are, over the turret's laser - see
-// namesTurretLaser.
+// table is drawn as the one-seat ships' are, over the turret's laser, and
+// Star Citizen 5.0's turret row has one the first shape matches - so on
+// either shape a line naming a turret's laser is no one-seat ship's (see
+// namesTurretLaser).
 const TableLayout TABLE_LAYOUTS[] = {
-    {'F', 5, 0.65, 0, false, 15.5, 88, 40, 17, 15, -60, -80, 330, -28, -10, -560, 360, -105, 125, -27, 175, 20, 141, 38.5, 12},
-    {'S', 0, 0.70, 0.92, true, 18.85, 111, 33, 18, 18, -72, -90, 340, -34, 10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
+    {'F', 5, 0.65, 0, 15.5, 88, 40, 17, 15, -60, -80, 330, -28, -10, -560, 360, -105, 125, -27, 175, 20, 141, 38.5, 12},
+    {'S', 0, 0.70, 0.92, 18.85, 111, 33, 18, 18, -72, -90, 340, -34, 10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
 };
 
 const TableLayout* tableLayout(char shape) {
@@ -697,6 +698,10 @@ const MiningModule* moduleFromBlock(const std::string& nameLine, const std::vect
 // size 1 a letter away. A Helix I read as HELIX II is lost to it on that
 // look; read as a Prospector's, a turret would have put the Hofstede-S1 on
 // it (four of seven turret snapshots matched the table at 0.59 to 0.66).
+// Star Citizen 5.0's turret row matches the older table at 0.65 to 0.75, at
+// 1.16 to 1.18 its size, and its ARBOR MH2 MINING LASER read as the Arbor
+// MH1: on 27 of the 28 frames of the turret in the recording of 17 November
+// 2026 and on two of the app's six pictures of it.
 bool namesTurretLaser(const std::string& line) {
     const std::string f = folded(line, true);
     const size_t at = f.find("MININGLASER");
@@ -953,7 +958,7 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
         for (const cv::Rect& row : textRows(bgr(header), s)) {
             const std::string text = readRow(bgr(header), row, s, lines);
             // a MOLE turret's table: nothing of it is a one-seat ship's
-            if (layout->turretsToo && namesTurretLaser(text)) {
+            if (namesTurretLaser(text)) {
                 seen.laserText = text;
                 return false;
             }
