@@ -9888,13 +9888,13 @@ int runSelfTest() {
                         SCMiner::FiveSteadier under, over;
                         for (SCMiner::FiveSteadier* s : {&under, &over}) s->readByLabel(true);
                         SCMiner::RockStats underR, overR;
-                        const bool underGiven = under.add(sized(0.80), underR);
-                        const bool overGiven = over.add(sized(0.90), overR);
+                        const bool underGiven = under.add(sized(0.70), underR);
+                        const bool overGiven = over.add(sized(0.80), overR);
                         allPassed &= check(!underGiven && under.note().find("too small") != std::string::npos && overGiven &&
                                                overR.mass == 18782.0f && overR.resistance == 0.0f,
-                                           "5.0 panel: a panel found under the smallest size the readers were measured at "
-                                           "(0.845 of the 1440-line panel) gives no rock however its readings agree - at "
-                                           "0.80 not given, at 0.90 given (got " +
+                                           "5.0 panel: a panel found under the smallest size the readers read right at "
+                                           "(0.74 of the 1440-line panel) gives no rock however its readings agree - at "
+                                           "0.70 not given, at 0.80 given (got " +
                                                under.note() + "; " + over.note() + ")");
                     }();
                     // Independent evidence (twoVoices): the rock by label of one

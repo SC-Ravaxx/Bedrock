@@ -3020,16 +3020,19 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         else if ((oneLook = byTwoReadings(look, r))) labelled_ = "two readings";
     }
     if (!built && !viaLabel && !oneLook) return false;
-    // ...and only where the panel stands as large as the readers were
-    // measured at. The smallest panel the seven bench sets settled was 0.853
-    // of the Prospector's at 1440 lines (figures 10 px tall); on those frames
-    // resampled to a 16:9 screen of 1920x1080 the panels stood at 0.68 to 0.83
-    // and the glyphs and the lines misread the round numerals there alike -
-    // 13.07 for 13.87, 0.88 for 0.68, 98% for 96%, 26102 for 26182: 7 and 6 of
-    // 132 sightings given wrong in two layouts, none on the native frames
-    // (NOTES_five_glyph, round 9). Under that size the look still counts in
-    // the sums, but no rock is given on it: quiet, not wrong.
-    static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.845);
+    // ...and only where the panel stands as large as the readers read it
+    // right at. On the bench frames resampled to a 16:9 screen of 1920x1080
+    // the panels stood at 0.68 to 0.83 of the Prospector's at 1440 lines and
+    // the readers misread the round numerals there - with the rules above
+    // (independent evidence, the exact ice check) still 26102 for 26182 at
+    // 0.731 and 98% for 96% at 0.720, and nothing wrong from 0.74 on, in two
+    // layouts, at one look a second and at the app's own look times; the
+    // smallest panel a native set settled is 0.853. So 0.74 (round 10's
+    // calibration: the resampled frames are harsher than the game's own
+    // 1080 lines; it was 0.845 before, NOTES_five_glyph rounds 9-11). Under
+    // that size the look still counts in the sums, but no rock is given on
+    // it: quiet, not wrong.
+    static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.74);
     if (look.scale > 0 && look.scale < smallest) {
         held_ = "a panel too small to read";
         return false;
