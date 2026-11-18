@@ -7770,11 +7770,13 @@ int runSelfTest() {
             // ...and Star Citizen 5.0's, with nothing fitted: the module list's
             // heading, a thin grey MINING MODULES, comes back letters off (the
             // app's picture of a Golem at 08:33:46 on 17 November 2026: SMINING
-            // MODUES) or not at all over the rocks in the list's usual ink (a
-            // Prospector's at 08:45:05; its pale lettering alone reads MINING
-            // MODULE). Cut and put back where they were, the global chat
-            // blacked out. On 5.0 both read whole; under 4.10's rules the list
-            // counts on neither, as before.
+            // MODUES from Windows' reader, whole from Linux's) or not at all over
+            // the rocks in the list's usual ink (a Prospector's at 08:45:05; its
+            // pale lettering alone reads MINING MODULE). Cut and put back where
+            // they were, the global chat blacked out. On 5.0 both read whole.
+            // Under 4.10's rules the Prospector's list does not count, as before
+            // (4.10 never looks in the pale lettering); the Golem's does where
+            // its heading reads whole - with no module either way.
             [&] {
                 const struct {
                     const char* file;
@@ -7782,11 +7784,12 @@ int runSelfTest() {
                     int x, y;
                     const char* laser;
                     const char* how;
+                    bool paleOnly;   // the heading in the pale lettering alone
                 } fives[] = {
                     {"scanpanel/loadout_golem_five.png", L"SELFTEST_LOADOUT_GOLEM_FIVE", 1513, 401, "Pitman Mining Laser",
-                     "its heading read letters off"},
+                     "its heading read whole or letters off", false},
                     {"scanpanel/loadout_prospector_five.png", L"SELFTEST_LOADOUT_PROSPECTOR_FIVE", 1660, 587,
-                     "Arbor MH1 Mining Laser", "its heading found in its pale lettering"},
+                     "Arbor MH1 Mining Laser", "its heading found in its pale lettering", true},
                 };
                 auto said = [](const SCMiner::SeenLoadout& seen) {
                     std::string got = seen.laser ? seen.laser->name : "-";
@@ -7807,9 +7810,11 @@ int runSelfTest() {
                                            five.modules.empty(),
                                        std::string("...and 5.0's reads as ") + h.laser + " with nothing fitted, " + h.how +
                                            " (got " + said(five) + ")");
-                    allPassed &= check(four.laser && std::string(four.laser->name) == h.laser && !four.complete(),
-                                       std::string("...the same picture under 4.10's rules: the laser, and the list not "
-                                                   "counted, as before (got ") +
+                    const bool fourAsBefore = four.laser && std::string(four.laser->name) == h.laser &&
+                                              (h.paleOnly ? !four.complete() : four.modules.empty());
+                    allPassed &= check(fourAsBefore,
+                                       std::string("...the same picture under 4.10's rules: the laser, and ") +
+                                           (h.paleOnly ? "the list not counted, as before" : "no module") + " (got " +
                                            said(four) + ")");
                 }
             }();
