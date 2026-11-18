@@ -2847,6 +2847,20 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         else if ((oneLook = byTwoReadings(look, r))) labelled_ = "two readings";
     }
     if (!built && !viaLabel && !oneLook) return false;
+    // ...and only where the panel stands as large as the readers were
+    // measured at. The smallest panel the seven bench sets settled was 0.853
+    // of the Prospector's at 1440 lines (figures 10 px tall); on those frames
+    // resampled to a 16:9 screen of 1920x1080 the panels stood at 0.68 to 0.83
+    // and the glyphs and the lines misread the round numerals there alike -
+    // 13.07 for 13.87, 0.88 for 0.68, 98% for 96%, 26102 for 26182: 7 and 6 of
+    // 132 sightings given wrong in two layouts, none on the native frames
+    // (NOTES_five_glyph, round 9). Under that size the look still counts in
+    // the sums, but no rock is given on it: quiet, not wrong.
+    static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.845);
+    if (look.scale > 0 && look.scale < smallest) {
+        held_ = "a panel too small to read";
+        return false;
+    }
     // ...where its figures can be a rock's (a resistance over 100 % fivePercent
     // takes from neither reader). Before the game has worked out what a rock
     // holds, the panel shows a stand-in: the rock's volume as its mass - its

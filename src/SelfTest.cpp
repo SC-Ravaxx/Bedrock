@@ -9705,6 +9705,44 @@ int runSelfTest() {
                                                given.note() + "; " + lastNumeral.note() + "; " + otherRes.note() + "; " +
                                                outvoted.note() + ")");
                     }();
+                    // Too small to read (FiveSteadier::add): the third voice's
+                    // rock above, its panel found at 0.80 of the 1440-line
+                    // panel - under the smallest size the readers were measured
+                    // at - is not given however its readings agree; at 0.90 it
+                    // is, as before (in a lambda of its own: its steadiers'
+                    // frame is freed after it)
+                    [&] {
+                        auto sized = [&](double size) {
+                            SCMiner::FiveLook l = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                            l.res.labelText = "0%";
+                            l.res.lineText.clear();
+                            l.res.lineMean = l.res.lineLeast = -1;
+                            l.tight.assign(3, SCMiner::FiveLook::Tight());
+                            const std::string texts[3] = {"18782", "-0%", "+35%28.80"};
+                            for (size_t k = 0; k < 3; k++) {
+                                l.tight[k].text = texts[k];
+                                l.tight[k].mean = 0.95f;
+                            }
+                            l.third.assign(6, SCMiner::FiveLook::Tight());
+                            l.third[1].text = "18782";
+                            l.third[1].mean = 0.95f;
+                            l.third[3].text = "0%";
+                            l.third[3].mean = 0.95f;
+                            l.scale = size;
+                            return l;
+                        };
+                        SCMiner::FiveSteadier under, over;
+                        for (SCMiner::FiveSteadier* s : {&under, &over}) s->readByLabel(true);
+                        SCMiner::RockStats underR, overR;
+                        const bool underGiven = under.add(sized(0.80), underR);
+                        const bool overGiven = over.add(sized(0.90), overR);
+                        allPassed &= check(!underGiven && under.note().find("too small") != std::string::npos && overGiven &&
+                                               overR.mass == 18782.0f && overR.resistance == 0.0f,
+                                           "5.0 panel: a panel found under the smallest size the readers were measured at "
+                                           "(0.845 of the 1440-line panel) gives no rock however its readings agree - at "
+                                           "0.80 not given, at 0.90 given (got " +
+                                               under.note() + "; " + over.note() + ")");
+                    }();
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of
