@@ -9312,6 +9312,59 @@ int runSelfTest() {
                                        "5.0 panel over several looks: the scan's stand-in is held where the glyphs find "
                                        "no volume, the volume's row by label giving the SCU (got " + ironUnseen.note() +
                                            "; " + iceUnseen.note() + ")");
+                    // The composition by line: a line's share and ore (the
+                    // inert rest by its name), and the mass against SCU x the
+                    // shares x each ore's density (142.857 kg to the SCU at
+                    // density 1): 18782 kg at 26.28 SCU of 58.20% iron and the
+                    // inert rest fits, 78782 (a numeral more) does not, and a
+                    // list short of 100 cannot say
+                    float shareA = 0, shareB = 0, shareC = 0, shareD = 0;
+                    std::string oreA, oreB, oreC, oreD;
+                    const bool lineA = SCMiner::fiveListByLine("13.28% IRON(ORE) , 521 ", shareA, oreA);
+                    const bool lineB = SCMiner::fiveListByLine("41.78% INERT MATERIAI 0.", shareB, oreB);
+                    const bool lineC = SCMiner::fiveListByLine(". 12.40% RAW ICE  0", shareC, oreC);
+                    const bool lineD = SCMiner::fiveListByLine("45.0% IRON (ORE) 521", shareD, oreD);
+                    const std::vector<std::pair<float, std::string>> ironList = {
+                        {13.28f, "Iron"}, {44.92f, "Iron"}, {41.78f, "Inert"}};
+                    allPassed &= check(lineA && std::abs(shareA - 13.28f) < 1e-4f && oreA == "Iron" && lineB &&
+                                           oreB == "Inert" && lineC && oreC == "Ice" && std::abs(shareC - 12.40f) < 1e-4f &&
+                                           !lineD && SCMiner::fiveMassFits(18782, 26.28f, ironList) == 1 &&
+                                           SCMiner::fiveMassFits(78782, 26.28f, ironList) == 0 &&
+                                           SCMiner::fiveMassFits(18782, 26.28f, {{13.28f, "Iron"}, {44.92f, "Iron"}}) == -1,
+                                       "5.0 panel: a composition line by line gives its share and ore, and the mass is "
+                                       "checked against the volume x the shares x the densities (got " + oreA + " " +
+                                           oreB + " " + oreC + ")");
+                    // ...and the steadier holds a rock whose mass its list by
+                    // line does not fit (the shares of another rock: 80.70%
+                    // iron), gives it where the list fits, and holds the
+                    // stand-in whose list is the inert rest alone where no
+                    // ore's name was read
+                    auto listed = [&](SCMiner::FiveLook l, const std::vector<std::string>& lines) {
+                        l.list.clear();
+                        for (const std::string& text : lines) {
+                            SCMiner::FiveFigure line;
+                            line.labelText = text;
+                            line.labelMean = 0.97f;
+                            line.labelLeast = 0.90f;
+                            l.list.push_back(line);
+                        }
+                        return l;
+                    };
+                    SCMiner::FiveSteadier fitting, unfitting, inertList;
+                    SCMiner::RockStats fittingR, unfittingR, inertListR;
+                    const bool fittingGiven = twice(
+                        listed(scanned("18782", ""), {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}),
+                        fitting, fittingR);
+                    const bool unfittingGiven = twice(
+                        listed(scanned("18782", ""), {"80.70% IRON (ORE) 521", "19.28% INERT MATERIALS 0"}), unfitting, unfittingR);
+                    const bool inertListGiven =
+                        twice(listed(scanned("3755", ""), {"100.00% INERT MATERIALS 0"}), inertList, inertListR);
+                    allPassed &= check(fittingGiven && fittingR.mass == 18782.0f && !unfittingGiven &&
+                                           unfitting.note().find("the mass against the composition") != std::string::npos &&
+                                           !inertListGiven && inertList.note().find("stand-in, by its list") != std::string::npos,
+                                       "5.0 panel over several looks: a rock whose mass its composition by line does not "
+                                       "fit is held, and the stand-in whose list is the inert rest alone (got " +
+                                           fitting.note() + "; " + unfitting.note() + "; " + inertList.note() + ")");
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of

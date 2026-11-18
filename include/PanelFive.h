@@ -24,6 +24,7 @@
 #include <opencv2/core.hpp>
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SCMiner {
@@ -116,6 +117,19 @@ bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, st
 // row tells only where its figure is as long (the box began where the
 // figure begins, not inside what stands in front).
 int fiveLineWords(const std::string& line, FiveRow row, const std::string& figure, std::string& modifier);
+
+// A line of the composition as the second reader reads it (FiveLook::list):
+// "15.30% SAVRILIUM (ORE) 580" is 15.30 per cent of Savrilium, "39.34%
+// INERT MATERIALS 0" the inert rest ("Inert"). False where the line does not
+// begin with a share or names no ore (snapOreName).
+bool fiveListByLine(const std::string& line, float& share, std::string& ore);
+// Whether a rock's mass is its volume times its composition's densities
+// (ORE_DENSITIES, the inert rest at 1) times the kilograms of an SCU at
+// density one, 142.857 or Nyx I's 13.141: 1 it is, within 0.3 per cent (3
+// with an ore whose density the sources disagree on) and the panel's
+// rounding; 0 it is not; -1 where the list cannot say (its shares do not
+// add up to 100, an ore without a density)
+int fiveMassFits(float mass, float scu, const std::vector<std::pair<float, std::string>>& list);
 
 // Looks at one 5.0 panel read as one, as PanelSteadier does for 4.10.
 //
@@ -218,6 +232,13 @@ private:
     TextLineReader* lines_ = nullptr;
     FiveLook last_;
     std::string ore_;                    // the rock's ore by line, once read (snapOreName)
+    // The rock's composition by line: its lines from the top while their
+    // shares add up to 100 (fiveListByLine), read once a rock is to be given
+    // and kept until the sums start again; empty while not read so
+    std::vector<std::pair<float, std::string>> list_;
+    // ...read off the last look's lines where not yet; false where its
+    // lines give no such list
+    bool listOf();
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note
