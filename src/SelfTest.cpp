@@ -8060,6 +8060,53 @@ int runSelfTest() {
                                        look288.note + ")");
             }
         }
+        // ...and the MOLE turret's on 5.0, its gauge above and left of the
+        // turret's row of labels under the reticle, the triangle running near
+        // straight down: the app's HDR snapshot at 250 m (labels 2388,1162 at
+        // 5.0 size 1.096) and the recording's 41 m (2387,1177 at 1.112). The
+        // log names the MOLE whatever its seat, the panel's row the turret;
+        // as a Golem's the same cut reads nothing
+        {
+            const cv::Mat hdr = testPicture("scanpanel/gauge5_turret_250_hdr.png", L"SELFTEST_GAUGE5_TURRET_250");
+            const cv::Mat sdr = testPicture("scanpanel/gauge5_turret_41.png", L"SELFTEST_GAUGE5_TURRET_41");
+            SCMiner::TextLineReader lines;
+            const bool loaded = lines.loadEmbedded();
+            allPassed &= check(!hdr.empty() && !sdr.empty() && loaded,
+                               "the 5.0 MOLE turret's LASER RANGE pictures are beside the build or inside the exe");
+            if (!hdr.empty() && !sdr.empty() && loaded) {
+                cv::Mat screen250(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0)), screen41 = screen250.clone();
+                hdr.copyTo(screen250(cv::Rect(2172, 672, hdr.cols, hdr.rows)));
+                sdr.copyTo(screen41(cv::Rect(2203, 526, sdr.cols, sdr.rows)));
+                SCMiner::ScanPanel at250, at41;
+                at250.labels = cv::Point(2388, 1162);
+                at250.labelScale = 1.096;
+                at250.labelGlyph = SCMiner::FIVE_PANEL;
+                at41 = at250;
+                at41.labels = cv::Point(2387, 1177);
+                at41.labelScale = 1.112;
+                const SCMiner::LaserRangeLook look250 = SCMiner::readLaserRange(screen250, at250, true, &lines, "mole");
+                const SCMiner::LaserRangeLook look41 = SCMiner::readLaserRange(screen41, at41, false, &lines, "mole");
+                const SCMiner::LaserRangeLook golem = SCMiner::readLaserRange(screen250, at250, true, &lines, "golem");
+                allPassed &= check(look250.metres == 250 && look41.metres == 41 && golem.metres == 0,
+                                   "a 5.0 MOLE turret's gauge reads by line: the app's HDR 250 m and the recording's "
+                                   "41 m, and nothing as a Golem's (got " +
+                                       std::to_string(look250.metres) + ", " + std::to_string(look41.metres) + ", " +
+                                       std::to_string(golem.metres) + ": " + look250.note + "; " + look41.note + ")");
+            }
+            // whose gauge, by the log: the MOLE whatever its seat - taking the
+            // turret writes no line and reads as leaving the pilot seat
+            const auto same = [](const char* a, const char* b) {
+                return (!a && !b) || (a && b && std::string(a) == b);
+            };
+            allPassed &= check(same(SCMiner::gaugeShipOf("Argo MOLE", false), "mole") &&
+                                   same(SCMiner::gaugeShipOf("Argo MOLE Teach's Special", true), "mole") &&
+                                   same(SCMiner::gaugeShipOf("MISC Prospector", true), "prospector") &&
+                                   same(SCMiner::gaugeShipOf("Drake Golem Teach's Special", true), "golem") &&
+                                   same(SCMiner::gaugeShipOf("MISC Prospector", false), nullptr) &&
+                                   same(SCMiner::gaugeShipOf("Anvil Hornet", true), nullptr),
+                               "the 5.0 gauge's ship by the log: a MOLE in any seat, a Prospector or Golem at its "
+                               "controls, nothing else");
+        }
 
         // The shape reader, on a captured panel put back where it was on a
         // 5120 x 1440 screen: the labels found as a picture, the figures read

@@ -1728,7 +1728,7 @@ void Application::lookForRock() {
     // for the rock on view - see laserRange. A 5.0 panel is the same for
     // every ship: the log's seat and ship say whose gauge it places.
     const char* gaugeShip =
-        panel.labelGlyph == FIVE_PANEL ? hudShipOf(FIVE_PANEL, gameState_.ship(), gameState_.inSeat()) : nullptr;
+        panel.labelGlyph == FIVE_PANEL ? gaugeShipOf(gameState_.ship(), gameState_.inSeat()) : nullptr;
     const LaserRangeLook range =
         panel.labels.x >= 0 ? readLaserRange(frame, panel, toneMapped, &textLines_, gaugeShip) : LaserRangeLook();
     if (range.metres > 0) {

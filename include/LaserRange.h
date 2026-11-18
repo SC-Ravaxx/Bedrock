@@ -41,10 +41,17 @@ struct LaserRangeLook {
 // 255; the gauge is then read off what an SDR capture of it holds.
 // lines: the line reader (TextLineReader). A 5.0 gauge (the panel's
 // labelGlyph FIVE_PANEL) is read by line only - see LaserRange.cpp.
-// ship: whose gauge a 5.0 panel's labels place, "golem" or "prospector"
-// (hudShipOf): 5.0 draws the same panel for every ship. Nothing is read
-// beside a 5.0 panel without it.
+// ship: whose gauge a 5.0 panel's labels place - gaugeShipOf: 5.0 draws
+// the same panel for every ship. Nothing is read beside a 5.0 panel without
+// it, nor beside a MOLE's but in its turret.
 LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped = false,
                               TextLineReader* lines = nullptr, const char* ship = nullptr);
+
+// Whose gauge a 5.0 panel's labels place, by the log's ship and seat:
+// "mole" for a MOLE whatever the seat (the log writes no line for taking
+// the turret, and moving to it reads as leaving the pilot seat; the panel's
+// place tells the turret), "prospector" or "golem" at their controls, else
+// nullptr.
+const char* gaugeShipOf(const std::string& logShip, bool inSeat);
 
 }  // namespace SCMiner

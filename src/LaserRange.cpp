@@ -11,6 +11,7 @@
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -121,6 +122,25 @@ double golemFromTrack(const cv::Point2d& p) {
     return best;
 }
 
+// The MOLE's turret on 5.0: its panel is a row under the reticle, and the
+// gauge stands above it to the left; the triangle runs near straight down
+// as the square root of the metres grows, 14.36 units to it - 4.10's turret
+// rate (14.15) - from 125 units left of the labels and 525 above them at
+// 40 m to 172 left and 341 above at 365 m (5.0 label units at 1.07; fitted
+// on 21 figures of 40-305 m read by line and by eye: the app's 6 HDR
+// snapshots of 08:55 and 13:43 on 17 November 2026 and 15 frames of the
+// recording at 15:19 and 15:24 - fitted on the 6 alone, the 15 stood 14
+// units off at most). The distance is from that place.
+cv::Point2d turretFivePlace(int metres) {
+    const double q = std::sqrt((double)metres);
+    return cv::Point2d(-124.8 - 2.49 * q, -615.8 + 14.36 * q);
+}
+
+double turretFiveOffTrack(const cv::Point2d& p, int metres, double) {
+    const cv::Point2d at = turretFivePlace(metres);
+    return std::hypot(p.x - at.x, p.y - at.y);
+}
+
 // A numeral reads when it is this like its picture and this far ahead of
 // the next likeliest; the figure ends at a cell that is like none of them or
 // holds little ink against the first. Anything between is a numeral not sure
@@ -166,14 +186,27 @@ const GaugeHud* hudOf(char glyph) {
 // 424 m): the Golem's 4.10 track at 1.07 lies 9.7 units rms off them (1.05:
 // 19.8, 1.09: 21.5); the Prospector's one figure inside its 4.10 window,
 // 100 m, stands on its place from 1.05. The MOLE's turret runs another way
-// on 5.0 and has no entry here yet.
+// on 5.0 and has an entry of its own (turretFivePlace).
 constexpr double FIVE_LABEL_UNITS = 1.07;
 
-const GaugeHud* hudOfShip(const char* ship) {
+const GaugeHud TURRET_FIVE = {"turret", "", cv::Rect2d(-243, -598, 187, 280), 7.0, 10.0, 46.0, turretFiveOffTrack, 20.0,
+                              LIKE_ENOUGH, 0.0, nullptr};
+
+// The log cannot tell a MOLE's pilot seat from its turret (no line for
+// either; moving to the turret even reads as leaving the seat), the panel's
+// place can: the turret's row stands under the reticle, its labels lower
+// than 0.65 of the screen's height (PanelFive's turretRow); the pilot
+// seat's panel beside the reticle, and the pilot has no laser.
+bool turretRowFive(const ScanPanel& panel, int frameRows) {
+    return panel.labels.y > 0.65 * frameRows;
+}
+
+const GaugeHud* hudOfShip(const char* ship, const ScanPanel& panel, int frameRows) {
     if (!ship) return nullptr;
     const std::string s = ship;
     if (s == "golem") return hudOf('H');
     if (s == "prospector") return hudOf('L');
+    if (s == "mole") return turretRowFive(panel, frameRows) ? &TURRET_FIVE : nullptr;
     return nullptr;
 }
 
@@ -186,6 +219,12 @@ const GaugeHud* hudOfShip(const char* ship) {
 // 294 for 284 (0.86-0.89, the labels' size taken 2-4 % off), and on 4.10's
 // live HDR set 18 for 10 (0.82).
 constexpr double LINE_SURE = 0.93;
+
+// A line costs 50-60 ms, so a look reads at most two triangles by line. Of
+// the 32 figures read on round 3's frames 31 came from the likeliest
+// triangle and one from the second; with another ship's gauge named, up to
+// four were read for nothing (a median 250 ms a look).
+constexpr int LINE_TRIES = 2;
 
 // The digits' pictures, each with its mean taken off and its length, for
 // the likeness below - and the soft ones where there are.
@@ -429,6 +468,16 @@ int metresWritten(const std::string& text) {
 
 }  // namespace
 
+const char* gaugeShipOf(const std::string& logShip, bool inSeat) {
+    std::string ship = logShip;
+    for (char& ch : ship) ch = (char)std::tolower((unsigned char)ch);
+    if (ship.find("mole") != std::string::npos) return "mole";
+    if (!inSeat) return nullptr;
+    if (ship.find("prospector") != std::string::npos) return "prospector";
+    if (ship.find("golem") != std::string::npos) return "golem";
+    return nullptr;
+}
+
 LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped, TextLineReader* lines,
                               const char* ship) {
     LaserRangeLook look;
@@ -442,7 +491,7 @@ LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool
     }
     // 5.0's panel is the same for every ship: the log's ship names the gauge
     const bool five = panel.labelGlyph == FIVE_PANEL;
-    const GaugeHud* hud = five ? hudOfShip(ship) : hudOf(panel.labelGlyph);
+    const GaugeHud* hud = five ? hudOfShip(ship, panel, frame.rows) : hudOf(panel.labelGlyph);
     if (!hud) {
         look.note = std::string("no gauge known beside the '") + (panel.labelGlyph ? panel.labelGlyph : '?') + "' labels" +
                     (five ? std::string(" of ") + (ship ? ship : "no ship") : std::string());
@@ -587,6 +636,7 @@ LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool
 
     std::string tried, takenAs;
     bool taken = false;
+    int linesRead = 0;
     for (const Candidate& c : candidates) {
         cv::Point corner;
         const cv::Point2d at = c.centre - shift;   // in src
@@ -649,7 +699,8 @@ LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool
         // ...and the line's
         int lineMetres = 0;
         TextLineReader::Line line;
-        if (readLines) {
+        if (readLines && (everyOne || linesRead < LINE_TRIES)) {
+            linesRead++;
             cv::Mat cut;
             if (cutFrom == "ink") {
                 cv::Mat grey;
