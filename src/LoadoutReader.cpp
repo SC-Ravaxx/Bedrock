@@ -253,10 +253,11 @@ int editsWithin(const std::string& name, const std::string& read) {
 // 5.0's thin grey heading comes back with its M as an H, N or K and its D
 // as an O (MINING KODULES, HINING HODULESIO, MININGMOOULES, MINING MODULE)
 // on 9 of the 56 Golem looks above - MINING MODULE was taken for a module's
-// name, which made the list unknown.
-bool namesModuleList(const std::string& f, bool fiveHud) {
+// name, which made the list unknown. `edits`: how many letters off it may
+// be (the pale pass below allows more).
+bool namesModuleList(const std::string& f, bool fiveHud, int edits = 2) {
     if (f.find("MODULES") != std::string::npos) return true;
-    return fiveHud && editsWithin("MININGMODULES", f) <= 2;
+    return fiveHud && editsWithin("MININGMODULES", f) <= edits;
 }
 
 // The rows of the light lettering alone. Over sand that is bright and
@@ -1085,7 +1086,15 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
         const bool active = f.find("ACTIV") != std::string::npos;
         // MINING MODULES heads the list - no module's name ends in MODULES,
         // so that word is enough when MINING came back as HINING
-        if (!active && namesModuleList(f, five)) {
+        // In the pale lettering, where the heading is all that is looked for,
+        // a line with no MODULE in it may be four letters off: there the ring's
+        // rocks leave the heading as MIHING MODOVES, HINING NOBULESS or
+        // THINGMOOULES - with it 14 more of the 56 Golem looks read whole
+        // (recording of 17 November 2026). No module's name read whole is
+        // nearer than five (FOCUS III MODULE, LIFELINE MODULE), and a line
+        // with MODULE in it stays a module's.
+        const int edits = toHeading && f.find("MODULE") == std::string::npos ? 4 : 2;
+        if (!active && namesModuleList(f, five, edits)) {
             // whatever stood above it was not the list
             headed = true;
             blocks.clear();
