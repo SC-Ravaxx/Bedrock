@@ -81,6 +81,10 @@ struct FiveLook {
     // The ore's name above MASS: only its row, cut for the second reader,
     // and read where the steadier must know the ore (the scan's stand-in)
     FiveFigure ore;
+    // The composition's lines under COMPOSITION, top down, each cut whole
+    // where the list's lines stand (labelRow: share, name, quality), for
+    // reading by line; for the bench read here (SCMINER_FIVE_LIST_ROWS)
+    std::vector<FiveFigure> list;
 };
 
 // A 5.0 panel on the screen. False when there is none, and the 4.10 readers

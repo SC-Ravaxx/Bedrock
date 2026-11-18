@@ -1424,6 +1424,26 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             byLabel(seen.res, ROW_PITCH, 102, 244);
             byLabel(seen.inst, 2 * ROW_PITCH, 102, 244);
             byLabel(seen.volume, lay.volumeTop, lay.listLeft + lay.volumeFrom, lay.listLeft + lay.scuEnd + 10);
+            // ...and the composition's lines, each whole - its share, its
+            // ore's name and its quality - where the list's lines stand
+            static const bool readList = DEV_ENV("SCMINER_FIVE_LIST_ROWS") != nullptr;
+            for (int row = 0; row < 7; row++) {
+                const double top = lay.listTop + row * lay.listPitch;
+                FiveFigure line;
+                const cv::Rect box = cv::Rect(cv::Point(X(lay.listLeft - 8), Y(top - 5)),
+                                              cv::Point(X(lay.listLeft + lay.listEnd + 12), Y(top + CAP + 5))) &
+                                     cv::Rect(0, 0, bgr.cols, bgr.rows);
+                if (box.width >= 8 && box.height >= 6) {
+                    line.labelRow = bgr(box).clone();
+                    if (readList) {
+                        const TextLineReader::Line read = lines->read(line.labelRow);
+                        line.labelText = read.text;
+                        line.labelMean = (float)read.mean;
+                        line.labelLeast = (float)read.least;
+                    }
+                }
+                seen.list.push_back(line);
+            }
         }
         if (look) *look = seen;
     }
@@ -1713,6 +1733,18 @@ std::string fiveLookJson(const FiveLook& look) {
     figure("volume", look.volume);
     figure("resDelta", look.resDelta);
     figure("instDelta", look.instDelta);
+    // the composition's lines as read by line, where they were
+    if (std::any_of(look.list.begin(), look.list.end(), [](const FiveFigure& f) { return f.labelMean >= 0; })) {
+        out << ",\"list\":[";
+        for (size_t i = 0; i < look.list.size(); i++) {
+            const FiveFigure& f = look.list[i];
+            out << (i ? "," : "") << "{";
+            if (f.labelMean >= 0)
+                out << "\"bt\":" << text(f.labelText) << ",\"bm\":" << f.labelMean << ",\"bl\":" << f.labelLeast;
+            out << "}";
+        }
+        out << "]";
+    }
     out << "}";
     return out.str();
 }
