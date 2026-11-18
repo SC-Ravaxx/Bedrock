@@ -692,6 +692,8 @@ const MiningModule* moduleFromBlock(const std::string& nameLine, const std::vect
     return ties == 0 ? best : nullptr;
 }
 
+}  // namespace
+
 // Whether a line names a laser of size 2 to the letter - HOFSTEDE-S2 MINING
 // LASER, HELIX II MINING LASER: a MOLE turret's, over a table drawn as the
 // one-seat ships' are since 4.10.3, which laserByHudLine would take for the
@@ -701,25 +703,31 @@ const MiningModule* moduleFromBlock(const std::string& nameLine, const std::vect
 // Star Citizen 5.0's turret row matches the older table at 0.65 to 0.75, at
 // 1.16 to 1.18 its size, and its ARBOR MH2 MINING LASER read as the Arbor
 // MH1: on 27 of the 28 frames of the turret in the recording of 17 November
-// 2026 and on two of the app's six pictures of it.
+// 2026 and on two of the app's six pictures of it. A size 2 read with its
+// numeral lost - ARBOR MH, KLEIN-S, no laser's name - counts as well: the
+// size 1 is a letter away from it too, and the numeral is all that tells
+// them apart (the Linux build read 5.0's turret line as ARBORMH
+// MININGLASER SC). HELIX and IMPACT are two letters from their size 2.
 bool namesTurretLaser(const std::string& line) {
     const std::string f = folded(line, true);
     const size_t at = f.find("MININGLASER");
     if (at == std::string::npos) return false;
     const std::string read = f.substr(0, at);
     const std::string tail = folded("Mining Laser");
+    bool numeralLost = false;
     for (int i = 0; i < MINING_LASER_COUNT; i++) {
-        if (MINING_LASERS[i].size != 2) continue;
         std::string name = folded(MINING_LASERS[i].name);
         if (name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
             name.resize(name.size() - tail.size());
         }
-        if (name == read) return true;
+        if (name == read) return MINING_LASERS[i].size == 2;
+        if (MINING_LASERS[i].size == 2 && read.size() >= 5 && name.size() == read.size() + 1 &&
+            name.compare(0, read.size(), read) == 0) {
+            numeralLost = true;
+        }
     }
-    return false;
+    return numeralLost;
 }
-
-}  // namespace
 
 // Of the size the HUD is read on: the Prospector's and the Golem's lasers are
 // size 1, and each size 1 is one letter from its size 2 - HELIX I and HELIX

@@ -81,6 +81,10 @@ const MiningLaser* laserByHudLine(const std::string& line);
 const MiningModule* moduleByHudLine(const std::string& line);
 // ...the laser of a MOLE's turret: size 2, the one size the MOLE takes
 const MiningLaser* turretLaserByHudLine(const std::string& line);
+// ...and whether a line over a laser table names a turret's laser - one of
+// size 2, or one with its numeral lost that a size 1 shares (ARBOR MH): no
+// one-seat ship's laser, whatever the table's shape
+bool namesTurretLaser(const std::string& line);
 
 // The laser a MOLE's turret fires, off the turret's mining HUD: the line
 // "HOFSTEDE-S2 MINING LASER" over its table, low and left of the middle.

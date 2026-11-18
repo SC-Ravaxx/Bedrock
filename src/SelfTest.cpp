@@ -7499,6 +7499,20 @@ int runSelfTest() {
                 allPassed &= check(wrong.empty(), "every laser a Prospector or a Golem takes, by its name on the HUD, and "
                                                   "none of the MOLE's" + (wrong.empty() ? "" : " (got" + wrong + ")"));
             }
+            // ...and a line over the table that names a turret's laser - of
+            // size 2, or one with its numeral lost that the size 1 shares, as
+            // the Linux build reads 5.0's turret line - is no one-seat ship's
+            // at all: readSeenLoadout names no laser over it
+            allPassed &= check(SCMiner::namesTurretLaser("ARBOR MH2 MINING LASER") &&
+                                   SCMiner::namesTurretLaser("ARBORMH MININGLASER  SC") &&
+                                   SCMiner::namesTurretLaser("KLEIN-S MINING LASER") &&
+                                   SCMiner::namesTurretLaser("HELIX II MINING LASER") &&
+                                   !SCMiner::namesTurretLaser("ARBOR MH1 MINING LASER") &&
+                                   !SCMiner::namesTurretLaser("ARBOR MHI MINING LASER") &&
+                                   !SCMiner::namesTurretLaser("HELIX I MINING LASER") &&
+                                   !SCMiner::namesTurretLaser("HELIX MINING LASER") &&
+                                   !SCMiner::namesTurretLaser("PITHAN MINING LASER"),
+                               "a line naming a turret's laser, its numeral lost or not, names no one-seat ship's");
             // Every module of 4.10 by its block in the HUD's list: its name, and
             // the lines under it the game prints for what it does - its own
             // texts (hud_mining_modifier_*), for each figure its record shows in
