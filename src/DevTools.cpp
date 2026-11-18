@@ -438,7 +438,20 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
             // what it read, for weighing a rule on the line's text
             static const bool withText = DEV_ENV("SCMINER_PIPE_TEXT") != nullptr;
             if (withText) n << " '" << o.line.text << "'";
+            if (withText && o.left.ms > 0) n << " left '" << o.left.text << "'";
             return n.str();
+        };
+        // Every row the second reader read again with the pin's room on the
+        // left (SCMINER_PIPE_LEFT=1), for weighing that rule: where, what it
+        // made of the row, and of the row with the room
+        static const bool withLefts = DEV_ENV("SCMINER_PIPE_LEFT") != nullptr;
+        std::string lefts;
+        auto noteLeft = [&](const SCMiner::TextLineReader::Opinion& o, const cv::Rect& label) {
+            if (!withLefts || o.left.ms <= 0) return;
+            std::ostringstream n;
+            n << " | left " << (label.x + area.x) << "," << (label.y + area.y) << " "
+              << SCMiner::TextLineReader::name(o.verdict) << " '" << o.line.text << "' -> '" << o.left.text << "'";
+            lefts += n.str();
         };
         // Rows the second reader refuted (Verdict::Refutes): the glyph
         // reader's value on them, as the live scan drops it
@@ -550,7 +563,8 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
                     // has to come back before it is shown (Application.cpp)
                     if (textLines.ready()) {
                         const auto opinion = textLines.judge(search, label.tl(), reading, *glyphValue, lineKnown);
-                        lineMs += opinion.line.ms;
+                        lineMs += opinion.line.ms + opinion.left.ms;
+                        noteLeft(opinion, label);
                         detail += opinionNote(opinion);
                         // As live: a row the second reader reads written as no
                         // signature is no marker's, and the next candidate has
@@ -634,7 +648,8 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
         if (!value && !noFallback) {
             for (const auto& tried : lineTries) {
                 const auto opinion = textLines.judge(search, tried.label.tl(), tried.reading, std::nullopt, lineKnown);
-                lineMs += opinion.line.ms;
+                lineMs += opinion.line.ms + opinion.left.ms;
+                noteLeft(opinion, tried.label);
                 if (opinion.verdict != SCMiner::TextLineReader::Verdict::Reads) continue;
                 value = opinion.value;
                 how = "neural";
@@ -660,7 +675,7 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
         } else {
             std::cout << "nothing";
         }
-        std::cout << refuted << unknownGood;
+        std::cout << refuted << unknownGood << lefts;
         const double frameMs = msSince(frameStart);
         std::cout << " [ms " << static_cast<int>(frameMs) << ": locate " << static_cast<int>(locateMs)
                   << " read " << static_cast<int>(readMs) << " ocr " << static_cast<int>(ocrMs) << " nn "

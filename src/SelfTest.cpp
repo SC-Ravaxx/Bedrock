@@ -5197,6 +5197,29 @@ int runSelfTest() {
         allPassed &= check(noneOk, "a number with decimals and a unit, or a group of four figures and more, is written "
                                    "as no signature; a marker's, with its pin or a letter at the plate's edge, is not" +
                                        (noneWrong.empty() ? std::string() : " (wrong:" + noneWrong + ")"));
+        // ...and a word or a colon right before the number: a HUD text line
+        // ("wait: 100.000", the queue cut where a button crossed it), where a
+        // plate has its pin - read as a figure, a letter, a stop or nothing
+        bool beforeOk = TextLineReader::separatorOf("100.000") == '.' && TextLineReader::separatorOf("2,000") == ',' &&
+                        TextLineReader::separatorOf("2. 7.200") == '.' && TextLineReader::separatorOf("14000") == 0 &&
+                        TextLineReader::separatorOf("86\xEF\xBC\x8C" "000") == ',';
+        std::string beforeWrong = beforeOk ? std::string() : std::string(" (separator)");
+        for (const char* text :
+             {"ait: 100.000", "wait:100.000", "it:: 100.0", "wait 100.000", "Your place: 1. Max. estimated wait: 100.000"}) {
+            if (!TextLineReader::wordBefore(text)) {
+                beforeOk = false;
+                beforeWrong += std::string(" '") + text + "'";
+            }
+        }
+        for (const char* text : {"0 7.200", "2. 11.700", "1.200", "Q7,200", "Q. 3200", "9.6,000", ":0 6,000",
+                                 "\xE4\xBB\xB7 2,000", "100.000", "", "COOL"}) {
+            if (TextLineReader::wordBefore(text)) {
+                beforeOk = false;
+                beforeWrong += std::string(" '") + text + "'";
+            }
+        }
+        allPassed &= check(beforeOk, "a word or a colon right before the number is a line of text; a pin read as a figure, "
+                                     "a letter or a stop is not" + beforeWrong);
 
         // The rules the two readers settle a disagreement by, on a made-up
         // reading. They come from moving footage: rules drawn from still
@@ -5222,9 +5245,11 @@ int runSelfTest() {
         // ...and on 5.0 rows as the PTU's recording of 17 November 2026 shows
         // them, with the glyph reader's value and its row: the server queue's
         // "100.000000 s." (the row cut at "100.000" by a button, read 100,000
-        // by the glyph reader), a mining tag's "290.0m" (28,000), and two
-        // markers it must still agree to - the Golem's radar-screen 6,000
-        // with the cockpit's rivets beside its plate
+        // by the glyph reader; on the second picture the line ends there too,
+        // and only the word before it tells), a mining tag's "290.0m"
+        // (28,000), and markers it must still agree to - the Golem's
+        // radar-screen 6,000 with the cockpit's rivets beside its plate, and
+        // two the line reads with a full stop for the comma
         if (loaded) {
             using Verdict = TextLineReader::Verdict;
             SCMiner::SignatureAnalyzer table;
@@ -5241,6 +5266,9 @@ int runSelfTest() {
                 {"five_tag_290m.png", L"SELFTEST_FIVE_TAG", 28000, cv::Rect(62, 39, 48, 13), 5, false},
                 {"five_marker_22000.png", L"SELFTEST_FIVE_MARKER_22000", 22000, cv::Rect(153, 37, 43, 13), 5, true},
                 {"five_marker_6000.png", L"SELFTEST_FIVE_MARKER_6000", 6000, cv::Rect(75, 24, 46, 15), 4, true},
+                {"five_queue_cut_100000.png", L"SELFTEST_FIVE_QUEUE_CUT", 100000, cv::Rect(159, 8, 96, 27), 6, false},
+                {"five_marker_7200_stop.png", L"SELFTEST_FIVE_MARKER_7200", 7200, cv::Rect(94, 28, 36, 14), 4, true},
+                {"five_marker_17080_stop.png", L"SELFTEST_FIVE_MARKER_17080", 17080, cv::Rect(99, 33, 56, 12), 5, true},
             };
             for (const FiveRow& row : FIVE_ROWS) {
                 const cv::Mat picture = testPicture(row.file, row.resource);

@@ -110,6 +110,53 @@ public:
         return false;
     }
 
+    // The separator of the first number a line writes with one - ',' '.' or
+    // ':' - or 0 where it writes none (a pin read as "2." writes none).
+    static char separatorOf(const std::string& text) {
+        auto digit = [&](size_t i) { return i < text.size() && text[i] >= '0' && text[i] <= '9'; };
+        for (size_t i = 0; i + 1 < text.size(); i++) {
+            if (!digit(i)) continue;
+            const unsigned char c = (unsigned char)text[i + 1];
+            if ((c == ',' || c == '.' || c == ':') && digit(i + 2)) return (char)c;
+            // the full-width comma and full stop of the recogniser's alphabet
+            if (c == 0xEF && i + 3 < text.size() && (unsigned char)text[i + 2] == 0xBC && digit(i + 4)) {
+                if ((unsigned char)text[i + 3] == 0x8C) return ',';
+                if ((unsigned char)text[i + 3] == 0x8E) return '.';
+            }
+        }
+        return 0;
+    }
+
+    // Whether a word or a colon stands right before the first number a line
+    // writes with a separator: "wait: 100.000", "wait 100.000". A marker's
+    // plate has its pin there and nothing else. Read so on every line of
+    // round 2's frames (PTU 17 November 2026 and 4.10, 1598), the recogniser
+    // made a figure, a letter, a stop or nothing of the pin on all 141 rows
+    // it read a signature from ("Q7,200", "2. 11.700", "0 17,080"); a word or
+    // a colon came only before the queue's number.
+    static bool wordBefore(const std::string& text) {
+        auto digit = [&](size_t i) { return i < text.size() && text[i] >= '0' && text[i] <= '9'; };
+        auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+        for (size_t i = 0; i + 2 < text.size(); i++) {
+            if (!digit(i) || (i > 0 && digit(i - 1))) continue;
+            size_t j = i;
+            while (digit(j)) j++;
+            const unsigned char c = j < text.size() ? (unsigned char)text[j] : 0;
+            const bool separated = ((c == ',' || c == '.' || c == ':') && digit(j + 1)) ||
+                                   (c == 0xEF && j + 3 < text.size() && digit(j + 3));
+            if (!separated) {
+                i = j;
+                continue;
+            }
+            size_t k = i;
+            while (k > 0 && text[k - 1] == ' ') k--;
+            if (k == 0) return false;
+            if (text[k - 1] == ':') return true;
+            return k >= 2 && letter(text[k - 1]) && letter(text[k - 2]);
+        }
+        return false;
+    }
+
     // Where to read inside the candidate crop: the glyph reader's row with a
     // little room around it - less on the left, where the pin is, which the
     // recogniser otherwise reads as a "2" in front of the number.
@@ -130,6 +177,9 @@ public:
         Verdict verdict = Verdict::None;
         int value = 0;
         Line line;
+        // the row read again with the pin's room on its left, where the line
+        // wrote its number with a full stop (see judge)
+        Line left;
     };
     // `source` is the picture the candidate was cut from and `origin` where
     // the candidate's top-left corner sat in it. The line is cut from the

@@ -37,6 +37,23 @@ constexpr double ROOM_LEFT = 0.3;
 constexpr double ROOM_RIGHT = 0.6;
 constexpr double ROOM_ABOVE_BELOW = 0.3;
 
+// The room on the left that takes a marker's pin in whole: on the 5.0
+// plates of the self-test the pin stands 0.4 to 2.15 row heights left of
+// the digits and the plate ends 2.5 to 2.9 row heights out. A line of text
+// has its last word there - the colon of the PTU's queue "wait: 100.000"
+// stands half a row height left of its digits.
+constexpr double ROOM_LEFT_PIN = 2.2;
+
+cv::Rect roomAround(const cv::Rect& digitBox, const cv::Size& crop, double leftRoom) {
+    const double h = digitBox.height;
+    const int left = static_cast<int>(std::lround(h * leftRoom));
+    const int right = static_cast<int>(std::lround(h * ROOM_RIGHT));
+    const int vertical = static_cast<int>(std::lround(h * ROOM_ABOVE_BELOW));
+    const cv::Rect around(digitBox.x - left, digitBox.y - vertical, digitBox.width + left + right,
+                          digitBox.height + 2 * vertical);
+    return around & cv::Rect(0, 0, crop.width, crop.height);
+}
+
 // A cutter row this many figures longer than the number read means the
 // recogniser lost a digit: 4,000 read where the row held 44,000 (three of
 // the recogniser's six wrong values on the labelled frames). A difference of
@@ -219,13 +236,7 @@ std::optional<TextLineReader::Number> TextLineReader::signatureIn(const std::str
 }
 
 cv::Rect TextLineReader::lineAround(const cv::Rect& digitBox, const cv::Size& crop) {
-    const double h = digitBox.height;
-    const int left = static_cast<int>(std::lround(h * ROOM_LEFT));
-    const int right = static_cast<int>(std::lround(h * ROOM_RIGHT));
-    const int vertical = static_cast<int>(std::lround(h * ROOM_ABOVE_BELOW));
-    const cv::Rect around(digitBox.x - left, digitBox.y - vertical, digitBox.width + left + right,
-                          digitBox.height + 2 * vertical);
-    return around & cv::Rect(0, 0, crop.width, crop.height);
+    return roomAround(digitBox, crop, ROOM_LEFT);
 }
 
 TextLineReader::Opinion TextLineReader::judge(const cv::Mat& source, const cv::Point& origin,
@@ -250,6 +261,25 @@ TextLineReader::Opinion TextLineReader::judge(const cv::Mat& source, const cv::P
     if (writtenAsNoSignature(opinion.line.text)) {
         if (accepted) opinion.verdict = Verdict::Refutes;
         return opinion;
+    }
+    // The HUD sets a signature's thousands apart with a comma. A full stop
+    // there is the recogniser's reading of one (7.200 and 17.080 on the PTU's
+    // markers, 4.270 on 4.10's) - or a number that is no signature: the
+    // queue's "100.000000 s.", cut by a button after "100.000" and read
+    // 100,000 by both readers on 17 November 2026. Only then the row is read
+    // again with the pin's room on its left: a marker's plate has its pin
+    // there and nothing else, a line of text its last word ("wait: 100.000").
+    // SCMINER_TEXTLINE_LEFT_ALL=1: read so on every line, for the bench (only
+    // the full stop decides)
+    static const bool leftAlways = DEV_ENV("SCMINER_TEXTLINE_LEFT_ALL") != nullptr;
+    const bool fullStop = separatorOf(opinion.line.text) == '.';
+    if (fullStop || leftAlways) {
+        const cv::Rect wide = roomAround(reading.digitBox + origin, source.size(), ROOM_LEFT_PIN);
+        if (wide.width >= 8 && wide.height >= 6) opinion.left = read(source(wide));
+        if (fullStop && wordBefore(opinion.left.text)) {
+            if (accepted) opinion.verdict = Verdict::Refutes;
+            return opinion;
+        }
     }
     const auto number = signatureIn(opinion.line.text);
     if (!number || !known(number->value)) return opinion;

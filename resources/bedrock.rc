@@ -54,6 +54,9 @@ SELFTEST_FIVE_QUEUE RCDATA "../tests/five_queue_100000.png"
 SELFTEST_FIVE_TAG RCDATA "../tests/five_tag_290m.png"
 SELFTEST_FIVE_MARKER_22000 RCDATA "../tests/five_marker_22000.png"
 SELFTEST_FIVE_MARKER_6000 RCDATA "../tests/five_marker_6000.png"
+SELFTEST_FIVE_QUEUE_CUT RCDATA "../tests/five_queue_cut_100000.png"
+SELFTEST_FIVE_MARKER_7200 RCDATA "../tests/five_marker_7200_stop.png"
+SELFTEST_FIVE_MARKER_17080 RCDATA "../tests/five_marker_17080_stop.png"
 // The 2.5 news page's picture: a contract in the mobiGlas, from the game
 NEWS_2_5 RCDATA "news_2_5.jpg"
 // UEX's "Powered by UEX" badge, in the Ore Finder beside the prices that are theirs
