@@ -185,6 +185,11 @@ private:
     // figure's, the modifier's, and the words' where the look had two
     void takeRow(int row, const FiveFigure& read, const bool* took, int lookWords);
     Figure figures_[FIGURES];
+    // A modifier the panel changed within the rock: the newest text a
+    // look's own glyphs and its row's text by line agreed on where the
+    // settled one differs, for the resistance (0) and the instability (1);
+    // held until the sums start again, empty for none (see add)
+    std::string flips_[2];
     int resWords_ = -1, instWords_ = -1;
     std::vector<LineText> words_[2];     // the second reader's votes: "" none, else the modifier
     TextLineReader* lines_ = nullptr;

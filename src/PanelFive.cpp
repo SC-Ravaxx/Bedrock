@@ -1038,6 +1038,20 @@ std::string unsignedModifier(const std::string& line, FiveRow row) {
     std::smatch m;
     return std::regex_search(before, m, digits) ? m[1].str() : std::string();
 }
+
+// The modifier in front of the figure, specks between them or not
+// ("-34%.4.10", "-34% . 4.10"): the row's own, else the last signed one
+// before the figure; empty for none
+std::string signedModifier(const std::string& line, FiveRow row) {
+    std::string value, modifier, before;
+    if ((row != FiveRow::RES && row != FiveRow::INST) || !lineFigure(line, row, value, modifier, &before))
+        return std::string();
+    if (!modifier.empty()) return modifier;
+    static const std::regex sign("[+-][0-9]{1,3}%");
+    std::string last;
+    for (std::sregex_iterator it(before.begin(), before.end(), sign), end; it != end; ++it) last = it->str();
+    return last;
+}
 }  // namespace
 
 bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, std::string& modifier) {
@@ -1690,6 +1704,8 @@ void FiveSteadier::clear() {
     instWords_ = -1;
     words_[0].clear();
     words_[1].clear();
+    flips_[0].clear();
+    flips_[1].clear();
     looks_ = 0;
 }
 
@@ -1999,6 +2015,56 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     }
     if (!volumeTried && rowOpen(VOLUME, took)) readRow(VOLUME);
 
+    // A modifier the panel changes within one rock: on the bank of 15
+    // November 2026 a 929 kg rock's instability read -34%, -35% and -34%
+    // again within a minute, and its settled text held until the sums
+    // started again. So where this look's own glyphs read the modifier
+    // otherwise than the rock has it, its row is read again (its text adds
+    // no vote), and where the line reads what the glyphs read, sure of
+    // itself, that is the rock's modifier from now on. While such a change
+    // holds, a look with no modifier glyphs of its own has its row read too,
+    // and the line's modifier, if it is the settled text or the changed one,
+    // is the newest. On the bench sets this changed no settled rock and no
+    // look with a truth (NOTES_five_glyph, round 3).
+    static const double flipSure = steadyEnv("SCMINER_FIVE_LINE_SURE", 0.90);
+    auto rowText = [&](int k) -> const FiveFigure& {
+        FiveFigure& row = k == RES ? last_.res : last_.inst;
+        if (row.lineMean < 0 && lines_ && lines_->ready() && !row.row.empty()) {
+            const TextLineReader::Line read = lines_->read(row.row);
+            row.lineText = read.text;
+            row.lineMean = (float)read.mean;
+            row.lineLeast = (float)read.least;
+            size_t cut = (std::min)(row.lineText.size(), (size_t)24);
+            while (cut > 0 && cut < row.lineText.size() && (static_cast<unsigned char>(row.lineText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += std::string(" ") + (k == RES ? "r" : "i") + "'" + row.lineText.substr(0, cut) + "'";
+        }
+        return row;
+    };
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST, d = row == 0 ? RES_DELTA : INST_DELTA;
+        const Figure& f = figures_[d];
+        const FiveFigure& own = row == 0 ? look.resDelta : look.instDelta;
+        float v = 0;
+        if (!took[d] || !f.settled || !fiveDelta(own.text, v)) continue;
+        if (own.text == (flips_[row].empty() ? f.text : flips_[row])) continue;
+        const FiveFigure& read = rowText(k);
+        std::string value, modifier;
+        if (read.lineMean < 0 || !fiveLineFigure(read.lineText, row == 0 ? FiveRow::RES : FiveRow::INST, value, modifier))
+            continue;
+        if (modifier == own.text && read.lineMean >= flipSure)
+            flips_[row] = own.text == f.text ? std::string() : own.text;
+    }
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST, d = row == 0 ? RES_DELTA : INST_DELTA;
+        const Figure& f = figures_[d];
+        if (flips_[row].empty() || !f.settled || !took[k] || (row == 0 ? look.resWords : look.instWords) == 1) continue;
+        const FiveFigure& read = rowText(k);
+        if (read.lineMean < 0) continue;
+        const std::string modifier = signedModifier(read.lineText, row == 0 ? FiveRow::RES : FiveRow::INST);
+        if ((modifier == f.text || modifier == flips_[row]) && modifier != flips_[row] && read.lineMean >= flipSure)
+            flips_[row] = modifier == f.text ? std::string() : modifier;
+    }
+
     // The rock: given on a look that went into all three figures
     if (!took[MASS] || !took[RES] || !took[INST]) return false;
     RockStats r;
@@ -2091,9 +2157,11 @@ bool FiveSteadier::rockOf(RockStats& rock) const {
     if (!fiveWhole(mass.text, v) || v <= 0) return false;
     r.mass = v;
     if (!fivePercent(res.text, r.resistance) || !fiveTwoPlaces(inst.text, r.instability)) return false;
-    if (resWords == 1 && !fiveDelta(resLine.empty() ? figures_[RES_DELTA].text : resLine, r.resistanceDelta)) return false;
-    if (instWords == 1 && !fiveDelta(instLine.empty() ? figures_[INST_DELTA].text : instLine, r.instabilityDelta))
-        return false;
+    // the glyphs' modifier, or the newest the panel changed it to (add)
+    const std::string& resGlyphs = flips_[0].empty() ? figures_[RES_DELTA].text : flips_[0];
+    const std::string& instGlyphs = flips_[1].empty() ? figures_[INST_DELTA].text : flips_[1];
+    if (resWords == 1 && !fiveDelta(resLine.empty() ? resGlyphs : resLine, r.resistanceDelta)) return false;
+    if (instWords == 1 && !fiveDelta(instLine.empty() ? instGlyphs : instLine, r.instabilityDelta)) return false;
     r.resistanceAdjusted = r.resistanceDelta != 0;
     if (figures_[VOLUME].settled && fiveVolume(figures_[VOLUME].text, v) && v > 0) r.scu = v;
     rock = r;
@@ -2119,6 +2187,9 @@ std::string FiveSteadier::note() const {
         const int glyphs = row == 0 ? resWords_ : instWords_;
         if ((glyphs < 0 || glyphs > 1) && wordsOf(row, modifier) >= 0)
             out += std::string(" line words ") + (row == 0 ? "r " : "i ") + (modifier.empty() ? "none" : modifier);
+    }
+    for (int row = 0; row < 2; row++) {
+        if (!flips_[row].empty()) out += std::string(" changed ") + (row == 0 ? "rd " : "id ") + flips_[row];
     }
     if (!why_.empty()) out += " (" + why_ + ", " + std::to_string(restarts_) + " again)";
     if (!lastRows_.empty()) out += "; lines" + lastRows_;

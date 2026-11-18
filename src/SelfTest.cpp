@@ -9302,6 +9302,37 @@ int runSelfTest() {
                                        "numerals, the glyphs the sign: 25% 22% settles +25%, 35%1.25 -35%; 26% 22% "
                                        "not (got " + plusUnsigned.note() + "; " + minusUnsigned.note() + "; " +
                                            otherUnsigned.note() + ")");
+                    // A modifier the panel changes within the rock: settled
+                    // -34% (its glyphs clear on two looks), a look whose own
+                    // glyphs read -35% too faintly to start the sums again,
+                    // its row by line -35% as well, gives -35%; a look with
+                    // no modifier glyphs of its own, its row -34% behind a
+                    // speck, gives -34% again
+                    auto changing = [&](const std::string& text, float four, float five, int words,
+                                        const std::string& instRow) {
+                        SCMiner::FiveLook l = sure;
+                        l.instWords = words;
+                        if (words == 1)
+                            l.instDelta = figure(text, {place("+-", {0.30f, 0.95f}, 1.0f), place("37", {0.95f, 0.30f}, 1.0f),
+                                                        place("45", {four, five}, 1.0f), place("%", {0.95f}, 0.0f)});
+                        l.inst.lineText = instRow;
+                        l.inst.lineMean = 0.95f;
+                        l.inst.lineLeast = 0.95f;
+                        return l;
+                    };
+                    SCMiner::FiveSteadier flipping;
+                    SCMiner::RockStats before, changed, back;
+                    flipping.add(changing("-34%", 0.95f, 0.20f, 1, "-34% 1.25"), before);
+                    const bool settledBefore34 = flipping.add(changing("-34%", 0.95f, 0.20f, 1, "-34% 1.25"), before);
+                    const bool onChanged = flipping.add(changing("-35%", 0.80f, 0.85f, 1, "-35% 1.25"), changed);
+                    const std::string changedNote = flipping.note();
+                    const bool onBack = flipping.add(changing("", 0, 0, 2, "-34% . 1.25"), back);
+                    allPassed &= check(settledBefore34 && before.instabilityDelta == -34.0f && onChanged &&
+                                           changed.instabilityDelta == -35.0f && onBack &&
+                                           back.instabilityDelta == -34.0f,
+                                       "5.0 panel over several looks: a modifier the panel changes within the rock "
+                                       "follows the newest look its glyphs and its row agree on: -34%, -35%, -34% "
+                                       "(got " + changedNote + "; " + flipping.note() + ")");
                 }
             }
 
