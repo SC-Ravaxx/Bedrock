@@ -7268,6 +7268,52 @@ int runSelfTest() {
                                    "Belt's in 4.10 (got " + seen(from5) + ", " + seen(from4) + ", " + seen(at5) + ", " +
                                        seen(at4) + ")");
             }();
+            // 5.0 builds Nyx I's settlements as zones of their own inside the
+            // planet's container, and from the approach on their lines say the
+            // ship is at Nyx I: after a quantum jump from People's Service
+            // Station Theta to a spot on Nyx I (18 Nov 2026) the place stayed the
+            // station for 7 min 45 s, until the statistics named nyx1. Lines as
+            // that log writes them; a zone of another class, or of a container
+            // that is no body's, says nothing.
+            [&] {
+                SCMiner::GameState gs;
+                auto feed = [&](const std::string& line) {
+                    SCMiner::GameState::Event event;
+                    if (SCMiner::GameState::parse(line, &event)) gs.apply(event);
+                };
+                const std::string HELPER =
+                    "[Notice] <ProximitySensorMakingLocalHelper> Proximity sensor [DoorProximitySensorItem_2x5x1_5_"
+                    "AlwaysTriggerOnEnterHACK_876479666777 - Class(DoorProximitySensorItem_2x5x1_5_AlwaysTriggerOnEnterHACK) "
+                    "- Context(Streamable Immovable) - Socpak(Data/objectcontainers/pu/loc/mod/outpost/ht_a/habitation/"
+                    "ht_a_habitation_occu_003_default_int_001.socpak)] is creating a local helper for cross-zone "
+                    "detection. Master zone is [StreamingSOC_ht_a_habitation_occu_003_default_int_comp_001 - "
+                    "Class(ObjectContainer) - Context(Streamable Movable) - Socpak(Data/objectcontainers/pu/loc/mod/"
+                    "outpost/ht_a/habitation/ht_a_habitation_occu_003_default_int_comp_001.socpak)], helper is being "
+                    "made in zone [";
+                const std::string GATEWAY = "] [Team_CoreGameplayFeatures][Gateway]";
+                feed("<2026-11-17T23:13:28.643Z> [Trace] @env_session:  'ptu-sc-alpha-500-13215521'");
+                feed("<2026-11-17T23:28:07.123Z> " + TERMINAL + "AsteroidClusterBase_Nyx_Social_Keeger_003" + TEAM);
+                feed("<2026-11-17T23:31:26.000Z> " + PICK + "876476846616" + PICKED);
+                feed("<2026-11-17T23:31:26.001Z> " + ROUTE +
+                     "People's Service Station Theta for route to destination 876476846616 [Team_CGP4][QuantumTravel]");
+                const std::string away = gs.place();
+                feed("<2026-11-17T23:35:10.000Z> " + HELPER +
+                     "StreamingSOC_ht_a_habitation_occu_003_default_int_comp_001 - Class(ObjectContainer) - Context("
+                     "Streamable Movable) - Socpak(Data/objectcontainers/pu/loc/mod/outpost/ht_a/habitation/"
+                     "ht_a_habitation_occu_003_default_int_comp_001.socpak)" + GATEWAY);
+                feed("<2026-11-17T23:35:12.000Z> " + HELPER +
+                     "cluster_ht_a_xs_001_remote (Green Preserve) - Class(BaseLocationTemplate) - Context(Streamable "
+                     "Movable) - Socpak(Data/objectcontainers/pu/system/nyx/lagrangepoints/nyx1_l1.socpak)" + GATEWAY);
+                const std::string still = gs.place();
+                feed("<2026-11-17T23:35:18.000Z> " + HELPER +
+                     "cluster_ht_a_xs_001_remote (Green Preserve) - Class(BaseLocationTemplate) - Context(Streamable "
+                     "Movable) - Socpak(Data/objectcontainers/pu/system/nyx/nyx1.socpak)" + GATEWAY);
+                allPassed &= check(away == "People's Service Station Theta" && still == away && gs.place() == "Nyx I" &&
+                                       gs.system() == "Nyx",
+                                   "5.0: a settlement's zone in Nyx I's own container is Nyx I, on the approach from "
+                                   "the station; a door's zone and a container no body's are nothing (got " + said(away) +
+                                       ", " + said(still) + ", " + said(gs.place()) + ")");
+            }();
             // Yela itself, as a route out of Grim HEX starts: neither moon nor
             // belt until the statistics say which. A round begun before that
             // place line is not a whole one since, and a round without bodies

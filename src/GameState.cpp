@@ -265,6 +265,43 @@ bool GameState::parse(std::string_view line, Event* out) {
             event.zone = std::string(line.substr(b, e - b));
             said = true;
         }
+        // Star Citizen 5.0 builds a planet's settlements as zones of their
+        // own, inside the planet's container:
+        //   helper is being made in zone [cluster_ht_a_habitation_l_006_mining_low_beach
+        //   (Lone Ward) - Class(BaseLocationTemplate) - Context(Streamable Movable) -
+        //   Socpak(Data/objectcontainers/pu/system/nyx/nyx1.socpak)]
+        // The socpak is the body's own, named as its terrain is ("nyx1"), so
+        // it says the ship is at Nyx I - from the approach on, where nothing
+        // else did for minutes: after a quantum jump from People's Service
+        // Station Theta to a spot on Nyx I (18 Nov 2026) the place stayed the
+        // station 7 min 45 s, until the statistics named nyx1. In all 18 5.0
+        // logs, 880 such lines, every one in Nyx I's container, and each with
+        // the player at Nyx I by the lines around it (its settlements'
+        // terminals, routes from Nyx I, deaths there); in 1,467 logs of 4.4 to
+        // 4.10 not one. Only a body's container counts: system/<system>/<body>.socpak.
+        static constexpr std::string_view SETTLEMENT = " - Class(BaseLocationTemplate)";
+        static constexpr std::string_view SOCPAK = " - Socpak(";
+        if (event.zone.empty()) {
+            // (the class and the socpak inside this zone's brackets)
+            const size_t close = line.find(']', b);
+            const size_t c = line.find(SETTLEMENT, b);
+            const size_t s = c == std::string_view::npos ? c : line.find(SOCPAK, c);
+            const size_t end = s == std::string_view::npos ? s : line.find(')', s);
+            if (end != std::string_view::npos && close != std::string_view::npos && end < close) {
+                std::string path(line.substr(s + SOCPAK.size(), end - s - SOCPAK.size()));
+                for (char& ch : path) ch = ch == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                // ".../system/nyx/nyx1.socpak": the last three parts
+                const size_t f = path.rfind('/');
+                const size_t d = f == std::string::npos || f == 0 ? std::string::npos : path.rfind('/', f - 1);
+                const size_t g = d == std::string::npos || d == 0 ? std::string::npos : path.rfind('/', d - 1);
+                static constexpr std::string_view EXT = ".socpak";
+                if (g != std::string::npos && path.compare(g + 1, d - g - 1, "system") == 0 && path.size() > f + 1 + EXT.size() &&
+                    path.compare(path.size() - EXT.size(), EXT.size(), EXT) == 0) {
+                    event.zone = path.substr(f + 1, path.size() - EXT.size() - f - 1);
+                    said = true;
+                }
+            }
+        }
     }
     // The other line that says where the ship IS. Every ten minutes the
     // engine prints its physics statistics, and among them every planet and
