@@ -9458,6 +9458,83 @@ int runSelfTest() {
                                                oneOn.note() + "; " + oneOff.note() + "; " + oneLast.note() + "; " +
                                                oneOther.note() + "; " + oneUnsigned.note() + "; " + oneSpeck.note() + ")");
                     }();
+                    // Two readings of each figure on one look (byTwoReadings),
+                    // where the rule above gives nothing: the mass's row by
+                    // label with a speck after it ("18782."), its own row
+                    // 18782; a speck read as a numeral before the resistance
+                    // by label ("1 0%"), where the same row on the tighter cut
+                    // and the figure's own row read 0% with nothing before it;
+                    // an instability with no own row and no words counted
+                    // (the glyphs found no figure) read +35% 28.80 alike by
+                    // label and on the tighter cut - each gives the rock; not
+                    // where the tighter cut reads another modifier, not a
+                    // resistance read 40% by label and on the tighter cut
+                    // that its own row reads 0%, not a 40% by label where the
+                    // tighter cut and the own row read 0% (two cuts of one
+                    // span do not outvote each other), not with the switch off
+                    // (in a lambda of its own: its steadiers' frame is freed after it)
+                    [&] {
+                        auto tight = [](SCMiner::FiveLook l, const std::string& mass, const std::string& res,
+                                        const std::string& inst) {
+                            l.tight.assign(3, SCMiner::FiveLook::Tight());
+                            const std::string texts[3] = {mass, res, inst};
+                            for (size_t k = 0; k < 3; k++) {
+                                l.tight[k].text = texts[k];
+                                l.tight[k].mean = 0.95f;
+                            }
+                            return l;
+                        };
+                        auto noOwnInst = [](SCMiner::FiveLook l) {
+                            l.inst.lineText.clear();
+                            l.inst.lineMean = l.inst.lineLeast = -1;
+                            l.instWords = -1;
+                            l.instDelta = SCMiner::FiveFigure();
+                            return l;
+                        };
+                        SCMiner::FiveSteadier speckAfter, speckBefore, noOwn, otherModifier, fortyTwice, outvoted, switchOff;
+                        for (SCMiner::FiveSteadier* s : {&speckAfter, &speckBefore, &noOwn, &otherModifier, &fortyTwice, &outvoted})
+                            s->readByLabel(true);
+                        SCMiner::RockStats speckAfterR, speckBeforeR, noOwnR, otherModifierR, fortyTwiceR, outvotedR, switchOffR;
+                        const bool speckAfterGiven = speckAfter.add(
+                            tight(byLabelOnly("18782.", "18782", "+35%  28.80", ironLines), "18782", "0%", "+35%28.80"),
+                            speckAfterR);
+                        const bool speckBeforeGiven = speckBefore.add(
+                            tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1 0%"), "18782", " 0%", "+35%28.80"),
+                            speckBeforeR);
+                        const bool noOwnGiven = noOwn.add(
+                            noOwnInst(tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), "18782", "0%", "+35%28.80")),
+                            noOwnR);
+                        const bool otherModifierGiven = otherModifier.add(
+                            noOwnInst(tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), "18782", "0%", "+25%28.80")),
+                            otherModifierR);
+                        const bool fortyTwiceGiven = fortyTwice.add(
+                            tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "40%"), "18782", "40%", "+35%28.80"),
+                            fortyTwiceR);
+                        const bool outvotedGiven = outvoted.add(
+                            tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "40%"), "18782", "0%", "+35%28.80"),
+                            outvotedR);
+                        const bool switchOffGiven = switchOff.add(
+                            tight(byLabelOnly("18782.", "18782", "+35%  28.80", ironLines), "18782", "0%", "+35%28.80"),
+                            switchOffR);
+                        auto rockA = [](const SCMiner::RockStats& r) {
+                            return r.mass == 18782.0f && r.resistance == 0.0f && r.resistanceDelta == 0.0f &&
+                                   std::abs(r.instability - 28.80f) < 1e-4f && r.instabilityDelta == 35.0f &&
+                                   std::abs(r.scu - 26.28f) < 1e-4f;
+                        };
+                        allPassed &= check(speckAfterGiven && rockA(speckAfterR) &&
+                                               speckAfter.note().find("two readings") != std::string::npos &&
+                                               speckBeforeGiven && rockA(speckBeforeR) && noOwnGiven && rockA(noOwnR) &&
+                                               !otherModifierGiven && !fortyTwiceGiven && !outvotedGiven && !switchOffGiven,
+                                           "5.0 panel, read by label: one look the rule of one reading leaves gives the "
+                                           "rock where two readings of each figure agree - a speck after the mass, a speck "
+                                           "before the resistance its tighter cut and own row do not read, an instability "
+                                           "with no own row read alike on both cuts; not with another modifier on the "
+                                           "tighter cut, a 40% its own row reads 0%, a 40% by label the tighter cut would "
+                                           "outvote, nor with the switch off (got " +
+                                               speckAfter.note() + "; " + speckBefore.note() + "; " + noOwn.note() + "; " +
+                                               otherModifier.note() + "; " + fortyTwice.note() + "; " + outvoted.note() + "; " +
+                                               switchOff.note() + ")");
+                    }();
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of

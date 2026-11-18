@@ -720,9 +720,6 @@ Drawing g_drawing;
 std::string g_file;      // the frame being read, for the bench
 std::string g_listWords; // the list's lines as cut, for the bench (SCMINER_FIVE_WORDS)
 FiveLook g_lastLook;     // the last look's figures, sure or not (lastFiveLook)
-// each figure's row beside its label read a second time on a tighter cut,
-// for the bench (SCMINER_FIVE_LABEL_TWICE: looks.jsonl "twice")
-std::string g_labelTwice;
 Drawing* drawing() {
     static const bool on = DEV_ENV("SCMINER_FIVE_DRAW") != nullptr;
     return on && !g_drawing.picture.empty() ? &g_drawing : nullptr;
@@ -1043,6 +1040,43 @@ std::string unsignedModifier(const std::string& line, FiveRow row) {
     return std::regex_search(before, m, digits) ? m[1].str() : std::string();
 }
 
+// lineFigure, and where the row ends in one character more that is no
+// numeral - a speck or the turret's marker after the figure ("4359.",
+// "4314<", "12.03<") - the figure before it; the resistance's per cent sign
+// is no such character
+bool lineFigureTail(const std::string& line, FiveRow row, std::string& value, std::string& modifier, std::string* before) {
+    if (lineFigure(line, row, value, modifier, before)) return true;
+    std::string t = line;
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    if (t.empty()) return false;
+    size_t at = t.size() - 1;
+    while (at > 0 && (static_cast<unsigned char>(t[at]) & 0xC0) == 0x80) at--;
+    const std::string last = t.substr(at);
+    if (last.size() == 1) {
+        // a numeral, as lineFigure reads them, is part of the figure
+        if ((last[0] >= '0' && last[0] <= '9') || std::strchr("oO@lI|B", last[0])) return false;
+        if (row == FiveRow::RES && last[0] == '%') return false;
+    } else if (row == FiveRow::RES && last == "\xEF\xBC\x85") {
+        return false;
+    }
+    t.erase(at);
+    return lineFigure(t, row, value, modifier, before);
+}
+
+// The volume as lineFigure reads it, and where the line reads the U of
+// SCU as a 0 or an O (" 30.20 sc0")
+bool lineVolumeLoose(const std::string& line, std::string& value) {
+    std::string modifier;
+    if (lineFigure(line, FiveRow::VOLUME, value, modifier, nullptr)) return true;
+    std::string t = line;
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    if (t.size() < 3) return false;
+    const char s = t[t.size() - 3], c = t[t.size() - 2];
+    if ((s != 'S' && s != 's') || (c != 'C' && c != 'c') || !std::strchr("0oO@", t.back())) return false;
+    t.back() = 'U';
+    return lineFigure(t, FiveRow::VOLUME, value, modifier, nullptr);
+}
+
 // The modifier in front of the figure, specks between them or not
 // ("-34%.4.10", "-34% . 4.10"): the row's own, else the last signed one
 // before the figure; empty for none
@@ -1131,7 +1165,6 @@ int fiveMassFits(float mass, float scu, const std::vector<std::pair<float, std::
 
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
     g_lastLook = FiveLook();
-    g_labelTwice.clear();
     if (look) *look = FiveLook();
     if (frame.empty() || columnShape().empty()) return false;
     const cv::Mat bgr = bgrOf(frame);
@@ -1481,30 +1514,24 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             byLabel(seen.mass, 0, 102, 244);
             byLabel(seen.res, ROW_PITCH, 102, 244);
             byLabel(seen.inst, 2 * ROW_PITCH, 102, 244);
-            // ...and, for the bench, the three figures' rows again on a cut
-            // three units tighter above and below - another cut and, as the
-            // reader brings every row to one height, another scale
-            // (SCMINER_FIVE_LABEL_TWICE: a second voice where the glyph
-            // reader finds no figure, measured before any rule takes it)
+            // ...and those three rows cut three units tighter above and below
+            // - another cut and, as the reader brings every row to one height,
+            // another scale - for a second reading where one look needs it
+            // (FiveSteadier::byTwoReadings); for the bench read here
+            // (SCMINER_FIVE_LABEL_TWICE)
             static const bool twice = DEV_ENV("SCMINER_FIVE_LABEL_TWICE") != nullptr;
-            if (twice && readAll) {
-                const char* names[3] = {"mass", "res", "inst"};
-                for (int k = 0; k < 3; k++) {
-                    const double top = k * ROW_PITCH;
-                    const cv::Rect box = cv::Rect(cv::Point(X(102), Y(top - 2)), cv::Point(X(244), Y(top + CAP + 2))) &
-                                         cv::Rect(0, 0, bgr.cols, bgr.rows);
-                    if (box.width < 8 || box.height < 6) continue;
-                    const TextLineReader::Line again = lines->read(bgr(box).clone());
-                    std::string q;
-                    for (char c : again.text) {
-                        if (c == '"' || c == '\\') q += '\\';
-                        q += c;
-                    }
-                    char mean[32];
-                    std::snprintf(mean, sizeof(mean), "%.4f", again.mean);
-                    g_labelTwice += std::string(g_labelTwice.empty() ? "" : ",") + "\"" + names[k] + "\":{\"t\":\"" + q +
-                                    "\",\"m\":" + mean + "}";
-                }
+            seen.tight.assign(3, FiveLook::Tight());
+            for (int k = 0; k < 3; k++) {
+                const double top = k * ROW_PITCH;
+                const cv::Rect box = cv::Rect(cv::Point(X(102), Y(top - 2)), cv::Point(X(244), Y(top + CAP + 2))) &
+                                     cv::Rect(0, 0, bgr.cols, bgr.rows);
+                if (box.width < 8 || box.height < 6) continue;
+                FiveLook::Tight& t = seen.tight[(size_t)k];
+                t.row = bgr(box).clone();
+                if (!twice || !readAll) continue;
+                const TextLineReader::Line again = lines->read(t.row);
+                t.text = again.text;
+                t.mean = (float)again.mean;
             }
             byLabel(seen.volume, lay.volumeTop, lay.listLeft + lay.volumeFrom, lay.listLeft + lay.scuEnd + 10);
             // ...and the composition's lines, each whole - its share, its
@@ -1816,9 +1843,22 @@ std::string fiveLookJson(const FiveLook& look) {
     figure("volume", look.volume);
     figure("resDelta", look.resDelta);
     figure("instDelta", look.instDelta);
-    // the figures' rows read a second time (SCMINER_FIVE_LABEL_TWICE): the
-    // bench writes each look right after reading it
-    if (!g_labelTwice.empty()) out << ",\"twice\":{" << g_labelTwice << "}";
+    // the figures' rows on the tighter cut, where read (byTwoReadings, or
+    // for the bench SCMINER_FIVE_LABEL_TWICE)
+    {
+        std::ostringstream twice;
+        twice.setf(std::ios::fixed);
+        twice.precision(4);
+        bool any = false;
+        static const char* names[3] = {"mass", "res", "inst"};
+        for (size_t k = 0; k < look.tight.size() && k < 3; k++) {
+            const FiveLook::Tight& t = look.tight[k];
+            if (t.mean < 0) continue;
+            twice << (any ? "," : "") << "\"" << names[k] << "\":{\"t\":" << text(t.text) << ",\"m\":" << t.mean << "}";
+            any = true;
+        }
+        if (any) out << ",\"twice\":{" << twice.str() << "}";
+    }
     // the composition's lines as read by line, where they were
     if (std::any_of(look.list.begin(), look.list.end(), [](const FiveFigure& f) { return f.labelMean >= 0; })) {
         out << ",\"list\":[";
@@ -1972,6 +2012,149 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
         const FiveFigure& row = *rows[k];
         std::string own, ownModifier;
         if (row.lineMean < 0 || !fiveLineFigure(row.lineText, kinds[k], own, ownModifier) || own != value[k]) return false;
+    }
+    RockStats r;
+    r.deltasRead = true;
+    r.mass = x[MASS];
+    r.resistance = x[RES];
+    r.instability = x[INST];
+    r.resistanceDelta = deltas[0];
+    r.instabilityDelta = deltas[1];
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    r.scu = x[VOLUME];
+    rock = r;
+    return true;
+}
+
+bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
+    static const char* tags[] = {"bm", "br", "bi", "bv"};
+    static const char* tightTags[] = {"tm", "tr", "ti"};
+    FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+    const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+    auto note = [&](const char* tag, const std::string& text) {
+        size_t cut = (std::min)(text.size(), (size_t)24);
+        while (cut > 0 && cut < text.size() && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) cut--;
+        lastRows_ += std::string(" ") + tag + "'" + text.substr(0, cut) + "'";
+    };
+    // a figure's readings: its row by label, its own row by line on the
+    // glyphs' box (where the steadier read it) and its row by label on the
+    // tighter cut, each read here only where needed
+    struct Reading {
+        bool ok = false;
+        std::string value, modifier, before, text;
+    };
+    auto parse = [&](int k, const std::string& text) {
+        Reading r;
+        r.text = text;
+        r.ok = lineFigureTail(text, kinds[k], r.value, r.modifier, &r.before);
+        return r;
+    };
+    auto byLabel = [&](int k) {
+        FiveFigure& row = *rows[k];
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            note(tags[k], row.labelText);
+        }
+        return row.labelMean < 0 ? Reading() : parse(k, row.labelText);
+    };
+    auto own = [&](int k) {
+        const FiveFigure& row = *rows[k];
+        return row.lineMean < 0 ? Reading() : parse(k, row.lineText);
+    };
+    auto tight = [&](int k) {
+        if (k >= (int)last_.tight.size()) return Reading();
+        FiveLook::Tight& row = last_.tight[(size_t)k];
+        if (row.mean < 0 && lines_ && lines_->ready() && !row.row.empty()) {
+            const TextLineReader::Line read = lines_->read(row.row);
+            row.text = read.text;
+            row.mean = (float)read.mean;
+            note(tightTags[k], row.text);
+        }
+        return row.mean < 0 ? Reading() : parse(k, row.text);
+    };
+    // The pairs that may stand for a figure, in turn: its row by label and
+    // its own row reading the same figure; the tighter cut and its own row
+    // reading the same figure and modifier (where the row by label reads
+    // a speck as a numeral or does not parse - the two cuts of one span
+    // fail alike, the own row starts where the glyphs found the figure);
+    // where there is no own row, the row by label and the tighter cut the
+    // same. `take` judges a pair; the first it takes is the figure.
+    auto figureOf = [&](int k, const auto& take, Reading& got) {
+        if (rows[k]->lineMean >= 0) {
+            const Reading o = own(k);
+            if (!o.ok) return false;
+            const Reading b = byLabel(k);
+            if (b.ok && b.value == o.value && take(b, o)) {
+                got = b;
+                return true;
+            }
+            // (the tighter cut and the row by label are two cuts of one span:
+            // where the row by label reads another figure than the own row,
+            // the tighter cut does not outvote it - on the bank of 15
+            // November the tighter cut and the own row read the second 6 of
+            // +24% 66% as a B, the row by label read it right)
+            if (b.ok && b.value != o.value) return false;
+            const Reading t = tight(k);
+            if (t.ok && t.value == o.value && t.modifier == o.modifier && take(t, o)) {
+                got = t;
+                return true;
+            }
+            return false;
+        }
+        const Reading b = byLabel(k);
+        if (!b.ok) return false;
+        const Reading t = tight(k);
+        if (t.ok && t.value == b.value && t.modifier == b.modifier && take(b, t)) {
+            got = b;
+            return true;
+        }
+        return false;
+    };
+    auto any = [](const Reading&, const Reading&) { return true; };
+    float x[4] = {};
+    Reading mass;
+    if (!figureOf(MASS, any, mass) || !fiveWhole(mass.value, x[MASS])) return false;
+    // the volume by label (a U of SCU read as a 0 too), then the mass
+    // against the composition as byOneLook has it
+    {
+        FiveFigure& row = *rows[VOLUME];
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            note(tags[VOLUME], row.labelText);
+        }
+        std::string value;
+        if (row.labelMean < 0 || !lineVolumeLoose(row.labelText, value) || !fiveVolume(value, x[VOLUME])) return false;
+    }
+    if (x[MASS] <= 0 || x[VOLUME] <= 0 || massFits(x[MASS], x[VOLUME]) != 1) return false;
+    if (std::all_of(list_.begin(), list_.end(), [](const auto& l) { return l.second == "Inert"; })) return false;
+    // The words in front of the resistance and the instability: where the
+    // glyphs read the modifier, the pair's is theirs; where they see none,
+    // the pair has none and nothing before the figure that could be part of
+    // one; where they cannot tell (two words, or none counted), the pair's
+    // signed modifier both read, or none and nothing such before it in both
+    float deltas[2] = {0, 0};
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST;
+        const int words = row == 0 ? look.resWords : look.instWords;
+        const FiveFigure& glyphs = row == 0 ? look.resDelta : look.instDelta;
+        auto clean = [](const Reading& r) { return r.before.find_first_of("0123456789%+-") == std::string::npos; };
+        auto take = [&](const Reading& a, const Reading& b) {
+            if (words == 1) return !a.modifier.empty() && a.modifier == glyphs.text;
+            if (words == 0) return a.modifier.empty() && clean(a) && clean(b);
+            if (words == 2 || words == -1)
+                return a.modifier.empty() ? b.modifier.empty() && clean(a) && clean(b) : b.modifier == a.modifier;
+            return false;
+        };
+        Reading got;
+        if (!figureOf(k, take, got)) return false;
+        if (!(k == RES ? fivePercent(got.value, x[k]) : fiveTwoPlaces(got.value, x[k]))) return false;
+        if (!got.modifier.empty() && !fiveDelta(got.modifier, deltas[row])) return false;
     }
     RockStats r;
     r.deltasRead = true;
@@ -2527,10 +2710,20 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     // of 146 (96), 12 of them on the app's own pictures, none wrong; without
     // the own rows 5 wrong, the bank's 8 for 0 among them (NOTES_five_glyph,
     // round 6).
+    // Where that gives nothing, the same on two readings of each figure that
+    // agree: its row by label, its own row, its row by label on a cut three
+    // units tighter (another cut and scale), read only here (byTwoReadings)
+    // - a speck after the figure left out, a speck read as a numeral before
+    // it outvoted by the two other readings, a row the glyphs found no
+    // figure in read alike on both cuts. On the six tuning sets this
+    // settled 7 more of 128 sightings (83 -> 90), none wrong (four looks
+    // of other rocks inside the bank's truth ranges show what their panels
+    // show); the hold-out none more of 18 (NOTES_five_glyph, round 7).
     bool oneLook = false;
     if (!built && !viaLabel && byLabel_) {
         oneLook = byOneLook(look, r);
         if (oneLook) labelled_ = "one look";
+        else if ((oneLook = byTwoReadings(look, r))) labelled_ = "two readings";
     }
     if (!built && !viaLabel && !oneLook) return false;
     // ...where its figures can be a rock's (a resistance over 100 % fivePercent

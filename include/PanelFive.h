@@ -86,6 +86,18 @@ struct FiveLook {
     // where the list's lines stand (labelRow: share, name, quality), for
     // reading by line; for the bench read here (SCMINER_FIVE_LIST_ROWS)
     std::vector<FiveFigure> list;
+    // The mass's, the resistance's and the instability's rows beside their
+    // labels cut three units tighter above and below - another cut and, as
+    // the line reader brings every row to one height, another scale - for
+    // a second reading on one look (FiveSteadier::byTwoReadings), read only
+    // there or for the bench (SCMINER_FIVE_LABEL_TWICE). Kept in a vector:
+    // the self-test's frame holds many looks.
+    struct Tight {
+        cv::Mat row;
+        std::string text;
+        float mean = -1;    // -1 where not read
+    };
+    std::vector<Tight> tight;   // mass, resistance, instability, where cut
 };
 
 // A 5.0 panel on the screen. False when there is none, and the 4.10 readers
@@ -245,6 +257,9 @@ private:
     // The rock of the last look's rows by label alone, where its composition
     // vouches for the mass (see add); false where it does not
     bool byOneLook(const FiveLook& look, RockStats& rock);
+    // ...or where it gives nothing, of two readings of each figure that
+    // agree (see add)
+    bool byTwoReadings(const FiveLook& look, RockStats& rock);
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note
