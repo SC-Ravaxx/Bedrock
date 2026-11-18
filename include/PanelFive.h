@@ -98,6 +98,10 @@ struct FiveLook {
         float mean = -1;    // -1 where not read
     };
     std::vector<Tight> tight;   // mass, resistance, instability, where cut
+    // for the bench (SCMINER_FIVE_LABEL_THIRD): the same three rows read a
+    // third time, each on two cuts stretched to twice their width - from 160
+    // units and from 180 - in that order (mass x2, mass f2, res x2, ...)
+    std::vector<Tight> third;
 };
 
 // A 5.0 panel on the screen. False when there is none, and the 4.10 readers

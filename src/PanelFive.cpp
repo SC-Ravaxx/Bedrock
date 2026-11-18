@@ -1533,6 +1533,31 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                 t.text = again.text;
                 t.mean = (float)again.mean;
             }
+            // ...and for the bench a third time (SCMINER_FIVE_LABEL_THIRD):
+            // the row's right part from 160 units and the figure's own part
+            // from 180, each stretched to twice its width - more of the
+            // reader's steps for each numeral where both cuts above drop a
+            // narrow 0 ('%' for '0%'), and the specks left of 180 left out
+            static const bool third = DEV_ENV("SCMINER_FIVE_LABEL_THIRD") != nullptr;
+            seen.third.clear();
+            if (third && readAll) {
+                static const double FROM[2] = {160, 180};
+                for (int k = 0; k < 3; k++) {
+                    for (int v = 0; v < 2; v++) {
+                        FiveLook::Tight t;
+                        const double top = k * ROW_PITCH;
+                        const cv::Rect box = cv::Rect(cv::Point(X(FROM[v]), Y(top - 5)), cv::Point(X(244), Y(top + CAP + 5))) &
+                                             cv::Rect(0, 0, bgr.cols, bgr.rows);
+                        if (box.width >= 8 && box.height >= 6) {
+                            cv::resize(bgr(box), t.row, cv::Size(), 2.0, 1.0, cv::INTER_CUBIC);
+                            const TextLineReader::Line r3 = lines->read(t.row);
+                            t.text = r3.text;
+                            t.mean = (float)r3.mean;
+                        }
+                        seen.third.push_back(t);
+                    }
+                }
+            }
             byLabel(seen.volume, lay.volumeTop, lay.listLeft + lay.volumeFrom, lay.listLeft + lay.scuEnd + 10);
             // ...and the composition's lines, each whole - its share, its
             // ore's name and its quality - where the list's lines stand
@@ -1858,6 +1883,21 @@ std::string fiveLookJson(const FiveLook& look) {
             any = true;
         }
         if (any) out << ",\"twice\":{" << twice.str() << "}";
+    }
+    // the bench's third readings (SCMINER_FIVE_LABEL_THIRD)
+    if (look.third.size() == 6) {
+        static const char* names[3] = {"mass", "res", "inst"};
+        static const char* cuts[2] = {"x2", "f2"};
+        out << ",\"third\":{";
+        for (int k = 0; k < 3; k++) {
+            out << (k ? "," : "") << "\"" << names[k] << "\":{";
+            for (int v = 0; v < 2; v++) {
+                const FiveLook::Tight& t = look.third[(size_t)(k * 2 + v)];
+                out << (v ? "," : "") << "\"" << cuts[v] << "\":" << text(t.text) << ",\"" << cuts[v] << "m\":" << t.mean;
+            }
+            out << "}";
+        }
+        out << "}";
     }
     // the composition's lines as read by line, where they were
     if (std::any_of(look.list.begin(), look.list.end(), [](const FiveFigure& f) { return f.labelMean >= 0; })) {
