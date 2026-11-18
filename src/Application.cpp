@@ -294,9 +294,19 @@ static const char* g_font = "";    // "panel" or "canopy": the set the accepted 
 // what it cost (TextLineReader)
 static std::string g_line;
 static double g_lineMs = 0.0;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+// What logScan said of the scan being made, for its picture in a session
+// recording (Ctrl+Alt+R): the result word and the value, -1 none logged yet
+static std::string g_recResult;
+static int g_recValue = -1;
+#endif
 
 void logScan(int slot, const std::string& result, int value,
              double confidence, int agreement) {
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    g_recResult = result;
+    g_recValue = value;
+#endif
     std::error_code ec;
     std::filesystem::create_directories(dataPath("debug"), ec);
     if (ec) return;
@@ -669,6 +679,9 @@ bool Application::initialize() {
     std::cout << "  +/-      - adjust the scan interval" << std::endl;
     std::cout << "  Q/ESC    - quit" << std::endl;
     std::cout << "  Ctrl+Alt+S (anywhere) - snapshot of the game picture to debug/" << std::endl;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    std::cout << "  Ctrl+Alt+R (anywhere) - session recording on / off (dev build)" << std::endl;
+#endif
     std::cout << "\n=========================================\n" << std::endl;
 
     return true;
@@ -959,6 +972,12 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     }
     // Ctrl+Alt+S, system-wide, always: the picture as the scan sees it
     gui_->setSnapshotCallback([this]() { requestSnapshot(); });
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // Ctrl+Alt+R, system-wide (dev builds): a session recording on or off.
+    // The key can come while a scan pumps the messages; it is acted on
+    // between two scans (tendSessionRecording).
+    gui_->setSessionRecordingCallback([this]() { sessionToggle_ = true; });
+#endif
 
     // The scan pumps the window's messages at every expensive step, so the
     // window stays draggable while live mode works; otherwise a scan holds the
@@ -1132,6 +1151,9 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         tendRockScans();
         serviceRockShare();
         serviceFeedback();
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+        tendSessionRecording();
+#endif
 
         // Live mode
         if (liveModeActive_) {
@@ -1157,6 +1179,10 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // A session recording ends with the app: every file finished, so each plays
+    stopSessionRecording("exit", false);
+#endif
     std::cout << "Application closed." << std::endl;
 }
 
@@ -1381,6 +1407,19 @@ bool Application::rockViewWanted() {
 // flying about with nothing scanned writes nothing.
 void Application::logRockReading(const ScanPanel& panel, const RockStats* steady, int rangeMetres,
                                  const std::string& notTaken) {
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // ...and for the look's picture in a session recording: whether the view
+    // took the figures (rockToView puts them in shownRock_), and why not
+    lookRead_.settled = steady == &shownRock_ ? 1 : 0;
+    if (steady) {
+        lookRead_.hasSteady = true;
+        lookRead_.steadyMass = steady->mass;
+        lookRead_.steadyResistance = steady->resistance;
+        lookRead_.steadyInstability = steady->instability;
+        lookRead_.steadyScu = steady->scu;
+    }
+    lookRead_.notTaken = notTaken;
+#endif
     std::error_code ec;
     std::filesystem::create_directories(dataPath("debug"), ec);
     const std::string path = dataPath("debug") + "/rock_readings.csv";
@@ -1671,8 +1710,28 @@ void Application::lookForRock() {
     whole.width = viewport->width;
     whole.height = viewport->height;
     whole.autoDetect = false;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    const auto lookWall = std::chrono::system_clock::now();
+    const auto lookGrab = std::chrono::steady_clock::now();
+#endif
     const cv::Mat frame = screenCapture_.captureRegion(whole);
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    const double lookGrabMs =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - lookGrab).count();
+#endif
     if (frame.empty()) return;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // Ctrl+Alt+R: the look's picture as captured - after the HDR tone mapping,
+    // before anything reads it - to the session recording, with what the look
+    // read once it returns, whichever way it does
+    struct LookToRecording {
+        Application& app;
+        SessionRecorder::Picture picture;
+        double captureMs;
+        ~LookToRecording() { app.recordLook(std::move(picture), captureMs); }
+    } lookToRecording{*this, session_.take("view", frame, lookWall, lookGrab), lookGrabMs};
+    lookRead_ = SessionRecorder::Reading();
+#endif
     // an HDR desktop comes tone mapped - see readLaserRange, and the Golem's
     // lettering (setPanelToneMapped)
     const bool toneMapped = screenCapture_.lastSource() == ScreenCapture::Source::DxgiHdr;
@@ -1731,6 +1790,9 @@ void Application::lookForRock() {
             panel.note += "; taken settled";
         }
     }
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    noteLookPanel(panel);
+#endif
     if (panel.found || panel.labels.x >= 0) lastRockPanel_ = std::chrono::steady_clock::now();
     // The app's own picture of the panel, for a bug report: one per rock, and
     // one of a panel seen and not read (PanelKeep.h)
@@ -2728,6 +2790,17 @@ void Application::processScanWithGUI() {
     if (inScan_) return;
     struct ScanGuard { bool& flag; ~ScanGuard() { flag = false; } } scanGuard{inScan_};
     inScan_ = true;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // Ctrl+Alt+R: the scan's search crop goes to the session recording once
+    // the scan has read it, whichever way it returns
+    struct AimToRecording {
+        Application& app;
+        ~AimToRecording() { app.recordAim(); }
+    } aimToRecording{*this};
+    aimPicture_ = SessionRecorder::Picture();
+    g_recResult.clear();
+    g_recValue = -1;
+#endif
 
     lookForRock();
 
@@ -3754,6 +3827,144 @@ void Application::keepRecording() {
                     RECORD_SEGMENT_SECONDS, RECORD_SEGMENTS);
 }
 
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+// --- Ctrl+Alt+R: the session recording (dev builds) -----------------------
+std::string Application::sessionRoot() const {
+    return recordDir_.empty() ? dataPath("debug/recording/sessions") : recordDir_;
+}
+
+void Application::fillSessionReading(SessionRecorder::Reading& reading) const {
+    reading.signatureShown = lastRecognizedSignature_;
+    reading.game = panelGeneration();
+    reading.ship = g_ship;
+    reading.place = g_place;
+}
+
+void Application::toggleSessionRecording() {
+    if (session_.active()) {
+        stopSessionRecording("Ctrl+Alt+R", true);
+        return;
+    }
+    SessionRecorder::Options options;
+    options.root = sessionRoot();
+    options.ffmpeg = SessionRecorder::findFfmpeg();
+    options.fps = recordFps_ > 0 ? recordFps_ : 2.0;
+    options.note = (recordFps_ > 0 ? "full pictures at least " + std::to_string(recordFps_) + " a second"
+                                   : std::string("full pictures at the looks only")) +
+                   ", a scan every " + std::to_string(captureIntervalMs_) + " ms at most";
+    if (!session_.start(options, std::chrono::system_clock::now(), std::chrono::steady_clock::now())) {
+        std::cout << "\n[record] " << session_.lastError() << std::endl;
+        Beep(400, 160);
+        Beep(300, 320);
+        return;
+    }
+    lastFullPicture_ = {};   // the first full picture at once
+    recLabelSeconds_ = -1;
+    std::cout << "\n[record] session recording to " << session_.folder() << " - Ctrl+Alt+R stops it" << std::endl;
+    Beep(1200, 90);
+    Beep(1600, 90);
+}
+
+void Application::stopSessionRecording(const std::string& why, bool beep) {
+    if (!session_.active()) return;
+    session_.stop(why);
+    std::cout << "\n[record] stopped (" << why << ") after " << (int)session_.seconds(std::chrono::steady_clock::now())
+              << " s: " << session_.folder() << "\n"
+              << session_.summary() << std::flush;
+    if (gui_) gui_->setRecordingLabel(L"");
+    recLabelSeconds_ = -1;
+    if (beep) Beep(900, 160);
+}
+
+void Application::tendSessionRecording() {
+    if (sessionToggle_) {
+        sessionToggle_ = false;
+        toggleSessionRecording();
+    }
+    if (!session_.active()) return;
+    const auto now = std::chrono::steady_clock::now();
+    // the drive under 20 GB, or an encoder that gave up: stopped, every file finished
+    if (!session_.tend(now)) {
+        std::cout << "\n[record] stopped by itself (" << session_.stopReason() << "): " << session_.folder() << "\n"
+                  << session_.summary() << std::flush;
+        if (gui_) gui_->setRecordingLabel(L"");
+        recLabelSeconds_ = -1;
+        Beep(400, 160);
+        Beep(300, 320);
+        return;
+    }
+    // REC and its time first in the window's status line, once a second
+    const int seconds = (int)session_.seconds(now);
+    if (seconds != recLabelSeconds_ && gui_) {
+        recLabelSeconds_ = seconds;
+        wchar_t text[32];
+        if (seconds >= 3600) {
+            std::swprintf(text, 32, L"REC %d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+        } else {
+            std::swprintf(text, 32, L"REC %02d:%02d", seconds / 60, seconds % 60);
+        }
+        gui_->setRecordingLabel(text);
+    }
+    // The steady minimum: a full picture where the looks leave a gap (they
+    // come every 0.7 s with a panel up, 1.5 s without), through the looks'
+    // own capture, while the game is on screen - the screen is other
+    // programs' otherwise
+    if (recordFps_ <= 0 || now - lastFullPicture_ < std::chrono::milliseconds(1000 / recordFps_)) return;
+    if (inScan_ || !gameOnScreen()) return;
+    const auto viewport = ScreenCapture::gameViewport();
+    if (!viewport) return;
+    CaptureRegion whole;
+    whole.x = viewport->x;
+    whole.y = viewport->y;
+    whole.width = viewport->width;
+    whole.height = viewport->height;
+    whole.autoDetect = false;
+    const auto wall = std::chrono::system_clock::now();
+    const auto grab = std::chrono::steady_clock::now();
+    const cv::Mat frame = screenCapture_.captureRegion(whole);
+    const double grabMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - grab).count();
+    lastFullPicture_ = grab;
+    if (frame.empty()) return;
+    SessionRecorder::Reading reading;
+    fillSessionReading(reading);
+    reading.captureMs = grabMs;
+    session_.offer(session_.take("view", frame, wall, grab), "fill", reading);
+}
+
+void Application::noteLookPanel(const ScanPanel& panel) {
+    lookRead_.panel = panel.found ? "found" : (panel.labels.x >= 0 ? "labels" : "none");
+    lookRead_.figures = panel.figuresRead;
+    if (panel.found) {
+        lookRead_.hasFigures = true;
+        lookRead_.mass = panel.stats.mass;
+        lookRead_.resistance = panel.stats.resistance;
+        lookRead_.instability = panel.stats.instability;
+        lookRead_.scu = panel.stats.scu;
+        lookRead_.ore = panel.stats.ore;
+    }
+}
+
+void Application::recordLook(SessionRecorder::Picture&& picture, double captureMs) {
+    if (picture.empty()) return;
+    SessionRecorder::Reading reading = lookRead_;
+    fillSessionReading(reading);
+    reading.captureMs = captureMs;
+    lastFullPicture_ = picture.at;
+    session_.offer(std::move(picture), "view", reading);
+}
+
+void Application::recordAim() {
+    if (aimPicture_.empty()) return;
+    SessionRecorder::Reading reading;
+    fillSessionReading(reading);
+    reading.signature = g_recValue;
+    reading.signatureResult = g_recResult;
+    reading.captureMs = g_captureMs;
+    session_.offer(std::move(aimPicture_), "aim", reading);
+    aimPicture_ = SessionRecorder::Picture();
+}
+#endif
+
 void Application::trackCameraMotion(const cv::Mat& view) {
     // The marker hangs on a rock in the world. When the head turns it slides
     // across the screen - and so does everything else the world contains:
@@ -3888,8 +4099,15 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
 
     auto fixedOnly = [&]() -> std::vector<LabelCandidate> {
         lastScanTracked_ = false;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+        const auto fixedWall = std::chrono::system_clock::now();
+        const auto fixedGrab = std::chrono::steady_clock::now();
+#endif
         cv::Mat image = screenCapture_.captureRegion(signatureRegion_);
         if (image.empty()) return {};
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+        if (session_.active()) aimPicture_ = session_.take("aim", image, fixedWall, fixedGrab);
+#endif
         return {{image, fixedRect, cv::Rect(), image, cv::Point()}};
     };
 
@@ -3911,12 +4129,19 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     }
 
     const auto stageClock = std::chrono::steady_clock::now();
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    const auto stageWall = std::chrono::system_clock::now();
+#endif
     auto stageMs = [](std::chrono::steady_clock::time_point t) {
         return std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - t).count();
     };
     cv::Mat searchImage = screenCapture_.captureRegion(search);
     g_captureMs = stageMs(stageClock);
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // Ctrl+Alt+R: the crop as captured, before anything reads it
+    if (session_.active()) aimPicture_ = session_.take("aim", searchImage, stageWall, stageClock);
+#endif
     // Every frame is wider than the pipe to ffmpeg, so this waits for the
     // encoder on every scan. Worth seeing as its own number: recording is
     // a diagnosis tool, and it should be obvious what it costs to leave on.
@@ -4316,6 +4541,11 @@ void Application::saveRegionConfig() {
         file << "keeps=" << maxKeeps_ << std::endl;
         file << "snapshots=" << snapshotKeep_ << std::endl;
         file << "keepgb=" << maxKeepGb_ << std::endl;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+        // Ctrl+Alt+R's folder and its steady minimum of full pictures a second
+        if (!recordDir_.empty()) file << "recorddir=" << recordDir_ << std::endl;
+        file << "recordfps=" << recordFps_ << std::endl;
+#endif
         // 100: pictures are read as captured (measured best); 0: the HUD scale
         // follows the game picture (1.5 on 4K); another number forces it
         file << "hudscale=" << hudScalePercent_ << std::endl;
@@ -4386,6 +4616,17 @@ void Application::loadRegionConfig() {
                     updateUrl_ = line.substr(pos + 1);
                     continue;
                 }
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+                // recorddir=Z:\Resources\Videos\...: where Ctrl+Alt+R's
+                // sessions go; quotes and blanks around it are let go
+                if (key == "recorddir") {
+                    std::string dir = line.substr(pos + 1);
+                    while (!dir.empty() && (dir.back() == '\r' || dir.back() == ' ' || dir.back() == '"')) dir.pop_back();
+                    while (!dir.empty() && (dir.front() == ' ' || dir.front() == '"')) dir.erase(dir.begin());
+                    recordDir_ = dir;
+                    continue;
+                }
+#endif
                 // a Unix second, past what an int holds in 2038
                 if (key == "uexreport" || key == "datarunner") {
                     long long& since = key == "uexreport" ? uexReportSince_ : datarunnerSince_;
@@ -4430,6 +4671,9 @@ void Application::loadRegionConfig() {
                 else if (key == "keeps") maxKeeps_ = std::clamp(value, 1, 1000);
                 else if (key == "snapshots") snapshotKeep_ = std::clamp(value, 1, 1000);
                 else if (key == "keepgb") maxKeepGb_ = std::clamp(value, 1, 10000);
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+                else if (key == "recordfps") recordFps_ = std::clamp(value, 0, 30);
+#endif
                 else if (key == "live") startLive_ = (value != 0);
                 else if (key == "update") updateCheck_ = (value != 0);
                 else if (key == "stats") statsWanted_ = (value != 0);

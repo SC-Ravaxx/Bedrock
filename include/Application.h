@@ -29,6 +29,9 @@
 #include "Feedback.h"
 #include "RefineryOrders.h"
 #include "FrameRecorder.h"
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+#include "SessionRecorder.h"
+#endif
 #include "UexPrices.h"
 #include "UexReports.h"
 #include "WhereToBuy.h"
@@ -128,6 +131,31 @@ private:
     // purpose sets them higher.
     int maxKeeps_ = 3;
     int maxKeepGb_ = 2;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // Ctrl+Alt+R (dev builds): a session recording of every picture the scan
+    // takes, with what was read on each (SessionRecorder). region_config.txt:
+    // recorddir= the folder the sessions go in (debug/recording/sessions when
+    // not set), recordfps= full pictures a second at least between the looks
+    // (2; 0 the looks alone)
+    SessionRecorder session_;
+    std::string recordDir_;
+    int recordFps_ = 2;
+    bool sessionToggle_ = false;     // the key came; acted on between two scans
+    std::chrono::steady_clock::time_point lastFullPicture_{};   // the last look or fill recorded
+    int recLabelSeconds_ = -1;       // the time beside REC in the window
+    SessionRecorder::Reading lookRead_;      // what the look being made read
+    SessionRecorder::Picture aimPicture_;    // the scan's search crop, until the scan has read it
+    std::string sessionRoot() const;
+    void toggleSessionRecording();
+    void stopSessionRecording(const std::string& why, bool beep);
+    // Between two scans: the key, the drive, REC's time, the steady minimum
+    void tendSessionRecording();
+    void noteLookPanel(const ScanPanel& panel);
+    void recordLook(SessionRecorder::Picture&& picture, double captureMs);
+    void recordAim();
+    // What every picture carries: the signature on view, the game, ship, place
+    void fillSessionReading(SessionRecorder::Reading& reading) const;
+#endif
     // region_config.txt: live=0 starts idle. A fresh install scans right
     // away - the one thing the app is for, and one button less to miss
     bool startLive_ = true;

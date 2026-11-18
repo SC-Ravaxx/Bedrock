@@ -273,6 +273,7 @@ set(SOURCES
     src/ScreenCapture.cpp
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp
+    src/SessionRecorder.cpp
     src/Application.cpp
     src/MinerGUI.cpp
     src/Updater.cpp
@@ -289,6 +290,7 @@ set(HEADERS
     include/GlyphReader.h
     include/TextLineReader.h
     include/FrameRecorder.h
+    include/SessionRecorder.h
     include/SignatureAnalyzer.h
     include/Application.h
     include/MiningData.h

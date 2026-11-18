@@ -667,6 +667,15 @@ public:
     // as the scan sees it, for a report from a machine that reads nothing
     using SnapshotCallback = std::function<void()>;
     void setSnapshotCallback(SnapshotCallback callback) { snapshotCallback_ = callback; }
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // Ctrl+Alt+R, system-wide (dev builds): a session recording on or off
+    void setSessionRecordingCallback(std::function<void()> callback) {
+        sessionRecordingCallback_ = std::move(callback);
+    }
+    // "REC 03:12" first in the status line (and a red dot in the overlay)
+    // while a session records; "" when none does
+    void setRecordingLabel(const std::wstring& label);
+#endif
 
     // The player's blueprint library: one stamp per blueprint ("" = not
     // owned) and a note on where that knowledge comes from
@@ -1244,6 +1253,11 @@ private:
     bool keepHotkey_ = false;
     bool keepHotkeyWanted_ = true;   // false while recording is off
     std::chrono::steady_clock::time_point lastHotkeyTry_{};
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    bool sessionHotkey_ = false;     // Ctrl+Alt+R held
+    std::function<void()> sessionRecordingCallback_;
+    std::wstring recLabel_;          // "REC 03:12" while a session records
+#endif
     std::wstring shipLabel_;      // from Game.log, "" when unknown
     bool shipInSeat_ = false;
     std::wstring placeLine_;      // "Pyro - Monox" from Game.log, "" when unknown

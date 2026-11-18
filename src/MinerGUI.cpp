@@ -54,6 +54,9 @@ std::wstring askForDataFile(HWND owner, bool saving, const std::wstring& suggest
 // Identifier for the system-wide RegisterHotKey, unrelated to the control IDs
 constexpr int HOTKEY_KEEP_RECORDING = 1;
 constexpr int HOTKEY_SNAPSHOT = 2;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+constexpr int HOTKEY_SESSION_RECORDING = 3;   // Ctrl+Alt+R, dev builds
+#endif
 
 // Control IDs
 #define ID_BTN_LIVEMODE    1002
@@ -1474,6 +1477,9 @@ MinerGUI::~MinerGUI() {
         // a half-tidied shutdown is how the other half gets overlooked
         if (keepHotkey_) UnregisterHotKey(hwnd_, HOTKEY_KEEP_RECORDING);
         if (snapshotHotkey_) UnregisterHotKey(hwnd_, HOTKEY_SNAPSHOT);
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+        if (sessionHotkey_) UnregisterHotKey(hwnd_, HOTKEY_SESSION_RECORDING);
+#endif
         DestroyWindow(hwnd_);
     }
     if (editBrush_) DeleteObject(editBrush_);
@@ -2735,6 +2741,12 @@ bool MinerGUI::processMessages() {
             if (snapshotCallback_) snapshotCallback_();
             continue;
         }
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+        if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_SESSION_RECORDING) {
+            if (sessionRecordingCallback_) sessionRecordingCallback_();
+            continue;
+        }
+#endif
 
         // Ctrl+V inside the notebook, when what is on the clipboard is a
         // PICTURE. Text paste is left alone - that is the rich edit control's
@@ -4620,6 +4632,17 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
     // of the seat the ship is shown fainter, not longer.
     const auto gameLine = [&](const Gdiplus::Font& font, float x, float y) {
         const float h = font.GetSize() * 1.4f;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+        // a session recording (Ctrl+Alt+R) runs: REC and its time first
+        if (!recLabel_.empty()) {
+            const std::wstring rec = recLabel_ + L"  \u00B7";
+            Gdiplus::SolidBrush recBrush(COL_RED);
+            g.DrawString(rec.c_str(), -1, &font, Gdiplus::PointF(x, y), &recBrush);
+            Gdiplus::RectF recUsed;
+            g.MeasureString(rec.c_str(), -1, &font, Gdiplus::PointF(0, 0), &recUsed);
+            x += recUsed.Width + scaleF(2);
+        }
+#endif
         if (shipLabel_.empty()) {
             g.DrawString(L"Mining companion  ·  Star Citizen 4.10", -1, &font, Gdiplus::RectF(x, y, subRight - x, h),
                          &oneLine, &dimBrush);
@@ -16690,7 +16713,12 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     // As tall as its own contents: the name, five groups, fifteen rows, the
     // rule and its label, five notes and the line at the foot. The counts
     // must follow what is drawn below, or the last line sits on the edge.
-    const float wanted = scaleF(48 + 5 * 26 + 15 * 27 + 42 + 5 * 18 + 30);
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    const int keyRows = 16;   // Ctrl+Alt+R below
+#else
+    const int keyRows = 15;
+#endif
+    const float wanted = scaleF(48 + 5 * 26 + keyRows * 27 + 42 + 5 * 18 + 30);
     Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
                         (std::min)(wanted, (float)ch - (float)scale(104)));
     glassSheet(g, card, scaleF(R_CARD), scaleF(18));
@@ -16755,6 +16783,9 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
 
     group(L"GLOBAL, ALSO IN GAME");
     row(L"Ctrl+Alt+S", nullptr, L"Bug report snapshot, saved to debug\\");
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    row(L"Ctrl+Alt+R", nullptr, L"Session recording on / off (dev build)");
+#endif
 
     group(L"CLOSING");
     row(L"Esc", nullptr, L"Close current window");
@@ -18718,6 +18749,13 @@ void MinerGUI::drawCompact(Gdiplus::Graphics& g, int cw, int ch) {
         Gdiplus::SolidBrush dot(pulseOn_ ? COL_WANTED : tint(COL_WANTED, 110));
         g.FillEllipse(&dot, scaleF(6), scaleF(6), scaleF(5), scaleF(5));
     }
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    // a session recording (Ctrl+Alt+R) runs: the dot red and steady
+    if (!recLabel_.empty()) {
+        Gdiplus::SolidBrush recDot(COL_RED);
+        g.FillEllipse(&recDot, scaleF(5), scaleF(5), scaleF(7), scaleF(7));
+    }
+#endif
 
     // The scan panel is up: the rock is the question, here as in the full
     // window, and the overlay goes back to the signature when the panel does
@@ -26386,7 +26424,12 @@ void MinerGUI::releaseKeepHotkey() {
 void MinerGUI::ensureHotkeys() {
     if (!hwnd_) return;
     const bool wantKeep = keepHotkeyWanted_;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    const bool wantSession = static_cast<bool>(sessionRecordingCallback_);
+    if (snapshotHotkey_ && keepHotkey_ == wantKeep && sessionHotkey_ == wantSession) return;
+#else
     if (snapshotHotkey_ && keepHotkey_ == wantKeep) return;
+#endif
 
     const auto now = std::chrono::steady_clock::now();
     if (lastHotkeyTry_.time_since_epoch().count() != 0 &&
@@ -26411,7 +26454,29 @@ void MinerGUI::ensureHotkeys() {
         keepHotkey_ = RegisterHotKey(hwnd_, HOTKEY_KEEP_RECORDING,
                                      MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'K') != 0;
     }
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+    if (wantSession && !sessionHotkey_) {
+        sessionHotkey_ = RegisterHotKey(hwnd_, HOTKEY_SESSION_RECORDING,
+                                        MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'R') != 0;
+        static bool complained = false;
+        if (sessionHotkey_ && complained) {
+            std::cout << "[GUI] Ctrl+Alt+R is available again" << std::endl;
+            complained = false;
+        } else if (!sessionHotkey_ && !complained) {
+            std::cerr << "[GUI] Ctrl+Alt+R is taken by another program - still asking" << std::endl;
+            complained = true;
+        }
+    }
+#endif
 }
+
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+void MinerGUI::setRecordingLabel(const std::wstring& label) {
+    if (label == recLabel_) return;
+    recLabel_ = label;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+#endif
 
 void MinerGUI::setPlace(const std::string& line, const std::string& oreLocation, bool inSpace) {
     const std::wstring text = toW(line), ore = toW(oreLocation);
