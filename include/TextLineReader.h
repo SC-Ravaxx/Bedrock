@@ -79,6 +79,16 @@ public:
     // "2." or a figure, writes none. Letters the recogniser makes of a figure
     // count as the figure only for 'o'; one it adds at the plate's edge
     // ("2,000l") is not taken for a fourth figure.
+    // Under softer lettering - other screen sizes, bolder or thinner strokes,
+    // a darker or dimmer picture (round 8 of the 5.0 HUD readers, frames made
+    // from 17 November 2026's) - the recogniser writes a distance's m as an n
+    // ("290.0n" under the mining tag, which the glyphs read as 2,000 on 14 of
+    // them; "600.9n" and "421.8n" under 4.10's LAMP labels, 6,000 and 4,210 on
+    // the frames of its recordings) and the queue's full stop as a colon
+    // ("100:000", 10,000 by the glyphs on 4). The HUD writes neither in a
+    // signature: an n after the decimals counts as the unit, and a colon as
+    // the separator says no signature - of the 240 values with a line on
+    // rounds 2 and 3's benches (2,598 frames), only those two LAMP labels'.
     static bool writtenAsNoSignature(const std::string& text) {
         std::string t = text;
         for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x8C", ','},
@@ -89,13 +99,16 @@ public:
             if (c == 'o' || c == 'O') c = '0';
         }
         auto digit = [&](size_t i) { return i < t.size() && t[i] >= '0' && t[i] <= '9'; };
-        auto unit = [&](size_t i) { return i < t.size() && (t[i] == 'm' || t[i] == 'k' || t[i] == 's'); };
+        auto unit = [&](size_t i) {
+            return i < t.size() && (t[i] == 'm' || t[i] == 'k' || t[i] == 's' || t[i] == 'n');
+        };
         for (size_t i = 0; i < t.size(); i++) {
             if (!digit(i) || (i > 0 && digit(i - 1))) continue;
             size_t j = i;
             while (digit(j)) j++;
             bool separated = false;
             while (j < t.size() && (t[j] == ',' || t[j] == '.' || t[j] == ':') && digit(j + 1)) {
+                if (t[j] == ':') return true;
                 size_t k = j + 1;
                 while (digit(k)) k++;
                 const size_t group = k - j - 1;

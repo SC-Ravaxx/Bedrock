@@ -5197,6 +5197,24 @@ int runSelfTest() {
         allPassed &= check(noneOk, "a number with decimals and a unit, or a group of four figures and more, is written "
                                    "as no signature; a marker's, with its pin or a letter at the plate's edge, is not" +
                                        (noneWrong.empty() ? std::string() : " (wrong:" + noneWrong + ")"));
+        // ...and as the recogniser writes those under softer lettering (round
+        // 8 of the 5.0 HUD readers: other screen sizes, bolder strokes, a
+        // darker picture): the m after a distance's decimals as an n, the
+        // queue's full stop as a colon - read as 2,000, 6,000 and 10,000 by
+        // the glyphs. The plates it read there stay signatures.
+        allPassed &= [&] {
+            std::string wrong;
+            for (const char* text : {"290.0n", "IRON (ORE) 290.0n", "349.5n", "600.9n", "421.8n", "100:000",
+                                     "it: 100:000", "100:00g"}) {
+                if (!TextLineReader::writtenAsNoSignature(text)) wrong += std::string(" '") + text + "'";
+            }
+            for (const char* text : {"1,700", "11700", "1.200", "1.700", "2000", "7,200", "Q7,200", "2. 11.700"}) {
+                if (TextLineReader::writtenAsNoSignature(text)) wrong += std::string(" '") + text + "'";
+            }
+            return check(wrong.empty(), "a distance's m read as an n, and a colon between the figures, are written as "
+                                        "no signature; the plates read beside them are not" +
+                                            (wrong.empty() ? std::string() : " (wrong:" + wrong + ")"));
+        }();
         // ...and a word or a colon right before the number: a HUD text line
         // ("wait: 100.000", the queue cut where a button crossed it), where a
         // plate has its pin - read as a figure, a letter, a stop or nothing
