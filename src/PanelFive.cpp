@@ -1809,7 +1809,31 @@ void FiveSteadier::judge(Figure& f) const {
     // 1 of the snapshots', none wrong (NOTES_five_glyph, round 2).
     static const double modifierBar = steadyEnv("SCMINER_FIVE_MODIFIER_LEAST", 0.70);
     const bool modifier = &f == &figures_[RES_DELTA] || &f == &figures_[INST_DELTA];
-    if (f.settled || f.looks < least || f.lines.empty()) return;
+    if (f.settled || f.lines.empty()) return;
+    // A figure with one look in its sums: the line's text of that look,
+    // where the line is sure of itself (0.98) and reads the glyphs' own
+    // text or one their margin leaves open at every place, their least sure
+    // place at the bar. Most sightings on the app's pictures are one or two
+    // looks long; this settled 26 more rocks of 146 on the seven sets, 17 of
+    // them on the afternoon's hold-out, none wrong; at 0.95 one wrong, an
+    // instability whose first numeral a rock in front hid from both readers
+    // (NOTES_five_glyph, round 4).
+    static const double firstSure = steadyEnv("SCMINER_FIVE_FIRST_SURE", 0.98);
+    if (f.looks < least) {
+        if (f.looks != 1 || worst < score || f.lines.size() != 1 || f.lines[0].looks != 1) return;
+        const LineText& once = f.lines[0];
+        if (once.certainty < firstSure) return;
+        if (once.text != f.text) {
+            if (once.text.size() != f.places.size()) return;
+            for (size_t i = 0; i < f.places.size(); i++) {
+                if (!open(f.places[i], once.text[i], f.weight)) return;
+            }
+        }
+        f.text = once.text;
+        f.settled = true;
+        f.byLine = true;
+        return;
+    }
     if (worst < score && !(modifier && worst >= modifierBar)) return;
     const LineText* best = &f.lines[0];
     double all = 0;

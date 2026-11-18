@@ -9201,6 +9201,35 @@ int runSelfTest() {
                                        "5.0 panel over several looks: no mass off a line unsure of itself against the "
                                        "sums, nor off one the sums rule out (got " + unsure.note() + "; " +
                                            ruledOut.note() + ")");
+                    // One look whose rows the line reads sure of itself (0.99)
+                    // as the glyphs do, or as their margin leaves open, their
+                    // least sure place at the bar: the rock on that look; not
+                    // where the line is less sure (0.97), nor where it reads a
+                    // glyph the glyphs rule out
+                    auto allLined = [&](const SCMiner::FiveLook& base, const std::string& massRow, float mean) {
+                        SCMiner::FiveLook l = lined(base, massRow, mean);
+                        l.res.lineText = "22%";
+                        l.res.lineMean = mean;
+                        l.res.lineLeast = mean;
+                        l.inst.lineText = "1.25";
+                        l.inst.lineMean = mean;
+                        l.inst.lineLeast = mean;
+                        return l;
+                    };
+                    SCMiner::FiveSteadier firstAgreeing, firstOpen, firstUnsure, firstRuledOut;
+                    SCMiner::RockStats firstAgreed, firstOpened, firstUnsureRock, firstRuledRock;
+                    const bool onFirstAgreeing = firstAgreeing.add(allLined(open68, "68", 0.99f), firstAgreed);
+                    const bool onFirstOpen = firstOpen.add(allLined(open68, "88", 0.99f), firstOpened);
+                    const bool onFirstUnsure = firstUnsure.add(allLined(open68, "68", 0.97f), firstUnsureRock);
+                    const bool onFirstRuledOut =
+                        firstRuledOut.add(allLined(look(0.95f, 0.60f, 0.88f, 0.90f), "88", 0.99f), firstRuledRock);
+                    allPassed &= check(onFirstAgreeing && firstAgreed.mass == 68.0f && firstAgreed.resistance == 22.0f &&
+                                           std::abs(firstAgreed.instability - 1.25f) < 1e-4f && onFirstOpen &&
+                                           firstOpened.mass == 88.0f && !onFirstUnsure && !onFirstRuledOut,
+                                       "5.0 panel over several looks: one look, its rows by line sure of themselves "
+                                       "(0.99) as the glyphs read them or leave open, gives the rock; not at 0.97, nor "
+                                       "off a glyph the glyphs rule out (got " + firstAgreeing.note() + "; " +
+                                           firstOpen.note() + "; " + firstUnsure.note() + "; " + firstRuledOut.note() + ")");
                     // Two words before the resistance on every look (a speck
                     // in front of it): the row's text by line tells the
                     // modifier - none where nothing that could be part of one
