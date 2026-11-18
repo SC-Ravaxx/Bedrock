@@ -9293,6 +9293,47 @@ int runSelfTest() {
                                        "and 0.00) is held where the ore's row names another ore than ice (got " +
                                            ironStandIn.note() + "; " + iceRock.note() + "; " + unnamed.note() + "; " +
                                            heavier.note() + ")");
+                    // Read by label (readByLabel): a figure the glyphs find on
+                    // no look - the Golem's instability on bright ice - from
+                    // its row where its label stands, read the same sure of
+                    // itself (0.95) on two looks; not with the switch off, not
+                    // on one look, not where the line is unsure (0.80). A mass
+                    // the sums leave open between 6 and 8 at its second place:
+                    // the row's 68, not 88, whose eight the sums rule out at
+                    // the first
+                    auto instByLabel = [&](const std::string& row, float mean) {
+                        SCMiner::FiveLook l = sure;
+                        l.inst = SCMiner::FiveFigure();
+                        l.inst.labelText = row;
+                        l.inst.labelMean = mean;
+                        l.inst.labelLeast = mean;
+                        return l;
+                    };
+                    auto massByLabel = [&](const std::string& row, float mean) {
+                        SCMiner::FiveLook l = look(0.95f, 0.60f, 0.88f, 0.90f);
+                        l.mass.labelText = row;
+                        l.mass.labelMean = mean;
+                        l.mass.labelLeast = mean;
+                        return l;
+                    };
+                    SCMiner::FiveSteadier labelOn, labelOff, labelOnce, labelUnsure, labelOpen, labelRuledOut;
+                    for (SCMiner::FiveSteadier* s : {&labelOn, &labelOnce, &labelUnsure, &labelOpen, &labelRuledOut})
+                        s->readByLabel(true);
+                    SCMiner::RockStats onR, offR, onceR, unsureR, openR, ruledR;
+                    const bool onGiven = twice(instByLabel("1.25", 0.95f), labelOn, onR);
+                    const bool offGiven = twice(instByLabel("1.25", 0.95f), labelOff, offR);
+                    const bool onceGiven = labelOnce.add(instByLabel("1.25", 0.95f), onceR);
+                    const bool unsureGiven = twice(instByLabel("1.25", 0.80f), labelUnsure, unsureR);
+                    const bool openGiven = twice(massByLabel("68", 0.95f), labelOpen, openR);
+                    const bool ruledGiven = twice(massByLabel("88", 0.95f), labelRuledOut, ruledR);
+                    allPassed &= check(onGiven && onR.mass == 68.0f && std::abs(onR.instability - 1.25f) < 1e-4f &&
+                                           labelOn.note().find("by label i") != std::string::npos && !offGiven &&
+                                           !onceGiven && !unsureGiven && openGiven && openR.mass == 68.0f && !ruledGiven,
+                                       "5.0 panel over several looks, read by label: a figure the glyphs find on no "
+                                       "look is taken from its row read the same sure of itself on two looks; not with "
+                                       "the switch off, on one look, unsure (0.80), nor off a glyph the sums rule out "
+                                       "(got " + labelOn.note() + "; " + labelOff.note() + "; " + labelOnce.note() + "; " +
+                                           labelUnsure.note() + "; " + labelOpen.note() + "; " + labelRuledOut.note() + ")");
                     // Two words before the resistance on every look (a speck
                     // in front of it): the row's text by line tells the
                     // modifier - none where nothing that could be part of one

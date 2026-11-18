@@ -1400,17 +1400,22 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         seen.inst.row = instRow;
         seen.volume.row = volumeRow;
         seen.ore.row = oreRow;
-        // For the bench: each row read by line where its label stands,
-        // whatever the glyph reader found - from right of the label column
-        // (102 units) to past the figures' right edge (244, short of the
-        // marker the turret sets after the mass at 246); the volume on its
-        // line where the layout has it (SCMINER_FIVE_LABEL_ROWS)
-        if (DEV_ENV("SCMINER_FIVE_LABEL_ROWS") && lines && lines->ready()) {
+        // Each row as it stands beside its label too, whatever the glyph
+        // reader found there - from right of the label column (102 units) to
+        // past the figures' right edge (244, short of the marker the turret
+        // sets after the mass at 246) - and the volume on its line where the
+        // layout has it, for the steadier's reading by label
+        // (FiveSteadier::readByLabel). For the bench all four read here
+        // (SCMINER_FIVE_LABEL_ROWS).
+        if (lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
+            static const bool readAll = DEV_ENV("SCMINER_FIVE_LABEL_ROWS") != nullptr;
             auto byLabel = [&](FiveFigure& into, double top, double from, double to) {
                 const cv::Rect box = cv::Rect(cv::Point(X(from), Y(top - 5)), cv::Point(X(to), Y(top + CAP + 5))) &
                                      cv::Rect(0, 0, bgr.cols, bgr.rows);
                 if (box.width < 8 || box.height < 6) return;
-                const TextLineReader::Line read = lines->read(bgr(box));
+                into.labelRow = bgr(box).clone();
+                if (!readAll) return;
+                const TextLineReader::Line read = lines->read(into.labelRow);
                 into.labelText = read.text;
                 into.labelMean = (float)read.mean;
                 into.labelLeast = (float)read.least;
@@ -1735,6 +1740,7 @@ void FiveSteadier::clear() {
     flips_[0].clear();
     flips_[1].clear();
     ore_.clear();
+    for (std::vector<LineText>& l : labels_) l.clear();
     looks_ = 0;
 }
 
@@ -1889,6 +1895,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     last_ = look;
     lastRows_.clear();
     held_.clear();
+    labelled_.clear();
     if (!look.seen) return false;
     // how much an older look still counts, as in PanelSteadier
     static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
@@ -1961,7 +1968,15 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     }
     if (why.empty() && unclear) return false;
     if (!why.empty()) {
+        // the rows' texts by label keep their own say on another rock
+        std::vector<LineText> kept[4];
+        if (byLabel_) {
+            for (int k = 0; k < 4; k++) kept[k].swap(labels_[k]);
+        }
         clear();
+        if (byLabel_) {
+            for (int k = 0; k < 4; k++) labels_[k].swap(kept[k]);
+        }
         if (why != "first") restarts_++;
         why_ = why;
     }
@@ -2120,9 +2135,145 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     }
 
     // The rock: given on a look that went into all three figures
-    if (!took[MASS] || !took[RES] || !took[INST]) return false;
     RockStats r;
-    if (!rockOf(r)) return false;
+    const bool built = took[MASS] && took[RES] && took[INST] && rockOf(r);
+    // ...or, read by label (readByLabel), on a look that gives no rock
+    // otherwise. The rows of the figures the sums have not settled or that
+    // missed this look, and the volume while open, are read by line where
+    // their labels stand, whatever the glyphs found there
+    // (FiveFigure::labelRow), and each text is tallied over the rock's looks,
+    // fading as the sums do. The tallies are kept when the sums start again
+    // - the glyphs' figures come and go with the light - and emptied where a
+    // mass read sure differs from their best by more than one numeral or in
+    // length. A figure the sums leave open is taken from its tally: the text
+    // read on two looks or more, three times as often (faded) as any other,
+    // the line sure of itself at 0.85 on average, and every glyph of it open
+    // in the sums where those have the figure; one the sums settled that
+    // missed this look only where this look's row says the same. The
+    // modifiers come from the glyphs and the rows as before (rockOf), and the
+    // stand-in is held as below. On the seven bench sets this settled 3 more
+    // rocks of 138 - one each of the recording, the bank and the pm hold-out
+    // - none wrong; at 0.80 two more and one wrong, an instability the sums
+    // had settled before its modifier came (NOTES_five_glyph, round 5).
+    bool viaLabel = false;
+    std::string labelVolume;   // this look's volume by label, for the checks below
+    if (!built && byLabel_) {
+        static const double labelSure = steadyEnv("SCMINER_FIVE_LABEL_SURE", 0.85);
+        static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
+        static const int least = (int)steadyEnv("SCMINER_FIVE_STEADY_LOOKS", 2);
+        static const char* tags[] = {"bm", "br", "bi", "bv"};
+        FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+        const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+        std::string value[4];
+        float sure[4] = {-1, -1, -1, -1};
+        for (int k : {MASS, RES, INST, VOLUME}) {
+            if (figures_[k].settled && (k == VOLUME || took[k])) continue;
+            FiveFigure& row = *rows[k];
+            if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+                const TextLineReader::Line read = lines_->read(row.labelRow);
+                row.labelText = read.text;
+                row.labelMean = (float)read.mean;
+                row.labelLeast = (float)read.least;
+                size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+                while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+                lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+            }
+            std::string v, modifier;
+            float x = 0;
+            if (row.labelMean < 0 || !fiveLineFigure(row.labelText, kinds[k], v, modifier) || v.empty()) continue;
+            if (!(k == MASS ? fiveWhole(v, x) : k == RES ? fivePercent(v, x) : k == INST ? fiveTwoPlaces(v, x) : fiveVolume(v, x)))
+                continue;
+            value[k] = v;
+            sure[k] = row.labelMean;
+        }
+        auto bestOf = [](const std::vector<LineText>& texts, double& rest) -> const LineText* {
+            const LineText* best = nullptr;
+            double all = 0;
+            for (const LineText& l : texts) {
+                all += l.weight;
+                if (!best || l.weight > best->weight) best = &l;
+            }
+            rest = best ? all - best->weight : 0;
+            return best;
+        };
+        if (sure[MASS] >= labelSure) {
+            double rest = 0;
+            const LineText* best = bestOf(labels_[MASS], rest);
+            if (best && best->text != value[MASS] &&
+                (best->text.size() != value[MASS].size() || numeralsOff(best->text, value[MASS]) > 1)) {
+                for (std::vector<LineText>& l : labels_) l.clear();
+            }
+        }
+        for (int k = 0; k < 4; k++) {
+            if (sure[k] < 0) continue;
+            for (LineText& l : labels_[k]) l.weight *= fade;
+            auto it = std::find_if(labels_[k].begin(), labels_[k].end(), [&](const LineText& l) { return l.text == value[k]; });
+            if (it == labels_[k].end()) {
+                labels_[k].push_back(LineText{value[k]});
+                it = labels_[k].end() - 1;
+            }
+            it->weight += 1;
+            it->looks++;
+            it->certainty += sure[k];
+        }
+        if (sure[VOLUME] >= 0) labelVolume = value[VOLUME];
+        // the tally's text of a figure where it stands and the sums leave
+        // every glyph of it open, where they have the figure; "" where not
+        auto standing = [&](int k) -> std::string {
+            double rest = 0;
+            const LineText* best = bestOf(labels_[k], rest);
+            if (!best || best->looks < least || (rest > 0 && best->weight < lineOver * rest) ||
+                best->certainty / best->looks < labelSure)
+                return "";
+            const Figure& f = figures_[k];
+            if (f.looks > 0 && !f.places.empty()) {
+                if ((f.settled && f.text != best->text) || best->text.size() != f.places.size()) return "";
+                for (size_t i = 0; i < f.places.size(); i++) {
+                    if (!open(f.places[i], best->text[i], f.weight)) return "";
+                }
+            }
+            return best->text;
+        };
+        bool ok = true;
+        std::string text[3];
+        for (int k : {MASS, RES, INST}) {
+            const Figure& f = figures_[k];
+            // the look carries each figure: its glyphs took it, or its row by
+            // label read one; a figure settled before that this look's glyphs
+            // missed, where its row says the same
+            if (!took[k] && sure[k] < 0)
+                ok = false;
+            else if (f.settled)
+                ok = took[k] || value[k] == f.text;
+            else
+                ok = !(text[k] = standing(k)).empty();
+            if (!ok) break;
+        }
+        if (ok) {
+            std::string savedText[3], by;
+            bool savedSettled[3] = {};
+            for (int k : {MASS, RES, INST}) {
+                savedText[k] = figures_[k].text;
+                savedSettled[k] = figures_[k].settled;
+                if (figures_[k].settled) continue;
+                figures_[k].text = text[k];
+                figures_[k].settled = true;
+                by += std::string(by.empty() ? "" : ",") + (k == MASS ? "m" : k == RES ? "r" : "i");
+            }
+            viaLabel = rockOf(r);
+            for (int k : {MASS, RES, INST}) {
+                figures_[k].text = savedText[k];
+                figures_[k].settled = savedSettled[k];
+            }
+            if (viaLabel) {
+                labelled_ = by;
+                float v = 0;
+                const std::string volume = r.scu > 0 ? std::string() : standing(VOLUME);
+                if (!volume.empty() && fiveVolume(volume, v) && v > 0) r.scu = v;
+            }
+        }
+    }
+    if (!built && !viaLabel) return false;
     // ...where its figures can be a rock's (a resistance over 100 % fivePercent
     // takes from neither reader). Before the game has worked out what a rock
     // holds, the panel shows a stand-in: the rock's volume as its mass - its
@@ -2138,11 +2289,14 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     // read as ice (NOTES_five_glyph, round 5).
     float scu = r.scu;
     if (scu <= 0) {
-        // this look's volume: its row by line where read, else its glyphs where sure
+        // this look's volume: its row by label where the rock was read so,
+        // its row by line where read, else its glyphs where sure
         std::string value, modifier;
         float v = 0;
-        if (last_.volume.lineMean >= 0 && fiveLineFigure(last_.volume.lineText, FiveRow::VOLUME, value, modifier) &&
-            fiveVolume(value, v))
+        if (viaLabel && !labelVolume.empty() && fiveVolume(labelVolume, v))
+            scu = v;
+        else if (last_.volume.lineMean >= 0 && fiveLineFigure(last_.volume.lineText, FiveRow::VOLUME, value, modifier) &&
+                 fiveVolume(value, v))
             scu = v;
         else if (look.volume.sure && fiveVolume(look.volume.text, v))
             scu = v;
@@ -2285,6 +2439,7 @@ std::string FiveSteadier::note() const {
         if (figures_[k].looks > 0 && figures_[k].byLine) byLine += std::string(byLine.empty() ? "" : ",") + names[k];
     }
     if (!byLine.empty()) out += " by line " + byLine;
+    if (!labelled_.empty()) out += " by label " + labelled_;
     out += " w" + std::to_string(resWords_) + std::to_string(instWords_);
     for (int row = 0; row < 2; row++) {
         std::string modifier;

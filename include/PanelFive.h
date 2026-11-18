@@ -66,6 +66,8 @@ struct FiveFigure {
     // the glyph reader found (SCMINER_FIVE_LABEL_ROWS); -1 where not read
     std::string labelText;
     float labelMean = -1, labelLeast = -1;
+    // ...that row as cut, for the steadier's reading by label (readByLabel)
+    cv::Mat labelRow;
 };
 struct FiveLook {
     bool seen = false;           // the panel's labels were found
@@ -139,6 +141,11 @@ public:
     // The second reader for the rows a look carries (FiveFigure::row); without
     // it only the texts a look already has count
     void readRowsWith(TextLineReader* lines) { lines_ = lines; }
+    // On: each row is read by line where its label stands as well
+    // (FiveFigure::labelRow), whatever the glyph reader found, and a figure
+    // the glyphs leave open is taken from those texts over the looks (add);
+    // off by default (the bench: SCMINER_FIVE_BY_LABEL)
+    void readByLabel(bool on) { byLabel_ = on; }
     // The last look as added, with the rows read for it
     const FiveLook& lastLook() const { return last_; }
     // For the bench and the log: each figure as the sums read it, '?' after
@@ -199,10 +206,16 @@ private:
     std::string flips_[2];
     int resWords_ = -1, instWords_ = -1;
     std::vector<LineText> words_[2];     // the second reader's votes: "" none, else the modifier
+    // The rows' texts by label (readByLabel) for MASS, RES, INST, VOLUME, over
+    // the looks: kept when the glyphs' sums start again - a mass read sure
+    // two numerals off says another rock - and emptied by clear()
+    std::vector<LineText> labels_[4];
+    bool byLabel_ = false;
     TextLineReader* lines_ = nullptr;
     FiveLook last_;
     std::string ore_;                    // the rock's ore by line, once read (snapOreName)
     std::string held_;                   // why the last look's rock was not given, for the note
+    std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note
     int looks_ = 0;
     int restarts_ = 0;
