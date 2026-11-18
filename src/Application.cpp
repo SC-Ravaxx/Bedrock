@@ -3,6 +3,7 @@
 #include "ScanPanel.h"
 #include "LoadoutReader.h"
 #include "LaserRange.h"
+#include "HudEvidence.h"
 #include "PanelFive.h"
 #include "MiningHardware.h"
 #include "GamePlaces.h"
@@ -1442,15 +1443,15 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
 }
 
 // The middle of the gauge's recent readings: the figure a flash or a
-// misread numeral put there once does not move it.
+// misread numeral put there once does not move it - and none until three
+// looks read one (shownLaserRange), or a rock's first figure, misread, is
+// the one shown.
 float Application::laserRange(std::chrono::steady_clock::time_point now) const {
     std::vector<int> recent;
     for (const auto& r : rangeReadings_) {
         if (now - r.first <= std::chrono::seconds(RANGE_KEPT_SECONDS)) recent.push_back(r.second);
     }
-    if (recent.empty()) return 0.0f;
-    std::sort(recent.begin(), recent.end());
-    return (float)recent[recent.size() / 2];
+    return (float)shownLaserRange(recent);
 }
 
 void Application::rockToView(RockStats& rock, std::chrono::steady_clock::time_point look) {
@@ -2793,10 +2794,12 @@ void Application::processScanWithGUI() {
     // for a leading figure, every correct reading afterwards looks like a
     // fragment of its mistake and is rewritten into it - a 26,800 then
     // holds the display for twenty seconds over a marker that says 6,800.
+    // `voice` says which reader read it on that look (see heardEnough)
     struct RecentRead {
         int value = 0;
         std::chrono::steady_clock::time_point when{};
         bool alone = false;
+        SignatureVoice voice;
     };
     static RecentRead recentReads[RECENT_SLOTS];
     static int recentPos = 0;
@@ -2898,6 +2901,8 @@ void Application::processScanWithGUI() {
     // a single frame, even where the glyph reader alone would have had to
     // repeat itself (172 of 172 such values right on the labelled frames)
     bool bothAgreed = false;
+    // ...and who read the value this look settles on, for the window
+    SignatureVoice voiceNow;
     // The marker-like candidates the glyph reader could not read, for the
     // second reader to try once the glyph reader has tried them all - not
     // before, or a row it gives up on would take the place of a later one
@@ -3012,14 +3017,17 @@ void Application::processScanWithGUI() {
                 winningPlate = glyphReading.plate;
                 winningPin = glyphReading.pinScore;
                 winningSeparator = glyphReading.separator;
+                voiceNow = SignatureVoice{true, false, false};
 
                 if (opinion) {
                     if (opinion->verdict == TextLineReader::Verdict::Agrees) {
                         agreedValue_ = *glyphValue;
                         agreedRect_ = candidate.screenRect;
                         bothAgreed = true;
+                        voiceNow.line = true;
                     } else if (opinion->verdict == TextLineReader::Verdict::Doubts) {
                         agreedValue_ = 0;
+                        voiceNow.contested = true;   // the line read another value here
                     } else if (opinion->verdict == TextLineReader::Verdict::Differs) {
                         std::cout << "\n[second reader: " << opinion->value << " where the glyphs read "
                                   << *glyphValue << "]" << std::flush;
@@ -3031,10 +3039,13 @@ void Application::processScanWithGUI() {
                         repairedRead = true;
                         cleanUnknown = false;
                         agreedValue_ = 0;
+                        // the line's value, which the glyphs read otherwise
+                        voiceNow = SignatureVoice{false, true, true};
                     }
                 } else if (agreedHere) {
                     g_line = "agreed before";
                     bothAgreed = true;
+                    voiceNow.line = true;
                     // ...and "where it stood" moves with it. Kept at the spot where
                     // the second reader first agreed, it would ask again as soon as
                     // the marker slid off it - every other scan while a rock is read
@@ -3112,6 +3123,7 @@ void Application::processScanWithGUI() {
             winningImage = candidate.image;
             exactValue = exact;
             fromGlyphs = false;
+            voiceNow = SignatureVoice{true, false, false};   // Tesseract confirms the cutter's own value
         }
         if (exact) break;   // a table hit settles it
     }
@@ -3144,6 +3156,9 @@ void Application::processScanWithGUI() {
             winningPlate = tried.reading.plate;
             winningPin = tried.reading.pinScore;
             winningSeparator = tried.reading.separator;
+            // the line alone - with the glyph reader's own figures where they
+            // spell the same value but missed its bars
+            voiceNow = SignatureVoice{tried.reading.value == opinion.value, true, false};
             break;
         }
     }
@@ -3256,6 +3271,7 @@ void Application::processScanWithGUI() {
                 repairedRead = true;   // a fragment is never single-frame proof
                 cleanUnknown = false;  // ...nor is it what the glyphs actually said
                 bothAgreed = false;    // ...nor what the two readers agreed on
+                voiceNow = SignatureVoice{};   // ...nor either reader's reading of the value
                 break;
             }
         }
@@ -3270,10 +3286,14 @@ void Application::processScanWithGUI() {
     // followed by one that caught terrain. Demanding two reads in a row threw
     // away values that had already been read correctly.
     int consistentCount = 1;
+    std::vector<SignatureVoice> voices{voiceNow};
     for (const RecentRead& recent : recentReads) {
-        if (stillCounts(recent) && recent.value == scannedValue) consistentCount++;
+        if (stillCounts(recent) && recent.value == scannedValue) {
+            consistentCount++;
+            voices.push_back(recent.voice);
+        }
     }
-    recentReads[recentPos % RECENT_SLOTS] = {scannedValue, readAt, !fromGlyphs && !bothAgreed};
+    recentReads[recentPos % RECENT_SLOTS] = {scannedValue, readAt, !fromGlyphs && !bothAgreed, voiceNow};
     recentPos++;
 
     // In-game values are always exact base x cluster multiples (exactValue was
@@ -3348,6 +3368,17 @@ void Application::processScanWithGUI() {
         std::cout << "?" << std::flush;  // uncertain, wait for confirmation
         g_scanMs = msSince(scanStart);
         logScan(debugSlot, "held-back", scannedValue, confidence, agreement);
+        return;
+    }
+    // ...and the readings must come from both readers, or from the glyph
+    // reader with the second reader never reading another value for it: the
+    // same reader repeating itself over the same plate is one voice, and the
+    // line alone takes a plate's pin for a figure (see heardEnough). Held so,
+    // the display keeps what it showed.
+    if (!heardEnough(voices)) {
+        std::cout << "?" << std::flush;
+        g_scanMs = msSince(scanStart);
+        logScan(debugSlot, "held-one-reader", scannedValue, confidence, agreement);
         return;
     }
 

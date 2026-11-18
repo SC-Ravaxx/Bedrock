@@ -22,6 +22,7 @@
 #include "GameTextMarks.h"
 #include "GameTexts.h"
 #include "LaserRange.h"
+#include "HudEvidence.h"
 #include "ToneMap.h"
 #include "LoadoutReader.h"
 #include "MiningHardware.h"
@@ -5214,6 +5215,42 @@ int runSelfTest() {
             return check(wrong.empty(), "a distance's m read as an n, and a colon between the figures, are written as "
                                         "no signature; the plates read beside them are not" +
                                             (wrong.empty() ? std::string() : " (wrong:" + wrong + ")"));
+        }();
+        // ...and what a value needs before it is shown (HudEvidence.h, round 9
+        // of the 5.0 HUD readers: the 17 Nov PTU recording at three looks a
+        // second, under other screen sizes and small changes of the lettering):
+        // both readers, or the glyph reader with the line never reading
+        // another value - and the laser's range once three looks read one
+        allPassed &= [&] {
+            using V = SCMiner::SignatureVoice;
+            const V glyphs{true, false, false}, line{false, true, false}, both{true, true, false};
+            const V glyphsDoubted{true, false, true}, lineOverruling{false, true, true}, fragment{};
+            std::string wrong;
+            auto expect = [&](const std::vector<V>& voices, bool want, const char* what) {
+                if (SCMiner::heardEnough(voices) != want) wrong += std::string(" ") + what;
+            };
+            expect({line, line, line, line}, false, "the-line-alone-four-looks(27,200-for-7,200)");
+            expect({both}, true, "both-on-one-look");
+            expect({glyphs, glyphs}, true, "the-glyphs-twice-the-line-silent");
+            expect({glyphsDoubted, glyphsDoubted}, false, "the-glyphs-twice-the-line-another-value(3,900)");
+            expect({glyphsDoubted}, false, "one-sure-glyph-look-the-line-another-value(6,800)");
+            expect({lineOverruling, lineOverruling, lineOverruling}, false, "the-line-overruling-thrice(18,000)");
+            expect({glyphsDoubted, both}, true, "doubted-then-both");
+            expect({glyphs, line}, true, "the-glyphs-then-the-line");
+            expect({fragment, glyphs}, true, "a-fragment-then-the-glyphs");
+            expect({fragment, line}, false, "a-fragment-then-the-line-alone");
+            const struct { std::vector<int> figures; int shown; } ranges[] = {
+                {{294}, 0}, {{294, 273}, 0}, {{294, 273, 262}, 273}, {{130, 138, 131, 131, 131}, 131},
+                {{131, 130, 138, 132}, 132}, {{}, 0}};
+            for (const auto& r : ranges) {
+                if (SCMiner::shownLaserRange(r.figures) != r.shown) {
+                    wrong += " range(" + std::to_string(r.figures.size()) + " figures)=" +
+                             std::to_string(SCMiner::shownLaserRange(r.figures));
+                }
+            }
+            return check(wrong.empty(), "a signature is shown on both readers, or the glyphs' with the line never "
+                                        "reading another value, never on the line alone; the range once three looks "
+                                        "read one" + (wrong.empty() ? std::string() : " (wrong:" + wrong + ")"));
         }();
         // ...and a word or a colon right before the number: a HUD text line
         // ("wait: 100.000", the queue cut where a button crossed it), where a
