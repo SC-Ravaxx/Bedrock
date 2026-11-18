@@ -62,6 +62,10 @@ struct FiveFigure {
     // ...the row as cut for it, read only where the rock still needs it
     // (FiveSteadier::add); empty where there is no second reader
     cv::Mat row;
+    // For the bench: the row read by line where its label stands, whatever
+    // the glyph reader found (SCMINER_FIVE_LABEL_ROWS); -1 where not read
+    std::string labelText;
+    float labelMean = -1, labelLeast = -1;
 };
 struct FiveLook {
     bool seen = false;           // the panel's labels were found

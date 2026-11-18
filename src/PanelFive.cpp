@@ -1400,6 +1400,26 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         seen.inst.row = instRow;
         seen.volume.row = volumeRow;
         seen.ore.row = oreRow;
+        // For the bench: each row read by line where its label stands,
+        // whatever the glyph reader found - from right of the label column
+        // (102 units) to past the figures' right edge (244, short of the
+        // marker the turret sets after the mass at 246); the volume on its
+        // line where the layout has it (SCMINER_FIVE_LABEL_ROWS)
+        if (DEV_ENV("SCMINER_FIVE_LABEL_ROWS") && lines && lines->ready()) {
+            auto byLabel = [&](FiveFigure& into, double top, double from, double to) {
+                const cv::Rect box = cv::Rect(cv::Point(X(from), Y(top - 5)), cv::Point(X(to), Y(top + CAP + 5))) &
+                                     cv::Rect(0, 0, bgr.cols, bgr.rows);
+                if (box.width < 8 || box.height < 6) return;
+                const TextLineReader::Line read = lines->read(bgr(box));
+                into.labelText = read.text;
+                into.labelMean = (float)read.mean;
+                into.labelLeast = (float)read.least;
+            };
+            byLabel(seen.mass, 0, 102, 244);
+            byLabel(seen.res, ROW_PITCH, 102, 244);
+            byLabel(seen.inst, 2 * ROW_PITCH, 102, 244);
+            byLabel(seen.volume, lay.volumeTop, lay.listLeft + lay.volumeFrom, lay.listLeft + lay.scuEnd + 10);
+        }
         if (look) *look = seen;
     }
     endDrawing();
@@ -1676,6 +1696,8 @@ std::string fiveLookJson(const FiveLook& look) {
         }
         out << "]";
         if (f.lineMean >= 0) out << ",\"lt\":" << text(f.lineText) << ",\"lm\":" << f.lineMean << ",\"ll\":" << f.lineLeast;
+        if (f.labelMean >= 0)
+            out << ",\"bt\":" << text(f.labelText) << ",\"bm\":" << f.labelMean << ",\"bl\":" << f.labelLeast;
         out << "}";
     };
     out << "{\"seen\":" << look.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
