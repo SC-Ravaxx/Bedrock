@@ -9277,6 +9277,31 @@ int runSelfTest() {
                                        "5.0 panel over several looks: a modifier its glyphs match at 0.75, the row "
                                        "by line reading +25% as they do on two looks, settles; not where it reads "
                                        "+26% (got " + modAgrees.note() + "; " + modOther.note() + ")");
+                    // ...and where the row drops the sign ("25% 22%"), the
+                    // numerals by line and the sign by the glyphs: +25% for
+                    // the resistance, -35% for the instability ("35%1.25");
+                    // not where the numerals differ ("26% 22%")
+                    auto withMinus = [&](const std::string& instRow) {
+                        SCMiner::FiveLook l = sure;
+                        l.instWords = 1;
+                        l.instDelta = figure("-35%", {place("+-", {0.30f, 0.75f}, 1.0f), place("37", {0.75f, 0.40f}, 1.0f),
+                                                      place("56", {0.75f, 0.40f}, 1.0f), place("%", {0.95f}, 0.0f)});
+                        l.inst.lineText = instRow;
+                        l.inst.lineMean = 0.95f;
+                        l.inst.lineLeast = 0.95f;
+                        return l;
+                    };
+                    SCMiner::FiveSteadier plusUnsigned, minusUnsigned, otherUnsigned;
+                    SCMiner::RockStats plusUnsignedRock, minusUnsignedRock, otherUnsignedRock;
+                    const bool byPlusUnsigned = twice(withModifier("25% 22%"), plusUnsigned, plusUnsignedRock);
+                    const bool byMinusUnsigned = twice(withMinus("35%1.25"), minusUnsigned, minusUnsignedRock);
+                    const bool byOtherUnsigned = twice(withModifier("26% 22%"), otherUnsigned, otherUnsignedRock);
+                    allPassed &= check(byPlusUnsigned && plusUnsignedRock.resistanceDelta == 25.0f && byMinusUnsigned &&
+                                           minusUnsignedRock.instabilityDelta == -35.0f && !byOtherUnsigned,
+                                       "5.0 panel over several looks: a row that drops the modifier's sign gives its "
+                                       "numerals, the glyphs the sign: 25% 22% settles +25%, 35%1.25 -35%; 26% 22% "
+                                       "not (got " + plusUnsigned.note() + "; " + minusUnsigned.note() + "; " +
+                                           otherUnsigned.note() + ")");
                 }
             }
 

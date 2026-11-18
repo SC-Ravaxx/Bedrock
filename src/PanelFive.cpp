@@ -1025,6 +1025,19 @@ bool lineFigure(const std::string& line, FiveRow row, std::string& value, std::s
     if (before) *before = t.substr(0, (size_t)m.position(0));
     return true;
 }
+
+// The numerals and per cent sign of a modifier whose sign the row's text
+// dropped ("35%145.70" for -35% 145.70): an unsigned "35%" right before the
+// figure, where the row reads no signed modifier; empty otherwise
+std::string unsignedModifier(const std::string& line, FiveRow row) {
+    std::string value, modifier, before;
+    if ((row != FiveRow::RES && row != FiveRow::INST) || !lineFigure(line, row, value, modifier, &before) ||
+        !modifier.empty())
+        return std::string();
+    static const std::regex digits("(?:^|[^+0-9-])([0-9]{1,3}%) *$");
+    std::smatch m;
+    return std::regex_search(before, m, digits) ? m[1].str() : std::string();
+}
 }  // namespace
 
 bool fiveLineFigure(const std::string& line, FiveRow row, std::string& value, std::string& modifier) {
@@ -2013,6 +2026,31 @@ void FiveSteadier::takeRow(int k, const FiveFigure& read, const bool* took, int 
     if (fiveLineFigure(read.lineText, kind, value, modifier)) {
         if (took[k] && !value.empty()) vote(figures_[k].lines, value, read.lineMean);
         if (delta >= 0 && took[delta] && !modifier.empty()) vote(figures_[delta].lines, modifier, read.lineMean);
+    }
+    // The row often drops the modifier's sign ("35%145.70" for -35% 145.70,
+    // on about half the looks of a rock of 15 November 2026). An unsigned
+    // modifier right before the figure votes for the modifier the glyphs'
+    // sums read, where those read a sign and the same numerals: the
+    // numerals by line, the sign by the glyphs. On the bank this settled 2
+    // rocks more, none wrong, and nothing else changed (NOTES_five_glyph,
+    // round 3).
+    if (delta >= 0 && took[delta] && modifier.empty()) {
+        const std::string numerals = unsignedModifier(read.lineText, kind);
+        std::string sums;
+        for (const Place& p : figures_[delta].places) {
+            const size_t n = p.glyphs.size();
+            if (n == 0 || p.sums.size() != n) {
+                sums.clear();
+                break;
+            }
+            size_t b = 0;
+            for (size_t i = 1; i < n; i++) {
+                if (p.sums[i] > p.sums[b]) b = i;
+            }
+            sums += p.glyphs[b];
+        }
+        if (!numerals.empty() && sums.size() >= 3 && (sums[0] == '+' || sums[0] == '-') && sums.substr(1) == numerals)
+            vote(figures_[delta].lines, sums, read.lineMean);
     }
     // ...and where the glyph reader saw two words in front of the
     // resistance or the instability, what the row's text says of them
