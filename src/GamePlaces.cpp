@@ -79,7 +79,38 @@ const Named NAMED[] = {
     // Nyx I (5.0): rocks of its own, with signatures of their own
     // (PLACE_SIGNATURES), which the ore tables do not list
     {"Nyx I", "Nyx", "Nyx I", 1},
+    // ...and its first Lagrange point (5.0), where People's Service Station
+    // Delta stands (MOVED) beside an asteroid cluster and a gas cloud; no
+    // ore table lists it, and 5.0's data gives Nyx asteroid fields only in
+    // the Glaciem Ring and the Keeger Belt (hpp_nyx_glaciemring,
+    // hpp_nyx_keegerbelt)
+    {"Nyx I L1", "Nyx", "", 0},
 };
+
+// Stations that stand somewhere else from a generation of the game on.
+// People's Service Station Delta (Nyx_SocialStation_002, star map record
+// asteroidclusterbase_nyx_social_keeger_002, container rs_asmbl_keeger_02)
+// stood in the Keeger Belt with Alpha (001), Theta (003) and Lambda (004):
+// in 4.10.3 all four segments keeger_segment_social_00N of nyxsystem.socpak
+// lie 48.0 Gm from Nyx. 5.0 (PTU 13215521) took Delta's segment out of the
+// tree and put the same station at the new Lagrange point Nyx I L1
+// (lagrangepoints/nyx1_l1.socpak), 7.49 Gm out and 28,400 km from Nyx I;
+// the other three stand in the belt as before.
+struct Moved { const char* station; const char* code; const char* marker; int from; const char* place; };
+const Moved MOVED[] = {
+    {"People's Service Station Delta", "AsteroidClusterBase_Nyx_Social_Keeger_002", "rs_asmbl_keeger_02", 5, "Nyx I L1"},
+};
+
+// The station a name of it stands for (its own name, its terminals' code or
+// its quantum marker), where `generation` has it moved - or nullptr
+const Moved* moved(std::string_view name, int generation) {
+    for (const Moved& m : MOVED) {
+        if (generation >= m.from && (sameName(name, m.station) || sameName(name, m.code) || sameName(name, m.marker))) {
+            return &m;
+        }
+    }
+    return nullptr;
+}
 
 // The tables' note on a Lagrange group lists its points - "HUR-L1,
 // HUR-L4" - and `key` ("HUR-L1") is one of them
@@ -252,7 +283,7 @@ GamePlace placeByLogName(std::string_view logName, std::string_view systemHint) 
 // orbit (RR_HUR_LEO), the rest stops at Lagrange points (RR_HUR_L1,
 // RR_P2_L4), the gateways (RR_JP_StantonPyro: in Stanton, to Pyro) - and
 // outposts, which say nothing here. Pyro's rest stops by PYRO_STOPS.
-GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint) {
+GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint, int generation) {
     const std::string name = trimmed(code);
     if (name.empty() || sameName(name, "INVALID_LOCATION_ID")) return {};
     std::cmatch m;
@@ -311,13 +342,15 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
             return {};
         }
     }
-    if (startsWith(name, "GrimHEX")) return placeByDestination(name, systemHint);
+    if (startsWith(name, "GrimHEX")) return placeByDestination(name, systemHint, generation);
     // The Keeger Belt's asteroid bases, the People's Service Stations (see
     // AROUND): Star Citizen 5.0 (build 13215521) logged a player in and
     // respawned him at People's Service Station Theta, whose terminals wrote
-    // AsteroidClusterBase_Nyx_Social_Keeger_003. Which station the number is
-    // the code does not say; the belt it stands in it does, as a quantum
-    // marker's name does (placeByDestination).
+    // AsteroidClusterBase_Nyx_Social_Keeger_003. The number is the station's
+    // (the star map's asteroidclusterbase_nyx_social_keeger_003 is Theta), and
+    // the belt is where it stands - but for a station that stands elsewhere in
+    // the log's game: Delta's code names Nyx I L1 from 5.0 on (MOVED).
+    if (const Moved* moving = moved(name, generation)) return placeByLogName(moving->place, systemHint);
     {
         std::string lower = name;
         for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -328,7 +361,7 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
     return {};
 }
 
-GamePlace placeByDestination(std::string_view internalName, std::string_view systemHint) {
+GamePlace placeByDestination(std::string_view internalName, std::string_view systemHint, int generation) {
     const std::string name = trimmed(internalName);
     if (name.empty()) return {};
     std::cmatch m;
@@ -377,9 +410,9 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
     // (RR_P3_LEO, RR_P6_LEO, RR_CRU_LEO).
     {
         static const std::regex pyro(R"(^rs_ext_pyro([1-6])_leo$)", std::regex::icase);
-        if (std::regex_match(name.c_str(), m, pyro)) return placeByLocationCode("RR_P" + m[1].str() + "_LEO", systemHint);
+        if (std::regex_match(name.c_str(), m, pyro)) return placeByLocationCode("RR_P" + m[1].str() + "_LEO", systemHint, generation);
         static const std::regex stanton(R"(^rs_ext_(hur|cru|arc|mic)-leo[0-9]*$)", std::regex::icase);
-        if (std::regex_match(name.c_str(), m, stanton)) return placeByLocationCode("RR_" + m[1].str() + "_LEO", systemHint);
+        if (std::regex_match(name.c_str(), m, stanton)) return placeByLocationCode("RR_" + m[1].str() + "_LEO", systemHint, generation);
     }
     // rs_ext_pyro2_l4, P2_L1: Pyro's Lagrange points
     {
@@ -424,6 +457,9 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
         for (char& c : l) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         return l;
     }();
+    // Delta's quantum marker, rs_asmbl_keeger_02, at Nyx I L1 from 5.0 on
+    // (MOVED); the other Keeger markers are the belt's
+    if (const Moved* moving = moved(name, generation)) return placeByLogName(moving->place, systemHint);
     if (lower.find("keeger") != std::string::npos) return placeByLogName("Keeger Belt", systemHint);
     if (lower.find("glaciem") != std::string::npos) return placeByLogName("Glaciem Ring", systemHint);
     if (lower.find("pyro") != std::string::npos &&
@@ -498,6 +534,7 @@ const Around AROUND[] = {
     {"Grim HEX", "Yela Asteroid Belt"},
     // the People's Service Stations stand in the Keeger Belt (quantum
     // markers rs_asmbl_keeger_0N, terminals AsteroidClusterBase_Nyx_Social_Keeger_N)
+    // - Delta only until 4.10 (MOVED)
     {"People's Service Station Alpha", "Keeger Belt"},
     {"People's Service Station Delta", "Keeger Belt"},
     {"People's Service Station Lambda", "Keeger Belt"},
@@ -506,6 +543,16 @@ const Around AROUND[] = {
     {"Lorville", "Hurston"},
     {"New Babbage", "microTech"},
 };
+
+// What lies around `name` in the log's game, where AROUND says: a station
+// that moved stands elsewhere from its generation on
+const char* aroundOf(const std::string& name, int generation) {
+    if (const Moved* moving = moved(name, generation)) return moving->place;
+    for (const Around& around : AROUND) {
+        if (sameName(name, around.station)) return around.place;
+    }
+    return nullptr;
+}
 
 // "HUR-L1", "HUR L1", "HUR-L1 Green Glade Station", "PYR2 L4": a Lagrange
 // point, and `group` the row of the tables whose note lists it - or
@@ -531,12 +578,10 @@ bool lagrangePoint(std::string_view name, const OreLocation** group) {
 // What a place's name alone says a rock is at: what lies around a station,
 // a Lagrange point's group, a body, belt or ring ships mine at, spelled
 // the way the header spells it ("Pyro - Monox" for Pyro II (Monox)) - and
-// "" for anything else
-std::string tablePlace(const std::string& name) {
+// "" for anything else; `generation` the log's game (see MOVED)
+std::string tablePlace(const std::string& name, int generation) {
     if (name.empty()) return "";
-    for (const Around& around : AROUND) {
-        if (sameName(name, around.station)) return tablePlace(around.place);
-    }
+    if (const char* place = aroundOf(name, generation)) return tablePlace(place, generation);
     // a Pyro rest stop stands at its Lagrange point; one in low orbit at none
     std::string point = name;
     for (const PyroStop& stop : PYRO_STOPS) {
@@ -573,23 +618,21 @@ std::string rockPlace(const RockPlaceState& state) {
     // moon's terrain loaded, or none anywhere in a whole round of them
     // (at Grim HEX they list OOC_Stanton_2c_Yela with 0 cells).
     if (sameName(name, "Yela")) {
-        if (state.terrain == RockPlaceState::Terrain::Loaded) return tablePlace("Yela");
-        if (state.terrain == RockPlaceState::Terrain::None) return tablePlace("Yela Asteroid Belt");
+        if (state.terrain == RockPlaceState::Terrain::Loaded) return tablePlace("Yela", state.generation);
+        if (state.terrain == RockPlaceState::Terrain::None) return tablePlace("Yela Asteroid Belt", state.generation);
         return "";
     }
-    return tablePlace(name);
+    return tablePlace(name, state.generation);
 }
 
 std::string rockPlaceByHand(std::string_view handPlace) {
-    return tablePlace(plainName(handPlace));
+    // (a place picked by hand is one of minablePlaces(): no station)
+    return tablePlace(plainName(handPlace), 0);
 }
 
-std::string oreLocationAround(std::string_view placeName) {
-    const std::string name = plainName(placeName);
-    for (const Around& around : AROUND) {
-        if (sameName(name, around.station)) return oreLocationOf(around.place);
-    }
-    return "";
+std::string oreLocationAround(std::string_view placeName, int generation) {
+    const char* place = aroundOf(plainName(placeName), generation);
+    return place ? oreLocationOf(place) : "";
 }
 
 }  // namespace SCMiner

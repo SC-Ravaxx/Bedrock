@@ -7215,6 +7215,59 @@ int runSelfTest() {
                                    "after Nyx I (got " + said(login) + " / " + said(loginRock) + ", " + said(out) + ", " +
                                        said(keeger.place()) + " / " + said(keeger.rockPlace()) + ")");
             }();
+            // Where People's Service Station Delta stands depends on the game:
+            // in the Keeger Belt with the other three until 4.10, at the new
+            // Lagrange point Nyx I L1 in 5.0 (its segment taken out of the belt,
+            // the station rs_asmbl_keeger_02 in lagrangepoints/nyx1_l1.socpak),
+            // which no ore table lists. The log's header says which game; a log
+            // without one reads as 4.10.
+            [&] {
+                const std::string FIVE = "<2026-11-17T23:13:28.643Z> [Trace] @env_session:  'ptu-sc-alpha-500-13215521'";
+                const std::string TEN = "<2026-11-15T20:32:28.000Z> [Trace] @env_session:  'pub-sc-alpha-4103-13165946'";
+                struct Seen {
+                    std::string place, rock;
+                    int generation;
+                };
+                auto replay = [&](const std::string& header, const std::vector<std::string>& lines) {
+                    SCMiner::GameState gs;
+                    auto feed = [&](const std::string& line) {
+                        SCMiner::GameState::Event event;
+                        if (SCMiner::GameState::parse(line, &event)) gs.apply(event);
+                    };
+                    if (!header.empty()) feed(header);
+                    for (const std::string& line : lines) feed(line);
+                    return Seen{gs.place(), gs.rockPlace(), gs.generation()};
+                };
+                auto seen = [&](const Seen& s) { return said(s.place) + " / " + said(s.rock); };
+                auto terminal = [&](const char* code) {
+                    return std::vector<std::string>{"<2026-11-17T23:17:34.000Z> " + TERMINAL + code + TEAM};
+                };
+                const Seen delta5 = replay(FIVE, terminal("AsteroidClusterBase_Nyx_Social_Keeger_002"));
+                const Seen delta4 = replay(TEN, terminal("AsteroidClusterBase_Nyx_Social_Keeger_002"));
+                const Seen delta0 = replay("", terminal("AsteroidClusterBase_Nyx_Social_Keeger_002"));
+                const Seen theta5 = replay(FIVE, terminal("AsteroidClusterBase_Nyx_Social_Keeger_003"));
+                allPassed &= check(delta5.generation == 5 && delta4.generation == 4 && delta0.generation == 0 &&
+                                       delta5.place == "Nyx I L1" && delta5.rock.empty() && delta4.place == "Keeger Belt" &&
+                                       delta4.rock == "Nyx - Keeger Belt" && delta0.place == "Keeger Belt" &&
+                                       theta5.place == "Keeger Belt" && theta5.rock == "Nyx - Keeger Belt",
+                                   "Delta's terminals: Nyx I L1 in 5.0, the Keeger Belt in 4.10 and in a log without its "
+                                   "header; Theta's the belt in 5.0 (got " + seen(delta5) + ", " + seen(delta4) + ", " +
+                                       seen(delta0) + ", " + seen(theta5) + ")");
+                // ...a route from Delta, and a quantum jump to its marker
+                const std::vector<std::string> route = {"<2026-11-17T23:19:09.000Z> " + ROUTE +
+                                                        "People's Service Station Delta for route to destination "
+                                                        "876473592184 [Team_CGP4][QuantumTravel]"};
+                const Seen from5 = replay(FIVE, route), from4 = replay(TEN, route);
+                const std::vector<std::string> jump = {"<2026-11-17T23:20:00.000Z> " + PICK + "rs_asmbl_keeger_02" + PICKED,
+                                                       "<2026-11-17T23:22:00.000Z> " + ARRIVED};
+                const Seen at5 = replay(FIVE, jump), at4 = replay(TEN, jump);
+                allPassed &= check(from5.place == "People's Service Station Delta" && from5.rock.empty() &&
+                                       from4.rock == "Nyx - Keeger Belt" && at5.place == "Nyx I L1" && at5.rock.empty() &&
+                                       at4.place == "Keeger Belt" && at4.rock == "Nyx - Keeger Belt",
+                                   "a route from Delta and a jump to its marker: Nyx I L1's (no table) in 5.0, the Keeger "
+                                   "Belt's in 4.10 (got " + seen(from5) + ", " + seen(from4) + ", " + seen(at5) + ", " +
+                                       seen(at4) + ")");
+            }();
             // Yela itself, as a route out of Grim HEX starts: neither moon nor
             // belt until the statistics say which. A round begun before that
             // place line is not a whole one since, and a round without bodies

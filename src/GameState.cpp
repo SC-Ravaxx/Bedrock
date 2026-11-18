@@ -153,6 +153,21 @@ bool GameState::parse(std::string_view line, Event* out) {
     if (line.size() > 25 && line[0] == '<' && line[5] == '-' && line[11] == 'T' && line[20] == '.') {
         event.stamp = std::string(line.substr(1, 19));
     }
+    // Which game wrote the log, in the name of the servers it talks to, the
+    // way ContractScan reads it: "@env_session: 'ptu-sc-alpha-500-13215521'"
+    // is 5.0.0, "...-sc-alpha-4100-..." 4.10.0
+    if (const size_t v = line.find("sc-alpha-"); v != std::string_view::npos && !line.empty() && line[0] == '<') {
+        size_t i = v + 9;
+        std::string digits;
+        while (i < line.size() && digits.size() < 6 && std::isdigit(static_cast<unsigned char>(line[i]))) digits += line[i++];
+        if (digits.size() >= 3 && i < line.size() && line[i] == '-') {
+            const std::string rest = digits.substr(1);
+            const int minor = rest.size() >= 3 ? std::atoi(rest.substr(0, 2).c_str()) : rest[0] - '0';
+            const int patch = rest.size() >= 3 ? rest[2] - '0' : rest[1] - '0';
+            event.game = (digits[0] - '0') * 10000 + minor * 100 + patch;
+            said = true;
+        }
+    }
 
     // "...|Projected Start Location is Nyx for route to destination ..."
     // The whole name up to " for route": "Nyx" or "Nyx System" out in
@@ -534,6 +549,8 @@ bool GameState::applyGadget(const Event& event) {
 // picking in it, so a route of a ship not yet known as the player's is held
 // for a moment and counts once the player's own line names that ship.
 bool GameState::apply(const Event& line) {
+    // which game wrote the log: its header, the first such line
+    if (line.game > 0 && game_ == 0) game_ = line.game;
     if (!line.gadget.empty()) return applyGadget(line);   // a line of its own, about no ship
     // A body's entity id, for the 5.0 targets that give only the id...
     if (!line.bodyId.empty()) {
@@ -682,7 +699,7 @@ bool GameState::applyOwn(const Event& event) {
     }
     if (!event.zone.empty()) {
         // Where the ship IS, over anything a route said it set off from.
-        if (const GamePlace place = placeByDestination(event.zone, system_); place.known()) {
+        if (const GamePlace place = placeByDestination(event.zone, system_, generation()); place.known()) {
             name(place.name, place.system);
             setPlace(place.name);
             if (!place.system.empty()) setSystem(place.system);
@@ -696,7 +713,7 @@ bool GameState::applyOwn(const Event& event) {
         // At a terminal, on foot: where the player IS, over anything a route
         // or a zone said - and the code names the system, so a jump that was
         // pending is settled too
-        if (const GamePlace place = placeByLocationCode(event.location, system_); place.known()) {
+        if (const GamePlace place = placeByLocationCode(event.location, system_, generation()); place.known()) {
             name(place.name, place.system);
             setPlace(place.name);
             if (!place.system.empty()) setSystem(place.system);
@@ -731,16 +748,16 @@ bool GameState::applyOwn(const Event& event) {
         // For rockPlace(): arrived, and somewhere the app names or not
         travelling_ = false;
         rockPlaceFresh();
-        unnamed_ = far.empty() && !placeByDestination(target_, system_).known();
+        unnamed_ = far.empty() && !placeByDestination(target_, system_, generation()).known();
         if (!far.empty()) {
             // At the jump point, still on this side; the crossing itself
             // is not logged, the next place seen tells (see jumpTo_)
             jumpTo_ = far;
-            const GamePlace place = placeByDestination(target_, system_);
+            const GamePlace place = placeByDestination(target_, system_, generation());
             name(place.name, place.system);
             setPlace(place.name);
             setSystem(place.system);
-        } else if (const GamePlace place = placeByDestination(target_, system_); place.known()) {
+        } else if (const GamePlace place = placeByDestination(target_, system_, generation()); place.known()) {
             if (!place.system.empty()) name(place.name, place.system);
             setPlace(place.name);
             if (!place.system.empty()) setSystem(place.system);
@@ -824,6 +841,7 @@ std::string GameState::rockPlace() const {
     state.travelling = travelling_;
     state.unnamed = unnamed_;
     state.terrain = terrain_;
+    state.generation = generation();
     return SCMiner::rockPlace(state);
 }
 
@@ -859,6 +877,7 @@ void GameState::setGameLog(const std::filesystem::path& log) {
     namedSystem_.clear();
     namedStamp_.clear();
     locationStamp_.clear();
+    game_ = 0;
     travelling_ = false;
     unnamed_ = false;
     rockPlaceFresh();
@@ -867,6 +886,16 @@ void GameState::setGameLog(const std::filesystem::path& log) {
     const auto size = std::filesystem::file_size(log_, ec);
     if (ec) return;
     const std::uintmax_t from = size > TAIL_BYTES ? size - TAIL_BYTES : 0;
+    // ...and of a log longer than that, the header all the same: which game
+    // wrote it (generation(); line 14 of a 5.0 log)
+    if (from > 0) {
+        std::ifstream head(log_, std::ios::binary);
+        std::string text;
+        for (int n = 0; n < 1000 && game_ == 0 && std::getline(head, text); n++) {
+            Event event;
+            if (parse(text, &event) && event.game > 0) game_ = event.game;
+        }
+    }
     readFrom(from, &offset_, from > 0);
 }
 
@@ -895,6 +924,7 @@ bool GameState::poll() {
         lost_.clear();
         bodies_.clear();
         locationStamp_.clear();
+        game_ = 0;   // the new log's header says it again
         if (!gadget_.empty()) {
             gadgetChanges_++;
             changed = true;

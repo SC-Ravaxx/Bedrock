@@ -4781,7 +4781,7 @@ void Application::applyGameState() {
     if (gui_) {
         const GamePlace start = placeByLogName(gameState_.routeStart(), gameState_.system());
         const GamePlace end = gameState_.target().empty() ? GamePlace()
-                                                          : placeByDestination(gameState_.target(), gameState_.system());
+                                                          : placeByDestination(gameState_.target(), gameState_.system(), gameState_.generation());
         gui_->setRoute(start.known() ? start.name : std::string(), end.known() ? end.name : std::string());
     }
     const std::string label = gameState_.shipLabel();

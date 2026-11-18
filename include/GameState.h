@@ -128,6 +128,10 @@ public:
     // name, and at Yela until the statistics tell the moon from its belt
     // it is "", and a station gives what lies around it.
     std::string rockPlace() const;
+    // The game that wrote the log, by its header ("@env_session:
+    // 'ptu-sc-alpha-500-13215521'"): 5 for 5.0, 4 for 4.10 - 0 until read.
+    // Where a station stands can differ between two (GamePlaces' MOVED).
+    int generation() const { return game_ / 10000; }
 
     // One log line, everything it says
     struct Event {
@@ -162,10 +166,14 @@ public:
         // "Planet 'nyx1' (entity 876113521728)" - whose quantum targets give
         // the id where 4.10 gave the name
         std::string body, bodyId;
+        // The game's version, off the header's server name - 50000 for
+        // "ptu-sc-alpha-500-13215521", 41000 for "pub-sc-alpha-4100-..." (as
+        // ContractScan reads it); 0 on any other line
+        int game = 0;
         bool any() const {
             return !system.empty() || !ship.empty() || !place.empty() || !target.empty() ||
                    !zone.empty() || arrived || !location.empty() || cells >= 0 || statsBegin || statsEnd || menu ||
-                   !bodyId.empty();
+                   !bodyId.empty() || game > 0;
         }
     };
     static bool parse(std::string_view line, Event* out);
@@ -221,6 +229,7 @@ private:
     bool holding_ = false;
     std::string namedPlace_, namedSystem_, namedStamp_;   // see namedPlace()
     std::string locationStamp_;   // when a terminal last named a place the app knows
+    int game_ = 0;                // see generation(): the header's version, 50000 for 5.0.0
     // For rockPlace(): a quantum target picked, until it is arrived at or a
     // place line other than its own route says where the ship is...
     bool travelling_ = false;

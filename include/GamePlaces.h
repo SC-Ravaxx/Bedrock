@@ -28,14 +28,17 @@ GamePlace placeByLogName(std::string_view logName, std::string_view systemHint);
 // A quantum destination as the log spells it internally: "pyro2",
 // "OOC_Stanton_2b_Daymar", "levski_all-001", "LOC_RR_S1_L2",
 // "rs_ext_nyx-pyro_jp1". Unknown names come back empty.
-GamePlace placeByDestination(std::string_view internalName, std::string_view systemHint);
+// `generation`: the game that wrote the log (GameState::generation(); 4 for
+// 4.10, 5 for 5.0, 0 unknown, read as 4.10) - a station may stand somewhere
+// else in another (People's Service Station Delta: see MOVED).
+GamePlace placeByDestination(std::string_view internalName, std::string_view systemHint, int generation = 0);
 
 // Where a terminal was opened, as the game's inventory request names it:
 // "Nyx_Levski", "Stanton1_Lorville", "RR_JP_StantonPyro" (a gateway: the
 // system it stands in, then where it leads), "RR_HUR_LEO", "RR_HUR_L1",
 // "RR_P2_L4". Codes for places the app has no name for - outposts and the
-// like - come back empty.
-GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint);
+// like - come back empty. `generation` as for placeByDestination.
+GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint, int generation = 0);
 
 // For a jump point destination ("rs_ext_nyx-pyro_jp1"): the system on the
 // far side ("Pyro"); "" for anything that is not a jump point.
@@ -75,6 +78,7 @@ struct RockPlaceState {
     // terrain loaded anywhere, or neither yet
     enum class Terrain { Unknown, Loaded, None };
     Terrain terrain = Terrain::Unknown;
+    int generation = 0;         // the game that wrote the log (GameState::generation())
 };
 
 // The place a rock scan is sent with, for checking the ore tables:
@@ -92,7 +96,8 @@ std::string rockPlace(const RockPlaceState& state);
 std::string rockPlaceByHand(std::string_view handPlace);
 // The ore tables' location around a station or city that stands in one -
 // "Glaciem Ring" for Levski, the place rockPlace sends a rock found from
-// there with - or "" for any other place
-std::string oreLocationAround(std::string_view placeName);
+// there with - or "" for any other place; `generation` as for
+// placeByDestination
+std::string oreLocationAround(std::string_view placeName, int generation = 0);
 
 }  // namespace SCMiner
