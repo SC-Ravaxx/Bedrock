@@ -1899,7 +1899,14 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
     // the words in front of the resistance and the instability as the
     // glyphs see them on this look: none where they saw none and the row
     // has nothing before the figure that could be part of one, the very
-    // modifier they read where they saw one; nothing where they cannot tell
+    // modifier they read where they saw one. Where they see two words they
+    // cannot tell apart (specks beside the figure, or a speck and the
+    // modifier), the row by label and the figure's own row by line must
+    // read the same signed modifier right before the figure, or both
+    // nothing before it that could be part of one (as fiveLineWords takes
+    // none: "* 0%" is a speck before 0%); on the seven bench sets this
+    // settled 4 more of 146 with one look, none wrong (NOTES_five_glyph,
+    // round 6). Where the glyphs find no figure, nothing.
     float deltas[2] = {0, 0};
     for (int row = 0; row < 2; row++) {
         const int k = row == 0 ? RES : INST;
@@ -1909,6 +1916,17 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
             if (!modifier[k].empty() || before[k].find_first_of("0123456789%+-") != std::string::npos) return false;
         } else if (words == 1) {
             if (modifier[k].empty() || modifier[k] != own.text || !fiveDelta(own.text, deltas[row])) return false;
+        } else if (words == 2) {
+            const FiveFigure& figureRow = *rows[k];
+            std::string ownValue, ownModifier, ownBefore;
+            if (figureRow.lineMean < 0 || !lineFigure(figureRow.lineText, kinds[k], ownValue, ownModifier, &ownBefore))
+                return false;
+            if (!modifier[k].empty()) {
+                if (ownModifier != modifier[k] || !fiveDelta(modifier[k], deltas[row])) return false;
+            } else if (!ownModifier.empty() || before[k].find_first_of("0123456789%+-") != std::string::npos ||
+                       ownBefore.find_first_of("0123456789%+-") != std::string::npos) {
+                return false;
+            }
         } else {
             return false;
         }

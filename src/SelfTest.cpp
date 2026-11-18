@@ -9350,21 +9350,24 @@ int runSelfTest() {
                         }
                         return l;
                     };
-                    SCMiner::FiveSteadier fitting, unfitting, inertList;
-                    SCMiner::RockStats fittingR, unfittingR, inertListR;
-                    const bool fittingGiven = twice(
-                        listed(scanned("18782", ""), {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}),
-                        fitting, fittingR);
-                    const bool unfittingGiven = twice(
-                        listed(scanned("18782", ""), {"80.70% IRON (ORE) 521", "19.28% INERT MATERIALS 0"}), unfitting, unfittingR);
-                    const bool inertListGiven =
-                        twice(listed(scanned("3755", ""), {"100.00% INERT MATERIALS 0"}), inertList, inertListR);
-                    allPassed &= check(fittingGiven && fittingR.mass == 18782.0f && !unfittingGiven &&
-                                           unfitting.note().find("the mass against the composition") != std::string::npos &&
-                                           !inertListGiven && inertList.note().find("stand-in, by its list") != std::string::npos,
-                                       "5.0 panel over several looks: a rock whose mass its composition by line does not "
-                                       "fit is held, and the stand-in whose list is the inert rest alone (got " +
-                                           fitting.note() + "; " + unfitting.note() + "; " + inertList.note() + ")");
+                    // (in a lambda of its own: its steadiers' frame is freed after it)
+                    [&] {
+                        SCMiner::FiveSteadier fitting, unfitting, inertList;
+                        SCMiner::RockStats fittingR, unfittingR, inertListR;
+                        const bool fittingGiven = twice(
+                            listed(scanned("18782", ""), {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}),
+                            fitting, fittingR);
+                        const bool unfittingGiven = twice(
+                            listed(scanned("18782", ""), {"80.70% IRON (ORE) 521", "19.28% INERT MATERIALS 0"}), unfitting, unfittingR);
+                        const bool inertListGiven =
+                            twice(listed(scanned("3755", ""), {"100.00% INERT MATERIALS 0"}), inertList, inertListR);
+                        allPassed &= check(fittingGiven && fittingR.mass == 18782.0f && !unfittingGiven &&
+                                               unfitting.note().find("the mass against the composition") != std::string::npos &&
+                                               !inertListGiven && inertList.note().find("stand-in, by its list") != std::string::npos,
+                                           "5.0 panel over several looks: a rock whose mass its composition by line does not "
+                                           "fit is held, and the stand-in whose list is the inert rest alone (got " +
+                                               fitting.note() + "; " + unfitting.note() + "; " + inertList.note() + ")");
+                    }();
                     // One look by label (readByLabel), judged by the composition:
                     // the glyphs find no figure, the rows by label read 18782,
                     // 0%, +35% 28.80 and 26.28 SCU, the list 58.20% iron and the
@@ -9379,7 +9382,8 @@ int runSelfTest() {
                     // and its own row 0%
                     auto byLabelOnly = [&](const std::string& massRow, const std::string& ownMass,
                                            const std::string& instRow, const std::vector<std::string>& list,
-                                           const std::string& resRow = "0%") {
+                                           const std::string& resRow = "0%", int resWords = 0,
+                                           const std::string& ownRes = "0%") {
                         SCMiner::FiveLook l;
                         l.seen = true;
                         l.toneMapped = true;
@@ -9400,39 +9404,60 @@ int runSelfTest() {
                             f.lineLeast = 0.95f;
                         };
                         own(l.mass, ownMass);
-                        own(l.res, "0%");
+                        own(l.res, ownRes);
                         own(l.inst, "+35% 28.80");
-                        l.resWords = 0;
+                        l.resWords = resWords;
                         l.instWords = 1;
                         l.instDelta.text = "+35%";
                         return listed(l, list);
                     };
                     const std::vector<std::string> ironLines = {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325",
                                                                 "41.78% INERT MATERIALS 0"};
-                    SCMiner::FiveSteadier oneOn, oneOff, oneLast, oneOther, oneUnsigned, oneSpeck;
-                    for (SCMiner::FiveSteadier* s : {&oneOn, &oneLast, &oneOther, &oneUnsigned, &oneSpeck}) s->readByLabel(true);
-                    SCMiner::RockStats oneOnR, oneOffR, oneLastR, oneOtherR, oneUnsignedR, oneSpeckR;
-                    const bool oneOnGiven = oneOn.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), oneOnR);
-                    const bool oneOffGiven = oneOff.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), oneOffR);
-                    const bool oneLastGiven = oneLast.add(byLabelOnly("18788", "18782", "+35%  28.80", ironLines), oneLastR);
-                    const bool oneOtherGiven = oneOther.add(
-                        byLabelOnly("18782", "18782", "+35%  28.80", {"80.70% IRON (ORE) 521", "19.28% INERT MATERIALS 0"}),
-                        oneOtherR);
-                    const bool oneUnsignedGiven =
-                        oneUnsigned.add(byLabelOnly("18782", "18782", "35%  28.80", ironLines), oneUnsignedR);
-                    const bool oneSpeckGiven =
-                        oneSpeck.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "8%"), oneSpeckR);
-                    allPassed &= check(oneOnGiven && oneOnR.mass == 18782.0f && oneOnR.resistance == 0.0f &&
-                                           std::abs(oneOnR.instability - 28.80f) < 1e-4f && oneOnR.instabilityDelta == 35.0f &&
-                                           std::abs(oneOnR.scu - 26.28f) < 1e-4f &&
-                                           oneOn.note().find("by label one look") != std::string::npos && !oneOffGiven &&
-                                           !oneLastGiven && !oneOtherGiven && !oneUnsignedGiven && !oneSpeckGiven,
-                                       "5.0 panel, read by label: one look whose rows by label the composition by line "
-                                       "vouches for gives the rock; not with the switch off, a last numeral the mass's own "
-                                       "row reads otherwise, another rock's list, a modifier without its sign, nor a "
-                                       "resistance its own row reads otherwise (got " +
-                                           oneOn.note() + "; " + oneOff.note() + "; " + oneLast.note() + "; " +
-                                           oneOther.note() + "; " + oneUnsigned.note() + "; " + oneSpeck.note() + ")");
+                    // (in a lambda of its own: its steadiers' frame is freed after it)
+                    [&] {
+                        SCMiner::FiveSteadier oneOn, oneOff, oneLast, oneOther, oneUnsigned, oneSpeck;
+                        for (SCMiner::FiveSteadier* s : {&oneOn, &oneLast, &oneOther, &oneUnsigned, &oneSpeck}) s->readByLabel(true);
+                        SCMiner::RockStats oneOnR, oneOffR, oneLastR, oneOtherR, oneUnsignedR, oneSpeckR;
+                        const bool oneOnGiven = oneOn.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), oneOnR);
+                        const bool oneOffGiven = oneOff.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), oneOffR);
+                        const bool oneLastGiven = oneLast.add(byLabelOnly("18788", "18782", "+35%  28.80", ironLines), oneLastR);
+                        const bool oneOtherGiven = oneOther.add(
+                            byLabelOnly("18782", "18782", "+35%  28.80", {"80.70% IRON (ORE) 521", "19.28% INERT MATERIALS 0"}),
+                            oneOtherR);
+                        const bool oneUnsignedGiven =
+                            oneUnsigned.add(byLabelOnly("18782", "18782", "35%  28.80", ironLines), oneUnsignedR);
+                        const bool oneSpeckGiven =
+                            oneSpeck.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "8%"), oneSpeckR);
+                        // ...and where the glyphs see two words before the
+                        // resistance they cannot tell: given where both rows read
+                        // nothing before 0% that could be part of a modifier (a
+                        // speck), not where the figure's own row reads +25% there
+                        SCMiner::FiveSteadier twoSpecks, twoDiffer;
+                        twoSpecks.readByLabel(true);
+                        twoDiffer.readByLabel(true);
+                        SCMiner::RockStats twoSpecksR, twoDifferR;
+                        const bool twoSpecksGiven =
+                            twoSpecks.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "* 0%", 2, ". 0%"), twoSpecksR);
+                        const bool twoDifferGiven = twoDiffer.add(
+                            byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "* 0%", 2, "+25% 0%"), twoDifferR);
+                        allPassed &= check(twoSpecksGiven && twoSpecksR.resistance == 0.0f && twoSpecksR.resistanceDelta == 0.0f &&
+                                               !twoDifferGiven,
+                                           "5.0 panel, read by label: one look where the glyphs see two words before the "
+                                           "resistance gives the rock where both rows by line read nothing that could be a "
+                                           "modifier there; not where one reads +25% (got " + twoSpecks.note() + "; " +
+                                               twoDiffer.note() + ")");
+                        allPassed &= check(oneOnGiven && oneOnR.mass == 18782.0f && oneOnR.resistance == 0.0f &&
+                                               std::abs(oneOnR.instability - 28.80f) < 1e-4f && oneOnR.instabilityDelta == 35.0f &&
+                                               std::abs(oneOnR.scu - 26.28f) < 1e-4f &&
+                                               oneOn.note().find("by label one look") != std::string::npos && !oneOffGiven &&
+                                               !oneLastGiven && !oneOtherGiven && !oneUnsignedGiven && !oneSpeckGiven,
+                                           "5.0 panel, read by label: one look whose rows by label the composition by line "
+                                           "vouches for gives the rock; not with the switch off, a last numeral the mass's own "
+                                           "row reads otherwise, another rock's list, a modifier without its sign, nor a "
+                                           "resistance its own row reads otherwise (got " +
+                                               oneOn.note() + "; " + oneOff.note() + "; " + oneLast.note() + "; " +
+                                               oneOther.note() + "; " + oneUnsigned.note() + "; " + oneSpeck.note() + ")");
+                    }();
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of
