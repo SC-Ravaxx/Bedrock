@@ -9573,6 +9573,54 @@ int runSelfTest() {
                                                apart.note() + "; " + withSign.note() + "; " + withPercent.note() + "; " +
                                                ownToo.note() + ")");
                     }();
+                    // The third voice (byTwoReadings): a resistance with no own
+                    // row read '0%' by label and '-0%' on the tighter cut (a
+                    // speck before it), the figure's own part stretched '0%'
+                    // and the mass's '18782' - the rock given; not where the
+                    // stretched mass reads 18788 (a last numeral the mass
+                    // check cannot see), not where the stretched resistance
+                    // reads 40%, nor a 40% by label and on the tighter cut
+                    // the stretched cut reads 0% (no 40% and no 0% either)
+                    // (in a lambda of its own: its steadiers' frame is freed after it)
+                    [&] {
+                        auto voiced = [](SCMiner::FiveLook l, const std::string& resLabel, const std::string& resTight,
+                                         const std::string& massThird, const std::string& resThird) {
+                            l.res.labelText = resLabel;
+                            l.res.lineText.clear();
+                            l.res.lineMean = l.res.lineLeast = -1;
+                            l.tight.assign(3, SCMiner::FiveLook::Tight());
+                            const std::string texts[3] = {"18782", resTight, "+35%28.80"};
+                            for (size_t k = 0; k < 3; k++) {
+                                l.tight[k].text = texts[k];
+                                l.tight[k].mean = 0.95f;
+                            }
+                            l.third.assign(6, SCMiner::FiveLook::Tight());
+                            l.third[1].text = massThird;
+                            l.third[1].mean = 0.95f;
+                            l.third[3].text = resThird;
+                            l.third[3].mean = 0.95f;
+                            return l;
+                        };
+                        const auto base = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                        SCMiner::FiveSteadier given, lastNumeral, otherRes, outvoted;
+                        for (SCMiner::FiveSteadier* s : {&given, &lastNumeral, &otherRes, &outvoted}) s->readByLabel(true);
+                        SCMiner::RockStats givenR, lastNumeralR, otherResR, outvotedR;
+                        const bool givenGiven = given.add(voiced(base, "0%", "-0%", "18782", "0%"), givenR);
+                        const bool lastNumeralGiven = lastNumeral.add(voiced(base, "0%", "-0%", "18788", "0%"), lastNumeralR);
+                        const bool otherResGiven = otherRes.add(voiced(base, "0%", "-0%", "18782", "40%"), otherResR);
+                        const bool outvotedGiven = outvoted.add(voiced(base, "40%", "40%", "18782", "0%"), outvotedR);
+                        allPassed &= check(givenGiven && givenR.mass == 18782.0f && givenR.resistance == 0.0f &&
+                                               givenR.resistanceDelta == 0.0f &&
+                                               given.note().find("two readings") != std::string::npos &&
+                                               !lastNumeralGiven && !otherResGiven && !outvotedGiven,
+                                           "5.0 panel, read by label: the figure's own part read stretched is a third "
+                                           "voice - a resistance with no own row and a speck on the tighter cut given with "
+                                           "the row by label; not where the stretched mass reads another last numeral, the "
+                                           "stretched resistance another figure, nor two cuts of one span it reads "
+                                           "otherwise (got " +
+                                               given.note() + "; " + lastNumeral.note() + "; " + otherRes.note() + "; " +
+                                               outvoted.note() + ")");
+                    }();
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of

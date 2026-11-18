@@ -1533,14 +1533,16 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                 t.text = again.text;
                 t.mean = (float)again.mean;
             }
-            // ...and for the bench a third time (SCMINER_FIVE_LABEL_THIRD):
-            // the row's right part from 160 units and the figure's own part
-            // from 180, each stretched to twice its width - more of the
-            // reader's steps for each numeral where both cuts above drop a
-            // narrow 0 ('%' for '0%'), and the specks left of 180 left out
+            // ...and a third time, on two cuts each stretched to twice its
+            // width: the row's right part from 160 units and the figure's
+            // own part from 180 - more of the reader's steps for each
+            // numeral where both cuts above drop a narrow 0 ('%' for '0%'),
+            // and the specks left of 180 left out. The second is read where
+            // two readings need a third voice (byTwoReadings); for the bench
+            // both are read here (SCMINER_FIVE_LABEL_THIRD)
             static const bool third = DEV_ENV("SCMINER_FIVE_LABEL_THIRD") != nullptr;
             seen.third.clear();
-            if (third && readAll) {
+            {
                 static const double FROM[2] = {160, 180};
                 for (int k = 0; k < 3; k++) {
                     for (int v = 0; v < 2; v++) {
@@ -1550,9 +1552,11 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                                              cv::Rect(0, 0, bgr.cols, bgr.rows);
                         if (box.width >= 8 && box.height >= 6) {
                             cv::resize(bgr(box), t.row, cv::Size(), 2.0, 1.0, cv::INTER_CUBIC);
-                            const TextLineReader::Line r3 = lines->read(t.row);
-                            t.text = r3.text;
-                            t.mean = (float)r3.mean;
+                            if (third && readAll) {
+                                const TextLineReader::Line r3 = lines->read(t.row);
+                                t.text = r3.text;
+                                t.mean = (float)r3.mean;
+                            }
                         }
                         seen.third.push_back(t);
                     }
@@ -1884,18 +1888,24 @@ std::string fiveLookJson(const FiveLook& look) {
         }
         if (any) out << ",\"twice\":{" << twice.str() << "}";
     }
-    // the bench's third readings (SCMINER_FIVE_LABEL_THIRD)
-    if (look.third.size() == 6) {
+    // the third readings, where read (byTwoReadings reads the second cut; for
+    // the bench SCMINER_FIVE_LABEL_THIRD reads both)
+    if (look.third.size() == 6 &&
+        std::any_of(look.third.begin(), look.third.end(), [](const FiveLook::Tight& t) { return t.mean >= 0; })) {
         static const char* names[3] = {"mass", "res", "inst"};
         static const char* cuts[2] = {"x2", "f2"};
         out << ",\"third\":{";
+        bool anyFigure = false;
         for (int k = 0; k < 3; k++) {
-            out << (k ? "," : "") << "\"" << names[k] << "\":{";
+            bool anyCut = false;
             for (int v = 0; v < 2; v++) {
                 const FiveLook::Tight& t = look.third[(size_t)(k * 2 + v)];
-                out << (v ? "," : "") << "\"" << cuts[v] << "\":" << text(t.text) << ",\"" << cuts[v] << "m\":" << t.mean;
+                if (t.mean < 0) continue;
+                if (!anyCut) out << (anyFigure ? "," : "") << "\"" << names[k] << "\":{";
+                out << (anyCut ? "," : "") << "\"" << cuts[v] << "\":" << text(t.text) << ",\"" << cuts[v] << "m\":" << t.mean;
+                anyCut = anyFigure = true;
             }
-            out << "}";
+            if (anyCut) out << "}";
         }
         out << "}";
     }
@@ -2069,6 +2079,7 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
 bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
     static const char* tags[] = {"bm", "br", "bi", "bv"};
     static const char* tightTags[] = {"tm", "tr", "ti"};
+    static const char* thirdTags[] = {"fm", "fr", "fi"};
     FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
     const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
     auto note = [&](const char* tag, const std::string& text) {
@@ -2121,12 +2132,31 @@ bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
     // a speck as a numeral or does not parse - the two cuts of one span
     // fail alike, the own row starts where the glyphs found the figure);
     // where there is no own row, the row by label and the tighter cut the
-    // same. `take` judges a pair; the first it takes is the figure.
+    // same, unless the third reading reads another figure. Then the third
+    // voice: the figure's own part read stretched (FiveLook::third) and the
+    // row by label the same, or it and the tighter cut where the row by
+    // label does not read another figure - or does, but the own row reads
+    // what these two read; the modifier from the row by label or the
+    // tighter cut (the stretched cut starts right of it). `take` judges a
+    // pair; the first it takes is the figure.
+    auto third = [&](int k) {
+        const size_t at = (size_t)k * 2 + 1;
+        if (at >= last_.third.size()) return Reading();
+        FiveLook::Tight& row = last_.third[at];
+        if (row.mean < 0 && lines_ && lines_->ready() && !row.row.empty()) {
+            const TextLineReader::Line read = lines_->read(row.row);
+            row.text = read.text;
+            row.mean = (float)read.mean;
+            note(thirdTags[k], row.text);
+        }
+        return row.mean < 0 ? Reading() : parse(k, row.text);
+    };
+    bool viaThird = false;
     auto figureOf = [&](int k, const auto& take, Reading& got) {
-        if (rows[k]->lineMean >= 0) {
-            const Reading o = own(k);
-            if (!o.ok) return false;
-            const Reading b = byLabel(k);
+        const bool hasOwn = rows[k]->lineMean >= 0;
+        const Reading o = hasOwn ? own(k) : Reading();
+        const Reading b = byLabel(k);
+        if (o.ok) {
             if (b.ok && b.value == o.value && take(b, o)) {
                 got = b;
                 return true;
@@ -2136,19 +2166,42 @@ bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
             // the tighter cut does not outvote it - on the bank of 15
             // November the tighter cut and the own row read the second 6 of
             // +24% 66% as a B, the row by label read it right)
-            if (b.ok && b.value != o.value) return false;
-            const Reading t = tight(k);
-            if (t.ok && t.value == o.value && t.modifier == o.modifier && take(t, o)) {
-                got = t;
-                return true;
+            if (!b.ok || b.value == o.value) {
+                const Reading t = tight(k);
+                if (t.ok && t.value == o.value && t.modifier == o.modifier && take(t, o)) {
+                    got = t;
+                    return true;
+                }
             }
-            return false;
+        } else if (!hasOwn && b.ok) {
+            const Reading t = tight(k);
+            if (t.ok && t.value == b.value && t.modifier == b.modifier) {
+                // (app, 17 November: '40%' by label and on the tighter cut
+                // for 0%, a bright spot of the rock right left of the 0; the
+                // stretched cut read it as a letter, '- A0%')
+                const Reading f = k != INST ? third(k) : Reading();
+                if (!(f.ok && f.value != b.value) && take(b, t)) {
+                    got = b;
+                    return true;
+                }
+            }
         }
-        const Reading b = byLabel(k);
-        if (!b.ok) return false;
-        const Reading t = tight(k);
-        if (t.ok && t.value == b.value && t.modifier == b.modifier && take(b, t)) {
+        // (not for the instability: on the bank of 15 November its modifier
+        // stood white on a white rock, the row by label read 7.21 alone, and
+        // the stretched cut, which starts right of any modifier, agreed)
+        if (k == INST) return false;
+        const Reading f = third(k);
+        if (!f.ok) return false;
+        if (b.ok && b.value == f.value && (f.modifier.empty() || f.modifier == b.modifier) && take(b, f)) {
             got = b;
+            viaThird = true;
+            return true;
+        }
+        const Reading t = tight(k);
+        if (t.ok && t.value == f.value && (f.modifier.empty() || f.modifier == t.modifier) &&
+            (!b.ok || b.value == f.value || (o.ok && o.value == f.value && t.modifier == o.modifier)) && take(t, f)) {
+            got = t;
+            viaThird = true;
             return true;
         }
         return false;
@@ -2199,9 +2252,12 @@ bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
         const bool ownRow = rows[k]->lineMean >= 0;
         auto take = [&](const Reading& a, const Reading& b) {
             if (words == 1) return !a.modifier.empty() && a.modifier == glyphs.text;
-            if (words == 0)
-                return a.modifier.empty() &&
-                       ((clean(a) && clean(b)) || (ownRow && b.modifier.empty() && clean(b) && speck(a)));
+            if (words == 0) {
+                if (!a.modifier.empty()) return false;
+                if (clean(a) && clean(b)) return true;
+                const Reading o = ownRow ? own(k) : Reading();
+                return o.ok && o.modifier.empty() && clean(o) && (clean(a) || speck(a)) && (clean(b) || speck(b));
+            }
             if (words == 2 || words == -1)
                 return a.modifier.empty() ? b.modifier.empty() && clean(a) && clean(b) : b.modifier == a.modifier;
             return false;
@@ -2210,6 +2266,16 @@ bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
         if (!figureOf(k, take, got)) return false;
         if (!(k == RES ? fivePercent(got.value, x[k]) : fiveTwoPlaces(got.value, x[k]))) return false;
         if (!got.modifier.empty() && !fiveDelta(got.modifier, deltas[row])) return false;
+    }
+    // A look the third voice opens: its stretched cut reads the mass the
+    // same - the mass check cannot see a last numeral, and on the recording
+    // of 17 November the row by label, the tighter cut and the own row all
+    // read the last 6 of 5646 as a B (made an 8) where the stretched cut
+    // read 5646. On the six tuning sets the third voice settled 6 more
+    // sightings of 132 (93 -> 99), none wrong (NOTES_five_glyph, round 8).
+    if (viaThird) {
+        const Reading f = third(MASS);
+        if (!f.ok || f.value != mass.value) return false;
     }
     RockStats r;
     r.deltasRead = true;
