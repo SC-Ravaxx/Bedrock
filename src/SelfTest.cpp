@@ -9535,6 +9535,44 @@ int runSelfTest() {
                                                otherModifier.note() + "; " + fortyTwice.note() + "; " + outvoted.note() + "; " +
                                                switchOff.note() + ")");
                     }();
+                    // A speck read as a numeral before the resistance on both
+                    // cuts by label ("1 0%"), where the glyphs see no word and
+                    // its own row reads 0% with nothing before it: outvoted,
+                    // the rock given (byTwoReadings); not where the speck
+                    // holds a sign ("+1 0%": a modifier's start) or a per
+                    // cent sign ("1% 0%"), nor where the own row reads it too
+                    // (in a lambda of its own: its steadiers' frame is freed after it)
+                    [&] {
+                        auto both = [](SCMiner::FiveLook l, const std::string& res) {
+                            l.tight.assign(3, SCMiner::FiveLook::Tight());
+                            const std::string texts[3] = {"18782", res, "+35%28.80"};
+                            for (size_t k = 0; k < 3; k++) {
+                                l.tight[k].text = texts[k];
+                                l.tight[k].mean = 0.95f;
+                            }
+                            return l;
+                        };
+                        SCMiner::FiveSteadier apart, withSign, withPercent, ownToo;
+                        for (SCMiner::FiveSteadier* s : {&apart, &withSign, &withPercent, &ownToo}) s->readByLabel(true);
+                        SCMiner::RockStats apartR, withSignR, withPercentR, ownTooR;
+                        const bool apartGiven =
+                            apart.add(both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1 0%"), "1 0%"), apartR);
+                        const bool withSignGiven = withSign.add(
+                            both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "+1 0%"), "+1 0%"), withSignR);
+                        const bool withPercentGiven = withPercent.add(
+                            both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1% 0%"), "1% 0%"), withPercentR);
+                        const bool ownTooGiven = ownToo.add(
+                            both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1 0%", 0, "1 0%"), "1 0%"), ownTooR);
+                        allPassed &= check(apartGiven && apartR.mass == 18782.0f && apartR.resistance == 0.0f &&
+                                               apartR.resistanceDelta == 0.0f &&
+                                               apart.note().find("two readings") != std::string::npos && !withSignGiven &&
+                                               !withPercentGiven && !ownTooGiven,
+                                           "5.0 panel, read by label: a speck both cuts by label read before 0% (\"1 0%\") "
+                                           "where the glyphs see no word and the own row reads 0% alone is outvoted; not "
+                                           "with a sign or a per cent sign in it, nor where the own row reads it too (got " +
+                                               apart.note() + "; " + withSign.note() + "; " + withPercent.note() + "; " +
+                                               ownToo.note() + ")");
+                    }();
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of

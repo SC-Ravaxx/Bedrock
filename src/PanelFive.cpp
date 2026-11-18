@@ -2184,9 +2184,24 @@ bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
         const int words = row == 0 ? look.resWords : look.instWords;
         const FiveFigure& glyphs = row == 0 ? look.resDelta : look.instDelta;
         auto clean = [](const Reading& r) { return r.before.find_first_of("0123456789%+-") == std::string::npos; };
+        // ...where they see none and the own row reads the figure with
+        // nothing before it, a speck the row by label reads as a numeral
+        // ('1 0%', '* 0%') is outvoted: it stands apart from the figure and
+        // holds no sign or per cent sign of a modifier. On the six tuning
+        // sets such a pair stood on 18 looks, the truth's modifier none on
+        // each; of the 42 looks where the glyphs saw no word before a
+        // modifier the truth has (the bank's -35 % mostly), none had such a
+        // pair; it settled 3 more sightings of 132, none wrong
+        // (NOTES_five_glyph, round 8).
+        auto speck = [](const Reading& r) {
+            return !r.before.empty() && r.before.back() == ' ' && r.before.find_first_of("%+-") == std::string::npos;
+        };
+        const bool ownRow = rows[k]->lineMean >= 0;
         auto take = [&](const Reading& a, const Reading& b) {
             if (words == 1) return !a.modifier.empty() && a.modifier == glyphs.text;
-            if (words == 0) return a.modifier.empty() && clean(a) && clean(b);
+            if (words == 0)
+                return a.modifier.empty() &&
+                       ((clean(a) && clean(b)) || (ownRow && b.modifier.empty() && clean(b) && speck(a)));
             if (words == 2 || words == -1)
                 return a.modifier.empty() ? b.modifier.empty() && clean(a) && clean(b) : b.modifier == a.modifier;
             return false;
