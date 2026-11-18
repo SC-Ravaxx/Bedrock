@@ -72,6 +72,9 @@ struct FiveLook {
     // laser's modifier (resDelta, instDelta), more: neither can be told
     int resWords = -1, instWords = -1;
     FiveFigure resDelta, instDelta;
+    // The ore's name above MASS: only its row, cut for the second reader,
+    // and read where the steadier must know the ore (the scan's stand-in)
+    FiveFigure ore;
 };
 
 // A 5.0 panel on the screen. False when there is none, and the 4.10 readers
@@ -194,6 +197,8 @@ private:
     std::vector<LineText> words_[2];     // the second reader's votes: "" none, else the modifier
     TextLineReader* lines_ = nullptr;
     FiveLook last_;
+    std::string ore_;                    // the rock's ore by line, once read (snapOreName)
+    std::string held_;                   // why the last look's rock was not given, for the note
     std::string lastRows_;               // the rows read for the last look, for the note
     int looks_ = 0;
     int restarts_ = 0;

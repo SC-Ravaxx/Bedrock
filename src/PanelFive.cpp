@@ -1238,7 +1238,10 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // resistance, instability, volume - where the glyph reader's single
     // look read 359 of 690; of 387 slashed zeros it read none as an eight.
     // SCMINER_FIVE_NO_LINES=1: none cut (the bench, for comparing).
-    cv::Mat massRow, resRow, instRow, volumeRow;
+    cv::Mat massRow, resRow, instRow, volumeRow, oreRow;
+    const cv::Rect oreBox =
+        cv::Rect(cv::Point(X(-4), Y(ORE_TOP - 3)), cv::Point(X(lay.figuresEnd + 4), Y(ORE_TOP + CAP + 3))) &
+        cv::Rect(0, 0, frame.cols, frame.rows);
     if (lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
         auto rowOf = [&](const Line& line, int left, int right) {
             if (line.top < 0 || right <= left) return cv::Mat();
@@ -1264,6 +1267,9 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         resRow = figureRow(resLine, res, true);
         instRow = figureRow(instLine, inst, true);
         if (volume.word >= 0) volumeRow = rowOf(volumeLine, volume.read.left, volumeLine.right((size_t)volume.word));
+        // ...and the ore's name, for the steadier's guard against the scan's
+        // stand-in (FiveSteadier::add); read only where that needs it
+        if (oreBox.width >= 24 && oreBox.height >= 8) oreRow = bgr(oreBox & cv::Rect(0, 0, bgr.cols, bgr.rows)).clone();
     }
     // the bench's harvest: each figure by the truth, glyph by glyph
     if (harvest()) {
@@ -1364,8 +1370,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     panel.box = cv::Rect(cv::Point(X(-6), Y((std::min)(-50.0, lay.volumeTop - 6))),
                          cv::Point(X(lay.listLeft + lay.scuEnd + 12), Y(lay.listTop + 5 * lay.listPitch))) &
                 cv::Rect(0, 0, frame.cols, frame.rows);
-    panel.oreRow = cv::Rect(cv::Point(X(-4), Y(ORE_TOP - 3)), cv::Point(X(lay.figuresEnd + 4), Y(ORE_TOP + CAP + 3))) &
-                   cv::Rect(0, 0, frame.cols, frame.rows);
+    panel.oreRow = oreBox;
     // every figure as read, sure or not, for the steadier
     {
         auto taken = [](const Figure& f, const Format& format) {
@@ -1394,6 +1399,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         seen.res.row = resRow;
         seen.inst.row = instRow;
         seen.volume.row = volumeRow;
+        seen.ore.row = oreRow;
         if (look) *look = seen;
     }
     endDrawing();
@@ -1706,6 +1712,7 @@ void FiveSteadier::clear() {
     words_[1].clear();
     flips_[0].clear();
     flips_[1].clear();
+    ore_.clear();
     looks_ = 0;
 }
 
@@ -1859,6 +1866,7 @@ void FiveSteadier::judge(Figure& f) const {
 bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     last_ = look;
     lastRows_.clear();
+    held_.clear();
     if (!look.seen) return false;
     // how much an older look still counts, as in PanelSteadier
     static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
@@ -2093,6 +2101,56 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     if (!took[MASS] || !took[RES] || !took[INST]) return false;
     RockStats r;
     if (!rockOf(r)) return false;
+    // ...where its figures can be a rock's (a resistance over 100 % fivePercent
+    // takes from neither reader). Before the game has worked out what a rock
+    // holds, the panel shows a stand-in: the rock's volume as its mass - its
+    // SCU times the kilograms of an SCU at density 1, 142.857 or Nyx I's
+    // 13.141 - and 0 % and 0.00, for a second or two, at times half a minute
+    // (RockScans::notScannedYet). A rock of Raw Ice shows the same figures
+    // and is one, so the ore's row is read by line once the figures look so,
+    // and a name of another ore holds the rock; no name read holds nothing,
+    // as in the 4.10 view. On the seven bench sets this held 11 looks the
+    // steadier gave: four rocks of the bank (Tin 245 kg at 18.67 SCU,
+    // Aslarite, Titanium, Laranite), one of the hold-out, three whose truth
+    // records the stand-in; the 0 % / 0.00 ice rocks all passed, their ore
+    // read as ice (NOTES_five_glyph, round 5).
+    float scu = r.scu;
+    if (scu <= 0) {
+        // this look's volume: its row by line where read, else its glyphs where sure
+        std::string value, modifier;
+        float v = 0;
+        if (last_.volume.lineMean >= 0 && fiveLineFigure(last_.volume.lineText, FiveRow::VOLUME, value, modifier) &&
+            fiveVolume(value, v))
+            scu = v;
+        else if (look.volume.sure && fiveVolume(look.volume.text, v))
+            scu = v;
+    }
+    bool volumeAsMass = false;
+    if (scu > 0 && r.resistance < 0.5f && r.instability < 0.005f && r.resistanceDelta == 0 && r.instabilityDelta == 0) {
+        for (const RockModel* model : {&ROCKS_USUAL, &ROCKS_V5}) {
+            volumeAsMass = volumeAsMass || std::fabs(r.mass - scu * model->kgPerScuAtDensityOne) <=
+                                               (std::max)(1.5f, 0.006f * r.mass);
+        }
+    }
+    if (volumeAsMass) {
+        // a name as oreByLine takes one (LINE_ORE_SURE): a name has no format to gate it
+        static constexpr double ORE_SURE = 0.70;
+        FiveFigure& oreRow = last_.ore;
+        if (ore_.empty() && oreRow.lineMean < 0 && lines_ && lines_->ready() && !oreRow.row.empty()) {
+            const TextLineReader::Line read = lines_->read(oreRow.row);
+            oreRow.lineText = read.text;
+            oreRow.lineMean = (float)read.mean;
+            oreRow.lineLeast = (float)read.least;
+            size_t cut = (std::min)(oreRow.lineText.size(), (size_t)24);
+            while (cut > 0 && cut < oreRow.lineText.size() && (static_cast<unsigned char>(oreRow.lineText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += " o'" + oreRow.lineText.substr(0, cut) + "'";
+        }
+        if (ore_.empty() && oreRow.lineMean >= ORE_SURE) ore_ = snapOreName(oreRow.lineText);
+        if (!ore_.empty() && ore_ != "Ice") {
+            held_ = "the scan's stand-in, " + ore_;
+            return false;
+        }
+    }
     rock = r;
     return true;
 }
@@ -2216,6 +2274,7 @@ std::string FiveSteadier::note() const {
         if (!flips_[row].empty()) out += std::string(" changed ") + (row == 0 ? "rd " : "id ") + flips_[row];
     }
     if (!why_.empty()) out += " (" + why_ + ", " + std::to_string(restarts_) + " again)";
+    if (!held_.empty()) out += " held: " + held_;
     if (!lastRows_.empty()) out += "; lines" + lastRows_;
     return out;
 }

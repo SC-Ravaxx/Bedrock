@@ -9057,6 +9057,19 @@ int runSelfTest() {
                                        "5.0 panel on the app's picture of the Golem: the rows read by line only while "
                                        "the rock needs them, 4, 3 and 0 on three looks (got " + rowsRead + ", " +
                                            golemCost.note() + ")");
+                    // ...and the ore's row cut for the steadier's guard
+                    // against the scan's stand-in: IRON (ORE) by line
+                    std::string golemOre = "-";
+                    SCMiner::setPanelToneMapped(true);
+                    if (rowReaderReady && !golemAppCut.empty()) {
+                        SCMiner::ScanPanel p;
+                        SCMiner::FiveLook l;
+                        SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                        golemOre = l.ore.row.empty() ? "no row" : SCMiner::snapOreName(rowReader.read(l.ore.row).text);
+                    }
+                    SCMiner::setPanelToneMapped(wasToneMapped);
+                    allPassed &= check(golemOre == "Iron", "5.0 panel on the app's picture of the Golem: the ore's row "
+                                                           "cut for the steadier reads Iron by line (got " + golemOre + ")");
                 }
                 // Several looks at one 5.0 panel read as one (FiveSteadier),
                 // on made-up looks: each glyph place with the scores of the
@@ -9230,6 +9243,56 @@ int runSelfTest() {
                                        "(0.99) as the glyphs read them or leave open, gives the rock; not at 0.97, nor "
                                        "off a glyph the glyphs rule out (got " + firstAgreeing.note() + "; " +
                                            firstOpen.note() + "; " + firstUnsure.note() + "; " + firstRuledOut.note() + ")");
+                    // The scan's stand-in: 3755 kg at 26.28 SCU is the volume
+                    // at density 1 (142.857 kg to the SCU), with 0% and 0.00 -
+                    // held where the ore's row names Iron, given where it
+                    // names Raw Ice (such a rock is one) or nothing; 18782 kg
+                    // with the same figures is a rock
+                    auto clearFigure = [&](const std::string& text) {
+                        std::vector<SCMiner::FivePlace> places;
+                        for (char c : text) {
+                            if (c >= '0' && c <= '9') {
+                                std::vector<float> scores(10, 0.5f);
+                                scores[(size_t)(c - '0')] = 0.95f;
+                                places.push_back(place("0123456789", scores, 1.0f));
+                            } else {
+                                places.push_back(place(std::string(1, c), {0.95f}, 0.0f));
+                            }
+                        }
+                        return figure(text, places);
+                    };
+                    auto scanned = [&](const std::string& mass, const std::string& oreRow) {
+                        SCMiner::FiveLook l;
+                        l.seen = true;
+                        l.toneMapped = true;
+                        l.scale = 1.0;
+                        l.mass = clearFigure(mass);
+                        l.res = clearFigure("0%");
+                        l.inst = clearFigure("0.00");
+                        l.volume = clearFigure("26.28");
+                        l.volume.sure = true;
+                        l.resWords = 0;
+                        l.instWords = 0;
+                        if (!oreRow.empty()) {
+                            l.ore.lineText = oreRow;
+                            l.ore.lineMean = 0.99f;
+                            l.ore.lineLeast = 0.99f;
+                        }
+                        return l;
+                    };
+                    SCMiner::FiveSteadier ironStandIn, iceRock, unnamed, heavier;
+                    SCMiner::RockStats ironR, iceR, unnamedR, heavierR;
+                    const bool ironGiven = twice(scanned("3755", "IRON (ORE)"), ironStandIn, ironR);
+                    const bool iceGiven = twice(scanned("3755", "RAW ICE"), iceRock, iceR);
+                    const bool unnamedGiven = twice(scanned("3755", ""), unnamed, unnamedR);
+                    const bool heavierGiven = twice(scanned("18782", "IRON (ORE)"), heavier, heavierR);
+                    allPassed &= check(!ironGiven && ironStandIn.note().find("stand-in, Iron") != std::string::npos &&
+                                           iceGiven && iceR.mass == 3755.0f && unnamedGiven && heavierGiven &&
+                                           heavierR.mass == 18782.0f,
+                                       "5.0 panel over several looks: the scan's stand-in (the volume as the mass, 0% "
+                                       "and 0.00) is held where the ore's row names another ore than ice (got " +
+                                           ironStandIn.note() + "; " + iceRock.note() + "; " + unnamed.note() + "; " +
+                                           heavier.note() + ")");
                     // Two words before the resistance on every look (a speck
                     // in front of it): the row's text by line tells the
                     // modifier - none where nothing that could be part of one
