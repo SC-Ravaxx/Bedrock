@@ -193,6 +193,72 @@ std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s) {
     return rowsOfInk(ink, s);
 }
 
+// The rows of the pale lettering alone: what stands out of the ground in
+// every colour channel at once, as white and grey lettering does and the
+// sky between dark rocks does not - it stands out in blue and green only.
+// Star Citizen 5.0 writes the module list's heading in a pale grey, and over
+// the ring's rocks against a bright sky the rows of letteringInk run the
+// list's whole width and read nothing: on 34 of the 56 looks of a Golem in
+// the recording of 17 November 2026 that named its laser, where the heading
+// stood clear to the eye. Its pale lettering gave the heading on 12 of them.
+std::vector<cv::Rect> paleRows(const cv::Mat& bgr, double s) {
+    std::vector<cv::Rect> rows;
+    if (bgr.empty() || bgr.channels() != 3) return rows;
+    std::vector<cv::Mat> planes;
+    cv::split(bgr, planes);
+    const int k = (std::max)(5, (int)std::lround(9 * s)) | 1;
+    const cv::Mat square = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k));
+    cv::Mat lifted;
+    for (const cv::Mat& plane : planes) {
+        cv::Mat one;
+        cv::morphologyEx(plane, one, cv::MORPH_TOPHAT, square);
+        lifted = lifted.empty() ? one : cv::min(lifted, one);
+    }
+    cv::Mat about;
+    cv::dilate(lifted, about, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k + 2, k + 2)));
+    about.convertTo(about, CV_16S, 0.5);
+    cv::Mat lifted16;
+    lifted.convertTo(lifted16, CV_16S);
+    cv::Mat ink = (lifted > 26) & (lifted16 > about);
+    cv::Mat rules;
+    cv::morphologyEx(ink, rules, cv::MORPH_OPEN,
+                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size((std::max)(9, (int)std::lround(25 * s)), 1)));
+    ink.setTo(0, rules);
+    if (const char* dump = DEV_ENV("SCMINER_LOADOUT_DUMP")) {
+        static int n = 0;
+        cv::imwrite(std::string(dump) + "_pale" + std::to_string(n) + "_ink.png", ink);
+        n++;
+    }
+    return rowsOfInk(ink, s);
+}
+
+// The fewest edits that make `name` out of some stretch of `read`
+int editsWithin(const std::string& name, const std::string& read) {
+    std::vector<int> row(read.size() + 1, 0);
+    for (size_t i = 1; i <= name.size(); i++) {
+        int diagonal = row[0];
+        row[0] = (int)i;
+        for (size_t j = 1; j <= read.size(); j++) {
+            const int above = row[j];
+            row[j] = (std::min)({row[j] + 1, row[j - 1] + 1, diagonal + (name[i - 1] == read[j - 1] ? 0 : 1)});
+            diagonal = above;
+        }
+    }
+    return *std::min_element(row.begin(), row.end());
+}
+
+// The heading over the module list, the game's own MINING MODULES, as the
+// second reader gave it (folded): with MODULES in it - no module's name ends
+// in MODULES - and on 5.0 a line two letters from the whole heading as well.
+// 5.0's thin grey heading comes back with its M as an H, N or K and its D
+// as an O (MINING KODULES, HINING HODULESIO, MININGMOOULES, MINING MODULE)
+// on 9 of the 56 Golem looks above - MINING MODULE was taken for a module's
+// name, which made the list unknown.
+bool namesModuleList(const std::string& f, bool fiveHud) {
+    if (f.find("MODULES") != std::string::npos) return true;
+    return fiveHud && editsWithin("MININGMODULES", f) <= 2;
+}
+
 // The rows of the light lettering alone. Over sand that is bright and
 // rippled, every ripple stands out of it as much as a letter does: at a MOLE
 // turret on 8 November 2026 the rows ran the band's width and none read. The
@@ -934,8 +1000,10 @@ cv::Mat hudLetteringInk(const cv::Mat& bgr, double scale) {
     return letteringInk(bgr, scale);
 }
 
-bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen) {
+bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen, int generation) {
     if (!findLaserTable(frame, seen) || !lines.ready()) return false;
+    if (generation < 0) generation = panelGeneration();
+    const bool five = generation >= 5;
     const TableLayout* layout = tableLayout(seen.tableShape);
     if (!layout) return false;
     cv::Mat bgr;
@@ -995,7 +1063,12 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     bool named = false;
     // ...and no more rows than a list of three modules has, read from the
     // top: over a busy ground the rest is what stands about
-    const std::vector<cv::Rect> rows = textRows(bgr(list), s);
+    // A module's kind with no name over it says one was lost, heading or no
+    // heading (see the pale pass below)
+    bool kindSeen = false;
+    // `toHeading`: the heading is all that is looked for, and a module's line
+    // read on the way means the first pass lost it
+    auto readList = [&](const std::vector<cv::Rect>& rows, bool toHeading) {
     int read = 0;
     for (const cv::Rect& row : rows) {
         if (++read > 18) break;
@@ -1012,18 +1085,27 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
         const bool active = f.find("ACTIV") != std::string::npos;
         // MINING MODULES heads the list - no module's name ends in MODULES,
         // so that word is enough when MINING came back as HINING
-        if (!active && f.find("MODULES") != std::string::npos) {
+        if (!active && namesModuleList(f, five)) {
             // whatever stood above it was not the list
             headed = true;
             blocks.clear();
             unknown = false;
             named = false;
+            if (toHeading) break;
+            continue;
+        }
+        if (toHeading) {
+            if (active || f == "PASSIVE" || f.find("MODULE") != std::string::npos) {
+                unknown = true;
+                break;
+            }
             continue;
         }
         if (!active && f.find("MODULE") != std::string::npos) {
             blocks.push_back({text, {}});
             named = true;
         } else if (f == "PASSIVE" || active) {
+            kindSeen = true;
             if (!named && headed) unknown = true;
             named = false;
             // ...which no line further down puts right: the rest is not read
@@ -1031,6 +1113,17 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
         } else if (!blocks.empty()) {
             blocks.back().second.push_back(text);
         }
+    }
+    };
+    readList(textRows(bgr(list), s), false);
+    // On 5.0, where nothing of the list was read - no heading, no module, no
+    // kind - it is looked through once more for the heading in its pale
+    // lettering alone (paleRows), down to the heading: an empty list counts
+    // under it, as above, and the Head column and the icons check it. A
+    // module's line on the way stops it. On 4.10 the list is read as it was.
+    if (five && !headed && blocks.empty() && !unknown && !kindSeen) {
+        if (DEV_ENV("SCMINER_LOADOUT_TRACE")) std::cerr << "  [loadout] the heading in the pale lettering" << std::endl;
+        readList(paleRows(bgr(list), s), true);
     }
     seen.moduleTexts.clear();
     seen.modules.clear();

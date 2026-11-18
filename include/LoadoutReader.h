@@ -64,8 +64,11 @@ bool findLaserTable(const cv::Mat& frame, SeenLoadout& seen);
 // ...and the laser and its modules, read by the second reader. Costs a line
 // read for the laser, one for each line of the module list and one for each
 // figure of the Head column (about 50 ms each), so the app asks now and then,
-// not on every look, and off the window's thread.
-bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen);
+// not on every look, and off the window's thread. `generation`: the game
+// that draws the HUD (panelGeneration(); -1 asks it here) - from 5 on the
+// list's heading is also taken two letters off, and looked for once more in
+// its pale lettering where nothing of the list was read.
+bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen, int generation = -1);
 
 // The HUD's lettering in a stretch of the picture, white on black: what
 // stands out of the ground under it, in whichever colour channel it stands

@@ -7739,6 +7739,52 @@ int runSelfTest() {
                                            ", the Head column at its new rows (got " + got + ")");
                 }
             }
+            // ...and Star Citizen 5.0's, with nothing fitted: the module list's
+            // heading, a thin grey MINING MODULES, comes back letters off (the
+            // app's picture of a Golem at 08:33:46 on 17 November 2026: SMINING
+            // MODUES) or not at all over the rocks in the list's usual ink (a
+            // Prospector's at 08:45:05; its pale lettering alone reads MINING
+            // MODULE). Cut and put back where they were, the global chat
+            // blacked out. On 5.0 both read whole; under 4.10's rules the list
+            // counts on neither, as before.
+            [&] {
+                const struct {
+                    const char* file;
+                    const wchar_t* resource;
+                    int x, y;
+                    const char* laser;
+                    const char* how;
+                } fives[] = {
+                    {"scanpanel/loadout_golem_five.png", L"SELFTEST_LOADOUT_GOLEM_FIVE", 1513, 401, "Pitman Mining Laser",
+                     "its heading read letters off"},
+                    {"scanpanel/loadout_prospector_five.png", L"SELFTEST_LOADOUT_PROSPECTOR_FIVE", 1660, 587,
+                     "Arbor MH1 Mining Laser", "its heading found in its pale lettering"},
+                };
+                auto said = [](const SCMiner::SeenLoadout& seen) {
+                    std::string got = seen.laser ? seen.laser->name : "-";
+                    for (const SCMiner::MiningModule* m : seen.modules) got += std::string(", ") + m->name;
+                    return got + (seen.complete() ? ", whole" : ", unsure");
+                };
+                for (const auto& h : fives) {
+                    const cv::Mat cut = testPicture(h.file, h.resource);
+                    allPassed &= check(!cut.empty(), std::string("the 5.0 HUD's picture ") + h.file +
+                                                         " is beside the build or inside the exe");
+                    if (cut.empty() || !reader) continue;
+                    cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                    cut.copyTo(screen(cv::Rect(h.x, h.y, cut.cols, cut.rows)));
+                    SCMiner::SeenLoadout five, four;
+                    SCMiner::readSeenLoadout(screen, *reader, five, 5);
+                    SCMiner::readSeenLoadout(screen, *reader, four, 4);
+                    allPassed &= check(five.complete() && five.laser && std::string(five.laser->name) == h.laser &&
+                                           five.modules.empty(),
+                                       std::string("...and 5.0's reads as ") + h.laser + " with nothing fitted, " + h.how +
+                                           " (got " + said(five) + ")");
+                    allPassed &= check(four.laser && std::string(four.laser->name) == h.laser && !four.complete(),
+                                       std::string("...the same picture under 4.10's rules: the laser, and the list not "
+                                                   "counted, as before (got ") +
+                                           said(four) + ")");
+                }
+            }();
             // ...and a MOLE turret's: the line over its table names the head
             // the player flies, a laser of size 2. Three turrets' HUDs at 5120 x
             // 1440, cut and put back where they were on a black screen - the
