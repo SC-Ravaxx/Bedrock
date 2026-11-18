@@ -189,7 +189,11 @@ const GaugeHud* hudOf(char glyph) {
 // on 5.0 and has an entry of its own (turretFivePlace).
 constexpr double FIVE_LABEL_UNITS = 1.07;
 
-const GaugeHud TURRET_FIVE = {"turret", "", cv::Rect2d(-243, -598, 187, 280), 7.0, 10.0, 46.0, turretFiveOffTrack, 20.0,
+// The turret's figure on 5.0 leans less as the range grows, past 235 m 8
+// degrees the other way (the line read best there at -8 on all 13 figures
+// of 235-365 m); 4.10's turret range began at 10, and from there the ink
+// found a wrong lean on 298-365 m and the line read nothing.
+const GaugeHud TURRET_FIVE = {"turret", "", cv::Rect2d(-243, -598, 187, 280), 7.0, -16.0, 46.0, turretFiveOffTrack, 20.0,
                               LIKE_ENOUGH, 0.0, nullptr};
 
 // The log cannot tell a MOLE's pilot seat from its turret (no line for

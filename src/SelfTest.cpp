@@ -8092,6 +8092,18 @@ int runSelfTest() {
                                    "41 m, and nothing as a Golem's (got " +
                                        std::to_string(look250.metres) + ", " + std::to_string(look41.metres) + ", " +
                                        std::to_string(golem.metres) + ": " + look250.note + "; " + look41.note + ")");
+                // past 235 m its figure leans the other way: the recording's
+                // 365 m (labels 2388,1181 at 1.096), its lean -10 degrees
+                const cv::Mat cut365 = testPicture("scanpanel/gauge5_turret_365.png", L"SELFTEST_GAUGE5_TURRET_365");
+                cv::Mat screen365(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                if (!cut365.empty()) cut365.copyTo(screen365(cv::Rect(2181, 745, cut365.cols, cut365.rows)));
+                SCMiner::ScanPanel at365 = at250;
+                at365.labels = cv::Point(2388, 1181);
+                const SCMiner::LaserRangeLook look365 = SCMiner::readLaserRange(screen365, at365, false, &lines, "mole");
+                allPassed &= check(!cut365.empty() && look365.metres == 365,
+                                   "...and past 235 m, where its figure leans the other way: the recording's 365 m "
+                                   "(got " +
+                                       std::to_string(look365.metres) + ": " + look365.note + ")");
             }
             // whose gauge, by the log: the MOLE whatever its seat - taking the
             // turret writes no line and reads as leaving the pilot seat
