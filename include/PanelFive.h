@@ -239,6 +239,12 @@ private:
     // ...read off the last look's lines where not yet; false where its
     // lines give no such list
     bool listOf();
+    // Whether a mass and volume fit the rock's composition (fiveMassFits),
+    // its list read again where a kept one does not fit
+    int massFits(float mass, float scu);
+    // The rock of the last look's rows by label alone, where its composition
+    // vouches for the mass (see add); false where it does not
+    bool byOneLook(const FiveLook& look, RockStats& rock);
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note

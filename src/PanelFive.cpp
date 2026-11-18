@@ -1859,6 +1859,83 @@ bool FiveSteadier::listOf() {
     return false;
 }
 
+int FiveSteadier::massFits(float mass, float scu) {
+    int fit = listOf() ? fiveMassFits(mass, scu, list_) : -1;
+    if (fit == 0) {
+        list_.clear();
+        fit = listOf() ? fiveMassFits(mass, scu, list_) : -1;
+    }
+    return fit;
+}
+
+bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
+    static const char* tags[] = {"bm", "br", "bi", "bv"};
+    FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+    const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+    std::string value[4], modifier[4], before[4];
+    float x[4] = {};
+    // the mass and the volume first, then the list, then the resistance and
+    // the instability: a row that reads no figure ends it
+    for (int k : {MASS, VOLUME, RES, INST}) {
+        FiveFigure& row = *rows[k];
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+            while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+        }
+        if (row.labelMean < 0 || !lineFigure(row.labelText, kinds[k], value[k], modifier[k], &before[k])) return false;
+        if (!(k == MASS ? fiveWhole(value[k], x[k]) : k == RES ? fivePercent(value[k], x[k])
+              : k == INST ? fiveTwoPlaces(value[k], x[k]) : fiveVolume(value[k], x[k])))
+            return false;
+        if (k == VOLUME) {
+            if (x[MASS] <= 0 || x[VOLUME] <= 0 || massFits(x[MASS], x[VOLUME]) != 1) return false;
+            if (std::all_of(list_.begin(), list_.end(), [](const auto& l) { return l.second == "Inert"; })) return false;
+        }
+    }
+    // the words in front of the resistance and the instability as the
+    // glyphs see them on this look: none where they saw none and the row
+    // has nothing before the figure that could be part of one, the very
+    // modifier they read where they saw one; nothing where they cannot tell
+    float deltas[2] = {0, 0};
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST;
+        const int words = row == 0 ? look.resWords : look.instWords;
+        const FiveFigure& own = row == 0 ? look.resDelta : look.instDelta;
+        if (words == 0) {
+            if (!modifier[k].empty() || before[k].find_first_of("0123456789%+-") != std::string::npos) return false;
+        } else if (words == 1) {
+            if (modifier[k].empty() || modifier[k] != own.text || !fiveDelta(own.text, deltas[row])) return false;
+        } else {
+            return false;
+        }
+    }
+    // ...and each figure's own row by line - cut on the box the glyph reader
+    // found, read where the rock was open - reads as its row by label: the
+    // composition cannot tell a mass's last numerals (8 for 6 in 2136 kg is
+    // 0.09 per cent), and nothing but a second reading checks a resistance
+    // or an instability (0.87 read 8.87 by label on the bank of 15 November)
+    for (int k : {MASS, RES, INST}) {
+        const FiveFigure& row = *rows[k];
+        std::string own, ownModifier;
+        if (row.lineMean < 0 || !fiveLineFigure(row.lineText, kinds[k], own, ownModifier) || own != value[k]) return false;
+    }
+    RockStats r;
+    r.deltasRead = true;
+    r.mass = x[MASS];
+    r.resistance = x[RES];
+    r.instability = x[INST];
+    r.resistanceDelta = deltas[0];
+    r.instabilityDelta = deltas[1];
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    r.scu = x[VOLUME];
+    rock = r;
+    return true;
+}
+
 int FiveSteadier::wordsOf(int row, std::string& lineModifier) const {
     lineModifier.clear();
     const int glyphs = row == 0 ? resWords_ : instWords_;
@@ -2388,7 +2465,24 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
             }
         }
     }
-    if (!built && !viaLabel) return false;
+    // ...or, read by label, on this one look alone where its composition
+    // vouches for it (byOneLook): the mass, the volume, the resistance and
+    // the instability as their rows by label read, where the composition's
+    // lines read by line add up to 100 and the mass is the volume times
+    // their densities (fiveMassFits) - which a numeral too many, a rock
+    // behind or a figure of the stand-in does not pass -, the words in
+    // front of the resistance and the instability as the glyphs see them on
+    // this look, and each figure's own row by line the same. Most sightings
+    // are one or two looks long: on the seven bench sets this settled 13 more
+    // of 146 (96), 12 of them on the app's own pictures, none wrong; without
+    // the own rows 5 wrong, the bank's 8 for 0 among them (NOTES_five_glyph,
+    // round 6).
+    bool oneLook = false;
+    if (!built && !viaLabel && byLabel_) {
+        oneLook = byOneLook(look, r);
+        if (oneLook) labelled_ = "one look";
+    }
+    if (!built && !viaLabel && !oneLook) return false;
     // ...where its figures can be a rock's (a resistance over 100 % fivePercent
     // takes from neither reader). Before the game has worked out what a rock
     // holds, the panel shows a stand-in: the rock's volume as its mass - its
@@ -2470,15 +2564,13 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     // stand-in whose list is the inert rest alone. The list is read once for
     // the rock and again where it does not fit (the list of a rock the sums
     // did not part from); where the lines give no list adding up to 100,
-    // nothing is held. On the seven bench sets the lines by line read
-    // (NOTES_five_glyph, round 6) ...
+    // nothing is held. On the app's pictures of 17 November 2026 the lines
+    // by line read 97 per cent of the shares right and named no ore wrong;
+    // on the seven bench sets the check rejected none of 533 looks whose
+    // mass and SCU by label were right, and caught 24 of 29 masses one look
+    // by label read wrong on the app's pictures (NOTES_five_glyph, round 6).
     if (scu > 0 && r.mass > 0) {
-        int fit = listOf() ? fiveMassFits(r.mass, scu, list_) : -1;
-        if (fit == 0) {
-            list_.clear();
-            fit = listOf() ? fiveMassFits(r.mass, scu, list_) : -1;
-        }
-        if (fit == 0) {
+        if (massFits(r.mass, scu) == 0) {
             held_ = "the mass against the composition";
             return false;
         }
