@@ -153,8 +153,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     int unseen = 0;   // looks in a row without the panel, for the steadier
     // the steadier reads by line the rows a rock still needs, as the app's does
     steadier.readRowsWith(panelLines());
-    // ...and each row where its label stands as well (FiveSteadier::readByLabel)
-    steadier.readByLabel(DEV_ENV("SCMINER_FIVE_BY_LABEL") != nullptr);
+    // ...and each row where its label stands as well, as the app's does
+    // (FiveSteadier::readByLabel; SCMINER_FIVE_NO_BY_LABEL for the bench without)
+    steadier.readByLabel(DEV_ENV("SCMINER_FIVE_NO_BY_LABEL") == nullptr);
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);

@@ -1713,6 +1713,10 @@ void Application::lookForRock() {
     if (panel.labelGlyph == FIVE_PANEL) {
         RockStats settled;
         fiveSteadier_.readRowsWith(textLines_.ready() ? &textLines_ : nullptr);
+        // ...and each row where its label stands as well, whatever the glyphs
+        // found there: on the seven bench sets 3 more rocks of 138, none wrong
+        // (NOTES_five_glyph, round 5)
+        fiveSteadier_.readByLabel(true);
         const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
         panel.note += "; " + fiveSteadier_.note();
         if (!panel.found && steady) {

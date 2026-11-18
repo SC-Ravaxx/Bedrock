@@ -144,7 +144,7 @@ public:
     // On: each row is read by line where its label stands as well
     // (FiveFigure::labelRow), whatever the glyph reader found, and a figure
     // the glyphs leave open is taken from those texts over the looks (add);
-    // off by default (the bench: SCMINER_FIVE_BY_LABEL)
+    // off by default, on in the app (the bench without: SCMINER_FIVE_NO_BY_LABEL)
     void readByLabel(bool on) { byLabel_ = on; }
     // The last look as added, with the rows read for it
     const FiveLook& lastLook() const { return last_; }
