@@ -9293,6 +9293,25 @@ int runSelfTest() {
                                        "and 0.00) is held where the ore's row names another ore than ice (got " +
                                            ironStandIn.note() + "; " + iceRock.note() + "; " + unnamed.note() + "; " +
                                            heavier.note() + ")");
+                    // ...also where the glyphs find no volume on the look: the
+                    // volume's row where its label stands tells it (26.28 SCU)
+                    auto noVolume = [&](const std::string& oreRow) {
+                        SCMiner::FiveLook l = scanned("3755", oreRow);
+                        l.volume = SCMiner::FiveFigure();
+                        l.volume.labelText = "26.28 SCU";
+                        l.volume.labelMean = 0.93f;
+                        l.volume.labelLeast = 0.93f;
+                        return l;
+                    };
+                    SCMiner::FiveSteadier ironUnseen, iceUnseen;
+                    SCMiner::RockStats ironUnseenR, iceUnseenR;
+                    const bool ironUnseenGiven = twice(noVolume("IRON (ORE)"), ironUnseen, ironUnseenR);
+                    const bool iceUnseenGiven = twice(noVolume("RAW ICE"), iceUnseen, iceUnseenR);
+                    allPassed &= check(!ironUnseenGiven && ironUnseen.note().find("stand-in, Iron") != std::string::npos &&
+                                           iceUnseenGiven && iceUnseenR.mass == 3755.0f,
+                                       "5.0 panel over several looks: the scan's stand-in is held where the glyphs find "
+                                       "no volume, the volume's row by label giving the SCU (got " + ironUnseen.note() +
+                                           "; " + iceUnseen.note() + ")");
                     // Read by label (readByLabel): a figure the glyphs find on
                     // no look - the Golem's instability on bright ice - from
                     // its row where its label stands, read the same sure of

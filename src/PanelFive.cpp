@@ -2301,8 +2301,30 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         else if (look.volume.sure && fiveVolume(look.volume.text, v))
             scu = v;
     }
+    const bool noneOfThem = r.resistance < 0.5f && r.instability < 0.005f && r.resistanceDelta == 0 && r.instabilityDelta == 0;
+    if (scu <= 0 && noneOfThem) {
+        // ...and where none of those has it and the other figures look so,
+        // the volume's row where its label stands, read by line now: on the
+        // app's pictures the Golem's stand-in (3755 kg, 0 %, 0.00) was given
+        // on a look whose volume the glyphs did not find (NOTES_five_glyph,
+        // round 5)
+        FiveFigure& row = last_.volume;
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+            while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += " bv'" + row.labelText.substr(0, cut) + "'";
+        }
+        std::string value, modifier;
+        float v = 0;
+        if (row.labelMean >= 0 && fiveLineFigure(row.labelText, FiveRow::VOLUME, value, modifier) && fiveVolume(value, v))
+            scu = v;
+    }
     bool volumeAsMass = false;
-    if (scu > 0 && r.resistance < 0.5f && r.instability < 0.005f && r.resistanceDelta == 0 && r.instabilityDelta == 0) {
+    if (scu > 0 && noneOfThem) {
         for (const RockModel* model : {&ROCKS_USUAL, &ROCKS_V5}) {
             volumeAsMass = volumeAsMass || std::fabs(r.mass - scu * model->kgPerScuAtDensityOne) <=
                                                (std::max)(1.5f, 0.006f * r.mass);
