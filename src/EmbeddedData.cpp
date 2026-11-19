@@ -43,6 +43,7 @@ BEDROCK_BLOB(bedrock_blob_glyphs, BEDROCK_RES_DIR "/glyphs.bin")
 BEDROCK_BLOB(bedrock_blob_glyphs_mfd, BEDROCK_RES_DIR "/glyphs_mfd.bin")
 BEDROCK_BLOB(bedrock_blob_textline_model, BEDROCK_RES_DIR "/textline.onnx")
 BEDROCK_BLOB(bedrock_blob_textline_keys, BEDROCK_RES_DIR "/textline_keys.txt")
+BEDROCK_BLOB(bedrock_blob_textline_model_five, BEDROCK_RES_DIR "/textline_five.onnx")
 BEDROCK_BLOB(bedrock_blob_selftest_prospector, BEDROCK_TESTS_DIR "/scanpanel/panel_prospector_1440.png")
 BEDROCK_BLOB(bedrock_blob_selftest_mole, BEDROCK_TESTS_DIR "/scanpanel/panel_mole_cockpit_1440.png")
 BEDROCK_BLOB(bedrock_blob_selftest_panel_1080, BEDROCK_TESTS_DIR "/scanpanel/scan_panel_1080_region.png")
@@ -134,6 +135,7 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"GLYPHS_MFD", bedrock_blob_glyphs_mfd_start, bedrock_blob_glyphs_mfd_end},
         {"TEXTLINE_MODEL", bedrock_blob_textline_model_start, bedrock_blob_textline_model_end},
         {"TEXTLINE_KEYS", bedrock_blob_textline_keys_start, bedrock_blob_textline_keys_end},
+        {"TEXTLINE_MODEL_FIVE", bedrock_blob_textline_model_five_start, bedrock_blob_textline_model_five_end},
         {"SELFTEST_PROSPECTOR", bedrock_blob_selftest_prospector_start, bedrock_blob_selftest_prospector_end},
         {"SELFTEST_MOLE", bedrock_blob_selftest_mole_start, bedrock_blob_selftest_mole_end},
         {"SELFTEST_PANEL_1080", bedrock_blob_selftest_panel_1080_start, bedrock_blob_selftest_panel_1080_end},

@@ -7,6 +7,9 @@ GLYPHS_MFD RCDATA "glyphs_mfd.bin"
 // The second reader's recogniser and its alphabet (include/TextLineReader.h)
 TEXTLINE_MODEL RCDATA "textline.onnx"
 TEXTLINE_KEYS RCDATA "textline_keys.txt"
+// ...and the recogniser the 5.0 panel and its list are read with: the same
+// net, its weights fine-tuned on 5.0's HUD lettering (TextLineReader::Model)
+TEXTLINE_MODEL_FIVE RCDATA "textline_five.onnx"
 // The two scan panels the self-test reads - inside the exe, so that it
 // reads them in a hand-out's folder too, where no tests/ lies beside it.
 // Read only from the build tree, the checks would skip a fresh install,

@@ -56,22 +56,27 @@ FROM_DLL = {
 # because no .dll carries their name would miss the point of the notice.
 LINKED_IN = ["quirc", "flatbuffers", "utf8-range"]
 
-# Not a library but data inside Bedrock.exe: the second reader's recogniser
-# (resources/textline.onnx, include/TextLineReader.h). Apache-2.0, whose full
-# text the OpenCV section already carries.
+# Not a library but data inside Bedrock.exe: the second reader's recognisers
+# (resources/textline.onnx, resources/textline_five.onnx,
+# include/TextLineReader.h). Apache-2.0, whose full text the OpenCV section
+# already carries.
 EMBEDDED = [
-    "BUILT INTO Bedrock.exe: THE SECOND READER'S TEXT RECOGNITION MODEL",
+    "BUILT INTO Bedrock.exe: THE SECOND READER'S TEXT RECOGNITION MODELS",
     "",
     "    resources/textline.onnx       PP-OCRv4 text recognition model (ch_PP-OCRv4_rec)",
+    "    resources/textline_five.onnx  the same model, its weights fine-tuned (see below)",
     "    resources/textline_keys.txt   its character list (ppocr_keys_v1.txt)",
     "",
-    "Both are from PaddleOCR, https://github.com/PaddlePaddle/PaddleOCR,",
+    "All three are from PaddleOCR, https://github.com/PaddlePaddle/PaddleOCR,",
     "Copyright (c) PaddlePaddle Authors, licensed under the Apache License,",
     "Version 2.0 - the full text of which is reproduced above in the OPENCV4",
     "section. The model was taken in the ONNX form distributed with Guten OCR",
     "(@gutenye/ocr-models 1.4.2, https://github.com/gutenye/ocr, MIT licence)",
     "and changed by Bedrock in one respect: its input shape was fixed to",
     "1 x 3 x 48 x 320 (tools/fix_onnx_shape.py) so that OpenCV can load it.",
+    "resources/textline_five.onnx is that model with its weights fine-tuned",
+    "on pictures of Star Citizen 5.0's HUD lettering; its graph, its input",
+    "and its character list are unchanged.",
     "",
     "    Licensed under the Apache License, Version 2.0 (the \"License\");",
     "    you may not use this file except in compliance with the License.",
@@ -198,7 +203,7 @@ def main():
     lines += [rule] + EMBEDDED[:1] + [rule] + EMBEDDED[1:] + [""]
 
     io.open(OUT, "w", encoding="utf-8", newline="\r\n").write("\n".join(lines) + "\n")
-    print("%s: %d libraries and the embedded model, %d bytes" % (
+    print("%s: %d libraries and the embedded models, %d bytes" % (
         OUT, len(set(FROM_DLL.values())) + len(LINKED_IN), os.path.getsize(OUT)))
 
 

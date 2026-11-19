@@ -8844,6 +8844,31 @@ int runSelfTest() {
                                                std::to_string(c.instability) + "; " + seat.note + ")");
                         allPassed &= check(seat.found && std::abs(c.scu - 33.38f) < 0.005f,
                                            "...and its volume by line: 33.38 SCU (got " + std::to_string(c.scu) + ")");
+                        // ...and the same through the app's look given both line
+                        // readers: a 4.10 game's panel is read with the shipped
+                        // model - with the one fine-tuned on 5.0's lettering
+                        // this look loses the volume
+                        [&] {
+                            SCMiner::OCREngine never;
+                            SCMiner::GlyphReader templates;
+                            templates.loadTemplates("./glyphs");
+                            templates.loadMfdTemplates("./glyphs");
+                            const int generation = SCMiner::panelGeneration();
+                            SCMiner::setPanelGeneration(4);
+                            SCMiner::ScanPanel app;
+                            for (int look = 0; look < 4 && !app.found; look++) {
+                                app = SCMiner::readScanPanel(seatScreen, never, &templates, panelLines(), panelLinesFive());
+                            }
+                            SCMiner::setPanelGeneration(generation);
+                            const SCMiner::RockStats& a = app.stats;
+                            allPassed &= check(app.found && a.mass == 11294.0f && a.resistance == 50.0f &&
+                                                   std::abs(a.instability - 513.44f) < 0.005f &&
+                                                   std::abs(a.scu - 33.38f) < 0.005f,
+                                               "...and so does the app's look, given both line readers, at 4.10: 11294, "
+                                               "50 %, 513.44, 33.38 SCU (got " + std::to_string((int)a.mass) + ", " +
+                                                   std::to_string((int)a.resistance) + " %, " +
+                                                   std::to_string(a.instability) + ", " + std::to_string(a.scu) + ")");
+                        }();
                     }
                     // The MOLE's TURRET, over a sunlit red rock: its figures
                     // are the largest on the screen and no shapes are cut for
@@ -8955,7 +8980,7 @@ int runSelfTest() {
                     SCMiner::OCREngine never;
                     SCMiner::ScanPanel whole;
                     for (int look = 0; look < 4 && !whole.found; look++) {
-                        whole = SCMiner::readScanPanel(screen, never, &templates, panelLines());
+                        whole = SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
                     }
                     const SCMiner::RockStats& w = whole.stats;
                     allPassed &= check(whole.found && w.mass == 2895.0f && w.resistance == 0.0f &&
@@ -8966,11 +8991,12 @@ int runSelfTest() {
                     // A 5.0 game: only the 5.0 reader looks, and it takes this
                     // 4.10 panel for none of its own; back at 4.10 it reads again
                     SCMiner::setPanelGeneration(5);
-                    const SCMiner::ScanPanel five = SCMiner::readScanPanel(screen, never, &templates, panelLines());
+                    const SCMiner::ScanPanel five =
+                        SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
                     SCMiner::setPanelGeneration(0);
                     SCMiner::ScanPanel again;
                     for (int look = 0; look < 4 && !again.found; look++) {
-                        again = SCMiner::readScanPanel(screen, never, &templates, panelLines());
+                        again = SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
                     }
                     allPassed &= check(five.note.rfind("five:", 0) == 0 && !five.found && five.stats.mass == 0 &&
                                            again.found && again.stats.mass == 2895.0f,
@@ -9373,9 +9399,10 @@ int runSelfTest() {
                     // reader as the app reads it: each figure's row by line
                     // (the instability with its modifier), and two such looks
                     // give the rock 18782 kg, 0%, +35% 28.80 - the glyphs'
-                    // sums alone do not settle it
+                    // sums alone do not settle it. (The app reads a 5.0
+                    // panel's rows with the 5.0 model.)
                     SCMiner::TextLineReader rowReader;
-                    const bool rowReaderReady = rowReader.loadEmbedded();
+                    const bool rowReaderReady = rowReader.loadEmbedded(SCMiner::TextLineReader::Model::Five);
                     SCMiner::FiveSteadier golemLines;
                     SCMiner::FiveSteadier golemGlyphs;
                     golemLines.readRowsWith(&rowReader);
@@ -9448,6 +9475,68 @@ int runSelfTest() {
                     SCMiner::setPanelToneMapped(wasToneMapped);
                     allPassed &= check(golemOre == "Iron", "5.0 panel on the app's picture of the Golem: the ore's row "
                                                            "cut for the steadier reads Iron by line (got " + golemOre + ")");
+                    // The line reader's two models as their owners load them:
+                    // the shipped one for 4.10's panels, the HUD and the
+                    // terminals, the one fine-tuned on 5.0's lettering
+                    // (resources/textline_five.onnx) for the 5.0 panel and its
+                    // list - each by its size and its bytes' FNV-1a hash
+                    [&] {
+                        using Model = SCMiner::TextLineReader::Model;
+                        SCMiner::TextLineReader* const shipped = panelLines();
+                        SCMiner::TextLineReader* const five = panelLinesFive();
+                        const std::uint64_t shippedHash = shipped ? shipped->modelHash() : 0;
+                        const std::uint64_t fiveHash = five ? five->modelHash() : 0;
+                        char got[96];
+                        std::snprintf(got, sizeof(got), "%016llx %zu, %016llx %zu", (unsigned long long)shippedHash,
+                                      shipped ? shipped->modelBytes() : 0, (unsigned long long)fiveHash,
+                                      five ? five->modelBytes() : 0);
+                        allPassed &= check(shipped && five && shipped->model() == Model::Shipped &&
+                                               five->model() == Model::Five && shipped->modelBytes() == 10822280 &&
+                                               five->modelBytes() == 10822280 && shippedHash == 0xe7e82f9922c0acebull &&
+                                               fiveHash == 0x1f7b770b187db483ull,
+                                           std::string("the line reader's two models: the shipped one for 4.10's panels, "
+                                                       "the HUD and the terminals, the fine-tuned one for the 5.0 panel "
+                                                       "and its list (got ") + got + ")");
+                    }();
+                    // ...and the 5.0 panel's rows as the app's look cuts them
+                    // (readScanPanel at 5.0, given both readers), read with the
+                    // 5.0 model: the MOLE turret's resistance cut tighter (the
+                    // second reading, FiveSteadier::byTwoReadings) reads 0%
+                    // where the shipped model reads 10%, and the Golem's mass
+                    // stretched from 180 units (the third reading) 5646 where
+                    // it reads 56467
+                    [&] {
+                        SCMiner::OCREngine never;
+                        SCMiner::GlyphReader templates;
+                        templates.loadTemplates("./glyphs");
+                        SCMiner::TextLineReader* const shipped = panelLines();
+                        SCMiner::TextLineReader* const five = panelLinesFive();
+                        const int generation = SCMiner::panelGeneration();
+                        SCMiner::setPanelGeneration(5);
+                        auto cutOf = [&](const cv::Mat& screen, bool stretched, size_t k) {
+                            SCMiner::readScanPanel(screen, never, &templates, shipped, five);
+                            const SCMiner::FiveLook& l = SCMiner::lastFiveLook();
+                            const std::vector<SCMiner::FiveLook::Tight>& cuts = stretched ? l.third : l.tight;
+                            return k < cuts.size() ? cuts[k].row.clone() : cv::Mat();
+                        };
+                        const cv::Mat turretRes = cutOf(onScreen(turretCut, 2311, 1056), false, 1);
+                        const cv::Mat golemMass = cutOf(onScreen(golemCut, 3086, 413), true, 1);
+                        SCMiner::setPanelGeneration(generation);
+                        auto text = [](SCMiner::TextLineReader* reader, const cv::Mat& row) {
+                            if (!reader || row.empty()) return std::string("-");
+                            std::string read = reader->read(row).text;
+                            const size_t from = read.find_first_not_of(' ');
+                            const size_t to = read.find_last_not_of(' ');
+                            return from == std::string::npos ? std::string() : read.substr(from, to + 1 - from);
+                        };
+                        const std::string fiveRes = text(five, turretRes), shippedRes = text(shipped, turretRes);
+                        const std::string fiveMass = text(five, golemMass), shippedMass = text(shipped, golemMass);
+                        allPassed &= check(fiveRes == "0%" && shippedRes != fiveRes && fiveMass == "5646" &&
+                                               shippedMass != fiveMass,
+                                           "5.0 panel's rows read with the 5.0 model: the MOLE turret's resistance "
+                                           "cut tighter 0%, the Golem's mass stretched 5646 (got '" + fiveRes + "' '" +
+                                               fiveMass + "', the shipped model '" + shippedRes + "' '" + shippedMass + "')");
+                    }();
                 }
                 // Several looks at one 5.0 panel read as one (FiveSteadier),
                 // on made-up looks: each glyph place with the scores of the

@@ -894,14 +894,16 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
 }
 
 bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
-                        TextLineReader& lines, RockContents& out) {
+                        TextLineReader& lines, TextLineReader& fiveLines, RockContents& out) {
     out = RockContents();
     const cv::Rect part = rockContentsRegion(panel, frame.size());
     if (part.area() <= 0) {
         out.note = "no label column";
         return false;
     }
-    if (panel.labelGlyph == FIVE_PANEL) return readFiveContents(five.list, rock.ore, rock.mass, rock.scu, lines, out);
+    if (panel.labelGlyph == FIVE_PANEL) {
+        return readFiveContents(five.list, rock.ore, rock.mass, rock.scu, fiveLines, out);
+    }
     ScanPanel moved = panel;
     moved.labels -= part.tl();
     return readRockContents(frame(part).clone(), moved, rock.ore, lines, out, RockScans::usualKgPerScu(rock));

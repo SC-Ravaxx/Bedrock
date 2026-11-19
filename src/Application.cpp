@@ -666,6 +666,14 @@ bool Application::initialize() {
                   << " (" << static_cast<int>(std::chrono::duration<double, std::milli>(
                                  std::chrono::steady_clock::now() - lineStart).count())
                   << " ms)" << std::endl;
+        // ...and its 5.0 model, for the 5.0 panel and its list (fiveLines_)
+        const auto fiveStart = std::chrono::steady_clock::now();
+        const bool five = fiveLines_.loadEmbedded(TextLineReader::Model::Five);
+        std::cout << "Second reader for 5.0 panels: "
+                  << (five ? "ready" : "could not be loaded - they are read with the other model")
+                  << " (" << static_cast<int>(std::chrono::duration<double, std::milli>(
+                                 std::chrono::steady_clock::now() - fiveStart).count())
+                  << " ms)" << std::endl;
     }
 
     analyzer_.setSystemFilter(currentSystem_);
@@ -685,6 +693,11 @@ bool Application::initialize() {
     std::cout << "\n=========================================\n" << std::endl;
 
     return true;
+}
+
+TextLineReader* Application::fiveReader() {
+    if (fiveLines_.ready()) return &fiveLines_;
+    return textLines_.ready() ? &textLines_ : nullptr;
 }
 
 void Application::run() {
@@ -1764,7 +1777,8 @@ void Application::lookForRock() {
     // build tree that has one.
     // ...and the second reader behind the shapes, for a HUD whose numerals
     // they were not cut for - the MOLE's turret (see readPanelByLines)
-    ScanPanel panel = readScanPanel(frame, rockOcr_, &glyphReader_, &textLines_);
+    // (a 5.0 game's panel with the 5.0 model, fiveLines_)
+    ScanPanel panel = readScanPanel(frame, rockOcr_, &glyphReader_, &textLines_, fiveReader());
     // A 5.0 panel's looks go to the FiveSteadier as well. A look sure of the
     // three figures on its own is taken as before; one that is not takes the
     // rock the steadier has settled over the looks of it so far, and the
@@ -1772,7 +1786,7 @@ void Application::lookForRock() {
     // The steadier reads by line the rows of the panel the rock still needs.
     if (panel.labelGlyph == FIVE_PANEL) {
         RockStats settled;
-        fiveSteadier_.readRowsWith(textLines_.ready() ? &textLines_ : nullptr);
+        fiveSteadier_.readRowsWith(fiveReader());
         // ...and each row where its label stands as well, whatever the glyphs
         // found there: on the seven bench sets 3 more rocks of 138, none wrong
         // (NOTES_five_glyph, round 5)
@@ -1783,7 +1797,9 @@ void Application::lookForRock() {
         const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
         panel.note += "; " + fiveSteadier_.note();
         if (!panel.found && steady) {
-            if (textLines_.ready() && panel.oreRow.area() > 0) settled.ore = oreByLine(frame, panel.oreRow, textLines_);
+            if (TextLineReader* const five = fiveReader(); five && panel.oreRow.area() > 0) {
+                settled.ore = oreByLine(frame, panel.oreRow, *five);
+            }
             panel.stats = settled;
             panel.found = true;
             panel.figuresRead = 3 + (settled.ore.empty() ? 0 : 1);
@@ -2629,7 +2645,10 @@ bool Application::collectRockContents() {
 }
 
 void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel, const RockStats& rock) {
-    if (!gui_ || !textLines_.ready() || rock.mass <= 0) return;
+    // A 5.0 panel's list is read with the 5.0 model, 4.10's with the other.
+    // The job's lines share the reader's lock with the panel's (TextLineReader).
+    TextLineReader* const lines = panel.labelGlyph == FIVE_PANEL ? fiveReader() : &textLines_;
+    if (!gui_ || !lines || !lines->ready() || rock.mass <= 0) return;
     // Under 900 lines the list's figures are a few pixels high: at 720 a
     // reading can pass every check with a figure wrong, twice running, where
     // from 1080 up none did across nine resolutions tested. No list rather
@@ -2693,17 +2712,17 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
             // a 5.0 panel's list by line, off the lines the look cut (the
             // steadier's copy holds those it read already), for the rock on
             // view's mass and SCU - see readFiveContents
-            contentsJob_ = std::async(std::launch::async, [this, list = fiveSteadier_.lastLook().list, ore = rock.ore,
+            contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list, ore = rock.ore,
                                                            mass = rock.mass, scu = rock.scu]() {
                 RockContents read;
-                readFiveContents(list, ore, mass, scu, textLines_, read);
+                readFiveContents(list, ore, mass, scu, *lines, read);
                 return read;
             });
         } else {
             contentsJob_ = std::async(std::launch::async,
-                                      [this, picture = frame(part).clone(), moved, ore = rock.ore, kgPerScu]() {
+                                      [lines, picture = frame(part).clone(), moved, ore = rock.ore, kgPerScu]() {
                                           RockContents read;
-                                          readRockContents(picture, moved, ore, textLines_, read, kgPerScu);
+                                          readRockContents(picture, moved, ore, *lines, read, kgPerScu);
                                           return read;
                                       });
         }

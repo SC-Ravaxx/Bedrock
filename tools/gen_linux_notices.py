@@ -73,7 +73,7 @@ with open(OUT, 'w', encoding='utf-8') as out:
     for pkg in sorted(packages):
         out.write('    %-40s %s\n' % (pkg, ', '.join(sorted(packages[pkg]))))
     out.write('\n    %-40s %s\n' % ('resources/fonts (SIL OFL 1.1)', 'Selawik, D-DIN'))
-    out.write('    %-40s %s\n' % ('resources/textline.onnx (Apache 2.0)', 'PaddleOCR PP-OCRv4 text recognition'))
+    out.write('    %-40s %s\n' % ('resources/textline*.onnx (Apache 2.0)', 'PaddleOCR PP-OCRv4 text recognition (2 models)'))
     out.write('    %-40s %s\n' % ('include/RefiningData.h (MIT)', 'Regolith refining tables'))
     out.write('    %-40s %s\n' % ('third_party/qrcodegen (MIT)', 'QR Code generator, Project Nayuki'))
     if os.path.isdir(os.environ.get('OPENCV_STATIC_PREFIX', '/opt/opencv-static')):

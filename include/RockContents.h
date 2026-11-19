@@ -118,8 +118,9 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
 // The list of the rock on view as the app reads it on a look
 // (Application::readContentsOnHud): under the panel's labels on the whole
 // frame, for a rock of `rock`'s ore, mass and SCU; `five` is the look a 5.0
-// panel was read in. For the bench.
+// panel was read in, and `fiveLines` the reader of a 5.0 panel's list (the
+// 5.0 model), `lines` of a 4.10 one's. For the bench.
 bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
-                        TextLineReader& lines, RockContents& out);
+                        TextLineReader& lines, TextLineReader& fiveLines, RockContents& out);
 
 }  // namespace SCMiner

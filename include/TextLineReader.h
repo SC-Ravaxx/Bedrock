@@ -1,6 +1,7 @@
 #pragma once
 
 #include <opencv2/core.hpp>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -47,9 +48,28 @@ public:
     // ppocr_keys_v1.txt). False when OpenCV could not build the net - the
     // scan then simply goes on with the glyph reader alone.
     bool load(const void* model, size_t modelBytes, const std::string& keys);
-    // The pair the exe carries (resources TEXTLINE_MODEL, TEXTLINE_KEYS)
-    bool loadEmbedded();
+    // The exe carries two models of the same net, and the reader's owner
+    // says which it runs. Shipped (resources/textline.onnx) reads every line
+    // as it has since 2.6.5. Five (resources/textline_five.onnx) has its
+    // weights fine-tuned on 5.0's HUD lettering: on the seven 5.0 bench sets
+    // it reads 86 rocks right where Shipped reads 80, but on LIVE 4.10 it
+    // read nothing by line on the MOLE pilot seat's HDR panel and a 5022 kg
+    // as 522. So the 5.0 panel and its composition list are read with Five,
+    // everything else - 4.10's panels, the signatures, the loadout, the
+    // terminals - with Shipped.
+    enum class Model { Shipped, Five };
+    // The model the exe carries (resources TEXTLINE_MODEL or
+    // TEXTLINE_MODEL_FIVE) with its alphabet (TEXTLINE_KEYS). Dev builds:
+    // SCMINER_TEXTLINE_MODEL and SCMINER_TEXTLINE_MODEL_FIVE name a file to
+    // run instead.
+    bool loadEmbedded(Model model = Model::Shipped);
     bool ready() const;
+    // Which model it loaded, its size and its bytes' FNV-1a hash (0 for
+    // bytes handed to load(), which it does not keep) - what the self-test
+    // checks each owner by. The hash is worked out when asked.
+    Model model() const;
+    size_t modelBytes() const;
+    std::uint64_t modelHash() const;
 
     struct Line {
         std::string text;     // what it read, UTF-8

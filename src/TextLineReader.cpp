@@ -11,7 +11,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <vector>
 
 #ifdef _WIN32
@@ -79,6 +81,12 @@ inline double hesitantLead() {
     return bar;
 }
 
+// The resource each model is carried as (resources/bedrock.rc,
+// EmbeddedData.cpp)
+const char* resourceOf(TextLineReader::Model model) {
+    return model == TextLineReader::Model::Five ? "TEXTLINE_MODEL_FIVE" : "TEXTLINE_MODEL";
+}
+
 // The least mean certainty a line may come with: none. On the labelled
 // frames its wrong values came at 71-92 % and right ones from 63 % up, so a
 // floor costs more readings than it saves; a value only this reader saw has
@@ -93,17 +101,41 @@ struct TextLineReader::Impl {
     bool ready = false;
     // The net runs one line at a time: the loadout off the HUD is read on a
     // thread of its own (Application::readLoadoutOnHud), the panels and the
-    // signatures on the window's
+    // signatures on the window's, a composition list in a job of its own
+    // (Application::readContentsOnHud) - each reader with its own lock: the
+    // 5.0 panel's lines and its list's share the 5.0 reader's
     std::mutex running;
+    // The model it runs: which, and its bytes - the exe's own where it came
+    // from there, else the copy read from a file
+    Model model = Model::Shipped;
+    const unsigned char* modelData = nullptr;
+    size_t modelSize = 0;
+    std::string modelFile;
 };
 
 TextLineReader::TextLineReader() : impl_(std::make_unique<Impl>()) {}
 TextLineReader::~TextLineReader() = default;
 
 bool TextLineReader::ready() const { return impl_->ready; }
+TextLineReader::Model TextLineReader::model() const { return impl_->model; }
+size_t TextLineReader::modelBytes() const { return impl_->modelSize; }
+
+std::uint64_t TextLineReader::modelHash() const {
+    if (!impl_->modelData) return 0;
+    std::uint64_t hash = 0xcbf29ce484222325ull;
+    for (size_t i = 0; i < impl_->modelSize; i++) {
+        hash ^= impl_->modelData[i];
+        hash *= 0x100000001b3ull;
+    }
+    return hash;
+}
 
 bool TextLineReader::load(const void* model, size_t modelBytes, const std::string& keys) {
     impl_->ready = false;
+    impl_->model = Model::Shipped;
+    impl_->modelData = nullptr;
+    impl_->modelSize = 0;
+    impl_->modelFile.clear();
     if (!model || modelBytes == 0 || keys.empty()) return false;
     try {
         impl_->net = cv::dnn::readNetFromONNX(static_cast<const char*>(model), modelBytes);
@@ -138,17 +170,39 @@ bool TextLineReader::load(const void* model, size_t modelBytes, const std::strin
     return impl_->ready;
 }
 
-bool TextLineReader::loadEmbedded() {
-    // The pair the program carries (TEXTLINE_MODEL, TEXTLINE_KEYS): a
-    // resource on Windows, assembled in on Linux - see EmbeddedData.cpp
+bool TextLineReader::loadEmbedded(Model which) {
+    // The pair the program carries (TEXTLINE_MODEL or TEXTLINE_MODEL_FIVE,
+    // and TEXTLINE_KEYS): a resource on Windows, assembled in on Linux - see
+    // EmbeddedData.cpp
     const unsigned char* model = nullptr;
     const unsigned char* keys = nullptr;
     size_t modelBytes = 0, keyBytes = 0;
-    if (!embeddedResource("TEXTLINE_MODEL", &model, &modelBytes) ||
+    if (!embeddedResource(resourceOf(which), &model, &modelBytes) ||
         !embeddedResource("TEXTLINE_KEYS", &keys, &keyBytes)) {
         return false;
     }
-    return load(model, modelBytes, std::string(reinterpret_cast<const char*>(keys), keyBytes));
+    const std::string alphabet(reinterpret_cast<const char*>(keys), keyBytes);
+    // Dev only: the model from a file, for measuring another one in its
+    // place (the alphabet stays the program's own)
+    if (const char* file = DEV_ENV(which == Model::Five ? "SCMINER_TEXTLINE_MODEL_FIVE" : "SCMINER_TEXTLINE_MODEL")) {
+        std::ifstream in(file, std::ios::binary);
+        std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (bytes.empty()) {
+            std::cerr << "[textline] no model in " << file << std::endl;
+            return false;
+        }
+        std::cerr << "[textline] model from " << file << " (" << bytes.size() << " bytes)" << std::endl;
+        if (!load(bytes.data(), bytes.size(), alphabet)) return false;
+        impl_->modelFile = std::move(bytes);
+        model = reinterpret_cast<const unsigned char*>(impl_->modelFile.data());
+        modelBytes = impl_->modelFile.size();
+    } else if (!load(model, modelBytes, alphabet)) {
+        return false;
+    }
+    impl_->model = which;
+    impl_->modelData = model;
+    impl_->modelSize = modelBytes;
+    return true;
 }
 
 TextLineReader::Line TextLineReader::read(const cv::Mat& input) {

@@ -22,6 +22,9 @@ std::optional<SnapshotGeometry> sidecarGeometry(const std::string& pngFile);
 // The second reader the panel reader is given: the one the program carries,
 // loaded once, or null where it could not be
 SCMiner::TextLineReader* panelLines();
+// ...and the one a 5.0 panel and its list are read with, as in the app: the
+// 5.0 model (TextLineReader::Model::Five)
+SCMiner::TextLineReader* panelLinesFive();
 
 // --panelbench <folder> <out.csv> [shard shards]: every frame of a folder
 // through readScanPanel, one CSV row each

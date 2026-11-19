@@ -185,8 +185,11 @@ ScanPanel findScanPanel(const cv::Mat& frame);
 // `lines`, when it is given and loaded, reads the figures where the shape
 // reader found the labels and could not read what stands beside them - see
 // readPanelByLines.
+// `fiveLines` is the reader a 5.0 game's panel is read with: the 5.0 model
+// (TextLineReader::Model::Five), where 4.10's panels keep `lines`' model.
+// Without it the 5.0 panel is read with `lines`.
 ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyphs = nullptr,
-                        TextLineReader* lines = nullptr);
+                        TextLineReader* lines = nullptr, TextLineReader* fiveLines = nullptr);
 
 // Where the panel's four written lines sit - the ore's name, the mass, the
 // resistance, the instability - label and figure together, as the shape

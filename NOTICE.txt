@@ -18,10 +18,12 @@ their own licence. The GPL does not change their terms.
 
 - resources/fonts/ - Selawik (Microsoft) and D-DIN (Datto), under the SIL
   Open Font License 1.1. Their licences lie beside them.
-- resources/textline.onnx, resources/textline_keys.txt - the PP-OCRv4
-  recognition model of PaddleOCR (Apache License 2.0), in the ONNX conversion
-  of @gutenye/ocr-models (MIT), with its input size fixed by
-  tools/fix_onnx_shape.py. See THIRD-PARTY-NOTICES.txt.
+- resources/textline.onnx, resources/textline_five.onnx,
+  resources/textline_keys.txt - the PP-OCRv4 recognition model of PaddleOCR
+  (Apache License 2.0), in the ONNX conversion of @gutenye/ocr-models (MIT),
+  with its input size fixed by tools/fix_onnx_shape.py; textline_five.onnx
+  has its weights fine-tuned on Star Citizen 5.0's HUD lettering. See
+  THIRD-PARTY-NOTICES.txt.
 - regolith_lookups.json and the refining tables built from it
   (include/RefiningData.h) - RegolithCo-Common, MIT License,
   Copyright (c) 2026 Regolith Co.

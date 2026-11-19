@@ -4326,7 +4326,8 @@ bool readRowsHeld(const cv::Mat& frame, TextLineReader& lines, const std::array<
 }
 }  // namespace
 
-ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyphs, TextLineReader* lines) {
+ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyphs, TextLineReader* lines,
+                        TextLineReader* fiveLines) {
     // SCMINER_FACE for the bench only: 0 the old reader, 1 the face alone,
     // 2 the face and the old reader behind it, 3 the shapes alone, 4 - the
     // default - the shapes, and the face behind them only while the shapes
@@ -4346,7 +4347,7 @@ ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyph
     // most of the time (0.92 on the turret's lettering), and where it did not
     // and Tesseract is there, Tesseract is asked. Without this a panel the
     // line reader won over the face reader can lose its ore name.
-    auto nameTheOre = [&](ScanPanel& panel) {
+    auto nameTheOre = [&](ScanPanel& panel, TextLineReader* reader) {
         if (!panel.stats.ore.empty() || panel.oreRow.width <= 0) return;
         std::map<std::string, int> votes;
         for (const cv::Mat& shot : forOcr(asBgr(frame), panel.oreRow)) {
@@ -4360,17 +4361,19 @@ ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyph
                 panel.stats.ore = v.first;
             }
         }
-        if (panel.stats.ore.empty() && lines && !noLines) panel.stats.ore = oreByLine(frame, panel.oreRow, *lines);
+        if (panel.stats.ore.empty() && reader && !noLines) panel.stats.ore = oreByLine(frame, panel.oreRow, *reader);
         panel.figuresRead = 3 + (panel.stats.ore.empty() ? 0 : 1);
     };
     // A 5.0 game: its panel has a reader of its own, and only that one
     // looks. The readers below misread 5.0's panel (1130 kg and 1 % off one
     // that says 61 %), and the 5.0 reader is not let near a 4.10 panel.
+    // Its lines are read with the 5.0 model where the caller has it.
     if (g_panelGeneration >= 5) {
+        TextLineReader* const fiveReader = fiveLines ? fiveLines : lines;
         ScanPanel five;
-        if (readPanelFive(frame, five, lines)) {
+        if (readPanelFive(frame, five, fiveReader)) {
             const int figures = five.figuresRead;
-            if (five.found) nameTheOre(five);
+            if (five.found) nameTheOre(five, fiveReader);
             five.figuresRead = figures + (five.stats.ore.empty() ? 0 : 1);
         }
         return five;
@@ -4417,7 +4420,7 @@ ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyph
         // SCMINER_NO_PANELLINES for the bench turns it off.
         if (!noLines && !shape.found && (shape.labels.x >= 0 || shape.tryLabels.x >= 0) && lines &&
             lines->ready() && readPanelByLines(frame, *lines, shape)) {
-            nameTheOre(shape);
+            nameTheOre(shape, lines);
             return shape;
         }
         // ...and the shapes' own look, kept AFTER that try so that what the
@@ -4625,7 +4628,7 @@ ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyph
                               << (got ? " READ" : " -") << found.note << std::endl;
                 }
                 if (!got) continue;
-                nameTheOre(found);
+                nameTheOre(found, lines);
                 found.note = shapeLook.note + "; by shape" + found.note;
                 g_sinceFaceRead = 0;   // a rock in view is followed, as after a face reading
                 return found;

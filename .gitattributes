@@ -6,9 +6,10 @@
 # main.cpp carries raw carriage returns inside string literals: never touched
 src/main.cpp -text
 
-# The second reader's model and its character list go into the exe byte for
+# The second reader's models and its character list go into the exe byte for
 # byte (resources/bedrock.rc): no line-ending conversion, ever
 resources/textline.onnx binary
+resources/textline_five.onnx binary
 resources/textline_keys.txt -text
 
 # Scripts and desktop files that run on Linux keep LF on every checkout

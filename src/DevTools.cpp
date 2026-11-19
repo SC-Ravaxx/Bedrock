@@ -49,6 +49,12 @@ SCMiner::TextLineReader* panelLines() {
     return loaded ? &lines : nullptr;
 }
 
+SCMiner::TextLineReader* panelLinesFive() {
+    static SCMiner::TextLineReader lines;
+    static const bool loaded = lines.loadEmbedded(SCMiner::TextLineReader::Model::Five);
+    return loaded ? &lines : nullptr;
+}
+
 // What the app knew when it took a snapshot, from the .txt beside the PNG:
 //   game viewport: 5120x1440 at 0,0
 //   aim box: 2384,385 352x180 (auto), search margin 400
@@ -154,7 +160,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     SCMiner::PanelKeep keep;
     int unseen = 0;   // looks in a row without the panel, for the steadier
     // the steadier reads by line the rows a rock still needs, as the app's does
-    steadier.readRowsWith(panelLines());
+    // (with the 5.0 model)
+    steadier.readRowsWith(panelLinesFive());
     // ...and each row where its label stands as well, as the app's does
     // (FiveSteadier::readByLabel; SCMINER_FIVE_NO_BY_LABEL for the bench without)
     steadier.readByLabel(DEV_ENV("SCMINER_FIVE_NO_BY_LABEL") == nullptr);
@@ -173,7 +180,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         if (frame.empty()) continue;
         SCMiner::fiveHarvestFile(std::filesystem::path(files[i]).filename().string());
         const auto started = std::chrono::steady_clock::now();
-        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines());
+        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive());
         // in sequence mode the look goes to the steadier, which reads the
         // rows it still needs by line: part of the look's time
         SCMiner::RockStats rock;
@@ -190,7 +197,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             settled = steadier.add(look, rock);
             if (settled) {
                 onView = rock;
-                if (panelLines() && p.oreRow.area() > 0) onView.ore = SCMiner::oreByLine(frame, p.oreRow, *panelLines());
+                if (panelLinesFive() && p.oreRow.area() > 0) {
+                    onView.ore = SCMiner::oreByLine(frame, p.oreRow, *panelLinesFive());
+                }
             }
         }
         const double ms = std::chrono::duration<double, std::milli>(
@@ -231,8 +240,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             out << "," << (settled ? std::string(steady) : std::string("0,,,,,,")) << "," << quoted(steadier.note());
             SCMiner::RockContents contents;
             std::string key;
-            if (onView.mass > 0 && p.labels.x >= 0 && frame.rows >= 900 && panelLines()) {
-                SCMiner::readContentsOnLook(frame, p, steadier.lastLook(), onView, *panelLines(), contents);
+            if (onView.mass > 0 && p.labels.x >= 0 && frame.rows >= 900 && panelLines() && panelLinesFive()) {
+                SCMiner::readContentsOnLook(frame, p, steadier.lastLook(), onView, *panelLines(), *panelLinesFive(),
+                                            contents);
                 char part[96];
                 for (const SCMiner::RockPartRead& line : contents.parts) {
                     std::snprintf(part, sizeof(part), "%s:%.2f:%d;", line.inert ? "-" : line.ore.c_str(), line.percent,
@@ -366,7 +376,7 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
         const cv::Mat frame = cv::imread(file, cv::IMREAD_COLOR);
         if (frame.empty()) continue;
         const auto t0 = std::chrono::steady_clock::now();
-        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines());
+        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive());
         const auto t1 = std::chrono::steady_clock::now();
         const SCMiner::LaserRangeLook g = SCMiner::readLaserRange(frame, p, toneMapped, gaugeLines(), gaugeShip());
         const auto t2 = std::chrono::steady_clock::now();

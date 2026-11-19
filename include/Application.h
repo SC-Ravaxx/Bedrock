@@ -100,6 +100,15 @@ private:
     // cut - a second opinion on its value, and a reader of its own where the
     // glyph reader gives up. See TextLineReader.
     TextLineReader textLines_;
+    // ...and the one the 5.0 panel and its composition list are read with:
+    // the same net, its weights fine-tuned on 5.0's HUD lettering
+    // (TextLineReader::Model::Five). The 4.10 panels, the signatures, the
+    // loadout and every terminal keep textLines_. Its lines run one at a
+    // time under its own lock: the panel's on the window's thread, the
+    // list's in contentsJob_.
+    TextLineReader fiveLines_;
+    // The 5.0 reader, or the shipped one where it did not load, or none
+    TextLineReader* fiveReader();
     // The value both readers last agreed on, and where: the scans after that
     // one do not ask again while the same value stands in the same place -
     // holding a rock in the sights would otherwise pay for the second reader
