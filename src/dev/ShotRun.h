@@ -1,0 +1,59 @@
+#pragma once
+// The screenshot run as it goes from window to window: what runScreenshots
+// (DevShots.cpp) sets up and every stretch of the run shares - the folders,
+// the window and the analyzer, the helpers of ShotRun.cpp - and one member per
+// stretch, each defined in the Shots*.cpp of its window or card.
+#include "MinerGUI.h"
+#include "SignatureAnalyzer.h"
+#include "UexMarket.h"
+
+#include <Windows.h>
+#include <opencv2/core.hpp>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace SCMiner::dev_detail {
+
+struct ShotRun {
+    const std::string& dir;                // where the pictures go
+    std::error_code& ec;
+    std::filesystem::path& data;           // the run's own data folder
+    SCMiner::MinerGUI& gui;
+    SCMiner::SignatureAnalyzer& analyzer;
+
+    // ShotRun.cpp
+    void scanned(int value, double read);
+    void pump();
+    cv::Mat grab(HWND target, bool direct, bool& ok);
+    void save(const cv::Mat& bgr, const std::string& name, bool ok);
+    void shoot(HWND target, const std::string& name, bool direct = false);
+    void shootPhone(SCMiner::PhoneServer::View view, int devicePixels, const std::string& name);
+
+    // The run, in the order runScreenshots calls it
+    int shootPluginsAlone(const char* from);   // ShotsPlugins.cpp - a run of its own
+    void shootMainWindow();                    // ShotsMainWindow.cpp
+    void shootSettings();                      // ShotsSettings.cpp
+    void shootOverlay();                       // ShotsMainWindow.cpp
+    void shootOtherPlaces();                   // ShotsMainWindow.cpp
+    void shootRockView();                      // ShotsRockView.cpp
+    void shootMainCards();                     // ShotsMainWindow.cpp
+    void shootUexOffer();                      // ShotsUex.cpp
+    void shootDatarunner();                    // ShotsUex.cpp
+    void shootNews();                          // ShotsNews.cpp
+    void shootLookingFor();                    // ShotsMainWindow.cpp
+    void shootOreFinder();                     // ShotsOreFinder.cpp
+    void shootRefinery();                      // ShotsRefinery.cpp
+    void shootBlueprints();                    // ShotsBlueprints.cpp
+    void shootGrindPlanner();                  // ShotsBlueprints.cpp
+    void shootNotes();                         // ShotsNotes.cpp
+};
+
+// UEX's marketplace for an ore, as the rock view and the Ore Finder are shown
+// it (ShotRun.cpp)
+std::shared_ptr<const std::vector<SCMiner::UexListing>> shotListings(const std::string& ore, long long now);
+
+}  // namespace SCMiner::dev_detail

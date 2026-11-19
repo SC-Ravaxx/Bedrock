@@ -1,5 +1,5 @@
 #pragma once
-// The screenshot run - see src/DevShots.cpp. Compiled into a developer
+// The screenshot run - see src/dev/DevShots.cpp. Compiled into a developer
 // build on Windows (-DBEDROCK_DEV_TOOLS=ON) and into the Linux window.
 #include <string>
 

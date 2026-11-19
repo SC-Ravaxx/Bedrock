@@ -337,7 +337,18 @@ set(SOURCES
     src/gui/PluginsPage.cpp
     src/Updater.cpp
     src/DevTools.cpp
-    src/DevShots.cpp
+    src/dev/DevShots.cpp
+    src/dev/ShotRun.cpp
+    src/dev/ShotsPlugins.cpp
+    src/dev/ShotsMainWindow.cpp
+    src/dev/ShotsSettings.cpp
+    src/dev/ShotsRockView.cpp
+    src/dev/ShotsUex.cpp
+    src/dev/ShotsNews.cpp
+    src/dev/ShotsOreFinder.cpp
+    src/dev/ShotsRefinery.cpp
+    src/dev/ShotsBlueprints.cpp
+    src/dev/ShotsNotes.cpp
     src/SelfTest.cpp
     ${CORE_SOURCES}
 )
@@ -551,7 +562,18 @@ else()
             src/gui/PluginsPage.cpp
             src/Updater.cpp
             src/FrameRecorder.cpp
-            src/DevShots.cpp
+            src/dev/DevShots.cpp
+            src/dev/ShotRun.cpp
+            src/dev/ShotsPlugins.cpp
+            src/dev/ShotsMainWindow.cpp
+            src/dev/ShotsSettings.cpp
+            src/dev/ShotsRockView.cpp
+            src/dev/ShotsUex.cpp
+            src/dev/ShotsNews.cpp
+            src/dev/ShotsOreFinder.cpp
+            src/dev/ShotsRefinery.cpp
+            src/dev/ShotsBlueprints.cpp
+            src/dev/ShotsNotes.cpp
             src/SelfTest.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
