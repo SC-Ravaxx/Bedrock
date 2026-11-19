@@ -9,6 +9,7 @@
 #include "OCREngine.h"
 #include "PanelFive.h"
 #include "PanelKeep.h"
+#include "RockContents.h"
 #include "ScanPanel.h"
 #include "ScreenCapture.h"
 #include "SignatureAnalyzer.h"
@@ -126,7 +127,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     std::ofstream looks;
     size_t from = 0, to = files.size();
     if (sequence) {
-        out << ",steady,steady_mass,steady_res,steady_inst,steady_resdelta,steady_instdelta,steady_scu,steady_note";
+        out << ",steady,steady_mass,steady_res,steady_inst,steady_resdelta,steady_instdelta,steady_scu,steady_note"
+               ",contents,contents_note";
         looks.open(outCsv + ".looks.jsonl", std::ios::trunc);
         if (shards > 1) {
             from = files.size() * (size_t)shard / (size_t)shards;
@@ -159,6 +161,12 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // ...and a rock only on independent evidence, as the app's (FiveSteadier::twoVoices;
     // SCMINER_FIVE_ONE_VOICE for the bench without)
     steadier.twoVoices(DEV_ENV("SCMINER_FIVE_ONE_VOICE") == nullptr);
+    // The rock on view, for the composition the app reads for it on each look
+    // that finds the panel's labels (Application::readContentsOnHud): the
+    // steadier's last rock with its ore by line, until the panel is gone for
+    // 8 looks. The column `contents` holds a whole list as ore:share:quality
+    // per line, the inert rest as '-' (Application::takeRockContents' key).
+    SCMiner::RockStats onView;
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
@@ -175,8 +183,15 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             // (RockViewHold) and clears the steadier with it
             const SCMiner::FiveLook& look = SCMiner::lastFiveLook();
             unseen = look.seen ? 0 : unseen + 1;
-            if (unseen == 8) steadier.clear();
+            if (unseen == 8) {
+                steadier.clear();
+                onView = SCMiner::RockStats();
+            }
             settled = steadier.add(look, rock);
+            if (settled) {
+                onView = rock;
+                if (panelLines() && p.oreRow.area() > 0) onView.ore = SCMiner::oreByLine(frame, p.oreRow, *panelLines());
+            }
         }
         const double ms = std::chrono::duration<double, std::milli>(
                               std::chrono::steady_clock::now() - started).count();
@@ -214,6 +229,19 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             std::snprintf(steady, sizeof(steady), "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f", settled ? 1 : 0, rock.mass,
                           rock.resistance, rock.instability, rock.resistanceDelta, rock.instabilityDelta, rock.scu);
             out << "," << (settled ? std::string(steady) : std::string("0,,,,,,")) << "," << quoted(steadier.note());
+            SCMiner::RockContents contents;
+            std::string key;
+            if (onView.mass > 0 && p.labels.x >= 0 && frame.rows >= 900 && panelLines()) {
+                SCMiner::readContentsOnLook(frame, p, steadier.lastLook(), onView, *panelLines(), contents);
+                char part[96];
+                for (const SCMiner::RockPartRead& line : contents.parts) {
+                    std::snprintf(part, sizeof(part), "%s:%.2f:%d;", line.inert ? "-" : line.ore.c_str(), line.percent,
+                                  line.quality);
+                    key += part;
+                }
+                if (!contents.whole) key.clear();
+            }
+            out << "," << quoted(key) << "," << quoted(contents.note);
         }
         out << std::endl;
         if (++done % 25 == 0) std::cout << done << " read" << std::endl;

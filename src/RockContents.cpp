@@ -916,4 +916,18 @@ bool readRockContents(const cv::Mat& frame, const ScanPanel& panel, const std::s
     return done(false);
 }
 
+bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
+                        TextLineReader& lines, RockContents& out) {
+    (void)five;
+    out = RockContents();
+    const cv::Rect part = rockContentsRegion(panel, frame.size());
+    if (part.area() <= 0) {
+        out.note = "no label column";
+        return false;
+    }
+    ScanPanel moved = panel;
+    moved.labels -= part.tl();
+    return readRockContents(frame(part).clone(), moved, rock.ore, lines, out, RockScans::usualKgPerScu(rock));
+}
+
 }  // namespace SCMiner

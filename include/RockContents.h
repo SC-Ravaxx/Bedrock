@@ -100,4 +100,13 @@ bool readRockContents(const cv::Mat& frame, const ScanPanel& panel, const std::s
 // the cut-out's corner. Empty where no label column was found.
 cv::Rect rockContentsRegion(const ScanPanel& panel, const cv::Size& frame);
 
+struct RockStats;
+struct FiveLook;
+// The list of the rock on view as the app reads it on a look
+// (Application::readContentsOnHud): under the panel's labels on the whole
+// frame, for a rock of `rock`'s ore, mass and SCU; `five` is the look a 5.0
+// panel was read in. For the bench.
+bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
+                        TextLineReader& lines, RockContents& out);
+
 }  // namespace SCMiner
