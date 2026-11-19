@@ -1,0 +1,161 @@
+// The self-test's shared part: the headers of today's src/SelfTest.cpp in their
+// order, the helpers more than one area calls (check, testPicture) and the
+// areas in the order runSelfTest calls them. No checks here.
+#pragma once
+
+#include "DevSwitch.h"
+#include "Application.h"
+#include "AppPaths.h"
+#include "BlueprintLibrary.h"
+#include "ColourScheme.h"
+#include "CraftingData.h"
+#include "CraftQuality.h"
+#include "CraftedOnly.h"
+#include "DataBackup.h"
+#include "DevTools.h"
+#include "EmbeddedData.h"
+#include "GamePlaces.h"
+#include "GameFiles.h"
+#include "GameTextMarks.h"
+#include "GameTexts.h"
+#include "LaserRange.h"
+#include "HudEvidence.h"
+#include "ToneMap.h"
+#include "LoadoutReader.h"
+#include "MiningHardware.h"
+#include "P4kReader.h"
+#include "GameState.h"
+#include "MiningLocations.h"
+#include "OrePlaces.h"
+#include "NoteBook.h"
+#include "OCREngine.h"
+#include "PanelFive.h"
+#include "PanelFiveShapes.h"
+#include "PanelKeep.h"
+#include "PanelShapes.h"
+#include "PhoneServer.h"
+#include "Plugins.h"
+#include "PluginHost.h"
+#include "RefineryData.h"
+#include "RefiningData.h"
+#include "ScanPanel.h"
+#include "RockContents.h"
+#include "RockScans.h"
+#include "Feedback.h"
+#include "DebugZip.h"
+#include "TextField.h"
+#include "RefineryTerminal.h"
+#include "RefineryOrders.h"
+#include "TradeBook.h"
+#include "TextLineReader.h"
+#include "MiniJson.h"
+#include "RefineryShare.h"
+#include "CommodityTerminal.h"
+#include "Datarunner.h"
+#include "UexPrices.h"
+#include "HaloRoute.h"
+#include "WhereToBuy.h"
+#include "UexReports.h"
+#include "UexMarket.h"
+#include "Updater.h"
+#include "resource.h"
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+#include "SessionRecorder.h"
+#endif
+
+#include <zstd.h>
+#include <opencv2/opencv.hpp>
+#ifdef _WIN32
+#include <dwmapi.h>   // DWMWA_TRANSITIONS_FORCEDISABLED, for the minimised game's stand-in
+#endif
+
+// rpcndr.h, pulled in by <windows.h>, defines a "small" macro, and one of
+// the checks below names a rock that.
+#ifdef small
+#undef small
+#endif
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cctype>
+#include <tuple>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <ctime>
+#include <memory>
+#include <mutex>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace selftest_detail {
+
+bool check(bool condition, const std::string& label);
+cv::Mat testPicture(const std::string& underTests, const wchar_t* resource);
+
+// The areas, in the order runSelfTest calls them (src/selftest/<area>Checks.cpp)
+void checkDecimalPoint(bool& allPassed);
+void checkBlueprintLog(bool& allPassed);
+void checkOrdersAndRockScans(bool& allPassed);
+void checkRockContents(bool& allPassed);
+void checkRefineryTerminal(bool& allPassed);
+void checkCompositionList(bool& allPassed);
+void checkTradeBook(bool& allPassed);
+void checkUexPrices(bool& allPassed);
+void checkGearShops(bool& allPassed);
+void checkHaloRoute(bool& allPassed);
+void checkUexReports(bool& allPassed);
+void checkDatarunnerCard(bool& allPassed);
+void checkDatarunnerReport(bool& allPassed);
+void checkUexMarket(bool& allPassed);
+void checkGameTexts(bool& allPassed);
+void checkNotebookNames(bool& allPassed);
+void checkColours(bool& allPassed);
+void checkSecondReader(bool& allPassed);
+void checkBackup(bool& allPassed);
+void checkCraftingCards(bool& allPassed);
+void checkNotes(bool& allPassed);
+void checkAnalyzer(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
+void checkOtherMonitors(bool& allPassed);
+void checkShipOffLog(bool& allPassed);
+void checkPlacesOffLog(bool& allPassed);
+void checkRockPlace(bool& allPassed);
+void checkPanelFinder(bool& allPassed);
+void checkShipFits(bool& allPassed);
+void checkGolemLabels(bool& allPassed);
+void checkHudLoadout(bool& allPassed);
+void checkLaserRange(bool& allPassed);
+void checkShapeReader(bool& allPassed);
+void checkLooksAsOne(bool& allPassed);
+void checkBreakModel(bool& allPassed);
+// called by checkBreakModel, in the middle of its checks
+void checkFivePanel(bool& allPassed);
+void checkQualitySlider(bool& allPassed);
+void checkSignaturesInSpace(bool& allPassed);
+void checkNyxSignatures(bool& allPassed);
+void checkCaptureMasking(bool& allPassed);
+void checkSignatureRepairs(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
+void checkOcr(bool& allPassed);
+void checkSignatureTable(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
+void checkLabelLocator(bool& allPassed);
+void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
+void checkRefineryTables(bool& allPassed);
+void checkPhone(bool& allPassed);
+void checkHdrToneCurve(bool& allPassed);
+void checkPlugins(bool& allPassed);
+void checkGameSettingsFiles(bool& allPassed);
+void checkSessionRecording(bool& allPassed);
+
+}  // namespace selftest_detail
+
+// seen as the anonymous namespace of today's SelfTest.cpp was
+using namespace selftest_detail;

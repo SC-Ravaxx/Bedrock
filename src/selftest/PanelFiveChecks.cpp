@@ -1,0 +1,1229 @@
+// The self-test of the 5.0 scan panel (PanelFive, FiveSteadier): the panel's own
+// writing, its looks summed and steadied. Called from the break model's checks,
+// where these checks stood among rocks of one loadout.
+#include "SelfTestSupport.h"
+
+namespace selftest_detail {
+
+void checkFivePanel(bool& allPassed) {
+    // 5.0 prints the laser's modifier in front of the figure, and the
+    // figure already carries it: 88 % at +25 % is a rock of 70.4 %
+    // (Nyx I, 13:19:46 on 15 November 2026). The panel's own writing
+    // is taken as it stands, the volume with its SI prefix included,
+    // and nothing else.
+    {
+        float res = 0, delta = 0, inst = 0, scu = 0, little = 0, minus = 0, junk = 0;
+        const bool parsed = SCMiner::fivePercent("88%", res) && SCMiner::fiveDelta("+25%", delta) &&
+                            SCMiner::fiveTwoPlaces("107.82", inst) && SCMiner::fiveVolume("15.46", scu) &&
+                            std::abs(inst - 107.82f) < 1e-4f && std::abs(scu - 15.46f) < 1e-4f;
+        const bool milli = SCMiner::fiveVolume("754.38m", little) && std::abs(little - 0.75438f) < 1e-6f;
+        const bool negative = SCMiner::fiveDelta("-35%", minus) && minus == -35.0f;
+        const bool refused = !SCMiner::fiveVolume("754.3m", junk) && !SCMiner::fiveDelta("25%", junk) &&
+                             !SCMiner::fivePercent("101%", junk) && !SCMiner::fiveWhole("0232", junk) &&
+                             !SCMiner::fiveShare("15.3%", junk);
+        const float own = SCMiner::rockOwnResistance(res, delta != 0, 1.0f + delta / 100.0f);
+        allPassed &= check(parsed && milli && negative && refused && std::abs(own - 70.4f) < 0.01f,
+                           "5.0 panel: 88 % at +25 % is a rock of 70.4 %, 754.38m SCU is 0.75438 SCU");
+        // ...and its list goes into 4.10's lines: Savrilium twice, each
+        // with its own quality, Gold, and the inert rest at 0
+        SCMiner::RockContents list;
+        for (const auto& [share, quality] : {std::pair<float, int>{15.30f, 580}, {38.80f, 322}, {6.54f, 553}, {39.34f, 0}}) {
+            SCMiner::RockPartRead part;
+            part.percent = share;
+            part.quality = quality;
+            part.inert = quality == 0;
+            list.parts.push_back(part);
+        }
+        const bool named = SCMiner::nameContentsByRock("Savrilium", list) && SCMiner::contentsHold(list);
+        allPassed &= check(named && list.parts.size() == 4 && list.parts[0].ore == "Savrilium" &&
+                               list.parts[1].ore == "Savrilium" && list.parts[2].ore == "Gold" && list.parts[3].inert,
+                           "5.0 list: Savrilium 580 and 322 stay two lines, Gold 553, the inert rest");
+        // (how many numerals two masses differ in, set right-aligned)
+        const bool counted = SCMiner::numeralsOff("2322", "2382") == 1 && SCMiner::numeralsOff("2322", "1139") == 4;
+        // The slashed zero against the eight: an eight shows both its
+        // counters dark, the zero's slash fills one of them; a glyph
+        // halfway between the two is neither
+        {
+            // the built-in shapes, a numeral's advance (9) from their right edge
+            auto shapeOf = [](char glyph) {
+                for (int i = 0; i < SCMiner::FIVE_SHAPE_COUNT; i++) {
+                    const SCMiner::FiveShape& s = SCMiner::FIVE_SHAPES[i];
+                    if (s.glyph == glyph && s.height == 16 && s.width >= 9) {
+                        const cv::Mat all(s.height, s.width, CV_32F, const_cast<float*>(s.grey));
+                        return cv::Mat(all(cv::Rect(s.width - 9, 0, 9, 16)).clone());
+                    }
+                }
+                return cv::Mat(16, 9, CV_32F, cv::Scalar(0));
+            };
+            const cv::Mat zero = shapeOf('0'), eight = shapeOf('8');
+            const cv::Mat between = (zero + eight) / 2;
+            allPassed &= check(SCMiner::zeroOrEight(zero) == '0' && SCMiner::zeroOrEight(eight) == '8' &&
+                                   SCMiner::zeroOrEight(between) == 0,
+                               "5.0 panel: the slashed zero and the eight told apart by their counters, "
+                               "a glyph between them left unread");
+        }
+        allPassed &= check(counted && SCMiner::numeralsOff("954", "1954") == 1 &&
+                               SCMiner::numeralsOff("88", "1139") == 4,
+                           "5.0 panel: how many numerals two masses differ in, set right-aligned");
+        // Where the 5.0 reader lands on the Golem's panel, the MOLE
+        // pilot seat's (PTU recording of 17 November 2026) and the
+        // MOLE turret's row under the reticle (the app's own snapshot
+        // of 08:55:14): the label column, the figures' words, the
+        // list's lines. Which glyphs it reads there is not checked: a
+        // recording does not tell the thin numerals apart well enough
+        // (PanelFive.cpp).
+        {
+            auto onScreen = [](const cv::Mat& cut, int x, int y) {
+                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                if (!cut.empty()) cut.copyTo(screen(cv::Rect(x, y, cut.cols, cut.rows)));
+                return screen;
+            };
+            const cv::Mat golemCut = testPicture("scanpanel/panel5_golem.png", L"SELFTEST_FIVE_GOLEM");
+            const cv::Mat moleCut = testPicture("scanpanel/panel5_mole_pilot.png", L"SELFTEST_FIVE_MOLE");
+            const cv::Mat turretCut = testPicture("scanpanel/panel5_turret.png", L"SELFTEST_FIVE_TURRET");
+            allPassed &= check(!golemCut.empty() && !moleCut.empty() && !turretCut.empty(),
+                               "the 5.0 panels of the Golem, the MOLE pilot seat and the MOLE turret are beside "
+                               "the build or inside the exe");
+            const cv::Mat golemScreen = onScreen(golemCut, 3086, 413), moleScreen = onScreen(moleCut, 3018, 582);
+            SCMiner::ScanPanel golem, mole;
+            const bool golemSeen = !golemCut.empty() && SCMiner::readPanelFive(golemScreen, golem, nullptr);
+            const bool moleSeen = !moleCut.empty() && SCMiner::readPanelFive(moleScreen, mole, nullptr);
+            // the Golem: 5646 with the triangle close after it, 39.52 SCU
+            allPassed &= check(golemSeen && golem.labelGlyph == SCMiner::FIVE_PANEL &&
+                                   std::abs(golem.labels.x - 3165) <= 6 && std::abs(golem.labels.y - 526) <= 6 &&
+                                   golem.figures[0].text.size() == 4 &&
+                                   golem.note.find(" -; delta") == std::string::npos,
+                               "5.0 panel on the Golem: its column, the mass's four numerals before the triangle, "
+                               "the volume (got " + golem.note.substr(0, 140) + ")");
+            // the MOLE pilot seat: 27519, and three lines - 14.57% 521,
+            // 51.80% 325, 33.62% and INERT MATERIALS scrolled to its end
+            const std::vector<SCMiner::FiveListLine> rows =
+                moleSeen ? SCMiner::readFiveList(moleScreen, mole) : std::vector<SCMiner::FiveListLine>();
+            std::string taken;
+            bool shares = rows.size() == 3;
+            for (const SCMiner::FiveListLine& row : rows) {
+                shares &= row.shareText.size() == 6 && row.shareText.back() == '%';
+                taken += " " + row.shareText + "|" + row.qualityText;
+            }
+            allPassed &= check(moleSeen && std::abs(mole.labels.x - 3086) <= 6 && std::abs(mole.labels.y - 678) <= 6 &&
+                                   mole.figures[0].text.size() == 5 && shares && rows[0].qualityText.size() == 3 &&
+                                   rows[1].qualityText.size() == 3,
+                               "5.0 panel on the MOLE pilot seat: its column, the mass's five numerals, three list "
+                               "lines, each share whole and nothing more (got " + mole.figures[0].text + taken + ")");
+            // the MOLE turret: its row under the reticle - 27519, 0%,
+            // -35% 20.83, 34.63 SCU right of the figures, and the same
+            // three lines with INERT MATERIAL cut by its scroll
+            const cv::Mat turretScreen = onScreen(turretCut, 2311, 1056);
+            SCMiner::ScanPanel turret;
+            const bool turretSeen = !turretCut.empty() && SCMiner::readPanelFive(turretScreen, turret, nullptr);
+            const std::vector<SCMiner::FiveListLine> turretRows =
+                turretSeen ? SCMiner::readFiveList(turretScreen, turret) : std::vector<SCMiner::FiveListLine>();
+            std::string turretTaken;
+            bool turretShares = turretRows.size() == 3;
+            for (const SCMiner::FiveListLine& row : turretRows) {
+                turretShares &= row.shareText.size() == 6 && row.shareText.back() == '%';
+                turretTaken += " " + row.shareText + "|" + row.qualityText;
+            }
+            allPassed &= check(turretSeen && std::abs(turret.labels.x - 2388) <= 6 &&
+                                   std::abs(turret.labels.y - 1162) <= 6 && turret.figures[0].text.size() == 5 &&
+                                   turret.note.find(" -; delta") == std::string::npos && turretShares &&
+                                   turretRows[0].qualityText.size() == 3 && turretRows[1].qualityText.size() == 3,
+                               "5.0 panel on the MOLE turret: its column under the reticle, the mass's five "
+                               "numerals, the volume right of them, three list lines (got " +
+                                   turret.note.substr(0, 120) + turretTaken + ")");
+            // The app's own picture of a Torite rock on the PTU (17
+            // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
+            // mapped): 4975, 24%, 168.58, 15.04 SCU. The resistance reads
+            // sure: 0.31 from halfway to the likeliest other glyph with
+            // the glyphs' likeness taken over the matching's own shifts,
+            // 0.27 at one alignment.
+            const cv::Mat toriteCut = testPicture("scanpanel/panel5_torite.png", L"SELFTEST_FIVE_TORITE");
+            const bool wasToneMapped = SCMiner::panelToneMapped();
+            SCMiner::setPanelToneMapped(true);
+            SCMiner::ScanPanel torite;
+            const bool toriteSeen =
+                !toriteCut.empty() && SCMiner::readPanelFive(onScreen(toriteCut, 3001, 596), torite, nullptr);
+            SCMiner::setPanelToneMapped(wasToneMapped);
+            allPassed &= check(toriteSeen && torite.note.find(" -/24%(") != std::string::npos,
+                               "5.0 panel on the app's picture of a Torite rock: the resistance 24% sure (got " +
+                                   torite.note.substr(0, 160) + ")");
+            // The app's own picture of the Golem's panel (17 November
+            // 2026 08:33:50, HDR desktop, tone mapped): 18782, 0%, +35%
+            // 28.80, 26.28 SCU. The resistance's zero reads sure: its
+            // counters measure 0.78, a zero on a tone-mapped frame from
+            // 0.77 up, elsewhere from 0.80.
+            const cv::Mat golemAppCut = testPicture("scanpanel/panel5_golem_app.png", L"SELFTEST_FIVE_GOLEM_APP");
+            SCMiner::setPanelToneMapped(true);
+            SCMiner::ScanPanel golemApp;
+            const bool golemAppSeen = !golemAppCut.empty() &&
+                                      SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), golemApp, nullptr);
+            SCMiner::setPanelToneMapped(wasToneMapped);
+            allPassed &= check(golemAppSeen && golemApp.note.find(" -/0%(") != std::string::npos,
+                               "5.0 panel on the app's picture of the Golem: the resistance 0% sure (got " +
+                                   golemApp.note.substr(0, 160) + ")");
+            // Two looks of the recording of 17 November 2026 (07:58:11
+            // and 07:58:12, MOLE pilot seat, 27519 kg): neither is sure
+            // of the mass - its least sure numeral 0.20 and 0.25 of the
+            // way from halfway on the recording - and the steadier
+            // settles it over both
+            SCMiner::FiveSteadier recorded;
+            bool eachUnsure = true;
+            std::string lookTexts;
+            for (const auto& [file, resource] :
+                 {std::pair<const char*, const wchar_t*>{"scanpanel/panel5_mole_075811.png", L"SELFTEST_FIVE_MOLE_811"},
+                  {"scanpanel/panel5_mole_075812.png", L"SELFTEST_FIVE_MOLE_812"}}) {
+                const cv::Mat cut = testPicture(file, resource);
+                SCMiner::ScanPanel p;
+                SCMiner::FiveLook l;
+                const bool seen = !cut.empty() && SCMiner::readPanelFive(onScreen(cut, 3018, 582), p, nullptr, &l);
+                eachUnsure = eachUnsure && seen && l.mass.seen && !l.mass.sure && l.mass.text == "27519";
+                lookTexts += " " + l.mass.text + (l.mass.sure ? "" : "?");
+                SCMiner::RockStats unused;
+                recorded.add(l, unused);
+            }
+            allPassed &= check(eachUnsure && recorded.note().find(" m=27519/2") != std::string::npos,
+                               "5.0 panel over two looks of the recording: neither sure of 27519, the steadier "
+                               "settles it (looks" + lookTexts + ", got " + recorded.note() + ")");
+            // The app's own picture of the Golem read with the second
+            // reader as the app reads it: each figure's row by line
+            // (the instability with its modifier), and two such looks
+            // give the rock 18782 kg, 0%, +35% 28.80 - the glyphs'
+            // sums alone do not settle it. (The app reads a 5.0
+            // panel's rows with the 5.0 model.)
+            SCMiner::TextLineReader rowReader;
+            const bool rowReaderReady = rowReader.loadEmbedded(SCMiner::TextLineReader::Model::Five);
+            SCMiner::FiveSteadier golemLines;
+            SCMiner::FiveSteadier golemGlyphs;
+            golemLines.readRowsWith(&rowReader);
+            SCMiner::RockStats golemRock, glyphsRock;
+            bool golemGiven = false, glyphsGiven = false;
+            std::string golemRows;
+            SCMiner::setPanelToneMapped(true);
+            for (int i = 0; i < 2 && rowReaderReady && !golemAppCut.empty(); i++) {
+                SCMiner::ScanPanel p;
+                SCMiner::FiveLook l;
+                SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                golemGiven = golemLines.add(l, golemRock);
+                if (i == 0) {
+                    const SCMiner::FiveLook& read = golemLines.lastLook();
+                    golemRows = "'" + read.mass.lineText + "' '" + read.res.lineText + "' '" + read.inst.lineText +
+                                "' '" + read.volume.lineText + "'";
+                }
+                SCMiner::FiveLook bare = l;
+                for (SCMiner::FiveFigure* f : {&bare.mass, &bare.res, &bare.inst, &bare.volume}) f->lineMean = -1;
+                glyphsGiven = golemGlyphs.add(bare, glyphsRock);
+            }
+            SCMiner::setPanelToneMapped(wasToneMapped);
+            allPassed &= check(rowReaderReady && golemGiven && golemRock.mass == 18782.0f &&
+                                   golemRock.resistance == 0.0f && std::abs(golemRock.instability - 28.80f) < 1e-3f &&
+                                   golemRock.instabilityDelta == 35.0f && !glyphsGiven,
+                               "5.0 panel on the app's picture of the Golem, its rows read by line: two looks "
+                               "give 18782, 0%, +35% 28.80 (rows " + golemRows + ", got " + golemLines.note() +
+                                   "; the glyphs alone " + golemGlyphs.note() + ")");
+            // ...and by line only the rows the rock still needs (a row
+            // costs the second reader 50-60 ms, the app looks every
+            // 0.7 s): readPanelFive cuts the rows and reads none, the
+            // steadier reads the four on the first look, on the
+            // second the mass, the instability and the volume its
+            // glyphs leave open (the resistance's settled), none once
+            // the rock and its volume are settled
+            SCMiner::FiveSteadier golemCost;
+            golemCost.readRowsWith(&rowReader);
+            std::string rowsRead;
+            bool cutNotRead = true, givenThird = false;
+            SCMiner::setPanelToneMapped(true);
+            for (int i = 0; i < 3 && rowReaderReady && !golemAppCut.empty(); i++) {
+                SCMiner::ScanPanel p;
+                SCMiner::FiveLook l;
+                SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                for (const SCMiner::FiveFigure* f : {&l.mass, &l.res, &l.inst, &l.volume})
+                    cutNotRead = cutNotRead && f->lineMean < 0 && !f->row.empty();
+                SCMiner::RockStats r;
+                givenThird = golemCost.add(l, r) && r.mass == 18782.0f;
+                const SCMiner::FiveLook& read = golemCost.lastLook();
+                int n = 0;
+                for (const SCMiner::FiveFigure* f : {&read.mass, &read.res, &read.inst, &read.volume})
+                    n += f->lineMean >= 0 ? 1 : 0;
+                rowsRead += std::to_string(n);
+            }
+            SCMiner::setPanelToneMapped(wasToneMapped);
+            allPassed &= check(rowReaderReady && cutNotRead && rowsRead == "430" && givenThird,
+                               "5.0 panel on the app's picture of the Golem: the rows read by line only while "
+                               "the rock needs them, 4, 3 and 0 on three looks (got " + rowsRead + ", " +
+                                   golemCost.note() + ")");
+            // ...and the ore's row cut for the steadier's guard
+            // against the scan's stand-in: IRON (ORE) by line
+            std::string golemOre = "-";
+            SCMiner::setPanelToneMapped(true);
+            if (rowReaderReady && !golemAppCut.empty()) {
+                SCMiner::ScanPanel p;
+                SCMiner::FiveLook l;
+                SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                golemOre = l.ore.row.empty() ? "no row" : SCMiner::snapOreName(rowReader.read(l.ore.row).text);
+            }
+            SCMiner::setPanelToneMapped(wasToneMapped);
+            allPassed &= check(golemOre == "Iron", "5.0 panel on the app's picture of the Golem: the ore's row "
+                                                   "cut for the steadier reads Iron by line (got " + golemOre + ")");
+            // The line reader's two models as their owners load them:
+            // the shipped one for 4.10's panels, the HUD and the
+            // terminals, the one fine-tuned on 5.0's lettering
+            // (resources/textline_five.onnx) for the 5.0 panel and its
+            // list - each by its size and its bytes' FNV-1a hash
+            [&] {
+                using Model = SCMiner::TextLineReader::Model;
+                SCMiner::TextLineReader* const shipped = panelLines();
+                SCMiner::TextLineReader* const five = panelLinesFive();
+                const std::uint64_t shippedHash = shipped ? shipped->modelHash() : 0;
+                const std::uint64_t fiveHash = five ? five->modelHash() : 0;
+                char got[96];
+                std::snprintf(got, sizeof(got), "%016llx %zu, %016llx %zu", (unsigned long long)shippedHash,
+                              shipped ? shipped->modelBytes() : 0, (unsigned long long)fiveHash,
+                              five ? five->modelBytes() : 0);
+                allPassed &= check(shipped && five && shipped->model() == Model::Shipped &&
+                                       five->model() == Model::Five && shipped->modelBytes() == 10822280 &&
+                                       five->modelBytes() == 10822280 && shippedHash == 0xe7e82f9922c0acebull &&
+                                       fiveHash == 0x1f7b770b187db483ull,
+                                   std::string("the line reader's two models: the shipped one for 4.10's panels, "
+                                               "the HUD and the terminals, the fine-tuned one for the 5.0 panel "
+                                               "and its list (got ") + got + ")");
+            }();
+            // ...and the 5.0 panel's rows as the app's look cuts them
+            // (readScanPanel at 5.0, given both readers), read with the
+            // 5.0 model: the MOLE turret's resistance cut tighter (the
+            // second reading, FiveSteadier::byTwoReadings) reads 0%
+            // where the shipped model reads 10%, and the Golem's mass
+            // stretched from 180 units (the third reading) 5646 where
+            // it reads 56467
+            [&] {
+                SCMiner::OCREngine never;
+                SCMiner::GlyphReader templates;
+                templates.loadTemplates("./glyphs");
+                SCMiner::TextLineReader* const shipped = panelLines();
+                SCMiner::TextLineReader* const five = panelLinesFive();
+                const int generation = SCMiner::panelGeneration();
+                SCMiner::setPanelGeneration(5);
+                auto cutOf = [&](const cv::Mat& screen, bool stretched, size_t k) {
+                    SCMiner::readScanPanel(screen, never, &templates, shipped, five);
+                    const SCMiner::FiveLook& l = SCMiner::lastFiveLook();
+                    const std::vector<SCMiner::FiveLook::Tight>& cuts = stretched ? l.third : l.tight;
+                    return k < cuts.size() ? cuts[k].row.clone() : cv::Mat();
+                };
+                const cv::Mat turretRes = cutOf(onScreen(turretCut, 2311, 1056), false, 1);
+                const cv::Mat golemMass = cutOf(onScreen(golemCut, 3086, 413), true, 1);
+                SCMiner::setPanelGeneration(generation);
+                auto text = [](SCMiner::TextLineReader* reader, const cv::Mat& row) {
+                    if (!reader || row.empty()) return std::string("-");
+                    std::string read = reader->read(row).text;
+                    const size_t from = read.find_first_not_of(' ');
+                    const size_t to = read.find_last_not_of(' ');
+                    return from == std::string::npos ? std::string() : read.substr(from, to + 1 - from);
+                };
+                const std::string fiveRes = text(five, turretRes), shippedRes = text(shipped, turretRes);
+                const std::string fiveMass = text(five, golemMass), shippedMass = text(shipped, golemMass);
+                allPassed &= check(fiveRes == "0%" && shippedRes != fiveRes && fiveMass == "5646" &&
+                                       shippedMass != fiveMass,
+                                   "5.0 panel's rows read with the 5.0 model: the MOLE turret's resistance "
+                                   "cut tighter 0%, the Golem's mass stretched 5646 (got '" + fiveRes + "' '" +
+                                       fiveMass + "', the shipped model '" + shippedRes + "' '" + shippedMass + "')");
+            }();
+        }
+        // Several looks at one 5.0 panel read as one (FiveSteadier),
+        // on made-up looks: each glyph place with the scores of the
+        // glyphs allowed there and how far apart they are (2 (1 -
+        // likeness), as the margin takes it)
+        {
+            auto place = [](const std::string& glyphs, std::vector<float> scores, float apart) {
+                SCMiner::FivePlace p;
+                p.glyphs = glyphs;
+                p.scores = std::move(scores);
+                const size_t n = glyphs.size();
+                p.apart.assign(n * n, 0.0f);
+                for (size_t i = 0; i < n; i++) {
+                    for (size_t j = 0; j < n; j++) {
+                        if (i != j) p.apart[i * n + j] = apart;
+                    }
+                }
+                return p;
+            };
+            auto figure = [](const std::string& text, std::vector<SCMiner::FivePlace> places) {
+                SCMiner::FiveFigure f;
+                f.seen = true;
+                f.whole = true;
+                f.text = text;
+                f.places = std::move(places);
+                return f;
+            };
+            // the mass 68: its six against an eight in the first
+            // place, its eight against a six in the second, each 0.2
+            // apart; 22% and 1.25 read clearly, no modifiers
+            auto look = [&](float six, float eight, float sixLast, float eightLast) {
+                SCMiner::FiveLook l;
+                l.seen = true;
+                l.toneMapped = true;
+                l.scale = 1.0;
+                l.mass = figure("68", {place("68", {six, eight}, 0.2f), place("68", {sixLast, eightLast}, 0.2f)});
+                l.res = figure("22%", {place("27", {0.95f, 0.5f}, 1.0f), place("27", {0.95f, 0.5f}, 1.0f),
+                                       place("%", {0.95f}, 0.0f)});
+                l.inst = figure("1.25", {place("17", {0.95f, 0.5f}, 1.0f), place(".", {0.95f}, 0.0f),
+                                         place("27", {0.95f, 0.5f}, 1.0f), place("5", {0.95f}, 0.0f)});
+                l.resWords = 0;
+                l.instWords = 0;
+                return l;
+            };
+            const SCMiner::FiveLook sure = look(0.95f, 0.80f, 0.80f, 0.95f);
+            SCMiner::RockStats rock;
+            // neither look is sure of the mass - 0.2 and 0.25 of the
+            // way from halfway, under the bar 0.3 - and their sums
+            // stand 0.40 from it
+            SCMiner::FiveSteadier sums;
+            const bool firstGiven = sums.add(look(0.90f, 0.86f, 0.80f, 0.92f), rock);
+            const bool secondGiven = sums.add(look(0.92f, 0.80f, 0.87f, 0.92f), rock);
+            allPassed &= check(!firstGiven && secondGiven && rock.mass == 68.0f && rock.resistance == 22.0f &&
+                                   std::abs(rock.instability - 1.25f) < 1e-4f,
+                               "5.0 panel over several looks: two looks, neither sure of the mass, settle 68 "
+                               "together (got " + sums.note() + ")");
+            // another rock: a look clearly an eight where the sums of
+            // four looks read a six starts them again, and the last
+            // rock's 68 is not given on it - summed on, it would be
+            SCMiner::FiveSteadier other;
+            bool aGiven = false;
+            for (int i = 0; i < 4; i++) aGiven = other.add(sure, rock);
+            const float aMass = rock.mass;
+            rock = SCMiner::RockStats();
+            const bool bGiven = other.add(look(0.84f, 0.95f, 0.80f, 0.95f), rock);
+            allPassed &= check(aGiven && aMass == 68.0f && !bGiven && rock.mass == 0.0f,
+                               "5.0 panel over several looks: a look clearly of another glyph starts the sums "
+                               "again, the rock before is not given on it (got " + other.note() + ")");
+            // a leading glyph that is not there, matching at 0.60,
+            // makes a figure of another shape but not another rock:
+            // the sums go on, and the next look gives the rock
+            SCMiner::FiveSteadier lead;
+            lead.add(sure, rock);
+            SCMiner::FiveLook spurious = sure;
+            spurious.mass = figure("168", {place("17", {0.60f, 0.30f}, 1.0f), place("68", {0.95f, 0.80f}, 0.2f),
+                                           place("68", {0.80f, 0.95f}, 0.2f)});
+            rock = SCMiner::RockStats();
+            const bool onSpurious = lead.add(spurious, rock);
+            const bool afterSpurious = lead.add(sure, rock);
+            allPassed &= check(!onSpurious && afterSpurious && rock.mass == 68.0f,
+                               "5.0 panel over several looks: a leading glyph matching at 0.60 does not start "
+                               "the sums again (got " + lead.note() + ")");
+            // two words before the resistance say nothing of its
+            // modifier: the rock is given on that look too
+            SCMiner::FiveSteadier words;
+            words.add(sure, rock);
+            words.add(sure, rock);
+            SCMiner::FiveLook twoWords = sure;
+            twoWords.resWords = 2;
+            rock = SCMiner::RockStats();
+            const bool withTwoWords = words.add(twoWords, rock);
+            allPassed &= check(withTwoWords && rock.mass == 68.0f && rock.resistance == 22.0f,
+                               "5.0 panel over several looks: two words before the resistance leave the "
+                               "modifier as the looks before read it (got " + words.note() + ")");
+            // a look without the mass gives no rock: the sums of the
+            // looks before are not this look's
+            SCMiner::FiveSteadier stale;
+            stale.add(sure, rock);
+            const bool settledBefore = stale.add(sure, rock);
+            SCMiner::FiveLook noMass = sure;
+            noMass.mass = SCMiner::FiveFigure();
+            rock = SCMiner::RockStats();
+            const bool onNoMass = stale.add(noMass, rock);
+            allPassed &= check(settledBefore && !onNoMass && rock.mass == 0.0f,
+                               "5.0 panel over several looks: the rock only on a look that went into the "
+                               "mass, the resistance and the instability (got " + stale.note() + ")");
+            // The second reader's text of a row decides where the
+            // sums stay under the margin: two looks whose mass the
+            // glyphs leave open between 6 and 8 at both places (0.1
+            // of the way from halfway) settle what the line read on
+            // both - its row with a speck in front (", 68") - or 88
+            // where it read that, sure of itself; not on the first
+            auto lined = [&](const SCMiner::FiveLook& base, const std::string& massRow, float mean) {
+                SCMiner::FiveLook l = base;
+                l.mass.lineText = massRow;
+                l.mass.lineMean = mean;
+                l.mass.lineLeast = mean;
+                return l;
+            };
+            auto twice = [](const SCMiner::FiveLook& l, SCMiner::FiveSteadier& s, SCMiner::RockStats& r) {
+                const bool first = s.add(l, r);
+                return !first && s.add(l, r);
+            };
+            const SCMiner::FiveLook open68 = look(0.90f, 0.88f, 0.88f, 0.90f);
+            SCMiner::FiveSteadier agreeing, deciding;
+            SCMiner::RockStats agreed, decided;
+            const bool byAgreeing = twice(lined(open68, ", 68", 0.95f), agreeing, agreed);
+            const bool byDeciding = twice(lined(open68, "88", 0.95f), deciding, decided);
+            allPassed &= check(byAgreeing && agreed.mass == 68.0f && byDeciding && decided.mass == 88.0f &&
+                                   agreeing.note().find("by line m") != std::string::npos,
+                               "5.0 panel over several looks: where the glyphs' sums leave 6 and 8 open, the "
+                               "row's text by line settles the mass on the second look (got " + agreeing.note() +
+                                   "; " + deciding.note() + ")");
+            // ...and not a text it is unsure of where the sums read
+            // another, nor one with a glyph the sums rule out (the
+            // first place clearly a 6, 1.75 from halfway)
+            SCMiner::FiveSteadier unsure, ruledOut;
+            SCMiner::RockStats unsureRock, ruledRock;
+            const bool byUnsure = twice(lined(open68, "88", 0.70f), unsure, unsureRock);
+            const bool byRuledOut = twice(lined(look(0.95f, 0.60f, 0.88f, 0.90f), "88", 0.95f), ruledOut, ruledRock);
+            allPassed &= check(!byUnsure && !byRuledOut,
+                               "5.0 panel over several looks: no mass off a line unsure of itself against the "
+                               "sums, nor off one the sums rule out (got " + unsure.note() + "; " +
+                                   ruledOut.note() + ")");
+            // One look whose rows the line reads sure of itself (0.99)
+            // as the glyphs do, or as their margin leaves open, their
+            // least sure place at the bar: the rock on that look; not
+            // where the line is less sure (0.97), nor where it reads a
+            // glyph the glyphs rule out
+            auto allLined = [&](const SCMiner::FiveLook& base, const std::string& massRow, float mean) {
+                SCMiner::FiveLook l = lined(base, massRow, mean);
+                l.res.lineText = "22%";
+                l.res.lineMean = mean;
+                l.res.lineLeast = mean;
+                l.inst.lineText = "1.25";
+                l.inst.lineMean = mean;
+                l.inst.lineLeast = mean;
+                return l;
+            };
+            SCMiner::FiveSteadier firstAgreeing, firstOpen, firstUnsure, firstRuledOut;
+            SCMiner::RockStats firstAgreed, firstOpened, firstUnsureRock, firstRuledRock;
+            const bool onFirstAgreeing = firstAgreeing.add(allLined(open68, "68", 0.99f), firstAgreed);
+            const bool onFirstOpen = firstOpen.add(allLined(open68, "88", 0.99f), firstOpened);
+            const bool onFirstUnsure = firstUnsure.add(allLined(open68, "68", 0.97f), firstUnsureRock);
+            const bool onFirstRuledOut =
+                firstRuledOut.add(allLined(look(0.95f, 0.60f, 0.88f, 0.90f), "88", 0.99f), firstRuledRock);
+            allPassed &= check(onFirstAgreeing && firstAgreed.mass == 68.0f && firstAgreed.resistance == 22.0f &&
+                                   std::abs(firstAgreed.instability - 1.25f) < 1e-4f && onFirstOpen &&
+                                   firstOpened.mass == 88.0f && !onFirstUnsure && !onFirstRuledOut,
+                               "5.0 panel over several looks: one look, its rows by line sure of themselves "
+                               "(0.99) as the glyphs read them or leave open, gives the rock; not at 0.97, nor "
+                               "off a glyph the glyphs rule out (got " + firstAgreeing.note() + "; " +
+                                   firstOpen.note() + "; " + firstUnsure.note() + "; " + firstRuledOut.note() + ")");
+            // The scan's stand-in: 3755 kg at 26.28 SCU is the volume
+            // at density 1 (142.857 kg to the SCU), with 0% and 0.00 -
+            // held where the ore's row names Iron, given where it
+            // names Raw Ice (such a rock is one) or nothing; 18782 kg
+            // with the same figures is a rock
+            auto clearFigure = [&](const std::string& text) {
+                std::vector<SCMiner::FivePlace> places;
+                for (char c : text) {
+                    if (c >= '0' && c <= '9') {
+                        std::vector<float> scores(10, 0.5f);
+                        scores[(size_t)(c - '0')] = 0.95f;
+                        places.push_back(place("0123456789", scores, 1.0f));
+                    } else {
+                        places.push_back(place(std::string(1, c), {0.95f}, 0.0f));
+                    }
+                }
+                return figure(text, places);
+            };
+            auto scanned = [&](const std::string& mass, const std::string& oreRow) {
+                SCMiner::FiveLook l;
+                l.seen = true;
+                l.toneMapped = true;
+                l.scale = 1.0;
+                l.mass = clearFigure(mass);
+                l.res = clearFigure("0%");
+                l.inst = clearFigure("0.00");
+                l.volume = clearFigure("26.28");
+                l.volume.sure = true;
+                l.resWords = 0;
+                l.instWords = 0;
+                if (!oreRow.empty()) {
+                    l.ore.lineText = oreRow;
+                    l.ore.lineMean = 0.99f;
+                    l.ore.lineLeast = 0.99f;
+                }
+                return l;
+            };
+            SCMiner::FiveSteadier ironStandIn, iceRock, unnamed, heavier;
+            SCMiner::RockStats ironR, iceR, unnamedR, heavierR;
+            const bool ironGiven = twice(scanned("3755", "IRON (ORE)"), ironStandIn, ironR);
+            const bool iceGiven = twice(scanned("3755", "RAW ICE"), iceRock, iceR);
+            const bool unnamedGiven = twice(scanned("3755", ""), unnamed, unnamedR);
+            const bool heavierGiven = twice(scanned("18782", "IRON (ORE)"), heavier, heavierR);
+            allPassed &= check(!ironGiven && ironStandIn.note().find("stand-in, Iron") != std::string::npos &&
+                                   iceGiven && iceR.mass == 3755.0f && unnamedGiven && heavierGiven &&
+                                   heavierR.mass == 18782.0f,
+                               "5.0 panel over several looks: the scan's stand-in (the volume as the mass, 0% "
+                               "and 0.00) is held where the ore's row names another ore than ice (got " +
+                                   ironStandIn.note() + "; " + iceRock.note() + "; " + unnamed.note() + "; " +
+                                   heavier.note() + ")");
+            // ...also where the glyphs find no volume on the look: the
+            // volume's row where its label stands tells it (26.28 SCU)
+            auto noVolume = [&](const std::string& oreRow) {
+                SCMiner::FiveLook l = scanned("3755", oreRow);
+                l.volume = SCMiner::FiveFigure();
+                l.volume.labelText = "26.28 SCU";
+                l.volume.labelMean = 0.93f;
+                l.volume.labelLeast = 0.93f;
+                return l;
+            };
+            SCMiner::FiveSteadier ironUnseen, iceUnseen;
+            SCMiner::RockStats ironUnseenR, iceUnseenR;
+            const bool ironUnseenGiven = twice(noVolume("IRON (ORE)"), ironUnseen, ironUnseenR);
+            const bool iceUnseenGiven = twice(noVolume("RAW ICE"), iceUnseen, iceUnseenR);
+            allPassed &= check(!ironUnseenGiven && ironUnseen.note().find("stand-in, Iron") != std::string::npos &&
+                                   iceUnseenGiven && iceUnseenR.mass == 3755.0f,
+                               "5.0 panel over several looks: the scan's stand-in is held where the glyphs find "
+                               "no volume, the volume's row by label giving the SCU (got " + ironUnseen.note() +
+                                   "; " + iceUnseen.note() + ")");
+            // The composition by line: a line's share and ore (the
+            // inert rest by its name), and the mass against SCU x the
+            // shares x each ore's density (142.857 kg to the SCU at
+            // density 1): 18782 kg at 26.28 SCU of 58.20% iron and the
+            // inert rest fits, 78782 (a numeral more) does not, and a
+            // list short of 100 cannot say
+            float shareA = 0, shareB = 0, shareC = 0, shareD = 0;
+            std::string oreA, oreB, oreC, oreD;
+            const bool lineA = SCMiner::fiveListByLine("13.28% IRON(ORE) , 521 ", shareA, oreA);
+            const bool lineB = SCMiner::fiveListByLine("41.78% INERT MATERIAI 0.", shareB, oreB);
+            const bool lineC = SCMiner::fiveListByLine(". 12.40% RAW ICE  0", shareC, oreC);
+            const bool lineD = SCMiner::fiveListByLine("45.0% IRON (ORE) 521", shareD, oreD);
+            const std::vector<std::pair<float, std::string>> ironList = {
+                {13.28f, "Iron"}, {44.92f, "Iron"}, {41.78f, "Inert"}};
+            allPassed &= check(lineA && std::abs(shareA - 13.28f) < 1e-4f && oreA == "Iron" && lineB &&
+                                   oreB == "Inert" && lineC && oreC == "Ice" && std::abs(shareC - 12.40f) < 1e-4f &&
+                                   !lineD && SCMiner::fiveMassFits(18782, 26.28f, ironList) == 1 &&
+                                   SCMiner::fiveMassFits(78782, 26.28f, ironList) == 0 &&
+                                   SCMiner::fiveMassFits(18782, 26.28f, {{13.28f, "Iron"}, {44.92f, "Iron"}}) == -1,
+                               "5.0 panel: a composition line by line gives its share and ore, and the mass is "
+                               "checked against the volume x the shares x the densities (got " + oreA + " " +
+                                   oreB + " " + oreC + ")");
+            // A 5.0 rock's composition off its list read by line
+            // (readFiveContents): the lines from the top while they
+            // add up, each ore's quality one of its values, the inert
+            // rest's 0 by its name, the rock's mass and SCU fitting it
+            auto fiveRows = [](const std::vector<std::string>& texts) {
+                std::vector<SCMiner::FiveFigure> rows;
+                for (const std::string& text : texts) {
+                    SCMiner::FiveFigure line;
+                    line.labelText = text;
+                    line.labelMean = 0.97f;
+                    rows.push_back(line);
+                }
+                return rows;
+            };
+            [&] {
+                SCMiner::TextLineReader unread;
+                SCMiner::RockContents iron;
+                const bool shown = SCMiner::readFiveContents(
+                    fiveRows({"13.28% IRON(ORE) , 521 ", "44.92% IRON (ORE) 325", "41.78% INERT MATERIAI",
+                              "O LOCK O TARG  AUTO"}),
+                    "Iron", 18782, 26.28f, unread, iron);
+                allPassed &= check(shown && iron.whole && iron.parts.size() == 3 && iron.parts[0].ore == "Iron" &&
+                                       iron.parts[0].quality == 521 && iron.parts[1].quality == 325 &&
+                                       std::abs(iron.parts[1].percent - 44.92f) < 1e-4f && iron.parts[2].inert &&
+                                       iron.parts[2].quality == 0,
+                                   "5.0 composition by line: an iron rock's lines are given with their shares, "
+                                   "ores and qualities, the line past the list left out (got " + iron.note + ")");
+            }();
+            [&] {
+                SCMiner::TextLineReader unread;
+                SCMiner::RockContents sum, broken, mended, standIn, heavier, noScu;
+                const std::vector<std::string> iron = {"13.28% IRON(ORE) 521", "44.92% IRON (ORE) 325",
+                                                       "41.78% INERT MATERIALS 0"};
+                // 44.98 for 44.92 breaks the sum
+                const bool a = SCMiner::readFiveContents(
+                    fiveRows({"13.28% IRON(ORE) 521", "44.98% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}), "Iron",
+                    18782, 26.28f, unread, sum);
+                // 646.0% for 6.46% (a long name scrolling over the share), and the same list read right
+                const bool b = SCMiner::readFiveContents(
+                    fiveRows({"6.76% CORUNDUM (RAW) 504", "646.0% ALUMINUM (ORE) 511", "66.64% ALUMINUM (ORE) 318",
+                              "20.12% INERT MATERIALS 0"}),
+                    "Aluminium", 10510, 30.06f, unread, broken);
+                const bool b2 = SCMiner::readFiveContents(
+                    fiveRows({"6.76% CORUNDUM (RAW) 504", "6.46% ALUMINUM (ORE) 511", "66.64% ALUMINUM (ORE) 318",
+                              "20.12% INERT MATERIALS 0"}),
+                    "Aluminium", 10510, 30.06f, unread, mended);
+                // the scan's stand-in: the inert rest alone
+                const bool c = SCMiner::readFiveContents(fiveRows({"100.00% INERT MATERIALS 0"}), "", 3754, 26.28f,
+                                                         unread, standIn);
+                // a mass the list does not weigh at that volume, and no SCU to weigh it by
+                const bool d = SCMiner::readFiveContents(fiveRows(iron), "Iron", 18882, 26.28f, unread, heavier);
+                const bool e = SCMiner::readFiveContents(fiveRows(iron), "Iron", 18782, 0.0f, unread, noScu);
+                allPassed &= check(!a && !sum.whole && !b && !broken.whole && b2 && mended.whole && !c &&
+                                       !standIn.whole && !d && !heavier.whole && !e && !noScu.whole,
+                                   "5.0 composition by line: held where a share breaks the sum, a share reads "
+                                   "646.0%, the list is the stand-in's inert rest, the mass does not fit it or no "
+                                   "SCU is known (got " + sum.note + "; " + broken.note + "; " + mended.note + "; " +
+                                       standIn.note + "; " + heavier.note + "; " + noScu.note + ")");
+            }();
+            [&] {
+                SCMiner::TextLineReader unread;
+                SCMiner::RockContents off;
+                // 520 is none of iron's values (325 521 664 ...): a numeral of 521 misread
+                const bool given = SCMiner::readFiveContents(
+                    fiveRows({"13.28% IRON(ORE) 520", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}), "Iron",
+                    18782, 26.28f, unread, off);
+                allPassed &= check(!given && !off.whole,
+                                   "5.0 composition by line: held where a quality is none of its ore's values (got " +
+                                       off.note + ")");
+            }();
+            // ...and the steadier holds a rock whose mass its list by
+            // line does not fit (the shares of another rock: 80.70%
+            // iron), gives it where the list fits, and holds the
+            // stand-in whose list is the inert rest alone where no
+            // ore's name was read
+            auto listed = [&](SCMiner::FiveLook l, const std::vector<std::string>& lines) {
+                l.list.clear();
+                for (const std::string& text : lines) {
+                    SCMiner::FiveFigure line;
+                    line.labelText = text;
+                    line.labelMean = 0.97f;
+                    line.labelLeast = 0.90f;
+                    l.list.push_back(line);
+                }
+                return l;
+            };
+            // (in a lambda of its own: its steadiers' frame is freed after it)
+            [&] {
+                SCMiner::FiveSteadier fitting, unfitting, inertList;
+                SCMiner::RockStats fittingR, unfittingR, inertListR;
+                const bool fittingGiven = twice(
+                    listed(scanned("18782", ""), {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}),
+                    fitting, fittingR);
+                const bool unfittingGiven = twice(
+                    listed(scanned("18782", ""), {"80.70% IRON (ORE) 521", "19.28% INERT MATERIALS 0"}), unfitting, unfittingR);
+                const bool inertListGiven =
+                    twice(listed(scanned("3755", ""), {"100.00% INERT MATERIALS 0"}), inertList, inertListR);
+                allPassed &= check(fittingGiven && fittingR.mass == 18782.0f && !unfittingGiven &&
+                                       unfitting.note().find("the mass against the composition") != std::string::npos &&
+                                       !inertListGiven && inertList.note().find("stand-in, by its list") != std::string::npos,
+                                   "5.0 panel over several looks: a rock whose mass its composition by line does not "
+                                   "fit is held, and the stand-in whose list is the inert rest alone (got " +
+                                       fitting.note() + "; " + unfitting.note() + "; " + inertList.note() + ")");
+            }();
+            // One look by label (readByLabel), judged by the composition:
+            // the glyphs find no figure, the rows by label read 18782,
+            // 0%, +35% 28.80 and 26.28 SCU, the list 58.20% iron and the
+            // inert rest, the glyphs see no word before the resistance
+            // and +35% before the instability, and the mass's own row by
+            // line reads 18782 (each figure's own row as its row by
+            // label) - the rock on that one look; not with the switch
+            // off, not where the label row reads 18788 and the own row
+            // 18782 (the composition cannot tell a last numeral), not
+            // off another rock's list, not where the row drops the
+            // modifier's sign, not where the resistance by label is 8%
+            // and its own row 0%
+            auto byLabelOnly = [&](const std::string& massRow, const std::string& ownMass,
+                                   const std::string& instRow, const std::vector<std::string>& list,
+                                   const std::string& resRow = "0%", int resWords = 0,
+                                   const std::string& ownRes = "0%") {
+                SCMiner::FiveLook l;
+                l.seen = true;
+                l.toneMapped = true;
+                l.scale = 1.0;
+                auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                    f.labelText = text;
+                    f.labelMean = 0.93f;
+                    f.labelLeast = 0.80f;
+                };
+                row(l.mass, massRow);
+                row(l.res, resRow);
+                row(l.inst, instRow);
+                row(l.volume, "26.28 SCU");
+                // each figure's own row by line, as read on the glyphs' box
+                auto own = [](SCMiner::FiveFigure& f, const std::string& text) {
+                    f.lineText = text;
+                    f.lineMean = 0.97f;
+                    f.lineLeast = 0.95f;
+                };
+                own(l.mass, ownMass);
+                own(l.res, ownRes);
+                own(l.inst, "+35% 28.80");
+                l.resWords = resWords;
+                l.instWords = 1;
+                l.instDelta.text = "+35%";
+                return listed(l, list);
+            };
+            const std::vector<std::string> ironLines = {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325",
+                                                        "41.78% INERT MATERIALS 0"};
+            // (in a lambda of its own: its steadiers' frame is freed after it)
+            [&] {
+                SCMiner::FiveSteadier oneOn, oneOff, oneLast, oneOther, oneUnsigned, oneSpeck;
+                for (SCMiner::FiveSteadier* s : {&oneOn, &oneLast, &oneOther, &oneUnsigned, &oneSpeck}) s->readByLabel(true);
+                SCMiner::RockStats oneOnR, oneOffR, oneLastR, oneOtherR, oneUnsignedR, oneSpeckR;
+                const bool oneOnGiven = oneOn.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), oneOnR);
+                const bool oneOffGiven = oneOff.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), oneOffR);
+                const bool oneLastGiven = oneLast.add(byLabelOnly("18788", "18782", "+35%  28.80", ironLines), oneLastR);
+                const bool oneOtherGiven = oneOther.add(
+                    byLabelOnly("18782", "18782", "+35%  28.80", {"80.70% IRON (ORE) 521", "19.28% INERT MATERIALS 0"}),
+                    oneOtherR);
+                const bool oneUnsignedGiven =
+                    oneUnsigned.add(byLabelOnly("18782", "18782", "35%  28.80", ironLines), oneUnsignedR);
+                const bool oneSpeckGiven =
+                    oneSpeck.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "8%"), oneSpeckR);
+                // ...and where the glyphs see two words before the
+                // resistance they cannot tell: given where both rows read
+                // nothing before 0% that could be part of a modifier (a
+                // speck), not where the figure's own row reads +25% there
+                SCMiner::FiveSteadier twoSpecks, twoDiffer;
+                twoSpecks.readByLabel(true);
+                twoDiffer.readByLabel(true);
+                SCMiner::RockStats twoSpecksR, twoDifferR;
+                const bool twoSpecksGiven =
+                    twoSpecks.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "* 0%", 2, ". 0%"), twoSpecksR);
+                const bool twoDifferGiven = twoDiffer.add(
+                    byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "* 0%", 2, "+25% 0%"), twoDifferR);
+                allPassed &= check(twoSpecksGiven && twoSpecksR.resistance == 0.0f && twoSpecksR.resistanceDelta == 0.0f &&
+                                       !twoDifferGiven,
+                                   "5.0 panel, read by label: one look where the glyphs see two words before the "
+                                   "resistance gives the rock where both rows by line read nothing that could be a "
+                                   "modifier there; not where one reads +25% (got " + twoSpecks.note() + "; " +
+                                       twoDiffer.note() + ")");
+                allPassed &= check(oneOnGiven && oneOnR.mass == 18782.0f && oneOnR.resistance == 0.0f &&
+                                       std::abs(oneOnR.instability - 28.80f) < 1e-4f && oneOnR.instabilityDelta == 35.0f &&
+                                       std::abs(oneOnR.scu - 26.28f) < 1e-4f &&
+                                       oneOn.note().find("by label one look") != std::string::npos && !oneOffGiven &&
+                                       !oneLastGiven && !oneOtherGiven && !oneUnsignedGiven && !oneSpeckGiven,
+                                   "5.0 panel, read by label: one look whose rows by label the composition by line "
+                                   "vouches for gives the rock; not with the switch off, a last numeral the mass's own "
+                                   "row reads otherwise, another rock's list, a modifier without its sign, nor a "
+                                   "resistance its own row reads otherwise (got " +
+                                       oneOn.note() + "; " + oneOff.note() + "; " + oneLast.note() + "; " +
+                                       oneOther.note() + "; " + oneUnsigned.note() + "; " + oneSpeck.note() + ")");
+            }();
+            // Two readings of each figure on one look (byTwoReadings),
+            // where the rule above gives nothing: the mass's row by
+            // label with a speck after it ("18782."), its own row
+            // 18782; a speck read as a numeral before the resistance
+            // by label ("1 0%"), where the same row on the tighter cut
+            // and the figure's own row read 0% with nothing before it;
+            // an instability with no own row and no words counted
+            // (the glyphs found no figure) read +35% 28.80 alike by
+            // label and on the tighter cut - each gives the rock; not
+            // where the tighter cut reads another modifier, not a
+            // resistance read 40% by label and on the tighter cut
+            // that its own row reads 0%, not a 40% by label where the
+            // tighter cut and the own row read 0% (two cuts of one
+            // span do not outvote each other), not with the switch off
+            // (in a lambda of its own: its steadiers' frame is freed after it)
+            [&] {
+                auto tight = [](SCMiner::FiveLook l, const std::string& mass, const std::string& res,
+                                const std::string& inst) {
+                    l.tight.assign(3, SCMiner::FiveLook::Tight());
+                    const std::string texts[3] = {mass, res, inst};
+                    for (size_t k = 0; k < 3; k++) {
+                        l.tight[k].text = texts[k];
+                        l.tight[k].mean = 0.95f;
+                    }
+                    return l;
+                };
+                auto noOwnInst = [](SCMiner::FiveLook l) {
+                    l.inst.lineText.clear();
+                    l.inst.lineMean = l.inst.lineLeast = -1;
+                    l.instWords = -1;
+                    l.instDelta = SCMiner::FiveFigure();
+                    return l;
+                };
+                SCMiner::FiveSteadier speckAfter, speckBefore, noOwn, otherModifier, fortyTwice, outvoted, switchOff;
+                for (SCMiner::FiveSteadier* s : {&speckAfter, &speckBefore, &noOwn, &otherModifier, &fortyTwice, &outvoted})
+                    s->readByLabel(true);
+                SCMiner::RockStats speckAfterR, speckBeforeR, noOwnR, otherModifierR, fortyTwiceR, outvotedR, switchOffR;
+                const bool speckAfterGiven = speckAfter.add(
+                    tight(byLabelOnly("18782.", "18782", "+35%  28.80", ironLines), "18782", "0%", "+35%28.80"),
+                    speckAfterR);
+                const bool speckBeforeGiven = speckBefore.add(
+                    tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1 0%"), "18782", " 0%", "+35%28.80"),
+                    speckBeforeR);
+                const bool noOwnGiven = noOwn.add(
+                    noOwnInst(tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), "18782", "0%", "+35%28.80")),
+                    noOwnR);
+                const bool otherModifierGiven = otherModifier.add(
+                    noOwnInst(tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), "18782", "0%", "+25%28.80")),
+                    otherModifierR);
+                const bool fortyTwiceGiven = fortyTwice.add(
+                    tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "40%"), "18782", "40%", "+35%28.80"),
+                    fortyTwiceR);
+                const bool outvotedGiven = outvoted.add(
+                    tight(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "40%"), "18782", "0%", "+35%28.80"),
+                    outvotedR);
+                const bool switchOffGiven = switchOff.add(
+                    tight(byLabelOnly("18782.", "18782", "+35%  28.80", ironLines), "18782", "0%", "+35%28.80"),
+                    switchOffR);
+                auto rockA = [](const SCMiner::RockStats& r) {
+                    return r.mass == 18782.0f && r.resistance == 0.0f && r.resistanceDelta == 0.0f &&
+                           std::abs(r.instability - 28.80f) < 1e-4f && r.instabilityDelta == 35.0f &&
+                           std::abs(r.scu - 26.28f) < 1e-4f;
+                };
+                allPassed &= check(speckAfterGiven && rockA(speckAfterR) &&
+                                       speckAfter.note().find("two readings") != std::string::npos &&
+                                       speckBeforeGiven && rockA(speckBeforeR) && noOwnGiven && rockA(noOwnR) &&
+                                       !otherModifierGiven && !fortyTwiceGiven && !outvotedGiven && !switchOffGiven,
+                                   "5.0 panel, read by label: one look the rule of one reading leaves gives the "
+                                   "rock where two readings of each figure agree - a speck after the mass, a speck "
+                                   "before the resistance its tighter cut and own row do not read, an instability "
+                                   "with no own row read alike on both cuts; not with another modifier on the "
+                                   "tighter cut, a 40% its own row reads 0%, a 40% by label the tighter cut would "
+                                   "outvote, nor with the switch off (got " +
+                                       speckAfter.note() + "; " + speckBefore.note() + "; " + noOwn.note() + "; " +
+                                       otherModifier.note() + "; " + fortyTwice.note() + "; " + outvoted.note() + "; " +
+                                       switchOff.note() + ")");
+            }();
+            // A speck read as a numeral before the resistance on both
+            // cuts by label ("1 0%"), where the glyphs see no word and
+            // its own row reads 0% with nothing before it: outvoted,
+            // the rock given (byTwoReadings); not where the speck
+            // holds a sign ("+1 0%": a modifier's start) or a per
+            // cent sign ("1% 0%"), nor where the own row reads it too
+            // (in a lambda of its own: its steadiers' frame is freed after it)
+            [&] {
+                auto both = [](SCMiner::FiveLook l, const std::string& res) {
+                    l.tight.assign(3, SCMiner::FiveLook::Tight());
+                    const std::string texts[3] = {"18782", res, "+35%28.80"};
+                    for (size_t k = 0; k < 3; k++) {
+                        l.tight[k].text = texts[k];
+                        l.tight[k].mean = 0.95f;
+                    }
+                    return l;
+                };
+                SCMiner::FiveSteadier apart, withSign, withPercent, ownToo;
+                for (SCMiner::FiveSteadier* s : {&apart, &withSign, &withPercent, &ownToo}) s->readByLabel(true);
+                SCMiner::RockStats apartR, withSignR, withPercentR, ownTooR;
+                const bool apartGiven =
+                    apart.add(both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1 0%"), "1 0%"), apartR);
+                const bool withSignGiven = withSign.add(
+                    both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "+1 0%"), "+1 0%"), withSignR);
+                const bool withPercentGiven = withPercent.add(
+                    both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1% 0%"), "1% 0%"), withPercentR);
+                const bool ownTooGiven = ownToo.add(
+                    both(byLabelOnly("18782", "18782", "+35%  28.80", ironLines, "1 0%", 0, "1 0%"), "1 0%"), ownTooR);
+                allPassed &= check(apartGiven && apartR.mass == 18782.0f && apartR.resistance == 0.0f &&
+                                       apartR.resistanceDelta == 0.0f &&
+                                       apart.note().find("two readings") != std::string::npos && !withSignGiven &&
+                                       !withPercentGiven && !ownTooGiven,
+                                   "5.0 panel, read by label: a speck both cuts by label read before 0% (\"1 0%\") "
+                                   "where the glyphs see no word and the own row reads 0% alone is outvoted; not "
+                                   "with a sign or a per cent sign in it, nor where the own row reads it too (got " +
+                                       apart.note() + "; " + withSign.note() + "; " + withPercent.note() + "; " +
+                                       ownToo.note() + ")");
+            }();
+            // The third voice (byTwoReadings): a resistance with no own
+            // row read '0%' by label and '-0%' on the tighter cut (a
+            // speck before it), the figure's own part stretched '0%'
+            // and the mass's '18782' - the rock given; not where the
+            // stretched mass reads 18788 (a last numeral the mass
+            // check cannot see), not where the stretched resistance
+            // reads 40%, nor a 40% by label and on the tighter cut
+            // the stretched cut reads 0% (no 40% and no 0% either)
+            // (in a lambda of its own: its steadiers' frame is freed after it)
+            [&] {
+                auto voiced = [](SCMiner::FiveLook l, const std::string& resLabel, const std::string& resTight,
+                                 const std::string& massThird, const std::string& resThird) {
+                    l.res.labelText = resLabel;
+                    l.res.lineText.clear();
+                    l.res.lineMean = l.res.lineLeast = -1;
+                    l.tight.assign(3, SCMiner::FiveLook::Tight());
+                    const std::string texts[3] = {"18782", resTight, "+35%28.80"};
+                    for (size_t k = 0; k < 3; k++) {
+                        l.tight[k].text = texts[k];
+                        l.tight[k].mean = 0.95f;
+                    }
+                    l.third.assign(6, SCMiner::FiveLook::Tight());
+                    l.third[1].text = massThird;
+                    l.third[1].mean = 0.95f;
+                    l.third[3].text = resThird;
+                    l.third[3].mean = 0.95f;
+                    return l;
+                };
+                const auto base = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                SCMiner::FiveSteadier given, lastNumeral, otherRes, outvoted;
+                for (SCMiner::FiveSteadier* s : {&given, &lastNumeral, &otherRes, &outvoted}) s->readByLabel(true);
+                SCMiner::RockStats givenR, lastNumeralR, otherResR, outvotedR;
+                const bool givenGiven = given.add(voiced(base, "0%", "-0%", "18782", "0%"), givenR);
+                const bool lastNumeralGiven = lastNumeral.add(voiced(base, "0%", "-0%", "18788", "0%"), lastNumeralR);
+                const bool otherResGiven = otherRes.add(voiced(base, "0%", "-0%", "18782", "40%"), otherResR);
+                const bool outvotedGiven = outvoted.add(voiced(base, "40%", "40%", "18782", "0%"), outvotedR);
+                allPassed &= check(givenGiven && givenR.mass == 18782.0f && givenR.resistance == 0.0f &&
+                                       givenR.resistanceDelta == 0.0f &&
+                                       given.note().find("two readings") != std::string::npos &&
+                                       !lastNumeralGiven && !otherResGiven && !outvotedGiven,
+                                   "5.0 panel, read by label: the figure's own part read stretched is a third "
+                                   "voice - a resistance with no own row and a speck on the tighter cut given with "
+                                   "the row by label; not where the stretched mass reads another last numeral, the "
+                                   "stretched resistance another figure, nor two cuts of one span it reads "
+                                   "otherwise (got " +
+                                       given.note() + "; " + lastNumeral.note() + "; " + otherRes.note() + "; " +
+                                       outvoted.note() + ")");
+            }();
+            // Too small to read (FiveSteadier::add): the third voice's
+            // rock above, its panel found at 0.80 of the 1440-line
+            // panel - under the smallest size the readers were measured
+            // at - is not given however its readings agree; at 0.90 it
+            // is, as before (in a lambda of its own: its steadiers'
+            // frame is freed after it)
+            [&] {
+                auto sized = [&](double size) {
+                    SCMiner::FiveLook l = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                    l.res.labelText = "0%";
+                    l.res.lineText.clear();
+                    l.res.lineMean = l.res.lineLeast = -1;
+                    l.tight.assign(3, SCMiner::FiveLook::Tight());
+                    const std::string texts[3] = {"18782", "-0%", "+35%28.80"};
+                    for (size_t k = 0; k < 3; k++) {
+                        l.tight[k].text = texts[k];
+                        l.tight[k].mean = 0.95f;
+                    }
+                    l.third.assign(6, SCMiner::FiveLook::Tight());
+                    l.third[1].text = "18782";
+                    l.third[1].mean = 0.95f;
+                    l.third[3].text = "0%";
+                    l.third[3].mean = 0.95f;
+                    l.scale = size;
+                    return l;
+                };
+                SCMiner::FiveSteadier under, over;
+                for (SCMiner::FiveSteadier* s : {&under, &over}) s->readByLabel(true);
+                SCMiner::RockStats underR, overR;
+                const bool underGiven = under.add(sized(0.70), underR);
+                const bool overGiven = over.add(sized(0.80), overR);
+                allPassed &= check(!underGiven && under.note().find("too small") != std::string::npos && overGiven &&
+                                       overR.mass == 18782.0f && overR.resistance == 0.0f,
+                                   "5.0 panel: a panel found under the smallest size the readers read right at "
+                                   "(0.74 of the 1440-line panel) gives no rock however its readings agree - at "
+                                   "0.70 not given, at 0.80 given (got " +
+                                       under.note() + "; " + over.note() + ")");
+            }();
+            // Independent evidence (twoVoices): the rock by label of one
+            // look above - its rows' cuts are crops of the same pixels
+            // read by one reader, one voice - is not given; on a second
+            // look reading the same it is. Not where an earlier look
+            // read the instability one numeral off (20.80 for 28.80:
+            // its round numerals are in doubt), not where the second
+            // look's instability reads a B (2B.80, the line reader's 6
+            // or 8: no voice), and with the switch off on one look as
+            // before (in a lambda of its own: its steadiers' frame is
+            // freed after it)
+            [&] {
+                SCMiner::FiveSteadier once, two, doubt, bee, off;
+                for (SCMiner::FiveSteadier* s : {&once, &two, &doubt, &bee, &off}) s->readByLabel(true);
+                for (SCMiner::FiveSteadier* s : {&once, &two, &doubt, &bee}) s->twoVoices(true);
+                const SCMiner::FiveLook first = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                SCMiner::FiveLook flipped = byLabelOnly("18782", "18782", "+35%  20.80", ironLines);
+                flipped.inst.lineText = "+35% 20.80";
+                SCMiner::FiveLook withB = first;
+                withB.inst.labelText = "+35%  2B.80";
+                withB.inst.lineText = "+35% 2B.80";
+                SCMiner::RockStats r, twoR, offR;
+                const bool onceGiven = once.add(first, r);
+                two.add(first, r);
+                const bool twoGiven = two.add(first, twoR);
+                doubt.add(flipped, r);
+                doubt.add(first, r);
+                const bool doubtGiven = doubt.add(first, r);
+                bee.add(first, r);
+                const bool beeGiven = bee.add(withB, r);
+                const bool offGiven = off.add(first, offR);
+                allPassed &= check(!onceGiven && once.note().find("one voice for the") != std::string::npos &&
+                                       twoGiven && twoR.mass == 18782.0f && twoR.instability > 28.79f &&
+                                       twoR.instability < 28.81f && !doubtGiven &&
+                                       doubt.note().find("instability 20.80 too") != std::string::npos && !beeGiven &&
+                                       bee.note().find("one voice for the instability") != std::string::npos && offGiven,
+                                   "5.0 panel, independent evidence: a rock by label on one look (its rows' cuts one "
+                                   "voice) is not given, on a second look reading the same it is; not after a look "
+                                   "that read the instability one numeral off (20.80 for 28.80), not where the "
+                                   "second look's instability is a B (2B.80), and with the switch off on one look as "
+                                   "before (got " +
+                                       once.note() + "; " + two.note() + "; " + doubt.note() + "; " + bee.note() + ")");
+            }();
+            // The mass of a rock of ice and inert (density one, exactly)
+            // against its volume to the rounding, not to 0.3 per cent: the
+            // Golem's 5646 kg at 39.52 SCU read 5648 on one look by both
+            // readers at the app's look times - held; 5646 fits, and so does
+            // 5265 at 36.85 SCU whose shares add up to 99.98; an iron rock's
+            // mass 0.2 per cent off still fits as before (in a lambda)
+            [&] {
+                const std::vector<std::pair<float, std::string>> iceList = {
+                    {12.33f, "Ice"}, {47.58f, "Ice"}, {40.08f, "Inert"}};
+                const std::vector<std::pair<float, std::string>> ice2 = {
+                    {13.90f, "Ice"}, {51.39f, "Ice"}, {34.69f, "Inert"}};
+                const std::vector<std::pair<float, std::string>> iron = {
+                    {13.28f, "Iron"}, {44.92f, "Iron"}, {41.80f, "Inert"}};
+                const float ironMass = 26.28f * 142.857f * (0.1328f * 7.87f + 0.4492f * 7.87f + 0.418f) * 1.002f;
+                allPassed &= check(SCMiner::fiveMassFits(5646, 39.52f, iceList) == 1 &&
+                                       SCMiner::fiveMassFits(5648, 39.52f, iceList) == 0 &&
+                                       SCMiner::fiveMassFits(5265, 36.85f, ice2) == 1 &&
+                                       SCMiner::fiveMassFits(ironMass, 26.28f, iron) == 1,
+                                   "5.0 panel: a rock of ice and inert weighs its volume to the rounding - 5646 kg "
+                                   "at 39.52 SCU fits, 5648 does not (0.04 per cent off), 5265 at 36.85 SCU with "
+                                   "shares adding up to 99.98 fits; an iron rock 0.2 per cent off still fits");
+            }();
+            // Read by label (readByLabel): a figure the glyphs find on
+            // no look - the Golem's instability on bright ice - from
+            // its row where its label stands, read the same sure of
+            // itself (0.95) on two looks; not with the switch off, not
+            // on one look, not where the line is unsure (0.80). A mass
+            // the sums leave open between 6 and 8 at its second place:
+            // the row's 68, not 88, whose eight the sums rule out at
+            // the first
+            auto instByLabel = [&](const std::string& row, float mean) {
+                SCMiner::FiveLook l = sure;
+                l.inst = SCMiner::FiveFigure();
+                l.inst.labelText = row;
+                l.inst.labelMean = mean;
+                l.inst.labelLeast = mean;
+                return l;
+            };
+            auto massByLabel = [&](const std::string& row, float mean) {
+                SCMiner::FiveLook l = look(0.95f, 0.60f, 0.88f, 0.90f);
+                l.mass.labelText = row;
+                l.mass.labelMean = mean;
+                l.mass.labelLeast = mean;
+                return l;
+            };
+            SCMiner::FiveSteadier labelOn, labelOff, labelOnce, labelUnsure, labelOpen, labelRuledOut;
+            for (SCMiner::FiveSteadier* s : {&labelOn, &labelOnce, &labelUnsure, &labelOpen, &labelRuledOut})
+                s->readByLabel(true);
+            SCMiner::RockStats onR, offR, onceR, unsureR, openR, ruledR;
+            const bool onGiven = twice(instByLabel("1.25", 0.95f), labelOn, onR);
+            const bool offGiven = twice(instByLabel("1.25", 0.95f), labelOff, offR);
+            const bool onceGiven = labelOnce.add(instByLabel("1.25", 0.95f), onceR);
+            const bool unsureGiven = twice(instByLabel("1.25", 0.80f), labelUnsure, unsureR);
+            const bool openGiven = twice(massByLabel("68", 0.95f), labelOpen, openR);
+            const bool ruledGiven = twice(massByLabel("88", 0.95f), labelRuledOut, ruledR);
+            allPassed &= check(onGiven && onR.mass == 68.0f && std::abs(onR.instability - 1.25f) < 1e-4f &&
+                                   labelOn.note().find("by label i") != std::string::npos && !offGiven &&
+                                   !onceGiven && !unsureGiven && openGiven && openR.mass == 68.0f && !ruledGiven,
+                               "5.0 panel over several looks, read by label: a figure the glyphs find on no "
+                               "look is taken from its row read the same sure of itself on two looks; not with "
+                               "the switch off, on one look, unsure (0.80), nor off a glyph the sums rule out "
+                               "(got " + labelOn.note() + "; " + labelOff.note() + "; " + labelOnce.note() + "; " +
+                                   labelUnsure.note() + "; " + labelOpen.note() + "; " + labelRuledOut.note() + ")");
+            // Two words before the resistance on every look (a speck
+            // in front of it): the row's text by line tells the
+            // modifier - none where nothing that could be part of one
+            // stands before the figure, the one it reads; not where
+            // numerals stand there ("425%22%" is +25% read badly)
+            auto speckled = [&](const std::string& resRow) {
+                SCMiner::FiveLook l = sure;
+                l.resWords = 2;
+                l.res.lineText = resRow;
+                l.res.lineMean = 0.95f;
+                l.res.lineLeast = 0.95f;
+                return l;
+            };
+            SCMiner::FiveSteadier noneByLine, plusByLine, badlyByLine;
+            SCMiner::RockStats noneRock, plusRock, badlyRock;
+            const bool byNone = twice(speckled("* 22%"), noneByLine, noneRock);
+            const bool byPlus = twice(speckled("+25% 22%"), plusByLine, plusRock);
+            bool byBadly = false;
+            for (int i = 0; i < 3; i++) byBadly = badlyByLine.add(speckled("425%22%"), badlyRock) || byBadly;
+            allPassed &= check(byNone && noneRock.resistance == 22.0f && noneRock.resistanceDelta == 0.0f &&
+                                   byPlus && plusRock.resistance == 22.0f && plusRock.resistanceDelta == 25.0f &&
+                                   plusRock.resistanceAdjusted && !byBadly,
+                               "5.0 panel over several looks: two words before the resistance on every look, "
+                               "its row by line tells none or +25%, not 425%22% (got " + noneByLine.note() +
+                                   "; " + plusByLine.note() + "; " + badlyByLine.note() + ")");
+            // ...and the instability's row case by case: told where it
+            // reads the modifier or nothing that could be part of one
+            // before the figure; not where numerals or a sign stand
+            // there, nor where its figure is not as long as the
+            // glyphs' (the box began inside what stands in front, as
+            // "26.72" of "428.72" on the bank)
+            auto byInstRow = [&](const std::string& instRow, SCMiner::RockStats& r, std::string& note) {
+                SCMiner::FiveLook l = sure;
+                l.instWords = 2;
+                l.inst.lineText = instRow;
+                l.inst.lineMean = 0.95f;
+                l.inst.lineLeast = 0.95f;
+                SCMiner::FiveSteadier s;
+                const bool given = twice(l, s, r);
+                note += " " + s.note();
+                return given;
+            };
+            SCMiner::RockStats minusRock, speckRock, otherRock;
+            std::string rowNotes;
+            const bool byMinus = byInstRow("-35% 1.25", minusRock, rowNotes);
+            const bool bySpeck = byInstRow("~1.25", speckRock, rowNotes);
+            const bool byDigits = byInstRow("35% 1.25", otherRock, rowNotes);
+            const bool bySign = byInstRow("- 1.25", otherRock, rowNotes);
+            const bool byLonger = byInstRow("11.25", otherRock, rowNotes);
+            allPassed &= check(byMinus && minusRock.instabilityDelta == -35.0f && bySpeck &&
+                                   speckRock.instabilityDelta == 0.0f && !byDigits && !bySign && !byLonger,
+                               "5.0 panel over several looks: two words before the instability, its row by "
+                               "line tells -35% 1.25 and ~1.25, not 35% 1.25, - 1.25 or 11.25 (got" + rowNotes +
+                                   ")");
+            // A modifier whose glyphs' least sure place matches under
+            // the bar (0.75) is settled where the row's text by line
+            // reads it as the sums do on two looks; not where it reads
+            // another
+            auto withModifier = [&](const std::string& resRow) {
+                SCMiner::FiveLook l = sure;
+                l.resWords = 1;
+                l.resDelta = figure("+25%", {place("+-", {0.75f, 0.30f}, 1.0f), place("27", {0.75f, 0.40f}, 1.0f),
+                                             place("56", {0.75f, 0.40f}, 1.0f), place("%", {0.95f}, 0.0f)});
+                l.res.lineText = resRow;
+                l.res.lineMean = 0.95f;
+                l.res.lineLeast = 0.95f;
+                return l;
+            };
+            SCMiner::FiveSteadier modAgrees, modOther;
+            SCMiner::RockStats modRock, otherModRock;
+            const bool byModAgrees = twice(withModifier("+25% 22%"), modAgrees, modRock);
+            const bool byModOther = twice(withModifier("+26% 22%"), modOther, otherModRock);
+            allPassed &= check(byModAgrees && modRock.resistanceDelta == 25.0f && !byModOther,
+                               "5.0 panel over several looks: a modifier its glyphs match at 0.75, the row "
+                               "by line reading +25% as they do on two looks, settles; not where it reads "
+                               "+26% (got " + modAgrees.note() + "; " + modOther.note() + ")");
+            // ...and where the row drops the sign ("25% 22%"), the
+            // numerals by line and the sign by the glyphs: +25% for
+            // the resistance, -35% for the instability ("35%1.25");
+            // not where the numerals differ ("26% 22%")
+            auto withMinus = [&](const std::string& instRow) {
+                SCMiner::FiveLook l = sure;
+                l.instWords = 1;
+                l.instDelta = figure("-35%", {place("+-", {0.30f, 0.75f}, 1.0f), place("37", {0.75f, 0.40f}, 1.0f),
+                                              place("56", {0.75f, 0.40f}, 1.0f), place("%", {0.95f}, 0.0f)});
+                l.inst.lineText = instRow;
+                l.inst.lineMean = 0.95f;
+                l.inst.lineLeast = 0.95f;
+                return l;
+            };
+            SCMiner::FiveSteadier plusUnsigned, minusUnsigned, otherUnsigned;
+            SCMiner::RockStats plusUnsignedRock, minusUnsignedRock, otherUnsignedRock;
+            const bool byPlusUnsigned = twice(withModifier("25% 22%"), plusUnsigned, plusUnsignedRock);
+            const bool byMinusUnsigned = twice(withMinus("35%1.25"), minusUnsigned, minusUnsignedRock);
+            const bool byOtherUnsigned = twice(withModifier("26% 22%"), otherUnsigned, otherUnsignedRock);
+            allPassed &= check(byPlusUnsigned && plusUnsignedRock.resistanceDelta == 25.0f && byMinusUnsigned &&
+                                   minusUnsignedRock.instabilityDelta == -35.0f && !byOtherUnsigned,
+                               "5.0 panel over several looks: a row that drops the modifier's sign gives its "
+                               "numerals, the glyphs the sign: 25% 22% settles +25%, 35%1.25 -35%; 26% 22% "
+                               "not (got " + plusUnsigned.note() + "; " + minusUnsigned.note() + "; " +
+                                   otherUnsigned.note() + ")");
+            // A modifier the panel changes within the rock: settled
+            // -34% (its glyphs clear on two looks), a look whose own
+            // glyphs read -35% too faintly to start the sums again,
+            // its row by line -35% as well, gives -35%; a look with
+            // no modifier glyphs of its own, its row -34% behind a
+            // speck, gives -34% again
+            auto changing = [&](const std::string& text, float four, float five, int words,
+                                const std::string& instRow) {
+                SCMiner::FiveLook l = sure;
+                l.instWords = words;
+                if (words == 1)
+                    l.instDelta = figure(text, {place("+-", {0.30f, 0.95f}, 1.0f), place("37", {0.95f, 0.30f}, 1.0f),
+                                                place("45", {four, five}, 1.0f), place("%", {0.95f}, 0.0f)});
+                l.inst.lineText = instRow;
+                l.inst.lineMean = 0.95f;
+                l.inst.lineLeast = 0.95f;
+                return l;
+            };
+            SCMiner::FiveSteadier flipping;
+            SCMiner::RockStats before, changed, back;
+            flipping.add(changing("-34%", 0.95f, 0.20f, 1, "-34% 1.25"), before);
+            const bool settledBefore34 = flipping.add(changing("-34%", 0.95f, 0.20f, 1, "-34% 1.25"), before);
+            const bool onChanged = flipping.add(changing("-35%", 0.80f, 0.85f, 1, "-35% 1.25"), changed);
+            const std::string changedNote = flipping.note();
+            const bool onBack = flipping.add(changing("", 0, 0, 2, "-34% . 1.25"), back);
+            allPassed &= check(settledBefore34 && before.instabilityDelta == -34.0f && onChanged &&
+                                   changed.instabilityDelta == -35.0f && onBack &&
+                                   back.instabilityDelta == -34.0f,
+                               "5.0 panel over several looks: a modifier the panel changes within the rock "
+                               "follows the newest look its glyphs and its row agree on: -34%, -35%, -34% "
+                               "(got " + changedNote + "; " + flipping.note() + ")");
+        }
+    }
+}
+
+}  // namespace selftest_detail

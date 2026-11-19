@@ -1,0 +1,34 @@
+// The self-test's shared helpers (SelfTestSupport.h): check(), which prints one
+// check's line, and testPicture(), a picture beside the build or out of the exe.
+// No checks of their own.
+#include "SelfTestSupport.h"
+
+namespace selftest_detail {
+
+bool check(bool condition, const std::string& label) {
+    std::cout << (condition ? "  [PASS] " : "  [FAIL] ") << label << std::endl;
+    return condition;
+}
+
+// A test picture: beside the build where there is one, out of the exe where
+// not. A release folder has no tests/ beside it, and the checks that read
+// these pictures must run there too: that folder is what a player gets.
+cv::Mat testPicture(const std::string& underTests, const wchar_t* resource) {
+    for (const char* up : {"", "../", "../../", "../../../"}) {
+        // asked first: imread says so loudly about every file that is not there
+        const std::string path = std::string(up) + "tests/" + underTests;
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) continue;
+        cv::Mat beside = cv::imread(path, cv::IMREAD_COLOR);
+        if (!beside.empty()) return beside;
+    }
+    // ...and out of the program itself otherwise, on both platforms alike
+    const unsigned char* bytes = nullptr;
+    size_t size = 0;
+    std::string name;
+    for (const wchar_t* c = resource; *c; c++) name += (char)*c;   // the names are plain ASCII
+    if (!SCMiner::embeddedResource(name, &bytes, &size) || !bytes || size == 0) return cv::Mat();
+    return cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(bytes)), cv::IMREAD_COLOR);
+}
+
+}  // namespace selftest_detail

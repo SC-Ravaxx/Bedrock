@@ -1,0 +1,596 @@
+// The self-test of the blueprints: the log's blueprint lines, contracts that paid
+// nothing and the ranks they prove; the blueprint list by contract, the crafted
+// item's number, contract cards and names, the quality slider's marks.
+#include "SelfTestSupport.h"
+
+namespace selftest_detail {
+
+void checkBlueprintLog(bool& allPassed) {
+    // --- Blueprint library: the log line, and the names as the log writes them ---
+    {
+        std::string name, stamp;
+        const bool event = SCMiner::BlueprintLibrary::parseReceived(
+            "<2026-08-30T21:17:49.987Z> [Notice] <SHUDEvent_OnNotification> Added notification "
+            "\"Received Blueprint: Arclight \"Stormfall\" Pistol: \" [85] to queue. New queue size: 3, "
+            "MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures]",
+            name, stamp);
+        allPassed &= check(event && name == "Arclight \"Stormfall\" Pistol" && stamp == "2026-08-30 21:17",
+                           "a Received Blueprint line yields name and time (got: " + name + " / " + stamp + ")");
+        allPassed &= check(!SCMiner::BlueprintLibrary::parseReceived(
+                               "<2026-08-30T21:17:49.987Z>    \"Received Blueprint: FS-9 LMG: \" [83]", name, stamp),
+                           "a queue dump line is not an event");
+        allPassed &= check(SCMiner::BlueprintLibrary::normalise("Ind/1/B Guardian") == "guardian",
+                           "the class/size/grade prefix of a ship part is dropped");
+        allPassed &= check(SCMiner::BlueprintLibrary::normalise("Monde Arms <EM4>[BP]</EM4>") == "monde arms",
+                           "the HUD markup of older logs is dropped");
+        allPassed &= check(SCMiner::BlueprintLibrary::normalise("Oracle\xC2\xA0Helmet") == "oracle helmet",
+                           "a no-break space reads as a space");
+        allPassed &= check(SCMiner::BlueprintLibrary::normalise("Antium Core Moss Camo ") ==
+                               SCMiner::BlueprintLibrary::normalise("Antium Core Moss Camo"),
+                           "a trailing space does not make a different name");
+        allPassed &= check(SCMiner::BlueprintLibrary::normalise("FS-9 Magazine (75 cap)") == "fs 9 magazine 75 cap",
+                           "punctuation folds to spaces");
+    }
+
+    // --- Contracts that paid nothing: a contract sure to pay out a
+    //     blueprint while one is missing pays none once it has none left, so
+    //     the rest of its set is owned. Only on logs of 4.10 on, only when no
+    //     blueprint follows within the window, and a contract the log proves
+    //     wrong assumes nothing any more ---
+    {
+        using SCMiner::BlueprintLibrary;
+        using SCMiner::ContractScan;
+        allPassed &= check(ContractScan::bareTitle("Ship In Distress <EM4>[300 Rep] [BP]*</EM4>") == "Ship In Distress" &&
+                               ContractScan::bareTitle("Deep space hit <EM4>[BP]</EM4>") == "Deep space hit" &&
+                               ContractScan::bareTitle("Crew Hasn't Checked In [60/100 Rep]*") == "Crew Hasn't Checked In" &&
+                               ContractScan::bareTitle("Master Rank - Direct Grade B Cargo Haul \xC2\xB7 Lorville > Area18 "
+                                                       "<EM4>[BP]</EM4>") == "Master Rank - Direct Grade B Cargo Haul" &&
+                               ContractScan::bareTitle("Red Wind Seeking New Haulers \xC2\xB7 to Area18") ==
+                                   "Red Wind Seeking New Haulers" &&
+                               ContractScan::bareTitle("Deep space hit \xC2\xB7 Easy \xC2\xB7 50 STD <EM4>[BP]</EM4>") ==
+                                   "Deep space hit" &&
+                               ContractScan::bareTitle("Rookie Hauler Needed for Small Shipment \xC2\xB7 Easy\xE2\x80\x93Hard "
+                                                       "\xC2\xB7 50\xE2\x80\x93" "1,000 HAUL \xC2\xB7 0\xE2\x80\x93" "50 AFF "
+                                                       "\xC2\xB7 Gaslight, ... > Canard View") ==
+                                   "Rookie Hauler Needed for Small Shipment",
+                           "a contract's title comes off the log without Bedrock's marks - how hard, what it brings, the "
+                           "route - and the reputation a pack writes");
+        allPassed &= check(ContractScan::titleMatches("Take Outlaws at {*} Offline", "take outlaws at Rat's Nest offline") &&
+                               !ContractScan::titleMatches("Take Outlaws at {*} Offline", "Take Outlaws at Rat's Nest") &&
+                               ContractScan::payoutFor("Ship In Distress") != nullptr &&
+                               ContractScan::payoutFor("Deep space hit") == nullptr &&
+                               ContractScan::payoutFor("Additional Resources For Research") == nullptr,
+                           "only a contract sure to pay has a payout: not one whose pool goes by region, not a 25 % roll");
+
+        auto rowOf = [](const char* name) {
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
+            }
+            return -1;
+        };
+        const int marlin = rowOf("Marlin"), rn7 = rowOf("RN-7s"), lawson = rowOf("Lawson Mining Laser");
+        auto at = [](const char* time) { return std::string("<2026-08-27T") + time + ".000Z> "; };
+        auto received = [](const char* name) {
+            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: ") + name +
+                   ": \" [3] to queue. New queue size: 1";
+        };
+        auto complete = [](const char* title) {
+            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: ") + title +
+                   ": \" [12] to queue. New queue size: 1, MissionId: [11111111-2222-3333-4444-555555555555]";
+        };
+        const std::string v410 = "[Trace] @env_session:  'pub-sc-alpha-4100-12519617'";
+        const std::string later = "[Notice] <Update Inventory Location> Player is changing location.";
+
+        BlueprintLibrary lib;
+        ContractScan scan;
+        lib.feedLine(at("22:00:00") + v410, scan);
+        lib.feedLine(at("22:10:00") + received("Marlin"), scan);
+        lib.feedLine(at("22:47:00") + complete("Ship In Distress <EM4>[300 Rep] [BP]*</EM4>"), scan);
+        lib.feedLine(at("22:47:50") + later, scan);
+        allPassed &= check(lawson >= 0 && lib.owned(lawson) && lib.sourceOf(lawson) == "assumed: Ship In Distress" &&
+                               lib.sourceOf(marlin) == "log" && lib.assumedCount() == 3,
+                           "Ship In Distress paid nothing: the three of its set not received are assumed owned (" +
+                               std::to_string(lib.assumedCount()) + ")");
+        lib.feedLine(at("23:30:00") + received("RN-7s"), scan);
+        lib.feedLine(at("23:40:00") + complete("Ship In Distress [300 Rep]*"), scan);
+        lib.feedLine(at("23:41:00") + later, scan);
+        allPassed &= check(lib.sourceOf(rn7) == "log" && !lib.owned(lawson) && lib.assumedCount() == 0 &&
+                               lib.doubted().count("ship in distress") == 1,
+                           "...RN-7s came later all the same: the contract's guesses go, and it guesses no more");
+
+        BlueprintLibrary older, paid, twice;
+        ContractScan s1, s2, s3;
+        older.feedLine(at("22:00:00") + "[Trace] @env_session:  'pub-sc-alpha-490-12232306'", s1);
+        older.feedLine(at("22:47:00") + complete("Ship In Distress [300 Rep]*"), s1);
+        older.feedLine(at("22:47:50") + later, s1);
+        paid.feedLine(at("22:00:00") + v410, s2);
+        paid.feedLine(at("22:47:00") + complete("Ship In Distress [300 Rep]*"), s2);
+        paid.feedLine(at("22:47:01") + received("Marlin"), s2);
+        paid.feedLine(at("22:47:50") + later, s2);
+        twice.feedLine(at("22:00:00") + v410, s3);
+        twice.feedLine(at("22:47:00") + complete("Ship In Distress [300 Rep]*"), s3);
+        twice.feedLine(at("22:47:10") + complete("Ship In Distress [300 Rep]*"), s3);
+        twice.feedLine(at("22:47:11") + received("Marlin"), s3);
+        twice.feedLine(at("22:48:00") + later, s3);
+        allPassed &= check(older.assumedCount() == 0 && paid.assumedCount() == 0 && twice.assumedCount() == 0 &&
+                               twice.finishFile(s3) == 0,
+                           "nothing is assumed from a log of 4.9, a contract that paid, or two at once with one blueprint");
+
+        // The contract the objective marker names: Disable Outlaw Stronghold
+        // at ... pays out of one pool in Pyro I, Monox and Bloom and out of
+        // another in Pyro IV, Pyro V and Terminus. By the title nothing is
+        // sure, by the contract its whole pool is.
+        auto marker = [](const char* mission, const char* contract) {
+            return std::string("[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId [") +
+                   mission + "], generator name [CitizensForProsperity_DestroyItems], contract [" + contract +
+                   "], contractDefinitionId[8b18d982-1e25-41a5-b159-e7e4ea5c9620], objectiveId "
+                   "[2a2bd487-7482-5841-9a54-d616df63de71], markerEntityId [85661]";
+        };
+        auto completeOf = [](const char* title, const char* mission) {
+            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: ") + title +
+                   ": \" [235] to queue. New queue size: 1, MissionId: [" + mission + "], ObjectiveId: []";
+        };
+        auto pays = [](const SCMiner::ContractPayout* p, int row) {
+            if (!p || row < 0) return false;
+            const std::string rows = std::string(",") + p->rows + ",";
+            return rows.find("," + std::to_string(row) + ",") != std::string::npos;
+        };
+        const char* regionA = "CFP_Pyro_RegionA_Rank0_VE_1AsteroidBase_Criminals_Sabotage";
+        const auto* monox = ContractScan::payoutForContract(std::string("CitizensForProsperity_DestroyItems/") + regionA);
+        const auto* terminus = ContractScan::payoutForContract(
+            "CitizensForProsperity_DestroyItems/CFP_Pyro_RegionC_Rank0_VE_1AsteroidBase_Criminals_Sabotage");
+        const int legs = rowOf("ADP-mk4 Legs Woodland"), shotgun = rowOf("BR-2 Shotgun"), pab = rowOf("PAB-1 Arms");
+        allPassed &= check(ContractScan::payoutFor("Disable Outlaw Stronghold at Asteroid Base") == nullptr &&
+                               pays(monox, legs) && !pays(monox, pab) && pays(terminus, pab) && !pays(terminus, legs) &&
+                               ContractScan::payoutForContract("CitizensForProsperity_DestroyItems/nothing") == nullptr,
+                           "Disable Outlaw Stronghold at ... is sure by the contract, not by the title: one pool in "
+                           "Pyro I, Monox and Bloom, another in Pyro IV, Pyro V and Terminus");
+
+        BlueprintLibrary named, unnamed;
+        ContractScan s4, s5;
+        const char* mission = "8243b854-f258-4aef-8d1f-3cc19c43a756";
+        const char* title = "Disable Outlaw Stronghold at Asteroid Base <EM4>[BP]</EM4>";
+        named.feedLine(at("14:00:00") + v410, s4);
+        named.feedLine(at("14:47:50") + received("BR-2 Shotgun"), s4);
+        named.feedLine(at("14:52:47") + marker(mission, regionA), s4);
+        named.feedLine(at("15:00:43") + completeOf(title, mission), s4);
+        named.feedLine(at("15:01:30") + later, s4);
+        unnamed.feedLine(at("14:00:00") + v410, s5);
+        unnamed.feedLine(at("14:47:50") + received("BR-2 Shotgun"), s5);
+        unnamed.feedLine(at("15:00:43") + completeOf(title, mission), s5);
+        unnamed.feedLine(at("15:01:30") + later, s5);
+        allPassed &= check(legs >= 0 && named.owned(legs) &&
+                               named.sourceOf(legs) == "assumed: Disable Outlaw Stronghold at Asteroid Base" &&
+                               named.sourceOf(shotgun) == "log" && pab >= 0 && !named.owned(pab) &&
+                               named.assumedCount() == 13 && unnamed.assumedCount() == 0,
+                           "...completed in Monox, the marker in the log, no blueprint: the 13 of its pool not "
+                           "received are assumed owned, none of the other region's; without the marker none (" +
+                               std::to_string(named.assumedCount()) + ", " + std::to_string(unnamed.assumedCount()) + ")");
+    }
+
+    // --- The player's rank with each outfit: their own contracts
+    //     out of the log, by the very contract the objective marker names; one
+    //     shared by somebody else is not theirs, a PTU log in LIVE's folder is
+    //     not LIVE's; the rank is the best lower bound of what is proven ---
+    {
+        using SCMiner::BlueprintLibrary;
+        using SCMiner::ContractScan;
+        namespace Rep = SCMiner::Reputation;
+        const SCMiner::RepContract* covalex = Rep::contract("Covalex_Hauling/HaulCargo_AToB_Interstellar_Bulk_Plas_Scr_Cob");
+        const SCMiner::RepContract* redWind = Rep::contract("RedWind_Hauling/HaulCargo_AToB_Interstellar_Bulk_Plas_Scr_Cob");
+        allPassed &= check(covalex && redWind && covalex->ladder >= 0 && covalex->rank != redWind->rank,
+                           "a contract is known by its generator and its name: the same name is a Master haul of "
+                           "Covalex's and a Rookie one of Red Wind's");
+        const SCMiner::RepContract* plain = Rep::contract("Adagio_Generator/Adaigo_Stanton1_Lawful_Salvage_Hard");
+        allPassed &= check(plain && Rep::contract("Adagio_Generator/Adaigo_Stanton1_Lawful_Salvage_Hard_2") == plain &&
+                               !Rep::contract("Adagio_Generator/Adaigo_Stanton1_Lawful_Salvage_Hardest_2"),
+                           "the number the game puts after a contract's name is no part of it");
+
+        // A contract of Citizens For Prosperity at Contractor that adds to its Standing
+        int cfp = -1, ladder = Rep::ladderByGuid("d31bd373-35ab-4ea4-b0a7-0ccc867ef082");
+        for (int f = 0; f < SCMiner::REP_FACTION_COUNT; f++) {
+            if (std::string(SCMiner::REP_FACTIONS[f].name) == "Citizens For Prosperity") cfp = f;
+        }
+        std::string key;
+        int award = 0;
+        for (int c = 0; c < SCMiner::REP_CONTRACT_COUNT && key.empty(); c++) {
+            const SCMiner::RepContract& rc = SCMiner::REP_CONTRACTS[c];
+            if (rc.faction != cfp || rc.ladder != ladder || rc.rank != 2) continue;
+            for (int k = 0; k < rc.awardCount; k++) {
+                const SCMiner::RepAward& a = SCMiner::REP_AWARDS[rc.awardFirst + k];
+                if (a.faction == cfp && a.ladder == ladder && a.amount > 0) {
+                    key = rc.key;
+                    award = a.amount;
+                }
+            }
+        }
+        const size_t slash = key.find('/');
+        const std::string gen = key.substr(0, slash), name = slash == std::string::npos ? "" : key.substr(slash + 1);
+        auto at = [](const char* time) { return std::string("<2026-10-01T") + time + ".000Z> "; };
+        auto marker = [&](const char* mission) {
+            return "[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId [" +
+                   std::string(mission) + "], generator name [" + gen + "], contract [" + name +
+                   "], contractDefinitionId[00000000-0000-0000-0000-000000000000], objectiveId [x]";
+        };
+        auto note = [](const char* kind, const char* mission) {
+            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract ") + kind +
+                   ":  Some Contract: \" [3] to queue. New queue size: 1, MissionId: [" + mission +
+                   "], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]";
+        };
+        const char* own = "11111111-1111-1111-1111-111111111111";
+        const char* shared = "22222222-2222-2222-2222-222222222222";
+        const char* unnamed = "33333333-3333-3333-3333-333333333333";
+        ContractScan scan;
+        BlueprintLibrary lib;
+        lib.feedLine(at("10:00:00") + "[Trace] @env_session:  'pub-sc-alpha-4100-12519617'", scan);
+        lib.feedLine(at("10:01:00") + marker(own), scan);
+        lib.feedLine(at("10:01:00") + note("Accepted", own), scan);
+        lib.feedLine(at("10:02:00") + "[Notice] <MissionShared> Received share push message: ownerId[1] - missionId[" +
+                         shared + "] [Team_GameServices][Missions]",
+                     scan);
+        lib.feedLine(at("10:02:01") + marker(shared), scan);
+        lib.feedLine(at("10:02:02") + note("Accepted", shared), scan);
+        lib.feedLine(at("10:03:00") + note("Accepted", unnamed), scan);
+        lib.feedLine(at("10:20:00") + note("Complete", own), scan);
+        lib.feedLine(at("10:40:00") + note("Complete", shared), scan);
+        lib.finishFile(scan);
+        int taken = 0, done = 0;
+        for (const auto& [k, e] : lib.contracts()) {
+            (void)k;
+            (e.completed ? done : taken)++;
+        }
+        allPassed &= check(!key.empty() && taken == 1 && done == 1 && lib.contracts().begin()->second.contract == key &&
+                               lib.contracts().begin()->second.version == 41000,
+                           "the player's own contract is read off the log, taken and finished; one shared with them "
+                           "and one no marker names are not (" + std::to_string(taken) + " taken, " +
+                               std::to_string(done) + " finished)");
+        SCMiner::Standing cfpStanding;
+        for (const auto& st : lib.standings()) {
+            if (st.faction == cfp && st.ladder == ladder) cfpStanding = st;
+        }
+        allPassed &= check(cfpStanding.rank == 2 && cfpStanding.anchorRank == 2 &&
+                               cfpStanding.reputation == Rep::rankMin(ladder, 2) + award && cfpStanding.completions == 1,
+                           "a Contractor contract taken proves Contractor, and what was finished after it adds on (" +
+                               std::to_string(cfpStanding.reputation) + ")");
+
+        // A shared contract outlasts the game: after a restart the next log
+        // says "Contract Accepted" for it again, without the share. Read in
+        // order, or the later log first, it counts for nothing.
+        {
+            const std::string envLine = "[Trace] @env_session:  'pub-sc-alpha-4100-12519617'";
+            auto withShare = [&](BlueprintLibrary& into, ContractScan& s) {
+                into.feedLine(at("10:00:00") + envLine, s);
+                into.feedLine(at("10:02:00") + "[Notice] <MissionShared> Received share push message: ownerId[1] - "
+                                               "missionId[" + shared + "] [Team_GameServices][Missions]",
+                              s);
+                into.feedLine(at("10:02:01") + marker(shared), s);
+                into.feedLine(at("10:02:02") + note("Accepted", shared), s);
+                into.finishFile(s);
+            };
+            auto namedAgain = [&](BlueprintLibrary& into, ContractScan& s, bool finish) {
+                into.feedLine(at("11:00:00") + envLine, s);
+                into.feedLine(at("11:01:00") + marker(shared), s);
+                into.feedLine(at("11:01:00") + note("Accepted", shared), s);
+                if (!finish) return;
+                into.feedLine(at("11:30:00") + note("Complete", shared), s);
+                into.finishFile(s);
+            };
+            auto counted = [&](const BlueprintLibrary& of) {
+                int n = 0;
+                for (const auto& [k, e] : of.contracts()) {
+                    (void)k;
+                    n += e.mission == shared;
+                }
+                return n;
+            };
+            ContractScan one, two;
+            BlueprintLibrary inOrder;
+            withShare(inOrder, one);
+            namedAgain(inOrder, two, false);
+            const bool runsShared = two.running().size() == 1 && two.running()[0].shared;
+            two.reset();
+            namedAgain(inOrder, two, true);
+            allPassed &= check(counted(inOrder) == 0 && runsShared,
+                               "a shared contract the next log takes again is still not the player's own, and runs "
+                               "as shared (" + std::to_string(counted(inOrder)) + " counted)");
+
+            ContractScan three, four;
+            BlueprintLibrary laterFirst;
+            namedAgain(laterFirst, three, true);
+            const int before = counted(laterFirst);
+            withShare(laterFirst, four);
+            allPassed &= check(before == 2 && counted(laterFirst) == 0,
+                               "the later log read first: its share, found after, takes the contract back (" +
+                                   std::to_string(before) + " -> " + std::to_string(counted(laterFirst)) + ")");
+
+            BlueprintLibrary kept;
+            std::istringstream archive(std::string("accepted\t2026-10-01T11:01:00.000\t") + shared + "\t" + key +
+                                       "\t41000\ncompleted\t2026-10-01T11:30:00.000\t" + shared + "\t" + key +
+                                       "\t41000\naccepted\t2026-10-01T10:01:00.000\t" + own + "\t" + key +
+                                       "\t41000\nshared\t2026-10-01T10:02:00.000\t" + shared + "\n");
+            kept.readRankArchive(archive);
+            allPassed &= check(kept.contracts().size() == 1 && kept.contracts().begin()->second.mission == own,
+                               "contract_log_backup.txt: a share line below a contract's lines takes them back (" +
+                                   std::to_string(kept.contracts().size()) + " kept)");
+        }
+
+        // The same, from before the wipe, counts for nothing; a rank set
+        // later counts on from itself
+        std::vector<SCMiner::RankEvent> events;
+        for (const auto& [k, e] : lib.contracts()) {
+            (void)k;
+            events.push_back(e);
+        }
+        std::vector<SCMiner::RankEvent> old = events;
+        for (auto& e : old) e.version = 40700;
+        const std::vector<SCMiner::Standing> before = Rep::standings(old, {}, Rep::LIVE_WIPE);
+        SCMiner::RankSetting set{SCMiner::REP_FACTIONS[cfp].guid, SCMiner::REP_LADDERS[ladder].guid,
+                                 Rep::rankMin(ladder, 4), "2026-10-01T10:10:00.000"};
+        long long afterSet = -1;
+        int setRank = -1;
+        for (const auto& st : Rep::standings(events, {set}, Rep::LIVE_WIPE)) {
+            if (st.faction == cfp && st.ladder == ladder) {
+                afterSet = st.reputation;
+                setRank = st.rank;
+            }
+        }
+        allPassed &= check(before.empty() && setRank == 4 && afterSet == Rep::rankMin(ladder, 4) + award,
+                           "contracts of a game before the wipe count for nothing, and a rank set by hand counts on "
+                           "from itself, the contract taken before it no more");
+
+        // A PTU log in LIVE's folder: its blueprints are not LIVE's
+        auto received = [](const char* name) {
+            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: ") + name +
+                   ": \" [3] to queue. New queue size: 1";
+        };
+        auto rowOf = [](const char* name) {
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
+            }
+            return -1;
+        };
+        BlueprintLibrary live;
+        ContractScan ptuScan, pubScan;
+        live.feedLine(at("09:00:00") + "[Trace] @env_session:  'ptu-sc-alpha-470-11414557'", ptuScan);
+        live.feedLine(at("09:10:00") + received("Testudo Arms Nightveil"), ptuScan);
+        live.finishFile(ptuScan);
+        live.feedLine(at("11:00:00") + "[Trace] @env_session:  'pub-sc-alpha-470-11638371'", pubScan);
+        live.feedLine(at("11:10:00") + received("Marlin"), pubScan);
+        live.finishFile(pubScan);
+        const int nightveil = rowOf("Testudo Arms Nightveil"), marlin = rowOf("Marlin");
+        allPassed &= check(nightveil >= 0 && !live.owned(nightveil) && live.owned(marlin),
+                           "a blueprint received in a PTU log that lay in LIVE's folder is not LIVE's");
+    }
+}
+
+void checkCraftingCards(bool& allPassed) {
+    // --- The blueprint list can be narrowed to what a contract hands out ---
+    {
+        int dropped = 0;
+        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+            if (SCMiner::CRAFT_BLUEPRINTS[b].srcCount) dropped++;
+        }
+        allPassed &= check(dropped > 0 && dropped < SCMiner::CRAFT_BLUEPRINT_COUNT,
+                           "both halves of the contract filter hold something (" +
+                               std::to_string(dropped) + " dropped, " +
+                               std::to_string(SCMiner::CRAFT_BLUEPRINT_COUNT - dropped) + " not)");
+        // Every named source has to be a row that exists, or the filter
+        // would offer a recipe whose card then shows nothing
+        bool inRange = true;
+        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+            const auto& bp = SCMiner::CRAFT_BLUEPRINTS[b];
+            if (bp.srcCount && bp.srcFirst + bp.srcCount > SCMiner::CRAFT_SOURCE_COUNT) inRange = false;
+        }
+        allPassed &= check(inRange, "every blueprint's contracts point into the source table");
+    }
+
+    // --- One number for the crafted item: each value by what the item is for ---
+    {
+        // A blueprint's Avg. Q from a quality per material - each a band
+        // value of its material - or -2 when the blueprint is not shaped so
+        const auto avgOf = [](const std::string& blueprint,
+                              const std::vector<std::pair<std::string, int>>& byMaterial) {
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                const auto& bp = SCMiner::CRAFT_BLUEPRINTS[b];
+                if (blueprint != bp.name) continue;
+                if (bp.count != (int)byMaterial.size() || bp.count > 8) return -2;
+                int q[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+                for (int s = 0; s < bp.count; s++) {
+                    const auto& mat = SCMiner::CRAFT_MATERIALS[SCMiner::CRAFT_SLOTS[bp.first + s].material];
+                    int want = -1;
+                    for (const auto& [name, quality] : byMaterial) {
+                        if (name == mat.name) want = quality;
+                    }
+                    if (want < 0 || SCMiner::snapToBand(mat, want) != want) return -2;
+                    q[s] = want;
+                }
+                return SCMiner::craftAverageQuality(bp, q, 8);
+            }
+            return -2;
+        };
+        // The case a player sent (his tool says 958, by amount): damage 3,
+        // shared by Gold and Carinite by how far each moves it, the three
+        // recoil values 1 each
+        allPassed &= check(avgOf("Parallax Energy Assault Rifle",
+                                 {{"Carinite", 959}, {"Gold", 916}, {"Tungsten", 964}}) == 954,
+                           "Parallax from Carinite 959, Gold 916 and Tungsten 964 comes out at Avg. Q 954");
+        // Pieces and SCU in one recipe, and damage that quality moves 7.5 %
+        // against recoil's 40 %: the lenses still count as much as the frame
+        allPassed &= check(avgOf("Lumin V SMG", {{"Riccite", 965}, {"Copper", 958}, {"Aphorite", 523}}) == 815,
+                           "Lumin V SMG from Riccite 965, Copper 958 and Aphorite 523 comes out at Avg. Q 815");
+        // A quantum drive is taken for its speed and fuel, not its Integrity
+        allPassed &= check(avgOf("Agni", {{"Agricium", 588}, {"Tungsten", 964}, {"Beryl", 955}}) == 906,
+                           "Agni with speed 964 and fuel 955 at Integrity 588 comes out at Avg. Q 906");
+        // ...and what each slot counts, as the i beside the quality lists
+        // it: Gold and Carinite share the Parallax's damage by how far each
+        // moves it, 1 and 2 of its 3
+        {
+            bool shared = false;
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                const auto& bp = SCMiner::CRAFT_BLUEPRINTS[b];
+                if (std::string(bp.name) != "Parallax Energy Assault Rifle" || bp.count != 3) continue;
+                SCMiner::CraftSlotCount c[3];
+                if (!SCMiner::craftSlotCounts(bp, c)) break;
+                double tungsten = -1, gold = -1, carinite = -1;
+                for (int s = 0; s < 3; s++) {
+                    const std::string mat = SCMiner::CRAFT_MATERIALS[SCMiner::CRAFT_SLOTS[bp.first + s].material].name;
+                    if (mat == "Tungsten") tungsten = c[s].total;
+                    if (mat == "Gold") gold = c[s].total;
+                    if (mat == "Carinite") carinite = c[s].total;
+                }
+                shared = std::abs(tungsten - 3) < 0.01 && std::abs(gold - 1) < 0.01 && std::abs(carinite - 2) < 0.01;
+            }
+            allPassed &= check(shared, "Parallax: the Frame counts 3, Gold 1 and Carinite 2 - the two share the damage");
+        }
+        // A value whose curve is not known hides the number, rather than
+        // weigh its slot as if any quality did
+        int unknownSeen = 0;
+        bool unknownHidden = true;
+        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+            const auto& bp = SCMiner::CRAFT_BLUEPRINTS[b];
+            bool unknown = false;
+            for (int s = 0; s < bp.count; s++) {
+                const auto& slot = SCMiner::CRAFT_SLOTS[bp.first + s];
+                for (int k = 0; k < slot.effCount; k++) {
+                    if (SCMiner::effectCurveUnknown(SCMiner::CRAFT_EFFECTS[slot.effFirst + k])) unknown = true;
+                }
+            }
+            if (!unknown || bp.count > 8) continue;
+            unknownSeen++;
+            const int all[8] = {700, 700, 700, 700, 700, 700, 700, 700};
+            if (SCMiner::craftAverageQuality(bp, all, 8) != -1) unknownHidden = false;
+        }
+        allPassed &= check(unknownSeen > 0 && unknownHidden, "a blueprint with a curve not known shows no Avg. Q");
+        // ...and as a letter along the game's quality bands, the top two as S
+        bool letters = true;
+        const std::pair<int, char> edges[] = {{1000, 'S'}, {950, 'S'}, {949, 'A'}, {900, 'A'}, {899, 'B'},
+                                              {800, 'B'},  {799, 'C'}, {700, 'C'}, {699, 'D'}, {600, 'D'},
+                                              {599, 'E'},  {400, 'E'}, {399, 'F'}, {0, 'F'}};
+        for (const auto& [quality, want] : edges) {
+            if (SCMiner::craftQualityGrade(quality) != want) letters = false;
+        }
+        allPassed &= check(letters, "Avg. Q as a letter: S from 950, A from 900, then one band each down to F below 400");
+        // ...and a blueprint at one quality throughout is at that quality
+        bool flat = true;
+        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+            const int all[8] = {700, 700, 700, 700, 700, 700, 700, 700};
+            if (SCMiner::CRAFT_BLUEPRINTS[b].count > 8) continue;
+            const int avg = SCMiner::craftAverageQuality(SCMiner::CRAFT_BLUEPRINTS[b], all, 8);
+            if (avg != 700 && avg != -1) flat = false;
+        }
+        allPassed &= check(flat, "a blueprint made of quality 700 throughout averages 700");
+    }
+
+    // --- The contract card: the wait after a run comes from respawnTime ---
+    {
+        int found = -1;
+        for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT; i++) {
+            const auto& c = SCMiner::CRAFT_SOURCES[i];
+            if (std::string(c.title) == "Orange Level Contract: Destroy Outlaw Threat" &&
+                std::string(c.faction) == "Foxwell Enforcement" && std::string(c.standing) == "Contractor") {
+                found = i;
+                break;
+            }
+        }
+        allPassed &= check(found >= 0 && SCMiner::CRAFT_SOURCES[found].respawn == 5 &&
+                               SCMiner::CRAFT_SOURCES[found].respawnVar == 2 &&
+                               SCMiner::CRAFT_SOURCES[found].cooldown == 0,
+                           "Destroy Outlaw Threat is offered again 5 min (+/-2) after it ends, with no personal block");
+        int withRespawn = 0;
+        for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT; i++) {
+            if (SCMiner::CRAFT_SOURCES[i].respawn) withRespawn++;
+        }
+        allPassed &= check(withRespawn > SCMiner::CRAFT_SOURCE_COUNT / 2,
+                           "most contracts carry a respawn time (" + std::to_string(withRespawn) + " of " +
+                               std::to_string(SCMiner::CRAFT_SOURCE_COUNT) + ")");
+    }
+
+    // --- Every contract is named. A title can be nothing but a slot into
+    //     the outfit's own strings - "[CONTRACTOR|BLACKBOXRECOVERTITLEEASY]"
+    //     - which the generator fills from the organization record ---
+    {
+        int bare = 0, bitZeros = 0;
+        for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT; i++) {
+            const std::string t = SCMiner::CRAFT_SOURCES[i].title;
+            if (t.size() > 2 && t.front() == '[' && t.back() == ']' && t.find('|') != std::string::npos &&
+                t.find(']') == t.size() - 1) {
+                bare++;
+            }
+            if (t == "Getting To the Bottom of It" && std::string(SCMiner::CRAFT_SOURCES[i].faction) == "Bit Zeros") {
+                bitZeros++;
+            }
+        }
+        allPassed &= check(bare == 0, "no contract is named only by an outfit slot (" + std::to_string(bare) + " are)");
+        allPassed &= check(bitZeros > 0, "Bit Zeros' Easy black box run is named Getting To the Bottom of It");
+        // The first rung of a ladder is marked: the game offers it to a
+        // newcomer and its standing's other rung to everyone else, so the
+        // planner puts the other rung in front
+        bool introFlag = false, otherFlag = true;
+        for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT; i++) {
+            const std::string t = SCMiner::CRAFT_SOURCES[i].title;
+            if (t == "Data Transfer") introFlag = introFlag || SCMiner::CRAFT_SOURCES[i].intro;
+            if (t == "Pick Up, Put Down") otherFlag = otherFlag && !SCMiner::CRAFT_SOURCES[i].intro;
+        }
+        allPassed &= check(introFlag && otherFlag,
+                           "Data Transfer is Bit Zeros' intro rung and Pick Up, Put Down is not");
+        // A contract with more than one pool says so: Foxwell's Orange
+        // Protect-and-Escort run in Nyx pays out of coolers AND repeaters
+        bool coolersWithRepeaters = false;
+        for (int i = 0; i < SCMiner::CRAFT_SOURCE_COUNT && !coolersWithRepeaters; i++) {
+            const SCMiner::CraftSource& c = SCMiner::CRAFT_SOURCES[i];
+            if (std::string(c.faction) != "Foxwell Enforcement" ||
+                std::string(c.title).rfind("Orange Lvl. Contract: Protect", 0) != 0 ||
+                std::string(c.system).find("Nyx") == std::string::npos) {
+                continue;
+            }
+            bool ownCooler = false;
+            for (int k = 0; k < c.poolCount; k++) {
+                ownCooler = ownCooler || std::string(SCMiner::CRAFT_POOL_ITEMS[c.poolFirst + k]) == "Frost-Star SL";
+            }
+            if (!ownCooler) continue;
+            for (int k = 0; k < c.otherCount; k++) {
+                const SCMiner::CraftPoolRun& run = SCMiner::CRAFT_OTHER_POOLS[c.otherFirst + k];
+                for (int j = 0; j < run.count; j++) {
+                    if (std::string(SCMiner::CRAFT_POOL_ITEMS[run.first + j]) == "CF-117 Bulldog Repeater") {
+                        coolersWithRepeaters = true;
+                    }
+                }
+            }
+        }
+        allPassed &= check(coolersWithRepeaters,
+                           "Foxwell's Orange escort run in Nyx pays out of its coolers and its repeaters both");
+    }
+}
+
+void checkQualitySlider(bool& allPassed) {
+    // The quality slider's marks stay reachable: the magnet takes the
+    // nearest of the three, and an arrow key stops on one rather than
+    // stepping over it
+    {
+        using G = SCMiner::MinerGUI;
+        allPassed &= check(G::magnetQuality(496, 1, 1000, 10) == 500 &&
+                               G::magnetQuality(504, 1, 1000, 10) == 500,
+                           "the pointer beside the 500 mark reads as 500");
+        allPassed &= check(G::magnetQuality(480, 1, 1000, 10) == 480,
+                           "...and twenty away from it is still 480");
+        allPassed &= check(G::magnetQuality(6, 1, 1000, 10) == 1 &&
+                               G::magnetQuality(995, 1, 1000, 10) == 1000,
+                           "...and the two ends pull as well");
+        allPassed &= check(G::magnetQuality(497, 490, 1000, 10) == 500,
+                           "a slot that starts at 490 still has its 500");
+        allPassed &= check(G::stepQuality(498, 1, 1000, true, false) == 500,
+                           "an arrow key stops on 500 instead of stepping to 503");
+        allPassed &= check(G::stepQuality(503, 1, 1000, false, false) == 500,
+                           "...from the other side too");
+        allPassed &= check(G::stepQuality(500, 1, 1000, true, false) == 505 &&
+                               G::stepQuality(500, 1, 1000, false, false) == 495,
+                           "...and the press after it carries on past");
+        allPassed &= check(G::stepQuality(490, 1, 1000, true, true) == 500,
+                           "a big step stops on the mark it would jump over");
+        allPassed &= check(G::stepQuality(998, 1, 1000, true, false) == 1000 &&
+                               G::stepQuality(3, 1, 1000, false, false) == 1,
+                           "...and neither end can be stepped past");
+    }
+}
+
+}  // namespace selftest_detail

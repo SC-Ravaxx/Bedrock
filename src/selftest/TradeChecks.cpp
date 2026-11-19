@@ -1,0 +1,784 @@
+// The self-test of trading and UEX: the trade book, UEX's prices, the gear's shops
+// and their order, reporting a refinery job to UEX and the UEX marketplace. The
+// Datarunner is in DatarunnerChecks.cpp.
+#include "SelfTestSupport.h"
+
+namespace selftest_detail {
+
+void checkTradeBook(bool& allPassed) {
+    // --- The trade book: what a commodity terminal's request
+    //     says, which requests the shop refused, and where each was made.
+    //     The lines are the game's own, their ids made up. ---
+    {
+        using SCMiner::Trade;
+        using SCMiner::TradeBook;
+        const std::string sale =
+            "<2026-09-28T11:37:34.512Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> Sending "
+            "SShopCommoditySellRequest - playerId[1234567890123] shopId[9876543210987] "
+            "shopName[SCShop_Trdpst_Warehouse_OTLW_Int_A] kioskId[5555555555555] amount[1021440.000000] "
+            "resourceGUID[ca524406-0e3e-4d5e-baad-8a6c7b42054b] autoLoading[0] quantity[64] "
+            "transactionMode[ResourceContainer] Cargo Box Data:  [boxSize[2] | unitAmount[32]] "
+            "[Team_CoreGameplayFeatures][Shops][UI]";
+        const std::string purchase =
+            "<2026-09-28T11:30:00.101Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommodityBuyRequest> Sending "
+            "SShopCommodityBuyRequest - playerId[1234567890123] shopId[9876543210987] "
+            "shopName[SCShop_ht_delta_shubin_m_store] kioskId[5555555555555] price[1377500.000000] "
+            "shopPricePerCentiSCU[275.500000] resourceGUID[21825507-7923-4683-9bf3-9cfe316940e3] autoLoading[0] "
+            "quantity[5000.000000 cSCU] Cargo Box Data: boxSize[1.000000] | unitAmount[50] "
+            "[Team_CoreGameplayFeatures][Shops][UI]";
+        Trade sold, bought, none;
+        const bool parsed =
+            TradeBook::parseRequest(sale, sold) && sold.sold && sold.stamp == "2026-09-28T11:37:34.512" &&
+            sold.resource == "ca524406-0e3e-4d5e-baad-8a6c7b42054b" && sold.scu == 64.0 && sold.total == 1021440.0 &&
+            sold.shop == "SCShop_Trdpst_Warehouse_OTLW_Int_A" && std::abs(sold.perScu() - 15960.0) < 0.01 &&
+            TradeBook::parseRequest(purchase, bought) && !bought.sold && bought.scu == 50.0 && bought.total == 1377500.0 &&
+            std::abs(bought.perScu() - 27550.0) < 0.01 && std::string(TradeBook::nameOf(sold.resource)) == "Elespo" &&
+            std::string(TradeBook::nameOf(bought.resource)) == "Gold" &&
+            !TradeBook::parseRequest("<2026-09-28T11:37:34.512Z> [Notice] <CreateCommodityInfo> Shopping Kiosk Context", none);
+        allPassed &= check(parsed, "a sale's request says what, how much in SCU and for how much; a purchase's counts "
+                                   "in hundredths of an SCU, and its price is not its price per one");
+
+        auto refusal = [](const char* stamp, const char* type) {
+            return std::string("<") + stamp +
+                   "Z> [Error] <CEntityComponentCommodityUIProvider::RmToken_CommodityTransactionResponse> Commodity "
+                   "Transaction Response Error - playerId[1234567890123] result[InvalidQuantityError] type[" + type +
+                   "] [Team_CoreGameplayFeatures][Shops]";
+        };
+        std::string again = sale;
+        again.replace(again.find("11:37:34.512"), 12, "11:38:00.000");
+        TradeBook book;
+        book.line(purchase, "Shubin Mining Facility SMO-18");
+        book.line(sale, "Levski");
+        book.line(refusal("2026-09-28T11:37:34.900", "Selling"), "Levski");   // the sale above: refused
+        book.line(refusal("2026-09-28T11:37:36.000", "Buying"), "Levski");    // no purchase a moment before it
+        book.line(again, "Levski");
+        book.line(again, "");                                                  // the same line read again
+        const std::vector<Trade> all = book.trades();
+        const bool booked = all.size() == 3 && !all[0].sold && !all[0].refused &&
+                            all[0].place == "Shubin Mining Facility SMO-18" && all[1].sold && all[1].refused &&
+                            all[2].sold && !all[2].refused && all[2].place == "Levski";
+        allPassed &= check(booked, "a request counts until the shop's error follows it within moments; a line read "
+                                   "twice is one trade, and keeps the place it was made at");
+
+        // a log that is over, all at once: where the trade was made is what
+        // the lines before it said of the ship's place
+        const std::string log =
+            "<2026-09-11T10:27:45.903Z> Loading screen for Nyx : SC_Frontend closed after 44.25 seconds\n"
+            "<2026-09-11T10:31:49.569Z> [Notice] <Calculate Route> [ItemNavigation][CL][41716] | NOT AUTH | "
+            "ARGO_MOLE_820000000404[820000000404]|CSCItemNavigation::CalculateRoute|Projected Start Location is Levski "
+            "for route to destination rs_ext_nyx-pyro_jp1 [Team_CGP4][QuantumTravel]\r\n" +
+            sale + "\n";
+        TradeBook history;
+        const bool has = TradeBook::hasRequest(log) && !TradeBook::hasRequest("<2026-09-11T10:27:45.903Z> Loading screen");
+        history.replay(log);
+        history.replay(log);
+        const std::vector<Trade> seen = history.trades();
+        allPassed &= check(has && seen.size() == 1 && seen[0].place == "Levski" && seen[0].scu == 64.0,
+                           "a finished log's trades are read with the place its own lines put the ship at (got " +
+                               std::string(seen.empty() ? "nothing" : seen[0].place) + ")");
+
+    }
+}
+
+void checkUexPrices(bool& allPassed) {
+    // --- UEX's prices: the JSON reader, and the five places that
+    //     pay most for a refined ore - terminals that are full, prices nobody
+    //     has seen for a month and terminals that pay nothing left out ---
+    {
+        using SCMiner::JsonValue;
+        using SCMiner::UexOffer;
+        using SCMiner::UexPrices;
+        JsonValue v;
+        std::string why;
+        const std::string text =
+            " {\"a\": [1, -2.5e2, true, null], \"b\": \"x\\u00e9\\\"\\n\\ud83d\\ude00\", \"c\": {}} ";
+        const JsonValue* a = SCMiner::parseJson(text, v, why) ? v.find("a") : nullptr;
+        const bool reads = a && a->items.size() == 4 && a->items[0].number == 1.0 && a->items[1].number == -250.0 &&
+                           a->items[2].boolean && a->items[3].kind == JsonValue::Kind::Null &&
+                           v.textOr("b") == "x\xC3\xA9\"\n\xF0\x9F\x98\x80" && v.numberOr("missing", 7) == 7 &&
+                           v.find("c") && v.find("c")->kind == JsonValue::Kind::Object;
+        JsonValue bad;
+        std::string badWhy;
+        const bool refuses = !SCMiner::parseJson("{\"a\": 1,}", bad, badWhy) &&
+                             !SCMiner::parseJson("[1] 2", bad, badWhy) &&
+                             !SCMiner::parseJson(std::string(100, '['), bad, badWhy) &&
+                             !SCMiner::parseJson("\"never closed", bad, badWhy) && !SCMiner::parseJson("", bad, badWhy);
+        allPassed &= check(reads && refuses, "the JSON reader takes what UEX sends - escapes, a \\u pair as one "
+                                             "character, exponents - and refuses what is broken or nested past reason");
+
+        const long long now = 1791300000;   // a fixed now, about 2026-10-06
+        auto terminal = [](int id, const char* system, const char* planet, const char* moon, const char* orbit,
+                           const char* station) {
+            auto text = [](const char* s) { return s ? "\"" + std::string(s) + "\"" : std::string("null"); };
+            return "{\"id\":" + std::to_string(id) + ",\"star_system_name\":" + text(system) +
+                   ",\"planet_name\":" + text(planet) + ",\"moon_name\":" + text(moon) + ",\"orbit_name\":" +
+                   text(orbit) + ",\"space_station_name\":" + text(station) + "}";
+        };
+        const std::string terminals =
+            "{\"status\":\"ok\",\"data\":[" + terminal(90, "Stanton", "Crusader", nullptr, "Crusader", nullptr) + "," +
+            terminal(507, "Pyro", "Pyro V", "Ignis", "Pyro V", nullptr) + "," +
+            terminal(742, "Pyro", nullptr, nullptr, "Nyx Gateway (Pyro system)", "Nyx Gateway (Pyro)") + "," +
+            terminal(778, "Nyx", nullptr, nullptr, "Delamar", nullptr) + "]}";
+        std::string rows;
+        auto price = [&](int id, const char* name, const char* commodity, double sell, int status, double days) {
+            if (!rows.empty()) rows += ",";
+            rows += "{\"id_terminal\":" + std::to_string(id) + ",\"terminal_name\":\"" + name +
+                    "\",\"commodity_name\":\"" + commodity + "\",\"price_sell\":" + std::to_string(sell) +
+                    ",\"status_sell\":" + std::to_string(status) +
+                    ",\"date_modified\":" + std::to_string(now - (long long)(days * 86400)) + "}";
+        };
+        price(90, "TDD Orison", "Quantainium", 170000, 1, 3.7);
+        price(507, "Ashland", "Quantainium", 160000, 1, 4.5);
+        price(742, "Nyx Gateway (Pyro)", "Quantainium", 180000, 7, 1);   // full: buys nothing now
+        price(778, "Levski", "Quantainium", 190000, 1, 40);              // a month and more old
+        price(778, "Levski", "Quantainium", 0, 1, 1);                    // pays nothing
+        price(90, "TDD Orison", "Quantainium (Raw)", 50000, 1, 1);       // the ore, not refined
+        price(742, "Nyx Gateway (Pyro)", "Aluminum", 4500, 2, 1);
+        price(778, "Levski", "Lindinium", 51000, 1, 2);
+        for (int i = 0; i < 7; i++) price(90 + i, "Terminal", "Gold", 25000 + 1000 * (i / 2), 1, 7 - i);
+        price(507, "Ashland", "Laranite", 9100, 5, 1);                   // stock high: nearly full
+        price(778, "Levski", "Pressurized Ice", 4600, 1, 1);             // what ice is sold as
+        // ...and what terminals ask for it: the cheapest one that has any
+        auto asks = [&](int id, const char* name, const char* commodity, double buy, int status, double days) {
+            rows += ",{\"id_terminal\":" + std::to_string(id) + ",\"terminal_name\":\"" + name +
+                    "\",\"commodity_name\":\"" + commodity + "\",\"price_sell\":0,\"price_buy\":" + std::to_string(buy) +
+                    ",\"status_buy\":" + std::to_string(status) +
+                    ",\"date_modified\":" + std::to_string(now - (long long)(days * 86400)) + "}";
+        };
+        asks(90, "TDD Orison", "Gold", 27550, 3, 1);
+        asks(507, "Ashland", "Gold", 24000, 1, 1);                       // out of stock: no offer
+        asks(778, "Levski", "Gold", 26000, 4, 2);
+        const std::string list = "{\"status\":\"ok\",\"data\":[" + rows + "]}";
+        UexPrices prices;
+        const bool read = prices.read(list, terminals, now, why);
+        const auto& q = prices.offersFor("Quantainium");
+        const auto& al = prices.offersFor("Aluminium");
+        const auto& lin = prices.offersFor("Lindinium");
+        const auto& gold = prices.offersFor("Gold");
+        const std::string dot = "  \xC2\xB7  ";
+        bool goldOrdered = gold.size() == 5;
+        for (size_t i = 1; goldOrdered && i < gold.size(); i++) {
+            goldOrdered = gold[i - 1].price > gold[i].price ||
+                          (gold[i - 1].price == gold[i].price && gold[i - 1].reported > gold[i].reported);
+        }
+        const bool offers = read && q.size() == 2 && q[0].terminal == "TDD Orison" && q[0].price == 170000 &&
+                            q[0].place == "Stanton" + dot + "Crusader" && q[1].place == "Pyro" + dot + "Ignis" &&
+                            al.size() == 1 && al[0].place == "Pyro" && lin.size() == 1 &&
+                            lin[0].place == "Nyx" + dot + "Delamar" && goldOrdered && gold[0].price == 28000 &&
+                            prices.bestPrice("Ice") == 4600 && prices.bestPrice("Tin") == 0 &&
+                            prices.mostValuable({"Gold", "Aluminium", "Quantainium", "Ice"}) == "Quantainium" &&
+                            prices.mostValuable({"Tin"}).empty();
+        // the best in a system (any case), the cheapest seller, the stock
+        const UexOffer* pyro = prices.bestIn("Quantainium", "PYRO");
+        const UexOffer* cheapest = prices.cheapestBuy("Gold");
+        const auto& laranite = prices.offersFor("Laranite");
+        const bool around = pyro && pyro->terminal == "Ashland" && pyro->price == 160000 &&
+                            !prices.bestIn("Quantainium", "Nyx") && cheapest && cheapest->terminal == "Levski" &&
+                            cheapest->price == 26000 && !laranite.empty() && laranite[0].nearlyFull() &&
+                            !q[0].nearlyFull();
+        allPassed &= check(around, "UEX's best buyer in the player's own system, the cheapest terminal selling it "
+                                   "(one out of stock left out), and a terminal nearly full said so");
+        UexPrices refused;
+        std::string refusedWhy;
+        const bool says = !refused.read("{\"status\":\"error\",\"message\":\"x\"}", "", now, refusedWhy) &&
+                          !refusedWhy.empty() && !refused.read("<html>", "", now, refusedWhy) && refused.empty();
+        allPassed &= check(offers && says,
+                           "UEX's best five for a refined ore, best first and the newer report first of two alike; "
+                           "full terminals, month-old prices, nought and the raw ore left out; a gateway goes by its "
+                           "system, Levski by Delamar; Aluminium is UEX's Aluminum, ice its Pressurized Ice (got " +
+                               std::to_string(q.size()) + " for Quantainium" + (why.empty() ? "" : ", " + why) + ")");
+    }
+}
+
+void checkGearShops(bool& allPassed) {
+    // --- The gear's shops: where places stand (NavPlaces, out of the game's
+    //     containers), UEX's shops for the gadgets, laser heads and modules,
+    //     and the order they are listed in - the player's system first,
+    //     nearest first, the other systems through their gateways ---
+    {
+        using SCMiner::NavPoint;
+        using SCMiner::ShopInOrder;
+        using SCMiner::UexShops;
+        auto at = [](const std::string& name, const std::string& system, NavPoint& p) {
+            return SCMiner::navPoint(name, system, p);
+        };
+        auto gm = [](const NavPoint& a, const NavPoint& b) { return SCMiner::travelMetres(a, b) / 1e9; };
+        auto tenths = [](double v) {
+            char text[32];
+            std::snprintf(text, sizeof(text), "%.2f", v);
+            return std::string(text);
+        };
+        NavPoint hurston, arccorp, hurL1, arcL1, area18;
+        const bool found = at("Hurston", "", hurston) && at("ArcCorp", "Stanton", arccorp) &&
+                           at("HUR-L1 Green Glade Station", "", hurL1) && at("arc l1", "Stanton", arcL1) &&
+                           at("Area 18", "", area18);
+        const bool spaced = found && std::abs(gm(hurston, arccorp) - 22.88) < 0.01 &&
+                         std::abs(gm(hurston, hurL1) - 1.29) < 0.01 && std::abs(gm(arccorp, arcL1) - 2.89) < 0.01 &&
+                         gm(arccorp, area18) == 0.0;
+        allPassed &= check(spaced, "places stand where the game's containers put them: Hurston to ArcCorp 22.88 Gm, "
+                                "Hurston to HUR-L1 1.29, ArcCorp to ARC-L1 2.89, Area 18 on ArcCorp (got " +
+                                    (found ? tenths(gm(hurston, arccorp)) + ", " + tenths(gm(hurston, hurL1)) + ", " +
+                                                 tenths(gm(arccorp, arcL1))
+                                           : std::string("a place not found")) +
+                                    ")");
+
+        // by the names the log, GamePlaces and UEX give them
+        NavPoint p, q;
+        const bool names =
+            at("Pyro Gateway (Nyx)", "Stanton", p) && p.system == "Nyx" && !at("Stanton Gateway", "", p) &&
+            at("Stanton Gateway", "Pyro", p) && p.system == "Pyro" && at("PYR2-L4", "", p) &&
+            at("Checkmate Station", "Pyro", q) && p.x == q.x && p.y == q.y && at("Stanton-Pyro Jump Point", "", p) &&
+            at("Pyro Gateway", "Stanton", q) && p.x == q.x && p.system == "Stanton" &&
+            at("Nyx Gateway (Stanton system)", "", p) && at("Nyx Gateway", "Stanton", q) && p.x == q.x &&
+            !at("Magnus Gateway", "Stanton", q) && !at("Castra Gateway", "Nyx", q) &&
+            at("MicroTech", "Stanton", p) && at("Delamar", "Nyx", q) && !at("Aaron Halo", "Stanton", p) &&
+            !at("Glaciem Ring", "Nyx", p) && !at("", "Stanton", p) && !at("Rustbucket", "Pyro", p) &&
+            !at("HUR-L12", "Stanton", p) && !at("ARC-L1x", "Stanton", p);
+        std::vector<SCMiner::GamePlace> logged;
+        for (const char* name : {"Hurston", "Aberdeen", "Arial", "Ita", "Magda", "Crusader", "Cellin", "Daymar", "Yela",
+                                 "ArcCorp", "Lyria", "Wala", "microTech", "Calliope", "Clio", "Euterpe", "Lorville",
+                                 "Area18", "Orison", "New Babbage", "Everus Harbor", "Seraphim Station",
+                                 "Port Tressler", "Baijini Point", "Grim HEX", "Yela Asteroid Belt", "Pyro I", "Monox",
+                                 "Bloom", "Pyro IV", "Pyro V", "Ignis", "Vatra", "Adir", "Fairo", "Fuego", "Vuur",
+                                 "Terminus", "Checkmate", "Ruin Station", "Orbituary", "Gaslight", "Patch City",
+                                 "Rod's Fuel 'N Supplies", "Dudley & Daughters", "Starlight Service Station",
+                                 "Megumi Refueling", "Endgame", "Shepherd's Rest", "Terminus Ring", "Levski",
+                                 "Delamar", "People's Service Station Alpha", "PYR2 L4", "PYR6-L5",
+                                 "MIC-L5 Modern Icarus Station"}) {
+            logged.push_back(SCMiner::placeByLogName(name, ""));
+        }
+        for (const char* planet : {"HUR", "CRU", "ARC", "MIC"}) {
+            for (int n = 1; n <= 5; n++) logged.push_back(SCMiner::placeByLogName(std::string(planet) + "-L" + std::to_string(n), ""));
+        }
+        for (const char* code : {"RR_JP_StantonPyro", "RR_JP_StantonMagnus", "RR_JP_StantonTerra", "RR_JP_PyroStanton",
+                                 "RR_JP_PyroNyx", "RR_JP_NyxPyro", "RR_JP_NyxCastra", "RR_P2_L4", "RR_P6_LEO",
+                                 "RR_HUR_LEO", "Nyx_Levski", "Stanton1_Lorville"}) {
+            logged.push_back(SCMiner::placeByLocationCode(code, ""));
+        }
+        logged.push_back(SCMiner::placeByDestination("rs_ext_nyx-pyro_jp1", ""));
+        logged.push_back(SCMiner::placeByDestination("levski_all-001", ""));
+        std::string unplaced;
+        for (const SCMiner::GamePlace& place : logged) {
+            if (!place.known() || !at(place.name, place.system, p)) unplaced += (unplaced.empty() ? "" : ", ") + place.name;
+        }
+        allPassed &= check(names && unplaced.empty(),
+                           "a place has its point by every name it goes by: a station by its Lagrange point, a gateway "
+                           "by its system in brackets, the jump point it stands at or the log's code for it - by the "
+                           "gateways' real names only -, Checkmate by PYR2 L4; a belt, a ring, a gateway of two "
+                           "systems without one say none (" +
+                               (unplaced.empty() ? std::string("every place the log names placed") : "unplaced: " + unplaced) + ")");
+
+        // UEX's items_prices, as it sends them
+        struct Row {
+            const char* item;
+            double price;
+            const char* terminal;
+            const char* system;
+            const char* planet;
+            const char* orbit;
+            const char* station;
+            const char* city;
+            const char* outpost;
+            long long modified;
+        };
+        auto answer = [](const std::vector<Row>& rows) {
+            auto text = [](const char* s) {
+                if (!s) return std::string("null");
+                std::string out = "\"";
+                for (const char* c = s; *c; c++) out += (*c == '"' ? std::string("\\\"") : std::string(1, *c));
+                return out + "\"";
+            };
+            std::string json = "{\"status\":\"ok\",\"data\":[";
+            for (size_t i = 0; i < rows.size(); i++) {
+                const Row& r = rows[i];
+                json += std::string(i ? "," : "") + "{\"id_category\":29,\"item_name\":" + text(r.item) +
+                        ",\"price_buy\":" + std::to_string((long long)r.price) + ",\"terminal_name\":" + text(r.terminal) +
+                        ",\"star_system_name\":" + text(r.system) + ",\"planet_name\":" + text(r.planet) +
+                        ",\"orbit_name\":" + text(r.orbit) + ",\"moon_name\":null,\"space_station_name\":" +
+                        text(r.station) + ",\"city_name\":" + text(r.city) + ",\"outpost_name\":" + text(r.outpost) +
+                        ",\"date_modified\":" + std::to_string(r.modified) + ",\"game_version\":\"4.10.2\"}";
+            }
+            return json + "]}";
+        };
+        // every place UEX sold a laser head, a module or a gadget at (8 November 2026)
+        const std::vector<Row> everywhere = {
+            {"Head", 1, "Refinery Shop - Levski", "Nyx", nullptr, "Delamar", nullptr, "Levski", nullptr, 1},
+            {"Head", 1, "Refinery Shop - Pyro Gateway (Nyx)", "Nyx", nullptr, "Pyro Gateway (Nyx system)", "Pyro Gateway (Nyx)", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Stanton Gateway (Nyx)", "Nyx", nullptr, "Stanton Gateway (Nyx system)", "Stanton Gateway (Nyx)", nullptr, nullptr, 1},
+            {"Head", 1, "Tools & Supplies - Levski", "Nyx", nullptr, "Delamar", nullptr, "Levski", nullptr, 1},
+            {"Head", 1, "Tools & Supplies - People's Service Station Alpha", "Nyx", nullptr, "People's Service Station Alpha", "People's Service Station Alpha", nullptr, nullptr, 1},
+            {"Head", 1, "Tools & Supplies - People's Service Station Delta", "Nyx", nullptr, "People's Service Station Delta", "People's Service Station Delta", nullptr, nullptr, 1},
+            {"Head", 1, "Tools & Supplies - People's Service Station Lambda", "Nyx", nullptr, "People's Service Station Lambda", "People's Service Station Lambda", nullptr, nullptr, 1},
+            {"Head", 1, "Tools & Supplies - People's Service Station Theta", "Nyx", nullptr, "People's Service Station Theta", "People's Service Station Theta", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Checkmate", "Pyro", "Monox", "Monox Lagrange Point 4", "Checkmate Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Nyx Gateway (Pyro)", "Pyro", nullptr, "Nyx Gateway (Pyro system)", "Nyx Gateway (Pyro)", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Orbituary", "Pyro", "Bloom", "Bloom", "Orbituary", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Ruin Station", "Pyro", "Terminus", "Terminus", "Ruin Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Stanton Gateway (Pyro)", "Pyro", nullptr, "Stanton Gateway (Pyro system)", "Stanton Gateway (Pyro)", nullptr, nullptr, 1},
+            {"Head", 1, "Shop Terminal - Bueno Ravine", "Pyro", "Bloom", "Bloom", nullptr, nullptr, "Bueno Ravine", 1},
+            {"Head", 1, "Shop Terminal - Carver's Ridge", "Pyro", "Bloom", "Bloom", nullptr, nullptr, "Carver's Ridge", 1},
+            {"Head", 1, "Shop Terminal - Ostler's Claim", "Pyro", "Monox", "Monox", nullptr, nullptr, "Ostler's Claim", 1},
+            {"Head", 1, "Shop Terminal - Stag's Rut", "Pyro", "Pyro I", "Pyro I", nullptr, nullptr, "Stag's Rut", 1},
+            {"Head", 1, "Shop Terminal - Yang's Place", "Pyro", "Monox", "Monox", nullptr, nullptr, "Yang's Place", 1},
+            {"Head", 1, "Dumper's Depot - Area 18", "Stanton", "ArcCorp", "ArcCorp", nullptr, "Area 18", nullptr, 1},
+            {"Head", 1, "Dumper's Depot - GrimHEX", "Stanton", "Crusader", "Crusader", "Green Imperial Housing Exchange", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - ARC-L1", "Stanton", "ArcCorp", "ArcCorp Lagrange Point 1", "ARC-L1 Wide Forest Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - ARC-L2", "Stanton", "ArcCorp", "ArcCorp Lagrange Point 2", "ARC-L2 Lively Pathway Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - ARC-L4", "Stanton", "ArcCorp", "ArcCorp Lagrange Point 4", "ARC-L4 Faint Glen Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - CRU-L1", "Stanton", "Crusader", "Crusader Lagrange Point 1", "CRU-L1 Ambitious Dream Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - HUR-L1", "Stanton", "Hurston", "Hurston Lagrange Point 1", "HUR-L1 Green Glade Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - HUR-L2", "Stanton", "Hurston", "Hurston Lagrange Point 2", "HUR-L2 Faithful Dream Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - MIC-L1", "Stanton", "MicroTech", "microTech Lagrange Point 1", "MIC-L1 Shallow Frontier Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - MIC-L2", "Stanton", "MicroTech", "microTech Lagrange Point 2", "MIC-L2 Long Forest Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - MIC-L5", "Stanton", "MicroTech", "microTech Lagrange Point 5", "MIC-L5 Modern Icarus Station", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Nyx Gateway (Stanton)", "Stanton", nullptr, "Nyx Gateway (Stanton system)", "Nyx Gateway (Stanton)", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Pyro Gateway (Stanton)", "Stanton", nullptr, "Pyro Gateway (Stanton system)", "Pyro Gateway (Stanton)", nullptr, nullptr, 1},
+            {"Head", 1, "Refinery Shop - Terra Gateway (Stanton)", "Stanton", nullptr, "Terra Gateway (Stanton system)", "Terra Gateway (Stanton)", nullptr, nullptr, 1},
+            {"Head", 1, "Shubin Interstellar - Commons - New Babbage", "Stanton", "MicroTech", "MicroTech", nullptr, "New Babbage", nullptr, 1},
+            {"Head", 1, "Tammany and Sons - Metro Center - Lorville", "Stanton", "Hurston", "Hurston", nullptr, "Lorville", nullptr, 1},
+        };
+        UexShops all;
+        std::string why;
+        const bool readAll = all.read(answer(everywhere), why);
+        std::string lost;
+        for (const SCMiner::ShopOffer& o : all.offersFor("Head")) {
+            if (!o.located) lost += (lost.empty() ? "" : ", ") + o.where;
+        }
+        const auto& heads = all.offersFor("Head");
+        auto shopAt = [&](const std::string& where, const std::string& system) -> const SCMiner::ShopOffer* {
+            for (const SCMiner::ShopOffer& o : heads) {
+                if (o.where == where && o.system == system) return &o;
+            }
+            return nullptr;
+        };
+        const SCMiner::ShopOffer* lorville = shopAt("Lorville", "Stanton");
+        const SCMiner::ShopOffer* gateway = shopAt("Pyro Gateway", "Nyx");
+        const SCMiner::ShopOffer* outpost = shopAt("Stag's Rut", "Pyro");
+        const bool split = lorville && lorville->shop == "Tammany and Sons - Metro Center" && gateway &&
+                           gateway->shop == "Refinery Shop" && outpost && outpost->shop == "Shop Terminal" &&
+                           shopAt("ARC-L1", "Stanton") && shopAt("GrimHEX", "Stanton");
+        allPassed &= check(readAll && heads.size() == everywhere.size() && lost.empty() && split,
+                           "every one of the 34 places UEX sells mining gear at has its point - an outpost by its "
+                           "planet -, and a terminal's name gives the shop and the place (" +
+                               std::to_string(heads.size()) + " read" + (lost.empty() ? "" : ", no point: " + lost) +
+                               (why.empty() ? "" : ", " + why) + ")");
+
+        // ...and in order: a Helix II at eight places, one of them three times
+        const std::vector<Row> helix = {
+            {"Helix II Mining Laser", 108000, "Refinery Shop - Levski", "Nyx", nullptr, "Delamar", nullptr, "Levski", nullptr, 1788000000},
+            {"Helix II Mining Laser", 99000, "Dumper's Depot - Area 18", "Stanton", "ArcCorp", "ArcCorp", nullptr, "Area 18", nullptr, 1780000000},
+            {"Helix II Mining Laser", 108000, "Dumper's Depot - Area 18", "Stanton", "ArcCorp", "ArcCorp", nullptr, "Area 18", nullptr, 1788000000},
+            {"Helix II Mining Laser", 97000, "Dumper's Depot - Area 18", "Stanton", "ArcCorp", "ArcCorp", nullptr, "Area 18", nullptr, 1770000000},
+            {"Helix II Mining Laser", 108000, "Refinery Shop - HUR-L1", "Stanton", "Hurston", "Hurston Lagrange Point 1", "HUR-L1 Green Glade Station", nullptr, nullptr, 1788000000},
+            {"Helix II Mining Laser", 108000, "Admin - Everus Harbor", "Stanton", "Hurston", "Hurston", "Everus Harbor", nullptr, nullptr, 1788000000},
+            {"Helix II Mining Laser", 102600, "Tammany and Sons - Metro Center - Lorville", "Stanton", "Hurston", "Hurston", nullptr, "Lorville", nullptr, 1788000000},
+            {"Helix II Mining Laser", 108000, "Refinery Shop - Stanton Gateway (Pyro)", "Pyro", nullptr, "Stanton Gateway (Pyro system)", "Stanton Gateway (Pyro)", nullptr, nullptr, 1788000000},
+            {"Helix II Mining Laser", 108000, "Refinery Shop - Nyx Gateway (Pyro)", "Pyro", nullptr, "Nyx Gateway (Pyro system)", "Nyx Gateway (Pyro)", nullptr, nullptr, 1788000000},
+            {"Helix II Mining Laser", 108000, "Refinery Shop - Pyro Gateway (Nyx)", "Nyx", nullptr, "Pyro Gateway (Nyx system)", "Pyro Gateway (Nyx)", nullptr, nullptr, 1788000000},
+            {"Helix II Mining Laser", 0, "Refinery Shop - MIC-L1", "Stanton", "MicroTech", "microTech Lagrange Point 1", "MIC-L1 Shallow Frontier Station", nullptr, nullptr, 1788000000},
+            {"Rieger-C3 Module", 57000, "Refinery Shop - Levski", "Nyx", nullptr, "Delamar", nullptr, "Levski", nullptr, 1788000000},
+        };
+        UexShops shops;
+        std::string shopsWhy;
+        const bool readHelix = shops.read(answer(helix), shopsWhy);
+        auto order = [&](const std::string& system, const std::string& place) {
+            std::string out;
+            for (const ShopInOrder& s : SCMiner::nearestFirst(shops.offersFor("Helix II Mining Laser"), system, place)) {
+                out += (out.empty() ? "" : " | ") + s.offer.where + (s.home ? "" : " (" + s.offer.system + ")");
+                if (s.metres >= 0) out += " " + tenths(s.metres / 1e9);
+            }
+            return out;
+        };
+        const auto atArc = SCMiner::nearestFirst(shops.offersFor("Helix II Mining Laser"), "Stanton",
+                                                 "ARC-L1 Wide Forest Station");
+        std::string sequence;
+        for (const ShopInOrder& s : atArc) sequence += (sequence.empty() ? "" : ", ") + s.offer.where;
+        // the way to Levski: to the Nyx Gateway in Stanton, on from the Stanton Gateway in Nyx
+        NavPoint nyxOut, nyxIn, levski;
+        const bool through = at("Nyx Gateway", "Stanton", nyxOut) && at("Stanton Gateway", "Nyx", nyxIn) &&
+                             at("Levski", "Nyx", levski);
+        double viaGateways = -1, toLevski = -2;
+        if (through) viaGateways = gm(arcL1, nyxOut) + gm(nyxIn, levski);
+        for (const ShopInOrder& s : atArc) {
+            if (s.offer.where == "Levski") toLevski = s.metres / 1e9;
+        }
+        const bool nearest = readHelix && atArc.size() == 8 &&
+                          sequence == "Area 18, Stanton Gateway, Lorville, Everus Harbor, HUR-L1, Levski, Nyx Gateway, "
+                                      "Pyro Gateway" &&
+                          atArc[0].offer.price == 108000 && std::abs(atArc[0].metres / 1e9 - 2.89) < 0.01 &&
+                          !atArc[1].home && atArc[1].offer.system == "Pyro" && atArc[2].offer.price == 102600 &&
+                          atArc[4].home && through && std::abs(toLevski - viaGateways) < 1e-6 &&
+                          std::abs(toLevski - 104.89) < 0.01;
+        allPassed &= check(nearest, "at ARC-L1 the shops come nearest first whatever their system, into Pyro and Nyx "
+                                    "by the way through their gateways: the Stanton Gateway in Pyro before Lorville, "
+                                    "Lorville before Everus Harbor at the same Hurston, being cheaper, Levski at "
+                                    "104.89 Gm; of one terminal reported twice the newer price; a price of nought "
+                                    "left out (got " +
+                                     order("Stanton", "ARC-L1 Wide Forest Station") + ")");
+        // without a place: the player's system first, then by price - and
+        // without even that, by price alone; no distances either way
+        const auto inPyro = SCMiner::nearestFirst(shops.offersFor("Helix II Mining Laser"), "Pyro", "");
+        const auto nowhere = SCMiner::nearestFirst(shops.offersFor("Helix II Mining Laser"), "", "");
+        bool unmeasured = !inPyro.empty() && !nowhere.empty();
+        for (const auto* list : {&inPyro, &nowhere}) {
+            for (const ShopInOrder& s : *list) unmeasured = unmeasured && s.metres < 0;
+        }
+        const bool byPrice = unmeasured && inPyro.size() == 8 && inPyro[0].home && inPyro[1].home && !inPyro[2].home &&
+                             inPyro[0].offer.where == "Nyx Gateway" && inPyro[2].offer.where == "Lorville" &&
+                             nowhere[0].offer.where == "Lorville" && !nowhere[0].home &&
+                             order("Nyx", "Levski").rfind("Levski 0.00 | Pyro Gateway 32.36 |", 0) == 0;
+        allPassed &= check(byPrice && shops.offersFor("Rieger-C3 Module").size() == 1 &&
+                               shops.offersFor("Pitman Mining Laser").empty(),
+                           "where the player's place has no point, their system first and then the cheaper; from "
+                           "Levski its own gateway at 32.36 Gm; an item UEX lists nowhere has no shop (got " +
+                               order("Pyro", "") + " / " + order("Nyx", "Levski") + ")");
+        UexShops refused;
+        std::string refusedWhy;
+        allPassed &= check(!refused.read("{\"status\":\"error\",\"message\":\"x\"}", refusedWhy) && !refusedWhy.empty() &&
+                               !refused.read("<html>", refusedWhy) && refused.empty(),
+                           "a shop list UEX refused, or no list at all, is no list");
+
+        // UEX's names for the gear (8 November 2026) are Bedrock's: each of
+        // Bedrock's but four is one UEX sells under that very name
+        const std::vector<std::string> uexNames = {
+            "BoreMax", "Okunis", "OptiMax", "Sabir", "Stalwart", "Waveshift",
+            "Arbor MH1 Mining Laser", "Arbor MH2 Mining Laser", "Arbor MHV Mining Laser", "Helix I Mining Laser",
+            "Helix II Mining Laser", "Hofstede-S1 Mining Laser", "Hofstede-S2 Mining Laser", "Impact I Mining Laser",
+            "Impact II Mining Laser", "Klein-S1 Mining Laser", "Klein-S2 Mining Laser", "Lancet MH1 Mining Laser",
+            "Lancet MH2 Mining Laser", "Lawson Mining Laser", "S0 Helix", "S00 Hofstede",
+            "Brandt Module", "FLTR Module", "FLTR-L Module", "FLTR-XL Module", "Focus II Module", "Focus III Module",
+            "Focus Module", "Forel Module", "Lifeline Module", "Optimum Module", "Rieger Module", "Rieger-C2 Module",
+            "Rieger-C3 Module", "Rime Module", "Stampede Module", "Surge Module", "Torpid Module", "Torrent II Module",
+            "Torrent III Module", "Torrent Module", "Vaux Module", "Vaux-C2 Module", "Vaux-C3 Module", "XTR Module",
+            "XTR-L Module", "XTR-XL Module"};
+        std::vector<std::string> notSold;
+        int named = 0;
+        auto sold = [&](const char* name) {
+            named++;
+            if (std::find(uexNames.begin(), uexNames.end(), name) == uexNames.end()) notSold.push_back(name);
+        };
+        for (const SCMiner::MiningLaser& l : SCMiner::MINING_LASERS) sold(l.name);
+        for (const SCMiner::MiningModule& m : SCMiner::MINING_MODULES) sold(m.name);
+        for (const SCMiner::MiningGadget& g : SCMiner::MINING_GADGETS) sold(g.name);
+        std::sort(notSold.begin(), notSold.end());
+        std::string notSoldText;
+        for (const std::string& name : notSold) notSoldText += (notSoldText.empty() ? "" : ", ") + name;
+        allPassed &= check(named == 48 &&
+                               notSoldText == "Clearcut Module, Deluge Module, Overrun Module, Pitman Mining Laser",
+                           "Bedrock names its 48 heads, modules and gadgets as UEX does - all but the four UEX "
+                           "lists no shop for (" + std::to_string(named) + " named; not UEX's: " + notSoldText + ")");
+        // ...and all four have a blueprint: made, not bought - their line
+        // says so (the Golem's Pitman as well, 4.10.3). An item with neither
+        // a shop nor a blueprint still says that no shop is known
+        {
+            std::string craftable;
+            for (const std::string& name : notSold) {
+                if (std::wstring(SCMiner::noShopWords(name)) == L"Craftable only") {
+                    craftable += (craftable.empty() ? "" : ", ") + name;
+                }
+            }
+            allPassed &= check(craftable == "Clearcut Module, Deluge Module, Overrun Module, Pitman Mining Laser" &&
+                                   std::wstring(SCMiner::noShopWords("BoreMax")) == L"No shop known to UEX",
+                               "the Gear page says the four items no shop sells are craftable only (" + craftable +
+                                   "), and of one without a blueprint that no shop is known");
+        }
+
+        // The three lists as the app keeps them in uex\, read again while
+        // young without asking UEX: a gadget's, a head's, a module's - and
+        // with one of them a refusal, nothing and why
+        {
+            namespace fs = std::filesystem;
+            std::error_code ec;
+            const fs::path folder = fs::temp_directory_path(ec) / "bedrock-gear-shops-selftest";
+            fs::remove_all(folder, ec);
+            fs::create_directories(folder, ec);
+            auto keep = [&](int category, const std::string& text) {
+                const fs::path file = folder / ("items_prices_" + std::to_string(category) + ".json");
+                std::ofstream(file, std::ios::binary) << text;
+                return fs::file_size(file, ec) == text.size();
+            };
+            const bool kept =
+                keep(28, answer({{"OptiMax", 5650, "Refinery Shop - HUR-L1", "Stanton", "Hurston",
+                                  "Hurston Lagrange Point 1", "HUR-L1 Green Glade Station", nullptr, nullptr, 1}})) &&
+                keep(29, answer({{"Helix II Mining Laser", 108000, "Dumper's Depot - Area 18", "Stanton", "ArcCorp",
+                                  "ArcCorp", nullptr, "Area 18", nullptr, 1}})) &&
+                keep(30, answer({{"Rieger-C3 Module", 57000, "Refinery Shop - Levski", "Nyx", nullptr, "Delamar",
+                                  nullptr, "Levski", nullptr, 1}}));
+            // (only once all three are there: a list missing would be asked for)
+            SCMiner::Application::UexShopsOutcome fromKept, refusedOne, oldKept, noneKept;
+            if (kept) fromKept = SCMiner::Application::loadUexShops(folder);
+            // ...the same three a day old: read as they are at the start,
+            // without asking UEX - and one of them gone, nothing
+            if (kept) {
+                const auto dayOld = fs::file_time_type::clock::now() - std::chrono::hours(25);
+                for (const int category : {28, 29, 30}) {
+                    fs::last_write_time(folder / ("items_prices_" + std::to_string(category) + ".json"), dayOld, ec);
+                }
+                oldKept = SCMiner::Application::loadUexShops(folder, true);
+                const fs::path heads = folder / "items_prices_29.json";
+                fs::rename(heads, folder / "away.json", ec);
+                noneKept = SCMiner::Application::loadUexShops(folder, true);
+                fs::rename(folder / "away.json", heads, ec);
+                // (young again: the refusal below must not send for the others)
+                for (const int category : {28, 29, 30}) {
+                    fs::last_write_time(folder / ("items_prices_" + std::to_string(category) + ".json"),
+                                        fs::file_time_type::clock::now(), ec);
+                }
+            }
+            if (kept && keep(29, "{\"status\":\"error\",\"message\":\"x\"}")) {
+                refusedOne = SCMiner::Application::loadUexShops(folder);
+            }
+            fs::remove_all(folder, ec);
+            allPassed &= check(oldKept.keptOnly && oldKept.shops && oldKept.shops->itemCount() == 3 &&
+                                   oldKept.note.empty() && noneKept.keptOnly && !noneKept.shops,
+                               "at the start the shop lists kept from before are read whatever their age, without "
+                               "asking UEX, and one of them missing leaves none (" +
+                                   (oldKept.shops ? std::to_string(oldKept.shops->itemCount()) + " items" : "none: " + oldKept.note) +
+                                   ")");
+            const auto gadget = fromKept.shops ? SCMiner::nearestFirst(fromKept.shops->offersFor("OptiMax"), "Stanton", "HUR-L1")
+                                           : std::vector<ShopInOrder>();
+            allPassed &= check(kept && fromKept.shops && fromKept.note.empty() && fromKept.shops->itemCount() == 3 &&
+                                   gadget.size() == 1 && gadget[0].home && gadget[0].metres == 0.0 &&
+                                   fromKept.shops->offersFor("Rieger-C3 Module").size() == 1 && !refusedOne.shops &&
+                                   !refusedOne.note.empty(),
+                               "the gadgets', heads' and modules' shops kept in uex\\ are read as one list without "
+                               "asking UEX while young; one of them refused leaves no list, and why (" +
+                                   (fromKept.shops ? std::to_string(fromKept.shops->itemCount()) + " items" : "none: " + fromKept.note) +
+                                   ", refused: " + (refusedOne.note.empty() ? std::string("no reason") : refusedOne.note) + ")");
+        }
+
+        // The Gear page's lines: one shop per place, a gateway named with its
+        // system, the nearest places as many as the line holds and then how
+        // many more - and without distances the places alone
+        {
+            auto shop = [](const char* where, const char* system, double gigametresAway, double price) {
+                ShopInOrder s;
+                s.offer.where = where;
+                s.offer.system = system;
+                s.offer.price = price;
+                s.home = std::string(system) == "Pyro";
+                s.metres = gigametresAway < 0 ? -1.0 : gigametresAway * 1e9;
+                return s;
+            };
+            const std::vector<ShopInOrder> lancet = {
+                shop("Orbituary", "Pyro", 28.04, 94000),     shop("Stanton Gateway", "Pyro", 47.81, 94000),
+                shop("Stanton Gateway", "Pyro", 47.81, 96000), shop("Nyx Gateway", "Pyro", 57.7, 94000),
+                shop("Area 18", "Stanton", 64.43, 94000),    shop("Levski", "Nyx", 90.1, 94000)};
+            const auto places = SCMiner::onePerPlace(lancet);
+            const std::string dot = "  \xC2\xB7  ";
+            size_t allNamed = 0, twoNamed = 0, oneNamed = 9;
+            const std::string all = SCMiner::shopLine(places, [](const std::string&) { return true; }, &allNamed);
+            const std::string two =
+                SCMiner::shopLine(places, [](const std::string& t) { return t.size() <= 70; }, &twoNamed);
+            const std::string one = SCMiner::shopLine(places, [](const std::string&) { return false; }, &oneNamed);
+            std::vector<ShopInOrder> unmeasured = places;
+            for (ShopInOrder& s : unmeasured) s.metres = -1;
+            const std::string bare = SCMiner::shopLine(unmeasured, [](const std::string& t) { return t.size() <= 50; });
+            size_t noneNamed = 7;
+            const bool lines =
+                places.size() == 5 && places[1].offer.price == 94000 &&
+                all == "Orbituary 28.0 Gm" + dot + "Stanton Gateway (Pyro) 47.8 Gm" + dot + "Nyx Gateway (Pyro) 57.7 Gm" +
+                           dot + "Area 18 64.4 Gm" + dot + "Levski 90.1 Gm" &&
+                allNamed == 5 && two == "Orbituary 28.0 Gm" + dot + "Stanton Gateway (Pyro) 47.8 Gm" + dot + "3 more" &&
+                twoNamed == 2 && one == "Orbituary 28.0 Gm" + dot + "4 more" && oneNamed == 1 &&
+                bare == "Orbituary" + dot + "Stanton Gateway (Pyro)" + dot + "3 more" &&
+                SCMiner::shopLine({}, nullptr, &noneNamed).empty() && noneNamed == 0 &&
+                SCMiner::shopPlace(places[3].offer) == "Area 18" && SCMiner::gigametres(0) == "0.0 Gm" &&
+                SCMiner::gigametres(-1).empty();
+            allPassed &= check(lines, "an item's line on the Gear page: one shop per place, a gateway with its system, "
+                                      "as many places as the line holds and how many more (got \"" +
+                                          two + "\" / \"" + one + "\" / \"" + bare + "\")");
+        }
+    }
+}
+
+void checkUexReports(bool& allPassed) {
+    // --- Reporting to UEX: the refinery a job was placed at - only where
+    //     exactly one fits -, UEX's names for what the refinery calls
+    //     otherwise, the request as UEX wants it, its answers ---
+    {
+        using SCMiner::UexDirectory;
+        namespace R = SCMiner::UexReports;
+        auto terminal = [](int id, const char* type, const char* nick, const char* place, const char* moon,
+                           const char* planet, int available = 1) {
+            auto text = [](const char* s) { return s ? "\"" + std::string(s) + "\"" : std::string("null"); };
+            return "{\"id\":" + std::to_string(id) + ",\"type\":" + text(type) + ",\"nickname\":" + text(nick) +
+                   ",\"name\":" + text(nick) + ",\"displayname\":" + text(place) + ",\"space_station_name\":" +
+                   text(place) + ",\"moon_name\":" + text(moon) + ",\"planet_name\":" + text(planet) +
+                   ",\"is_available\":" + std::to_string(available) + "}";
+        };
+        const std::string terminals =
+            "{\"status\":\"ok\",\"data\":[" +
+            terminal(778, "commodity", "Levski", "Levski", nullptr, nullptr) + "," +
+            terminal(786, "commodity_raw", "Levski", "Levski", nullptr, nullptr) + "," +
+            terminal(788, "refinery", "Levski", "Levski", nullptr, nullptr) + "," +
+            terminal(100, "commodity", "HUR-L1", "HUR-L1 Green Glade Station", nullptr, "Hurston") + "," +
+            terminal(101, "refinery", "HUR-L1", "HUR-L1 Green Glade Station", nullptr, "Hurston") + "," +
+            terminal(507, "commodity", "Ashland", "Ashland", "Ignis", "Pyro V") + "," +
+            terminal(510, "commodity", "Chawla's Beach", "Chawla's Beach", nullptr, "Pyro IV") + "," +
+            terminal(688, "commodity", "Sacren's Plot", "Sacren's Plot", nullptr, "Pyro IV") + "," +
+            terminal(900, "commodity", "Shubin SM0-18", "Shubin SM0-18", "Wala", "ArcCorp") + "," +
+            terminal(999, "commodity", "Gone", "Gone", nullptr, nullptr, 0) + "," +
+            terminal(252, "commodity", "Pyro Gateway (Stanton)", "Pyro Gateway (Stanton)", nullptr, nullptr) + "," +
+            terminal(743, "commodity", "Pyro Gateway (Nyx)", "Pyro Gateway (Nyx)", nullptr, nullptr) + "," +
+            "{\"id\":436,\"type\":\"commodity\",\"nickname\":\"Checkmate\",\"name\":\"Admin - Checkmate\","
+            "\"displayname\":\"Checkmate\",\"space_station_name\":\"Checkmate Station\","
+            "\"orbit_name\":\"Monox Lagrange Point 4\",\"is_available\":1}]}";
+        const std::string commodities =
+            "{\"status\":\"ok\",\"data\":[{\"id\":33,\"name\":\"Gold\"},{\"id\":5,\"name\":\"Aluminum\"},"
+            "{\"id\":6,\"name\":\"Aluminum (Ore)\"},{\"id\":125,\"name\":\"Ice (Raw)\"},{\"id\":162,\"name\":\"Stileron "
+            "(Raw)\"},{\"id\":181,\"name\":\"Construction Material Rubble\"},{\"id\":48,\"name\":\"Iron (Ore)\"}]}";
+        const std::string methods =
+            "{\"status\":\"ok\",\"data\":[{\"id\":1,\"name\":\"Cormack\"},{\"id\":2,\"name\":\"Pyrometric Chromalysis\"}]}";
+        UexDirectory directory;
+        std::string why;
+        const bool read = directory.read(terminals, commodities, methods, why);
+        const bool names = read && directory.refineryTerminal("HUR-L1 Green Glade Station", why) == 101 &&
+                           directory.refineryTerminal("Levski", why) == 788 &&
+                           directory.refineryTerminal("Nowhere", why) == 0 && directory.commodity("Gold") == 33 &&
+                           directory.commodity("Aluminium") == 5 && directory.commodity("Aluminium (Ore)") == 6 &&
+                           directory.commodity("Raw Ice") == 125 && directory.commodity("Stileron (Ore)") == 162 &&
+                           directory.commodity("Construction Rubble") == 181 && directory.commodity("Iron (Ore)") == 48 &&
+                           directory.commodity("Unobtainium") == 0 && directory.method("Cormack Method") == 1 &&
+                           directory.method("PYROMETRIC CHROMALYSIS") == 2 && directory.method("XCR Reaction") == 0;
+        allPassed &= check(names, "UEX's names for what the refinery says otherwise: Raw Ice, Stileron (Ore), "
+                                  "Construction Rubble, Aluminium, the Cormack Method - and a refinery by its station");
+        // ...and the commodity terminal a Datarunner's picture was taken at:
+        // the town its shop is named after before a wrong place, a station's
+        // or an outpost's own name, SMO read as SM0, ore sales at the raw
+        // terminal, a gateway with its system, a Pyro rest stop by its name
+        // or its point - and every one at a place with several, none where
+        // the terminal is gone
+        using IdList = std::vector<int>;
+        const bool terminalsFit =
+            read && directory.tradeTerminals("SCShop_Levski_CargoOffice_Commodities", "Crusader") == IdList{778} &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "HUR-L1") == IdList{100} &&
+            directory.tradeTerminals("SCShop_Trdpst_Warehouse_OTLW_Int_A", "Ignis") == IdList{507} &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "Shubin SMO-18") == IdList{900} &&
+            directory.tradeTerminals("SCShop_Levski_Refinery_OreSales", "Levski") == IdList{786} &&
+            directory.tradeTerminals("SCShop_Trdpst_Warehouse_CFP_Int_A", "Pyro IV") == IdList({510, 688}) &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "Pyro Gateway (Stanton)") == IdList{252} &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "Pyro Gateway (Nyx)") == IdList{743} &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "Checkmate") == IdList{436} &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "PYR2 L4") == IdList{436} &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "Gone").empty() &&
+            directory.tradeTerminals("SCShop_Admin_lt_base_g", "").empty() &&
+            directory.terminalName(436) == "Admin - Checkmate" && directory.terminalName(12345).empty() &&
+            directory.commodityTerminals().size() == 10 && directory.commodityNames().size() == 7;
+        allPassed &= check(terminalsFit, "a Datarunner picture's terminal: by its shop's town, a station, an outpost, "
+                                         "ore sales, a gateway's system, a Lagrange point - every one at a place with "
+                                         "several, none where it is gone");
+        SCMiner::UexRefineryJob::Item iron;
+        iron.material = "Iron (Ore)";
+        iron.quantity = 484;
+        iron.yield = 235;
+        const std::string job = R::refineryJob(788, 2, 194, 8, {{48, iron}}, false);
+        const bool bodies = job == "{\"is_production\":0,\"id_terminal\":788,\"id_refinery_method\":2,\"cost\":194,"
+                                   "\"time_minutes\":8,\"items\":[{\"id_commodity\":48,\"quantity\":484,\"yield\":235}]}";
+        allPassed &= check(bodies, "a refinery job as UEX's documentation writes it");
+        std::string user;
+        const bool answers =
+            R::verdict(200, "{\"status\":\"ok\",\"data\":{\"username\":\"Runner\"}}", &user).empty() && user == "Runner" &&
+            R::verdict(200, "{\"status\":\"user_not_verified\"}").find("verified with RSI") != std::string::npos &&
+            R::keyTrouble(200, "{\"status\":\"invalid_secret_key\"}") &&
+            !R::keyTrouble(200, "{\"status\":\"terminal_not_found\"}") && R::keyTrouble(403, "") &&
+            // ...and the account behind a good key: restricted, barred,
+            // unverified - the key stays, the next job tries again
+            !R::keyTrouble(200, "{\"status\":\"user_not_allowed\"}") &&
+            R::accountTrouble(200, "{\"status\":\"user_not_allowed\"}") == "datarunner" &&
+            R::verdict(200, "{\"status\":\"user_not_allowed\"}").find("this account") != std::string::npos &&
+            R::accountTrouble(200, "{\"status\":\"user_disabled\"}") == "blocked" &&
+            !R::keyTrouble(200, "{\"status\":\"user_not_verified\"}") &&
+            R::accountTrouble(200, "{\"status\":\"user_not_verified\"}") == "unverified" &&
+            R::accountTrouble(200, "{\"status\":\"ok\"}").empty() &&
+            R::verdict(500, "").find("500") != std::string::npos &&
+            R::keyLooksRight(std::string(40, 'a')) && !R::keyLooksRight(std::string(39, 'a')) &&
+            // the app token beside the program: "Ab9" mixed as CMakeLists.txt mixes it
+            R::unmixAppToken("26,226,156\n") == "Ab9" && R::unmixAppToken("26, 226, 156") == "Ab9" &&
+            R::unmixAppToken("").empty() && R::unmixAppToken("26,x,7").empty() &&
+            R::unmixAppToken("26,226,156,256").empty() && R::unmixAppToken("91").empty() &&
+            !R::keyLooksRight(std::string(39, 'a') + " ") &&
+            R::jsonText("a\"b\\c\n") == "\"a\\\"b\\\\c\\n\"";
+        allPassed &= check(answers, "UEX's answers read: taken, and by whom; the key turned away stops the reports, a "
+                                    "terminal it does not know does not, nor an account it restricts; a key has 40 "
+                                    "letters and digits");
+        // ...and the app token beside the program, where a release carries it:
+        // there, it has to read (a package without it reports nothing)
+        {
+            std::error_code ec;
+            if (std::filesystem::exists(SCMiner::AppPaths::program() / "uex_token.dat", ec)) {
+                allPassed &= check(SCMiner::Application::uexTokenForProbe().size() >= 20,
+                                   "the UEX app token beside the program reads");
+            } else {
+                std::cout << "  (no uex_token.dat beside the program: this build asks UEX anonymously)" << std::endl;
+            }
+        }
+    }
+}
+
+void checkUexMarket(bool& allPassed) {
+    // --- The UEX marketplace: its figures come as numbers or as
+    //     strings; sold out, lapsed and other currencies are out; a quality
+    //     of 0 or 1 is none said; renewed is the later of put up and approved;
+    //     a buyer asking for better than the part is no buyer for it ---
+    {
+        namespace Mk = SCMiner::UexMarket;
+        const long long now = 1791300000;
+        auto row = [&](int id, const char* op, const std::string& price, const char* unit, const char* quality,
+                       int soldOut, long long expires, const char* currency, long long added, long long approved) {
+            return "{\"id\":" + std::to_string(id) + ",\"slug\":\"listing-" + std::to_string(id) + "\",\"title\":\"T" +
+                   std::to_string(id) + "\",\"operation\":\"" + op + "\",\"price\":" + price + ",\"unit\":\"" + unit +
+                   "\",\"quality\":" + quality + ",\"is_sold_out\":" + std::to_string(soldOut) +
+                   ",\"date_expiration\":" + std::to_string(expires) + ",\"currency\":\"" + currency +
+                   "\",\"date_added\":" + std::to_string(added) + ",\"date_approved\":" + std::to_string(approved) +
+                   ",\"user_username\":\"someone\",\"location\":\"Levski\"}";
+        };
+        const long long day = 86400;
+        const std::string json =
+            "{\"status\":\"ok\",\"data\":[" +
+            row(1, "buy", "\"81000000\"", "unit", "null", 0, now + 60 * day, "UEC", now - day, now - day) + "," +
+            row(2, "buy", "30000000", "scu", "960", 0, now + 30 * day, "UEC", now - 82 * day, now - 8 * day) + "," +
+            row(3, "sell", "\"2500000\"", "cscu", "1", 0, now + 9 * day, "UEC", now - 2 * day, now - 2 * day) + "," +
+            row(4, "sell", "5", "scu", "700", 1, now + 9 * day, "UEC", now - 2 * day, now - 2 * day) + "," +
+            row(5, "sell", "6", "scu", "700", 0, now - day, "UEC", now - 70 * day, now - 61 * day) + "," +
+            row(6, "buy", "7", "scu", "700", 0, now + 9 * day, "WIF", now - 2 * day, now - 2 * day) + "]}";
+        std::vector<SCMiner::UexListing> listings;
+        std::string why;
+        const bool read = Mk::readListings(json, now, listings, why);
+        bool reads = read && listings.size() == 3 && listings[0].price == 81000000 && listings[0].buying &&
+                     listings[0].quality == -1 && listings[1].quality == 960 && listings[1].renewed == now - 8 * day &&
+                     listings[2].quality == -1 && !listings[2].buying && listings[2].perScu() == 250000000.0 &&
+                     listings[1].perScu() == 30000000.0 && listings[0].perScu() == 0 &&
+                     listings[0].url() == "https://uexcorp.space/marketplace/item/info/listing-1/";
+        const auto forGood = Mk::buyersFor(listings, 975);
+        const auto forLess = Mk::buyersFor(listings, 900);
+        std::map<std::string, int> items;
+        const bool named = Mk::readItems("{\"status\":\"ok\",\"data\":[{\"id_item\":5943,\"item_name\":\"Ouratite\"},"
+                                         "{\"id_item\":\"5852\",\"item_name\":\"Aluminum\"},"
+                                         "{\"id_item\":5948,\"item_name\":\"Pressurized Ice\"}]}", items, why) &&
+                           Mk::itemFor(items, "Ouratite") == 5943 && Mk::itemFor(items, "Aluminium") == 5852 &&
+                           Mk::itemFor(items, "Ice") == 5948 && Mk::itemFor(items, "Tin") == 0;
+        // the player's conversations: the newest about a listing, its page
+        // from a notification, and that page's shape for the others
+        SCMiner::UexThreads threads;
+        const bool talks =
+            Mk::readNegotiations("{\"status\":\"ok\",\"data\":[{\"id_listing\":7,\"hash\":\"aaa111\",\"date_modified\":5},"
+                                 "{\"id_listing\":7,\"hash\":\"bbb222\",\"date_modified\":9},"
+                                 "{\"id_listing\":8,\"hash\":\"ccc333\",\"date_modified\":1}]}", threads, why);
+        const bool before = threads.threadUrl(7).empty() && threads.hasThread(7) && !threads.hasThread(9);
+        Mk::readNotifications("{\"status\":\"ok\",\"data\":[{\"redir\":\"/marketplace/talk/bbb222/\"}]}", threads);
+        const bool learnt = threads.threadUrl(7) == "https://uexcorp.space/marketplace/talk/bbb222/" &&
+                            threads.threadUrl(8) == "https://uexcorp.space/marketplace/talk/ccc333/" &&
+                            threads.threadUrl(9).empty();
+        allPassed &= check(talks && before && learnt, "the player's UEX conversations: the newest about a listing, its "
+                                                      "page from a notification, the page's shape for the rest");
+        allPassed &= check(reads && forGood.size() == 1 && forGood[0].quality == 960 && forLess.empty() && named,
+                           "the UEX marketplace read: figures as numbers or strings, sold out, lapsed and other "
+                           "currencies out, quality 0 or 1 none, renewed from the approval, cSCU counted in SCU; "
+                           "a buyer for better than the part is none, nor one that names no quality; ice is the "
+                           "marketplace's Pressurized Ice (got " +
+                               std::to_string(listings.size()) + ")");
+    }
+}
+
+}  // namespace selftest_detail

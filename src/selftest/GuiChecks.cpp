@@ -1,0 +1,511 @@
+// The self-test of the GUI's words and rules: notebook names, the colour sets, notes
+// (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour.
+#include "SelfTestSupport.h"
+
+namespace selftest_detail {
+
+void checkNotebookNames(bool& allPassed) {
+    // --- Notebook: the names it will let onto the disk ---
+    {
+        using SCMiner::NoteBook;
+        allPassed &= check(NoteBook::sanitise("a/b*c?d\"e<f>g|h") == "abcdefgh",
+                           "a note name drops what Windows forbids in a file name");
+        allPassed &= check(NoteBook::sanitise("   ") == "Untitled",
+                           "a note named nothing still gets a file");
+        allPassed &= check(NoteBook::sanitise("CON") == "CON note",
+                           "the names Windows keeps for itself are stepped around");
+        allPassed &= check(NoteBook::sanitise(" Aaron Halo . ") == "Aaron Halo",
+                           "a name does not start or end on a space or a dot");
+    }
+}
+
+void checkColours(bool& allPassed) {
+    // --- The colours (the settings' gear): the sets made for colour
+    //     blindness keep apart what has to be told apart, as someone with
+    //     that kind sees it; the file; and nothing makes a window unreadable ---
+    {
+        namespace C = SCMiner::Colours;
+        using C::Vision;
+        const C::Scheme& bedrock = C::preset(C::Set::Bedrock);
+        char line[200];
+        // The simulation itself: white and black stay as they are, and
+        // Bedrock's own Epic and Rare - violet and blue - run together for
+        // deuteranopia, as the literature has them do. A check that never
+        // fails would pass every set.
+        bool still = true;
+        for (Vision v : {Vision::Protanopia, Vision::Deuteranopia, Vision::Tritanopia}) {
+            still &= C::seenWith(C::rgb(255, 255, 255), v) == C::rgb(255, 255, 255) &&
+                     C::seenWith(C::rgb(0, 0, 0), v) == C::rgb(0, 0, 0);
+        }
+        allPassed &= check(still, "colour blindness, simulated: white and black stay white and black");
+        {
+            C::Role a = C::Legendary, b = C::Legendary;
+            const double d = C::worstDifference(bedrock, Vision::Deuteranopia, &a, &b);
+            std::snprintf(line, sizeof(line),
+                          "Bedrock's own colours: Epic and Rare look alike with deuteranopia (%.1f apart, under 5)", d);
+            allPassed &= check(d < 5.0 && a == C::Epic && b == C::Rare, line);
+            const double normal = C::worstDifference(bedrock, Vision::Normal);
+            std::snprintf(line, sizeof(line), "...and are told apart with normal sight (%.1f, 15 or more)", normal);
+            allPassed &= check(normal >= 15.0, line);
+            allPassed &= check(C::dimInk(bedrock) == C::rgb(160, 166, 176) && C::faintInk(bedrock) == C::rgb(108, 115, 127),
+                               "the quieter inks, worked out from Bedrock's background and words, are Bedrock's own");
+        }
+        // ...a picture goes through it as single colours do, to the unit
+        {
+            const C::Rgb samples[4] = {C::rgb(238, 178, 70), C::rgb(171, 139, 214), C::rgb(96, 202, 132), C::rgb(15, 16, 19)};
+            uint8_t pixels[16];
+            int worst = 0;
+            for (Vision v : {Vision::Protanopia, Vision::Deuteranopia, Vision::Tritanopia}) {
+                for (int i = 0; i < 4; i++) {
+                    pixels[i * 4 + 0] = (uint8_t)C::blueOf(samples[i]);
+                    pixels[i * 4 + 1] = (uint8_t)C::greenOf(samples[i]);
+                    pixels[i * 4 + 2] = (uint8_t)C::redOf(samples[i]);
+                    pixels[i * 4 + 3] = 255;
+                }
+                C::seenWith(pixels, 4, v);
+                for (int i = 0; i < 4; i++) {
+                    const C::Rgb one = C::seenWith(samples[i], v);
+                    worst = (std::max)({worst, std::abs(pixels[i * 4 + 2] - C::redOf(one)),
+                                        std::abs(pixels[i * 4 + 1] - C::greenOf(one)),
+                                        std::abs(pixels[i * 4 + 0] - C::blueOf(one))});
+                    worst = (std::max)(worst, std::abs(pixels[i * 4 + 3] - 255));
+                }
+            }
+            allPassed &= check(worst <= 1, "the preview's picture is seen as each of its colours is (" +
+                                               std::to_string(worst) + " off at most)");
+        }
+        // Each set: every pair that has to be told apart well apart, and no
+        // colour that means something reading as plain text - seen with its
+        // own kind of colour blindness and with normal sight; and every
+        // coloured word readable on a card (WCAG's 4.5), as that eye sees it
+        const struct { C::Set set; Vision vision; const char* name; } sets[3] = {
+            {C::Set::Protanopia, Vision::Protanopia, "protanopia"},
+            {C::Set::Deuteranopia, Vision::Deuteranopia, "deuteranopia"},
+            {C::Set::Tritanopia, Vision::Tritanopia, "tritanopia"},
+        };
+        const C::Rgb card = C::rgb(24, 26, 30);
+        for (const auto& s : sets) {
+            const C::Scheme& scheme = C::preset(s.set);
+            C::Role a = C::Legendary, b = C::Legendary, plain = C::Legendary;
+            const double own = C::worstDifference(scheme, s.vision, &a, &b);
+            const double normal = C::worstDifference(scheme, Vision::Normal);
+            std::snprintf(line, sizeof(line),
+                          "the %s set: every pair apart with %s (%.1f, %s/%s closest) and with normal sight (%.1f)",
+                          s.name, s.name, own, C::roleKey(a), C::roleKey(b), normal);
+            allPassed &= check(own >= 14.0 && normal >= 14.0, line);
+            const double flat = C::plainestDifference(scheme, s.vision, &plain);
+            const double flatNormal = C::plainestDifference(scheme, Vision::Normal);
+            std::snprintf(line, sizeof(line),
+                          "the %s set: nothing that means something reads as plain text with %s (%.1f, %s nearest) "
+                          "or with normal sight (%.1f)",
+                          s.name, s.name, flat, C::roleKey(plain), flatNormal);
+            allPassed &= check(flat >= 14.0 && flatNormal >= 14.0, line);
+            double least = 99;
+            for (int r = C::Legendary; r <= C::LookedFor; r++) {
+                least = (std::min)({least, C::contrast(scheme[r], card),
+                                    C::contrast(C::seenWith(scheme[r], s.vision), C::seenWith(card, s.vision))});
+            }
+            std::snprintf(line, sizeof(line),
+                          "the %s set: every coloured word readable on a card, with %s too (contrast %.2f)", s.name,
+                          s.name, least);
+            allPassed &= check(least >= 4.5, line);
+        }
+        // ...and a red-green set holds for the other red-green kind too: who
+        // has which is not always known
+        {
+            const double pd = C::worstDifference(C::preset(C::Set::Protanopia), Vision::Deuteranopia);
+            const double dp = C::worstDifference(C::preset(C::Set::Deuteranopia), Vision::Protanopia);
+            std::snprintf(line, sizeof(line),
+                          "the red-green sets hold for each other's kind (%.1f and %.1f, 12 or more)", pd, dp);
+            allPassed &= check(pd >= 12.0 && dp >= 12.0, line);
+        }
+        // A refinery's four workload steps, light to extreme: good, caution,
+        // the orange halfway to bad, bad - each apart from the next to
+        // normal sight in every set (the word beside them says the step to
+        // any eye)
+        {
+            double least = 99;
+            for (C::Set set : {C::Set::Bedrock, C::Set::Protanopia, C::Set::Deuteranopia, C::Set::Tritanopia}) {
+                const C::Scheme& s = C::preset(set);
+                const C::Rgb steps[4] = {s[C::Good], s[C::Caution], C::halfway(s[C::Caution], s[C::Bad]), s[C::Bad]};
+                for (int k = 0; k + 1 < 4; k++) least = (std::min)(least, C::difference(steps[k], steps[k + 1]));
+            }
+            std::snprintf(line, sizeof(line),
+                          "the refinery's workload steps are apart in every set (%.1f, 14 or more), heavy at %s",
+                          least, C::hex(C::halfway(bedrock[C::Caution], bedrock[C::Bad])).c_str());
+            allPassed &= check(least >= 14.0 && C::halfway(bedrock[C::Caution], bedrock[C::Bad]) == C::rgb(229, 140, 89),
+                               line);
+        }
+
+        // Nothing a player picks makes a window unreadable: a white
+        // background is darkened, words as dark as the window lightened
+        {
+            const C::Scheme light = C::withColour(bedrock, C::Background, C::rgb(255, 255, 255));
+            const C::Scheme dark = C::withColour(bedrock, C::Text, C::rgb(30, 30, 30));
+            const C::Scheme both = C::withColour(C::withColour(bedrock, C::Text, C::rgb(60, 60, 60)), C::Background,
+                                                 C::rgb(200, 40, 40));
+            std::snprintf(line, sizeof(line),
+                          "a white background is kept dark (luminance %.3f) and the words on it readable (%.1f : 1)",
+                          C::luminance(light[C::Background]), C::contrast(light[C::Text], light[C::Background]));
+            allPassed &= check(C::luminance(light[C::Background]) <= C::BACKGROUND_MOST + 1e-9 &&
+                                   C::contrast(light[C::Text], light[C::Background]) >= C::TEXT_CONTRAST_LEAST,
+                               line);
+            std::snprintf(line, sizeof(line), "words as dark as the window are lightened until they read (%.1f : 1)",
+                          C::contrast(dark[C::Text], dark[C::Background]));
+            allPassed &= check(C::contrast(dark[C::Text], dark[C::Background]) >= C::TEXT_CONTRAST_LEAST &&
+                                   dark[C::Background] == bedrock[C::Background],
+                               line);
+            allPassed &= check(C::contrast(both[C::Text], both[C::Background]) >= C::TEXT_CONTRAST_LEAST &&
+                                   C::redOf(both[C::Background]) > C::greenOf(both[C::Background]),
+                               "a red background stays red, only darker, and the words still read");
+            allPassed &= check(C::withColour(bedrock, C::Epic, bedrock[C::Epic]) == bedrock &&
+                                   C::keepBackgroundDark(bedrock[C::Background]) == bedrock[C::Background] &&
+                                   C::keepTextReadable(bedrock[C::Text], bedrock[C::Background]) == bedrock[C::Text],
+                               "Bedrock's own colours pass as they are");
+        }
+        // The sliders: every colour of every set comes back from hue,
+        // saturation and lightness as it went in
+        {
+            int off = 0;
+            for (int s = 0; s < (int)C::Set::COUNT; s++) {
+                const C::Scheme& scheme = C::preset((C::Set)s);
+                for (int r = 0; r < C::ROLE_COUNT; r++) {
+                    if (C::fromHsl(C::toHsl(scheme[r])) != scheme[r]) off++;
+                }
+            }
+            allPassed &= check(off == 0, "every colour of every set comes back off the sliders as it went on (" +
+                                             std::to_string(off) + " off)");
+        }
+        // colours.txt: there and back; a colour of the player's own kept
+        // while another set is in use; and whatever is written into it by
+        // hand, something usable comes out
+        {
+            C::Settings mine = C::defaults();
+            mine.own = C::withColour(bedrock, C::Epic, C::rgb(210, 90, 180));
+            mine.ownKept = true;
+            mine.set = C::Set::Deuteranopia;
+            const C::Settings back = C::read(C::write(mine));
+            allPassed &= check(back.set == C::Set::Deuteranopia && back.ownKept && back.own == mine.own &&
+                                   C::active(back) == C::preset(C::Set::Deuteranopia),
+                               "colours.txt: the set in use and the player's own colours, there and back");
+            const C::Settings odd = C::read("set=own\nown.epic=#d25ab4\nown.rare=blue\nnonsense\nown.background=#FFFFFF\n"
+                                            "set=sepia\n");
+            allPassed &= check(odd.set == C::Set::Own && odd.own[C::Epic] == C::rgb(210, 90, 180) &&
+                                   odd.own[C::Rare] == bedrock[C::Rare] &&
+                                   C::luminance(odd.own[C::Background]) <= C::BACKGROUND_MOST + 1e-9,
+                               "colours.txt by hand: what reads is taken, a colour that does not is Bedrock's, "
+                               "a white background is kept dark");
+            allPassed &= check(C::read("set=own\n").set == C::Set::Bedrock && C::read("").set == C::Set::Bedrock,
+                               "colours.txt saying own with no colours of its own, or empty: Bedrock's");
+            C::Rgb parsed = 0;
+            allPassed &= check(C::parseHex("#eeb246", parsed) && parsed == C::rgb(238, 178, 70) &&
+                                   C::parseHex(" EEB246 ", parsed) && !C::parseHex("#EEB24", parsed) &&
+                                   !C::parseHex("#GGGGGG", parsed) && C::hex(C::rgb(238, 178, 70)) == "#EEB246",
+                               "a colour's figure: #EEB246 or eeb246, six hex digits and nothing else");
+        }
+    }
+}
+
+void checkNotes(bool& allPassed) {
+    // --- Notes out to a file and back in: the format has to survive a note
+    //     that talks about the format ---
+    {
+        using SCMiner::NoteBook;
+        std::vector<NoteBook::BundleNote> out;
+        out.push_back({"Routes", "Monox run", "Iron at [[Monox]]\r\n\r\nNOTE\tfake\tline\t9\r\nlast"});
+        out.push_back({"", "Loose", ""});
+        const std::string text = NoteBook::writeBundle(out);
+
+        std::vector<NoteBook::BundleNote> back;
+        std::string error;
+        allPassed &= check(NoteBook::readBundle(text, back, error) && back.size() == 2,
+                           "a bundle reads back as many notes as went in (" + error + ")");
+        allPassed &= check(back.size() == 2 && back[0].body == out[0].body,
+                           "a note whose text itself says NOTE comes back whole");
+        allPassed &= check(back.size() == 2 && back[0].folder == "Routes" &&
+                               back[1].name == "Loose" && back[1].body.empty(),
+                           "folder, name and an empty note all survive");
+
+        allPassed &= check(!NoteBook::readBundle("just some text\r\nand more", back, error) &&
+                               error.find("Bedrock") != std::string::npos,
+                           "any other text file is refused, and says why");
+        allPassed &= check(!NoteBook::readBundle(std::string(NoteBook::BUNDLE_MAGIC) +
+                                                     "\r\nNOTE\tRoutes\tCut short\t4\r\none\r\ntwo\r\n",
+                                                 back, error) &&
+                               error.find("Cut short") != std::string::npos,
+                           "a file that stops in the middle of a note is refused by name");
+        allPassed &= check(!NoteBook::readBundle(std::string(NoteBook::BUNDLE_MAGIC) +
+                                                     "\r\nNOTE\tRoutes\tNo count\r\none\r\n",
+                                                 back, error),
+                           "a heading without a line count is refused");
+    }
+
+    // --- What a row is made of, which is what the red blink asks. A find
+    //     with two deposits in it has to answer for both of them ---
+    {
+        using SCMiner::MinerGUI;
+        auto looksFor = [](const std::string& row, const std::string& picked) {
+            return MinerGUI::anyPart(row, [&](const std::string& part) { return part == picked; });
+        };
+        allPassed &= check(looksFor("Hephaestanite + FPS Minable \xC3\x97" "6", "Hephaestanite"),
+                           "the first half of a mix answers for the whole row");
+        allPassed &= check(looksFor("Hephaestanite + FPS Minable \xC3\x97" "6", "FPS Minable"),
+                           "...and so does the second, with its count taken off");
+        allPassed &= check(!looksFor("Hephaestanite + FPS Minable \xC3\x97" "6", "Iron"),
+                           "an ore that is not in the row does not answer for it");
+        allPassed &= check(looksFor("Iron", "Iron") && !looksFor("Iron", "Ir"),
+                           "a plain row still matches whole, and only whole");
+        // on a planet the ground family is shown under both its names, but
+        // the pick in the window holds the one the tables use
+        allPassed &= check(looksFor("Harvestable/Salvage \xC3\x97" "8 + Iron \xC3\x97" "5", "Salvage"),
+                           "a ground find picked as Salvage matches what a planet calls it");
+    }
+
+    // --- ...and the links inside, which is what an import stands or falls on ---
+    {
+        using SCMiner::MinerGUI;
+        allPassed &= check(MinerGUI::brokenLink(L"Iron at [[Daymar]] for the [[Laranite]]").empty(),
+                           "a note whose links all name something known passes");
+        allPassed &= check(MinerGUI::brokenLink(L"plain text with no brackets at all").empty(),
+                           "a note with no links passes");
+        const std::wstring bad = MinerGUI::brokenLink(L"one\r\ntwo\r\nhaul [[Quantanium]] home");
+        allPassed &= check(!bad.empty() && bad.find(L"Line 3") != std::wstring::npos,
+                           "a misspelt ore is caught, with the line it is on");
+        allPassed &= check(!MinerGUI::brokenLink(L"see [[Daymar\r\nnext line").empty(),
+                           "a [[ that never closes is caught");
+    }
+
+    // --- Notes: what the app offers while a name is being typed, and what
+    //     it makes of the link once that offer is taken ---
+    {
+        using SCMiner::MinerGUI;
+        // the caret sits at the end of what has been typed
+        auto offered = [](const std::wstring& typed) {
+            std::string out;
+            for (const auto& link : MinerGUI::suggestionsAt(typed, (int)typed.size())) {
+                out += (char)('0' + link.kind);
+            }
+            return out;
+        };
+        auto first = [](const std::wstring& typed) {
+            const auto list = MinerGUI::suggestionsAt(typed, (int)typed.size());
+            return list.empty() ? std::string("-") : list.front().name;
+        };
+        allPassed &= check(first(L"mining Laranite") == "Laranite",
+                           "a finished ore name is offered (got: " + first(L"mining Laranite") + ")");
+        allPassed &= check(first(L"heading to daym") == "Daymar",
+                           "a half-typed place is offered, like a phone would (got: " +
+                               first(L"heading to daym") + ")");
+        allPassed &= check(first(L"build the Palatino Arm") == "Palatino Arms",
+                           "a two-word recipe is offered across the space (got: " +
+                               first(L"build the Palatino Arm") + ")");
+        allPassed &= check(offered(L"the better stop").empty() == false,
+                           "STOP is only ever offered, never applied on its own");
+
+        // A window may never demand more room than the screen has. At 175 %
+        // zoom the full window's smallest allowed height is 640 x 1.75 =
+        // 1120 px; a 1080p screen cannot show that, so Windows does not shrink
+        // it and the bottom border sits under the taskbar, out of reach.
+        allPassed &= check(MinerGUI::fitToWork(1120, 1032) == 1032,
+                           "a window taller than the screen is cut down to it");
+        allPassed &= check(MinerGUI::fitToWork(800, 1032) == 800,
+                           "...one that fits is left as it is");
+        allPassed &= check(MinerGUI::fitToWork(1120, 0) == 1120,
+                           "...and an unknown screen changes nothing");
+
+        // --- the updater's two pieces of arithmetic ---
+        // 4.10 is newer than 4.9. Compared as text it is not, and an app
+        // that gets this wrong either never updates or updates in circles.
+        // The script an update hands over to calls Windows' own tools by
+        // their full path, never whatever the PATH finds first
+        {
+            const std::string script = SCMiner::Updater::applyScript(
+                "C:\\Bedrock", "C:\\Data\\update\\Bedrock_2.5.1.zip", "C:\\Data\\update\\staging", 4242);
+            bool full = script.find("set \"SYS=%SystemRoot%\\System32\"") != std::string::npos &&
+                        script.find("\"%SYS%\\tasklist.exe\" /fi \"PID eq 4242\" | \"%SYS%\\find.exe\" \"4242\"") !=
+                            std::string::npos &&
+                        script.find("\"%SYS%\\ping.exe\"") != std::string::npos &&
+                        script.find("\"%SYS%\\WindowsPowerShell\\v1.0\\powershell.exe\"") != std::string::npos &&
+                        script.find("\"%SYS%\\xcopy.exe\"") != std::string::npos;
+            std::string bare;
+            for (const char* tool : {"tasklist", "find", "ping", "powershell", "xcopy"}) {
+                for (const std::string& before : {std::string("\r\n"), std::string("| ")}) {
+                    if (script.find(before + tool + " ") != std::string::npos) bare += std::string(" ") + tool;
+                }
+            }
+            allPassed &= check(full && bare.empty(),
+                               "the update script calls tasklist, find, ping, powershell and xcopy by their "
+                               "full path (bare:" + (bare.empty() ? std::string(" none") : bare) + ")");
+        }
+        {
+            // The install's own number: 32 hex characters, made once and kept
+            const std::filesystem::path file = std::filesystem::temp_directory_path() / "bedrock_selftest_install_id.txt";
+            std::error_code ec;
+            std::filesystem::remove(file, ec);
+            const std::string first = SCMiner::Updater::installId(file.string());
+            const std::string again = SCMiner::Updater::installId(file.string());
+            {
+                std::ofstream spoilt(file, std::ios::trunc);
+                spoilt << "not a number\n";
+            }
+            const std::string anew = SCMiner::Updater::installId(file.string());
+            std::filesystem::remove(file, ec);
+            allPassed &= check(SCMiner::Updater::validInstallId(first) && again == first &&
+                                   SCMiner::Updater::validInstallId(anew) && anew != first,
+                               "the install's number is 32 hex characters, kept, and made anew where the file "
+                               "holds none");
+            allPassed &= check(!SCMiner::Updater::validInstallId("") &&
+                                   !SCMiner::Updater::validInstallId("0123456789ABCDEF0123456789abcdef") &&
+                                   !SCMiner::Updater::validInstallId("0123456789abcdef0123456789abcde"),
+                               "...and nothing else passes for one");
+        }
+        allPassed &= check(SCMiner::Updater::isNewer("4.10.0", "4.9.0"),
+                           "4.10.0 counts as newer than 4.9.0");
+        allPassed &= check(!SCMiner::Updater::isNewer("4.9.0", "4.10.0"),
+                           "...and not the other way round");
+        allPassed &= check(!SCMiner::Updater::isNewer("4.8.0", "4.8.0"),
+                           "the same version is not an update");
+        allPassed &= check(SCMiner::Updater::isNewer("4.8.1", "4.8.0"),
+                           "...a patch release is");
+        // What comes up after an update: 3.0's tour for everyone coming from
+        // before it, never on a first start, and not twice
+        {
+            using SCMiner::Application;
+            using W = Application::WhatsNew;
+            allPassed &= check(Application::whatsNewAfter("2.7.0", "3.0.0", false) == W::Tour &&
+                                   Application::whatsNewAfter("2.4.1", "3.0.0", false) == W::Tour &&
+                                   Application::whatsNewAfter("", "3.0.0", false) == W::Tour &&
+                                   Application::whatsNewAfter("2.7.0", "3.0.1", false) == W::Tour,
+                               "2.7.0 -> 3.0.0 puts up the tour (from 2.4.1, from before the marker, "
+                               "straight to a hotfix too)");
+            allPassed &= check(Application::whatsNewAfter("3.0.0", "3.0.0", false) == W::Nothing &&
+                                   Application::whatsNewAfter("", "3.0.0", true) == W::Nothing &&
+                                   Application::whatsNewAfter("3.0.0", "3.0.1", false) == W::Card &&
+                                   Application::whatsNewAfter("3.0.1", "3.1.0", false) == W::Card,
+                               "...3.0.0 -> 3.0.0 and a first start nothing, 3.0.0 -> 3.0.1 and 3.1 the card");
+            allPassed &= check(Application::whatsNewAfter("2.4.0", "2.7.0", false) == W::News &&
+                                   Application::whatsNewAfter("2.6.6", "2.6.7", false) == W::Thanks &&
+                                   Application::whatsNewAfter("2.6.7", "2.7.0", false) == W::Card,
+                               "...and before 3.0 as before: news from before 2.5, 2.6.7's thanks, else the card");
+        }
+        // The Datarunner's introduction moving on by itself: each step read
+        // for its time, 0.8 s to move to the next, the last one staying
+        {
+            using G = SCMiner::MinerGUI;
+            const std::vector<int> reads = {6000, 5000, 7000};
+            const G::IntroAt start = G::introAt(0, reads), moving = G::introAt(6400, reads),
+                             second = G::introAt(6800, reads), last = G::introAt(12200, reads),
+                             end = G::introAt(12600, reads);
+            allPassed &= check(start.step == 0 && start.from == -1 && !start.done && start.nextMs == 6000 &&
+                                   moving.step == 1 && moving.from == 0 && std::abs(moving.move - 0.5f) < 0.01f &&
+                                   second.step == 1 && second.from == -1 && second.nextMs == 11800 &&
+                                   last.step == 2 && last.from == 1 && std::abs(last.move - 0.5f) < 0.01f &&
+                                   end.step == 2 && end.done && end.nextMs == 0,
+                               "the Datarunner's introduction: step 1 read 6 s, halfway to step 2 at 6.4 s, "
+                               "step 2 read from 6.8 s, the last reached at 12.6 s and kept (got step " +
+                                   std::to_string(moving.step) + " at 6.4 s, " + std::to_string(last.step) +
+                                   " at 12.2 s, done " + std::to_string(end.done) + ")");
+            allPassed &= check(G::introReadMs(0) == 4500 && G::introReadMs(100) == 5000 && G::introReadMs(1000) == 8000,
+                               "...a step read for 4.5 to 8 s by its words' length");
+        }
+        {
+            SCMiner::Updater::Release r;
+            const std::string hash(64, 'a');
+            // One file for both platforms: the Windows build reads url= and
+            // sha256=, the Linux build url_linux= and sha256_linux=, and each
+            // passes over the other's lines
+            const std::string good = "# Bedrock\nversion=4.9.0\n"
+                                     "url=https://example.org/b.zip\nsha256=" + hash +
+                                     "\nurl_linux=https://example.org/b.AppImage\nsha256_linux=" + hash +
+                                     "\nnotes=something\n";
+            allPassed &= check(SCMiner::Updater::parseManifest(good, r) &&
+                                   r.version == "4.9.0" && r.notes == "something",
+                               "a well-formed version file is read");
+            const std::string plain = "version=4.9.0\nurl=http://example.org/b.zip\n"
+                                      "url_linux=http://example.org/b.AppImage\n"
+                                      "sha256=" + hash + "\nsha256_linux=" + hash;
+            allPassed &= check(!SCMiner::Updater::parseManifest(plain, r),
+                               "...one pointing at plain http is refused");
+            allPassed &= check(
+                !SCMiner::Updater::parseManifest("version=4.9.0\nurl=https://example.org/b.zip\n"
+                                                 "url_linux=https://example.org/b.AppImage", r),
+                "...and one with no checksum is refused");
+        }
+
+        // The group headings are filters of their own - "only armour" rather
+        // than "only helmets", which is what the type list already offered
+        int helmet = -1, shield = -1;
+        for (int t = 0; t < SCMiner::CRAFT_TYPE_COUNT; t++) {
+            if (std::string(SCMiner::CRAFT_TYPES[t]) == "Helmet (Armor)") helmet = t;
+            if (std::string(SCMiner::CRAFT_TYPES[t]) == "Shield") shield = t;
+        }
+        allPassed &= check(helmet >= 0 && MinerGUI::typeInGroup(helmet, 1),
+                           "a helmet falls under armour and clothing");
+        allPassed &= check(shield >= 0 && MinerGUI::typeInGroup(shield, 0) &&
+                               !MinerGUI::typeInGroup(shield, 1),
+                           "...a shield under ship, and under nothing else");
+        // A note as the edit control holds it: one line break is ONE
+        // character, and the earlier link is still in the text
+        {
+            const std::wstring note = L"asdasd\r\r[[Iron]] Palatino Helmet Metropolis";
+            const auto list = MinerGUI::suggestionsAt(note, (int)note.size());
+            std::wstring after = note;
+            if (!list.empty()) {
+                after.replace(list[0].at, list[0].len,
+                              L"[[" + std::wstring(list[0].name.begin(),
+                                                   list[0].name.end()) + L"]]");
+            }
+            allPassed &= check(!list.empty() && list[0].name == "Palatino Helmet Metropolis",
+                               "a name typed after an existing link is still recognised");
+            allPassed &= check(after == L"asdasd\r\r[[Iron]] [[Palatino Helmet Metropolis]]",
+                               "...and taking it up closes the brackets it opened");
+        }
+        // Nothing is CALLED Daystar; four recipes end in it.
+        allPassed &= check(first(L"crafting Daystar").find("Daystar") != std::string::npos,
+                           "a word from the middle or end of a name finds it (got: " +
+                               first(L"crafting Daystar") + ")");
+        // A system is a column beside the places, and is offered as well
+        allPassed &= check(first(L"heading for Nyx") == "Nyx",
+                           "a system is offered, not only a place (got: " +
+                               first(L"heading for Nyx") + ")");
+        allPassed &= check(!MinerGUI::suggestionsAt(L"heading for Nyx", 15).empty() &&
+                               MinerGUI::suggestionsAt(L"heading for Nyx", 15).front().kind == 3,
+                           "...and it is offered as a system");
+        // Not cut at five: that would put 18 of the 23 out of reach
+        allPassed &= check(offered(L"build a Palatino").size() >= 20,
+                           "every Palatino recipe is reachable, not the first five (got: " +
+                               std::to_string(offered(L"build a Palatino").size()) + ")");
+        allPassed &= check(offered(L"a ").empty(), "one letter offers nothing");
+        allPassed &= check(MinerGUI::suggestionsAt(L"[[Laranite]]", 12).empty(),
+                           "nothing is offered inside a link that already exists");
+
+        // and what a confirmed link reads as
+        const auto links = MinerGUI::bracketLinksIn(L"[[Laranite]] at [[Daymar]], not stop");
+        allPassed &= check(links.size() == 2, "two confirmed links are found");
+        allPassed &= check(links.size() == 2 && links[0].kind == 0 && links[1].kind == 2,
+                           "...as an ore and a place");
+        allPassed &= check(MinerGUI::bracketLinksIn(L"Laranite at Daymar").empty(),
+                           "a name nobody confirmed is not a link");
+        allPassed &= check(MinerGUI::bracketLinksIn(L"[[Nothing Here]]").empty(),
+                           "brackets around a name the game does not have are not a link");
+    }
+
+    // --- Notes: line breaks on the way from the edit control to the file ---
+    {
+        using SCMiner::MinerGUI;
+        const std::wstring cr = L"\r";
+        const std::wstring lf = L"\n";
+        const std::wstring crlf = L"\r\n";
+        allPassed &= check(MinerGUI::toFileText(L"one" + cr + L"two") == L"one" + crlf + L"two",
+                           "a lone CR from the edit control becomes CR+LF in the file");
+        allPassed &= check(MinerGUI::toFileText(L"one" + lf + L"two") == L"one" + crlf + L"two",
+                           "a lone LF from a file written elsewhere becomes CR+LF too");
+        allPassed &= check(MinerGUI::toFileText(L"one" + crlf + L"two") == L"one" + crlf + L"two",
+                           "CR+LF stays CR+LF and is not doubled");
+        allPassed &= check(MinerGUI::toFileText(L"a" + cr + cr + L"b") == L"a" + crlf + crlf + L"b",
+                           "an empty line between two lines is kept");
+        allPassed &= check(MinerGUI::toFileText(L"") == L"", "nothing in, nothing out");
+    }
+}
+
+}  // namespace selftest_detail

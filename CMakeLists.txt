@@ -354,7 +354,27 @@ set(SOURCES
     src/dev/ShotsRefinery.cpp
     src/dev/ShotsBlueprints.cpp
     src/dev/ShotsNotes.cpp
-    src/SelfTest.cpp
+    src/selftest/SelfTest.cpp
+    src/selftest/SelfTestSupport.cpp
+    src/selftest/BackupChecks.cpp
+    src/selftest/BlueprintChecks.cpp
+    src/selftest/BreakModelChecks.cpp
+    src/selftest/DatarunnerChecks.cpp
+    src/selftest/GameLogChecks.cpp
+    src/selftest/GameTextChecks.cpp
+    src/selftest/GuiChecks.cpp
+    src/selftest/LaserRangeChecks.cpp
+    src/selftest/LoadoutChecks.cpp
+    src/selftest/OrdersAndScansChecks.cpp
+    src/selftest/PanelChecks.cpp
+    src/selftest/PanelFiveChecks.cpp
+    src/selftest/PhoneChecks.cpp
+    src/selftest/PlacesChecks.cpp
+    src/selftest/PluginChecks.cpp
+    src/selftest/RecordingChecks.cpp
+    src/selftest/RefineryChecks.cpp
+    src/selftest/SignatureChecks.cpp
+    src/selftest/TradeChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -413,6 +433,7 @@ set(HEADERS
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h
+    src/selftest/SelfTestSupport.h
 )
 
 if(WIN32)
@@ -579,7 +600,27 @@ else()
             src/dev/ShotsRefinery.cpp
             src/dev/ShotsBlueprints.cpp
             src/dev/ShotsNotes.cpp
-            src/SelfTest.cpp
+            src/selftest/SelfTest.cpp
+            src/selftest/SelfTestSupport.cpp
+            src/selftest/BackupChecks.cpp
+            src/selftest/BlueprintChecks.cpp
+            src/selftest/BreakModelChecks.cpp
+            src/selftest/DatarunnerChecks.cpp
+            src/selftest/GameLogChecks.cpp
+            src/selftest/GameTextChecks.cpp
+            src/selftest/GuiChecks.cpp
+            src/selftest/LaserRangeChecks.cpp
+            src/selftest/LoadoutChecks.cpp
+            src/selftest/OrdersAndScansChecks.cpp
+            src/selftest/PanelChecks.cpp
+            src/selftest/PanelFiveChecks.cpp
+            src/selftest/PhoneChecks.cpp
+            src/selftest/PlacesChecks.cpp
+            src/selftest/PluginChecks.cpp
+            src/selftest/RecordingChecks.cpp
+            src/selftest/RefineryChecks.cpp
+            src/selftest/SignatureChecks.cpp
+            src/selftest/TradeChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

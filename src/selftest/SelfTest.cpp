@@ -1,0 +1,91 @@
+// The self-test: what the program checks about itself, on both platforms.
+//
+// The Linux and Windows builds run the same checks: bedrock --selftest,
+// Bedrock.exe --selftest. The pictures it reads come out of the program on
+// both sides (EmbeddedData); beside a build, the ones under tests/ are taken
+// instead.
+//
+// This file is the runner: runSelfTest calls the areas of src/selftest/ in
+// their order, each with a stack frame of its own (SelfTestSupport.h lists them).
+#include "SelfTest.h"
+
+#include "SelfTestSupport.h"
+
+namespace selftest_detail {
+
+void checkDecimalPoint(bool& allPassed) {
+    // Figures are read, written and parsed with a decimal point whatever the
+    // system's language: on Linux, Qt takes the C library's locale from the
+    // environment, and under LANG=de_DE.UTF-8 64.16 parses as 64 and a
+    // crafted laser's 12.4 per cent as 12 (linux_app.cpp).
+    {
+        char text[32];
+        std::snprintf(text, sizeof(text), "%.2f", 64.16);
+        allPassed &= check(std::strtod("64.16", nullptr) == 64.16 && std::atof("12.4") == 12.4 &&
+                               std::string(text) == "64.16",
+                           "figures go with a decimal point, whatever the system's language (got " + std::string(text) +
+                               ")");
+    }
+}
+
+}  // namespace selftest_detail
+
+int runSelfTest() {
+    std::cout << "\n=== Bedrock self-test ===\n" << std::endl;
+    bool allPassed = true;
+
+    checkDecimalPoint(allPassed);
+    checkBlueprintLog(allPassed);
+    checkOrdersAndRockScans(allPassed);
+    checkRockContents(allPassed);
+    checkRefineryTerminal(allPassed);
+    checkCompositionList(allPassed);
+    checkTradeBook(allPassed);
+    checkUexPrices(allPassed);
+    checkGearShops(allPassed);
+    checkHaloRoute(allPassed);
+    checkUexReports(allPassed);
+    checkDatarunnerCard(allPassed);
+    checkDatarunnerReport(allPassed);
+    checkUexMarket(allPassed);
+    checkGameTexts(allPassed);
+    checkNotebookNames(allPassed);
+    checkColours(allPassed);
+    checkSecondReader(allPassed);
+    checkBackup(allPassed);
+    checkCraftingCards(allPassed);
+    checkNotes(allPassed);
+    // --- Analyzer ---
+    SCMiner::SignatureAnalyzer analyzer;
+    checkAnalyzer(allPassed, analyzer);
+    checkOtherMonitors(allPassed);
+    checkShipOffLog(allPassed);
+    checkPlacesOffLog(allPassed);
+    checkRockPlace(allPassed);
+    checkPanelFinder(allPassed);
+    checkShipFits(allPassed);
+    checkGolemLabels(allPassed);
+    checkHudLoadout(allPassed);
+    checkLaserRange(allPassed);
+    checkShapeReader(allPassed);
+    checkLooksAsOne(allPassed);
+    checkBreakModel(allPassed);
+    checkQualitySlider(allPassed);
+    checkSignaturesInSpace(allPassed);
+    checkNyxSignatures(allPassed);
+    checkCaptureMasking(allPassed);
+    checkSignatureRepairs(allPassed, analyzer);
+    checkOcr(allPassed);
+    checkSignatureTable(allPassed, analyzer);
+    checkLabelLocator(allPassed);
+    checkReportAndWhereToFind(allPassed, analyzer);
+    checkRefineryTables(allPassed);
+    checkPhone(allPassed);
+    checkHdrToneCurve(allPassed);
+    checkPlugins(allPassed);
+    checkGameSettingsFiles(allPassed);
+    checkSessionRecording(allPassed);
+
+    std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
+    return allPassed ? 0 : 1;
+}
