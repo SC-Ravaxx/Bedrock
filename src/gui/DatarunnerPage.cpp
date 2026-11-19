@@ -20,7 +20,7 @@ int MinerGUI::datarunnerWaiting() const {
     return waiting;
 }
 
-std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, int length) {
+std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, int length, bool full) {
     const std::wstring dot = L"  \u00B7  ";
     // "4 of 14 rows"; more than the list holds - a name misread, one read
     // twice - or a length not known, the rows alone
@@ -29,6 +29,12 @@ std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, 
         const bool within = length > 0 && rows <= length;
         count = std::to_wstring(rows) + (within ? L" of " + std::to_wstring(length) : std::wstring()) +
                 ((within ? length : rows) == 1 ? L" row" : L" rows");
+    }
+    // at the terminal, none of it read while as many wait as are kept: the
+    // pictures waiting, as once he has left
+    if (reading && full) {
+        const std::wstring waitingWords = datarunnerFootWords(false, waiting, 0, 0);
+        return L"Reading paused" + dot + (waitingWords.empty() ? std::wstring(L"Click to open") : waitingWords);
     }
     if (reading) {
         if (rows <= 0) return L"Reading the terminal" + dot + L"Hold the list still for a moment";

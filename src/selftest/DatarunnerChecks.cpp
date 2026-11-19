@@ -1110,6 +1110,147 @@ void checkDatarunnerReport(bool& allPassed) {
             allPassed &= check(ok, "the note beside a sent report's picture: terminal, list, each row as it went, when "
                                    "(local and UTC), the game version, by a click or not, UEX's ids with their pages");
         }();
+        // The list of pictures waiting for the player, with pages going to
+        // UEX by themselves: what UEX has leaves it, what waits for him counts
+        const std::string liveVersion = "4.3.2-LIVE.1", ptuVersion = "4.4.0-PTU.1";
+        auto wentToUex = [](std::vector<D::Sent>& sent, const D::Shot& page, int commodity, long long at) {
+            D::Sent row;
+            row.terminal = page.terminal;
+            row.side = page.side;
+            row.commodity = commodity;
+            row.sent = at;
+            row.taken = page.taken;
+            sent.push_back(row);
+        };
+        [&] {
+            // (a) a page that went by itself and is on UEX leaves the list at
+            // once - taken, or stopped at a duplicate with each of its rows on
+            // UEX or held as sent -, kept without its pictures: its rows still
+            // count among its list's, and it is still a newer page of its list.
+            // Pages on their way by themselves - sending, sure - count neither
+            std::vector<std::shared_ptr<D::Shot>> pages;
+            for (int i = 1; i <= 5; i++) {
+                pages.push_back(surePage(i, 10 * i));
+                pages.back()->shop = "Admin - Ruin Station";
+                pages.back()->quietMs = pages.back()->grewMs;   // none quiet for 15 s
+            }
+            pages[0]->rows[1].priceSure = SCMiner::Certainty::Check;   // 1: a value to check
+            const std::shared_ptr<D::Shot> first = pages[0];
+            D::AutoSend guard;
+            // 2, 3, 4 final, as a newer page of their list has begun; 5, the
+            // newest, not yet
+            bool ok = sendRound(pages, guard, clock0) == std::vector<int>{2, 3, 4};
+            const long long at = clock0 + 5;
+            std::vector<D::Sent> sent;
+            const D::Answer taken = D::answerOf(true, 200, "ok", "", false, "");
+            const D::Answer duplicate =
+                D::answerOf(true, 200, "duplicated_report", "Duplicate report - Commodity 31 was reported", false, "");
+            pages[1]->rows[0].snippet = cv::Mat(8, 8, CV_8UC3, cv::Scalar(90, 90, 90));
+            wentToUex(sent, *pages[1], 20, at);
+            wentToUex(sent, *pages[1], 21, at);
+            pages[1]->state = D::Shot::State::Sent;
+            guard.answered(*pages[1], taken, at);
+            wentToUex(sent, *pages[2], 30, at);   // stored
+            wentToUex(sent, *pages[2], 31, at);   // ...and the entry UEX had: held as sent
+            pages[2]->state = D::Shot::State::Partly;
+            guard.answered(*pages[2], duplicate, at);
+            std::vector<std::shared_ptr<D::Shot>> gone;
+            ok &= D::leaveIfOnUex(pages, gone, 2, taken, sent, at) && D::leaveIfOnUex(pages, gone, 3, duplicate, sent, at);
+            ok &= pages.size() == 3 && pages[0]->id == 1 && pages[1]->id == 4 && pages[2]->id == 5 && gone.size() == 2 &&
+                  gone[0]->jpeg.empty() && gone[0]->rows.size() == 2 && gone[0]->rows[0].snippet.empty();
+            // 1 waits for him; 4 is sending, 5 sure: on their way
+            ok &= D::waitingForPlayer(pages, sent, at, false, liveVersion, ptuVersion, true, gone) == 1;
+            std::vector<std::shared_ptr<D::Shot>> list = pages;
+            list.insert(list.end(), gone.begin(), gone.end());
+            ok &= D::listRows(list, "Admin - Ruin Station", 1, clock0 - 30 * 60) == 10;
+            // 1 checked by him: final, its newer pages gone or not
+            first->rows[1].priceSure = SCMiner::Certainty::Sure;
+            const std::vector<std::shared_ptr<D::Shot>> alone = {first};
+            Hook hook;
+            auto hookSend = [&](D::Shot& page) { return hook(page); };
+            ok &= D::sendFinalPages(alone, guard, sent, at, false, liveVersion, ptuVersion, true, hookSend) == 0 &&
+                  D::sendFinalPages(alone, guard, sent, at, false, liveVersion, ptuVersion, true, hookSend, gone) == 1 &&
+                  hook.ids == std::vector<int>{1};
+            allPassed &= check(ok, "a page gone to UEX by itself leaves the list once UEX has it - taken, or a duplicate "
+                                   "held as sent -, its rows still counted among its list's; pages on their way by "
+                                   "themselves do not wait for the player");
+        }();
+        [&] {
+            // (b) one turned down stays for the player and waits: for itself,
+            // with no answer (its one more try ahead), at a duplicate with a
+            // row still to go - and as before, one sent by his click and a
+            // Print Screen picture
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20), surePage(3, 30),
+                                                           surePage(4, 40)};
+            D::AutoSend guard;
+            bool ok = sendRound(pages, guard, clock0) == std::vector<int>{1, 2, 3, 4};
+            const long long at = clock0 + 5;
+            std::vector<D::Sent> sent;
+            const D::Answer about = D::answerOf(true, 200, "invalid_price", "UEX did not take a price", false, "");
+            const D::Answer none = D::answerOf(false, 0, "", "", false, "");
+            const D::Answer duplicate =
+                D::answerOf(true, 200, "duplicated_report", "Duplicate report - Commodity 30 was reported", false, "");
+            const D::Answer taken = D::answerOf(true, 200, "ok", "", false, "");
+            pages[0]->state = D::Shot::State::Refused;
+            guard.answered(*pages[0], about, at);
+            pages[1]->state = D::Shot::State::Failed;
+            guard.answered(*pages[1], none, at);
+            wentToUex(sent, *pages[2], 30, at);   // the entry UEX had; 31 after it not stored
+            pages[2]->state = D::Shot::State::Refused;
+            guard.answered(*pages[2], duplicate, at);
+            pages[3]->autoLast = false;   // sent again by his click, and taken
+            wentToUex(sent, *pages[3], 40, at);
+            wentToUex(sent, *pages[3], 41, at);
+            pages[3]->state = D::Shot::State::Sent;
+            guard.answered(*pages[3], taken, at);
+            auto printScreen = std::make_shared<D::Shot>(*surePage(5, 50));
+            printScreen->automatic = false;
+            pages.push_back(printScreen);
+            std::vector<std::shared_ptr<D::Shot>> gone;
+            const D::Answer answers[] = {about, none, duplicate, taken};
+            for (int id = 1; id <= 4; id++) ok &= !D::leaveIfOnUex(pages, gone, id, answers[id - 1], sent, at);
+            ok &= pages.size() == 5 && gone.empty() && pages[1]->autoAgainAt > 0 &&
+                  D::waitingForPlayer(pages, sent, at, false, liveVersion, ptuVersion, true) == 5;
+            allPassed &= check(ok, "a page UEX turned down stays and waits for the player - as do one waiting for its "
+                                   "one more try, one stopped at a duplicate with a row still to go, one sent by a "
+                                   "click, a Print Screen picture");
+        }();
+        [&] {
+            // (c) 20 pictures waiting for the player stop the reading: no
+            // other picture read, no page made or turned - sure pages, one
+            // sending and one still being read leave room; at the terminal,
+            // the foot says so
+            std::vector<std::shared_ptr<D::Shot>> pages;
+            for (int i = 1; i < D::KEPT; i++) {
+                pages.push_back(surePage(i, 10 * i));
+                pages.back()->rows[0].stockSure = SCMiner::Certainty::Check;
+            }
+            for (int i = 0; i < 6; i++) pages.push_back(surePage(100 + i, 1000 + 10 * i));
+            pages.back()->state = D::Shot::State::Sending;
+            pages.back()->autoLast = true;
+            auto reading = surePage(150, 1500);
+            reading->rows[0].stockSure = SCMiner::Certainty::Check;
+            reading->quietMs = reading->grewMs;   // its list's newest page, not quiet for 15 s yet
+            pages.push_back(reading);
+            const bool room = D::waitingForPlayer(pages, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT - 1;
+            auto turnedDown = surePage(200, 2000);
+            turnedDown->autoTries = 1;
+            turnedDown->autoLast = true;
+            turnedDown->state = D::Shot::State::Refused;
+            pages.push_back(turnedDown);
+            const bool full =
+                D::KEPT == 20 && D::waitingForPlayer(pages, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT &&
+                D::waitingForPlayer(pages, {}, clock0, true, liveVersion, ptuVersion, true) == D::KEPT + 1;
+            const std::wstring dot = L"  \u00B7  ";
+            const bool foot =
+                SCMiner::MinerGUI::datarunnerFootWords(true, 25, 4, 14, true) ==
+                    L"Reading paused" + dot + L"25 terminal screenshots to check" + dot + L"Click to open" &&
+                SCMiner::MinerGUI::datarunnerFootWords(true, 25, 4, 14) ==
+                    L"Reading the terminal" + dot + L"4 of 14 rows" + dot + L"Scroll down, then hold still";
+            allPassed &= check(room && full && foot, "20 pictures waiting for the player stop the reading - pages still "
+                                                     "read or on their way to UEX by themselves leave room; the foot says "
+                                                     "it paused");
+        }();
 #ifdef _WIN32
         [&] {
             // Win32's z-order over a stand-in for the game where no screen

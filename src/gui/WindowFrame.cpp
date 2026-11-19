@@ -778,10 +778,15 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
     // A terminal being read comes first, before an update even: it is up
     // only while the player stands at it
     const bool reading = datarunner_.reading && (beingRead.rows > 0 || !backupOpen_);
+    // ...none of it read, though, while as many pictures wait as are kept
+    const bool paused = reading && datarunner_.full;
     // ...after an update, the Datarunner's pictures waiting to be checked
     const int screenshots = reading || updateWaiting ? 0 : waiting;
-    datarunnerHitShot_ = reading ? beingRead.id : onlyOne.id;
-    if (reading) {
+    datarunnerHitShot_ = reading && !paused ? beingRead.id : onlyOne.id;
+    if (paused) {
+        leftBrush = &accentBrush;
+        leftText = datarunnerFootWords(true, waiting, beingRead.rows, beingRead.length, true);
+    } else if (reading) {
         // its picture so far is a button; before a row, a line
         leftText = datarunnerFootWords(true, waiting, beingRead.rows, beingRead.length);
         if (beingRead.rows > 0) leftBrush = &accentBrush;

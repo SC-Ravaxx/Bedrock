@@ -709,9 +709,13 @@ void AutoSend::answered(Shot& page, Answer answer, long long now) {
 
 int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const std::vector<Sent>& sent,
                    long long now, bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion,
-                   bool accountFine, const std::function<bool(Shot&)>& send) {
+                   bool accountFine, const std::function<bool(Shot&)>& send,
+                   const std::vector<std::shared_ptr<Shot>>& left) {
     int gone = 0;
     const std::vector<std::shared_ptr<Shot>> pages = shots;   // `send` may change the list
+    // ...and a newer page of a list may have left it already, on UEX
+    std::vector<std::shared_ptr<Shot>> lists = pages;
+    lists.insert(lists.end(), left.begin(), left.end());
     for (const auto& page : pages) {
         if (!guard.allows(now)) break;
         if (!page || !page->automatic) continue;
@@ -723,7 +727,7 @@ int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& gu
         if (!first && !again) continue;
         if (page->channel == "PTU" && now < guard.ptuClosedUntil) continue;
         const std::string& version = page->channel == "PTU" ? ptuVersion : liveVersion;
-        if (!pageFinal(*page, pages, lookingEnded) || !pageSure(*page, sent, now, version, accountFine)) continue;
+        if (!pageFinal(*page, lists, lookingEnded) || !pageSure(*page, sent, now, version, accountFine)) continue;
         if (!send(*page)) continue;
         page->autoTries++;
         page->autoLast = true;
@@ -732,6 +736,58 @@ int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& gu
         gone++;
     }
     return gone;
+}
+
+int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const std::vector<Sent>& sent, long long now,
+                     bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion, bool accountFine,
+                     const std::vector<std::shared_ptr<Shot>>& left) {
+    std::vector<std::shared_ptr<Shot>> lists = shots;
+    lists.insert(lists.end(), left.begin(), left.end());
+    int waiting = 0;
+    for (const auto& shot : shots) {
+        if (!shot) continue;
+        if (shot->automatic) {
+            // on its way to UEX by itself: sending or sent without a click
+            if (shot->autoLast && (shot->state == Shot::State::Sending || shot->state == Shot::State::Sent)) continue;
+            // ...or not sent yet: still being read, or sure
+            const std::string& version = shot->channel == "PTU" ? ptuVersion : liveVersion;
+            if (shot->state == Shot::State::Check &&
+                (!pageFinal(*shot, lists, lookingEnded) || pageSure(*shot, sent, now, version, accountFine))) {
+                continue;
+            }
+        }
+        waiting++;
+    }
+    return waiting;
+}
+
+bool leaveIfOnUex(std::vector<std::shared_ptr<Shot>>& shots, std::vector<std::shared_ptr<Shot>>& gone, int id,
+                  Answer answer, const std::vector<Sent>& sent, long long now) {
+    const auto it =
+        std::find_if(shots.begin(), shots.end(), [&](const std::shared_ptr<Shot>& shot) { return shot && shot->id == id; });
+    if (it == shots.end()) return false;
+    const Shot& page = **it;
+    // gone without a click, and every row of it on UEX: nothing left to go
+    if (!page.automatic || !page.autoLast || (answer != Answer::Taken && answer != Answer::Duplicate) ||
+        !rowsToSend(page, sent, now).empty()) {
+        return false;
+    }
+    auto kept = std::make_shared<Shot>();
+    kept->id = page.id;
+    kept->automatic = true;
+    kept->autoLast = true;
+    kept->state = page.state;
+    kept->shop = page.shop;
+    kept->side = page.side;
+    kept->taken = page.taken;
+    kept->rows = page.rows;
+    for (Row& row : kept->rows) row.snippet.release();
+    gone.erase(std::remove_if(gone.begin(), gone.end(),
+                              [&](const std::shared_ptr<Shot>& old) { return !old || old->taken < now - 30 * 60; }),
+               gone.end());
+    gone.push_back(std::move(kept));
+    shots.erase(it);
+    return true;
 }
 
 }  // namespace Datarunner

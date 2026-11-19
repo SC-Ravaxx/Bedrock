@@ -139,8 +139,8 @@ bool Application::watchScreenshots() {
                 cv::Mat own = std::move(growing->second.own);
                 datarunnerGrowing_.erase(growing);
                 datarunnerKnown_.insert(name);
-                if ((int)datarunnerShots_.size() + (int)datarunnerToRead_.size() >= DATARUNNER_KEPT) {
-                    std::cout << "\nUEX Datarunner: " << name << " not read - " << DATARUNNER_KEPT
+                if (datarunnerWaiting() + (int)datarunnerToRead_.size() >= Datarunner::KEPT) {
+                    std::cout << "\nUEX Datarunner: " << name << " not read - " << Datarunner::KEPT
                               << " pictures are waiting" << std::endl;
                     continue;
                 }
@@ -208,7 +208,10 @@ bool Application::watchTerminal() {
             covered = view == Datarunner::View::Covered;
             if (covered) std::cout << "\nUEX Datarunner: a window lay over the terminal - the look makes no page" << std::endl;
         }
-        if (on && sawTerminal && !covered && terminalLastLook_ && (int)datarunnerShots_.size() < DATARUNNER_KEPT &&
+        // ...while fewer pictures wait for the player than are kept: pages
+        // on their way to UEX by themselves do not count, and one that is on
+        // UEX has left the list
+        if (on && sawTerminal && !covered && terminalLastLook_ && datarunnerWaiting() < Datarunner::KEPT &&
             !Datarunner::listDone(terminalDone_, look->shop, look->side)) {
             // UEX's commodity for each row of the look: one read another way
             // in another look is the same
@@ -419,6 +422,7 @@ void Application::serviceDatarunner() {
     if (!on) {
         datarunnerToRead_.clear();
         datarunnerGrowing_.clear();
+        datarunnerGone_.clear();
         if (!datarunnerShots_.empty()) {
             // turned off: nothing more goes, the pictures waiting with it
             datarunnerShots_.clear();
@@ -472,13 +476,14 @@ void Application::serviceDatarunner() {
     // Bedrock's own pages, final and sure, go without a click - the Send
     // click's own way; the rest wait for the player
     if (uexDirectory_ && !datarunnerShots_.empty()) {
-        const bool accountFine = !uexKey_.empty() && !uexKeyTrouble_ && uexAccountTrouble_.empty();
         const int gone = Datarunner::sendFinalPages(
             datarunnerShots_, datarunnerAuto_, datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
-            uexVersions_[0], uexVersions_[1], accountFine, [this](Datarunner::Shot& page) {
+            uexVersions_[0], uexVersions_[1], uexAccountFine(),
+            [this](Datarunner::Shot& page) {
                 sendDatarunner(page, true);
                 return page.state == Datarunner::Shot::State::Sending;
-            });
+            },
+            datarunnerGone_);
         if (gone > 0) changed = true;
     }
     // what stands in the way of Send changes with the clock: five minutes
@@ -518,12 +523,20 @@ void Application::pushDatarunner() {
     state.reading = reading >= 0;
     state.readingShot = (std::max)(reading, 0);
     // ...and the rows of that list so far, in all its pages: a long list
-    // fills more than one
+    // fills more than one, and a page on UEX has left the list
     if (reading > 0 && terminalSeenLook_) {
-        state.readingRows =
-            Datarunner::listRows(datarunnerShots_, terminalSeenLook_->shop, terminalSeenLook_->side, now - 30 * 60);
+        std::vector<std::shared_ptr<Datarunner::Shot>> pages = datarunnerShots_;
+        pages.insert(pages.end(), datarunnerGone_.begin(), datarunnerGone_.end());
+        state.readingRows = Datarunner::listRows(pages, terminalSeenLook_->shop, terminalSeenLook_->side, now - 30 * 60);
     }
+    // ...none of it read while as many pictures wait for the player as are kept
+    state.full = state.reading && datarunnerWaiting() >= Datarunner::KEPT;
     gui_->setDatarunner(state);
+}
+
+int Application::datarunnerWaiting() const {
+    return Datarunner::waitingForPlayer(datarunnerShots_, datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
+                                        uexVersions_[0], uexVersions_[1], uexAccountFine(), datarunnerGone_);
 }
 
 // Send: one report, the rows as checked and the picture they were read off -
@@ -713,6 +726,12 @@ void Application::datarunnerAnswered(const UexSent& sent) {
                 std::ofstream note(std::filesystem::path(kept).replace_extension(".txt"), std::ios::binary);
                 note << Datarunner::sentNote(*shot, stored, sent.ids, terminal, version, now, shot->autoLast);
             }
+        }
+        // A page that went by itself and is on UEX leaves the list at once -
+        // its copy and note above stay -, so that pages done with never fill
+        // it (`shot` goes with it: nothing below uses it)
+        if (Datarunner::leaveIfOnUex(datarunnerShots_, datarunnerGone_, sent.shot, answer, datarunnerSent_, now)) {
+            std::cout << "\nUEX Datarunner: the page is on UEX - off the list" << std::endl;
         }
     }
     pushDatarunner();

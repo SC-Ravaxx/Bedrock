@@ -695,6 +695,10 @@ private:
     std::unique_ptr<TextLineReader> datarunnerLines_;       // its own reader, used by one job at a time
     std::future<std::shared_ptr<Datarunner::Shot>> datarunnerReadJob_;   // (after the reader: it goes first)
     std::vector<std::shared_ptr<Datarunner::Shot>> datarunnerShots_;     // waiting for the player, oldest first
+    // ...the pages that went to UEX by themselves and left the list, without
+    // their pictures: their rows still count among their list's, half an
+    // hour (Datarunner::leaveIfOnUex)
+    std::vector<std::shared_ptr<Datarunner::Shot>> datarunnerGone_;
     int datarunnerNextId_ = 1;
     // ...and at a commodity terminal without Print Screen (watchTerminal):
     // looks at the game while the log says one is in use, read with a reader
@@ -726,7 +730,13 @@ private:
     std::future<std::pair<std::string, std::string>> uexVersionsJob_;
     std::chrono::steady_clock::time_point uexVersionsAsked_{};
     bool uexVersionsEver_ = false;
-    static constexpr int DATARUNNER_KEPT = 20;              // pictures waiting at most
+    // The pictures that wait for the player, at most Datarunner::KEPT: Bedrock's
+    // own pages still being read or on their way to UEX by themselves do not
+    // count (Datarunner::waitingForPlayer)
+    int datarunnerWaiting() const;
+    // ...whether UEX takes reports from the key and the account as far as is
+    // known: the pages that go without a click wait while it does not
+    bool uexAccountFine() const { return !uexKey_.empty() && !uexKeyTrouble_ && uexAccountTrouble_.empty(); }
     void serviceDatarunner();
     bool watchScreenshots();
     bool watchTerminal();

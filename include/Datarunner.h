@@ -316,10 +316,35 @@ struct AutoSend {
 };
 // The pages to go now, oldest first, each handed to `send` - the Send
 // click's own path in the app, a test's hook in the self-test -, as many as
-// `guard` lets; true from `send` where it went. Their number.
+// `guard` lets; true from `send` where it went. Their number. `left`: the
+// pages that left the list (leaveIfOnUex), newer pages of theirs all the
+// same (pageFinal).
 int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const std::vector<Sent>& sent,
                    long long now, bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion,
-                   bool accountFine, const std::function<bool(Shot&)>& send);
+                   bool accountFine, const std::function<bool(Shot&)>& send,
+                   const std::vector<std::shared_ptr<Shot>>& left = {});
+
+// At most KEPT pictures wait for the player: with as many waiting, Bedrock
+// reads no other picture and makes or turns no page - the reading stops
+// until he sends or puts some away. Waiting: every picture but Bedrock's own
+// pages still being read (not final, pageFinal - `lookingEnded` and `left`
+// as there) or on their way to UEX by themselves - sure and not sent yet
+// (pageSure), sending or sent without a click. A final page unsure, one
+// turned down or waiting for its one more try waits; so does any picture
+// sent by a click, until he closes it.
+constexpr int KEPT = 20;
+int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const std::vector<Sent>& sent, long long now,
+                     bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion, bool accountFine,
+                     const std::vector<std::shared_ptr<Shot>>& left = {});
+// A page that went to UEX without a click and is on UEX leaves the list as
+// soon as UEX's answer is in: taken, or stopped at a duplicate with each of
+// its rows on UEX or held as sent (rowsToSend none) - its copy and note in
+// debug\uex_sent stay. Page `id` goes out of `shots` into `gone`, without its
+// pictures: there its rows still count among its list's (listRows), and it
+// is still a newer page of its list (pageFinal), for half an hour. True
+// where it left; any other picture stays for the player.
+bool leaveIfOnUex(std::vector<std::shared_ptr<Shot>>& shots, std::vector<std::shared_ptr<Shot>>& gone, int id,
+                  Answer answer, const std::vector<Sent>& sent, long long now);
 
 }  // namespace Datarunner
 }  // namespace SCMiner

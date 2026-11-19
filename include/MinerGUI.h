@@ -232,13 +232,15 @@ public:
         bool reading = false;                      // a terminal in use is being read (no Print Screen)
         int readingShot = 0;                       // ...the id of the picture of the list being read; 0 none yet
         int readingRows = 0;                       // ...the rows of that list in all its pictures; 0 not said
+        bool full = false;                         // ...but none of it read: as many wait as are kept (Datarunner::KEPT)
     };
     void setDatarunner(const DatarunnerState& state);
     // The foot's words for the Datarunner: while a terminal is read, the
     // rows in the picture of the list being read, out of the list's length
-    // where it is known (0 not); after, the pictures waiting - with the rows
-    // of the one, where it is one. "" for nothing to say.
-    static std::wstring datarunnerFootWords(bool reading, int waiting, int rows, int length);
+    // where it is known (0 not) - none of it read, as many pictures waiting
+    // as are kept (`full`), the reading paused; after, the pictures waiting -
+    // with the rows of the one, where it is one. "" for nothing to say.
+    static std::wstring datarunnerFootWords(bool reading, int waiting, int rows, int length, bool full = false);
     // What the player did on the card, of the picture with that id: 1 Send,
     // 2 Discard (Close, once sent), 3 a row removed or put back, 4 a row's
     // values to check confirmed, 5 a row's level set (value 1..7), 6 its
