@@ -602,6 +602,35 @@ static double againAt(const cv::Mat& bgr, const cv::Rect& line, cv::Mat& other, 
     return k;
 }
 
+// A card's row of cargo boxes whole under its AVAILABLE CARGO SIZE (SCU)
+// label (`label`, `high` its height): the lowest third of the boxes' rows -
+// from three and a third to five heights under the label's top, the boxes'
+// lower edges and the card's frame under them - on the picture, and lit
+// there at four tenths of the label's brightest at least. Where the list's
+// edge cuts through the boxes it is the screen's dark ground there, or the
+// picture ends (511: box edges and frame 60-80 by labels of 114-159, the
+// ground 15-30).
+static bool boxesUnder(const cv::Mat& bgr, const cv::Rect& label, int high) {
+    const cv::Rect frame(0, 0, bgr.cols, bgr.rows);
+    const cv::Rect word = label & frame;
+    const int from = label.y + 10 * high / 3;
+    const cv::Rect lower(label.x, from, label.width, label.y + 5 * high - from);
+    if (word.area() <= 0 || high <= 0 || lower.area() <= 0 || (lower & frame) != lower) return false;
+    auto brightest = [&](const cv::Rect& r) {
+        std::vector<cv::Mat> channels;
+        cv::split(bgr(r), channels);
+        double most = 0;
+        for (size_t i = 0; i < channels.size() && i < 3; i++) {
+            double m = 0;
+            cv::minMaxLoc(channels[i], nullptr, &m);
+            most = (std::max)(most, m);
+        }
+        return most;
+    };
+    const double ink = brightest(word);
+    return ink > 0 && brightest(lower) >= 0.4 * ink;
+}
+
 CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) {
     const auto t0 = std::chrono::steady_clock::now();
     CommodityScreen screen;
@@ -886,13 +915,16 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
                 // high as SHOP QUANTITY at most
                 const int labelHigh = (std::min)(sizes.height, h);
                 foot = (std::max)(foot, sizes.y + 5 * labelHigh);
+                card.boxed = boxesUnder(bgr, sizes, labelHigh);
                 if (trace) std::printf("      cargo sizes %d,%d %dx%d\n", sizes.x, sizes.y, sizes.width, sizes.height);
                 break;
             }
             if (totalFoot >= 0) foot = (std::max)(foot, totalFoot + 3 * h / 2);
             const int top = (std::min)(band.y - h / 2, boxes[label ? column.label : qi].y - h * 6 / 5);
             const int left = band.x - 13 * h / 2;
-            card.whole = cv::Rect(left, top, right(band) + 3 * h / 2 - left, foot - top) & cv::Rect(0, 0, bgr.cols, bgr.rows);
+            const cv::Rect frame(left, top, right(band) + 3 * h / 2 - left, foot - top);
+            card.whole = frame & cv::Rect(0, 0, bgr.cols, bgr.rows);
+            card.closed = card.whole == frame;   // ...for now: inside the picture
         }
         // no stock, yet the game's word says there is some: one of the two
         // misread, and the stock not made out
@@ -905,6 +937,17 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
         if (!label && card.price < 0) continue;
         if (screen.cards.empty()) firstH = h;
         screen.cards.push_back(card);
+    }
+    // A card whole on the picture: inside it, and closed under it - by its
+    // own row of boxes, or by the next card of the list, which begins below
+    // its frame. A card the list's edge cuts at the bottom keeps its name,
+    // level, stock and price, and shows neither.
+    for (CommodityCard& card : screen.cards) {
+        if (!card.closed || card.boxed) continue;
+        card.closed = std::any_of(screen.cards.begin(), screen.cards.end(), [&](const CommodityCard& next) {
+            return &next != &card && next.whole.y + next.whole.height / 2 > bottom(card.whole) &&
+                   (std::min)(right(next.whole), right(card.whole)) > (std::max)(next.whole.x, card.whole.x);
+        });
     }
     // Which list it is: the tab picked - BUY, the shop's stock, or LOCAL
     // MARKET VALUE, what it buys - is filled lighter beside its name, and the

@@ -6774,17 +6774,17 @@ bool Application::watchTerminal() {
         if (sawTerminal) terminalSeen_ = now;
         if (on && sawTerminal && terminalLastLook_ && (int)datarunnerShots_.size() < DATARUNNER_KEPT &&
             !Datarunner::listDone(terminalDone_, look->shop, look->side)) {
-            Datarunner::Shot steady = Datarunner::steadyRowsOf(*look, *terminalLastLook_);
-            if (!steady.rows.empty() && uexDirectory_) {
-                // UEX's commodity for each row: one read another way in
-                // another look is the same
-                Datarunner::Shot named = steady;
+            // UEX's commodity for each row of the look: one read another way
+            // in another look is the same
+            if (uexDirectory_) {
+                Datarunner::Shot named = *look;
                 Datarunner::match(named, *uexDirectory_,
                                   library_.trades().terminalAt(look->taken * 1000 + 999, 30ll * 60 * 1000));
-                for (size_t i = 0; i < steady.rows.size() && i < named.rows.size(); i++) {
-                    steady.rows[i].commodity = named.rows[i].commodity;
+                for (size_t i = 0; i < look->rows.size() && i < named.rows.size(); i++) {
+                    look->rows[i].commodity = named.rows[i].commodity;
                 }
             }
+            const Datarunner::Shot steady = Datarunner::steadyRowsOf(*look, *terminalLastLook_);
             if (!steady.rows.empty()) {
                 const long long since = look->taken - 30 * 60;
                 terminalOffered_.erase(std::remove_if(terminalOffered_.begin(), terminalOffered_.end(),
@@ -6794,7 +6794,12 @@ bool Application::watchTerminal() {
                                        terminalOffered_.end());
                 std::vector<std::shared_ptr<Datarunner::Shot>> known = datarunnerShots_;
                 known.insert(known.end(), terminalOffered_.begin(), terminalOffered_.end());
-                auto fresh = std::make_shared<Datarunner::Shot>(Datarunner::newRowsOf(steady, known, since));
+                // ...those whole on the look: a card the list's edge cuts
+                // goes in a page where it stands whole
+                auto fresh = std::make_shared<Datarunner::Shot>(
+                    Datarunner::newRowsOf(Datarunner::wholeRowsOf(steady), known, since));
+                // the list's open page
+                const std::shared_ptr<Datarunner::Shot> into = terminalPicture(look->shop, look->side, since);
                 if (!fresh->rows.empty()) {
                     // ...remembered without its pictures
                     auto offered = std::make_shared<Datarunner::Shot>();
@@ -6804,13 +6809,10 @@ bool Application::watchTerminal() {
                     offered->rows = fresh->rows;
                     for (Datarunner::Row& row : offered->rows) row.snippet.release();
                     terminalOffered_.push_back(std::move(offered));
-                    // One picture and one report for a list while its cards
-                    // fit (Datarunner::WIDEST): the rows join the newest
-                    // picture of the same shop's same list not sent yet, a
-                    // piece of the look for each card. Cards that do not fit
-                    // start a picture and a report of their own, the look
-                    // its terminal.
-                    const std::shared_ptr<Datarunner::Shot> into = terminalPicture(fresh->shop, fresh->side, since);
+                    // Pages, one look each: the list's open page turns to
+                    // this look where it shows all of the page's rows whole,
+                    // and the new rows join it; else they start a page and a
+                    // report of their own, its picture this look
                     const size_t more = fresh->rows.size();
                     if (Datarunner::takeLook(into.get(), *fresh, *look)) {
                         if (!into->shown.empty()) {
@@ -6825,7 +6827,8 @@ bool Application::watchTerminal() {
                         fresh->id = datarunnerNextId_++;
                         std::cout << "\nUEX Datarunner: the terminal at " << (fresh->shop.empty() ? "?" : fresh->shop)
                                   << " - " << fresh->rows.size() << " new rows"
-                                  << (into ? ", a picture of their own: the list's last one is full" : "") << std::endl;
+                                  << (into ? ", a page of their own: the look no longer shows all of the last one" : "")
+                                  << std::endl;
                         datarunnerShots_.push_back(std::move(fresh));
                     }
                     datarunnerNote_.clear();
@@ -6939,7 +6942,7 @@ std::shared_ptr<Datarunner::Shot> Application::terminalPicture(const std::string
     std::shared_ptr<Datarunner::Shot> into;
     for (const auto& shot : datarunnerShots_) {
         if (shot->automatic && shot->shop == shop && shot->side == side &&
-            shot->state == Datarunner::Shot::State::Check && shot->taken >= since && !shot->montage.empty()) {
+            shot->state == Datarunner::Shot::State::Check && shot->taken >= since && !shot->jpeg.empty()) {
             into = shot;
         }
     }
@@ -7051,8 +7054,8 @@ void Application::pushDatarunner() {
     state.note = datarunnerNote_;
     state.reading = reading >= 0;
     state.readingShot = (std::max)(reading, 0);
-    // ...and the rows of that list so far, in all its pictures: a long list
-    // fills more than one (Datarunner::WIDEST)
+    // ...and the rows of that list so far, in all its pages: a long list
+    // fills more than one
     if (reading > 0 && terminalSeenLook_) {
         state.readingRows =
             Datarunner::listRows(datarunnerShots_, terminalSeenLook_->shop, terminalSeenLook_->side, now - 30 * 60);

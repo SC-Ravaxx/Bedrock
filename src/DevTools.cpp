@@ -1100,15 +1100,16 @@ int runRefineryReplay(const std::string& dir, const std::string& station, long l
     return 0;
 }
 
-// --datarunner with SCMINER_DATARUNNER_MONTAGE=<folder>: the pictures taken
-// as looks at one terminal, one after the other, the way watchTerminal takes
+// --datarunner with SCMINER_DATARUNNER_PAGES=<folder>: the pictures taken as
+// looks at one terminal, one after the other, the way watchTerminal takes
 // them - a look's complete rows count as standing still. With
 // SCMINER_DATARUNNER_UEX=<folder> (copies of UEX's terminals.json,
 // commodities.json and methods.json) its rows are UEX's commodities first,
-// as in the app. Rows no picture so far has join the newest picture of their
-// list where their cards fit, else start one of their own (takeLook); each
-// picture is written to the folder as UEX gets it.
-static int runDatarunnerMontage(const std::vector<std::string>& files, const std::filesystem::path& folder,
+// as in the app. The rows whole on a look that no page so far has turn the
+// list's newest page to the look where it shows all of that page's rows
+// whole, else start a page of their own (takeLook); each page is written to
+// the folder as UEX gets it.
+static int runDatarunnerPages(const std::vector<std::string>& files, const std::filesystem::path& folder,
                                 SCMiner::TextLineReader& lines) {
     namespace D = SCMiner::Datarunner;
     const bool anyRow = DEV_ENV("SCMINER_DATARUNNER_ANYROW") != nullptr;
@@ -1128,6 +1129,7 @@ static int runDatarunnerMontage(const std::vector<std::string>& files, const std
         }
     }
     std::vector<std::shared_ptr<D::Shot>> pictures;
+    std::map<int, std::string> lookOf;   // each page's look
     int next = 1;
     long long taken = 1000;
     for (const std::string& file : files) {
@@ -1189,25 +1191,28 @@ static int runDatarunnerMontage(const std::vector<std::string>& files, const std
                 }
             }
         }
-        D::Shot fresh = D::newRowsOf(*look, pictures, 0);
+        // every card of the look: whole on it or cut
         std::cout << name << ": " << frame.cols << "x" << frame.rows << ", side " << look->side << ", "
-                  << look->rows.size() << " rows read, " << fresh.rows.size() << " new";
-        for (const D::Row& row : fresh.rows) {
-            std::cout << " | '" << row.read << "' #" << row.commodity << " card " << row.card.x << "," << row.card.y << " "
-                      << row.card.width << "x" << row.card.height << " whole " << row.whole.x << "," << row.whole.y << " "
-                      << row.whole.width << "x" << row.whole.height;
+                  << look->rows.size() << " rows read";
+        for (const D::Row& row : look->rows) {
+            std::cout << "\n    '" << row.read << "' #" << row.commodity << (row.closed ? " whole" : " CUT") << " at "
+                      << row.whole.x << "," << row.whole.y << " " << row.whole.width << "x" << row.whole.height;
         }
+        D::Shot fresh = D::newRowsOf(D::wholeRowsOf(*look), pictures, 0);
+        std::cout << "\n  " << fresh.rows.size() << " new whole";
         if (!fresh.rows.empty()) {
-            // the newest picture of the list, as terminalPicture has it
+            // the list's newest page, as terminalPicture has it
             std::shared_ptr<D::Shot> into;
             for (const auto& picture : pictures) {
                 if (picture->side == fresh.side) into = picture;
             }
             if (D::takeLook(into.get(), fresh, *look)) {
-                std::cout << " -> picture " << into->id;
+                lookOf[into->id] = name;
+                std::cout << " -> page " << into->id << " turns to this look";
             } else {
                 fresh.id = next++;
-                std::cout << " -> picture " << fresh.id << (into ? ", a new one: the last is full" : ", a new one");
+                lookOf[fresh.id] = name;
+                std::cout << " -> page " << fresh.id << (into ? ", a new one: this look does not show all of the last" : ", a new one");
                 pictures.push_back(std::make_shared<D::Shot>(std::move(fresh)));
             }
         }
@@ -1215,14 +1220,18 @@ static int runDatarunnerMontage(const std::vector<std::string>& files, const std
     }
     for (const auto& picture : pictures) {
         const cv::Mat laid = cv::imdecode(picture->jpeg, cv::IMREAD_COLOR);
-        const std::filesystem::path to = folder / ("picture_" + std::to_string(picture->id) + ".jpg");
+        const std::filesystem::path to = folder / ("page_" + std::to_string(picture->id) + ".jpg");
         std::ofstream out(to, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char*>(picture->jpeg.data()), (std::streamsize)picture->jpeg.size());
-        std::printf("picture %d: %dx%d (%.2f wide), %d rows, terminal %dx%d and %d cards beside it, %d bytes -> %s\n",
-                    picture->id, laid.cols, laid.rows, laid.rows ? (double)laid.cols / laid.rows : 0.0,
-                    (int)picture->rows.size(), picture->montage.terminal.cols, picture->montage.terminal.rows,
-                    (int)picture->montage.cards.size(), (int)picture->jpeg.size(), to.string().c_str());
-        for (const D::Row& row : picture->rows) std::printf("    '%s' #%d\n", row.read.c_str(), row.commodity);
+        std::printf("page %d: %s cut %d,%d %dx%d -> %dx%d, %d rows, %d bytes -> %s\n", picture->id,
+                    lookOf[picture->id].c_str(), picture->cut.x, picture->cut.y, picture->cut.width,
+                    picture->cut.height, laid.cols, laid.rows, (int)picture->rows.size(), (int)picture->jpeg.size(),
+                    to.string().c_str());
+        for (const D::Row& row : picture->rows) {
+            const bool inside = (row.whole & picture->cut) == row.whole;
+            std::printf("    '%s' #%d whole %d,%d %dx%d%s\n", row.read.c_str(), row.commodity, row.whole.x, row.whole.y,
+                        row.whole.width, row.whole.height, inside ? "" : " NOT INSIDE THE CUT");
+        }
     }
     return 0;
 }
@@ -1230,7 +1239,7 @@ static int runDatarunnerMontage(const std::vector<std::string>& files, const std
 int runDatarunner(const std::vector<std::string>& files) {
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
-    if (const char* montage = DEV_ENV("SCMINER_DATARUNNER_MONTAGE")) return runDatarunnerMontage(files, montage, *lines);
+    if (const char* pages = DEV_ENV("SCMINER_DATARUNNER_PAGES")) return runDatarunnerPages(files, pages, *lines);
     auto mark = [](SCMiner::Certainty c) {
         return c == SCMiner::Certainty::Sure ? "S" : c == SCMiner::Certainty::Check ? "C" : "M";
     };
@@ -1257,7 +1266,8 @@ int runDatarunner(const std::vector<std::string>& files) {
                       << " SCU " << mark(c.stockSure()) << ", " << c.price << (c.perUnit ? " a unit " : " a SCU ")
                       << mark(c.priceSure()) << "  at " << c.card.x << "," << c.card.y << " " << c.card.width << "x"
                       << c.card.height << "  whole " << c.whole.x << "," << c.whole.y << " " << c.whole.width << "x"
-                      << c.whole.height << "  level slips " << c.levelSlips << "/" << c.levelMargin;
+                      << c.whole.height << (c.boxed ? " boxed" : "") << (c.closed ? " closed" : " cut")
+                      << "  level slips " << c.levelSlips << "/" << c.levelMargin;
             if (c.perUnit) {
                 std::cout << "  total " << c.totalScu << " SCU (read " << c.totalReads << "x)"
                           << (c.oneScuBox() ? " - one 1 SCU box, the price a SCU's" : "");

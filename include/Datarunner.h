@@ -72,25 +72,10 @@ struct Row {
     std::string boxes;              // the cargo box sizes the log listed for it, "8,16,24,32"; "" none
     cv::Rect card;                  // where it stands on the picture
     cv::Rect whole;                 // ...the card whole, its frame (CommodityCard::whole)
+    bool closed = false;            // ...whole on the picture, nothing of it cut (CommodityCard::closed)
     cv::Mat snippet;                // ...that piece of the picture, to show beside it
     bool removed = false;           // taken out by the player
 };
-
-// What the picture of a list Bedrock read by itself is made of (watchTerminal):
-// the first look cut to the terminal, and the cards later looks added, one
-// piece each - every card whole, in the order they came. The picture is laid
-// out of them each time rows join (montagePicture): the terminal on the
-// left, the cards in columns as high as the picture right of it.
-struct Montage {
-    cv::Mat terminal;               // the first look's terminal (terminalOf), at the look's own size
-    cv::Rect list;                  // where its list stands in it: the cards it showed, whole
-    std::vector<cv::Mat> cards;     // one card each (cardPieces), in the order they came
-    int frameHeight = 0;            // the looks' height: a 1440 game's picture comes 1080 tall
-    bool empty() const { return terminal.empty(); }
-};
-// A picture at most this many times as wide as high: a viewer showing a
-// wider one shrinks its cards past reading (UEX's reviewers)
-constexpr double WIDEST = 2.7;
 
 // A picture and what came of it
 struct Shot {
@@ -106,13 +91,13 @@ struct Shot {
     bool black = false;
     std::filesystem::path shown;
     // Bedrock's own look at a terminal in use, no Print Screen: no file of
-    // the game's, `shown` the picture (watchTerminal in Application). The
-    // looks at one list go into one picture and one report while they fit
-    // (Montage, takeLook); `look` is a look's own picture while it is
-    // compared, nothing of a picture
+    // the game's, `shown` the picture (watchTerminal in Application). A page
+    // of the list: one look of it, cut to the terminal (`cut`, where on the
+    // look), with the rows whole on it (takeLook); `look` is a look's own
+    // picture while it is compared, nothing of a page
     bool automatic = false;
-    Montage montage;
     cv::Mat look;
+    cv::Rect cut;
     long long taken = 0;            // when it was written, Unix seconds
     int width = 0, height = 0;
     std::string channel;            // "LIVE", "PTU"; "" not known
@@ -135,44 +120,28 @@ struct Shot {
 // 5120x1440 game comes out 3840x1080, its terminal readable - a JPEG well
 // under UEX's 10 MB. Empty for an empty picture.
 std::vector<unsigned char> pictureForUex(cv::Mat frame);
-// Bedrock's looks at one list put together (Montage). The terminal on a look
-// whose list's cards stand at `cards` (whole): from 2.9 card widths left of
-// the list to 0.4 right of it, the look's whole height - on each of his 27
-// looks at seven kiosks, the screen within its frame (the frame is 2.2 to 2.8
-// card widths left of the list, up to 0.4 right) -; never wider than WIDEST
-// times the height, the list and what is right of it kept
+// Bedrock's own pictures of a list are pages, as SC-Datarunner-UEX has the
+// player take them: each one look of the terminal as it was, cut to the
+// terminal - nothing pasted, nothing drawn on it -, its report the rows
+// whole on it. The terminal on a look whose list's cards stand at `cards`
+// (whole): from 2.9 card widths left of the list to 0.4 right of it, the
+// look's whole height - on each of his 27 looks at seven kiosks, the screen
+// within its frame (the frame is 2.2 to 2.8 card widths left of the list, up
+// to 0.4 right)
 cv::Rect terminalOf(const cv::Size& look, const std::vector<cv::Rect>& cards);
-// A look's pieces for its cards at `rows` (whole, CommodityCard::whole), one
-// card each: never into another of the look's cards (`cards`, whole) - two
-// cards apart do not take the one between along. An empty one for a card
-// not on the look.
-std::vector<cv::Rect> cardPieces(const cv::Size& look, const std::vector<cv::Rect>& cards,
-                                 const std::vector<cv::Rect>& rows);
-// Where the cards go: right of the terminal, in columns as high as it, top
-// to bottom and then the next column, a dark seam between - as many as keep
-// the picture within `widest` times its height, in the order given
-struct Layout {
-    cv::Size size;                  // the picture's
-    std::vector<cv::Rect> cards;    // each card's place; fewer than given where the rest do not fit
-};
-Layout layOut(const cv::Size& terminal, const std::vector<cv::Size>& cards, double widest = WIDEST);
-// A list's first look and its cards (whole): the makings of its picture
-Montage startMontage(const cv::Mat& look, const std::vector<cv::Rect>& cards);
-// ...a later look's cards at `rows` joined, one piece each, where all of
-// them fit (layOut) and the look is as high as the first: true. Else
-// nothing joins - the look's rows start a picture of their own.
-bool addToMontage(Montage& montage, const cv::Mat& look, const std::vector<cv::Rect>& cards,
-                  const std::vector<cv::Rect>& rows);
-// The picture laid out, at the looks' own size; empty for none
-cv::Mat montagePicture(const Montage& montage);
-// ...as UEX gets it: at the size a look of the montage's comes at (a 1440
-// game's at 1080), one JPEG under UEX's 10 MB. Empty for none.
-std::vector<unsigned char> montageForUex(const Montage& montage);
-// A look's rows new to the pictures (`fresh`, read off `look`) for the
-// list's picture not sent yet, `into` (null: none): they join it where their
-// cards fit - true, `fresh` left without rows, the picture laid out anew.
-// Else `fresh` is made a picture of its own, the look its terminal: false.
-bool takeLook(Shot* into, Shot& fresh, const Shot& look);
+// A look's rows whole on it (Row::closed): a card the list's edge cuts goes
+// in a page where it stands whole. The rest of `look` as it is.
+Shot wholeRowsOf(const Shot& look);
+// Whether `look` shows every row of `page` whole, as the page has it: the
+// same commodity (the name where either has none), level, stock and price
+bool showsAll(const Shot& look, const Shot& page);
+// A steady look's rows new to the pages (`fresh`, whole on `look`) for the
+// list's open page, `open` (null: none). Where the look shows all of that
+// page's rows whole, the page turns to the look - its picture the look's,
+// its rows where the look has them - and the new rows join it: true,
+// `fresh` left without rows. Else `fresh` is a page of its own, its picture
+// that look: false.
+bool takeLook(Shot* open, Shot& fresh, const Shot& look);
 
 // A picture read: its rows as the reader made them out, each with its piece
 // of the picture, the list it shows, and the picture as UEX gets it. No rows
@@ -206,7 +175,7 @@ bool listDone(const std::vector<std::pair<std::string, int>>& done, const std::s
 // leaves the reading of that list going then, not done (listDone)
 bool laterPictureOpen(const std::vector<std::shared_ptr<Shot>>& shots, const Shot& shot);
 // The rows of a list Bedrock read by itself - the shop's list on `side` - in
-// all its pictures from `since` on (Unix seconds): a long list fills more
+// all its pages from `since` on (Unix seconds): a long list fills more
 // than one
 int listRows(const std::vector<std::shared_ptr<Shot>>& shots, const std::string& shop, int side, long long since);
 // How long the list a picture shows is, where the game's log says: the

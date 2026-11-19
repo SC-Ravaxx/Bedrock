@@ -63,6 +63,14 @@ struct CommodityCard {
     // the name, under the price the AVAILABLE CARGO SIZE (SCU) row with its
     // boxes where it has one, under that the total of a card opened
     cv::Rect whole;
+    // ...its own AVAILABLE CARGO SIZE (SCU) row found under it, the frame
+    // ended under its boxes
+    bool boxed = false;
+    // ...and the card whole on the picture: its frame inside it, closed by
+    // its own row of boxes or by the next card of the list below it. A card
+    // the list's edge cuts at the bottom shows neither; one cut at the top
+    // has lost its name or its right column and is no card at all.
+    bool closed = false;
 
     Certainty levelSure() const;
     Certainty stockSure() const;
