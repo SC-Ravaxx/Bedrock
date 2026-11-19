@@ -45,6 +45,15 @@ Gdiplus::Color COL_WANTED(234, 94, 86);
 Gdiplus::Color COL_GLASS(172, 38, 42, 50);       // a sheet, over the frosted window
 Gdiplus::Color COL_GLASS_PANE(196, 38, 42, 50);  // a dropped list, over the blurred window
 
+Gdiplus::Color COL_FROST_TINT(70, 6, 7, 9);      // over the blurred window
+
+COLORREF CR_EDIT_BG = RGB(34, 37, 43);
+// The note is written on the darkest surface there is: it is the one
+// place on the window where the eye should settle, and a page lighter
+// than its own frame reads as a hole punched in the window.
+COLORREF CR_NOTE_BG = RGB(17, 18, 21);
+COLORREF CR_EDIT_TEXT = RGB(238, 239, 241);
+
 std::wstring toW(const std::string& s) {
     // The game's own text is UTF-8 - the briefings are full of curly
     // apostrophes, which widening byte by byte turns into three pieces of
@@ -494,6 +503,239 @@ void prepareGraphics(Gdiplus::Graphics& g) {
     g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
 }
 
+// A popup window with rounded corners, where Windows 11 rounds them
+// (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUNDSMALL = 3): the one list
+// that is a window of its own, the notes' link suggestions, then has the
+// corners every list drawn inside a window has. Windows 10 ignores it.
+void roundPopupCorners(HWND popup) {
+    const DWORD roundSmall = 3;
+    DwmSetWindowAttribute(popup, 33, &roundSmall, sizeof(roundSmall));
+}
+
+// One picture stretched or shrunk into a rectangle, the way the blur below
+// needs it: pixel centres where they belong, or every step shifts the picture
+// half a pixel, and the picture's edge mirrored rather than faded into
+// nothing, or every step darkens the rim. The Graphics' own modes are put
+// back as they were - it may be the window's.
+void resample(Gdiplus::Graphics& g, Gdiplus::Bitmap* from, int fw, int fh, const Gdiplus::RectF& into,
+              Gdiplus::InterpolationMode mode) {
+    const Gdiplus::InterpolationMode wasMode = g.GetInterpolationMode();
+    const Gdiplus::PixelOffsetMode wasOffset = g.GetPixelOffsetMode();
+    Gdiplus::ImageAttributes edge;
+    edge.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+    g.SetInterpolationMode(mode);
+    g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+    g.DrawImage(from, into, 0, 0, (Gdiplus::REAL)fw, (Gdiplus::REAL)fh, Gdiplus::UnitPixel, &edge);
+    g.SetPixelOffsetMode(wasOffset);
+    g.SetInterpolationMode(wasMode);
+}
+
+}  // namespace gui_detail
+
+namespace {
+
+// Three passes of a box blur across and three down, over a picture's own
+// pixels: three boxes one after the other are as near to a Gaussian as an eye
+// can tell, and each costs the same whatever its size - a running sum, one
+// pixel in and one out. Across and down commute, so all three across go
+// first; the picture is then turned on its side and the three down run along
+// rows as well, where memory lies in order, and it is turned back. The edge
+// repeats its last pixel.
+void boxBlur(Gdiplus::Bitmap& picture, int w, int h, int radius) {
+    if (w < 1 || h < 1 || radius < 1) return;
+    Gdiplus::Rect all(0, 0, w, h);
+    Gdiplus::BitmapData data;
+    if (picture.LockBits(&all, Gdiplus::ImageLockModeRead | Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB,
+                         &data) != Gdiplus::Ok) {
+        return;
+    }
+    std::vector<BYTE> a((size_t)w * h * 4), b((size_t)w * h * 4);
+    for (int y = 0; y < h; y++) {
+        std::memcpy(&a[(size_t)y * w * 4], static_cast<BYTE*>(data.Scan0) + (ptrdiff_t)y * data.Stride,
+                    (size_t)w * 4);
+    }
+    const int span = 2 * radius + 1;
+    const int inv = (65536 + span / 2) / span;   // a divide by span, as a multiply
+    std::vector<int> line;
+    // three passes along every row of a `width` x `height` picture
+    auto rows = [&](std::vector<BYTE>& img, int width, int height) {
+        line.assign((size_t)(width + span) * 4, 0);
+        int* const ln = line.data();
+        for (int y = 0; y < height; y++) {
+            BYTE* const row = &img[(size_t)y * width * 4];
+            for (int pass = 0; pass < 3; pass++) {
+                // the row with `radius` copies of each end pixel beyond it
+                // (one more at the far end, read by the last step of the sum)
+                for (int i = 0; i < width * 4; i++) ln[radius * 4 + i] = row[i];
+                for (int i = 0; i < radius; i++)
+                    for (int c = 0; c < 4; c++) ln[i * 4 + c] = row[c];
+                for (int i = radius + width; i < width + span; i++)
+                    for (int c = 0; c < 4; c++) ln[i * 4 + c] = row[(width - 1) * 4 + c];
+                int s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+                for (int i = 0; i < span; i++) {
+                    s0 += ln[i * 4];
+                    s1 += ln[i * 4 + 1];
+                    s2 += ln[i * 4 + 2];
+                    s3 += ln[i * 4 + 3];
+                }
+                const int* out = ln;                 // leaves the box
+                const int* in = ln + span * 4;       // comes into it
+                BYTE* p = row;
+                for (int x = 0; x < width; x++, p += 4, out += 4, in += 4) {
+                    p[0] = (BYTE)((s0 * inv + 32768) >> 16);
+                    p[1] = (BYTE)((s1 * inv + 32768) >> 16);
+                    p[2] = (BYTE)((s2 * inv + 32768) >> 16);
+                    p[3] = (BYTE)((s3 * inv + 32768) >> 16);
+                    s0 += in[0] - out[0];
+                    s1 += in[1] - out[1];
+                    s2 += in[2] - out[2];
+                    s3 += in[3] - out[3];
+                }
+            }
+        }
+    };
+    // turned on its side: `from` is width x height, `to` height x width
+    auto turn = [](const std::vector<BYTE>& from, std::vector<BYTE>& to, int width, int height) {
+        const uint32_t* src = reinterpret_cast<const uint32_t*>(from.data());
+        uint32_t* dst = reinterpret_cast<uint32_t*>(to.data());
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) dst[(size_t)x * height + y] = src[(size_t)y * width + x];
+    };
+    rows(a, w, h);
+    turn(a, b, w, h);
+    rows(b, h, w);
+    turn(b, a, h, w);
+    for (int y = 0; y < h; y++) {
+        std::memcpy(static_cast<BYTE*>(data.Scan0) + (ptrdiff_t)y * data.Stride, &a[(size_t)y * w * 4],
+                    (size_t)w * 4);
+    }
+    picture.UnlockBits(&data);
+}
+
+// More colour in a picture: each pixel pushed away from its own grey by
+// `factor`. Frosting mutes what is under the glass to a grey haze; glass
+// that is any good lets the colours through it glowing - the amber of a
+// value, the green of a best match - and this is what does that.
+void saturate(Gdiplus::Bitmap& picture, int w, int h, float factor) {
+    Gdiplus::Rect all(0, 0, w, h);
+    Gdiplus::BitmapData data;
+    if (picture.LockBits(&all, Gdiplus::ImageLockModeRead | Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB,
+                         &data) != Gdiplus::Ok) {
+        return;
+    }
+    const int k = (int)(factor * 256.0f);
+    for (int y = 0; y < h; y++) {
+        BYTE* p = static_cast<BYTE*>(data.Scan0) + (ptrdiff_t)y * data.Stride;
+        for (int x = 0; x < w; x++, p += 4) {
+            // premultiplied: a channel may not rise above the pixel's alpha
+            const int grey = (p[0] * 29 + p[1] * 150 + p[2] * 77) >> 8;
+            for (int c = 0; c < 3; c++) {
+                const int v = grey + (((p[c] - grey) * k) >> 8);
+                p[c] = (BYTE)(std::min)((std::max)(v, 0), (int)p[3]);
+            }
+        }
+    }
+    picture.UnlockBits(&data);
+}
+
+// What lies under glass, blurred. The window as it stood is drawn into a
+// picture of its own first (see onPaint); here it is halved, blurred for
+// real (boxBlur), given its colour back (saturate) and doubled back.
+// Shrinking and stretching alone leaves the grid of the small picture
+// showing through as blocks however many steps it takes: pixelated rather
+// than frosted. What the window said is still there behind the glass, as
+// colour and shape, and nothing of it can be read.
+std::unique_ptr<Gdiplus::Bitmap> frostedCopy(Gdiplus::Bitmap& base, int cw, int ch) {
+    cw = (std::max)(1, cw);
+    ch = (std::max)(1, ch);
+    const int hw = (std::max)(1, cw / 2), hh = (std::max)(1, ch / 2);
+    auto half = std::make_unique<Gdiplus::Bitmap>(hw, hh, PixelFormat32bppPARGB);
+    {
+        Gdiplus::Graphics shrink(half.get());
+        resample(shrink, &base, cw, ch, Gdiplus::RectF(0, 0, (Gdiplus::REAL)hw, (Gdiplus::REAL)hh),
+                 Gdiplus::InterpolationModeHighQualityBilinear);
+    }
+    // five half-pixels either side of each box: the three of them come to a
+    // blur about eleven of the window's pixels wide - cards and colours stay
+    // as soft shapes, words go (seven loses the shapes as well)
+    boxBlur(*half, hw, hh, 5);
+    saturate(*half, hw, hh, 1.6f);
+    auto full = std::make_unique<Gdiplus::Bitmap>(cw, ch, PixelFormat32bppPARGB);
+    {
+        Gdiplus::Graphics grow(full.get());
+        resample(grow, half.get(), hw, hh, Gdiplus::RectF(0, 0, (Gdiplus::REAL)cw, (Gdiplus::REAL)ch),
+                 Gdiplus::InterpolationModeHighQualityBilinear);
+    }
+    return full;
+}
+
+// A fingerprint of a picture's pixels: the same for two pictures alike to
+// the pixel, and all but certainly not otherwise
+std::uint64_t pictureKey(Gdiplus::Bitmap& picture, int w, int h) {
+    Gdiplus::Rect all(0, 0, w, h);
+    Gdiplus::BitmapData data;
+    if (picture.LockBits(&all, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &data) != Gdiplus::Ok) return 0;
+    std::uint64_t key = 1469598103934665603ull ^ ((std::uint64_t)w << 32 | (std::uint32_t)h);
+    for (int y = 0; y < h; y++) {
+        const uint32_t* p = reinterpret_cast<const uint32_t*>(static_cast<const BYTE*>(data.Scan0) +
+                                                              (ptrdiff_t)y * data.Stride);
+        for (int x = 0; x < w; x++) key = (key ^ p[x]) * 1099511628211ull;
+    }
+    picture.UnlockBits(&data);
+    return key;
+}
+
+}  // namespace
+
+namespace gui_detail {
+
+// The blurred page for a window, from its cache when the page has not
+// changed since it was last blurred, made again - over the slot used less
+// recently - when it has
+FrostCache::Slot& frostOf(FrostCache& cache, Gdiplus::Bitmap& base, int cw, int ch) {
+    const std::uint64_t key = pictureKey(base, cw, ch);
+    for (int i = 0; i < 2; i++) {
+        FrostCache::Slot& slot = cache.slot[i];
+        if (key != 0 && slot.blur && slot.w == cw && slot.h == ch && slot.key == key) {
+            cache.last = i;
+            return slot;
+        }
+    }
+    cache.last = 1 - cache.last;
+    FrostCache::Slot& slot = cache.slot[cache.last];
+    slot.brush.reset();
+    slot.blur = frostedCopy(base, cw, ch);
+    slot.w = cw;
+    slot.h = ch;
+    slot.key = key;
+    return slot;
+}
+
+// ...and that blur as paint for a pane of glass, made the first time a pane
+// asks for it (a sheet only ever draws the blur itself)
+const Gdiplus::Brush* frostBrush(FrostCache::Slot& slot) {
+    if (!slot.brush && slot.blur) slot.brush = std::make_unique<Gdiplus::TextureBrush>(slot.blur.get());
+    return slot.brush.get();
+}
+
+// A picture drawn one to one: the window as it was drawn into it. No
+// stretch, so nothing to mirror at the edge - the plain call, where GDI+
+// takes its quick road.
+void drawOneToOne(Gdiplus::Graphics& g, Gdiplus::Bitmap& picture, int cw, int ch) {
+    const Gdiplus::InterpolationMode wasMode = g.GetInterpolationMode();
+    g.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+    g.DrawImage(&picture, Gdiplus::RectF(0, 0, (Gdiplus::REAL)cw, (Gdiplus::REAL)ch));
+    g.SetInterpolationMode(wasMode);
+}
+
+// Under a sheet the whole window is frosted, and dimmed a little, so the
+// sheet on top stands off it
+void frostBackdrop(Gdiplus::Graphics& g, Gdiplus::Bitmap& frosted, int cw, int ch) {
+    drawOneToOne(g, frosted, cw, ch);
+    Gdiplus::SolidBrush dim(COL_FROST_TINT);
+    g.FillRectangle(&dim, 0.0f, 0.0f, (Gdiplus::REAL)cw, (Gdiplus::REAL)ch);
+}
+
 }  // namespace gui_detail
 
 namespace {
@@ -631,6 +873,94 @@ void glassSheet(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, flo
     fillRoundRect(g, r, radius, COL_GLASS);
     glassGrain(g, r, radius);
     glassEdges(g, r, radius);
+}
+
+// Which of the three systems a contract runs in, as bits: 1 Stanton,
+// 2 Pyro, 4 Nyx. The field names every system the contract runs in -
+// "Stanton, Pyro", "Pyro: Pyro I, Monox" - so a search inside the string is
+// what reads them all. An empty field means the files do not say, and that
+// matches nothing rather than everything - a filter that quietly keeps what
+// it cannot place is worse than one that drops it.
+unsigned craftSystemsOf(const CraftSource& src) {
+    const std::string where = src.system;
+    unsigned mask = 0;
+    if (where.find("Stanton") != std::string::npos) mask |= 1;
+    if (where.find("Pyro") != std::string::npos) mask |= 2;
+    if (where.find("Nyx") != std::string::npos) mask |= 4;
+    return mask;
+}
+
+// A handful of contracts carry their localisation key instead of a name -
+// "[CONTRACTOR|BLACKBOXRECOVERTITLEINTRO]". The game resolves it at runtime
+// and the files do not, so where a pool is fed by several missions the one
+// with a name it can be searched for is the better thing to put in front of
+// somebody. Not the same as a title with [LOCATION] in it: that placeholder
+// is how the game itself writes a mission that happens in many places.
+bool rawTitle(const char* title) {
+    const std::string t = title ? title : "";
+    if (t.size() < 3) return false;
+    // The whole title one bracket, and nothing outside it: the hauling
+    // templates ("[REPUTATIONRANK] | DIRECT ... Haul") are placeholders too
+    // but they still say what the job is, so they stay as they are.
+    if (t.front() == '[' && t.back() == ']' && t.find('|') != std::string::npos &&
+        t.find(']') == t.size() - 1) {
+        return true;
+    }
+    // ...and the other kind: the contract's internal name, left where the
+    // template's title reads LOC_UNINITIALIZED (six contracts of 3,410), e.g.
+    // "CFP_Pyro_RegionB_VH_CFPOutposts_XT_EliminateAll". It does not belong in
+    // a mission list. A name with no space in it that runs words together with
+    // underscores or capitals is one of those; every written title has spaces.
+    if (t.find(' ') != std::string::npos) return false;
+    if (t.find('_') != std::string::npos) return true;
+    for (size_t i = 1; i < t.size(); i++) {
+        if (std::islower((unsigned char)t[i - 1]) && std::isupper((unsigned char)t[i])) return true;
+    }
+    return false;
+}
+
+std::wstring contractTitle(const CraftSource& src) {
+    if (rawTitle(src.title)) return toW(src.faction) + L" contract";
+    return fillSlots(toW(src.title));
+}
+
+// A name as the finders compare it: lower case, letters and digits only,
+// so "Bit Zeros" matches "BitZeros" and "S-65" matches "s65". The query is
+// folded the same way; one that folds to nothing asks for nothing and
+// filters nothing out.
+std::wstring foldForSearch(const std::wstring& text) {
+    std::wstring out;
+    out.reserve(text.size());
+    for (wchar_t c : text) {
+        if (::iswalnum(c)) out += (wchar_t)::towlower(c);
+    }
+    return out;
+}
+
+// The same slots turn up in the briefing - "head over to [LOCATION|ADDRESS]"
+// - and read the same way there
+std::wstring fillSlots(std::wstring title) {
+    static const struct { const wchar_t* slot; const wchar_t* shown; } SLOTS[] = {
+        {L"[DEFENDLOCATIONWRAPPERLOCATION]", L"[location]"},
+        {L"[LOCATION|ADDRESS]", L"[location]"},
+        {L"[LOCATION|NAME]", L"[location]"},
+        {L"[DESTINATION|NAME]", L"[destination]"},
+        {L"[TARGETNAME|LAST]", L"[target]"},
+        {L"[TARGETNAME]", L"[target]"},
+        {L"[LOCATION]", L"[location]"},
+        {L"[OBJECTS]", L"[objects]"},
+        {L"[SHIP]", L"[ship]"},
+        {L"[REPUTATIONRANK]", L"[rank]"},
+        {L"[CARGOGRADETOKEN]", L"[cargo grade]"},
+    };
+    for (const auto& s : SLOTS) {
+        const std::wstring slot = s.slot;
+        for (size_t at = title.find(slot); at != std::wstring::npos; at = title.find(slot, at)) {
+            title.replace(at, slot.size(), s.shown);
+            at += std::wcslen(s.shown);
+        }
+    }
+    return title;
 }
 
 // The chevron of a field that drops a list, `half` wide to each side of
@@ -871,6 +1201,143 @@ std::wstring moduleWords(const std::vector<const MiningModule*>& modules) {
 std::wstring upperWords(std::wstring text) {
     std::transform(text.begin(), text.end(), text.begin(), ::towupper);
     return text;
+}
+
+// Only letters and digits count as part of a name: that folds the quotes in
+// Arclight "Stormfall" Pistol away on both sides of the comparison.
+std::wstring normaliseName(const std::wstring& s) {
+    std::wstring out;
+    bool space = true;
+    for (wchar_t c : s) {
+        if (iswalnum(c)) {
+            out += (wchar_t)towlower(c);
+            space = false;
+        } else if (!space) {
+            out += L' ';
+            space = true;
+        }
+    }
+    while (!out.empty() && out.back() == L' ') out.pop_back();
+    return out;
+}
+
+// The common dialog, with Documents under it. Returns "" when it was closed
+// without a choice. `ending` goes on a name typed without one.
+std::wstring askForDataFile(HWND owner, bool saving, const std::wstring& suggested,
+                            const wchar_t* filter, const wchar_t* title,
+                            const wchar_t* ending) {
+    wchar_t path[MAX_PATH] = {};
+    if (!suggested.empty()) {
+        wcsncpy_s(path, suggested.c_str(), _TRUNCATE);
+    }
+    std::wstring documents;
+    {
+        PWSTR folder = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &folder)) && folder) {
+            documents = folder;
+        }
+        if (folder) CoTaskMemFree(folder);
+    }
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = filter;
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrDefExt = ending;
+    ofn.lpstrInitialDir = documents.empty() ? nullptr : documents.c_str();
+    ofn.lpstrTitle = title;
+    ofn.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR |
+                (saving ? (OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST)
+                        : (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST));
+    const BOOL ok = saving ? GetSaveFileNameW(&ofn) : GetOpenFileNameW(&ofn);
+    return ok ? std::wstring(path) : std::wstring();
+}
+
+// ---- the grind planner ---------------------------------------------------
+//
+// A mission that pays out a blueprint does not pay out a chosen one: it draws
+// from a pool, and every one of the 477 pool entries in the game files carries
+// weight="1", so the draw is even. 3,410 contracts share 104 such pools. What
+// a player is working through is therefore the POOL, not the mission - grind
+// any contract that feeds it and the same set fills up - and that is what a
+// row in this window is.
+//
+// How many runs it takes is the REPEATS column: one per missing recipe,
+// divided by the contract's own chance of paying anything at all (see
+// grindSets).
+
+// Where a standing sits on its faction's ladder. Every outfit names its rungs
+// differently, so this reads the words rather than a table. It decides nothing
+// but which of several missions for the same pool is offered as the one to
+// run, and there the lowest bar is the right offer.
+int standingRank(const char* standing) {
+    const std::string s = standing ? standing : "";
+    if (s.empty() || s == "Neutral") return 0;
+    if (s == "Applicant" || s == "Trainee" || s == "Rookie" ||
+        s == "Prospective Associate" || s == "Probationary Guild Member") {
+        return 1;
+    }
+    if (s == "Associate" || s.rfind("Jr.", 0) == 0) return 2;
+    if (s == "Trusted Associate" || s == "Contractor") return 3;
+    if (s.rfind("Sr.", 0) == 0) return 4;
+    if (s.rfind("Veteran", 0) == 0) return 5;
+    if (s.rfind("Head", 0) == 0) return 6;
+    if (s.rfind("Elite", 0) == 0) return 7;
+    return 8;   // Master, and whatever the files grow later
+}
+
+// A pool names its blueprints, and the library is kept by index, so the two
+// have to be tied together once. Thirteen names in the game belong to two
+// recipes each; owning either counts, because sending somebody to grind for a
+// thing sitting in their library is the worse of the two mistakes.
+const std::vector<int>* blueprintsNamed(const char* name) {
+    static const std::map<std::string, std::vector<int>> index = [] {
+        std::map<std::string, std::vector<int>> out;
+        for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) out[CRAFT_BLUEPRINTS[b].name].push_back(b);
+        return out;
+    }();
+    const auto at = index.find(name);
+    return at == index.end() ? nullptr : &at->second;
+}
+
+// The contracts of the game, gathered by the pool they pay out of. Worked out
+// once: the tables do not change while the app runs.
+const std::vector<std::vector<int>>& poolGroups() {
+    static const std::vector<std::vector<int>> groups = [] {
+        std::map<std::string, std::vector<int>> byPool;
+        for (int i = 0; i < CRAFT_SOURCE_COUNT; i++) {
+            const CraftSource& src = CRAFT_SOURCES[i];
+            std::string key;
+            for (int k = 0; k < src.poolCount; k++) {
+                key += CRAFT_POOL_ITEMS[src.poolFirst + k];
+                key += '\n';
+            }
+            byPool[key].push_back(i);
+        }
+        std::vector<std::vector<int>> out;
+        out.reserve(byPool.size());
+        for (auto& entry : byPool) out.push_back(std::move(entry.second));
+        return out;
+    }();
+    return groups;
+}
+
+// How far below the top of its line a font's baseline sits, for setting two
+// sizes on one line. Bottom-aligning both in one box does not do it: the
+// box's foot is the descent, a bigger font has a deeper one, and its words
+// stand a pixel higher than the smaller ones beside them. GDI+ would give
+// the ascent exactly (GetCellAscent), but the Linux build has no answer to
+// that, so it comes from the measured line: every face the app sets words
+// or figures in keeps about 0.82 of its line above the baseline (Segoe UI
+// 0.81, DejaVu 0.80, D-DIN 0.83). That is a few tenths of a pixel off at
+// the sizes used here, so words set on a baseline on a whole pixel all land
+// on that pixel. fontAscent is exact and the shim answers it, but these
+// rows keep the rule they were laid out by.
+float grindAscent(Gdiplus::Graphics& g, const Gdiplus::Font& font) {
+    Gdiplus::RectF line;
+    g.MeasureString(L"0", -1, &font, Gdiplus::PointF(0, 0), &line);
+    return 0.82f * line.Height;
 }
 
 }  // namespace gui_detail

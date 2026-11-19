@@ -287,6 +287,17 @@ set(SOURCES
     src/gui/GearPage.cpp
     src/gui/InfoCards.cpp
     src/gui/WhatsNew.cpp
+    src/gui/NotesWindow.cpp
+    src/gui/NotesMedia.cpp
+    src/gui/ShotHooks.cpp
+    src/gui/NoteLinks.cpp
+    src/gui/DataFiles.cpp
+    src/gui/BlueprintsWindow.cpp
+    src/gui/BlueprintsList.cpp
+    src/gui/BlueprintsRecipe.cpp
+    src/gui/GrindPlanner.cpp
+    src/gui/GrindList.cpp
+    src/gui/Wanted.cpp
     src/Updater.cpp
     src/DevTools.cpp
     src/DevShots.cpp
@@ -477,6 +488,17 @@ else()
             src/gui/GearPage.cpp
             src/gui/InfoCards.cpp
             src/gui/WhatsNew.cpp
+            src/gui/NotesWindow.cpp
+            src/gui/NotesMedia.cpp
+            src/gui/ShotHooks.cpp
+            src/gui/NoteLinks.cpp
+            src/gui/DataFiles.cpp
+            src/gui/BlueprintsWindow.cpp
+            src/gui/BlueprintsList.cpp
+            src/gui/BlueprintsRecipe.cpp
+            src/gui/GrindPlanner.cpp
+            src/gui/GrindList.cpp
+            src/gui/Wanted.cpp
             src/Updater.cpp
             src/FrameRecorder.cpp
             src/DevShots.cpp

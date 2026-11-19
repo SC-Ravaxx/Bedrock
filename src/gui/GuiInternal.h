@@ -93,6 +93,7 @@ extern Gdiplus::Color COL_WANTED;
 extern Gdiplus::Color COL_GLASS;
 extern Gdiplus::Color COL_GLASS_PANE;
 const Gdiplus::Color COL_GLASS_RIM(40, 255, 255, 255);
+extern Gdiplus::Color COL_FROST_TINT;
 
 // Corner radii, in unscaled pixels: a card or a sheet, a control on it
 // (button, field, row), and the small things (chips, tick boxes' kin)
@@ -113,6 +114,10 @@ constexpr float SMALL = 11.0f;   // second lines, meta, hints, footers
 constexpr float LABEL = 10.0f;   // a section's label: bold, capitals, dim
 constexpr float MICRO = 9.0f;    // badges, a chart's ticks
 }  // namespace Type
+
+extern COLORREF CR_EDIT_BG;
+extern COLORREF CR_NOTE_BG;
+extern COLORREF CR_EDIT_TEXT;
 
 std::wstring toW(const std::string& s);
 
@@ -223,6 +228,19 @@ float inkMiddle(const std::wstring& t, const Gdiplus::FontFamily& family, int st
 
 void prepareGraphics(Gdiplus::Graphics& g);
 
+void roundPopupCorners(HWND popup);
+
+void resample(Gdiplus::Graphics& g, Gdiplus::Bitmap* from, int fw, int fh, const Gdiplus::RectF& into,
+              Gdiplus::InterpolationMode mode);
+
+FrostCache::Slot& frostOf(FrostCache& cache, Gdiplus::Bitmap& base, int cw, int ch);
+
+const Gdiplus::Brush* frostBrush(FrostCache::Slot& slot);
+
+void drawOneToOne(Gdiplus::Graphics& g, Gdiplus::Bitmap& picture, int cw, int ch);
+
+void frostBackdrop(Gdiplus::Graphics& g, Gdiplus::Bitmap& frosted, int cw, int ch);
+
 void glassEdges(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius);
 
 void cardLight(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float height);
@@ -231,6 +249,17 @@ void glassPane(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, floa
                const Gdiplus::Brush* frosted);
 
 void glassSheet(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float shadow);
+
+unsigned craftSystemsOf(const CraftSource& src);
+static const wchar_t* const CRAFT_SYSTEM_NAMES[] = {L"", L"Stanton", L"Pyro", L"Nyx"};
+
+bool rawTitle(const char* title);
+
+std::wstring contractTitle(const CraftSource& src);
+
+std::wstring foldForSearch(const std::wstring& text);
+
+std::wstring fillSlots(std::wstring title);
 
 void chevron(Gdiplus::Graphics& g, float cx, float cy, float half, float width,
              const Gdiplus::Color& colour, bool open);
@@ -261,6 +290,20 @@ std::wstring laserShortName(const MiningLaser& l);
 std::wstring moduleWords(const std::vector<const MiningModule*>& modules);
 
 std::wstring upperWords(std::wstring text);
+
+std::wstring normaliseName(const std::wstring& s);
+
+std::wstring askForDataFile(HWND owner, bool saving, const std::wstring& suggested,
+                            const wchar_t* filter, const wchar_t* title,
+                            const wchar_t* ending);
+
+int standingRank(const char* standing);
+
+const std::vector<int>* blueprintsNamed(const char* name);
+
+const std::vector<std::vector<int>>& poolGroups();
+
+float grindAscent(Gdiplus::Graphics& g, const Gdiplus::Font& font);
 
 }  // namespace gui_detail
 
