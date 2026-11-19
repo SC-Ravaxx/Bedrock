@@ -1,0 +1,262 @@
+// Application's internals shared by the files of src/app/: today's includes of
+// src/Application.cpp, the scan's tuning constants and file names, and the helpers
+// and globals more than one file uses (each defined once, in the file named below).
+// The class itself is include/Application.h.
+#pragma once
+
+#include "Application.h"
+#include "DevSwitch.h"
+#include "ScanPanel.h"
+#include "LoadoutReader.h"
+#include "LaserRange.h"
+#include "HudEvidence.h"
+#include "PanelFive.h"
+#include "MiningHardware.h"
+#include "GamePlaces.h"
+#include "GameFiles.h"
+#include <cctype>
+
+#include "AppPaths.h"
+#include "CraftingData.h"
+#include "DebugZip.h"
+#include "MiniJson.h"
+#include "RefineryData.h"
+#include "RefiningData.h"
+#include "resource.h"
+#include <algorithm>
+#include <iostream>
+#include <sstream>
+#include <fstream>
+#include <filesystem>
+#include <iomanip>
+#include <chrono>
+#include <thread>
+#include <conio.h>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstdint>
+#include <cstring>
+#include <ctime>
+#include <opencv2/core/utility.hpp>   // cv::setNumThreads
+
+namespace SCMiner {
+namespace app_detail {
+
+// The OCR floor lives in MiningData.h, shared with the offline benchmark
+
+// Empty scans in a row before the search widens to the whole monitor
+constexpr int REACQUIRE_AFTER_MISSES = 8;
+
+// The rolling record: five clips of a minute, overwriting each other
+constexpr int RECORD_SEGMENT_SECONDS = 60;
+constexpr int RECORD_SEGMENTS = 5;
+// Nothing under debug/ may grow without bound - this build goes to other
+// people's machines. The ring overwrites itself (~450 MB for five lossless
+// minutes), the image rings are 40 and 20 deep, the scan log rotates at
+// SCAN_LOG_MAX_BYTES, and the copies Ctrl+Alt+K makes of the ring are capped:
+// the newest few stay (keeps= in region_config.txt, default 3), older ones
+// go, and together they stay under keepgb= (default 2 GB). Recording and
+// keeping also refuse to fill a drive.
+// (the caps themselves are members - maxKeeps_ and maxKeepGb_ - so that
+// region_config.txt can raise them on a machine that collects footage)
+constexpr std::uintmax_t RECORD_MIN_FREE_BYTES = 1536ull * 1024 * 1024;
+constexpr std::uintmax_t SCAN_LOG_MAX_BYTES = 10ull * 1024 * 1024;
+
+// Once a marker has been read, the search sticks to it: a small window around
+// where it was, rather than the wide area around the aim point. The marker is
+// anchored to a rock in 3D, so head movement and the ship's own sway shift it
+// by a few centimetres at most between two scans - but the wide window also
+// contained chat text and cockpit labels, and the scan kept locking onto those
+// instead. Held for PATIENCE scans of nothing before the search opens up again.
+constexpr int LOCK_MARGIN_PX = 150;
+// How many scans that read nothing the lock survives.
+//
+// The marker travels 29 px between scans on average, 130 px at worst,
+// while the pinned window reaches 150 px in every direction, so it almost
+// never leaves the window. A short patience is what loses it: at 12 (~4 s)
+// a stretch of unreadable frames - the ship's lamp, a bright planet, a hull
+// whose HUD is a colour the templates have not seen - throws the search
+// back to the aim point, where it settles on the dashboard and stays.
+//
+// Holding longer costs nothing: the full-screen sweep is driven by its own
+// counter and still fires every 8 unread scans, so a lock that really is dead
+// does not block re-acquisition.
+constexpr int LOCK_PATIENCE = 60;   // ~20 s
+// How well the last picture of the marker has to match before the lock is
+// moved onto it. High enough that terrain or a different HUD element does not
+// pull the lock away, low enough to survive the marker changing size slightly
+// as the ship closes in.
+constexpr double LOCK_FOLLOW_NCC = 0.65;
+constexpr int LOCK_FOLLOW_WINDOW = 150;     // px about the lock the follow searches, after the camera's shift
+// Scans in a row the locked marker's picture is found nowhere in the area -
+// the whole area is matched once the window about it missed - before the
+// lock is let go: ~6 s at 300 ms. LOCK_PATIENCE only counts scans whose
+// locator found no label at all, and in a cockpit it nearly always finds
+// one, the HUD's own figures; without this cap a lock outlives its marker
+// by minutes and keeps the whole-area match and locator running (354 ms a
+// scan against 99 without them).
+constexpr int LOCK_LOST_AFTER = 20;
+
+// How many of the located candidates a scan actually tries.
+//
+// An unscanned contact carries the SAME map pin and a line of text
+// ("UNKNOWN 6.2km"), and a planet ping puts a dozen of them up at once, all
+// of them perfectly marker-shaped. The one rock that has actually been
+// scanned - the only one carrying a number - is then just one candidate
+// among many, and with three slots handed out by distance to the aim point
+// it is routinely never looked at.
+//
+// Widening this is cheap because the template reader throws a contact out in
+// microseconds: "6.2km" is three digits, a signature is four to six. Tesseract
+// is the expensive part, so it stays rationed - see OCR_FALLBACK_CANDIDATES.
+constexpr int SCAN_CANDIDATES = 12;
+constexpr int OCR_FALLBACK_CANDIDATES = 3;
+// How many of the candidates nearest the aim may be read a second time with
+// the locator's row hint dropped - see GlyphReader::read. The hint is
+// usually right; where it is wrong it caught the HUD line above or below
+// and the row is scored across two baselines. Three, because the marker is
+// what the player is pointing at and the list is sorted by that.
+constexpr int SECOND_CHANCE_CANDIDATES = 3;
+// The second reader's idle pace: after this many seconds without a find it
+// reads on its own one row a scan at most, and none it has looked at lately
+// (see the scan)
+constexpr double LINE_IDLE_AFTER_S = 5.0;
+constexpr int LINE_IDLE_ROWS = 1;
+// ...and how long a row it looked at and found nothing in is left
+// alone, and how many such rows are remembered. Resting is per ROW:
+// a HUD row that stands still is read once every few seconds instead
+// of never, and a row that was not there before is read at once.
+constexpr double LINE_LOOK_AGAIN_S = 5.0;
+constexpr size_t LINE_LOOKED_MOST = 12;
+
+// After this long with nothing read, most scans look only at the area
+// around the aim box rather than at everything the margin allows, and every
+// WIDE_SWEEP_EVERY-th scan goes wide again to catch a marker off to the
+// side. The capture stays the same rectangle either way - the tracking
+// compares frame with frame and needs that - only the locator is handed
+// less to sift.
+//
+// Measured under the six threads a scan may use, on the busiest frames
+// there are (an ice field, 3,600 bright specks): the whole area costs
+// 740 ms of processor time a sweep, the near area 155 ms. Seven near
+// sweeps and one wide one, at 300 ms each, come to three quarters of a
+// core.
+constexpr double NEAR_SWEEP_AFTER = 15.0;   // seconds without a reading
+constexpr int WIDE_SWEEP_EVERY = 8;         // ...and every eighth scan still goes wide
+constexpr int NEAR_SWEEP_MARGIN = 150;      // px around the aim box
+
+// A marker is anchored to a rock in 3D. The ship is never perfectly still -
+// even parked it sways, and the HUD with it - so the plate never stops moving
+// by a pixel or two. A row of digits that reads the same value at the SAME
+// pixel over and over is therefore not a rock: it is part of the cockpit.
+//
+// This is what the ship's own status pills are - a coloured icon, white digits,
+// a rounded plate, sitting in the corner forever. They pass every test the
+// marker passes: the pin matches at 73 % (real markers run 52-100 %, so no
+// threshold separates them), and what they read - 8390 - is an exact table
+// value, 2x Tin. Standing still is the one thing they do that a rock cannot,
+// and it is measurable; unchecked, the scan sits on them while the real
+// marker is never looked at.
+//
+// Once a marker HAS been read, keeping the frame on it is worth far more than
+// reading it again. The plate is the same handful of pixels from frame to
+// frame, so matching the picture of it survives what the reader does not: a
+// ship's lamp bleaching the plate, a different hull's HUD colour, a bright
+// planet, the marker shrinking with distance. Recognition then only has to
+// succeed ONCE instead of on every frame.
+//
+// So a successful match keeps the lock alive on its own. The cap is a
+// safeguard, not a schedule: without one, a patch of terrain that happens to
+// correlate would hold the lock for the rest of the session.
+constexpr int LOCK_FOLLOW_PATIENCE = 200;   // ~60 s of tracking with no reading
+// A head turn moves the marker much further than the ship's own sway. When
+// the picture is not found in the pinned window, the next scan looks in a
+// wider one before the lock is given up.
+constexpr int LOCK_WIDEN_FACTOR = 3;
+
+// Reading the camera movement out of the picture. The response is phase
+// correlation's own confidence that the two frames really are the same scene
+// shifted; the cap rejects a jump no head turn could produce between two
+// scans, which is what a scene change looks like.
+// Measured against a recorded approach, comparing the shift this reports with
+// how far the marker really travelled between the same two frames:
+//
+//     response 0.24 -> camera 14.3 px, marker 15 px
+//     response 0.19 -> camera 25.3 px, marker 26 px
+//     response 0.17 -> camera 33.2 px, marker 34 px
+//     response 0.30 -> camera  2.1 px, marker  2 px
+//
+// Above about 0.15 the two agree to a pixel. Below 0.10 the answer is noise -
+// jumps of several hundred pixels that no head turn produces. So the bar sits
+// between them: when the view movement can be measured the box is carried by
+// it, and when it cannot the box simply stays put, which is never worse.
+constexpr double CAMERA_MIN_RESPONSE = 0.15;
+constexpr double CAMERA_MAX_SHIFT_PX = 400.0;
+// The picture is split into this many horizontal bands, and this many of them
+// have to answer confidently before the box is moved. Measured on the live
+// picture: with a region framed around the signature and the compass ribbon,
+// four to six bands out of six answer on every single frame.
+constexpr int CAMERA_BANDS = 6;
+constexpr size_t CAMERA_MIN_BANDS = 3;
+
+constexpr int STUCK_LIMIT = 40;          // ~15 s at the usual scan interval
+constexpr int STUCK_DRIFT_PX = 3;        // what still counts as "the same pixel"
+constexpr int BLACKLIST_SCANS = 150;     // ~1 min before it may be tried again
+const char* const REGION_CONFIG_FILE = "region_config.txt";
+const char* const INSTALL_ID_FILE = "install_id.txt";
+
+// Application.cpp
+std::string dataPath(const std::string& name);
+void saveDebugCapture(const std::string& name, const cv::Mat& image);
+extern double g_scanMs;
+extern double g_captureMs;
+extern double g_recordMs;
+extern double g_intervalMs;
+extern int g_offX, g_offY, g_outside;
+extern bool g_havePos;
+extern std::chrono::steady_clock::time_point g_lastFind;
+extern double g_trackMs;
+extern double g_locateMs;
+extern bool g_pinSlid;
+extern int g_found;
+extern int g_bestPin;
+extern std::string g_ship;
+extern std::string g_shipLabel;
+extern std::string g_place;
+extern const char* g_font;
+extern std::string g_line;
+extern double g_lineMs;
+#if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+extern std::string g_recResult;
+extern int g_recValue;
+#endif
+extern Application* g_appInstance;
+bool gameCovered(HWND game);
+
+// ContentsJob.cpp
+void logRockList(const char* event, float jobMass, float rockMass, const RockContents* read, int tries,
+                 const std::string& why);
+
+// SignatureCapture.cpp
+cv::Rect pictureFor(const CaptureRegion& aim);
+
+// ScanRecording.cpp
+std::uintmax_t freeBytesAt(const std::string& dir);
+
+// UexService.cpp
+// Bedrock's UEX app token, read from beside the program
+std::string uexToken();
+long long secondsSinceWritten(const std::filesystem::path& file);
+std::string uexListCached(const std::filesystem::path& file, const char* endpoint, long long maxAge,
+                          std::string& why);
+
+// Snapshots.cpp
+std::string timeStamp(const char* format);
+
+}  // namespace app_detail
+
+// seen as the anonymous namespace and the file's statics of today's Application.cpp were
+using namespace app_detail;
+
+}  // namespace SCMiner

@@ -1,0 +1,774 @@
+// UEX: the token, prices, marketplace, shops, directory, the reports and the
+// account. The Datarunner is in DatarunnerService.cpp.
+#include "AppInternal.h"
+
+namespace SCMiner {
+
+// UEX's API, at the address its documentation gives (api.uexcorp.space answers too)
+static const char* const UEX_API = "https://api.uexcorp.uk/2.0/";
+namespace app_detail {
+
+// Bedrock's app token for UEX: uex_token.dat beside the program, which the
+// build writes out of uex_token.txt and a release carries (CMakeLists.txt).
+// Read once; "" without the file - a build that asks UEX anonymously.
+std::string uexToken() {
+    static const std::string token = [] {
+        std::ifstream in(AppPaths::program() / "uex_token.dat");
+        std::string line;
+        if (!in || !std::getline(in, line)) return std::string();
+        return UexReports::unmixAppToken(line);
+    }();
+    return token;
+}
+
+// How long ago a file was written, in seconds; -1 where there is none
+long long secondsSinceWritten(const std::filesystem::path& file) {
+    std::error_code ec;
+    const auto written = std::filesystem::last_write_time(file, ec);
+    if (ec) return -1;
+    const auto since = std::filesystem::file_time_type::clock::now() - written;
+    return (long long)std::chrono::duration_cast<std::chrono::seconds>(since).count();
+}
+}  // namespace app_detail
+
+static std::string wholeFile(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in.is_open()) return {};
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+// Written beside it and moved into place: a run that ends halfway leaves the
+// list that was kept, not half a new one
+static void keepFile(const std::filesystem::path& file, const std::string& bytes) {
+    const std::filesystem::path fresh = file.string() + ".new";
+    {
+        std::ofstream out(fresh, std::ios::binary | std::ios::trunc);
+        if (!out.is_open()) return;
+        out.write(bytes.data(), (std::streamsize)bytes.size());
+        if (!out) return;
+    }
+    std::error_code ec;
+    std::filesystem::rename(fresh, file, ec);
+}
+
+// The Ore Finder's prices, off the UI thread: two lists of a megabyte each,
+// fetched and read. Each is the one kept in uex\ while that is young enough -
+// the price list for half an hour, the terminal list for a week - and UEX's
+// after that. One that cannot be fetched leaves the one kept in place,
+// however old: an old price says its age, a missing one says nothing.
+Application::UexOutcome Application::loadUex(const std::filesystem::path& folder) {
+    static const std::string API = UEX_API;
+    UexOutcome out;
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    const std::filesystem::path pricesFile = folder / "prices.json";
+    const std::filesystem::path terminalsFile = folder / "terminals.json";
+    std::vector<std::string> headers;
+    if (const std::string token = uexToken(); !token.empty()) headers.push_back("Authorization: Bearer " + token);
+    const long long now = (long long)std::time(nullptr);
+    // A token UEX no longer takes is answered 403, "Invalid bearer token.",
+    // where the same question without one is answered in full - so a token
+    // withdrawn must not cost every Bedrock its prices: asked again without
+    auto ask = [&](const char* endpoint, std::string& body, std::string& why) {
+        if (httpsGet(API + endpoint, headers, body, why)) return true;
+        if (headers.empty() || (why != "Server responded 401" && why != "Server responded 403")) return false;
+        out.tokenRefused = true;
+        headers.clear();
+        why.clear();
+        return httpsGet(API + endpoint, headers, body, why);
+    };
+
+    // The terminals first: the prices are read against them for the places
+    std::string terminals = wholeFile(terminalsFile);
+    const long long terminalsAge = secondsSinceWritten(terminalsFile);
+    if (terminals.empty() || terminalsAge < 0 || terminalsAge > 7ll * 24 * 3600) {
+        std::string body, why;
+        JsonValue answer;
+        bool fetched = ask("terminals", body, why);
+        if (fetched && (!parseJson(body, answer, why) || answer.textOr("status") != "ok")) {
+            fetched = false;
+            if (why.empty()) why = "UEX responded: " + answer.textOr("status", "nothing");
+        }
+        if (fetched) {
+            terminals = std::move(body);
+            keepFile(terminalsFile, terminals);
+        } else if (terminals.empty()) {
+            out.placesNote = "No terminal list: " + why;
+        }
+    }
+
+    const long long pricesAge = secondsSinceWritten(pricesFile);
+    auto prices = std::make_shared<UexPrices>();
+    std::string why;
+    if (pricesAge >= 0 && pricesAge < UEX_PRICES_MINUTES * 60 &&
+        prices->read(wholeFile(pricesFile), terminals, now, why)) {
+        out.prices = prices;
+        out.fetchedAt = now - pricesAge;
+        return out;
+    }
+    std::string body;
+    why.clear();
+    if (ask("commodities_prices_all", body, why) && prices->read(body, terminals, now, why)) {
+        keepFile(pricesFile, body);
+        out.prices = prices;
+        out.fetchedAt = now;
+        return out;
+    }
+    out.note = why;
+    if (pricesAge >= 0) {
+        auto kept = std::make_shared<UexPrices>();
+        std::string skip;
+        if (kept->read(wholeFile(pricesFile), terminals, now, skip)) {
+            out.prices = kept;
+            out.fetchedAt = now - pricesAge;
+        }
+    }
+    return out;
+}
+
+// Collects an answer that has come, and asks when the Ore Finder is open and
+// its prices are half an hour old - or there are none yet
+void Application::serviceUex() {
+    if (!gui_) return;
+    if (!uexPushed_) {
+        uexPushed_ = true;
+        gui_->setUexPrices(uexWanted_, nullptr, 0, "");
+    }
+    if (uexJob_.valid() && uexJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        UexOutcome done = uexJob_.get();
+        if (done.prices) {
+            uexPrices_ = done.prices;
+            uexFetchedAt_ = done.fetchedAt;
+        }
+        uexNote_ = done.note;
+        std::cout << "\nUEX prices: "
+                  << (uexPrices_ ? std::to_string(((long long)std::time(nullptr) - uexFetchedAt_) / 60) + " min old"
+                                 : std::string("none"))
+                  << (uexNote_.empty() ? "" : " - " + uexNote_)
+                  << (done.placesNote.empty() ? "" : " - " + done.placesNote)
+                  << (done.tokenRefused ? " (UEX turned the app token away; asked without it)" : "") << std::endl;
+        gui_->setUexPrices(uexWanted_, uexPrices_, uexFetchedAt_, uexNote_);
+    }
+    if (!uexWanted_ || uexJob_.valid() || !gui_->plannerOpen()) return;
+    const long long age = uexPrices_ ? (long long)std::time(nullptr) - uexFetchedAt_ : -1;
+    if (uexPrices_ && age >= 0 && age < UEX_PRICES_MINUTES * 60) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (uexTried_ && now - uexTriedAt_ < std::chrono::minutes(uexNote_.empty() ? 1 : UEX_RETRY_MINUTES)) return;
+    uexTried_ = true;
+    uexTriedAt_ = now;
+    const std::filesystem::path folder = AppPaths::data() / "uex";
+    uexJob_ = std::async(std::launch::async, [folder]() { return loadUex(folder); });
+}
+namespace app_detail {
+
+// A list of UEX's, the one kept in `file` while it is younger than `maxAge`
+// seconds, else fetched (and kept); the one kept, however old, where it
+// cannot be. "" and `why` when there is neither.
+std::string uexListCached(const std::filesystem::path& file, const char* endpoint, long long maxAge,
+                                 std::string& why) {
+    std::string kept = wholeFile(file);
+    const long long age = secondsSinceWritten(file);
+    if (!kept.empty() && age >= 0 && age < maxAge) return kept;
+    std::vector<std::string> headers;
+    if (const std::string token = uexToken(); !token.empty()) headers.push_back("Authorization: Bearer " + token);
+    std::string body;
+    bool fetched = httpsGet(std::string(UEX_API) + endpoint, headers, body, why);
+    if (!fetched && !headers.empty() && (why == "Server responded 401" || why == "Server responded 403")) {
+        why.clear();
+        fetched = httpsGet(std::string(UEX_API) + endpoint, {}, body, why);
+    }
+    JsonValue answer;
+    if (fetched && (!parseJson(body, answer, why) || answer.textOr("status") != "ok")) {
+        fetched = false;
+        if (why.empty()) why = "UEX responded: " + answer.textOr("status", "nothing");
+    }
+    if (fetched) {
+        keepFile(file, body);
+        return body;
+    }
+    return kept;
+}
+}  // namespace app_detail
+
+std::string Application::uexTokenForProbe() { return uexToken(); }
+
+std::string Application::uexMarketForProbe(const std::filesystem::path& folder, const std::string& ore) {
+    const auto started = std::chrono::steady_clock::now();
+    const UexMarketAnswer answer = loadUexMarket(folder, ore, nullptr);
+    const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - started).count();
+    if (!answer.listings) return ore + ": no listings - " + answer.note + "\n";
+    const long long now = (long long)std::time(nullptr);
+    int buying = 0, selling = 0;
+    for (const UexListing& listing : *answer.listings) (listing.buying ? buying : selling)++;
+    std::string out = ore + ": " + std::to_string(buying) + " buying, " + std::to_string(selling) + " selling; " +
+                      std::to_string(ms) + " ms\n";
+    int shown = 0;
+    for (const UexListing& listing : *answer.listings) {
+        if (!listing.buying || shown >= 4) continue;
+        shown++;
+        out += "    buys " + (listing.quality > 0 ? "Q" + std::to_string(listing.quality) + " " : std::string()) +
+               "for " + std::to_string((long long)listing.price) + " / " + listing.unit + ", posted " +
+               std::to_string((now - listing.added) / 86400) + " d ago, renewed " +
+               std::to_string((now - listing.renewed) / 86400) + " d ago\n";
+    }
+    return out;
+}
+
+// One question to UEX's API with Bedrock's app token, and once more without
+// it where UEX turns the token away
+static bool uexAsk(const std::string& path, std::string& body, std::string& why) {
+    std::vector<std::string> headers;
+    if (const std::string token = uexToken(); !token.empty()) headers.push_back("Authorization: Bearer " + token);
+    if (httpsGet(std::string(UEX_API) + path, headers, body, why)) return true;
+    if (headers.empty() || (why != "Server responded 401" && why != "Server responded 403")) return false;
+    why.clear();
+    return httpsGet(std::string(UEX_API) + path, {}, body, why);
+}
+
+// The marketplace's listings of one ore, both ways, off the UI thread - and
+// the marketplace's items first where they are not known yet (kept a day)
+Application::UexMarketAnswer Application::loadUexMarket(const std::filesystem::path& folder, const std::string& ore,
+                                                       std::shared_ptr<const std::map<std::string, int>> items) {
+    UexMarketAnswer out;
+    out.ore = ore;
+    std::string why;
+    if (!items) {
+        std::error_code ec;
+        std::filesystem::create_directories(folder, ec);
+        const std::string list =
+            uexListCached(folder / "market_items.json", "marketplace_prices_averages_all", 24ll * 3600, why);
+        auto read = std::make_shared<std::map<std::string, int>>();
+        if (list.empty() || !UexMarket::readItems(list, *read, why)) {
+            out.note = "Marketplace items: " + why;
+            return out;
+        }
+        out.items = read;
+        items = read;
+    }
+    const int item = UexMarket::itemFor(*items, ore);
+    if (!item) {
+        out.listings = std::make_shared<std::vector<UexListing>>();
+        out.note = "No " + ore + " on the marketplace";
+        return out;
+    }
+    const long long now = (long long)std::time(nullptr);
+    auto listings = std::make_shared<std::vector<UexListing>>();
+    for (const char* operation : {"buy", "sell"}) {
+        std::string body;
+        why.clear();
+        if (!uexAsk("marketplace_listings?id_item=" + std::to_string(item) + "&operation=" + operation, body, why)) {
+            out.note = why;
+            return out;
+        }
+        std::vector<UexListing> read;
+        if (!UexMarket::readListings(body, now, read, why)) {
+            out.note = why;
+            return out;
+        }
+        listings->insert(listings->end(), read.begin(), read.end());
+    }
+    out.listings = listings;
+    return out;
+}
+
+// The player's conversations and notifications, with their key - off the UI
+// thread. Null where UEX would not answer.
+std::shared_ptr<UexThreads> Application::loadUexThreads(const std::string& key) {
+    const std::string token = uexToken();
+    std::vector<std::string> headers = {"secret-key: " + key};
+    if (!token.empty()) headers.push_back("Authorization: Bearer " + token);
+    std::string body, why;
+    auto threads = std::make_shared<UexThreads>();
+    if (!httpsGet(std::string(UEX_API) + "marketplace_negotiations", headers, body, why) ||
+        !UexMarket::readNegotiations(body, *threads, why)) {
+        std::cout << "\nUEX conversations: " << why << std::endl;
+        return nullptr;
+    }
+    if (!threads->hashByListing.empty() && httpsGet(std::string(UEX_API) + "user_notifications", headers, body, why)) {
+        UexMarket::readNotifications(body, *threads);
+    }
+    return threads;
+}
+
+// Collects listings that have come, and asks for the next ore wanted: the
+// UEX tab's first, then the rock's good parts - one at a time, each ore
+// again only after ten minutes
+void Application::serviceUexMarket() {
+    if (!gui_) return;
+    if (uexMarketJob_.valid() && uexMarketJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        UexMarketAnswer done = uexMarketJob_.get();
+        if (done.items) uexMarketItems_ = done.items;
+        if (done.listings || !done.note.empty()) {
+            gui_->setUexMarket(done.ore, done.listings, (long long)std::time(nullptr), done.note);
+        }
+    }
+    // the player's conversations, with their key, while the UEX tab is up
+    if (uexThreadsJob_.valid() && uexThreadsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        if (auto threads = uexThreadsJob_.get()) gui_->setUexThreads(std::move(threads));
+    }
+    if (uexWanted_ && !uexKey_.empty() && !uexKeyTrouble_ && !uexThreadsJob_.valid() &&
+        !gui_->uexMarketWanted().empty() &&
+        (!uexThreadsEver_ || std::chrono::steady_clock::now() - uexThreadsAsked_ > std::chrono::minutes(2))) {
+        uexThreadsEver_ = true;
+        uexThreadsAsked_ = std::chrono::steady_clock::now();
+        const std::string key = uexKey_;
+        uexThreadsJob_ = std::async(std::launch::async, [key]() { return loadUexThreads(key); });
+    }
+    if (!uexWanted_ || uexMarketJob_.valid()) return;
+    const auto now = std::chrono::steady_clock::now();
+    auto due = [&](const std::string& ore) {
+        const auto asked = uexMarketAsked_.find(ore);
+        return asked == uexMarketAsked_.end() || now - asked->second >= std::chrono::minutes(UEX_MARKET_MINUTES);
+    };
+    std::string next;
+    const std::string tab = gui_->uexMarketWanted();
+    if (!tab.empty() && due(tab)) next = tab;
+    for (const std::string& ore : uexRockOres_) {
+        if (next.empty() && due(ore)) next = ore;
+    }
+    if (next.empty()) return;
+    uexMarketAsked_[next] = now;
+    const std::filesystem::path folder = AppPaths::data() / "uex";
+    const auto items = uexMarketItems_;
+    uexMarketJob_ = std::async(std::launch::async, [folder, next, items]() { return loadUexMarket(folder, next, items); });
+}
+
+// The shops of the gadgets, the laser heads and the modules, off the UI
+// thread: three lists of UEX's (a tenth, a quarter and four tenths of a
+// megabyte), each the one kept in uex\ while it is younger than half a day.
+// A list that cannot be fetched is the one kept, however old; with one of
+// them neither, nothing and why - a shop list short of a category would
+// say its items are sold nowhere. keptOnly: the three kept, whatever their
+// age, and UEX not asked - nothing where one of them is missing.
+Application::UexShopsOutcome Application::loadUexShops(const std::filesystem::path& folder, bool keptOnly) {
+    UexShopsOutcome out;
+    out.keptOnly = keptOnly;
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    auto shops = std::make_shared<UexShops>();
+    for (const int category : {28, 29, 30}) {
+        const std::string number = std::to_string(category);
+        const std::string endpoint = "items_prices?id_category=" + number;
+        const std::filesystem::path file = folder / ("items_prices_" + number + ".json");
+        std::string why;
+        const std::string list =
+            keptOnly ? wholeFile(file) : uexListCached(file, endpoint.c_str(), UEX_SHOPS_HOURS * 3600ll, why);
+        if (list.empty()) {
+            out.note = keptOnly ? "none kept" : why.empty() ? "UEX sent nothing" : why;
+            return out;
+        }
+        if (!shops->read(list, why)) {
+            out.note = why;
+            return out;
+        }
+        if (!why.empty()) out.note = why;   // not fetched: the one kept was read
+    }
+    out.shops = shops;
+    return out;
+}
+
+// Collects the shops that have come, and asks for them from the start - not
+// first when the Gear page opens, which then waited on UEX. First the
+// lists kept from before, whatever their age and without asking UEX, so
+// the page has them at once; then each list as uexListCached has it,
+// fetched where it is half a day old; again once what came is half a day
+// old - and after a failure every UEX_RETRY_MINUTES
+void Application::serviceUexShops() {
+    if (!gui_) return;
+    if (uexShopsJob_.valid() && uexShopsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        UexShopsOutcome done = uexShopsJob_.get();
+        if (done.keptOnly) {
+            // what there was before: shown while the fresh ones are fetched,
+            // and nothing said where none was kept
+            uexShopsKeptRead_ = true;
+            if (done.shops) {
+                uexShops_ = done.shops;
+                std::cout << "\nUEX shops: " << uexShops_->itemCount() << " items kept from before" << std::endl;
+                gui_->setGearShops(uexShops_, "");
+            }
+        } else {
+            if (done.shops) uexShops_ = done.shops;
+            uexShopsNote_ = done.note;
+            std::cout << "\nUEX shops: "
+                      << (uexShops_ ? std::to_string(uexShops_->itemCount()) + " items" : std::string("none"))
+                      << (uexShopsNote_.empty() ? "" : " - " + uexShopsNote_) << std::endl;
+            gui_->setGearShops(uexShops_, uexShopsNote_);
+        }
+    }
+    if (!uexWanted_ || uexShopsJob_.valid()) return;
+    const std::filesystem::path folder = AppPaths::data() / "uex";
+    if (!uexShopsKeptRead_) {
+        uexShopsJob_ = std::async(std::launch::async, [folder]() { return loadUexShops(folder, true); });
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (uexShopsTried_) {
+        const bool fresh = uexShops_ && uexShopsNote_.empty();
+        if (now - uexShopsTriedAt_ < (fresh ? std::chrono::minutes(UEX_SHOPS_HOURS * 60)
+                                            : std::chrono::minutes(UEX_RETRY_MINUTES))) {
+            return;
+        }
+    }
+    uexShopsTried_ = true;
+    uexShopsTriedAt_ = now;
+    uexShopsJob_ = std::async(std::launch::async, [folder]() { return loadUexShops(folder); });
+}
+
+// UEX's ids for what is reported, off the UI thread: its terminals,
+// commodities and refining methods, each kept a week
+std::shared_ptr<UexDirectory> Application::loadUexDirectory(const std::filesystem::path& folder) {
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    const long long week = 7ll * 24 * 3600;
+    std::string why;
+    const std::string terminals = uexListCached(folder / "terminals.json", "terminals", week, why);
+    const std::string commodities = uexListCached(folder / "commodities.json", "commodities", week, why);
+    const std::string methods = uexListCached(folder / "methods.json", "refineries_methods", week, why);
+    auto directory = std::make_shared<UexDirectory>();
+    if (terminals.empty() || commodities.empty() || methods.empty() ||
+        !directory->read(terminals, commodities, methods, why)) {
+        std::cout << "\nUEX reports: UEX's lists could not be read - " << why << std::endl;
+        return nullptr;
+    }
+    return directory;
+}
+
+void Application::askUexDirectory() {
+    if (uexDirectory_ || uexDirectoryJob_.valid()) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (uexDirectoryAsked_ && now - uexDirectoryTried_ <= std::chrono::minutes(UEX_RETRY_MINUTES)) return;
+    uexDirectoryAsked_ = true;
+    uexDirectoryTried_ = now;
+    const std::filesystem::path folder = AppPaths::data() / "uex";
+    uexDirectoryJob_ = std::async(std::launch::async, [folder]() { return loadUexDirectory(folder); });
+}
+
+void Application::readUexReported() {
+    if (uexReportedRead_) return;
+    uexReportedRead_ = true;
+    std::ifstream in(AppPaths::data() / "uex" / "reported.txt");
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        uexReported_.insert(line);
+        // a Datarunner report's rows: UEX's five minutes, over a restart
+        Datarunner::Sent sent;
+        if (Datarunner::readSentKey(line, sent)) datarunnerSent_.push_back(sent);
+    }
+}
+
+// Done, and so never again - kept for the next start. The newest 600 are
+// kept; anything older is long past the two minutes a trade is reported in.
+void Application::rememberUexReported(const std::string& key) {
+    readUexReported();
+    if (!uexReported_.insert(key).second) return;
+    std::error_code ec;
+    const std::filesystem::path folder = AppPaths::data() / "uex";
+    std::filesystem::create_directories(folder, ec);
+    std::ofstream out(folder / "reported.txt", std::ios::app);
+    out << key << "\n";
+    if (uexReported_.size() > 1200) {
+        // written anew with the newest only: the file is in order, the set is not
+        std::ifstream in(folder / "reported.txt");
+        std::vector<std::string> lines;
+        std::string line;
+        while (std::getline(in, line)) {
+            if (!line.empty()) lines.push_back(line);
+        }
+        in.close();
+        if (lines.size() > 600) lines.erase(lines.begin(), lines.end() - 600);
+        std::ofstream fresh(folder / "reported.txt", std::ios::trunc);
+        for (const std::string& kept : lines) fresh << kept << "\n";
+        uexReported_ = std::set<std::string>(lines.begin(), lines.end());
+    }
+}
+
+// The game's picture, whole, for the snapshot. The overlay frame would end
+// up in it, so it steps aside.
+cv::Mat Application::grabGamePicture(Datarunner::View* view) {
+    const cv::Rect picture = pictureFor(signatureRegion_);
+    CaptureRegion whole;
+    whole.x = picture.x;
+    whole.y = picture.y;
+    whole.width = picture.width;
+    whole.height = picture.height;
+    const bool overlayShown = overlayHwnd_ && IsWindowVisible(overlayHwnd_);
+    if (overlayShown) {
+        ShowWindow(overlayHwnd_, SW_HIDE);
+        Sleep(50);
+    }
+    // ...and what else lies over the game, with the overlay gone
+    if (view) {
+        std::vector<Datarunner::OverWindow> over;
+        const bool known = Datarunner::windowsOver(ScreenCapture::gameWindow(), over);
+        *view = Datarunner::viewOf(known, over, picture);
+    }
+    cv::Mat frame = screenCapture_.captureRegion(whole);
+    if (overlayShown) ShowWindow(overlayHwnd_, SW_SHOW);
+    return frame;
+}
+
+void Application::reportRefineryJob(const UexRefineryJob& job) {
+    if (uexReportSince_ <= 0 || uexKey_.empty() || uexKeyTrouble_) return;
+    if (job.placed > 0 && job.placed < uexReportSince_) return;   // placed before the player agreed
+    readUexReported();
+    const std::string key = "refinery|" + job.key();
+    if (uexReported_.count(key)) return;
+    if (std::any_of(uexQueue_.begin(), uexQueue_.end(), [&](const UexPending& p) { return p.key == key; })) return;
+    UexPending item;
+    item.key = key;
+    item.job = job;
+    uexQueue_.push_back(std::move(item));
+}
+
+// Collects a report that has gone, and sends the next one - one at a time,
+// off the UI thread, and only what can be told for certain: a job whose
+// station is not exactly one of UEX's refineries is left out, and the window
+// says why
+void Application::serviceUexReports() {
+    const auto now = std::chrono::steady_clock::now();
+    if (uexSendJob_.valid() && uexSendJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        UexSent sent = uexSendJob_.get();
+        if (sent.shot > 0) {
+            if (sent.keyTrouble) uexKeyTrouble_ = true;
+            if (sent.answered) uexAccountTrouble_ = sent.accountTrouble;
+            if (!sent.user.empty()) uexUser_ = sent.user;
+            datarunnerAnswered(sent);
+            pushUexAccount();
+            return;
+        }
+        if (sent.keyTrouble) {
+            uexKeyTrouble_ = true;      // the same key again would only be turned away again
+        } else if (!sent.key.empty()) {
+            rememberUexReported(sent.key);
+        }
+        // the account as the last answer had it: refused, or taken again (a
+        // report that did not get through says nothing of it)
+        if (sent.answered) uexAccountTrouble_ = sent.accountTrouble;
+        if (!sent.user.empty()) uexUser_ = sent.user;
+        uexReportNote_ = sent.note;
+        uexReportNoteAt_ = (long long)std::time(nullptr);
+        std::cout << "\nUEX report: " << sent.note << std::endl;
+        keepRefineryNotes({sent.note});
+        pushUexAccount();
+    }
+    if (uexDirectoryJob_.valid() && uexDirectoryJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        if (auto directory = uexDirectoryJob_.get()) uexDirectory_ = std::move(directory);
+    }
+    if (uexQueue_.empty() || uexSendJob_.valid()) return;
+    // What can no longer go: a refinery job once reporting is off, a
+    // Datarunner report once the Datarunner is off - and anything without a
+    // key UEX takes. A picture's report says so on its card.
+    for (auto it = uexQueue_.begin(); it != uexQueue_.end();) {
+        const bool off = uexKey_.empty() || uexKeyTrouble_ || (it->shot > 0 ? datarunnerSince_ <= 0 : uexReportSince_ <= 0);
+        if (!off) {
+            ++it;
+            continue;
+        }
+        if (it->shot > 0) {
+            UexSent dropped;
+            dropped.shot = it->shot;
+            dropped.note = uexKeyTrouble_ ? "UEX did not accept this key" : "Datarunner off";
+            datarunnerAnswered(dropped);
+        }
+        it = uexQueue_.erase(it);
+    }
+    if (uexQueue_.empty()) return;
+    const std::string token = uexToken();
+    // A Datarunner picture's report: written when the player pressed Send
+    if (uexQueue_.front().shot > 0) {
+        UexPending item = std::move(uexQueue_.front());
+        uexQueue_.pop_front();
+        if (token.empty()) {
+            UexSent none;
+            none.shot = item.shot;
+            none.note = "This build has no UEX app token";
+            datarunnerAnswered(none);
+            return;
+        }
+        const std::string key = uexKey_;
+        const std::string url = std::string(UEX_API) + "data_submit/";
+        uexSendJob_ = std::async(std::launch::async, [url, token, key, item]() {
+            UexSent sent;
+            sent.shot = item.shot;
+            sent.rows = item.rows;
+            HttpAnswer answer;
+            const std::vector<std::string> headers = {"Authorization: Bearer " + token, "secret-key: " + key,
+                                                      "Content-Type: application/json"};
+            if (!httpsPost(url, headers, item.body, answer)) {
+                sent.note = "Not sent (" + answer.why + ")";
+                return sent;
+            }
+            sent.answered = true;
+            sent.httpStatus = answer.status;
+            sent.status = UexReports::statusWord(answer.body);
+            sent.said = UexReports::verdict(answer.status, answer.body, &sent.user);
+            sent.keyTrouble = UexReports::keyTrouble(answer.status, answer.body);
+            sent.accountTrouble = UexReports::accountTrouble(answer.status, answer.body);
+            sent.ids = UexReports::reportIds(answer.body);
+            sent.duplicate = UexReports::duplicateNamed(answer.body);
+            sent.note = sent.said;
+            return sent;
+        });
+        return;
+    }
+    askUexDirectory();
+    if (!uexDirectory_) return;
+    UexPending item = std::move(uexQueue_.front());
+    uexQueue_.pop_front();
+    const UexDirectory& directory = *uexDirectory_;
+    const bool production = DEV_ENV("SCMINER_UEX_DRYRUN") == nullptr;
+    std::string why;
+    const UexRefineryJob& job = item.job;
+    const int terminal = directory.refineryTerminal(job.station, why);
+    const int method = directory.method(job.method);
+    std::vector<std::pair<int, UexRefineryJob::Item>> items;
+    std::string missing;
+    for (const UexRefineryJob::Item& part : job.items) {
+        const int commodity = directory.commodity(part.material);
+        if (!commodity) missing = part.material;
+        else if (part.quantity >= 0 && part.yield >= 0) items.push_back({commodity, part});
+    }
+    const std::string label = "Refinery job at " + job.station;
+    if (!terminal || !method || !missing.empty() || items.empty() || job.cost < 0 || job.seconds <= 0) {
+        uexReportNote_ = label + ": Not reported (" +
+                         (!terminal ? why : !method ? "Method unknown to UEX: " + job.method
+                                    : !missing.empty() ? "Not listed on UEX: " + missing
+                                                       : "Job not read completely") + ")";
+        uexReportNoteAt_ = (long long)std::time(nullptr);
+        keepRefineryNotes({uexReportNote_});
+        rememberUexReported(item.key);
+        pushUexAccount();
+        return;
+    }
+    const std::string body = UexReports::refineryJob(terminal, method, job.cost, (job.seconds + 59) / 60, items, production);
+    if (token.empty()) {
+        uexReportNote_ = "This build has no UEX app token - Reporting unavailable";
+        uexReportNoteAt_ = (long long)std::time(nullptr);
+        uexQueue_.clear();
+        pushUexAccount();
+        return;
+    }
+    const std::string key = uexKey_;
+    const std::string url = std::string(UEX_API) + "user_refineries_jobs_add/";
+    const std::string itemKey = item.key;
+    uexSendJob_ = std::async(std::launch::async, [url, token, key, body, label, itemKey]() {
+        UexSent sent;
+        sent.key = itemKey;
+        HttpAnswer answer;
+        const std::vector<std::string> headers = {"Authorization: Bearer " + token, "secret-key: " + key,
+                                                  "Content-Type: application/json"};
+        if (!httpsPost(url, headers, body, answer)) {
+            sent.note = label + ": Not sent (" + answer.why + ")";
+            return sent;
+        }
+        sent.answered = true;
+        const std::string said = UexReports::verdict(answer.status, answer.body, &sent.user);
+        sent.keyTrouble = UexReports::keyTrouble(answer.status, answer.body);
+        sent.accountTrouble = UexReports::accountTrouble(answer.status, answer.body);
+        if (sent.keyTrouble) sent.key.clear();   // not done: it goes again once the key is right
+        sent.note = label + (said.empty() ? ": Accepted by UEX" : ": " + said);
+        return sent;
+    });
+}
+
+void Application::pushUexAccount() {
+    if (!gui_) return;
+    MinerGUI::UexAccount account;
+    account.on = uexReportSince_ > 0;
+    account.since = uexReportSince_;
+    account.keyEnd = uexKey_.size() >= 4 ? uexKey_.substr(uexKey_.size() - 4) : std::string();
+    account.keyTrouble = uexKeyTrouble_;
+    account.accountTrouble = uexAccountTrouble_;
+    account.note = uexReportNote_;
+    account.noteAt = uexReportNoteAt_;
+    account.user = uexUser_;
+    account.hasToken = !uexToken().empty();
+    account.keyChanges = uexKeyChanges_;
+    account.datarunner = datarunnerSince_ > 0;
+    account.datarunnerSince = datarunnerSince_;
+    account.introOff = datarunnerIntroOff_;
+    gui_->setUexAccount(account);
+}
+
+// What the player pressed on a UEX card: 1 a key pasted (the clipboard's
+// text), 2 the key forgotten, 3 agreed - reporting on, 4 declined or switched
+// off (the key stays), 5 the first start's offer made, whatever came of it
+void Application::uexAccountAction(int action, const std::string& text) {
+    const long long now = (long long)std::time(nullptr);
+    if (action == 1) {
+        std::string key = text;
+        key.erase(std::remove_if(key.begin(), key.end(), [](unsigned char c) { return std::isspace(c) != 0; }),
+                  key.end());
+        if (!UexReports::keyLooksRight(key)) {
+            uexReportNote_ = "Not a UEX secret key. It must be 40 letters and digits.";
+        } else if (!UexKey::save(key)) {
+            uexReportNote_ = "The key could not be saved on this PC.";
+        } else {
+            uexKey_ = key;
+            uexKeyTrouble_ = false;
+            uexAccountTrouble_.clear();   // another key may be another account
+            uexKeyChanges_++;
+            uexReportNote_ = "Key saved";
+        }
+    } else if (action == 2) {
+        UexKey::forget();
+        uexKey_.clear();
+        uexKeyTrouble_ = false;
+        uexAccountTrouble_.clear();
+        uexReportSince_ = 0;
+        datarunnerSince_ = 0;
+        uexQueue_.clear();
+        saveRegionConfig();
+        uexReportNote_ = "Key removed, reporting off";
+    } else if (action == 3) {
+        if (uexKey_.empty()) {
+            uexReportNote_ = "Paste your UEX secret key first";
+        } else {
+            uexReportSince_ = now;
+            saveRegionConfig();
+            uexReportNote_ = "Reporting on";
+        }
+    } else if (action == 4) {
+        const bool was = uexReportSince_ > 0;
+        uexReportSince_ = 0;
+        uexAccountTrouble_.clear();   // the next report, reporting on again, tells anew
+        uexQueue_.clear();
+        saveRegionConfig();
+        uexReportNote_ = was ? "Reporting off" : (uexKey_.empty() ? "" : "Account connected, reporting off");
+    } else if (action == 5) {
+        // the first start's offer was made: not again
+        uexOffered_ = true;
+        saveRegionConfig();
+        pushUexAccount();
+        return;
+    } else if (action == 8 || action == 9) {
+        // the Datarunner's introduction: not to come up by itself any more,
+        // or to come up again - nothing to tell
+        datarunnerIntroOff_ = action == 8;
+        saveRegionConfig();
+        pushUexAccount();
+        return;
+    } else if (action == 6) {
+        // UEX Datarunner on: the pictures taken from now on are read
+        if (uexKey_.empty()) {
+            uexReportNote_ = "Paste your UEX secret key first";
+        } else {
+            datarunnerSince_ = now;
+            datarunnerFolder_.clear();   // looked at anew, what is there now left alone
+            saveRegionConfig();
+            uexReportNote_ = "Datarunner on";
+        }
+    } else if (action == 7) {
+        datarunnerSince_ = 0;
+        saveRegionConfig();
+        uexReportNote_ = "Datarunner off";
+    }
+    uexReportNoteAt_ = now;
+    std::cout << "\nUEX reports: " << uexReportNote_ << std::endl;
+    pushUexAccount();
+}
+
+}  // namespace SCMiner

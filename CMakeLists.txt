@@ -306,7 +306,21 @@ set(SOURCES
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp
     src/SessionRecorder.cpp
-    src/Application.cpp
+    src/app/Application.cpp
+    src/app/OverlayWindow.cpp
+    src/app/ScanLoop.cpp
+    src/app/RockFeed.cpp
+    src/app/HudLoadout.cpp
+    src/app/ServiceSharing.cpp
+    src/app/ContentsJob.cpp
+    src/app/SignatureCapture.cpp
+    src/app/ScanRecording.cpp
+    src/app/GameLogFeed.cpp
+    src/app/RefineryService.cpp
+    src/app/PluginService.cpp
+    src/app/UexService.cpp
+    src/app/DatarunnerService.cpp
+    src/app/Snapshots.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
     src/gui/Overlay.cpp
@@ -433,6 +447,7 @@ set(HEADERS
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h
+    src/app/AppInternal.h
     src/selftest/SelfTestSupport.h
 )
 
@@ -552,7 +567,21 @@ else()
         # include path.
         add_executable(bedrock
             src/linux/linux_app.cpp
-            src/Application.cpp
+            src/app/Application.cpp
+            src/app/OverlayWindow.cpp
+            src/app/ScanLoop.cpp
+            src/app/RockFeed.cpp
+            src/app/HudLoadout.cpp
+            src/app/ServiceSharing.cpp
+            src/app/ContentsJob.cpp
+            src/app/SignatureCapture.cpp
+            src/app/ScanRecording.cpp
+            src/app/GameLogFeed.cpp
+            src/app/RefineryService.cpp
+            src/app/PluginService.cpp
+            src/app/UexService.cpp
+            src/app/DatarunnerService.cpp
+            src/app/Snapshots.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
             src/gui/Overlay.cpp
