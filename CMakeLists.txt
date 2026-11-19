@@ -303,6 +303,11 @@ set(SOURCES
     src/gui/UexCard.cpp
     src/gui/DatarunnerPage.cpp
     src/gui/RefineryWindow.cpp
+    src/gui/NewsWindow.cpp
+    src/gui/SettingsWindow.cpp
+    src/gui/PhoneView.cpp
+    src/gui/FeedbackPage.cpp
+    src/gui/PluginsPage.cpp
     src/Updater.cpp
     src/DevTools.cpp
     src/DevShots.cpp
@@ -509,6 +514,11 @@ else()
             src/gui/UexCard.cpp
             src/gui/DatarunnerPage.cpp
             src/gui/RefineryWindow.cpp
+            src/gui/NewsWindow.cpp
+            src/gui/SettingsWindow.cpp
+            src/gui/PhoneView.cpp
+            src/gui/FeedbackPage.cpp
+            src/gui/PluginsPage.cpp
             src/Updater.cpp
             src/FrameRecorder.cpp
             src/DevShots.cpp

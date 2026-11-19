@@ -69,8 +69,9 @@ constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
 
 #define TIMER_REFINERY_DONE 12  // the Refinery button's count of finished work orders, kept up to time
 
+#define TIMER_PHONE        14   // the phone's pictures, drawn again where the window changed
 #define TIMER_DR_INTRO     15   // the Datarunner's introduction, moving on by itself
-
+#define TIMER_FEEDBACK     16   // the Feedback page's caret, blinking
 #ifndef WM_APP
 #define WM_APP 0x8000   // (the Linux shim has none)
 #endif
@@ -93,6 +94,11 @@ extern Gdiplus::Color COL_YELLOW;
 extern Gdiplus::Color COL_ORANGE;
 extern Gdiplus::Color COL_ACCENT_INK;
 extern Gdiplus::Color COL_WANTED;
+extern Gdiplus::Color COL_LEGENDARY;
+extern Gdiplus::Color COL_EPIC;
+extern Gdiplus::Color COL_RARE;
+extern Gdiplus::Color COL_UNCOMMON;
+extern Gdiplus::Color COL_COMMON;
 
 extern Gdiplus::Color COL_GLASS;
 extern Gdiplus::Color COL_GLASS_PANE;
@@ -119,6 +125,7 @@ constexpr float LABEL = 10.0f;   // a section's label: bold, capitals, dim
 constexpr float MICRO = 9.0f;    // badges, a chart's ticks
 }  // namespace Type
 
+extern COLORREF CR_BG;
 extern COLORREF CR_EDIT_BG;
 extern COLORREF CR_NOTE_BG;
 extern COLORREF CR_EDIT_TEXT;
@@ -322,6 +329,8 @@ const std::vector<int>* blueprintsNamed(const char* name);
 const std::vector<std::vector<int>>& poolGroups();
 
 float grindAscent(Gdiplus::Graphics& g, const Gdiplus::Font& font);
+
+bool putOnClipboard(HWND owner, const std::wstring& text);
 
 }  // namespace gui_detail
 

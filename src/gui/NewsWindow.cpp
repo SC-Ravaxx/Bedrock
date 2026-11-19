@@ -1,0 +1,883 @@
+// The update news window and 3.0's tour in it: the pages, the live rock
+// view demo, the pictures and the window's messages.
+#include "GuiInternal.h"
+
+namespace SCMiner {
+
+// ---------------------------------------------------------------------------
+// The update news: a window of its own, once, after the update. The rock
+// view changes what the window is FOR, and a card that scrolls would bury
+// it. The words on the left; on the right the rock view itself, drawn live
+// with an example rather than a picture of it, so it shows what this build
+// draws.
+// ---------------------------------------------------------------------------
+bool MinerGUI::createNews() {
+    if (news_) return true;
+    RECT desired = {0, 0, scale(NEWS_WIDTH), scale(NEWS_HEIGHT)};
+    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
+    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    news_ = CreateWindowExW(0, L"BedrockNews", L"Bedrock 2.5", style, CW_USEDEFAULT, CW_USEDEFAULT,
+                            desired.right - desired.left, desired.bottom - desired.top, hwnd_, nullptr,
+                            hInstance_, nullptr);
+    if (!news_) {
+        std::cerr << "[GUI] news window failed: " << GetLastError() << std::endl;
+        return false;
+    }
+    BOOL darkMode = TRUE;
+    DwmSetWindowAttribute(news_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    return true;
+}
+
+void MinerGUI::showNews() { openNews(false); }
+
+void MinerGUI::showThanks() { openNews(true); }
+
+void MinerGUI::openNews(bool thanks, bool tour) {
+    if (!news_ && !createNews()) return;
+    newsVisible_ = true;
+    newsThanks_ = thanks;
+    newsTour_ = tour;
+    newsPage_ = 0;   // the newest first
+    tourPage_ = 0;
+    SetWindowTextW(news_, tour ? L"Bedrock 3.0" : thanks ? L"Bedrock " BEDROCK_VERSION_W : L"Bedrock 2.5");
+    if (headless_) {
+        SetWindowPos(news_, HWND_BOTTOM, -32000, -30000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    } else {
+        // in the middle of the screen the main window is on
+        MONITORINFO mi = {sizeof(mi)};
+        RECT wr{};
+        GetWindowRect(news_, &wr);
+        if (GetMonitorInfoW(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi)) {
+            const int w = wr.right - wr.left, h = wr.bottom - wr.top;
+            SetWindowPos(news_, nullptr, mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - w) / 2,
+                         mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - h) / 2, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER);
+        }
+    }
+    ShowWindow(news_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
+    if (!headless_) SetForegroundWindow(news_);
+    InvalidateRect(news_, nullptr, TRUE);
+}
+
+void MinerGUI::showNewsForShot() { showNews(); }
+
+void MinerGUI::showThanksForShot() { showThanks(); }
+
+void MinerGUI::newsPageForShot(int page) {
+    newsPage_ = page;
+    if (news_) InvalidateRect(news_, nullptr, TRUE);
+}
+
+// The 2.5 page's picture - a screenshot of a contract in the mobiGlas,
+// carried in the exe as NEWS_2_5 - decoded once
+Gdiplus::Bitmap* MinerGUI::newsPicture() { return carriedPicture("NEWS_2_5", newsShot_); }
+
+// A picture the exe carries, decoded once. OpenCV decodes the JPEG or PNG
+// and its rows are copied into a bitmap: the same on Windows and under the
+// Linux build's GDI+ shim, which has no COM stream to hand GDI+ a picture in
+// memory (<objbase.h> is not available there). A PNG's clear parts stay
+// clear (the phone's corners), premultiplied as the bitmap wants them.
+Gdiplus::Bitmap* MinerGUI::carriedPicture(const char* name, std::unique_ptr<Gdiplus::Bitmap>& kept) {
+    if (kept) return kept.get();
+    const unsigned char* data = nullptr;
+    size_t size = 0;
+    if (!embeddedResource(name, &data, &size) || !data || size == 0) return nullptr;
+    const cv::Mat read = cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(data)),
+                                      cv::IMREAD_UNCHANGED);
+    if (read.empty() || read.depth() != CV_8U) return nullptr;
+    cv::Mat bgra;
+    if (read.channels() == 4) {
+        bgra = read.clone();
+        for (int y = 0; y < bgra.rows; y++) {
+            cv::Vec4b* row = bgra.ptr<cv::Vec4b>(y);
+            for (int x = 0; x < bgra.cols; x++) {
+                for (int c = 0; c < 3; c++) row[x][c] = (uchar)((row[x][c] * row[x][3] + 127) / 255);
+            }
+        }
+    } else if (read.channels() == 3) {
+        cv::cvtColor(read, bgra, cv::COLOR_BGR2BGRA);   // opaque, so plain and premultiplied are one
+    } else if (read.channels() == 1) {
+        cv::cvtColor(read, bgra, cv::COLOR_GRAY2BGRA);
+    } else {
+        return nullptr;
+    }
+    auto picture = std::make_unique<Gdiplus::Bitmap>(bgra.cols, bgra.rows, PixelFormat32bppPARGB);
+    Gdiplus::Rect all(0, 0, bgra.cols, bgra.rows);
+    Gdiplus::BitmapData bits;
+    if (picture->LockBits(&all, Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB, &bits) != Gdiplus::Ok) {
+        return nullptr;
+    }
+    for (int y = 0; y < bgra.rows; y++) {
+        std::memcpy(static_cast<BYTE*>(bits.Scan0) + (ptrdiff_t)y * bits.Stride, bgra.ptr(y),
+                    (size_t)bgra.cols * 4);
+    }
+    picture->UnlockBits(&bits);
+    kept = std::move(picture);
+    return kept.get();
+}
+
+// UEX's "Powered by UEX" lettering, carried in the exe as UEX_POWERED -
+// white on clear, the badge's black plate taken out - and made the height it
+// is drawn at with OpenCV's area filter: drawn eight times too big, GDI+ and
+// the Linux build's painter would both blur or alias it. Its alpha is kept,
+// premultiplied as the bitmap wants it, and faded on the way in: it credits
+// the prices, it is not the window's title.
+Gdiplus::Bitmap* MinerGUI::uexBadge(int height) {
+    if (uexBadge_ && uexBadgeHeight_ == height) return uexBadge_.get();
+    constexpr float FADE = 0.6f;
+    const unsigned char* data = nullptr;
+    size_t size = 0;
+    if (height < 4 || !embeddedResource("UEX_POWERED", &data, &size) || !data || size == 0) return nullptr;
+    cv::Mat badge = cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(data)),
+                                 cv::IMREAD_UNCHANGED);
+    if (badge.empty() || badge.type() != CV_8UC4) return nullptr;
+    // premultiplied before the filter, so nothing of the clear ground's
+    // colour is dragged into the letters' edges
+    for (int y = 0; y < badge.rows; y++) {
+        cv::Vec4b* row = badge.ptr<cv::Vec4b>(y);
+        for (int x = 0; x < badge.cols; x++) {
+            for (int c = 0; c < 3; c++) row[x][c] = (uchar)((row[x][c] * row[x][3] + 127) / 255);
+        }
+    }
+    const int width = (int)std::lround((double)height * badge.cols / badge.rows);
+    cv::Mat sized;
+    cv::resize(badge, sized, cv::Size(width, height), 0, 0, cv::INTER_AREA);
+    auto picture = std::make_unique<Gdiplus::Bitmap>(width, height, PixelFormat32bppPARGB);
+    Gdiplus::Rect all(0, 0, width, height);
+    Gdiplus::BitmapData bits;
+    if (picture->LockBits(&all, Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB, &bits) != Gdiplus::Ok) {
+        return nullptr;
+    }
+    for (int y = 0; y < height; y++) {
+        const uchar* from = sized.ptr<uchar>(y);
+        BYTE* to = static_cast<BYTE*>(bits.Scan0) + (ptrdiff_t)y * bits.Stride;
+        // premultiplied: the fade is every channel alike
+        for (int i = 0; i < width * 4; i++) to[i] = (BYTE)std::lround(from[i] * FADE);
+    }
+    picture->UnlockBits(&bits);
+    uexBadge_ = std::move(picture);
+    uexBadgeHeight_ = height;
+    return uexBadge_.get();
+}
+
+void MinerGUI::hideNewsForShot() {
+    if (!news_) return;
+    newsVisible_ = false;
+    newsThanks_ = false;   // put away for the picture, without the card after it
+    ShowWindow(news_, SW_HIDE);
+}
+
+// The news window put away, however it was closed - and after 2.6.7's
+// thank-you the "what's new" card: the thank-you is not the release notes,
+// and what changed is still to be said
+void MinerGUI::closeNews() {
+    newsVisible_ = false;
+    if (news_) ShowWindow(news_, SW_HIDE);
+    if (newsThanks_) {
+        newsThanks_ = false;
+        showWhatsNew();
+    }
+}
+
+void MinerGUI::paintNewsTo(HDC hdc) {
+    if (news_) paintNews(hdc);
+}
+
+// The rock view with an example in it: a MOLE fitted the way one gets
+// fitted, twelve metres from a tin rock whose figures are real - they are
+// the ones off the scan panel in tests/scanpanel. 3.0's example is the ship
+// that picture was taken from, a Prospector with its Helix I and the two
+// modules it had on, and the rock ROCK_DEMO_DISTANCE off: past the 15 m the
+// Helix I reaches with all its power, short of the 45 m where it reaches
+// nothing. The window's own state is put aside while it draws and put back
+// after; nothing is saved.
+void MinerGUI::drawRockDemo(Gdiplus::Graphics& g, float x, float y, int width, int example, float bottom) {
+    struct Kept {
+        RockStats rock;
+        MiningLoadout loadout;
+        std::vector<MiningLoadout> heads;
+        std::vector<char> firing;
+        const MiningGadget* gadget;
+        const MiningShip* ship;
+        int headShown;
+    } kept{rock_, loadout_, heads_, firing_, fittedGadget_, ship_, headShown_};
+
+    MiningLoadout fit;
+    fit.laser = laserById("thcn_helix_s1");
+    fit.modules = {moduleById("passive_focus_mk3"), moduleById("passive_rieger_mk3")};
+    if (example == 1) {
+        ship_ = shipById("prospector");
+        heads_ = {fit};
+    } else {
+        MiningLoadout wide;
+        wide.laser = laserById("shin_hofstede_s2");
+        MiningLoadout hard;
+        hard.laser = laserById("thcn_helix_s2");
+        hard.modules = {moduleById("active_surge")};
+        ship_ = shipById("mole");
+        heads_ = {fit, wide, hard};
+    }
+    firing_.assign(heads_.size(), 1);
+    headShown_ = 0;
+    loadout_ = fit;
+    fittedGadget_ = nullptr;
+    RockStats rock;
+    rock.ore = "TIN (ORE)";
+    rock.mass = 22593;
+    rock.resistance = 0;
+    rock.instability = 3.52f;
+    rock.scu = 30.21f;
+    rock.distance = example == 1 ? ROCK_DEMO_DISTANCE : 12.0f;
+    rock_ = rock;
+    // ...and without the parts of whatever rock the window has in view
+    const RockContents keptContents = rockContents_;
+    rockContents_ = RockContents();
+
+    const Gdiplus::GraphicsState state = g.Save();
+    // down to `bottom` where one is given (the tour's pane ends above its
+    // buttons), else as far as the view runs
+    g.SetClip(Gdiplus::RectF(x, y, (float)width, bottom > y ? bottom - y : 4000.0f));
+    // the view draws itself where it sits in the main window; moved so the
+    // card's top lands at y
+    const float top = (float)scale(LY_SIGCARD) + belowContext();
+    g.TranslateTransform(x, y - top);
+    drawRockCard(g, width);
+    const int below = drawRockOutput(g, width, scale(LY_RESULTS) + belowContext());
+    drawRockAdvice(g, width, below);
+    g.Restore(state);
+
+    rock_ = kept.rock;
+    rockContents_ = keptContents;
+    loadout_ = kept.loadout;
+    heads_ = kept.heads;
+    firing_ = kept.firing;
+    fittedGadget_ = kept.gadget;
+    ship_ = kept.ship;
+    headShown_ = kept.headShown;
+    // the rows drawn here are not switches; the main window's own hit rects
+    // come back with its next paint
+    rockHeadHits_.clear();
+    rockGadgetHits_.clear();
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MinerGUI::paintNews(HDC hdc) {
+    if (newsTour_) {
+        paintTour(hdc);
+        return;
+    }
+    RECT rc;
+    GetClientRect(news_, &rc);
+    const int cw = rc.right, ch = rc.bottom;
+    HDC memDC = CreateCompatibleDC(hdc);
+    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
+    HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
+    {
+        Gdiplus::Graphics g(memDC);
+        // Smoothed like the main window: the rock view drawn on the right
+        // is the main window's own, rounded corners and all
+        prepareGraphics(g);
+        Gdiplus::SolidBrush bg(COL_BG);
+        g.FillRectangle(&bg, 0, 0, cw, ch);
+
+        Gdiplus::Font titleFont(&markFamily(), scaleF(30), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font subFont(&textFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font leadFont(&textFamily(), scaleF(13), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font bodyFont(&textFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font smallFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font buttonFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::SolidBrush textBrush(COL_TEXT);
+        Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
+        Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
+        Gdiplus::SolidBrush accentBrush(COL_ACCENT);
+        Gdiplus::StringFormat leftMid;
+        leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+
+        // the words, on the left
+        const float M = scaleF(30);
+        const float textW = scaleF(newsThanks_ ? 490 : newsPage_ == 0 ? 400 : 420);
+        float y = scaleF(24);
+        const auto para = [&](const std::wstring& text, const Gdiplus::Font& font, Gdiplus::Brush& brush,
+                              float after) {
+            const Gdiplus::RectF box(M, y, textW, 3000.0f);
+            Gdiplus::RectF measured;
+            g.MeasureString(text.c_str(), -1, &font, box, &measured);
+            g.DrawString(text.c_str(), -1, &font, box, nullptr, &brush);
+            y += measured.Height + scaleF(after);
+        };
+
+        // The way out and the way between the pages, in the same place on
+        // both - worked out first, because what stands on the right runs
+        // down to them. A tab for each release, the newest first, the one on
+        // show selected; the arrow keys turn the page as well.
+        const float bw = scaleF(110), bh = scaleF(34);
+        newsButton_ = Gdiplus::RectF(M, (float)ch - scaleF(30) - bh, bw, bh);
+        if (newsThanks_) {
+            // 2.6.7's thank-you is one page, and the way on is to what's new
+            newsButton_.Width = scaleF(150);
+            drawButton(g, newsButton_, L"See what\u2019s new", buttonFont, ButtonKind::Primary, false,
+                       scaleF(R_CONTROL));
+            newsTabs_[0] = newsTabs_[1] = Gdiplus::RectF();
+        } else {
+            // (No hover is followed in this window, so the buttons never light.)
+            drawButton(g, newsButton_, L"OK", buttonFont, ButtonKind::Primary, false, scaleF(R_CONTROL));
+            const wchar_t* tabNames[2] = {L"2.5", L"2.0"};
+            float tx = newsButton_.GetRight() + scaleF(12);
+            for (int i = 0; i < 2; i++) {
+                newsTabs_[i] = Gdiplus::RectF(tx, newsButton_.Y, scaleF(56), bh);
+                drawButton(g, newsTabs_[i], tabNames[i], buttonFont,
+                           newsPage_ == i ? ButtonKind::Selected : ButtonKind::Secondary, false, scaleF(R_CONTROL));
+                tx = newsTabs_[i].GetRight() + scaleF(6);
+            }
+            g.DrawString(L"Esc to close", -1, &smallFont,
+                         Gdiplus::RectF(tx + scaleF(8), newsButton_.Y, M + textW - tx - scaleF(8), bh), &leftMid,
+                         &faintBrush);
+        }
+
+        if (newsThanks_) {
+            // 2.6.7: thank you, to everyone using Bedrock - a letter rather
+            // than a list. On the right what it is about: the installs that
+            // checked for an update in a week, mid-September (49 and 47) and
+            // in the week before this release (104), by the site's own count.
+            // A letter, to be read at leisure: a size up from the other pages
+            Gdiplus::Font letterTitle(&markFamily(), scaleF(36), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font letterLead(&textFamily(), scaleF(16), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::Font letterFont(&textFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            g.DrawString(L"Thank you!", -1, &letterTitle, Gdiplus::PointF(M - scaleF(2), y), &textBrush);
+            y += scaleF(54);
+            para(L"Bedrock " BEDROCK_VERSION_W L"  \u00B7  A message before the release notes", subFont, faintBrush,
+                 22);
+            para(L"More and more of you are using Bedrock.", letterLead, textBrush, 12);
+            para(L"In mid-September, about 50 of you used it in a week. Last week it was more than 100. That "
+                 L"means a lot to me \u2013 thank you for giving Bedrock a place next to your game.",
+                 letterFont, dimBrush, 18);
+            para(L"Thank you for every bug report, screenshot and idea you\u2019ve sent. A lot of what gets "
+                 L"better in an update starts with one of them. This time it was andydsm\u2019s screenshots "
+                 L"from the MOLE\u2019s turrets: small rocks there now show their SCU too.",
+                 letterFont, dimBrush, 18);
+            para(L"And to everyone who shares refinery workloads: thank you as well. Every reading you share "
+                 L"helps another player find a refinery that isn\u2019t busy.",
+                 letterFont, dimBrush, 18);
+            para(L"Bedrock is free, and it stays free. If something reads wrong, please keep telling me "
+                 L"\u2013 Ctrl+Alt+S in the game saves a snapshot of what Bedrock saw, and that\u2019s what "
+                 L"makes it fixable.",
+                 letterFont, dimBrush, 18);
+            para(L"Good luck with the rocks, and see you out there!", letterFont, dimBrush, 14);
+            para(L"\u2013 Ravaxx", letterLead, textBrush, 0);
+
+            // Then and now, on a pane of glass like the other pages' pictures:
+            // the figures standing on one line, the words under each, and
+            // what the figures say along the bottom, level with the button
+            const float top = scaleF(32);
+            const float roomLeft = M + textW + scaleF(36);
+            const Gdiplus::RectF pane(roomLeft, top, (float)cw - scaleF(30) - roomLeft,
+                                      newsButton_.GetBottom() - top);
+            refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
+            Gdiplus::Font thenFont(&markFamily(), scaleF(56), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font nowFont(&markFamily(), scaleF(104), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font arrowFont(&textFamily(), scaleF(34), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font oneFont(&markFamily(), scaleF(20), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            // drawn at y, a line of a face stands on y + its ascent
+            const auto ascent = [](const Gdiplus::Font& font, const Gdiplus::FontFamily& family) {
+                return font.GetSize() * (float)family.GetCellAscent(Gdiplus::FontStyleRegular) /
+                       (float)family.GetEmHeight(Gdiplus::FontStyleRegular);
+            };
+            Gdiplus::RectF thenW, arrowW, nowW;
+            g.MeasureString(L"50", -1, &thenFont, Gdiplus::PointF(0, 0), &thenW);
+            g.MeasureString(L"\u2192", -1, &arrowFont, Gdiplus::PointF(0, 0), &arrowW);
+            g.MeasureString(L"100+", -1, &nowFont, Gdiplus::PointF(0, 0), &nowW);
+            const float apart = scaleF(14);
+            const float thenX = pane.X + (pane.Width - (thenW.Width + arrowW.Width + nowW.Width + 2 * apart)) / 2.0f;
+            const float arrowX = thenX + thenW.Width + apart;
+            const float nowX = arrowX + arrowW.Width + apart;
+            // the figures, their words and the line under them, in the middle
+            // of the pane above its caption - numerals are about seven tenths
+            // of their face's size tall
+            const float numeralH = scaleF(104) * 0.72f;
+            const float groupH = numeralH + scaleF(16 + 20 + 44 + 28);
+            const float baseline = pane.Y + (newsButton_.Y - pane.Y - groupH) / 2.0f + numeralH;
+            g.DrawString(L"50", -1, &thenFont, Gdiplus::PointF(thenX, baseline - ascent(thenFont, markFamily())),
+                         &dimBrush);
+            const float thenMiddle = baseline - scaleF(56) * 0.36f;
+            g.DrawString(L"\u2192", -1, &arrowFont, Gdiplus::PointF(arrowX, thenMiddle - arrowW.Height / 2.0f),
+                         &faintBrush);
+            g.DrawString(L"100+", -1, &nowFont, Gdiplus::PointF(nowX, baseline - ascent(nowFont, markFamily())),
+                         &accentBrush);
+            Gdiplus::StringFormat centredTop;
+            centredTop.SetAlignment(Gdiplus::StringAlignmentCenter);
+            const float wordsY = baseline + scaleF(16);
+            const auto under = [&](const wchar_t* words, float centre, Gdiplus::Brush& brush) {
+                g.DrawString(words, -1, &subFont, Gdiplus::RectF(centre - scaleF(110), wordsY, scaleF(220), scaleF(20)),
+                             &centredTop, &brush);
+            };
+            under(L"One week, mid-September", thenX + thenW.Width / 2.0f, faintBrush);
+            under(L"Last week", nowX + nowW.Width / 2.0f, dimBrush);
+            g.DrawString(L"Thank you for being one of them.", -1, &oneFont,
+                         Gdiplus::RectF(pane.X, wordsY + scaleF(20 + 44), pane.Width, scaleF(28)), &centredTop,
+                         &textBrush);
+            g.DrawString(L"Installations checking for updates per week", -1, &smallFont,
+                         Gdiplus::RectF(pane.X + scaleF(16), newsButton_.Y, pane.Width - scaleF(32), bh), &leftMid,
+                         &faintBrush);
+        } else if (newsPage_ == 0) {
+            // 2.5: Bedrock in the game's own contract texts. With a language pack
+            // of one's own, moving its global.ini away is all it takes.
+            {
+                const Gdiplus::PointF at(M - scaleF(2), y);
+                g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
+                Gdiplus::RectF name;
+                g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
+                g.DrawString(L"2.5", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
+            }
+            y += scaleF(44);
+            para(L"Your blueprints in the game\u2019s contracts.", leadFont, textBrush, 16);
+            para(L"Tick \u201CShow them in the game\u2019s contracts\u201D at the top of the Blueprints "
+                 L"window. From the next game start, contracts that pay out blueprints "
+                 L"show [BP] in their title, and the description lists every blueprint "
+                 L"they can award. Blueprints you do not own yet are shown in blue.",
+                 bodyFont, dimBrush, 16);
+            para(L"How it works: Star Citizen reads its texts from a language file at startup. Bedrock "
+                 L"writes that file - the game\u2019s own English text from your game files, with "
+                 L"only these lists added - and updates it whenever you receive a new blueprint.",
+                 bodyFont, dimBrush, 16);
+            para(L"Limitation: the game reads only one language file. If you use a translation or another "
+                 L"language pack, Bedrock leaves it untouched and the lists are not shown.",
+                 bodyFont, dimBrush, 16);
+            para(L"To use Bedrock\u2019s file instead, move the pack\u2019s global.ini out of StarCitizen\\LIVE\\data\\Localization\\english "
+                 L"and keep it to restore later. "
+                 L"Then tick the box. Unticking it removes Bedrock\u2019s file again.",
+                 bodyFont, dimBrush, 16);
+            para(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass.",
+                 bodyFont, dimBrush, 16);
+
+            // What it looks like where it is read: a picture of a contract in the
+            // mobiGlas, on a pane of glass the way 2.0's rock view stands, and as
+            // large as the room beside the words allows. It says what it shows
+            // along the bottom, level with the buttons.
+            if (Gdiplus::Bitmap* shot = newsPicture()) {
+                const float pad = scaleF(14);
+                const float top = scaleF(32);
+                const float roomLeft = M + textW + scaleF(36);
+                const float maxW = (float)cw - scaleF(30) - roomLeft - 2 * pad;
+                const float maxH = newsButton_.Y - scaleF(10) - (top + pad);
+                const float k = (std::min)(maxW / (float)shot->GetWidth(), maxH / (float)shot->GetHeight());
+                const float w = (float)shot->GetWidth() * k, h = (float)shot->GetHeight() * k;
+                const float x = (float)cw - scaleF(30) - pad - w;
+                const Gdiplus::RectF pane(x - pad, top, w + 2 * pad, newsButton_.GetBottom() - top);
+                refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
+                g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+                g.DrawImage(shot, Gdiplus::RectF(x, top + pad, w, h));
+                g.DrawString(L"In game: blueprints in blue are not owned yet.", -1, &smallFont,
+                             Gdiplus::RectF(x, newsButton_.Y, w, bh), &leftMid, &faintBrush);
+            }
+        } else {
+            // 2.0. The name in the ink of every title, the number that is the news
+            // in amber. The measured width carries the padding of both ends, which
+            // leaves about a space between the two.
+            {
+                const Gdiplus::PointF at(M - scaleF(2), y);
+                g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
+                Gdiplus::RectF name;
+                g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
+                g.DrawString(L"2.0", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
+            }
+            y += scaleF(44);
+            para(L"A major update, so a larger window for the release notes.", subFont, dimBrush, 18);
+
+            para(L"Scanning is faster and more stable. The search for signature markers does "
+                 L"the same work in a fifth of the time, so a scan takes about half as long "
+                 L"as before. Readings are now verified: a signature must be read identically "
+                 L"several times before it counts, and a rock's figures are read by two independent "
+                 L"readers and only shown once they are stable over several scans.",
+                 bodyFont, dimBrush, 16);
+
+            para(L"The main addition: scan a rock, and Bedrock tells you whether it can be broken.", leadFont,
+                 textBrush, 6);
+            para(L"Solo or with a crew, with which laser head, at what laser power, whether a gadget "
+                 L"is required or recommended, and what would break it if nothing on board can. The "
+                 L"window switches to the rock automatically while the scan panel is open, and back "
+                 L"to the signatures when it closes. The compact overlay shows the same result.",
+                 bodyFont, dimBrush, 16);
+
+            para(L"Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted "
+                 L"bonus shown on the item. The result is only as accurate as the loadout data.",
+                 bodyFont, dimBrush, 16);
+
+            para(L"The calculation is calibrated against real rocks and comes close to the game. It "
+                 L"is not perfect yet: treat the laser power as a starting point, not a guarantee.",
+                 bodyFont, dimBrush, 16);
+
+            para(L"Known issue: rock detection can take a moment, sometimes longer. "
+                 L"A fix without cost to scanning speed is in progress.",
+                 bodyFont, dimBrush, 16);
+
+            // the rock view, on the right, with an example in it - on a pane of
+            // glass of its own, lifted off the page by its shadow: a look into
+            // the main window rather than more of this one. It runs from the
+            // title's line down to the button's, and says what it shows along
+            // the bottom, level with the words beside the button. It stands as
+            // far off the view at the sides as at the top, so its rim and the
+            // view's own cards read as one frame round the other rather than as
+            // a doubled line.
+            const int demoW = scale(WINDOW_WIDTH);
+            const float demoX = (float)cw - (float)demoW - scaleF(30);
+            const float demoY = scaleF(46);
+            const Gdiplus::RectF pane(demoX - scaleF(4), demoY - scaleF(14), (float)demoW + scaleF(8),
+                                      newsButton_.Y + bh - (demoY - scaleF(14)));
+            refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
+            drawRockDemo(g, demoX, demoY, demoW);
+            g.DrawString(L"Example: MOLE, 12 m from a 22,593 kg tin deposit", -1, &smallFont,
+                         Gdiplus::RectF(demoX + (float)scale(MARGIN), newsButton_.Y,
+                                        (float)demoW - 2.0f * (float)scale(MARGIN), bh),
+                         &leftMid, &faintBrush);
+        }
+    }
+    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    SelectObject(memDC, oldBitmap);
+    DeleteObject(memBitmap);
+    DeleteDC(memDC);
+}
+
+LRESULT CALLBACK MinerGUI::NewsProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    if (g_guiInstance) return g_guiInstance->handleNewsMessage(hwnd, uMsg, wParam, lParam);
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
+LRESULT MinerGUI::handleNewsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    switch (uMsg) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hwnd, &ps);
+            paintNews(hdc);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_SIZE:
+            InvalidateRect(hwnd, nullptr, TRUE);
+            return 0;
+        case WM_MOUSEMOVE:
+            // the tour's buttons and dots light under the pointer: drawn
+            // anew only when it comes onto one or leaves it
+            if (newsTour_) {
+                const POINT at = {(LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam)};
+                TRACKMOUSEEVENT leave = {sizeof(leave), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&leave);
+                const bool changed = tourHitAt(at) != tourHitAt(hoverNews_);
+                hoverNews_ = at;
+                if (changed) InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            break;
+        case WM_MOUSELEAVE:
+            if (newsTour_) {
+                const bool changed = tourHitAt(hoverNews_) >= 0;
+                hoverNews_ = {-1, -1};
+                if (changed) InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            break;
+        case WM_LBUTTONDOWN: {
+            const float px = (float)(short)LOWORD(lParam), py = (float)(short)HIWORD(lParam);
+            if (newsTour_) {
+                const int at = tourHitAt({(LONG)px, (LONG)py});
+                if (at >= 0) pressTour(tourHits_[(size_t)at]);
+                return 0;
+            }
+            if (newsButton_.Contains(px, py)) {
+                closeNews();
+                return 0;
+            }
+            for (int i = 0; i < 2; i++) {
+                if (newsTabs_[i].Contains(px, py) && newsPage_ != i) {
+                    newsPage_ = i;
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+            }
+            return 0;
+        }
+        case WM_KEYDOWN:
+            // the tour: the arrows turn its pages, Enter is Next - and Done
+            // on the last page
+            if (newsTour_) {
+                if (wParam == VK_ESCAPE) {
+                    closeNews();
+                } else if (wParam == VK_LEFT || wParam == VK_PRIOR) {
+                    turnTour(tourPage_ - 1);
+                } else if (wParam == VK_RIGHT || wParam == VK_NEXT) {
+                    turnTour(tourPage_ + 1);
+                } else if (wParam == VK_RETURN) {
+                    if (tourPage_ >= TOUR_PAGES - 1) closeNews();
+                    else turnTour(tourPage_ + 1);
+                } else {
+                    break;
+                }
+                return 0;
+            }
+            if (wParam == VK_ESCAPE || (newsThanks_ && wParam == VK_RETURN)) {
+                closeNews();
+                return 0;
+            }
+            if (!newsThanks_ && (wParam == VK_LEFT || wParam == VK_RIGHT)) {
+                const int to = (wParam == VK_LEFT) ? 0 : 1;
+                if (to != newsPage_) {
+                    newsPage_ = to;
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+                return 0;
+            }
+            break;
+        case WM_CLOSE:
+            closeNews();
+            return 0;
+    }
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
+// ---------------------------------------------------------------------------
+// 3.0's tour, in the news window: six pages, each the words on the left and
+// on the right what they are about - a picture of Bedrock's own, or the rock
+// view itself, drawn live - on a pane of glass that stays put from page to
+// page, saying what it shows along the bottom, level with the buttons. Back
+// and Next turn the pages, as do the dots beside them and the arrow keys;
+// the last page leads to the "what's new" card.
+// ---------------------------------------------------------------------------
+void MinerGUI::showTour() { openNews(false, true); }
+
+void MinerGUI::showTourForShot() { showTour(); }
+
+void MinerGUI::tourPageForShot(int page) { turnTour(page); }
+
+void MinerGUI::turnTour(int page) {
+    page = std::clamp(page, 0, TOUR_PAGES - 1);
+    if (page == tourPage_) return;
+    tourPage_ = page;
+    if (news_) InvalidateRect(news_, nullptr, FALSE);
+}
+
+int MinerGUI::tourHitAt(POINT at) const {
+    if (at.x < 0) return -1;
+    for (size_t i = 0; i < tourHits_.size(); i++) {
+        if (tourHits_[i].rect.Contains((float)at.x, (float)at.y)) return (int)i;
+    }
+    return -1;
+}
+
+void MinerGUI::pressTour(const TourHit& hit) {
+    switch (hit.kind) {
+        case 1:   // Back
+        case 3:   // a page's dot
+            turnTour(hit.page);
+            break;
+        case 2:   // Next, or Done on the last page
+            if (tourPage_ >= TOUR_PAGES - 1) closeNews();
+            else turnTour(tourPage_ + 1);
+            break;
+        case 4:   // every change, on the main window's card
+            closeNews();
+            showWhatsNew();
+            break;
+        default:
+            break;
+    }
+}
+
+void MinerGUI::paintTour(HDC hdc) {
+    RECT rc;
+    GetClientRect(news_, &rc);
+    const int cw = rc.right, ch = rc.bottom;
+    HDC memDC = CreateCompatibleDC(hdc);
+    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
+    HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
+    {
+        Gdiplus::Graphics g(memDC);
+        // smoothed like the main window
+        prepareGraphics(g);
+        Gdiplus::SolidBrush bg(COL_BG);
+        g.FillRectangle(&bg, 0, 0, cw, ch);
+        drawTour(g, cw, ch);
+    }
+    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    SelectObject(memDC, oldBitmap);
+    DeleteObject(memBitmap);
+    DeleteDC(memDC);
+}
+
+void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
+    tourHits_.clear();
+    // The titles as on the other pages of this window; the words a size up
+    // from them, as in the thank-you letter: a few lines a page, read at
+    // leisure
+    Gdiplus::Font titleFont(&markFamily(), scaleF(30), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font leadFont(&textFamily(), scaleF(16), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font bodyFont(&textFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font itemFont(&markFamily(), scaleF(16), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font smallFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font buttonFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush textBrush(COL_TEXT);
+    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
+    Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
+    Gdiplus::SolidBrush accentBrush(COL_ACCENT);
+    Gdiplus::StringFormat leftMid;
+    leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    const POINT hover = hoverNews_;
+    const int page = tourPage_;
+    const bool last = page == TOUR_PAGES - 1;
+
+    // The way between the pages, in the same place on all of them - worked
+    // out first, because what stands on the right runs down to it. Back is
+    // there on the first page too, quiet, so Next never moves under the
+    // pointer; Next is Done on the last page.
+    const float M = scaleF(30);
+    const float bw = scaleF(110), bh = scaleF(34);
+    const float by = (float)ch - scaleF(30) - bh;
+    const Gdiplus::RectF back(M, by, bw, bh);
+    const Gdiplus::RectF next(back.GetRight() + scaleF(10), by, bw, bh);
+    drawButton(g, back, L"Back", buttonFont, page > 0 ? ButtonKind::Secondary : ButtonKind::Ghost,
+               page > 0 && isHot(hover, back), scaleF(R_CONTROL));
+    if (page > 0) tourHits_.push_back({back, 1, page - 1});
+    drawButton(g, next, last ? L"Done" : L"Next", buttonFont, ButtonKind::Primary, isHot(hover, next),
+               scaleF(R_CONTROL));
+    tourHits_.push_back({next, 2, page + 1});
+    // a dot for each page, the one shown in amber; a dot is a way to its page
+    float dx = next.GetRight() + scaleF(18);
+    const float dotW = scaleF(16), dotD = scaleF(8);
+    for (int i = 0; i < TOUR_PAGES; i++) {
+        const Gdiplus::RectF spot(dx, by, dotW, bh);
+        const bool on = i == page;
+        Gdiplus::SolidBrush dot(on ? COL_ACCENT : isHot(hover, spot) ? COL_TEXT_DIM : COL_TEXT_FAINT);
+        g.FillEllipse(&dot, spot.X + (dotW - dotD) / 2.0f, spot.Y + (bh - dotD) / 2.0f, dotD, dotD);
+        if (!on) tourHits_.push_back({spot, 3, i});
+        dx += dotW;
+    }
+    g.DrawString(L"Esc to close", -1, &smallFont, Gdiplus::RectF(dx + scaleF(14), by, scaleF(160), bh), &leftMid,
+                 &faintBrush);
+
+    // The words, on the left: the title - the first page's in two colours,
+    // as 2.5's was - then the paragraphs
+    const float textW = scaleF(420);
+    float y = scaleF(24);
+    const auto title = [&](const wchar_t* words) {
+        const Gdiplus::PointF at(M - scaleF(2), y);
+        if (page == 0) {
+            g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
+            Gdiplus::RectF name;
+            g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
+            g.DrawString(L"3.0", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
+        } else {
+            g.DrawString(words, -1, &titleFont, at, &textBrush);
+        }
+        y += scaleF(48);
+    };
+    const auto para = [&](const wchar_t* text, const Gdiplus::Font& font, Gdiplus::Brush& brush, float after,
+                          float width) {
+        const Gdiplus::RectF box(M, y, width, 3000.0f);
+        Gdiplus::RectF measured;
+        g.MeasureString(text, -1, &font, box, &measured);
+        g.DrawString(text, -1, &font, box, nullptr, &brush);
+        y += measured.Height + scaleF(after);
+    };
+
+    // What the page is about, on the right: a pane of glass the same on
+    // every page, from the title's line down to the buttons' foot, with its
+    // caption along the bottom, level with the buttons
+    const float roomLeft = M + textW + scaleF(36);
+    const Gdiplus::RectF pane(roomLeft, scaleF(32), (float)cw - scaleF(30) - roomLeft, by + bh - scaleF(32));
+    const float pad = scaleF(14);
+    const auto caption = [&](const std::wstring& words) {
+        g.DrawString(words.c_str(), -1, &smallFont,
+                     Gdiplus::RectF(pane.X + pad + scaleF(2), by, pane.Width - 2 * pad, bh), &leftMid, &faintBrush);
+    };
+    // a picture of Bedrock's own, as large as the pane allows above its
+    // caption - the whole pane where it has none - in its middle
+    const auto picture = [&](const char* name, std::unique_ptr<Gdiplus::Bitmap>& kept, const wchar_t* words) {
+        refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
+        if (Gdiplus::Bitmap* shot = carriedPicture(name, kept)) {
+            const float bottom = words && *words ? by - scaleF(10) : pane.GetBottom() - pad;
+            const float maxW = pane.Width - 2 * pad, maxH = bottom - (pane.Y + pad);
+            const float k = (std::min)(maxW / (float)shot->GetWidth(), maxH / (float)shot->GetHeight());
+            const float w = (float)shot->GetWidth() * k, h = (float)shot->GetHeight() * k;
+            g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+            g.DrawImage(shot, Gdiplus::RectF(pane.X + (pane.Width - w) / 2.0f, pane.Y + pad + (maxH - h) / 2.0f, w, h));
+        }
+        if (words && *words) caption(words);
+    };
+
+    switch (page) {
+        case 0:
+            title(nullptr);
+            para(L"A new main window.", leadFont, textBrush, 14, textW);
+            para(L"Scan, Refinery, Ore Finder, Blueprints, Notes and your plugins are now in the sidebar on the "
+                 L"left. Settings and the Datarunner are at the bottom.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"The scan page shows the best match first. Matches that can\u2019t occur at your location are "
+                 L"folded into one line.",
+                 bodyFont, dimBrush, 14, textW);
+            picture("TOUR_MAIN", tourShots_[0], L"");
+            break;
+        case 1:
+            title(L"Plugins");
+            para(L"Bedrock now has plugins. Install them under Plugins in the sidebar.", bodyFont, dimBrush, 14,
+                 textW);
+            para(L"Wikelo shows Wikelo\u2019s trades, your inventory and your contracts.", bodyFont, dimBrush, 14,
+                 textW);
+            para(L"Blackbox backs up your keybinds, settings and characters, so you can restore them after a "
+                 L"patch resets them.",
+                 bodyFont, dimBrush, 14, textW);
+            picture("TOUR_PLUGIN", tourShots_[1], L"");
+            break;
+        case 2:
+            title(L"UEX Datarunner");
+            para(L"Send commodity prices to UEX. At a terminal, Bedrock reads the price list when you hold it "
+                 L"still or press Print Screen.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"You check every row before anything is sent. You need a datarunner account on UEX and your "
+                 L"UEX key.",
+                 bodyFont, dimBrush, 14, textW);
+            picture("TOUR_DATARUNNER", tourShots_[2], L"");
+            break;
+        case 3:
+            title(L"Phone or tablet");
+            para(L"Playing on a single screen? Put the overlay or the whole Bedrock window on your phone or "
+                 L"tablet, so nothing covers the game.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"There\u2019s no app to install. Turn it on in Settings, scan the QR code and it opens in the "
+                 L"browser. Phone and PC need to be on the same network.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"View only shows it. With Control, a tap is a click and a long press is a right-click.",
+                 bodyFont, dimBrush, 14, textW);
+            picture("TOUR_PHONE", tourShots_[3], L"");
+            break;
+        default: {
+            // The rest of 3.0, as the card names it: each a name and a line,
+            // across the window - nothing beside them to look at
+            title(L"Also in 3.0");
+            const float wide = (float)cw - 2 * M;
+            const auto item = [&](const wchar_t* name, const wchar_t* line) {
+                para(name, itemFont, textBrush, 4, wide);
+                para(line, bodyFont, dimBrush, 18, wide);
+            };
+            item(L"Fonts", L"One set of fonts and sizes in every window, easier to read.");
+            item(L"Design", L"Fewer lines and frames, rounder corners.");
+            item(L"Blueprints", L"The filters are tidied up into a clear grid.");
+            item(L"Wording", L"Texts across the app were reworded, based on andydsm\u2019s suggestions. Thanks!");
+            item(L"Long texts", L"Long texts wrap to a second line instead of being cut off.");
+            item(L"Refinery and Ore Finder", L"The mouse wheel scrolls their lists.");
+            item(L"Ice and silicon", L"Work orders are now read while they are being processed. Ice has UEX prices.");
+            item(L"MOLE", L"A turret without a laser is no longer counted.");
+            // ...and every change, on the card
+            const wchar_t* all = L"See all changes";
+            Gdiplus::RectF w;
+            g.MeasureString(all, -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
+            const Gdiplus::RectF link(M, y + scaleF(4), lineWidth(g, all, bodyFont), w.Height);
+            Gdiplus::SolidBrush linkBrush(isHot(hover, link) ? COL_ACCENT_HI : COL_ACCENT);
+            g.DrawString(all, -1, &bodyFont, Gdiplus::PointF(link.X, link.Y), &linkBrush);
+            tourHits_.push_back({link, 4, page});
+            break;
+        }
+    }
+}
+
+}  // namespace SCMiner

@@ -1,8 +1,7 @@
-// Helpers shared by the files of src/gui/: the colours, font families and
-// type steps, rounded shapes, buttons, segmented choices, fitting text, the
-// frosted glass, and page helpers more than one file uses. Each page's own
-// helpers stay in its file.
-// Declared in GuiInternal.h.
+// Helpers shared by the files of src/gui/ (declared in GuiInternal.h):
+// colours, font families, type steps, rounded shapes, buttons, segmented
+// choices, fitting text, frosted glass and page helpers more than one file
+// uses. Each page's own helpers stay in its file.
 #include "GuiInternal.h"
 
 namespace SCMiner {
@@ -40,6 +39,12 @@ Gdiplus::Color COL_ACCENT_INK(28, 20, 6);    // words on an amber face
 // What is looked for, and what blinks with it: the ores ticked, the rows
 // they are in, the live dot - red like bad until the player says otherwise
 Gdiplus::Color COL_WANTED(234, 94, 86);
+// The rarities (getRarityColor), and a part's quality by its band
+Gdiplus::Color COL_LEGENDARY(238, 178, 70);
+Gdiplus::Color COL_EPIC(171, 139, 214);
+Gdiplus::Color COL_RARE(106, 166, 226);
+Gdiplus::Color COL_UNCOMMON(96, 202, 132);
+Gdiplus::Color COL_COMMON(160, 166, 176);
 
 // Frosted glass: the body of a sheet lying over the window lets the blurred
 // window show through it, and a rim of light runs round its edge
@@ -48,6 +53,7 @@ Gdiplus::Color COL_GLASS_PANE(196, 38, 42, 50);  // a dropped list, over the blu
 
 Gdiplus::Color COL_FROST_TINT(70, 6, 7, 9);      // over the blurred window
 
+COLORREF CR_BG = RGB(15, 16, 19);
 COLORREF CR_EDIT_BG = RGB(34, 37, 43);
 // The note is written on the darkest surface there is: it is the one
 // place on the window where the eye should settle, and a page lighter
@@ -1441,6 +1447,26 @@ float grindAscent(Gdiplus::Graphics& g, const Gdiplus::Font& font) {
     Gdiplus::RectF line;
     g.MeasureString(L"0", -1, &font, Gdiplus::PointF(0, 0), &line);
     return 0.82f * line.Height;
+}
+
+// A line of text onto the clipboard; true where it went there
+bool putOnClipboard(HWND owner, const std::wstring& text) {
+    if (!OpenClipboard(owner)) return false;
+    EmptyClipboard();
+    bool done = false;
+    const size_t bytes = (text.size() + 1) * sizeof(wchar_t);
+    if (HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes)) {
+        if (void* p = GlobalLock(mem)) {
+            memcpy(p, text.c_str(), bytes);
+            GlobalUnlock(mem);
+            done = SetClipboardData(CF_UNICODETEXT, mem) != nullptr;
+            if (!done) GlobalFree(mem);
+        } else {
+            GlobalFree(mem);
+        }
+    }
+    CloseClipboard();
+    return done;
 }
 
 }  // namespace gui_detail

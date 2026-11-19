@@ -1,0 +1,1418 @@
+// The Settings window: the colour sets and their roles, the sliders, the
+// overlay and main window samples, and the window's messages.
+#include "GuiInternal.h"
+
+namespace SCMiner {
+
+#define TIMER_SETTINGS_PULSE 13 // the settings' preview, blinking as the overlay does
+
+namespace {
+
+Gdiplus::Color colourOf(Colours::Rgb c, int alpha = 255) {
+    return Gdiplus::Color((BYTE)alpha, (BYTE)Colours::redOf(c), (BYTE)Colours::greenOf(c), (BYTE)Colours::blueOf(c));
+}
+
+COLORREF colourRef(const Gdiplus::Color& c) { return RGB(c.GetR(), c.GetG(), c.GetB()); }
+
+// Everything above, from a scheme of the player's. The surfaces are
+// Bedrock's own steps up from whatever the background is, and the quieter
+// inks lie as far from the background towards the text as Bedrock's own do
+// - so Bedrock's scheme gives back every figure above to the last unit.
+void paintWith(const Colours::Scheme& s) {
+    using namespace Colours;
+    const Rgb bg = s[Background], text = s[Text];
+    const auto stepped = [](Rgb c, int dr, int dg, int db, int alpha = 255) {
+        return Gdiplus::Color((BYTE)alpha, (BYTE)std::clamp(redOf(c) + dr, 0, 255),
+                              (BYTE)std::clamp(greenOf(c) + dg, 0, 255), (BYTE)std::clamp(blueOf(c) + db, 0, 255));
+    };
+    COL_BG = colourOf(bg);
+    COL_RAIL = stepped(bg, -4, -4, -5);
+    COL_CARD = stepped(bg, 9, 10, 11);
+    COL_CARD_HI = stepped(bg, 19, 21, 24);
+    COL_BORDER = stepped(bg, 29, 31, 35);
+    COL_HOVER = stepped(bg, 31, 34, 39);
+    COL_GLASS = stepped(bg, 23, 26, 31, 172);
+    COL_GLASS_PANE = stepped(bg, 23, 26, 31, 196);
+    COL_FROST_TINT = stepped(bg, -9, -9, -10, 70);
+    COL_TEXT = colourOf(text);
+    COL_TEXT_DIM = colourOf(dimInk(s));
+    COL_TEXT_FAINT = colourOf(faintInk(s));
+    COL_ACCENT = colourOf(s[Highlight]);
+    COL_ACCENT_HI = stepped(s[Highlight], 12, 18, 28);
+    // Words on the accent's face: a deep shade of it, the way Bedrock's
+    // amber has its own near-black brown - and on an accent too dark for
+    // that, the text's own colour
+    if (luminance(s[Highlight]) >= 0.18) {
+        COL_ACCENT_INK = Gdiplus::Color((BYTE)(redOf(s[Highlight]) * 28 / 238), (BYTE)(greenOf(s[Highlight]) * 20 / 178),
+                                        (BYTE)(blueOf(s[Highlight]) * 6 / 70));
+    } else {
+        COL_ACCENT_INK = colourOf(text);
+    }
+    COL_GREEN = colourOf(s[Good]);
+    COL_YELLOW = colourOf(s[Caution]);
+    COL_ORANGE = colourOf(halfway(s[Caution], s[Bad]));
+    COL_RED = colourOf(s[Bad]);
+    COL_WANTED = colourOf(s[LookedFor]);
+    COL_LEGENDARY = colourOf(s[Legendary]);
+    COL_EPIC = colourOf(s[Epic]);
+    COL_RARE = colourOf(s[Rare]);
+    COL_UNCOMMON = colourOf(s[Uncommon]);
+    COL_COMMON = colourOf(s[Common]);
+    CR_BG = colourRef(COL_BG);
+    CR_EDIT_BG = colourRef(COL_CARD_HI);
+    CR_NOTE_BG = colourRef(stepped(bg, 2, 2, 2));
+    CR_EDIT_TEXT = colourRef(COL_TEXT);
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// Settings, behind the gear in the header: the colours every window and the
+// overlay are painted in, and how the overlay sits over the game. Bedrock's
+// own colours, a set made for each kind of colour blindness, or the
+// player's own - any colour of any set taken and moved on three sliders.
+// Beside them the overlay over a piece of game and the main window's
+// pieces, as they will look, and as someone with each kind of colour
+// blindness sees them. Everything applies at once, to every window open.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const wchar_t* const COLOUR_NAMES[Colours::ROLE_COUNT] = {
+    L"Legendary", L"Epic", L"Rare", L"Uncommon", L"Common",
+    L"Highlight", L"Good", L"Caution", L"Bad", L"Target ores",
+    L"Background", L"Text",
+};
+// What each one paints, under its name while it is on the sliders
+const wchar_t* const COLOUR_USES[Colours::ROLE_COUNT] = {
+    L"Rarity, and rock part quality 900 and above",
+    L"Rarity, and rock part quality 800 to 899",
+    L"Rarity, and rock part quality 700 to 799",
+    L"Rarity, and rock part quality 600 to 699",
+    L"Rarity, and rock part quality below 600",
+    L"Key figures, selections, main buttons",
+    L"Breakable, best match, complete",
+    L"Only with help, slow, nearly full.",
+    L"Cannot break, errors",
+    L"Target ores, blinking, and the live indicator",
+    L"All windows and the overlay. Kept dark for readability",
+    L"Text and figures. Kept light enough to read on the background",
+};
+const wchar_t* const SET_NAMES[(int)Colours::Set::COUNT] = {
+    L"Bedrock", L"Protanopia", L"Deuteranopia", L"Tritanopia", L"Own",
+};
+const wchar_t* const SET_USES[(int)Colours::Set::COUNT] = {
+    L"Bedrock's default colours.",
+    L"Red-weak vision: red appears darker and close to green. No colour "
+    L"pair relies on red against green, and reds are lighter.",
+    L"Green-weak vision, the most common type: red and green look alike. No colour pair relies on telling them apart.",
+    L"Blue-weak vision: blue looks like green, and yellow like pink. No colour pair relies on telling those apart.",
+    L"Your own colours. They are kept when another set is selected.",
+};
+const wchar_t* const VISION_NAMES[(int)Colours::Vision::COUNT] = {
+    L"Normal vision", L"Protanopia", L"Deuteranopia", L"Tritanopia",
+};
+// ...and in a sentence
+const wchar_t* const VISION_WORDS[(int)Colours::Vision::COUNT] = {
+    L"", L"protanopia", L"deuteranopia", L"tritanopia",
+};
+// Under this (CIEDE2000) two small coloured words are hard to tell apart
+// at a glance - the preview says so beneath it
+constexpr double LOOK_ALIKE = 10.0;
+
+// How far the lightness slider goes for a colour: the background only
+// through the dark, the words only through the light
+void lightnessRange(int role, double& lo, double& hi) {
+    lo = 0.0;
+    hi = 1.0;
+    if (role == Colours::Background) hi = 0.24;
+    if (role == Colours::Text) lo = 0.55;
+}
+
+// The corners outside a rounded rectangle painted over: a picture laid in
+// a rectangle gets the rounded corners every card has
+void cornersOff(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, const Gdiplus::Color& colour) {
+    const float d = 2 * radius;
+    Gdiplus::SolidBrush brush(colour);
+    const struct { float x, y, cornerX, cornerY, start; } corners[4] = {
+        {r.X, r.Y, r.X, r.Y, 180.0f},
+        {r.GetRight() - d, r.Y, r.GetRight(), r.Y, 270.0f},
+        {r.GetRight() - d, r.GetBottom() - d, r.GetRight(), r.GetBottom(), 0.0f},
+        {r.X, r.GetBottom() - d, r.X, r.GetBottom(), 90.0f},
+    };
+    for (const auto& c : corners) {
+        // the arc's ends, and the corner between them
+        const float a0 = c.start * 3.14159265f / 180.0f, a1 = (c.start + 90.0f) * 3.14159265f / 180.0f;
+        const float cx = c.x + radius, cy = c.y + radius;
+        Gdiplus::GraphicsPath path;
+        path.AddLine(cx + radius * std::cos(a1), cy + radius * std::sin(a1), c.cornerX, c.cornerY);
+        path.AddLine(c.cornerX, c.cornerY, cx + radius * std::cos(a0), cy + radius * std::sin(a0));
+        path.AddArc(c.x, c.y, d, d, c.start, 90.0f);
+        path.CloseFigure();
+        g.FillPath(&brush, &path);
+    }
+}
+
+}  // namespace
+
+void MinerGUI::loadColours() {
+    colours_ = Colours::defaults();
+    // The screenshot run paints Bedrock's own, whatever lies in its folder
+    if (!headless_) {
+        std::ifstream in(AppPaths::file(COLOURS_FILE), std::ios::binary);
+        if (in.is_open()) {
+            const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            colours_ = Colours::read(text);
+        }
+    }
+    paintWith(Colours::active(colours_));
+}
+
+void MinerGUI::saveColours() const {
+    if (headless_) return;
+    const std::string file = AppPaths::file(COLOURS_FILE);
+    // Bedrock's own and nothing of the player's to keep: no file at all, as
+    // on a new install
+    if (colours_.set == Colours::Set::Bedrock && !colours_.ownKept) {
+        std::error_code gone;
+        std::filesystem::remove(std::filesystem::path(file), gone);
+        return;
+    }
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (out.is_open()) out << Colours::write(colours_);
+}
+
+void MinerGUI::applyColours() {
+    paintWith(Colours::active(colours_));
+    // What Windows paints itself with them: the edit boxes, and the note's
+    // page and its words
+    if (editBrush_) DeleteObject(editBrush_);
+    editBrush_ = CreateSolidBrush(CR_EDIT_BG);
+    if (notesEdit_) {
+        SendMessageW(notesEdit_, EM_SETBKGNDCOLOR, 0, (LPARAM)CR_NOTE_BG);
+        styleNoteLinks();
+    }
+    for (FrostCache* cache : {&frostMain_, &frostCraft_, &frostGrind_, &frostRef_}) cache->clear();
+    // ...and every window drawn again, buttons and all
+    for (HWND w : {hwnd_, planner_, crafting_, grind_, refinery_, notes_, news_, shot_, notesSuggest_, settings_}) {
+        if (w) RedrawWindow(w, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    }
+}
+
+// One colour changed by hand. It goes into the player's own set, which
+// starts as the set in use; back to Bedrock's own in every colour, it is
+// Bedrock's set again and nothing is kept.
+void MinerGUI::setColour(int role, Colours::Rgb colour) {
+    if (role < 0 || role >= Colours::ROLE_COUNT) return;
+    const Colours::Scheme now = Colours::active(colours_);
+    const Colours::Scheme next = Colours::withColour(now, (Colours::Role)role, colour);
+    if (next == now) return;
+    colours_.own = next;
+    colours_.ownKept = true;
+    colours_.set = Colours::Set::Own;
+    if (next == Colours::preset(Colours::Set::Bedrock)) {
+        colours_.set = Colours::Set::Bedrock;
+        colours_.ownKept = false;
+    }
+    applyColours();
+}
+
+void MinerGUI::chooseColourSet(int set) {
+    if (set < 0 || set >= (int)Colours::Set::COUNT) return;
+    if (set == (int)Colours::Set::Own && !colours_.ownKept) return;
+    endSettingsTyping(false);
+    colours_.set = (Colours::Set)set;
+    settingsHsl_ = Colours::toHsl(Colours::active(colours_)[settingsRole_]);
+    applyColours();
+    saveColours();
+}
+
+void MinerGUI::settingsRoleChosen(int role) {
+    if (role < 0 || role >= Colours::ROLE_COUNT) return;
+    endSettingsTyping(false);
+    settingsRole_ = role;
+    settingsHsl_ = Colours::toHsl(Colours::active(colours_)[role]);
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+// A slider moved to a point on its track
+void MinerGUI::slideSettings(int slider, float x, const Gdiplus::RectF& track) {
+    const double t = std::clamp((double)(x - track.X) / (std::max)(1.0, (double)track.Width), 0.0, 1.0);
+    if (slider <= SLIDE_LIGHTNESS) {
+        Colours::Hsl hsl = settingsHsl_;
+        double lo, hi;
+        lightnessRange(settingsRole_, lo, hi);
+        if (slider == SLIDE_HUE) hsl.h = t * 360.0;
+        else if (slider == SLIDE_SATURATION) hsl.s = t;
+        else hsl.l = lo + t * (hi - lo);
+        settingsHsl_ = hsl;
+        const Colours::Rgb wanted = Colours::fromHsl(hsl);
+        setColour(settingsRole_, wanted);
+        // Kept readable, the colour is not quite the one asked for: the
+        // sliders then show what it is, the hue as it was moved
+        const Colours::Rgb now = Colours::active(colours_)[settingsRole_];
+        if (now != wanted) {
+            const Colours::Hsl kept = Colours::toHsl(now);
+            settingsHsl_.s = kept.s;
+            settingsHsl_.l = kept.l;
+        }
+    } else if (slider == SLIDE_OPACITY) {
+        setOverlayOpacity((int)std::lround(OVERLAY_OPACITY_MIN + t * (100 - OVERLAY_OPACITY_MIN)), false);
+    } else if (slider == SLIDE_TEXT) {
+        // in steps of 5 %, so a figure in it is one somebody would pick
+        const double v = OVERLAY_TEXT_MIN + t * (OVERLAY_TEXT_MAX - OVERLAY_TEXT_MIN);
+        setOverlayText((float)(std::round(v * 20.0) / 20.0), false);
+    } else if (slider == SLIDE_SIZE) {
+        const double v = OVERLAY_ZOOM_MIN + t * (OVERLAY_ZOOM_MAX - OVERLAY_ZOOM_MIN);
+        setOverlayZoom((float)(std::round(v * 20.0) / 20.0), false);
+    }
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+// The wheel over a slider: a small step a notch
+void MinerGUI::stepSettingsSlider(int slider, int notches) {
+    if (notches == 0) return;
+    if (slider <= SLIDE_LIGHTNESS) {
+        Colours::Hsl hsl = settingsHsl_;
+        double lo, hi;
+        lightnessRange(settingsRole_, lo, hi);
+        if (slider == SLIDE_HUE) hsl.h = std::fmod(hsl.h + 2.0 * notches + 360.0, 360.0);
+        else if (slider == SLIDE_SATURATION) hsl.s = std::clamp(hsl.s + 0.01 * notches, 0.0, 1.0);
+        else hsl.l = std::clamp(hsl.l + 0.01 * notches, lo, hi);
+        settingsHsl_ = hsl;
+        setColour(settingsRole_, Colours::fromHsl(hsl));
+        saveColours();
+    } else if (slider == SLIDE_OPACITY) {
+        setOverlayOpacity(overlayOpacity_ + notches);
+    } else if (slider == SLIDE_TEXT) {
+        setOverlayText(overlayText_ + 0.05f * notches);
+    } else if (slider == SLIDE_SIZE) {
+        setOverlayZoom(overlayZoom_ + 0.05f * notches);
+    }
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+// The hex field let go of: with Enter what was typed is the colour, when it
+// is one; anything else leaves the colour as it was
+void MinerGUI::endSettingsTyping(bool apply) {
+    if (!settingsTyping_) return;
+    settingsTyping_ = false;
+    Colours::Rgb typed = 0;
+    if (apply && Colours::parseHex(settingsHex_, typed)) {
+        setColour(settingsRole_, typed);
+        settingsHsl_ = Colours::toHsl(Colours::active(colours_)[settingsRole_]);
+        saveColours();
+    }
+    settingsHex_.clear();
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+bool MinerGUI::createSettings() {
+    if (settings_) return true;
+    RECT desired = {0, 0, scale(SETTINGS_WIDTH), scale(SETTINGS_HEIGHT)};
+    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
+    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    settings_ = CreateWindowExW(0, L"BedrockSettings", L"Bedrock \u00B7 Settings", style, CW_USEDEFAULT, CW_USEDEFAULT,
+                                desired.right - desired.left, desired.bottom - desired.top, hwnd_, nullptr, hInstance_,
+                                nullptr);
+    if (!settings_) {
+        std::cerr << "[GUI] settings window failed: " << GetLastError() << std::endl;
+        return false;
+    }
+    BOOL darkMode = TRUE;
+    DwmSetWindowAttribute(settings_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    return true;
+}
+
+// Beside the main window where the screen has room - right, else left - so
+// the window being recoloured stays in view
+void MinerGUI::placeSettings() {
+    if (headless_) {
+        SetWindowPos(settings_, HWND_BOTTOM, -32000, -30000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        return;
+    }
+    RECT main{}, mine{};
+    GetWindowRect(hwnd_, &main);
+    GetWindowRect(settings_, &mine);
+    const int w = mine.right - mine.left, h = mine.bottom - mine.top;
+    MONITORINFO mi = {sizeof(mi)};
+    if (!GetMonitorInfoW(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    int x = main.right + scale(8);
+    if (x + w > mi.rcWork.right) x = main.left - w - scale(8);
+    if (x < mi.rcWork.left) x = (int)mi.rcWork.right - w;
+    x = (std::max)((int)mi.rcWork.left, x);
+    int y = main.top;
+    if (y + h > mi.rcWork.bottom) y = (int)mi.rcWork.bottom - h;
+    y = (std::max)((int)mi.rcWork.top, y);
+    SetWindowPos(settings_, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+}
+
+void MinerGUI::toggleSettings() {
+    if (!settings_ && !createSettings()) return;
+    settingsVisible_ = !settingsVisible_;
+    railRepaint();   // the rail shows it open or shut
+    if (settingsVisible_) {
+        settingsRoleChosen(settingsRole_);
+        // the PC's address afresh: a laptop may be on another network now
+        if (phone_ && phone_->running()) phoneLan_ = PhoneServer::lanAddress();
+        phoneCopied_ = false;
+        placeSettings();
+        ShowWindow(settings_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
+        if (!headless_) {
+            SetForegroundWindow(settings_);
+            SetTimer(settings_, TIMER_SETTINGS_PULSE, 600, nullptr);
+        }
+        InvalidateRect(settings_, nullptr, TRUE);
+    } else {
+        endSettingsTyping(false);
+        if (settingsDrag_ >= 0) {
+            settingsDrag_ = -1;
+            ReleaseCapture();
+        }
+        KillTimer(settings_, TIMER_SETTINGS_PULSE);
+        ShowWindow(settings_, SW_HIDE);
+    }
+    if (btnSettings_) InvalidateRect(btnSettings_, nullptr, FALSE);   // the gear, amber while they are open
+}
+
+void MinerGUI::openSettingsForShot() {
+    if (!settingsVisible_) toggleSettings();
+    settingsPulse_ = true;   // the blink held on, so a picture shows it
+}
+
+void MinerGUI::settingsForShot(int set, int role, int vision) {
+    if (set >= 0 && set < (int)Colours::Set::COUNT) {
+        colours_.set = (Colours::Set)set;
+        applyColours();
+    }
+    settingsRoleChosen(role);
+    settingsVision_ = std::clamp(vision, 0, (int)Colours::Vision::COUNT - 1);
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+void MinerGUI::settingsColourForShot(int role, uint32_t rgb) {
+    setColour(role, (Colours::Rgb)rgb);
+    settingsRoleChosen(role);
+}
+
+void MinerGUI::hideSettingsForShot() {
+    if (settingsVisible_) toggleSettings();
+    colours_ = Colours::defaults();
+    settingsVision_ = 0;
+    applyColours();
+}
+
+void MinerGUI::paintSettingsTo(HDC hdc) {
+    if (settings_) paintSettings(hdc);
+}
+
+// The overlay as it shows a rock, with made-up figures that bring every
+// colour of it out: an ore looked for on its beat, a quality in each
+// rarity's colour, the verdict. Drawn as drawCompactRock draws, at the
+// overlay's text size; returns how tall that makes it.
+float MinerGUI::drawOverlaySample(Gdiplus::Graphics& g, float width) {
+    Gdiplus::Font massFont(&numeralFamily(), textF(26), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font lineFont(&textFamily(), textF(11), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font infoFont(&textFamily(), textF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font labelFont(&textFamily(), textF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font unitFont(&textFamily(), textF(7.5f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font buttonFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush accentBrush(COL_ACCENT), textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
+    Gdiplus::StringFormat oneLine;
+    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+    Gdiplus::StringFormat centred;
+    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
+    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    const auto widthOf = [&](const std::wstring& text, const Gdiplus::Font& font) {
+        Gdiplus::RectF w;
+        g.MeasureString(text.c_str(), -1, &font, Gdiplus::PointF(0, 0), &w);
+        return w.Width;
+    };
+    const float M = scaleF(10);
+    const float rowW = width - 2 * M;
+
+    // LIVE and FULL in the corner, as the overlay's own buttons draw
+    // themselves (paintOwnerButton), and the live dot
+    const Gdiplus::RectF full(width - scaleF(8) - scaleF(46), scaleF(8), scaleF(46), scaleF(24));
+    const Gdiplus::RectF live(full.X - scaleF(4) - scaleF(58), scaleF(8), scaleF(58), scaleF(24));
+    drawButton(g, full, L"Full", buttonFont, ButtonKind::Secondary, false, scaleF(R_CONTROL));
+    fillRoundRect(g, live, scaleF(R_CONTROL), tint(COL_GREEN, 34));
+    strokeRoundRect(g, live, scaleF(R_CONTROL), tint(COL_GREEN, 170));
+    {
+        Gdiplus::SolidBrush ink(COL_GREEN);
+        g.DrawString(L"Live on", -1, &buttonFont, live, &centred, &ink);
+        Gdiplus::SolidBrush dot(settingsPulse_ ? COL_WANTED : tint(COL_WANTED, 110));
+        g.FillEllipse(&dot, scaleF(5), scaleF(5), scaleF(5), scaleF(5));
+    }
+    const float buttonsLeft = live.X - scaleF(10);
+
+    // the mass, big, and the ore after it
+    const std::wstring mass = L"22,593";
+    g.DrawString(mass.c_str(), -1, &massFont, Gdiplus::PointF(M + scaleF(4), scaleF(4)), &accentBrush);
+    float x = M + scaleF(4) + widthOf(mass, massFont);
+    g.DrawString(L"kg", -1, &infoFont, Gdiplus::RectF(x, scaleF(4) + textF(11), (std::max)(0.0f, buttonsLeft - x), textF(16)),
+                 &oneLine, &faintBrush);
+    x += widthOf(L"kg", infoFont);
+    g.DrawString(L" \u00B7  QUANTAINIUM (RAW)", -1, &infoFont,
+                 Gdiplus::RectF(x, scaleF(4) + textF(11), (std::max)(0.0f, buttonsLeft - x), textF(16)), &oneLine, &dimBrush);
+
+    float y = scaleF(4) + textF(36);
+    const float step = textF(17);
+    // the figures: a faint name, a bright value
+    {
+        float fx = M;
+        const auto put = [&](const std::wstring& text, const Gdiplus::Font& font, Gdiplus::Brush& brush) {
+            if (fx >= M + rowW) return;
+            g.DrawString(text.c_str(), -1, &font, Gdiplus::RectF(fx, y, M + rowW - fx, step + scaleF(2)), &oneLine, &brush);
+            fx += widthOf(text, font) + scaleF(1);
+        };
+        put(L"RES", labelFont, faintBrush);
+        put(L"18 %", infoFont, textBrush);
+        fx += scaleF(10);
+        put(L"INST", labelFont, faintBrush);
+        put(L"2.40", infoFont, textBrush);
+        fx += scaleF(10);
+        put(L"41.20", infoFont, textBrush);
+        put(L"SCU", labelFont, faintBrush);
+        y += step;
+    }
+    // the ores, one to a row: the name, then each part - its quality in its
+    // rarity's colour, and what it comes to, bold and white
+    struct Part { int quality; const wchar_t* scu; };
+    struct Row { const wchar_t* ore; bool wanted; std::vector<Part> parts; };
+    const Row rows[3] = {
+        {L"QUANTAINIUM", true, {{912, L"1.20"}}},
+        {L"LARANITE", false, {{845, L"0.88"}, {731, L"2.10"}}},
+        {L"COPPER", false, {{652, L"3.32"}, {537, L"19.29"}}},
+    };
+    const float numberAsc = fontAscent(labelFont), unitAsc = fontAscent(unitFont);
+    float nameW = 0;
+    for (const Row& r : rows) nameW = (std::max)(nameW, widthOf(r.ore, labelFont));
+    nameW += scaleF(8);
+    for (const Row& r : rows) {
+        g.DrawString(r.ore, -1, &labelFont, Gdiplus::RectF(M, y, nameW, step + scaleF(2)), &oneLine,
+                     r.wanted ? &accentBrush : &faintBrush);
+        float px = M + nameW;
+        for (const Part& p : r.parts) {
+            const std::wstring quality = std::to_wstring(p.quality);
+            const float qualityW = widthOf(quality, infoFont), numberW = widthOf(p.scu, labelFont);
+            const float figureW = numberW + widthOf(L"SCU", unitFont) - scaleF(2);
+            const float wide = qualityW + scaleF(4) + figureW;
+            if (px + wide > M + rowW) break;
+            if (r.wanted) {
+                // the beat behind a part looked for, as drawWantedBeat has it
+                const Gdiplus::RectF behind(px - scaleF(2), y, wide + scaleF(4), textF(14));
+                if (settingsPulse_) fillRoundRect(g, behind, scaleF(3), tint(COL_WANTED, 58));
+                strokeRoundRect(g, behind, scaleF(3), settingsPulse_ ? COL_WANTED : tint(COL_WANTED, 170),
+                                settingsPulse_ ? scaleF(1.4f) : 1.0f);
+            }
+            Gdiplus::SolidBrush tone(getRarityColor(qualityRarity(p.quality)));
+            g.DrawString(quality.c_str(), -1, &infoFont, Gdiplus::RectF(px, y, qualityW + scaleF(2), step + scaleF(2)),
+                         &oneLine, &tone);
+            const float nx = px + qualityW + scaleF(4);
+            g.DrawString(p.scu, -1, &labelFont, Gdiplus::RectF(nx, y, numberW + scaleF(2), step + scaleF(2)), &oneLine,
+                         &textBrush);
+            g.DrawString(L"SCU", -1, &unitFont,
+                         Gdiplus::RectF(nx + numberW - scaleF(2), y + numberAsc - unitAsc, widthOf(L"SCU", unitFont) + scaleF(2),
+                                        step + scaleF(2)),
+                         &oneLine, &dimBrush);
+            px += wide + scaleF(12);
+        }
+        y += step;
+    }
+    // the verdict
+    Gdiplus::SolidBrush goodBrush(COL_GREEN);
+    const auto line = [&](const wchar_t* text, const Gdiplus::Font& font, Gdiplus::Brush& brush) {
+        g.DrawString(text, -1, &font, Gdiplus::RectF(M, y, rowW, step + scaleF(2)), &oneLine, &brush);
+        y += step;
+    };
+    line(L"CAPABLE SOLO  \u00B7  RIGHT Helix II", lineFont, goodBrush);
+    line(L"57\u201365 % laser power will hold charge steady", infoFont, textBrush);
+    line(L"Without Surge approximately 92 %  \u00B7  Also capable - LEFT at 98 %", infoFont, faintBrush);
+    // ...and the ship on the last line, the switch for the rows beside it
+    y += scaleF(8);
+    const Gdiplus::RectF rowsButton(width - M - scaleF(46), y - scaleF(4), scaleF(46), scaleF(22));
+    drawButton(g, rowsButton, L"Rows", buttonFont, ButtonKind::Secondary, false, scaleF(R_CONTROL));
+    {
+        const float right = rowsButton.X - scaleF(4);
+        float sx = M;
+        g.DrawString(L"SHIP", -1, &labelFont, Gdiplus::RectF(sx, y, right - sx, textF(14)), &oneLine, &faintBrush);
+        sx += widthOf(L"SHIP", labelFont) + scaleF(2);
+        g.DrawString(L"Argo MOLE", -1, &infoFont, Gdiplus::RectF(sx, y, (std::max)(0.0f, right - sx), textF(14)), &oneLine,
+                     &dimBrush);
+        sx += widthOf(L"Argo MOLE", infoFont);
+        g.DrawString(L"\u00B7  Helix I, Hofstede-S2, Helix II", -1, &infoFont,
+                     Gdiplus::RectF(sx, y, (std::max)(0.0f, right - sx), textF(14)), &oneLine, &faintBrush);
+    }
+    y += (std::max)(textF(14), scaleF(18)) + scaleF(6);
+    // its edge, a hairline of light as the overlay has
+    Gdiplus::Pen rim(COL_GLASS_RIM, 1.0f);
+    g.DrawRectangle(&rim, 0.5f, 0.5f, width - 1.0f, y - 1.0f);
+    return y;
+}
+
+// The main window's pieces that carry the colours: three matches for a
+// signature - the best, one looked for, an ordinary one - the rarities, a
+// part's quality in each band, and the three kinds of verdict. As
+// drawResults draws them.
+void MinerGUI::drawMainSample(Gdiplus::Graphics& g, float x0, float y0, float width) {
+    Gdiplus::Font headerFont(&textFamily(), scaleF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font nameFont(&markFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font infoFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font pctFont(&numeralFamily(), scaleF(15), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font badgeFont(&textFamily(), scaleF(8), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font wordFont(&textFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font qualityFont(&numeralFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font verdictFont(&textFamily(), scaleF(11), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
+    Gdiplus::StringFormat rightAlign;
+    rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
+    Gdiplus::StringFormat centred;
+    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
+    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    const auto widthOf = [&](const std::wstring& text, const Gdiplus::Font& font) {
+        Gdiplus::RectF w;
+        g.MeasureString(text.c_str(), -1, &font, Gdiplus::PointF(0, 0), &w);
+        return w.Width;
+    };
+    float y = y0;
+    g.DrawString(L"PROBABLE MATCHES", -1, &headerFont, Gdiplus::PointF(x0, y + scaleF(2)), &faintBrush);
+    y += scaleF(26);
+
+    // A signature of 7,110: three of the rare ores come near it
+    const float rowH = scaleF(44), radius = scaleF(R_CONTROL);
+    struct Match { const char* ore; const wchar_t* label; const wchar_t* info; float pct; };
+    const Match matches[3] = {
+        {"Taranite", L"Taranite  \u00D72", L"7,110  \u00B7  exact", 46.0f},
+        {"Beryl", L"Beryl  \u00D72", L"7,080  \u00B7  \u039430", 31.0f},
+        {"Borase", L"Borase  \u00D72", L"7,140  \u00B7  \u039430", 23.0f},
+    };
+    const Gdiplus::Color rarity = getRarityColor(Rarity::Rare);
+    for (int i = 0; i < 3; i++) {
+        const Match& m = matches[i];
+        const bool best = i == 0, wanted = i == 1;
+        const Gdiplus::RectF row(x0, y, width, rowH);
+        if (best) {
+            // the answer's glow: rings of its green, each fainter
+            for (int ring = 3; ring >= 1; ring--) {
+                const float grow = scaleF(1.5f) * (float)ring;
+                fillRoundRect(g, Gdiplus::RectF(row.X - grow, row.Y - grow, row.Width + 2 * grow, row.Height + 2 * grow),
+                              radius + grow, tint(COL_GREEN, 10));
+            }
+        }
+        fillRoundRect(g, row, radius, COL_CARD);
+        const Gdiplus::Color chip = getMineralColor(m.ore);
+        {
+            // the probability, a wash from the left
+            const Gdiplus::RectF wash(x0, y, (std::max)(width * m.pct / 100.0f, scaleF(12)), rowH);
+            Gdiplus::LinearGradientBrush grad(Gdiplus::RectF(wash.X - 1, wash.Y, wash.Width + 3, wash.Height),
+                                              best ? tint(COL_GREEN, 78) : tint(chip, 52),
+                                              best ? tint(COL_GREEN, 14) : tint(chip, 8),
+                                              Gdiplus::LinearGradientModeHorizontal);
+            Gdiplus::GraphicsPath path;
+            addRoundRect(path, wash, radius);
+            g.FillPath(&grad, &path);
+        }
+        if (wanted && settingsPulse_) fillRoundRect(g, row, radius, tint(COL_WANTED, 58));
+        if (wanted) {
+            strokeRoundRect(g, row, radius, settingsPulse_ ? COL_WANTED : tint(COL_WANTED, 170),
+                            settingsPulse_ ? scaleF(1.6f) : 1.0f);
+        } else if (best) {
+            strokeRoundRect(g, row, radius, tint(COL_GREEN, 200));
+        }
+        Gdiplus::SolidBrush chipBrush((wanted && settingsPulse_) ? COL_WANTED : chip);
+        g.FillEllipse(&chipBrush, x0 + scaleF(12), y + rowH / 2 - scaleF(5), scaleF(10), scaleF(10));
+        g.DrawString(m.label, -1, &nameFont, Gdiplus::PointF(x0 + scaleF(30), y + scaleF(5)), &textBrush);
+        if (wanted) {
+            const float markX = x0 + scaleF(30) + widthOf(m.label, nameFont) + scaleF(6);
+            const Gdiplus::RectF mark(markX, y + scaleF(8), widthOf(L"TARGET", badgeFont) + scaleF(10), scaleF(13));
+            fillRoundRect(g, mark, mark.Height / 2, COL_WANTED);
+            Gdiplus::SolidBrush ink(inkOn(COL_WANTED));
+            g.DrawString(L"TARGET", -1, &badgeFont, mark, &centred, &ink);
+        }
+        // the second line: the value, how near, and the rarity in its colour
+        g.DrawString(m.info, -1, &infoFont, Gdiplus::PointF(x0 + scaleF(30), y + scaleF(24)), &dimBrush);
+        {
+            Gdiplus::SolidBrush rarityBrush(rarity);
+            const std::wstring words = L"  \u00B7  " + toW(rarityName(Rarity::Rare));
+            g.DrawString(words.c_str(), -1, &infoFont,
+                         Gdiplus::PointF(x0 + scaleF(30) + widthOf(m.info, infoFont) - scaleF(4), y + scaleF(24)),
+                         &rarityBrush);
+        }
+        wchar_t pct[16];
+        std::swprintf(pct, 16, L"%.1f %%", m.pct);
+        Gdiplus::SolidBrush pctBrush(best ? COL_GREEN : COL_TEXT);
+        g.DrawString(pct, -1, &pctFont, Gdiplus::RectF(x0, y + scaleF(11), width - scaleF(14), scaleF(20)), &rightAlign,
+                     &pctBrush);
+        if (best) {
+            // the rarity riding on the best match's top edge
+            std::wstring word = toW(rarityName(Rarity::Rare));
+            std::transform(word.begin(), word.end(), word.begin(), ::towupper);
+            const float bw = widthOf(word, badgeFont) + scaleF(14);
+            const Gdiplus::RectF badge(x0 + width - scaleF(14) - bw, y - scaleF(7), bw, scaleF(14));
+            fillRoundRect(g, badge, scaleF(7), COL_BG);
+            fillRoundRect(g, badge, scaleF(7), tint(rarity, 34));
+            strokeRoundRect(g, badge, scaleF(7), tint(rarity, 190));
+            Gdiplus::SolidBrush badgeBrush(rarity);
+            g.DrawString(word.c_str(), -1, &badgeFont, badge, &centred, &badgeBrush);
+        }
+        y += rowH + scaleF(6);
+    }
+
+    // the rarities, and a part's quality in each band - the 1000 blinking,
+    // as it does in the rock's view
+    y += scaleF(4);
+    {
+        float x = x0;
+        g.DrawString(L"RARITY", -1, &headerFont, Gdiplus::PointF(x, y + scaleF(2)), &faintBrush);
+        x += scaleF(70);
+        const Rarity order[5] = {Rarity::Legendary, Rarity::Epic, Rarity::Rare, Rarity::Uncommon, Rarity::Common};
+        for (Rarity r : order) {
+            const std::wstring word = toW(rarityName(r));
+            Gdiplus::SolidBrush brush(getRarityColor(r));
+            g.DrawString(word.c_str(), -1, &wordFont, Gdiplus::PointF(x, y), &brush);
+            x += widthOf(word, wordFont) + scaleF(12);
+        }
+        y += scaleF(22);
+        x = x0;
+        g.DrawString(L"QUALITY", -1, &headerFont, Gdiplus::PointF(x, y + scaleF(3)), &faintBrush);
+        x += scaleF(70);
+        for (int q : {1000, 912, 845, 731, 652, 537}) {
+            Gdiplus::Color c = getRarityColor(qualityRarity(q));
+            if (q >= QUALITY_BAND_EDGES[7] && !settingsPulse_) c = tint(c, 90);
+            Gdiplus::SolidBrush brush(c);
+            const std::wstring figure = std::to_wstring(q);
+            g.DrawString(figure.c_str(), -1, &qualityFont, Gdiplus::PointF(x, y), &brush);
+            x += widthOf(figure, qualityFont) + scaleF(14);
+        }
+        y += scaleF(26);
+    }
+
+    // the verdicts, one of each kind
+    g.DrawString(L"BREAK ANALYSIS", -1, &headerFont, Gdiplus::PointF(x0, y), &faintBrush);
+    y += scaleF(17);
+    const struct { const wchar_t* words; Gdiplus::Color colour; } verdicts[3] = {
+        {L"CAPABLE SOLO", COL_GREEN},
+        {L"2 LASERS REQUIRED", COL_YELLOW},
+        {L"LASER CANNOT BREAK DEPOSIT", COL_RED},
+    };
+    for (const auto& v : verdicts) {
+        Gdiplus::SolidBrush brush(v.colour);
+        g.DrawString(v.words, -1, &verdictFont, Gdiplus::PointF(x0, y), &brush);
+        y += scaleF(17);
+    }
+}
+
+// The preview: a piece of game with the overlay over it at its opacity,
+// text size and size, and the main window's pieces under that - all of it
+// seen as someone with the colour blindness picked above it sees it
+void MinerGUI::drawSettingsPreview(Gdiplus::Graphics& g, const Gdiplus::RectF& box) {
+    const int w = (int)std::lround(box.Width), h = (int)std::lround(box.Height);
+    if (w <= 0 || h <= 0) return;
+    // What it is made from: the colours, how it is seen, the overlay's
+    // three, the beat, and its size. The same, and the one made last stands.
+    std::string key;
+    {
+        const Colours::Scheme scheme = Colours::active(colours_);
+        for (int r = 0; r < Colours::ROLE_COUNT; r++) key += Colours::hex(scheme[r]);
+        char tail[96];
+        std::snprintf(tail, sizeof(tail), "|%d|%d|%.3f|%.3f|%d|%dx%d|%d", settingsVision_, overlayOpacity_,
+                      overlayText_, overlayZoom_, settingsPulse_ ? 1 : 0, w, h, scale(1000));
+        key += tail;
+    }
+    if (settingsPreview_ && key == settingsPreviewKey_) {
+        const Gdiplus::InterpolationMode was = g.GetInterpolationMode();
+        g.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+        g.DrawImage(settingsPreview_.get(), Gdiplus::RectF(box.X, box.Y, (float)w, (float)h));
+        g.SetInterpolationMode(was);
+        return;
+    }
+    settingsPreview_ = std::make_unique<Gdiplus::Bitmap>(w, h, PixelFormat32bppPARGB);
+    settingsPreviewKey_ = key;
+    Gdiplus::Bitmap& picture = *settingsPreview_;
+    {
+        Gdiplus::Graphics p(&picture);
+        prepareGraphics(p);
+        Gdiplus::SolidBrush bg(COL_BG);
+        p.FillRectangle(&bg, 0.0f, 0.0f, (float)w, (float)h);
+
+        // the game: a sky going down into a sunlit ground, light enough that
+        // what shows through the overlay is seen
+        const float sceneH = scaleF(250);
+        const Gdiplus::RectF scene(0.0f, 0.0f, (float)w, sceneH);
+        const float horizon = sceneH * 0.46f;
+        {
+            Gdiplus::LinearGradientBrush sky(Gdiplus::RectF(0.0f, -1.0f, (float)w, horizon + 3.0f), Gdiplus::Color(10, 16, 30),
+                                             Gdiplus::Color(70, 88, 120), Gdiplus::LinearGradientModeVertical);
+            p.FillRectangle(&sky, 0.0f, 0.0f, (float)w, horizon + 1.0f);
+            Gdiplus::LinearGradientBrush ground(Gdiplus::RectF(0.0f, horizon - 1.0f, (float)w, sceneH - horizon + 2.0f),
+                                                Gdiplus::Color(214, 160, 104), Gdiplus::Color(86, 58, 40),
+                                                Gdiplus::LinearGradientModeVertical);
+            p.FillRectangle(&ground, 0.0f, horizon, (float)w, sceneH - horizon);
+            // a sun low over the horizon, and the glare round it
+            for (int k = 6; k >= 1; k--) {
+                Gdiplus::SolidBrush glare(Gdiplus::Color((BYTE)(18 + 10 * (6 - k)), 255, 236, 200));
+                const float r = scaleF(10.0f + 9.0f * k);
+                p.FillEllipse(&glare, (float)w * 0.82f - r, horizon - scaleF(8) - r, 2 * r, 2 * r);
+            }
+        }
+
+        // The overlay at its true size - grown or shrunk as its grip does,
+        // its text as big as it is set - drawn into a picture of its own and
+        // laid over the game at its opacity, as Windows lays it. Too big for
+        // the piece of game, it runs off its edge, as it would off a screen.
+        {
+            const float zoom = overlayZoom_;
+            const float ow = scaleF(OVERLAY_WIDTH), shownW = ow * zoom;
+            const float pad = scaleF(14);
+            const float ox = (shownW + 2 * pad <= (float)w) ? std::round(((float)w - shownW) / 2) : pad;
+            const int bw = (int)std::ceil((std::min)(shownW, (float)w - ox));
+            const int bh = (int)std::ceil(sceneH - pad);
+            Gdiplus::Bitmap overlay(bw, bh, PixelFormat32bppPARGB);
+            float used = 0;
+            {
+                Gdiplus::Graphics o(&overlay);
+                prepareGraphics(o);
+                Gdiplus::SolidBrush obg(COL_BG);
+                o.FillRectangle(&obg, 0.0f, 0.0f, (float)bw, (float)bh);
+                o.ScaleTransform(zoom, zoom);
+                used = drawOverlaySample(o, ow) * zoom;
+            }
+            const int usedH = std::clamp((int)std::ceil(used), 1, bh);
+            Gdiplus::Rect all(0, 0, bw, usedH);
+            Gdiplus::BitmapData data;
+            if (overlay.LockBits(&all, Gdiplus::ImageLockModeRead | Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB,
+                                 &data) == Gdiplus::Ok) {
+                // premultiplied: all four channels go down together
+                const int keep = overlayAlpha();
+                for (int yy = 0; yy < usedH; yy++) {
+                    uint8_t* px = static_cast<uint8_t*>(data.Scan0) + (ptrdiff_t)yy * data.Stride;
+                    for (int xx = 0; xx < bw * 4; xx++) px[xx] = (uint8_t)((px[xx] * keep + 127) / 255);
+                }
+                overlay.UnlockBits(&data);
+            }
+            const Gdiplus::InterpolationMode was = p.GetInterpolationMode();
+            p.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+            p.DrawImage(&overlay, Gdiplus::RectF(ox, pad, (float)bw, (float)usedH), 0.0f, 0.0f, (float)bw, (float)usedH,
+                        Gdiplus::UnitPixel);
+            p.SetInterpolationMode(was);
+        }
+        cornersOff(p, scene, scaleF(R_CARD), COL_BG);
+
+        // ...and under it, the main window's pieces
+        drawMainSample(p, scaleF(8), sceneH + scaleF(14), (float)w - scaleF(16));
+    }
+    // ...seen as someone with the colour blindness picked sees it
+    if (settingsVision_ > 0 && settingsVision_ < (int)Colours::Vision::COUNT) {
+        Gdiplus::Rect all(0, 0, w, h);
+        Gdiplus::BitmapData data;
+        if (picture.LockBits(&all, Gdiplus::ImageLockModeRead | Gdiplus::ImageLockModeWrite, PixelFormat32bppPARGB,
+                             &data) == Gdiplus::Ok) {
+            for (int yy = 0; yy < h; yy++) {
+                Colours::seenWith(static_cast<uint8_t*>(data.Scan0) + (ptrdiff_t)yy * data.Stride, (size_t)w,
+                                  (Colours::Vision)settingsVision_);
+            }
+            picture.UnlockBits(&data);
+        }
+    }
+    const Gdiplus::InterpolationMode was = g.GetInterpolationMode();
+    g.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+    g.DrawImage(&picture, Gdiplus::RectF(box.X, box.Y, (float)w, (float)h));
+    g.SetInterpolationMode(was);
+}
+
+void MinerGUI::paintSettings(HDC hdc) {
+    RECT rc;
+    GetClientRect(settings_, &rc);
+    const int cw = rc.right, ch = rc.bottom;
+    if (cw <= 0 || ch <= 0) return;
+
+    HDC memDC = CreateCompatibleDC(hdc);
+    HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
+    HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
+    {
+        Gdiplus::Graphics g(memDC);
+        prepareGraphics(g);
+        Gdiplus::SolidBrush bgBrush(COL_BG);
+        g.FillRectangle(&bgBrush, 0.0f, 0.0f, (float)cw, (float)ch);
+        settingsHits_.clear();
+
+        Gdiplus::Font markFont(&markFamily(), scaleF(21), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font subFont(&textFamily(), scaleF(9), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font smallFont(&textFamily(), scaleF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font chipFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font visionFont(&markFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font rowFont(&textFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font hexFont(&numeralFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font nameFont(&markFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font noteFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font labelFont(&textFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font valueFont(&numeralFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT),
+            accentBrush(COL_ACCENT);
+        Gdiplus::StringFormat rightAlign;
+        rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
+        Gdiplus::StringFormat centred;
+        centred.SetAlignment(Gdiplus::StringAlignmentCenter);
+        centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        const auto widthOf = [&](const std::wstring& text, const Gdiplus::Font& font) {
+            Gdiplus::RectF w;
+            g.MeasureString(text.c_str(), -1, &font, Gdiplus::PointF(0, 0), &w);
+            return w.Width;
+        };
+        const Colours::Scheme scheme = Colours::active(colours_);
+        const float M = (float)scale(MARGIN);
+
+        // the heading, as the Ore Finder has one
+        g.FillRectangle(&accentBrush, M, (float)scale(18), scaleF(8), scaleF(8));
+        g.DrawString(L"Settings", -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
+        g.DrawString(L"Colours of all windows and the overlay, overlay display, "
+                     L"and Bedrock on a phone  \u00B7  Changes apply immediately",
+                     -1, &subFont, Gdiplus::PointF(M + scaleF(15), (float)scale(36)), &dimBrush);
+        // The box that shares rock scans (RockScans), drawn as the Refinery
+        // window draws its own: a quiet button carrying its tick, at the top
+        // right. Only where the build can share.
+        if (rockShareAvailable_) {
+            const wchar_t* label = L"Share rock scans";
+            Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::StringFormat leftMid;
+            leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+            leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+            const float boxS = scaleF(11), pad = scaleF(10);
+            const float bw = pad + boxS + scaleF(7) + widthOf(label, buttonFont) + pad;
+            const Gdiplus::RectF b((float)cw - M - bw, (float)scale(14), bw, scaleF(28));
+            const bool hot = isHot(hoverSettings_, b);
+            drawButton(g, b, L"", buttonFont, ButtonKind::Secondary, hot, scaleF(R_CONTROL));
+            const Gdiplus::RectF box(b.X + pad, b.Y + (b.Height - boxS) / 2.0f, boxS, boxS);
+            if (rockShareOn_) {
+                fillRoundRect(g, box, scaleF(2), COL_ACCENT);
+                Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.8f));
+                g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(5.5f), box.X + scaleF(4.5f), box.Y + scaleF(8));
+                g.DrawLine(&tick, box.X + scaleF(4.5f), box.Y + scaleF(8), box.X + scaleF(8.5f), box.Y + scaleF(3));
+            } else {
+                strokeRoundRect(g, box, scaleF(2), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
+            }
+            Gdiplus::SolidBrush ink(hot ? COL_TEXT : tint(COL_TEXT, 215));
+            g.DrawString(label, -1, &buttonFont, Gdiplus::RectF(box.GetRight() + scaleF(7), b.Y, b.GetRight() - box.GetRight(), b.Height),
+                         &leftMid, &ink);
+            settingsHits_.push_back({b, 9, 0});
+        }
+
+        const float leftX = M, leftW = scaleF(440);
+        // ...and the phone's column at the right edge, PHONE_COLUMN wide
+        const float phoneX = (float)cw - M - scaleF(PHONE_COLUMN);
+        const float rightX = leftX + leftW + scaleF(20), rightW = phoneX - scaleF(20) - rightX;
+        const auto card = [&](const Gdiplus::RectF& r) {
+            fillRoundRect(g, r, scaleF(R_CARD), COL_CARD);
+            cardLight(g, r, scaleF(R_CARD), scaleF(44));
+            cardEdge(g, r, scaleF(R_CARD));
+        };
+        const float ix = leftX + scaleF(16), iw = leftW - scaleF(32);
+
+        // A slider: its name, the track - a strip of what it would make, in
+        // slices - the knob, and the figure. `paint` gives the colour along
+        // the track; without it the track is plain and filled to the knob.
+        const auto slider = [&](int which, const wchar_t* label, float sy, double at, const std::wstring& value,
+                                const std::function<Gdiplus::Color(double)>& paint, const Gdiplus::Color& knob) {
+            const float labelW = scaleF(80), valueW = scaleF(52);
+            g.DrawString(label, -1, &labelFont, Gdiplus::PointF(ix, sy + scaleF(3)), &dimBrush);
+            const Gdiplus::RectF track(ix + labelW, sy + scaleF(7), iw - labelW - valueW, scaleF(8));
+            const float r = track.Height / 2;
+            const float knobX = track.X + (float)std::clamp(at, 0.0, 1.0) * track.Width;
+            // a pill drawn slice by slice, each as tall as the pill is there
+            for (float sx = 0; sx < track.Width; sx += 1.0f) {
+                const float edge = (std::min)(sx + 0.5f, track.Width - sx - 0.5f);
+                const float half = edge >= r ? r : std::sqrt((std::max)(0.0f, r * r - (r - edge) * (r - edge)));
+                Gdiplus::Color c;
+                if (paint) c = paint((sx + 0.5) / track.Width);
+                else c = (track.X + sx <= knobX) ? tint(COL_ACCENT, 210) : COL_CARD_HI;
+                Gdiplus::SolidBrush slice(c);
+                g.FillRectangle(&slice, track.X + sx, track.Y + r - half, 1.0f, 2 * half);
+            }
+            strokeRoundRect(g, track, r, tint(COL_TEXT, 26));
+            const Gdiplus::RectF grab(track.X - scaleF(8), sy, track.Width + scaleF(16), scaleF(24));
+            const bool hot = settingsDrag_ == which || isHot(hoverSettings_, grab);
+            const float kr = scaleF(hot ? 8.0f : 7.0f);
+            Gdiplus::SolidBrush shade(COL_BG);
+            g.FillEllipse(&shade, knobX - kr - scaleF(1.5f), track.Y + r - kr - scaleF(1.5f), 2 * kr + scaleF(3),
+                          2 * kr + scaleF(3));
+            Gdiplus::SolidBrush fill(knob);
+            g.FillEllipse(&fill, knobX - kr, track.Y + r - kr, 2 * kr, 2 * kr);
+            Gdiplus::Pen ring(COL_TEXT, scaleF(1.6f));
+            g.DrawEllipse(&ring, knobX - kr, track.Y + r - kr, 2 * kr, 2 * kr);
+            g.DrawString(value.c_str(), -1, &valueFont, Gdiplus::RectF(ix, sy + scaleF(2), iw, scaleF(18)), &rightAlign,
+                         &textBrush);
+            // what takes the click: the track and a little round it, so the
+            // knob at either end is easy to catch
+            settingsHits_.push_back({grab, 4, which});
+        };
+
+        // ---- the colours ----
+        const float top = scaleF(60);
+        card(Gdiplus::RectF(leftX, top, leftW, scaleF(468)));
+        float y = top + scaleF(12);
+        g.DrawString(L"COLOURS", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
+        g.DrawString(L"For colour blindness or personal preference", -1, &subFont, Gdiplus::RectF(ix, y + scaleF(1), iw, scaleF(14)),
+                     &rightAlign, &faintBrush);
+        y += scaleF(22);
+        // the sets, a button each; Own once there is something of one's own
+        {
+            float x = ix;
+            const int inUse = (int)colours_.set;
+            for (int s = 0; s < (int)Colours::Set::COUNT; s++) {
+                if (s == (int)Colours::Set::Own && !colours_.ownKept) continue;
+                const Gdiplus::RectF chip(x, y, widthOf(SET_NAMES[s], chipFont) + scaleF(18), scaleF(26));
+                drawButton(g, chip, SET_NAMES[s], chipFont, s == inUse ? ButtonKind::Selected : ButtonKind::Secondary,
+                           isHot(hoverSettings_, chip), scaleF(R_CONTROL));
+                settingsHits_.push_back({chip, 0, s});
+                x += chip.Width + scaleF(6);
+            }
+            y += scaleF(34);
+            g.DrawString(SET_USES[inUse], -1, &noteFont, Gdiplus::RectF(ix, y, iw, scaleF(30)), nullptr, &dimBrush);
+            y += scaleF(36);
+        }
+        // every colour: its swatch, its name written in it, and its figure -
+        // the rarities beside what things mean, the window's two under them
+        {
+            const float colW = iw / 2.0f;
+            const auto colourRow = [&](int role, float rx, float ry, float rw) {
+                const Gdiplus::RectF row(rx - scaleF(6), ry, rw - scaleF(6), scaleF(24));
+                if (role == settingsRole_) selectionFrame(g, row, scaleF(R_CONTROL));
+                else if (isHot(hoverSettings_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
+                const Gdiplus::Color c = colourOf(scheme[role]);
+                const Gdiplus::RectF swatch(rx, ry + scaleF(5), scaleF(14), scaleF(14));
+                fillRoundRect(g, swatch, scaleF(3), c);
+                strokeRoundRect(g, swatch, scaleF(3), tint(COL_TEXT, 46));
+                // (the background's name cannot be written in the background)
+                Gdiplus::SolidBrush nameBrush(role == Colours::Background ? COL_TEXT : c);
+                g.DrawString(COLOUR_NAMES[role], -1, &rowFont, Gdiplus::PointF(rx + scaleF(22), ry + scaleF(3)), &nameBrush);
+                g.DrawString(toW(Colours::hex(scheme[role])).c_str(), -1, &hexFont,
+                             Gdiplus::RectF(rx, ry + scaleF(5), rw - scaleF(14), scaleF(16)), &rightAlign, &faintBrush);
+                settingsHits_.push_back({row, 1, role});
+            };
+            g.DrawString(L"RARITY", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
+            g.DrawString(L"MEANING", -1, &smallFont, Gdiplus::PointF(ix + colW, y), &faintBrush);
+            y += scaleF(18);
+            for (int i = 0; i < 5; i++) {
+                colourRow(Colours::Legendary + i, ix, y + i * scaleF(26), colW);
+                colourRow(Colours::Highlight + i, ix + colW, y + i * scaleF(26), colW);
+            }
+            y += 5 * scaleF(26) + scaleF(6);
+            g.DrawString(L"WINDOW", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
+            y += scaleF(18);
+            colourRow(Colours::Background, ix, y, colW);
+            colourRow(Colours::Text, ix + colW, y, colW);
+            y += scaleF(32);
+        }
+        hairline(g, ix, y, ix + iw);
+        y += scaleF(12);
+        // the one on the sliders: a big swatch, its name, its figure to type
+        // over, and the way back to Bedrock's own
+        {
+            const int role = settingsRole_;
+            const Gdiplus::Color c = colourOf(scheme[role]);
+            const Gdiplus::RectF swatch(ix, y, scaleF(28), scaleF(28));
+            fillRoundRect(g, swatch, scaleF(R_CONTROL), c);
+            strokeRoundRect(g, swatch, scaleF(R_CONTROL), tint(COL_TEXT, 46));
+            Gdiplus::SolidBrush nameBrush(role == Colours::Background ? COL_TEXT : c);
+            g.DrawString(COLOUR_NAMES[role], -1, &nameFont, Gdiplus::PointF(ix + scaleF(38), y + scaleF(4)), &nameBrush);
+
+            const Gdiplus::RectF field(ix + iw - scaleF(84), y + scaleF(2), scaleF(84), scaleF(24));
+            fillRoundRect(g, field, scaleF(R_CONTROL),
+                          settingsTyping_ || !isHot(hoverSettings_, field) ? COL_CARD_HI : COL_HOVER);
+            if (settingsTyping_) selectionFrame(g, field, scaleF(R_CONTROL));
+            const std::wstring shown = settingsTyping_ ? L"#" + toW(settingsHex_) + L"\u2009|"
+                                                       : toW(Colours::hex(scheme[role]));
+            g.DrawString(shown.c_str(), -1, &valueFont, field, &centred, settingsTyping_ ? &accentBrush : &textBrush);
+            settingsHits_.push_back({field, 2, role});
+
+            const Colours::Rgb own = Colours::preset(Colours::Set::Bedrock)[role];
+            if (scheme[role] != own) {
+                const std::wstring words = L"Bedrock's colour";
+                const float bw = widthOf(words, chipFont) + scaleF(18);
+                const Gdiplus::RectF back(field.X - scaleF(8) - bw, field.Y, bw, field.Height);
+                drawButton(g, back, words.c_str(), chipFont, ButtonKind::Ghost, isHot(hoverSettings_, back),
+                           scaleF(R_CONTROL));
+                // ...with Bedrock's own colour beside its words, so it says
+                // what it goes back to
+                Gdiplus::SolidBrush ownDot(colourOf(own));
+                g.FillEllipse(&ownDot, back.X - scaleF(10), back.Y + back.Height / 2 - scaleF(4), scaleF(8), scaleF(8));
+                settingsHits_.push_back({back, 3, role});
+            }
+            y += scaleF(34);
+            g.DrawString(COLOUR_USES[role], -1, &noteFont, Gdiplus::RectF(ix, y, iw, scaleF(16)), nullptr, &dimBrush);
+            y += scaleF(24);
+
+            const Colours::Hsl hsl = settingsHsl_;
+            double lo, hi;
+            lightnessRange(role, lo, hi);
+            // the hue's strip in full colour whatever the colour is now - a
+            // grey's would be grey from end to end
+            const double showS = (std::max)(hsl.s, 0.5), showL = std::clamp(hsl.l, 0.3, 0.75);
+            wchar_t figure[32];
+            std::swprintf(figure, 32, L"%d\u00B0", (int)std::lround(hsl.h) % 360);
+            slider(SLIDE_HUE, L"Hue", y, hsl.h / 360.0, figure,
+                   [&](double t) { return colourOf(Colours::fromHsl({t * 360.0, showS, showL})); }, c);
+            y += scaleF(28);
+            std::swprintf(figure, 32, L"%d %%", (int)std::lround(hsl.s * 100));
+            slider(SLIDE_SATURATION, L"Saturation", y, hsl.s, figure,
+                   [&](double t) { return colourOf(Colours::fromHsl({hsl.h, t, std::clamp(hsl.l, 0.2, 0.8)})); }, c);
+            y += scaleF(28);
+            std::swprintf(figure, 32, L"%d %%", (int)std::lround(hsl.l * 100));
+            slider(SLIDE_LIGHTNESS, L"Lightness", y, (hsl.l - lo) / (std::max)(1e-6, hi - lo), figure,
+                   [&](double t) { return colourOf(Colours::fromHsl({hsl.h, hsl.s, lo + t * (hi - lo)})); }, c);
+        }
+
+        // ---- the overlay ----
+        {
+            const float otop = top + scaleF(468) + scaleF(12);
+            card(Gdiplus::RectF(leftX, otop, leftW, scaleF(128)));
+            float oy = otop + scaleF(12);
+            g.DrawString(L"OVERLAY", -1, &smallFont, Gdiplus::PointF(ix, oy), &faintBrush);
+            g.DrawString(L"On the overlay: drag its corner, or use Ctrl + and Ctrl -", -1, &subFont,
+                         Gdiplus::RectF(ix, oy + scaleF(1), iw, scaleF(14)), &rightAlign, &faintBrush);
+            oy += scaleF(24);
+            wchar_t figure[32];
+            std::swprintf(figure, 32, L"%d %%", overlayOpacity_);
+            slider(SLIDE_OPACITY, L"Opacity", oy,
+                   (overlayOpacity_ - OVERLAY_OPACITY_MIN) / (double)(100 - OVERLAY_OPACITY_MIN), figure, nullptr, COL_TEXT);
+            oy += scaleF(28);
+            std::swprintf(figure, 32, L"%d %%", (int)std::lround(overlayText_ * 100));
+            slider(SLIDE_TEXT, L"Text size", oy, (overlayText_ - OVERLAY_TEXT_MIN) / (OVERLAY_TEXT_MAX - OVERLAY_TEXT_MIN),
+                   figure, nullptr, COL_TEXT);
+            oy += scaleF(28);
+            std::swprintf(figure, 32, L"%d %%", (int)std::lround(overlayZoom_ * 100));
+            slider(SLIDE_SIZE, L"Size", oy, (overlayZoom_ - OVERLAY_ZOOM_MIN) / (OVERLAY_ZOOM_MAX - OVERLAY_ZOOM_MIN), figure,
+                   nullptr, COL_TEXT);
+        }
+        g.DrawString(L"Esc to close", -1, &subFont, Gdiplus::PointF(ix, (float)ch - scaleF(22)), &faintBrush);
+
+        // ---- the phone or tablet ----
+        {
+            const float pw = scaleF(PHONE_COLUMN);
+            const float pbottom = top + scaleF(468) + scaleF(12) + scaleF(128);
+            card(Gdiplus::RectF(phoneX, top, pw, pbottom - top));
+            const float qx = phoneX + scaleF(16), qw = pw - scaleF(32);
+            float py = top + scaleF(12);
+            g.DrawString(L"PHONE OR TABLET", -1, &smallFont, Gdiplus::PointF(qx, py), &faintBrush);
+            py += scaleF(22);
+            // off, to look at, to use as well - picked as the colour sets are
+            const int mode = phoneOn_ ? (phoneControl_ ? 2 : 1) : 0;
+            {
+                static const wchar_t* const MODES[3] = {L"Off", L"View", L"Control"};
+                float x = qx;
+                for (int v = 0; v < 3; v++) {
+                    const Gdiplus::RectF chip(x, py, widthOf(MODES[v], chipFont) + scaleF(24), scaleF(26));
+                    drawButton(g, chip, MODES[v], chipFont, v == mode ? ButtonKind::Selected : ButtonKind::Secondary,
+                               isHot(hoverSettings_, chip), scaleF(R_CONTROL));
+                    settingsHits_.push_back({chip, 6, v});
+                    x += chip.Width + scaleF(6);
+                }
+            }
+            py += scaleF(36);
+            const wchar_t* modeWords[3] = {
+                L"The overlay or the full window in the browser of a phone "
+                L"or tablet on your network. No installation required.",
+                L"The overlay or the full window in the browser of a phone or tablet "
+                L"on your network. No installation required, view only.",
+                L"The overlay or the full window in the browser of a phone or tablet on "
+                L"your network. No installation required, a tap works like a click."};
+            g.DrawString(modeWords[mode], -1, &noteFont, Gdiplus::RectF(qx, py, qw, scaleF(44)), nullptr, &dimBrush);
+            py += scaleF(52);
+
+            const std::string address = phoneAddress();
+            if (phoneOn_ && !address.empty()) {
+                // The code for the address: whole pixels to a module, so its
+                // edges come out sharp, dark on light with a margin of light
+                // round it, which a camera needs to find it
+                if (address != phoneQrOf_) {
+                    phoneQr_ = PhoneServer::qrCode(address, phoneQrSize_);
+                    phoneQrOf_ = address;
+                }
+                const int quiet = 3;
+                const int modules = phoneQrSize_ + 2 * quiet;
+                const int m = (std::max)(1, (int)std::floor(qw / (float)modules));
+                const float side = (float)(m * modules);
+                const float x0 = std::round(phoneX + (pw - side) / 2), y0 = std::round(py);
+                drawQrCode(g, phoneQr_, phoneQrSize_, x0, y0, m, quiet, scaleF(R_CONTROL));
+                py += side + scaleF(10);
+                g.DrawString(L"Scan with the phone's camera. The phone must be on the same network as this PC.", -1,
+                             &noteFont, Gdiplus::RectF(qx, py, qw, scaleF(30)), nullptr, &dimBrush);
+                py += scaleF(34);
+                g.DrawString(toW(address).c_str(), -1, &hexFont, Gdiplus::RectF(qx, py, qw, scaleF(32)), nullptr,
+                             &textBrush);
+                py += scaleF(36);
+                // the address to send on, and a new one that shuts out
+                // every device that has the old
+                {
+                    const wchar_t* copyWords = phoneCopied_ ? L"Copied" : L"Copy address";
+                    const Gdiplus::RectF copy(qx, py, widthOf(copyWords, chipFont) + scaleF(18), scaleF(24));
+                    drawButton(g, copy, copyWords, chipFont, ButtonKind::Secondary, isHot(hoverSettings_, copy),
+                               scaleF(R_CONTROL));
+                    settingsHits_.push_back({copy, 7, 0});
+                    const wchar_t* newWords = L"New address";
+                    const Gdiplus::RectF fresh(copy.X + copy.Width + scaleF(6), py,
+                                               widthOf(newWords, chipFont) + scaleF(18), scaleF(24));
+                    drawButton(g, fresh, newWords, chipFont, ButtonKind::Ghost, isHot(hoverSettings_, fresh),
+                               scaleF(R_CONTROL));
+                    settingsHits_.push_back({fresh, 8, 0});
+                }
+                py += scaleF(34);
+                const int watching = phone_ ? phone_->watching() : 0;
+                std::wstring who = watching == 0   ? L"No devices connected"
+                                   : watching == 1 ? L"1 device connected"
+                                                   : std::to_wstring(watching) + L" devices connected";
+                Gdiplus::SolidBrush whoBrush(watching > 0 ? COL_GREEN : COL_TEXT_FAINT);
+                g.DrawString(who.c_str(), -1, &labelFont, Gdiplus::PointF(qx, py), &whoBrush);
+                if (phoneControl_) {
+                    py += scaleF(24);
+                    g.DrawString(L"Long press is a right click.", -1,
+                                 &noteFont, Gdiplus::RectF(qx, py, qw, scaleF(30)), nullptr, &dimBrush);
+                }
+            } else if (phoneOn_) {
+                // on, and no address to give: why not
+                const std::wstring why = !phoneError_.empty()
+                    ? L"Could not start: " + toW(phoneError_) + L""
+                    : L"No network address reachable from a phone";
+                Gdiplus::SolidBrush whyBrush(!phoneError_.empty() ? COL_RED : COL_YELLOW);
+                g.DrawString(why.c_str(), -1, &noteFont, Gdiplus::RectF(qx, py, qw, scaleF(60)), nullptr, &whyBrush);
+            } else {
+                // off: where the code will be
+                const Gdiplus::RectF where(qx, py, qw, qw);
+                strokeRoundRect(g, where, scaleF(R_CONTROL), COL_BORDER);
+                g.DrawString(L"When switched on, the code to scan\nwith the phone appears here.", -1, &noteFont, where, &centred,
+                             &faintBrush);
+            }
+#ifdef _WIN32
+            const std::wstring firewall =
+                L"If Windows asks whether Bedrock may use the network, allow it for private networks.";
+#else
+            const std::wstring firewall = L"A firewall on this PC must allow incoming connections on port " +
+                                          std::to_wstring(phone_ && phone_->running() ? phone_->port() : phonePort_) +
+                                          L".";
+#endif
+            g.DrawString(firewall.c_str(), -1, &subFont, Gdiplus::RectF(qx, pbottom - scaleF(40), qw, scaleF(30)), nullptr,
+                         &faintBrush);
+        }
+
+        // ---- the preview, and how it is seen ----
+        {
+            g.DrawString(L"PREVIEW", -1, &smallFont, Gdiplus::PointF(rightX, top + scaleF(4)), &faintBrush);
+            float x = rightX + rightW;
+            for (int v = (int)Colours::Vision::COUNT - 1; v >= 0; v--) {
+                const float vw = widthOf(VISION_NAMES[v], visionFont) + scaleF(14);
+                x -= vw;
+                const Gdiplus::RectF chip(x, top, vw, scaleF(22));
+                drawButton(g, chip, VISION_NAMES[v], visionFont, v == settingsVision_ ? ButtonKind::Selected : ButtonKind::Ghost,
+                           isHot(hoverSettings_, chip), scaleF(R_CONTROL));
+                settingsHits_.push_back({chip, 5, v});
+                x -= scaleF(4);
+            }
+            g.DrawString(L"Seen with", -1, &subFont, Gdiplus::RectF(rightX, top + scaleF(5), x - rightX - scaleF(4), scaleF(14)),
+                         &rightAlign, &faintBrush);
+            const float py = top + scaleF(32);
+            drawSettingsPreview(g, Gdiplus::RectF(std::round(rightX), std::round(py), std::round(rightW),
+                                                  std::round((float)ch - scaleF(34) - py)));
+
+            // ...and under it, what of the colours does not come across - two
+            // that have to be told apart looking almost alike, or one that
+            // means something reading as plain text - seen with what is
+            // picked above
+            Colours::Role a = Colours::Legendary, b = Colours::Legendary, plain = Colours::Legendary;
+            const Colours::Vision vision = (Colours::Vision)settingsVision_;
+            const double alike = Colours::worstDifference(scheme, vision, &a, &b);
+            const double flat = Colours::plainestDifference(scheme, vision, &plain);
+            if ((std::min)(alike, flat) < LOOK_ALIKE) {
+                std::wstring words;
+                if (settingsVision_ > 0) words = L"With " + std::wstring(VISION_WORDS[settingsVision_]) + L", ";
+                if (alike <= flat) {
+                    words += std::wstring(COLOUR_NAMES[a]) + L" and " + COLOUR_NAMES[b] + L" look almost identical.";
+                } else {
+                    words += std::wstring(COLOUR_NAMES[plain]) + L" looks almost like plain text.";
+                }
+                if (settingsVision_ > 0 && (int)colours_.set != settingsVision_) {
+                    words += L" The " + std::wstring(SET_NAMES[settingsVision_]) + L" set is designed for this.";
+                }
+                Gdiplus::SolidBrush cautionBrush(COL_YELLOW);
+                g.DrawString(words.c_str(), -1, &noteFont,
+                             Gdiplus::RectF(rightX, (float)ch - scaleF(30), rightW, scaleF(28)), nullptr, &cautionBrush);
+            }
+        }
+    }
+    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    SelectObject(memDC, oldBitmap);
+    DeleteObject(memBitmap);
+    DeleteDC(memDC);
+}
+
+LRESULT CALLBACK MinerGUI::SettingsProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    if (g_guiInstance) return g_guiInstance->handleSettingsMessage(hwnd, uMsg, wParam, lParam);
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
+LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    // A slider let go of, or taken away mid-drag (Alt+Tab): what it is set
+    // to is written, once
+    const auto letGo = [&]() {
+        const int was = settingsDrag_;
+        settingsDrag_ = -1;
+        if (was <= SLIDE_LIGHTNESS) saveColours();
+        else if (!headless_) saveWindowPlace();
+        InvalidateRect(hwnd, nullptr, FALSE);
+    };
+    switch (uMsg) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hwnd, &ps);
+            paintSettings(hdc);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_MOUSEMOVE:
+            if (settingsDrag_ >= 0) {
+                slideSettings(settingsDrag_, (float)(short)LOWORD(lParam), settingsDragTrack_);
+                return 0;
+            }
+            trackHover(hwnd, hoverSettings_, lParam);
+            return 0;
+        case WM_MOUSELEAVE:
+            clearHover(hwnd, hoverSettings_);
+            return 0;
+        case WM_LBUTTONDOWN: {
+            const float px = (float)(short)LOWORD(lParam), py = (float)(short)HIWORD(lParam);
+            for (const SettingsHit& hit : settingsHits_) {
+                if (!hit.rect.Contains(px, py)) continue;
+                // a click anywhere but in the hex field lets go of what was typed
+                if (hit.kind != 2) endSettingsTyping(false);
+                switch (hit.kind) {
+                    case 0:
+                        chooseColourSet(hit.value);
+                        break;
+                    case 1:
+                        settingsRoleChosen(hit.value);
+                        break;
+                    case 2:
+                        if (!settingsTyping_) {
+                            settingsTyping_ = true;
+                            settingsHex_.clear();
+                        }
+                        SetFocus(hwnd);
+                        break;
+                    case 3:
+                        setColour(settingsRole_, Colours::preset(Colours::Set::Bedrock)[settingsRole_]);
+                        settingsHsl_ = Colours::toHsl(Colours::active(colours_)[settingsRole_]);
+                        saveColours();
+                        break;
+                    case 4: {
+                        // the track itself, without the room round it for the knob
+                        const float inset = scaleF(8);
+                        settingsDrag_ = hit.value;
+                        settingsDragTrack_ = Gdiplus::RectF(hit.rect.X + inset, hit.rect.Y, hit.rect.Width - 2 * inset,
+                                                            hit.rect.Height);
+                        SetCapture(hwnd);
+                        slideSettings(hit.value, px, settingsDragTrack_);
+                        break;
+                    }
+                    case 5:
+                        settingsVision_ = hit.value;
+                        break;
+                    case 6:
+                        setPhoneMode(hit.value);
+                        break;
+                    case 7: {
+                        const std::string address = phoneAddress();
+                        if (!address.empty()) phoneCopied_ = putOnClipboard(hwnd, toW(address));
+                        break;
+                    }
+                    case 8:
+                        newPhoneToken();
+                        break;
+                    case 9:
+                        rockShareOn_ = !rockShareOn_;
+                        if (onRockShare_) onRockShare_(rockShareOn_);
+                        break;
+                }
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            endSettingsTyping(false);
+            return 0;
+        }
+        case WM_LBUTTONUP:
+            if (settingsDrag_ >= 0) {
+                ReleaseCapture();   // (WM_CAPTURECHANGED comes before this returns)
+                if (settingsDrag_ >= 0) letGo();
+            }
+            return 0;
+        case WM_CAPTURECHANGED:
+            if (settingsDrag_ >= 0) letGo();
+            return 0;
+        case WM_MOUSEWHEEL: {
+            POINT at = {(LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam)};
+            ScreenToClient(hwnd, &at);
+            const int notches = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
+            for (const SettingsHit& hit : settingsHits_) {
+                if (hit.kind == 4 && hit.rect.Contains((float)at.x, (float)at.y)) {
+                    stepSettingsSlider(hit.value, notches);
+                    return 0;
+                }
+            }
+            return 0;
+        }
+        case WM_CHAR: {
+            wchar_t c = (wchar_t)wParam;
+            if (c == 0x16) {
+                // Ctrl+V: a colour's figure off the clipboard, for the colour
+                // on the sliders - typing in the field or not
+                Colours::Rgb pasted = 0;
+                if (Colours::parseHex(clipboardText(hwnd), pasted)) {
+                    settingsTyping_ = false;
+                    settingsHex_.clear();
+                    setColour(settingsRole_, pasted);
+                    settingsHsl_ = Colours::toHsl(Colours::active(colours_)[settingsRole_]);
+                    saveColours();
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+                return 0;
+            }
+            if (!settingsTyping_) break;
+            if (c == VK_BACK) {
+                if (!settingsHex_.empty()) settingsHex_.pop_back();
+            } else {
+                if (c >= L'a' && c <= L'f') c = (wchar_t)(c - L'a' + L'A');
+                const bool digit = (c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'F');
+                if (!digit || settingsHex_.size() >= 6) return 0;
+                settingsHex_ += (char)c;
+            }
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        case WM_KEYDOWN:
+            if (settingsTyping_) {
+                if (wParam == VK_RETURN) endSettingsTyping(true);
+                else if (wParam == VK_ESCAPE) endSettingsTyping(false);
+                return 0;
+            }
+            if (wParam == VK_ESCAPE) {
+                toggleSettings();
+                return 0;
+            }
+            break;
+        case WM_TIMER:
+            if (wParam == TIMER_SETTINGS_PULSE) {
+                settingsPulse_ = !settingsPulse_;
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            break;
+        case WM_CLOSE:
+            if (settingsVisible_) toggleSettings();
+            return 0;
+    }
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
+}  // namespace SCMiner
