@@ -881,7 +881,11 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
                 if (off < -(std::max)(8, 2 * h) || off > (std::max)(8, 3 * h)) continue;
                 const cv::Rect sizes = wholeRow(pieces, b);
                 if (sizes.width * 5 < columnWide * 7) continue;
-                foot = (std::max)(foot, bottom(sizes) + 4 * sizes.height);
+                // the label's own height: its row can take in the boxes under
+                // it or the frame beside it (511's Ship Decoy, 33 high) - as
+                // high as SHOP QUANTITY at most
+                const int labelHigh = (std::min)(sizes.height, h);
+                foot = (std::max)(foot, sizes.y + 5 * labelHigh);
                 if (trace) std::printf("      cargo sizes %d,%d %dx%d\n", sizes.x, sizes.y, sizes.width, sizes.height);
                 break;
             }
