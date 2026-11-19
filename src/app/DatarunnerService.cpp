@@ -184,8 +184,9 @@ bool Application::watchScreenshots() {
 // now and then gives a picture for each part. A list the player has sent
 // or put away is read no more while he stays at the terminal. Twenty
 // seconds without a terminal in sight end the looking until the log has a
-// terminal's line again. Nothing goes without Send. True where what the
-// window shows changed.
+// terminal's line again. Nothing goes without Send, unless the player has
+// switched on sending without a click (serviceDatarunner). True where what
+// the window shows changed.
 bool Application::watchTerminal() {
     bool changed = false;
     const auto now = std::chrono::steady_clock::now();
@@ -474,7 +475,8 @@ void Application::serviceDatarunner() {
         }
     }
     // Bedrock's own pages, final and sure, go without a click - the Send
-    // click's own way; the rest wait for the player
+    // click's own way - where the player has switched that on; the rest, and
+    // every page while it is off, wait for him (Datarunner::sendFinalPages)
     if (uexDirectory_ && !datarunnerShots_.empty()) {
         const int gone = Datarunner::sendFinalPages(
             datarunnerShots_, datarunnerAuto_, datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
@@ -535,8 +537,9 @@ void Application::pushDatarunner() {
 }
 
 int Application::datarunnerWaiting() const {
-    return Datarunner::waitingForPlayer(datarunnerShots_, datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
-                                        uexVersions_[0], uexVersions_[1], uexAccountFine(), datarunnerGone_);
+    return Datarunner::waitingForPlayer(datarunnerShots_, datarunnerAuto_, datarunnerSent_, (long long)std::time(nullptr),
+                                        !terminalLooking_, uexVersions_[0], uexVersions_[1], uexAccountFine(),
+                                        datarunnerGone_);
 }
 
 // Send: one report, the rows as checked and the picture they were read off -
@@ -552,6 +555,7 @@ void Application::sendDatarunner(Datarunner::Shot& shot, bool automatic) {
     const bool production = DEV_ENV("SCMINER_UEX_DRYRUN") == nullptr;
     UexPending item;
     item.shot = shot.id;
+    item.automatic = automatic;
     item.body = Datarunner::reportBody(shot, datarunnerSent_, now, version, production);
     for (const Datarunner::Row* sending : Datarunner::rowsToSend(shot, datarunnerSent_, now)) {
         Datarunner::Sent went;

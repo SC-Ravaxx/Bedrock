@@ -689,13 +689,15 @@ void Application::pushUexAccount() {
     account.keyChanges = uexKeyChanges_;
     account.datarunner = datarunnerSince_ > 0;
     account.datarunnerSince = datarunnerSince_;
+    account.datarunnerAuto = datarunnerAuto_.on;
     account.introOff = datarunnerIntroOff_;
     gui_->setUexAccount(account);
 }
 
 // What the player pressed on a UEX card: 1 a key pasted (the clipboard's
 // text), 2 the key forgotten, 3 agreed - reporting on, 4 declined or switched
-// off (the key stays), 5 the first start's offer made, whatever came of it
+// off (the key stays), 5 the first start's offer made, whatever came of it;
+// 10 and 11 sending without a click on and off
 void Application::uexAccountAction(int action, const std::string& text) {
     const long long now = (long long)std::time(nullptr);
     if (action == 1) {
@@ -750,6 +752,29 @@ void Application::uexAccountAction(int action, const std::string& text) {
         datarunnerIntroOff_ = action == 8;
         saveRegionConfig();
         pushUexAccount();
+        return;
+    } else if (action == 10 || action == 11) {
+        // sending without a click switched on or off - the card shows which.
+        // Off, a page whose report is queued without a click and has not
+        // gone yet is the player's again, as if never sent; one already on
+        // the wire is left to UEX's answer
+        datarunnerAuto_.on = action == 10;
+        saveRegionConfig();
+        if (!datarunnerAuto_.on) {
+            for (auto it = uexQueue_.begin(); it != uexQueue_.end();) {
+                if (it->shot <= 0 || !it->automatic) {
+                    ++it;
+                    continue;
+                }
+                for (const auto& shot : datarunnerShots_) {
+                    if (shot->id == it->shot) datarunnerAuto_.takeBack(*shot);
+                }
+                it = uexQueue_.erase(it);
+            }
+        }
+        std::cout << "\nUEX Datarunner: sending without a click " << (datarunnerAuto_.on ? "on" : "off") << std::endl;
+        pushUexAccount();
+        pushDatarunner();
         return;
     } else if (action == 6) {
         // UEX Datarunner on: the pictures taken from now on are read

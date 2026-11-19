@@ -46,10 +46,13 @@ executable and start it. The app tells you when a newer version is out.
   adds the refinery jobs you start to it. Off unless you agree.
 - **UEX Datarunner (optional):** at a commodity terminal, Bedrock reads the
   price list when you hold it still or press Print Screen, and shows every
-  row beside its part of the picture; you check the values, and only your
-  click on Send reports them to UEX, with that picture. If the game saves the
-  Print Screen picture black (seen with HDR on), Bedrock reads and sends its
-  own picture of that moment instead. Off unless you switch it on.
+  row beside its part of the picture; you check the values, and your click on
+  Send reports them to UEX, with that picture. Switch on sending without a
+  click, and pages Bedrock read for sure go to UEX by themselves; anything
+  unsure, and every Print Screen picture, still waits for your click. If the
+  game saves the Print Screen picture black (seen with HDR on), Bedrock reads
+  and sends its own picture of that moment instead. A look with another
+  window over the terminal is never used. Off unless you switch it on.
 - **Plugins:** install them under Plugins in the sidebar. Wikelo shows
   Wikelo's trades, your inventory and your contracts. Blackbox backs up your
   keybinds, settings and characters, so you can restore them after a patch
@@ -86,8 +89,9 @@ refinery workloads to and from Bedrock's server and the rocks you scan to it
 window or "Share rock scans" in Settings to stop sending - what is sent is
 listed in `dist/README.txt`), your refinery jobs to UEX only if you
 switch that on, and terminal prices to UEX only if you switch the UEX
-Datarunner on and click Send. The update check, the refinery workloads, the
-rock scans and plugin downloads carry a random number made for the install
+Datarunner on: when you click Send, or by themselves for pages read for sure
+if you switch that on too. The update check, the refinery workloads, the rock
+scans and plugin downloads carry a random number made for the install
 (`install_id.txt`), so that installs are counted rather than addresses;
 `stats=0` in `region_config.txt` leaves it out.
 

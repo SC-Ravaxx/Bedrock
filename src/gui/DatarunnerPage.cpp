@@ -101,6 +101,8 @@ namespace {
 struct IntroStep {
     const wchar_t* heading;
     const wchar_t* text;
+    // ...while sending without a click is switched on (the UEX card); null: the same
+    const wchar_t* automatic = nullptr;
 };
 const IntroStep INTRO_STEPS[] = {
     {L"Connect your UEX account",
@@ -116,9 +118,16 @@ const IntroStep INTRO_STEPS[] = {
      L"picture. Click a value to correct it."},
     {L"Send",
      L"Nothing is sent until you click Send. A report carries the values you checked, the picture and your UEX "
-     L"name, and other datarunners can see it."},
+     L"name, and other datarunners can see it.",
+     L"Pages read for sure go to UEX by themselves; the rest waits for your Send. A report carries the values, the "
+     L"picture and your UEX name, and other datarunners can see it."},
 };
 constexpr int INTRO_STEP_COUNT = (int)(sizeof(INTRO_STEPS) / sizeof(INTRO_STEPS[0]));
+
+// A step's words as the switch for sending without a click has them
+const wchar_t* introText(int i, bool automatic) {
+    return automatic && INTRO_STEPS[i].automatic ? INTRO_STEPS[i].automatic : INTRO_STEPS[i].text;
+}
 
 }  // namespace
 
@@ -161,10 +170,10 @@ MinerGUI::IntroAt MinerGUI::introAt(long long ms, const std::vector<int>& reads)
 }
 
 // each step's reading time, the first one's with the moment it takes to look up
-static std::vector<int> introReads() {
+static std::vector<int> introReads(bool automatic) {
     std::vector<int> reads;
     for (int i = 0; i < INTRO_STEP_COUNT; i++) {
-        const size_t length = wcslen(INTRO_STEPS[i].heading) + wcslen(INTRO_STEPS[i].text);
+        const size_t length = wcslen(INTRO_STEPS[i].heading) + wcslen(introText(i, automatic));
         reads.push_back(MinerGUI::introReadMs(length) + (i == 0 ? MinerGUI::INTRO_LEAD_MS : 0));
     }
     return reads;
@@ -207,7 +216,7 @@ void MinerGUI::drIntroTick() {
     const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - drIntroStart_)
                              .count();
-    const IntroAt at = introAt(ms, introReads());
+    const IntroAt at = introAt(ms, introReads(uexAccount_.datarunnerAuto));
     InvalidateRect(hwnd_, nullptr, FALSE);
     if (at.done) return;   // (the paint lets go of it once it is at the end)
     SetTimer(hwnd_, TIMER_DR_INTRO, (UINT)(std::max)(16LL, at.nextMs - ms), nullptr);
@@ -219,7 +228,7 @@ void MinerGUI::datarunnerIntroForShot(int step, bool ticked) {
     if (hwnd_) KillTimer(hwnd_, TIMER_DR_INTRO);
     drIntroAuto_ = false;
     long long ms = 0;
-    const std::vector<int> reads = introReads();
+    const std::vector<int> reads = introReads(uexAccount_.datarunnerAuto);
     if (step < 0) {
         ms = 3600000LL;
     } else {
@@ -446,7 +455,7 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
     float contentY = 0.0f;
     const float between = scaleF(28);
     for (int i = 0; i < INTRO_STEP_COUNT; i++) {
-        Laid l{contentY, 0.0f, linesOf(fitLines(g, INTRO_STEPS[i].text, textFont, textW).text)};
+        Laid l{contentY, 0.0f, linesOf(fitLines(g, introText(i, uexAccount_.datarunnerAuto), textFont, textW).text)};
         bands.push_back({contentY, contentY + numD});   // its number and heading
         float y = contentY + numD + scaleF(6);
         for (size_t k = 0; k < l.lines.size(); k++) {
@@ -473,7 +482,7 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
                               : (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
                                     std::chrono::steady_clock::now() - drIntroStart_)
                                     .count();
-        const IntroAt at = introAt(ms, introReads());
+        const IntroAt at = introAt(ms, introReads(uexAccount_.datarunnerAuto));
         const float eased = at.from >= 0 ? at.move * at.move * (3.0f - 2.0f * at.move) : 1.0f;
         drIntroScroll_ = at.from >= 0 ? target(at.from) + (target(at.step) - target(at.from)) * eased : target(at.step);
         drIntroLit_ = at.step;

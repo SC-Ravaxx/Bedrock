@@ -910,6 +910,13 @@ void checkDatarunnerReport(bool& allPassed) {
                               [&](D::Shot& page) { return hook(page); });
             return hook.ids;
         };
+        // ...sending without a click switched on, as the checks up to the
+        // switch's own have it: off until the player turns it on
+        auto switchedOn = [] {
+            D::AutoSend guard;
+            guard.on = true;
+            return guard;
+        };
         [&] {
             std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20), surePage(3, 30),
                                                            surePage(4, 40), surePage(5, 50)};
@@ -917,7 +924,7 @@ void checkDatarunnerReport(bool& allPassed) {
             pages[2]->quietMs = pages[2]->grewMs + D::QUIET_MS - 1;   // not final yet
             pages[3]->matched = false;                                 // UEX's lists not asked yet
             pages[4]->rows[0].commodity = 0;                           // not UEX's commodity
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             const std::vector<int> first = sendRound(pages, guard, clock0);
             // the page not final yet: final once a newer page of its list has
             // begun, or once the looking has ended
@@ -943,7 +950,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // (a) taken: done; a duplicate: its entry held as sent, the page
             // not sent again by itself
             std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20)};
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             const bool went = sendRound(pages, guard, clock0) == std::vector<int>{1, 2};
             const D::Answer taken = D::answerOf(true, 200, "ok", "", false, "");
             const D::Answer duplicate =
@@ -961,7 +968,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // (b) turned down for something on the page: it waits for the
             // player with UEX's words, the others go on without a click
             std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10)};
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             const bool went = sendRound(pages, guard, clock0) == std::vector<int>{1};
             const D::Answer about = D::answerOf(true, 200, "invalid_price", "UEX did not take a price", false, "");
             pages[0]->state = D::Shot::State::Refused;
@@ -980,7 +987,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // UEX takes it again), PTU reports closed (an hour) - the pages
             // wait, the page that met it goes once more afterwards
             std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10)};
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             bool ok = sendRound(pages, guard, clock0) == std::vector<int>{1};
             const D::Answer account =
                 D::answerOf(true, 403, "user_not_allowed", "Sign up as a UEX Datarunner", false, "datarunner");
@@ -1008,7 +1015,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // (d) no answer - no connection, HTTP 5xx, too many requests:
             // once more, ten minutes later at the earliest, then it waits
             std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10)};
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             bool ok = sendRound(pages, guard, clock0) == std::vector<int>{1};
             const D::Answer none = D::answerOf(false, 0, "", "", false, "");
             ok &= none == D::Answer::None && D::answerOf(true, 503, "", "Not sent", false, "") == D::Answer::None &&
@@ -1028,11 +1035,11 @@ void checkDatarunnerReport(bool& allPassed) {
             // switched off
             std::vector<std::shared_ptr<D::Shot>> pages;
             for (int i = 0; i < 10; i++) pages.push_back(surePage(i + 1, 10 * (i + 1)));
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             bool ok = sendRound(pages, guard, clock0).size() == 8 && sendRound(pages, guard, clock0 + 60).empty();
             guard.newVisit();
             ok &= sendRound(pages, guard, clock0 + 120) == std::vector<int>{9, 10};
-            D::AutoSend hour;
+            D::AutoSend hour = switchedOn();
             for (int i = 0; i < D::AutoSend::PER_HOUR; i++) hour.lastHour.push_back(clock0 - 1800 + i);
             std::vector<std::shared_ptr<D::Shot>> more = {surePage(20, 200)};
             ok &= sendRound(more, hour, clock0).empty() && sendRound(more, hour, clock0 + 1800) == std::vector<int>{20};
@@ -1061,7 +1068,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // over; one covered or not known waits for the player
             std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20)};
             pages[1]->clear = false;
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             const bool went = sendRound(pages, guard, clock0) == std::vector<int>{1} &&
                               pages[1]->state == D::Shot::State::Check;
             allPassed &= check(views && went, "a window over the game where a look is cut to the terminal covers it - "
@@ -1136,7 +1143,7 @@ void checkDatarunnerReport(bool& allPassed) {
             }
             pages[0]->rows[1].priceSure = SCMiner::Certainty::Check;   // 1: a value to check
             const std::shared_ptr<D::Shot> first = pages[0];
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             // 2, 3, 4 final, as a newer page of their list has begun; 5, the
             // newest, not yet
             bool ok = sendRound(pages, guard, clock0) == std::vector<int>{2, 3, 4};
@@ -1159,7 +1166,7 @@ void checkDatarunnerReport(bool& allPassed) {
             ok &= pages.size() == 3 && pages[0]->id == 1 && pages[1]->id == 4 && pages[2]->id == 5 && gone.size() == 2 &&
                   gone[0]->jpeg.empty() && gone[0]->rows.size() == 2 && gone[0]->rows[0].snippet.empty();
             // 1 waits for him; 4 is sending, 5 sure: on their way
-            ok &= D::waitingForPlayer(pages, sent, at, false, liveVersion, ptuVersion, true, gone) == 1;
+            ok &= D::waitingForPlayer(pages, guard, sent, at, false, liveVersion, ptuVersion, true, gone) == 1;
             std::vector<std::shared_ptr<D::Shot>> list = pages;
             list.insert(list.end(), gone.begin(), gone.end());
             ok &= D::listRows(list, "Admin - Ruin Station", 1, clock0 - 30 * 60) == 10;
@@ -1182,7 +1189,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // Print Screen picture
             std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20), surePage(3, 30),
                                                            surePage(4, 40)};
-            D::AutoSend guard;
+            D::AutoSend guard = switchedOn();
             bool ok = sendRound(pages, guard, clock0) == std::vector<int>{1, 2, 3, 4};
             const long long at = clock0 + 5;
             std::vector<D::Sent> sent;
@@ -1210,7 +1217,7 @@ void checkDatarunnerReport(bool& allPassed) {
             const D::Answer answers[] = {about, none, duplicate, taken};
             for (int id = 1; id <= 4; id++) ok &= !D::leaveIfOnUex(pages, gone, id, answers[id - 1], sent, at);
             ok &= pages.size() == 5 && gone.empty() && pages[1]->autoAgainAt > 0 &&
-                  D::waitingForPlayer(pages, sent, at, false, liveVersion, ptuVersion, true) == 5;
+                  D::waitingForPlayer(pages, guard, sent, at, false, liveVersion, ptuVersion, true) == 5;
             allPassed &= check(ok, "a page UEX turned down stays and waits for the player - as do one waiting for its "
                                    "one more try, one stopped at a duplicate with a row still to go, one sent by a "
                                    "click, a Print Screen picture");
@@ -1232,15 +1239,17 @@ void checkDatarunnerReport(bool& allPassed) {
             reading->rows[0].stockSure = SCMiner::Certainty::Check;
             reading->quietMs = reading->grewMs;   // its list's newest page, not quiet for 15 s yet
             pages.push_back(reading);
-            const bool room = D::waitingForPlayer(pages, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT - 1;
+            const D::AutoSend on = switchedOn();
+            const bool room =
+                D::waitingForPlayer(pages, on, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT - 1;
             auto turnedDown = surePage(200, 2000);
             turnedDown->autoTries = 1;
             turnedDown->autoLast = true;
             turnedDown->state = D::Shot::State::Refused;
             pages.push_back(turnedDown);
             const bool full =
-                D::KEPT == 20 && D::waitingForPlayer(pages, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT &&
-                D::waitingForPlayer(pages, {}, clock0, true, liveVersion, ptuVersion, true) == D::KEPT + 1;
+                D::KEPT == 20 && D::waitingForPlayer(pages, on, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT &&
+                D::waitingForPlayer(pages, on, {}, clock0, true, liveVersion, ptuVersion, true) == D::KEPT + 1;
             const std::wstring dot = L"  \u00B7  ";
             const bool foot =
                 SCMiner::MinerGUI::datarunnerFootWords(true, 25, 4, 14, true) ==
@@ -1250,6 +1259,162 @@ void checkDatarunnerReport(bool& allPassed) {
             allPassed &= check(room && full && foot, "20 pictures waiting for the player stop the reading - pages still "
                                                      "read or on their way to UEX by themselves leave room; the foot says "
                                                      "it paused");
+        }();
+        // Sending without a click has a switch of its own on the UEX card, off
+        // until the player turns it on. Off, no page goes by itself: one
+        // final and sure waits for his Send like an unsure one and counts
+        // toward the 20. On, everything as above.
+        [&] {
+            // off where nothing says on: a fresh switch, as the app starts
+            // with, and one read from a region_config.txt of before the
+            // switch - the Datarunner on, no line of the switch's
+            D::AutoSend fresh;
+            bool on = fresh.on;
+            int lines = 0;
+            for (const char* line : {"uexreport=0", "uexoffered=1", "datarunner=1795000000", "datarunnerintro=1"}) {
+                lines += D::readAutoSendLine(line, on) ? 1 : 0;
+            }
+            allPassed &= check(!fresh.on && !on && lines == 0,
+                               "sending without a click is off until the player switches it on - also where "
+                               "region_config.txt has no line of it, the Datarunner on");
+        }();
+        [&] {
+            // off: final and sure, a page does not go - not while the looking
+            // goes on, not once it has ended, not an hour later
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20)};
+            D::AutoSend off;
+            const bool would =
+                D::pageFinal(*pages[0], pages, false) && D::pageSure(*pages[0], {}, clock0, liveVersion, true);
+            const bool none = sendRound(pages, off, clock0).empty() && sendRound(pages, off, clock0 + 1, false).empty() &&
+                              sendRound(pages, off, clock0 + 3600, false).empty();
+            const bool ok = would && none && pages[0]->state == D::Shot::State::Check && pages[0]->autoTries == 0 &&
+                            !pages[0]->autoLast && off.visit == 0 && off.lastHour.empty();
+            allPassed &= check(ok, "sending without a click off: a page of Bedrock's own, final and sure, does not go "
+                                   "by itself - it waits for Send");
+        }();
+        [&] {
+            // off: it counts toward the 20 - nineteen unsure pages and one
+            // sure leave no room; on, the sure one is on its way and leaves
+            // room as before
+            std::vector<std::shared_ptr<D::Shot>> pages;
+            for (int i = 1; i < D::KEPT; i++) {
+                pages.push_back(surePage(i, 10 * i));
+                pages.back()->rows[0].stockSure = SCMiner::Certainty::Check;
+            }
+            pages.push_back(surePage(100, 1000));
+            D::AutoSend off;
+            const D::AutoSend on = switchedOn();
+            const bool ok =
+                D::waitingForPlayer(pages, off, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT &&
+                D::waitingForPlayer(pages, on, {}, clock0, false, liveVersion, ptuVersion, true) == D::KEPT - 1;
+            allPassed &= check(ok, "sending without a click off: a final, sure page waits for the player and counts "
+                                   "toward the 20 - on, it leaves room as before");
+        }();
+        [&] {
+            // off: the player's Send reports it as it always has - nothing in
+            // its way, every row in the report -, and what UEX answers leaves
+            // it with him: not off the list, no try once more by itself
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10)};
+            D::AutoSend off;
+            bool ok = sendRound(pages, off, clock0, false).empty();
+            D::Shot& page = *pages[0];
+            const std::string body = D::reportBody(page, {}, clock0, liveVersion, false);
+            ok &= page.state == D::Shot::State::Check && D::whyNotSend(page, {}, clock0).empty() &&
+                  D::rowsToSend(page, {}, clock0).size() == 2 &&
+                  body.find("\"id_terminal\":511,") != std::string::npos &&
+                  body.find("{\"id_commodity\":10,\"price_buy\":1000,") != std::string::npos &&
+                  body.find("{\"id_commodity\":11,\"price_buy\":1000,") != std::string::npos;
+            // ...sent by his click (Application::sendDatarunner, not without a
+            // click), no answer: it waits for him; taken, it stays till he
+            // closes it
+            page.autoLast = false;
+            page.state = D::Shot::State::Failed;
+            off.answered(page, D::answerOf(false, 0, "", "", false, ""), clock0 + 5);
+            ok &= page.autoAgainAt == 0 && sendRound(pages, off, clock0 + 3600, false).empty();
+            std::vector<D::Sent> sent;
+            wentToUex(sent, page, 10, clock0 + 3700);
+            wentToUex(sent, page, 11, clock0 + 3700);
+            page.state = D::Shot::State::Sent;
+            std::vector<std::shared_ptr<D::Shot>> gone;
+            ok &= !D::leaveIfOnUex(pages, gone, 1, D::Answer::Taken, sent, clock0 + 3700) && pages.size() == 1;
+            allPassed &= check(ok, "sending without a click off: Send reports a final, sure page as before, every row "
+                                   "in the report, and it stays with the player - no try once more by itself");
+        }();
+        [&] {
+            // on: as before the switch - final and sure, a page goes once;
+            // an unsure one waits
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20)};
+            pages[1]->rows[0].priceSure = SCMiner::Certainty::Check;
+            D::AutoSend on = switchedOn();
+            const bool ok = sendRound(pages, on, clock0) == std::vector<int>{1} &&
+                            sendRound(pages, on, clock0 + 1).empty() && pages[0]->autoLast &&
+                            pages[0]->autoTries == 1 && on.visit == 1 && pages[1]->state == D::Shot::State::Check;
+            allPassed &= check(ok, "sending without a click on: a final, sure page goes by itself as before, once; an "
+                                   "unsure one waits");
+        }();
+        [&] {
+            // The switch in region_config.txt, beside the Datarunner's own
+            // datarunner=: written as the app writes the file, read back as
+            // it reads it - on stays on, off stays off
+            const std::filesystem::path folder =
+                std::filesystem::temp_directory_path() / "bedrock_selftest_datarunner_auto";
+            std::error_code ec;
+            std::filesystem::create_directories(folder, ec);
+            const std::filesystem::path file = folder / "region_config.txt";
+            bool ok = D::autoSendLine(true) == "datarunner_auto=1" && D::autoSendLine(false) == "datarunner_auto=0";
+            for (const bool was : {true, false}) {
+                {
+                    std::ofstream out(file, std::ios::trunc);
+                    out << "uexreport=0" << std::endl
+                        << "datarunner=1795000000" << std::endl
+                        << D::autoSendLine(was) << std::endl
+                        << "datarunnerintro=1" << std::endl;
+                }
+                D::AutoSend read;
+                read.on = !was;
+                std::ifstream in(file);
+                int lines = 0;
+                for (std::string line; std::getline(in, line);) lines += D::readAutoSendLine(line, read.on) ? 1 : 0;
+                ok &= lines == 1 && read.on == was;
+            }
+            std::filesystem::remove_all(folder, ec);
+            allPassed &= check(ok, "sending without a click survives a save and a load of region_config.txt: "
+                                   "datarunner_auto=1 on, 0 off");
+        }();
+        [&] {
+            // Switched off while pages are on their way without a click: one
+            // whose report still waits in the app's queue comes back to the
+            // player - waiting, counted, and nothing goes by itself while off;
+            // one gone already is left to UEX's answer. Switched on again, it
+            // may go
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20)};
+            D::AutoSend guard = switchedOn();
+            bool ok = sendRound(pages, guard, clock0) == std::vector<int>{1, 2} && guard.visit == 2;
+            guard.on = false;
+            // 1's report has gone, 2's is still queued
+            ok &= guard.takeBack(*pages[1]) && !guard.takeBack(*pages[1]) &&
+                  pages[1]->state == D::Shot::State::Check && !pages[1]->autoLast && pages[1]->autoTries == 0 &&
+                  guard.visit == 1 && guard.lastHour.size() == 1;
+            ok &= D::waitingForPlayer(pages, guard, {}, clock0 + 1, false, liveVersion, ptuVersion, true) == 1 &&
+                  sendRound(pages, guard, clock0 + 60, false).empty();
+            guard.on = true;
+            ok &= sendRound(pages, guard, clock0 + 120, false) == std::vector<int>{2};
+            allPassed &= check(ok, "sending without a click switched off on the way: a page whose report has not gone "
+                                   "yet waits for the player again, counted; switched on, it may go");
+        }();
+        [&] {
+            // ...and switched on with pages waiting final and sure: they go
+            // from then on, within the caps - 8 of 10 this visit
+            std::vector<std::shared_ptr<D::Shot>> pages;
+            for (int i = 0; i < 10; i++) pages.push_back(surePage(i + 1, 10 * (i + 1)));
+            D::AutoSend guard;
+            bool ok = sendRound(pages, guard, clock0, false).empty() &&
+                      D::waitingForPlayer(pages, guard, {}, clock0, false, liveVersion, ptuVersion, true) == 10;
+            guard.on = true;
+            ok &= (int)sendRound(pages, guard, clock0 + 60, false).size() == D::AutoSend::PER_VISIT &&
+                  D::waitingForPlayer(pages, guard, {}, clock0 + 60, false, liveVersion, ptuVersion, true) == 0;
+            allPassed &= check(ok, "sending without a click switched on: the pages waiting final and sure go from then "
+                                   "on, within the caps");
         }();
 #ifdef _WIN32
         [&] {

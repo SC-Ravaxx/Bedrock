@@ -707,10 +707,36 @@ void AutoSend::answered(Shot& page, Answer answer, long long now) {
     page.autoAgainAt = !again ? 0 : now + (answer == Answer::PtuClosed ? PTU_CLOSED_SECONDS : AGAIN_SECONDS);
 }
 
+bool AutoSend::takeBack(Shot& page) {
+    if (!page.automatic || !page.autoLast || page.state != Shot::State::Sending) return false;
+    page.state = Shot::State::Check;
+    page.autoLast = false;
+    page.autoTries = (std::max)(0, page.autoTries - 1);
+    page.autoAgainAt = 0;
+    if (visit > 0) visit--;
+    if (!lastHour.empty()) lastHour.pop_back();
+    return true;
+}
+
+std::string autoSendLine(bool on) {
+    return std::string("datarunner_auto=") + (on ? "1" : "0");
+}
+
+bool readAutoSendLine(const std::string& line, bool& on) {
+    const std::string key = "datarunner_auto=";
+    if (line.compare(0, key.size(), key) != 0) return false;
+    std::string value = line.substr(key.size());
+    while (!value.empty() && (value.back() == '\r' || value.back() == ' ')) value.pop_back();
+    on = value == "1";
+    return true;
+}
+
 int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const std::vector<Sent>& sent,
                    long long now, bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion,
                    bool accountFine, const std::function<bool(Shot&)>& send,
                    const std::vector<std::shared_ptr<Shot>>& left) {
+    // switched off: every page waits for the player's Send
+    if (!guard.on) return 0;
     int gone = 0;
     const std::vector<std::shared_ptr<Shot>> pages = shots;   // `send` may change the list
     // ...and a newer page of a list may have left it already, on UEX
@@ -738,9 +764,9 @@ int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& gu
     return gone;
 }
 
-int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const std::vector<Sent>& sent, long long now,
-                     bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion, bool accountFine,
-                     const std::vector<std::shared_ptr<Shot>>& left) {
+int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const AutoSend& guard,
+                     const std::vector<Sent>& sent, long long now, bool lookingEnded, const std::string& liveVersion,
+                     const std::string& ptuVersion, bool accountFine, const std::vector<std::shared_ptr<Shot>>& left) {
     std::vector<std::shared_ptr<Shot>> lists = shots;
     lists.insert(lists.end(), left.begin(), left.end());
     int waiting = 0;
@@ -749,10 +775,12 @@ int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const std:
         if (shot->automatic) {
             // on its way to UEX by itself: sending or sent without a click
             if (shot->autoLast && (shot->state == Shot::State::Sending || shot->state == Shot::State::Sent)) continue;
-            // ...or not sent yet: still being read, or sure
+            // ...or not sent yet: still being read, or sure - where it would
+            // go by itself; switched off, a sure page waits for the player
             const std::string& version = shot->channel == "PTU" ? ptuVersion : liveVersion;
             if (shot->state == Shot::State::Check &&
-                (!pageFinal(*shot, lists, lookingEnded) || pageSure(*shot, sent, now, version, accountFine))) {
+                (!pageFinal(*shot, lists, lookingEnded) ||
+                 (guard.on && pageSure(*shot, sent, now, version, accountFine)))) {
                 continue;
             }
         }

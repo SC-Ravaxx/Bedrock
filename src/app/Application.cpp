@@ -1041,6 +1041,9 @@ void Application::saveRegionConfig() {
         file << "uexoffered=" << (uexOffered_ ? 1 : 0) << std::endl;
         // UEX Datarunner: 0, or when the player turned it on (on the UEX card)
         file << "datarunner=" << datarunnerSince_ << std::endl;
+        // ...whether its pages final and sure go without a click: off until
+        // the player switches that on too (datarunner_auto=1)
+        file << Datarunner::autoSendLine(datarunnerAuto_.on) << std::endl;
         // ...and whether its introduction comes up when the rail opens it
         file << "datarunnerintro=" << (datarunnerIntroOff_ ? 0 : 1) << std::endl;
         if (!updateUrl_.empty()) file << "updateurl=" << updateUrl_ << std::endl;
@@ -1076,6 +1079,9 @@ void Application::loadRegionConfig() {
                     updateUrl_ = line.substr(pos + 1);
                     continue;
                 }
+                // sending without a click: on only where the file says 1, off
+                // where it has no such line (Datarunner::readAutoSendLine)
+                if (Datarunner::readAutoSendLine(line, datarunnerAuto_.on)) continue;
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
                 // recorddir=Z:\Resources\Videos\...: where Ctrl+Alt+R's
                 // sessions go; quotes and blanks around it are let go

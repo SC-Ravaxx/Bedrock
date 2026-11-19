@@ -177,6 +177,7 @@ public:
         int keyChanges = 0;          // counts every key kept, so a card waiting for one sees it come
         bool datarunner = false;     // the UEX Datarunner is on (Datarunner.h)
         long long datarunnerSince = 0;
+        bool datarunnerAuto = false;  // ...and its pages final and sure go without a click (Datarunner::AutoSend::on)
         bool introOff = false;       // "Don't show next time" ticked under the Datarunner's introduction
     };
     void setUexAccount(const UexAccount& account);
@@ -184,7 +185,8 @@ public:
     // forgotten, 3 agreed - reporting on, 4 declined or switched off, 5 the
     // first start's offer made (whatever came of it), 6 the UEX Datarunner
     // turned on, 7 turned off, 8 its introduction not to come up by itself
-    // any more, 9 to come up again
+    // any more, 9 to come up again, 10 sending without a click switched on,
+    // 11 off
     using UexAccountCallback = std::function<void(int action, const std::string& text)>;
     void setUexAccountCallback(UexAccountCallback callback) { onUexAccount_ = std::move(callback); }
     // Where the Datarunner's introduction stands `ms` after it began, each

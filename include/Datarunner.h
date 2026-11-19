@@ -274,10 +274,11 @@ std::string sentNote(const Shot& shot, const std::vector<Sent>& rows, const std:
 std::string reportBody(const Shot& shot, const std::vector<Sent>& sent, long long now, const std::string& gameVersion,
                        bool production);
 
-// Bedrock's own pages go to UEX without a click once final and sure; any
-// other picture waits for Send. Final: a newer page of the same list has
-// begun, the looking has ended, or 15 s of steady looks brought it no new
-// row.
+// Bedrock's own pages go to UEX without a click once final and sure - where
+// the player has switched that on (AutoSend::on); any other picture, and
+// every page while it is off, waits for Send. Final: a newer page of the
+// same list has begun, the looking has ended, or 15 s of steady looks
+// brought it no new row.
 constexpr long long QUIET_MS = 15000;
 bool pageFinal(const Shot& page, const std::vector<std::shared_ptr<Shot>>& shots, bool lookingEnded);
 // Sure: Bedrock's own, matched to UEX's lists, nothing in the way of Send
@@ -300,11 +301,20 @@ Answer answerOf(bool answered, int httpStatus, const std::string& status, const 
 // no answer, or turned down as every report would be, goes once more, 10
 // minutes later at the earliest (PTU closed: an hour); nothing is switched
 // off.
+//
+// Whether any goes at all is the player's: sending without a click has a
+// switch of its own on the UEX card (`on`), off until he turns it on. While
+// it is off no page goes without a click - none for the first time, none
+// once more: every page waits for his Send like any other picture and
+// counts among the pictures waiting (waitingForPlayer), and the caps have
+// nothing to count. Switched on, the pages final and sure go from then on,
+// within the caps.
 struct AutoSend {
     static constexpr int PER_VISIT = 8;
     static constexpr int PER_HOUR = 30;
     static constexpr long long AGAIN_SECONDS = 10 * 60;
     static constexpr long long PTU_CLOSED_SECONDS = 60 * 60;
+    bool on = false;                    // sending without a click switched on (region_config.txt datarunner_auto=1)
     int visit = 0;                      // reports gone without a click this visit
     std::vector<long long> lastHour;    // ...and when each of the last hour went, Unix seconds
     long long ptuClosedUntil = 0;       // PTU reports not taken: PTU pages wait till then
@@ -313,12 +323,25 @@ struct AutoSend {
     void newVisit() { visit = 0; }
     // UEX's answer to a report of `page`, by a click or without one
     void answered(Shot& page, Answer answer, long long now);
+    // Switched off while `page`'s report, sent without a click, waits in the
+    // app's queue - not gone yet: the page is the player's again, as if it
+    // had never been on its way (its Send reports it; switched on again, it
+    // may go by itself), and the caps forget it. True where it was such a
+    // page; one whose report has gone is left to UEX's answer.
+    bool takeBack(Shot& page);
 };
+// The switch in region_config.txt, beside the Datarunner's own datarunner=:
+// datarunner_auto=1 on, =0 off. A file without the line - every install
+// from before the switch, its Datarunner on or not - leaves it off.
+std::string autoSendLine(bool on);
+// ...a line of the file: true where it is the switch's, `on` as it says (1
+// on, anything else off)
+bool readAutoSendLine(const std::string& line, bool& on);
 // The pages to go now, oldest first, each handed to `send` - the Send
 // click's own path in the app, a test's hook in the self-test -, as many as
-// `guard` lets; true from `send` where it went. Their number. `left`: the
-// pages that left the list (leaveIfOnUex), newer pages of theirs all the
-// same (pageFinal).
+// `guard` lets; true from `send` where it went. Their number. None while the
+// switch is off (`guard.on`). `left`: the pages that left the list
+// (leaveIfOnUex), newer pages of theirs all the same (pageFinal).
 int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const std::vector<Sent>& sent,
                    long long now, bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion,
                    bool accountFine, const std::function<bool(Shot&)>& send,
@@ -329,12 +352,14 @@ int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& gu
 // until he sends or puts some away. Waiting: every picture but Bedrock's own
 // pages still being read (not final, pageFinal - `lookingEnded` and `left`
 // as there) or on their way to UEX by themselves - sure and not sent yet
-// (pageSure), sending or sent without a click. A final page unsure, one
-// turned down or waiting for its one more try waits; so does any picture
-// sent by a click, until he closes it.
+// (pageSure) while sending without a click is on (`guard.on`), sending or
+// sent without a click. A final page unsure, one turned down or waiting for
+// its one more try waits; so does a final page sure while the switch is
+// off, and any picture sent by a click, until he closes it.
 constexpr int KEPT = 20;
-int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const std::vector<Sent>& sent, long long now,
-                     bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion, bool accountFine,
+int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const AutoSend& guard,
+                     const std::vector<Sent>& sent, long long now, bool lookingEnded, const std::string& liveVersion,
+                     const std::string& ptuVersion, bool accountFine,
                      const std::vector<std::shared_ptr<Shot>>& left = {});
 // A page that went to UEX without a click and is on UEX leaves the list as
 // soon as UEX's answer is in: taken, or stopped at a duplicate with each of

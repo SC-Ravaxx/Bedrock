@@ -177,6 +177,21 @@ void ShotRun::shootDatarunner() {
         gui.setUexAccount(account);
         pump();
         shoot(gui.windowHandle(), "uex_datarunner_on.png");
+        // ...with its pages read for sure going without a click, then the
+        // same in the narrowest window
+        account.datarunnerAuto = true;
+        gui.setUexAccount(account);
+        pump();
+        shoot(gui.windowHandle(), "uex_datarunner_auto.png");
+        {
+            RECT wide = {};
+            GetWindowRect(gui.windowHandle(), &wide);
+            SetWindowPos(gui.windowHandle(), nullptr, 0, 0, 1, wide.bottom - wide.top, SWP_NOMOVE | SWP_NOZORDER);
+            pump();
+            shoot(gui.windowHandle(), "uex_datarunner_auto_narrow.png");
+            SetWindowPos(gui.windowHandle(), nullptr, 0, 0, wide.right - wide.left, wide.bottom - wide.top,
+                         SWP_NOMOVE | SWP_NOZORDER);
+        }
         gui.openUexWelcomeForShot(0);
         gui.setUexAccount(SCMiner::MinerGUI::UexAccount());
         pump();
@@ -339,6 +354,16 @@ void ShotRun::shootDatarunner() {
         gui.datarunnerIntroForShot(-1, true);
         pump();
         shoot(gui.windowHandle(), "datarunner_intro_end.png");
+        // ...its step Send as it reads with sending without a click on
+        {
+            SCMiner::MinerGUI::UexAccount automatic;
+            automatic.datarunnerAuto = true;
+            gui.setUexAccount(automatic);
+            gui.datarunnerIntroForShot(-1, true);
+            pump();
+            shoot(gui.windowHandle(), "datarunner_intro_end_auto.png");
+            gui.setUexAccount(SCMiner::MinerGUI::UexAccount());
+        }
         {
             RECT size = {};
             GetWindowRect(gui.windowHandle(), &size);

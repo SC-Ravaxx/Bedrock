@@ -108,6 +108,9 @@ void MinerGUI::pressUexCard(int action, UexCardView& view, HWND owner) {
         case 23:   // UEX's page for becoming a datarunner
             ShellExecuteW(owner, L"open", L"https://uexcorp.space/data/signup", nullptr, nullptr, SW_SHOWNORMAL);
             break;
+        case 24:   // sending without a click, on or off: there only while the Datarunner is on
+            if (uexAccount_.datarunner && onUexAccount_) onUexAccount_(uexAccount_.datarunnerAuto ? 11 : 10, "");
+            break;
         default:
             break;
     }
@@ -230,12 +233,17 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
         wordsH += room.Height + w.after;
     }
     // The UEX Datarunner, once a key is in: what it does, what a report
-    // carries, how a picture is taken - and its switch
+    // carries, how a picture is taken - and its switch, and while it is on
+    // the switch for sending without a click
     std::vector<Words> runner;
     if (view.step == 1 && keyed) {
-        runner.push_back({L"Report commodity terminal prices to UEX from your own screenshots. Bedrock reads each new "
-                          L"picture in the game's ScreenShots folder and shows every row with its part of the picture. "
-                          L"Nothing is sent until you have checked the values and clicked Send.",
+        runner.push_back({std::wstring(L"Report commodity terminal prices to UEX from your own screenshots. Bedrock "
+                                       L"reads each new picture in the game's ScreenShots folder and shows every row "
+                                       L"with its part of the picture. ") +
+                              (account.datarunnerAuto ? L"Pages read for sure go to UEX by themselves; the rest waits "
+                                                        L"until you have checked the values and clicked Send."
+                                                      : L"Nothing is sent until you have checked the values and "
+                                                        L"clicked Send."),
                           &textFont, &dimBrush, scaleF(6)});
         runner.push_back({L"A report carries the values you checked, the picture and your UEX name, and other "
                           L"datarunners can see it. UEX takes reports from registered datarunners only.",
@@ -246,7 +254,7 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     }
     float runnerH = 0;
     if (!runner.empty()) {
-        runnerH = scaleF(14) + scaleF(24) + scaleF(36);
+        runnerH = scaleF(14) + scaleF(24) + scaleF(36) + (account.datarunner ? scaleF(36) : 0.0f);
         for (const Words& w : runner) {
             Gdiplus::RectF room;
             g.MeasureString(w.text.c_str(), -1, w.font, Gdiplus::RectF(0, 0, width, scaleF(400)), nullptr, &room);
@@ -371,6 +379,36 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
         }
         button(L"Sign up on UEX", second, buttonW + scaleF(16), y, ButtonKind::Secondary, 23);
         y += scaleF(36);
+        // ...and under it, while it is on, whether pages read for sure go
+        // without a click: a quiet button carrying its tick, as the Settings
+        // and Refinery windows draw their boxes
+        if (account.datarunner) {
+            const wchar_t* label = L"Send without a click";
+            Gdiplus::RectF labelRoom;
+            g.MeasureString(label, -1, &btnFont, Gdiplus::PointF(0, 0), &labelRoom);
+            const float boxS = scaleF(11), pad = scaleF(10);
+            const Gdiplus::RectF b(left, y, pad + boxS + scaleF(7) + labelRoom.Width + pad, scaleF(30));
+            const bool hot = isHot(hover, b);
+            drawButton(g, b, L"", btnFont, ButtonKind::Secondary, hot, scaleF(R_CONTROL));
+            const Gdiplus::RectF box(b.X + pad, b.Y + (b.Height - boxS) / 2.0f, boxS, boxS);
+            if (account.datarunnerAuto) {
+                fillRoundRect(g, box, scaleF(2), COL_ACCENT);
+                Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.8f));
+                g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(5.5f), box.X + scaleF(4.5f), box.Y + scaleF(8));
+                g.DrawLine(&tick, box.X + scaleF(4.5f), box.Y + scaleF(8), box.X + scaleF(8.5f), box.Y + scaleF(3));
+            } else {
+                strokeRoundRect(g, box, scaleF(2), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
+            }
+            Gdiplus::StringFormat leftMid;
+            leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+            leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+            Gdiplus::SolidBrush ink(hot ? COL_TEXT : tint(COL_TEXT, 215));
+            g.DrawString(label, -1, &btnFont,
+                         Gdiplus::RectF(box.GetRight() + scaleF(7), b.Y, b.GetRight() - box.GetRight(), b.Height),
+                         &leftMid, &ink);
+            view.hits.push_back({b, 24});
+            y += scaleF(36);
+        }
     }
     if (!trouble.empty()) {
         g.DrawString(trouble.c_str(), -1, &subFont, Gdiplus::RectF(left, y, width, troubleH), nullptr, &redBrush);

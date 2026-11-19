@@ -597,6 +597,9 @@ private:
         int shot = 0;
         std::string body;
         std::vector<Datarunner::Sent> rows;
+        // ...queued without a click: switched off before it goes, it waits
+        // for the player instead (Datarunner::AutoSend::takeBack)
+        bool automatic = false;
     };
     struct UexSent {
         std::string key, note, user;
@@ -672,7 +675,10 @@ private:
     // looked at every two seconds; a picture written since it was turned on
     // and since Bedrock started is read off the UI thread, and one that
     // shows a commodity terminal waits on the main window for the player.
-    // Nothing goes but on their Send.
+    // Nothing goes but on their Send - unless they have switched on sending
+    // without a click as well (datarunnerAuto_.on, datarunner_auto= in
+    // region_config.txt, off until then): then Bedrock's own pages go by
+    // themselves once final and sure.
     long long datarunnerSince_ = 0;
     // "Don't show next time" ticked under its introduction: the rail opens
     // the page without it (region_config.txt datarunnerintro=0)
@@ -719,7 +725,8 @@ private:
     // the lists the player sent or put away while at the terminal, shop and
     // side: read no more until he has left it (Datarunner::listDone)
     std::vector<std::pair<std::string, int>> terminalDone_;
-    // the pages that go to UEX without a click: how many, what UEX said
+    // the pages that go to UEX without a click: whether they may (its
+    // switch, `on`), how many, what UEX said
     Datarunner::AutoSend datarunnerAuto_;
     // Send: one report of a picture - by the player's click, or for a page of
     // Bedrock's own that is final and sure without one (`automatic`)
@@ -732,7 +739,8 @@ private:
     bool uexVersionsEver_ = false;
     // The pictures that wait for the player, at most Datarunner::KEPT: Bedrock's
     // own pages still being read or on their way to UEX by themselves do not
-    // count (Datarunner::waitingForPlayer)
+    // count - sure ones do while sending without a click is off
+    // (Datarunner::waitingForPlayer)
     int datarunnerWaiting() const;
     // ...whether UEX takes reports from the key and the account as far as is
     // known: the pages that go without a click wait while it does not
