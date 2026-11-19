@@ -78,6 +78,11 @@ if(MSVC)
     # __FILE__ (OpenCV's CV_Assert carries it) without the checkout's folder
     file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}" BEDROCK_SOURCE_NATIVE)
     add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/d1trimfile:${BEDROCK_SOURCE_NATIVE}>")
+    # A target's files compile side by side: without /MP MSBuild compiles one
+    # project's files one after another, whatever --parallel says. A fixed count
+    # keeps the memory in bounds beside a running game; /MP changes no object.
+    set(BEDROCK_MSVC_JOBS 8 CACHE STRING "C++ files cl.exe compiles at once (/MP)")
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/MP${BEDROCK_MSVC_JOBS}>")
 else()
     add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=>"
                         "$<$<COMPILE_LANGUAGE:CXX>:-ffile-prefix-map=${CMAKE_BINARY_DIR}/=build/>")
