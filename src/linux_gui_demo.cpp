@@ -1,7 +1,7 @@
 // Does MinerGUI's drawing code run on QPainter unchanged?
 //
 // Everything between the two marker comments below is lifted WORD FOR WORD out
-// of MinerGUI.cpp - the palette, the ore colours, addRoundRect, fillRoundRect,
+// of MinerGUI.cpp (now src/gui/) - the palette, the ore colours, addRoundRect, fillRoundRect,
 // strokeRoundRect, hairline, and the block that draws a probable-match row.
 // Not adapted, not rewritten: copied, and compiled against GdiplusShim.h
 // instead of gdiplus.h.
@@ -22,7 +22,7 @@
 #include <iostream>
 #include <string>
 
-// ===================== lifted from MinerGUI.cpp, verbatim =================
+// ========== lifted from MinerGUI.cpp (now src/gui/), verbatim ==========
 
 const Gdiplus::Color COL_BG(21, 22, 24);
 const Gdiplus::Color COL_CARD(29, 31, 35);        // a surface

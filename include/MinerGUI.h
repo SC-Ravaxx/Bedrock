@@ -813,7 +813,7 @@ public:
     bool overlayOreRows() const { return overlayOreRows_; }
     // Shows, places and names the overlay's switch for it
     void placeOreRowsButton();
-    // The overlay's size after what it shows (MinerGUI.cpp, keepOverlayHeight)
+    // The overlay's size after what it shows (src/gui/Overlay.cpp, keepOverlayHeight)
     void measureOverlay();
     void fitOverlay();
     int overlayMaxWidth() const;

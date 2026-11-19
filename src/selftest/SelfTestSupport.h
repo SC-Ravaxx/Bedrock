@@ -1,4 +1,4 @@
-// The self-test's shared part: the headers of today's src/SelfTest.cpp in their
+// The self-test's shared part: the headers of the old src/SelfTest.cpp in their
 // order, the helpers more than one area calls (check, testPicture) and the
 // areas in the order runSelfTest calls them. No checks here.
 #pragma once
@@ -157,5 +157,5 @@ void checkSessionRecording(bool& allPassed);
 
 }  // namespace selftest_detail
 
-// seen as the anonymous namespace of today's SelfTest.cpp was
+// seen as the anonymous namespace of the old src/SelfTest.cpp was
 using namespace selftest_detail;

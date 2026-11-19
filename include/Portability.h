@@ -41,7 +41,7 @@ inline int gmtime_s(struct tm* out, const time_t* t) {
 // silently wrong.
 #define sscanf_s sscanf
 
-// The _s array copiers MinerGUI.cpp uses: the size comes from the array,
+// The _s array copiers the window code (src/gui/) uses: the size comes from the array,
 // and _TRUNCATE cuts the string short instead of failing.
 #include <cstddef>
 #include <cstdarg>

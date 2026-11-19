@@ -568,7 +568,7 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
         };
         std::vector<LineTry> lineTries;
 
-        // Same budget the live scan uses (Application.cpp, SECOND_CHANCE_CANDIDATES)
+        // Same budget the live scan uses (src/app/AppInternal.h, SECOND_CHANCE_CANDIDATES)
         int nearestLeft = 3;
         for (const auto& label : labels) {
             cv::Mat crop = search(label);
@@ -662,7 +662,7 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
                     // The second reader reads the same row, as in the live
                     // scan. Agreeing, it backs the value; reading another
                     // table value, it overrules it - live, that value then
-                    // has to come back before it is shown (Application.cpp)
+                    // has to come back before it is shown (src/app/ScanLoop.cpp)
                     if (textLines.ready()) {
                         const auto opinion = textLines.judge(search, label.tl(), reading, *glyphValue, lineKnown);
                         lineMs += opinion.line.ms + opinion.left.ms;

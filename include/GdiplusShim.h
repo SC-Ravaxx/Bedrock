@@ -1,9 +1,9 @@
 #pragma once
 // GDI+ spoken by QPainter.
 //
-// MinerGUI.cpp is 10,541 lines, and the temptation is to read that as ten
-// thousand lines of Windows. It is not. Counting what it actually calls:
-//
+// MinerGUI.cpp (the window code, now src/gui/) was 10,541 lines, and the
+// temptation is to read that as ten thousand lines of Windows. It is not.
+// Counting what it actually called then:
 //     321 DrawString      50 FillRectangle     5 FillPath
 //      61 MeasureString   12 FillEllipse       4 DrawRectangle
 //                         12 DrawLine          2 DrawLines / DrawImage

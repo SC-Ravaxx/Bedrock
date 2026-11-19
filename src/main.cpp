@@ -160,10 +160,10 @@ int runScanPanelLive(const std::string& outDir) {
 // The tools behind the other options live in src/dev/, a file for each
 // kind - see src/dev/DevCommands.h
 
-// The screenshot run lives in DevShots.cpp, so the Linux build can take
+// The screenshot run lives in src/dev/, so the Linux build can take
 // the same pictures - see include/DevShots.h
 
-// The self-test lives in SelfTest.cpp, so the Linux build runs the same
+// The self-test lives in src/selftest/, so the Linux build runs the same
 // checks - see include/SelfTest.h
 
 
@@ -280,7 +280,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             std::vector<cv::Mat> planes;
             const cv::Mat grey = [&] {
                 cv::Mat g;
-                // channelGrey is private to ScanPanel.cpp; the probe's inks match it
+                // channelGrey is internal to src/panel/; the probe's inks match it
                 std::vector<cv::Mat> pl;
                 cv::split(seedFrame, pl);
                 cv::Mat r, gg, b;

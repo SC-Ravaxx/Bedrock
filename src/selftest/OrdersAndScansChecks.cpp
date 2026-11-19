@@ -1,4 +1,4 @@
-// The self-test's one block of today on what else the game log and the rock panel
+// The self-test's one block on what else the game log and the rock panel
 // say: gathering orders, contracts running, the Gear page's words, rock figures and
 // scans (rock_scans.csv), feedback, panel pictures, the debug zip, text fields and
 // gadgets. Kept whole: its checks share their locals.

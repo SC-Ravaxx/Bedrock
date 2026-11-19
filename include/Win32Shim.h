@@ -1,8 +1,8 @@
 #pragma once
-// Win32 spoken by Qt - the names MinerGUI.cpp calls, on Linux.
+// Win32 spoken by Qt - the names the window code (src/gui/) calls, on Linux.
 //
-// MinerGUI.cpp is 14,000 lines and every one of its windows is a Win32
-// window: registered classes, a WNDPROC each, WM_ messages, owner-drawn
+// The window code (src/gui/, some 32,000 lines): each of its windows is a
+// Win32 window: registered classes, a WNDPROC each, WM_ messages, owner-drawn
 // BUTTONs, one EDIT, one rich edit. It draws every pixel itself through the
 // ten GDI+ calls GdiplusShim.h answers to, so nothing of the LOOK depends on
 // Windows; what depends on it is the plumbing - how a click becomes
@@ -10,13 +10,13 @@
 // and src/linux/Win32Shim*.cpp are that plumbing, on Qt 6.
 //
 // The rule (docs/linux-port.md): the Linux build answers to the names the
-// code calls. Nothing in MinerGUI.cpp changes for it. On Windows this file
+// code calls. Nothing in src/gui/ changes for it. On Windows this file
 // is never seen - <windows.h> is the real one there; on Linux the folder
 // include/win32/ holds a Windows.h, gdiplus.h, dwmapi.h ... that each come
 // here, and the build puts that folder first on the include path.
 //
 // What this is not: Windows. It covers what Bedrock's windows do and says
-// so where it cuts a corner. A function that is here is one MinerGUI.cpp
+// so where it cuts a corner. A function that is here is one src/gui/
 // calls (about 120 functions, 230 constants and 35 types), and its
 // behaviour is what MinerGUI relies on, not what the documentation lists.
 
@@ -154,7 +154,7 @@ struct WNDCLASSEXW {
     LPCWSTR lpszClassName;
     HICON hIconSm;
 };
-// Application.cpp registers its overlay through the A spelling
+// src/app/OverlayWindow.cpp registers its overlay through the A spelling
 struct WNDCLASSEXA {
     UINT cbSize;
     UINT style;
@@ -1058,7 +1058,7 @@ HRESULT DwmSetWindowAttribute(HWND hwnd, DWORD attribute, LPCVOID value, DWORD s
 
 // ---------------------------------------------------------------------------
 // The shim's own doors, for the GDI+ shim and the Linux application. Not
-// Windows names; nothing in MinerGUI.cpp calls them.
+// Windows names; nothing in src/gui/ calls them.
 // ---------------------------------------------------------------------------
 class QPainter;
 class QImage;

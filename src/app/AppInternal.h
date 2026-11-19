@@ -1,5 +1,5 @@
-// Application's internals shared by the files of src/app/: today's includes of
-// src/Application.cpp, the scan's tuning constants and file names, and the helpers
+// Application's internals shared by the files of src/app/: the includes of
+// the old src/Application.cpp, the scan's tuning constants and file names, and the helpers
 // and globals more than one file uses (each defined once, in the file named below).
 // The class itself is include/Application.h.
 #pragma once
@@ -256,7 +256,7 @@ std::string timeStamp(const char* format);
 
 }  // namespace app_detail
 
-// seen as the anonymous namespace and the file's statics of today's Application.cpp were
+// seen as the anonymous namespace and the file's statics of the old src/Application.cpp were
 using namespace app_detail;
 
 }  // namespace SCMiner

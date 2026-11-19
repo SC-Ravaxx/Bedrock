@@ -4,8 +4,8 @@ project(StarCitizenMiner VERSION 3.0.4 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# The developer's workshop - the harvest, bench and probe commands in
-# main.cpp, the SCMINER_* switches, the rock look log - is compiled in only
+# The developer's workshop - the harvest, bench and probe commands of
+# main.cpp and src/dev/, the SCMINER_* switches, the rock look log - is compiled in only
 # when asked for. A release carries the app and nothing of how it was made:
 #     cmake -S . -B build -DBEDROCK_DEV_TOOLS=ON      the workshop
 #     cmake -S . -B build-release                     what ships
@@ -549,7 +549,7 @@ else()
     # The window, step one: does MinerGUI's drawing code run on QPainter as it
     # stands? GdiplusShim.h answers to the ten GDI+ calls the app actually
     # makes, and the demo draws a card with helpers copied verbatim out of
-    # MinerGUI.cpp. Built only where Qt is present - the reader and the
+    # MinerGUI.cpp (now src/gui/). Built only where Qt is present - the reader and the
     # capture layer do not need it.
     find_package(Qt6 QUIET COMPONENTS Core Gui Widgets Network)
     if(Qt6_FOUND)
@@ -560,7 +560,7 @@ else()
         target_include_directories(bedrock-shim-demo PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/include/win32)
         target_compile_definitions(bedrock-shim-demo PRIVATE QT_NO_KEYWORDS)
 
-        # The window itself: MinerGUI.cpp as it stands, compiled against the
+        # The window itself: src/gui/ as it stands, compiled against the
         # Win32 shim (include/win32/ answers to <Windows.h>, <gdiplus.h> and
         # the rest; include/Win32Shim.h says what it covers). Nothing of the
         # Windows build is touched by it - the shim is only on this target's
