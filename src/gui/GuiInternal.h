@@ -268,6 +268,14 @@ std::wstring contractTitle(const CraftSource& src);
 
 std::wstring foldForSearch(const std::wstring& text);
 
+// A contract's title as the game stores it is a template: "Disable Outlaw
+// Stronghold at [LOCATION]", where the game fills the slot with an outpost
+// when it offers the mission. The slots are the game's own -
+// ~mission(Location) in the files, upper-cased by the generator - but read
+// as a fault in a list. So each is shown as the kind of thing that goes
+// there, in lower case and in the game's own brackets, so it still reads as
+// a slot, not as shouting. A title that is nothing but an unresolved key
+// falls back to the outfit - see rawTitle.
 std::wstring fillSlots(std::wstring title);
 
 void chevron(Gdiplus::Graphics& g, float cx, float cy, float half, float width,
