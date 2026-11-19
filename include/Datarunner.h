@@ -262,6 +262,13 @@ Hold holdOf(const Shot& shot, const Row& row, const std::vector<Sent>& sent, lon
 std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long long now);
 // The rows that go with Send: neither removed nor held
 std::vector<const Row*> rowsToSend(const Shot& shot, const std::vector<Sent>& sent, long long now);
+// The note kept beside a report's picture in debug\uex_sent (the same name,
+// .txt): the terminal, the list, each row as it went (`rows`, what UEX
+// stored), when the picture was taken and the report sent (local and UTC),
+// the game version, by a click or without one (`automatic`), and the ids UEX
+// gave with their pages on UEX - to find the report there again
+std::string sentNote(const Shot& shot, const std::vector<Sent>& rows, const std::vector<std::string>& ids,
+                     const std::string& terminalName, const std::string& gameVersion, long long sentAt, bool automatic);
 // The report itself: the rows to send, the game version of the picture's
 // channel, the picture's time and the picture
 std::string reportBody(const Shot& shot, const std::vector<Sent>& sent, long long now, const std::string& gameVersion,

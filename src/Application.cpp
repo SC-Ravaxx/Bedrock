@@ -7294,15 +7294,25 @@ void Application::datarunnerAnswered(const UexSent& sent) {
                       : !stored.empty()                  ? Datarunner::Shot::State::Partly
                       : sent.answered                    ? Datarunner::Shot::State::Refused
                                                          : Datarunner::Shot::State::Failed;
-        if (!stored.empty()) keepSentPicture(*shot);
+        if (!stored.empty()) {
+            // ...and beside it what went, with UEX's ids for the report: to
+            // find it on UEX again
+            const std::filesystem::path kept = keepSentPicture(*shot);
+            if (!kept.empty() && !sent.ids.empty()) {
+                const std::string& version = shot->channel == "PTU" ? uexVersions_[1] : uexVersions_[0];
+                const std::string terminal = uexDirectory_ ? uexDirectory_->terminalName(shot->terminal) : std::string();
+                std::ofstream note(std::filesystem::path(kept).replace_extension(".txt"), std::ios::binary);
+                note << Datarunner::sentNote(*shot, stored, sent.ids, terminal, version, now, shot->autoLast);
+            }
+        }
     }
     pushDatarunner();
 }
 
 // The pictures that went to UEX, as they went, in the data folder's debug\uex_sent
 // - for the player to look back at what was sent - for 30 days
-void Application::keepSentPicture(const Datarunner::Shot& shot) {
-    if (shot.jpeg.empty()) return;
+std::filesystem::path Application::keepSentPicture(const Datarunner::Shot& shot) {
+    if (shot.jpeg.empty()) return {};
     std::error_code ec;
     const std::filesystem::path folder = AppPaths::data() / "debug" / "uex_sent";
     std::filesystem::create_directories(folder, ec);
@@ -7315,6 +7325,7 @@ void Application::keepSentPicture(const Datarunner::Shot& shot) {
     const std::string name = std::to_string(now) + "_" + std::to_string(shot.terminal) + "_" + shot.file.stem().string() + ".jpg";
     std::ofstream out(folder / name, std::ios::binary);
     out.write((const char*)shot.jpeg.data(), (std::streamsize)shot.jpeg.size());
+    return out ? folder / name : std::filesystem::path();
 }
 
 // A patch moves the game's text on, and Bedrock's file - which the game reads

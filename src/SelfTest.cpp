@@ -82,6 +82,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <tuple>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -5009,6 +5010,48 @@ int runSelfTest() {
             allPassed &= check(views && went, "a window over the game where a look is cut to the terminal covers it - "
                                               "Bedrock's own too, one beside the cut not -; only a page off a look "
                                               "nothing lay over goes without a click");
+        }();
+        [&] {
+            // The note beside a sent report's picture: where, which list,
+            // each row as it went, when (local and UTC), the game version, by
+            // a click or not, and UEX's ids with their pages
+            D::Shot shot;
+            shot.terminal = 511;
+            shot.side = 1;
+            shot.taken = 1793104843;   // 27 Oct 2026 12:40:43 UTC
+            for (const auto& [id, name, price, stock] : std::vector<std::tuple<int, std::string, int, int>>{
+                     {41, "Hydrogen", 708, 12000}, {27, "Distilled Spirits", 1312, 6000}, {97, "Human Food Bars", 416, 6000}}) {
+                D::Row row;
+                row.commodity = id;
+                row.name = row.read = name;
+                row.price = price;
+                row.stock = stock;
+                row.level = 7;
+                shot.rows.push_back(row);
+            }
+            shot.rows[2].removed = true;
+            std::vector<D::Sent> went(2);
+            went[0].commodity = 41;
+            went[1].commodity = 27;
+            const std::string text =
+                D::sentNote(shot, went, {"2456781", "2456782"}, "Admin - Ruin Station", "4.3.2-LIVE.10404207", 1793104850, false);
+            const bool ok =
+                text.find("terminal: 511 Admin - Ruin Station\n") != std::string::npos &&
+                text.find("list: buy (side 1)\n") != std::string::npos &&
+                text.find("game version: 4.3.2-LIVE.10404207\n") != std::string::npos &&
+                text.find("sent: by a click\n") != std::string::npos &&
+                text.find(" local, 2026-10-27 12:40:43 UTC\n") != std::string::npos &&
+                text.find("report sent: ") != std::string::npos && text.find(" local, 2026-10-27 12:40:50 UTC\n") != std::string::npos &&
+                text.find("  commodity 41 Hydrogen: price 708 aUEC/SCU, stock 12000 SCU, level 7 (MAX INVENTORY), report 2456781\n") !=
+                    std::string::npos &&
+                text.find("  commodity 27 Distilled Spirits: price 1312 aUEC/SCU, stock 6000 SCU, level 7 (MAX INVENTORY), report "
+                          "2456782\n") != std::string::npos &&
+                text.find("Human Food Bars") == std::string::npos &&
+                text.find("  2456781  https://uexcorp.space/data/info/id/2456781/\n") != std::string::npos &&
+                text.find("  2456782  https://uexcorp.space/data/info/id/2456782/\n") != std::string::npos &&
+                D::sentNote(shot, went, {}, "", "", 1793104850, true).find("sent: without a click\n") != std::string::npos;
+            allPassed &= check(ok, "the note beside a sent report's picture: terminal, list, each row as it went, when "
+                                   "(local and UTC), the game version, by a click or not, UEX's ids with their pages");
         }();
 #ifdef _WIN32
         [&] {

@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 
@@ -572,6 +573,58 @@ std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long lon
         return "Reported less than 5 minutes ago - Send in " + std::to_string(minutes) + " min";
     }
     return "";
+}
+
+namespace {
+
+// A time as the note gives it, "2026-10-27 13:40:43", local or UTC
+std::string clockOf(long long when, bool utc) {
+    const std::time_t t = (std::time_t)when;
+    std::tm tm{};
+#ifdef _WIN32
+    if (utc) gmtime_s(&tm, &t);
+    else localtime_s(&tm, &t);
+#else
+    if (utc) gmtime_r(&t, &tm);
+    else localtime_r(&t, &tm);
+#endif
+    char text[32] = "";
+    std::strftime(text, sizeof text, "%Y-%m-%d %H:%M:%S", &tm);
+    return text;
+}
+
+}  // namespace
+
+std::string sentNote(const Shot& shot, const std::vector<Sent>& rows, const std::vector<std::string>& ids,
+                     const std::string& terminalName, const std::string& gameVersion, long long sentAt, bool automatic) {
+    std::string out = "UEX Datarunner report\n";
+    out += "terminal: " + std::to_string(shot.terminal) + (terminalName.empty() ? "" : " " + terminalName) + "\n";
+    out += std::string("list: ") + (shot.side == 1 ? "buy" : shot.side == 2 ? "sell" : "not known") + " (side " +
+           std::to_string(shot.side) + ")\n";
+    out += "game version: " + (gameVersion.empty() ? std::string("not known") : gameVersion) + "\n";
+    out += std::string("sent: ") + (automatic ? "without a click" : "by a click") + "\n";
+    if (shot.taken > 0) {
+        out += "picture taken: " + clockOf(shot.taken, false) + " local, " + clockOf(shot.taken, true) + " UTC\n";
+    }
+    out += "report sent: " + clockOf(sentAt, false) + " local, " + clockOf(sentAt, true) + " UTC\n";
+    out += "rows:\n";
+    for (size_t i = 0; i < rows.size(); i++) {
+        out += "  commodity " + std::to_string(rows[i].commodity);
+        for (const Row& row : shot.rows) {
+            if (row.removed || row.commodity != rows[i].commodity) continue;
+            const char* words = commodityLevelWords(row.level);
+            out += " " + (row.name.empty() ? row.read : row.name) + ": price " + std::to_string(row.price) +
+                   " aUEC/SCU, stock " + std::to_string(row.stock) + " SCU, level " + std::to_string(row.level) +
+                   (words && *words ? std::string(" (") + words + ")" : std::string());
+            break;
+        }
+        // UEX's ids come in the rows' order
+        if (ids.size() == rows.size()) out += ", report " + ids[i];
+        out += "\n";
+    }
+    out += "reports on UEX:\n";
+    for (const std::string& id : ids) out += "  " + id + "  https://uexcorp.space/data/info/id/" + id + "/\n";
+    return out;
 }
 
 std::string reportBody(const Shot& shot, const std::vector<Sent>& sent, long long now, const std::string& gameVersion,

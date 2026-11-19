@@ -739,7 +739,9 @@ private:
     void pushDatarunner();
     void datarunnerAction(int action, int shot, int row, int value);
     void datarunnerAnswered(const UexSent& sent);
-    void keepSentPicture(const Datarunner::Shot& shot);
+    // A sent report's picture, kept in debug\uex_sent for 30 days: where it
+    // went, empty where it was not written
+    std::filesystem::path keepSentPicture(const Datarunner::Shot& shot);
 
     std::atomic<bool> running_ = false;
     std::atomic<bool> scanRequested_ = false;
