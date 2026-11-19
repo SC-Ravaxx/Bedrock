@@ -2689,12 +2689,24 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // share (nameContentsByRock) - as a rock of the usual numbers would weigh
     const double kgPerScu = RockScans::usualKgPerScu(rock);
     try {
-        contentsJob_ = std::async(std::launch::async,
-                                  [this, picture = frame(part).clone(), moved, ore = rock.ore, kgPerScu]() {
-                                      RockContents read;
-                                      readRockContents(picture, moved, ore, textLines_, read, kgPerScu);
-                                      return read;
-                                  });
+        if (panel.labelGlyph == FIVE_PANEL) {
+            // a 5.0 panel's list by line, off the lines the look cut (the
+            // steadier's copy holds those it read already), for the rock on
+            // view's mass and SCU - see readFiveContents
+            contentsJob_ = std::async(std::launch::async, [this, list = fiveSteadier_.lastLook().list, ore = rock.ore,
+                                                           mass = rock.mass, scu = rock.scu]() {
+                RockContents read;
+                readFiveContents(list, ore, mass, scu, textLines_, read);
+                return read;
+            });
+        } else {
+            contentsJob_ = std::async(std::launch::async,
+                                      [this, picture = frame(part).clone(), moved, ore = rock.ore, kgPerScu]() {
+                                          RockContents read;
+                                          readRockContents(picture, moved, ore, textLines_, read, kgPerScu);
+                                          return read;
+                                      });
+        }
     } catch (const std::system_error&) {
         // no thread to be had: the reading waits for the next look
     }

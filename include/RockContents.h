@@ -102,6 +102,19 @@ cv::Rect rockContentsRegion(const ScanPanel& panel, const cv::Size& frame);
 
 struct RockStats;
 struct FiveLook;
+struct FiveFigure;
+// A 5.0 panel's composition, off the lines readPanelFive cuts whole under
+// COMPOSITION (FiveLook::list: share, ore's name, quality), each read by line
+// where the look has not read it yet. Whole where the lines from the top add
+// up to the rock (fiveListByLine), every ore's quality is one of its values
+// (the inert rest's is 0 by its name), the list is not the scan's stand-in
+// (the inert rest alone), its lines fit the rock's kind where `rockOre` is
+// known (contentsFitRock), and the rock on view weighs what the list says at
+// its volume (fiveMassFits; no list without a mass and an SCU). A share read
+// one numeral off can still add up (11.56 for 11.58 on one look of the app's
+// pictures): the app shows a list once two readings agree (takeRockContents).
+bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,
+                      TextLineReader& lines, RockContents& out);
 // The list of the rock on view as the app reads it on a look
 // (Application::readContentsOnHud): under the panel's labels on the whole
 // frame, for a rock of `rock`'s ore, mass and SCU; `five` is the look a 5.0

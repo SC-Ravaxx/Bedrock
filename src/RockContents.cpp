@@ -785,88 +785,6 @@ bool readList(const cv::Mat& frame, const cv::Rect& region, const cv::Mat& ink, 
 
 }  // namespace
 
-namespace {
-
-// A 5.0 panel's list (readFiveList), into the same lines as 4.10's: a line
-// is read where its share and its quality are - or, where the quality is not
-// one of an ore's, where its name says it is the inert rest - and the list
-// ends where the shares add up to the rock. The lines are then named as
-// 4.10's are, by the rock's kind or else by their names; an ore that stands
-// twice stays two lines.
-bool readFiveContents(const cv::Mat& frame, const ScanPanel& panel, const std::string& rockOre,
-                      TextLineReader& lines, RockContents& out, double kgPerScu) {
-    // the rock's kind narrows each quality to the values its ores come in
-    const std::vector<int> values = rockOre.empty() ? std::vector<int>() : fiveQualities(rockOre);
-    const std::vector<FiveListLine> rows = readFiveList(frame, panel, values.empty() ? nullptr : &values);
-    if (rows.empty()) {
-        out.note = "5.0: no lines under the bar";
-        return false;
-    }
-    bool read = true;
-    double sum = 0;
-    std::vector<size_t> taken;
-    for (size_t i = 0; i < rows.size(); i++) {
-        const FiveListLine& row = rows[i];
-        RockPartRead part;
-        part.shareText = row.shareText;
-        part.qualityText = row.qualityText;
-        if (!row.shareSure) {
-            read = false;
-            break;
-        }
-        part.percent = row.share;
-        if (row.qualitySure && row.quality >= 100) {
-            part.quality = row.quality;
-        } else {
-            // the inert rest's 0 is drawn faint and often lost: its name says it
-            if (row.name.area() > 0 && lines.ready()) part.nameText = lines.read(frame(row.name)).text;
-            if (saysInert(part.nameText) || (row.qualitySure && row.quality == 0 && row.dim)) {
-                part.quality = 0;
-                part.inert = true;
-            } else {
-                part.quality = -1;
-                read = false;
-            }
-        }
-        out.parts.push_back(part);
-        taken.push_back(i);
-        sum += part.percent;
-        if (sumIsTheRock(sum, out.parts.size()) || sum > 100.006) break;
-    }
-    if (out.parts.empty()) {
-        out.note = "5.0: no share read";
-        return false;
-    }
-    if (!read) {
-        contentsHold(out);
-        out.whole = false;
-        out.note = "5.0: a line did not read";
-        return false;
-    }
-    auto holds = [&]() {
-        if (!contentsHold(out)) return false;
-        if (rockOre.empty() || contentsFitRock(rockOre, out)) return true;
-        out.whole = false;
-        return false;
-    };
-    if (!rockOre.empty() && nameContentsByRock(rockOre, out, kgPerScu)) {
-        out.note = "5.0: named by the rock's kind";
-        return holds();
-    }
-    for (size_t i = 0; i < out.parts.size(); i++) {
-        RockPartRead& part = out.parts[i];
-        if (part.inert) continue;
-        const cv::Rect name = rows[taken[i]].name;
-        if (name.area() <= 0 || !lines.ready()) continue;
-        part.nameText = lines.read(frame(name)).text;
-        if (!saysInert(part.nameText)) part.ore = snapOreName(part.nameText);
-    }
-    out.note = "5.0: names read";
-    return holds();
-}
-
-}  // namespace
-
 bool readRockContents(const cv::Mat& frame, const ScanPanel& panel, const std::string& rockOre,
                       TextLineReader& lines, RockContents& out, double kgPerScu) {
     out = RockContents();
@@ -879,7 +797,11 @@ bool readRockContents(const cv::Mat& frame, const ScanPanel& panel, const std::s
         out.note = "no label column";
         return done(false);
     }
-    if (panel.labelGlyph == FIVE_PANEL) return done(readFiveContents(frame, panel, rockOre, lines, out, kgPerScu));
+    // a 5.0 panel's list is read by line off the panel's look (readFiveContents)
+    if (panel.labelGlyph == FIVE_PANEL) {
+        out.note = "5.0: read by line off the panel's look";
+        return done(false);
+    }
     const double u = panel.labelScale;
     const cv::Rect region = rockContentsRegion(panel, frame.size());
     if (region.width < 215 * u || region.height < 40 * u) {
@@ -916,15 +838,70 @@ bool readRockContents(const cv::Mat& frame, const ScanPanel& panel, const std::s
     return done(false);
 }
 
+bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,
+                      TextLineReader& lines, RockContents& out) {
+    out = RockContents();
+    const auto started = std::chrono::steady_clock::now();
+    auto done = [&](bool ok, const char* note) {
+        out.note = note;
+        if (!ok) out.whole = false;
+        out.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        return ok;
+    };
+    double sum = 0;
+    for (const FiveFigure& row : list) {
+        std::string text = row.labelText;
+        if (row.labelMean < 0) {
+            if (row.labelRow.empty() || !lines.ready()) break;
+            text = lines.read(row.labelRow).text;
+        }
+        float share = 0;
+        std::string ore;
+        if (!fiveListByLine(text, share, ore)) {
+            return done(false, out.parts.empty() ? "5.0: no share read" : "5.0: a line did not read");
+        }
+        RockPartRead part;
+        part.shareText = text;
+        part.percent = share;
+        if (ore == "Inert") {
+            part.inert = true;
+            part.quality = 0;
+        } else {
+            // the quality: the line's last word, three or four numerals
+            size_t end = text.find_last_not_of(" ");
+            size_t from = end == std::string::npos ? std::string::npos : text.find_last_not_of("0123456789", end);
+            from = from == std::string::npos ? 0 : from + 1;
+            part.ore = ore;
+            part.qualityText = end == std::string::npos ? std::string() : text.substr(from, end + 1 - from);
+            if (part.qualityText.size() < 3 || part.qualityText.size() > 4) return done(false, "5.0: a quality did not read");
+            part.quality = std::atoi(part.qualityText.c_str());
+        }
+        out.parts.push_back(part);
+        sum += share;
+        if (sumIsTheRock(sum, out.parts.size()) || sum > 100.006) break;
+    }
+    if (out.parts.empty()) return done(false, "5.0: no lines under the bar");
+    if (!sumIsTheRock(sum, out.parts.size())) return done(false, "5.0: the shares do not add up");
+    if (std::all_of(out.parts.begin(), out.parts.end(), [](const RockPartRead& p) { return p.inert; }))
+        return done(false, "5.0: the scan's stand-in");
+    if (!contentsHold(out)) return done(false, "5.0: a quality none of its ore's");
+    if (!rockOre.empty() && !contentsFitRock(rockOre, out)) return done(false, "5.0: not a rock of its kind");
+    std::vector<std::pair<float, std::string>> shares;
+    for (const RockPartRead& part : out.parts) shares.emplace_back(part.percent, part.inert ? "Inert" : part.ore);
+    if (mass <= 0 || scu <= 0) return done(false, "5.0: no mass and SCU to weigh it by");
+    if (fiveMassFits(mass, scu, shares) != 1) return done(false, "5.0: the mass against the list");
+    return done(true, "5.0: by line");
+}
+
 bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
                         TextLineReader& lines, RockContents& out) {
-    (void)five;
     out = RockContents();
     const cv::Rect part = rockContentsRegion(panel, frame.size());
     if (part.area() <= 0) {
         out.note = "no label column";
         return false;
     }
+    if (panel.labelGlyph == FIVE_PANEL) return readFiveContents(five.list, rock.ore, rock.mass, rock.scu, lines, out);
     ScanPanel moved = panel;
     moved.labels -= part.tl();
     return readRockContents(frame(part).clone(), moved, rock.ore, lines, out, RockScans::usualKgPerScu(rock));

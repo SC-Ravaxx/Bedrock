@@ -9712,6 +9712,76 @@ int runSelfTest() {
                                        "5.0 panel: a composition line by line gives its share and ore, and the mass is "
                                        "checked against the volume x the shares x the densities (got " + oreA + " " +
                                            oreB + " " + oreC + ")");
+                    // A 5.0 rock's composition off its list read by line
+                    // (readFiveContents): the lines from the top while they
+                    // add up, each ore's quality one of its values, the inert
+                    // rest's 0 by its name, the rock's mass and SCU fitting it
+                    auto fiveRows = [](const std::vector<std::string>& texts) {
+                        std::vector<SCMiner::FiveFigure> rows;
+                        for (const std::string& text : texts) {
+                            SCMiner::FiveFigure line;
+                            line.labelText = text;
+                            line.labelMean = 0.97f;
+                            rows.push_back(line);
+                        }
+                        return rows;
+                    };
+                    [&] {
+                        SCMiner::TextLineReader unread;
+                        SCMiner::RockContents iron;
+                        const bool shown = SCMiner::readFiveContents(
+                            fiveRows({"13.28% IRON(ORE) , 521 ", "44.92% IRON (ORE) 325", "41.78% INERT MATERIAI",
+                                      "O LOCK O TARG  AUTO"}),
+                            "Iron", 18782, 26.28f, unread, iron);
+                        allPassed &= check(shown && iron.whole && iron.parts.size() == 3 && iron.parts[0].ore == "Iron" &&
+                                               iron.parts[0].quality == 521 && iron.parts[1].quality == 325 &&
+                                               std::abs(iron.parts[1].percent - 44.92f) < 1e-4f && iron.parts[2].inert &&
+                                               iron.parts[2].quality == 0,
+                                           "5.0 composition by line: an iron rock's lines are given with their shares, "
+                                           "ores and qualities, the line past the list left out (got " + iron.note + ")");
+                    }();
+                    [&] {
+                        SCMiner::TextLineReader unread;
+                        SCMiner::RockContents sum, broken, mended, standIn, heavier, noScu;
+                        const std::vector<std::string> iron = {"13.28% IRON(ORE) 521", "44.92% IRON (ORE) 325",
+                                                               "41.78% INERT MATERIALS 0"};
+                        // 44.98 for 44.92 breaks the sum
+                        const bool a = SCMiner::readFiveContents(
+                            fiveRows({"13.28% IRON(ORE) 521", "44.98% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}), "Iron",
+                            18782, 26.28f, unread, sum);
+                        // 646.0% for 6.46% (a long name scrolling over the share), and the same list read right
+                        const bool b = SCMiner::readFiveContents(
+                            fiveRows({"6.76% CORUNDUM (RAW) 504", "646.0% ALUMINUM (ORE) 511", "66.64% ALUMINUM (ORE) 318",
+                                      "20.12% INERT MATERIALS 0"}),
+                            "Aluminium", 10510, 30.06f, unread, broken);
+                        const bool b2 = SCMiner::readFiveContents(
+                            fiveRows({"6.76% CORUNDUM (RAW) 504", "6.46% ALUMINUM (ORE) 511", "66.64% ALUMINUM (ORE) 318",
+                                      "20.12% INERT MATERIALS 0"}),
+                            "Aluminium", 10510, 30.06f, unread, mended);
+                        // the scan's stand-in: the inert rest alone
+                        const bool c = SCMiner::readFiveContents(fiveRows({"100.00% INERT MATERIALS 0"}), "", 3754, 26.28f,
+                                                                 unread, standIn);
+                        // a mass the list does not weigh at that volume, and no SCU to weigh it by
+                        const bool d = SCMiner::readFiveContents(fiveRows(iron), "Iron", 18882, 26.28f, unread, heavier);
+                        const bool e = SCMiner::readFiveContents(fiveRows(iron), "Iron", 18782, 0.0f, unread, noScu);
+                        allPassed &= check(!a && !sum.whole && !b && !broken.whole && b2 && mended.whole && !c &&
+                                               !standIn.whole && !d && !heavier.whole && !e && !noScu.whole,
+                                           "5.0 composition by line: held where a share breaks the sum, a share reads "
+                                           "646.0%, the list is the stand-in's inert rest, the mass does not fit it or no "
+                                           "SCU is known (got " + sum.note + "; " + broken.note + "; " + mended.note + "; " +
+                                               standIn.note + "; " + heavier.note + "; " + noScu.note + ")");
+                    }();
+                    [&] {
+                        SCMiner::TextLineReader unread;
+                        SCMiner::RockContents off;
+                        // 520 is none of iron's values (325 521 664 ...): a numeral of 521 misread
+                        const bool given = SCMiner::readFiveContents(
+                            fiveRows({"13.28% IRON(ORE) 520", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}), "Iron",
+                            18782, 26.28f, unread, off);
+                        allPassed &= check(!given && !off.whole,
+                                           "5.0 composition by line: held where a quality is none of its ore's values (got " +
+                                               off.note + ")");
+                    }();
                     // ...and the steadier holds a rock whose mass its list by
                     // line does not fit (the shares of another rock: 80.70%
                     // iron), gives it where the list fits, and holds the
