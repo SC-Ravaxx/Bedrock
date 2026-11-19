@@ -222,7 +222,12 @@ set_source_files_properties(${PLUGIN_RUNTIME_SOURCES} PROPERTIES LANGUAGE CXX)
 # system under it. It builds on both platforms from the same sources.
 # --------------------------------------------------------------------------
 set(CORE_SOURCES
-    src/GlyphReader.cpp
+    src/panel/GlyphReader.cpp
+    src/panel/GlyphScene.cpp
+    src/panel/GlyphRows.cpp
+    src/panel/GlyphSegment.cpp
+    src/panel/GlyphPins.cpp
+    src/panel/GlyphTemplates.cpp
     src/EmbeddedData.cpp
     src/TextLineReader.cpp
     src/SignatureAnalyzer.cpp
@@ -385,6 +390,7 @@ set(HEADERS
     include/PhoneServer.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
+    src/panel/GlyphReaderDetail.h
 )
 
 if(WIN32)
