@@ -4810,6 +4810,35 @@ int runSelfTest() {
                                                     "under the price AVAILABLE CARGO SIZE (SCU) with its row of boxes "
                                                     "- and nothing of the next card");
         }();
+        [&] {
+            // ...and one at terminal 511 (27 Oct), Ship Ammunition - Size 3:
+            // its name on two lines, the level's word under them, and
+            // AVAILABLE CARGO SIZE (SCU) under that, lower than a price's
+            // line away - its row of boxes 776 to 799, the card's frame from
+            // 642, the icon from x 2230, the right column to 2631
+            const cv::Mat cut =
+                testPicture("datarunner/buy_card_two_lines_1080.png", L"SELFTEST_DATARUNNER_BUY_TWO_LINES");
+            bool boxed = !cut.empty() && cut.cols == 560 && cut.rows == 230;
+            int found = 0;
+            if (boxed) {
+                cv::Mat screen(1080, 3840, CV_8UC3, cv::Scalar(0, 0, 0));
+                cut.copyTo(screen(cv::Rect(2140, 600, cut.cols, cut.rows)));
+                SCMiner::TextLineReader lines;
+                lines.loadEmbedded();
+                const D::Shot read = D::readPicture(screen, lines);
+                std::vector<cv::Rect> wholes;
+                for (const D::Row& row : read.rows) wholes.push_back(row.whole);
+                for (const D::Row& row : read.rows) {
+                    if ((row.card & cv::Rect(2282, 646, 349, 50)).area() <= 0) continue;
+                    found++;
+                    const cv::Rect piece = D::cardPieces(screen.size(), wholes, {row.whole}).front();
+                    boxed &= piece.y > 600 && piece.y <= 642 && piece.y + piece.height >= 800 &&
+                             piece.y + piece.height <= 860 && piece.x <= 2230 && piece.x + piece.width >= 2632;
+                }
+            }
+            allPassed &= check(boxed && found == 1, "a BUY card whose name takes two lines: its piece has the row of "
+                                                    "boxes too, under the level's word");
+        }();
         // Star Citizen can save its screenshots black (seen with HDR on): then
         // the picture Bedrock took the moment the game's came is read instead
         // - only then, and only where it took one. A dark scene is no black one.

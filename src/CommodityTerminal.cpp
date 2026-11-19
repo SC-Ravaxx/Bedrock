@@ -851,20 +851,34 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
         // the icon and the level's bar stand there -, one and a half right
         // of the right column, one and a fifth above it and below the card's
         // lines. A card that can be bought in boxes has AVAILABLE CARGO SIZE
-        // (SCU) under its price - flush right, close under it, wider than
-        // anything in the column - and its row of boxes under that, about
-        // three of that line's heights to the frame. Its total ends one
-        // opened.
+        // (SCU) under its price - flush right or a little further, close
+        // under it, wider than anything in the column - and its row of boxes
+        // under that, about three of that line's heights to the frame. Its
+        // total ends one opened.
         {
             const cv::Rect& price = boxes[pi];
             int columnWide = (std::max)(boxes[qi].width, price.width);
             if (label) columnWide = (std::max)(columnWide, boxes[column.label].width);
             int foot = bottom(band) + h * 6 / 5;
+            // ...under the price, or under the level's word where a name of
+            // two lines brings that lower (511's Ship Ammunition - Size 3)
+            const int lowest = (std::max)(bottom(price), bottom(band));
             for (size_t j = 0; j < boxes.size(); j++) {
                 const cv::Rect& b = boxes[j];
                 if (used[j] || b.y < bottom(price) - h / 3) continue;
-                if (b.y > bottom(price) + 5 * h / 2) break;   // top to bottom
-                if (std::abs(ends[j] - ends[pi]) > (std::max)(8, 2 * h)) continue;
+                if (b.y > lowest + 5 * h / 2) break;   // top to bottom
+                if (trace) {
+                    const cv::Rect row = wholeRow(pieces, b);
+                    std::printf("      under the price? %d,%d %dx%d: its row %d,%d %dx%d, ends %d - the price's %d, "
+                                "the column %d wide\n",
+                                b.x, b.y, b.width, b.height, row.x, row.y, row.width, row.height, ends[j], ends[pi],
+                                columnWide);
+                }
+                // flush right with the price, or a little further right: at
+                // 511 the label and its boxes end 2.4 of SHOP QUANTITY's
+                // heights right of it
+                const int off = ends[j] - ends[pi];
+                if (off < -(std::max)(8, 2 * h) || off > (std::max)(8, 3 * h)) continue;
                 const cv::Rect sizes = wholeRow(pieces, b);
                 if (sizes.width * 5 < columnWide * 7) continue;
                 foot = (std::max)(foot, bottom(sizes) + 4 * sizes.height);

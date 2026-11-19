@@ -99,6 +99,7 @@ BEDROCK_BLOB(bedrock_blob_selftest_five_queue_cut, BEDROCK_TESTS_DIR "/five_queu
 BEDROCK_BLOB(bedrock_blob_selftest_five_marker_7200, BEDROCK_TESTS_DIR "/five_marker_7200_stop.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_marker_17080, BEDROCK_TESTS_DIR "/five_marker_17080_stop.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy, BEDROCK_TESTS_DIR "/datarunner/buy_cards_1080.png")
+BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_two_lines, BEDROCK_TESTS_DIR "/datarunner/buy_card_two_lines_1080.png")
 // ...and the one thing bedrock.rc carries as an ICON rather than RCDATA:
 // the window's icon, which Windows loads through LoadImage and the Linux
 // window asks for by this name
@@ -221,6 +222,8 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"SELFTEST_FIVE_MARKER_17080", bedrock_blob_selftest_five_marker_17080_start,
          bedrock_blob_selftest_five_marker_17080_end},
         {"SELFTEST_DATARUNNER_BUY", bedrock_blob_selftest_datarunner_buy_start, bedrock_blob_selftest_datarunner_buy_end},
+        {"SELFTEST_DATARUNNER_BUY_TWO_LINES", bedrock_blob_selftest_datarunner_buy_two_lines_start,
+         bedrock_blob_selftest_datarunner_buy_two_lines_end},
         {"NEWS_2_5", bedrock_blob_news_2_5_start, bedrock_blob_news_2_5_end},
         {"UEX_POWERED", bedrock_blob_uex_powered_start, bedrock_blob_uex_powered_end},
         {"TOUR_MAIN", bedrock_blob_tour_main_start, bedrock_blob_tour_main_end},
