@@ -1,0 +1,1365 @@
+// FiveSteadier: the 5.0 looks of one rock weighed against each other - one
+// look, two readings, independent voices - until a figure is taken. No
+// reading of the picture.
+
+#include "PanelFive.h"
+
+#include "DevSwitch.h"
+#include "MiningHardware.h"
+#include "MiningLocations.h"
+#include "RockContents.h"
+#include "ScanPanel.h"
+#include "TextLineReader.h"
+
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "PanelFiveDetail.h"
+
+namespace SCMiner {
+
+namespace {
+
+// A figure's shape: its text with each numeral a D and the modifier's sign
+// an S - the same shape over the looks of one rock
+std::string shapeOfText(const std::string& text) {
+    std::string shape;
+    for (char c : text) shape += (c >= '0' && c <= '9') ? 'D' : (c == '+' || c == '-') ? 'S' : c;
+    return shape;
+}
+double steadyEnv(const char* name, double fallback) {
+    const char* set = DEV_ENV(name);
+    return set ? std::atof(set) : fallback;
+}
+
+}  // namespace
+
+void FiveSteadier::clear() {
+    for (Figure& f : figures_) f = Figure();
+    resWords_ = -1;
+    instWords_ = -1;
+    words_[0].clear();
+    words_[1].clear();
+    flips_[0].clear();
+    flips_[1].clear();
+    heard_.clear();
+    heardLooks_ = 0;
+    ore_.clear();
+    list_.clear();
+    for (std::vector<LineText>& l : labels_) l.clear();
+    looks_ = 0;
+}
+
+bool FiveSteadier::listOf() {
+    if (!list_.empty()) return true;
+    std::vector<std::pair<float, std::string>> read;
+    double sum = 0;
+    for (FiveFigure& line : last_.list) {
+        if (line.labelMean < 0 && lines_ && lines_->ready() && !line.labelRow.empty()) {
+            const TextLineReader::Line r = lines_->read(line.labelRow);
+            line.labelText = r.text;
+            line.labelMean = (float)r.mean;
+            line.labelLeast = (float)r.least;
+            size_t cut = (std::min)(line.labelText.size(), (size_t)24);
+            while (cut > 0 && cut < line.labelText.size() && (static_cast<unsigned char>(line.labelText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += " c'" + line.labelText.substr(0, cut) + "'";
+        }
+        float share = 0;
+        std::string ore;
+        if (line.labelMean < 0 || !fiveListByLine(line.labelText, share, ore)) return false;
+        read.emplace_back(share, ore);
+        sum += share;
+        if (sum > 100.0 - 0.01 * (double)read.size() - 0.006 && sum < 100.006) {
+            list_ = read;
+            return true;
+        }
+        if (sum >= 100.006) return false;
+    }
+    return false;
+}
+
+int FiveSteadier::massFits(float mass, float scu) {
+    int fit = listOf() ? fiveMassFits(mass, scu, list_) : -1;
+    if (fit == 0) {
+        list_.clear();
+        fit = listOf() ? fiveMassFits(mass, scu, list_) : -1;
+    }
+    return fit;
+}
+
+bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
+    static const char* tags[] = {"bm", "br", "bi", "bv"};
+    FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+    const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+    std::string value[4], modifier[4], before[4];
+    float x[4] = {};
+    // the mass and the volume first, then the list, then the resistance and
+    // the instability: a row that reads no figure ends it
+    for (int k : {MASS, VOLUME, RES, INST}) {
+        FiveFigure& row = *rows[k];
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+            while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+        }
+        if (row.labelMean < 0 || !lineFigure(row.labelText, kinds[k], value[k], modifier[k], &before[k])) return false;
+        if (!(k == MASS ? fiveWhole(value[k], x[k]) : k == RES ? fivePercent(value[k], x[k])
+              : k == INST ? fiveTwoPlaces(value[k], x[k]) : fiveVolume(value[k], x[k])))
+            return false;
+        if (k == VOLUME) {
+            if (x[MASS] <= 0 || x[VOLUME] <= 0 || massFits(x[MASS], x[VOLUME]) != 1) return false;
+            if (std::all_of(list_.begin(), list_.end(), [](const auto& l) { return l.second == "Inert"; })) return false;
+        }
+    }
+    // the words in front of the resistance and the instability as the
+    // glyphs see them on this look: none where they saw none and the row
+    // has nothing before the figure that could be part of one, the very
+    // modifier they read where they saw one. Where they see two words they
+    // cannot tell apart (specks beside the figure, or a speck and the
+    // modifier), the row by label and the figure's own row by line must
+    // read the same signed modifier right before the figure, or both
+    // nothing before it that could be part of one (as fiveLineWords takes
+    // none: "* 0%" is a speck before 0%); on the seven bench sets this
+    // settled 4 more of 146 with one look, none wrong (NOTES_five_glyph,
+    // round 6). Where the glyphs find no figure, nothing.
+    float deltas[2] = {0, 0};
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST;
+        const int words = row == 0 ? look.resWords : look.instWords;
+        const FiveFigure& own = row == 0 ? look.resDelta : look.instDelta;
+        if (words == 0) {
+            if (!modifier[k].empty() || before[k].find_first_of("0123456789%+-") != std::string::npos) return false;
+        } else if (words == 1) {
+            if (modifier[k].empty() || modifier[k] != own.text || !fiveDelta(own.text, deltas[row])) return false;
+        } else if (words == 2) {
+            const FiveFigure& figureRow = *rows[k];
+            std::string ownValue, ownModifier, ownBefore;
+            if (figureRow.lineMean < 0 || !lineFigure(figureRow.lineText, kinds[k], ownValue, ownModifier, &ownBefore))
+                return false;
+            if (!modifier[k].empty()) {
+                if (ownModifier != modifier[k] || !fiveDelta(modifier[k], deltas[row])) return false;
+            } else if (!ownModifier.empty() || before[k].find_first_of("0123456789%+-") != std::string::npos ||
+                       ownBefore.find_first_of("0123456789%+-") != std::string::npos) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+    // ...and each figure's own row by line - cut on the box the glyph reader
+    // found, read where the rock was open - reads as its row by label: the
+    // composition cannot tell a mass's last numerals (8 for 6 in 2136 kg is
+    // 0.09 per cent), and nothing but a second reading checks a resistance
+    // or an instability (0.87 read 8.87 by label on the bank of 15 November)
+    for (int k : {MASS, RES, INST}) {
+        const FiveFigure& row = *rows[k];
+        std::string own, ownModifier;
+        if (row.lineMean < 0 || !fiveLineFigure(row.lineText, kinds[k], own, ownModifier) || own != value[k]) return false;
+    }
+    RockStats r;
+    r.deltasRead = true;
+    r.mass = x[MASS];
+    r.resistance = x[RES];
+    r.instability = x[INST];
+    r.resistanceDelta = deltas[0];
+    r.instabilityDelta = deltas[1];
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    r.scu = x[VOLUME];
+    rock = r;
+    return true;
+}
+
+bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
+    static const char* tags[] = {"bm", "br", "bi", "bv"};
+    static const char* tightTags[] = {"tm", "tr", "ti"};
+    static const char* thirdTags[] = {"fm", "fr", "fi"};
+    FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+    const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+    auto note = [&](const char* tag, const std::string& text) {
+        size_t cut = (std::min)(text.size(), (size_t)24);
+        while (cut > 0 && cut < text.size() && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) cut--;
+        lastRows_ += std::string(" ") + tag + "'" + text.substr(0, cut) + "'";
+    };
+    // a figure's readings: its row by label, its own row by line on the
+    // glyphs' box (where the steadier read it) and its row by label on the
+    // tighter cut, each read here only where needed
+    struct Reading {
+        bool ok = false;
+        std::string value, modifier, before, text;
+    };
+    auto parse = [&](int k, const std::string& text) {
+        Reading r;
+        r.text = text;
+        r.ok = lineFigureTail(text, kinds[k], r.value, r.modifier, &r.before);
+        return r;
+    };
+    auto byLabel = [&](int k) {
+        FiveFigure& row = *rows[k];
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            note(tags[k], row.labelText);
+        }
+        return row.labelMean < 0 ? Reading() : parse(k, row.labelText);
+    };
+    auto own = [&](int k) {
+        const FiveFigure& row = *rows[k];
+        return row.lineMean < 0 ? Reading() : parse(k, row.lineText);
+    };
+    auto tight = [&](int k) {
+        if (k >= (int)last_.tight.size()) return Reading();
+        FiveLook::Tight& row = last_.tight[(size_t)k];
+        if (row.mean < 0 && lines_ && lines_->ready() && !row.row.empty()) {
+            const TextLineReader::Line read = lines_->read(row.row);
+            row.text = read.text;
+            row.mean = (float)read.mean;
+            note(tightTags[k], row.text);
+        }
+        return row.mean < 0 ? Reading() : parse(k, row.text);
+    };
+    // The pairs that may stand for a figure, in turn: its row by label and
+    // its own row reading the same figure; the tighter cut and its own row
+    // reading the same figure and modifier (where the row by label reads
+    // a speck as a numeral or does not parse - the two cuts of one span
+    // fail alike, the own row starts where the glyphs found the figure);
+    // where there is no own row, the row by label and the tighter cut the
+    // same, unless the third reading reads another figure. Then the third
+    // voice: the figure's own part read stretched (FiveLook::third) and the
+    // row by label the same, or it and the tighter cut where the row by
+    // label does not read another figure - or does, but the own row reads
+    // what these two read; the modifier from the row by label or the
+    // tighter cut (the stretched cut starts right of it). `take` judges a
+    // pair; the first it takes is the figure.
+    auto third = [&](int k) {
+        const size_t at = (size_t)k * 2 + 1;
+        if (at >= last_.third.size()) return Reading();
+        FiveLook::Tight& row = last_.third[at];
+        if (row.mean < 0 && lines_ && lines_->ready() && !row.row.empty()) {
+            const TextLineReader::Line read = lines_->read(row.row);
+            row.text = read.text;
+            row.mean = (float)read.mean;
+            note(thirdTags[k], row.text);
+        }
+        return row.mean < 0 ? Reading() : parse(k, row.text);
+    };
+    bool viaThird = false;
+    auto figureOf = [&](int k, const auto& take, Reading& got) {
+        const bool hasOwn = rows[k]->lineMean >= 0;
+        const Reading o = hasOwn ? own(k) : Reading();
+        const Reading b = byLabel(k);
+        if (o.ok) {
+            if (b.ok && b.value == o.value && take(b, o)) {
+                got = b;
+                return true;
+            }
+            // (the tighter cut and the row by label are two cuts of one span:
+            // where the row by label reads another figure than the own row,
+            // the tighter cut does not outvote it - on the bank of 15
+            // November the tighter cut and the own row read the second 6 of
+            // +24% 66% as a B, the row by label read it right)
+            if (!b.ok || b.value == o.value) {
+                const Reading t = tight(k);
+                if (t.ok && t.value == o.value && t.modifier == o.modifier && take(t, o)) {
+                    got = t;
+                    return true;
+                }
+            }
+        } else if (!hasOwn && b.ok) {
+            const Reading t = tight(k);
+            if (t.ok && t.value == b.value && t.modifier == b.modifier) {
+                // (app, 17 November: '40%' by label and on the tighter cut
+                // for 0%, a bright spot of the rock right left of the 0; the
+                // stretched cut read it as a letter, '- A0%')
+                const Reading f = k != INST ? third(k) : Reading();
+                if (!(f.ok && f.value != b.value) && take(b, t)) {
+                    got = b;
+                    return true;
+                }
+            }
+        }
+        // (not for the instability: on the bank of 15 November its modifier
+        // stood white on a white rock, the row by label read 7.21 alone, and
+        // the stretched cut, which starts right of any modifier, agreed)
+        if (k == INST) return false;
+        const Reading f = third(k);
+        if (!f.ok) return false;
+        if (b.ok && b.value == f.value && (f.modifier.empty() || f.modifier == b.modifier) && take(b, f)) {
+            got = b;
+            viaThird = true;
+            return true;
+        }
+        const Reading t = tight(k);
+        if (t.ok && t.value == f.value && (f.modifier.empty() || f.modifier == t.modifier) &&
+            (!b.ok || b.value == f.value || (o.ok && o.value == f.value && t.modifier == o.modifier)) && take(t, f)) {
+            got = t;
+            viaThird = true;
+            return true;
+        }
+        return false;
+    };
+    auto any = [](const Reading&, const Reading&) { return true; };
+    float x[4] = {};
+    Reading mass;
+    if (!figureOf(MASS, any, mass) || !fiveWhole(mass.value, x[MASS])) return false;
+    // the volume by label (a U of SCU read as a 0 too), then the mass
+    // against the composition as byOneLook has it
+    {
+        FiveFigure& row = *rows[VOLUME];
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            note(tags[VOLUME], row.labelText);
+        }
+        std::string value;
+        if (row.labelMean < 0 || !lineVolumeLoose(row.labelText, value) || !fiveVolume(value, x[VOLUME])) return false;
+    }
+    if (x[MASS] <= 0 || x[VOLUME] <= 0 || massFits(x[MASS], x[VOLUME]) != 1) return false;
+    if (std::all_of(list_.begin(), list_.end(), [](const auto& l) { return l.second == "Inert"; })) return false;
+    // The words in front of the resistance and the instability: where the
+    // glyphs read the modifier, the pair's is theirs; where they see none,
+    // the pair has none and nothing before the figure that could be part of
+    // one; where they cannot tell (two words, or none counted), the pair's
+    // signed modifier both read, or none and nothing such before it in both
+    float deltas[2] = {0, 0};
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST;
+        const int words = row == 0 ? look.resWords : look.instWords;
+        const FiveFigure& glyphs = row == 0 ? look.resDelta : look.instDelta;
+        auto clean = [](const Reading& r) { return r.before.find_first_of("0123456789%+-") == std::string::npos; };
+        // ...where they see none and the own row reads the figure with
+        // nothing before it, a speck the row by label reads as a numeral
+        // ('1 0%', '* 0%') is outvoted: it stands apart from the figure and
+        // holds no sign or per cent sign of a modifier. On the six tuning
+        // sets such a pair stood on 18 looks, the truth's modifier none on
+        // each; of the 42 looks where the glyphs saw no word before a
+        // modifier the truth has (the bank's -35 % mostly), none had such a
+        // pair; it settled 3 more sightings of 132, none wrong
+        // (NOTES_five_glyph, round 8).
+        auto speck = [](const Reading& r) {
+            return !r.before.empty() && r.before.back() == ' ' && r.before.find_first_of("%+-") == std::string::npos;
+        };
+        const bool ownRow = rows[k]->lineMean >= 0;
+        auto take = [&](const Reading& a, const Reading& b) {
+            if (words == 1) return !a.modifier.empty() && a.modifier == glyphs.text;
+            if (words == 0) {
+                if (!a.modifier.empty()) return false;
+                if (clean(a) && clean(b)) return true;
+                const Reading o = ownRow ? own(k) : Reading();
+                return o.ok && o.modifier.empty() && clean(o) && (clean(a) || speck(a)) && (clean(b) || speck(b));
+            }
+            if (words == 2 || words == -1)
+                return a.modifier.empty() ? b.modifier.empty() && clean(a) && clean(b) : b.modifier == a.modifier;
+            return false;
+        };
+        Reading got;
+        if (!figureOf(k, take, got)) return false;
+        if (!(k == RES ? fivePercent(got.value, x[k]) : fiveTwoPlaces(got.value, x[k]))) return false;
+        if (!got.modifier.empty() && !fiveDelta(got.modifier, deltas[row])) return false;
+    }
+    // A look the third voice opens: its stretched cut reads the mass the
+    // same - the mass check cannot see a last numeral, and on the recording
+    // of 17 November the row by label, the tighter cut and the own row all
+    // read the last 6 of 5646 as a B (made an 8) where the stretched cut
+    // read 5646. On the six tuning sets the third voice settled 6 more
+    // sightings of 132 (93 -> 99), none wrong (NOTES_five_glyph, round 8).
+    if (viaThird) {
+        const Reading f = third(MASS);
+        if (!f.ok || f.value != mass.value) return false;
+    }
+    RockStats r;
+    r.deltasRead = true;
+    r.mass = x[MASS];
+    r.resistance = x[RES];
+    r.instability = x[INST];
+    r.resistanceDelta = deltas[0];
+    r.instabilityDelta = deltas[1];
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    r.scu = x[VOLUME];
+    rock = r;
+    return true;
+}
+
+int FiveSteadier::wordsOf(int row, std::string& lineModifier) const {
+    lineModifier.clear();
+    const int glyphs = row == 0 ? resWords_ : instWords_;
+    if (glyphs >= 0 && glyphs <= 1) return glyphs;
+    // the second reader's votes, as its texts of a figure are taken
+    // (judge): on two looks or more, three times the rest, and a modifier
+    // only off a line sure of itself
+    static const int least = (int)steadyEnv("SCMINER_FIVE_STEADY_LOOKS", 2);
+    static const double lineSure = steadyEnv("SCMINER_FIVE_LINE_SURE", 0.90);
+    static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
+    const std::vector<LineText>& votes = words_[row];
+    if (votes.empty()) return -1;
+    const LineText* best = &votes[0];
+    double all = 0;
+    for (const LineText& v : votes) {
+        all += v.weight;
+        if (v.weight > best->weight) best = &v;
+    }
+    const double rest = all - best->weight;
+    if (best->looks < least || (rest > 0 && best->weight < lineOver * rest)) return -1;
+    if (!best->text.empty() && best->certainty / best->looks < lineSure) return -1;
+    lineModifier = best->text;
+    return best->text.empty() ? 0 : 1;
+}
+
+bool FiveSteadier::open(const Place& p, char glyph, double weight) const {
+    static const double margin = steadyEnv("SCMINER_FIVE_STEADY_MARGIN", 0.3);
+    const size_t n = p.glyphs.size();
+    if (n == 0 || p.sums.size() != n || p.apart.size() != n * n) return false;
+    size_t b = 0;
+    for (size_t i = 1; i < n; i++) {
+        if (p.sums[i] > p.sums[b]) b = i;
+    }
+    if (p.glyphs[b] == glyph) return true;
+    const size_t d = p.glyphs.find(glyph);
+    if (d == std::string::npos) return false;
+    if (p.apart[b * n + d] > 1e-6 * weight && (p.sums[b] - p.sums[d]) / p.apart[b * n + d] < margin) return true;
+    // a zero or an eight whose counters do not say which
+    const char c = p.glyphs[b];
+    if ((c == '0' || c == '8') && (glyph == '0' || glyph == '8') && p.countersWeight > 0) {
+        const double counters = p.counters / p.countersWeight;
+        const double zero = toneMapped_ ? ZERO_COUNTERS_TONE_MAPPED : ZERO_COUNTERS;
+        if ((c == '0' ? counters - zero : EIGHT_COUNTERS - counters) < 0) return true;
+    }
+    return false;
+}
+
+void FiveSteadier::judge(Figure& f) const {
+    // The bars a single look must pass, on the sums: each place's likeliest
+    // glyph matching at 0.80 or better on average, 0.3 of the way from
+    // halfway to every other glyph allowed there, a zero's or an eight's
+    // counters on their side of the limits - and two looks at the least.
+    static const double score = steadyEnv("SCMINER_FIVE_STEADY_SCORE", 0.80);
+    static const double margin = steadyEnv("SCMINER_FIVE_STEADY_MARGIN", 0.3);
+    static const int least = (int)steadyEnv("SCMINER_FIVE_STEADY_LOOKS", 2);
+    f.text.clear();
+    f.settled = false;
+    f.byLine = false;
+    if (f.looks == 0 || f.weight <= 0) return;
+    double worst = 1, nearest = 0.5, zeroEight = 9;
+    for (const Place& p : f.places) {
+        const size_t n = p.glyphs.size();
+        if (n == 0 || p.sums.size() != n || p.apart.size() != n * n) return;
+        size_t b = 0;
+        for (size_t i = 1; i < n; i++) {
+            if (p.sums[i] > p.sums[b]) b = i;
+        }
+        worst = (std::min)(worst, p.sums[b] / f.weight);
+        for (size_t d = 0; d < n; d++) {
+            if (d == b || p.apart[b * n + d] <= 1e-6 * f.weight) continue;
+            nearest = (std::min)(nearest, (p.sums[b] - p.sums[d]) / p.apart[b * n + d]);
+        }
+        const char c = p.glyphs[b];
+        if ((c == '0' || c == '8') && p.countersWeight > 0) {
+            const double counters = p.counters / p.countersWeight;
+            const double zero = toneMapped_ ? ZERO_COUNTERS_TONE_MAPPED : ZERO_COUNTERS;
+            zeroEight = (std::min)(zeroEight, c == '0' ? counters - zero : EIGHT_COUNTERS - counters);
+        }
+        f.text += c;
+    }
+    f.settled = f.looks >= least && worst >= score && nearest >= margin && zeroEight >= 0;
+    f.byLine = false;
+    // The second reader's text, where the sums do not settle the figure
+    // and their least sure place still matches at the bar: the text it read
+    // on two looks or more and three times as often (faded) as any other
+    // text of the figure, and either the sums' own reading or, where the
+    // line is sure of itself (0.90 on average), one the sums' margin leaves
+    // open at every place. On the 17 November pictures and recording and
+    // the 15 November bank this settled 43 of 128 rocks and none wrong,
+    // the glyphs' sums alone none (NOTES_five_glyph).
+    static const double lineSure = steadyEnv("SCMINER_FIVE_LINE_SURE", 0.90);
+    static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
+    // A modifier whose sums' least sure place matches under the bar, from
+    // 0.70: where the line reads the sums' own text, sure of itself. On the
+    // app's HDR pictures the modifiers' glyphs match at 0.68 to 0.79 where
+    // the line reads them the same on two to five looks at 0.95 to 0.99;
+    // this settled 2 more rocks of the hold-out and 2 of the afternoon's,
+    // 1 of the snapshots', none wrong (NOTES_five_glyph, round 2).
+    static const double modifierBar = steadyEnv("SCMINER_FIVE_MODIFIER_LEAST", 0.70);
+    const bool modifier = &f == &figures_[RES_DELTA] || &f == &figures_[INST_DELTA];
+    if (f.settled || f.lines.empty()) return;
+    // A figure with one look in its sums: the line's text of that look,
+    // where the line is sure of itself (0.98) and reads the glyphs' own
+    // text or one their margin leaves open at every place, their least sure
+    // place at the bar. Most sightings on the app's pictures are one or two
+    // looks long; this settled 26 more rocks of 146 on the seven sets, 17 of
+    // them on the afternoon's hold-out, none wrong; at 0.95 one wrong, an
+    // instability whose first numeral a rock in front hid from both readers
+    // (NOTES_five_glyph, round 4).
+    static const double firstSure = steadyEnv("SCMINER_FIVE_FIRST_SURE", 0.98);
+    if (f.looks < least) {
+        if (f.looks != 1 || worst < score || f.lines.size() != 1 || f.lines[0].looks != 1) return;
+        const LineText& once = f.lines[0];
+        if (once.certainty < firstSure) return;
+        if (once.text != f.text) {
+            if (once.text.size() != f.places.size()) return;
+            for (size_t i = 0; i < f.places.size(); i++) {
+                if (!open(f.places[i], once.text[i], f.weight)) return;
+            }
+        }
+        f.text = once.text;
+        f.settled = true;
+        f.byLine = true;
+        return;
+    }
+    if (worst < score && !(modifier && worst >= modifierBar)) return;
+    const LineText* best = &f.lines[0];
+    double all = 0;
+    for (const LineText& l : f.lines) {
+        all += l.weight;
+        if (l.weight > best->weight) best = &l;
+    }
+    const double rest = all - best->weight;
+    if (best->looks < least || (rest > 0 && best->weight < lineOver * rest)) return;
+    if (worst < score) {
+        if (best->text != f.text || best->certainty / best->looks < lineSure) return;
+    } else if (best->text != f.text) {
+        if (best->text.size() != f.places.size() || best->certainty / best->looks < lineSure) return;
+        for (size_t i = 0; i < f.places.size(); i++) {
+            if (!open(f.places[i], best->text[i], f.weight)) return;
+        }
+    }
+    f.text = best->text;
+    f.settled = true;
+    f.byLine = true;
+}
+
+// One look, and its rock given only on independent evidence (twoVoices).
+// Round 9 found the panel at every size, but under softer lettering (a
+// 1080-line screen resampled, strokes a pixel bolder, the panel 5 % smaller,
+// another hue, a JPEG re-encode) the line reader read round numerals wrong
+// (8 as 0, 6 as the B it makes an 8, 9 as 0) on every cut of a row alike -
+// the cuts are crops of the same pixels read by one reader - and the rules
+// that settle on one look took two such cuts as two voices: 39 sightings
+// given wrong over the variants. So the rock is given only where
+//  - the resistance and the instability each have two voices: this look's
+//    line reading (every cut of its row together one), this look's glyphs
+//    reading it whole (another reader), each earlier look of the rock that
+//    read it - or the glyph sums settled on it over two looks or more; the
+//    mass has its composition beside it (massFits);
+//  - no line reading of the rock, on this look or an earlier one, has the
+//    figure one numeral off at its length: the round numerals are in doubt
+//    for this rock then;
+//  - this look's glyphs, where they read the figure whole at its length, are
+//    sure of no other numeral in it (0.80, 0.3 of the way from halfway);
+//  - a reading with a B in its figure (the line reader's 6 or 8) counts for
+//    neither (NOTES_five_glyph, round 10).
+bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
+    RockStats r;
+    const bool given = addLook(look, r);
+    if (!look.seen) return false;
+    std::vector<Heard> now;
+    hear(now);
+    bool ok = given;
+    if (ok && twoVoices_) {
+        std::string why;
+        ok = evidence(r, now, why);
+        if (!ok) held_ = why;
+    }
+    for (Heard& h : now) {
+        h.look = heardLooks_;
+        heard_.push_back(h);
+    }
+    heardLooks_++;
+    if (ok) rock = r;
+    return ok;
+}
+
+void FiveSteadier::hear(std::vector<Heard>& into) const {
+    const FiveFigure* figs[3] = {&last_.mass, &last_.res, &last_.inst};
+    const FiveRow kinds[3] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST};
+    for (int k = 0; k < 3; k++) {
+        const FiveFigure& f = *figs[k];
+        // every cut of the row this look carries read: its own row, its row
+        // by label, the tighter cut, the two stretched cuts
+        std::vector<const std::string*> texts;
+        if (f.lineMean >= 0) texts.push_back(&f.lineText);
+        if (f.labelMean >= 0) texts.push_back(&f.labelText);
+        if ((size_t)k < last_.tight.size() && last_.tight[(size_t)k].mean >= 0) texts.push_back(&last_.tight[(size_t)k].text);
+        for (size_t v = 0; v < 2; v++) {
+            const size_t at = (size_t)k * 2 + v;
+            if (at < last_.third.size() && last_.third[at].mean >= 0) texts.push_back(&last_.third[at].text);
+        }
+        for (const std::string* t : texts) {
+            std::string value, modifier;
+            if (!lineFigure(*t, kinds[k], value, modifier, nullptr)) continue;
+            // a B read as a 6 must give the same figure as read as an 8
+            if (t->find('B') != std::string::npos) {
+                std::string six = *t, other;
+                std::replace(six.begin(), six.end(), 'B', '6');
+                if (!lineFigure(six, kinds[k], other, modifier, nullptr) || other != value) continue;
+            }
+            into.push_back(Heard{0, k, (float)std::atof(value.c_str()), false});
+        }
+        // the glyphs' text, where they read the figure whole
+        if (f.seen && f.whole && !f.text.empty()) {
+            std::string digits;
+            for (char c : f.text) {
+                if (c != '%') digits += c;
+            }
+            static const std::regex number("^[0-9]+(\\.[0-9]+)?$");
+            if (std::regex_match(digits, number)) into.push_back(Heard{0, k, (float)std::atof(digits.c_str()), true});
+        }
+    }
+}
+
+bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now, std::string& why) const {
+    static const char* names[3] = {"mass", "resistance", "instability"};
+    const float value[3] = {rock.mass, rock.resistance, rock.instability};
+    auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    auto textOf = [](int k, float v) {
+        char t[32];
+        std::snprintf(t, sizeof(t), k == 0 ? "%.0f" : k == 1 ? "%.0f%%" : "%.2f", (double)v);
+        return std::string(t);
+    };
+    // two voices for the resistance and the instability
+    for (int k = 1; k < 3; k++) {
+        const Figure& f = figures_[k == 1 ? RES : INST];
+        if (f.settled && !f.byLine) {
+            std::string digits;
+            for (char c : f.text) {
+                if (c != '%') digits += c;
+            }
+            if (!digits.empty() && same((float)std::atof(digits.c_str()), value[k])) continue;
+        }
+        bool line = false, glyph = false;
+        for (const Heard& h : now) {
+            if (h.figure != k || !same(h.value, value[k])) continue;
+            (h.glyph ? glyph : line) = true;
+        }
+        int voices = (line ? 1 : 0) + (glyph ? 1 : 0);
+        int last = -1;
+        for (const Heard& h : heard_) {
+            if (h.figure != k || !same(h.value, value[k]) || h.look == last) continue;
+            last = h.look;
+            voices++;
+        }
+        if (voices < 2) {
+            why = std::string("one voice for the ") + names[k];
+            return false;
+        }
+    }
+    // a line reading one numeral off at the figure's length, on any look
+    for (int k = 0; k < 3; k++) {
+        const std::string t = textOf(k, value[k]);
+        for (const std::vector<Heard>* from : {&heard_, &now}) {
+            for (const Heard& h : *from) {
+                if (h.figure != k || h.glyph || same(h.value, value[k])) continue;
+                const std::string o = textOf(k, h.value);
+                if (o.size() != t.size()) continue;
+                int off = 0;
+                for (size_t i = 0; i < t.size(); i++) off += o[i] != t[i];
+                if (off == 1) {
+                    why = std::string("the line read the ") + names[k] + " " + o + " too";
+                    return false;
+                }
+            }
+        }
+    }
+    // this look's glyphs sure of another numeral
+    const FiveFigure* figs[3] = {&last_.mass, &last_.res, &last_.inst};
+    for (int k = 0; k < 3; k++) {
+        const FiveFigure& f = *figs[k];
+        if (!f.seen || !f.whole || f.places.empty()) continue;
+        const std::string t = textOf(k, value[k]);
+        if (f.text.size() != t.size() || f.places.size() != t.size()) continue;
+        for (size_t i = 0; i < t.size(); i++) {
+            const FivePlace& p = f.places[i];
+            const size_t n = p.glyphs.size();
+            if (n == 0 || p.scores.size() != n || p.apart.size() != n * n) continue;
+            size_t b = 0;
+            for (size_t j = 1; j < n; j++) {
+                if (p.scores[j] > p.scores[b]) b = j;
+            }
+            if (p.glyphs[b] == t[i]) continue;
+            const size_t d = p.glyphs.find(t[i]);
+            const bool sure = d == std::string::npos ||
+                              (p.scores[b] >= 0.80f && p.apart[b * n + d] > 1e-6f &&
+                               (p.scores[b] - p.scores[d]) / p.apart[b * n + d] >= 0.3f);
+            if (sure) {
+                why = std::string("the glyphs read the ") + names[k] + " " + f.text;
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
+    last_ = look;
+    lastRows_.clear();
+    held_.clear();
+    labelled_.clear();
+    if (!look.seen) return false;
+    // how much an older look still counts, as in PanelSteadier
+    static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
+    // A look clearly of another glyph somewhere is of another rock: its own
+    // glyph that far from halfway to the one the sums read there, and the
+    // sums as far the other way
+    static const double change = steadyEnv("SCMINER_FIVE_CHANGE", 0.3);
+    const FiveFigure* in[FIGURES] = {&look.mass, &look.res, &look.inst, &look.volume, &look.resDelta, &look.instDelta};
+    auto best = [](const std::vector<float>& v) {
+        size_t b = 0;
+        for (size_t i = 1; i < v.size(); i++) {
+            if (v[i] > v[b]) b = i;
+        }
+        return b;
+    };
+    // Another shape is another rock only where every glyph of it matches at
+    // the bar a sure glyph must pass. On the app's pictures and the
+    // recordings of 17 November 2026 a leading glyph that is not there
+    // (716782 and 918782 for 18782, 10% for 0%) matched at 0.50 to 0.71
+    // and started the sums again at every such look. A look with a figure
+    // of another shape not so clearly read is left out: it is neither
+    // another rock nor surely this one.
+    static const double clearGlyph = steadyEnv("SCMINER_FIVE_STEADY_SCORE", 0.80);
+    auto clearlyRead = [](const FiveFigure& f) {
+        for (const FivePlace& p : f.places) {
+            if (p.scores.empty() || *std::max_element(p.scores.begin(), p.scores.end()) < clearGlyph) return false;
+        }
+        return !f.places.empty();
+    };
+    bool unclear = false;
+    std::string why = looks_ == 0 ? "first" : "";
+    // the laser's modifier come or gone: the figures carry it, so they change
+    if (look.resWords >= 0 && look.resWords <= 1 && resWords_ >= 0 && resWords_ <= 1 && look.resWords != resWords_)
+        why = "res modifier";
+    if (look.instWords >= 0 && look.instWords <= 1 && instWords_ >= 0 && instWords_ <= 1 &&
+        look.instWords != instWords_)
+        why = "inst modifier";
+    for (int k = 0; k < FIGURES && why.empty(); k++) {
+        const FiveFigure& f = *in[k];
+        const Figure& was = figures_[k];
+        if (!f.seen || !f.whole || was.looks == 0) continue;
+        if (shapeOfText(f.text) != was.shape) {
+            if (!clearlyRead(f)) {
+                unclear = true;
+                continue;
+            }
+            why = "shape " + f.text;
+            break;
+        }
+        for (size_t g = 0; g < f.places.size() && g < was.places.size(); g++) {
+            const FivePlace& now = f.places[g];
+            const Place& then = was.places[g];
+            const size_t n = now.glyphs.size();
+            if (now.glyphs != then.glyphs || now.scores.size() != n || now.apart.size() != n * n ||
+                then.sums.size() != n)
+                continue;
+            const size_t a = best(now.scores);
+            size_t b = 0;
+            for (size_t i = 1; i < n; i++) {
+                if (then.sums[i] > then.sums[b]) b = i;
+            }
+            if (a == b || now.apart[a * n + b] <= 1e-6f || then.apart[b * n + a] <= 1e-6) continue;
+            const double nowMargin = (now.scores[a] - now.scores[b]) / now.apart[a * n + b];
+            const double thenMargin = (then.sums[b] - then.sums[a]) / then.apart[b * n + a];
+            if (nowMargin >= change && thenMargin >= change * fade) {
+                why = std::string("glyph ") + now.glyphs[a] + " for " + then.glyphs[b];
+                break;
+            }
+        }
+    }
+    if (why.empty() && unclear) return false;
+    if (!why.empty()) {
+        // the rows' texts by label keep their own say on another rock
+        std::vector<LineText> kept[4];
+        if (byLabel_) {
+            for (int k = 0; k < 4; k++) kept[k].swap(labels_[k]);
+        }
+        clear();
+        if (byLabel_) {
+            for (int k = 0; k < 4; k++) labels_[k].swap(kept[k]);
+        }
+        if (why != "first") restarts_++;
+        why_ = why;
+    }
+    looks_++;
+    toneMapped_ = look.toneMapped;
+    // Words that are neither none nor the one modifier say nothing about it.
+    // On the recording of 17 November 2026 the Golem's resistance line had
+    // two words before its figure on 17 of its 27 looks, and each such look
+    // kept the rock from being given - unless the row's text by line tells
+    // (wordsOf).
+    if (look.resWords >= 0 && look.resWords <= 1) resWords_ = look.resWords;
+    if (look.instWords >= 0 && look.instWords <= 1) instWords_ = look.instWords;
+    // which figures this look went into: the rock is given only on a look
+    // that went into all three, so a rock settled earlier is not given again
+    // on a look of something else
+    bool took[FIGURES] = {};
+    for (int k = 0; k < FIGURES; k++) {
+        const FiveFigure& f = *in[k];
+        Figure& fig = figures_[k];
+        if (!f.seen || !f.whole || f.places.empty()) continue;
+        // one shape to the sums of a figure
+        if (fig.looks > 0 && shapeOfText(f.text) != fig.shape) continue;
+        if (fig.looks == 0) {
+            fig = Figure();
+            fig.shape = shapeOfText(f.text);
+            for (const FivePlace& p : f.places) {
+                Place place;
+                place.glyphs = p.glyphs;
+                place.sums.assign(p.glyphs.size(), 0.0);
+                place.apart.assign(p.glyphs.size() * p.glyphs.size(), 0.0);
+                fig.places.push_back(place);
+            }
+        }
+        // a place whose glyphs could not all be tried this time leaves the
+        // look out of this figure
+        bool fits = f.places.size() == fig.places.size();
+        for (size_t g = 0; fits && g < f.places.size(); g++) {
+            fits = f.places[g].glyphs == fig.places[g].glyphs && f.places[g].scores.size() == f.places[g].glyphs.size() &&
+                   f.places[g].apart.size() == fig.places[g].apart.size();
+        }
+        if (!fits) continue;
+        for (size_t g = 0; g < f.places.size(); g++) {
+            const FivePlace& p = f.places[g];
+            Place& sum = fig.places[g];
+            for (size_t i = 0; i < sum.sums.size(); i++) sum.sums[i] = sum.sums[i] * fade + p.scores[i];
+            for (size_t i = 0; i < sum.apart.size(); i++) sum.apart[i] = sum.apart[i] * fade + p.apart[i];
+            if (p.counters >= 0) {
+                sum.counters = sum.counters * fade + p.counters;
+                sum.countersWeight = sum.countersWeight * fade + 1;
+            }
+        }
+        fig.weight = fig.weight * fade + 1;
+        fig.looks++;
+        took[k] = true;
+    }
+    // The second reader's texts of each figure that took the look fade with
+    // its sums, and so do the votes on the words in front of it
+    for (int k = 0; k < FIGURES; k++) {
+        if (!took[k]) continue;
+        for (LineText& l : figures_[k].lines) l.weight *= fade;
+    }
+    for (int row = 0; row < 2; row++) {
+        if (!took[row == 0 ? RES : INST]) continue;
+        for (LineText& v : words_[row]) v.weight *= fade;
+    }
+    for (Figure& f : figures_) judge(f);
+    // ...and then the rows the rock still needs, read by line where the
+    // look carries them unread: the mass, the resistance and the
+    // instability only while the rock is not settled, each where its figure
+    // took the look and is open (rowOpen), and none after the rock settles;
+    // the volume, for the rock's SCU, wherever it took the look and is not
+    // settled. A row costs the second reader 50-60 ms, and the app looks
+    // every 0.7 s; reading all four on every look took the bench's looks
+    // from 340 to 580-640 ms. On the bench sets this read 1.1 to 3.0 rows
+    // per look where all were 2.7 to 3.6, settled the same rocks and kept
+    // the volume with them (NOTES_five_glyph, round 2).
+    auto readRow = [&](int k) {
+        FiveFigure& row = k == MASS ? last_.mass : k == RES ? last_.res : k == INST ? last_.inst : last_.volume;
+        if (row.lineMean < 0 && lines_ && lines_->ready() && !row.row.empty()) {
+            const TextLineReader::Line read = lines_->read(row.row);
+            row.lineText = read.text;
+            row.lineMean = (float)read.mean;
+            row.lineLeast = (float)read.least;
+        }
+        if (row.lineMean < 0) return;
+        static const char* names[] = {"m", "r", "i", "v"};
+        // the text for the note, cut short where no character is cut in two
+        size_t cut = (std::min)(row.lineText.size(), (size_t)24);
+        while (cut > 0 && cut < row.lineText.size() && (static_cast<unsigned char>(row.lineText[cut]) & 0xC0) == 0x80) cut--;
+        lastRows_ += std::string(" ") + names[k] + "'" + row.lineText.substr(0, cut) + "'";
+        takeRow(k, row, took, k == RES ? look.resWords : k == INST ? look.instWords : -1);
+        judge(figures_[k]);
+        if (k == RES) judge(figures_[RES_DELTA]);
+        if (k == INST) judge(figures_[INST_DELTA]);
+    };
+    RockStats settled;
+    bool volumeTried = false;
+    if (!rockOf(settled)) {
+        for (int k : {MASS, RES, INST, VOLUME}) {
+            if (!rowOpen(k, took)) continue;
+            volumeTried = volumeTried || k == VOLUME;
+            readRow(k);
+            if (rockOf(settled)) break;
+        }
+    }
+    if (!volumeTried && rowOpen(VOLUME, took)) readRow(VOLUME);
+
+    // A modifier the panel changes within one rock: on the bank of 15
+    // November 2026 a 929 kg rock's instability read -34%, -35% and -34%
+    // again within a minute, and its settled text held until the sums
+    // started again. So where this look's own glyphs read the modifier
+    // otherwise than the rock has it, its row is read again (its text adds
+    // no vote), and where the line reads what the glyphs read, sure of
+    // itself, that is the rock's modifier from now on. While such a change
+    // holds, a look with no modifier glyphs of its own has its row read too,
+    // and the line's modifier, if it is the settled text or the changed one,
+    // is the newest. On the bench sets this changed no settled rock and no
+    // look with a truth (NOTES_five_glyph, round 3).
+    static const double flipSure = steadyEnv("SCMINER_FIVE_LINE_SURE", 0.90);
+    auto rowText = [&](int k) -> const FiveFigure& {
+        FiveFigure& row = k == RES ? last_.res : last_.inst;
+        if (row.lineMean < 0 && lines_ && lines_->ready() && !row.row.empty()) {
+            const TextLineReader::Line read = lines_->read(row.row);
+            row.lineText = read.text;
+            row.lineMean = (float)read.mean;
+            row.lineLeast = (float)read.least;
+            size_t cut = (std::min)(row.lineText.size(), (size_t)24);
+            while (cut > 0 && cut < row.lineText.size() && (static_cast<unsigned char>(row.lineText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += std::string(" ") + (k == RES ? "r" : "i") + "'" + row.lineText.substr(0, cut) + "'";
+        }
+        return row;
+    };
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST, d = row == 0 ? RES_DELTA : INST_DELTA;
+        const Figure& f = figures_[d];
+        const FiveFigure& own = row == 0 ? look.resDelta : look.instDelta;
+        float v = 0;
+        if (!took[d] || !f.settled || !fiveDelta(own.text, v)) continue;
+        if (own.text == (flips_[row].empty() ? f.text : flips_[row])) continue;
+        const FiveFigure& read = rowText(k);
+        std::string value, modifier;
+        if (read.lineMean < 0 || !fiveLineFigure(read.lineText, row == 0 ? FiveRow::RES : FiveRow::INST, value, modifier))
+            continue;
+        if (modifier == own.text && read.lineMean >= flipSure)
+            flips_[row] = own.text == f.text ? std::string() : own.text;
+    }
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST, d = row == 0 ? RES_DELTA : INST_DELTA;
+        const Figure& f = figures_[d];
+        if (flips_[row].empty() || !f.settled || !took[k] || (row == 0 ? look.resWords : look.instWords) == 1) continue;
+        const FiveFigure& read = rowText(k);
+        if (read.lineMean < 0) continue;
+        const std::string modifier = signedModifier(read.lineText, row == 0 ? FiveRow::RES : FiveRow::INST);
+        if ((modifier == f.text || modifier == flips_[row]) && modifier != flips_[row] && read.lineMean >= flipSure)
+            flips_[row] = modifier == f.text ? std::string() : modifier;
+    }
+
+    // The rock: given on a look that went into all three figures
+    RockStats r;
+    const bool built = took[MASS] && took[RES] && took[INST] && rockOf(r);
+    // ...or, read by label (readByLabel), on a look that gives no rock
+    // otherwise. The rows of the figures the sums have not settled or that
+    // missed this look, and the volume while open, are read by line where
+    // their labels stand, whatever the glyphs found there
+    // (FiveFigure::labelRow), and each text is tallied over the rock's looks,
+    // fading as the sums do. The tallies are kept when the sums start again
+    // - the glyphs' figures come and go with the light - and emptied where a
+    // mass read sure differs from their best by more than one numeral or in
+    // length. A figure the sums leave open is taken from its tally: the text
+    // read on two looks or more, three times as often (faded) as any other,
+    // the line sure of itself at 0.85 on average, and every glyph of it open
+    // in the sums where those have the figure; one the sums settled that
+    // missed this look only where this look's row says the same. The
+    // modifiers come from the glyphs and the rows as before (rockOf), and the
+    // stand-in is held as below. On the seven bench sets this settled 3 more
+    // rocks of 138 - one each of the recording, the bank and the pm hold-out
+    // - none wrong; at 0.80 two more and one wrong, an instability the sums
+    // had settled before its modifier came (NOTES_five_glyph, round 5).
+    bool viaLabel = false;
+    std::string labelVolume;   // this look's volume by label, for the checks below
+    if (!built && byLabel_) {
+        static const double labelSure = steadyEnv("SCMINER_FIVE_LABEL_SURE", 0.85);
+        static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
+        static const int least = (int)steadyEnv("SCMINER_FIVE_STEADY_LOOKS", 2);
+        static const char* tags[] = {"bm", "br", "bi", "bv"};
+        FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+        const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+        std::string value[4];
+        float sure[4] = {-1, -1, -1, -1};
+        for (int k : {MASS, RES, INST, VOLUME}) {
+            if (figures_[k].settled && (k == VOLUME || took[k])) continue;
+            FiveFigure& row = *rows[k];
+            if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+                const TextLineReader::Line read = lines_->read(row.labelRow);
+                row.labelText = read.text;
+                row.labelMean = (float)read.mean;
+                row.labelLeast = (float)read.least;
+                size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+                while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+                lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+            }
+            std::string v, modifier;
+            float x = 0;
+            if (row.labelMean < 0 || !fiveLineFigure(row.labelText, kinds[k], v, modifier) || v.empty()) continue;
+            if (!(k == MASS ? fiveWhole(v, x) : k == RES ? fivePercent(v, x) : k == INST ? fiveTwoPlaces(v, x) : fiveVolume(v, x)))
+                continue;
+            value[k] = v;
+            sure[k] = row.labelMean;
+        }
+        auto bestOf = [](const std::vector<LineText>& texts, double& rest) -> const LineText* {
+            const LineText* best = nullptr;
+            double all = 0;
+            for (const LineText& l : texts) {
+                all += l.weight;
+                if (!best || l.weight > best->weight) best = &l;
+            }
+            rest = best ? all - best->weight : 0;
+            return best;
+        };
+        if (sure[MASS] >= labelSure) {
+            double rest = 0;
+            const LineText* best = bestOf(labels_[MASS], rest);
+            if (best && best->text != value[MASS] &&
+                (best->text.size() != value[MASS].size() || numeralsOff(best->text, value[MASS]) > 1)) {
+                for (std::vector<LineText>& l : labels_) l.clear();
+            }
+        }
+        for (int k = 0; k < 4; k++) {
+            if (sure[k] < 0) continue;
+            for (LineText& l : labels_[k]) l.weight *= fade;
+            auto it = std::find_if(labels_[k].begin(), labels_[k].end(), [&](const LineText& l) { return l.text == value[k]; });
+            if (it == labels_[k].end()) {
+                labels_[k].push_back(LineText{value[k]});
+                it = labels_[k].end() - 1;
+            }
+            it->weight += 1;
+            it->looks++;
+            it->certainty += sure[k];
+        }
+        if (sure[VOLUME] >= 0) labelVolume = value[VOLUME];
+        // the tally's text of a figure where it stands and the sums leave
+        // every glyph of it open, where they have the figure; "" where not
+        auto standing = [&](int k) -> std::string {
+            double rest = 0;
+            const LineText* best = bestOf(labels_[k], rest);
+            if (!best || best->looks < least || (rest > 0 && best->weight < lineOver * rest) ||
+                best->certainty / best->looks < labelSure)
+                return "";
+            const Figure& f = figures_[k];
+            if (f.looks > 0 && !f.places.empty()) {
+                if ((f.settled && f.text != best->text) || best->text.size() != f.places.size()) return "";
+                for (size_t i = 0; i < f.places.size(); i++) {
+                    if (!open(f.places[i], best->text[i], f.weight)) return "";
+                }
+            }
+            return best->text;
+        };
+        bool ok = true;
+        std::string text[3];
+        for (int k : {MASS, RES, INST}) {
+            const Figure& f = figures_[k];
+            // the look carries each figure: its glyphs took it, or its row by
+            // label read one; a figure settled before that this look's glyphs
+            // missed, where its row says the same
+            if (!took[k] && sure[k] < 0)
+                ok = false;
+            else if (f.settled)
+                ok = took[k] || value[k] == f.text;
+            else
+                ok = !(text[k] = standing(k)).empty();
+            if (!ok) break;
+        }
+        if (ok) {
+            std::string savedText[3], by;
+            bool savedSettled[3] = {};
+            for (int k : {MASS, RES, INST}) {
+                savedText[k] = figures_[k].text;
+                savedSettled[k] = figures_[k].settled;
+                if (figures_[k].settled) continue;
+                figures_[k].text = text[k];
+                figures_[k].settled = true;
+                by += std::string(by.empty() ? "" : ",") + (k == MASS ? "m" : k == RES ? "r" : "i");
+            }
+            viaLabel = rockOf(r);
+            for (int k : {MASS, RES, INST}) {
+                figures_[k].text = savedText[k];
+                figures_[k].settled = savedSettled[k];
+            }
+            if (viaLabel) {
+                labelled_ = by;
+                float v = 0;
+                const std::string volume = r.scu > 0 ? std::string() : standing(VOLUME);
+                if (!volume.empty() && fiveVolume(volume, v) && v > 0) r.scu = v;
+            }
+        }
+    }
+    // ...or, read by label, on this one look alone where its composition
+    // vouches for it (byOneLook): the mass, the volume, the resistance and
+    // the instability as their rows by label read, where the composition's
+    // lines read by line add up to 100 and the mass is the volume times
+    // their densities (fiveMassFits) - which a numeral too many, a rock
+    // behind or a figure of the stand-in does not pass -, the words in
+    // front of the resistance and the instability as the glyphs see them on
+    // this look, and each figure's own row by line the same. Most sightings
+    // are one or two looks long: on the seven bench sets this settled 13 more
+    // of 146 (96), 12 of them on the app's own pictures, none wrong; without
+    // the own rows 5 wrong, the bank's 8 for 0 among them (NOTES_five_glyph,
+    // round 6).
+    // Where that gives nothing, the same on two readings of each figure that
+    // agree: its row by label, its own row, its row by label on a cut three
+    // units tighter (another cut and scale), read only here (byTwoReadings)
+    // - a speck after the figure left out, a speck read as a numeral before
+    // it outvoted by the two other readings, a row the glyphs found no
+    // figure in read alike on both cuts. On the six tuning sets this
+    // settled 7 more of 128 sightings (83 -> 90), none wrong (four looks
+    // of other rocks inside the bank's truth ranges show what their panels
+    // show); the hold-out none more of 18 (NOTES_five_glyph, round 7).
+    bool oneLook = false;
+    if (!built && !viaLabel && byLabel_) {
+        oneLook = byOneLook(look, r);
+        if (oneLook) labelled_ = "one look";
+        else if ((oneLook = byTwoReadings(look, r))) labelled_ = "two readings";
+    }
+    if (!built && !viaLabel && !oneLook) return false;
+    // ...and only where the panel stands as large as the readers read it
+    // right at. On the bench frames resampled to a 16:9 screen of 1920x1080
+    // the panels stood at 0.68 to 0.83 of the Prospector's at 1440 lines and
+    // the readers misread the round numerals there - with the rules above
+    // (independent evidence, the exact ice check) still 26102 for 26182 at
+    // 0.731 and 98% for 96% at 0.720, and nothing wrong from 0.74 on, in two
+    // layouts, at one look a second and at the app's own look times; the
+    // smallest panel a native set settled is 0.853. So 0.74 (round 10's
+    // calibration: the resampled frames are harsher than the game's own
+    // 1080 lines; it was 0.845 before, NOTES_five_glyph rounds 9-11). Under
+    // that size the look still counts in the sums, but no rock is given on
+    // it: quiet, not wrong.
+    static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.74);
+    if (look.scale > 0 && look.scale < smallest) {
+        held_ = "a panel too small to read";
+        return false;
+    }
+    // ...where its figures can be a rock's (a resistance over 100 % fivePercent
+    // takes from neither reader). Before the game has worked out what a rock
+    // holds, the panel shows a stand-in: the rock's volume as its mass - its
+    // SCU times the kilograms of an SCU at density 1, 142.857 or Nyx I's
+    // 13.141 - and 0 % and 0.00, for a second or two, at times half a minute
+    // (RockScans::notScannedYet). A rock of Raw Ice shows the same figures
+    // and is one, so the ore's row is read by line once the figures look so,
+    // and a name of another ore holds the rock; no name read holds nothing,
+    // as in the 4.10 view. On the seven bench sets this held 11 looks the
+    // steadier gave: four rocks of the bank (Tin 245 kg at 18.67 SCU,
+    // Aslarite, Titanium, Laranite), one of the hold-out, three whose truth
+    // records the stand-in; the 0 % / 0.00 ice rocks all passed, their ore
+    // read as ice (NOTES_five_glyph, round 5).
+    float scu = r.scu;
+    if (scu <= 0) {
+        // this look's volume: its row by label where the rock was read so,
+        // its row by line where read, else its glyphs where sure
+        std::string value, modifier;
+        float v = 0;
+        if (viaLabel && !labelVolume.empty() && fiveVolume(labelVolume, v))
+            scu = v;
+        else if (last_.volume.lineMean >= 0 && fiveLineFigure(last_.volume.lineText, FiveRow::VOLUME, value, modifier) &&
+                 fiveVolume(value, v))
+            scu = v;
+        else if (look.volume.sure && fiveVolume(look.volume.text, v))
+            scu = v;
+    }
+    const bool noneOfThem = r.resistance < 0.5f && r.instability < 0.005f && r.resistanceDelta == 0 && r.instabilityDelta == 0;
+    if (scu <= 0) {
+        // ...and where none of those has it, the volume's row where its label
+        // stands, read by line now: on the app's pictures the Golem's
+        // stand-in (3755 kg, 0 %, 0.00) was given on a look whose volume the
+        // glyphs did not find (NOTES_five_glyph, round 5); the composition's
+        // check below wants it as well
+        FiveFigure& row = last_.volume;
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+            while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += " bv'" + row.labelText.substr(0, cut) + "'";
+        }
+        std::string value, modifier;
+        float v = 0;
+        if (row.labelMean >= 0 && fiveLineFigure(row.labelText, FiveRow::VOLUME, value, modifier) && fiveVolume(value, v))
+            scu = v;
+    }
+    bool volumeAsMass = false;
+    if (scu > 0 && noneOfThem) {
+        for (const RockModel* model : {&ROCKS_USUAL, &ROCKS_V5}) {
+            volumeAsMass = volumeAsMass || std::fabs(r.mass - scu * model->kgPerScuAtDensityOne) <=
+                                               (std::max)(1.5f, 0.006f * r.mass);
+        }
+    }
+    if (volumeAsMass) {
+        // a name as oreByLine takes one (LINE_ORE_SURE): a name has no format to gate it
+        static constexpr double ORE_SURE = 0.70;
+        FiveFigure& oreRow = last_.ore;
+        if (ore_.empty() && oreRow.lineMean < 0 && lines_ && lines_->ready() && !oreRow.row.empty()) {
+            const TextLineReader::Line read = lines_->read(oreRow.row);
+            oreRow.lineText = read.text;
+            oreRow.lineMean = (float)read.mean;
+            oreRow.lineLeast = (float)read.least;
+            size_t cut = (std::min)(oreRow.lineText.size(), (size_t)24);
+            while (cut > 0 && cut < oreRow.lineText.size() && (static_cast<unsigned char>(oreRow.lineText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += " o'" + oreRow.lineText.substr(0, cut) + "'";
+        }
+        if (ore_.empty() && oreRow.lineMean >= ORE_SURE) ore_ = snapOreName(oreRow.lineText);
+        if (!ore_.empty() && ore_ != "Ice") {
+            held_ = "the scan's stand-in, " + ore_;
+            return false;
+        }
+    }
+    // ...and where its mass is its volume times its composition's densities
+    // (fiveMassFits) by the list's lines read by line - a mass read wrong, a
+    // rock behind or the figures of two rocks are held, and so is the
+    // stand-in whose list is the inert rest alone. The list is read once for
+    // the rock and again where it does not fit (the list of a rock the sums
+    // did not part from); where the lines give no list adding up to 100,
+    // nothing is held. On the app's pictures of 17 November 2026 the lines
+    // by line read 97 per cent of the shares right and named no ore wrong;
+    // on the seven bench sets the check rejected none of 533 looks whose
+    // mass and SCU by label were right, and caught 24 of 29 masses one look
+    // by label read wrong on the app's pictures (NOTES_five_glyph, round 6).
+    if (scu > 0 && r.mass > 0) {
+        if (massFits(r.mass, scu) == 0) {
+            held_ = "the mass against the composition";
+            return false;
+        }
+        const bool inertOnly = !list_.empty() && std::all_of(list_.begin(), list_.end(), [](const auto& l) { return l.second == "Inert"; });
+        if (volumeAsMass && inertOnly) {
+            held_ = "the scan's stand-in, by its list";
+            return false;
+        }
+    }
+    rock = r;
+    return true;
+}
+
+void FiveSteadier::takeRow(int k, const FiveFigure& read, const bool* took, int lookWords) {
+    auto vote = [](std::vector<LineText>& votes, const std::string& text, double certainty) {
+        auto it = std::find_if(votes.begin(), votes.end(), [&text](const LineText& l) { return l.text == text; });
+        if (it == votes.end()) {
+            votes.push_back(LineText{text});
+            it = votes.end() - 1;
+        }
+        it->weight += 1;
+        it->looks++;
+        it->certainty += certainty;
+    };
+    const FiveRow kind = k == MASS ? FiveRow::MASS : k == RES ? FiveRow::RES : k == INST ? FiveRow::INST : FiveRow::VOLUME;
+    const int delta = k == RES ? RES_DELTA : k == INST ? INST_DELTA : -1;
+    // the figure's own text from its row, a modifier's from the row it
+    // stands in
+    std::string value, modifier;
+    if (fiveLineFigure(read.lineText, kind, value, modifier)) {
+        if (took[k] && !value.empty()) vote(figures_[k].lines, value, read.lineMean);
+        if (delta >= 0 && took[delta] && !modifier.empty()) vote(figures_[delta].lines, modifier, read.lineMean);
+    }
+    // The row often drops the modifier's sign ("35%145.70" for -35% 145.70,
+    // on about half the looks of a rock of 15 November 2026). An unsigned
+    // modifier right before the figure votes for the modifier the glyphs'
+    // sums read, where those read a sign and the same numerals: the
+    // numerals by line, the sign by the glyphs. On the bank this settled 2
+    // rocks more, none wrong, and nothing else changed (NOTES_five_glyph,
+    // round 3).
+    if (delta >= 0 && took[delta] && modifier.empty()) {
+        const std::string numerals = unsignedModifier(read.lineText, kind);
+        std::string sums;
+        for (const Place& p : figures_[delta].places) {
+            const size_t n = p.glyphs.size();
+            if (n == 0 || p.sums.size() != n) {
+                sums.clear();
+                break;
+            }
+            size_t b = 0;
+            for (size_t i = 1; i < n; i++) {
+                if (p.sums[i] > p.sums[b]) b = i;
+            }
+            sums += p.glyphs[b];
+        }
+        if (!numerals.empty() && sums.size() >= 3 && (sums[0] == '+' || sums[0] == '-') && sums.substr(1) == numerals)
+            vote(figures_[delta].lines, sums, read.lineMean);
+    }
+    // ...and where the glyph reader saw two words in front of the
+    // resistance or the instability, what the row's text says of them
+    // (fiveLineWords), tallied with the figure. On the recording of 17
+    // November 2026 such looks held 15 of its 27 rocks: specks before the
+    // Golem's figures ("* 0%", "~0.00"), each read by line with nothing in
+    // front of the figure.
+    if (delta >= 0 && took[k] && lookWords == 2) {
+        std::string said;
+        if (fiveLineWords(read.lineText, kind, read.text, said) >= 0) vote(words_[k == RES ? 0 : 1], said, read.lineMean);
+    }
+}
+
+bool FiveSteadier::rowOpen(int k, const bool* took) const {
+    if (k == MASS || k == VOLUME) return took[k] && !figures_[k].settled;
+    const int delta = k == RES ? RES_DELTA : INST_DELTA;
+    if (!took[k] && !took[delta]) return false;
+    std::string lineModifier;
+    const int words = wordsOf(k == RES ? 0 : 1, lineModifier);
+    return !figures_[k].settled || words < 0 || (words == 1 && lineModifier.empty() && !figures_[delta].settled);
+}
+
+bool FiveSteadier::rockOf(RockStats& rock) const {
+    // the three figures settled, and the modifier in front of the
+    // resistance and the instability settled where one stands
+    const Figure& mass = figures_[MASS];
+    const Figure& res = figures_[RES];
+    const Figure& inst = figures_[INST];
+    if (!mass.settled || !res.settled || !inst.settled) return false;
+    std::string resLine, instLine;
+    const int resWords = wordsOf(0, resLine), instWords = wordsOf(1, instLine);
+    if (resWords < 0 || instWords < 0) return false;
+    if (resWords == 1 && resLine.empty() && !figures_[RES_DELTA].settled) return false;
+    if (instWords == 1 && instLine.empty() && !figures_[INST_DELTA].settled) return false;
+    RockStats r;
+    r.deltasRead = true;
+    float v = 0;
+    if (!fiveWhole(mass.text, v) || v <= 0) return false;
+    r.mass = v;
+    if (!fivePercent(res.text, r.resistance) || !fiveTwoPlaces(inst.text, r.instability)) return false;
+    // the glyphs' modifier, or the newest the panel changed it to (add)
+    const std::string& resGlyphs = flips_[0].empty() ? figures_[RES_DELTA].text : flips_[0];
+    const std::string& instGlyphs = flips_[1].empty() ? figures_[INST_DELTA].text : flips_[1];
+    if (resWords == 1 && !fiveDelta(resLine.empty() ? resGlyphs : resLine, r.resistanceDelta)) return false;
+    if (instWords == 1 && !fiveDelta(instLine.empty() ? instGlyphs : instLine, r.instabilityDelta)) return false;
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    if (figures_[VOLUME].settled && fiveVolume(figures_[VOLUME].text, v) && v > 0) r.scu = v;
+    rock = r;
+    return true;
+}
+
+std::string FiveSteadier::note() const {
+    std::string out = "steady " + std::to_string(looks_) + " looks";
+    const char* names[FIGURES] = {"m", "r", "i", "v", "rd", "id"};
+    for (int k = 0; k < FIGURES; k++) {
+        const Figure& f = figures_[k];
+        if (f.looks == 0) continue;
+        out += std::string(" ") + names[k] + "=" + f.text + (f.settled ? "" : "?") + "/" + std::to_string(f.looks);
+    }
+    std::string byLine;
+    for (int k = 0; k < FIGURES; k++) {
+        if (figures_[k].looks > 0 && figures_[k].byLine) byLine += std::string(byLine.empty() ? "" : ",") + names[k];
+    }
+    if (!byLine.empty()) out += " by line " + byLine;
+    if (!labelled_.empty()) out += " by label " + labelled_;
+    out += " w" + std::to_string(resWords_) + std::to_string(instWords_);
+    for (int row = 0; row < 2; row++) {
+        std::string modifier;
+        const int glyphs = row == 0 ? resWords_ : instWords_;
+        if ((glyphs < 0 || glyphs > 1) && wordsOf(row, modifier) >= 0)
+            out += std::string(" line words ") + (row == 0 ? "r " : "i ") + (modifier.empty() ? "none" : modifier);
+    }
+    for (int row = 0; row < 2; row++) {
+        if (!flips_[row].empty()) out += std::string(" changed ") + (row == 0 ? "rd " : "id ") + flips_[row];
+    }
+    if (!why_.empty()) out += " (" + why_ + ", " + std::to_string(restarts_) + " again)";
+    if (!held_.empty()) out += " held: " + held_;
+    if (!lastRows_.empty()) out += "; lines" + lastRows_;
+    return out;
+}
+
+}  // namespace SCMiner

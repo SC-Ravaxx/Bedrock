@@ -240,7 +240,13 @@ set(CORE_SOURCES
     src/panel/PanelLines.cpp
     src/panel/PanelSteadier.cpp
     src/panel/OreNames.cpp
-    src/PanelFive.cpp
+    src/panel/PanelFive.cpp
+    src/panel/FiveColumn.cpp
+    src/panel/FiveGlyphs.cpp
+    src/panel/FiveLineText.cpp
+    src/panel/FiveList.cpp
+    src/panel/FiveSteadier.cpp
+    src/panel/FiveBench.cpp
     src/PanelKeep.cpp
     src/LoadoutReader.cpp
     src/LaserRange.cpp
@@ -378,6 +384,7 @@ set(HEADERS
     include/ColourScheme.h
     include/PhoneServer.h
     src/panel/ScanPanelDetail.h
+    src/panel/PanelFiveDetail.h
 )
 
 if(WIN32)

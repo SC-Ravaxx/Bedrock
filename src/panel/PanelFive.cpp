@@ -1,0 +1,498 @@
+// The 5.0 panel's look: readPanelFive finds the label column, reads every
+// figure by glyphs and by line and the list, and keeps the last look for the
+// tools (lastFiveLook). The parts it reads with are in the files beside it;
+// steadying over looks is FiveSteadier.cpp.
+
+#include "PanelFive.h"
+
+#include "DevSwitch.h"
+#include "MiningHardware.h"
+#include "MiningLocations.h"
+#include "RockContents.h"
+#include "ScanPanel.h"
+#include "TextLineReader.h"
+
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "PanelFiveDetail.h"
+
+namespace SCMiner {
+
+namespace {
+
+// Places at size 1, from the labels' left edge and the MASS label's top.
+// Size 1 is the panel at 1440 lines as the Prospector showed it on Nyx I at
+// 13:19:46 on 15 November 2026, its rows 27 pixels apart.
+constexpr double ROW_PITCH = 27.0;           // MASS, RESISTANCE, INSTABILITY
+constexpr double ORE_TOP = -27.0;            // the ore's name
+
+}  // namespace
+
+namespace five_detail {
+
+std::string g_listWords; // the list's lines as cut, for the bench (SCMINER_FIVE_WORDS)
+
+}  // namespace five_detail
+
+namespace {
+
+FiveLook g_lastLook;     // the last look's figures, sure or not (lastFiveLook)
+
+}  // namespace
+
+namespace five_detail {
+
+double envOr(const char* name, double fallback) {
+    const char* set = DEV_ENV(name);
+    return set ? std::atof(set) : fallback;
+}
+
+}  // namespace five_detail
+
+bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
+    g_lastLook = FiveLook();
+    if (look) *look = FiveLook();
+    if (frame.empty() || columnShape().empty()) return false;
+    const cv::Mat bgr = bgrOf(frame);
+    const double screen = frame.rows / 1440.0;
+    const cv::Rect band = bandOf(frame.size());
+    const cv::Rect turretBand = turretBandOf(frame.size());
+    const cv::Mat ink = [&] {
+        cv::Mat all = cv::Mat::zeros(bgr.size(), CV_32F);
+        if (turretBand.area() > 0) inkOf(bgr(turretBand), screen).copyTo(all(turretBand));
+        inkOf(bgr(band), screen).copyTo(all(band));
+        return all;
+    }();
+    std::vector<double> scales;
+    for (double f = 0.78; f <= 1.27; f += 0.06) scales.push_back(screen * f);
+    // the panel beside the reticle, or the MOLE turret's row under it. The
+    // turret's labels must match well: on the 3,600 frames of 15 November
+    // 2026 (a Prospector, no turret) the row under the reticle matched them
+    // at 0.30 to 0.67, the turret's own at 0.82 and 0.85 (17 November 2026)
+    static const double turretBar = envOr("SCMINER_FIVE_TURRET_BAR", 0.75);
+    const Column beside = findColumn(ink, band, scales);
+    const Column underneath = findColumn(ink, turretBand, scales);
+    // where the labels stand says the layout (layoutOf): a column in the
+    // turret's row is one only at the turret's bar, whichever part found it
+    auto fits = [&](const Column& c) { return !turretRow(c.labels, frame.size()) || c.score >= turretBar; };
+    const Column column = fits(underneath) && (!fits(beside) || underneath.score > beside.score) ? underneath : beside;
+    static const double bar = envOr("SCMINER_FIVE_BAR", 0.5);
+    char note[320];
+    std::snprintf(note, sizeof(note), "five: column %.2f at %d,%d x%.3f%s", column.score, column.labels.x, column.labels.y,
+                  column.scale, turretRow(column.labels, frame.size()) ? " turret" : "");
+    panel.note = note;
+    if (column.score < bar || !fits(column)) return false;
+    const double s = column.scale;
+    const int L = column.labels.x, T = column.labels.y;
+    const Layout& lay = layoutOf(column.labels, frame.size());
+    auto X = [&](double u) { return (int)std::lround(L + u * s); };
+    auto Y = [&](double u) { return (int)std::lround(T + u * s); };
+    // a line of the panel at its place, from `from` to `to` right of the labels
+    auto lineOf = [&](double top, double from, double to) {
+        return lineAt(ink, cv::Rect(cv::Point(X(from), Y(top - 4)), cv::Point(X(to), Y(top + CAP + 4))), s, 12.0);
+    };
+    // the word of a line that ends at `end` right of the labels; -1 for none
+    auto endingAt = [&](const Line& line, double end) { return wordEndingAt(line, line.unit(X(end))); };
+    // A 5.0 panel, not 4.10's with the same labels: 4.10 writes its figures
+    // after the labels, 5.0 at the panel's right edge, and there a word ends
+    // on the MASS line - or the column is 5.0's beyond doubt, and the
+    // panel is one whose mass is lost to the ground behind it. Here the
+    // word's own end counts, a short last glyph and all: on the 3,600
+    // frames of 15 November 2026, measured by its lettering alone
+    // (textRight), 599 of the 694 with a panel passed and 81 of the 2,906
+    // without one; by the word's own end 592 and 70 (the reader before 17
+    // November 2026: 592 and 73).
+    static const double sureColumn = envOr("SCMINER_FIVE_SURE_COLUMN", 0.85);
+    const Line massLine = lineOf(0, 60, lay.figuresEnd + 8);
+    if (wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 && column.score < sureColumn) {
+        panel.note += "; nothing at the right edge";
+        return false;
+    }
+    startDrawing(bgr, cv::Rect(cv::Point(X(-10), Y((std::min)(-55.0, lay.volumeTop - 10))),
+                               cv::Point(X(lay.listLeft + lay.scuEnd + 15), Y(lay.listTop + 6 * lay.listPitch))));
+    drawBox(cv::Rect(L, T, (int)std::lround(95 * s), (int)std::lround((2 * ROW_PITCH + CAP) * s)), cv::Scalar(255, 255, 0));
+    // the label column as found, at size 1, for averaging into its shape
+    if (Harvest* h = harvest()) {
+        const cv::Rect cut((int)std::lround(L - COLUMN_INSET * s), (int)std::lround(T - COLUMN_INSET * s),
+                           (int)std::lround(COLUMN_W * s), (int)std::lround(COLUMN_H * s));
+        if ((cut & cv::Rect(0, 0, ink.cols, ink.rows)) == cut) {
+            cv::Mat one;
+            cv::resize(ink(cut), one, cv::Size(COLUMN_W, COLUMN_H), 0, 0, cv::INTER_AREA);
+            h->out << h->file << ",column,0,L," << column.score << "," << s;
+            for (int k = 0; k < COLUMN_W * COLUMN_H; k++) h->out << "," << one.at<float>(k / COLUMN_W, k % COLUMN_W);
+            h->out << "\n";
+        }
+    }
+
+    // A glyph is taken where it matches at 0.80 or better and stands 0.3 of
+    // the way from halfway to the likeliest other glyph: at 0.2 a slashed
+    // zero passed for an 8 twice on the recording of 15 November 2026
+    // (0.82 read 0.02, 20.38 read 28.38), at 0.3 nothing checked by eye did.
+    static const double sureScore = envOr("SCMINER_FIVE_SCORE", 0.80);
+    static const double sureMargin = envOr("SCMINER_FIVE_MARGIN", 0.3);
+    struct Figure {
+        Reading read;
+        int word = -1;
+    };
+    auto figure = [&](const Line& line, double end, const Format& format, bool draw = true) {
+        Figure f;
+        f.word = endingAt(line, end);
+        if (f.word < 0) return f;
+        f.read = slide(line, textRight(line, (size_t)f.word), format, 2, sureScore, sureMargin);
+        if (draw) drawRead(line, f.read);
+        return f;
+    };
+    // The laser's modifier in front of a figure: none where nothing stands
+    // left of the figure, read where one word does and ends where modifiers
+    // end; anything else leaves the figure unknown, as its own value could
+    // not be told. `words` says which for the steadier, sure or not: 0 none,
+    // 1 the modifier (read into `seen`), 2 neither can be told.
+    auto modifier = [&](const Line& line, const Figure& value, Figure& delta, Figure& seen, int& words) {
+        words = -1;
+        if (value.word < 0) return false;
+        std::vector<int> before;
+        for (size_t w = 0; w < line.words.size(); w++) {
+            if (line.right(w) <= value.read.left + 1) before.push_back((int)w);
+        }
+        words = (std::min)((int)before.size(), 2);
+        if (before.size() == 1) {
+            seen = figure(line, lay.deltaEnd, DELTA, false);
+            if (seen.word != before[0]) words = 2;
+        }
+        if (!value.read.sure) return false;
+        if (before.empty()) return true;
+        if (before.size() != 1) return false;
+        delta = seen;
+        if (delta.word >= 0) drawRead(line, delta.read);
+        return delta.word == before[0] && delta.read.sure;
+    };
+    const Line resLine = lineOf(ROW_PITCH, 100, lay.figuresEnd + 8);
+    const Line instLine = lineOf(2 * ROW_PITCH, 100, lay.figuresEnd + 8);
+    const Figure mass = figure(massLine, lay.figuresEnd, WHOLE);
+    const Figure res = figure(resLine, lay.figuresEnd, PERCENT);
+    const Figure inst = figure(instLine, lay.figuresEnd, TWO_PLACES);
+    Figure resDelta, instDelta, resDeltaSeen, instDeltaSeen;
+    int resWords = -1, instWords = -1;
+    const bool resOwn = modifier(resLine, res, resDelta, resDeltaSeen, resWords);
+    const bool instOwn = modifier(instLine, inst, instDelta, instDeltaSeen, instWords);
+    // the volume, left of SCU at the line's end. SCU is the line's last word
+    // and can end a little further right than the figures: up to 239 on
+    // the Prospector and the MOLE, to 241 on the Golem (17 November 2026)
+    Figure volume, scuWord;
+    const double volumeEnd = lay.listLeft + lay.scuEnd;
+    const Line volumeLine = lineOf(lay.volumeTop, lay.listLeft + lay.volumeFrom, volumeEnd + 8);
+    scuWord.word = wordEndingAt(volumeLine, volumeLine.unit(X(volumeEnd)), 3.5, 8.0);
+    if (scuWord.word >= 0) {
+        scuWord.read = slide(volumeLine, textRight(volumeLine, (size_t)scuWord.word), SCU_WORD, 2, sureScore, sureMargin);
+        drawRead(volumeLine, scuWord.read);
+        if (scuWord.read.sure && scuWord.read.text == "SCU") {
+            // S's shape holds the space before it, so the volume ends where it begins
+            volume.read = slide(volumeLine, scuWord.read.left, VOLUME, 3, sureScore, sureMargin);
+            volume.word = scuWord.word;
+            drawRead(volumeLine, volume.read);
+        }
+    }
+    // the bench's glyph cells, every figure the steadier may take
+    // (SCMINER_FIVE_CELLS)
+    if (DEV_ENV("SCMINER_FIVE_CELLS")) {
+        auto cells = [&](const char* field, const Figure& f, int words) {
+            if (f.word >= 0) writeCells(field, f.read, words);
+        };
+        cells("mass", mass, -1);
+        cells("res", res, resWords);
+        cells("inst", inst, instWords);
+        cells("volume", volume, -1);
+        cells("resDelta", resDeltaSeen, resWords);
+        cells("instDelta", instDeltaSeen, instWords);
+    }
+    // Each figure's row cut for the second reader too, on the box the glyph
+    // reader found - from the laser's modifier in front of the figure, or
+    // the figure, to where its lettering ends - and the volume with its SCU.
+    // The steadier reads the rows the rock still needs (FiveSteadier::add)
+    // and takes their text where the glyphs' sums cannot tell the round
+    // numerals apart. On the app's own pictures of 17 November 2026 (241,
+    // HDR, tone mapped) it read 686 of 692 figures right - mass,
+    // resistance, instability, volume - where the glyph reader's single
+    // look read 359 of 690; of 387 slashed zeros it read none as an eight.
+    // SCMINER_FIVE_NO_LINES=1: none cut (the bench, for comparing).
+    cv::Mat massRow, resRow, instRow, volumeRow, oreRow;
+    const cv::Rect oreBox =
+        cv::Rect(cv::Point(X(-4), Y(ORE_TOP - 3)), cv::Point(X(lay.figuresEnd + 4), Y(ORE_TOP + CAP + 3))) &
+        cv::Rect(0, 0, frame.cols, frame.rows);
+    if (lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
+        auto rowOf = [&](const Line& line, int left, int right) {
+            if (line.top < 0 || right <= left) return cv::Mat();
+            const double tall = line.bottom - line.top;
+            const cv::Rect units((int)std::floor(left - 0.4 * tall), (int)std::floor(line.top - 0.4 * tall),
+                                 (int)std::ceil(right - left + 0.65 * tall), (int)std::ceil(1.8 * tall));
+            const cv::Rect box = line.inFrame(units) & cv::Rect(0, 0, bgr.cols, bgr.rows);
+            if (box.width < 8 || box.height < 6) return cv::Mat();
+            return bgr(box).clone();
+        };
+        // ...from the first word left of the figure that begins where a
+        // modifier may
+        auto figureRow = [&](const Line& line, const Figure& f, bool modifiers) {
+            if (f.word < 0) return cv::Mat();
+            const double from = line.unit(X(lay.deltaEnd - 50));
+            int left = f.read.left;
+            for (size_t w = 0; modifiers && w < line.words.size(); w++) {
+                if (line.right(w) <= f.read.left + 1 && line.left(w) >= from) left = (std::min)(left, line.left(w));
+            }
+            return rowOf(line, left, textRight(line, (size_t)f.word));
+        };
+        massRow = figureRow(massLine, mass, false);
+        resRow = figureRow(resLine, res, true);
+        instRow = figureRow(instLine, inst, true);
+        if (volume.word >= 0) volumeRow = rowOf(volumeLine, volume.read.left, volumeLine.right((size_t)volume.word));
+        // ...and the ore's name, for the steadier's guard against the scan's
+        // stand-in (FiveSteadier::add); read only where that needs it
+        if (oreBox.width >= 24 && oreBox.height >= 8) oreRow = bgr(oreBox & cv::Rect(0, 0, bgr.cols, bgr.rows)).clone();
+    }
+    // the bench's harvest: each figure by the truth, glyph by glyph
+    if (harvest()) {
+        auto take = [&](const char* field, const Line& line, int word, const std::string& truth, int slack) {
+            if (word >= 0) harvestForced(field, line, textRight(line, (size_t)word), truth, slack);
+        };
+        take("mass", massLine, endingAt(massLine, lay.figuresEnd), truthOf(2), 2);
+        take("res", resLine, endingAt(resLine, lay.figuresEnd), truthOf(4), 2);
+        take("resdelta", resLine, endingAt(resLine, lay.deltaEnd), truthOf(3), 2);
+        take("inst", instLine, endingAt(instLine, lay.figuresEnd), truthOf(6), 2);
+        take("instdelta", instLine, endingAt(instLine, lay.deltaEnd), truthOf(5), 2);
+        if (!truthOf(7).empty()) take("scu", volumeLine, endingAt(volumeLine, volumeEnd), truthOf(7) + "SCU", 2);
+        std::vector<std::string> parts;
+        {
+            std::stringstream ss(truthOf(8));
+            std::string p;
+            while (std::getline(ss, p, ';')) parts.push_back(p);
+        }
+        for (int row = 0; row < (int)parts.size(); row++) {
+            const Line line =
+                lineOf(lay.listTop + row * lay.listPitch, lay.listLeft - 8, lay.listLeft + lay.listEnd + 8);
+            if (line.words.size() < 2) continue;
+            // share|name|quality|colour
+            std::vector<std::string> f;
+            {
+                std::stringstream ss(parts[(size_t)row]);
+                std::string cell;
+                while (std::getline(ss, cell, '|')) f.push_back(cell);
+            }
+            if (f.size() < 3) continue;
+            if (std::abs(line.left(0) - line.unit(X(lay.listLeft))) <= 4) take("share", line, 0, f[0] + "%", 2);
+            if (!f[2].empty()) take("quality", line, endingAt(line, lay.listLeft + lay.qualityEnd), f[2], 2);
+        }
+    }
+
+    RockStats& r = panel.stats;
+    r = RockStats();
+    r.resistance = -1;
+    r.instability = -1;
+    r.deltasRead = true;
+    float v = 0;
+    if (mass.read.sure && fiveWhole(mass.read.text, v) && v > 0) r.mass = v;
+    if (resOwn && fivePercent(res.read.text, v) &&
+        (resDelta.word < 0 || fiveDelta(resDelta.read.text, r.resistanceDelta))) {
+        r.resistance = v;
+        r.resistanceAdjusted = r.resistanceDelta != 0;
+    }
+    if (instOwn && fiveTwoPlaces(inst.read.text, v) &&
+        (instDelta.word < 0 || fiveDelta(instDelta.read.text, r.instabilityDelta))) {
+        r.instability = v;
+    }
+    if (volume.read.sure && fiveVolume(volume.read.text, v) && v > 0) r.scu = v;
+    if (r.resistance < 0) r.resistanceDelta = 0;
+    if (r.instability < 0) r.instabilityDelta = 0;
+    panel.found = r.mass > 0 && r.resistance >= 0 && r.instability >= 0;
+    panel.figuresRead = (r.mass > 0) + (r.resistance >= 0) + (r.instability >= 0);
+    auto shown = [](const Figure& f) {
+        if (f.word < 0) return std::string("-");
+        char text[64];
+        std::snprintf(text, sizeof(text), "%s%s(%.2f/%.2f/%.2f)", f.read.text.c_str(), f.read.sure ? "" : "?",
+                      f.read.least, f.read.margin, f.read.zeroEight);
+        return std::string(text);
+    };
+    panel.note += "; read " + shown(mass) + " " + shown(resDelta) + "/" + shown(res) + " " + shown(instDelta) + "/" +
+                  shown(inst) + " " + shown(volume);
+    auto delta = [](float figure, float d) { return figure < 0 ? std::string("-") : std::to_string((int)std::lround(d)); };
+    panel.note += "; delta r" + delta(r.resistance, r.resistanceDelta) + " i" + delta(r.instability, r.instabilityDelta);
+    panel.note += wordsOf("mass", massLine, L, s) + wordsOf("res", resLine, L, s) + wordsOf("inst", instLine, L, s) +
+                  wordsOf("vol", volumeLine, L, s);
+    // For the bench: the list too, its qualities narrowed by the ore the
+    // second reader names (SCMINER_FIVE_LIST)
+    if (DEV_ENV("SCMINER_FIVE_LIST") && lines && lines->ready()) {
+        ScanPanel placed = panel;
+        placed.labels = column.labels;
+        placed.labelScale = s;
+        const std::string ore = oreByLine(frame, panel.oreRow.area() > 0 ? panel.oreRow
+                                                   : cv::Rect(cv::Point(X(-4), Y(ORE_TOP - 3)),
+                                                              cv::Point(X(lay.figuresEnd + 4), Y(ORE_TOP + CAP + 3))) &
+                                                         cv::Rect(0, 0, frame.cols, frame.rows), *lines);
+        const std::vector<int> values = fiveQualities(ore);
+        panel.note += "; ore '" + ore + "' list";
+        for (const FiveListLine& row : readFiveList(frame, placed, &values)) {
+            // the name as the list's reader reads it (the inert rest is known
+            // by it), spaces as '_'
+            std::string name = row.name.area() > 0 ? lines->read(frame(row.name)).text : std::string();
+            std::replace(name.begin(), name.end(), ' ', '_');
+            panel.note += " " + row.shareText + (row.shareSure ? "" : "?") + "|" +
+                          (row.byValues ? std::to_string(row.quality) + "v" : row.qualityText + (row.qualitySure ? "" : "?")) +
+                          (row.dim ? "d" : "") + "|n=" + name;
+        }
+        panel.note += g_listWords;
+    }
+    panel.figures[0].text = mass.word >= 0 ? mass.read.text : std::string();
+    panel.labels = column.labels;
+    panel.labelScale = s;
+    panel.labelGlyph = FIVE_PANEL;
+    panel.confidence = column.score;
+    panel.box = cv::Rect(cv::Point(X(-6), Y((std::min)(-50.0, lay.volumeTop - 6))),
+                         cv::Point(X(lay.listLeft + lay.scuEnd + 12), Y(lay.listTop + 5 * lay.listPitch))) &
+                cv::Rect(0, 0, frame.cols, frame.rows);
+    panel.oreRow = oreBox;
+    // every figure as read, sure or not, for the steadier
+    {
+        auto taken = [](const Figure& f, const Format& format) {
+            FiveFigure out;
+            if (f.word < 0) return out;
+            out.seen = true;
+            out.sure = f.read.sure;
+            out.text = f.read.text;
+            out.whole = fills(std::string(f.read.text.rbegin(), f.read.text.rend()), format) && !f.read.cut;
+            out.places = f.read.places;
+            return out;
+        };
+        FiveLook& seen = g_lastLook;
+        seen.seen = true;
+        seen.toneMapped = panelToneMapped();
+        seen.scale = s;
+        seen.mass = taken(mass, WHOLE);
+        seen.res = taken(res, PERCENT);
+        seen.inst = taken(inst, TWO_PLACES);
+        seen.volume = taken(volume, VOLUME);
+        seen.resWords = resWords;
+        seen.instWords = instWords;
+        if (resWords == 1) seen.resDelta = taken(resDeltaSeen, DELTA);
+        if (instWords == 1) seen.instDelta = taken(instDeltaSeen, DELTA);
+        seen.mass.row = massRow;
+        seen.res.row = resRow;
+        seen.inst.row = instRow;
+        seen.volume.row = volumeRow;
+        seen.ore.row = oreRow;
+        // Each row as it stands beside its label too, whatever the glyph
+        // reader found there - from right of the label column (102 units) to
+        // past the figures' right edge (244, short of the marker the turret
+        // sets after the mass at 246) - and the volume on its line where the
+        // layout has it, for the steadier's reading by label
+        // (FiveSteadier::readByLabel). For the bench all four read here
+        // (SCMINER_FIVE_LABEL_ROWS).
+        if (lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
+            static const bool readAll = DEV_ENV("SCMINER_FIVE_LABEL_ROWS") != nullptr;
+            auto byLabel = [&](FiveFigure& into, double top, double from, double to) {
+                const cv::Rect box = cv::Rect(cv::Point(X(from), Y(top - 5)), cv::Point(X(to), Y(top + CAP + 5))) &
+                                     cv::Rect(0, 0, bgr.cols, bgr.rows);
+                if (box.width < 8 || box.height < 6) return;
+                into.labelRow = bgr(box).clone();
+                if (!readAll) return;
+                const TextLineReader::Line read = lines->read(into.labelRow);
+                into.labelText = read.text;
+                into.labelMean = (float)read.mean;
+                into.labelLeast = (float)read.least;
+            };
+            byLabel(seen.mass, 0, 102, 244);
+            byLabel(seen.res, ROW_PITCH, 102, 244);
+            byLabel(seen.inst, 2 * ROW_PITCH, 102, 244);
+            // ...and those three rows cut three units tighter above and below
+            // - another cut and, as the reader brings every row to one height,
+            // another scale - for a second reading where one look needs it
+            // (FiveSteadier::byTwoReadings); for the bench read here
+            // (SCMINER_FIVE_LABEL_TWICE)
+            static const bool twice = DEV_ENV("SCMINER_FIVE_LABEL_TWICE") != nullptr;
+            seen.tight.assign(3, FiveLook::Tight());
+            for (int k = 0; k < 3; k++) {
+                const double top = k * ROW_PITCH;
+                const cv::Rect box = cv::Rect(cv::Point(X(102), Y(top - 2)), cv::Point(X(244), Y(top + CAP + 2))) &
+                                     cv::Rect(0, 0, bgr.cols, bgr.rows);
+                if (box.width < 8 || box.height < 6) continue;
+                FiveLook::Tight& t = seen.tight[(size_t)k];
+                t.row = bgr(box).clone();
+                if (!twice || !readAll) continue;
+                const TextLineReader::Line again = lines->read(t.row);
+                t.text = again.text;
+                t.mean = (float)again.mean;
+            }
+            // ...and a third time, on two cuts each stretched to twice its
+            // width: the row's right part from 160 units and the figure's
+            // own part from 180 - more of the reader's steps for each
+            // numeral where both cuts above drop a narrow 0 ('%' for '0%'),
+            // and the specks left of 180 left out. The second is read where
+            // two readings need a third voice (byTwoReadings); for the bench
+            // both are read here (SCMINER_FIVE_LABEL_THIRD)
+            static const bool third = DEV_ENV("SCMINER_FIVE_LABEL_THIRD") != nullptr;
+            seen.third.clear();
+            {
+                static const double FROM[2] = {160, 180};
+                for (int k = 0; k < 3; k++) {
+                    for (int v = 0; v < 2; v++) {
+                        FiveLook::Tight t;
+                        const double top = k * ROW_PITCH;
+                        const cv::Rect box = cv::Rect(cv::Point(X(FROM[v]), Y(top - 5)), cv::Point(X(244), Y(top + CAP + 5))) &
+                                             cv::Rect(0, 0, bgr.cols, bgr.rows);
+                        if (box.width >= 8 && box.height >= 6) {
+                            cv::resize(bgr(box), t.row, cv::Size(), 2.0, 1.0, cv::INTER_CUBIC);
+                            if (third && readAll) {
+                                const TextLineReader::Line r3 = lines->read(t.row);
+                                t.text = r3.text;
+                                t.mean = (float)r3.mean;
+                            }
+                        }
+                        seen.third.push_back(t);
+                    }
+                }
+            }
+            byLabel(seen.volume, lay.volumeTop, lay.listLeft + lay.volumeFrom, lay.listLeft + lay.scuEnd + 10);
+            // ...and the composition's lines, each whole - its share, its
+            // ore's name and its quality - where the list's lines stand
+            static const bool readList = DEV_ENV("SCMINER_FIVE_LIST_ROWS") != nullptr;
+            for (int row = 0; row < 7; row++) {
+                const double top = lay.listTop + row * lay.listPitch;
+                FiveFigure line;
+                const cv::Rect box = cv::Rect(cv::Point(X(lay.listLeft - 8), Y(top - 5)),
+                                              cv::Point(X(lay.listLeft + lay.listEnd + 12), Y(top + CAP + 5))) &
+                                     cv::Rect(0, 0, bgr.cols, bgr.rows);
+                if (box.width >= 8 && box.height >= 6) {
+                    line.labelRow = bgr(box).clone();
+                    if (readList) {
+                        const TextLineReader::Line read = lines->read(line.labelRow);
+                        line.labelText = read.text;
+                        line.labelMean = (float)read.mean;
+                        line.labelLeast = (float)read.least;
+                    }
+                }
+                seen.list.push_back(line);
+            }
+        }
+        if (look) *look = seen;
+    }
+    endDrawing();
+    return true;
+}
+
+const FiveLook& lastFiveLook() {
+    return g_lastLook;
+}
+
+}  // namespace SCMiner
