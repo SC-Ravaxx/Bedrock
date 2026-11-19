@@ -1164,6 +1164,31 @@ static int runDatarunnerMontage(const std::vector<std::string>& files, const std
                 look->rows[i].commodity = named.rows[i].commodity;
             }
         }
+        if (directory && anyRow) {
+            // ...and a name read with its level's words run into it
+            // ("DYNAFLEX OFSTOCK DU"), which the reader leaves without a
+            // level and the app does not take: its first words, as many as
+            // name a commodity - else the card would go in twice, once by
+            // each name
+            for (D::Row& row : look->rows) {
+                if (row.commodity > 0) continue;
+                std::vector<std::string> words;
+                std::istringstream in(row.read);
+                for (std::string word; in >> word;) words.push_back(word);
+                for (size_t k = words.size(); k-- > 1;) {
+                    D::Shot one = *look;
+                    one.rows.assign(1, row);
+                    std::string shorter = words[0];
+                    for (size_t i = 1; i < k; i++) shorter += " " + words[i];
+                    one.rows[0].read = shorter;
+                    D::match(one, *directory, nullptr);
+                    if (one.rows[0].commodity > 0) {
+                        row.commodity = one.rows[0].commodity;
+                        break;
+                    }
+                }
+            }
+        }
         D::Shot fresh = D::newRowsOf(*look, pictures, 0);
         std::cout << name << ": " << frame.cols << "x" << frame.rows << ", side " << look->side << ", "
                   << look->rows.size() << " rows read, " << fresh.rows.size() << " new";
