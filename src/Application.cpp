@@ -6311,7 +6311,7 @@ void Application::rememberUexReported(const std::string& key) {
 
 // The game's picture, whole, for the snapshot. The overlay frame would end
 // up in it, so it steps aside.
-cv::Mat Application::grabGamePicture() {
+cv::Mat Application::grabGamePicture(Datarunner::View* view) {
     const cv::Rect picture = pictureFor(signatureRegion_);
     CaptureRegion whole;
     whole.x = picture.x;
@@ -6322,6 +6322,12 @@ cv::Mat Application::grabGamePicture() {
     if (overlayShown) {
         ShowWindow(overlayHwnd_, SW_HIDE);
         Sleep(50);
+    }
+    // ...and what else lies over the game, with the overlay gone
+    if (view) {
+        std::vector<Datarunner::OverWindow> over;
+        const bool known = Datarunner::windowsOver(ScreenCapture::gameWindow(), over);
+        *view = Datarunner::viewOf(known, over, picture);
     }
     cv::Mat frame = screenCapture_.captureRegion(whole);
     if (overlayShown) ShowWindow(overlayHwnd_, SW_SHOW);
@@ -6705,7 +6711,13 @@ bool Application::watchScreenshots() {
                     DatarunnerGrowing fresh;
                     fresh.size = size;
                     fresh.since = now;
-                    if (!inScan_ && ScreenCapture::gameWindow()) fresh.own = grabGamePicture();
+                    // ...unless a window lay over the game: it would be in
+                    // that picture (Datarunner::viewOf)
+                    if (!inScan_ && ScreenCapture::gameWindow()) {
+                        Datarunner::View view = Datarunner::View::Unknown;
+                        cv::Mat own = grabGamePicture(&view);
+                        if (view == Datarunner::View::Clear) fresh.own = own;
+                    }
                     datarunnerGrowing_[name] = std::move(fresh);
                     continue;
                 }
@@ -6774,7 +6786,20 @@ bool Application::watchTerminal() {
         std::shared_ptr<Datarunner::Shot> look = terminalJob_.get();
         const bool sawTerminal = look && !look->rows.empty();
         if (sawTerminal) terminalSeen_ = now;
-        if (on && sawTerminal && terminalLastLook_ && (int)datarunnerShots_.size() < DATARUNNER_KEPT &&
+        // A window over the game where the look is cut to the terminal would
+        // be in its picture - a dialog, Bedrock's own: such a look makes no
+        // page at all; one nothing lay over may go without a click
+        bool covered = false;
+        if (sawTerminal) {
+            std::vector<cv::Rect> wholes;
+            for (const Datarunner::Row& row : look->rows) wholes.push_back(row.whole);
+            const cv::Rect cut = Datarunner::terminalOf(look->look.size(), wholes) + look->onScreen;
+            const Datarunner::View view = Datarunner::viewOf(look->overKnown, look->over, cut);
+            look->clear = view == Datarunner::View::Clear;
+            covered = view == Datarunner::View::Covered;
+            if (covered) std::cout << "\nUEX Datarunner: a window lay over the terminal - the look makes no page" << std::endl;
+        }
+        if (on && sawTerminal && !covered && terminalLastLook_ && (int)datarunnerShots_.size() < DATARUNNER_KEPT &&
             !Datarunner::listDone(terminalDone_, look->shop, look->side)) {
             // UEX's commodity for each row of the look: one read another way
             // in another look is the same
@@ -6905,6 +6930,11 @@ bool Application::watchTerminal() {
     whole.width = viewport->width;
     whole.height = viewport->height;
     whole.autoDetect = false;
+    // what lies over the game the moment the look is taken (the picture is
+    // the screen as shown): judged against the look's cut once it is read
+    std::vector<Datarunner::OverWindow> over;
+    const bool overKnown = Datarunner::windowsOver(game, over);
+    const cv::Point onScreen(viewport->x, viewport->y);
     const cv::Mat frame = screenCapture_.captureRegion(whole);
     terminalLooked_ = now;
     if (frame.empty()) return reading();
@@ -6916,9 +6946,12 @@ bool Application::watchTerminal() {
     const long long taken = (long long)std::time(nullptr);
     const std::string channel = Datarunner::channelOf(Datarunner::screenshotsBeside(library_.gameLog()));
     const std::string shop = library_.trades().terminalUsedShop();
-    terminalJob_ = std::async(std::launch::async, [frame, reader, taken, channel, shop]() {
+    terminalJob_ = std::async(std::launch::async, [frame, reader, taken, channel, shop, over, overKnown, onScreen]() {
         auto look = std::make_shared<Datarunner::Shot>(Datarunner::readPicture(frame, *reader));
         look->automatic = true;
+        look->overKnown = overKnown;
+        look->over = over;
+        look->onScreen = onScreen;
         look->look = frame;      // the look itself, for the list's picture
         look->jpeg.clear();      // ...which is made of it where rows are new
         look->taken = taken;

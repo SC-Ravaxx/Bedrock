@@ -657,7 +657,8 @@ private:
     static constexpr int UEX_MARKET_QUALITY = 900;
     static std::shared_ptr<UexDirectory> loadUexDirectory(const std::filesystem::path& folder);
     void askUexDirectory();          // UEX's lists, asked for off the UI thread where they are not in yet
-    cv::Mat grabGamePicture();
+    // ...`view`: whether a window lay over the game in it (Datarunner::viewOf)
+    cv::Mat grabGamePicture(Datarunner::View* view = nullptr);
     void serviceUexReports();
     void readUexReported();
     void rememberUexReported(const std::string& key);

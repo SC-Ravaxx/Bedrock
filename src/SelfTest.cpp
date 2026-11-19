@@ -4821,6 +4821,7 @@ int runSelfTest() {
             page->shop = "shop " + std::to_string(id);
             page->taken = clock0 - 60;
             page->jpeg = {1, 2, 3};
+            page->clear = true;   // its look: nothing over the terminal
             for (int i = 0; i < 2; i++) {
                 D::Row row;
                 row.read = row.name = "Commodity " + std::to_string(commodity + i);
@@ -4980,6 +4981,80 @@ int runSelfTest() {
             allPassed &= check(ok, "pages that go by themselves: at most 8 a visit to a terminal and 30 an hour - the "
                                    "rest wait, and go once the visit or the hour allows");
         }();
+        [&] {
+            // Nothing over the terminal where the look is cut: a window above
+            // the game in the z-order that meets the cut covers it - visible,
+            // not minimised, not cloaked, Bedrock's own too -, one beside the
+            // cut does not, and with no z-order to go by it is not known
+            const cv::Rect cut(1276, 0, 2408, 1440);
+            D::OverWindow dialog, overlay, hidden, minimised, cloaked, elsewhere;
+            dialog.rect = cv::Rect(1837, 230, 236, 200);   // a dialog over the kiosk, as at 511 on 27 Oct
+            overlay.rect = cv::Rect(cut.x + cut.width, 40, 900, 600);   // Bedrock's overlay right beside the cut
+            hidden.rect = minimised.rect = cloaked.rect = cv::Rect(2000, 300, 400, 300);
+            hidden.visible = false;
+            minimised.minimised = true;
+            cloaked.cloaked = true;
+            elsewhere.rect = cv::Rect(-2560, 0, 2560, 1440);   // on another screen
+            const bool views = D::viewOf(true, {overlay, hidden, minimised, cloaked, elsewhere}, cut) == D::View::Clear &&
+                               D::viewOf(true, {overlay, dialog}, cut) == D::View::Covered &&
+                               D::viewOf(true, {}, cut) == D::View::Clear &&
+                               D::viewOf(false, {}, cut) == D::View::Unknown;
+            // ...and a page goes without a click only off a look nothing lay
+            // over; one covered or not known waits for the player
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20)};
+            pages[1]->clear = false;
+            D::AutoSend guard;
+            const bool went = sendRound(pages, guard, clock0) == std::vector<int>{1} &&
+                              pages[1]->state == D::Shot::State::Check;
+            allPassed &= check(views && went, "a window over the game where a look is cut to the terminal covers it - "
+                                              "Bedrock's own too, one beside the cut not -; only a page off a look "
+                                              "nothing lay over goes without a click");
+        }();
+#ifdef _WIN32
+        [&] {
+            // Win32's z-order over a stand-in for the game where no screen
+            // shows it: a window shown above it is found and covers it - and
+            // the walk's time, once a look
+            const wchar_t* const overClass = L"BedrockSelfTestOver";
+            WNDCLASSW wc{};
+            wc.lpfnWndProc = DefWindowProcW;
+            wc.hInstance = GetModuleHandleW(nullptr);
+            wc.lpszClassName = overClass;
+            RegisterClassW(&wc);
+            HWND game = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, overClass, L"", WS_POPUP, -32000, -32000,
+                                        640, 480, nullptr, nullptr, wc.hInstance, nullptr);
+            HWND over = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, overClass, L"", WS_POPUP, -31900, -31900,
+                                        200, 100, nullptr, nullptr, wc.hInstance, nullptr);
+            BOOL still = TRUE;
+            for (HWND w : {game, over}) {
+                if (!w) continue;
+                DwmSetWindowAttribute(w, DWMWA_TRANSITIONS_FORCEDISABLED, &still, sizeof(still));
+                ShowWindow(w, SW_SHOWNOACTIVATE);
+            }
+            if (over) SetWindowPos(over, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            std::vector<D::OverWindow> aboveGame, aboveOver;
+            const bool known = game && over && D::windowsOver(game, aboveGame) && D::windowsOver(over, aboveOver);
+            RECT g{};
+            if (game) GetWindowRect(game, &g);
+            const cv::Rect gameRect(g.left, g.top, g.right - g.left, g.bottom - g.top);
+            const bool covered = known && aboveGame.size() >= aboveOver.size() + 1 &&
+                                 D::viewOf(true, aboveGame, gameRect) == D::View::Covered &&
+                                 D::viewOf(true, aboveOver, gameRect) == D::View::Clear;
+            const auto from = std::chrono::steady_clock::now();
+            for (int i = 0; i < 20; i++) D::windowsOver(game, aboveGame);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / 20;
+            std::cout << "  (the z-order over the game, " << aboveGame.size() << " windows above it: " << ms
+                      << " ms a look)" << std::endl;
+            for (HWND w : {over, game}) {
+                if (w) DestroyWindow(w);
+            }
+            UnregisterClassW(overClass, wc.hInstance);
+            std::vector<D::OverWindow> none;
+            allPassed &= check(covered && !D::windowsOver(nullptr, none),
+                               "the windows over the game from Win32's z-order: one shown above it covers it, the "
+                               "same seen from that window does not; no game window, nothing known");
+        }();
+#endif
         // Star Citizen can save its screenshots black (seen with HDR on): then
         // the picture Bedrock took the moment the game's came is read instead
         // - only then, and only where it took one. A dark scene is no black one.

@@ -78,6 +78,22 @@ struct Row {
     bool removed = false;           // taken out by the player
 };
 
+// A top-level window above the game's in the z-order, in screen pixels
+struct OverWindow {
+    cv::Rect rect;
+    bool visible = true, minimised = false, cloaked = false;
+};
+// What lies over the game where a look of it is cut (`cut`, screen pixels):
+// Clear - none of the windows above the game (`above`) meets the cut, as
+// far as it is visible, not minimised and not cloaked; Bedrock's own count
+// too. Covered - one does. Unknown - what lies over it was not told
+// (`known` false: no game window, Linux).
+enum class View { Clear, Covered, Unknown };
+View viewOf(bool known, const std::vector<OverWindow>& above, const cv::Rect& cut);
+// The windows above the game's window `game` (its HWND), the nearest first:
+// false where that cannot be told - no game window, not Windows
+bool windowsOver(void* game, std::vector<OverWindow>& above);
+
 // A picture and what came of it
 struct Shot {
     enum class State { Check, Sending, Sent, Partly, Refused, Failed };
@@ -99,6 +115,14 @@ struct Shot {
     bool automatic = false;
     cv::Mat look;
     cv::Rect cut;
+    // ...what lay over the game when the look was taken (windowsOver: known
+    // or not, the windows above it), where the look stood on the screen, and
+    // whether nothing lay over its cut (viewOf): only a page off a clear look
+    // goes without a click
+    bool overKnown = false;
+    std::vector<OverWindow> over;
+    cv::Point onScreen;
+    bool clear = false;
     // ...when its rows last grew, and the newest steady look of its list
     // since that brought it no new row - the app's clock, ms (pageFinal)
     long long grewMs = 0, quietMs = 0;

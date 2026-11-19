@@ -151,6 +151,15 @@ cv::Rect terminalOf(const cv::Size& look, const std::vector<cv::Rect>& cards) {
     return cv::Rect(x0, 0, x1 - x0, look.height) & frame;
 }
 
+View viewOf(bool known, const std::vector<OverWindow>& above, const cv::Rect& cut) {
+    if (!known || cut.area() <= 0) return View::Unknown;
+    for (const OverWindow& window : above) {
+        if (!window.visible || window.minimised || window.cloaked) continue;
+        if ((window.rect & cut).area() > 0) return View::Covered;
+    }
+    return View::Clear;
+}
+
 Shot wholeRowsOf(const Shot& look) {
     Shot whole = look;
     whole.rows.clear();
@@ -188,6 +197,7 @@ bool takeLook(Shot* open, Shot& fresh, const Shot& look) {
         for (Row& row : fresh.rows) open->rows.push_back(std::move(row));
         fresh.rows.clear();
         open->cut = cut;
+        open->clear = look.clear;
         open->jpeg = std::move(picture);
         open->taken = look.taken;    // the page's date: its picture's
         open->width = look.width;
@@ -596,7 +606,8 @@ bool pageFinal(const Shot& page, const std::vector<std::shared_ptr<Shot>>& shots
 
 bool pageSure(const Shot& page, const std::vector<Sent>& sent, long long now, const std::string& gameVersion,
               bool accountFine) {
-    if (!page.automatic || !page.matched || gameVersion.empty() || !accountFine) return false;
+    // ...off a look nothing lay over where it is cut (viewOf)
+    if (!page.automatic || !page.clear || !page.matched || gameVersion.empty() || !accountFine) return false;
     if (page.terminal <= 0 || (page.side != 1 && page.side != 2) || page.rows.empty()) return false;
     for (const Row& row : page.rows) {
         if (row.removed) continue;
@@ -672,3 +683,37 @@ int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& gu
 
 }  // namespace Datarunner
 }  // namespace SCMiner
+
+// What lies over the game: Win32's z-order above its window. Here at the end,
+// so that windows.h and its macros come after everything else.
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dwmapi.h>
+
+bool SCMiner::Datarunner::windowsOver(void* game, std::vector<OverWindow>& above) {
+    above.clear();
+    HWND window = static_cast<HWND>(game);
+    if (!window || !IsWindow(window)) return false;
+    for (HWND w = GetWindow(window, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
+        RECT r{};
+        if (!GetWindowRect(w, &r)) continue;
+        OverWindow over;
+        over.rect = cv::Rect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+        over.visible = IsWindowVisible(w) != FALSE;
+        over.minimised = IsIconic(w) != FALSE;
+        DWORD cloaked = 0;
+        over.cloaked = SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) && cloaked != 0;
+        above.push_back(over);
+    }
+    return true;
+}
+#else
+bool SCMiner::Datarunner::windowsOver(void* game, std::vector<OverWindow>& above) {
+    (void)game;
+    above.clear();
+    return false;
+}
+#endif
