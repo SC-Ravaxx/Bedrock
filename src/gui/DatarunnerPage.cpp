@@ -119,8 +119,9 @@ const IntroStep INTRO_STEPS[] = {
     {L"Send",
      L"Nothing is sent until you click Send. A report carries the values you checked, the picture and your UEX "
      L"name, and other datarunners can see it.",
-     L"Pages read for sure go to UEX by themselves; the rest waits for your Send. A report carries the values, the "
-     L"picture and your UEX name, and other datarunners can see it."},
+     L"A list read for sure while you held it still goes to UEX by itself; Print Screen pictures and anything "
+     L"unsure wait for your Send. A report carries the values, the picture and your UEX name, and other "
+     L"datarunners can see it."},
 };
 constexpr int INTRO_STEP_COUNT = (int)(sizeof(INTRO_STEPS) / sizeof(INTRO_STEPS[0]));
 

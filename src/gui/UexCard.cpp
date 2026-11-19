@@ -240,7 +240,8 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
         runner.push_back({std::wstring(L"Report commodity terminal prices to UEX from your own screenshots. Bedrock "
                                        L"reads each new picture in the game's ScreenShots folder and shows every row "
                                        L"with its part of the picture. ") +
-                              (account.datarunnerAuto ? L"Pages read for sure go to UEX by themselves; the rest waits "
+                              (account.datarunnerAuto ? L"A list Bedrock read for sure while you held it still goes to "
+                                                        L"UEX by itself. Print Screen pictures and anything unsure wait "
                                                         L"until you have checked the values and clicked Send."
                                                       : L"Nothing is sent until you have checked the values and "
                                                         L"clicked Send."),
