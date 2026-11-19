@@ -291,6 +291,12 @@ set(CORE_SOURCES
 # Source files
 set(SOURCES
     src/main.cpp
+    src/dev/SignatureTools.cpp
+    src/dev/PanelHarvest.cpp
+    src/dev/PanelShapeTools.cpp
+    src/dev/PanelBenches.cpp
+    src/dev/GameDataTools.cpp
+    src/dev/CaptureChecks.cpp
     src/ScreenCapture.cpp
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp
