@@ -59,6 +59,10 @@ struct CommodityCard {
     int levelSlips = -1;
     int levelMargin = 0;
     cv::Rect card;           // where it stands on the picture: the name, the level and the right column
+    // ...and the card whole, its frame: the icon and the level's bar left of
+    // the name, under the price the AVAILABLE CARGO SIZE (SCU) row with its
+    // boxes where it has one, under that the total of a card opened
+    cv::Rect whole;
 
     Certainty levelSure() const;
     Certainty stockSure() const;

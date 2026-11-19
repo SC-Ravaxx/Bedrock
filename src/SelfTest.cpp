@@ -81,6 +81,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -4560,30 +4561,255 @@ int runSelfTest() {
                           sellBody.find("\"price_sell\":7681") != std::string::npos;
         allPassed &= check(goes, "a Datarunner report carries the rows as checked, box sizes on the BUY list only, the "
                                  "picture's date, and the very picture - at most 1080 tall, under UEX's 10 MB");
-        // Bedrock's looks at one list put together for one report: the first
-        // whole, of a later one the piece with its new cards - a card's
-        // height around them - at its own place across, under a dark gap;
-        // as UEX gets it, at the size the looks would come at
-        {
-            const cv::Mat first(720, 1280, CV_8UC3, cv::Scalar(10, 20, 30));
-            cv::Mat later(720, 1280, CV_8UC3, cv::Scalar(10, 20, 30));
-            cv::rectangle(later, cv::Rect(800, 300, 300, 60), cv::Scalar(200, 180, 160), cv::FILLED);
-            cv::Mat montage;
-            D::addToMontage(montage, first, {});
-            const bool firstWhole = montage.rows == 720 && montage.cols == 1280;
-            D::addToMontage(montage, later, {cv::Rect(800, 300, 300, 60)});
-            const bool under = montage.rows == 720 + 7 + 120 && montage.cols == 1280 &&
-                               montage.at<cv::Vec3b>(720 + 7 + 30 + 10, 810) == cv::Vec3b(200, 180, 160) &&
-                               montage.at<cv::Vec3b>(720 + 3, 810) == cv::Vec3b(0, 0, 0) &&
-                               montage.at<cv::Vec3b>(720 + 50, 100) == cv::Vec3b(0, 0, 0);
-            const cv::Mat asIs = cv::imdecode(D::montageForUex(montage, 720), cv::IMREAD_COLOR);
-            const cv::Mat at1080 = cv::imdecode(D::montageForUex(montage, 1440), cv::IMREAD_COLOR);
-            const bool sized = asIs.cols == 1280 && asIs.rows == 847 && at1080.cols == 960 && at1080.rows == 635 &&
-                               D::montageForUex(cv::Mat(), 1440).empty();
-            allPassed &= check(firstWhole && under && sized,
-                               "Bedrock's looks at one list in one picture: the first whole, under it the piece of each "
-                               "later one with its new cards, at its own place across");
-        }
+        // Bedrock's looks at one list put together for its report (Montage):
+        // the first look cut to the terminal, right of it the cards later
+        // looks added, one card each, in columns as high as the picture -
+        // never wider than 2.7 times as high: a look whose cards do not fit
+        // starts a picture and a report of its own -, as UEX gets it 1080
+        // tall. Each check in a lambda of its own (runSelfTest's frame is
+        // near the stack's limit). A look of his at 5120x1440, made up: the
+        // kiosk's screen as his terminals stand in the view - its frame
+        // bright, 2.8 card widths left of the list to 0.3 right of it, the
+        // widest of his -, the list's cards in it, card k a shade of its own
+        const int listX = 2900, listW = 560, cardsFrom = 300, cardPitch = 150, cardH = 138;
+        auto madeLook = [&](int count, int first, std::vector<cv::Rect>& wholes) {
+            cv::Mat look(1440, 5120, CV_8UC3, cv::Scalar(14, 12, 10));
+            cv::rectangle(look, cv::Rect(listX - listW * 28 / 10, 120, listW * 28 / 10 + listW + listW * 3 / 10, 1200),
+                          cv::Scalar(200, 200, 200), 4);
+            wholes.clear();
+            for (int i = 0; i < count; i++) {
+                const cv::Rect whole(listX, cardsFrom + i * cardPitch, listW, cardH);
+                const int k = first + i;
+                cv::rectangle(look, whole, cv::Scalar(30 + k % 40 * 5, 60 + k / 40 * 40, 120), cv::FILLED);
+                wholes.push_back(whole);
+            }
+            return look;
+        };
+        auto madeShot = [&](int count, int first) {
+            D::Shot shot;
+            std::vector<cv::Rect> wholes;
+            shot.look = madeLook(count, first, wholes);
+            shot.automatic = true;
+            shot.side = 1;
+            shot.shop = "SCShop_Trdpst_Warehouse_OTLW_Int_A";
+            for (int i = 0; i < count; i++) {
+                D::Row row;
+                row.read = "Card " + std::to_string(first + i);
+                row.whole = row.card = wholes[i];
+                shot.rows.push_back(row);
+            }
+            return shot;
+        };
+        [&] {
+            std::vector<cv::Rect> wholes;
+            const cv::Mat look = madeLook(7, 0, wholes);
+            const D::Montage alone = D::startMontage(look, wholes);
+            const cv::Rect crop = D::terminalOf(look.size(), wholes);
+            cv::Mat kiosk;
+            cv::inRange(look, cv::Scalar(190, 190, 190), cv::Scalar(255, 255, 255), kiosk);
+            const int kioskInk = cv::countNonZero(kiosk);
+            const cv::Mat picture = D::montagePicture(alone);
+            const cv::Mat uex = cv::imdecode(D::montageForUex(alone), cv::IMREAD_COLOR);
+            const int cropW = listW * 29 / 10 + listW + listW * 2 / 5;
+            const bool terminal =
+                kioskInk > 0 && crop.area() > 0 && cv::countNonZero(kiosk(crop)) == kioskInk &&
+                crop == cv::Rect(listX - listW * 29 / 10, 0, cropW, 1440) && alone.frameHeight == 1440 &&
+                picture.size() == crop.size() && cv::norm(picture, look(crop), cv::NORM_INF) == 0 &&
+                alone.list == cv::Rect(listW * 29 / 10, cardsFrom, listW, 6 * cardPitch + cardH) && uex.rows == 1080 &&
+                uex.cols == cropW * 3 / 4 && D::montageForUex(D::Montage()).empty();
+            allPassed &= check(terminal, "an automatic picture of one look: the look cut to the terminal - the kiosk's "
+                                         "screen whole, the look's whole height -, 1080 tall as UEX gets it");
+        }();
+        [&] {
+            D::Montage montage;
+            montage.terminal = cv::Mat(1440, 1600, CV_8UC3, cv::Scalar(30, 30, 30));
+            montage.frameHeight = 1440;
+            for (int i = 0; i < 10; i++) montage.cards.push_back(cv::Mat(300, 520, CV_8UC3, cv::Scalar(i * 20, 100, 200)));
+            const cv::Mat picture = D::montagePicture(montage);
+            const cv::Mat uex = cv::imdecode(D::montageForUex(montage), cv::IMREAD_COLOR);
+            std::vector<cv::Size> sizes(10, cv::Size(520, 300));
+            const D::Layout layout = D::layOut(montage.terminal.size(), sizes);
+            // four to a column of 1440 - 300 and an 8 pixel seam each -, the
+            // next column right of the last, top to bottom, in order
+            bool columns = layout.cards.size() == 10 && layout.size == cv::Size(1608 + 2 * 528 + 520, 1440) &&
+                           picture.size() == layout.size && picture.at<cv::Vec3b>(700, 800) == cv::Vec3b(30, 30, 30) &&
+                           uex.rows == 1080 && uex.cols == layout.size.width * 3 / 4;
+            for (size_t i = 0; columns && i < layout.cards.size(); i++) {
+                const cv::Rect at = layout.cards[i];
+                columns = at == cv::Rect(1608 + (int)(i / 4) * 528, (int)(i % 4) * 308, 520, 300) &&
+                          picture.at<cv::Vec3b>(at.y + 150, at.x + 260) == cv::Vec3b((uchar)(i * 20), 100, 200) &&
+                          picture.at<cv::Vec3b>(at.y + 150, at.x - 4) == cv::Vec3b(0, 0, 0);
+            }
+            allPassed &= check(columns, "the cards later looks added: right of the terminal in columns as high as the "
+                                        "picture, top to bottom, then the next column - in the order they came");
+        }();
+        [&] {
+            // whatever comes: terminals, cards and looks of any size
+            bool within = true;
+            unsigned seed = 7;
+            auto next = [&](int lo, int hi) {
+                seed = seed * 1103515245u + 12345u;
+                return lo + (int)((seed >> 8) % (unsigned)(hi - lo + 1));
+            };
+            for (int round = 0; round < 80 && within; round++) {
+                const int high = next(300, 1600);
+                const int limit = (int)std::floor(D::WIDEST * high);
+                const cv::Size terminal(next(0, limit), high);
+                std::vector<cv::Size> cards;
+                for (int i = next(0, 90); i > 0; i--) cards.push_back(cv::Size(next(1, 2 * high), next(1, 2 * high)));
+                const D::Layout layout = D::layOut(terminal, cards);
+                within = layout.size.width <= limit && layout.size.height == high;
+                for (const cv::Rect& at : layout.cards) within &= at.x + at.width <= limit && at.y + at.height <= high;
+                // ...and the terminal never wider either, however wide the look and its list
+                const cv::Size look(next(100, 8 * high), high);
+                const int x = next(0, look.width - 1);
+                const std::vector<cv::Rect> list = {cv::Rect(x, next(0, high - 1), next(1, look.width - x), 1)};
+                const cv::Rect crop = D::terminalOf(look, list);
+                within &= crop.width >= 1 && crop.width <= limit && crop.height == high &&
+                          (crop & cv::Rect(cv::Point(), look)) == crop;
+            }
+            // ...and a long list read look after look: picture after picture,
+            // each one within, as UEX gets it
+            std::vector<std::shared_ptr<D::Shot>> shots;
+            for (int k = 0; k < 40 && within; k++) {
+                const D::Shot look = madeShot(7, 4 * k);
+                D::Shot fresh = look;
+                fresh.rows.assign(look.rows.begin() + (k ? 3 : 0), look.rows.end());
+                if (!D::takeLook(shots.empty() ? nullptr : shots.back().get(), fresh, look)) {
+                    shots.push_back(std::make_shared<D::Shot>(std::move(fresh)));
+                }
+            }
+            for (const auto& shot : shots) {
+                const cv::Mat uex = cv::imdecode(shot->jpeg, cv::IMREAD_COLOR);
+                within &= uex.rows == 1080 && uex.cols <= (int)std::floor(D::WIDEST * 1080);
+            }
+            allPassed &= check(within && shots.size() >= 4,
+                               "no automatic picture wider than 2.7 times its height, whatever comes - a long list "
+                               "makes more pictures");
+        }();
+        [&] {
+            // looks down one long list, each with three cards no picture has:
+            // they join the list's picture till they do not fit, then start
+            // one of their own - the look its terminal - which the next look's
+            // cards join
+            std::vector<std::shared_ptr<D::Shot>> shots;
+            int overflow = -1;
+            size_t rowsBefore = 0, cardsBefore = 0;
+            std::vector<unsigned char> jpegBefore;
+            D::Shot overflowLook;
+            for (int k = 0; k < 12 && (overflow < 0 || k <= overflow + 1); k++) {
+                const D::Shot look = madeShot(7, 3 * k);
+                D::Shot fresh = look;
+                fresh.rows.assign(look.rows.begin() + (k ? 4 : 0), look.rows.end());
+                D::Shot* into = shots.empty() ? nullptr : shots.back().get();
+                if (into && overflow < 0) {   // the first picture as it stood before the look that overflows
+                    rowsBefore = into->rows.size();
+                    cardsBefore = into->montage.cards.size();
+                    jpegBefore = into->jpeg;
+                }
+                if (D::takeLook(into, fresh, look)) continue;
+                fresh.id = (int)shots.size() + 1;
+                shots.push_back(std::make_shared<D::Shot>(std::move(fresh)));
+                if (into && overflow < 0) {
+                    overflow = k;
+                    overflowLook = look;
+                }
+            }
+            bool own = overflow > 0 && shots.size() == 2;
+            if (own) {
+                const D::Shot& first = *shots[0];
+                const D::Shot& second = *shots[1];
+                std::vector<cv::Rect> wholes;
+                for (const D::Row& row : overflowLook.rows) wholes.push_back(row.whole);
+                const cv::Mat terminal = overflowLook.look(D::terminalOf(overflowLook.look.size(), wholes));
+                const cv::Mat uex = cv::imdecode(second.jpeg, cv::IMREAD_COLOR);
+                own = first.rows.size() == rowsBefore && first.montage.cards.size() == cardsBefore &&
+                      first.jpeg == jpegBefore && first.rows.size() == 7 + 3 * (size_t)(overflow - 1) &&
+                      second.rows.size() == 6 && second.rows.front().read == "Card " + std::to_string(3 * overflow + 4) &&
+                      second.montage.cards.size() == 3 && second.montage.terminal.size() == terminal.size() &&
+                      cv::norm(second.montage.terminal, terminal, cv::NORM_INF) == 0 && uex.rows == 1080 &&
+                      D::laterPictureOpen(shots, first) && !D::laterPictureOpen(shots, second) &&
+                      D::listRows(shots, first.shop, 1, 0) == (int)(first.rows.size() + second.rows.size()) &&
+                      D::listRows(shots, first.shop, 2, 0) == 0;
+            }
+            allPassed &= check(own, "a look whose cards would make the list's picture too wide starts a picture and a "
+                                    "report of its own, its terminal that look; the next look's cards join the newer "
+                                    "one, and the list's rows are counted over both");
+        }();
+        [&] {
+            // cards 1 and 3 new, card 2 between them in the picture already:
+            // two pieces, each one card, nothing of card 2 in them
+            std::vector<cv::Rect> wholes;
+            const cv::Mat look = madeLook(5, 20, wholes);
+            const std::vector<cv::Rect> pieces = D::cardPieces(look.size(), wholes, {wholes[1], wholes[3]});
+            const cv::Vec3b between = look.at<cv::Vec3b>(wholes[2].y + 5, wholes[2].x + 5);
+            bool once = pieces.size() == 2 && pieces[0] == wholes[1] && pieces[1] == wholes[3];
+            for (size_t i = 0; once && i < pieces.size(); i++) {
+                cv::Mat same;
+                cv::inRange(look(pieces[i]), cv::Scalar(between[0], between[1], between[2]),
+                            cv::Scalar(between[0], between[1], between[2]), same);
+                once = cv::countNonZero(same) == 0;
+            }
+            // ...a card taken to come down too far stops at the next one
+            cv::Rect tooFar = wholes[1];
+            tooFar.height += 100;
+            const std::vector<cv::Rect> cut = D::cardPieces(look.size(), {wholes[0], tooFar, wholes[2]}, {tooFar});
+            once &= cut.size() == 1 && cut[0] == cv::Rect(tooFar.x, tooFar.y, tooFar.width, wholes[2].y - tooFar.y);
+            // ...and in the montage two cards more, as they stand
+            std::vector<cv::Rect> firstWholes;
+            D::Montage montage = D::startMontage(madeLook(5, 0, firstWholes), firstWholes);
+            once &= D::addToMontage(montage, look, wholes, {wholes[1], wholes[3]}) && montage.cards.size() == 2 &&
+                    cv::norm(montage.cards[0], look(wholes[1]), cv::NORM_INF) == 0 &&
+                    cv::norm(montage.cards[1], look(wholes[3]), cv::NORM_INF) == 0;
+            allPassed &= check(once, "two new cards apart, an old one between: a piece each, the card between in "
+                                     "neither - no card twice in a picture");
+        }();
+        [&] {
+            // A BUY list of his at 1080 (terminal 778, 29 Oct), its column of
+            // cards alone, on a black screen where it stood: under each
+            // card's price AVAILABLE CARGO SIZE (SCU) and its row of boxes.
+            // Each card's piece takes them whole, its icon too, and nothing
+            // of the card before or after it: SHOP QUANTITY at 331, 485, 645
+            // and 796, rows of boxes ending at 452, 611 and 764, the icons
+            // from x 2176, the right column to 2583
+            const cv::Mat cut = testPicture("datarunner/buy_cards_1080.png", L"SELFTEST_DATARUNNER_BUY");
+            bool boxed = !cut.empty() && cut.cols == 520 && cut.rows == 609;
+            int found = 0;
+            if (boxed) {
+                cv::Mat screen(1080, 3840, CV_8UC3, cv::Scalar(0, 0, 0));
+                cut.copyTo(screen(cv::Rect(2120, 296, cut.cols, cut.rows)));
+                SCMiner::TextLineReader lines;
+                lines.loadEmbedded();
+                const D::Shot read = D::readPicture(screen, lines);
+                std::vector<cv::Rect> wholes;
+                for (const D::Row& row : read.rows) wholes.push_back(row.whole);
+                auto letters = [](const std::string& s) {
+                    std::string out;
+                    for (unsigned char c : s) {
+                        if (std::isalnum(c)) out += (char)std::toupper(c);
+                    }
+                    return out;
+                };
+                const struct {
+                    const char* name;
+                    int top, before, boxes, next;
+                } cards[] = {{"AGRICIUM", 331, 300, 452, 485},
+                             {"CONSTRUCTIONMATERIALS", 485, 452, 611, 645},
+                             {"CORUNDUM", 645, 611, 764, 796}};
+                for (const auto& card : cards) {
+                    for (const D::Row& row : read.rows) {
+                        if (letters(row.read) != card.name) continue;
+                        found++;
+                        const cv::Rect piece = D::cardPieces(screen.size(), wholes, {row.whole}).front();
+                        boxed &= piece.y > card.before && piece.y < card.top && piece.y + piece.height > card.boxes &&
+                                 piece.y + piece.height <= card.next && piece.x <= 2176 && piece.x + piece.width >= 2584;
+                    }
+                }
+            }
+            allPassed &= check(boxed && found == 3, "a BUY card's piece on his picture: the card whole - its icon, and "
+                                                    "under the price AVAILABLE CARGO SIZE (SCU) with its row of boxes "
+                                                    "- and nothing of the next card");
+        }();
         // Star Citizen can save its screenshots black (seen with HDR on): then
         // the picture Bedrock took the moment the game's came is read instead
         // - only then, and only where it took one. A dark scene is no black one.

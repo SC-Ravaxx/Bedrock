@@ -231,6 +231,7 @@ public:
         std::string note;                          // a picture just read that showed no terminal; "" none
         bool reading = false;                      // a terminal in use is being read (no Print Screen)
         int readingShot = 0;                       // ...the id of the picture of the list being read; 0 none yet
+        int readingRows = 0;                       // ...the rows of that list in all its pictures; 0 not said
     };
     void setDatarunner(const DatarunnerState& state);
     // The foot's words for the Datarunner: while a terminal is read, the

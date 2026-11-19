@@ -6804,33 +6804,28 @@ bool Application::watchTerminal() {
                     offered->rows = fresh->rows;
                     for (Datarunner::Row& row : offered->rows) row.snippet.release();
                     terminalOffered_.push_back(std::move(offered));
-                    // One picture and one report for a list: the rows join
-                    // the picture of the same shop's same list not sent yet,
-                    // and their piece of the look goes under it
+                    // One picture and one report for a list while its cards
+                    // fit (Datarunner::WIDEST): the rows join the newest
+                    // picture of the same shop's same list not sent yet, a
+                    // piece of the look for each card. Cards that do not fit
+                    // start a picture and a report of their own, the look
+                    // its terminal.
                     const std::shared_ptr<Datarunner::Shot> into = terminalPicture(fresh->shop, fresh->side, since);
-                    std::vector<cv::Rect> where;
-                    for (const Datarunner::Row& row : fresh->rows) where.push_back(row.card);
-                    const int frameHeight = look->montage.rows;
-                    if (into) {
-                        Datarunner::addToMontage(into->montage, look->montage, where);
-                        into->jpeg = Datarunner::montageForUex(into->montage, frameHeight);
+                    const size_t more = fresh->rows.size();
+                    if (Datarunner::takeLook(into.get(), *fresh, *look)) {
                         if (!into->shown.empty()) {
                             std::ofstream out(into->shown, std::ios::binary | std::ios::trunc);
                             out.write(reinterpret_cast<const char*>(into->jpeg.data()), (std::streamsize)into->jpeg.size());
                         }
-                        for (Datarunner::Row& row : fresh->rows) into->rows.push_back(std::move(row));
-                        into->matched = false;   // the new rows to UEX's commodities, and their box sizes
                         std::cout << "\nUEX Datarunner: the terminal at " << (into->shop.empty() ? "?" : into->shop)
-                                  << " - " << where.size() << " rows more, " << into->rows.size() << " in all" << std::endl;
+                                  << " - " << more << " rows more, " << into->rows.size() << " in all" << std::endl;
                     } else {
-                        fresh->montage.release();
-                        Datarunner::addToMontage(fresh->montage, look->montage, where);
-                        fresh->jpeg = Datarunner::montageForUex(fresh->montage, frameHeight);
                         fresh->shown = keepPicture(fresh->jpeg, AppPaths::data() / "debug" / "uex_pictures",
                                                    "terminal_" + timeStamp("%Y%m%d_%H%M%S"));
                         fresh->id = datarunnerNextId_++;
                         std::cout << "\nUEX Datarunner: the terminal at " << (fresh->shop.empty() ? "?" : fresh->shop)
-                                  << " - " << fresh->rows.size() << " new rows" << std::endl;
+                                  << " - " << fresh->rows.size() << " new rows"
+                                  << (into ? ", a picture of their own: the list's last one is full" : "") << std::endl;
                         datarunnerShots_.push_back(std::move(fresh));
                     }
                     datarunnerNote_.clear();
@@ -6839,7 +6834,7 @@ bool Application::watchTerminal() {
             }
         }
         if (sawTerminal) {
-            look->montage.release();   // kept to compare with, not to send
+            look->look.release();   // kept to compare with, not to send
             terminalLastLook_ = look;
             terminalSeenLook_ = look;
         } else {
@@ -6912,7 +6907,7 @@ bool Application::watchTerminal() {
     terminalJob_ = std::async(std::launch::async, [frame, reader, taken, channel, shop]() {
         auto look = std::make_shared<Datarunner::Shot>(Datarunner::readPicture(frame, *reader));
         look->automatic = true;
-        look->montage = frame;   // the look itself, for the list's one picture
+        look->look = frame;      // the look itself, for the list's picture
         look->jpeg.clear();      // ...which is made of it where rows are new
         look->taken = taken;
         look->channel = channel;
@@ -7056,6 +7051,12 @@ void Application::pushDatarunner() {
     state.note = datarunnerNote_;
     state.reading = reading >= 0;
     state.readingShot = (std::max)(reading, 0);
+    // ...and the rows of that list so far, in all its pictures: a long list
+    // fills more than one (Datarunner::WIDEST)
+    if (reading > 0 && terminalSeenLook_) {
+        state.readingRows =
+            Datarunner::listRows(datarunnerShots_, terminalSeenLook_->shop, terminalSeenLook_->side, now - 30 * 60);
+    }
     gui_->setDatarunner(state);
 }
 
@@ -7068,6 +7069,7 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
     Datarunner::Row* row = rowIndex >= 0 && rowIndex < (int)shot.rows.size() ? &shot.rows[rowIndex] : nullptr;
     const bool open = shot.state != Datarunner::Shot::State::Sending && shot.state != Datarunner::Shot::State::Sent;
     const long long now = (long long)std::time(nullptr);
+    auto laterOpen = [&](const Datarunner::Shot& s) { return Datarunner::laterPictureOpen(datarunnerShots_, s); };
     switch (action) {
         case 1: {   // Send: one report, the rows as checked and the picture they were read off
             readUexReported();
@@ -7090,8 +7092,8 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
             shot.state = Datarunner::Shot::State::Sending;
             shot.note.clear();
             // a list Bedrock read by itself: done with while the player is
-            // at the terminal
-            if (shot.automatic) terminalDone_.push_back({shot.shop, shot.side});
+            // at the terminal - unless a later picture of it is still open
+            if (shot.automatic && !laterOpen(shot)) terminalDone_.push_back({shot.shop, shot.side});
             std::cout << "\nUEX Datarunner: " << shot.file.filename().string() << " - sending " << item.rows.size()
                       << " rows to UEX" << (production ? "" : " (test report)") << std::endl;
             uexQueue_.push_back(std::move(item));
@@ -7099,7 +7101,7 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
         }
         case 2:     // Discard, or Close once sent
             if (shot.state == Datarunner::Shot::State::Sending) break;
-            if (shot.automatic) terminalDone_.push_back({shot.shop, shot.side});
+            if (shot.automatic && !laterOpen(shot)) terminalDone_.push_back({shot.shop, shot.side});
             datarunnerShots_.erase(it);
             break;
         case 3:     // a row taken out, or put back

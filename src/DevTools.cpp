@@ -18,6 +18,7 @@
 #include "RefineryOrders.h"
 #include "RefineryShare.h"
 #include "CommodityTerminal.h"
+#include "Datarunner.h"
 #include "RefineryData.h"
 #include "RefiningData.h"
 #include "Updater.h"
@@ -36,7 +37,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <map>
+#include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -1097,9 +1100,112 @@ int runRefineryReplay(const std::string& dir, const std::string& station, long l
     return 0;
 }
 
+// --datarunner with SCMINER_DATARUNNER_MONTAGE=<folder>: the pictures taken
+// as looks at one terminal, one after the other, the way watchTerminal takes
+// them - a look's complete rows count as standing still. With
+// SCMINER_DATARUNNER_UEX=<folder> (copies of UEX's terminals.json,
+// commodities.json and methods.json) its rows are UEX's commodities first,
+// as in the app. Rows no picture so far has join the newest picture of their
+// list where their cards fit, else start one of their own (takeLook); each
+// picture is written to the folder as UEX gets it.
+static int runDatarunnerMontage(const std::vector<std::string>& files, const std::filesystem::path& folder,
+                                SCMiner::TextLineReader& lines) {
+    namespace D = SCMiner::Datarunner;
+    const bool anyRow = DEV_ENV("SCMINER_DATARUNNER_ANYROW") != nullptr;
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    std::unique_ptr<SCMiner::UexDirectory> directory;
+    if (const char* uex = DEV_ENV("SCMINER_DATARUNNER_UEX")) {
+        auto slurp = [&](const char* name) {
+            std::ifstream in(std::filesystem::path(uex) / name, std::ios::binary);
+            return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        };
+        directory = std::make_unique<SCMiner::UexDirectory>();
+        std::string why;
+        if (!directory->read(slurp("terminals.json"), slurp("commodities.json"), slurp("methods.json"), why)) {
+            std::cout << "UEX's lists not read: " << why << std::endl;
+            directory.reset();
+        }
+    }
+    std::vector<std::shared_ptr<D::Shot>> pictures;
+    int next = 1;
+    long long taken = 1000;
+    for (const std::string& file : files) {
+        const std::string name = std::filesystem::path(file).filename().string();
+        const cv::Mat frame = cv::imread(file, cv::IMREAD_COLOR);
+        if (frame.empty()) {
+            std::cout << name << ": not read" << std::endl;
+            continue;
+        }
+        auto look = std::make_shared<D::Shot>(D::readPicture(frame, lines));
+        look->automatic = true;
+        look->look = frame;
+        look->jpeg.clear();
+        look->taken = ++taken;
+        look->shop = "dev";
+        if (anyRow) {
+            // his kept pictures are JPEG copies: the compression takes the
+            // level's thin bars, a card reads without its level - for a proof
+            // of the layout every card with a name counts as read
+            for (D::Row& row : look->rows) {
+                if (row.read.empty()) continue;
+                if (row.level < 1 || row.level > 7) row.level = 1;
+                row.stock = (std::max)(row.stock, 0);
+                row.price = (std::max)(row.price, 0);
+                if (row.levelSure == SCMiner::Certainty::Missing) row.levelSure = SCMiner::Certainty::Check;
+                if (row.stockSure == SCMiner::Certainty::Missing) row.stockSure = SCMiner::Certainty::Check;
+                if (row.priceSure == SCMiner::Certainty::Missing) row.priceSure = SCMiner::Certainty::Check;
+            }
+        }
+        if (directory) {
+            D::Shot named = *look;
+            D::match(named, *directory, nullptr);
+            for (size_t i = 0; i < look->rows.size() && i < named.rows.size(); i++) {
+                look->rows[i].commodity = named.rows[i].commodity;
+            }
+        }
+        D::Shot fresh = D::newRowsOf(*look, pictures, 0);
+        std::cout << name << ": " << frame.cols << "x" << frame.rows << ", side " << look->side << ", "
+                  << look->rows.size() << " rows read, " << fresh.rows.size() << " new";
+        for (const D::Row& row : fresh.rows) {
+            std::cout << " | '" << row.read << "' #" << row.commodity << " card " << row.card.x << "," << row.card.y << " "
+                      << row.card.width << "x" << row.card.height << " whole " << row.whole.x << "," << row.whole.y << " "
+                      << row.whole.width << "x" << row.whole.height;
+        }
+        if (!fresh.rows.empty()) {
+            // the newest picture of the list, as terminalPicture has it
+            std::shared_ptr<D::Shot> into;
+            for (const auto& picture : pictures) {
+                if (picture->side == fresh.side) into = picture;
+            }
+            if (D::takeLook(into.get(), fresh, *look)) {
+                std::cout << " -> picture " << into->id;
+            } else {
+                fresh.id = next++;
+                std::cout << " -> picture " << fresh.id << (into ? ", a new one: the last is full" : ", a new one");
+                pictures.push_back(std::make_shared<D::Shot>(std::move(fresh)));
+            }
+        }
+        std::cout << std::endl;
+    }
+    for (const auto& picture : pictures) {
+        const cv::Mat laid = cv::imdecode(picture->jpeg, cv::IMREAD_COLOR);
+        const std::filesystem::path to = folder / ("picture_" + std::to_string(picture->id) + ".jpg");
+        std::ofstream out(to, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(picture->jpeg.data()), (std::streamsize)picture->jpeg.size());
+        std::printf("picture %d: %dx%d (%.2f wide), %d rows, terminal %dx%d and %d cards beside it, %d bytes -> %s\n",
+                    picture->id, laid.cols, laid.rows, laid.rows ? (double)laid.cols / laid.rows : 0.0,
+                    (int)picture->rows.size(), picture->montage.terminal.cols, picture->montage.terminal.rows,
+                    (int)picture->montage.cards.size(), (int)picture->jpeg.size(), to.string().c_str());
+        for (const D::Row& row : picture->rows) std::printf("    '%s' #%d\n", row.read.c_str(), row.commodity);
+    }
+    return 0;
+}
+
 int runDatarunner(const std::vector<std::string>& files) {
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
+    if (const char* montage = DEV_ENV("SCMINER_DATARUNNER_MONTAGE")) return runDatarunnerMontage(files, montage, *lines);
     auto mark = [](SCMiner::Certainty c) {
         return c == SCMiner::Certainty::Sure ? "S" : c == SCMiner::Certainty::Check ? "C" : "M";
     };
@@ -1125,7 +1231,8 @@ int runDatarunner(const std::vector<std::string>& files) {
             std::cout << "    '" << c.name << "' level " << c.level << " " << mark(c.levelSure()) << ", stock " << c.stock
                       << " SCU " << mark(c.stockSure()) << ", " << c.price << (c.perUnit ? " a unit " : " a SCU ")
                       << mark(c.priceSure()) << "  at " << c.card.x << "," << c.card.y << " " << c.card.width << "x"
-                      << c.card.height << "  level slips " << c.levelSlips << "/" << c.levelMargin;
+                      << c.card.height << "  whole " << c.whole.x << "," << c.whole.y << " " << c.whole.width << "x"
+                      << c.whole.height << "  level slips " << c.levelSlips << "/" << c.levelMargin;
             if (c.perUnit) {
                 std::cout << "  total " << c.totalScu << " SCU (read " << c.totalReads << "x)"
                           << (c.oneScuBox() ? " - one 1 SCU box, the price a SCU's" : "");

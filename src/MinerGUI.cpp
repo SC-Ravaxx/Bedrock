@@ -18076,7 +18076,11 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
         it.id = shot.id;
         it.rows = (int)shot.rows.size();
         it.length = i < datarunner_.lengths.size() ? datarunner_.lengths[i] : 0;
-        if (datarunner_.readingShot > 0 && shot.id == datarunner_.readingShot) beingRead = it;
+        if (datarunner_.readingShot > 0 && shot.id == datarunner_.readingShot) {
+            // its newest picture: the one a click opens, the rows of all of them
+            beingRead = it;
+            beingRead.rows = (std::max)(it.rows, datarunner_.readingRows);
+        }
         if (waiting == 1 && shot.state != Datarunner::Shot::State::Sent &&
             shot.state != Datarunner::Shot::State::Sending) {
             onlyOne = it;

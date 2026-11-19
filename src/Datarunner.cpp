@@ -110,40 +110,174 @@ std::vector<unsigned char> pictureForUex(cv::Mat frame) {
     return jpegForUex(frame);
 }
 
-void addToMontage(cv::Mat& montage, const cv::Mat& frame, const std::vector<cv::Rect>& rows) {
-    if (frame.empty()) return;
-    cv::Mat bgr = frame;
-    if (bgr.channels() == 4) cv::cvtColor(bgr, bgr, cv::COLOR_BGRA2BGR);
-    if (montage.empty()) {
-        montage = bgr.clone();
-        return;
-    }
-    if (rows.empty() || bgr.type() != montage.type()) return;
-    cv::Rect piece = rows.front();
-    for (const cv::Rect& r : rows) piece |= r;
-    // a card's height around them: the level's bar and the icon on the left
-    const int h = (std::max)(8, rows.front().height);
-    piece = cv::Rect(piece.x - h, piece.y - h / 2, piece.width + h + h / 4, piece.height + h) &
-            cv::Rect(0, 0, bgr.cols, bgr.rows);
-    if (piece.area() <= 0) return;
-    // a dark gap over it, then the piece at its own place across
-    const int gap = (std::max)(4, h / 8);
-    cv::Mat band(piece.height + gap, montage.cols, montage.type(), cv::Scalar(0, 0, 0));
-    const cv::Rect at = cv::Rect(piece.x, gap, piece.width, piece.height) & cv::Rect(0, 0, band.cols, band.rows);
-    if (at.area() <= 0) return;
-    bgr(cv::Rect(piece.x, piece.y, at.width, at.height)).copyTo(band(at));
-    cv::vconcat(montage, band, montage);
+namespace {
+
+int rightOf(const cv::Rect& r) { return r.x + r.width; }
+int bottomOf(const cv::Rect& r) { return r.y + r.height; }
+
+cv::Mat asBgr(const cv::Mat& picture) {
+    if (picture.channels() != 4) return picture;
+    cv::Mat bgr;
+    cv::cvtColor(picture, bgr, cv::COLOR_BGRA2BGR);
+    return bgr;
 }
 
-std::vector<unsigned char> montageForUex(const cv::Mat& montage, int frameHeight) {
-    if (montage.empty()) return {};
-    cv::Mat out = montage;
+}  // namespace
+
+cv::Rect terminalOf(const cv::Size& look, const std::vector<cv::Rect>& cards) {
+    const cv::Rect frame(0, 0, look.width, look.height);
+    cv::Rect list;
+    std::vector<int> widths;
+    for (const cv::Rect& card : cards) {
+        const cv::Rect in = card & frame;
+        if (in.area() <= 0) continue;
+        list = list.area() > 0 ? (list | in) : in;
+        widths.push_back(in.width);
+    }
+    int x0 = 0, x1 = look.width;
+    if (!widths.empty()) {
+        // a card's width, as most of them have it - one read too wide (its
+        // icon run into its name) does not count
+        std::nth_element(widths.begin(), widths.begin() + widths.size() / 2, widths.end());
+        const int w = widths[widths.size() / 2];
+        x0 = (std::max)(0, list.x - w * 29 / 10);
+        x1 = (std::min)(look.width, rightOf(list) + w * 2 / 5);
+    }
+    const int widest = static_cast<int>(std::floor(WIDEST * look.height));
+    if (x1 - x0 > widest) x0 = x1 - widest;
+    return cv::Rect(x0, 0, x1 - x0, look.height) & frame;
+}
+
+std::vector<cv::Rect> cardPieces(const cv::Size& look, const std::vector<cv::Rect>& cards,
+                                 const std::vector<cv::Rect>& rows) {
+    const cv::Rect frame(0, 0, look.width, look.height);
+    std::vector<cv::Rect> pieces;
+    for (const cv::Rect& row : rows) {
+        cv::Rect piece = row & frame;
+        // up to the next card down the list, from the one above it: a card
+        // that comes down too far (a row of boxes guessed) takes nothing of
+        // another
+        for (const cv::Rect& other : cards) {
+            if (piece.area() <= 0) break;
+            if (other == row || other.area() <= 0) continue;
+            if ((std::min)(rightOf(piece), rightOf(other)) <= (std::max)(piece.x, other.x)) continue;
+            if (other.y + other.height / 2 > row.y + row.height / 2) {
+                if (other.y < bottomOf(piece)) piece.height = (std::max)(0, other.y - piece.y);
+            } else if (bottomOf(other) > piece.y) {
+                const int foot = bottomOf(piece);
+                piece.y = bottomOf(other);
+                piece.height = (std::max)(0, foot - piece.y);
+            }
+        }
+        pieces.push_back(piece.area() > 0 ? piece : cv::Rect());
+    }
+    return pieces;
+}
+
+Layout layOut(const cv::Size& terminal, const std::vector<cv::Size>& cards, double widest) {
+    Layout layout;
+    layout.size = terminal;
+    const int high = terminal.height;
+    if (high <= 0) return layout;
+    const int seam = (std::max)(4, high / 180);   // 8 at 1440
+    const int limit = static_cast<int>(std::floor(widest * high));
+    int x = terminal.width + seam, y = 0, column = 0;   // column: the widest card in it so far
+    for (const cv::Size& card : cards) {
+        const int w = (std::max)(1, card.width), h = (std::max)(1, (std::min)(card.height, high));
+        // a column as high as the picture, then the next one
+        if (y > 0 && y + h > high) {
+            x += column + seam;
+            y = 0;
+            column = 0;
+        }
+        const int right = x + (std::max)(column, w);
+        if (right > limit) break;
+        layout.cards.push_back(cv::Rect(x, y, w, h));
+        column = (std::max)(column, w);
+        y += h + seam;
+        layout.size.width = (std::max)(layout.size.width, right);
+    }
+    return layout;
+}
+
+Montage startMontage(const cv::Mat& look, const std::vector<cv::Rect>& cards) {
+    Montage montage;
+    if (look.empty()) return montage;
+    const cv::Mat bgr = asBgr(look);
+    const cv::Rect crop = terminalOf(bgr.size(), cards);
+    if (crop.area() <= 0) return montage;
+    montage.terminal = bgr(crop).clone();
+    montage.frameHeight = bgr.rows;
+    for (const cv::Rect& card : cards) {
+        const cv::Rect in = card & crop;
+        if (in.area() > 0) montage.list = montage.list.area() > 0 ? (montage.list | in) : in;
+    }
+    if (montage.list.area() > 0) montage.list -= crop.tl();
+    return montage;
+}
+
+bool addToMontage(Montage& montage, const cv::Mat& look, const std::vector<cv::Rect>& cards,
+                  const std::vector<cv::Rect>& rows) {
+    if (montage.empty() || look.empty() || look.rows != montage.frameHeight) return false;
+    const cv::Mat bgr = asBgr(look);
+    if (bgr.type() != montage.terminal.type()) return false;
+    std::vector<cv::Size> sizes;
+    for (const cv::Mat& card : montage.cards) sizes.push_back(card.size());
+    std::vector<cv::Rect> pieces;
+    for (const cv::Rect& piece : cardPieces(bgr.size(), cards, rows)) {
+        if (piece.area() <= 0) continue;
+        pieces.push_back(piece);
+        sizes.push_back(piece.size());
+    }
+    if (layOut(montage.terminal.size(), sizes).cards.size() < sizes.size()) return false;
+    for (const cv::Rect& piece : pieces) montage.cards.push_back(bgr(piece).clone());
+    return true;
+}
+
+cv::Mat montagePicture(const Montage& montage) {
+    if (montage.empty()) return cv::Mat();
+    std::vector<cv::Size> sizes;
+    for (const cv::Mat& card : montage.cards) sizes.push_back(card.size());
+    const Layout layout = layOut(montage.terminal.size(), sizes);
+    cv::Mat picture(layout.size, montage.terminal.type(), cv::Scalar::all(0));
+    montage.terminal.copyTo(picture(cv::Rect(0, 0, montage.terminal.cols, montage.terminal.rows)));
+    for (size_t i = 0; i < layout.cards.size(); i++) {
+        const cv::Rect& at = layout.cards[i];
+        if (montage.cards[i].type() != picture.type()) continue;
+        montage.cards[i](cv::Rect(0, 0, at.width, at.height)).copyTo(picture(at));
+    }
+    return picture;
+}
+
+std::vector<unsigned char> montageForUex(const Montage& montage) {
+    cv::Mat picture = montagePicture(montage);
+    if (picture.empty()) return {};
+    // at the size a look comes at: a 1440 game's 1080 tall
+    const int frameHeight = montage.frameHeight > 0 ? montage.frameHeight : picture.rows;
     if (frameHeight > 1080) {
         const double k = 1080.0 / frameHeight;
-        cv::resize(montage, out, cv::Size((int)std::lround(montage.cols * k), (int)std::lround(montage.rows * k)), 0, 0,
+        cv::resize(picture, picture,
+                   cv::Size((int)std::lround(picture.cols * k), (int)std::lround(picture.rows * k)), 0, 0,
                    cv::INTER_AREA);
     }
-    return jpegForUex(out);
+    return jpegForUex(picture);
+}
+
+bool takeLook(Shot* into, Shot& fresh, const Shot& look) {
+    std::vector<cv::Rect> cards, rows;
+    for (const Row& row : look.rows) cards.push_back(row.whole);
+    for (const Row& row : fresh.rows) rows.push_back(row.whole);
+    fresh.look.release();
+    if (into && addToMontage(into->montage, look.look, cards, rows)) {
+        for (Row& row : fresh.rows) into->rows.push_back(std::move(row));
+        fresh.rows.clear();
+        into->jpeg = montageForUex(into->montage);
+        into->matched = false;   // the new rows to UEX's commodities, and their box sizes
+        return true;
+    }
+    fresh.montage = startMontage(look.look, cards);
+    fresh.jpeg = montageForUex(fresh.montage);
+    return false;
 }
 
 Shot readPicture(const cv::Mat& bgr, TextLineReader& reader) {
@@ -174,6 +308,7 @@ Shot readPicture(const cv::Mat& bgr, TextLineReader& reader) {
         row.stockSure = card.stockSure();
         row.priceSure = card.priceSure();
         row.card = card.card;
+        row.whole = card.whole;
         // the card with a little of its ground around it, the level's bar
         // left of the name in it
         const int margin = (std::max)(3, card.card.height / 8);
@@ -256,6 +391,25 @@ bool listDone(const std::vector<std::pair<std::string, int>>& done, const std::s
         if (doneShop == shop && (doneSide == side || side == 0 || doneSide == 0)) return true;
     }
     return false;
+}
+
+bool laterPictureOpen(const std::vector<std::shared_ptr<Shot>>& shots, const Shot& shot) {
+    if (!shot.automatic) return false;
+    for (const auto& other : shots) {
+        if (!other || other.get() == &shot || !other->automatic || other->id <= shot.id) continue;
+        if (other->shop == shot.shop && other->side == shot.side && other->state == Shot::State::Check) return true;
+    }
+    return false;
+}
+
+int listRows(const std::vector<std::shared_ptr<Shot>>& shots, const std::string& shop, int side, long long since) {
+    int rows = 0;
+    for (const auto& shot : shots) {
+        if (shot && shot->automatic && shot->shop == shop && shot->side == side && shot->taken >= since) {
+            rows += (int)shot->rows.size();
+        }
+    }
+    return rows;
 }
 
 int listLength(const Shot& shot, const TradeBook::TerminalFill* fill) {

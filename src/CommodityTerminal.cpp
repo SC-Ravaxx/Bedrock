@@ -816,6 +816,7 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
         // of what opened, left, "Total: 1 SCU": the box picked times the
         // units. Read at both sizes, as the stock is: one unit of the 1 SCU
         // box is a SCU, its price the price per SCU (oneScuBox).
+        int totalFoot = -1;   // ...where that line ends
         if (card.perUnit) {
             for (size_t j = 0; j < boxes.size(); j++) {
                 const cv::Rect& t = boxes[j];
@@ -828,6 +829,7 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
                 const int total = parseCargoTotal(read);
                 if (total < 0) continue;
                 used[j] = true;
+                totalFoot = bottom(totalLine);
                 card.totalScu = total;
                 card.totalReads = 1;
                 cv::Mat other;
@@ -843,6 +845,36 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
                 if (again == total) card.totalReads = 2;
                 break;
             }
+        }
+        // The card whole, its frame, in SHOP QUANTITY's heights (at 1080 on
+        // his pictures, 12 or 13 pixels): six and a half left of the name -
+        // the icon and the level's bar stand there -, one and a half right
+        // of the right column, one and a fifth above it and below the card's
+        // lines. A card that can be bought in boxes has AVAILABLE CARGO SIZE
+        // (SCU) under its price - flush right, close under it, wider than
+        // anything in the column - and its row of boxes under that, about
+        // three of that line's heights to the frame. Its total ends one
+        // opened.
+        {
+            const cv::Rect& price = boxes[pi];
+            int columnWide = (std::max)(boxes[qi].width, price.width);
+            if (label) columnWide = (std::max)(columnWide, boxes[column.label].width);
+            int foot = bottom(band) + h * 6 / 5;
+            for (size_t j = 0; j < boxes.size(); j++) {
+                const cv::Rect& b = boxes[j];
+                if (used[j] || b.y < bottom(price) - h / 3) continue;
+                if (b.y > bottom(price) + 5 * h / 2) break;   // top to bottom
+                if (std::abs(ends[j] - ends[pi]) > (std::max)(8, 2 * h)) continue;
+                const cv::Rect sizes = wholeRow(pieces, b);
+                if (sizes.width * 5 < columnWide * 7) continue;
+                foot = (std::max)(foot, bottom(sizes) + 4 * sizes.height);
+                if (trace) std::printf("      cargo sizes %d,%d %dx%d\n", sizes.x, sizes.y, sizes.width, sizes.height);
+                break;
+            }
+            if (totalFoot >= 0) foot = (std::max)(foot, totalFoot + 3 * h / 2);
+            const int top = (std::min)(band.y - h / 2, boxes[label ? column.label : qi].y - h * 6 / 5);
+            const int left = band.x - 13 * h / 2;
+            card.whole = cv::Rect(left, top, right(band) + 3 * h / 2 - left, foot - top) & cv::Rect(0, 0, bgr.cols, bgr.rows);
         }
         // no stock, yet the game's word says there is some: one of the two
         // misread, and the stock not made out
