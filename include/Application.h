@@ -607,6 +607,8 @@ private:
         // ids it gave, the entry a duplicate stopped at
         int shot = 0;
         std::string said, duplicate;
+        int httpStatus = 0;                // ...its HTTP status, and the word of its answer (UexReports::statusWord)
+        std::string status;
         std::vector<std::string> ids;
         std::vector<Datarunner::Sent> rows;
     };
@@ -712,6 +714,11 @@ private:
     // the lists the player sent or put away while at the terminal, shop and
     // side: read no more until he has left it (Datarunner::listDone)
     std::vector<std::pair<std::string, int>> terminalDone_;
+    // the pages that go to UEX without a click: how many, what UEX said
+    Datarunner::AutoSend datarunnerAuto_;
+    // Send: one report of a picture - by the player's click, or for a page of
+    // Bedrock's own that is final and sure without one (`automatic`)
+    void sendDatarunner(Datarunner::Shot& shot, bool automatic);
     std::vector<Datarunner::Sent> datarunnerSent_;          // what went, out of uex\reported.txt
     // UEX's game versions, LIVE and PTU - a report says which it is of
     std::string uexVersions_[2];

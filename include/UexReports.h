@@ -110,6 +110,9 @@ std::string refineryJob(int terminal, int method, double cost, int minutes,
 // What UEX said to a report, in the window's words: "" when it took it.
 // `username` gets the account's name UEX answers with, where it does.
 std::string verdict(int httpStatus, const std::string& body, std::string* username = nullptr);
+// ...and the word of its answer as UEX gives it ("ok", "duplicated_report",
+// "ptu_reports_not_allowed" ...); "" none
+std::string statusWord(const std::string& body);
 // The ids UEX gave the rows of a price report it took, in their order ("0"
 // for a test report); empty where it gave none
 std::vector<std::string> reportIds(const std::string& body);

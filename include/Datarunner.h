@@ -21,6 +21,7 @@
 #include <opencv2/core.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -98,6 +99,15 @@ struct Shot {
     bool automatic = false;
     cv::Mat look;
     cv::Rect cut;
+    // ...when its rows last grew, and the newest steady look of its list
+    // since that brought it no new row - the app's clock, ms (pageFinal)
+    long long grewMs = 0, quietMs = 0;
+    // ...its reports gone to UEX without a click (sendFinalPages), whether
+    // the last one went so, and from when it may go once more so (Unix
+    // seconds; 0 not)
+    int autoTries = 0;
+    bool autoLast = false;
+    long long autoAgainAt = 0;
     long long taken = 0;            // when it was written, Unix seconds
     int width = 0, height = 0;
     std::string channel;            // "LIVE", "PTU"; "" not known
@@ -232,6 +242,53 @@ std::vector<const Row*> rowsToSend(const Shot& shot, const std::vector<Sent>& se
 // channel, the picture's time and the picture
 std::string reportBody(const Shot& shot, const std::vector<Sent>& sent, long long now, const std::string& gameVersion,
                        bool production);
+
+// Bedrock's own pages go to UEX without a click once final and sure; any
+// other picture waits for Send. Final: a newer page of the same list has
+// begun, the looking has ended, or 15 s of steady looks brought it no new
+// row.
+constexpr long long QUIET_MS = 15000;
+bool pageFinal(const Shot& page, const std::vector<std::shared_ptr<Shot>>& shots, bool lookingEnded);
+// Sure: Bedrock's own, matched to UEX's lists, nothing in the way of Send
+// (whyNotSend), every row UEX's commodity with name, level, stock and price
+// Sure and a price per SCU, the terminal and the list known, the game
+// version known (`gameVersion`), the account and key without trouble
+// (`accountFine`)
+bool pageSure(const Shot& page, const std::vector<Sent>& sent, long long now, const std::string& gameVersion,
+              bool accountFine);
+// What came of a report, for the pages that go without a click: taken; a
+// duplicate (the entry UEX names held as sent); turned down for something
+// on the page; turned down as every report would be - the account or the
+// key (until UEX takes the account again), PTU reports closed (an hour);
+// no answer - no connection, a timeout, HTTP 5xx, too many requests
+enum class Answer { Taken, Duplicate, AboutPage, Account, PtuClosed, None };
+Answer answerOf(bool answered, int httpStatus, const std::string& status, const std::string& said, bool keyTrouble,
+                const std::string& accountTrouble);
+// How many go: at most 8 reports a visit to a terminal, 30 an hour - the
+// rest wait. A page turned down for itself waits for the player; one with
+// no answer, or turned down as every report would be, goes once more, 10
+// minutes later at the earliest (PTU closed: an hour); nothing is switched
+// off.
+struct AutoSend {
+    static constexpr int PER_VISIT = 8;
+    static constexpr int PER_HOUR = 30;
+    static constexpr long long AGAIN_SECONDS = 10 * 60;
+    static constexpr long long PTU_CLOSED_SECONDS = 60 * 60;
+    int visit = 0;                      // reports gone without a click this visit
+    std::vector<long long> lastHour;    // ...and when each of the last hour went, Unix seconds
+    long long ptuClosedUntil = 0;       // PTU reports not taken: PTU pages wait till then
+    bool allows(long long now) const;
+    void went(long long now);
+    void newVisit() { visit = 0; }
+    // UEX's answer to a report of `page`, by a click or without one
+    void answered(Shot& page, Answer answer, long long now);
+};
+// The pages to go now, oldest first, each handed to `send` - the Send
+// click's own path in the app, a test's hook in the self-test -, as many as
+// `guard` lets; true from `send` where it went. Their number.
+int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const std::vector<Sent>& sent,
+                   long long now, bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion,
+                   bool accountFine, const std::function<bool(Shot&)>& send);
 
 }  // namespace Datarunner
 }  // namespace SCMiner

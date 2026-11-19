@@ -317,6 +317,8 @@ std::string statusOf(const std::string& body) {
 
 }  // namespace
 
+std::string statusWord(const std::string& body) { return statusOf(body); }
+
 std::string verdict(int httpStatus, const std::string& body, std::string* username) {
     JsonValue answer;
     std::string why;

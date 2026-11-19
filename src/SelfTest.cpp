@@ -4806,6 +4806,180 @@ int runSelfTest() {
             allPassed &= check(boxed && found == 1, "a BUY card whose name takes two lines: its frame has the row of "
                                                     "boxes too, under the level's word, and it stands whole");
         }();
+        // Pages that go to UEX without a click: final and sure, through the
+        // Send click's own path - here a hook that only marks them sending
+        const long long clock0 = 1795000000;
+        auto surePage = [&](int id, int commodity, const std::string& channel = "LIVE") {
+            auto page = std::make_shared<D::Shot>();
+            page->id = id;
+            page->automatic = true;
+            page->matched = true;
+            page->terminal = 511;
+            page->side = 1;
+            page->sideSure = true;
+            page->channel = channel;
+            page->shop = "shop " + std::to_string(id);
+            page->taken = clock0 - 60;
+            page->jpeg = {1, 2, 3};
+            for (int i = 0; i < 2; i++) {
+                D::Row row;
+                row.read = row.name = "Commodity " + std::to_string(commodity + i);
+                row.commodity = commodity + i;
+                row.level = 5;
+                row.stock = 100;
+                row.price = 1000;
+                row.closed = true;
+                row.nameSure = row.levelSure = row.stockSure = row.priceSure = SCMiner::Certainty::Sure;
+                page->rows.push_back(row);
+            }
+            page->grewMs = 5000;
+            page->quietMs = 5000 + D::QUIET_MS;   // 15 s of steady looks, nothing new
+            return page;
+        };
+        struct Hook {
+            std::vector<int> ids;
+            bool operator()(D::Shot& page) {
+                ids.push_back(page.id);
+                page.state = D::Shot::State::Sending;
+                return true;
+            }
+        };
+        auto sendRound = [&](std::vector<std::shared_ptr<D::Shot>>& pages, D::AutoSend& guard, long long at,
+                         bool looking = true, bool accountFine = true) {
+            Hook hook;
+            D::sendFinalPages(pages, guard, {}, at, !looking, "4.3.2-LIVE.1", "4.4.0-PTU.1", accountFine,
+                              [&](D::Shot& page) { return hook(page); });
+            return hook.ids;
+        };
+        [&] {
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20), surePage(3, 30),
+                                                           surePage(4, 40), surePage(5, 50)};
+            pages[1]->rows[1].priceSure = SCMiner::Certainty::Check;   // a value to check: unsure
+            pages[2]->quietMs = pages[2]->grewMs + D::QUIET_MS - 1;   // not final yet
+            pages[3]->matched = false;                                 // UEX's lists not asked yet
+            pages[4]->rows[0].commodity = 0;                           // not UEX's commodity
+            D::AutoSend guard;
+            const std::vector<int> first = sendRound(pages, guard, clock0);
+            // the page not final yet: final once a newer page of its list has
+            // begun, or once the looking has ended
+            auto newer = surePage(9, 90);
+            newer->shop = pages[2]->shop;
+            newer->rows[0].stockSure = SCMiner::Certainty::Check;
+            pages.push_back(newer);
+            const std::vector<int> second = sendRound(pages, guard, clock0 + 1);
+            std::vector<std::shared_ptr<D::Shot>> alone = {surePage(6, 60)};
+            alone[0]->quietMs = alone[0]->grewMs;
+            const bool waits = sendRound(alone, guard, clock0 + 2).empty();
+            const std::vector<int> ended = sendRound(alone, guard, clock0 + 3, false);
+            const bool ok = first == std::vector<int>{1} && second == std::vector<int>{3} && waits &&
+                            ended == std::vector<int>{6} && pages[0]->autoTries == 1 && pages[0]->autoLast &&
+                            pages[1]->state == D::Shot::State::Check && pages[4]->state == D::Shot::State::Check &&
+                            !D::pageSure(*pages[1], {}, clock0, "4.3.2-LIVE.1", true) &&
+                            !D::pageSure(*surePage(7, 70), {}, clock0, "", true) &&
+                            !D::pageSure(*surePage(8, 80), {}, clock0, "4.3.2-LIVE.1", false);
+            allPassed &= check(ok, "a page of Bedrock's own goes to UEX without a click once final and sure; one "
+                                   "unsure, not matched or not final yet waits");
+        }();
+        [&] {
+            // (a) taken: done; a duplicate: its entry held as sent, the page
+            // not sent again by itself
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10), surePage(2, 20)};
+            D::AutoSend guard;
+            const bool went = sendRound(pages, guard, clock0) == std::vector<int>{1, 2};
+            const D::Answer taken = D::answerOf(true, 200, "ok", "", false, "");
+            const D::Answer duplicate =
+                D::answerOf(true, 200, "duplicated_report", "Duplicate report - Commodity 20 was reported", false, "");
+            pages[0]->state = D::Shot::State::Sent;
+            guard.answered(*pages[0], taken, clock0 + 5);
+            pages[1]->state = D::Shot::State::Refused;
+            guard.answered(*pages[1], duplicate, clock0 + 5);
+            const bool ok = went && taken == D::Answer::Taken && duplicate == D::Answer::Duplicate &&
+                            sendRound(pages, guard, clock0 + 3600 * 2).empty() && pages[1]->autoAgainAt == 0;
+            allPassed &= check(ok, "a page sent by itself: taken, it is done; a duplicate, it is not sent again by "
+                                   "itself");
+        }();
+        [&] {
+            // (b) turned down for something on the page: it waits for the
+            // player with UEX's words, the others go on without a click
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10)};
+            D::AutoSend guard;
+            const bool went = sendRound(pages, guard, clock0) == std::vector<int>{1};
+            const D::Answer about = D::answerOf(true, 200, "invalid_price", "UEX did not take a price", false, "");
+            pages[0]->state = D::Shot::State::Refused;
+            pages[0]->note = "UEX did not take a price";
+            guard.answered(*pages[0], about, clock0 + 5);
+            pages.push_back(surePage(2, 20));
+            const std::vector<int> later = sendRound(pages, guard, clock0 + 11 * 60);
+            const bool ok = went && about == D::Answer::AboutPage && later == std::vector<int>{2} &&
+                            sendRound(pages, guard, clock0 + 5 * 3600).empty() &&
+                            pages[0]->state == D::Shot::State::Refused && !pages[0]->note.empty();
+            allPassed &= check(ok, "a page UEX turned down for itself is never sent again by itself; it waits with "
+                                   "UEX's words, the other pages still go");
+        }();
+        [&] {
+            // (c) an answer that turns every report down: the account (until
+            // UEX takes it again), PTU reports closed (an hour) - the pages
+            // wait, the page that met it goes once more afterwards
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10)};
+            D::AutoSend guard;
+            bool ok = sendRound(pages, guard, clock0) == std::vector<int>{1};
+            const D::Answer account =
+                D::answerOf(true, 403, "user_not_allowed", "Sign up as a UEX Datarunner", false, "datarunner");
+            pages[0]->state = D::Shot::State::Refused;
+            guard.answered(*pages[0], account, clock0 + 5);
+            pages.push_back(surePage(2, 20));
+            ok &= account == D::Answer::Account && sendRound(pages, guard, clock0 + 11 * 60, true, false).empty();
+            ok &= sendRound(pages, guard, clock0 + 12 * 60) == std::vector<int>{1, 2};
+            // PTU closed: PTU pages wait an hour, LIVE ones go
+            std::vector<std::shared_ptr<D::Shot>> ptu = {surePage(3, 30, "PTU")};
+            ok &= sendRound(ptu, guard, clock0 + 20 * 60) == std::vector<int>{3};
+            const D::Answer closed =
+                D::answerOf(true, 200, "ptu_reports_not_allowed", "UEX does not take PTU reports at the moment", false, "");
+            ptu[0]->state = D::Shot::State::Refused;
+            guard.answered(*ptu[0], closed, clock0 + 20 * 60);
+            ptu.push_back(surePage(4, 40, "PTU"));
+            ptu.push_back(surePage(5, 50));
+            ok &= closed == D::Answer::PtuClosed && sendRound(ptu, guard, clock0 + 50 * 60) == std::vector<int>{5};
+            ok &= sendRound(ptu, guard, clock0 + 81 * 60) == std::vector<int>{3, 4};
+            ok &= D::answerOf(true, 401, "invalid_secret_key", "UEX did not accept this key", true, "") == D::Answer::Account;
+            allPassed &= check(ok, "an answer that turns every report down - the account, the key, PTU closed - "
+                                   "makes the pages wait, nothing switched off; the page that met it goes once more");
+        }();
+        [&] {
+            // (d) no answer - no connection, HTTP 5xx, too many requests:
+            // once more, ten minutes later at the earliest, then it waits
+            std::vector<std::shared_ptr<D::Shot>> pages = {surePage(1, 10)};
+            D::AutoSend guard;
+            bool ok = sendRound(pages, guard, clock0) == std::vector<int>{1};
+            const D::Answer none = D::answerOf(false, 0, "", "", false, "");
+            ok &= none == D::Answer::None && D::answerOf(true, 503, "", "Not sent", false, "") == D::Answer::None &&
+                  D::answerOf(true, 429, "", "Too many requests", false, "") == D::Answer::None;
+            pages[0]->state = D::Shot::State::Failed;
+            guard.answered(*pages[0], none, clock0 + 5);
+            ok &= sendRound(pages, guard, clock0 + 9 * 60).empty() &&
+                  sendRound(pages, guard, clock0 + 10 * 60 + 5) == std::vector<int>{1};
+            pages[0]->state = D::Shot::State::Failed;
+            guard.answered(*pages[0], none, clock0 + 11 * 60);
+            ok &= pages[0]->autoTries == 2 && sendRound(pages, guard, clock0 + 2 * 3600).empty();
+            allPassed &= check(ok, "a page without an answer goes once more by itself, ten minutes later at the "
+                                   "earliest, then waits for the player");
+        }();
+        [&] {
+            // (e) at most 8 a visit and 30 an hour: the rest wait, nothing is
+            // switched off
+            std::vector<std::shared_ptr<D::Shot>> pages;
+            for (int i = 0; i < 10; i++) pages.push_back(surePage(i + 1, 10 * (i + 1)));
+            D::AutoSend guard;
+            bool ok = sendRound(pages, guard, clock0).size() == 8 && sendRound(pages, guard, clock0 + 60).empty();
+            guard.newVisit();
+            ok &= sendRound(pages, guard, clock0 + 120) == std::vector<int>{9, 10};
+            D::AutoSend hour;
+            for (int i = 0; i < D::AutoSend::PER_HOUR; i++) hour.lastHour.push_back(clock0 - 1800 + i);
+            std::vector<std::shared_ptr<D::Shot>> more = {surePage(20, 200)};
+            ok &= sendRound(more, hour, clock0).empty() && sendRound(more, hour, clock0 + 1800) == std::vector<int>{20};
+            allPassed &= check(ok, "pages that go by themselves: at most 8 a visit to a terminal and 30 an hour - the "
+                                   "rest wait, and go once the visit or the hour allows");
+        }();
         // Star Citizen can save its screenshots black (seen with HDR on): then
         // the picture Bedrock took the moment the game's came is read instead
         // - only then, and only where it took one. A dark scene is no black one.

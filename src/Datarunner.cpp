@@ -582,5 +582,93 @@ std::string reportBody(const Shot& shot, const std::vector<Sent>& sent, long lon
     return UexReports::priceReport(shot.terminal, shot.side == 2, rows, when, gameVersion, picture, production);
 }
 
+bool pageFinal(const Shot& page, const std::vector<std::shared_ptr<Shot>>& shots, bool lookingEnded) {
+    if (!page.automatic) return false;
+    if (lookingEnded) return true;
+    for (const auto& other : shots) {
+        if (other && other.get() != &page && other->automatic && other->id > page.id && other->shop == page.shop &&
+            other->side == page.side) {
+            return true;
+        }
+    }
+    return page.quietMs - page.grewMs >= QUIET_MS;
+}
+
+bool pageSure(const Shot& page, const std::vector<Sent>& sent, long long now, const std::string& gameVersion,
+              bool accountFine) {
+    if (!page.automatic || !page.matched || gameVersion.empty() || !accountFine) return false;
+    if (page.terminal <= 0 || (page.side != 1 && page.side != 2) || page.rows.empty()) return false;
+    for (const Row& row : page.rows) {
+        if (row.removed) continue;
+        if (row.commodity <= 0 || row.perUnit || row.nameSure != Certainty::Sure || row.levelSure != Certainty::Sure ||
+            row.stockSure != Certainty::Sure || row.priceSure != Certainty::Sure) {
+            return false;
+        }
+    }
+    return whyNotSend(page, sent, now).empty();
+}
+
+Answer answerOf(bool answered, int httpStatus, const std::string& status, const std::string& said, bool keyTrouble,
+                const std::string& accountTrouble) {
+    if (!answered || httpStatus >= 500 || httpStatus == 429 || status == "too_many_requests" ||
+        status == "rate_limit_exceeded") {
+        return Answer::None;
+    }
+    if (said.empty()) return Answer::Taken;
+    if (status == "duplicated_report") return Answer::Duplicate;
+    if (keyTrouble || !accountTrouble.empty()) return Answer::Account;
+    if (status == "ptu_reports_not_allowed") return Answer::PtuClosed;
+    return Answer::AboutPage;
+}
+
+bool AutoSend::allows(long long now) const {
+    if (visit >= PER_VISIT) return false;
+    const auto within = std::count_if(lastHour.begin(), lastHour.end(), [&](long long at) { return now - at < 3600; });
+    return within < PER_HOUR;
+}
+
+void AutoSend::went(long long now) {
+    visit++;
+    lastHour.erase(std::remove_if(lastHour.begin(), lastHour.end(), [&](long long at) { return now - at >= 3600; }),
+                   lastHour.end());
+    lastHour.push_back(now);
+}
+
+void AutoSend::answered(Shot& page, Answer answer, long long now) {
+    if (answer == Answer::PtuClosed) ptuClosedUntil = now + PTU_CLOSED_SECONDS;
+    if (!page.autoLast) return;   // sent by the player's click: his to send again
+    // once more without a click where UEX said nothing of the page itself
+    const bool again =
+        page.autoTries == 1 && (answer == Answer::None || answer == Answer::Account || answer == Answer::PtuClosed);
+    page.autoAgainAt = !again ? 0 : now + (answer == Answer::PtuClosed ? PTU_CLOSED_SECONDS : AGAIN_SECONDS);
+}
+
+int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const std::vector<Sent>& sent,
+                   long long now, bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion,
+                   bool accountFine, const std::function<bool(Shot&)>& send) {
+    int gone = 0;
+    const std::vector<std::shared_ptr<Shot>> pages = shots;   // `send` may change the list
+    for (const auto& page : pages) {
+        if (!guard.allows(now)) break;
+        if (!page || !page->automatic) continue;
+        // the first time, or once more after no answer or one that turned
+        // every report down - never after UEX said something of the page
+        const bool first = page->autoTries == 0 && page->state == Shot::State::Check;
+        const bool again = page->autoTries == 1 && page->autoAgainAt > 0 && now >= page->autoAgainAt &&
+                           (page->state == Shot::State::Failed || page->state == Shot::State::Refused);
+        if (!first && !again) continue;
+        if (page->channel == "PTU" && now < guard.ptuClosedUntil) continue;
+        const std::string& version = page->channel == "PTU" ? ptuVersion : liveVersion;
+        if (!pageFinal(*page, pages, lookingEnded) || !pageSure(*page, sent, now, version, accountFine)) continue;
+        if (!send(*page)) continue;
+        page->autoTries++;
+        page->autoLast = true;
+        page->autoAgainAt = 0;
+        guard.went(now);
+        gone++;
+    }
+    return gone;
+}
+
 }  // namespace Datarunner
 }  // namespace SCMiner

@@ -6420,6 +6420,8 @@ void Application::serviceUexReports() {
                 return sent;
             }
             sent.answered = true;
+            sent.httpStatus = answer.status;
+            sent.status = UexReports::statusWord(answer.body);
             sent.said = UexReports::verdict(answer.status, answer.body, &sent.user);
             sent.keyTrouble = UexReports::keyTrouble(answer.status, answer.body);
             sent.accountTrouble = UexReports::accountTrouble(answer.status, answer.body);
@@ -6786,6 +6788,8 @@ bool Application::watchTerminal() {
             }
             const Datarunner::Shot steady = Datarunner::steadyRowsOf(*look, *terminalLastLook_);
             if (!steady.rows.empty()) {
+                const long long nowMs =
+                    std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
                 const long long since = look->taken - 30 * 60;
                 terminalOffered_.erase(std::remove_if(terminalOffered_.begin(), terminalOffered_.end(),
                                                       [since](const std::shared_ptr<Datarunner::Shot>& offered) {
@@ -6798,8 +6802,10 @@ bool Application::watchTerminal() {
                 // goes in a page where it stands whole
                 auto fresh = std::make_shared<Datarunner::Shot>(
                     Datarunner::newRowsOf(Datarunner::wholeRowsOf(steady), known, since));
-                // the list's open page
+                // the list's open page: a steady look that brings it nothing
+                // new counts towards its 15 s (Datarunner::pageFinal)
                 const std::shared_ptr<Datarunner::Shot> into = terminalPicture(look->shop, look->side, since);
+                if (fresh->rows.empty() && into) into->quietMs = nowMs;
                 if (!fresh->rows.empty()) {
                     // ...remembered without its pictures
                     auto offered = std::make_shared<Datarunner::Shot>();
@@ -6815,6 +6821,7 @@ bool Application::watchTerminal() {
                     // report of their own, its picture this look
                     const size_t more = fresh->rows.size();
                     if (Datarunner::takeLook(into.get(), *fresh, *look)) {
+                        into->grewMs = into->quietMs = nowMs;
                         if (!into->shown.empty()) {
                             std::ofstream out(into->shown, std::ios::binary | std::ios::trunc);
                             out.write(reinterpret_cast<const char*>(into->jpeg.data()), (std::streamsize)into->jpeg.size());
@@ -6822,6 +6829,7 @@ bool Application::watchTerminal() {
                         std::cout << "\nUEX Datarunner: the terminal at " << (into->shop.empty() ? "?" : into->shop)
                                   << " - " << more << " rows more, " << into->rows.size() << " in all" << std::endl;
                     } else {
+                        fresh->grewMs = fresh->quietMs = nowMs;
                         fresh->shown = keepPicture(fresh->jpeg, AppPaths::data() / "debug" / "uex_pictures",
                                                    "terminal_" + timeStamp("%Y%m%d_%H%M%S"));
                         fresh->id = datarunnerNextId_++;
@@ -6868,6 +6876,7 @@ bool Application::watchTerminal() {
             terminalLastLook_.reset();
             terminalSeenLook_.reset();
             terminalDone_.clear();
+            datarunnerAuto_.newVisit();
         }
     }
     if (!terminalLooking_) return reading();
@@ -7018,6 +7027,18 @@ void Application::serviceDatarunner() {
             changed = true;
         }
     }
+    // Bedrock's own pages, final and sure, go without a click - the Send
+    // click's own way; the rest wait for the player
+    if (uexDirectory_ && !datarunnerShots_.empty()) {
+        const bool accountFine = !uexKey_.empty() && !uexKeyTrouble_ && uexAccountTrouble_.empty();
+        const int gone = Datarunner::sendFinalPages(
+            datarunnerShots_, datarunnerAuto_, datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
+            uexVersions_[0], uexVersions_[1], accountFine, [this](Datarunner::Shot& page) {
+                sendDatarunner(page, true);
+                return page.state == Datarunner::Shot::State::Sending;
+            });
+        if (gone > 0) changed = true;
+    }
     // what stands in the way of Send changes with the clock: five minutes
     // run out, a picture grows older than UEX takes
     if (!datarunnerShots_.empty() && now - datarunnerPushed_ > std::chrono::seconds(10)) changed = true;
@@ -7063,6 +7084,43 @@ void Application::pushDatarunner() {
     gui_->setDatarunner(state);
 }
 
+// Send: one report, the rows as checked and the picture they were read off -
+// by the player's click, or for a page of Bedrock's own that is final and
+// sure without one (Datarunner::sendFinalPages): the same report, picture,
+// answer and record either way
+void Application::sendDatarunner(Datarunner::Shot& shot, bool automatic) {
+    const bool open = shot.state != Datarunner::Shot::State::Sending && shot.state != Datarunner::Shot::State::Sent;
+    const long long now = (long long)std::time(nullptr);
+    readUexReported();
+    const std::string& version = shot.channel == "PTU" ? uexVersions_[1] : uexVersions_[0];
+    if (!open || !shot.matched || version.empty() || !Datarunner::whyNotSend(shot, datarunnerSent_, now).empty()) return;
+    const bool production = DEV_ENV("SCMINER_UEX_DRYRUN") == nullptr;
+    UexPending item;
+    item.shot = shot.id;
+    item.body = Datarunner::reportBody(shot, datarunnerSent_, now, version, production);
+    for (const Datarunner::Row* sending : Datarunner::rowsToSend(shot, datarunnerSent_, now)) {
+        Datarunner::Sent went;
+        went.terminal = shot.terminal;
+        went.side = shot.side;
+        went.commodity = sending->commodity;
+        went.taken = shot.taken;
+        item.rows.push_back(went);
+    }
+    shot.state = Datarunner::Shot::State::Sending;
+    shot.note.clear();
+    shot.autoLast = automatic;
+    // a list Bedrock read by itself, sent by a click: done with while the
+    // player is at the terminal - unless a later page of it is still open.
+    // A page that went by itself leaves the reading going.
+    if (shot.automatic && !automatic && !Datarunner::laterPictureOpen(datarunnerShots_, shot)) {
+        terminalDone_.push_back({shot.shop, shot.side});
+    }
+    std::cout << "\nUEX Datarunner: " << shot.file.filename().string() << " - sending " << item.rows.size()
+              << " rows to UEX" << (automatic ? " without a click" : "") << (production ? "" : " (test report)")
+              << std::endl;
+    uexQueue_.push_back(std::move(item));
+}
+
 // What the player did on the Datarunner card (MinerGUI::DatarunnerCallback)
 void Application::datarunnerAction(int action, int shotId, int rowIndex, int value) {
     auto it = std::find_if(datarunnerShots_.begin(), datarunnerShots_.end(),
@@ -7071,37 +7129,11 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
     Datarunner::Shot& shot = **it;
     Datarunner::Row* row = rowIndex >= 0 && rowIndex < (int)shot.rows.size() ? &shot.rows[rowIndex] : nullptr;
     const bool open = shot.state != Datarunner::Shot::State::Sending && shot.state != Datarunner::Shot::State::Sent;
-    const long long now = (long long)std::time(nullptr);
     auto laterOpen = [&](const Datarunner::Shot& s) { return Datarunner::laterPictureOpen(datarunnerShots_, s); };
     switch (action) {
-        case 1: {   // Send: one report, the rows as checked and the picture they were read off
-            readUexReported();
-            const std::string& version = shot.channel == "PTU" ? uexVersions_[1] : uexVersions_[0];
-            if (!open || !shot.matched || version.empty() || !Datarunner::whyNotSend(shot, datarunnerSent_, now).empty()) {
-                break;
-            }
-            const bool production = DEV_ENV("SCMINER_UEX_DRYRUN") == nullptr;
-            UexPending item;
-            item.shot = shot.id;
-            item.body = Datarunner::reportBody(shot, datarunnerSent_, now, version, production);
-            for (const Datarunner::Row* sending : Datarunner::rowsToSend(shot, datarunnerSent_, now)) {
-                Datarunner::Sent went;
-                went.terminal = shot.terminal;
-                went.side = shot.side;
-                went.commodity = sending->commodity;
-                went.taken = shot.taken;
-                item.rows.push_back(went);
-            }
-            shot.state = Datarunner::Shot::State::Sending;
-            shot.note.clear();
-            // a list Bedrock read by itself: done with while the player is
-            // at the terminal - unless a later picture of it is still open
-            if (shot.automatic && !laterOpen(shot)) terminalDone_.push_back({shot.shop, shot.side});
-            std::cout << "\nUEX Datarunner: " << shot.file.filename().string() << " - sending " << item.rows.size()
-                      << " rows to UEX" << (production ? "" : " (test report)") << std::endl;
-            uexQueue_.push_back(std::move(item));
+        case 1:     // Send
+            sendDatarunner(shot, false);
             break;
-        }
         case 2:     // Discard, or Close once sent
             if (shot.state == Datarunner::Shot::State::Sending) break;
             if (shot.automatic && !laterOpen(shot)) terminalDone_.push_back({shot.shop, shot.side});
@@ -7205,6 +7237,21 @@ void Application::datarunnerAnswered(const UexSent& sent) {
     }
     std::cout << "\nUEX Datarunner: " << (shot ? shot->file.filename().string() : std::string("a picture")) << " - "
               << line << std::endl;
+    // ...and the pages that go without a click: a page UEX said something of
+    // waits for the player, one without an answer goes once more later,
+    // PTU closed holds the PTU pages an hour (Datarunner::AutoSend)
+    const Datarunner::Answer answer =
+        Datarunner::answerOf(sent.answered, sent.httpStatus, sent.status, sent.said, sent.keyTrouble, sent.accountTrouble);
+    if (shot) {
+        datarunnerAuto_.answered(*shot, answer, now);
+        if (shot->autoLast && answer == Datarunner::Answer::Taken) {
+            datarunnerNote_ = "Sent to UEX  \xC2\xB7  " + std::to_string(stored.size()) + (stored.size() == 1 ? " row" : " rows");
+            datarunnerNoteAt_ = std::chrono::steady_clock::now();
+        }
+    } else if (answer == Datarunner::Answer::PtuClosed) {
+        Datarunner::Shot none;
+        datarunnerAuto_.answered(none, answer, now);
+    }
     if (shot) {
         // the ids of every report the picture went in: after a duplicate,
         // the rest goes in a second one
