@@ -275,7 +275,18 @@ set(SOURCES
     src/FrameRecorder.cpp
     src/SessionRecorder.cpp
     src/Application.cpp
-    src/MinerGUI.cpp
+    src/gui/MinerGUI.cpp
+    src/gui/GuiInternal.cpp
+    src/gui/Overlay.cpp
+    src/gui/WindowFrame.cpp
+    src/gui/ScanPage.cpp
+    src/gui/RockHeads.cpp
+    src/gui/RockView.cpp
+    src/gui/ShipFits.cpp
+    src/gui/LoadoutCard.cpp
+    src/gui/GearPage.cpp
+    src/gui/InfoCards.cpp
+    src/gui/WhatsNew.cpp
     src/Updater.cpp
     src/DevTools.cpp
     src/DevShots.cpp
@@ -295,6 +306,7 @@ set(HEADERS
     include/Application.h
     include/MiningData.h
     include/MinerGUI.h
+    src/gui/GuiInternal.h
     include/BlueprintLibrary.h
     include/CraftQuality.h
     include/CraftedOnly.h
@@ -453,7 +465,18 @@ else()
         add_executable(bedrock
             src/linux/linux_app.cpp
             src/Application.cpp
-            src/MinerGUI.cpp
+            src/gui/MinerGUI.cpp
+            src/gui/GuiInternal.cpp
+            src/gui/Overlay.cpp
+            src/gui/WindowFrame.cpp
+            src/gui/ScanPage.cpp
+            src/gui/RockHeads.cpp
+            src/gui/RockView.cpp
+            src/gui/ShipFits.cpp
+            src/gui/LoadoutCard.cpp
+            src/gui/GearPage.cpp
+            src/gui/InfoCards.cpp
+            src/gui/WhatsNew.cpp
             src/Updater.cpp
             src/FrameRecorder.cpp
             src/DevShots.cpp

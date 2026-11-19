@@ -1,0 +1,269 @@
+// Internal to src/gui/: what the files of the main window share - the
+// includes MinerGUI.cpp had, and the helpers more than one of its files uses
+// (namespace SCMiner::gui_detail, defined in GuiInternal.cpp). Not for other code.
+#pragma once
+
+#include "MinerGUI.h"
+#include "EmbeddedData.h"
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+#include "DevSwitch.h"
+
+#include "AppPaths.h"
+#include "DataBackup.h"
+#include "GameFiles.h"
+#include "MiningLocations.h"
+#include "OrePlaces.h"
+#include "GamePlaces.h"
+#include "CraftingData.h"
+#include "CraftQuality.h"
+#include "CraftedOnly.h"
+#include "RefineryData.h"
+#include "RefiningData.h"
+#include "RefineryShare.h"
+#include "RefineryTerminal.h"
+#include "resource.h"
+#include <dwmapi.h>
+#include <shellapi.h>
+#include <commdlg.h>
+#include <shlobj.h>
+#include <richedit.h>
+#include <cmath>
+#include <ctime>
+#include <filesystem>
+#include <initializer_list>
+#include <set>
+#include <sstream>
+#include <cstdlib>
+#include <fstream>
+#include <iomanip>
+#include <algorithm>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <cstring>
+#include <cwctype>
+#include <cstdint>
+#include <vector>
+
+namespace SCMiner {
+
+namespace gui_detail {
+
+// Control IDs
+#define ID_BTN_LIVEMODE    1002
+
+#define ID_BTN_OVERLAY     1011
+#define ID_BTN_PLAN        1013
+#define ID_BTN_CRAFT       1015
+#define ID_BTN_NOTES       1016
+#define ID_BTN_KEYS        1017
+#define ID_BTN_REFINERY    1019
+#define ID_BTN_ABOUT       1020
+#define ID_BTN_ORE_ROWS    1021
+#define ID_BTN_SETTINGS    1022
+#define ID_BTN_PLUGINS     1023
+constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
+
+#define TIMER_FIT          10   // the overlay smaller again, a while after its content got shorter
+
+#ifndef WM_APP
+#define WM_APP 0x8000   // (the Linux shim has none)
+#endif
+#define WM_APP_FIT_OVERLAY (WM_APP + 71)
+
+extern Gdiplus::Color COL_BG;
+extern Gdiplus::Color COL_RAIL;
+extern Gdiplus::Color COL_CARD;
+extern Gdiplus::Color COL_CARD_HI;
+extern Gdiplus::Color COL_BORDER;
+extern Gdiplus::Color COL_HOVER;
+extern Gdiplus::Color COL_TEXT;
+extern Gdiplus::Color COL_TEXT_DIM;
+extern Gdiplus::Color COL_TEXT_FAINT;
+extern Gdiplus::Color COL_ACCENT;
+extern Gdiplus::Color COL_ACCENT_HI;
+extern Gdiplus::Color COL_GREEN;
+extern Gdiplus::Color COL_RED;
+extern Gdiplus::Color COL_YELLOW;
+
+extern Gdiplus::Color COL_ACCENT_INK;
+extern Gdiplus::Color COL_WANTED;
+
+extern Gdiplus::Color COL_GLASS;
+extern Gdiplus::Color COL_GLASS_PANE;
+const Gdiplus::Color COL_GLASS_RIM(40, 255, 255, 255);
+
+// Corner radii, in unscaled pixels: a card or a sheet, a control on it
+// (button, field, row), and the small things (chips, tick boxes' kin)
+constexpr float R_CARD = 12.0f;
+constexpr float R_CONTROL = 8.0f;
+
+// Type sizes, in unscaled pixels: one for each part a text plays. TITLE and
+// STRONG are set in markFamily (Segoe UI Semibold), LABEL in textFamily bold
+// and capitals, figures in numeralFamily (Bahnschrift) at the size of the part
+// they play, HERO in lightNumeralFamily. The overlay keeps its own sizes (textF).
+namespace Type {
+constexpr float HERO = 46.0f;    // the signature scanned, a rock's mass: the page's one big figure
+constexpr float TITLE = 22.0f;   // a page's or a window's title
+constexpr float NUMBER = 15.0f;  // a figure that is the point of its row: a share, an amount, a price
+constexpr float STRONG = 13.0f;  // a row's title, a name
+constexpr float BODY = 12.0f;    // running text, fields, buttons (buttons in Semibold)
+constexpr float SMALL = 11.0f;   // second lines, meta, hints, footers
+constexpr float LABEL = 10.0f;   // a section's label: bold, capitals, dim
+constexpr float MICRO = 9.0f;    // badges, a chart's ticks
+}  // namespace Type
+
+std::wstring toW(const std::string& s);
+
+std::wstring formatNumber(int value);
+
+void addRoundRect(Gdiplus::GraphicsPath& path, const Gdiplus::RectF& r, float radius);
+
+const Gdiplus::FontFamily& numeralFamily();
+
+const Gdiplus::FontFamily& textFamily();
+
+const Gdiplus::FontFamily& markFamily();
+
+const Gdiplus::FontFamily& lightNumeralFamily();
+
+void hairline(Gdiplus::Graphics& g, float x1, float y, float x2);
+
+float fontAscent(const Gdiplus::Font& font);
+
+void fillRoundRect(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius,
+                   const Gdiplus::Color& fill);
+
+void strokeRoundRect(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius,
+                     const Gdiplus::Color& stroke, float width = 1.0f);
+
+extern bool g_cardHairline;
+
+void cardEdge(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius);
+
+void dropShadow(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float spread);
+
+Gdiplus::Color tint(const Gdiplus::Color& c, int alpha);
+
+Gdiplus::Color inkOn(const Gdiplus::Color& face);
+
+void selectionFrame(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius,
+                    const Gdiplus::Color& colour = COL_ACCENT);
+
+void edgeBar(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float width,
+             const Gdiplus::Color& colour);
+
+void markedSurface(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float s,
+                   const Gdiplus::Color& colour);
+
+// Every button in the app, in one of five kinds:
+//   Primary    the one thing a window is for - amber, dark words
+//   Secondary  everything else - a surface and a hairline
+//   Ghost      quiet: words only, a surface under the pointer
+//   Selected   a toggle that is on, the chosen one of a row
+//   Danger     a step that throws something away, armed
+enum class ButtonKind { Primary, Secondary, Ghost, Selected, Danger };
+
+void drawButton(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* label,
+                const Gdiplus::Font& font, ButtonKind kind, bool hot, float radius);
+
+// A segmented control: the choices of one setting side by side on one
+// raised surface (COL_CARD_HI), the picked one amber, the one under the
+// pointer a step up. segmentedWidth measures a group before anything is
+// drawn, so a row of groups can be laid out first; drawSegmented draws one
+// and gives back where each segment went, for the hits. `pad` is the room
+// either side of a segment's words on top of MeasureString's own, `s` the
+// window's scale.
+struct Segment {
+    std::wstring text;
+    bool figure = false;    // a grade's letter or a size: numeralFamily, a pixel less room
+    bool on = false;        // picked
+    bool open = false;      // what it opens is showing
+    bool chevron = false;   // it opens a list: an arrow after the words
+};
+
+constexpr float SEGMENT_INSET = 2.0f;    // between the surface and its segments
+
+float segmentedWidth(Gdiplus::Graphics& g, const std::vector<Segment>& segs, const Gdiplus::Font& words,
+                     const Gdiplus::Font& figures, float pad, float s);
+
+Gdiplus::Color choiceFace(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, bool on, bool hot,
+                          bool open);
+
+void drawChevron(Gdiplus::Graphics& g, float cx, float cy, float s, bool up, const Gdiplus::Color& ink);
+
+std::vector<Gdiplus::RectF> drawSegmented(Gdiplus::Graphics& g, float x, float y, float h,
+                                          const std::vector<Segment>& segs, const Gdiplus::Font& words,
+                                          const Gdiplus::Font& figures, float pad, float s, const POINT& hover);
+
+float lineWidth(Gdiplus::Graphics& g, const std::wstring& t, const Gdiplus::Font& f);
+
+float tailOffset(Gdiplus::Graphics& g, const std::wstring& lead, const std::wstring& tail, const Gdiplus::Font& f);
+
+// A text in lines `room` wide: on one where it fits; otherwise broken where
+// its parts meet ("a  \u00B7  b", the separator left out at a break), and
+// between words only inside a part wider than the room. The breaks are its
+// own, at GDI+'s widths, so the Linux build breaks where Windows does; draw
+// it into a box `room` wide without NoWrap and without trimming. `more` is
+// how much taller than one line it gets, `width` its widest line. What lays
+// rows out by it asks the same when measuring and when drawing, so the
+// rows, the card ends, the hits and the scrolling agree. Used by the plugin
+// pages, the rock card, the Ore Finder, the Grind Planner.
+struct Fitted {
+    std::wstring text;
+    float more = 0;
+    float width = 0;   // the widest line, as MeasureString has it (what layouts are placed by)
+};
+
+Fitted fitLines(Gdiplus::Graphics& g, const std::wstring& t, const Gdiplus::Font& f, float room,
+                const std::wstring& sep = L"  \u00B7  ", bool keepMark = false);
+
+float inkMiddle(const std::wstring& t, const Gdiplus::FontFamily& family, int style, float size);
+
+void prepareGraphics(Gdiplus::Graphics& g);
+
+void glassEdges(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius);
+
+void cardLight(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float height);
+
+void glassPane(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float shadow,
+               const Gdiplus::Brush* frosted);
+
+void glassSheet(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float shadow);
+
+void chevron(Gdiplus::Graphics& g, float cx, float cy, float half, float width,
+             const Gdiplus::Color& colour, bool open);
+
+std::wstring partScu(float rockScu, float percent);
+
+Rarity qualityRarity(int quality);
+
+std::vector<const RockPartRead*> rockPartsInOrder(const RockContents& contents);
+
+void mainscanCard(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float s);
+
+void mainscanField(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float s, bool hot, bool open,
+                          bool handSet);
+
+void mainscanDropList(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float s, const Gdiplus::Brush* frosted);
+
+std::string moduleShortName(const MiningModule& m);
+
+std::wstring moduleEffect(const MiningModule& m);
+
+std::vector<int> modulesByName();
+
+std::wstring fitCarries(const std::vector<MiningLoadout>& heads);
+
+std::wstring laserShortName(const MiningLaser& l);
+
+std::wstring moduleWords(const std::vector<const MiningModule*>& modules);
+
+std::wstring upperWords(std::wstring text);
+
+}  // namespace gui_detail
+
+using namespace gui_detail;
+
+}  // namespace SCMiner
