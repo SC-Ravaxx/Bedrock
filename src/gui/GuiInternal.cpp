@@ -1,6 +1,7 @@
-// Helpers shared by the files of src/gui/: the colours, fonts and type
-// steps, rounded shapes, buttons, segmented choices, fitting text, the
-// rail icons and the frosted glass. Each page's own helpers stay in its file.
+// Helpers shared by the files of src/gui/: the colours, font families and
+// type steps, rounded shapes, buttons, segmented choices, fitting text, the
+// frosted glass, and page helpers more than one file uses. Each page's own
+// helpers stay in its file.
 // Declared in GuiInternal.h.
 #include "GuiInternal.h"
 
@@ -34,7 +35,7 @@ Gdiplus::Color COL_ACCENT_HI(250, 196, 98);  // the amber under the pointer
 Gdiplus::Color COL_GREEN(96, 202, 132);      // good: it breaks, the best match, done
 Gdiplus::Color COL_RED(234, 94, 86);         // bad: it will not hold, something went wrong
 Gdiplus::Color COL_YELLOW(224, 186, 92);     // caution: only with help, slow, nearly full
-
+Gdiplus::Color COL_ORANGE(229, 140, 89);     // between caution and bad: a refinery's heavy workload
 Gdiplus::Color COL_ACCENT_INK(28, 20, 6);    // words on an amber face
 // What is looked for, and what blinks with it: the ores ticked, the rows
 // they are in, the live dot - red like bad until the player says otherwise
@@ -773,10 +774,6 @@ Gdiplus::Bitmap* grainTile() {
     return tile;
 }
 
-}  // namespace
-
-namespace gui_detail {
-
 // The light a piece of glass catches: a glow down from its top edge, a rim
 // that is brightest along the top and fades towards the bottom - a ring of
 // two rounded rectangles, one inside the other, filled with a gradient - and
@@ -815,6 +812,10 @@ void glassEdges(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius) {
         }
     }
 }
+
+}  // namespace
+
+namespace gui_detail {
 
 // The light a card catches along its top edge: the glass's, fainter. Every
 // card on every window carries it, so a card reads the same wherever it is.
@@ -976,6 +977,26 @@ void chevron(Gdiplus::Graphics& g, float cx, float cy, float half, float width,
     const Gdiplus::PointF pts[3] = {
         Gdiplus::PointF(cx - half, cy - dy), Gdiplus::PointF(cx, cy + dy), Gdiplus::PointF(cx + half, cy - dy)};
     g.DrawLines(&pen, pts, 3);
+}
+
+// A QR code to read off the screen: dark modules on a light square, a
+// margin `quiet` modules wide round them, which a camera needs to find it,
+// and whole pixels to a module, so the edges come out sharp. (x, y) is the
+// square's top left, on whole pixels; it is (size + 2 * quiet) * m a side.
+void drawQrCode(Gdiplus::Graphics& g, const std::vector<bool>& modules, int size, float x, float y, int m, int quiet,
+                float radius) {
+    const float side = (float)(m * (size + 2 * quiet));
+    fillRoundRect(g, Gdiplus::RectF(x, y, side, side), radius, COL_TEXT);
+    Gdiplus::SolidBrush dark(COL_BG);
+    const Gdiplus::SmoothingMode was = g.GetSmoothingMode();
+    g.SetSmoothingMode(Gdiplus::SmoothingModeNone);
+    for (int r = 0; r < size; r++) {
+        for (int c = 0; c < size; c++) {
+            if (!modules[(size_t)r * (size_t)size + (size_t)c]) continue;
+            g.FillRectangle(&dark, x + (float)((quiet + c) * m), y + (float)((quiet + r) * m), (float)m, (float)m);
+        }
+    }
+    g.SetSmoothingMode(was);
 }
 
 // How much of the rock a part is, in SCU: the rock's SCU off the panel times
@@ -1252,6 +1273,88 @@ std::wstring askForDataFile(HWND owner, bool saving, const std::wstring& suggest
                         : (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST));
     const BOOL ok = saving ? GetSaveFileNameW(&ofn) : GetOpenFileNameW(&ofn);
     return ok ? std::wstring(path) : std::wstring();
+}
+
+// "17:42" for a time of today, "5 Oct, 17:42" for one before - on the
+// player's own clock
+std::wstring clockOf(long long utc, long long now) {
+    static const wchar_t* const MONTHS[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
+                                            L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+    const std::time_t then = (std::time_t)utc, today = (std::time_t)now;
+    std::tm at{}, day{};
+    if (localtime_s(&at, &then) != 0 || localtime_s(&day, &today) != 0) return L"";
+    wchar_t text[48];
+    if (at.tm_year == day.tm_year && at.tm_yday == day.tm_yday) {
+        std::swprintf(text, 48, L"%02d:%02d", at.tm_hour, at.tm_min);
+    } else {
+        std::swprintf(text, 48, L"%d %ls, %02d:%02d", at.tm_mday,
+                      MONTHS[(at.tm_mon < 0 || at.tm_mon > 11) ? 0 : at.tm_mon], at.tm_hour, at.tm_min);
+    }
+    return text;
+}
+
+// How long ago a price was reported: "3 h ago", "1 day ago", "12 days ago"
+std::wstring reportAge(long long reported, long long now) {
+    const long long hours = (std::max)(0LL, (now - reported) / 3600);
+    if (hours < 1) return L"under an hour ago";
+    if (hours < 24) return std::to_wstring(hours) + L" h ago";
+    const long long days = hours / 24;
+    return std::to_wstring(days) + (days == 1 ? L" day ago" : L" days ago");
+}
+
+// glassSheet's glass on a body that does not let the window through: the
+// news window's rock pane lies over nothing a blurred picture was taken of,
+// and needs an opaque body - with the same shadow, and the same light and
+// rim (glassEdges), so there is one kind of glass edge in the app
+void refplanGlassPane(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float shadow,
+                             const Gdiplus::Color& body) {
+    dropShadow(g, r, radius, shadow);
+    fillRoundRect(g, r, radius, body);
+    glassEdges(g, r, radius);
+}
+
+// The clipboard's text, for a key copied off the player's UEX profile
+std::string clipboardText(HWND owner) {
+    std::wstring text;
+    if (!OpenClipboard(owner)) return "";
+    if (HANDLE data = GetClipboardData(CF_UNICODETEXT)) {
+        if (const wchar_t* chars = static_cast<const wchar_t*>(GlobalLock(data))) {
+            text = chars;
+            GlobalUnlock(data);
+        }
+    }
+    CloseClipboard();
+    if (text.empty()) return "";
+    const int need = WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+    if (need <= 0) return "";
+    std::string out((size_t)need, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), need, nullptr, nullptr);
+    return out;
+}
+
+// The gems of a ground family, as the places table lists them
+std::vector<std::string> gemsOf(MiningFamily family) {
+    std::vector<std::string> gems;
+    for (const auto& place : ORE_LOCATIONS) {
+        if (place.family == family && std::find(gems.begin(), gems.end(), place.mineral) == gems.end()) {
+            gems.push_back(place.mineral);
+        }
+    }
+    return gems;
+}
+
+// ...those of them found in a system ("ALL" for any), each with how many
+// places there are of it there
+std::vector<std::pair<std::string, int>> gemsIn(MiningFamily family, const std::string& system) {
+    std::vector<std::pair<std::string, int>> out;
+    for (const std::string& gem : gemsOf(family)) {
+        int places = 0;
+        for (const OreLocation& o : locationsFor(gem, family)) {
+            if (system == "ALL" || _stricmp(o.system, system.c_str()) == 0) places++;
+        }
+        if (places) out.push_back({gem, places});
+    }
+    return out;
 }
 
 // ---- the grind planner ---------------------------------------------------

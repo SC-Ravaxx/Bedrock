@@ -67,6 +67,10 @@ constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
 
 #define TIMER_FIT          10   // the overlay smaller again, a while after its content got shorter
 
+#define TIMER_REFINERY_DONE 12  // the Refinery button's count of finished work orders, kept up to time
+
+#define TIMER_DR_INTRO     15   // the Datarunner's introduction, moving on by itself
+
 #ifndef WM_APP
 #define WM_APP 0x8000   // (the Linux shim has none)
 #endif
@@ -86,7 +90,7 @@ extern Gdiplus::Color COL_ACCENT_HI;
 extern Gdiplus::Color COL_GREEN;
 extern Gdiplus::Color COL_RED;
 extern Gdiplus::Color COL_YELLOW;
-
+extern Gdiplus::Color COL_ORANGE;
 extern Gdiplus::Color COL_ACCENT_INK;
 extern Gdiplus::Color COL_WANTED;
 
@@ -241,8 +245,6 @@ void drawOneToOne(Gdiplus::Graphics& g, Gdiplus::Bitmap& picture, int cw, int ch
 
 void frostBackdrop(Gdiplus::Graphics& g, Gdiplus::Bitmap& frosted, int cw, int ch);
 
-void glassEdges(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius);
-
 void cardLight(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float height);
 
 void glassPane(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float shadow,
@@ -263,6 +265,9 @@ std::wstring fillSlots(std::wstring title);
 
 void chevron(Gdiplus::Graphics& g, float cx, float cy, float half, float width,
              const Gdiplus::Color& colour, bool open);
+
+void drawQrCode(Gdiplus::Graphics& g, const std::vector<bool>& modules, int size, float x, float y, int m, int quiet,
+                float radius);
 
 std::wstring partScu(float rockScu, float percent);
 
@@ -296,6 +301,19 @@ std::wstring normaliseName(const std::wstring& s);
 std::wstring askForDataFile(HWND owner, bool saving, const std::wstring& suggested,
                             const wchar_t* filter, const wchar_t* title,
                             const wchar_t* ending);
+
+std::wstring clockOf(long long utc, long long now);
+
+std::wstring reportAge(long long reported, long long now);
+
+void refplanGlassPane(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, float shadow,
+                             const Gdiplus::Color& body);
+
+std::string clipboardText(HWND owner);
+
+std::vector<std::string> gemsOf(MiningFamily family);
+
+std::vector<std::pair<std::string, int>> gemsIn(MiningFamily family, const std::string& system);
 
 int standingRank(const char* standing);
 

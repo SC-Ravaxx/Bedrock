@@ -298,6 +298,11 @@ set(SOURCES
     src/gui/GrindPlanner.cpp
     src/gui/GrindList.cpp
     src/gui/Wanted.cpp
+    src/gui/OreFinderWindow.cpp
+    src/gui/OreFinderPaint.cpp
+    src/gui/UexCard.cpp
+    src/gui/DatarunnerPage.cpp
+    src/gui/RefineryWindow.cpp
     src/Updater.cpp
     src/DevTools.cpp
     src/DevShots.cpp
@@ -499,6 +504,11 @@ else()
             src/gui/GrindPlanner.cpp
             src/gui/GrindList.cpp
             src/gui/Wanted.cpp
+            src/gui/OreFinderWindow.cpp
+            src/gui/OreFinderPaint.cpp
+            src/gui/UexCard.cpp
+            src/gui/DatarunnerPage.cpp
+            src/gui/RefineryWindow.cpp
             src/Updater.cpp
             src/FrameRecorder.cpp
             src/DevShots.cpp
