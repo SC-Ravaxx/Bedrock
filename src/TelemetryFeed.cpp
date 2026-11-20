@@ -1,3 +1,6 @@
+// Game Telemetry's stream read by Bedrock (TelemetryFeed.h): HTTP/2 and gRPC
+// on plain sockets, the messages' few fields read by hand, on a thread of
+// its own. Not here: what the balance means (Wallet.cpp).
 #include "TelemetryFeed.h"
 
 #include <chrono>

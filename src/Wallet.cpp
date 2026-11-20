@@ -1,3 +1,6 @@
+// The aUEC balance kept in sessions (Wallet.h): wallet.txt read and written,
+// a balance seen taken as a session's start or a change, and a balance held
+// three seconds (Settle). Not here: reading the game (TelemetryFeed.cpp).
 #include "Wallet.h"
 
 #include <algorithm>

@@ -19,6 +19,7 @@
 #include "SelfTestSupport.h"
 #include "TelemetryFeed.h"
 #include "Wallet.h"
+#include "RefineryWorth.h"
 #include "WalletLog.h"
 
 #include <atomic>

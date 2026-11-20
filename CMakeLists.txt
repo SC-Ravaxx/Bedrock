@@ -295,6 +295,9 @@ set(CORE_SOURCES
     src/TelemetryFeed.cpp
     src/Wallet.cpp
     src/WalletLog.cpp
+    src/WalletLogDetail.h
+    src/ShipBook.cpp
+    src/RefineryWorth.cpp
     ${PLUGIN_RUNTIME_SOURCES}
 )
 
@@ -460,6 +463,8 @@ set(HEADERS
     include/TelemetryFeed.h
     include/Wallet.h
     include/WalletLog.h
+    include/ShipBook.h
+    include/RefineryWorth.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h

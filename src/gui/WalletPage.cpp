@@ -4,6 +4,7 @@
 // sessions before it, each to be looked at in its turn.
 
 #include "GuiInternal.h"
+#include "RefineryWorth.h"
 #include "WalletLog.h"
 
 #include <algorithm>
