@@ -129,17 +129,17 @@ local function amount(b)
   return n
 end
 
--- ...and those boxes, the largest first: "2 x 32, 16, 2" (SCU)
+-- ...and those boxes, the largest first: "2 x 32 SCU, 16 SCU, 2 SCU"
 local function boxesText(b, n)
   local fit = grid(b, n)
   if fit and n > 0 then
     local parts = {}
     for _, x in ipairs(fit.boxes) do
-      parts[#parts + 1] = (x.count > 1 and (x.count .. " \u{D7} ") or "") .. x.size
+      parts[#parts + 1] = (x.count > 1 and (x.count .. "\u{A0}\u{D7}\u{A0}") or "") .. x.size .. "\u{A0}SCU"
     end
     return table.concat(parts, ", ")
   end
-  if #(b.boxes or {}) == 0 or n == 0 then return grouped(n) end
+  if #(b.boxes or {}) == 0 or n == 0 then return grouped(n) .. " SCU" end
   local made, count = boxesFor(b.boxes), {}
   local left = n
   while left > 0 do
@@ -152,7 +152,7 @@ local function boxesText(b, n)
   table.sort(sizes, function(x, y) return x > y end)
   local parts = {}
   for _, size in ipairs(sizes) do
-    parts[#parts + 1] = (count[size] > 1 and (count[size] .. " \u{D7} ") or "") .. size
+    parts[#parts + 1] = (count[size] > 1 and (count[size] .. "\u{A0}\u{D7}\u{A0}") or "") .. size .. "\u{A0}SCU"
   end
   return table.concat(parts, ", ")
 end
@@ -248,7 +248,7 @@ end
 local function boxList(list)
   local parts = {}
   for _, x in ipairs(list) do
-    parts[#parts + 1] = (x.count > 1 and (x.count .. " \u{D7} ") or "") .. x.size
+    parts[#parts + 1] = (x.count > 1 and (x.count .. "\u{A0}\u{D7}\u{A0}") or "") .. x.size .. "\u{A0}SCU"
   end
   return table.concat(parts, ", ")
 end
@@ -320,13 +320,12 @@ local function cargoAndMoney(ui)
             (largest > 0 and ("  \u{B7}  boxes up to " .. largest .. " SCU") or ""), "dim")
     -- ...and its grids, one line each, where it has more than one
     if fit and fit.grids > 1 then
-      local lines = {}
       for _, part in ipairs(fit.parts or {}) do
         local big = 0
         for _, x in ipairs(part.boxes) do big = math.max(big, x.size) end
-        lines[#lines + 1] = placeName(part.place) .. " " .. part.size .. ": " .. grouped(part.capacity) .. " SCU, up to " .. big
+        ui.text(placeName(part.place) .. " grid " .. part.size .. "  \u{B7}  " .. grouped(part.capacity) ..
+                " SCU  \u{B7}  boxes up to " .. big .. " SCU", "dim")
       end
-      ui.text(table.concat(lines, "  \u{B7}  "), "dim")
     end
   end
   local scu = figure(ui, "scu", "Cargo", S.scu, "SCU")
@@ -376,9 +375,9 @@ local function routeCard(ui, id, r, named)
   })
   if not open then return end
   ui.row("Buy at " .. r.b.terminal .. ", " .. r.b.system, grouped(r.b.buy) .. " aUEC/SCU")
-  ui.row("Boxes (SCU)", boxesText(r.b, r.n))
+  -- the boxes: grid by grid where the ship has more than one
   local fit = grid(r.b, r.n)
-  if fit and fit.grids > 1 then gridRows(fit)(ui) end
+  if fit and fit.grids > 1 then gridRows(fit)(ui) else ui.row("Boxes", boxesText(r.b, r.n)) end
   ui.row("Supply", level(r.b.stockBuy) .. (r.b.scuBuy > 0 and ("  \u{B7}  " .. grouped(r.b.scuBuy) .. " SCU") or ""))
   ui.row("Sell at " .. r.s.terminal .. ", " .. r.s.system, grouped(r.s.sell) .. " aUEC/SCU")
   ui.row("Their stock", level(r.s.stockSell) .. "  \u{B7}  " .. grouped(r.s.scuSellStock) .. " SCU")
