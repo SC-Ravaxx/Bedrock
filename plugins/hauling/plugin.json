@@ -1,6 +1,7 @@
 {
   "id": "hauling",
   "name": "Hauling",
+  "icon": "crate",
   "version": "0.1.0",
   "bedrock": "",
   "access": ["uex", "wallet", "ship"],

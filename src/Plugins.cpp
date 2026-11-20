@@ -492,6 +492,14 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
         info.version = json.textOr("version");
         info.description = json.textOr("description");
         info.needs = json.textOr("bedrock");
+        info.icon = json.textOr("icon");
+        // Bedrock's own plugins, as their signed copies came before "icon":
+        // theirs all the same
+        if (info.icon.empty()) {
+            if (info.id == "hauling") info.icon = "crate";
+            else if (info.id == "wikelo") info.icon = "alien";
+            else if (info.id == "blackbox") info.icon = "history";
+        }
         if (const JsonValue* access = json.find("access")) {
             if (access->kind == JsonValue::Kind::Array) {
                 for (const JsonValue& a : access->items) {

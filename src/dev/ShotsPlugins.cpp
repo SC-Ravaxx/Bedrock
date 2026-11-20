@@ -349,6 +349,7 @@ int ShotRun::shootPluginsAlone(const char* from) {
         e.description = info.description;
         e.installed = true;
         e.problem = info.problem;
+        e.icon = info.icon;
         const P::Plugin* p = host.plugin(info.id);
         e.running = p && p->running();
         if (p && !e.running && info.problem.empty()) e.error = p->error();

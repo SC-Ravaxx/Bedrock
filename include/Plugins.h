@@ -28,6 +28,9 @@
 //   title = "..."                its window's title
 //   function draw(ui) ... end    its window: see UiItem
 //
+// Its plugin.json's "icon" is its icon on the rail - "crate", "alien" or
+// "history" (a round arrow going back); without one, its first letter.
+//
 // A plugin whose plugin.json says "access": ["game-files"] has the game's
 // settings files besides (GameFiles.h for the names and the backups' form) -
 // keybinds, saved layouts, game settings, characters, nothing else - and
@@ -130,6 +133,7 @@ std::string signatureOf(const std::string& manifest, const Key& seed);
 struct Info {
     std::string id, name, version, description;
     std::string needs;                  // the oldest Bedrock it runs on; "" any
+    std::string icon;                   // its icon on the rail: "crate", "alien", "history"; "" its first letter
     std::vector<std::string> access;    // what of the world it reaches: "game-files"
     std::filesystem::path folder;
     bool trusted = false;               // signed with one of the keys

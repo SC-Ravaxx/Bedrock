@@ -274,6 +274,7 @@ public:
         std::string offeredText;    // ...and what the server says of it
         bool busy = false;          // being fetched and put in
         bool shown = true;          // on the rail: its Show box ticked
+        std::string icon;           // its icon there (plugin.json's "icon"); "" its first letter
         int historyDone = 0, historyAll = 0;   // older logs read, of all; both 0 when done
     };
     // What the window shows of a plugin: its title, the line under it, its pieces

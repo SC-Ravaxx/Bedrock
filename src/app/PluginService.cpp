@@ -93,6 +93,7 @@ void Application::pushPlugins() {
         e.installed = true;
         e.problem = info.problem;
         e.shown = !pluginsHidden_.count(info.id);
+        e.icon = info.icon;
         const Plugins::Plugin* p = plugins_->plugin(info.id);
         e.running = p && p->running();
         if (p && !e.running && info.problem.empty()) e.error = p->error();

@@ -5,6 +5,8 @@
 #include "RailOrder.h"
 
 #include <algorithm>
+#include <cmath>
+#include <vector>
 
 namespace SCMiner {
 
@@ -54,6 +56,93 @@ void drawPuzzle(Gdiplus::Graphics& g, float cx, float cy, float size, const Gdip
     path.AddEllipse(x + s - k * 0.28f, y + s / 2.0f - k / 2.0f, k, k);
     Gdiplus::SolidBrush brush(ink);
     g.FillPath(&brush, &path);
+}
+
+// A plugin's own icon, by its plugin.json's "icon": a crate, an alien's
+// head, a round arrow going back. False where it names none of them (the
+// rail then draws the plugin's first letter in a square).
+bool drawPluginIcon(Gdiplus::Graphics& g, const std::string& icon, float x, float y, float s,
+                    const Gdiplus::Color& ink) {
+    // (paths of lines and arcs alone: what the Linux build's GDI+ has too)
+    Gdiplus::Pen pen(ink, 1.6f * s);
+    pen.SetStartCap(Gdiplus::LineCapRound);
+    pen.SetEndCap(Gdiplus::LineCapRound);
+    pen.SetLineJoin(Gdiplus::LineJoinRound);
+    struct Pt {
+        float u, v;
+    };
+    // a figure through points on the 20 grid, closed or not
+    const auto figure = [&](Gdiplus::GraphicsPath& path, const std::vector<Pt>& pts, bool closed) {
+        for (size_t k = 1; k < pts.size(); k++) {
+            path.AddLine(x + pts[k - 1].u * s, y + pts[k - 1].v * s, x + pts[k].u * s, y + pts[k].v * s);
+        }
+        if (closed) path.CloseFigure();
+    };
+    const auto line = [&](float u1, float v1, float u2, float v2) {
+        g.DrawLine(&pen, x + u1 * s, y + v1 * s, x + u2 * s, y + v2 * s);
+    };
+    // a cubic curve's points, the first left out (it ends the curve before)
+    const auto curve = [](std::vector<Pt>& out, Pt a, Pt b, Pt c, Pt d) {
+        for (int k = 1; k <= 8; k++) {
+            const float t = k / 8.0f, m = 1 - t;
+            out.push_back({m * m * m * a.u + 3 * m * m * t * b.u + 3 * m * t * t * c.u + t * t * t * d.u,
+                           m * m * m * a.v + 3 * m * m * t * b.v + 3 * m * t * t * c.v + t * t * t * d.v});
+        }
+    };
+    if (icon == "crate") {
+        // a box seen from above a corner: its lid and two sides
+        Gdiplus::GraphicsPath lid, sides;
+        figure(lid, {{10, 2.5f}, {17, 6}, {10, 9.5f}, {3, 6}}, true);
+        figure(sides, {{3, 6}, {3, 13.5f}, {10, 17.5f}, {17, 13.5f}, {17, 6}}, false);
+        g.DrawPath(&pen, &lid);
+        g.DrawPath(&pen, &sides);
+        line(10, 9.5f, 10, 17.5f);
+        return true;
+    }
+    if (icon == "alien") {
+        // a head wide at the top and narrow at the chin, two slanted eyes
+        std::vector<Pt> outline = {{10, 17.5f}};
+        curve(outline, {10, 17.5f}, {6, 16}, {3, 12}, {3, 8});
+        curve(outline, {3, 8}, {3, 4.5f}, {6, 2.5f}, {10, 2.5f});
+        curve(outline, {10, 2.5f}, {14, 2.5f}, {17, 4.5f}, {17, 8});
+        curve(outline, {17, 8}, {17, 12}, {14, 16}, {10, 17.5f});
+        Gdiplus::GraphicsPath head;
+        figure(head, outline, true);
+        g.DrawPath(&pen, &head);
+        Gdiplus::SolidBrush fill(ink);
+        for (int side = -1; side <= 1; side += 2) {
+            // an almond, its outer end higher
+            const float cx = 10 + side * 3.1f, cy = 10.1f, turn = side * -0.45f;
+            std::vector<Pt> eye;
+            for (int k = 0; k < 16; k++) {
+                const float a = k * 6.2831853f / 16;
+                const float ex = 2.3f * std::cos(a), ey = 1.15f * std::sin(a);
+                eye.push_back({cx + ex * std::cos(turn) - ey * std::sin(turn), cy + ex * std::sin(turn) + ey * std::cos(turn)});
+            }
+            Gdiplus::GraphicsPath path;
+            figure(path, eye, true);
+            g.FillPath(&fill, &path);
+        }
+        return true;
+    }
+    if (icon == "history") {
+        // a round arrow going back (anticlockwise), open at the top left,
+        // its head there
+        const float r = 6.5f, cx = 10, cy = 10.5f;
+        Gdiplus::GraphicsPath arc;
+        arc.AddArc(x + (cx - r) * s, y + (cy - r) * s, 2 * r * s, 2 * r * s, 150.0f, -300.0f);
+        g.DrawPath(&pen, &arc);
+        const float a = -150.0f * 3.14159265f / 180.0f;
+        const float ex = cx + r * std::cos(a), ey = cy + r * std::sin(a);
+        const float dx = std::sin(a), dy = -std::cos(a);   // the way it goes there
+        for (float turn : {0.65f, -0.65f}) {
+            const float c = std::cos(turn), sn = std::sin(turn);
+            const float bx = -(dx * c - dy * sn), by = -(dx * sn + dy * c);
+            line(ex, ey, ex + 3.6f * bx, ey + 3.6f * by);
+        }
+        return true;
+    }
+    return false;
 }
 
 // The rail's icons: lines on a 20 by 20 grid, its top left at x, y, one
@@ -443,7 +532,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     float y = 52 * s;
     const bool page = !pluginPage_ && !gearPage_ && !feedbackPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
     const auto item = [&](R kind, const std::wstring& label, const std::string& id, bool active, int count,
-                          const Gdiplus::Color& face, bool lifted = false) {
+                          const Gdiplus::Color& face, bool lifted = false, const std::string& icon = "") {
         const Gdiplus::RectF box(x, y, itemW, itemH);
         // (nothing lit under an item being dragged; the dragged one stands out)
         const bool hot = !active && !railDrag_.moving && isHot(hoverMain_, box);
@@ -452,8 +541,9 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
         else if (hot) fillRoundRect(g, box, 10 * s, COL_CARD);
         const Gdiplus::Color ink = active ? COL_ACCENT : hot ? COL_TEXT : COL_TEXT_DIM;
         const float iconX = box.X + (itemW - 20 * s) / 2.0f, iconY = box.Y + 8 * s;
-        drawRailIcon(g, kind, iconX, iconY, s, ink);
-        if (kind == R::Plugin && !label.empty()) {
+        const bool own = kind == R::Plugin && drawPluginIcon(g, icon, iconX, iconY, s, ink);
+        if (!own) drawRailIcon(g, kind, iconX, iconY, s, ink);
+        if (kind == R::Plugin && !own && !label.empty()) {
             // a plugin's first letter, centred in the square by its own
             // outline (DrawString's box leaves a W a pixel and a half left)
             const std::wstring letter(1, (wchar_t)std::towupper(label[0]));
@@ -488,6 +578,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
         bool active;
         int count;
         Gdiplus::Color face;
+        std::string icon;   // a plugin's own (drawPluginIcon)
     };
     const auto group = [&](const std::vector<Entry>& entries, float bottom) {
         std::vector<std::string> keys;
@@ -510,7 +601,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
             if (at == slot) y += step;   // the room it would be dropped into
             if (y + itemH > bottom) break;
             const Entry& e = entryOf(key);
-            item(e.kind, e.label, e.id, e.active, e.count, e.face);
+            item(e.kind, e.label, e.id, e.active, e.count, e.face, false, e.icon);
             at++;
         }
         if (dragging && slot >= at) y = top + (float)(order.size()) * step;   // (dropped last: its room after them)
@@ -518,7 +609,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
             const float end = y;
             y = std::clamp(railDrag_.y - railDrag_.grab, top, top + (float)(order.size() - 1) * step);
             const Entry& e = entryOf(railDrag_.key);
-            item(e.kind, e.label, e.id, e.active, e.count, e.face, true);
+            item(e.kind, e.label, e.id, e.active, e.count, e.face, true, e.icon);
             y = end;
         }
     };
@@ -538,7 +629,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     for (const auto& e : pluginList_) {
         if (!e.installed || !e.problem.empty() || !e.shown) continue;
         plugins.push_back({R::Plugin, toW(e.name.empty() ? e.id : e.name), e.id, pluginPage_ && pluginShown_ == e.id, 0,
-                           COL_ACCENT});
+                           COL_ACCENT, e.icon});
     }
     if (!plugins.empty()) {
         const float lineY = std::round(y + 6 * s);
