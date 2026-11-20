@@ -295,6 +295,7 @@ set(CORE_SOURCES
     src/LauncherStart.cpp
     src/TelemetryFeed.cpp
     src/TelemetrySeat.cpp
+    src/RailOrder.cpp
     src/Wallet.cpp
     src/WalletLog.cpp
     src/WalletLogDetail.h
@@ -366,6 +367,7 @@ set(SOURCES
     src/gui/SettingsWindow.cpp
     src/gui/PhoneView.cpp
     src/gui/PhonePages.cpp
+    src/gui/RailDrag.cpp
     src/gui/FeedbackPage.cpp
     src/gui/WalletPage.cpp
     src/gui/PluginsPage.cpp
@@ -467,6 +469,7 @@ set(HEADERS
     include/LauncherStart.h
     include/TelemetryFeed.h
     include/TelemetrySeat.h
+    include/RailOrder.h
     include/Wallet.h
     include/WalletLog.h
     include/ShipBook.h
@@ -644,6 +647,7 @@ else()
             src/gui/SettingsWindow.cpp
             src/gui/PhoneView.cpp
             src/gui/PhonePages.cpp
+            src/gui/RailDrag.cpp
             src/gui/FeedbackPage.cpp
             src/gui/WalletPage.cpp
             src/gui/PluginsPage.cpp

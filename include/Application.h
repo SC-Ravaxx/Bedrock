@@ -621,6 +621,7 @@ private:
     std::shared_ptr<const UexPrices> uexPrices_;
     std::shared_ptr<const std::vector<UexVehicle>> uexVehicles_;
     std::set<std::string> pluginsHidden_;   // Show unticked in the plugins' list: not on the rail (railhidden=)
+    std::vector<std::string> railOrder_;    // the rail's tools and plugins as the player dragged them (railorder=, RailOrder.h)
     long long uexFetchedAt_ = 0;
     std::string uexNote_;
     bool uexTried_ = false;

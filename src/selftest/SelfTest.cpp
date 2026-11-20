@@ -91,6 +91,7 @@ int runSelfTest() {
     checkWalletLog(allPassed);
     checkTelemetrySeat(allPassed);
     checkWalletKinds(allPassed);
+    checkRailOrder(allPassed);
     checkSessionRecording(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;

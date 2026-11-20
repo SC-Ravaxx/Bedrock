@@ -1,6 +1,7 @@
 // The self-test of the GUI's words and rules: notebook names, the colour sets, notes
 // (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour.
 #include "SelfTestSupport.h"
+#include "RailOrder.h"
 
 namespace selftest_detail {
 
@@ -506,6 +507,35 @@ void checkNotes(bool& allPassed) {
                            "an empty line between two lines is kept");
         allPassed &= check(MinerGUI::toFileText(L"") == L"", "nothing in, nothing out");
     }
+}
+
+void checkRailOrder(bool& allPassed) {
+    namespace O = SCMiner::RailOrder;
+    using V = std::vector<std::string>;
+    const V tools = {"scan", "refinery", "finder", "gear", "blueprints", "wallet", "notes"};
+    // nothing saved: as they come; saved: in its order, a new one after them
+    const bool plain = O::arranged(tools, {}) == tools;
+    const V saved = {"wallet", "scan", "plugin:hauling", "gear", "plugin:wikelo", "gone"};
+    const bool kept = O::arranged(tools, saved) == V{"wallet", "scan", "gear", "refinery", "finder", "blueprints", "notes"} &&
+                      O::arranged({"plugin:blackbox", "plugin:wikelo", "plugin:hauling"}, saved) ==
+                          V{"plugin:hauling", "plugin:wikelo", "plugin:blackbox"};
+    // dragged: to the top, the bottom, past the end; something not there leaves it
+    const bool moved = O::moved(tools, "wallet", 0)[0] == "wallet" && O::moved(tools, "scan", 99).back() == "scan" &&
+                       O::moved(tools, "notes", 1) == V{"scan", "notes", "refinery", "finder", "gear", "blueprints", "wallet"} &&
+                       O::moved(tools, "nothing", 0) == tools;
+    // a group's new order into what was saved: the other group untouched
+    const V group = O::moved(O::arranged(tools, saved), "notes", 0);
+    const V merged = O::merged(saved, group);
+    const bool mergedOk = O::arranged(tools, merged) == group &&
+                          O::arranged({"plugin:blackbox", "plugin:wikelo", "plugin:hauling"}, merged) ==
+                              V{"plugin:hauling", "plugin:wikelo", "plugin:blackbox"} &&
+                          O::merged({}, {"plugin:a", "plugin:b"}) == V{"plugin:a", "plugin:b"};
+    const bool line = O::text({"scan", "plugin:hauling"}) == "scan,plugin:hauling" &&
+                      O::parse("scan, plugin:hauling,,wallet\r") == V{"scan", "plugin:hauling", "wallet"} &&
+                      O::parse("").empty();
+    allPassed &= check(plain && kept && moved && mergedOk && line,
+                       "Rail: the tools and plugins in the order dragged into - kept in it, a new one after them, "
+                       "one group moved leaves the other, railorder= written and read");
 }
 
 }  // namespace selftest_detail

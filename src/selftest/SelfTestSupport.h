@@ -160,6 +160,7 @@ void checkWallet(bool& allPassed);
 void checkWalletLog(bool& allPassed);
 void checkTelemetrySeat(bool& allPassed);
 void checkWalletKinds(bool& allPassed);
+void checkRailOrder(bool& allPassed);
 void checkSessionRecording(bool& allPassed);
 
 }  // namespace selftest_detail

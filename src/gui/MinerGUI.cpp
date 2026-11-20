@@ -804,6 +804,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             return 0;
         }
         case WM_MOUSEMOVE:
+            if (railMove((short)HIWORD(lParam))) return 0;
             if (moduleScrollDrag_) {
                 // The thumb was taken at moduleScrollDragY_ with the list at
                 // moduleScrollDragScroll_. The same travel that paints the
@@ -835,6 +836,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             trackHover(hwnd, hoverMain_, lParam);
             break;
         case WM_LBUTTONUP:
+            if (railRelease()) return 0;
             if (moduleScrollDrag_) {
                 ReleaseCapture();   // WM_CAPTURECHANGED ends the drag
                 return 0;
@@ -850,6 +852,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             }
             break;
         case WM_CAPTURECHANGED:
+            railCancel();   // (taken away - by another window, Esc - the item goes back)
             fbDragging_ = false;
             if (moduleScrollDrag_) {
                 moduleScrollDrag_ = false;
@@ -1186,6 +1189,9 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 const int rw = railWidth();
                 const int cx = (short)LOWORD(lParam), cy = (short)HIWORD(lParam);
                 if (cx < rw) {
+                    // a tool or a plugin: held, to be dragged elsewhere or
+                    // clicked when let go (RailDrag.cpp); the foot's at once
+                    if (railPress(cx, cy)) return 0;
                     for (const RailHit& hit : railHits_) {
                         if (!hit.rect.Contains((float)cx, (float)cy)) continue;
                         const RailHit picked = hit;   // (the rail is drawn anew under it)

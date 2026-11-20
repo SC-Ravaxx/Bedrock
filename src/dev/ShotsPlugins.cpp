@@ -526,6 +526,21 @@ int ShotRun::shootPluginsAlone(const char* from) {
     shoot(gui.windowHandle(), "main_page_plugins_hidden.png");
     gui.railPickForShot(Rail::Scan);
     pump();
+    // the rail rearranged: Wallet held and dragged up between Scan and
+    // Refinery, then let go there; a plugin dragged to the top of theirs
+    for (auto& e : list) e.shown = true;
+    gui.setPlugins(list, "");
+    pump();
+    gui.railDragForShot("wallet", "refinery", false);
+    pump();
+    shoot(gui.windowHandle(), "main_page_rail_drag.png");
+    gui.railDragForShot("wallet", "refinery", true);
+    pump();
+    gui.railDragForShot("plugin:" + list.back().id, "plugin:" + list.front().id, true);
+    pump();
+    shoot(gui.windowHandle(), "main_page_rail_order.png");
+    gui.setRailOrder({});
+    pump();
     return 0;
 }
 

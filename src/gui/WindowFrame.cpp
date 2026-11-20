@@ -2,6 +2,9 @@
 // the rail down the left, the header with the page title, the footer and
 // the owner-drawn buttons. The pages inside the frame live in their own files.
 #include "GuiInternal.h"
+#include "RailOrder.h"
+
+#include <algorithm>
 
 namespace SCMiner {
 
@@ -440,9 +443,11 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     float y = 52 * s;
     const bool page = !pluginPage_ && !gearPage_ && !feedbackPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
     const auto item = [&](R kind, const std::wstring& label, const std::string& id, bool active, int count,
-                          const Gdiplus::Color& face) {
+                          const Gdiplus::Color& face, bool lifted = false) {
         const Gdiplus::RectF box(x, y, itemW, itemH);
-        const bool hot = !active && isHot(hoverMain_, box);
+        // (nothing lit under an item being dragged; the dragged one stands out)
+        const bool hot = !active && !railDrag_.moving && isHot(hoverMain_, box);
+        if (lifted) fillRoundRect(g, box, 10 * s, COL_CARD_HI);
         if (active) fillRoundRect(g, box, 10 * s, COL_CARD_HI);
         else if (hot) fillRoundRect(g, box, 10 * s, COL_CARD);
         const Gdiplus::Color ink = active ? COL_ACCENT : hot ? COL_TEXT : COL_TEXT_DIM;
@@ -470,32 +475,76 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
         g.DrawString(label.c_str(), -1, wallet && walletFigure ? &figureFont : &labelFont,
                      Gdiplus::RectF(0.0f, box.Y + 31 * s, (float)rw, 14 * s), &centred, &words);
         if (count > 0) railBadge(g, box.GetRight() - 6 * s, box.Y + 4 * s, count, face, s);
-        railHits_.push_back({box, kind, id});
+        if (!lifted) railHits_.push_back({box, kind, id});
         y += itemH + gap;
     };
+    // A group of items in the player's order (RailOrder.h): where one of it
+    // is being dragged, the others make room where it would go, and it is
+    // drawn last, under the pointer; `bottom` as far down as they may go
+    struct Entry {
+        R kind;
+        std::wstring label;
+        std::string id;
+        bool active;
+        int count;
+        Gdiplus::Color face;
+    };
+    const auto group = [&](const std::vector<Entry>& entries, float bottom) {
+        std::vector<std::string> keys;
+        for (const Entry& e : entries) keys.push_back(railKey(e.kind, e.id));
+        const std::vector<std::string> order = RailOrder::arranged(keys, railOrder_);
+        const auto entryOf = [&](const std::string& key) -> const Entry& {
+            return entries[(size_t)(std::find(keys.begin(), keys.end(), key) - keys.begin())];
+        };
+        const bool dragging = railDrag_.moving && std::find(keys.begin(), keys.end(), railDrag_.key) != keys.end();
+        const float top = y, step = itemH + gap;
+        int slot = -1;
+        if (dragging) {
+            const int others = (int)order.size() - 1;
+            slot = std::clamp((int)std::lround((railDrag_.y - railDrag_.grab - top) / step), 0, others);
+            railDropGroup_ = RailOrder::moved(order, railDrag_.key, slot);
+        }
+        int at = 0;
+        for (const std::string& key : order) {
+            if (dragging && key == railDrag_.key) continue;
+            if (at == slot) y += step;   // the room it would be dropped into
+            if (y + itemH > bottom) break;
+            const Entry& e = entryOf(key);
+            item(e.kind, e.label, e.id, e.active, e.count, e.face);
+            at++;
+        }
+        if (dragging && slot >= at) y = top + (float)(order.size()) * step;   // (dropped last: its room after them)
+        if (dragging) {
+            const float end = y;
+            y = std::clamp(railDrag_.y - railDrag_.grab, top, top + (float)(order.size() - 1) * step);
+            const Entry& e = entryOf(railDrag_.key);
+            item(e.kind, e.label, e.id, e.active, e.count, e.face, true);
+            y = end;
+        }
+    };
 
-    item(R::Scan, L"Scan", "", page && !datarunnerOpen_, 0, COL_ACCENT);
-    item(R::Refinery, L"Refinery", "", refineryVisible_, refineryDoneCount(), COL_GREEN);
-    item(R::Finder, L"Ore Finder", "", plannerVisible_, 0, COL_ACCENT);
-    item(R::Gear, L"Gear", "", gearPage_, 0, COL_ACCENT);
-    item(R::Blueprints, L"Blueprints", "", craftingVisible_, 0, COL_ACCENT);
-    item(R::Wallet, walletWord, "", walletPage_, 0, COL_ACCENT);
-    item(R::Notes, L"Notes", "", notesVisible_, 0, COL_ACCENT);
+    group({{R::Scan, L"Scan", "", page && !datarunnerOpen_, 0, COL_ACCENT},
+           {R::Refinery, L"Refinery", "", refineryVisible_, refineryDoneCount(), COL_GREEN},
+           {R::Finder, L"Ore Finder", "", plannerVisible_, 0, COL_ACCENT},
+           {R::Gear, L"Gear", "", gearPage_, 0, COL_ACCENT},
+           {R::Blueprints, L"Blueprints", "", craftingVisible_, 0, COL_ACCENT},
+           {R::Wallet, walletWord, "", walletPage_, 0, COL_ACCENT},
+           {R::Notes, L"Notes", "", notesVisible_, 0, COL_ACCENT}},
+          footY);
 
     // a short line, then each plugin put in that can run and is to be shown
     // (its Show box in the list), as many as there is room for
-    bool anyShown = false;
-    for (const auto& e : pluginList_) anyShown |= e.installed && e.problem.empty() && e.shown;
-    if (anyShown) {
+    std::vector<Entry> plugins;
+    for (const auto& e : pluginList_) {
+        if (!e.installed || !e.problem.empty() || !e.shown) continue;
+        plugins.push_back({R::Plugin, toW(e.name.empty() ? e.id : e.name), e.id, pluginPage_ && pluginShown_ == e.id, 0,
+                           COL_ACCENT});
+    }
+    if (!plugins.empty()) {
         const float lineY = std::round(y + 6 * s);
         hairline(g, x + (itemW - 32 * s) / 2.0f, lineY, x + (itemW + 32 * s) / 2.0f);
         y = lineY + 9 * s;
-    }
-    for (const auto& e : pluginList_) {
-        if (!e.installed || !e.problem.empty() || !e.shown) continue;
-        if (y + itemH > footY - gap) break;
-        item(R::Plugin, toW(e.name.empty() ? e.id : e.name), e.id, pluginPage_ && pluginShown_ == e.id, 0,
-             COL_ACCENT);
+        group(plugins, footY - gap);
     }
 
     // the foot: the plugins' list over the feedback

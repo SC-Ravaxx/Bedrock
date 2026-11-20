@@ -311,6 +311,14 @@ public:
     };
     // ...a click on one, for a picture (`id`: the plugin's)
     void railPickForShot(RailItem item, const std::string& id = "") { railPick(item, id); }
+    // The order the player dragged the tools and plugins into (RailOrder.h),
+    // and where a new one goes to be kept
+    using RailOrderCallback = std::function<void(const std::vector<std::string>& order)>;
+    void setRailOrder(std::vector<std::string> order);
+    void setRailOrderCallback(RailOrderCallback callback) { onRailOrder_ = std::move(callback); }
+    // ...an item held and dragged onto another's place, for a picture;
+    // `drop` lets it go there
+    void railDragForShot(const std::string& key, const std::string& onto, bool drop);
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
@@ -1365,6 +1373,25 @@ private:
         std::string id;   // a plugin's
     };
     std::vector<RailHit> railHits_;
+    // Dragging an item of the rail to another place (RailDrag.cpp): pressed
+    // on it, a click when let go where it was; past a few pixels it follows
+    // the pointer, the others making room, and is put down where let go
+    std::vector<std::string> railOrder_;
+    RailOrderCallback onRailOrder_;
+    struct RailDrag {
+        bool down = false, moving = false;
+        RailItem item = RailItem::Scan;
+        std::string id, key;
+        float pressY = 0.0f, y = 0.0f;   // where pressed, where the pointer is (the window's pixels)
+        float grab = 0.0f;               // ...how far below the item's top it was taken
+    };
+    RailDrag railDrag_;
+    std::vector<std::string> railDropGroup_;   // the dragged item's group, as it would be dropped now
+    static std::string railKey(RailItem item, const std::string& id);
+    bool railPress(int cx, int cy);   // true where an item was taken
+    bool railMove(int cy);
+    bool railRelease();
+    void railCancel();
     bool pluginPage_ = false;      // the plugins' page, or one plugin's, is up (pluginShown_)
     bool gearPage_ = false;        // the Gear page is up (showGearPage)
     bool feedbackPage_ = false;    // the Feedback page is up (showFeedbackPage)

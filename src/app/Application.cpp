@@ -3,6 +3,7 @@
 // services the loop calls are in the other files of src/app/.
 #include "AppInternal.h"
 #include "LauncherStart.h"
+#include "RailOrder.h"
 
 namespace SCMiner {
 
@@ -394,6 +395,12 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     // window says of it
     uexKey_ = UexKey::load();
     gui_->setUexAccountCallback([this](int action, const std::string& text) { uexAccountAction(action, text); });
+    // The rail in the player's order, and a new one kept
+    gui_->setRailOrder(railOrder_);
+    gui_->setRailOrderCallback([this](const std::vector<std::string>& order) {
+        railOrder_ = order;
+        saveRegionConfig();
+    });
     gui_->setDatarunnerCallback([this](int action, int shot, int row, int value) {
         datarunnerAction(action, shot, row, value);
     });
@@ -1063,6 +1070,8 @@ void Application::saveRegionConfig() {
             for (const std::string& id : pluginsHidden_) hidden += (hidden.empty() ? "" : ",") + id;
             file << "railhidden=" << hidden << std::endl;
         }
+        // ...and the order the rail's tools and plugins were dragged into
+        file << "railorder=" << RailOrder::text(railOrder_) << std::endl;
         // Reporting to UEX: 0, or when the player agreed to it (on a UEX
         // card); the key is not here but in uex_key.dat
         file << "uexreport=" << uexReportSince_ << std::endl;
@@ -1123,6 +1132,10 @@ void Application::loadRegionConfig() {
                 }
 #endif
                 // the plugins kept off the rail, by id: "wikelo,blackbox"
+                if (key == "railorder") {
+                    railOrder_ = RailOrder::parse(line.substr(pos + 1));
+                    continue;
+                }
                 if (key == "railhidden") {
                     pluginsHidden_.clear();
                     std::stringstream ids(line.substr(pos + 1));
