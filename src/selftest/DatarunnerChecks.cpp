@@ -929,6 +929,38 @@ void checkDatarunnerReport(bool& allPassed) {
             allPassed &= check(boxed && found == 1, "a BUY card whose name takes two lines: its frame has the row of "
                                                     "boxes too, under the level's word, and it stands whole");
         }();
+        [&] {
+            // ...and 5.0's LOCAL MARKET VALUE at Theta's admin office (PTU,
+            // 20 Nov 2026, at 1440): AUDIO-VISUAL EQUIPMENT runs up to its
+            // 0 SCU, past the left edge of the wider price under it, a word's
+            // gap off the stock. Its name whole and its stock 0, as IRON's
+            // above it - before, neither was read and the row never went.
+            const cv::Mat cut = testPicture("datarunner/lmv_long_name_1440.png", L"SELFTEST_DATARUNNER_LMV_LONG_NAME");
+            bool whole = !cut.empty() && cut.cols == 610 && cut.rows == 362;
+            int found = 0;
+            if (whole) {
+                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                cut.copyTo(screen(cv::Rect(2880, 596, cut.cols, cut.rows)));
+                SCMiner::TextLineReader lines;
+                lines.loadEmbedded();
+                const D::Shot read = D::readPicture(screen, lines);
+                auto letters = [](const std::string& s) {
+                    std::string out;
+                    for (unsigned char c : s) {
+                        if (std::isalnum(c)) out += (char)std::toupper(c);
+                    }
+                    return out;
+                };
+                for (const D::Row& row : read.rows) {
+                    const bool outOfStock = row.level == 1 && row.stock == 0 && row.stockSure == SCMiner::Certainty::Sure;
+                    if (letters(row.read) == "AUDIOVISUALEQUIPMENT" && outOfStock && row.price == 37000) found += 10;
+                    if (letters(row.read) == "IRON" && outOfStock && row.price == 3500) found += 1;
+                }
+            }
+            allPassed &= check(whole && found == 11, "a long name in 5.0's LOCAL MARKET VALUE, up to its stock past the "
+                                                     "price's edge: AUDIO-VISUAL EQUIPMENT read whole, its stock 0, as "
+                                                     "IRON's above it");
+        }();
         // Pages that go to UEX without a click: final and sure, through the
         // Send click's own path - here a hook that only marks them sending
         const long long clock0 = 1795000000;

@@ -229,11 +229,12 @@ std::vector<cv::Rect> textLines(const cv::Mat& bgr, std::vector<cv::Rect>* allPi
 // after its currency sign, two pixels from the first figure, has the sign in
 // its margin else, and the reader takes it for an 8 or a nought ("87,126" for
 // 7,126 at Checkmate), and so has a line its sign stands apart from.
-Line readLine(const cv::Mat& bgr, const cv::Rect& r, TextLineReader& reader, int wall = -1) {
+Line readLine(const cv::Mat& bgr, const cv::Rect& r, TextLineReader& reader, int wall = -1, int rightWall = -1) {
     const int mx = (std::max)(3, r.height / 2), my = (std::max)(2, r.height / 4);
     const cv::Rect box = cv::Rect(r.x - mx, r.y - my, r.width + 2 * mx, r.height + 2 * my) & cv::Rect(0, 0, bgr.cols, bgr.rows);
     cv::Mat piece = bgr(box);
-    if (wall > box.x && box.area() > 0) {
+    const bool rightWalled = rightWall >= 0 && rightWall < box.x + box.width;
+    if ((wall > box.x || rightWalled) && box.area() > 0) {
         piece = piece.clone();
         std::vector<cv::Mat> channels;
         cv::split(piece, channels);
@@ -244,7 +245,9 @@ Line readLine(const cv::Mat& bgr, const cv::Rect& r, TextLineReader& reader, int
             std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
             ground[static_cast<int>(c)] = v[v.size() / 2];
         }
-        piece.colRange(0, (std::min)(piece.cols, wall - box.x)).setTo(ground);
+        if (wall > box.x) piece.colRange(0, (std::min)(piece.cols, wall - box.x)).setTo(ground);
+        // ...and right of `rightWall`, where a line beside it would come in
+        if (rightWalled) piece.colRange((std::max)(0, rightWall - box.x), piece.cols).setTo(ground);
     }
     // brought up to the reader's own height, 48, with care - a 1080 picture's
     // small lines are 20 high with their margins, a 1440 one's 27
@@ -397,6 +400,12 @@ cv::Rect wholeRow(const std::vector<cv::Rect>& boxes, cv::Rect line) {
         }
     }
     return line;
+}
+
+// Two lines on one row: overlapping by at least half the shorter one's height
+bool sameRow(const cv::Rect& a, const cv::Rect& b) {
+    const int overlap = (std::min)(bottom(a), bottom(b)) - (std::max)(a.y, b.y);
+    return overlap * 2 >= (std::min)(a.height, b.height);
 }
 
 }  // namespace
@@ -720,14 +729,26 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
         if (label) band |= boxes[column.label];
         const int columnX = band.x;
         // ...and left of them the name and the level, one under the other,
-        // flush left: the lines within the card's height
+        // flush left: the lines within the card's height. A line on the row
+        // of one of the column's own lines may reach past the column's left
+        // edge, up to that line: a long name beside the stock, the price
+        // wider under it (5.0, LOCAL MARKET VALUE: AUDIO-VISUAL EQUIPMENT up
+        // to its 0 SCU)
         const int top = band.y - h, foot = bottom(band) + h;
+        std::vector<size_t> columnLines = {qi, pi};
+        if (label) columnLines.push_back(column.label);
+        auto reach = [&](const cv::Rect& l) {
+            for (size_t c : columnLines) {
+                if (sameRow(l, boxes[c])) return boxes[c].x;
+            }
+            return columnX - h / 2;
+        };
         std::vector<size_t> left;
         for (size_t i = 0; i < boxes.size(); i++) {
             const cv::Rect& l = boxes[i];
             const int middleY = l.y + l.height / 2;
             if (middleY < top || middleY > foot) continue;
-            if (right(l) > columnX - h / 2 || l.x < columnX - 30 * h) continue;
+            if (right(l) > reach(l) || l.x < columnX - 30 * h) continue;
             left.push_back(i);
         }
         if (trace) {
@@ -751,6 +772,10 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
         for (size_t k = 0; k < left.size(); k++) {
             const cv::Rect& l = boxes[left[k]];
             if (levelLine < left.size() && k >= levelLine) continue;
+            // ...a name that reaches past the column's edge read walled off
+            // the line beside it, halfway across the gap: its margin would
+            // take in the stock's first figure (EQUIPMENTG for the 0)
+            const int besideWall = right(l) > columnX - h / 2 ? (right(l) + reach(l) + 1) / 2 : -1;
             if (levelLine < left.size() && std::abs(l.x - boxes[left[levelLine]].x) > h * 3 / 2) {
                 // the commodity's icon run into the name's line (Sunset
                 // Berries): the name read from where the level's line
@@ -758,7 +783,7 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
                 const int from = boxes[left[levelLine]].x - h / 3;
                 if (l.x >= from || right(l) < from + 2 * h) continue;
                 const cv::Rect name(from, l.y, right(l) - from, l.height);
-                const Line read = readLine(bgr, name, reader, from);
+                const Line read = readLine(bgr, name, reader, from, besideWall);
                 screen.lines++;
                 if (trace) {
                     std::printf("      name without the icon %d,%d %dx%d: '%s'\n", name.x, name.y, name.width, name.height,
@@ -768,11 +793,30 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
                 band |= name;
                 continue;
             }
-            card.name += (card.name.empty() ? "" : " ") + text(left[k]);
+            if (besideWall >= 0) {
+                const Line read = readLine(bgr, l, reader, -1, besideWall);
+                screen.lines++;
+                if (trace) std::printf("      name walled off at %d: '%s'\n", besideWall, read.text.c_str());
+                card.name += (card.name.empty() ? "" : " ") + read.text;
+            } else {
+                card.name += (card.name.empty() ? "" : " ") + text(left[k]);
+            }
             band |= l;
         }
         if (levelLine < left.size()) band |= boxes[left[levelLine]];
-        const cv::Rect stockLine = wholeRow(pieces, boxes[qi]);
+        // The stock's whole line - up to a name on its row, not into it: the
+        // last word of AUDIO-VISUAL EQUIPMENT stands a gap's width off 0 SCU
+        int wall = -1;
+        for (size_t i : left) {
+            if (sameRow(boxes[i], boxes[qi])) wall = (std::max)(wall, right(boxes[i]));
+        }
+        std::vector<cv::Rect> beside;
+        if (wall >= 0) {
+            for (const cv::Rect& b : pieces) {
+                if (b.x >= wall) beside.push_back(b);
+            }
+        }
+        const cv::Rect stockLine = wholeRow(wall >= 0 ? beside : pieces, boxes[qi]);
         card.stock = parseShopQuantity(stockLine == boxes[qi] ? text(qi) : readLine(bgr, stockLine, reader).text);
         card.stockReads = card.stock >= 0 ? 1 : 0;
         // ...and again at the other size: the 6 of 6,000 lost at one size
