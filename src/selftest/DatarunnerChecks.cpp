@@ -969,6 +969,57 @@ void checkDatarunnerReport(bool& allPassed) {
                                                      "price's edge: AUDIO-VISUAL EQUIPMENT read whole, its stock 0, as "
                                                      "IRON's above it");
         }();
+        [&] {
+            // ...and 5.0's BUY list there: its cards without boxes, and under
+            // the last one IN STOCK the heading OUT OF STOCK - SUNSET BERRIES
+            // whole as the three above it, which the card under each closes.
+            // Cut off under its frame, nothing under it: not whole.
+            const cv::Mat cut = testPicture("datarunner/buy_compact_1440.png", L"SELFTEST_DATARUNNER_BUY_COMPACT");
+            bool ok = !cut.empty() && cut.cols == 700 && cut.rows == 600;
+            if (ok) {
+                SCMiner::TextLineReader lines;
+                lines.loadEmbedded();
+                auto letters = [](const std::string& s) {
+                    std::string out;
+                    for (unsigned char c : s) {
+                        if (std::isalnum(c)) out += (char)std::toupper(c);
+                    }
+                    return out;
+                };
+                // the rows read whole, by name
+                auto wholeOf = [&](int high) {
+                    cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                    cut(cv::Rect(0, 0, cut.cols, high)).copyTo(screen(cv::Rect(2860, 400, cut.cols, high)));
+                    std::string out;
+                    for (const D::Row& row : D::readPicture(screen, lines).rows) {
+                        out += letters(row.read) + (row.closed ? "+" : "-");
+                    }
+                    return out;
+                };
+                ok = wholeOf(600) == "COMPBOARD+DYMANTIUM+DEGNOUSROOT+SUNSETBERRIES+" &&
+                     wholeOf(490) == "COMPBOARD+DYMANTIUM+DEGNOUSROOT+SUNSETBERRIES-";
+            }
+            allPassed &= check(ok, "5.0's BUY list, its cards without boxes: the last one IN STOCK whole by the heading "
+                                   "OUT OF STOCK under it, as the others by the card under each - with nothing under "
+                                   "it, not whole");
+        }();
+        {
+            // Bedrock's own pages take the rows UEX has a commodity for: a
+            // name misread ("MDICAL S") is none, and makes no page
+            D::Shot look;
+            look.side = 2;
+            look.shop = "SCShop_AdminOffice_Nyx_SocialStation";
+            for (int commodity : {51, 0, 43}) {
+                D::Row row;
+                row.read = commodity == 51 ? "MEDICAL SUPPLIES" : commodity == 43 ? "IODINE" : "MDICAL S";
+                row.commodity = commodity;
+                look.rows.push_back(row);
+            }
+            const D::Shot named = D::namedRowsOf(look);
+            allPassed &= check(named.rows.size() == 2 && named.rows[0].commodity == 51 && named.rows[1].commodity == 43 &&
+                                   named.side == 2 && named.shop == look.shop,
+                               "Bedrock's own pages take the rows UEX has a commodity for - a name misread is none");
+        }
         // Pages that go to UEX without a click: final and sure, through the
         // Send click's own path - here a hook that only marks them sending
         const long long clock0 = 1795000000;

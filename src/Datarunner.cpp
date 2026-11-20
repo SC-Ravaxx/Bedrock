@@ -170,6 +170,15 @@ Shot wholeRowsOf(const Shot& look) {
     return whole;
 }
 
+Shot namedRowsOf(const Shot& look) {
+    Shot named = look;
+    named.rows.clear();
+    for (const Row& row : look.rows) {
+        if (row.commodity > 0) named.rows.push_back(row);
+    }
+    return named;
+}
+
 bool showsAll(const Shot& look, const Shot& page) {
     for (const Row& row : page.rows) {
         if (!shownOn(look, row)) return false;

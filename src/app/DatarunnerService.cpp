@@ -224,7 +224,9 @@ bool Application::watchTerminal() {
                     look->rows[i].commodity = named.rows[i].commodity;
                 }
             }
-            const Datarunner::Shot steady = Datarunner::steadyRowsOf(*look, *terminalLastLook_);
+            // ...and those UEX has a commodity for: a name misread is none
+            const Datarunner::Shot steady =
+                Datarunner::steadyRowsOf(uexDirectory_ ? Datarunner::namedRowsOf(*look) : *look, *terminalLastLook_);
             if (!steady.rows.empty()) {
                 const long long nowMs =
                     std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();

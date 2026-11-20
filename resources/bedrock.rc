@@ -81,6 +81,8 @@ SELFTEST_DATARUNNER_BUY_TWO_LINES RCDATA "../tests/datarunner/buy_card_two_lines
 // ...and 5.0's LOCAL MARKET VALUE at 1440: a long name up to its stock, past
 // the left edge of the price under it
 SELFTEST_DATARUNNER_LMV_LONG_NAME RCDATA "../tests/datarunner/lmv_long_name_1440.png"
+// ...and 5.0's BUY list there: cards without boxes, OUT OF STOCK under them
+SELFTEST_DATARUNNER_BUY_COMPACT RCDATA "../tests/datarunner/buy_compact_1440.png"
 // The 2.5 news page's picture: a contract in the mobiGlas, from the game
 NEWS_2_5 RCDATA "news_2_5.jpg"
 // UEX's "Powered by UEX" badge, in the Ore Finder beside the prices that are theirs

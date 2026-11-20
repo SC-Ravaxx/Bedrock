@@ -1198,7 +1198,8 @@ static int runDatarunnerPages(const std::vector<std::string>& files, const std::
             std::cout << "\n    '" << row.read << "' #" << row.commodity << (row.closed ? " whole" : " CUT") << " at "
                       << row.whole.x << "," << row.whole.y << " " << row.whole.width << "x" << row.whole.height;
         }
-        D::Shot fresh = D::newRowsOf(D::wholeRowsOf(*look), pictures, 0);
+        // ...with UEX's lists, as in the app: the rows UEX has a commodity for
+        D::Shot fresh = D::newRowsOf(D::wholeRowsOf(directory ? D::namedRowsOf(*look) : *look), pictures, 0);
         std::cout << "\n  " << fresh.rows.size() << " new whole";
         if (!fresh.rows.empty()) {
             // the list's newest page, as terminalPicture has it

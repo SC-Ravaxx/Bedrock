@@ -166,6 +166,12 @@ cv::Rect terminalOf(const cv::Size& look, const std::vector<cv::Rect>& cards);
 // A look's rows whole on it (Row::closed): a card the list's edge cuts goes
 // in a page where it stands whole. The rest of `look` as it is.
 Shot wholeRowsOf(const Shot& look);
+// ...a look's rows UEX has a commodity for (Row::commodity, from match): a
+// name read that is none of UEX's - a word lost, "MDICAL S" for MEDICAL
+// SUPPLIES while the pointer stands on it - cannot go to UEX and makes no
+// page of Bedrock's own. Used once UEX's lists are in. The rest of `look`
+// as it is.
+Shot namedRowsOf(const Shot& look);
 // Whether `look` shows every row of `page` whole, as the page has it: the
 // same commodity (the name where either has none), level, stock and price
 bool showsAll(const Shot& look, const Shot& page);

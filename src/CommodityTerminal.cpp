@@ -986,12 +986,29 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
     // own row of boxes, or by the next card of the list, which begins below
     // its frame. A card the list's edge cuts at the bottom keeps its name,
     // level, stock and price, and shows neither.
+    //
+    // 5.0's BUY list shows its cards without boxes - they come with the card
+    // picked: where no card of the picture has a row of boxes, a line of the
+    // list close under a card's frame closes it too, the heading of the part
+    // below (OUT OF STOCK under the last card IN STOCK, Theta's admin office,
+    // 20 Nov 2026). Under a card the list's edge cuts, the list shows nothing.
+    const bool noBoxes = std::none_of(screen.cards.begin(), screen.cards.end(),
+                                      [](const CommodityCard& card) { return card.boxed; });
     for (CommodityCard& card : screen.cards) {
         if (!card.closed || card.boxed) continue;
         card.closed = std::any_of(screen.cards.begin(), screen.cards.end(), [&](const CommodityCard& next) {
             return &next != &card && next.whole.y + next.whole.height / 2 > bottom(card.whole) &&
                    (std::min)(right(next.whole), right(card.whole)) > (std::max)(next.whole.x, card.whole.x);
         });
+        if (card.closed || !noBoxes) continue;
+        for (const cv::Rect& b : boxes) {
+            if (b.y < bottom(card.whole) || b.y > bottom(card.whole) + card.card.height) continue;
+            if ((std::min)(right(b), right(card.whole)) <= (std::max)(b.x, card.whole.x)) continue;
+            if (trace) std::printf("    card at %d,%d closed by the line %d,%d %dx%d under it\n", card.card.x, card.card.y,
+                                   b.x, b.y, b.width, b.height);
+            card.closed = true;
+            break;
+        }
     }
     // Which list it is: the tab picked - BUY, the shop's stock, or LOCAL
     // MARKET VALUE, what it buys - is filled lighter beside its name, and the
