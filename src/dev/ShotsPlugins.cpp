@@ -11,6 +11,7 @@
 #include "RefineryData.h"
 #include "CraftingData.h"
 #include "UexPrices.h"
+#include "UexVehicles.h"
 #include "UexMarket.h"
 #include "WhereToBuy.h"
 #include "Datarunner.h"
@@ -416,6 +417,76 @@ int ShotRun::shootPluginsAlone(const char* from) {
         gui.pluginStateForShot("blackbox", {}, {{"channel", 2}}, {});
         pump();
         shoot(gui.windowHandle(), "main_page_blackbox_reset.png");
+    }
+    // Hauling: the five routes, the best open; a commodity's terminals; a
+    // ship looked for - on a made-up UEX list
+    if (host.plugin("hauling")) {
+        const long long at = now / 1000;
+        std::string rows;
+        const auto line = [&](const char* commodity, const char* terminal, int id, double buy, double sell, int scuBuy,
+                              int stockBuy, int stockSell, const char* boxes, int hoursAgo) {
+            if (!rows.empty()) rows += ",";
+            rows += std::string("{\"id_terminal\":") + std::to_string(id) + ",\"terminal_name\":\"" + terminal +
+                    "\",\"commodity_name\":\"" + commodity + "\",\"price_buy\":" + std::to_string(buy) +
+                    ",\"price_sell\":" + std::to_string(sell) + ",\"scu_buy\":" + std::to_string(scuBuy) +
+                    ",\"status_buy\":" + std::to_string(stockBuy) + ",\"scu_sell_stock\":" +
+                    std::to_string(stockSell * 40) + ",\"status_sell\":" + std::to_string(stockSell) +
+                    ",\"container_sizes\":\"" + boxes + "\",\"date_modified\":" + std::to_string(at - hoursAgo * 3600) + "}";
+        };
+        const char* all = "1,2,4,8,16,24,32";
+        line("Laranite", "Shubin Mining SAL-5", 1, 2410, 0, 640, 5, 0, all, 3);
+        line("Laranite", "Area18", 2, 0, 3105, 0, 0, 2, all, 5);
+        line("Laranite", "Ruin Station", 3, 0, 3380, 0, 0, 1, all, 9);
+        line("Laranite", "Orison", 4, 0, 2990, 0, 0, 4, all, 2);
+        line("Agricium", "ArcCorp Mining Area 045", 5, 2380, 0, 180, 3, 0, "8,16,24,32", 4);
+        line("Agricium", "Lorville", 6, 0, 2795, 0, 0, 2, all, 6);
+        line("Quartz", "Checkmate", 3, 155, 0, 960, 6, 0, all, 1);
+        line("Quartz", "Area18", 2, 0, 375, 0, 0, 3, all, 7);
+        line("Medical Supplies", "Port Tressler", 7, 1830, 0, 410, 4, 0, "1,2,4,8,16", 2);
+        line("Medical Supplies", "Ruin Station", 3, 0, 2402, 0, 0, 1, all, 3);
+        line("Titanium", "Lorville", 6, 790, 0, 2400, 6, 0, all, 2);
+        line("Titanium", "Orbituary", 8, 0, 1012, 0, 0, 3, all, 8);
+        line("Gold", "Pyro Gateway", 9, 5900, 0, 96, 2, 0, all, 12);
+        line("Gold", "Area18", 2, 0, 6630, 0, 0, 2, all, 4);
+        line("Laranite", "Rod's Fuel 'N Supplies", 10, 2350, 0, 300, 3, 0, all, 6);
+        const std::string terminals = "{\"status\":\"ok\",\"data\":["
+            "{\"id\":1,\"star_system_name\":\"Stanton\",\"planet_name\":\"microTech\",\"moon_name\":\"Calliope\"},"
+            "{\"id\":2,\"star_system_name\":\"Stanton\",\"planet_name\":\"ArcCorp\"},"
+            "{\"id\":3,\"star_system_name\":\"Pyro\",\"planet_name\":\"Pyro VI\"},"
+            "{\"id\":4,\"star_system_name\":\"Stanton\",\"planet_name\":\"Crusader\"},"
+            "{\"id\":5,\"star_system_name\":\"Stanton\",\"planet_name\":\"ArcCorp\",\"moon_name\":\"Wala\"},"
+            "{\"id\":6,\"star_system_name\":\"Stanton\",\"planet_name\":\"Hurston\"},"
+            "{\"id\":7,\"star_system_name\":\"Stanton\",\"planet_name\":\"microTech\"},"
+            "{\"id\":8,\"star_system_name\":\"Stanton\",\"planet_name\":\"ArcCorp\"},"
+            "{\"id\":9,\"star_system_name\":\"Pyro\",\"orbit_name\":\"Pyro Gateway\",\"space_station_name\":\"Pyro Gateway\"},"
+            "{\"id\":10,\"star_system_name\":\"Pyro\",\"planet_name\":\"Pyro I\"}]}";
+        auto prices = std::make_shared<SCMiner::UexPrices>();
+        std::string why;
+        prices->read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, at, why);
+        auto vehicles = std::make_shared<std::vector<SCMiner::UexVehicle>>();
+        SCMiner::readUexVehicles(
+            "{\"status\":\"ok\",\"data\":["
+            "{\"name\":\"Freelancer MAX\",\"name_full\":\"MISC Freelancer MAX\",\"scu\":120,\"container_sizes\":\"1,2,4,8,16,24,32\"},"
+            "{\"name\":\"Freelancer\",\"name_full\":\"MISC Freelancer\",\"scu\":66,\"container_sizes\":\"1,2,4,8,16\"},"
+            "{\"name\":\"Freelancer DUR\",\"name_full\":\"MISC Freelancer DUR\",\"scu\":36,\"container_sizes\":\"1,2,4,8,16\"},"
+            "{\"name\":\"Cutlass Black\",\"name_full\":\"Drake Cutlass Black\",\"scu\":46,\"container_sizes\":\"1,2,4,8,16\"}]}",
+            *vehicles, why);
+        host.setUex(prices, at - 20 * 60, vehicles);
+        {
+            std::ofstream out(data / "plugin_data" / "hauling.json", std::ios::binary);
+            out << "{\"scu\":120,\"money\":750000,\"ship\":\"MISC Freelancer MAX\",\"shipBoxes\":[1,2,4,8,16,24,32]}";
+        }
+        host.restart("hauling");   // (what it saved read again)
+        gui.pluginStateForShot("hauling", {"r1"}, {}, {});
+        gui.railPickForShot(Rail::Plugin, "hauling");
+        pump();
+        shoot(gui.windowHandle(), "main_page_hauling.png");
+        gui.pluginStateForShot("hauling", {"buy", "sell"}, {{"tab", 2}}, {{"find", "laranite"}});
+        pump();
+        shoot(gui.windowHandle(), "main_page_hauling_commodity.png");
+        gui.pluginStateForShot("hauling", {}, {}, {{"ship", "freelancer"}});
+        pump();
+        shoot(gui.windowHandle(), "main_page_hauling_ship.png");
     }
     gui.railPickForShot(Rail::Scan);
     pump();

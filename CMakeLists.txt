@@ -280,6 +280,7 @@ set(CORE_SOURCES
     src/GameTexts.cpp
     src/MiniJson.cpp
     src/UexPrices.cpp
+    src/UexVehicles.cpp
     src/WhereToBuy.cpp
     src/HaloRoute.cpp
     src/UexReports.cpp
@@ -451,6 +452,7 @@ set(HEADERS
     include/CommodityData.h
     include/MiniJson.h
     include/UexPrices.h
+    include/UexVehicles.h
     include/WhereToBuy.h
     include/NavPlaces.h
     include/HaloRoute.h

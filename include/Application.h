@@ -37,6 +37,7 @@
 #include "SessionRecorder.h"
 #endif
 #include "UexPrices.h"
+#include "UexVehicles.h"
 #include "UexReports.h"
 #include "WhereToBuy.h"
 #include "Datarunner.h"
@@ -591,6 +592,8 @@ public:
         std::string note;                          // why the price list is not fresh; "" when it is
         std::string placesNote;                    // why the offers have no places (the terminal list)
         bool tokenRefused = false;                 // UEX turned Bedrock's app token away, and was asked without it
+        // UEX's vehicles (holds and box sizes), for the plugins; kept a week
+        std::shared_ptr<const std::vector<UexVehicle>> vehicles;
     };
     // The two lists, kept in `folder` and fetched where they are too old -
     // waits for UEX, so never on the UI thread (--uexprobe calls it as well)
@@ -606,6 +609,7 @@ private:
     bool uexPushed_ = false;                       // the window has been told whether it is on
     std::future<UexOutcome> uexJob_;               // the asking in flight, off the UI thread
     std::shared_ptr<const UexPrices> uexPrices_;
+    std::shared_ptr<const std::vector<UexVehicle>> uexVehicles_;
     long long uexFetchedAt_ = 0;
     std::string uexNote_;
     bool uexTried_ = false;

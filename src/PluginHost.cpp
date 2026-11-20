@@ -403,6 +403,24 @@ void Host::setGameFolder(const std::filesystem::path& folder) {
     }
 }
 
+void Host::setUex(std::shared_ptr<const UexPrices> prices, long long fetchedAt,
+                  std::shared_ptr<const std::vector<UexVehicle>> vehicles) {
+    if (prices == places_.prices && fetchedAt == places_.pricesAt && vehicles == places_.vehicles) return;
+    places_.prices = std::move(prices);
+    places_.pricesAt = places_.prices ? fetchedAt : 0;
+    places_.vehicles = std::move(vehicles);
+    for (auto& s : slots_) {
+        if (s->plugin && s->plugin->running() && s->info.reaches("uex")) s->plugin->touch();
+    }
+}
+
+bool Host::wantsUex() const {
+    for (const auto& s : slots_) {
+        if (s->plugin && s->plugin->running() && s->info.reaches("uex")) return true;
+    }
+    return false;
+}
+
 void Host::liveLine(std::string_view line) {
     for (auto& s : slots_) {
         if (!s->plugin || !s->plugin->running() || !s->plugin->wants(line, false)) continue;

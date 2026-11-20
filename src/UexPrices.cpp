@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <unordered_map>
 
 #include "MiniJson.h"
@@ -89,6 +90,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
     std::map<std::string, std::vector<UexOffer>> byCommodity;
     std::map<std::string, std::map<std::string, UexOffer>> bestBySystem;
     std::map<std::string, UexOffer> cheapestBuy;
+    std::vector<UexCommodityLine> lines;
     for (const JsonValue& row : priceRows->items) {
         const std::string commodity = row.textOr("commodity_name");
         if (commodity.empty()) continue;
@@ -101,6 +103,30 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
         if (place != places.end()) {
             offer.system = place->second.system;
             offer.place = place->second.place;
+        }
+        {
+            // the line itself, both ways
+            UexCommodityLine line;
+            line.commodity = commodity;
+            line.terminal = offer.terminal;
+            line.system = offer.system;
+            line.place = offer.place;
+            line.buy = row.numberOr("price_buy");
+            line.sell = row.numberOr("price_sell");
+            line.scuBuy = (int)row.numberOr("scu_buy");
+            line.stockBuy = (int)row.numberOr("status_buy");
+            line.scuSellStock = (int)row.numberOr("scu_sell_stock");
+            line.stockSell = (int)row.numberOr("status_sell");
+            const std::string sizes = row.textOr("container_sizes");
+            for (size_t at = 0; at < sizes.size();) {
+                size_t end = sizes.find(',', at);
+                if (end == std::string::npos) end = sizes.size();
+                const int size = std::atoi(sizes.substr(at, end - at).c_str());
+                if (size > 0) line.boxes.push_back(size);
+                at = end + 1;
+            }
+            line.reported = reported;
+            if (line.buy > 0 || line.sell > 0) lines.push_back(std::move(line));
         }
         // What it pays. 7 is a terminal whose stock is full: it takes nothing now
         const double sell = row.numberOr("price_sell");
@@ -142,6 +168,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
     byCommodity_ = std::move(byCommodity);
     bestBySystem_ = std::move(bestBySystem);
     cheapestBuy_ = std::move(cheapestBuy);
+    rows_ = std::move(lines);
     return true;
 }
 

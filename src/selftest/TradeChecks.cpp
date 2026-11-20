@@ -2,6 +2,7 @@
 // and their order, reporting a refinery job to UEX and the UEX marketplace. The
 // Datarunner is in DatarunnerChecks.cpp.
 #include "SelfTestSupport.h"
+#include "UexVehicles.h"
 
 namespace selftest_detail {
 
@@ -187,6 +188,43 @@ void checkUexPrices(bool& allPassed) {
                            "full terminals, month-old prices, nought and the raw ore left out; a gateway goes by its "
                            "system, Levski by Delamar; Aluminium is UEX's Aluminum, ice its Pressurized Ice (got " +
                                std::to_string(q.size()) + " for Quantainium" + (why.empty() ? "" : ", " + why) + ")");
+
+        // ---- the whole list, for the plugins: every line both ways, with
+        // the stock and the box sizes; month-old and priceless lines out ----
+        std::string full = rows;
+        full += ",{\"id_terminal\":507,\"terminal_name\":\"Ashland\",\"commodity_name\":\"Agricium\",\"price_buy\":2400,"
+                "\"price_sell\":2650,\"scu_buy\":312,\"status_buy\":4,\"scu_sell_stock\":20,\"status_sell\":2,"
+                "\"container_sizes\":\"1,2,4,8,16\",\"date_modified\":" + std::to_string(now - 3600) + "}";
+        UexPrices all;
+        std::string allWhy;
+        const bool allRead = all.read("{\"status\":\"ok\",\"data\":[" + full + "]}", terminals, now, allWhy);
+        const SCMiner::UexCommodityLine* agri = nullptr;
+        size_t levski = 0;
+        for (const SCMiner::UexCommodityLine& r : all.rows()) {
+            if (r.commodity == "Agricium") agri = &r;
+            if (r.terminal == "Levski") levski++;
+        }
+        const bool rowsKept = allRead && all.rows().size() == 19 && agri && agri->buy == 2400 && agri->sell == 2650 &&
+                              agri->scuBuy == 312 && agri->stockBuy == 4 && agri->scuSellStock == 20 &&
+                              agri->stockSell == 2 && agri->boxes == std::vector<int>{1, 2, 4, 8, 16} &&
+                              agri->system == "Pyro" && agri->place == "Pyro" + dot + "Ignis" &&
+                              agri->reported == now - 3600 && levski == 3;
+        // ...and UEX's vehicles: the hold and the box sizes
+        std::vector<SCMiner::UexVehicle> vehicles;
+        std::string vehiclesWhy;
+        const bool vehiclesRead = SCMiner::readUexVehicles(
+            "{\"status\":\"ok\",\"data\":[{\"name\":\"Freelancer MAX\",\"name_full\":\"MISC Freelancer MAX\",\"scu\":120,"
+            "\"container_sizes\":\"1,2,4,8,16,24,32\"},{\"name\":\"Prospector\",\"name_full\":\"MISC Prospector\","
+            "\"scu\":0,\"container_sizes\":null},{\"name\":\"\",\"scu\":5}]}",
+            vehicles, vehiclesWhy);
+        std::vector<SCMiner::UexVehicle> none;
+        const bool vehiclesOk = vehiclesRead && vehicles.size() == 2 && vehicles[0].fullName == "MISC Freelancer MAX" &&
+                                vehicles[0].scu == 120 && vehicles[0].boxes.size() == 7 && vehicles[0].boxes.back() == 32 &&
+                                vehicles[1].scu == 0 && vehicles[1].boxes.empty() &&
+                                !SCMiner::readUexVehicles("{\"status\":\"error\"}", none, vehiclesWhy) && !vehiclesWhy.empty();
+        allPassed &= check(rowsKept && vehiclesOk, "UEX's whole price list kept for the plugins - each line both ways, "
+                                                   "its stock and box sizes, month-old and priceless lines out - and its "
+                                                   "vehicles' holds and box sizes");
     }
 }
 

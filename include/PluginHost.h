@@ -76,6 +76,12 @@ public:
     // The backups' folder for the plugins with game-files access; "" for SC
     // Blackbox's own (a test's or a picture's)
     void setBackupRoot(const std::filesystem::path& root) { places_.backupRoot = root; }
+    // UEX's lists as Bedrock last fetched them, for the plugins with uex
+    // access (null: none, UEX off); their windows drawn anew
+    void setUex(std::shared_ptr<const UexPrices> prices, long long fetchedAt,
+                std::shared_ptr<const std::vector<UexVehicle>> vehicles);
+    // Whether a running plugin reads them: Bedrock then fetches them as for the Ore Finder
+    bool wantsUex() const;
     // A line of the live Game.log
     void liveLine(std::string_view line);
     // A while spent on the older logs, `budgetMs` at most; true where a

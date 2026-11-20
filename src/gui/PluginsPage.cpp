@@ -625,6 +625,45 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 y += h + scaleF(4);
                 break;
             }
+            case UiItem::Kind::Number: {
+                // the label at the left, a wide field at the right: the figure
+                // with its thousands marked, the unit faint after it
+                const float ctrlH = scaleF(30);
+                const float fieldW = (std::min)(scaleF(190), (edge - left) * 0.55f);
+                const float labelW = edge - left - fieldW - scaleF(12);
+                const Fitted label = fit(toW(it.text), bodyFont, labelW);
+                const float h = (std::max)(ctrlH, scaleF(20) + label.more);
+                const Gdiplus::RectF field(edge - fieldW, y + (h - ctrlH) / 2.0f, fieldW, ctrlH);
+                const bool typing = pluginTyping_ == it.id && pluginTypingNumber_;
+                if (draw) {
+                    g.DrawString(label.text.c_str(), -1, &bodyFont, Gdiplus::RectF(left, y, labelW, h),
+                                 label.more > 0 ? &lines : &oneLine, &textBrush);
+                    fillRoundRect(g, field, scaleF(R_CONTROL), typing ? COL_CARD_HI : COL_BG);
+                    strokeRoundRect(g, field, scaleF(R_CONTROL),
+                                    typing ? tint(COL_ACCENT, 210)
+                                           : isHot(hoverPlugins_, field) ? tint(COL_TEXT, 40) : COL_BORDER);
+                    std::wstring figure = typing ? pluginNumber_ : toW(it.value);
+                    for (int k = (int)figure.size() - 3; k > 0; k -= 3) figure.insert((size_t)k, L",");
+                    const std::wstring unit = toW(it.note);
+                    const float unitW = unit.empty() ? 0.0f : width(unit, subFont) + scaleF(10);
+                    const Gdiplus::RectF inner(field.X + scaleF(10), field.Y, field.Width - scaleF(20) - unitW, field.Height);
+                    Gdiplus::SolidBrush figureInk(typing ? COL_ACCENT : COL_TEXT);
+                    g.DrawString(figure.c_str(), -1, &numFont, inner, &rightLine, &figureInk);
+                    if (!unit.empty()) {
+                        g.DrawString(unit.c_str(), -1, &subFont,
+                                     Gdiplus::RectF(field.GetRight() - scaleF(10) - unitW + scaleF(6), field.Y, unitW, field.Height),
+                                     &oneLine, &faintBrush);
+                    }
+                    if (typing) {
+                        const float end = inner.GetRight() + scaleF(2);
+                        Gdiplus::Pen caret(COL_ACCENT, scaleF(1.2f));
+                        g.DrawLine(&caret, end, field.Y + scaleF(6), end, field.GetBottom() - scaleF(6));
+                    }
+                }
+                hit(field, 5, it.id, 1);
+                y += h + scaleF(6);
+                break;
+            }
             case UiItem::Kind::Buttons: {
                 if (it.options.empty()) break;
                 const float h = scaleF(30);
@@ -823,7 +862,7 @@ void MinerGUI::endPluginTyping(bool keep) {
     if (pluginTypingNumber_ && keep && !pluginShown_.empty()) {
         // the figure typed goes to the plugin with its next draw
         const std::string figures = fromW(pluginNumber_);
-        if (!figures.empty()) pluginUi_[pluginShown_].numbers[pluginTyping_] = std::atoi(figures.c_str());
+        if (!figures.empty()) pluginUi_[pluginShown_].numbers[pluginTyping_] = std::atoll(figures.c_str());
     }
     const bool number = pluginTypingNumber_;
     pluginTyping_.clear();
@@ -882,6 +921,7 @@ void MinerGUI::pluginClicked(const PluginHit& hit, HWND host) {
         case 5:
             pluginTyping_ = hit.id;
             pluginTypingNumber_ = true;
+            pluginNumberDigits_ = hit.value == 1 ? 12 : 6;   // a number field's, a counter's
             pluginNumber_.clear();
             if (host) SetFocus(host);
             return;
@@ -921,7 +961,7 @@ bool MinerGUI::pluginChar(HWND host, wchar_t c) {
             if (!pluginNumber_.empty()) pluginNumber_.pop_back();
         } else if (c == VK_RETURN) {
             endPluginTyping(true);
-        } else if (c >= L'0' && c <= L'9' && pluginNumber_.size() < 6) {
+        } else if (c >= L'0' && c <= L'9' && pluginNumber_.size() < pluginNumberDigits_) {
             pluginNumber_ += c;
         }
         InvalidateRect(host, nullptr, FALSE);

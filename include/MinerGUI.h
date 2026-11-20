@@ -2189,6 +2189,7 @@ private:
     std::string pluginTyping_;           // the search field or counter that has the keys; "" none
     bool pluginTypingNumber_ = false;    // ...a counter
     std::wstring pluginNumber_;          // its figures, as typed
+    size_t pluginNumberDigits_ = 6;      // ...at most: a counter 6, a number field 12
     std::string pluginRemoveArmed_;      // Remove asks once more: the plugin it was clicked for
     std::chrono::steady_clock::time_point pluginRemoveAt_{};
     std::string pluginNote_, pluginNoteId_;

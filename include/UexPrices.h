@@ -21,6 +21,23 @@ struct UexOffer {
     bool nearlyFull() const { return status == 5 || status == 6; }
 };
 
+// One line of UEX's price list as it came: a commodity at a terminal, both
+// ways - for the plugins that want the whole list (bedrock.uex.prices)
+struct UexCommodityLine {
+    std::string commodity;      // UEX's name: "Laranite"
+    std::string terminal;       // "TDD Orison"
+    std::string system;         // "Stanton"; "" where the terminal list does not say
+    std::string place;          // "Stanton  ·  Crusader"
+    double buy = 0;             // what one SCU costs there; 0 where it is not sold
+    double sell = 0;            // what one SCU fetches; 0 where it is not bought
+    int scuBuy = 0;             // SCU it has to sell, as last reported; 0 not said
+    int stockBuy = 0;           // its stock, 1 empty ... 7 full; 0 not said
+    int scuSellStock = 0;       // SCU of it the terminal holds, bought from players
+    int stockSell = 0;          // ...as a state: 7 full, it takes nothing now
+    std::vector<int> boxes;     // the box sizes it is sold in, SCU: {1, 2, 4, 8, 16, 24, 32}
+    long long reported = 0;     // when, Unix seconds
+};
+
 // What the refined ores fetch at the terminals: UEX's price list
 // (commodities_prices_all) read against its terminal list (terminals), for
 // the places. uexcorp.space is community-run, its prices players' reports.
@@ -49,6 +66,8 @@ public:
     // The ore among `ores` whose refined form fetches most; "" where none has a price
     std::string mostValuable(const std::vector<std::string>& ores) const;
     bool empty() const { return byCommodity_.empty(); }
+    // Every line of the list, reports older than REPORT_DAYS left out
+    const std::vector<UexCommodityLine>& rows() const { return rows_; }
 
     // UEX's name of an ore's refined form: Bedrock's, but Aluminium is
     // "Aluminum" there
@@ -58,6 +77,7 @@ private:
     std::map<std::string, std::vector<UexOffer>> byCommodity_;              // by UEX's name
     std::map<std::string, std::map<std::string, UexOffer>> bestBySystem_;   // ...and system, lower case
     std::map<std::string, UexOffer> cheapestBuy_;
+    std::vector<UexCommodityLine> rows_;
 };
 
 }  // namespace SCMiner

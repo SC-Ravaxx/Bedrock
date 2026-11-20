@@ -4,6 +4,8 @@
 #include "MiniJson.h"
 #include "PluginKeys.h"
 #include "Reputation.h"
+#include "UexPrices.h"
+#include "UexVehicles.h"
 
 // Lua is compiled as C++ here (third_party/lua/LICENSE.txt): no extern "C"
 #include "../third_party/lua/lauxlib.h"
@@ -810,6 +812,82 @@ struct Api {
         return v;
     }
 
+    // ---- UEX's lists ("access": ["uex"]) ----
+    static void field(lua_State* L, const char* key, const std::string& value) {
+        lua_pushlstring(L, value.data(), value.size());
+        lua_setfield(L, -2, key);
+    }
+    static void field(lua_State* L, const char* key, double value) {
+        if (value == std::floor(value) && std::fabs(value) < 9e15) lua_pushinteger(L, (lua_Integer)value);
+        else lua_pushnumber(L, value);
+        lua_setfield(L, -2, key);
+    }
+    static void boxes(lua_State* L, const std::vector<int>& sizes) {
+        lua_createtable(L, (int)sizes.size(), 0);
+        for (size_t i = 0; i < sizes.size(); i++) {
+            lua_pushinteger(L, sizes[i]);
+            lua_rawseti(L, -2, (lua_Integer)i + 1);
+        }
+        lua_setfield(L, -2, "boxes");
+    }
+
+    static int uexStamp(lua_State* L) {
+        const Plugin* p = of(L);
+        lua_pushinteger(L, p->places_ && p->places_->prices ? (lua_Integer)p->places_->pricesAt * 1000 : 0);
+        return 1;
+    }
+
+    static int uexPrices(lua_State* L) {
+        const Plugin* p = of(L);
+        if (!p->places_ || !p->places_->prices) {
+            lua_pushnil(L);
+            return 1;
+        }
+        const std::vector<UexCommodityLine>& rows = p->places_->prices->rows();
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, (lua_Integer)p->places_->pricesAt * 1000);
+        lua_setfield(L, -2, "updated");
+        lua_createtable(L, (int)rows.size(), 0);
+        for (size_t i = 0; i < rows.size(); i++) {
+            const UexCommodityLine& r = rows[i];
+            lua_createtable(L, 0, 12);
+            field(L, "commodity", r.commodity);
+            field(L, "terminal", r.terminal);
+            field(L, "system", r.system);
+            field(L, "place", r.place);
+            field(L, "buy", r.buy);
+            field(L, "sell", r.sell);
+            field(L, "scuBuy", (double)r.scuBuy);
+            field(L, "stockBuy", (double)r.stockBuy);
+            field(L, "scuSellStock", (double)r.scuSellStock);
+            field(L, "stockSell", (double)r.stockSell);
+            field(L, "reported", (double)r.reported * 1000);
+            boxes(L, r.boxes);
+            lua_rawseti(L, -2, (lua_Integer)i + 1);
+        }
+        lua_setfield(L, -2, "rows");
+        return 1;
+    }
+
+    static int uexVehicles(lua_State* L) {
+        const Plugin* p = of(L);
+        if (!p->places_ || !p->places_->vehicles) {
+            lua_pushnil(L);
+            return 1;
+        }
+        const std::vector<UexVehicle>& all = *p->places_->vehicles;
+        lua_createtable(L, (int)all.size(), 0);
+        for (size_t i = 0; i < all.size(); i++) {
+            lua_createtable(L, 0, 4);
+            field(L, "name", all[i].name);
+            field(L, "fullName", all[i].fullName);
+            field(L, "scu", (double)all[i].scu);
+            boxes(L, all[i].boxes);
+            lua_rawseti(L, -2, (lua_Integer)i + 1);
+        }
+        return 1;
+    }
+
     static int gameChannels(lua_State* L) {
         Plugin* p = of(L);
         Untimed untimed(p);
@@ -1134,13 +1212,32 @@ struct Api {
         if (state.clicked == id + ":-") value = (std::max<lua_Integer>)(0, value - 1);
         if (state.clicked == id + ":+") value = (std::min<lua_Integer>)(999999, value + 1);
         const auto typed = state.numbers.find(id);
-        if (typed != state.numbers.end()) value = (std::max)(0, (std::min)(typed->second, 999999));
+        if (typed != state.numbers.end()) value = (std::max<long long>)(0, (std::min<long long>)(typed->second, 999999));
         UiItem& item = add(L, UiItem::Kind::Counter);
         item.id = id;
         item.text = label;
         item.value = std::to_string(value);
         item.tone = toneOf(L, 4);
         lua_pushinteger(L, value);
+        return 1;
+    }
+
+    // A wide field for a figure - an amount of aUEC, a hold's SCU -, typed
+    // only; up to 12 figures
+    static int number(lua_State* L) {
+        Plugin* p = of(L);
+        const std::string id = luaL_checkstring(L, 1);
+        const std::string label = luaL_checkstring(L, 2);
+        long long value = (std::max<long long>)(0, (std::min<long long>)(luaL_checkinteger(L, 3), 999999999999LL));
+        const UiState& state = *p->drawing_;
+        const auto typed = state.numbers.find(id);
+        if (typed != state.numbers.end()) value = (std::max<long long>)(0, (std::min<long long>)(typed->second, 999999999999LL));
+        UiItem& item = add(L, UiItem::Kind::Number);
+        item.id = id;
+        item.text = label;
+        item.value = std::to_string(value);
+        item.note = luaL_optstring(L, 4, "");
+        lua_pushinteger(L, (lua_Integer)value);
         return 1;
     }
 
@@ -1315,12 +1412,19 @@ bool Plugin::start() {
         lua_pushcfunction(lua_, &Api::hashes);
         lua_setfield(lua_, -2, "hashes");
     }
+    // ...and UEX's lists, for a plugin that asks for them
+    if (info_.reaches("uex")) {
+        const luaL_Reg uex[] = {{"stamp", &Api::uexStamp}, {"prices", &Api::uexPrices},
+                                {"vehicles", &Api::uexVehicles}, {nullptr, nullptr}};
+        luaL_newlib(lua_, uex);
+        lua_setfield(lua_, -2, "uex");
+    }
     lua_setglobal(lua_, "bedrock");
     const luaL_Reg ui[] = {{"heading", &Api::heading}, {"text", &Api::text},       {"tabs", &Api::tabs},
                            {"chips", &Api::chips},     {"search", &Api::search},   {"card", &Api::card},
                            {"close", &Api::close},     {"row", &Api::row},         {"counter", &Api::counter},
                            {"buttons", &Api::buttons}, {"progress", &Api::progress}, {"gap", &Api::gap},
-                           {nullptr, nullptr}};
+                           {"number", &Api::number},   {nullptr, nullptr}};
     luaL_newlib(lua_, ui);
     // ...and what this Bedrock draws beyond the pieces 3.0 knew (Plugins.h)
     lua_newtable(lua_);
@@ -1328,6 +1432,8 @@ bool Plugin::start() {
     lua_setfield(lua_, -2, "note");
     lua_pushboolean(lua_, 1);
     lua_setfield(lua_, -2, "faint");
+    lua_pushboolean(lua_, 1);
+    lua_setfield(lua_, -2, "number");
     lua_setfield(lua_, -2, "features");
     lua_setfield(lua_, LUA_REGISTRYINDEX, "bedrock.ui");
 

@@ -53,6 +53,17 @@
 //   bedrock.backups.log(text)      a line in the folder's log.txt
 //   bedrock.hashes(files)          {all = ..., keybinds = ..., characters = ...}
 //
+// A plugin whose plugin.json says "access": ["uex"] has UEX's commodity
+// prices and vehicles as Bedrock fetches them (UexPrices.h, UexVehicles.h),
+// nil while there are none - UEX off in Bedrock, or not fetched yet:
+//
+//   bedrock.uex.stamp()            when the prices were fetched, Unix ms; 0 none
+//   bedrock.uex.prices()           {updated = <ms>, rows = {{commodity, terminal,
+//                                  system, place, buy, sell, scuBuy, stockBuy,
+//                                  scuSellStock, stockSell, boxes = {..}, reported
+//                                  = <ms>}, ...}}; stock 1 empty ... 7 full
+//   bedrock.uex.vehicles()         {{name, fullName, scu, boxes = {..}}, ...}
+//
 // The time these take is Bedrock's, not counted against the plugin's.
 //
 // A table saved comes back as it went, but for one thing: the keys of a
@@ -62,6 +73,7 @@
 #include <chrono>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <string_view>
@@ -70,6 +82,8 @@
 struct lua_State;
 
 namespace SCMiner {
+class UexPrices;
+struct UexVehicle;
 namespace Plugins {
 
 using Key = std::array<unsigned char, 32>;
@@ -111,6 +125,11 @@ struct Info {
 struct Places {
     std::filesystem::path gameFolder;
     std::filesystem::path backupRoot;
+    // UEX's lists, for a plugin with "access": ["uex"] - as Bedrock last
+    // fetched them; null where UEX is off in Bedrock or nothing came yet
+    std::shared_ptr<const UexPrices> prices;
+    long long pricesAt = 0;                                    // when fetched, Unix seconds
+    std::shared_ptr<const std::vector<UexVehicle>> vehicles;
 };
 
 // Whether version a is older than b: "2.10.1" against "2.9.0", by numbers
@@ -142,6 +161,9 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 //   ui.row(label, value, tone)             a line of a card: left and right
 //   ui.counter(id, label, value)           -> the value, changed by - and +
 //                                             or typed
+//   ui.number(id, label, value, unit)      -> the value typed into a wide field
+//                                             (no - and +), up to 12 figures,
+//                                             shown with thousands separators
 //   ui.buttons({{id, text, kind}, ...})    -> the id of the button clicked, or nil
 //   ui.progress(fraction, text)            a bar
 //   ui.gap()                               a little room
@@ -150,17 +172,18 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 // "danger". A card's note is a third line under its subtitle, fainter; a
 // faint card is one that matters less, its title and lines drawn dimmer.
 // Bedrocks before 3.0.2 leave both out: ui.features (nil there) says what
-// this one draws - {note = true, faint = true} - so that a plugin can put
-// the note's text elsewhere where it would be lost.
+// this one draws - {note = true, faint = true, number = true} - so that a
+// plugin can put the note's text elsewhere where it would be lost, and use a
+// counter where there is no ui.number (Bedrocks before 3.1).
 struct UiItem {
-    enum class Kind { Heading, Text, Tabs, Chips, Search, Card, CardEnd, Row, Counter, Buttons, Progress, Gap };
+    enum class Kind { Heading, Text, Tabs, Chips, Search, Card, CardEnd, Row, Counter, Buttons, Progress, Gap, Number };
     enum class Tone { Plain, Good, Warn, Bad, Dim };
     Kind kind = Kind::Text;
     std::string id;
     std::string text;                   // heading, paragraph, card title, row and counter label
     std::string value;                  // row's right side, card subtitle, counter's value, search's hint
     std::string chip;                   // a card's
-    std::string note;                   // a card's third line
+    std::string note;                   // a card's third line; a number field's unit
     Tone tone = Tone::Plain;
     std::vector<std::string> options;   // tabs', chips' and buttons' labels
     std::vector<std::string> optionIds; // buttons' ids
@@ -176,7 +199,7 @@ struct UiState {
     std::string clicked;                        // a button's id, a card's, or "<counter id>:-" and ":+"
     std::map<std::string, int> picks;           // tabs and chips
     std::map<std::string, std::string> typed;   // search fields
-    std::map<std::string, int> numbers;         // counters typed into, until the next draw
+    std::map<std::string, long long> numbers;   // counters and number fields typed into, until the next draw
     std::set<std::string> open;                 // cards open
 };
 
@@ -215,6 +238,8 @@ public:
     // whether its window wants drawing anew - a watch of it ran, or it asked
     std::string takeNote();
     bool takeChanged();
+    // ...its window to be drawn anew all the same: what it reads changed (UEX's lists)
+    void touch() { changed_ = true; }
     // Text it put on the clipboard while it drew; "" none
     std::string takeCopy();
 

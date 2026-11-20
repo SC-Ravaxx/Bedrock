@@ -1,6 +1,7 @@
 // The self-test of plugins: signed folders of Lua, run apart (Plugins, PluginHost).
 // Blackbox's backups of the game's files are in BackupChecks.cpp.
 #include "SelfTestSupport.h"
+#include "UexVehicles.h"
 
 namespace selftest_detail {
 
@@ -164,6 +165,100 @@ end
             noted |= item.kind == P::UiItem::Kind::Card && item.note == "NOTE" && item.faint && item.value == "FEATURES";
         }
         allPassed &= check(noted, "...a card's note and faint reach the window, and ui.features names both");
+        // ...a number field: a figure typed, past what a counter takes, and
+        // its unit; ui.features says it is there
+        {
+            P::Info figures = info("probe");
+            figures.id = "figures";
+            figures.folder = root.parent_path() / "bedrock_selftest_plugin_figures";
+            std::filesystem::remove_all(figures.folder, ec);
+            write(figures.folder / "main.lua", R"LUA(
+title = "FIGURES"
+function draw(ui)
+  local v = ui.number("money", "To spend", 500000, "aUEC")
+  ui.text("money " .. v .. " " .. tostring(ui.features and ui.features.number))
+end
+)LUA");
+            P::Plugin plugin(figures, figures.folder / "state.json");
+            P::UiState figureState;
+            const bool started = plugin.start();
+            const std::vector<P::UiItem> before = plugin.draw(figureState);
+            figureState.numbers["money"] = 12500000000LL;
+            const std::vector<P::UiItem> after = plugin.draw(figureState);
+            figureState.numbers["money"] = 9999999999999LL;
+            const std::vector<P::UiItem> most = plugin.draw(figureState);
+            const bool typed = started && before.size() == 2 && before[0].kind == P::UiItem::Kind::Number &&
+                               before[0].value == "500000" && before[0].note == "aUEC" && before[0].text == "To spend" &&
+                               before[1].text == "money 500000 true" && after.size() == 2 &&
+                               after[1].text == "money 12500000000 true" && most.size() == 2 &&
+                               most[0].value == "999999999999";
+            std::filesystem::remove_all(figures.folder, ec);
+            allPassed &= check(typed, "...a number field: a figure typed into it, beyond a counter's 999,999, up to 12 "
+                                      "figures, with its unit; ui.features names it");
+        }
+        // ...UEX's lists, for a plugin with uex access alone; nil while
+        // Bedrock has none
+        {
+            P::Info market = info("probe");
+            market.id = "market";
+            market.folder = root.parent_path() / "bedrock_selftest_plugin_market";
+            std::filesystem::remove_all(market.folder, ec);
+            write(market.folder / "main.lua", R"LUA(
+title = "MARKET"
+function draw(ui)
+  if not bedrock.uex then ui.text("no uex") return end
+  local p, v = bedrock.uex.prices(), bedrock.uex.vehicles()
+  if not p then ui.text("none " .. bedrock.uex.stamp()) return end
+  local r = p.rows[1]
+  ui.text(#p.rows .. " " .. p.updated .. " " .. r.commodity .. " " .. r.terminal .. " " .. r.system .. " " .. r.buy ..
+          " " .. r.sell .. " " .. r.scuBuy .. " " .. r.stockBuy .. " " .. r.stockSell .. " " .. #r.boxes .. " " ..
+          r.reported .. " " .. v[1].fullName .. " " .. v[1].scu .. " " .. v[1].boxes[#v[1].boxes])
+end
+)LUA");
+            const std::string terminals =
+                "{\"status\":\"ok\",\"data\":[{\"id\":7,\"star_system_name\":\"Stanton\",\"planet_name\":\"Hurston\"}]}";
+            const std::string list =
+                "{\"status\":\"ok\",\"data\":[{\"id_terminal\":7,\"terminal_name\":\"Lorville\",\"commodity_name\":"
+                "\"Agricium\",\"price_buy\":2400,\"price_sell\":0,\"scu_buy\":312,\"status_buy\":4,\"status_sell\":0,"
+                "\"container_sizes\":\"1,2,4,8\",\"date_modified\":1795000000},{\"id_terminal\":7,\"terminal_name\":"
+                "\"Lorville\",\"commodity_name\":\"Gold\",\"price_sell\":6600,\"status_sell\":2,"
+                "\"date_modified\":1795000000}]}";
+            auto prices = std::make_shared<SCMiner::UexPrices>();
+            std::string why;
+            prices->read(list, terminals, 1795000100, why);
+            auto vehicles = std::make_shared<std::vector<SCMiner::UexVehicle>>(1);
+            (*vehicles)[0].fullName = "MISC Freelancer MAX";
+            (*vehicles)[0].scu = 120;
+            (*vehicles)[0].boxes = {1, 2, 32};
+            P::Places places;
+            P::Info allowed = market;
+            allowed.access = {"uex"};
+            P::Plugin without(market, market.folder / "a.json", &places);
+            P::Plugin before(allowed, market.folder / "b.json", &places);
+            P::UiState marketState;
+            without.start();
+            before.start();
+            const std::vector<P::UiItem> none = before.draw(marketState);
+            places.prices = prices;
+            places.pricesAt = 1795000050;
+            places.vehicles = vehicles;
+            const std::vector<P::UiItem> shut = without.draw(marketState);
+            const std::vector<P::UiItem> got = before.draw(marketState);
+            const bool reaches = none.size() == 1 && none[0].text == "none 0" && shut.size() == 1 &&
+                                 shut[0].text == "no uex" && got.size() == 1 &&
+                                 got[0].text == "2 1795000050000 Agricium Lorville Stanton 2400 0 312 4 0 4 "
+                                                "1795000000000 MISC Freelancer MAX 120 32";
+            std::filesystem::remove_all(market.folder, ec);
+            if (!reaches) {
+                for (const auto* items : {&none, &shut, &got}) {
+                    std::cout << "    market: " << items->size();
+                    for (const P::UiItem& item : *items) std::cout << " [" << item.text << "]";
+                    std::cout << " " << before.error() << std::endl;
+                }
+            }
+            allPassed &= check(reaches, "...UEX's prices and vehicles for a plugin with uex access - every line, its "
+                                        "stock and boxes, the holds -, nil before Bedrock has them, nothing for others");
+        }
         // ...and stops alone: a loop that never ends, memory without end,
         // an error; saved state read again on the next start
         P::Plugin again(info("probe"), root / "state" / "probe.json");

@@ -1316,6 +1316,7 @@ void printPieces(const std::vector<SCMiner::Plugins::UiItem>& items) {
             case UiItem::Kind::CardEnd: break;
             case UiItem::Kind::Row: std::cout << pad << "  " << it.text << " .... " << it.value << tone << "\n"; break;
             case UiItem::Kind::Counter: std::cout << pad << "  " << it.text << "  [- " << it.value << " +]" << tone << "\n"; break;
+            case UiItem::Kind::Number: std::cout << pad << "  " << it.text << "  [" << it.value << " " << it.note << "]\n"; break;
             case UiItem::Kind::Buttons:
                 std::cout << pad << "  ";
                 for (size_t k = 0; k < it.options.size(); k++) std::cout << "<" << it.options[k] << "> ";

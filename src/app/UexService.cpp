@@ -97,6 +97,14 @@ Application::UexOutcome Application::loadUex(const std::filesystem::path& folder
         }
     }
 
+    // ...the vehicles, for the plugins that plan cargo: kept a week
+    {
+        std::string vehiclesWhy;
+        const std::string body = uexListCached(folder / "vehicles.json", "vehicles", 7ll * 24 * 3600, vehiclesWhy);
+        auto vehicles = std::make_shared<std::vector<UexVehicle>>();
+        if (!body.empty() && readUexVehicles(body, *vehicles, vehiclesWhy) && !vehicles->empty()) out.vehicles = vehicles;
+    }
+
     const long long pricesAge = secondsSinceWritten(pricesFile);
     auto prices = std::make_shared<UexPrices>();
     std::string why;
@@ -140,6 +148,7 @@ void Application::serviceUex() {
             uexPrices_ = done.prices;
             uexFetchedAt_ = done.fetchedAt;
         }
+        if (done.vehicles) uexVehicles_ = done.vehicles;
         uexNote_ = done.note;
         std::cout << "\nUEX prices: "
                   << (uexPrices_ ? std::to_string(((long long)std::time(nullptr) - uexFetchedAt_) / 60) + " min old"
@@ -149,7 +158,10 @@ void Application::serviceUex() {
                   << (done.tokenRefused ? " (UEX turned the app token away; asked without it)" : "") << std::endl;
         gui_->setUexPrices(uexWanted_, uexPrices_, uexFetchedAt_, uexNote_);
     }
-    if (!uexWanted_ || uexJob_.valid() || !gui_->plannerOpen()) return;
+    // ...and to the plugins that read them (hauling)
+    if (plugins_) plugins_->setUex(uexWanted_ ? uexPrices_ : nullptr, uexFetchedAt_, uexWanted_ ? uexVehicles_ : nullptr);
+    const bool pluginsWant = plugins_ && plugins_->wantsUex();
+    if (!uexWanted_ || uexJob_.valid() || !(gui_->plannerOpen() || pluginsWant)) return;
     const long long age = uexPrices_ ? (long long)std::time(nullptr) - uexFetchedAt_ : -1;
     if (uexPrices_ && age >= 0 && age < UEX_PRICES_MINUTES * 60) return;
     const auto now = std::chrono::steady_clock::now();
