@@ -134,7 +134,20 @@ void MinerGUI::phoneTick() {
     // the page round the picture wears the window's colours
     phone_->setStatus("\"bg\":\"" + hexColour(COL_BG) + "\",\"card\":\"" + hexColour(COL_CARD) + "\",\"text\":\"" +
                       hexColour(COL_TEXT) + "\",\"dim\":\"" + hexColour(COL_TEXT_DIM) + "\",\"accent\":\"" +
-                      hexColour(COL_ACCENT) + "\"");
+                      hexColour(COL_ACCENT) + "\"," + phonePlugins());
+    // ...and the plugin its plugin view asks for, where it is one on the rail
+    {
+        std::string asked = phone_->plugin();
+        bool onRail = false;
+        for (const PluginEntry& e : pluginList_) onRail |= e.id == asked && e.installed && e.running && e.shown;
+        if (!onRail) asked.clear();
+        if (asked != phonePage_.plugin) {
+            phonePage_.plugin = asked;
+            phonePage_.pluginScroll = 0.0f;
+            phonePage_.pluginCurrent = {};
+            phonePage_.pluginHits.clear();
+        }
+    }
     // On screen, the window is drawn whenever anything in it changes, and
     // that is when its pictures are drawn again - and every few seconds
     // anyway. Minimised it is not drawn at all, and says nothing of what
@@ -145,8 +158,9 @@ void MinerGUI::phoneTick() {
     const bool due = tapped || (shown ? (phoneDirty_ || now - phoneDrawnAt_ > std::chrono::seconds(3))
                                       : now - phoneDrawnAt_ >= std::chrono::milliseconds(480));
     bool any = false, asShown = false;
-    const PhoneServer::View views[2] = {PhoneServer::View::Overlay, PhoneServer::View::Window};
-    for (int v = 0; v < 2; v++) {
+    const PhoneServer::View views[PhoneServer::VIEW_COUNT] = {PhoneServer::View::Overlay, PhoneServer::View::Window,
+                                                              PhoneServer::View::Wallet, PhoneServer::View::Plugin};
+    for (int v = 0; v < PhoneServer::VIEW_COUNT; v++) {
         int pixels = 0;
         const bool wanted = phone_->wanted(views[v], &pixels);
         // ...and a view just asked for, or asked for at another width - a
@@ -163,7 +177,7 @@ void MinerGUI::phoneTick() {
             if (phoneSent_[v].size() > 4) phoneSent_[v].erase(phoneSent_[v].begin());
         }
         any = true;
-        if ((views[v] == PhoneServer::View::Overlay) == overlayMode_) asShown = true;
+        if (views[v] == PhoneServer::View::Overlay ? overlayMode_ : !overlayMode_) asShown = true;
     }
     if (!any) return;
     if (due) {
@@ -242,8 +256,18 @@ PhoneServer::Picture MinerGUI::phonePicture(PhoneServer::View view, int devicePi
             g.FillRectangle(&bg, 0, 0, w, h);
             // (phonePainting_: what works at the PC only is left out)
             phonePainting_ = true;
-            if (overlay) drawCompact(g, w, h);
-            else paintWindowBody(g, w, h);   // the window as the scan's page
+            if (overlay) {
+                drawCompact(g, w, h);
+            } else if (phonePageView(view) && (view == PhoneServer::View::Wallet || !phonePage_.plugin.empty())) {
+                // the Wallet's page or a plugin's, as the phone has them (PhonePages.cpp)
+                const int which = view == PhoneServer::View::Wallet ? 1 : 2;
+                phonePageSwap(which);
+                if (which == 2) refreshPluginView(false);
+                paintWindowBody(g, w, h);
+                phonePageSwap(which);
+            } else {
+                paintWindowBody(g, w, h);   // the window as the scan's page
+            }
             phonePainting_ = false;
             drawPhoneButtons(g, overlay, w, h);
         }
@@ -356,6 +380,11 @@ void MinerGUI::phoneTap(const PhoneServer::Tap& tap) {
         if (sent.frame == tap.frame) frame = sent;
     }
     if (frame.k <= 0.0f) return;
+    if (tap.scroll != 0) {
+        // a swipe: the Wallet's page or a plugin's scrolled, nothing pressed
+        if (phonePageView(tap.view)) phonePageTap(tap.view, 0.0f, 0.0f, tap.scroll / frame.k);
+        return;
+    }
     const float ux = tap.x / frame.k, uy = tap.y / frame.k;
 
     const UINT keptDpi = dpi_;
@@ -381,6 +410,11 @@ void MinerGUI::phoneTap(const PhoneServer::Tap& tap) {
         return;
     }
     if (overlay) return;   // (nothing else in the overlay takes a click)
+    // the Wallet's page or a plugin's: a tap or a swipe there (PhonePages.cpp)
+    if (phonePageView(tap.view)) {
+        if (!tap.right) phonePageTap(tap.view, ux, uy, tap.scroll / frame.k);
+        return;
+    }
     // (the window's foot has an update strip where the overlay has its
     // chip, in the same place: the overlay's own back after)
     const Gdiplus::RectF keptUpdateHit = updateHit_;

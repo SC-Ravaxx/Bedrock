@@ -550,6 +550,22 @@ void checkWalletLog(bool& allPassed) {
     fs::remove_all(root, ec);
 }
 
+void checkWalletKinds(bool& allPassed) {
+    using SCMiner::walletKindOf;
+    const bool ok = walletKindOf("Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station") == "Commodities" &&
+                    walletKindOf("Sold 4 SCU Gold, Sold 2 SCU Gold \xC2\xB7 Levski") == "Commodities" &&
+                    walletKindOf("Refinery order \xC2\xB7 Levski") == "Refinery" &&
+                    walletKindOf("Contract: Crash the Party") == "Contracts" &&
+                    walletKindOf("Insurance claim \xC2\xB7 Anvil F8C Lightning") == "Insurance claims" &&
+                    walletKindOf("Bought 200 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 142 each") == "Ammunition" &&
+                    walletKindOf("Bought 1,000 \xC3\x97 behr_rifle_ballistic_02_mag_civilian \xC2\xB7 0.6 each") == "Ammunition" &&
+                    walletKindOf("Bought P4-AR Rifle") == "Weapons" && walletKindOf("Bought FLTR-XL Module") == "Mining gear" &&
+                    walletKindOf("Bought ORC-mkX Helmet") == "Armor" && walletKindOf("Bought CureLife MedPen") == "Medical" &&
+                    walletKindOf("Sold some_item_01") == "Items" && walletKindOf("").compare("Not known") == 0;
+    allPassed &= check(ok, "Wallet: what kind each change was, for its summary - commodities, refinery, contracts, "
+                           "claims, ammunition (a rifle's magazine too), weapons, armor, medical, mining gear, items");
+}
+
 void checkTelemetrySeat(bool& allPassed) {
     using namespace SCMiner::Telemetry;
     const auto frame = [](int locomotion, int role, const char* seat, const char* ship) {

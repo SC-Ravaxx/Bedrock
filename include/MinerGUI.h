@@ -678,7 +678,7 @@ public:
     void setWallet(WalletView view);
     // The page in view: the app sends it more often then
     bool walletPageShown() const { return walletPageUp(); }
-    // ...for a picture: the page up on a tab (0 the session, 1 History), an
+    // ...for a picture: the page up on a tab (0 the session, 1 Summary, 2 History), an
     // earlier session picked there (-1 none), scrolled so far down
     void walletPageForShot(int tab, int session, float scroll = 0.0f);
 
@@ -833,6 +833,12 @@ public:
     bool phoneSpotForShot(PhoneServer::View view, const std::string& what, int& x, int& y);
     // ...what a phone would be sent of a view, as wide as `devicePixels`
     PhoneServer::Picture phonePictureForShot(PhoneServer::View view, int devicePixels);
+    // ...the plugin its plugin view shows, as a page would ask for it
+    void phonePluginForShot(const std::string& id) {
+        phonePage_.plugin = id;
+        phonePage_.pluginScroll = 0.0f;
+        phonePage_.pluginCurrent = {};
+    }
     int phonePort() const { return phone_ ? phone_->port() : 0; }
     const std::string& phoneToken() const { return phoneToken_; }
     // A blueprint ticked or unticked by hand (index, now owned)
@@ -1373,14 +1379,14 @@ private:
     // phone's picture too, which has no use for the row: what it opens opens
     // on the PC
     int scanShift() const { return railShown() || phonePainting_ ? scale(LY_SIGCARD - LY_CONTROLS) : 0; }
-    bool pluginPageUp() const { return pluginPage_ && railShown(); }
+    bool pluginPageUp() const { return (pluginPage_ && railShown()) || phonePageUp_ == 2; }
     // ...and the Gear page: beside the rail only - a phone's picture is the
     // scan page's
     bool gearPageUp() const { return gearPage_ && railShown(); }
     // ...and the Feedback page
     bool feedbackPageUp() const { return feedbackPage_ && railShown(); }
     // ...and the Wallet page
-    bool walletPageUp() const { return walletPage_ && railShown(); }
+    bool walletPageUp() const { return (walletPage_ && railShown()) || phonePageUp_ == 1; }
     void drawRail(Gdiplus::Graphics& g, int rw, int ch);
     void railPick(RailItem item, const std::string& id);
     void toScanPage();   // a plugin's page, the Gear page or the Feedback page left for the scan, typing let go
@@ -2631,8 +2637,8 @@ private:
     std::chrono::steady_clock::time_point phoneDrawnAt_{};
     // ...and per view, overlay and window: whether a device was looking at
     // it, and how wide it was drawn for it
-    bool phoneWanted_[2] = {false, false};
-    int phonePixels_[2] = {0, 0};
+    bool phoneWanted_[PhoneServer::VIEW_COUNT] = {};
+    int phonePixels_[PhoneServer::VIEW_COUNT] = {};
     // The full window's size when it was last on screen, unscaled: the
     // phone's picture of it has its shape whether it is up or the overlay is
     SIZE phoneWindowSize_ = {0, 0};
@@ -2646,8 +2652,30 @@ private:
         float k = 0.0f;
         float width = 0.0f, height = 0.0f;
     };
-    PhoneFrame phoneDrawn_[2];                 // the last drawn of each view
-    std::vector<PhoneFrame> phoneSent_[2];     // ...and the last sent
+    PhoneFrame phoneDrawn_[PhoneServer::VIEW_COUNT];               // the last drawn of each view
+    std::vector<PhoneFrame> phoneSent_[PhoneServer::VIEW_COUNT];   // ...and the last sent
+    // The phone's Wallet and plugin views (PhonePages.cpp): those pages as
+    // on the PC, each with a tab, a session looked at and a scroll of its
+    // own - swapped in for the while one is drawn or tapped (phonePageUp_
+    // 1 the Wallet's, 2 a plugin's)
+    struct PhonePage {
+        int walletTab = 0, walletPick = -1;
+        float walletScroll = 0.0f;
+        std::vector<WalletHit> walletHits;
+        std::string plugin;          // the plugin it shows; "" none
+        float pluginScroll = 0.0f;
+        PluginView pluginCurrent;
+        std::vector<PluginHit> pluginHits;
+        std::string pluginTyping;    // (never: typing is the PC's)
+    };
+    PhonePage phonePage_;
+    int phonePageUp_ = 0;
+    void phonePageSwap(int which);   // in, and out again
+    bool phonePageView(PhoneServer::View view) const {
+        return view == PhoneServer::View::Wallet || view == PhoneServer::View::Plugin;
+    }
+    void phonePageTap(PhoneServer::View view, float ux, float uy, float scroll);
+    std::string phonePlugins() const;   // the status's list of them, for the page's buttons
     // A tap from the phone being taken: WM_LBUTTONDOWN leaves out what
     // only works at the PC. A phone's picture shows none of it; where a card
     // the PC has up holds some, a tap there does nothing.

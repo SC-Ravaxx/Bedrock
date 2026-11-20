@@ -643,10 +643,11 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         g.DrawString(shipLabel_.c_str(), -1, &font, shipRect, &oneLine, &shipBrush);
     };
 
-    if (railShown()) {
+    if (railShown() || phonePageUp_ != 0) {
         // The page's name, and under it what it is about: the game and the
         // ship on the scan page, a plugin's own line on its page. Bedrock's
-        // amber square stands at the head of the rail.
+        // amber square stands at the head of the rail. (The phone's Wallet
+        // and plugin views have the page's name too.)
         Gdiplus::Font titleFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::Font metaFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         // their first strokes on the margin, where the buttons' last ends

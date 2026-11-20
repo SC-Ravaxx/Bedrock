@@ -82,6 +82,10 @@ public:
                 std::shared_ptr<const std::vector<UexVehicle>> vehicles);
     // Whether a running plugin reads them: Bedrock then fetches them as for the Ore Finder
     bool wantsUex() const;
+    // The player's money and seat, for the plugins with wallet or ship
+    // access; theirs drawn anew where it changed
+    void setPlayer(std::shared_ptr<const Player> player);
+    bool wantsPlayer() const;
     // A line of the live Game.log
     void liveLine(std::string_view line);
     // A while spent on the older logs, `budgetMs` at most; true where a

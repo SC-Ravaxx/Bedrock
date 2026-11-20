@@ -32,8 +32,12 @@ namespace SCMiner {
 // on. The self-test listens on this machine alone, which asks nothing.
 class PhoneServer {
 public:
-    enum class View { Overlay = 0, Window = 1 };
-    static constexpr int VIEW_COUNT = 2;
+    // The overlay, the window as the scan's page, the Wallet page, and a
+    // plugin's page (which one: plugin())
+    enum class View { Overlay = 0, Window = 1, Wallet = 2, Plugin = 3 };
+    static constexpr int VIEW_COUNT = 4;
+    // A view by its name in an address: "window", "wallet", "plugin"; else the overlay
+    static View viewOf(const std::string& name);
     // Tried from here, ten ports on, until one is free
     static constexpr int FIRST_PORT = 47820;
     static constexpr int PORTS_TRIED = 10;
@@ -64,6 +68,8 @@ public:
     bool wanted(View view, int* devicePixels = nullptr) const;
     // ...and how many devices asked for anything in the last ten seconds
     int watching() const;
+    // The plugin a page last asked for the Plugin view of ("p=<id>")
+    std::string plugin() const;
     // A new picture of a view. Taken only when it differs from the last one,
     // so the page fetches it only then; true when it was taken.
     bool publish(View view, Picture picture);
@@ -75,12 +81,14 @@ public:
 
     // A tap on the picture of a view, where the page showed it: in the
     // picture's own pixels, on picture number `frame`; `right` for a long
-    // press, which the window takes as a right click
+    // press, which the window takes as a right click; `scroll` a swipe up
+    // or down, in the picture's pixels (down the page positive), and no tap
     struct Tap {
         View view = View::Overlay;
         int x = 0, y = 0;
         bool right = false;
         int frame = 0;
+        int scroll = 0;
     };
     // Whether taps are taken. Off, the page is only to look at, and a tap
     // gets a 403.
@@ -137,6 +145,7 @@ private:
     mutable std::mutex mutex_;
     std::string error_;
     std::string status_;
+    std::string plugin_;
     struct Shown {
         std::shared_ptr<const Picture> picture;
         int frame = 0;

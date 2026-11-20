@@ -172,6 +172,30 @@ void Application::serviceWallet() {
         const bool off = telemetryLooked_ && offered && !on;
         mode = off ? V::Off : walletGameRunning_ ? V::Waiting : V::Closed;
     }
+    // ...and for the plugins that read the player's money or seat
+    if (plugins_ && plugins_->wantsPlayer()) {
+        auto who = std::make_shared<Plugins::Player>();
+        if (live && !wallet_->sessions().empty()) {
+            const Wallet::Session& s = wallet_->sessions().back();
+            who->walletKnown = true;
+            who->balance = s.last();
+            who->updated = (std::max)(s.to, s.from);
+            who->sessionFrom = s.from;
+            who->sessionStart = s.first;
+            for (const Wallet::Change& c : s.changes) {
+                who->changes.push_back({c.at, c.delta, c.balance, c.what, walletKindOf(c.what)});
+            }
+        }
+        if (telemetrySeat_.known) {
+            who->seatKnown = true;
+            who->pilot = telemetrySeat_.pilot;
+            who->onFoot = telemetrySeat_.onFoot;
+            who->turret = telemetrySeat_.turret;
+            who->shipClass = telemetrySeat_.ship;
+            if (!who->shipClass.empty()) who->shipName = GameState::label(who->shipClass);
+        }
+        plugins_->setPlayer(std::move(who));
+    }
     if (changed || (int)mode != walletMode_ ||
         (mode == V::Live && gui_->walletPageShown() && now - lastWalletPush_ >= std::chrono::seconds(5))) {
         walletMode_ = (int)mode;

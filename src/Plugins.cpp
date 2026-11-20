@@ -888,6 +888,55 @@ struct Api {
         return 1;
     }
 
+    // ---- the player ("access": ["wallet"], ["ship"]) ----
+    static int wallet(lua_State* L) {
+        const Plugin* p = of(L);
+        const Player* who = p->places_ ? p->places_->player.get() : nullptr;
+        if (!who || !who->walletKnown) {
+            lua_pushnil(L);
+            return 1;
+        }
+        lua_createtable(L, 0, 3);
+        field(L, "balance", (double)who->balance);
+        field(L, "updated", (double)who->updated * 1000);
+        lua_createtable(L, 0, 4);
+        field(L, "from", (double)who->sessionFrom * 1000);
+        field(L, "start", (double)who->sessionStart);
+        field(L, "total", (double)(who->balance - who->sessionStart));
+        lua_createtable(L, (int)who->changes.size(), 0);
+        for (size_t i = 0; i < who->changes.size(); i++) {
+            const Player::Change& c = who->changes[i];
+            lua_createtable(L, 0, 5);
+            field(L, "at", (double)c.at * 1000);
+            field(L, "delta", (double)c.delta);
+            field(L, "balance", (double)c.balance);
+            field(L, "what", c.what);
+            field(L, "kind", c.kind);
+            lua_rawseti(L, -2, (lua_Integer)i + 1);
+        }
+        lua_setfield(L, -2, "changes");
+        lua_setfield(L, -2, "session");
+        return 1;
+    }
+
+    static int ship(lua_State* L) {
+        const Plugin* p = of(L);
+        const Player* who = p->places_ ? p->places_->player.get() : nullptr;
+        if (!who || !who->seatKnown) {
+            lua_pushnil(L);
+            return 1;
+        }
+        lua_createtable(L, 0, 5);
+        field(L, "class", who->shipClass);
+        field(L, "name", who->shipName);
+        lua_pushboolean(L, who->pilot);
+        lua_setfield(L, -2, "pilot");
+        lua_pushboolean(L, who->onFoot);
+        lua_setfield(L, -2, "onFoot");
+        if (who->turret >= 0) field(L, "turret", (double)who->turret + 1);
+        return 1;
+    }
+
     static int gameChannels(lua_State* L) {
         Plugin* p = of(L);
         Untimed untimed(p);
@@ -1418,6 +1467,15 @@ bool Plugin::start() {
                                 {"vehicles", &Api::uexVehicles}, {nullptr, nullptr}};
         luaL_newlib(lua_, uex);
         lua_setfield(lua_, -2, "uex");
+    }
+    // ...and the player's money and seat
+    if (info_.reaches("wallet")) {
+        lua_pushcfunction(lua_, &Api::wallet);
+        lua_setfield(lua_, -2, "wallet");
+    }
+    if (info_.reaches("ship")) {
+        lua_pushcfunction(lua_, &Api::ship);
+        lua_setfield(lua_, -2, "ship");
     }
     lua_setglobal(lua_, "bedrock");
     const luaL_Reg ui[] = {{"heading", &Api::heading}, {"text", &Api::text},       {"tabs", &Api::tabs},

@@ -1,7 +1,8 @@
 // The Wallet page, under Blueprints on the rail: the aUEC balance as Game
 // Telemetry tells it (Wallet.h) - the balance and the session's change; on
-// the Session tab the session's course and its changes, on History the
-// sessions before it, each to be looked at in its turn.
+// the Session tab the session's course and its changes, on Summary what it
+// earned and spent by kind and per hour, on History the sessions before it,
+// each to be looked at in its turn.
 
 #include "GuiInternal.h"
 #include "RefineryWorth.h"
@@ -12,6 +13,9 @@
 #include <cstdio>
 #include <ctime>
 #include <cwchar>
+#include <map>
+#include <utility>
+#include <vector>
 
 namespace SCMiner {
 
@@ -112,7 +116,7 @@ void MinerGUI::leaveWalletPage() {
 
 void MinerGUI::walletPageForShot(int tab, int session, float scroll) {
     showWalletPage();
-    walletTab_ = tab == 1 ? 1 : 0;
+    walletTab_ = std::clamp(tab, 0, 2);
     walletPick_ = session < (int)wallet_.sessions.size() ? session : -1;
     walletScroll_ = scroll;   // (held to the page's length when drawn)
 }
@@ -137,7 +141,8 @@ void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
                 walletScroll_ = 0.0f;
                 break;
             case 2:
-                // Game Telemetry, in the Settings
+                // Game Telemetry, in the Settings (at the PC: not from a phone)
+                if (phoneTapping_) return;
                 if (!settingsVisible_) toggleSettings();
                 settingsPage_ = PAGE_GAME;
                 if (settings_) InvalidateRect(settings_, nullptr, FALSE);
@@ -256,10 +261,11 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- the tabs: the session, and History - the sessions before it ----
     const float segY = std::round(y + scaleF(12)), segH = scaleF(28);
     {
-        std::vector<Segment> segs(2);
+        std::vector<Segment> segs(3);
         segs[0].text = L"Session";
-        segs[1].text = L"History";
-        segs[(size_t)(walletTab_ == 1 ? 1 : 0)].on = true;
+        segs[1].text = L"Summary";
+        segs[2].text = L"History";
+        segs[(size_t)std::clamp(walletTab_, 0, 2)].on = true;
         const std::vector<Gdiplus::RectF> places =
             drawSegmented(g, left - scaleF(2), segY, segH, segs, buttonFont, figureFont, scaleF(10), px, hoverMain_);
         for (size_t k = 0; k < places.size(); k++) walletHits_.push_back({places[k], 3, (int)k});
@@ -273,12 +279,29 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     for (int i = count - 1; i >= 0; i--) {
         if (i != current) earlier.push_back(i);
     }
-    const bool history = walletTab_ == 1;
+    const bool history = walletTab_ == 2;
+    const bool summary = walletTab_ == 1;
     const bool picked = history && walletPick_ >= 0 && walletPick_ < count && walletPick_ != current;
-    const int shown = history ? (picked ? walletPick_ : -1) : current;
+    const int shown = summary ? -1 : history ? (picked ? walletPick_ : -1) : current;
     const float chartH = scaleF(176);
     const float rowStep = scaleF(30);
     const float gap = scaleF(12);
+    // Summary: the session going on, else the last one - what it earned and
+    // spent, kind by kind, the most first
+    const int summed = summary ? (current >= 0 ? current : count - 1) : -1;
+    std::vector<std::pair<std::string, long long>> earned, spent;
+    if (summed >= 0) {
+        std::map<std::string, long long> in, out;
+        for (const Wallet::Change& c : sessions[(size_t)summed].changes) {
+            (c.delta > 0 ? in : out)[walletKindOf(c.what)] += c.delta;
+        }
+        earned.assign(in.begin(), in.end());
+        spent.assign(out.begin(), out.end());
+        const auto most = [](const auto& a, const auto& b) { return std::llabs(a.second) > std::llabs(b.second); };
+        std::sort(earned.begin(), earned.end(), most);
+        std::sort(spent.begin(), spent.end(), most);
+    }
+    const auto sideH = [&](size_t rows) { return scaleF(40) + (float)(std::max)((size_t)1, rows) * rowStep; };
     // a change's row, a line taller where it says what made it
     const float whatH = scaleF(15);
     const auto changesH = [&](const Wallet::Session& s) {
@@ -287,7 +310,9 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         return h;
     };
     float contentH = scaleF(24);   // a line saying there is nothing
-    if (shown >= 0) {
+    if (summed >= 0) {
+        contentH = scaleF(84) + gap + sideH(earned.size()) + gap + sideH(spent.size());
+    } else if (shown >= 0) {
         contentH = chartH + gap + changesH(sessions[(size_t)shown]);
     } else if (history && !earlier.empty()) {
         contentH = scaleF(44) + (float)earlier.size() * rowStep + scaleF(6);
@@ -304,7 +329,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     };
     y = viewTop - walletScroll_;
 
-    if (shown < 0 && !(history && !earlier.empty())) {
+    if (shown < 0 && summed < 0 && !(history && !earlier.empty())) {
         // nothing to show on this tab
         const wchar_t* none = history ? L"No earlier session yet" : count > 0 ? L"No session going on" : L"No session yet";
         g.DrawString(none, -1, &bodyFont, Gdiplus::PointF(left, y + scaleF(2)), &faintBrush);
@@ -442,6 +467,62 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             ry += rowH;
         }
         y = list.GetBottom() + gap;
+    }
+
+    // ---- Summary: how long, what came of it an hour; then earned and spent
+    // by kind ----
+    if (summed >= 0) {
+        const Wallet::Session& s = sessions[(size_t)summed];
+        const bool going = live && summed == current;
+        const long long end = going ? (std::max)(wallet_.now, s.to) : s.to;
+        const long long seconds = (std::max)(60LL, end - s.from);
+        const Gdiplus::RectF head(cardX, y, cardW, scaleF(84));
+        mainscanCard(g, head, px);
+        const std::wstring name = summed == current ? (live ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
+        g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        wchar_t lasted[48];
+        std::swprintf(lasted, 48, L"%lld h %02lld min", seconds / 3600, seconds / 60 % 60);
+        const std::wstring when = clockOf(s.from) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end)) +
+                                  L"  \u00B7  " + lasted;
+        g.DrawString(when.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(11), wide, scaleF(16)), &rightLine,
+                     &faintBrush);
+        const long long hourly = (long long)std::llround((double)s.total() * 3600.0 / (double)seconds);
+        const float base = std::round(y + scaleF(38) + fontAscent(sideFont));
+        const std::wstring perHour = signedUec(hourly);
+        g.DrawString(perHour.c_str(), -1, &sideFont, Gdiplus::PointF(left - scaleF(2), std::round(base - fontAscent(sideFont))),
+                     deltaBrush(hourly));
+        g.DrawString(L"aUEC an hour", -1, &bodyFont,
+                     Gdiplus::PointF(left - scaleF(2) + lineWidth(g, perHour, sideFont), std::round(base - fontAscent(bodyFont))),
+                     &dimBrush);
+        g.DrawString((signedUec(s.total()) + L" in all").c_str(), -1, &figureFont,
+                     Gdiplus::RectF(left, std::round(base - fontAscent(figureFont)), wide, scaleF(18)), &rightLine,
+                     deltaBrush(s.total()));
+        y = head.GetBottom() + gap;
+        const auto side = [&](const wchar_t* title, const std::vector<std::pair<std::string, long long>>& rows) {
+            const Gdiplus::RectF card(cardX, y, cardW, sideH(rows.size()));
+            mainscanCard(g, card, px);
+            long long sum = 0;
+            for (const auto& r : rows) sum += r.second;
+            g.DrawString(title, -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+            g.DrawString(signedUec(sum).c_str(), -1, &figureFont, Gdiplus::RectF(left, y + scaleF(9), wide, scaleF(18)),
+                         &rightLine, deltaBrush(sum));
+            float ry = y + scaleF(38);
+            if (rows.empty()) {
+                g.DrawString(L"Nothing", -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
+            }
+            for (const auto& r : rows) {
+                const float rowBase = ry + fontAscent(deltaFont);
+                g.DrawString(toW(r.first).c_str(), -1, &bodyFont,
+                             Gdiplus::PointF(left + scaleF(8), std::round(rowBase - fontAscent(bodyFont))),
+                             r.first == "Not known" ? &faintBrush : &textBrush);
+                g.DrawString(signedUec(r.second).c_str(), -1, &deltaFont, Gdiplus::RectF(left, ry, wide, scaleF(20)),
+                             &rightLine, deltaBrush(r.second));
+                ry += rowStep;
+            }
+            y = card.GetBottom() + gap;
+        };
+        side(L"EARNED", earned);
+        side(L"SPENT", spent);
     }
 
     // ---- History: the sessions before, when and how much came of each ----

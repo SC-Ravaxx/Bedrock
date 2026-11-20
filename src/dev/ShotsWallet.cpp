@@ -79,6 +79,8 @@ void ShotRun::shootWallet() {
                                 {42, -12600, "Refinery order \xC2\xB7 ARC-L1 Wide Forest Station"},
                                 {87, 312880, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station"},
                                 {113, 25000, "Contract: Crash the Party"},
+                                {121, -16338, "Insurance claim \xC2\xB7 Anvil F7C-M Super Hornet Mk II"},
+                                {124, -7650, "Bought P4-AR Rifle"},
                                 {129, -1150, nullptr}}));
     // two refinery orders still running, and what UEX says their metal fetches
     std::vector<RefineryOrder> orders(2);
@@ -121,11 +123,17 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(0, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet.png");
-    // History: the evenings before; the 18th looked at
+    // Summary: the evening by kind, and an hour's worth
     gui.walletPageForShot(1, -1);
     pump();
+    shoot(gui.windowHandle(), "main_page_wallet_summary.png");
+    // ...and on a phone: its own view, on its own tab (the session's)
+    shootPhone(SCMiner::PhoneServer::View::Wallet, 1170, "phone_wallet.png");
+    // History: the evenings before; the 18th looked at
+    gui.walletPageForShot(2, -1);
+    pump();
     shoot(gui.windowHandle(), "main_page_wallet_history.png");
-    gui.walletPageForShot(1, 1);
+    gui.walletPageForShot(2, 1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_earlier.png");
     // the game closed: the last session
@@ -139,7 +147,7 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(0, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_off.png");
-    gui.walletPageForShot(1, -1);
+    gui.walletPageForShot(2, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_off_history.png");
     // the game loading; nothing at all yet
@@ -151,7 +159,7 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(0, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_none.png");
-    gui.walletPageForShot(1, -1);
+    gui.walletPageForShot(2, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_none_history.png");
     // an evening of many changes, the list longer than the window

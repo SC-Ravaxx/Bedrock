@@ -414,6 +414,32 @@ void Host::setUex(std::shared_ptr<const UexPrices> prices, long long fetchedAt,
     }
 }
 
+void Host::setPlayer(std::shared_ptr<const Player> player) {
+    const bool walletNew = !player != !places_.player ||
+                           (player && (player->walletKnown != places_.player->walletKnown ||
+                                       player->balance != places_.player->balance ||
+                                       player->changes.size() != places_.player->changes.size() ||
+                                       (!player->changes.empty() &&
+                                        player->changes.back().what != places_.player->changes.back().what)));
+    const bool shipNew = !player != !places_.player ||
+                         (player && (player->seatKnown != places_.player->seatKnown ||
+                                     player->shipClass != places_.player->shipClass ||
+                                     player->pilot != places_.player->pilot || player->onFoot != places_.player->onFoot ||
+                                     player->turret != places_.player->turret));
+    places_.player = std::move(player);
+    for (auto& s : slots_) {
+        if (!s->plugin || !s->plugin->running()) continue;
+        if ((walletNew && s->info.reaches("wallet")) || (shipNew && s->info.reaches("ship"))) s->plugin->touch();
+    }
+}
+
+bool Host::wantsPlayer() const {
+    for (const auto& s : slots_) {
+        if (s->plugin && s->plugin->running() && (s->info.reaches("wallet") || s->info.reaches("ship"))) return true;
+    }
+    return false;
+}
+
 bool Host::wantsUex() const {
     for (const auto& s : slots_) {
         if (s->plugin && s->plugin->running() && s->info.reaches("uex")) return true;

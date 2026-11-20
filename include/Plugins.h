@@ -64,6 +64,17 @@
 //                                  = <ms>}, ...}}; stock 1 empty ... 7 full
 //   bedrock.uex.vehicles()         {{name, fullName, scu, boxes = {..}}, ...}
 //
+// A plugin whose plugin.json says "access": ["wallet"] has the player's
+// money as Game Telemetry tells it, and "access": ["ship"] where the
+// player sits; both nil while the game's stream is not up:
+//   bedrock.wallet()               {balance, updated = <ms>, session = {from =
+//                                  <ms>, start, total, changes = {{at = <ms>,
+//                                  delta, balance, what, kind}, ...}}}; what
+//                                  as the Wallet says it, kind its summary's
+//   bedrock.ship()                 {class, name, pilot, turret, onFoot}; class
+//                                  "ARGO_MOLE", name "Argo MOLE", turret 1-3
+//                                  in a MOLE's (left, front, right), else nil
+//
 // The time these take is Bedrock's, not counted against the plugin's.
 //
 // A table saved comes back as it went, but for one thing: the keys of a
@@ -119,6 +130,22 @@ struct Info {
     bool reaches(const std::string& what) const;
 };
 
+// The player as Bedrock has them from Game Telemetry: money and seat
+struct Player {
+    struct Change {
+        long long at = 0, delta = 0, balance = 0;   // Unix seconds; aUEC
+        std::string what, kind;                     // WalletLog.h's words; "" not known
+    };
+    bool walletKnown = false;
+    long long balance = 0, updated = 0;             // aUEC; Unix seconds
+    long long sessionFrom = 0, sessionStart = 0;    // Unix seconds; the balance then
+    std::vector<Change> changes;                    // this session's
+    bool seatKnown = false;
+    bool pilot = false, onFoot = false;
+    int turret = -1;                                // 0 left, 1 front, 2 right
+    std::string shipClass, shipName;
+};
+
 // What the world is for the plugins that reach into it: the game's folder
 // Bedrock reads (a channel's, beside the others), and the backups' folder
 // ("" for SC Blackbox's own)
@@ -130,6 +157,8 @@ struct Places {
     std::shared_ptr<const UexPrices> prices;
     long long pricesAt = 0;                                    // when fetched, Unix seconds
     std::shared_ptr<const std::vector<UexVehicle>> vehicles;
+    // The player, for plugins with "wallet" or "ship" access (Player)
+    std::shared_ptr<const Player> player;
 };
 
 // Whether version a is older than b: "2.10.1" against "2.9.0", by numbers

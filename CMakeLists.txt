@@ -365,6 +365,7 @@ set(SOURCES
     src/gui/NewsWindow.cpp
     src/gui/SettingsWindow.cpp
     src/gui/PhoneView.cpp
+    src/gui/PhonePages.cpp
     src/gui/FeedbackPage.cpp
     src/gui/WalletPage.cpp
     src/gui/PluginsPage.cpp
@@ -642,6 +643,7 @@ else()
             src/gui/NewsWindow.cpp
             src/gui/SettingsWindow.cpp
             src/gui/PhoneView.cpp
+            src/gui/PhonePages.cpp
             src/gui/FeedbackPage.cpp
             src/gui/WalletPage.cpp
             src/gui/PluginsPage.cpp

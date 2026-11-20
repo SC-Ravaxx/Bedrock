@@ -487,6 +487,36 @@ int ShotRun::shootPluginsAlone(const char* from) {
         gui.pluginStateForShot("hauling", {}, {}, {{"ship", "freelancer"}});
         pump();
         shoot(gui.windowHandle(), "main_page_hauling_ship.png");
+        // ...in the game: sitting in a Freelancer MAX, the wallet's money,
+        // and what hauling brought this session
+        {
+            auto who = std::make_shared<SCMiner::Plugins::Player>();
+            who->walletKnown = true;
+            who->balance = 1184250;
+            who->updated = at;
+            who->sessionFrom = at - 2 * 3600;
+            who->sessionStart = 902500;
+            who->changes = {{at - 5400, -286800, 615700, "Bought 120 SCU Laranite \xC2\xB7 Shubin Mining SAL-5", "Commodities"},
+                            {at - 3000, 405600, 1021300, "Sold 120 SCU Laranite \xC2\xB7 Ruin Station", "Commodities"},
+                            {at - 600, 162950, 1184250, "Contract: Crash the Party", "Contracts"}};
+            who->seatKnown = true;
+            who->pilot = true;
+            who->shipClass = "MISC_Freelancer_MAX";
+            who->shipName = "MISC Freelancer MAX";
+            host.setPlayer(who);
+        }
+        {
+            std::ofstream out(data / "plugin_data" / "hauling.json", std::ios::binary);
+            out << "{\"scu\":66,\"money\":750000,\"ship\":\"MISC Freelancer\",\"shipBoxes\":[1,2,4,8,16]}";
+        }
+        host.restart("hauling");
+        gui.pluginStateForShot("hauling", {"session"}, {}, {});
+        pump();
+        shoot(gui.windowHandle(), "main_page_hauling_game.png");
+        // ...and on a phone, its own view
+        gui.phonePluginForShot("hauling");
+        shootPhone(SCMiner::PhoneServer::View::Plugin, 1170, "phone_hauling.png");
+        host.setPlayer(nullptr);
     }
     // the list with Blackbox's Show box unticked: off the rail
     for (auto& e : list) e.shown = e.id != "blackbox";

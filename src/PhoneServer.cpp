@@ -320,7 +320,7 @@ void PhoneServer::answer(intptr_t client, const std::string& peer, const std::st
             return;
         }
     }
-    const View view = queryValue(request.query, "view") == "window" ? View::Window : View::Overlay;
+    const View view = viewOf(queryValue(request.query, "view"));
     switch (where) {
         case Route::AddSlash:
             send(reply("301 Moved Permanently", "text/plain", "", "Location: /" + token_ + "/\r\n"));
@@ -342,7 +342,17 @@ void PhoneServer::answer(intptr_t client, const std::string& peer, const std::st
                 shown.askers[peer] = {pixels, now};
                 // (another view asked for from the same device is not
                 // looked at there any more)
-                shown_[1 - (int)view].askers.erase(peer);
+                for (int other = 0; other < VIEW_COUNT; other++) {
+                    if (other != (int)view) shown_[(size_t)other].askers.erase(peer);
+                }
+                if (view == View::Plugin) {
+                    const std::string id = queryValue(request.query, "p");
+                    if (id.size() <= 64 && std::all_of(id.begin(), id.end(), [](char c) {
+                            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+                        })) {
+                        plugin_ = id;
+                    }
+                }
                 peers_[peer] = now;
                 // ...and who has not asked for a while forgotten
                 for (auto it = peers_.begin(); it != peers_.end();) {
@@ -407,6 +417,7 @@ void PhoneServer::answer(intptr_t client, const std::string& peer, const std::st
             tap.y = std::clamp(std::atoi(queryValue(request.query, "y").c_str()), 0, 100000);
             tap.right = queryValue(request.query, "b") == "r";
             tap.frame = (std::max)(0, std::atoi(queryValue(request.query, "n").c_str()));
+            tap.scroll = std::clamp(std::atoi(queryValue(request.query, "s").c_str()), -100000, 100000);
             bool taken = false;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
@@ -424,6 +435,18 @@ void PhoneServer::answer(intptr_t client, const std::string& peer, const std::st
             send(reply("404 Not Found", "text/plain", "Not found.\n"));
             return;
     }
+}
+
+PhoneServer::View PhoneServer::viewOf(const std::string& name) {
+    if (name == "window") return View::Window;
+    if (name == "wallet") return View::Wallet;
+    if (name == "plugin") return View::Plugin;
+    return View::Overlay;
+}
+
+std::string PhoneServer::plugin() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return plugin_;
 }
 
 // Several devices on the one view: drawn as wide as the widest of them wants
@@ -676,12 +699,14 @@ body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(saf
 header{display:flex;align-items:center;gap:10px;padding:8px 10px}
 .name{display:flex;align-items:center;gap:8px;font-weight:600;letter-spacing:.02em}
 .name i{display:block;width:8px;height:8px;background:var(--accent)}
-.views{display:flex;gap:3px;margin-left:auto;padding:3px;border-radius:9px;background:var(--card)}
-button{font:inherit;color:var(--dim);background:none;border:0;border-radius:7px;padding:6px 13px;cursor:pointer}
+.views{display:flex;gap:3px;margin-left:auto;padding:3px;border-radius:9px;background:var(--card);overflow-x:auto;scrollbar-width:none;min-width:0}
+.views::-webkit-scrollbar{display:none}
+button{font:inherit;color:var(--dim);background:none;border:0;border-radius:7px;padding:6px 11px;cursor:pointer;white-space:nowrap}
 .views button.on{color:var(--accent);background:var(--bg);box-shadow:inset 0 0 0 1px var(--accent)}
 #full{padding:7px 8px;line-height:0}
 #stage{flex:1;min-height:0;position:relative;margin:0 6px 6px;overflow:hidden}
 #shot{position:absolute;left:0;right:0;top:0;margin:0 auto;max-width:100%;max-height:100%;transition:opacity .3s;-webkit-touch-callout:none;touch-action:manipulation}
+body.pages #shot{touch-action:none}
 body.control #shot{cursor:pointer}
 #note{position:absolute;left:0;right:0;top:40%;margin:auto;max-width:24em;padding:0 20px;text-align:center;color:var(--dim)}
 .ring{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:2px solid var(--accent);pointer-events:none;transition:transform .4s ease-out,opacity .4s ease-out}
@@ -694,7 +719,7 @@ body.control #shot{cursor:pointer}
 <body>
 <header>
 <div class="name"><i></i>Bedrock</div>
-<div class="views"><button data-view="overlay">Overlay</button><button data-view="window">Window</button></div>
+<div class="views" id="views"><button data-view="overlay">Overlay</button><button data-view="window">Window</button><button data-view="wallet">Wallet</button></div>
 <button id="full" title="Full screen" aria-label="Full screen"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6V1h5M12 1h5v5M17 12v5h-5M6 17H1v-5"/></svg></button>
 </header>
 <div id="stage"><img id="shot" alt="" hidden draggable="false"><div id="note">Connecting to Bedrock&hellip;</div></div>
@@ -703,13 +728,25 @@ body.control #shot{cursor:pointer}
 'use strict';
 const $=id=>document.getElementById(id);
 const img=$('shot'),note=$('note'),stage=$('stage'),toastBox=$('toast'),root=document.documentElement;
-// the view in the address (#window, #overlay), else the one last looked at
-const asked=location.hash.slice(1);
-let view=asked==='window'||asked==='overlay'?asked:localStorage.getItem('bedrock-view')==='window'?'window':'overlay';
+// the view in the address (#window, #overlay, #wallet, #plugin:<id>), else
+// the one last looked at
+const known=v=>v==='window'||v==='overlay'||v==='wallet'||/^plugin:[a-z0-9_-]{1,64}$/.test(v||'');
+const asked=location.hash.slice(1),kept=localStorage.getItem('bedrock-view');
+let view=known(asked)?asked:known(kept)?kept:'overlay';
+// a view as the server's address has it
+function q(v){return v.startsWith('plugin:')?'view=plugin&p='+v.slice(7):'view='+v}
+// the plugins Bedrock shows on its rail, a button each after Wallet
+let pluginsSeen='';
+function plugins(list){const key=JSON.stringify(list||[]);if(key===pluginsSeen)return;pluginsSeen=key;
+ for(const b of document.querySelectorAll('.views button[data-view^="plugin:"]'))b.remove();
+ for(const p of list||[]){const b=document.createElement('button');b.dataset.view='plugin:'+p.id;b.textContent=p.name;
+  b.onclick=()=>choose(b.dataset.view);$('views').appendChild(b)}
+ if(view.startsWith('plugin:')&&!(list||[]).some(p=>'plugin:'+p.id===view))choose('window');else mark()}
+function mark(){for(const b of document.querySelectorAll('.views button'))b.classList.toggle('on',b.dataset.view===view)}
 let shown=0,busy=false,loading=false,misses=0,gone=false,url=null,colours='',control=false;
 function say(t){note.textContent=t;note.hidden=!t;img.style.opacity=t&&!img.hidden?'.3':'1'}
-function choose(v){view=v;localStorage.setItem('bedrock-view',v);history.replaceState(null,'','#'+v);shown=0;
- for(const b of document.querySelectorAll('.views button'))b.classList.toggle('on',b.dataset.view===v);poll()}
+function choose(v){view=v;localStorage.setItem('bedrock-view',v);history.replaceState(null,'','#'+v);shown=0;mark();
+ document.body.classList.toggle('pages',v==='wallet'||v.startsWith('plugin:'));poll()}
 for(const b of document.querySelectorAll('.views button'))b.onclick=()=>choose(b.dataset.view);
 // how wide the picture stands on this screen, in its own pixels: Bedrock
 // draws it that wide, so it is sharp here
@@ -720,17 +757,17 @@ function wear(s){const c=[s.bg,s.card,s.text,s.dim,s.accent].join();if(!s.bg||c=
  for(const k of['bg','card','text','dim','accent'])root.style.setProperty('--'+k,s[k]);
  document.querySelector('meta[name=theme-color]').content=s.bg}
 async function poll(){if(busy||gone)return;busy=true;const v=view;
- try{const r=await fetch('state?view='+v+'&w='+wide(),{cache:'no-store'});
+ try{const r=await fetch('state?'+q(v)+'&w='+wide(),{cache:'no-store'});
   if(r.status===404){gone=true;say('This address no longer works. Scan the new code in Bedrock\u2019s settings.');return}
   const s=await r.json();misses=0;wear(s);
-  control=!!s.control;document.body.classList.toggle('control',control);
+  control=!!s.control;document.body.classList.toggle('control',control);plugins(s.plugins);
   if(v!==view)return;
   if(!s.frame){if(!shown)say('Connecting to Bedrock\u2026');return}
   if(s.frame!==shown&&!loading)load(v,s.frame);else if(!loading&&shown)say('')}
  catch(e){if(++misses>=4)say('Bedrock is not responding. Check that it is running and that this device is on the same network.')}
  finally{busy=false}}
 async function load(v,n){loading=true;
- try{const r=await fetch('frame?view='+v+'&n='+n,{cache:'no-store'});if(!r.ok||v!==view)return;
+ try{const r=await fetch('frame?'+q(v)+'&n='+n,{cache:'no-store'});if(!r.ok||v!==view)return;
   const u=URL.createObjectURL(await r.blob());
   await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=u});
   if(url)URL.revokeObjectURL(url);url=u;img.hidden=false;shown=n;say('');
@@ -747,7 +784,7 @@ function tap(cx,cy,long){const r=img.getBoundingClientRect();if(!r.width||!r.hei
  const x=Math.floor((cx-r.left)*img.naturalWidth/r.width),y=Math.floor((cy-r.top)*img.naturalHeight/r.height);
  if(x<0||y<0||x>=img.naturalWidth||y>=img.naturalHeight)return;
  ring(cx,cy,long);if(long&&navigator.vibrate)navigator.vibrate(15);
- fetch('tap?view='+view+'&x='+x+'&y='+y+'&n='+shown+(long?'&b=r':''),{method:'POST',cache:'no-store'})
+ fetch('tap?'+q(view)+'&x='+x+'&y='+y+'&n='+shown+(long?'&b=r':''),{method:'POST',cache:'no-store'})
   .then(r=>{if(r.status===403){control=false;document.body.classList.remove('control')}}).catch(()=>{});
  for(const d of[120,350,700,1300])setTimeout(poll,d)}
 let press=null;
@@ -755,8 +792,17 @@ img.addEventListener('contextmenu',e=>e.preventDefault());
 img.addEventListener('pointerdown',e=>{if(!control||img.hidden||!e.isPrimary)return;
  const p={x:e.clientX,y:e.clientY,long:false};
  p.timer=setTimeout(()=>{if(press!==p)return;p.long=true;tap(p.x,p.y,true)},550);press=p});
-img.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>12){clearTimeout(press.timer);press=null}});
-function lift(e){if(!press)return;const p=press;press=null;clearTimeout(p.timer);if(!p.long&&e.type==='pointerup')tap(p.x,p.y,false)}
+// On the Wallet's and a plugin's page, a swipe up or down scrolls it
+const pages=()=>view==='wallet'||view.startsWith('plugin:');
+function swipe(dy){const r=img.getBoundingClientRect();if(!r.height||!img.naturalHeight)return;
+ const s=Math.round(-dy*img.naturalHeight/r.height);
+ fetch('tap?'+q(view)+'&x=0&y=0&n='+shown+'&s='+s,{method:'POST',cache:'no-store'}).catch(()=>{});
+ for(const d of[120,350,700])setTimeout(poll,d)}
+img.addEventListener('pointermove',e=>{if(press&&!press.moved&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>12){clearTimeout(press.timer);
+ if(pages())press.moved=true;else press=null}});
+function lift(e){if(!press)return;const p=press;press=null;clearTimeout(p.timer);
+ if(p.moved){if(e.type==='pointerup'&&Math.abs(e.clientY-p.y)>24)swipe(e.clientY-p.y);return}
+ if(!p.long&&e.type==='pointerup')tap(p.x,p.y,false)}
 img.addEventListener('pointerup',lift);img.addEventListener('pointercancel',lift);
 // The screen kept on while the page is up. A browser keeps it on for a
 // page that asks (the Wake Lock API), on https only - and this page is

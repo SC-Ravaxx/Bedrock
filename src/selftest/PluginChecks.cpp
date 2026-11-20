@@ -259,6 +259,70 @@ end
             allPassed &= check(reaches, "...UEX's prices and vehicles for a plugin with uex access - every line, its "
                                         "stock and boxes, the holds -, nil before Bedrock has them, nothing for others");
         }
+        // ...the player's money and seat, for a plugin with wallet or ship
+        // access; nil while the game's stream is not up
+        {
+            P::Info me = info("probe");
+            me.id = "player";
+            me.folder = root.parent_path() / "bedrock_selftest_plugin_player";
+            std::filesystem::remove_all(me.folder, ec);
+            write(me.folder / "main.lua", R"LUA(
+title = "PLAYER"
+function draw(ui)
+  local w, s = bedrock.wallet and bedrock.wallet(), bedrock.ship and bedrock.ship()
+  local line = (bedrock.wallet and "w" or "-") .. (bedrock.ship and "s" or "-")
+  if w then
+    local c = w.session.changes[#w.session.changes]
+    line = line .. " " .. w.balance .. " " .. w.updated .. " " .. w.session.from .. " " .. w.session.start .. " " ..
+           w.session.total .. " " .. #w.session.changes .. " " .. c.at .. " " .. c.delta .. " " .. c.what .. "/" .. c.kind
+  end
+  if s then
+    line = line .. " " .. s.class .. " " .. s.name .. " " .. tostring(s.pilot) .. " " .. tostring(s.onFoot) .. " " ..
+           tostring(s.turret)
+  end
+  ui.text(line)
+end
+)LUA");
+            P::Places places;
+            P::Info both = me, none = me;
+            both.access = {"wallet", "ship"};
+            P::Plugin shut(none, me.folder / "a.json", &places);
+            P::Plugin open(both, me.folder / "b.json", &places);
+            P::UiState meState;
+            shut.start();
+            open.start();
+            const std::vector<P::UiItem> before = open.draw(meState);
+            auto who = std::make_shared<P::Player>();
+            who->walletKnown = true;
+            who->balance = 1250000;
+            who->updated = 1795000200;
+            who->sessionFrom = 1795000000;
+            who->sessionStart = 1200000;
+            who->changes = {{1795000100, 75000, 1275000, "Contract: Crash the Party", "Contracts"},
+                            {1795000150, -25000, 1250000, "Bought FLTR-XL Module", "Mining gear"}};
+            who->seatKnown = true;
+            who->turret = 1;
+            who->shipClass = "ARGO_MOLE";
+            who->shipName = "Argo MOLE";
+            places.player = who;
+            const std::vector<P::UiItem> got = open.draw(meState);
+            const std::vector<P::UiItem> other = shut.draw(meState);
+            const bool player = before.size() == 1 && before[0].text == "ws" && other.size() == 1 && other[0].text == "--" &&
+                                got.size() == 1 &&
+                                got[0].text == "ws 1250000 1795000200000 1795000000000 1200000 50000 2 1795000150000 -25000 "
+                                               "Bought FLTR-XL Module/Mining gear ARGO_MOLE Argo MOLE false false 2";
+            std::filesystem::remove_all(me.folder, ec);
+            if (!player) {
+                for (const auto* items : {&before, &got, &other}) {
+                    std::cout << "    player: " << items->size();
+                    for (const P::UiItem& item : *items) std::cout << " [" << item.text << "]";
+                    std::cout << " " << open.error() << std::endl;
+                }
+            }
+            allPassed &= check(player, "...the player's balance, session and changes with what made them, the ship "
+                                       "and seat (a MOLE's front turret 2) for a plugin with wallet and ship access, nil "
+                                       "before the game tells them, nothing for others");
+        }
         // ...and stops alone: a loop that never ends, memory without end,
         // an error; saved state read again on the next start
         P::Plugin again(info("probe"), root / "state" / "probe.json");

@@ -152,6 +152,21 @@ void checkPhone(bool& allPassed) {
                                            .find("\"control\":true") != std::string::npos,
                                "phone: the page is not sent to, a tap without the token finds nothing, and the "
                                "page is told control is on");
+            // ...the Wallet's view and a plugin's: which plugin, from the
+            // address alone where it is a plugin's name; a swipe on them
+            PhoneServer::fetchLocal(port, "/" + token + "/state?view=wallet&w=900");
+            const bool wallet = server.wanted(PhoneServer::View::Wallet) && !server.wanted(PhoneServer::View::Window);
+            PhoneServer::fetchLocal(port, "/" + token + "/state?view=plugin&p=hauling&w=900");
+            const bool hauling = server.wanted(PhoneServer::View::Plugin) && !server.wanted(PhoneServer::View::Wallet) &&
+                                 server.plugin() == "hauling";
+            PhoneServer::fetchLocal(port, "/" + token + "/state?view=plugin&p=..%2Fevil&w=900");
+            const bool kept = server.plugin() == "hauling";
+            PhoneServer::fetchLocal(port, "/" + token + "/tap?view=plugin&p=hauling&x=0&y=0&n=1&s=-240", "POST");
+            const std::vector<PhoneServer::Tap> swiped = server.takeTaps();
+            allPassed &= check(wallet && hauling && kept && swiped.size() == 1 &&
+                                   swiped[0].view == PhoneServer::View::Plugin && swiped[0].scroll == -240,
+                               "phone: the Wallet's view and a plugin's asked for, the plugin by a plain name only, a "
+                               "swipe on them taken as one");
             for (size_t i = 0; i < PhoneServer::MAX_TAPS + 4; i++) PhoneServer::fetchLocal(port, base, "POST");
             allPassed &= check(server.takeTaps().size() == PhoneServer::MAX_TAPS,
                                "phone: no more than " + std::to_string(PhoneServer::MAX_TAPS) + " taps wait to be taken");

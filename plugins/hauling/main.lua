@@ -4,7 +4,8 @@
 -- pays most. A plugin for Bedrock, by Ravaxx.
 --
 -- The prices and ships are UEX's, as Bedrock fetches them (bedrock.uex);
--- the hold comes from the ship picked, the money is typed in.
+-- the hold comes from the ship sat in (bedrock.ship) or picked, the money
+-- from the wallet (bedrock.wallet) or typed in.
 
 title = "Hauling"
 
@@ -15,7 +16,8 @@ local DAY = 24 * 3600 * 1000
 local S = bedrock.load() or {}
 S.scu = S.scu or 96
 S.money = S.money or 500000   -- aUEC
--- S.ship, S.shipBoxes: the ship picked, and the box sizes its grid takes
+-- S.ship, S.shipBoxes: the ship picked, and the box sizes its grid takes;
+-- S.ownMoney: the money typed in, not the wallet's
 local function save() bedrock.save(S) end
 
 -- ---- figures as the player reads them: whole, with their thousands ----------
@@ -162,6 +164,59 @@ local function routes(system)
   return all
 end
 
+-- ---- the game: the ship sat in, the wallet ---------------------------------
+-- The ship one sits in as pilot, where UEX has it as a cargo ship: picked
+-- for one, once each time one sits down in it
+local satIn
+local function shipOf(name)
+  local low, best = name:lower()
+  for _, v in ipairs(ships) do
+    if v.fullName:lower() == low then return v end
+    -- (else by the model's name at its end, the longest: "Freelancer MAX" before "MAX")
+    local short = (v.name or ""):lower()
+    if short ~= "" and low:sub(-#short) == short and (not best or #short > #best.name) then best = v end
+  end
+  return best
+end
+
+local function takeShip()
+  local s = bedrock.ship and bedrock.ship()
+  local now = s and s.pilot and s.name ~= "" and s.name or nil
+  if now == satIn then return end
+  satIn = now
+  local v = now and shipOf(now)
+  if v and v.fullName ~= S.ship then
+    S.ship, S.scu, S.shipBoxes = v.fullName, v.scu, v.boxes
+    fewest = {}
+    save()
+  end
+end
+
+-- The money to spend: the wallet's balance, unless typed in
+local function wallet() return bedrock.wallet and bedrock.wallet() end
+
+local function takeMoney()
+  local w = wallet()
+  if w and not S.ownMoney and w.balance > 0 and w.balance ~= S.money then
+    S.money = w.balance
+    fewest = {}
+  end
+end
+
+-- ...and what hauling brought this session: the commodities bought and sold
+local function hauled()
+  local w = wallet()
+  if not w then return end
+  local bought, sold = 0, 0
+  for _, c in ipairs(w.session.changes) do
+    if c.kind == "Commodities" then
+      if c.delta < 0 then bought = bought - c.delta else sold = sold + c.delta end
+    end
+  end
+  if bought == 0 and sold == 0 then return end
+  return bought, sold, sold - bought
+end
+
 -- ---- the window -------------------------------------------------------------
 local SYSTEMS = { "All", "Stanton", "Pyro", "Nyx" }
 
@@ -199,19 +254,47 @@ local function shipPicker(ui)
 end
 
 local function cargoAndMoney(ui)
+  takeShip()
+  takeMoney()
   shipPicker(ui)
   if S.ship then
     local largest = 0
     for _, s in ipairs(S.shipBoxes or {}) do largest = math.max(largest, s) end
-    ui.text(S.ship .. (largest > 0 and ("  \u{B7}  boxes up to " .. largest .. " SCU") or ""), "dim")
+    ui.text(S.ship .. (satIn and shipOf(satIn) and shipOf(satIn).fullName == S.ship and "  \u{B7}  sitting in it" or "") ..
+            (largest > 0 and ("  \u{B7}  boxes up to " .. largest .. " SCU") or ""), "dim")
   end
   local scu = figure(ui, "scu", "Cargo", S.scu, "SCU")
   local money = figure(ui, "money", "To spend", S.money, "aUEC")
   if scu ~= S.scu or money ~= S.money then
     S.scu = math.max(1, math.min(scu, 10000))
+    if money ~= S.money then S.ownMoney = true end
     S.money = math.max(1, money)
     fewest = {}
     save()
+  end
+  local w = wallet()
+  if w and S.ownMoney then
+    if ui.buttons({ { "wallet", "Use wallet  \u{B7}  " .. grouped(w.balance) .. " aUEC" } }) == "wallet" then
+      S.ownMoney = false
+      save()
+    end
+  elseif w then
+    ui.text("From your wallet", "dim")
+  end
+end
+
+-- What hauling brought this session, from the wallet
+local function sessionCard(ui)
+  local bought, sold, net = hauled()
+  if not bought then return end
+  if ui.card("session", "This session", {
+    subtitle = "Commodities bought and sold",
+    chip = (net >= 0 and "+" or "") .. grouped(net) .. " aUEC",
+    tone = net >= 0 and "good" or "bad",
+  }) then
+    ui.row("Bought", "-" .. grouped(bought) .. " aUEC")
+    ui.row("Sold", "+" .. grouped(sold) .. " aUEC")
+    ui.close()
   end
 end
 
@@ -220,6 +303,7 @@ local function routesTab(ui)
   local pick = ui.chips("system", SYSTEMS, 1)   -- where you buy
   local list = routes(pick > 1 and SYSTEMS[pick] or nil)
   ui.gap()
+  sessionCard(ui)
   if #list == 0 then
     ui.text("No route pays for this cargo and money.", "dim")
     return

@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <initializer_list>
 
 namespace SCMiner {
 
@@ -259,6 +260,47 @@ bool eventOf(const RefineryOrder& order, MoneyEvent& out) {
     out.what = "Refinery order";
     out.where = order.station;
     return true;
+}
+
+std::string walletKindOf(const std::string& what) {
+    if (what.empty()) return "Not known";
+    const auto starts = [&](const char* head) { return what.rfind(head, 0) == 0; };
+    if (starts("Contract")) return "Contracts";
+    if (starts("Insurance claim")) return "Insurance claims";
+    if (starts("Refinery order")) return "Refinery";
+    if (!starts("Bought ") && !starts("Sold ")) return "Items";
+    // a terminal's deal is in SCU: "Sold 35 SCU Quantainium", two of them together
+    if (what.find(" SCU ") != std::string::npos) return "Commodities";
+    // a shop's: the item, without how many and what one cost
+    std::string item = what.substr(what.find(' ') + 1);
+    const size_t times = item.find(" \xC3\x97 ");
+    if (times != std::string::npos) item.erase(0, times + 4);
+    const size_t dot = item.find(" \xC2\xB7 ");
+    if (dot != std::string::npos) item.erase(dot);
+    for (const MiningLaser& l : MINING_LASERS) {
+        if (item == l.name) return "Mining gear";
+    }
+    for (const MiningModule& m : MINING_MODULES) {
+        if (item == m.name) return "Mining gear";
+    }
+    for (const MiningGadget& g : MINING_GADGETS) {
+        if (item == g.name) return "Mining gear";
+    }
+    const std::string low = lower(item);
+    const auto has = [&](std::initializer_list<const char*> words) {
+        for (const char* w : words) {
+            if (low.find(w) != std::string::npos) return true;
+        }
+        return false;
+    };
+    // (a rifle's magazine is ammunition, not a rifle)
+    if (has({"magazine", "battery", "ammo", "cartridge", "rounds", "_mag"})) return "Ammunition";
+    if (has({"medpen", "medgun", "medical", "medkit"})) return "Medical";
+    if (has({"rifle", "pistol", "smg", "shotgun", "sniper", "lmg", "launcher", "knife", "grenade", "railgun"})) {
+        return "Weapons";
+    }
+    if (has({"helmet", "armor", "armour", "undersuit", "backpack", " core", " arms", " legs"})) return "Armor";
+    return "Items";
 }
 
 std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent>& events) {
