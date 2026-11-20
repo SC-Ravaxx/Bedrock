@@ -429,9 +429,9 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
 
     const float itemW = 60 * s, itemH = 52 * s, gap = 2 * s;
     const float x = ((float)rw - itemW) / 2.0f;
-    // the foot: the feedback - where the build can send it -, the settings
-    // under it and the Datarunner last
-    const int footItems = fbAvailable_ ? 3 : 2;
+    // the foot: the plugins' list, the feedback - where the build can send
+    // it -, the settings under it and the Datarunner last
+    const int footItems = fbAvailable_ ? 4 : 3;
     const float footY = (float)ch - 12 * s - footItems * itemH - (footItems - 1) * gap;
     // Bedrock's amber square at the head, over the pages
     const float mark = 14 * s;
@@ -482,20 +482,25 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     item(R::Wallet, walletWord, "", walletPage_, 0, COL_ACCENT);
     item(R::Notes, L"Notes", "", notesVisible_, 0, COL_ACCENT);
 
-    // a short line, then each plugin put in that can run, and their list
-    const float lineY = std::round(y + 6 * s);
-    hairline(g, x + (itemW - 32 * s) / 2.0f, lineY, x + (itemW + 32 * s) / 2.0f);
-    y = lineY + 9 * s;
+    // a short line, then each plugin put in that can run and is to be shown
+    // (its Show box in the list), as many as there is room for
+    bool anyShown = false;
+    for (const auto& e : pluginList_) anyShown |= e.installed && e.problem.empty() && e.shown;
+    if (anyShown) {
+        const float lineY = std::round(y + 6 * s);
+        hairline(g, x + (itemW - 32 * s) / 2.0f, lineY, x + (itemW + 32 * s) / 2.0f);
+        y = lineY + 9 * s;
+    }
     for (const auto& e : pluginList_) {
-        if (!e.installed || !e.problem.empty()) continue;
-        // (as many as leave room for the list's own above the foot)
-        if (y + 2 * itemH + gap > footY - gap) break;
+        if (!e.installed || !e.problem.empty() || !e.shown) continue;
+        if (y + itemH > footY - gap) break;
         item(R::Plugin, toW(e.name.empty() ? e.id : e.name), e.id, pluginPage_ && pluginShown_ == e.id, 0,
              COL_ACCENT);
     }
-    item(R::Plugins, L"Plugins", "", pluginPage_ && pluginShown_.empty(), 0, COL_ACCENT);
 
+    // the foot: the plugins' list over the feedback
     y = (std::max)(y, footY);
+    item(R::Plugins, L"Plugins", "", pluginPage_ && pluginShown_.empty(), 0, COL_ACCENT);
     if (fbAvailable_) item(R::Feedback, L"Feedback", "", feedbackPage_, 0, COL_ACCENT);
     item(R::Settings, L"Settings", "", settingsVisible_, 0, COL_ACCENT);
     item(R::Datarunner, L"Datarunner", "", page && datarunnerOpen_, datarunnerWaiting(), COL_ACCENT);

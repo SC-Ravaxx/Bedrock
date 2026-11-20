@@ -92,6 +92,7 @@ void Application::pushPlugins() {
         e.description = info.description;
         e.installed = true;
         e.problem = info.problem;
+        e.shown = !pluginsHidden_.count(info.id);
         const Plugins::Plugin* p = plugins_->plugin(info.id);
         e.running = p && p->running();
         if (p && !e.running && info.problem.empty()) e.error = p->error();
@@ -173,6 +174,11 @@ void Application::pluginAction(const std::string& id, const std::string& action)
         }
     } else if (action == "restart") {
         plugins_->restart(id);
+    } else if (action == "show" || action == "hide") {
+        // on the rail or not; it runs either way
+        if (action == "show") pluginsHidden_.erase(id);
+        else pluginsHidden_.insert(id);
+        saveRegionConfig();
     }
     pushPlugins();
 }

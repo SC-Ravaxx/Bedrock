@@ -488,6 +488,12 @@ int ShotRun::shootPluginsAlone(const char* from) {
         pump();
         shoot(gui.windowHandle(), "main_page_hauling_ship.png");
     }
+    // the list with Blackbox's Show box unticked: off the rail
+    for (auto& e : list) e.shown = e.id != "blackbox";
+    gui.setPlugins(list, "");
+    gui.railPickForShot(Rail::Plugins);
+    pump();
+    shoot(gui.windowHandle(), "main_page_plugins_hidden.png");
     gui.railPickForShot(Rail::Scan);
     pump();
     return 0;

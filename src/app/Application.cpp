@@ -1054,6 +1054,12 @@ void Application::saveRegionConfig() {
         file << "sharerocks=" << (rockShare_ ? 1 : 0) << std::endl;
         // uex=0: the Ore Finder never asks uexcorp.space for prices
         file << "uex=" << (uexWanted_ ? 1 : 0) << std::endl;
+        // The plugins whose Show box is unticked: not on the rail
+        {
+            std::string hidden;
+            for (const std::string& id : pluginsHidden_) hidden += (hidden.empty() ? "" : ",") + id;
+            file << "railhidden=" << hidden << std::endl;
+        }
         // Reporting to UEX: 0, or when the player agreed to it (on a UEX
         // card); the key is not here but in uex_key.dat
         file << "uexreport=" << uexReportSince_ << std::endl;
@@ -1113,6 +1119,17 @@ void Application::loadRegionConfig() {
                     continue;
                 }
 #endif
+                // the plugins kept off the rail, by id: "wikelo,blackbox"
+                if (key == "railhidden") {
+                    pluginsHidden_.clear();
+                    std::stringstream ids(line.substr(pos + 1));
+                    std::string id;
+                    while (std::getline(ids, id, ',')) {
+                        while (!id.empty() && (id.back() == '\r' || id.back() == ' ')) id.pop_back();
+                        if (!id.empty()) pluginsHidden_.insert(id);
+                    }
+                    continue;
+                }
                 // a Unix second, past what an int holds in 2038
                 if (key == "uexreport" || key == "datarunner") {
                     long long& since = key == "uexreport" ? uexReportSince_ : datarunnerSince_;

@@ -273,6 +273,7 @@ public:
         std::string offeredNeeds;   // ...and the Bedrock that one needs
         std::string offeredText;    // ...and what the server says of it
         bool busy = false;          // being fetched and put in
+        bool shown = true;          // on the rail: its Show box ticked
         int historyDone = 0, historyAll = 0;   // older logs read, of all; both 0 when done
     };
     // What the window shows of a plugin: its title, the line under it, its pieces
@@ -281,8 +282,9 @@ public:
         std::vector<Plugins::UiItem> items;
     };
     using PluginViewCallback = std::function<PluginView(const std::string& id, Plugins::UiState& state)>;
-    // A plugin and what to do with it: "install", "remove", "restart", or
-    // "refresh" with no plugin - the server's list asked for again
+    // A plugin and what to do with it: "install", "remove", "restart", "show"
+    // or "hide" (on the rail), or "refresh" with no plugin - the server's
+    // list asked for again
     using PluginActionCallback = std::function<void(const std::string& id, const std::string& action)>;
     void setPluginCallbacks(PluginViewCallback view, PluginActionCallback action) {
         pluginView_ = std::move(view);

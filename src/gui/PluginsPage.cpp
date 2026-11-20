@@ -257,6 +257,8 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
             button("install:" + e.id, "Update to " + e.offered, e.running ? "plain" : "primary");
         }
         if (!e.running && e.problem.empty()) button("restart:" + e.id, "Start again", "plain");
+        // on the rail or not: the list kept tidy
+        if (e.problem.empty()) button((e.shown ? "hide:" : "show:") + e.id, "Show", e.shown ? "ticked" : "tick");
         const bool armed = pluginRemoveArmed_ == e.id && armedFresh;
         button("remove:" + e.id, armed ? "Click again to remove" : "Remove", "danger");
         out.push_back(buttons);
@@ -682,8 +684,29 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                     const ButtonKind look = kind == "primary" ? ButtonKind::Primary
                                             : kind == "danger" ? ButtonKind::Danger
                                                                : ButtonKind::Secondary;
-                    if (draw) drawButton(g, box, label.c_str(), buttonFont, look, !id.empty() && isHot(hoverPlugins_, box),
-                                         scaleF(R_CONTROL));
+                    const bool tick = kind == "tick" || kind == "ticked";
+                    if (draw && tick) {
+                        // a box to tick, as the Datarunner's: the box, then its word
+                        const bool hot = !id.empty() && isHot(hoverPlugins_, box);
+                        drawButton(g, box, L"", buttonFont, ButtonKind::Secondary, hot, scaleF(R_CONTROL));
+                        const float boxS = scaleF(11);
+                        const Gdiplus::RectF mark(box.X + scaleF(12), box.Y + (h - boxS) / 2.0f, boxS, boxS);
+                        if (kind == "ticked") {
+                            fillRoundRect(g, mark, scaleF(2), COL_ACCENT);
+                            Gdiplus::Pen pen(COL_ACCENT_INK, scaleF(1.8f));
+                            g.DrawLine(&pen, mark.X + scaleF(2.5f), mark.Y + scaleF(5.5f), mark.X + scaleF(4.5f), mark.Y + scaleF(8));
+                            g.DrawLine(&pen, mark.X + scaleF(4.5f), mark.Y + scaleF(8), mark.X + scaleF(8.5f), mark.Y + scaleF(3));
+                        } else {
+                            strokeRoundRect(g, mark, scaleF(2), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
+                        }
+                        Gdiplus::SolidBrush ink(hot ? COL_TEXT : tint(COL_TEXT, 215));
+                        g.DrawString(label.c_str(), -1, &buttonFont,
+                                     Gdiplus::RectF(mark.GetRight() + scaleF(7), box.Y, box.GetRight() - mark.GetRight() - scaleF(7), h),
+                                     &oneLine, &ink);
+                    } else if (draw) {
+                        drawButton(g, box, label.c_str(), buttonFont, look, !id.empty() && isHot(hoverPlugins_, box),
+                                   scaleF(R_CONTROL));
+                    }
                     if (!id.empty()) hit(box, 3, id, 0);
                     x += w + scaleF(8);
                 }
