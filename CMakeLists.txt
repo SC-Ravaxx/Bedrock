@@ -294,6 +294,7 @@ set(CORE_SOURCES
     src/LauncherStart.cpp
     src/TelemetryFeed.cpp
     src/Wallet.cpp
+    src/WalletLog.cpp
     ${PLUGIN_RUNTIME_SOURCES}
 )
 
@@ -458,6 +459,7 @@ set(HEADERS
     include/LauncherStart.h
     include/TelemetryFeed.h
     include/Wallet.h
+    include/WalletLog.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h

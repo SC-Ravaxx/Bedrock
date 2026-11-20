@@ -10,7 +10,8 @@ namespace SCMiner {
 Wallet::Wallet(std::filesystem::path file) : file_(std::move(file)) {}
 
 // The lines: "S <game> <from> <balance>" a session started, "C <at>
-// <balance>" a change in it, "E <to>" it was still seen then
+// <balance>" a change in it, "E <to>" it was still seen then, "L <at>
+// <what>" what made the change at that moment
 void Wallet::load() {
     sessions_.clear();
     writtenTo_ = 0;
@@ -37,6 +38,16 @@ void Wallet::load() {
         } else if (kind == 'E' && !sessions_.empty()) {
             long long to = 0;
             if (words >> to) sessions_.back().to = (std::max)(sessions_.back().to, to);
+        } else if (kind == 'L') {
+            long long at = 0;
+            std::string what;
+            if (!(words >> at) || !std::getline(words >> std::ws, what) || what.empty()) continue;
+            for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
+                const auto c = std::find_if(s->changes.begin(), s->changes.end(), [&](const Change& x) { return x.at == at; });
+                if (c == s->changes.end()) continue;
+                c->what = what;
+                break;
+            }
         }
     }
     if (!sessions_.empty()) writtenTo_ = sessions_.back().to;
@@ -69,6 +80,20 @@ bool Wallet::seen(long long balance, long long now, long long game) {
     write("C " + std::to_string(now) + " " + std::to_string(balance));
     writtenTo_ = now;
     return true;
+}
+
+bool Wallet::label(long long at, const std::string& what) {
+    if (what.empty() || what.find('\n') != std::string::npos) return false;
+    for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
+        for (Change& c : s->changes) {
+            if (c.at != at) continue;
+            if (c.what == what) return false;
+            c.what = what;
+            write("L " + std::to_string(at) + " " + what);
+            return true;
+        }
+    }
+    return false;
 }
 
 void Wallet::still(long long now) {

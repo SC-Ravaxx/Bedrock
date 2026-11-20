@@ -16,6 +16,7 @@ public:
         long long at = 0;        // Unix seconds
         long long balance = 0;   // after it
         long long delta = 0;
+        std::string what;        // what made it (WalletLog.h); "" not known
     };
     struct Session {
         long long game = 0;      // the game's start (its process), Unix seconds; 0 not known
@@ -37,6 +38,9 @@ public:
     // Still seen at `now`: the session's end moves on - written once a minute
     // at most, and by flush
     void still(long long now);
+    // What made the change at `at`, once it is known; false where no change
+    // was at that moment, or it says so already
+    bool label(long long at, const std::string& what);
     void flush();
     const std::vector<Session>& sessions() const { return sessions_; }
 
@@ -65,6 +69,8 @@ public:
     // `value` seen at `nowMs`; true (and `out`) the moment it has held long
     // enough, unless it is the value given last
     bool hold(long long value, long long nowMs, long long& out);
+    // ...and when the value given was first seen, in the clock of `nowMs`
+    long long since() const { return since_; }
 
 private:
     long long holdMs_;

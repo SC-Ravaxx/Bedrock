@@ -88,6 +88,7 @@ int runSelfTest() {
     checkLauncherStart(allPassed);
     checkTelemetryFeed(allPassed);
     checkWallet(allPassed);
+    checkWalletLog(allPassed);
     checkSessionRecording(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;

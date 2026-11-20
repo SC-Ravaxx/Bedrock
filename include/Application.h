@@ -21,6 +21,7 @@
 #include "GameTelemetry.h"
 #include "TelemetryFeed.h"
 #include "Wallet.h"
+#include "WalletLog.h"
 #include <future>
 #include "GameState.h"
 #include "Updater.h"
@@ -558,6 +559,11 @@ private:
     bool walletTaken_ = false;                // a balance has held in this stream
     int walletMode_ = -1;                     // the page's as last sent
     bool walletGameRunning_ = false;          // as last looked, while the game's stream is not up
+    // What moved the aUEC, from the live log (fed with the plugins'), for
+    // the changes to say what made them
+    WalletLog walletLog_;
+    std::chrono::steady_clock::time_point lastWalletLabel_{};
+    long long walletStartedAt_ = 0;           // Unix seconds the wallet was first looked after
     std::chrono::steady_clock::time_point lastWalletLook_{}, lastWalletPush_{}, lastWalletGameLook_{};
     // ...and its General page: Bedrock opened with the RSI Launcher
     // (LauncherStart) - nothing kept of it but Windows' own list

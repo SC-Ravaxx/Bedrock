@@ -19,6 +19,7 @@
 #include "SelfTestSupport.h"
 #include "TelemetryFeed.h"
 #include "Wallet.h"
+#include "WalletLog.h"
 
 #include <atomic>
 #include <chrono>
@@ -306,6 +307,153 @@ void checkWallet(bool& allPassed) {
         allPassed &= check(given == std::vector<long long>{100, 250},
                            "Wallet: a balance taken once it has held three seconds - one that flickers through another "
                            "for a moment is no change");
+    }
+    fs::remove_all(root, ec);
+}
+
+void checkWalletLog(bool& allPassed) {
+    using namespace SCMiner;
+    namespace fs = std::filesystem;
+    // ---- the log's lines, as the game writes them (the ids made up) ----
+    const std::string buy =
+        "<2026-11-20T12:11:45.619Z> [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending "
+        "SShopBuyRequest - playerId[100000000001] shopId[100000000002] shopName[SCShop_Levski_CargoOffice_ITEM] "
+        "kioskId[100000000003] client_price[28400.000000] itemClassGUID[00000000-0000-0000-0000-000000000001] "
+        "itemName[behr_rifle_ballistic_02_mag_civilian] quantity[200]  [Team_CoreGameplayFeatures][Shops][UI]";
+    const std::string module =
+        "<2026-11-20T12:12:01.000Z> [Notice] <CEntityComponentShoppingProvider::SendStandardItemBuyRequest> Sending "
+        "SShopBuyRequest - playerId[100000000001] shopId[100000000002] shopName[SCShop_Levski_Refinery_Store] "
+        "kioskId[100000000003] client_price[3150.000000] itemClassGUID[00000000-0000-0000-0000-000000000002] "
+        "itemName[Mining_Modules_Passive_FLTR_MK3] quantity[1] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]";
+    const std::string sale =
+        "<2026-11-20T12:13:00.000Z> [Notice] <CEntityComponentShopUIProvider::SendShopSellRequest> Sending "
+        "SShopSellRequest - playerId[100000000001] shopId[100000000002] shopName[SCShop_Contraband] kioskId[100000000003] "
+        "client_price[473.000000] itemClassGUID[00000000-0000-0000-0000-000000000003] itemName[some_item_01] quantity[1]  "
+        "[Team_CoreGameplayFeatures][Shops][UI]";
+    const std::string refinery =
+        "<2026-11-20T12:14:00.000Z> [Notice] <CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending "
+        "SShopRefineryRequest - playerId[100000000001] shopId[100000000002] shopName[SCShop_RefineryAdmin] "
+        "kioskId[100000000003] request[] currencyType[UEC] [Team_CoreGameplayFeatures][Shops][UI]";
+    const std::string claim = "<2026-11-20T12:15:00.000Z> [Notice] <RmTokenResponseClaim> Received claim response "
+                              "[00000000-0000-0000-0000-000000000004] from server, result: Success "
+                              "[Team_GameServices][Insurance][Entitlement][ASOP]";
+    const std::string claimFailed = "<2026-11-20T12:15:30.000Z> [Notice] <RmTokenResponseClaim> Received claim response "
+                                    "[00000000-0000-0000-0000-000000000005] from server, result: Failed [Team_GameServices]";
+    const std::string ended = "<2026-11-20T14:01:08.170Z> [Notice] <MissionEnded> Received MissionEnded push message for: "
+                              "mission_id 00000000-0000-0000-0000-000000000006 - mission_state MISSION_STATE_COMPLETED "
+                              "[Team_GameServices][Missions]";
+    const std::string title = "<2026-11-20T14:01:08.180Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Crash "
+                              "the Party: \" [77] to queue. New queue size: 1, MissionId: "
+                              "[00000000-0000-0000-0000-000000000006], ObjectiveId: [] "
+                              "[Team_CoreGameplayFeatures][Missions][Comms]";
+    const std::string failed = "<2026-11-20T14:20:00.000Z> [Notice] <MissionEnded> Received MissionEnded push message for: "
+                               "mission_id 00000000-0000-0000-0000-000000000007 - mission_state MISSION_STATE_FAILED "
+                               "[Team_GameServices][Missions]";
+    std::error_code ec;
+    const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_walletlog";
+    fs::remove_all(root, ec);
+    fs::create_directories(root, ec);
+    {
+        std::ofstream ini(root / "game_text_LIVE.ini", std::ios::binary);
+        ini << "item_Namebehr_rifle_ballistic_02_mag=P8-ARM Rifle Magazine (30 cap)\r\n"
+               "item_Name_behr_rifle_ballistic_02_mag_civilian=P8-ARM Rifle Magazine (30 cap) Civilian\r\n";
+    }
+    WalletLog log;
+    log.setTexts(root / "game_text_LIVE.ini");
+    for (const std::string* l : {&buy, &module, &sale, &refinery, &claim, &claimFailed, &ended, &title, &failed}) log.line(*l);
+    const auto& ev = log.events();
+    const long long base = TradeBook::millisOf("2026-11-20T12:11:45.619");
+    const bool lines = ev.size() == 6 && ev[0].ms == base && ev[0].amount == -28400 &&
+                       ev[0].what == "Bought 200 \xC3\x97 P8-ARM Rifle Magazine (30 cap) Civilian" && ev[1].amount == -3150 &&
+                       ev[1].what == "Bought FLTR-XL Module" && ev[2].amount == 473 && ev[2].what == "Sold some_item_01" &&
+                       ev[3].amount == 0 && ev[3].sign == -1 && ev[3].what == "Refinery order" && ev[4].sign == -1 &&
+                       ev[4].what == "Insurance claim" && ev[5].sign == 1 && ev[5].what == "Contract: Crash the Party";
+    allPassed &= check(lines, "Wallet: what moved the aUEC, off the game's log - a purchase and a sale at a shop with "
+                              "what and how much (the game's name for it), a refinery order, a claim, a contract with "
+                              "its title; a failed claim or contract nothing");
+
+    // ---- what made a change: the amount, several together, or the time ----
+    const long long T = 1795000000;   // seconds
+    std::vector<MoneyEvent> events;
+    const auto event = [&](long long ms, long long amount, int sign, const char* what, const char* where) {
+        MoneyEvent e;
+        e.ms = ms;
+        e.amount = amount;
+        e.sign = sign;
+        e.what = what;
+        e.where = where;
+        events.push_back(e);
+    };
+    event(T * 1000 - 2000, 312880, 0, "Sold 35 SCU Quantainium", "ARC-L1 Wide Forest Station");
+    event(T * 1000 - 1500, -4230, 0, "Bought MaxLift Tractor Beam", "");
+    event((T + 600) * 1000 - 3000, 100000, 0, "Sold 4 SCU Gold", "Levski");
+    event((T + 600) * 1000 - 2500, 50000, 0, "Sold 2 SCU Gold", "Levski");
+    event((T + 1200) * 1000 + 600, 0, -1, "Insurance claim", "");
+    event((T + 1800) * 1000 - 1000, 0, 1, "Contract: Crash the Party", "");
+    const bool made =
+        whatMade(T, 312880, events) == "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station" &&
+        whatMade(T, -4230, events) == "Bought MaxLift Tractor Beam" &&
+        whatMade(T + 600, 150000, events) == "Sold 4 SCU Gold, Sold 2 SCU Gold \xC2\xB7 Levski" &&
+        whatMade(T + 1200, -15592, events) == "Insurance claim" && whatMade(T + 1200, 15592, events).empty() &&
+        whatMade(T + 1800, 126750, events) == "Contract: Crash the Party" && whatMade(T + 60, 312880, events).empty() &&
+        whatMade(T, 312881, events).empty();
+    allPassed &= check(made, "Wallet: a change's cause - the deal of its amount, two sold one after the other, a claim "
+                             "or a contract by the time and the way the money went; nothing a minute off, or a figure "
+                             "that fits none");
+
+    // ---- kept with the change ----
+    {
+        const fs::path file = root / "wallet.txt";
+        Wallet w(file);
+        bool ok = w.seen(500000, T - 100, 1) && w.seen(484408, T, 1) && w.label(T, "Insurance claim") &&
+                  !w.label(T, "Insurance claim") && !w.label(T + 1, "Refinery order");
+        Wallet back(file);
+        back.load();
+        ok &= back.sessions().size() == 1 && back.sessions()[0].changes.size() == 1 &&
+              back.sessions()[0].changes[0].what == "Insurance claim";
+        SCMiner::Settle settle(3000);
+        long long got = 0;
+        ok &= !settle.hold(7, 1000, got) && !settle.hold(9, 1200, got) && settle.hold(9, 4300, got) && got == 9 &&
+              settle.since() == 1200;
+        allPassed &= check(ok, "Wallet: what made a change kept with it in wallet.txt, once; a change dated when its "
+                               "figure was first seen, not three seconds on");
+    }
+
+    // ---- what the open refinery orders will fetch ----
+    {
+        const long long now = 1795000000;
+        const std::string terminals =
+            "{\"status\":\"ok\",\"data\":["
+            "{\"id\":90,\"star_system_name\":\"Stanton\",\"planet_name\":\"Crusader\",\"moon_name\":null,\"orbit_name\":"
+            "\"Crusader\",\"space_station_name\":null},"
+            "{\"id\":507,\"star_system_name\":\"Pyro\",\"planet_name\":\"Pyro V\",\"moon_name\":\"Ignis\",\"orbit_name\":"
+            "\"Pyro V\",\"space_station_name\":null}]}";
+        std::string rows;
+        const auto price = [&](int id, const char* name, const char* commodity, double sell) {
+            if (!rows.empty()) rows += ",";
+            rows += "{\"id_terminal\":" + std::to_string(id) + ",\"terminal_name\":\"" + name +
+                    "\",\"commodity_name\":\"" + commodity + "\",\"price_sell\":" + std::to_string(sell) +
+                    ",\"status_sell\":1,\"date_modified\":" + std::to_string(now - 86400) + "}";
+        };
+        price(90, "TDD Orison", "Quantainium", 170000);
+        price(90, "TDD Orison", "Gold", 30000);   // the best anywhere, in Stanton
+        price(507, "Ashland", "Gold", 28000);
+        UexPrices prices;
+        std::string why;
+        const bool read = prices.read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, now, why);
+        std::vector<RefineryOrder> orders(4);
+        orders[0].station = "ARC-L1 Wide Forest Station";   // Stanton
+        orders[0].parts = {{"Quantainium (Raw)", 612, 312}, {"Inert Materials", 0, 100}};
+        orders[1].station = "Checkmate";                    // Pyro
+        orders[1].parts = {{"Gold (Ore)", 553, 41}};
+        orders[2].station = "Stanton Gateway (Nyx)";        // Nyx: nobody there buys Gold
+        orders[2].parts = {{"Gold (Ore)", 500, 100}};
+        orders[3].station = "Levski";
+        orders[3].parts = {{"Inert Materials", 0, 400}};
+        const RefineryWorth worth = refineryWorth(orders, prices);
+        allPassed &= check(read && worth.aUec == 530400 + 11480 + 30000 && worth.orders == 3,
+                           "Wallet: the open refinery orders' worth - each part's yield at the best price in its "
+                           "refinery's system, the best anywhere where none there buys it; inert material nothing");
     }
     fs::remove_all(root, ec);
 }

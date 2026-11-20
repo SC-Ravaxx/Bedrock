@@ -8,12 +8,16 @@
 #include "DevSwitch.h"
 #include "MinerGUI.h"
 #include "Wallet.h"
+#include "RefineryOrders.h"
+#include "UexPrices.h"
 
 #include <Windows.h>
 #include <opencv2/opencv.hpp>
 
 #include <ctime>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ShotRun.h"
@@ -34,19 +38,26 @@ long long at(int day, int hour, int minute) {
     return (long long)std::mktime(&t);
 }
 
+struct Made {
+    int minute;
+    long long delta;
+    const char* what;
+};
+
 Wallet::Session session(int day, int fromH, int fromM, int toH, int toM, long long first,
-                        const std::vector<std::pair<int, long long>>& changes) {
+                        const std::vector<Made>& changes) {
     Wallet::Session s;
     s.game = at(day, fromH, fromM) - 120;
     s.from = at(day, fromH, fromM);
     s.to = at(day, toH, toM);
     s.first = first;
     long long balance = first;
-    for (const auto& c : changes) {
+    for (const Made& c : changes) {
         Wallet::Change change;
-        change.at = s.from + c.first * 60LL;
-        change.delta = c.second;
-        balance += c.second;
+        change.at = s.from + c.minute * 60LL;
+        change.delta = c.delta;
+        change.what = c.what ? c.what : "";
+        balance += c.delta;
         change.balance = balance;
         s.changes.push_back(change);
     }
@@ -59,11 +70,44 @@ void ShotRun::shootWallet() {
     using V = MinerGUI::WalletView;
     // three evenings before, then today's: bought, refined, sold
     std::vector<Wallet::Session> sessions;
-    sessions.push_back(session(17, 17, 40, 20, 45, 128000, {{35, -2400}, {80, 186400}, {150, 36400}}));
-    sessions.push_back(session(18, 19, 2, 20, 0, 348400, {{12, -84000}, {40, -4950}}));
-    sessions.push_back(session(19, 20, 10, 22, 41, 259450, {{42, 128240}, {65, -2340}, {141, 286400}}));
+    sessions.push_back(session(17, 17, 40, 20, 45, 128000, {{35, -2400, nullptr}, {80, 186400, nullptr}, {150, 36400, nullptr}}));
+    sessions.push_back(session(18, 19, 2, 20, 0, 348400, {{12, -84000, nullptr}, {40, -4950, nullptr}}));
+    sessions.push_back(session(19, 20, 10, 22, 41, 259450, {{42, 128240, nullptr}, {65, -2340, nullptr}, {141, 286400, nullptr}}));
     const long long today = sessions.back().last();
-    sessions.push_back(session(20, 18, 5, 20, 41, today, {{16, -4230}, {42, -12600}, {87, 312880}, {113, 25000}, {129, -1150}}));
+    sessions.push_back(session(20, 18, 5, 20, 41, today,
+                               {{16, -4230, "Bought MaxLift Tractor Beam"},
+                                {42, -12600, "Refinery order \xC2\xB7 ARC-L1 Wide Forest Station"},
+                                {87, 312880, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station"},
+                                {113, 25000, "Contract: Crash the Party"},
+                                {129, -1150, nullptr}}));
+    // two refinery orders still running, and what UEX says their metal fetches
+    std::vector<RefineryOrder> orders(2);
+    orders[0].station = "ARC-L1 Wide Forest Station";
+    orders[0].number = 1;
+    orders[0].parts = {{"Quantainium (Raw)", 612, 312}, {"Gold (Ore)", 553, 141}};
+    orders[1].station = "ARC-L1 Wide Forest Station";
+    orders[1].number = 2;
+    orders[1].parts = {{"Laranite (Ore)", 480, 1210}};
+    const auto prices = std::make_shared<UexPrices>();
+    {
+        const long long reported = (long long)std::time(nullptr) - 86400;
+        const std::string terminals =
+            "{\"status\":\"ok\",\"data\":[{\"id\":1,\"star_system_name\":\"Stanton\",\"planet_name\":\"ArcCorp\","
+            "\"moon_name\":null,\"orbit_name\":\"ArcCorp Lagrange Point 1\",\"space_station_name\":"
+            "\"ARC-L1 Wide Forest Station\"}]}";
+        std::string rows;
+        for (const auto& [commodity, price] : std::vector<std::pair<const char*, int>>{
+                 {"Quantainium", 170000}, {"Gold", 26500}, {"Laranite", 9100}}) {
+            if (!rows.empty()) rows += ",";
+            rows += std::string("{\"id_terminal\":1,\"terminal_name\":\"ARC-L1\",\"commodity_name\":\"") + commodity +
+                    "\",\"price_sell\":" + std::to_string(price) + ",\"status_sell\":1,\"date_modified\":" +
+                    std::to_string(reported) + "}";
+        }
+        std::string why;
+        prices->read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, reported + 86400, why);
+    }
+    gui.setRefineryOrders(orders);
+    gui.setUexPrices(true, prices, (long long)std::time(nullptr) - 600, "");
 
     const auto put = [&](V::Mode mode, std::vector<Wallet::Session> list, long long now) {
         V view;
@@ -111,8 +155,11 @@ void ShotRun::shootWallet() {
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_none_history.png");
     // an evening of many changes, the list longer than the window
-    std::vector<std::pair<int, long long>> many;
-    for (int i = 0; i < 16; i++) many.push_back({8 + i * 9, (i % 3 == 2) ? 48250 + i * 1310 : -(1200 + i * 215)});
+    std::vector<Made> many;
+    for (int i = 0; i < 16; i++) {
+        many.push_back({8 + i * 9, (i % 3 == 2) ? 48250 + i * 1310 : -(1200 + i * 215),
+                        (i % 3 == 2) ? "Sold 6 SCU Laranite \xC2\xB7 MIC-L1 Shallow Frontier Station" : nullptr});
+    }
     std::vector<Wallet::Session> long_ = before;
     long_.push_back(session(20, 18, 5, 20, 41, today, many));
     put(V::Live, long_, now);
@@ -125,13 +172,15 @@ void ShotRun::shootWallet() {
 
     // the rail on the scan page: a session that has cost, in millions
     std::vector<Wallet::Session> down = before;
-    down.push_back(session(20, 18, 5, 20, 41, 12480000, {{30, -38250}}));
+    down.push_back(session(20, 18, 5, 20, 41, 12480000, {{30, -38250, "Insurance claim"}}));
     put(V::Live, down, now);
     gui.railPickForShot(MinerGUI::RailItem::Scan);
     pump();
     shoot(gui.windowHandle(), "main_rail_wallet_down.png");
 
     put(V::Closed, {}, now);
+    gui.setRefineryOrders({});
+    gui.setUexPrices(true, nullptr, 0, "");
     gui.railPickForShot(MinerGUI::RailItem::Scan);
     pump();
 }

@@ -4,6 +4,7 @@
 // sessions before it, each to be looked at in its turn.
 
 #include "GuiInternal.h"
+#include "WalletLog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -183,12 +184,33 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const bool live = wallet_.mode == WalletView::Live && count > 0;
     const int current = walletCurrent();
 
-    // ---- the balance, and the session's change beside it ----
+    // ---- the balance, and the session's change beside it; under them what
+    // the open refinery orders will fetch, and the two together ----
+    RefineryWorth worth;
+    if (uexPrices_ && !refineryOrders_.empty()) worth = refineryWorth(refineryOrders_, *uexPrices_);
     float y = top;
     if (current >= 0) {
         const Wallet::Session& s = sessions[(size_t)current];
-        const Gdiplus::RectF card(cardX, y, cardW, scaleF(100));
+        const bool withWorth = worth.aUec > 0;
+        const Gdiplus::RectF card(cardX, y, cardW, scaleF(withWorth ? 128.0f : 100.0f));
         mainscanCard(g, card, px);
+        if (withWorth) {
+            hairline(g, left, std::round(y + scaleF(98)) + 0.5f, right);
+            const float base = std::round(y + scaleF(106) + fontAscent(figureFont));
+            const float smallY = std::round(base - fontAscent(smallFont));
+            const float figureY = std::round(base - fontAscent(figureFont));
+            const std::wstring inOrders =
+                L"In " + std::to_wstring(worth.orders) + (worth.orders == 1 ? L" refinery order" : L" refinery orders");
+            g.DrawString(inOrders.c_str(), -1, &smallFont, Gdiplus::PointF(left, smallY), &faintBrush);
+            g.DrawString(aUec(worth.aUec).c_str(), -1, &figureFont,
+                         Gdiplus::PointF(left + lineWidth(g, inOrders, smallFont), figureY), &textBrush);
+            const std::wstring all = aUec(s.last() + worth.aUec);
+            const float allW = lineWidth(g, all, figureFont);
+            g.DrawString(all.c_str(), -1, &figureFont, Gdiplus::RectF(left, figureY, wide, scaleF(18)), &rightLine,
+                         &accentBrush);
+            g.DrawString(L"In all", -1, &smallFont, Gdiplus::RectF(left, smallY, wide - allW, scaleF(16)), &rightLine,
+                         &faintBrush);
+        }
         g.DrawString(L"BALANCE", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         const std::wstring figure = aUec(s.last());
         const float figureX = left - scaleF(4);
@@ -256,10 +278,16 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float chartH = scaleF(176);
     const float rowStep = scaleF(30);
     const float gap = scaleF(12);
+    // a change's row, a line taller where it says what made it
+    const float whatH = scaleF(15);
+    const auto changesH = [&](const Wallet::Session& s) {
+        float h = scaleF(44) + scaleF(6) + (s.changes.empty() ? rowStep : 0.0f);
+        for (const Wallet::Change& c : s.changes) h += rowStep + (c.what.empty() ? 0.0f : whatH);
+        return h;
+    };
     float contentH = scaleF(24);   // a line saying there is nothing
     if (shown >= 0) {
-        const size_t rows = (std::max)((size_t)1, sessions[(size_t)shown].changes.size());
-        contentH = chartH + gap + scaleF(44) + (float)rows * rowStep + scaleF(6);
+        contentH = chartH + gap + changesH(sessions[(size_t)shown]);
     } else if (history && !earlier.empty()) {
         contentH = scaleF(44) + (float)earlier.size() * rowStep + scaleF(6);
     }
@@ -381,9 +409,9 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         }
         y = card.GetBottom() + gap;
 
-        // ---- the changes, the newest first: when, how much, the balance after ----
-        const size_t rows = (std::max)((size_t)1, s.changes.size());
-        const Gdiplus::RectF list(cardX, y, cardW, scaleF(44) + (float)rows * rowStep + scaleF(6));
+        // ---- the changes, the newest first: when, how much, the balance
+        // after - and under them, where it is known, what made it ----
+        const Gdiplus::RectF list(cardX, y, cardW, changesH(s));
         mainscanCard(g, list, px);
         g.DrawString(L"CHANGES", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         float ry = y + scaleF(38);
@@ -392,7 +420,8 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         }
         const float deltaRight = right - scaleF(156);
         for (auto c = s.changes.rbegin(); c != s.changes.rend(); ++c) {
-            if (ry + rowStep >= view.Y && ry <= view.GetBottom()) {
+            const float rowH = rowStep + (c->what.empty() ? 0.0f : whatH);
+            if (ry + rowH >= view.Y && ry <= view.GetBottom()) {
                 // when, how much, the balance after: on the amount's baseline
                 const float base = ry + fontAscent(deltaFont);
                 g.DrawString(clockOf(c->at).c_str(), -1, &bodyFont,
@@ -403,8 +432,13 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                              Gdiplus::RectF(deltaRight, std::round(base - fontAscent(figureFont)), right - deltaRight,
                                             scaleF(18)),
                              &rightLine, &dimBrush);
+                if (!c->what.empty()) {
+                    g.DrawString(toW(c->what).c_str(), -1, &smallFont,
+                                 Gdiplus::RectF(left + scaleF(8), std::round(base + scaleF(5)), wide - scaleF(8), scaleF(16)),
+                                 &oneLine, &faintBrush);
+                }
             }
-            ry += rowStep;
+            ry += rowH;
         }
         y = list.GetBottom() + gap;
     }
