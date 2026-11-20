@@ -102,6 +102,8 @@ Application::~Application() {
     stop();
     // the stream's thread ends; the wallet's session has its last moment written
     if (telemetryFeed_) telemetryFeed_->stop();
+    walletShipStop_->store(true);   // (the older logs' reading ends at its next line)
+    if (walletShipScan_.valid()) walletShipScan_.wait();
     if (wallet_) wallet_->flush();
     rockScans_.gone();
     keepRockScans(true);

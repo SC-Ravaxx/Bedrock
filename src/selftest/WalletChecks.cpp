@@ -393,6 +393,75 @@ void checkWalletLog(bool& allPassed) {
                            "taken as all of it, or as one piece's where the balance moved by that times the count");
     }
 
+    // ---- which ship a claim was for: its entitlement, the ship delivered
+    // for it, and that ship's class once the log names it ----
+    {
+        const std::string e1 = "00000000-0000-0000-0000-0000000000a1", e2 = "00000000-0000-0000-0000-0000000000a2",
+                          e3 = "00000000-0000-0000-0000-0000000000a3";
+        const auto stamp = [](const char* t) { return std::string("<2026-11-20T") + t + "Z> [Notice] "; };
+        const std::string claimed = stamp("12:39:17.490") +
+            "<Claim request sent> Sending claim request [00000000-0000-0000-0000-000000000011] to server for "
+            "entitlement [urn:sc:platform:entitlement:uuid:" + e1 + "]. Expedited: 0 [Team_GameServices][ASOP]";
+        const std::string answered = stamp("12:39:18.733") +
+            "<RmTokenResponseClaim> Received claim response [00000000-0000-0000-0000-000000000011] from server, "
+            "result: Success [Team_GameServices][Insurance][Entitlement][ASOP]";
+        const auto spawn = [&](const char* t, const char* id) {
+            return stamp(t) + "<CEntityComponentShipListProvider::SetVehicleSpawningInformations> "
+                              "SetVehicleSpawningInformations - VehicleEntityId: [" + id + "], LandingArea: Hangar";
+        };
+        const std::string door = stamp("12:39:30.000") +
+            "<CAttachableComponent::GetPortFromId> Attachment [100000000999 (Door_Ship_Exterior_ORIG_890Jump_Hangar_"
+            "100000000999 - Class(Door_Ship_Exterior_ORIG_890Jump_Hangar)] failed";
+        const std::string hornet = stamp("12:41:00.000") +
+            "<Vehicle Control Flow> CVehicleMovementBase::ClearDriver: Local client node [100000000001] releasing "
+            "control token for 'ANVL_Hornet_F7CM_Mk2_100000000123' [100000000123] [Team_CGP4][Vehicle]";
+        const std::string delivered = stamp("12:50:00.000") +
+            "<Deliver request sent> Sending deliver request [00000000-0000-0000-0000-000000000012] to server for "
+            "entitlement [urn:sc:platform:entitlement:uuid:" + e2 + "]. [Team_GameServices][ASOP]";
+        const std::string prospector = stamp("12:55:00.000") +
+            "SPAWN BLOOPER: INVALID SPAWN LOCATION FOR MISC_Prospector_1000000001240, reason: x; and "
+            "MISC_Prospector_100000000124 placed";
+        {
+            std::ofstream ini(root / "game_text_LIVE.ini", std::ios::binary | std::ios::app);
+            ini << "vehicle_NameANVL_Hornet_F7CM_Mk2=Anvil F7C-M Super Hornet Mk II\r\n"
+                   "vehicle_Namersi_constellation_mk5_andromeda,P=RSI Constellation Mk V Centaurus\r\n";
+        }
+        WalletLog ships;
+        ships.setTexts(root / "game_text_LIVE.ini");
+        const int before = ships.shipsLearned();
+        for (const std::string& l : {claimed, answered, spawn("12:39:20.275", "100000000123"), door, hornet, delivered,
+                                     spawn("12:50:03.000", "100000000124"), prospector,
+                                     spawn("13:30:00.000", "100000000125")}) {
+            ships.line(l);
+        }
+        const std::vector<MoneyEvent> named = ships.named();
+        bool ok = ships.shipsLearned() == before + 2 && ships.ships().classOf(e1) == "ANVL_Hornet_F7CM_Mk2" &&
+                  ships.ships().classOf(e2) == "MISC_Prospector" && ships.ships().ships().size() == 2 &&
+                  named.size() == 1 && named[0].what == "Insurance claim \xC2\xB7 Anvil F7C-M Super Hornet Mk II";
+        // a claim with nothing delivered: the ship known from before
+        WalletLog later;
+        later.ships().learn(e3, "RSI_Constellation_Mk5_Centaurus");
+        later.line(stamp("14:00:00.000") + "<Claim request sent> Sending claim request [x] to server for entitlement "
+                   "[urn:sc:platform:entitlement:uuid:" + e3 + "]. Expedited: 0");
+        later.line(stamp("14:00:01.000") + "<RmTokenResponseClaim> Received claim response [x] from server, result: Success");
+        const std::vector<MoneyEvent> laterNamed = later.named();
+        ok &= laterNamed.size() == 1 && laterNamed[0].what == "Insurance claim \xC2\xB7 RSI Constellation Mk V Centaurus" &&
+              shipName("ARGO_MPUV_1T", {}) == "Argo MPUV Tractor" && shipName("ABCD_Some_Ship", {}) == "Some Ship";
+        // the older logs read for it
+        {
+            std::ofstream a(root / "old1.log", std::ios::binary);
+            a << delivered << "\r\n" << spawn("12:50:03.000", "100000000124") << "\r\n" << prospector << "\r\n";
+            std::ofstream b(root / "old2.log", std::ios::binary);
+            b << claimed << "\r\n" << answered << "\r\n" << spawn("12:39:20.275", "100000000123") << "\r\n" << hornet << "\r\n";
+        }
+        const auto found = shipsIn({root / "old1.log", root / "old2.log"});
+        ok &= found.size() == 2 && found[0] == std::make_pair(e2, std::string("MISC_Prospector")) &&
+              found[1] == std::make_pair(e1, std::string("ANVL_Hornet_F7CM_Mk2"));
+        allPassed &= check(ok, "Wallet: which ship a claim was for - the ship delivered for its entitlement, named once "
+                               "the log names it by its id, or known from before (and from the older logs); a ship "
+                               "spawned with none asked for, or another's id, nothing");
+    }
+
     // ---- what made a change: the amount, several together, or the time ----
     const long long T = 1795000000;   // seconds
     std::vector<MoneyEvent> events;

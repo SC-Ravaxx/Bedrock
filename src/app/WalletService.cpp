@@ -8,8 +8,61 @@
 #include <algorithm>
 #include <cctype>
 #include <ctime>
+#include <fstream>
+#include <future>
 
 namespace SCMiner {
+
+// Which ship each entitlement is (WalletLog.h): kept in ships.txt, one
+// "<entitlement> <class>" a line; the channel's older logs read for it once,
+// on a thread of its own, and "# logbackups read" written then
+void Application::serviceWalletShips() {
+    const std::filesystem::path file = AppPaths::data() / "ships.txt";
+    if (!walletShipsLoaded_) {
+        walletShipsLoaded_ = true;
+        std::ifstream in(file, std::ios::binary);
+        std::string line;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line == "# logbackups read") walletShipsScanned_ = true;
+            const size_t space = line.find(' ');
+            if (line.empty() || line[0] == '#' || space == std::string::npos) continue;
+            walletLog_.ships().learn(line.substr(0, space), line.substr(space + 1));
+        }
+        walletShipsSaved_ = walletLog_.shipsLearned();
+        if (!walletLog_.ships().ships().empty()) walletLog_.learned();
+    }
+    if (!walletShipsScanned_ && !walletShipScan_.valid() && !library_.gameLog().empty()) {
+        std::vector<std::filesystem::path> logs;
+        std::error_code ec;
+        for (const auto& entry : std::filesystem::directory_iterator(library_.gameLog().parent_path() / "logbackups", ec)) {
+            if (entry.path().extension() == ".log") logs.push_back(entry.path());
+        }
+        std::sort(logs.begin(), logs.end(), [](const std::filesystem::path& a, const std::filesystem::path& b) {
+            std::error_code e;
+            return std::filesystem::last_write_time(a, e) < std::filesystem::last_write_time(b, e);
+        });
+        const auto stop = walletShipStop_;
+        walletShipScan_ = std::async(std::launch::async, [logs, stop]() { return shipsIn(logs, stop.get()); });
+    }
+    bool learned = walletLog_.shipsLearned() != walletShipsSaved_;
+    if (walletShipScan_.valid() &&
+        walletShipScan_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        // (what the live log taught stays: it is the newer)
+        const std::map<std::string, std::string> live = walletLog_.ships().ships();
+        for (const auto& [entitlement, cls] : walletShipScan_.get()) {
+            if (!live.count(entitlement)) learned |= walletLog_.ships().learn(entitlement, cls);
+        }
+        walletShipsScanned_ = !walletShipStop_->load();
+        learned = true;
+        walletLog_.learned();
+    }
+    if (!learned) return;
+    walletShipsSaved_ = walletLog_.shipsLearned();
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (walletShipsScanned_) out << "# logbackups read\n";
+    for (const auto& [entitlement, cls] : walletLog_.ships().ships()) out << entitlement << ' ' << cls << '\n';
+}
 
 void Application::serviceWallet() {
     if (!gui_) return;
@@ -60,13 +113,19 @@ void Application::serviceWallet() {
     // after it, and every change of the session for three minutes after
     // Bedrock started - the log is read from its start again then
     if (walletStartedAt_ == 0) walletStartedAt_ = secondsNow;
+    serviceWalletShips();
     if (!wallet_->sessions().empty() && now - lastWalletLabel_ >= std::chrono::seconds(2)) {
         lastWalletLabel_ = now;
         const bool starting = secondsNow - walletStartedAt_ < 180;
+        // a ship learned since: the session's claims named again
+        const bool shipsNew = walletLog_.shipsLearned() != walletShipsNamed_;
+        walletShipsNamed_ = walletLog_.shipsLearned();
         const long long sessionFrom = wallet_->sessions().back().from;
         std::vector<std::pair<long long, long long>> open;   // when, how much
         for (const Wallet::Change& c : wallet_->sessions().back().changes) {
-            if (c.what.empty() && (starting || secondsNow - c.at < 180)) open.emplace_back(c.at, c.delta);
+            if ((c.what.empty() && (starting || secondsNow - c.at < 180)) || (shipsNew && c.what == "Insurance claim")) {
+                open.emplace_back(c.at, c.delta);
+            }
         }
         if (!open.empty()) {
             if (!library_.gameLog().empty()) {
@@ -74,7 +133,7 @@ void Application::serviceWallet() {
                 for (char& ch : channel) ch = (char)std::toupper((unsigned char)ch);
                 walletLog_.setTexts(AppPaths::data() / ("game_text_" + channel + ".ini"));
             }
-            std::vector<MoneyEvent> events(walletLog_.events().begin(), walletLog_.events().end());
+            std::vector<MoneyEvent> events = walletLog_.named();
             for (const Trade& t : library_.trades().trades()) {
                 if (t.refused) continue;
                 MoneyEvent e = eventOf(t);

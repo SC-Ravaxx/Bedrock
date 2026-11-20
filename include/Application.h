@@ -564,6 +564,14 @@ private:
     WalletLog walletLog_;
     std::chrono::steady_clock::time_point lastWalletLabel_{};
     long long walletStartedAt_ = 0;           // Unix seconds the wallet was first looked after
+    // Which ship a claim was for: ships.txt, and the older logs read once
+    void serviceWalletShips();
+    bool walletShipsLoaded_ = false;
+    bool walletShipsScanned_ = false;
+    int walletShipsSaved_ = 0;
+    int walletShipsNamed_ = 0;
+    std::future<std::vector<std::pair<std::string, std::string>>> walletShipScan_;
+    std::shared_ptr<std::atomic<bool>> walletShipStop_ = std::make_shared<std::atomic<bool>>(false);
     std::chrono::steady_clock::time_point lastWalletLook_{}, lastWalletPush_{}, lastWalletGameLook_{};
     // ...and its General page: Bedrock opened with the RSI Launcher
     // (LauncherStart) - nothing kept of it but Windows' own list
