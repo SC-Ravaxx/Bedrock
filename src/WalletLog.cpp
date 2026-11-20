@@ -51,6 +51,23 @@ std::string scuText(double scu) {
     return t;
 }
 
+std::string grouped(long long v) {
+    std::string s = std::to_string(v < 0 ? -v : v);
+    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
+    return (v < 0 ? "-" : "") + s;
+}
+
+// What one piece cost: in whole aUEC from 100 on, below to the hundredth
+std::string eachText(double each) {
+    if (each >= 100) return grouped(std::llround(each));
+    char s[32];
+    std::snprintf(s, sizeof s, "%.2f", each);
+    std::string t = s;
+    while (t.back() == '0') t.pop_back();
+    if (t.back() == '.') t.pop_back();
+    return t;
+}
+
 std::string labelOf(const MoneyEvent& e) { return e.where.empty() ? e.what : e.what + " \xC2\xB7 " + e.where; }
 
 const char* systemOfRefinery(const std::string& station) {
@@ -107,7 +124,7 @@ std::string WalletLog::itemName(const std::string& itemClass) {
     return found != names_.end() ? found->second : itemClass;
 }
 
-bool WalletLog::purchase(std::string_view line, MoneyEvent& out) {
+bool WalletLog::purchase(std::string_view line, std::vector<MoneyEvent>& out) {
     const bool bought = line.find("Sending SShopBuyRequest") != std::string_view::npos;
     const bool sold = !bought && line.find("Sending SShopSellRequest") != std::string_view::npos;
     if (!bought && !sold) return false;
@@ -116,22 +133,33 @@ bool WalletLog::purchase(std::string_view line, MoneyEvent& out) {
     const std::string item = field(line, "itemName[");
     if (ms < 0 || price.empty() || item.empty()) return false;
     const double paid = std::atof(price.c_str());
-    const int quantity = std::atoi(field(line, "quantity[").c_str());
+    const long long quantity = std::atoll(field(line, "quantity[").c_str());
     if (!(paid > 0)) return false;
-    out = MoneyEvent();
-    out.ms = ms;
-    out.amount = (sold ? 1 : -1) * std::llround(paid);
-    out.what = std::string(sold ? "Sold " : "Bought ") + (quantity > 1 ? std::to_string(quantity) + " \xC3\x97 " : "") +
-               itemName(item);
+    const std::string what = std::string(sold ? "Sold " : "Bought ") +
+                             (quantity > 1 ? grouped(quantity) + " \xC3\x97 " : "") + itemName(item);
+    out.clear();
+    MoneyEvent all;
+    all.ms = ms;
+    all.amount = (sold ? 1 : -1) * std::llround(paid);
+    all.what = quantity > 1 ? what + " \xC2\xB7 " + eachText(paid / (double)quantity) + " each" : what;
+    out.push_back(all);
+    if (quantity > 1) {
+        // (the price as one piece's)
+        MoneyEvent each = all;
+        each.amount = (sold ? 1 : -1) * std::llround(paid * (double)quantity);
+        each.what = what + " \xC2\xB7 " + eachText(paid) + " each";
+        out.push_back(each);
+    }
     return true;
 }
 
 bool WalletLog::line(std::string_view text) {
-    MoneyEvent e;
-    if (purchase(text, e)) {
-        add(std::move(e));
+    std::vector<MoneyEvent> bought;
+    if (purchase(text, bought)) {
+        for (MoneyEvent& b : bought) add(std::move(b));
         return true;
     }
+    MoneyEvent e;
     if (text.find("<CEntityComponentMiningShopUIProvider::OnRefineryRequest>") != std::string_view::npos) {
         e.ms = stampOf(text);
         e.sign = -1;

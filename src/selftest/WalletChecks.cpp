@@ -363,14 +363,35 @@ void checkWalletLog(bool& allPassed) {
     for (const std::string* l : {&buy, &module, &sale, &refinery, &claim, &claimFailed, &ended, &title, &failed}) log.line(*l);
     const auto& ev = log.events();
     const long long base = TradeBook::millisOf("2026-11-20T12:11:45.619");
-    const bool lines = ev.size() == 6 && ev[0].ms == base && ev[0].amount == -28400 &&
-                       ev[0].what == "Bought 200 \xC3\x97 P8-ARM Rifle Magazine (30 cap) Civilian" && ev[1].amount == -3150 &&
-                       ev[1].what == "Bought FLTR-XL Module" && ev[2].amount == 473 && ev[2].what == "Sold some_item_01" &&
-                       ev[3].amount == 0 && ev[3].sign == -1 && ev[3].what == "Refinery order" && ev[4].sign == -1 &&
-                       ev[4].what == "Insurance claim" && ev[5].sign == 1 && ev[5].what == "Contract: Crash the Party";
+    const bool lines = ev.size() == 7 && ev[0].ms == base && ev[0].amount == -28400 &&
+                       ev[0].what == "Bought 200 \xC3\x97 P8-ARM Rifle Magazine (30 cap) Civilian \xC2\xB7 142 each" &&
+                       ev[2].amount == -3150 && ev[2].what == "Bought FLTR-XL Module" && ev[3].amount == 473 &&
+                       ev[3].what == "Sold some_item_01" && ev[4].amount == 0 && ev[4].sign == -1 &&
+                       ev[4].what == "Refinery order" && ev[5].sign == -1 && ev[5].what == "Insurance claim" &&
+                       ev[6].sign == 1 && ev[6].what == "Contract: Crash the Party";
     allPassed &= check(lines, "Wallet: what moved the aUEC, off the game's log - a purchase and a sale at a shop with "
                               "what and how much (the game's name for it), a refinery order, a claim, a contract with "
                               "its title; a failed claim or contract nothing");
+
+    // ---- a purchase of several: how many, what one cost - the price taken as
+    // all of it, and as one piece's should the balance say so ----
+    {
+        WalletLog many;
+        many.line("<2026-11-20T12:20:00.000Z> [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending "
+                  "SShopBuyRequest - playerId[100000000001] shopId[100000000002] shopName[SCShop_Cargo_Office] "
+                  "kioskId[100000000003] client_price[600.000000] itemClassGUID[00000000-0000-0000-0000-000000000008] "
+                  "itemName[some_ammo_01] quantity[1000]  [Team_CoreGameplayFeatures][Shops][UI]");
+        const std::vector<MoneyEvent> bought(many.events().begin(), many.events().end());
+        const long long at = TradeBook::millisOf("2026-11-20T12:20:01.000") / 1000;
+        const std::string all = "Bought 1,000 \xC3\x97 some_ammo_01 \xC2\xB7 0.6 each";
+        const std::string each = "Bought 1,000 \xC3\x97 some_ammo_01 \xC2\xB7 600 each";
+        allPassed &= check(bought.size() == 2 && bought[0].amount == -600 && bought[0].what == all &&
+                               bought[1].amount == -600000 && bought[1].what == each &&
+                               whatMade(at, -600, bought) == all && whatMade(at, -600000, bought) == each &&
+                               whatMade(at, -6000, bought).empty(),
+                           "Wallet: a purchase of several - how many (1,000 \xC3\x97) and what one cost, the log's price "
+                           "taken as all of it, or as one piece's where the balance moved by that times the count");
+    }
 
     // ---- what made a change: the amount, several together, or the time ----
     const long long T = 1795000000;   // seconds

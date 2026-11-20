@@ -16,7 +16,9 @@
 //   <..> [Notice] <SHUDEvent_OnNotification> Added notification "Crash the Party: " [77] to queue. New
 //   queue size: 1, MissionId: [<id>], ObjectiveId: [] [..]
 //
-// client_price is what all of it cost (200 magazines 28,400). A refinery
+// client_price is what all of it cost (200 magazines 28,400) - by the
+// figures in the logs of 2026; a purchase of several is taken the other way
+// as well, the price one piece's, should a balance say so. A refinery
 // order's bill and a claim's or a contract's amount the log does not say:
 // the bill Bedrock read off the refinery's terminal (RefineryOrders), the
 // others by the time alone. In the game of 20 Nov 2026 the balance moved
@@ -54,8 +56,10 @@ public:
     // for a purchase's name; read once, when a name is first wanted
     void setTexts(const std::filesystem::path& ini);
 
-    // A purchase's or a sale's line at a shop as an event; false for any other line
-    bool purchase(std::string_view line, MoneyEvent& out);
+    // A purchase's or a sale's line at a shop as events: the price as all of
+    // it - and, for several, as one piece's -, each with what one cost;
+    // false for any other line
+    bool purchase(std::string_view line, std::vector<MoneyEvent>& out);
     // An item's name: a mining laser's, module's or gadget's as Bedrock's
     // tables have it, else the game's (setTexts), else its class
     std::string itemName(const std::string& itemClass);

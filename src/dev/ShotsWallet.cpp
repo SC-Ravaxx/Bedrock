@@ -75,7 +75,7 @@ void ShotRun::shootWallet() {
     sessions.push_back(session(19, 20, 10, 22, 41, 259450, {{42, 128240, nullptr}, {65, -2340, nullptr}, {141, 286400, nullptr}}));
     const long long today = sessions.back().last();
     sessions.push_back(session(20, 18, 5, 20, 41, today,
-                               {{16, -4230, "Bought MaxLift Tractor Beam"},
+                               {{16, -4230, "Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each"},
                                 {42, -12600, "Refinery order \xC2\xB7 ARC-L1 Wide Forest Station"},
                                 {87, 312880, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station"},
                                 {113, 25000, "Contract: Crash the Party"},
