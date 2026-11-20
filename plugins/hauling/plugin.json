@@ -1,0 +1,8 @@
+{
+  "id": "hauling",
+  "name": "Hauling",
+  "version": "0.1.0",
+  "bedrock": "",
+  "access": ["uex"],
+  "description": "What to carry where: the five routes that pay most for your ship and your money, and where a commodity is cheapest and pays most, by UEX's prices."
+}
