@@ -289,7 +289,7 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
 // looked for whatever ship that was (panelsWanted): the next one may be
 // boarded without the log saying so.
 bool Application::shipCanMine() const {
-    return panelsWanted(gameState_.ship(), gameState_.inSeat());
+    return panelsWanted(seatShip(), seated());
 }
 
 void Application::lookForRock() {
@@ -466,7 +466,7 @@ void Application::lookForRock() {
     if (panel.found) keepPanelSpot(cv::Size(viewport->width, viewport->height));
     // The panel's own ship, where the log has the player in no seat
     if (const char* id = panelShip_.look(panel.found && panel.labels.x >= 0 ? panel.labelGlyph : 0,
-                                         gameState_.inSeat())) {
+                                         seated())) {
         for (int i = 0; i < MINING_SHIP_COUNT; i++) {
             if (std::strcmp(MINING_SHIPS[i].id, id) == 0) gui_->shipSeenOnHud(MINING_SHIPS[i]);
         }
@@ -483,7 +483,7 @@ void Application::lookForRock() {
     // for the rock on view - see laserRange. A 5.0 panel is the same for
     // every ship: the log's seat and ship say whose gauge it places.
     const char* gaugeShip =
-        panel.labelGlyph == FIVE_PANEL ? gaugeShipOf(gameState_.ship(), gameState_.inSeat()) : nullptr;
+        panel.labelGlyph == FIVE_PANEL ? gaugeShipOf(seatShip(), seated()) : nullptr;
     const LaserRangeLook range =
         panel.labels.x >= 0 ? readLaserRange(frame, panel, toneMapped, &textLines_, gaugeShip) : LaserRangeLook();
     if (range.metres > 0) {
@@ -724,7 +724,7 @@ void Application::keepPanelPicture(const cv::Mat& frame, const ScanPanel& panel,
     PanelKeep::About about;
     about.channel = library_.channel();
     about.ship = g_shipLabel;
-    about.seated = gameState_.inSeat();
+    about.seated = seated();
     about.toneMapped = toneMapped;
     std::string name;
     if (panelKeep_.write(dataPath("debug"), frame, panel, kept, about, &name)) {

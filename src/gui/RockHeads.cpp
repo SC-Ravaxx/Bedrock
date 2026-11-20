@@ -132,6 +132,8 @@ int MinerGUI::safestSingleHead() const {
 }
 
 int MinerGUI::ownHead() const {
+    // the seat first: it says the turret even where two heads carry one laser
+    if (turretSeat_ >= 0 && turretSeat_ < (int)heads_.size() && heads_.size() >= 2) return turretSeat_;
     if (!turretLaser_ || heads_.size() < 2) return -1;
     const auto carries = [&](int i) {
         return heads_[i].laser && std::strcmp(heads_[i].laser->id, turretLaser_->id) == 0;
@@ -162,6 +164,12 @@ int MinerGUI::soloHead() const {
     return safest >= 0 ? safest : leastOverpoweredHead();
 }
 
+void MinerGUI::setTurretSeat(int head) {
+    if (head == turretSeat_) return;
+    turretSeat_ = head;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, TRUE);
+}
+
 int MinerGUI::setTurretLaser(const MiningLaser* laser) {
     if (laser != turretLaser_) {
         turretLaser_ = laser;
@@ -175,7 +183,7 @@ std::wstring MinerGUI::headPlace(int head) const {
     if (head < 0 || head >= (int)heads_.size() || heads_.size() < 2) return L"";
     if (heads_.size() == 2) return head == 0 ? L"LEFT" : L"RIGHT";
     if (heads_.size() == 3) {
-        return head == 0 ? L"LEFT" : (head == 1 ? L"MIDDLE" : L"RIGHT");
+        return head == 0 ? L"LEFT" : (head == 1 ? L"FRONT" : L"RIGHT");
     }
     wchar_t numbered[16];
     std::swprintf(numbered, 16, L"HEAD %d", head + 1);

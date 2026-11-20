@@ -294,6 +294,7 @@ set(CORE_SOURCES
     src/GameTelemetry.cpp
     src/LauncherStart.cpp
     src/TelemetryFeed.cpp
+    src/TelemetrySeat.cpp
     src/Wallet.cpp
     src/WalletLog.cpp
     src/WalletLogDetail.h
@@ -332,6 +333,7 @@ set(SOURCES
     src/app/Snapshots.cpp
     src/app/SettingsService.cpp
     src/app/WalletService.cpp
+    src/app/TelemetrySeatService.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
     src/gui/Overlay.cpp
@@ -463,6 +465,7 @@ set(HEADERS
     include/GameTelemetry.h
     include/LauncherStart.h
     include/TelemetryFeed.h
+    include/TelemetrySeat.h
     include/Wallet.h
     include/WalletLog.h
     include/ShipBook.h
@@ -607,6 +610,7 @@ else()
             src/app/Snapshots.cpp
             src/app/SettingsService.cpp
             src/app/WalletService.cpp
+            src/app/TelemetrySeatService.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
             src/gui/Overlay.cpp

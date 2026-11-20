@@ -79,6 +79,7 @@ void Application::serviceWallet() {
         changed = true;
     }
     const Telemetry::Feed::State state = telemetryFeed_->look();
+    takeTelemetrySeat(state);
     if (state.connected && state.connectedAt != walletStreamAt_) {
         // a stream come up: the game it is from - its process's start - and
         // a balance held anew

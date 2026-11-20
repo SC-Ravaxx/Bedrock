@@ -21,6 +21,7 @@
 #include "Wallet.h"
 #include "RefineryWorth.h"
 #include "WalletLog.h"
+#include "TelemetrySeat.h"
 
 #include <atomic>
 #include <chrono>
@@ -547,6 +548,34 @@ void checkWalletLog(bool& allPassed) {
                            "refinery's system, the best anywhere where none there buys it; inert material nothing");
     }
     fs::remove_all(root, ec);
+}
+
+void checkTelemetrySeat(bool& allPassed) {
+    using namespace SCMiner::Telemetry;
+    const auto frame = [](int locomotion, int role, const char* seat, const char* ship) {
+        Frame f;
+        f.actor = true;
+        f.locomotion = locomotion;
+        f.role = role;
+        f.seat = seat;
+        f.vehicleClass = ship;
+        return f;
+    };
+    const Seat pilot = seatOf(frame(3, 1, "MISC_Prospector_SCItem_Seat_100000000001", "MISC_Prospector"), true);
+    const Seat front = seatOf(frame(3, 2, "ARGO_MOLE_Turret_Front_100000000002", "ARGO_MOLE"), true);
+    const Seat left = seatOf(frame(3, 2, "ARGO_MOLE_Turret_Left_100000000003", "ARGO_MOLE"), true);
+    const Seat right = seatOf(frame(3, 2, "ARGO_MOLE_Turret_Right_100000000004", "ARGO_MOLE"), true);
+    const Seat molePilot = seatOf(frame(3, 1, "ARGO_MOLE_SCItem_Seat_100000000005", "ARGO_MOLE"), true);
+    const Seat walking = seatOf(frame(1, 0, "", ""), true);
+    const Seat floating = seatOf(frame(2, 0, "", ""), true);
+    const Seat gone = seatOf(frame(3, 1, "MISC_Prospector_SCItem_Seat_100000000001", "MISC_Prospector"), false);
+    const Seat other = seatOf(frame(3, 2, "XYZ_Turret_Front_1", "AEGS_Reclaimer"), true);
+    const bool ok = pilot.known && pilot.pilot && !pilot.onFoot && pilot.turret == -1 && pilot.ship == "MISC_Prospector" &&
+                    front.known && !front.pilot && front.turret == 1 && left.turret == 0 && right.turret == 2 &&
+                    molePilot.pilot && molePilot.turret == -1 && walking.known && walking.onFoot && !walking.pilot &&
+                    walking.ship.empty() && floating.onFoot && !gone.known && other.turret == -1 && !other.pilot;
+    allPassed &= check(ok, "Game Telemetry's seat for the scan: a pilot's seat and the ship, a MOLE's turrets as the "
+                           "fit's heads (left 1, front 2, right 3), on foot or floating; nothing without the stream");
 }
 
 }  // namespace selftest_detail

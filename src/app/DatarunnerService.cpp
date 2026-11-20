@@ -333,7 +333,7 @@ bool Application::watchTerminal() {
     if (terminalJob_.valid() || now - terminalLooked_ < gap) return reading();
     // on foot, the game in view, not at a rock, no scan running
     const HWND game = ScreenCapture::gameWindow();
-    if (!game || gameCovered(game) || gameState_.inSeat() || inScan_ ||
+    if (!game || gameCovered(game) || seated() || inScan_ ||
         now - lastRockPanel_ < std::chrono::seconds(30)) {
         return reading();
     }

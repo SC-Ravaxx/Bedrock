@@ -24,7 +24,7 @@ void Application::lookForRefinery() {
     // Levski, it says "Nyx" and no place). In a seat no terminal is in reach,
     // and the scan has the picture to itself.
     const std::string station = refineryStationAt(gameState_.place(), gameState_.system());
-    if (station.empty() && gameState_.inSeat()) return;
+    if (station.empty() && seated()) return;
     const auto now = std::chrono::steady_clock::now();
     // ...and not while mining: a rock's panel on screen in the last half
     // minute says the player is at a rock, not at a terminal

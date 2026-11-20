@@ -553,6 +553,15 @@ public:
     // resistance are its, where they were the safest head's or the card's.
     // The head's place, or -1 where the fit carries no such laser.
     int setTurretLaser(const MiningLaser* laser);
+    // ...the turret's head by the seat Game Telemetry names (a MOLE's
+    // Turret_Left, _Front, _Right: heads 1, 2, 3), which goes before the
+    // HUD's line; -1 none known
+    void setTurretSeat(int head);
+    int turretSeat() const { return turretSeat_; }
+    // Whether the fit's head carries that laser
+    bool headCarries(int head, const MiningLaser* laser) const {
+        return laser && head >= 0 && head < (int)heads_.size() && heads_[head].laser == laser;
+    }
     int headCount() const { return (int)heads_.size(); }
     // Where Game.log puts the player ("Pyro - Monox"), shown in the header
     // as "You are at: ...", and the ore location the results are narrowed
@@ -1188,6 +1197,7 @@ private:
     // cannot be told apart by the HUD's line; the one taken stays taken.
     const MiningLaser* turretLaser_ = nullptr;
     mutable int turretHead_ = -1;
+    int turretSeat_ = -1;   // ...by the seat, where Game Telemetry says it (setTurretSeat)
     int ownHead() const;
     // The head the advice speaks to: the player's own, or else the safest
     // that holds the rock alone, or else the one closest to it. -1 on a ship
@@ -1200,7 +1210,7 @@ private:
     // "HEAD 2" says nothing about what it does.
     std::wstring headLabel(int head) const;
     // ...and where it sits, which is how you reach it from the seat: a MOLE's
-    // three arms are left, middle and right. Empty for a ship with one head,
+    // three arms are left, front and right. Empty for a ship with one head,
     // where there is nothing to tell apart.
     std::wstring headPlace(int head) const;
     MiningLoadout loadout_;                        // ...and its contents

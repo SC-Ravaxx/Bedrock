@@ -38,6 +38,7 @@
 #endif
 #include "UexPrices.h"
 #include "UexVehicles.h"
+#include "TelemetrySeat.h"
 #include "UexReports.h"
 #include "WhereToBuy.h"
 #include "Datarunner.h"
@@ -565,6 +566,15 @@ private:
     WalletLog walletLog_;
     std::chrono::steady_clock::time_point lastWalletLabel_{};
     long long walletStartedAt_ = 0;           // Unix seconds the wallet was first looked after
+    // Where Game Telemetry puts the player (TelemetrySeatService.cpp): the
+    // pilot's seat and the ship before the log's word, the MOLE turret's
+    // head, the scan slower on foot
+    void takeTelemetrySeat(const Telemetry::Feed::State& state);
+    bool seated() const;          // in a ship's pilot seat
+    std::string seatShip() const; // the ship's class sat in, else the log's last
+    bool onFoot() const;          // known to be walking or floating
+    Telemetry::Seat telemetrySeat_;
+    std::string telemetrySeatSaid_;
     // Which ship a claim was for: ships.txt, and the older logs read once
     void serviceWalletShips();
     bool walletShipsLoaded_ = false;

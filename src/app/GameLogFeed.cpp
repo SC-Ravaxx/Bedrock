@@ -276,8 +276,8 @@ void Application::applyGameState() {
                                                           : placeByDestination(gameState_.target(), gameState_.system(), gameState_.generation());
         gui_->setRoute(start.known() ? start.name : std::string(), end.known() ? end.name : std::string());
     }
-    const std::string label = gameState_.shipLabel();
-    g_ship = GameState::model(gameState_.ship());
+    const std::string label = GameState::label(seatShip());
+    g_ship = GameState::model(seatShip());
     g_shipLabel = label;
     // Hulls lost with the player in them, before the ship: a replacement the
     // same lines name is then already waited for
@@ -286,17 +286,17 @@ void Application::applyGameState() {
     for (; lostHullsPassed_ < lost.size(); lostHullsPassed_++) {
         if (gui_) gui_->shipLost(lost[lostHullsPassed_]);
     }
-    if (gui_) gui_->setShip(g_ship, gameState_.inSeat(), gameState_.hull());
+    if (gui_) gui_->setShip(g_ship, seated(), gameState_.hull());
     // Sat down, got up, boarded another: the loadout is read on the next look,
     // live mode on or not. Left to the looks alone, a ship change made with
     // live mode off could leave the last ship's reading settled for good.
-    const std::string logSeat = g_ship + "|" + gameState_.hull() + "|" + (gameState_.inSeat() ? "in" : "out") + "|" +
+    const std::string logSeat = g_ship + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +
                                 std::to_string(gameState_.boardings());
     if (logSeat != loadoutLogSeat_) {
         loadoutLogSeat_ = logSeat;
         loadoutLookAgain();
     }
-    const std::string announce = label.empty() ? "" : label + (gameState_.inSeat() ? "" : " (not seated)");
+    const std::string announce = label.empty() ? "" : label + (seated() ? "" : " (not seated)");
     if (announce != logShipLabel_) {
         logShipLabel_ = announce;
         std::cout << "\nShip from Game.log: " << (announce.empty() ? "unknown" : announce) << std::endl;

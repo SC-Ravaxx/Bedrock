@@ -839,6 +839,9 @@ int Application::effectiveIntervalMs() const {
     // caught; once the window is behind something else there is nothing on
     // screen to flash at all, and two seconds is free.
     if (!watching) ms = (std::max)(ms, quiet > 60.0 ? 2000 : 1000);
+    // On foot, as Game Telemetry says (no ship's scan to read but a hand
+    // tool's): a look a second, as with the game covered
+    if (onFoot()) ms = (std::max)(ms, 1000);
 
     return (std::max)(ms, captureIntervalMs_);
 }

@@ -11,7 +11,7 @@ namespace SCMiner {
 void Application::noteRockScan(const RockStats& look, int rows, float labelScale) {
     const std::string place = placeOverride_.empty() ? gameState_.rockPlace() : rockPlaceByHand(placeOverride_);
     const long long observed = (long long)std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-    rockScans_.taken(shownRock_, look, observed, RockScans::shipKind(gameState_.ship()), place, rows, labelScale);
+    rockScans_.taken(shownRock_, look, observed, RockScans::shipKind(seatShip()), place, rows, labelScale);
     keepRockScans();
 }
 

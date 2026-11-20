@@ -24,15 +24,15 @@ void Application::readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel)
     // the log has no seat to say it - a tried one takes a Golem's sand for a
     // Prospector's L now and then, the seat's key flips between the two, and
     // every flip throws the readings so far away.
-    const char glyph = panel.labels.x >= 0 ? panel.labelGlyph : gameState_.inSeat() ? 0 : panel.tryGlyph;
-    const char* kindId = hudShipOf(glyph, gameState_.ship(), gameState_.inSeat());
+    const char glyph = panel.labels.x >= 0 ? panel.labelGlyph : seated() ? 0 : panel.tryGlyph;
+    const char* kindId = hudShipOf(glyph, seatShip(), seated());
     const MiningShip* kind = nullptr;
     for (int i = 0; i < MINING_SHIP_COUNT && kindId; i++) {
         if (std::strcmp(MINING_SHIPS[i].id, kindId) == 0) kind = &MINING_SHIPS[i];
     }
     // another seat, another hull named: read afresh
     if (kind) {
-        const std::string seat = g_ship + "|" + gameState_.hull() + "|" + (gameState_.inSeat() ? "in" : "out") + "|" +
+        const std::string seat = g_ship + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +
                                  std::to_string(gameState_.boardings()) + "|" + kindId;
         if (seat != loadoutSeat_) {
             loadoutSeat_ = seat;
@@ -140,7 +140,7 @@ void Application::readTurretOnHud(const cv::Mat& frame) {
     }
     // Only a fit with more than one head has turrets to tell apart, and in
     // the pilot's seat the player flies none of them
-    if (gui_->headCount() < 2 || gameState_.inSeat()) {
+    if (gui_->headCount() < 2 || seated()) {
         if (!turretSaid_.empty()) {
             gui_->setTurretLaser(nullptr);
             std::cout << "\n[turret] out of the turret" << std::endl;
@@ -191,8 +191,12 @@ void Application::takeTurretLaser(const MiningLaser* laser) {
     if (id == turretSaid_) return;
     turretSaid_ = id;
     const int head = gui_->setTurretLaser(laser);
+    // (with the seat known, the head is the seat's; the HUD's line checks it)
     std::cout << "\n[turret] the HUD shows " << laser->name
-              << (head >= 0 ? " - head " + std::to_string(head + 1) : std::string(" - no head of the fit has it"))
+              << (gui_->turretSeat() >= 0
+                      ? " - the seat says head " + std::to_string(gui_->turretSeat() + 1) +
+                            (gui_->headCarries(gui_->turretSeat(), laser) ? "" : ", whose laser in the fit is another")
+                      : head >= 0 ? " - head " + std::to_string(head + 1) : std::string(" - no head of the fit has it"))
               << std::endl;
 }
 
