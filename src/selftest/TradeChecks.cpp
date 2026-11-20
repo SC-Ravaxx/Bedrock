@@ -846,7 +846,9 @@ void checkCargoPack(bool& allPassed) {
     const bool ok = name == "RSI Zeus Mk II CL" && zeus.capacity == 128 && boxes(zeus) == "2x32 8x4 16x2" &&
                     full.capacity == 120 && full.scu == 120 && tall.capacity == 64 && boxes(tall) == "2x32" &&
                     part.scu == 50 && boxes(part) == "1x32 1x16 1x2" && cutlass.capacity == 46 &&
-                    cutlass.boxes.rbegin()->first == 2 && byName;
+                    cutlass.boxes.rbegin()->first == 2 && byName && full.grids.size() == 3 && max[0].place == "rear" &&
+                    full.grids[0].scu == 108 && full.grids[1].scu == 6 && full.grids[2].scu == 6 &&
+                    part.grids[0].scu + part.grids[1].scu + part.grids[2].scu == 50;
     if (!ok) {
         std::cout << "    cargo: zeus " << zeus.capacity << " [" << boxes(zeus) << "] max " << full.capacity << " ["
                   << boxes(full) << "] tall " << tall.capacity << " [" << boxes(tall) << "] 50: " << part.scu << " ["
@@ -855,7 +857,7 @@ void checkCargoPack(bool& allPassed) {
     }
     allPassed &= check(ok, "Cargo: a ship's grids from the game packed with the boxes sold - the Zeus CL as the "
                            "reference sheet loads it, a Freelancer MAX with tall boxes only, part of a hold in the "
-                           "fewest boxes, the Cutlass's 2 SCU at most");
+                           "fewest boxes, grid by grid, the Cutlass's 2 SCU at most");
 }
 
 }  // namespace selftest_detail

@@ -170,14 +170,21 @@ std::string lower(std::string s) {
 
 Load fit(const std::vector<Grid>& grids, const std::vector<int>& sizes, int want) {
     Load out;
-    std::vector<int> rooms;   // every box of the fullest packing
-    for (const Grid& g : grids) {
-        const Packed p = packGrid(g, sizes);
+    std::vector<std::pair<int, size_t>> rooms;   // every box of the fullest packing, and its grid
+    out.grids.resize(grids.size());
+    for (size_t i = 0; i < grids.size(); i++) {
+        const Packed p = packGrid(grids[i], sizes);
         out.capacity += p.scu;
-        for (const auto& [size, n] : p.boxes) rooms.insert(rooms.end(), (size_t)n, size);
+        out.grids[i].capacity = p.scu;
+        for (const auto& [size, n] : p.boxes) rooms.insert(rooms.end(), (size_t)n, {size, i});
     }
+    const auto put = [&](int size, size_t grid) {
+        out.boxes[size]++;
+        out.grids[grid].boxes[size]++;
+        out.grids[grid].scu += size;
+    };
     if (want < 0 || want >= out.capacity) {
-        for (int r : rooms) out.boxes[r]++;
+        for (const auto& [r, grid] : rooms) put(r, grid);
         out.scu = out.capacity;
         return out;
     }
@@ -188,17 +195,18 @@ Load fit(const std::vector<Grid>& grids, const std::vector<int>& sizes, int want
     for (int s : sizes) {
         if (shapeOf(s)) offered.push_back(s);
     }
-    std::sort(rooms.rbegin(), rooms.rend());
+    // (the biggest first; of one size, the first grid first)
+    std::stable_sort(rooms.begin(), rooms.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     std::map<int, std::pair<std::vector<int>, std::vector<int>>> made;   // room -> fewest, how
     int left = want;
-    for (int r : rooms) {
+    for (const auto& [r, grid] : rooms) {
         if (left <= 0) break;
         if (!made.count(r)) change(r, offered, r, made[r].first, made[r].second);
         const std::vector<int>& fewest = made[r].first;
         const std::vector<int>& how = made[r].second;
         int a = (std::min)(r, left);
         while (a > 0 && fewest[(size_t)a] == INT_MAX) a--;
-        for (int n = a; n > 0; n -= how[(size_t)n]) out.boxes[how[(size_t)n]]++;
+        for (int n = a; n > 0; n -= how[(size_t)n]) put(how[(size_t)n], grid);
         left -= a;
     }
     out.scu = want - left;
@@ -233,7 +241,7 @@ std::vector<Grid> gridsOf(const std::string& ship, const std::vector<UexVehicle>
     if (name) *name = found->name;
     for (int i = found->first; i < found->first + found->count; i++) {
         const CargoGridSpec& c = CARGO_GRIDS[i];
-        out.push_back({c.w, c.l, c.h, c.small, c.mid, c.big});
+        out.push_back({c.w, c.l, c.h, c.small, c.mid, c.big, c.port});
     }
     return out;
 }

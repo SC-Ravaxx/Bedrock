@@ -72,7 +72,10 @@
 // sizes a terminal sells (nil: all), how much is wanted (nil: all it takes);
 // nil where the ship's grids are not known:
 //   bedrock.cargo(ship, sizes, want) {ship, scu, capacity, grids, boxes =
-//                                  {{size, count}, ...}}, the biggest first
+//                                  {{size, count}, ...}, the biggest first,
+//                                  parts = {{place, size, scu, capacity, boxes},
+//                                  ...}, grid by grid: place "rear", size
+//                                  "4 x 9 x 3" (SCU across, along, up)}
 //
 // A plugin whose plugin.json says "access": ["wallet"] has the player's
 // money as Game Telemetry tells it, and "access": ["ship"] where the

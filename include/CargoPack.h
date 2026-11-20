@@ -18,12 +18,19 @@ namespace CargoPack {
 struct Grid {
     int w = 0, l = 0, h = 0;
     int small = 0, mid = 0, big = 0;
+    std::string place;   // where it sits in the ship: "rear", "mid_left"
 };
 
 struct Load {
     int scu = 0;                // what goes in
     int capacity = 0;           // ...and the most the grids take in those boxes
     std::map<int, int> boxes;   // size -> how many
+    // ...grid by grid, in the order given: what goes into each
+    struct Part {
+        int scu = 0, capacity = 0;
+        std::map<int, int> boxes;
+    };
+    std::vector<Part> grids;
 };
 
 // The most of `want` SCU (want < 0: all they take) the grids take in boxes

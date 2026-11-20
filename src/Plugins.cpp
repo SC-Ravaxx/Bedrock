@@ -935,6 +935,28 @@ struct Api {
             lua_rawseti(L, -2, i++);
         }
         lua_setfield(L, -2, "boxes");
+        // ...grid by grid
+        lua_createtable(L, (int)grids.size(), 0);
+        for (size_t g = 0; g < grids.size(); g++) {
+            const CargoPack::Load::Part& part = load.grids[g];
+            lua_createtable(L, 0, 6);
+            field(L, "place", grids[g].place);
+            field(L, "size", std::to_string(grids[g].w) + " \xC3\x97 " + std::to_string(grids[g].l) + " \xC3\x97 " +
+                                 std::to_string(grids[g].h));
+            field(L, "scu", (double)part.scu);
+            field(L, "capacity", (double)part.capacity);
+            lua_createtable(L, (int)part.boxes.size(), 0);
+            lua_Integer k = 1;
+            for (auto it = part.boxes.rbegin(); it != part.boxes.rend(); ++it) {
+                lua_createtable(L, 0, 2);
+                field(L, "size", (double)it->first);
+                field(L, "count", (double)it->second);
+                lua_rawseti(L, -2, k++);
+            }
+            lua_setfield(L, -2, "boxes");
+            lua_rawseti(L, -2, (lua_Integer)g + 1);
+        }
+        lua_setfield(L, -2, "parts");
         return 1;
     }
 

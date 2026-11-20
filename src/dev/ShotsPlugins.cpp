@@ -482,7 +482,7 @@ int ShotRun::shootPluginsAlone(const char* from) {
         gui.railPickForShot(Rail::Plugin, "hauling");
         pump();
         shoot(gui.windowHandle(), "main_page_hauling.png");
-        gui.pluginStateForShot("hauling", {"buy", "sell"}, {{"tab", 2}}, {{"find", "laranite"}});
+        gui.pluginStateForShot("hauling", {"c1"}, {{"tab", 2}}, {{"find", "laranite"}});
         pump();
         shoot(gui.windowHandle(), "main_page_hauling_commodity.png");
         gui.pluginStateForShot("hauling", {}, {}, {{"ship", "freelancer"}});

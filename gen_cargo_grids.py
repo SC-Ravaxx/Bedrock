@@ -177,6 +177,7 @@ lines = [
     "namespace SCMiner {",
     "",
     "struct CargoGridSpec {",
+    "    const char* port;         // where it sits: \"rear\", \"mid_left\" (its hardpoint, hardpoint_cargogrid_ off)",
     "    uint8_t w, l, h;          // inside, SCU",
     "    uint8_t small, mid, big;  // the biggest box, whichever way it lies: its sides, smallest first",
     "};",
@@ -194,7 +195,10 @@ at = 0
 index = []
 for name, ref, title, gs in ships:
     for port, cls, (w, l, h, mw, ml, mh) in gs:
-        lines.append("    {%d, %d, %d, %d, %d, %d},  // %s %s" % (w, l, h, mw, ml, mh, name, port))
+        place = re.sub(r"^(hardpoint_)?(cargo_?grid_?|cargoinventory_?|cargo_)?", "", port.lower())
+        place = re.sub(r"^cargo(\d*)$", r"main\1", place) or "main"
+        place = re.sub(r"_(\d+)$", r" \1", place)
+        lines.append('    {"%s", %d, %d, %d, %d, %d, %d},  // %s' % (place, w, l, h, mw, ml, mh, name))
     index.append('    {"%s", "%s", "%s", %d, %d},' % (name, ref, title, at, len(gs)))
     at += len(gs)
 lines += ["};", "", "inline const ShipCargo SHIP_CARGO[] = {"] + index + ["};", "", "}  // namespace SCMiner"]

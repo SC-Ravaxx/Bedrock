@@ -158,13 +158,13 @@ local function boxesText(b, n)
 end
 
 -- ---- routes -----------------------------------------------------------------
--- For each commodity and terminal to buy at, the terminal that pays most -
--- in any system, through the jump points too; the routes that make most
--- first
-local function routes(system)
+-- For each commodity (or the one asked for) and terminal to buy at, the
+-- terminal that pays most - in any system, through the jump points too; the
+-- routes that make most first
+local function routes(system, only)
   local all = {}
   for c, bs in pairs(buys) do
-    for _, b in ipairs(bs) do
+    for _, b in ipairs((only == nil or c == only) and bs or {}) do
       if system == nil or b.system == system then
         local best
         for _, s in ipairs(sells[c] or {}) do
@@ -238,6 +238,32 @@ local function hauled()
   return bought, sold, sold - bought
 end
 
+-- ---- the ship's grids -------------------------------------------------------
+-- "mid_left" as the player reads it: "Mid left"
+local function placeName(place)
+  local s = (place or "main"):gsub("_", " ")
+  return s:sub(1, 1):upper() .. s:sub(2)
+end
+
+local function boxList(list)
+  local parts = {}
+  for _, x in ipairs(list) do
+    parts[#parts + 1] = (x.count > 1 and (x.count .. " \u{D7} ") or "") .. x.size
+  end
+  return table.concat(parts, ", ")
+end
+
+-- ...a row per grid: where it is, how big, what goes in
+local function gridRows(fit)
+  return function(ui)
+    for _, part in ipairs(fit.parts or {}) do
+      if part.scu > 0 then
+        ui.row(placeName(part.place) .. " grid, " .. grouped(part.scu) .. " SCU", boxList(part.boxes))
+      end
+    end
+  end
+end
+
 -- ---- the window -------------------------------------------------------------
 local SYSTEMS = { "All", "Stanton", "Pyro", "Nyx" }
 
@@ -292,6 +318,16 @@ local function cargoAndMoney(ui)
     ui.text(S.ship .. (satIn and shipOf(satIn) and shipOf(satIn).fullName == S.ship and "  \u{B7}  sitting in it" or "") ..
             (fit and ("  \u{B7}  " .. grouped(fit.capacity) .. " SCU in " .. fit.grids .. (fit.grids == 1 and " grid" or " grids")) or "") ..
             (largest > 0 and ("  \u{B7}  boxes up to " .. largest .. " SCU") or ""), "dim")
+    -- ...and its grids, one line each, where it has more than one
+    if fit and fit.grids > 1 then
+      local lines = {}
+      for _, part in ipairs(fit.parts or {}) do
+        local big = 0
+        for _, x in ipairs(part.boxes) do big = math.max(big, x.size) end
+        lines[#lines + 1] = placeName(part.place) .. " " .. part.size .. ": " .. grouped(part.capacity) .. " SCU, up to " .. big
+      end
+      ui.text(table.concat(lines, "  \u{B7}  "), "dim")
+    end
   end
   local scu = figure(ui, "scu", "Cargo", S.scu, "SCU")
   local money = figure(ui, "money", "To spend", S.money, "aUEC")
@@ -328,6 +364,31 @@ local function sessionCard(ui)
   end
 end
 
+-- A route as a card: what it makes on top; open, where to buy and sell, the
+-- boxes grid by grid, what it costs and makes
+local function routeCard(ui, id, r, named)
+  local systems = r.b.system == r.s.system and r.b.system or (r.b.system .. " \u{2192} " .. r.s.system)
+  local open = ui.card(id, (named and (r.c .. "  \u{B7}  ") or "") .. r.b.terminal .. " \u{2192} " .. r.s.terminal, {
+    subtitle = grouped(r.n) .. " SCU \u{D7} " .. grouped(r.margin) .. " aUEC",
+    chip = "+" .. grouped(r.profit) .. " aUEC",
+    tone = "good",
+    note = systems .. "  \u{B7}  supply " .. level(r.b.stockBuy) .. "  \u{B7}  their stock " .. level(r.s.stockSell),
+  })
+  if not open then return end
+  ui.row("Buy at " .. r.b.terminal .. ", " .. r.b.system, grouped(r.b.buy) .. " aUEC/SCU")
+  ui.row("Boxes (SCU)", boxesText(r.b, r.n))
+  local fit = grid(r.b, r.n)
+  if fit and fit.grids > 1 then gridRows(fit)(ui) end
+  ui.row("Supply", level(r.b.stockBuy) .. (r.b.scuBuy > 0 and ("  \u{B7}  " .. grouped(r.b.scuBuy) .. " SCU") or ""))
+  ui.row("Sell at " .. r.s.terminal .. ", " .. r.s.system, grouped(r.s.sell) .. " aUEC/SCU")
+  ui.row("Their stock", level(r.s.stockSell) .. "  \u{B7}  " .. grouped(r.s.scuSellStock) .. " SCU")
+  ui.row("Costs", grouped(r.n * r.b.buy) .. " aUEC")
+  ui.row("Sells for", grouped(r.n * r.s.sell) .. " aUEC")
+  ui.row("Makes", "+" .. grouped(r.profit) .. " aUEC", "good")
+  ui.row("Reported", ago(math.min(r.b.reported, r.s.reported)), "dim")
+  ui.close()
+end
+
 local function routesTab(ui)
   cargoAndMoney(ui)
   local pick = ui.chips("system", SYSTEMS, 1)   -- where you buy
@@ -338,27 +399,7 @@ local function routesTab(ui)
     ui.text("No route pays for this cargo and money.", "dim")
     return
   end
-  for i = 1, math.min(5, #list) do
-    local r = list[i]
-    local systems = r.b.system == r.s.system and r.b.system or (r.b.system .. " \u{2192} " .. r.s.system)
-    local open = ui.card("r" .. i, r.c .. "  \u{B7}  " .. r.b.terminal .. " \u{2192} " .. r.s.terminal, {
-      subtitle = grouped(r.n) .. " SCU \u{D7} " .. grouped(r.margin) .. " aUEC",
-      chip = "+" .. grouped(r.profit) .. " aUEC",
-      tone = "good",
-      note = systems .. "  \u{B7}  supply " .. level(r.b.stockBuy) .. "  \u{B7}  their stock " .. level(r.s.stockSell),
-    })
-    if open then
-      ui.row("Buy at " .. r.b.terminal .. ", " .. r.b.system, grouped(r.b.buy) .. " aUEC/SCU")
-      ui.row("Boxes (SCU)", boxesText(r.b, r.n))
-      ui.row("Supply", level(r.b.stockBuy) .. (r.b.scuBuy > 0 and ("  \u{B7}  " .. grouped(r.b.scuBuy) .. " SCU") or ""))
-      ui.row("Sell at " .. r.s.terminal .. ", " .. r.s.system, grouped(r.s.sell) .. " aUEC/SCU")
-      ui.row("Their stock", level(r.s.stockSell) .. "  \u{B7}  " .. grouped(r.s.scuSellStock) .. " SCU")
-      ui.row("Costs", grouped(r.n * r.b.buy) .. " aUEC")
-      ui.row("Makes", "+" .. grouped(r.profit) .. " aUEC", "good")
-      ui.row("Reported", ago(math.min(r.b.reported, r.s.reported)), "dim")
-      ui.close()
-    end
-  end
+  for i = 1, math.min(5, #list) do routeCard(ui, "r" .. i, list[i], true) end
 end
 
 local function commodityTab(ui)
@@ -374,6 +415,20 @@ local function commodityTab(ui)
     return
   end
   ui.heading(found)
+  -- what a run makes with this ship and money: the best few
+  cargoAndMoney(ui)
+  local runs = routes(nil, found)
+  ui.gap()
+  if #runs == 0 then
+    ui.text("No run of it pays for this cargo and money.", "dim")
+  else
+    local r = runs[1]
+    ui.text("Best run: " .. grouped(r.n) .. " SCU bought at " .. r.b.terminal .. " for " .. grouped(r.n * r.b.buy) ..
+            " aUEC, sold at " .. r.s.terminal .. " for " .. grouped(r.n * r.s.sell) .. " aUEC - +" ..
+            grouped(r.profit) .. " aUEC.")
+    for i = 1, math.min(3, #runs) do routeCard(ui, "c" .. i, runs[i], false) end
+  end
+  ui.gap()
   local bs, ss = {}, {}
   for _, r in ipairs(buys[found] or {}) do bs[#bs + 1] = r end
   for _, r in ipairs(sells[found] or {}) do ss[#ss + 1] = r end
