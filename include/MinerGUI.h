@@ -17,6 +17,7 @@
 #include <chrono>
 #include <gdiplus.h>
 #include "ColourScheme.h"
+#include "GameTelemetry.h"
 #include "PhoneServer.h"
 #include "MiningData.h"
 #include "MiningAdvice.h"
@@ -634,6 +635,24 @@ public:
         gameNamesOn_ = on;
         if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
     }
+    // The Settings' General page: Bedrock opened with the RSI Launcher
+    // (LauncherStart) - on or off, whether this system has it, and why a
+    // change did not take
+    using LauncherStartCallback = std::function<void(bool on)>;
+    void setLauncherStartCallback(LauncherStartCallback callback) { onLauncherStart_ = std::move(callback); }
+    void setLauncherStart(bool on, bool available, const std::string& note);
+    // ...and its Star Citizen page: Game Telemetry in each channel
+    // (GameTelemetry) once a look has been made, what was asked for and
+    // waits to be written (-1 nothing, 0 off, 1 on), whether the game
+    // runs, and what went wrong
+    using GameTelemetryCallback = std::function<void(bool on)>;
+    void setGameTelemetryCallback(GameTelemetryCallback callback) { onGameTelemetry_ = std::move(callback); }
+    void setGameTelemetry(std::vector<GameTelemetry::Channel> channels, bool looked, int wanted, bool gameRunning,
+                          const std::string& note);
+    // The Settings' pages, down the window's left
+    enum SettingsPage { PAGE_GENERAL, PAGE_COLOURS, PAGE_OVERLAY, PAGE_PHONE, PAGE_GAME, PAGE_COUNT };
+    // The Star Citizen page in view: the app looks at the channels then
+    bool gamePageShown() const { return settingsVisible_ && settingsPage_ == PAGE_GAME; }
 
     // Callback when live mode is toggled
     using LiveModeCallback = std::function<void(bool)>;
@@ -773,6 +792,7 @@ public:
     void settingsForShot(int set, int role, int vision);
     void settingsColourForShot(int role, uint32_t rgb);   // ...a colour changed by hand
     void hideSettingsForShot();   // ...shut, and Bedrock's own colours back
+    void settingsPageForShot(int page);   // ...at a page (SettingsPage)
     // --screenshot and --selftest: the phone switched on, listening on this
     // machine alone and saying it is at `lanAddress` (so a picture of the
     // settings has an address in it that is the same every time)
@@ -2227,6 +2247,9 @@ private:
     DataRestoredCallback dataRestoredCallback_;
     UiScaleCallback uiScaleCallback_;
     void stepUiScale(int direction);   // one notch bigger or smaller
+    // The zoom a screen is given before anyone sets one: more on a tall
+    // screen Windows has not been told to scale (Ctrl+0, and the Settings)
+    int defaultUiScale() const;
     void resizeForScale();             // the windows follow the zoom
     bool isOwned(int blueprint) const {
         return blueprint >= 0 && blueprint < (int)owned_.size() && !owned_[blueprint].empty();
@@ -2471,7 +2494,10 @@ private:
     // kind 0 a set, 1 a colour, 2 the hex field, 3 back to Bedrock's colour,
     // 4 a slider (SettingsSlider), 5 the preview seen as, 6 the phone off,
     // to look at or to use (setPhoneMode), 7 its address copied, 8 a new
-    // address for it
+    // address for it, 9 rock scans shared, 10 a page, 11 Bedrock with the
+    // RSI Launcher, 12 refinery workloads shared, 13 the window size a
+    // notch down (-1) or up (1) or back to its own (0), 14 Game Telemetry,
+    // 15 the marks in the game's contracts, 16 the names in its texts
     std::vector<SettingsHit> settingsHits_;
     enum SettingsSlider { SLIDE_HUE, SLIDE_SATURATION, SLIDE_LIGHTNESS, SLIDE_OPACITY, SLIDE_TEXT, SLIDE_SIZE };
     int settingsRole_ = Colours::Legendary;   // the colour on the sliders
@@ -2483,6 +2509,19 @@ private:
     bool settingsTyping_ = false;             // the hex field has the keys
     std::string settingsHex_;                 // ...and what has been typed into it
     int settingsVision_ = 0;                  // the preview, as seen with (Colours::Vision)
+    int settingsPage_ = PAGE_GENERAL;         // the page in view, down the window's left
+    // The General page's box for the RSI Launcher (setLauncherStart)
+    bool launcherStartOn_ = false;
+    bool launcherStartAvailable_ = false;
+    std::string launcherStartNote_;
+    LauncherStartCallback onLauncherStart_;
+    // The Star Citizen page's Game Telemetry (setGameTelemetry)
+    std::vector<GameTelemetry::Channel> telemetryChannels_;
+    int telemetryWanted_ = -1;
+    bool telemetryGameRunning_ = false;
+    bool telemetryKnown_ = false;             // a look has come in
+    std::string telemetryNote_;
+    GameTelemetryCallback onGameTelemetry_;
     bool settingsPulse_ = false;              // the preview's own beat
     // What colours.txt says, and the colours in use from it
     Colours::Settings colours_ = Colours::defaults();

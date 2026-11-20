@@ -164,10 +164,14 @@ int runScreenshots(const std::string& dir) {
         return run.shootPluginsAlone(from);
     }
     // BEDROCK_SHOT_ONLY=datarunner: the Datarunner's pictures alone, a
-    // minute instead of the whole run
+    // minute instead of the whole run; =settings the Settings' alone
     if (const char* only = DEV_ENV("BEDROCK_SHOT_ONLY")) {
         if (std::string(only) == "datarunner") {
             run.shootDatarunner();
+            return 0;
+        }
+        if (std::string(only) == "settings") {
+            run.shootSettings();
             return 0;
         }
     }

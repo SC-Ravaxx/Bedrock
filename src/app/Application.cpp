@@ -2,6 +2,7 @@
 // scan's pace, the hotkey, the settings (region_config.txt) and what's new. The
 // services the loop calls are in the other files of src/app/.
 #include "AppInternal.h"
+#include "LauncherStart.h"
 
 namespace SCMiner {
 
@@ -400,6 +401,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     // ...and the Settings window's box that shares rock scans
     gui_->setRockShare(rockShare_, !refineryServiceUrl().empty());
     gui_->setRockShareCallback([this](bool on) { setRockShare(on); });
+    // ...the Settings' Start box and Star Citizen page
+    setupSettings();
     // ...and the Feedback page, in the rail under the same condition: what
     // Send does, and what the page says goes along
     gui_->setFeedbackCallback([this](const std::string& text, const std::string& name, bool debugFolder) {
@@ -417,7 +420,15 @@ void Application::runWithGUI(HINSTANCE hInstance) {
                 updater_.downloadInBackground();
                 break;
             case Updater::State::Ready:
-                if (updater_.apply() && gui_) PostMessage(gui_->windowHandle(), WM_CLOSE, 0, 0);
+                // The waiter for the RSI Launcher holds the exe the update
+                // writes over: it goes first, and the Bedrock the update
+                // starts brings it back (LauncherStart)
+                LauncherStart::stopWaiter();
+                if (updater_.apply()) {
+                    if (gui_) PostMessage(gui_->windowHandle(), WM_CLOSE, 0, 0);
+                } else {
+                    LauncherStart::keep();
+                }
                 break;
             case Updater::State::Downloading:
             case Updater::State::Checking:
@@ -683,6 +694,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         tendRockScans();
         serviceRockShare();
         serviceFeedback();
+        // ...and what the Settings' Star Citizen page asked of the game's files
+        serviceGameTelemetry();
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
         tendSessionRecording();
 #endif

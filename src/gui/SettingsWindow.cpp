@@ -120,6 +120,19 @@ const wchar_t* const VISION_WORDS[(int)Colours::Vision::COUNT] = {
 // at a glance - the preview says so beneath it
 constexpr double LOOK_ALIKE = 10.0;
 
+// The Game Telemetry box: what was asked for while it waits to be written,
+// else ticked where every channel whose game has the option has it on
+bool telemetryTicked(const std::vector<GameTelemetry::Channel>& channels, int wanted) {
+    if (wanted >= 0) return wanted == 1;
+    bool any = false;
+    for (const GameTelemetry::Channel& c : channels) {
+        if (!c.hasOption) continue;
+        if (!c.on) return false;
+        any = true;
+    }
+    return any;
+}
+
 // How far the lightness slider goes for a colour: the background only
 // through the dark, the words only through the light
 void lightnessRange(int role, double& lo, double& hi) {
@@ -400,6 +413,28 @@ void MinerGUI::hideSettingsForShot() {
     colours_ = Colours::defaults();
     settingsVision_ = 0;
     applyColours();
+}
+
+void MinerGUI::settingsPageForShot(int page) {
+    settingsPage_ = std::clamp(page, 0, (int)PAGE_COUNT - 1);
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+void MinerGUI::setLauncherStart(bool on, bool available, const std::string& note) {
+    launcherStartOn_ = on;
+    launcherStartAvailable_ = available;
+    launcherStartNote_ = note;
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+void MinerGUI::setGameTelemetry(std::vector<GameTelemetry::Channel> channels, bool looked, int wanted,
+                                bool gameRunning, const std::string& note) {
+    telemetryChannels_ = std::move(channels);
+    telemetryKnown_ = looked;
+    telemetryWanted_ = wanted;
+    telemetryGameRunning_ = gameRunning;
+    telemetryNote_ = note;
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
 }
 
 void MinerGUI::paintSettingsTo(HDC hdc) {
@@ -867,42 +902,37 @@ void MinerGUI::paintSettings(HDC hdc) {
         // the heading, as the Ore Finder has one
         g.FillRectangle(&accentBrush, M, (float)scale(18), scaleF(8), scaleF(8));
         g.DrawString(L"Settings", -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
-        g.DrawString(L"Colours of all windows and the overlay, overlay display, "
-                     L"and Bedrock on a phone  \u00B7  Changes apply immediately",
-                     -1, &subFont, Gdiplus::PointF(M + scaleF(15), (float)scale(36)), &dimBrush);
-        // The box that shares rock scans (RockScans), drawn as the Refinery
-        // window draws its own: a quiet button carrying its tick, at the top
-        // right. Only where the build can share.
-        if (rockShareAvailable_) {
-            const wchar_t* label = L"Share rock scans";
-            Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::StringFormat leftMid;
-            leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            const float boxS = scaleF(11), pad = scaleF(10);
-            const float bw = pad + boxS + scaleF(7) + widthOf(label, buttonFont) + pad;
-            const Gdiplus::RectF b((float)cw - M - bw, (float)scale(14), bw, scaleF(28));
-            const bool hot = isHot(hoverSettings_, b);
-            drawButton(g, b, L"", buttonFont, ButtonKind::Secondary, hot, scaleF(R_CONTROL));
-            const Gdiplus::RectF box(b.X + pad, b.Y + (b.Height - boxS) / 2.0f, boxS, boxS);
-            if (rockShareOn_) {
-                fillRoundRect(g, box, scaleF(2), COL_ACCENT);
-                Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.8f));
-                g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(5.5f), box.X + scaleF(4.5f), box.Y + scaleF(8));
-                g.DrawLine(&tick, box.X + scaleF(4.5f), box.Y + scaleF(8), box.X + scaleF(8.5f), box.Y + scaleF(3));
-            } else {
-                strokeRoundRect(g, box, scaleF(2), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
-            }
-            Gdiplus::SolidBrush ink(hot ? COL_TEXT : tint(COL_TEXT, 215));
-            g.DrawString(label, -1, &buttonFont, Gdiplus::RectF(box.GetRight() + scaleF(7), b.Y, b.GetRight() - box.GetRight(), b.Height),
-                         &leftMid, &ink);
-            settingsHits_.push_back({b, 9, 0});
-        }
+        g.DrawString(L"Changes apply immediately", -1, &subFont, Gdiplus::PointF(M + scaleF(15), (float)scale(36)),
+                     &dimBrush);
+        Gdiplus::StringFormat leftMid;
+        leftMid.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
-        const float leftX = M, leftW = scaleF(440);
-        // ...and the phone's column at the right edge, PHONE_COLUMN wide
-        const float phoneX = (float)cw - M - scaleF(PHONE_COLUMN);
-        const float rightX = leftX + leftW + scaleF(20), rightW = phoneX - scaleF(20) - rightX;
+        // ---- the pages, down the left: one at a time beside them ----
+        static const wchar_t* const PAGE_NAMES[PAGE_COUNT] = {L"General", L"Colours", L"Overlay", L"Phone or tablet",
+                                                              L"Star Citizen"};
+        const float navW = scaleF(166);
+        {
+            Gdiplus::Font navFont(&markFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            for (int p = 0; p < PAGE_COUNT; p++) {
+                const Gdiplus::RectF item(M, scaleF(62) + p * scaleF(38), navW, scaleF(34));
+                const bool chosen = p == settingsPage_, hot = !chosen && isHot(hoverSettings_, item);
+                if (chosen) fillRoundRect(g, item, scaleF(R_CONTROL), COL_CARD_HI);
+                else if (hot) fillRoundRect(g, item, scaleF(R_CONTROL), COL_HOVER);
+                Gdiplus::SolidBrush ink(chosen ? COL_ACCENT : hot ? COL_TEXT : COL_TEXT_DIM);
+                g.DrawString(PAGE_NAMES[p], -1, &navFont,
+                             Gdiplus::RectF(item.X + scaleF(14), item.Y, item.Width - scaleF(14), item.Height), &leftMid,
+                             &ink);
+                settingsHits_.push_back({item, 10, p});
+            }
+        }
+        g.DrawString(L"Esc to close", -1, &subFont, Gdiplus::PointF(M + scaleF(14), (float)ch - scaleF(22)), &faintBrush);
+
+        // the page: a card on the left, and on the Colours and Overlay pages
+        // the preview beside it
+        const float leftX = M + navW + scaleF(30), leftW = scaleF(440);
+        const float rightX = leftX + leftW + scaleF(20), rightW = (float)cw - M - rightX;
+        const float top = scaleF(60);
         const auto card = [&](const Gdiplus::RectF& r) {
             fillRoundRect(g, r, scaleF(R_CARD), COL_CARD);
             cardLight(g, r, scaleF(R_CARD), scaleF(44));
@@ -948,125 +978,315 @@ void MinerGUI::paintSettings(HDC hdc) {
             settingsHits_.push_back({grab, 4, which});
         };
 
-        // ---- the colours ----
-        const float top = scaleF(60);
-        card(Gdiplus::RectF(leftX, top, leftW, scaleF(468)));
-        float y = top + scaleF(12);
-        g.DrawString(L"COLOURS", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
-        g.DrawString(L"For colour blindness or personal preference", -1, &subFont, Gdiplus::RectF(ix, y + scaleF(1), iw, scaleF(14)),
-                     &rightAlign, &faintBrush);
-        y += scaleF(22);
-        // the sets, a button each; Own once there is something of one's own
-        {
-            float x = ix;
-            const int inUse = (int)colours_.set;
-            for (int s = 0; s < (int)Colours::Set::COUNT; s++) {
-                if (s == (int)Colours::Set::Own && !colours_.ownKept) continue;
-                const Gdiplus::RectF chip(x, y, widthOf(SET_NAMES[s], chipFont) + scaleF(18), scaleF(26));
-                drawButton(g, chip, SET_NAMES[s], chipFont, s == inUse ? ButtonKind::Selected : ButtonKind::Secondary,
-                           isHot(hoverSettings_, chip), scaleF(R_CONTROL));
-                settingsHits_.push_back({chip, 0, s});
-                x += chip.Width + scaleF(6);
+        // A box to tick in a row of its own: its words, and under them a line
+        // that says more where there is one. Faint where it cannot be ticked.
+        Gdiplus::Font rowTitleFont(&markFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::StringFormat oneLine;
+        oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+        oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+        const auto tickRow = [&](const Gdiplus::RectF& row, bool on, const wchar_t* title, const std::wstring& line,
+                                 int kind, bool enabled) {
+            const bool hot = enabled && isHot(hoverSettings_, row);
+            fillRoundRect(g, row, scaleF(R_CONTROL), hot ? COL_HOVER : COL_CARD_HI);
+            const float boxS = scaleF(13);
+            const Gdiplus::RectF box(row.X + scaleF(12), row.Y + std::round((row.Height - boxS) / 2.0f), boxS, boxS);
+            if (on) {
+                fillRoundRect(g, box, scaleF(3), enabled ? COL_ACCENT : tint(COL_ACCENT, 90));
+                Gdiplus::Pen mark(COL_ACCENT_INK, scaleF(1.9f));
+                mark.SetStartCap(Gdiplus::LineCapRound);
+                mark.SetEndCap(Gdiplus::LineCapRound);
+                const Gdiplus::PointF stroke[3] = {{box.X + scaleF(3), box.Y + scaleF(6.8f)},
+                                                   {box.X + scaleF(5.5f), box.Y + scaleF(9.2f)},
+                                                   {box.X + scaleF(10), box.Y + scaleF(4.2f)}};
+                g.DrawLines(&mark, stroke, 3);
+            } else {
+                strokeRoundRect(g, box, scaleF(3), !enabled ? COL_TEXT_FAINT : hot ? COL_TEXT : COL_TEXT_DIM);
             }
-            y += scaleF(34);
-            g.DrawString(SET_USES[inUse], -1, &noteFont, Gdiplus::RectF(ix, y, iw, scaleF(30)), nullptr, &dimBrush);
-            y += scaleF(36);
-        }
-        // every colour: its swatch, its name written in it, and its figure -
-        // the rarities beside what things mean, the window's two under them
-        {
-            const float colW = iw / 2.0f;
-            const auto colourRow = [&](int role, float rx, float ry, float rw) {
-                const Gdiplus::RectF row(rx - scaleF(6), ry, rw - scaleF(6), scaleF(24));
-                if (role == settingsRole_) selectionFrame(g, row, scaleF(R_CONTROL));
-                else if (isHot(hoverSettings_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
-                const Gdiplus::Color c = colourOf(scheme[role]);
-                const Gdiplus::RectF swatch(rx, ry + scaleF(5), scaleF(14), scaleF(14));
-                fillRoundRect(g, swatch, scaleF(3), c);
-                strokeRoundRect(g, swatch, scaleF(3), tint(COL_TEXT, 46));
-                // (the background's name cannot be written in the background)
-                Gdiplus::SolidBrush nameBrush(role == Colours::Background ? COL_TEXT : c);
-                g.DrawString(COLOUR_NAMES[role], -1, &rowFont, Gdiplus::PointF(rx + scaleF(22), ry + scaleF(3)), &nameBrush);
-                g.DrawString(toW(Colours::hex(scheme[role])).c_str(), -1, &hexFont,
-                             Gdiplus::RectF(rx, ry + scaleF(5), rw - scaleF(14), scaleF(16)), &rightAlign, &faintBrush);
-                settingsHits_.push_back({row, 1, role});
-            };
-            g.DrawString(L"RARITY", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
-            g.DrawString(L"MEANING", -1, &smallFont, Gdiplus::PointF(ix + colW, y), &faintBrush);
-            y += scaleF(18);
-            for (int i = 0; i < 5; i++) {
-                colourRow(Colours::Legendary + i, ix, y + i * scaleF(26), colW);
-                colourRow(Colours::Highlight + i, ix + colW, y + i * scaleF(26), colW);
+            Gdiplus::SolidBrush ink(enabled ? COL_TEXT : COL_TEXT_FAINT);
+            const float tx = box.GetRight() + scaleF(10), tw = row.GetRight() - tx - scaleF(10);
+            if (line.empty()) {
+                g.DrawString(title, -1, &rowTitleFont, Gdiplus::RectF(tx, row.Y, tw, row.Height), &leftMid, &ink);
+            } else {
+                g.DrawString(title, -1, &rowTitleFont, Gdiplus::RectF(tx, row.Y + scaleF(6), tw, scaleF(18)), &oneLine,
+                             &ink);
+                g.DrawString(line.c_str(), -1, &labelFont, Gdiplus::RectF(tx, row.Y + scaleF(25), tw, scaleF(16)),
+                             &oneLine, &dimBrush);
             }
-            y += 5 * scaleF(26) + scaleF(6);
-            g.DrawString(L"WINDOW", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
-            y += scaleF(18);
-            colourRow(Colours::Background, ix, y, colW);
-            colourRow(Colours::Text, ix + colW, y, colW);
-            y += scaleF(32);
-        }
-        hairline(g, ix, y, ix + iw);
-        y += scaleF(12);
-        // the one on the sliders: a big swatch, its name, its figure to type
-        // over, and the way back to Bedrock's own
-        {
-            const int role = settingsRole_;
-            const Gdiplus::Color c = colourOf(scheme[role]);
-            const Gdiplus::RectF swatch(ix, y, scaleF(28), scaleF(28));
-            fillRoundRect(g, swatch, scaleF(R_CONTROL), c);
-            strokeRoundRect(g, swatch, scaleF(R_CONTROL), tint(COL_TEXT, 46));
-            Gdiplus::SolidBrush nameBrush(role == Colours::Background ? COL_TEXT : c);
-            g.DrawString(COLOUR_NAMES[role], -1, &nameFont, Gdiplus::PointF(ix + scaleF(38), y + scaleF(4)), &nameBrush);
+            if (enabled) settingsHits_.push_back({row, kind, 0});
+        };
+        // A card's name at its top left, and a word on it at the right
+        const auto cardHead = [&](float x, float y, float w, const wchar_t* name, const wchar_t* hint) {
+            g.DrawString(name, -1, &smallFont, Gdiplus::PointF(x + scaleF(16), y + scaleF(14)), &faintBrush);
+            if (hint && *hint) {
+                g.DrawString(hint, -1, &subFont, Gdiplus::RectF(x + scaleF(16), y + scaleF(15), w - scaleF(32), scaleF(14)),
+                             &rightAlign, &faintBrush);
+            }
+        };
+        // the General and Star Citizen pages: two columns of cards
+        const float colW = scaleF(488), colGap = scaleF(16);
+        const float col2X = leftX + colW + colGap;
 
-            const Gdiplus::RectF field(ix + iw - scaleF(84), y + scaleF(2), scaleF(84), scaleF(24));
-            fillRoundRect(g, field, scaleF(R_CONTROL),
-                          settingsTyping_ || !isHot(hoverSettings_, field) ? COL_CARD_HI : COL_HOVER);
-            if (settingsTyping_) selectionFrame(g, field, scaleF(R_CONTROL));
-            const std::wstring shown = settingsTyping_ ? L"#" + toW(settingsHex_) + L"\u2009|"
-                                                       : toW(Colours::hex(scheme[role]));
-            g.DrawString(shown.c_str(), -1, &valueFont, field, &centred, settingsTyping_ ? &accentBrush : &textBrush);
-            settingsHits_.push_back({field, 2, role});
-
-            const Colours::Rgb own = Colours::preset(Colours::Set::Bedrock)[role];
-            if (scheme[role] != own) {
-                const std::wstring words = L"Bedrock's colour";
-                const float bw = widthOf(words, chipFont) + scaleF(18);
-                const Gdiplus::RectF back(field.X - scaleF(8) - bw, field.Y, bw, field.Height);
-                drawButton(g, back, words.c_str(), chipFont, ButtonKind::Ghost, isHot(hoverSettings_, back),
+        // ---- General ----
+        if (settingsPage_ == PAGE_GENERAL) {
+            float y = top;
+            if (launcherStartAvailable_) {
+                const float h = scaleF(98) + (launcherStartNote_.empty() ? 0.0f : scaleF(22));
+                card(Gdiplus::RectF(leftX, y, colW, h));
+                cardHead(leftX, y, colW, L"START", nullptr);
+                tickRow(Gdiplus::RectF(leftX + scaleF(12), y + scaleF(38), colW - scaleF(24), scaleF(46)), launcherStartOn_,
+                        L"Start Bedrock with the RSI Launcher",
+                        L"From Windows start, Bedrock waits without a window and opens with the launcher", 11, true);
+                if (!launcherStartNote_.empty()) {
+                    Gdiplus::SolidBrush red(COL_RED);
+                    g.DrawString(toW(launcherStartNote_).c_str(), -1, &noteFont,
+                                 Gdiplus::RectF(leftX + scaleF(16), y + scaleF(92), colW - scaleF(32), scaleF(16)), &oneLine,
+                                 &red);
+                }
+                y += h + colGap;
+            }
+            if (rockShareAvailable_ || refineryShareAvailable_) {
+                const int rows = (rockShareAvailable_ ? 1 : 0) + (refineryShareAvailable_ ? 1 : 0);
+                const float h = scaleF(38) + rows * scaleF(40) + scaleF(8);
+                card(Gdiplus::RectF(leftX, y, colW, h));
+                cardHead(leftX, y, colW, L"SHARING", nullptr);
+                float ry = y + scaleF(38);
+                if (rockShareAvailable_) {
+                    tickRow(Gdiplus::RectF(leftX + scaleF(12), ry, colW - scaleF(24), scaleF(34)), rockShareOn_,
+                            L"Share rock scans", std::wstring(), 9, true);
+                    ry += scaleF(40);
+                }
+                if (refineryShareAvailable_) {
+                    tickRow(Gdiplus::RectF(leftX + scaleF(12), ry, colW - scaleF(24), scaleF(34)), refineryShareOn_,
+                            L"Share refinery workloads", std::wstring(), 12, true);
+                }
+            }
+            // the size of Bedrock's windows: what Ctrl + and Ctrl - set
+            {
+                const float y2 = top;
+                card(Gdiplus::RectF(col2X, y2, colW, scaleF(84)));
+                cardHead(col2X, y2, colW, L"WINDOW SIZE", L"Ctrl + and Ctrl - in the main window");
+                const float by = y2 + scaleF(40);
+                // (the signs as big as the figure between them)
+                Gdiplus::Font sizeFont(&numeralFamily(), scaleF(15), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+                const Gdiplus::RectF minus(col2X + scaleF(16), by, scaleF(30), scaleF(26));
+                drawButton(g, minus, L"\u2212", sizeFont, ButtonKind::Secondary, isHot(hoverSettings_, minus),
                            scaleF(R_CONTROL));
-                // ...with Bedrock's own colour beside its words, so it says
-                // what it goes back to
-                Gdiplus::SolidBrush ownDot(colourOf(own));
-                g.FillEllipse(&ownDot, back.X - scaleF(10), back.Y + back.Height / 2 - scaleF(4), scaleF(8), scaleF(8));
-                settingsHits_.push_back({back, 3, role});
+                settingsHits_.push_back({minus, 13, -1});
+                wchar_t figure[16];
+                std::swprintf(figure, 16, L"%d %%", uiScale_);
+                const Gdiplus::RectF shown(minus.GetRight(), by, scaleF(66), scaleF(26));
+                g.DrawString(figure, -1, &sizeFont, shown, &centred, &textBrush);
+                const Gdiplus::RectF plus(shown.GetRight(), by, scaleF(30), scaleF(26));
+                drawButton(g, plus, L"+", sizeFont, ButtonKind::Secondary, isHot(hoverSettings_, plus), scaleF(R_CONTROL));
+                settingsHits_.push_back({plus, 13, 1});
+                if (uiScale_ != defaultUiScale()) {
+                    const wchar_t* words = L"Default";
+                    const Gdiplus::RectF back(plus.GetRight() + scaleF(10), by, widthOf(words, chipFont) + scaleF(24),
+                                              scaleF(26));
+                    drawButton(g, back, words, chipFont, ButtonKind::Ghost, isHot(hoverSettings_, back), scaleF(R_CONTROL));
+                    settingsHits_.push_back({back, 13, 0});
+                }
             }
-            y += scaleF(34);
-            g.DrawString(COLOUR_USES[role], -1, &noteFont, Gdiplus::RectF(ix, y, iw, scaleF(16)), nullptr, &dimBrush);
-            y += scaleF(24);
+        }
 
-            const Colours::Hsl hsl = settingsHsl_;
-            double lo, hi;
-            lightnessRange(role, lo, hi);
-            // the hue's strip in full colour whatever the colour is now - a
-            // grey's would be grey from end to end
-            const double showS = (std::max)(hsl.s, 0.5), showL = std::clamp(hsl.l, 0.3, 0.75);
-            wchar_t figure[32];
-            std::swprintf(figure, 32, L"%d\u00B0", (int)std::lround(hsl.h) % 360);
-            slider(SLIDE_HUE, L"Hue", y, hsl.h / 360.0, figure,
-                   [&](double t) { return colourOf(Colours::fromHsl({t * 360.0, showS, showL})); }, c);
-            y += scaleF(28);
-            std::swprintf(figure, 32, L"%d %%", (int)std::lround(hsl.s * 100));
-            slider(SLIDE_SATURATION, L"Saturation", y, hsl.s, figure,
-                   [&](double t) { return colourOf(Colours::fromHsl({hsl.h, t, std::clamp(hsl.l, 0.2, 0.8)})); }, c);
-            y += scaleF(28);
-            std::swprintf(figure, 32, L"%d %%", (int)std::lround(hsl.l * 100));
-            slider(SLIDE_LIGHTNESS, L"Lightness", y, (hsl.l - lo) / (std::max)(1e-6, hi - lo), figure,
-                   [&](double t) { return colourOf(Colours::fromHsl({hsl.h, hsl.s, lo + t * (hi - lo)})); }, c);
+        // ---- Star Citizen: what Bedrock may change in the game's files ----
+        if (settingsPage_ == PAGE_GAME) {
+            // Game Telemetry, ticked for every channel whose game has it
+            {
+                bool any = false;
+                for (const GameTelemetry::Channel& c : telemetryChannels_) any = any || c.hasOption;
+                const int lines = telemetryKnown_ && !telemetryChannels_.empty() ? (int)telemetryChannels_.size() : 1;
+                const float h = scaleF(38) + scaleF(46) + scaleF(10) + lines * scaleF(22) +
+                                (telemetryNote_.empty() ? 0.0f : scaleF(22)) + scaleF(8);
+                card(Gdiplus::RectF(leftX, top, colW, h));
+                cardHead(leftX, top, colW, L"GAME TELEMETRY", L"Changed while Star Citizen is closed");
+                tickRow(Gdiplus::RectF(leftX + scaleF(12), top + scaleF(38), colW - scaleF(24), scaleF(46)),
+                        telemetryTicked(telemetryChannels_, telemetryWanted_), L"Game Telemetry",
+                        L"Live game data for apps on this PC: ship, seat, health, aUEC", 14, any);
+                float ly = top + scaleF(38) + scaleF(46) + scaleF(10);
+                const float valueX = leftX + scaleF(70), valueW = colW - scaleF(86);
+                if (!telemetryKnown_ || telemetryChannels_.empty()) {
+                    const wchar_t* words = !telemetryKnown_ ? L"Looking at the game\u2026" : L"No Star Citizen found";
+                    g.DrawString(words, -1, &rowFont, Gdiplus::PointF(leftX + scaleF(16), ly), &dimBrush);
+                }
+                for (size_t i = 0; telemetryKnown_ && i < telemetryChannels_.size(); i++) {
+                    const GameTelemetry::Channel& c = telemetryChannels_[i];
+                    const float cy = ly + (float)i * scaleF(22);
+                    g.DrawString(toW(c.name).c_str(), -1, &smallFont, Gdiplus::PointF(leftX + scaleF(16), cy + scaleF(3)),
+                                 &faintBrush);
+                    const bool waits = telemetryWanted_ >= 0 && c.hasOption && c.on != (telemetryWanted_ == 1);
+                    std::wstring first, rest;
+                    Gdiplus::Color firstInk = COL_TEXT_DIM;
+                    if (!c.hasOption) {
+                        first = L"Not in this game version";
+                    } else if (waits) {
+                        first = !telemetryGameRunning_       ? L"Writing\u2026"
+                                : telemetryWanted_ == 1 ? L"Turns on when Star Citizen closes"
+                                                        : L"Turns off when Star Citizen closes";
+                        firstInk = COL_YELLOW;
+                    } else if (c.on) {
+                        first = L"On";
+                        firstInk = COL_GREEN;
+                        rest = c.external ? L"  \u00B7  Other PCs too" : L"  \u00B7  Local only";
+                    } else {
+                        first = L"Off";
+                    }
+                    Gdiplus::SolidBrush firstBrush(firstInk);
+                    g.DrawString(first.c_str(), -1, &rowFont, Gdiplus::RectF(valueX, cy, valueW, scaleF(18)), &oneLine,
+                                 &firstBrush);
+                    if (!rest.empty()) {
+                        g.DrawString(rest.c_str(), -1, &rowFont,
+                                     Gdiplus::RectF(valueX + widthOf(first, rowFont), cy, valueW, scaleF(18)), &oneLine,
+                                     &textBrush);
+                    }
+                }
+                if (!telemetryNote_.empty()) {
+                    Gdiplus::SolidBrush red(COL_RED);
+                    g.DrawString((L"Not changed - " + toW(telemetryNote_)).c_str(), -1, &noteFont,
+                                 Gdiplus::RectF(leftX + scaleF(16), ly + lines * scaleF(22) + scaleF(4), colW - scaleF(32),
+                                                scaleF(16)),
+                                 &oneLine, &red);
+                }
+            }
+            // the game's texts: the boxes of the Blueprints window
+            {
+                const bool said = (gameTextsOn_ || gameNamesOn_) && !gameTextsNote_.empty();
+                const float h = scaleF(38) + 2 * scaleF(40) + scaleF(8) + (said ? scaleF(20) : 0.0f);
+                card(Gdiplus::RectF(col2X, top, colW, h));
+                cardHead(col2X, top, colW, L"GAME TEXTS", nullptr);
+                tickRow(Gdiplus::RectF(col2X + scaleF(12), top + scaleF(38), colW - scaleF(24), scaleF(34)), gameTextsOn_,
+                        L"Show blueprints in the game's contracts", std::wstring(), 15, true);
+                tickRow(Gdiplus::RectF(col2X + scaleF(12), top + scaleF(78), colW - scaleF(24), scaleF(34)), gameNamesOn_,
+                        L"Show class and grade in component names", std::wstring(), 16, true);
+                if (said) {
+                    g.DrawString(toW(gameTextsNote_).c_str(), -1, &noteFont,
+                                 Gdiplus::RectF(col2X + scaleF(16), top + scaleF(118), colW - scaleF(32), scaleF(16)),
+                                 &oneLine, &faintBrush);
+                }
+            }
+        }
+
+        // ---- the colours ----
+        if (settingsPage_ == PAGE_COLOURS) {
+            card(Gdiplus::RectF(leftX, top, leftW, scaleF(468)));
+            float y = top + scaleF(12);
+            g.DrawString(L"COLOURS", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
+            g.DrawString(L"For colour blindness or personal preference", -1, &subFont, Gdiplus::RectF(ix, y + scaleF(1), iw, scaleF(14)),
+                         &rightAlign, &faintBrush);
+            y += scaleF(22);
+            // the sets, a button each; Own once there is something of one's own
+            {
+                float x = ix;
+                const int inUse = (int)colours_.set;
+                for (int s = 0; s < (int)Colours::Set::COUNT; s++) {
+                    if (s == (int)Colours::Set::Own && !colours_.ownKept) continue;
+                    const Gdiplus::RectF chip(x, y, widthOf(SET_NAMES[s], chipFont) + scaleF(18), scaleF(26));
+                    drawButton(g, chip, SET_NAMES[s], chipFont, s == inUse ? ButtonKind::Selected : ButtonKind::Secondary,
+                               isHot(hoverSettings_, chip), scaleF(R_CONTROL));
+                    settingsHits_.push_back({chip, 0, s});
+                    x += chip.Width + scaleF(6);
+                }
+                y += scaleF(34);
+                g.DrawString(SET_USES[inUse], -1, &noteFont, Gdiplus::RectF(ix, y, iw, scaleF(30)), nullptr, &dimBrush);
+                y += scaleF(36);
+            }
+            // every colour: its swatch, its name written in it, and its figure -
+            // the rarities beside what things mean, the window's two under them
+            {
+                const float colW = iw / 2.0f;
+                const auto colourRow = [&](int role, float rx, float ry, float rw) {
+                    const Gdiplus::RectF row(rx - scaleF(6), ry, rw - scaleF(6), scaleF(24));
+                    if (role == settingsRole_) selectionFrame(g, row, scaleF(R_CONTROL));
+                    else if (isHot(hoverSettings_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
+                    const Gdiplus::Color c = colourOf(scheme[role]);
+                    const Gdiplus::RectF swatch(rx, ry + scaleF(5), scaleF(14), scaleF(14));
+                    fillRoundRect(g, swatch, scaleF(3), c);
+                    strokeRoundRect(g, swatch, scaleF(3), tint(COL_TEXT, 46));
+                    // (the background's name cannot be written in the background)
+                    Gdiplus::SolidBrush nameBrush(role == Colours::Background ? COL_TEXT : c);
+                    g.DrawString(COLOUR_NAMES[role], -1, &rowFont, Gdiplus::PointF(rx + scaleF(22), ry + scaleF(3)), &nameBrush);
+                    g.DrawString(toW(Colours::hex(scheme[role])).c_str(), -1, &hexFont,
+                                 Gdiplus::RectF(rx, ry + scaleF(5), rw - scaleF(14), scaleF(16)), &rightAlign, &faintBrush);
+                    settingsHits_.push_back({row, 1, role});
+                };
+                g.DrawString(L"RARITY", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
+                g.DrawString(L"MEANING", -1, &smallFont, Gdiplus::PointF(ix + colW, y), &faintBrush);
+                y += scaleF(18);
+                for (int i = 0; i < 5; i++) {
+                    colourRow(Colours::Legendary + i, ix, y + i * scaleF(26), colW);
+                    colourRow(Colours::Highlight + i, ix + colW, y + i * scaleF(26), colW);
+                }
+                y += 5 * scaleF(26) + scaleF(6);
+                g.DrawString(L"WINDOW", -1, &smallFont, Gdiplus::PointF(ix, y), &faintBrush);
+                y += scaleF(18);
+                colourRow(Colours::Background, ix, y, colW);
+                colourRow(Colours::Text, ix + colW, y, colW);
+                y += scaleF(32);
+            }
+            hairline(g, ix, y, ix + iw);
+            y += scaleF(12);
+            // the one on the sliders: a big swatch, its name, its figure to type
+            // over, and the way back to Bedrock's own
+            {
+                const int role = settingsRole_;
+                const Gdiplus::Color c = colourOf(scheme[role]);
+                const Gdiplus::RectF swatch(ix, y, scaleF(28), scaleF(28));
+                fillRoundRect(g, swatch, scaleF(R_CONTROL), c);
+                strokeRoundRect(g, swatch, scaleF(R_CONTROL), tint(COL_TEXT, 46));
+                Gdiplus::SolidBrush nameBrush(role == Colours::Background ? COL_TEXT : c);
+                g.DrawString(COLOUR_NAMES[role], -1, &nameFont, Gdiplus::PointF(ix + scaleF(38), y + scaleF(4)), &nameBrush);
+
+                const Gdiplus::RectF field(ix + iw - scaleF(84), y + scaleF(2), scaleF(84), scaleF(24));
+                fillRoundRect(g, field, scaleF(R_CONTROL),
+                              settingsTyping_ || !isHot(hoverSettings_, field) ? COL_CARD_HI : COL_HOVER);
+                if (settingsTyping_) selectionFrame(g, field, scaleF(R_CONTROL));
+                const std::wstring shown = settingsTyping_ ? L"#" + toW(settingsHex_) + L"\u2009|"
+                                                           : toW(Colours::hex(scheme[role]));
+                g.DrawString(shown.c_str(), -1, &valueFont, field, &centred, settingsTyping_ ? &accentBrush : &textBrush);
+                settingsHits_.push_back({field, 2, role});
+
+                const Colours::Rgb own = Colours::preset(Colours::Set::Bedrock)[role];
+                if (scheme[role] != own) {
+                    const std::wstring words = L"Bedrock's colour";
+                    const float bw = widthOf(words, chipFont) + scaleF(18);
+                    const Gdiplus::RectF back(field.X - scaleF(8) - bw, field.Y, bw, field.Height);
+                    drawButton(g, back, words.c_str(), chipFont, ButtonKind::Ghost, isHot(hoverSettings_, back),
+                               scaleF(R_CONTROL));
+                    // ...with Bedrock's own colour beside its words, so it says
+                    // what it goes back to
+                    Gdiplus::SolidBrush ownDot(colourOf(own));
+                    g.FillEllipse(&ownDot, back.X - scaleF(10), back.Y + back.Height / 2 - scaleF(4), scaleF(8), scaleF(8));
+                    settingsHits_.push_back({back, 3, role});
+                }
+                y += scaleF(34);
+                g.DrawString(COLOUR_USES[role], -1, &noteFont, Gdiplus::RectF(ix, y, iw, scaleF(16)), nullptr, &dimBrush);
+                y += scaleF(24);
+
+                const Colours::Hsl hsl = settingsHsl_;
+                double lo, hi;
+                lightnessRange(role, lo, hi);
+                // the hue's strip in full colour whatever the colour is now - a
+                // grey's would be grey from end to end
+                const double showS = (std::max)(hsl.s, 0.5), showL = std::clamp(hsl.l, 0.3, 0.75);
+                wchar_t figure[32];
+                std::swprintf(figure, 32, L"%d\u00B0", (int)std::lround(hsl.h) % 360);
+                slider(SLIDE_HUE, L"Hue", y, hsl.h / 360.0, figure,
+                       [&](double t) { return colourOf(Colours::fromHsl({t * 360.0, showS, showL})); }, c);
+                y += scaleF(28);
+                std::swprintf(figure, 32, L"%d %%", (int)std::lround(hsl.s * 100));
+                slider(SLIDE_SATURATION, L"Saturation", y, hsl.s, figure,
+                       [&](double t) { return colourOf(Colours::fromHsl({hsl.h, t, std::clamp(hsl.l, 0.2, 0.8)})); }, c);
+                y += scaleF(28);
+                std::swprintf(figure, 32, L"%d %%", (int)std::lround(hsl.l * 100));
+                slider(SLIDE_LIGHTNESS, L"Lightness", y, (hsl.l - lo) / (std::max)(1e-6, hi - lo), figure,
+                       [&](double t) { return colourOf(Colours::fromHsl({hsl.h, hsl.s, lo + t * (hi - lo)})); }, c);
+            }
+
         }
 
         // ---- the overlay ----
-        {
-            const float otop = top + scaleF(468) + scaleF(12);
+        if (settingsPage_ == PAGE_OVERLAY) {
+            const float otop = top;
             card(Gdiplus::RectF(leftX, otop, leftW, scaleF(128)));
             float oy = otop + scaleF(12);
             g.DrawString(L"OVERLAY", -1, &smallFont, Gdiplus::PointF(ix, oy), &faintBrush);
@@ -1086,10 +1306,10 @@ void MinerGUI::paintSettings(HDC hdc) {
             slider(SLIDE_SIZE, L"Size", oy, (overlayZoom_ - OVERLAY_ZOOM_MIN) / (OVERLAY_ZOOM_MAX - OVERLAY_ZOOM_MIN), figure,
                    nullptr, COL_TEXT);
         }
-        g.DrawString(L"Esc to close", -1, &subFont, Gdiplus::PointF(ix, (float)ch - scaleF(22)), &faintBrush);
 
         // ---- the phone or tablet ----
-        {
+        if (settingsPage_ == PAGE_PHONE) {
+            const float phoneX = leftX;
             const float pw = scaleF(PHONE_COLUMN);
             const float pbottom = top + scaleF(468) + scaleF(12) + scaleF(128);
             card(Gdiplus::RectF(phoneX, top, pw, pbottom - top));
@@ -1197,7 +1417,7 @@ void MinerGUI::paintSettings(HDC hdc) {
         }
 
         // ---- the preview, and how it is seen ----
-        {
+        if (settingsPage_ == PAGE_COLOURS || settingsPage_ == PAGE_OVERLAY) {
             g.DrawString(L"PREVIEW", -1, &smallFont, Gdiplus::PointF(rightX, top + scaleF(4)), &faintBrush);
             float x = rightX + rightW;
             for (int v = (int)Colours::Vision::COUNT - 1; v >= 0; v--) {
@@ -1333,6 +1553,36 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     case 9:
                         rockShareOn_ = !rockShareOn_;
                         if (onRockShare_) onRockShare_(rockShareOn_);
+                        break;
+                    case 10:
+                        settingsPage_ = hit.value;
+                        break;
+                    case 11:
+                        // (the app says how it went: setLauncherStart)
+                        if (onLauncherStart_) onLauncherStart_(!launcherStartOn_);
+                        break;
+                    case 12:
+                        refineryShareOn_ = !refineryShareOn_;
+                        if (onRefineryShare_) onRefineryShare_(refineryShareOn_);
+                        if (refinery_) InvalidateRect(refinery_, nullptr, FALSE);
+                        break;
+                    case 13:
+                        // (the Settings measured again with the rest: resizeForScale)
+                        if (hit.value == 0) setUiScale(defaultUiScale());
+                        else stepUiScale(hit.value);
+                        break;
+                    case 14:
+                        if (onGameTelemetry_) onGameTelemetry_(!telemetryTicked(telemetryChannels_, telemetryWanted_));
+                        break;
+                    case 15:
+                        gameTextsOn_ = !gameTextsOn_;
+                        if (onGameTexts_) onGameTexts_(gameTextsOn_);
+                        if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
+                        break;
+                    case 16:
+                        gameNamesOn_ = !gameNamesOn_;
+                        if (onGameNames_) onGameNames_(gameNamesOn_);
+                        if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
                         break;
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);

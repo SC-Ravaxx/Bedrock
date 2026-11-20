@@ -1,0 +1,110 @@
+// The Settings window's boxes that reach outside Bedrock: Game Telemetry in
+// the game's own settings files (GameTelemetry), and Bedrock opened with the
+// RSI Launcher (LauncherStart).
+#include "AppInternal.h"
+#include "LauncherStart.h"
+
+#include <algorithm>
+
+namespace SCMiner {
+
+void Application::setupSettings() {
+    if (!gui_) return;
+    // an entry left from a folder Bedrock has been moved out of points here
+    // again, and the waiter runs where it should
+    LauncherStart::keep();
+    gui_->setLauncherStart(LauncherStart::isOn(), LauncherStart::available(), std::string());
+    gui_->setLauncherStartCallback([this](bool on) { setLauncherStart(on); });
+    gui_->setGameTelemetryCallback([this](bool on) { setGameTelemetryWanted(on); });
+    pushGameTelemetry();
+}
+
+void Application::setLauncherStart(bool on) {
+    std::string why;
+    const bool done = LauncherStart::setOn(on, why);
+    std::cout << "\nStart with the RSI Launcher: " << (on ? "on" : "off") << (done ? std::string() : " - " + why)
+              << std::endl;
+    if (gui_) gui_->setLauncherStart(LauncherStart::isOn(), LauncherStart::available(), done ? std::string() : why);
+}
+
+// The box ticked or not: every channel whose game has the option is to be
+// so. Written at once where the game is closed; else when it closes.
+void Application::setGameTelemetryWanted(bool on) {
+    telemetryWanted_ = on ? 1 : 0;
+    telemetryNote_.clear();
+    lastTelemetryLook_ = {};
+    std::cout << "\nGame Telemetry: " << (on ? "on" : "off") << " asked for" << std::endl;
+    pushGameTelemetry();
+    serviceGameTelemetry();
+}
+
+void Application::pushGameTelemetry() {
+    if (gui_) {
+        gui_->setGameTelemetry(telemetryChannels_, telemetryLooked_, telemetryWanted_, telemetryGameRunning_,
+                               telemetryNote_);
+    }
+}
+
+// A look at the channels while the Star Citizen page is open - every few
+// seconds, the game's exe read once - and, while a change waits, every two:
+// once the game is closed it is written. Off the UI thread, one at a time.
+void Application::serviceGameTelemetry() {
+    if (telemetryJob_.valid()) {
+        if (telemetryJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        TelemetryLook done = telemetryJob_.get();
+        telemetryChannels_ = std::move(done.channels);
+        telemetryLooked_ = true;
+        if (done.wrote) {
+            std::cout << "\nGame Telemetry: " << (telemetryWanted_ == 1 ? "on" : "off")
+                      << " in the game's settings (a backup first)" << std::endl;
+            telemetryWanted_ = -1;
+        } else if (!done.note.empty()) {
+            std::cout << "\nGame Telemetry: not changed - " << done.note << std::endl;
+            telemetryWanted_ = -1;
+            telemetryNote_ = done.note;
+        }
+        pushGameTelemetry();
+    }
+    if (library_.gameLog().empty()) return;
+    const bool shown = gui_ && gui_->gamePageShown();
+    if (telemetryWanted_ < 0 && !shown) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (telemetryLooked_ && now - lastTelemetryLook_ < std::chrono::seconds(telemetryWanted_ >= 0 ? 2 : 5)) return;
+    lastTelemetryLook_ = now;
+    const bool running = GameFiles::gameRunning();
+    if (running != telemetryGameRunning_) {
+        telemetryGameRunning_ = running;
+        pushGameTelemetry();
+    }
+    const int wanted = running ? -1 : telemetryWanted_;
+    const std::filesystem::path folder = library_.gameLog().parent_path();
+    const std::filesystem::path backups = GameFiles::where().root;
+    GameTelemetry::Cache* cache = &telemetryCache_;
+    telemetryJob_ = std::async(std::launch::async, [folder, backups, wanted, cache]() {
+        TelemetryLook out;
+        out.channels = GameTelemetry::look(folder, *cache);
+        if (wanted < 0) return out;
+        const std::vector<GameFiles::Channel> all = GameFiles::channels(folder);
+        bool again = false;
+        for (GameTelemetry::Channel& c : out.channels) {
+            if (!c.hasOption || c.on == (wanted == 1)) continue;
+            const auto at =
+                std::find_if(all.begin(), all.end(), [&](const GameFiles::Channel& g) { return g.name == c.name; });
+            if (at == all.end()) continue;
+            // (the game started since the look: it waits for it again)
+            const bool running = GameFiles::gameRunning();
+            std::string why;
+            if (GameTelemetry::apply(*at, wanted == 1, backups, running, why)) {
+                c.on = wanted == 1;
+            } else if (running) {
+                again = true;
+            } else if (out.note.empty()) {
+                out.note = c.name + ": " + why;
+            }
+        }
+        out.wrote = !again && out.note.empty();
+        return out;
+    });
+}
+
+}  // namespace SCMiner

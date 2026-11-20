@@ -47,13 +47,53 @@ void ShotRun::shootSettings() {
     // the main window painted with one of the sets; and a colour of one's own
     {
         using namespace SCMiner;
-        // the box that shares rock scans, as a release shows it: this build
-        // carries no service's address
+        // the boxes that share rock scans and refinery workloads, as a
+        // release shows them: this build carries no service's address; the
+        // RSI Launcher's box, as on Windows; the game's texts as in the
+        // Blueprints window
         gui.setRockShare(true, true);
+        gui.setRefineryShare(true, true);
+        gui.setLauncherStart(false, true, std::string());
+        gui.setGameTexts(true, std::string());
+        gui.setGameNames(false);
+        // Game Telemetry: on in the PTU's settings, LIVE's game without it
+        GameTelemetry::Channel live, ptu;
+        live.name = "LIVE";
+        ptu.name = "PTU";
+        ptu.hasOption = true;
+        ptu.on = true;
+        gui.setGameTelemetry({live, ptu}, true, -1, false, std::string());
+        // the page the Settings open at, General
         gui.openSettingsForShot();
         pump();
         shoot(gui.settingsHandle(), "settings.png", true);
         shoot(gui.windowHandle(), "main_settings_open.png");
+        gui.setLauncherStart(true, true, std::string());
+        pump();
+        shoot(gui.settingsHandle(), "settings_launcher_on.png", true);
+        gui.setLauncherStart(false, true, "Windows did not let Bedrock change its startup list");
+        pump();
+        shoot(gui.settingsHandle(), "settings_launcher_refused.png", true);
+        gui.setLauncherStart(false, true, std::string());
+        // ...the Star Citizen page: as it is; turned off while the game runs,
+        // waiting for it to close; a change that did not take; nothing known yet
+        gui.settingsPageForShot(MinerGUI::PAGE_GAME);
+        pump();
+        shoot(gui.settingsHandle(), "settings_game.png", true);
+        gui.setGameTelemetry({live, ptu}, true, 0, true, std::string());
+        pump();
+        shoot(gui.settingsHandle(), "settings_game_waiting.png", true);
+        gui.setGameTelemetry({live, ptu}, true, -1, false, "PTU: no settings file");
+        pump();
+        shoot(gui.settingsHandle(), "settings_game_refused.png", true);
+        gui.setGameTelemetry({}, false, -1, false, std::string());
+        pump();
+        shoot(gui.settingsHandle(), "settings_game_looking.png", true);
+        gui.setGameTelemetry({live, ptu}, true, -1, false, std::string());
+        // ...the colours
+        gui.settingsPageForShot(MinerGUI::PAGE_COLOURS);
+        pump();
+        shoot(gui.settingsHandle(), "settings_colours.png", true);
         gui.settingsForShot(-1, Colours::Rare, (int)Colours::Vision::Deuteranopia);
         pump();
         shoot(gui.settingsHandle(), "settings_bedrock_deuteranopia.png", true);
@@ -70,6 +110,7 @@ void ShotRun::shootSettings() {
         gui.settingsColourForShot(Colours::Epic, 0xD25AB4);
         pump();
         shoot(gui.settingsHandle(), "settings_own.png", true);
+        gui.settingsPageForShot(MinerGUI::PAGE_GENERAL);
         gui.setRockShare(false, true);
         pump();
         shoot(gui.settingsHandle(), "settings_rocks_off.png", true);
@@ -77,6 +118,7 @@ void ShotRun::shootSettings() {
         // ...and the overlay let see more of the game, in the preview at its
         // real size; put back after
         gui.settingsForShot((int)Colours::Set::Bedrock, Colours::Legendary, 0);
+        gui.settingsPageForShot(MinerGUI::PAGE_OVERLAY);
         gui.setOverlayOpacityForShot(65);
         pump();
         shoot(gui.settingsHandle(), "settings_overlay_65.png", true);
@@ -85,6 +127,7 @@ void ShotRun::shootSettings() {
         // device watching. It listens on this machine alone here, and says
         // it is at a home network's address, the same in every picture.
         // Then what the device is sent of the window, at a phone's width.
+        gui.settingsPageForShot(MinerGUI::PAGE_PHONE);
         if (gui.phoneForShot("192.168.178.20")) {
             PhoneServer::fetchLocal(gui.phonePort(), "/" + gui.phoneToken() + "/state?view=window&w=1170");
             pump();
@@ -137,6 +180,7 @@ void ShotRun::shootSettings() {
         } else {
             std::cout << "settings_phone.png: the phone did not start" << std::endl;
         }
+        gui.settingsPageForShot(MinerGUI::PAGE_GENERAL);
         gui.hideSettingsForShot();
         pump();
     }

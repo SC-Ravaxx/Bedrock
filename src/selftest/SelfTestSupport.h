@@ -153,6 +153,8 @@ void checkPhone(bool& allPassed);
 void checkHdrToneCurve(bool& allPassed);
 void checkPlugins(bool& allPassed);
 void checkGameSettingsFiles(bool& allPassed);
+void checkGameTelemetry(bool& allPassed);
+void checkLauncherStart(bool& allPassed);
 void checkSessionRecording(bool& allPassed);
 
 }  // namespace selftest_detail

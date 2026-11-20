@@ -18,6 +18,7 @@
 #include "MinerGUI.h"
 #include "BlueprintLibrary.h"
 #include "GameTexts.h"
+#include "GameTelemetry.h"
 #include <future>
 #include "GameState.h"
 #include "Updater.h"
@@ -523,6 +524,30 @@ private:
     std::chrono::steady_clock::time_point lastGameTextsCheck_{};
     std::map<std::string, long long> gameTextsAnswered_;   // per channel: the patch already written or cleared for
     std::string gameTextsNote_;      // what the last one said, for the window
+    // The Settings' Star Citizen page: Game Telemetry in each channel's
+    // settings file (GameTelemetry), set from the box there. A change asked
+    // for while the game runs waits for it to close: the game writes the
+    // file over (SettingsService.cpp).
+    void setGameTelemetryWanted(bool on);
+    void serviceGameTelemetry();     // looks while the Settings are open, writes what waits
+    void pushGameTelemetry();
+    struct TelemetryLook {
+        std::vector<GameTelemetry::Channel> channels;
+        std::string note;            // what went wrong, where something did
+        bool wrote = false;          // what was asked for is in the files now
+    };
+    GameTelemetry::Cache telemetryCache_;   // the job's alone while one runs (so declared before it)
+    std::future<TelemetryLook> telemetryJob_;
+    std::vector<GameTelemetry::Channel> telemetryChannels_;
+    int telemetryWanted_ = -1;       // asked for and not written yet: 0 off, 1 on
+    bool telemetryGameRunning_ = false;
+    std::string telemetryNote_;
+    std::chrono::steady_clock::time_point lastTelemetryLook_{};
+    bool telemetryLooked_ = false;   // a look has been made at all
+    // ...and its General page: Bedrock opened with the RSI Launcher
+    // (LauncherStart) - nothing kept of it but Windows' own list
+    void setLauncherStart(bool on);
+    void setupSettings();            // the GUI told of both, and their boxes wired up
     // The Ore Finder's prices from UEX (uexcorp.space, see UexPrices). Asked
     // for only while the Ore Finder is open: the price list once the one
     // kept is half an hour old, the terminal list once a week; both kept in

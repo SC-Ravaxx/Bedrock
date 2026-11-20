@@ -218,11 +218,7 @@ bool MinerGUI::initialize(HINSTANCE hInstance) {
     // taken literally - which on a 1440p or 4K panel is half the size it
     // should be. Windows is not wrong; it just means the app needs its own
     // opinion, which Ctrl+plus and Ctrl+minus can then argue with.
-    if (GetDpiForSystem() <= 96) {
-        const int height = GetSystemMetrics(SM_CYSCREEN);
-        if (height >= 2000) uiScale_ = 150;        // 4K and taller
-        else if (height >= 1300) uiScale_ = 125;   // 1440p, ultrawides included
-    }
+    uiScale_ = defaultUiScale();
 
     dpi_ = GetDpiForSystem();
     // (the rail beside the page: the page keeps its width)
@@ -647,7 +643,7 @@ bool MinerGUI::processMessages() {
                     case '0':
                         if (GetKeyState(VK_CONTROL) & 0x8000) {
                             if (overlayMode_) setOverlayText(1.0f);
-                            else setUiScale(100);
+                            else setUiScale(defaultUiScale());
                             continue;
                         }
                         break;
@@ -2002,6 +1998,14 @@ void MinerGUI::setUiScale(int percent) {
     if (uiScaleCallback_) uiScaleCallback_(uiScale_);
 }
 
+int MinerGUI::defaultUiScale() const {
+    if (GetDpiForSystem() > 96) return 100;
+    const int height = GetSystemMetrics(SM_CYSCREEN);
+    if (height >= 2000) return 150;   // 4K and taller
+    if (height >= 1300) return 125;   // 1440p, ultrawides included
+    return 100;
+}
+
 void MinerGUI::stepUiScale(int direction) {
     // The notches people actually want, rather than one percent at a time
     static const int notches[] = {80, 90, 100, 110, 125, 150, 175, 200, 225, 250};
@@ -2048,6 +2052,8 @@ void MinerGUI::resizeForScale() {
     resize(planner_, PLANNER_WIDTH, PLANNER_HEIGHT);
     resize(crafting_, CRAFTING_WIDTH, CRAFTING_HEIGHT);
     resize(notes_, NOTES_WIDTH, NOTES_HEIGHT);
+    // ...and the Settings, where the zoom is set as well
+    resize(settings_, SETTINGS_WIDTH, SETTINGS_HEIGHT);
     layoutControls();
     layoutNotes();
 }

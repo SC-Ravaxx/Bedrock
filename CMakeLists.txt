@@ -290,6 +290,8 @@ set(CORE_SOURCES
     src/Plugins.cpp
     src/PluginHost.cpp
     src/GameFiles.cpp
+    src/GameTelemetry.cpp
+    src/LauncherStart.cpp
     ${PLUGIN_RUNTIME_SOURCES}
 )
 
@@ -321,6 +323,7 @@ set(SOURCES
     src/app/UexService.cpp
     src/app/DatarunnerService.cpp
     src/app/Snapshots.cpp
+    src/app/SettingsService.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
     src/gui/Overlay.cpp
@@ -371,6 +374,7 @@ set(SOURCES
     src/selftest/SelfTest.cpp
     src/selftest/SelfTestSupport.cpp
     src/selftest/BackupChecks.cpp
+    src/selftest/SettingsChecks.cpp
     src/selftest/BlueprintChecks.cpp
     src/selftest/BreakModelChecks.cpp
     src/selftest/DatarunnerChecks.cpp
@@ -444,6 +448,8 @@ set(HEADERS
     include/UexMarket.h
     include/ColourScheme.h
     include/PhoneServer.h
+    include/GameTelemetry.h
+    include/LauncherStart.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h
@@ -582,6 +588,7 @@ else()
             src/app/UexService.cpp
             src/app/DatarunnerService.cpp
             src/app/Snapshots.cpp
+            src/app/SettingsService.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
             src/gui/Overlay.cpp
@@ -632,6 +639,7 @@ else()
             src/selftest/SelfTest.cpp
             src/selftest/SelfTestSupport.cpp
             src/selftest/BackupChecks.cpp
+            src/selftest/SettingsChecks.cpp
             src/selftest/BlueprintChecks.cpp
             src/selftest/BreakModelChecks.cpp
             src/selftest/DatarunnerChecks.cpp

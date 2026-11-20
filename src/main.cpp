@@ -31,6 +31,7 @@
 #include "MiningLocations.h"
 #include "AppPaths.h"
 #include "Updater.h"
+#include "LauncherStart.h"
 #include "resource.h"
 #include "MiningLocations.h"
 #include "RefineryData.h"
@@ -170,6 +171,12 @@ int runScanPanelLive(const std::string& outDir) {
 } // namespace
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
+    // Started by Windows at sign-in to wait for the RSI Launcher: nothing of
+    // the app is wanted, not even its data moved over (LauncherStart.h)
+    for (int i = 1; i < __argc; i++) {
+        if (!std::strcmp(__argv[i], SCMiner::LauncherStart::FLAG)) return SCMiner::LauncherStart::wait();
+    }
+
     // First thing of all, before any flag is looked at: bring across
     // whatever an older copy left beside the exe. Copied, never moved -
     // see AppPaths.h. Every path in the app resolves under AppPaths::data()

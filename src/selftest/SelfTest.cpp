@@ -84,6 +84,8 @@ int runSelfTest() {
     checkHdrToneCurve(allPassed);
     checkPlugins(allPassed);
     checkGameSettingsFiles(allPassed);
+    checkGameTelemetry(allPassed);
+    checkLauncherStart(allPassed);
     checkSessionRecording(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
