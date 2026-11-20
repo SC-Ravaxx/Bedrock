@@ -20,6 +20,21 @@ int MinerGUI::datarunnerWaiting() const {
     return waiting;
 }
 
+bool MinerGUI::datarunnerReady(size_t i) const {
+    if (i >= datarunner_.shots.size()) return false;
+    const Datarunner::Shot& shot = *datarunner_.shots[i];
+    const bool open = shot.state != Datarunner::Shot::State::Sending && shot.state != Datarunner::Shot::State::Sent;
+    return open && (i >= datarunner_.blocked.size() || datarunner_.blocked[i].empty());
+}
+
+std::wstring MinerGUI::datarunnerReadyWords(int rows, int pictures) {
+    const std::wstring count = std::to_wstring(rows) + (rows == 1 ? L" row" : L" rows");
+    if (pictures > 1) {
+        return L"READY - Click Send to report " + count + L" from " + std::to_wstring(pictures) + L" pictures to UEX";
+    }
+    return L"READY - Click Send to report " + count + L" to UEX";
+}
+
 std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, int length, bool full) {
     const std::wstring dot = L"  \u00B7  ";
     // "4 of 14 rows"; more than the list holds - a name misread, one read
@@ -1037,8 +1052,19 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             break;
     }
     if (open && blocked.empty() && (shot.state == State::Check || status.empty())) {
-        status = L"READY - Click Send to report " + std::to_wstring(toSend) + (toSend == 1 ? L" row" : L" rows") +
-                 L" to UEX";
+        // ...and every other picture ready to go with it: Send sends them all
+        // (Datarunner::picturesToSend, the same rule)
+        int rows = toSend, pictures = 1;
+        for (size_t j = 0; j < datarunner_.shots.size(); j++) {
+            const Datarunner::Shot& other = *datarunner_.shots[j];
+            if (j == index || !datarunnerReady(j) || other.state == State::Refused) continue;
+            pictures++;
+            const std::vector<int>& its = j < datarunner_.holds.size() ? datarunner_.holds[j] : noHolds;
+            for (size_t r = 0; r < other.rows.size(); r++) {
+                if (!other.rows[r].removed && (r >= its.size() || its[r] != (int)Datarunner::Hold::Sent)) rows++;
+            }
+        }
+        status = datarunnerReadyWords(rows, pictures);
         statusBrush = &greenBrush;
     } else if (open && !blocked.empty() && shot.state == State::Check) {
         status = toW(blocked);

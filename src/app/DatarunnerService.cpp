@@ -591,9 +591,18 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
     const bool open = shot.state != Datarunner::Shot::State::Sending && shot.state != Datarunner::Shot::State::Sent;
     auto laterOpen = [&](const Datarunner::Shot& s) { return Datarunner::laterPictureOpen(datarunnerShots_, s); };
     switch (action) {
-        case 1:     // Send
-            sendDatarunner(shot, false);
+        case 1: {   // Send: this picture and every other one ready to go - one
+                    // click, each its own report (Datarunner::picturesToSend)
+            readUexReported();
+            const std::vector<std::shared_ptr<Datarunner::Shot>> shots = datarunnerShots_;
+            for (int id : Datarunner::picturesToSend(shots, shot.id, datarunnerSent_, (long long)std::time(nullptr),
+                                                     uexVersions_[0], uexVersions_[1])) {
+                for (const auto& one : shots) {
+                    if (one->id == id) sendDatarunner(*one, false);
+                }
+            }
             break;
+        }
         case 2:     // Discard, or Close once sent
             if (shot.state == Datarunner::Shot::State::Sending) break;
             if (shot.automatic && !laterOpen(shot)) terminalDone_.push_back({shot.shop, shot.side});
@@ -704,8 +713,13 @@ void Application::datarunnerAnswered(const UexSent& sent) {
         Datarunner::answerOf(sent.answered, sent.httpStatus, sent.status, sent.said, sent.keyTrouble, sent.accountTrouble);
     if (shot) {
         datarunnerAuto_.answered(*shot, answer, now);
-        if (shot->autoLast && answer == Datarunner::Answer::Taken) {
-            datarunnerNote_ = "Sent to UEX  \xC2\xB7  " + std::to_string(stored.size()) + (stored.size() == 1 ? " row" : " rows");
+        if (answer == Datarunner::Answer::Taken) {
+            // ...at the foot, by a click or without one: the rows of the
+            // pictures that went together, added up while the line stands
+            const bool adding = datarunnerNote_.rfind("Sent to UEX", 0) == 0;
+            datarunnerNoteRows_ = (adding ? datarunnerNoteRows_ : 0) + (int)stored.size();
+            datarunnerNote_ = "Sent to UEX  \xC2\xB7  " + std::to_string(datarunnerNoteRows_) +
+                              (datarunnerNoteRows_ == 1 ? " row" : " rows");
             datarunnerNoteAt_ = std::chrono::steady_clock::now();
         }
     } else if (answer == Datarunner::Answer::PtuClosed) {

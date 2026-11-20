@@ -243,6 +243,9 @@ public:
     // as are kept (`full`), the reading paused; after, the pictures waiting -
     // with the rows of the one, where it is one. "" for nothing to say.
     static std::wstring datarunnerFootWords(bool reading, int waiting, int rows, int length, bool full = false);
+    // The card's READY line: the rows Send reports - and from how many
+    // pictures, where it sends more than the one shown (picturesToSend)
+    static std::wstring datarunnerReadyWords(int rows, int pictures);
     // What the player did on the card, of the picture with that id: 1 Send,
     // 2 Discard (Close, once sent), 3 a row removed or put back, 4 a row's
     // values to check confirmed, 5 a row's level set (value 1..7), 6 its
@@ -1853,6 +1856,7 @@ private:
     int datarunnerHitShot_ = 0;               // ...to the picture its line is about; 0 the card's own
     std::map<std::string, std::unique_ptr<Gdiplus::Bitmap>> drSnippets_;
     int datarunnerWaiting() const;            // pictures still to be sent or let go
+    bool datarunnerReady(size_t i) const;     // ...picture i, nothing in the way of its Send
     // `evenEmpty`: the rail's page, which opens with no picture waiting too
     void showDatarunner(bool on, bool evenEmpty = false);
     void drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch);

@@ -531,6 +531,26 @@ std::vector<const Row*> rowsToSend(const Shot& shot, const std::vector<Sent>& se
     return out;
 }
 
+std::vector<int> picturesToSend(const std::vector<std::shared_ptr<Shot>>& shots, int shown,
+                                const std::vector<Sent>& sent, long long now, const std::string& liveVersion,
+                                const std::string& ptuVersion) {
+    auto ready = [&](const Shot& shot) {
+        if (shot.state == Shot::State::Sending || shot.state == Shot::State::Sent || !shot.matched) return false;
+        if (shot.state == Shot::State::Refused && shot.id != shown) return false;
+        const std::string& version = shot.channel == "PTU" ? ptuVersion : liveVersion;
+        return !version.empty() && whyNotSend(shot, sent, now).empty();
+    };
+    std::vector<int> ids;
+    for (const auto& shot : shots) {
+        if (shot && shot->id == shown && ready(*shot)) ids.push_back(shot->id);
+    }
+    if (ids.empty()) return ids;
+    for (const auto& shot : shots) {
+        if (shot && shot->id != shown && ready(*shot)) ids.push_back(shot->id);
+    }
+    return ids;
+}
+
 std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long long now) {
     if (shot.state == Shot::State::Sending) return "Sending - Waiting for UEX";
     // ...but a report UEX stopped at a duplicate took only the rows before
@@ -800,15 +820,14 @@ bool leaveIfOnUex(std::vector<std::shared_ptr<Shot>>& shots, std::vector<std::sh
         std::find_if(shots.begin(), shots.end(), [&](const std::shared_ptr<Shot>& shot) { return shot && shot->id == id; });
     if (it == shots.end()) return false;
     const Shot& page = **it;
-    // gone without a click, and every row of it on UEX: nothing left to go
-    if (!page.automatic || !page.autoLast || (answer != Answer::Taken && answer != Answer::Duplicate) ||
-        !rowsToSend(page, sent, now).empty()) {
+    // every row of it on UEX, by a click or without one: nothing left to go
+    if ((answer != Answer::Taken && answer != Answer::Duplicate) || !rowsToSend(page, sent, now).empty()) {
         return false;
     }
     auto kept = std::make_shared<Shot>();
     kept->id = page.id;
-    kept->automatic = true;
-    kept->autoLast = true;
+    kept->automatic = page.automatic;
+    kept->autoLast = page.autoLast;
     kept->state = page.state;
     kept->shop = page.shop;
     kept->side = page.side;

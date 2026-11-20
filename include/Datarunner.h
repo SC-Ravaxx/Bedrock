@@ -262,6 +262,16 @@ Hold holdOf(const Shot& shot, const Row& row, const std::vector<Sent>& sent, lon
 std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long long now);
 // The rows that go with Send: neither removed nor held
 std::vector<const Row*> rowsToSend(const Shot& shot, const std::vector<Sent>& sent, long long now);
+// One Send click sends every picture ready to go, not the one on the card
+// alone - however many reports that makes, each its own: `shown` first,
+// then the others oldest first; none where `shown` cannot go itself (its
+// Send is not to be clicked). Ready: neither on its way nor on UEX, matched
+// to UEX's lists, the game version of its channel known, nothing in its way
+// (whyNotSend). One UEX turned down for something on it goes along only as
+// the one shown: the player has seen why. Their ids.
+std::vector<int> picturesToSend(const std::vector<std::shared_ptr<Shot>>& shots, int shown,
+                                const std::vector<Sent>& sent, long long now, const std::string& liveVersion,
+                                const std::string& ptuVersion);
 // The note kept beside a report's picture in debug\uex_sent (the same name,
 // .txt): the terminal, the list, each row as it went (`rows`, what UEX
 // stored), when the picture was taken and the report sent (local and UTC),
@@ -355,19 +365,21 @@ int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& gu
 // (pageSure) while sending without a click is on (`guard.on`), sending or
 // sent without a click. A final page unsure, one turned down or waiting for
 // its one more try waits; so does a final page sure while the switch is
-// off, and any picture sent by a click, until he closes it.
+// off, and any picture sent by a click until it is on UEX (leaveIfOnUex).
 constexpr int KEPT = 20;
 int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const AutoSend& guard,
                      const std::vector<Sent>& sent, long long now, bool lookingEnded, const std::string& liveVersion,
                      const std::string& ptuVersion, bool accountFine,
                      const std::vector<std::shared_ptr<Shot>>& left = {});
-// A page that went to UEX without a click and is on UEX leaves the list as
-// soon as UEX's answer is in: taken, or stopped at a duplicate with each of
-// its rows on UEX or held as sent (rowsToSend none) - its copy and note in
-// debug\uex_sent stay. Page `id` goes out of `shots` into `gone`, without its
-// pictures: there its rows still count among its list's (listRows), and it
-// is still a newer page of its list (pageFinal), for half an hour. True
-// where it left; any other picture stays for the player.
+// A picture on UEX leaves the list as soon as UEX's answer is in, sent by a
+// click or without one: taken, or stopped at a duplicate with each of its
+// rows on UEX or held as sent (rowsToSend none) - its copy and note in
+// debug\uex_sent stay. Picture `id` goes out of `shots` into `gone`, without
+// its pictures: there a page's rows still count among its list's
+// (listRows), and it is still a newer page of its list (pageFinal), for half
+// an hour. True where it left; one turned down, or with a row still to go,
+// stays for the player. (One Send sends every picture ready: closing each
+// one after it by hand would take the click back.)
 bool leaveIfOnUex(std::vector<std::shared_ptr<Shot>>& shots, std::vector<std::shared_ptr<Shot>>& gone, int id,
                   Answer answer, const std::vector<Sent>& sent, long long now);
 

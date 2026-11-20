@@ -697,6 +697,7 @@ private:
     // for a minute: "" none
     std::string datarunnerNote_;
     std::chrono::steady_clock::time_point datarunnerNoteAt_{};
+    int datarunnerNoteRows_ = 0;   // ...the rows its "Sent to UEX" adds up
     std::chrono::steady_clock::time_point datarunnerLooked_{}, datarunnerPushed_{};
     std::unique_ptr<TextLineReader> datarunnerLines_;       // its own reader, used by one job at a time
     std::future<std::shared_ptr<Datarunner::Shot>> datarunnerReadJob_;   // (after the reader: it goes first)

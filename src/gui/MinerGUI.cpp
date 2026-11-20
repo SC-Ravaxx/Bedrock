@@ -1611,9 +1611,23 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             }
             if (datarunnerHit_.Width > 0 && datarunnerHit_.Contains(px, py)) {
                 if (phoneTapping_) return 0;
-                // the picture the line is about, where it is about one
+                // the picture the line is about, where it is about one; else,
+                // where the one on the card cannot go, the first that can -
+                // its Send sends every one ready (Datarunner::picturesToSend)
+                bool about = false;
                 for (size_t i = 0; i < datarunner_.shots.size(); i++) {
-                    if (datarunner_.shots[i]->id == datarunnerHitShot_) drIndex_ = (int)i;
+                    if (datarunner_.shots[i]->id == datarunnerHitShot_) {
+                        drIndex_ = (int)i;
+                        about = true;
+                    }
+                }
+                if (!about && !datarunnerReady((size_t)(std::max)(drIndex_, 0))) {
+                    for (size_t i = 0; i < datarunner_.shots.size(); i++) {
+                        if (datarunnerReady(i)) {
+                            drIndex_ = (int)i;
+                            break;
+                        }
+                    }
                 }
                 showDatarunner(true);
                 return 0;

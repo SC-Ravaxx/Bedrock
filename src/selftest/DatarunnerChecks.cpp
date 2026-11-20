@@ -610,6 +610,14 @@ void checkDatarunnerReport(bool& allPassed) {
                 MinerGUI::datarunnerFootWords(false, 0, 0, 0).empty();
             allPassed &= check(afterwards, "the foot once the terminal is left: the one picture waiting with its rows, "
                                            "two or more counted");
+            // ...and the card's READY line: the rows its Send reports, and
+            // from how many pictures where it sends others with the one shown
+            allPassed &= check(MinerGUI::datarunnerReadyWords(4, 1) == L"READY - Click Send to report 4 rows to UEX" &&
+                                   MinerGUI::datarunnerReadyWords(1, 1) == L"READY - Click Send to report 1 row to UEX" &&
+                                   MinerGUI::datarunnerReadyWords(13, 5) ==
+                                       L"READY - Click Send to report 13 rows from 5 pictures to UEX",
+                               "the card's READY line: the rows Send reports - from how many pictures, where it sends "
+                               "more than the one shown");
             // the length: the fill of the picture's shop, its BUY list only
             D::Shot buyList;
             buyList.side = 1;
@@ -1312,12 +1320,46 @@ void checkDatarunnerReport(bool& allPassed) {
             pages.push_back(printScreen);
             std::vector<std::shared_ptr<D::Shot>> gone;
             const D::Answer answers[] = {about, none, duplicate, taken};
-            for (int id = 1; id <= 4; id++) ok &= !D::leaveIfOnUex(pages, gone, id, answers[id - 1], sent, at);
+            for (int id = 1; id <= 3; id++) ok &= !D::leaveIfOnUex(pages, gone, id, answers[id - 1], sent, at);
             ok &= pages.size() == 5 && gone.empty() && pages[1]->autoAgainAt > 0 &&
                   D::waitingForPlayer(pages, guard, sent, at, false, liveVersion, ptuVersion, true) == 5;
+            // ...one sent by his click and on UEX leaves as one sent without
+            // does - a Print Screen picture too, kept out of a list's rows
+            ok &= D::leaveIfOnUex(pages, gone, 4, taken, sent, at) && pages.size() == 4 && gone.size() == 1 &&
+                  D::waitingForPlayer(pages, guard, sent, at, false, liveVersion, ptuVersion, true) == 4;
+            printScreen->state = D::Shot::State::Sent;
+            wentToUex(sent, *printScreen, 50, at);
+            wentToUex(sent, *printScreen, 51, at);
+            ok &= D::leaveIfOnUex(pages, gone, 5, taken, sent, at) && pages.size() == 3 && gone.size() == 2 &&
+                  !gone[1]->automatic && D::listRows(gone, printScreen->shop, 1, clock0 - 30 * 60) == 0;
             allPassed &= check(ok, "a page UEX turned down stays and waits for the player - as do one waiting for its "
-                                   "one more try, one stopped at a duplicate with a row still to go, one sent by a "
-                                   "click, a Print Screen picture");
+                                   "one more try, one stopped at a duplicate with a row still to go, a Print Screen "
+                                   "picture not sent; one sent by a click leaves once on UEX, as one sent without");
+        }();
+        [&] {
+            // One Send click sends every picture ready to go, each its own
+            // report: the one on the card first, then the others oldest
+            // first - none in the way of Send, on its way, matched not yet, of
+            // a game version not known, nor one UEX turned down unless it is
+            // the one on the card. Nothing where that one cannot go itself.
+            std::vector<std::shared_ptr<D::Shot>> pictures;
+            for (int i = 1; i <= 8; i++) pictures.push_back(surePage(i, 10 * i));
+            pictures[1]->rows[0].price = -1;   // 2: a value missing
+            pictures[1]->rows[0].priceSure = SCMiner::Certainty::Missing;
+            pictures[2]->state = D::Shot::State::Sending;   // 3: on its way
+            pictures[3]->state = D::Shot::State::Refused;   // 4: turned down by UEX
+            pictures[4]->channel = "PTU";                   // 5: PTU's version not known yet
+            pictures[5]->automatic = false;                 // 6: a Print Screen picture
+            pictures[6]->matched = false;                   // 7: UEX's lists not in yet
+            const bool ok =
+                D::picturesToSend(pictures, 8, {}, clock0, liveVersion, "") == std::vector<int>{8, 1, 6} &&
+                D::picturesToSend(pictures, 4, {}, clock0, liveVersion, "") == std::vector<int>{4, 1, 6, 8} &&
+                D::picturesToSend(pictures, 2, {}, clock0, liveVersion, "").empty() &&
+                D::picturesToSend(pictures, 3, {}, clock0, liveVersion, "").empty() &&
+                D::picturesToSend(pictures, 1, {}, clock0, liveVersion, ptuVersion) == std::vector<int>{1, 5, 6, 8};
+            allPassed &= check(ok, "one Send click sends every picture ready to go, each its own report: the one shown "
+                                   "first, then the others oldest first - none in the way of Send, on its way, not "
+                                   "matched, of a version not known, nor one UEX turned down unless shown");
         }();
         [&] {
             // (c) 20 pictures waiting for the player stop the reading: no
@@ -1422,8 +1464,9 @@ void checkDatarunnerReport(bool& allPassed) {
                   body.find("{\"id_commodity\":10,\"price_buy\":1000,") != std::string::npos &&
                   body.find("{\"id_commodity\":11,\"price_buy\":1000,") != std::string::npos;
             // ...sent by his click (Application::sendDatarunner, not without a
-            // click), no answer: it waits for him; taken, it stays till he
-            // closes it
+            // click), no answer: it waits for him, no try once more by itself;
+            // taken, it leaves the list as a page sent without a click does -
+            // one Send for all, then a Close for each, would undo the click
             page.autoLast = false;
             page.state = D::Shot::State::Failed;
             off.answered(page, D::answerOf(false, 0, "", "", false, ""), clock0 + 5);
@@ -1433,9 +1476,11 @@ void checkDatarunnerReport(bool& allPassed) {
             wentToUex(sent, page, 11, clock0 + 3700);
             page.state = D::Shot::State::Sent;
             std::vector<std::shared_ptr<D::Shot>> gone;
-            ok &= !D::leaveIfOnUex(pages, gone, 1, D::Answer::Taken, sent, clock0 + 3700) && pages.size() == 1;
+            ok &= D::leaveIfOnUex(pages, gone, 1, D::Answer::Taken, sent, clock0 + 3700) && pages.empty() &&
+                  gone.size() == 1;
             allPassed &= check(ok, "sending without a click off: Send reports a final, sure page as before, every row "
-                                   "in the report, and it stays with the player - no try once more by itself");
+                                   "in the report - no answer, it waits for the player, no try once more by itself; on "
+                                   "UEX, it leaves the list");
         }();
         [&] {
             // on: as before the switch - final and sure, a page goes once;
