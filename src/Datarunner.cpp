@@ -423,12 +423,17 @@ std::vector<std::pair<std::string, int>> nearestCommodities(const std::string& r
 }
 
 void match(Shot& shot, const UexDirectory& directory, const TradeBook::TerminalFill* fill) {
-    // the terminal
+    // the terminal: by the station the log named at it first (People's
+    // Service Station Theta - UEX has no terminal by the Keeger Belt around
+    // it), then by the place
     shot.terminals.clear();
     if (fill) {
         shot.shop = fill->shop;
-        shot.place = fill->place;
-        for (int id : directory.tradeTerminals(fill->shop, fill->place)) {
+        shot.place = !fill->station.empty() ? fill->station : fill->place;
+        std::vector<int> ids;
+        if (!fill->station.empty()) ids = directory.tradeTerminals(fill->shop, fill->station);
+        if (ids.empty()) ids = directory.tradeTerminals(fill->shop, fill->place);
+        for (int id : ids) {
             shot.terminals.push_back({id, directory.terminalName(id)});
         }
     }

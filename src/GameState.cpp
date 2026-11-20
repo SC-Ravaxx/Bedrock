@@ -653,6 +653,7 @@ bool GameState::applyOwn(const Event& event) {
                 const GamePlace here = placeByLogName(place_, "");
                 if (!here.system.empty() && here.system != system_) {
                     place_.clear();
+                    station_.clear();
                     rockPlaceFresh();
                 }
             }
@@ -662,6 +663,7 @@ bool GameState::applyOwn(const Event& event) {
     auto setPlace = [&](const std::string& place) {
         if (place != place_) {
             place_ = place;
+            station_.clear();   // a terminal's line sets it again (below)
             changed = true;
             rockPlaceFresh();
         }
@@ -757,7 +759,11 @@ bool GameState::applyOwn(const Event& event) {
             jumpTo_.clear();
             placeSaid(false);
             locationStamp_ = event.stamp;
+            // ...and the station there, where the place is wider: People's
+            // Service Station Theta in the Keeger Belt
+            station_ = stationByLocationCode(event.location);
         } else if (event.location != "INVALID_LOCATION_ID") {
+            station_.clear();
             placeUnnamed();
         }
     }
@@ -894,6 +900,7 @@ void GameState::setGameLog(const std::filesystem::path& log) {
     ship_.clear();
     inSeat_ = false;
     place_.clear();
+    station_.clear();
     inSpace_ = false;
     target_.clear();
     routeStart_.clear();
@@ -951,6 +958,7 @@ bool GameState::poll() {
         ship_.clear();
         inSeat_ = false;
         place_.clear();
+        station_.clear();
         inSpace_ = false;
         target_.clear();
         routeStart_.clear();

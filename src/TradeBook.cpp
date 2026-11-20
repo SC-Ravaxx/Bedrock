@@ -205,6 +205,7 @@ bool TradeBook::live(std::string_view text) {
             fill.shopId = shopId;
             fill.shop = std::string(fieldOf(text, "shopName"));
             fill.place = placeOf(where_);
+            fill.station = where_.station();
             fills_.push_back(std::move(fill));
             while (fills_.size() > FILLS_KEPT) fills_.pop_front();
         }

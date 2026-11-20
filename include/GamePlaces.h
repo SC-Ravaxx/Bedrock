@@ -40,6 +40,12 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
 // like - come back empty. `generation` as for placeByDestination.
 GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint, int generation = 0);
 
+// The station a terminal's code names where the place above is wider than
+// it: "AsteroidClusterBase_Nyx_Social_Keeger_003" is People's Service Station
+// Theta, which placeByLocationCode gives as the Keeger Belt around it. UEX
+// knows its terminals by the station. "" for any other code.
+std::string stationByLocationCode(std::string_view code);
+
 // For a jump point destination ("rs_ext_nyx-pyro_jp1"): the system on the
 // far side ("Pyro"); "" for anything that is not a jump point.
 std::string jumpDestination(std::string_view internalName);

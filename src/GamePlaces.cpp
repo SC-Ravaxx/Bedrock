@@ -112,6 +112,17 @@ const Moved* moved(std::string_view name, int generation) {
     return nullptr;
 }
 
+// The Keeger Belt's People's Service Stations by their terminals' code: the
+// star map's asteroidclusterbase_nyx_social_keeger_00N, named
+// @Nyx_SocialStation_00N (global.ini of 4.10.3 and 5.0)
+struct CodedStation { const char* code; const char* station; };
+const CodedStation CODED_STATIONS[] = {
+    {"AsteroidClusterBase_Nyx_Social_Keeger_001", "People's Service Station Alpha"},
+    {"AsteroidClusterBase_Nyx_Social_Keeger_002", "People's Service Station Delta"},
+    {"AsteroidClusterBase_Nyx_Social_Keeger_003", "People's Service Station Theta"},
+    {"AsteroidClusterBase_Nyx_Social_Keeger_004", "People's Service Station Lambda"},
+};
+
 // The tables' note on a Lagrange group lists its points - "HUR-L1,
 // HUR-L4" - and `key` ("HUR-L1") is one of them
 bool listsPoint(const std::string& note, const std::string& key) {
@@ -359,6 +370,14 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
         }
     }
     return {};
+}
+
+std::string stationByLocationCode(std::string_view code) {
+    const std::string name = trimmed(code);
+    for (const CodedStation& s : CODED_STATIONS) {
+        if (sameName(name, s.code)) return s.station;
+    }
+    return "";
 }
 
 GamePlace placeByDestination(std::string_view internalName, std::string_view systemHint, int generation) {

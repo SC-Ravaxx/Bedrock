@@ -84,6 +84,7 @@ public:
         long long ms = 0;          // its first line, in milliseconds since 1970, UTC
         std::string shopId, shop;  // as the log names them
         std::string place;         // where the log had the player then
+        std::string station;       // ...and the station there, where the place is wider (GameState::station)
         // by the resource's name in the game's records ("Titanium",
         // "ShipAmmoSize4", "RMC"): the sizes listed, in SCU ("8,16,24,32")
         std::map<std::string, std::string> boxes;

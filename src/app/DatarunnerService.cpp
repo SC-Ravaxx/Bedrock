@@ -467,6 +467,7 @@ void Application::serviceDatarunner() {
             TradeBook::TerminalFill here;
             if (!fill) {
                 here.place = TradeBook::placeOf(gameState_);
+                here.station = gameState_.station();
                 if (!here.place.empty()) fill = &here;
             }
             Datarunner::match(*shot, *uexDirectory_, fill);

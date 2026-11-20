@@ -330,6 +330,71 @@ void checkDatarunnerReport(bool& allPassed) {
                                     "where UEX takes them all, the log's of what the terminal sells only; both of "
                                     "Lorville's terminals to pick from");
 
+        // At a People's Service Station the log names the terminal by its
+        // code, AsteroidClusterBase_Nyx_Social_Keeger_003 for Theta, and the
+        // app's place is the Keeger Belt around it, which UEX has no terminal
+        // by: the station picks the terminal (Theta's admin office, 5.0 PTU
+        // 13238477, 20 November 2026). A code the app does not know leaves
+        // no station behind.
+        {
+            SCMiner::TradeBook pss;
+            auto request = [](const char* stamp, const char* code) {
+                return std::string("<") + stamp + "> [Notice] <RequestLocationInventory> Player[Someone] requested "
+                       "inventory for Location[" + code + "] [Team_CoreGameplayFeatures][Inventory]";
+            };
+            auto fillLine = [&](const char* stamp, const char* shopId) {
+                return std::string("<") + stamp + "> [Notice] <CEntityComponentCommodityUIProvider::"
+                       "LoadShopInventoryData::<lambda_1>::operator ()> AddingCommodityBox - playerId[1] shopId[" +
+                       shopId + "] shopName[SCShop_AdminOffice_Nyx_SocialStation] commodityName[ResourceType."
+                       "CompBoard] Available Box Sizes:  boxSize[1] boxSize[2] boxSize[4] boxSize[8]" + team;
+            };
+            pss.live(request("2026-11-20T06:30:23.558Z", "AsteroidClusterBase_Nyx_Social_Keeger_003"));
+            pss.live(fillLine("2026-11-20T06:33:02.098Z", "877246964072"));
+            pss.live(request("2026-11-20T07:10:00.000Z", "AsteroidClusterBase_Nyx_Social_Keeger_001"));
+            pss.live(fillLine("2026-11-20T07:12:00.000Z", "877246964999"));
+            pss.live(request("2026-11-20T07:40:00.000Z", "Some_Outpost_Nobody_Knows"));
+            pss.live(fillLine("2026-11-20T07:41:00.000Z", "877246965000"));
+            auto fillAt = [&](const char* stamp) {
+                return pss.terminalAt(SCMiner::TradeBook::millisOf(stamp) + 1000, 30 * 60000);
+            };
+            const SCMiner::TradeBook::TerminalFill* theta = fillAt("2026-11-20T06:33:02.098");
+            const SCMiner::TradeBook::TerminalFill* alpha = fillAt("2026-11-20T07:12:00.000");
+            const SCMiner::TradeBook::TerminalFill* unknown = fillAt("2026-11-20T07:41:00.000");
+            auto station = [](int id, const char* name) {
+                return "{\"id\":" + std::to_string(id) + ",\"type\":\"commodity\",\"name\":\"Admin - " +
+                       std::string(name) + "\",\"nickname\":\"" + name + "\",\"space_station_name\":\"" + name +
+                       "\",\"orbit_name\":\"" + name + "\",\"is_available\":1}";
+            };
+            SCMiner::UexDirectory stations;
+            std::string whyNot;
+            const bool stationsRead = stations.read(
+                "{\"status\":\"ok\",\"data\":[" + station(830, "People's Service Station Alpha") + "," +
+                    station(839, "People's Service Station Theta") + "," +
+                    station(843, "People's Service Station Lambda") + "," +
+                    station(855, "People's Service Station Delta") + "]}",
+                "{\"status\":\"ok\",\"data\":[{\"id\":42,\"name\":\"Compboard\"}]}", "{\"status\":\"ok\",\"data\":[]}",
+                whyNot);
+            D::Shot atTheta, atAlpha, atUnknown;
+            atTheta.side = atAlpha.side = atUnknown.side = 2;
+            if (theta) D::match(atTheta, stations, theta);
+            if (alpha) D::match(atAlpha, stations, alpha);
+            if (unknown) D::match(atUnknown, stations, unknown);
+            const bool byStation =
+                stationsRead && theta && alpha && unknown && theta->place == "Keeger Belt" &&
+                theta->station == "People's Service Station Theta" && atTheta.terminal == 839 &&
+                atTheta.terminals.size() == 1 && atTheta.place == "People's Service Station Theta" &&
+                alpha->station == "People's Service Station Alpha" && atAlpha.terminal == 830 &&
+                unknown->station.empty() && atUnknown.terminal == 0 && atUnknown.terminals.empty() &&
+                SCMiner::stationByLocationCode("asteroidclusterbase_nyx_social_keeger_004") ==
+                    "People's Service Station Lambda" &&
+                SCMiner::stationByLocationCode("AsteroidClusterBase_Nyx_Social_Keeger_002") ==
+                    "People's Service Station Delta" &&
+                SCMiner::stationByLocationCode("Nyx_Levski").empty();
+            allPassed &= check(byStation, "a People's Service Station's terminal by the station its code names "
+                                          "(Keeger_003 = Theta), not by the Keeger Belt around it - and no station "
+                                          "left behind by a code the app does not know");
+        }
+
         // what stands in the way of Send, and the five minutes - kept over a
         // restart in the record of what went
         const long long now = 1791754800;

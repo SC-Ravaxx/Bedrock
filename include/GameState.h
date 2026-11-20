@@ -94,6 +94,10 @@ public:
     // The place as the log spells it - "Monox", "Levski", "Nyx Gateway",
     // "HUR-L1 Green Glade Station"; "" out in space or until seen
     const std::string& place() const { return place_; }
+    // The station a terminal's code named where place() is wider than it -
+    // "People's Service Station Theta" in the Keeger Belt - until the place
+    // changes; "" otherwise (stationByLocationCode in GamePlaces.h)
+    const std::string& station() const { return station_; }
     // True from the moment a route names the system itself as its start -
     // which the game only does out in open space between the bodies -
     // until any place is named again. Ground deposits cannot be where the
@@ -208,6 +212,7 @@ private:
     std::string ship_;
     bool inSeat_ = false;
     std::string place_;
+    std::string station_;   // see station()
     bool inSpace_ = false;   // see inSpace()
     std::string target_;   // the last quantum destination picked, internal name
     std::string routeStart_;   // where the route to it set off
