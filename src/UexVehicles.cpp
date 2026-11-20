@@ -30,6 +30,7 @@ bool readUexVehicles(const std::string& json, std::vector<UexVehicle>& out, std:
         v.fullName = row.textOr("name_full");
         if (v.name.empty()) continue;
         v.scu = (int)row.numberOr("scu");
+        v.uuid = row.textOr("uuid");
         const std::string sizes = row.textOr("container_sizes");
         for (size_t at = 0; at < sizes.size();) {
             size_t end = sizes.find(',', at);

@@ -1,4 +1,5 @@
 #include "Plugins.h"
+#include "CargoPack.h"
 
 #include "GameFiles.h"
 #include "MiniJson.h"
@@ -888,6 +889,47 @@ struct Api {
         return 1;
     }
 
+    // ---- a ship's hold (CargoPack.h): what goes into its grids ----
+    static int cargo(lua_State* L) {
+        const Plugin* p = of(L);
+        const std::string ship = luaL_checkstring(L, 1);
+        std::vector<int> sizes;
+        if (lua_istable(L, 2)) {
+            const lua_Integer n = (lua_Integer)lua_rawlen(L, 2);
+            for (lua_Integer i = 1; i <= n && i <= 16; i++) {
+                lua_rawgeti(L, 2, i);
+                if (lua_isinteger(L, -1)) sizes.push_back((int)lua_tointeger(L, -1));
+                lua_pop(L, 1);
+            }
+        } else {
+            sizes = {1, 2, 4, 8, 16, 24, 32};
+        }
+        const int want = lua_isnoneornil(L, 3) ? -1 : (int)std::clamp<lua_Integer>(luaL_checkinteger(L, 3), 0, 100000);
+        std::string name;
+        const std::vector<CargoPack::Grid> grids =
+            CargoPack::gridsOf(ship, p->places_ && p->places_->vehicles ? p->places_->vehicles.get() : nullptr, &name);
+        if (grids.empty()) {
+            lua_pushnil(L);
+            return 1;
+        }
+        const CargoPack::Load load = CargoPack::fit(grids, sizes, want);
+        lua_createtable(L, 0, 5);
+        field(L, "ship", name);
+        field(L, "scu", (double)load.scu);
+        field(L, "capacity", (double)load.capacity);
+        field(L, "grids", (double)grids.size());
+        lua_createtable(L, (int)load.boxes.size(), 0);
+        lua_Integer i = 1;
+        for (auto it = load.boxes.rbegin(); it != load.boxes.rend(); ++it) {
+            lua_createtable(L, 0, 2);
+            field(L, "size", (double)it->first);
+            field(L, "count", (double)it->second);
+            lua_rawseti(L, -2, i++);
+        }
+        lua_setfield(L, -2, "boxes");
+        return 1;
+    }
+
     // ---- the player ("access": ["wallet"], ["ship"]) ----
     static int wallet(lua_State* L) {
         const Plugin* p = of(L);
@@ -1468,6 +1510,9 @@ bool Plugin::start() {
         luaL_newlib(lua_, uex);
         lua_setfield(lua_, -2, "uex");
     }
+    // ...what a ship's hold takes, for every plugin (the game's own grids)
+    lua_pushcfunction(lua_, &Api::cargo);
+    lua_setfield(lua_, -2, "cargo");
     // ...and the player's money and seat
     if (info_.reaches("wallet")) {
         lua_pushcfunction(lua_, &Api::wallet);

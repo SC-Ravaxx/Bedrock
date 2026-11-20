@@ -296,6 +296,7 @@ set(CORE_SOURCES
     src/TelemetryFeed.cpp
     src/TelemetrySeat.cpp
     src/RailOrder.cpp
+    src/CargoPack.cpp
     src/Wallet.cpp
     src/WalletLog.cpp
     src/WalletLogDetail.h
@@ -470,6 +471,8 @@ set(HEADERS
     include/TelemetryFeed.h
     include/TelemetrySeat.h
     include/RailOrder.h
+    include/CargoPack.h
+    include/CargoGridData.h
     include/Wallet.h
     include/WalletLog.h
     include/ShipBook.h

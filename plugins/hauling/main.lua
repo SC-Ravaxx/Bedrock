@@ -105,22 +105,41 @@ local function boxesFor(offered)
   return made
 end
 
+-- The ship's own cargo grids, where Bedrock knows them (bedrock.cargo): what
+-- its hold really takes in the boxes a terminal sells - the Freelancer
+-- MAX's rear grid is three high and takes one layer of 32s, the rest flat
+local function grid(b, want)
+  if not (bedrock.cargo and S.ship) then return nil end
+  local sizes = (#(b.boxes or {}) > 0) and b.boxes or nil
+  return bedrock.cargo(S.ship, sizes, want)
+end
+
 -- How much of it one run takes: the hold, what the terminal has, what the
--- money buys - and of that the most its boxes make
+-- money buys - and of that the most its boxes make (and fit)
 local function amount(b)
   local n = S.scu
   if b.scuBuy > 0 and b.scuBuy < n then n = b.scuBuy end
   local afford = math.floor(S.money / b.buy)
   if afford < n then n = afford end
+  local fit = grid(b, n)
+  if fit then return fit.scu end
   if #(b.boxes or {}) == 0 then return n end
   local made = boxesFor(b.boxes)
   while n > 0 and made.n[n] == nil do n = n - 1 end
   return n
 end
 
--- ...and those boxes, the largest first: "2 x 32, 16, 2 SCU"
+-- ...and those boxes, the largest first: "2 x 32, 16, 2" (SCU)
 local function boxesText(b, n)
-  if #(b.boxes or {}) == 0 or n == 0 then return grouped(n) .. " SCU" end
+  local fit = grid(b, n)
+  if fit and n > 0 then
+    local parts = {}
+    for _, x in ipairs(fit.boxes) do
+      parts[#parts + 1] = (x.count > 1 and (x.count .. " \u{D7} ") or "") .. x.size
+    end
+    return table.concat(parts, ", ")
+  end
+  if #(b.boxes or {}) == 0 or n == 0 then return grouped(n) end
   local made, count = boxesFor(b.boxes), {}
   local left = n
   while left > 0 do
@@ -135,7 +154,7 @@ local function boxesText(b, n)
   for _, size in ipairs(sizes) do
     parts[#parts + 1] = (count[size] > 1 and (count[size] .. " \u{D7} ") or "") .. size
   end
-  return table.concat(parts, ", ") .. " SCU"
+  return table.concat(parts, ", ")
 end
 
 -- ---- routes -----------------------------------------------------------------
@@ -187,6 +206,8 @@ local function takeShip()
   local v = now and shipOf(now)
   if v and v.fullName ~= S.ship then
     S.ship, S.scu, S.shipBoxes = v.fullName, v.scu, v.boxes
+    local fit = bedrock.cargo and (bedrock.cargo(s.class) or bedrock.cargo(v.fullName))
+    if fit then S.scu = fit.capacity end
     fewest = {}
     save()
   end
@@ -246,6 +267,8 @@ local function shipPicker(ui)
     for _, v in ipairs(ships) do
       if "ship:" .. v.fullName == clicked then
         S.ship, S.scu, S.shipBoxes = v.fullName, v.scu, v.boxes
+        local fit = bedrock.cargo and bedrock.cargo(v.fullName)
+        if fit then S.scu = fit.capacity end
         fewest = {}
         save()
       end
@@ -260,7 +283,14 @@ local function cargoAndMoney(ui)
   if S.ship then
     local largest = 0
     for _, s in ipairs(S.shipBoxes or {}) do largest = math.max(largest, s) end
+    -- the grids' own biggest box, where Bedrock knows them
+    local fit = bedrock.cargo and bedrock.cargo(S.ship)
+    if fit then
+      largest = 0
+      for _, x in ipairs(fit.boxes) do largest = math.max(largest, x.size) end
+    end
     ui.text(S.ship .. (satIn and shipOf(satIn) and shipOf(satIn).fullName == S.ship and "  \u{B7}  sitting in it" or "") ..
+            (fit and ("  \u{B7}  " .. grouped(fit.capacity) .. " SCU in " .. fit.grids .. (fit.grids == 1 and " grid" or " grids")) or "") ..
             (largest > 0 and ("  \u{B7}  boxes up to " .. largest .. " SCU") or ""), "dim")
   end
   local scu = figure(ui, "scu", "Cargo", S.scu, "SCU")
@@ -319,7 +349,7 @@ local function routesTab(ui)
     })
     if open then
       ui.row("Buy at " .. r.b.terminal .. ", " .. r.b.system, grouped(r.b.buy) .. " aUEC/SCU")
-      ui.row("Boxes", boxesText(r.b, r.n))
+      ui.row("Boxes (SCU)", boxesText(r.b, r.n))
       ui.row("Supply", level(r.b.stockBuy) .. (r.b.scuBuy > 0 and ("  \u{B7}  " .. grouped(r.b.scuBuy) .. " SCU") or ""))
       ui.row("Sell at " .. r.s.terminal .. ", " .. r.s.system, grouped(r.s.sell) .. " aUEC/SCU")
       ui.row("Their stock", level(r.s.stockSell) .. "  \u{B7}  " .. grouped(r.s.scuSellStock) .. " SCU")

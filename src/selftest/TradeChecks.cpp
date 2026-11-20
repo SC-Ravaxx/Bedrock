@@ -1,8 +1,10 @@
 // The self-test of trading and UEX: the trade book, UEX's prices, the gear's shops
-// and their order, reporting a refinery job to UEX and the UEX marketplace. The
+// and their order, reporting a refinery job to UEX, the UEX marketplace and
+// what a ship's hold takes. The
 // Datarunner is in DatarunnerChecks.cpp.
 #include "SelfTestSupport.h"
 #include "UexVehicles.h"
+#include "CargoPack.h"
 
 namespace selftest_detail {
 
@@ -817,6 +819,43 @@ void checkUexMarket(bool& allPassed) {
                            "marketplace's Pressurized Ice (got " +
                                std::to_string(listings.size()) + ")");
     }
+}
+
+void checkCargoPack(bool& allPassed) {
+    namespace C = SCMiner::CargoPack;
+    const std::vector<int> all = {1, 2, 4, 8, 16, 24, 32};
+    const auto boxes = [](const C::Load& l) {
+        std::string s;
+        for (auto it = l.boxes.rbegin(); it != l.boxes.rend(); ++it) {
+            s += (s.empty() ? "" : " ") + std::to_string(it->second) + "x" + std::to_string(it->first);
+        }
+        return s;
+    };
+    // the Zeus CL as Ratjack's cargo grid sheet loads it: 2 x 32, 8 x 4, 16 x 2
+    std::string name;
+    const C::Load zeus = C::fit(C::gridsOf("RSI_Zeus_CL", nullptr, &name), all);
+    // the Freelancer MAX: 120 in all, 64 where only the tall boxes are sold
+    // (its rear grid is 3 high: one layer of them), 50 of it in three boxes
+    const std::vector<C::Grid> max = C::gridsOf("MISC Freelancer MAX");
+    const C::Load full = C::fit(max, all), tall = C::fit(max, {8, 16, 24, 32}), part = C::fit(max, all, 50);
+    // the Cutlass Black takes 2s at most; a ship by the game's name, an
+    // edition by the name it starts with
+    const C::Load cutlass = C::fit(C::gridsOf("DRAK_Cutlass_Black"), all);
+    const bool byName = !C::gridsOf("MISC Hull A").empty() && C::gridsOf("No Such Ship").empty() &&
+                        C::gridsOf("Drake Caterpillar Best In Show Edition").size() == C::gridsOf("DRAK_Caterpillar").size();
+    const bool ok = name == "RSI Zeus Mk II CL" && zeus.capacity == 128 && boxes(zeus) == "2x32 8x4 16x2" &&
+                    full.capacity == 120 && full.scu == 120 && tall.capacity == 64 && boxes(tall) == "2x32" &&
+                    part.scu == 50 && boxes(part) == "1x32 1x16 1x2" && cutlass.capacity == 46 &&
+                    cutlass.boxes.rbegin()->first == 2 && byName;
+    if (!ok) {
+        std::cout << "    cargo: zeus " << zeus.capacity << " [" << boxes(zeus) << "] max " << full.capacity << " ["
+                  << boxes(full) << "] tall " << tall.capacity << " [" << boxes(tall) << "] 50: " << part.scu << " ["
+                  << boxes(part) << "] cutlass " << cutlass.capacity << " [" << boxes(cutlass) << "] names " << byName
+                  << std::endl;
+    }
+    allPassed &= check(ok, "Cargo: a ship's grids from the game packed with the boxes sold - the Zeus CL as the "
+                           "reference sheet loads it, a Freelancer MAX with tall boxes only, part of a hold in the "
+                           "fewest boxes, the Cutlass's 2 SCU at most");
 }
 
 }  // namespace selftest_detail

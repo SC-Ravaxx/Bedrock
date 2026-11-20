@@ -64,6 +64,13 @@
 //                                  = <ms>}, ...}}; stock 1 empty ... 7 full
 //   bedrock.uex.vehicles()         {{name, fullName, scu, boxes = {..}}, ...}
 //
+// Every plugin has what a ship's hold takes, by the game's own cargo grids
+// (CargoPack.h): a ship by its class, its name or UEX's name for it, the box
+// sizes a terminal sells (nil: all), how much is wanted (nil: all it takes);
+// nil where the ship's grids are not known:
+//   bedrock.cargo(ship, sizes, want) {ship, scu, capacity, grids, boxes =
+//                                  {{size, count}, ...}}, the biggest first
+//
 // A plugin whose plugin.json says "access": ["wallet"] has the player's
 // money as Game Telemetry tells it, and "access": ["ship"] where the
 // player sits; both nil while the game's stream is not up:
