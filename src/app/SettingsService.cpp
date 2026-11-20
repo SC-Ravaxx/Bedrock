@@ -66,7 +66,8 @@ void Application::serviceGameTelemetry() {
         pushGameTelemetry();
     }
     if (library_.gameLog().empty()) return;
-    const bool shown = gui_ && gui_->gamePageShown();
+    // (the Wallet page says too whether the option is on)
+    const bool shown = gui_ && (gui_->gamePageShown() || gui_->walletPageShown());
     if (telemetryWanted_ < 0 && !shown) return;
     const auto now = std::chrono::steady_clock::now();
     if (telemetryLooked_ && now - lastTelemetryLook_ < std::chrono::seconds(telemetryWanted_ >= 0 ? 2 : 5)) return;

@@ -58,7 +58,7 @@ void drawPuzzle(Gdiplus::Graphics& g, float cx, float cy, float size, const Gdip
 // for the Ore Finder, a laser head for the gear, a sheet for the blueprints,
 // a pencil for the notes, an arrow up for the Datarunner, a jigsaw piece for
 // the plugins, a sun of spokes for the settings, a speech bubble for the
-// feedback
+// feedback, a wallet for the wallet
 void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float y, float s,
                   const Gdiplus::Color& ink) {
     using R = MinerGUI::RailItem;
@@ -183,6 +183,18 @@ void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float 
             g.DrawPath(&pen, &bubble);
             line(6.5f, 7, 13.5f, 7);
             line(6.5f, 10, 11, 10);
+            break;
+        }
+        case R::Wallet: {
+            // a wallet: its body, the flap's edge over it, the clasp at its side
+            Gdiplus::GraphicsPath body;
+            addRoundRect(body, Gdiplus::RectF(x + 2.5f * s, y + 5.5f * s, 15 * s, 11 * s), 2.0f * s);
+            g.DrawPath(&pen, &body);
+            line(4.5f, 5.5f, 13.5f, 3);
+            line(13.5f, 3, 14.5f, 5.5f);
+            Gdiplus::GraphicsPath clasp;
+            addRoundRect(clasp, Gdiplus::RectF(x + 12 * s, y + 9 * s, 5.5f * s, 4 * s), 1.2f * s);
+            g.DrawPath(&pen, &clasp);
             break;
         }
     }
@@ -404,6 +416,11 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     g.FillRectangle(&railBrush, 0.0f, 0.0f, (float)rw, (float)ch);
 
     Gdiplus::Font labelFont(&markFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    // under the Wallet's icon its balance, in figures
+    Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Color walletInk;
+    bool walletFigure = false;
+    const std::wstring walletWord = railWalletWord(walletInk, walletFigure);
     Gdiplus::StringFormat centred;
     centred.SetAlignment(Gdiplus::StringAlignmentCenter);
     centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
@@ -421,7 +438,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     fillRoundRect(g, Gdiplus::RectF(((float)rw - mark) / 2.0f, 12 * s + (40 * s - mark) / 2.0f, mark, mark), 4 * s,
                   COL_ACCENT);
     float y = 52 * s;
-    const bool page = !pluginPage_ && !gearPage_ && !feedbackPage_;   // the scan's page, or the Datarunner's over it
+    const bool page = !pluginPage_ && !gearPage_ && !feedbackPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
     const auto item = [&](R kind, const std::wstring& label, const std::string& id, bool active, int count,
                           const Gdiplus::Color& face) {
         const Gdiplus::RectF box(x, y, itemW, itemH);
@@ -446,10 +463,12 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
             Gdiplus::SolidBrush letterInk(ink);
             g.FillPath(&letterInk, &glyph);
         }
-        // the word under it, as wide as the rail: Datarunner is
-        Gdiplus::SolidBrush words(active || hot ? COL_TEXT : COL_TEXT_DIM);
-        g.DrawString(label.c_str(), -1, &labelFont, Gdiplus::RectF(0.0f, box.Y + 31 * s, (float)rw, 14 * s),
-                     &centred, &words);
+        // the word under it, as wide as the rail: Datarunner is. The Wallet's
+        // is its balance, green or red by how the session has gone.
+        const bool wallet = kind == R::Wallet;
+        Gdiplus::SolidBrush words(wallet && walletInk.GetA() ? walletInk : active || hot ? COL_TEXT : COL_TEXT_DIM);
+        g.DrawString(label.c_str(), -1, wallet && walletFigure ? &figureFont : &labelFont,
+                     Gdiplus::RectF(0.0f, box.Y + 31 * s, (float)rw, 14 * s), &centred, &words);
         if (count > 0) railBadge(g, box.GetRight() - 6 * s, box.Y + 4 * s, count, face, s);
         railHits_.push_back({box, kind, id});
         y += itemH + gap;
@@ -460,6 +479,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     item(R::Finder, L"Ore Finder", "", plannerVisible_, 0, COL_ACCENT);
     item(R::Gear, L"Gear", "", gearPage_, 0, COL_ACCENT);
     item(R::Blueprints, L"Blueprints", "", craftingVisible_, 0, COL_ACCENT);
+    item(R::Wallet, walletWord, "", walletPage_, 0, COL_ACCENT);
     item(R::Notes, L"Notes", "", notesVisible_, 0, COL_ACCENT);
 
     // a short line, then each plugin put in that can run, and their list
@@ -485,7 +505,7 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
     using R = RailItem;
     const bool datarunnerWasOpen = datarunnerOpen_;
     const bool aPage = item == R::Scan || item == R::Gear || item == R::Datarunner || item == R::Plugins ||
-                       item == R::Plugin || item == R::Feedback;
+                       item == R::Plugin || item == R::Feedback || item == R::Wallet;
     // a card over the page goes, as a click beside it would take it away;
     // the Datarunner's is a page, and goes for another page only
     if (aPage) closeOtherSheets(pluginPage_);
@@ -529,6 +549,9 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
         case R::Feedback:
             showFeedbackPage();
             break;
+        case R::Wallet:
+            showWalletPage();
+            break;
     }
     // the page has the keys: a search typed into, the arrows scrolling
     if (aPage && hwnd_ && !headless_) SetFocus(hwnd_);
@@ -536,8 +559,9 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
 }
 
 void MinerGUI::toScanPage() {
-    // the Gear page goes, or the Feedback page
+    // the Gear page goes, the Feedback page or the Wallet's
     leaveFeedbackPage();
+    leaveWalletPage();
     if (gearPage_) {
         gearPage_ = false;
         if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
@@ -626,8 +650,10 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         const bool plugin = pluginPageUp();
         const bool gear = gearPageUp();
         const bool feedback = feedbackPageUp();
-        const std::wstring title = plugin ? toW(pluginCurrent_.title)
-                                          : std::wstring(gear ? L"Gear" : feedback ? L"Feedback" : L"Scan");
+        const bool wallet = walletPageUp();
+        const std::wstring title =
+            plugin ? toW(pluginCurrent_.title)
+                   : std::wstring(gear ? L"Gear" : feedback ? L"Feedback" : wallet ? L"Wallet" : L"Scan");
         g.DrawString(title.c_str(), -1, &titleFont, Gdiplus::RectF(x, scaleF(5), subRight - x, scaleF(31)), &oneLine,
                      &textBrush);
         if (plugin) {
@@ -635,6 +661,9 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
         } else if (feedback) {
             g.DrawString(L"Bug reports and ideas", -1, &metaFont,
+                         Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
+        } else if (wallet) {
+            g.DrawString(L"aUEC from Game Telemetry", -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
         } else if (gear) {
             // the game, and where the shops' distances are from

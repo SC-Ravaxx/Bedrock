@@ -1,0 +1,93 @@
+#pragma once
+// Star Citizen's Game Telemetry, read by Bedrock (5.0 on). While the option
+// is on (GameTelemetry.h) the game serves it at 127.0.0.1:2942: gRPC over
+// HTTP/2 without TLS, a message about every 50 ms. Bedrock asks for the
+// stream with a client of its own - sockets, no gRPC library - and reads the
+// few fields it uses out of each message: the player's aUEC, their seat and
+// role, the ship.
+//
+// What the game sends, and what it does not (nothing of mining: no laser, no
+// scan, no rock), is in the notes of 20 Nov 2026 (5.0 PTU 13238477).
+#include <atomic>
+#include <condition_variable>
+#include <cstddef>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace SCMiner {
+namespace Telemetry {
+
+constexpr int PORT = 2942;
+
+// What a message of the stream says, of what Bedrock uses
+struct Frame {
+    bool actor = false;          // the player is in it
+    long long uec = 0;           // their aUEC (0: none sent)
+    std::string seat;            // the seat they sit in, "" on foot
+    int role = 0;                // 1 pilot, 2 gunner, 3 crew
+    int locomotion = 0;          // 1 on foot, 2 EVA, 3 seated
+    std::string vehicleClass;    // the ship's class (MISC_Prospector), "" none
+    std::string vehicleName;     // ...and its own name, with its number
+    std::vector<int> events;     // 1 spawn, 2 dead, 3 seat taken, 4 seat left, 5 respawn, 6 downed
+};
+// A message's bytes read (protobuf, TelemetryStreamResponse); false where
+// they are not one
+bool decode(const std::string& message, Frame& out);
+
+// ---- HTTP/2, as much as the stream needs ----
+// A frame: its type, flags, stream and payload
+std::string frameOf(int type, int flags, unsigned stream, const std::string& payload = std::string());
+// The connection's start and the call: the preface, settings, the call's
+// headers and its one empty message
+std::string opening(const std::string& authority);
+// What arrives, taken apart as it comes: the messages of the call's DATA put
+// together however they are cut, and what is owed in answer - settings and
+// pings acknowledged, the window given back for what was read
+class Reader {
+public:
+    // Bytes in. False once the stream is over (`why` says how).
+    bool take(const char* data, size_t size);
+    std::vector<std::string> messages;   // whole messages, for the caller to take
+    std::string reply;                   // bytes owed to the game, for the caller to send
+    std::string why;
+
+private:
+    std::string buffer_, data_;
+    bool over_ = false;
+};
+
+// The stream, on a thread of its own: up while the game serves it, tried
+// again every few seconds while it does not
+class Feed {
+public:
+    struct State {
+        bool connected = false;      // messages are coming
+        long long messages = 0;      // read since the start
+        long long connectedAt = 0;   // Unix seconds the stream came up
+        Frame last;                  // the newest message
+        std::vector<int> events;     // the events since the last look
+    };
+    explicit Feed(int port = PORT);
+    ~Feed();
+    Feed(const Feed&) = delete;
+    Feed& operator=(const Feed&) = delete;
+    void start();
+    void stop();
+    // How it stands, and the events gathered since the last look
+    State look();
+
+private:
+    void run();
+    bool pause(int ms);   // false: stopping
+    int port_;
+    std::thread thread_;
+    std::atomic<bool> stopping_{false};
+    std::mutex mutex_;
+    std::condition_variable wake_;
+    State state_;
+};
+
+}  // namespace Telemetry
+}  // namespace SCMiner

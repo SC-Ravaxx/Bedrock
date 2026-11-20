@@ -1,0 +1,441 @@
+// The Wallet page, under Blueprints on the rail: the aUEC balance as Game
+// Telemetry tells it (Wallet.h) - the balance and the session's change; on
+// the Session tab the session's course and its changes, on History the
+// sessions before it, each to be looked at in its turn.
+
+#include "GuiInternal.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <ctime>
+#include <cwchar>
+
+namespace SCMiner {
+
+namespace {
+
+std::wstring aUec(long long v) {
+    std::wstring s = std::to_wstring(v < 0 ? -v : v);
+    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, L",");
+    return (v < 0 ? L"\u2212" : L"") + s;
+}
+
+std::wstring signedUec(long long v) { return (v > 0 ? L"+" : L"") + aUec(v); }
+
+std::tm localOf(long long t) {
+    const std::time_t at = (std::time_t)t;
+    std::tm out{};
+#ifdef _WIN32
+    localtime_s(&out, &at);
+#else
+    localtime_r(&at, &out);
+#endif
+    return out;
+}
+
+std::wstring clockOf(long long t) {
+    const std::tm at = localOf(t);
+    wchar_t s[16];
+    std::swprintf(s, 16, L"%02d:%02d", at.tm_hour, at.tm_min);
+    return s;
+}
+
+std::wstring dayOf(long long t) {
+    static const wchar_t* const MONTHS[12] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
+                                              L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+    const std::tm at = localOf(t);
+    wchar_t s[24];
+    std::swprintf(s, 24, L"%d %ls", at.tm_mday, MONTHS[std::clamp(at.tm_mon, 0, 11)]);
+    return s;
+}
+
+// Minutes between the time marks under a chart, so that five fit at most
+int tickMinutes(long long seconds) {
+    static const int STEPS[] = {1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440};
+    for (int m : STEPS) {
+        if (seconds / 60 / m <= 5) return m;
+    }
+    return 2880;
+}
+
+}  // namespace
+
+void MinerGUI::setWallet(WalletView view) {
+    wallet_ = std::move(view);
+    if (walletPick_ >= (int)wallet_.sessions.size()) walletPick_ = -1;
+    // (the rail shows the balance on every page)
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+int MinerGUI::walletCurrent() const {
+    const int count = (int)wallet_.sessions.size();
+    const bool balance = wallet_.mode == WalletView::Live || wallet_.mode == WalletView::Closed;
+    return balance && count > 0 ? count - 1 : -1;
+}
+
+std::wstring MinerGUI::railWalletWord(Gdiplus::Color& ink, bool& figure) const {
+    ink = Gdiplus::Color(0, 0, 0, 0);
+    figure = false;
+    const int current = walletCurrent();
+    if (current < 0) return L"Wallet";
+    const Wallet::Session& s = wallet_.sessions[(size_t)current];
+    if (s.total() > 0) ink = COL_GREEN;
+    if (s.total() < 0) ink = COL_RED;
+    figure = true;
+    return shortAuec(s.last());
+}
+
+void MinerGUI::showWalletPage() {
+    closeOtherSheets(walletPage_);   // the scan page's lists and cards go
+    endPluginTyping(false);
+    pluginPage_ = false;
+    gearPage_ = false;   // (one page at a time)
+    leaveFeedbackPage();
+    if (!walletPage_) {
+        // a fresh look: the session going on, at the top
+        walletScroll_ = 0.0f;
+        walletTab_ = 0;
+        walletPick_ = -1;
+    }
+    walletPage_ = true;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MinerGUI::leaveWalletPage() {
+    if (!walletPage_) return;
+    walletPage_ = false;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MinerGUI::walletPageForShot(int tab, int session, float scroll) {
+    showWalletPage();
+    walletTab_ = tab == 1 ? 1 : 0;
+    walletPick_ = session < (int)wallet_.sessions.size() ? session : -1;
+    walletScroll_ = scroll;   // (held to the page's length when drawn)
+}
+
+void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
+    for (const WalletHit& h : walletHits_) {
+        if (!h.rect.Contains(px, py)) continue;
+        switch (h.kind) {
+            case 0:
+                // a session of History's list: its course and changes
+                walletPick_ = h.value;
+                walletScroll_ = 0.0f;
+                break;
+            case 1:
+                // back to the list
+                walletPick_ = -1;
+                walletScroll_ = 0.0f;
+                break;
+            case 3:
+                walletTab_ = h.value;
+                walletPick_ = -1;
+                walletScroll_ = 0.0f;
+                break;
+            case 2:
+                // Game Telemetry, in the Settings
+                if (!settingsVisible_) toggleSettings();
+                settingsPage_ = PAGE_GAME;
+                if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+                break;
+        }
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return;
+    }
+}
+
+void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
+    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font heroFont(&numeralFamily(), scaleF(40), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font sideFont(&numeralFamily(), scaleF(24), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font strongFont(&markFamily(), scaleF(Type::STRONG + 2), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font bodyFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font deltaFont(&numeralFamily(), scaleF(Type::NUMBER), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY + 1), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font tickFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT), accentBrush(COL_ACCENT),
+        greenBrush(COL_GREEN), redBrush(COL_RED);
+    Gdiplus::StringFormat oneLine;
+    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+    Gdiplus::StringFormat rightLine;
+    rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
+    rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    Gdiplus::StringFormat centred;
+    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
+    centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    const auto deltaBrush = [&](long long v) -> Gdiplus::SolidBrush* {
+        return v > 0 ? &greenBrush : v < 0 ? &redBrush : &dimBrush;
+    };
+
+    walletHits_.clear();
+    const float px = scaleF(1.0f);
+    const float M = (float)scale(MARGIN);
+    const float cardX = M - scaleF(6), cardW = (float)cw - 2 * M + scaleF(12);
+    const float left = M + scaleF(6), right = (float)cw - M - scaleF(6), wide = right - left;
+    const float top = (float)scale(LY_CONTEXT);
+    const auto& sessions = wallet_.sessions;
+    const int count = (int)sessions.size();
+    const bool live = wallet_.mode == WalletView::Live && count > 0;
+    const int current = walletCurrent();
+
+    // ---- the balance, and the session's change beside it ----
+    float y = top;
+    if (current >= 0) {
+        const Wallet::Session& s = sessions[(size_t)current];
+        const Gdiplus::RectF card(cardX, y, cardW, scaleF(100));
+        mainscanCard(g, card, px);
+        g.DrawString(L"BALANCE", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        const std::wstring figure = aUec(s.last());
+        const float figureX = left - scaleF(4);
+        g.DrawString(figure.c_str(), -1, &heroFont, Gdiplus::PointF(figureX, y + scaleF(30)), &accentBrush);
+        // "aUEC" on its baseline right after the figure's box: GDI+'s padding
+        // at its end is the gap
+        const float baseline = y + scaleF(30) + fontAscent(heroFont);
+        const float unitX = figureX + lineWidth(g, figure, heroFont);
+        g.DrawString(L"aUEC", -1, &bodyFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(bodyFont))), &dimBrush);
+        g.DrawString(live ? L"THIS SESSION" : L"LAST SESSION", -1, &labelFont,
+                     Gdiplus::RectF(left, y + scaleF(12), wide, scaleF(14)), &rightLine, &faintBrush);
+        g.DrawString(signedUec(s.total()).c_str(), -1, &sideFont, Gdiplus::RectF(left, y + scaleF(30), wide, scaleF(32)),
+                     &rightLine, deltaBrush(s.total()));
+        const std::wstring since =
+            live ? L"since " + clockOf(s.from) : dayOf(s.from) + L"  \u00B7  " + clockOf(s.from) + L" \u2013 " + clockOf(s.to);
+        g.DrawString(since.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(68), wide, scaleF(16)), &rightLine,
+                     &faintBrush);
+        y = card.GetBottom();
+    } else {
+        // no balance to show: why, and where it is turned on
+        const bool off = wallet_.mode == WalletView::Off;
+        const bool waiting = wallet_.mode == WalletView::Waiting;
+        const bool button = !waiting;
+        const Gdiplus::RectF card(cardX, y, cardW, scaleF(button ? 126.0f : 90.0f));
+        mainscanCard(g, card, px);
+        g.DrawString(L"BALANCE", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        const wchar_t* head = off ? L"Game Telemetry is off" : waiting ? L"Waiting for Star Citizen" : L"No balance yet";
+        const wchar_t* line = off       ? L"Bedrock reads the aUEC balance from it."
+                              : waiting ? L"The balance comes once the game has loaded."
+                                        : L"Bedrock reads it from Game Telemetry while Star Citizen runs.";
+        g.DrawString(head, -1, &strongFont, Gdiplus::RectF(left, y + scaleF(32), wide, scaleF(22)), &oneLine, &textBrush);
+        g.DrawString(line, -1, &bodyFont, Gdiplus::RectF(left, y + scaleF(56), wide, scaleF(18)), &oneLine, &dimBrush);
+        if (button) {
+            const wchar_t* words = off ? L"Turn on in Settings" : L"Game Telemetry in Settings";
+            const Gdiplus::RectF b(left, y + scaleF(84), lineWidth(g, words, buttonFont) + scaleF(28), scaleF(28));
+            drawButton(g, b, words, buttonFont, ButtonKind::Secondary, isHot(hoverMain_, b), scaleF(R_CONTROL));
+            walletHits_.push_back({b, 2, 0});
+        }
+        y = card.GetBottom();
+    }
+
+    // ---- the tabs: the session, and History - the sessions before it ----
+    const float segY = std::round(y + scaleF(12)), segH = scaleF(28);
+    {
+        std::vector<Segment> segs(2);
+        segs[0].text = L"Session";
+        segs[1].text = L"History";
+        segs[(size_t)(walletTab_ == 1 ? 1 : 0)].on = true;
+        const std::vector<Gdiplus::RectF> places =
+            drawSegmented(g, left - scaleF(2), segY, segH, segs, buttonFont, figureFont, scaleF(10), px, hoverMain_);
+        for (size_t k = 0; k < places.size(); k++) walletHits_.push_back({places[k], 3, (int)k});
+    }
+
+    // ---- under them, scrolled as one: a session's course and changes, or
+    // History's list ----
+    const float viewTop = std::round(segY + segH + scaleF(12));
+    const Gdiplus::RectF view(cardX - scaleF(2), viewTop, cardW + scaleF(4), (std::max)(0.0f, (float)ch - scaleF(12) - viewTop));
+    std::vector<int> earlier;   // newest first
+    for (int i = count - 1; i >= 0; i--) {
+        if (i != current) earlier.push_back(i);
+    }
+    const bool history = walletTab_ == 1;
+    const bool picked = history && walletPick_ >= 0 && walletPick_ < count && walletPick_ != current;
+    const int shown = history ? (picked ? walletPick_ : -1) : current;
+    const float chartH = scaleF(176);
+    const float rowStep = scaleF(30);
+    const float gap = scaleF(12);
+    float contentH = scaleF(24);   // a line saying there is nothing
+    if (shown >= 0) {
+        const size_t rows = (std::max)((size_t)1, sessions[(size_t)shown].changes.size());
+        contentH = chartH + gap + scaleF(44) + (float)rows * rowStep + scaleF(6);
+    } else if (history && !earlier.empty()) {
+        contentH = scaleF(44) + (float)earlier.size() * rowStep + scaleF(6);
+    }
+    walletScroll_ = std::clamp(walletScroll_, 0.0f, (std::max)(0.0f, contentH - view.Height));
+    const Gdiplus::GraphicsState unclipped = g.Save();
+    g.SetClip(view);
+    const auto seen = [&](const Gdiplus::RectF& r) {
+        return isHot(hoverMain_, r) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
+    };
+    const auto hit = [&](const Gdiplus::RectF& r, int kind, int value) {
+        const float y0 = (std::max)(r.Y, view.Y), y1 = (std::min)(r.GetBottom(), view.GetBottom());
+        if (y1 - y0 >= 1.0f) walletHits_.push_back({Gdiplus::RectF(r.X, y0, r.Width, y1 - y0), kind, value});
+    };
+    y = viewTop - walletScroll_;
+
+    if (shown < 0 && !(history && !earlier.empty())) {
+        // nothing to show on this tab
+        const wchar_t* none = history ? L"No earlier session yet" : count > 0 ? L"No session going on" : L"No session yet";
+        g.DrawString(none, -1, &bodyFont, Gdiplus::PointF(left, y + scaleF(2)), &faintBrush);
+    }
+
+    if (shown >= 0) {
+        const Wallet::Session& s = sessions[(size_t)shown];
+        const bool going = live && shown == current;
+        // ---- the course of the balance through the session ----
+        const Gdiplus::RectF card(cardX, y, cardW, chartH);
+        mainscanCard(g, card, px);
+        const std::wstring name = shown == current ? (live ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
+        g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        const long long end = going ? (std::max)(wallet_.now, s.to) : s.to;
+        std::wstring when = clockOf(s.from) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end));
+        float whenRight = right;
+        if (picked) {
+            // back to History's list
+            const wchar_t* back = L"All sessions";
+            const Gdiplus::RectF b(right - lineWidth(g, back, buttonFont) - scaleF(20), y + scaleF(7),
+                                   lineWidth(g, back, buttonFont) + scaleF(20), scaleF(24));
+            drawButton(g, b, back, buttonFont, ButtonKind::Secondary, seen(b), scaleF(R_CONTROL));
+            hit(b, 1, 0);
+            whenRight = b.X - scaleF(10);
+        }
+        g.DrawString(when.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(11), whenRight - left, scaleF(16)),
+                     &rightLine, &faintBrush);
+
+        // the chart: the balance as a step for each change, the changes
+        // marked green or red; the highest and the lowest it came to as
+        // lines, their figures right of the plot; the time under it
+        long long lo = s.first, hi = s.first;
+        for (const Wallet::Change& c : s.changes) {
+            lo = (std::min)(lo, c.balance);
+            hi = (std::max)(hi, c.balance);
+        }
+        const std::wstring hiText = aUec(hi), loText = aUec(lo);
+        const float figuresW = (std::max)(lineWidth(g, hiText, tickFont), lineWidth(g, loText, tickFont));
+        const Gdiplus::RectF plot(left + scaleF(8), y + scaleF(44), wide - scaleF(16) - figuresW - scaleF(6), scaleF(100));
+        const long long t0 = s.from, t1 = (std::max)(end, s.from + 60);
+        const double pad = hi > lo ? (double)(hi - lo) * 0.12 : (std::max)(1.0, std::fabs((double)hi) * 0.01);
+        const double bottom = (double)lo - pad, span = (double)(hi - lo) + 2 * pad;
+        const auto X = [&](long long t) {
+            return plot.X + (float)((double)(std::clamp(t, t0, t1) - t0) / (double)(t1 - t0)) * plot.Width;
+        };
+        const auto Y = [&](long long b) { return plot.GetBottom() - (float)(((double)b - bottom) / span) * plot.Height; };
+        {
+            Gdiplus::Pen grid(tint(COL_TEXT, 22), px);
+            Gdiplus::StringFormat rightMiddle;
+            rightMiddle.SetAlignment(Gdiplus::StringAlignmentFar);
+            rightMiddle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+            rightMiddle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+            const auto level = [&](long long b, const std::wstring& text) {
+                const float gy = std::round(Y(b)) + 0.5f;
+                g.DrawLine(&grid, plot.X, gy, plot.GetRight(), gy);
+                g.DrawString(text.c_str(), -1, &tickFont,
+                             Gdiplus::RectF(plot.GetRight(), gy - scaleF(8), right - plot.GetRight(), scaleF(16)),
+                             &rightMiddle, &faintBrush);
+            };
+            level(hi, hiText);
+            if (lo != hi) level(lo, loText);
+        }
+        std::vector<Gdiplus::PointF> line;
+        line.emplace_back(X(t0), Y(s.first));
+        long long was = s.first;
+        for (const Wallet::Change& c : s.changes) {
+            line.emplace_back(X(c.at), Y(was));
+            line.emplace_back(X(c.at), Y(c.balance));
+            was = c.balance;
+        }
+        line.emplace_back(X(t1), Y(was));
+        {
+            Gdiplus::GraphicsPath under;
+            for (size_t k = 1; k < line.size(); k++) under.AddLine(line[k - 1].X, line[k - 1].Y, line[k].X, line[k].Y);
+            under.AddLine(line.back().X, line.back().Y, line.back().X, plot.GetBottom());
+            under.AddLine(line.back().X, plot.GetBottom(), line.front().X, plot.GetBottom());
+            under.CloseFigure();
+            Gdiplus::SolidBrush fill(tint(COL_ACCENT, 26));
+            g.FillPath(&fill, &under);
+            Gdiplus::Pen stroke(COL_ACCENT, scaleF(2.0f));
+            stroke.SetLineJoin(Gdiplus::LineJoinRound);
+            g.DrawLines(&stroke, line.data(), (INT)line.size());
+        }
+        for (const Wallet::Change& c : s.changes) {
+            const float r = scaleF(3.5f), cx = X(c.at), cy = Y(c.balance);
+            Gdiplus::SolidBrush ring(COL_CARD);
+            g.FillEllipse(&ring, cx - r - px * 1.5f, cy - r - px * 1.5f, 2 * r + px * 3, 2 * r + px * 3);
+            Gdiplus::SolidBrush dot(c.delta > 0 ? COL_GREEN : COL_RED);
+            g.FillEllipse(&dot, cx - r, cy - r, 2 * r, 2 * r);
+        }
+        {
+            const int step = tickMinutes(t1 - t0);
+            const std::tm first = localOf(t0);
+            const long long dayStart = t0 - (first.tm_hour * 3600LL + first.tm_min * 60LL + first.tm_sec);
+            long long t = dayStart + ((t0 - dayStart) / (step * 60LL) + 1) * step * 60LL;
+            for (; t < t1; t += step * 60LL) {
+                const float tx = X(t);
+                if (tx - plot.X < scaleF(14) || plot.GetRight() - tx < scaleF(14)) continue;
+                g.DrawString(clockOf(t).c_str(), -1, &tickFont,
+                             Gdiplus::RectF(tx - scaleF(24), plot.GetBottom() + scaleF(6), scaleF(48), scaleF(14)),
+                             &centred, &faintBrush);
+            }
+        }
+        y = card.GetBottom() + gap;
+
+        // ---- the changes, the newest first: when, how much, the balance after ----
+        const size_t rows = (std::max)((size_t)1, s.changes.size());
+        const Gdiplus::RectF list(cardX, y, cardW, scaleF(44) + (float)rows * rowStep + scaleF(6));
+        mainscanCard(g, list, px);
+        g.DrawString(L"CHANGES", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        float ry = y + scaleF(38);
+        if (s.changes.empty()) {
+            g.DrawString(L"No change yet", -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
+        }
+        const float deltaRight = right - scaleF(156);
+        for (auto c = s.changes.rbegin(); c != s.changes.rend(); ++c) {
+            if (ry + rowStep >= view.Y && ry <= view.GetBottom()) {
+                // when, how much, the balance after: on the amount's baseline
+                const float base = ry + fontAscent(deltaFont);
+                g.DrawString(clockOf(c->at).c_str(), -1, &bodyFont,
+                             Gdiplus::PointF(left + scaleF(8), std::round(base - fontAscent(bodyFont))), &dimBrush);
+                g.DrawString(signedUec(c->delta).c_str(), -1, &deltaFont,
+                             Gdiplus::RectF(left, ry, deltaRight - left, scaleF(20)), &rightLine, deltaBrush(c->delta));
+                g.DrawString(aUec(c->balance).c_str(), -1, &figureFont,
+                             Gdiplus::RectF(deltaRight, std::round(base - fontAscent(figureFont)), right - deltaRight,
+                                            scaleF(18)),
+                             &rightLine, &dimBrush);
+            }
+            ry += rowStep;
+        }
+        y = list.GetBottom() + gap;
+    }
+
+    // ---- History: the sessions before, when and how much came of each ----
+    if (history && shown < 0 && !earlier.empty()) {
+        const Gdiplus::RectF list(cardX, y, cardW, contentH);
+        mainscanCard(g, list, px);
+        g.DrawString(current >= 0 ? L"EARLIER SESSIONS" : L"SESSIONS", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
+                     &faintBrush);
+        float ry = y + scaleF(38);
+        for (const int i : earlier) {
+            const Wallet::Session& s = sessions[(size_t)i];
+            const Gdiplus::RectF row(cardX + scaleF(6), ry - scaleF(5), cardW - scaleF(12), rowStep - scaleF(2));
+            if (seen(row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
+            // the day and its times on the total's baseline
+            const float textY = std::round(ry + fontAscent(deltaFont) - fontAscent(bodyFont));
+            const std::wstring day = dayOf(s.from);
+            g.DrawString(day.c_str(), -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), textY), &textBrush);
+            const std::wstring times = L"\u00B7  " + clockOf(s.from) + L" \u2013 " + clockOf(s.to);
+            g.DrawString(times.c_str(), -1, &bodyFont,
+                         Gdiplus::PointF(left + scaleF(8) + lineWidth(g, day, bodyFont) + scaleF(4), textY), &dimBrush);
+            g.DrawString(signedUec(s.total()).c_str(), -1, &deltaFont,
+                         Gdiplus::RectF(left, ry, wide - scaleF(18), scaleF(20)), &rightLine, deltaBrush(s.total()));
+            g.DrawString(L"\u203A", -1, &strongFont, Gdiplus::RectF(left, ry - scaleF(1), wide, scaleF(20)), &rightLine,
+                         &faintBrush);
+            hit(row, 0, i);
+            ry += rowStep;
+        }
+    }
+    g.Restore(unclipped);
+}
+
+}  // namespace SCMiner

@@ -18,6 +18,7 @@
 #include <gdiplus.h>
 #include "ColourScheme.h"
 #include "GameTelemetry.h"
+#include "Wallet.h"
 #include "PhoneServer.h"
 #include "MiningData.h"
 #include "MiningAdvice.h"
@@ -304,7 +305,7 @@ public:
     // the main window; the others open their windows. Not in the overlay,
     // nor in a phone's picture of the window.
     enum class RailItem {
-        Scan, Datarunner, Refinery, Finder, Blueprints, Notes, Plugin, Plugins, Settings, Gear, Feedback
+        Scan, Datarunner, Refinery, Finder, Blueprints, Notes, Plugin, Plugins, Settings, Gear, Feedback, Wallet
     };
     // ...a click on one, for a picture (`id`: the plugin's)
     void railPickForShot(RailItem item, const std::string& id = "") { railPick(item, id); }
@@ -653,6 +654,22 @@ public:
     enum SettingsPage { PAGE_GENERAL, PAGE_COLOURS, PAGE_OVERLAY, PAGE_PHONE, PAGE_GAME, PAGE_COUNT };
     // The Star Citizen page in view: the app looks at the channels then
     bool gamePageShown() const { return settingsVisible_ && settingsPage_ == PAGE_GAME; }
+
+    // ---- the Wallet page: the aUEC from Game Telemetry (Wallet.h) ----
+    struct WalletView {
+        // the game closed; the balance coming in; the game running, the
+        // stream not up yet; the game running with Game Telemetry off
+        enum Mode { Closed, Live, Waiting, Off };
+        Mode mode = Closed;
+        std::vector<Wallet::Session> sessions;   // oldest first; while Live the last is the one going on
+        long long now = 0;                       // Unix seconds, where a live session's chart ends
+    };
+    void setWallet(WalletView view);
+    // The page in view: the app sends it more often then
+    bool walletPageShown() const { return walletPageUp(); }
+    // ...for a picture: the page up on a tab (0 the session, 1 History), an
+    // earlier session picked there (-1 none), scrolled so far down
+    void walletPageForShot(int tab, int session, float scroll = 0.0f);
 
     // Callback when live mode is toggled
     using LiveModeCallback = std::function<void(bool)>;
@@ -1333,6 +1350,7 @@ private:
     bool pluginPage_ = false;      // the plugins' page, or one plugin's, is up (pluginShown_)
     bool gearPage_ = false;        // the Gear page is up (showGearPage)
     bool feedbackPage_ = false;    // the Feedback page is up (showFeedbackPage)
+    bool walletPage_ = false;      // the Wallet page is up (showWalletPage)
     bool phonePainting_ = false;   // the window drawn for a phone: as it was, without the rail
     // The window on screen, not the overlay nor a phone's picture: the rail
     // is up with Bedrock's mark at its head, the header holds the page's
@@ -1349,6 +1367,8 @@ private:
     bool gearPageUp() const { return gearPage_ && railShown(); }
     // ...and the Feedback page
     bool feedbackPageUp() const { return feedbackPage_ && railShown(); }
+    // ...and the Wallet page
+    bool walletPageUp() const { return walletPage_ && railShown(); }
     void drawRail(Gdiplus::Graphics& g, int rw, int ch);
     void railPick(RailItem item, const std::string& id);
     void toScanPage();   // a plugin's page, the Gear page or the Feedback page left for the scan, typing let go
@@ -1757,6 +1777,26 @@ private:
     };
     std::vector<GearHit> gearHits_;
     void showGearPage();
+    // The Wallet page (walletPage_): what the app last sent; the tab - the
+    // session, or History with the sessions before it -, the one picked there
+    // (-1: their list), how far down it is scrolled, and what takes a click
+    WalletView wallet_;
+    int walletTab_ = 0;
+    int walletPick_ = -1;
+    float walletScroll_ = 0.0f;
+    struct WalletHit { Gdiplus::RectF rect; int kind; int value; };   // kind 0 a session, 1 back to the list, 2 Settings, 3 a tab
+    std::vector<WalletHit> walletHits_;
+    void showWalletPage();
+    void leaveWalletPage();
+    void drawWalletPage(Gdiplus::Graphics& g, int cw, int ch);
+    void pressWallet(HWND hwnd, float px, float py);
+    // The session the balance is from: the one going on, or with the game
+    // closed the last; -1 none (WalletPage.cpp)
+    int walletCurrent() const;
+    // ...and what the rail says under the Wallet's icon: the balance in
+    // short, green where the session has brought aUEC in, red where it has
+    // cost; "Wallet" while there is none. `figure` where it is the balance.
+    std::wstring railWalletWord(Gdiplus::Color& ink, bool& figure) const;
     void drawGearPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressGear(HWND hwnd, float px, float py);
 

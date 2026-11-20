@@ -292,6 +292,8 @@ set(CORE_SOURCES
     src/GameFiles.cpp
     src/GameTelemetry.cpp
     src/LauncherStart.cpp
+    src/TelemetryFeed.cpp
+    src/Wallet.cpp
     ${PLUGIN_RUNTIME_SOURCES}
 )
 
@@ -324,6 +326,7 @@ set(SOURCES
     src/app/DatarunnerService.cpp
     src/app/Snapshots.cpp
     src/app/SettingsService.cpp
+    src/app/WalletService.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
     src/gui/Overlay.cpp
@@ -356,6 +359,7 @@ set(SOURCES
     src/gui/SettingsWindow.cpp
     src/gui/PhoneView.cpp
     src/gui/FeedbackPage.cpp
+    src/gui/WalletPage.cpp
     src/gui/PluginsPage.cpp
     src/Updater.cpp
     src/DevTools.cpp
@@ -364,6 +368,7 @@ set(SOURCES
     src/dev/ShotsPlugins.cpp
     src/dev/ShotsMainWindow.cpp
     src/dev/ShotsSettings.cpp
+    src/dev/ShotsWallet.cpp
     src/dev/ShotsRockView.cpp
     src/dev/ShotsUex.cpp
     src/dev/ShotsNews.cpp
@@ -375,6 +380,7 @@ set(SOURCES
     src/selftest/SelfTestSupport.cpp
     src/selftest/BackupChecks.cpp
     src/selftest/SettingsChecks.cpp
+    src/selftest/WalletChecks.cpp
     src/selftest/BlueprintChecks.cpp
     src/selftest/BreakModelChecks.cpp
     src/selftest/DatarunnerChecks.cpp
@@ -450,6 +456,8 @@ set(HEADERS
     include/PhoneServer.h
     include/GameTelemetry.h
     include/LauncherStart.h
+    include/TelemetryFeed.h
+    include/Wallet.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h
@@ -589,6 +597,7 @@ else()
             src/app/DatarunnerService.cpp
             src/app/Snapshots.cpp
             src/app/SettingsService.cpp
+            src/app/WalletService.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
             src/gui/Overlay.cpp
@@ -621,6 +630,7 @@ else()
             src/gui/SettingsWindow.cpp
             src/gui/PhoneView.cpp
             src/gui/FeedbackPage.cpp
+            src/gui/WalletPage.cpp
             src/gui/PluginsPage.cpp
             src/Updater.cpp
             src/FrameRecorder.cpp
@@ -629,6 +639,7 @@ else()
             src/dev/ShotsPlugins.cpp
             src/dev/ShotsMainWindow.cpp
             src/dev/ShotsSettings.cpp
+            src/dev/ShotsWallet.cpp
             src/dev/ShotsRockView.cpp
             src/dev/ShotsUex.cpp
             src/dev/ShotsNews.cpp
@@ -640,6 +651,7 @@ else()
             src/selftest/SelfTestSupport.cpp
             src/selftest/BackupChecks.cpp
             src/selftest/SettingsChecks.cpp
+            src/selftest/WalletChecks.cpp
             src/selftest/BlueprintChecks.cpp
             src/selftest/BreakModelChecks.cpp
             src/selftest/DatarunnerChecks.cpp

@@ -829,6 +829,37 @@ int write(const fs::path& user, const std::map<std::string, std::string>& files,
     return written;
 }
 
+long long gameStarted() {
+#ifdef _WIN32
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return 0;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof entry;
+    DWORD pid = 0;
+    if (Process32FirstW(snapshot, &entry)) {
+        do {
+            if (!_wcsicmp(entry.szExeFile, L"StarCitizen.exe")) {
+                pid = entry.th32ProcessID;
+                break;
+            }
+        } while (Process32NextW(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+    if (!pid) return 0;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return 0;
+    FILETIME created{}, exited{}, kernel{}, user{};
+    const BOOL got = GetProcessTimes(process, &created, &exited, &kernel, &user);
+    CloseHandle(process);
+    if (!got) return 0;
+    // 100 ns since 1601 into seconds since 1970
+    const unsigned long long ticks = ((unsigned long long)created.dwHighDateTime << 32) | created.dwLowDateTime;
+    return (long long)(ticks / 10000000ULL) - 11644473600LL;
+#else
+    return 0;
+#endif
+}
+
 bool gameRunning() {
     // (a test's own answer, in a developer's build)
     if (const char* own = DEV_ENV("BEDROCK_GAME_RUNNING")) return *own == '1';

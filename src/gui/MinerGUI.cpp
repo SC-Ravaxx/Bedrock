@@ -1143,6 +1143,13 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
+            // ...and on the Wallet page what is under its balance
+            if (walletPageUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || uexWelcome_.step)) {
+                walletScroll_ = (std::max)(0.0f, walletScroll_ - GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA *
+                                                                   scaleF(56));
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
             // ...and on the Feedback page a message longer than its field
             if (feedbackPageUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || uexWelcome_.step)) {
                 wheelFeedback(hwnd, GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA);
@@ -1335,6 +1342,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             // the scan page, takes its clicks below.)
             if (gearPageUp() && !phoneTapping_ && !loadoutOpen_) {
                 pressGear(hwnd, px, py);
+                return 0;
+            }
+            // The Wallet page: a session picked, back to this one, Settings
+            if (walletPageUp() && !phoneTapping_) {
+                pressWallet(hwnd, px, py);
                 return 0;
             }
             // The Feedback page: its fields and Send
@@ -1895,6 +1907,12 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
             drawFeedbackPage(b, cw, ch);
             return;
         }
+        // ...or the Wallet page
+        if (walletPageUp()) {
+            drawHeader(b, cw, true);
+            drawWalletPage(b, cw, ch);
+            return;
+        }
         drawHeader(b, cw);
         lookHits_.clear();
         drawContextCard(b, cw);
@@ -1918,7 +1936,7 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
     // The three lists that drop out of their fields: the ores, the
     // ship, the place
     auto paintLists = [&](Gdiplus::Graphics& b) {
-        if (pluginPageUp() || feedbackPageUp()) return;   // (the scan page's own)
+        if (pluginPageUp() || feedbackPageUp() || walletPageUp()) return;   // (the scan page's own)
         if (lookingOpen_) drawLookingPanel(b, cw, ch);
         if (shipPickerOpen_) drawShipPicker(b, cw);
         if (placePickerOpen_) drawPlacePicker(b, cw, ch);
@@ -1938,7 +1956,8 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
     const bool backupUp = backupOpen_ && pcCards, uexUp = uexWelcome_.step && pcCards,
                datarunnerUp = datarunnerOpen_ && pcCards;
     const bool sheet = keysOpen_ || aboutOpen_ || backupUp || whatsNewOpen_ || loadoutOpen_ || uexUp || datarunnerUp;
-    const bool lists = !pluginPageUp() && !feedbackPageUp() && (lookingOpen_ || shipPickerOpen_ || placePickerOpen_);
+    const bool lists = !pluginPageUp() && !feedbackPageUp() && !walletPageUp() &&
+                       (lookingOpen_ || shipPickerOpen_ || placePickerOpen_);
     if (sheet || lists) {
         Gdiplus::Bitmap base(cw, ch, PixelFormat32bppPARGB);
         const POINT hover = hoverMain_;

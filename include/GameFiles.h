@@ -61,6 +61,9 @@ int write(const std::filesystem::path& user, const std::map<std::string, std::st
 
 // Whether Star Citizen runs; whether the SC Blackbox app does
 bool gameRunning();
+// ...and when the game's process started (Unix seconds), 0 where it does not
+// run or cannot be told
+long long gameStarted();
 bool blackboxRunning();
 
 // SC Blackbox's hashes: `all` of every file but the characters, `keybinds`

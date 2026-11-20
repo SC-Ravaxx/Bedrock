@@ -71,6 +71,7 @@ void MinerGUI::showFeedbackPage() {
     endPluginTyping(false);
     pluginPage_ = false;
     gearPage_ = false;   // (one page at a time)
+    leaveWalletPage();
     if (!feedbackPage_) {
         // a fresh look: the caret in the message, and what came of an
         // earlier one gone. What was typed and not sent is still there.

@@ -100,6 +100,7 @@ void MinerGUI::showPluginPage(const std::string& id) {
     pluginPage_ = true;
     gearPage_ = false;   // (one page at a time)
     leaveFeedbackPage();
+    leaveWalletPage();
     pluginShown_ = id;
     // the server's list, once per start, as the window of their own has it
     if (!pluginsAsked_ && pluginAction_) {

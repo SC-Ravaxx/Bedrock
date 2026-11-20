@@ -37,6 +37,7 @@ struct ShotRun {
     int shootPluginsAlone(const char* from);   // ShotsPlugins.cpp - a run of its own
     void shootMainWindow();                    // ShotsMainWindow.cpp
     void shootSettings();                      // ShotsSettings.cpp
+    void shootWallet();                        // ShotsWallet.cpp
     void shootOverlay();                       // ShotsMainWindow.cpp
     void shootOtherPlaces();                   // ShotsMainWindow.cpp
     void shootRockView();                      // ShotsRockView.cpp

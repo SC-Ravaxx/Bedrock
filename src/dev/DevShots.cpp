@@ -164,7 +164,8 @@ int runScreenshots(const std::string& dir) {
         return run.shootPluginsAlone(from);
     }
     // BEDROCK_SHOT_ONLY=datarunner: the Datarunner's pictures alone, a
-    // minute instead of the whole run; =settings the Settings' alone
+    // minute instead of the whole run; =settings the Settings' alone,
+    // =wallet the Wallet page's
     if (const char* only = DEV_ENV("BEDROCK_SHOT_ONLY")) {
         if (std::string(only) == "datarunner") {
             run.shootDatarunner();
@@ -174,9 +175,14 @@ int runScreenshots(const std::string& dir) {
             run.shootSettings();
             return 0;
         }
+        if (std::string(only) == "wallet") {
+            run.shootWallet();
+            return 0;
+        }
     }
     run.shootMainWindow();
     run.shootSettings();
+    run.shootWallet();
     run.shootOverlay();
     run.shootOtherPlaces();
     run.shootRockView();

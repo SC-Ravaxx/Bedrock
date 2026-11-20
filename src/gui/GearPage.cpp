@@ -20,6 +20,7 @@ void MinerGUI::showGearPage() {
     endPluginTyping(false);
     pluginPage_ = false;
     leaveFeedbackPage();   // (one page at a time)
+    leaveWalletPage();
     if (!gearPage_) {
         // a fresh look: the list at its top, nothing unfolded
         gearScroll_ = 0.0f;

@@ -19,6 +19,8 @@
 #include "BlueprintLibrary.h"
 #include "GameTexts.h"
 #include "GameTelemetry.h"
+#include "TelemetryFeed.h"
+#include "Wallet.h"
 #include <future>
 #include "GameState.h"
 #include "Updater.h"
@@ -544,6 +546,19 @@ private:
     std::string telemetryNote_;
     std::chrono::steady_clock::time_point lastTelemetryLook_{};
     bool telemetryLooked_ = false;   // a look has been made at all
+    // The Wallet page: the aUEC balance from Game Telemetry's stream, read
+    // on a thread of its own, kept in sessions in wallet.txt
+    // (WalletService.cpp)
+    void serviceWallet();
+    std::unique_ptr<Telemetry::Feed> telemetryFeed_;
+    std::unique_ptr<Wallet> wallet_;
+    Settle walletSettle_{3000};               // a balance held three seconds is one
+    long long walletGame_ = 0;                // the game's start, for the stream that came up...
+    long long walletStreamAt_ = 0;            // ...then
+    bool walletTaken_ = false;                // a balance has held in this stream
+    int walletMode_ = -1;                     // the page's as last sent
+    bool walletGameRunning_ = false;          // as last looked, while the game's stream is not up
+    std::chrono::steady_clock::time_point lastWalletLook_{}, lastWalletPush_{}, lastWalletGameLook_{};
     // ...and its General page: Bedrock opened with the RSI Launcher
     // (LauncherStart) - nothing kept of it but Windows' own list
     void setLauncherStart(bool on);
