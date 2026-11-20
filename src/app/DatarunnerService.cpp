@@ -590,25 +590,50 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
     if (it == datarunnerShots_.end()) return;
     Datarunner::Shot& shot = **it;
     Datarunner::Row* row = rowIndex >= 0 && rowIndex < (int)shot.rows.size() ? &shot.rows[rowIndex] : nullptr;
-    const bool open = shot.state != Datarunner::Shot::State::Sending && shot.state != Datarunner::Shot::State::Sent;
+    auto isOpen = [](const Datarunner::Shot& s) {
+        return s.state != Datarunner::Shot::State::Sending && s.state != Datarunner::Shot::State::Sent;
+    };
+    const bool open = isOpen(shot);
     auto laterOpen = [&](const Datarunner::Shot& s) { return Datarunner::laterPictureOpen(datarunnerShots_, s); };
+    // The card shows a visit to a terminal, its pictures as one report: Send,
+    // Discard and the terminal are the visit's, the list its pictures' on
+    // that list (Datarunner::visitOf)
+    std::vector<std::shared_ptr<Datarunner::Shot>> visit;
+    for (size_t i : Datarunner::visitOf(Datarunner::shotsOf(datarunnerShots_), (size_t)(it - datarunnerShots_.begin()))) {
+        visit.push_back(datarunnerShots_[i]);
+    }
+    // a picture put away: done with its list while the player is at the
+    // terminal, unless a later page of it is still open
+    auto discard = [&](int id) {
+        auto at = std::find_if(datarunnerShots_.begin(), datarunnerShots_.end(),
+                               [&](const std::shared_ptr<Datarunner::Shot>& s) { return s->id == id; });
+        if (at == datarunnerShots_.end() || (*at)->state == Datarunner::Shot::State::Sending) return;
+        if ((*at)->automatic && !laterOpen(**at)) terminalDone_.push_back({(*at)->shop, (*at)->side});
+        datarunnerShots_.erase(at);
+    };
     switch (action) {
-        case 1: {   // Send: this picture and every other one ready to go - one
-                    // click, each its own report (Datarunner::picturesToSend)
+        case 1: {   // Send: every picture of the visit, each its own report;
+                    // those with nothing left to send go with it
+                    // (Datarunner::visitToSend)
             readUexReported();
             const std::vector<std::shared_ptr<Datarunner::Shot>> shots = datarunnerShots_;
-            for (int id : Datarunner::picturesToSend(shots, shot.id, datarunnerSent_, (long long)std::time(nullptr),
-                                                     uexVersions_[0], uexVersions_[1])) {
+            const Datarunner::VisitSend go = Datarunner::visitToSend(
+                shots, shot.id, datarunnerSent_, (long long)std::time(nullptr), uexVersions_[0], uexVersions_[1]);
+            for (int id : go.send) {
                 for (const auto& one : shots) {
                     if (one->id == id) sendDatarunner(*one, false);
                 }
             }
+            for (int id : go.drop) discard(id);
             break;
         }
-        case 2:     // Discard, or Close once sent
-            if (shot.state == Datarunner::Shot::State::Sending) break;
-            if (shot.automatic && !laterOpen(shot)) terminalDone_.push_back({shot.shop, shot.side});
-            datarunnerShots_.erase(it);
+        case 2:     // Discard, or Close once sent: the visit, oldest first
+            if (std::any_of(visit.begin(), visit.end(), [](const std::shared_ptr<Datarunner::Shot>& s) {
+                    return s->state == Datarunner::Shot::State::Sending;
+                })) {
+                break;
+            }
+            for (const auto& one : visit) discard(one->id);
             break;
         case 3:     // a row taken out, or put back
             if (row && open) row->removed = !row->removed;
@@ -648,13 +673,21 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
                 }
             }
             break;
-        case 9:     // the terminal, picked
-            if (open && uexDirectory_ && !uexDirectory_->terminalName(value).empty()) shot.terminal = value;
+        case 9:     // the terminal, picked: the visit's
+            if (uexDirectory_ && !uexDirectory_->terminalName(value).empty()) {
+                for (const auto& one : visit) {
+                    if (isOpen(*one)) one->terminal = value;
+                }
+            }
             break;
-        case 10:    // the list: BUY or SELL
-            if (open && (value == 1 || value == 2)) {
-                shot.side = value;
-                shot.sideSure = true;
+        case 10:    // the list, BUY or SELL: the visit's pictures of this one's
+            if (value == 1 || value == 2) {
+                const int was = shot.side;
+                for (const auto& one : visit) {
+                    if (!isOpen(*one) || one->side != was) continue;
+                    one->side = value;
+                    one->sideSure = true;
+                }
             }
             break;
         default:

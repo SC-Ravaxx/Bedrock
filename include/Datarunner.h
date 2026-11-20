@@ -268,16 +268,39 @@ Hold holdOf(const Shot& shot, const Row& row, const std::vector<Sent>& sent, lon
 std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long long now);
 // The rows that go with Send: neither removed nor held
 std::vector<const Row*> rowsToSend(const Shot& shot, const std::vector<Sent>& sent, long long now);
-// One Send click sends every picture ready to go, not the one on the card
-// alone - however many reports that makes, each its own: `shown` first,
-// then the others oldest first; none where `shown` cannot go itself (its
-// Send is not to be clicked). Ready: neither on its way nor on UEX, matched
-// to UEX's lists, the game version of its channel known, nothing in its way
-// (whyNotSend). One UEX turned down for something on it goes along only as
-// the one shown: the player has seen why. Their ids.
-std::vector<int> picturesToSend(const std::vector<std::shared_ptr<Shot>>& shots, int shown,
-                                const std::vector<Sent>& sent, long long now, const std::string& liveVersion,
-                                const std::string& ptuVersion);
+// A visit to a terminal: its pictures - Bedrock's own pages, Print Screen
+// pictures - the player goes through as one report on the card, with one
+// Send; each still goes to UEX as a report of its own, with its picture.
+// Two pictures are of one visit where they are of the same game, taken
+// within half an hour of each other, at the same terminal: UEX's, where
+// both have one; else the same shop of the game's log, at the same place
+// where both have one.
+constexpr long long VISIT_SECONDS = 30 * 60;
+bool sameVisit(const Shot& a, const Shot& b);
+// The visits among `shots` (oldest first), each its pictures by their place
+// in `shots`, in that order: a picture joins the first visit with a picture
+// of its own visit (sameVisit), else it begins one
+std::vector<std::vector<size_t>> visitsOf(const std::vector<const Shot*>& shots);
+// ...the visit picture `index` is of; none where there is no such picture
+std::vector<size_t> visitOf(const std::vector<const Shot*>& shots, size_t index);
+template <class Pointer>
+std::vector<const Shot*> shotsOf(const std::vector<Pointer>& shots) {
+    std::vector<const Shot*> out;
+    for (const auto& shot : shots) out.push_back(&*shot);
+    return out;
+}
+// One Send on the card sends the visit `shown` is of: every picture of it
+// with rows to send, each its own report (`send`, oldest first), and those
+// with none left - each row removed or on UEX already - go away with them
+// (`drop`). Only once nothing stands in the way of any of them: none on its
+// way to UEX, each matched to UEX's lists, the game version of its channel
+// known, nothing in its way (whyNotSend) - else, and where none has a row to
+// send, nothing at all. Picture ids.
+struct VisitSend {
+    std::vector<int> send, drop;
+};
+VisitSend visitToSend(const std::vector<std::shared_ptr<Shot>>& shots, int shown, const std::vector<Sent>& sent,
+                      long long now, const std::string& liveVersion, const std::string& ptuVersion);
 // The note kept beside a report's picture in debug\uex_sent (the same name,
 // .txt): the terminal, the list, each row as it went (`rows`, what UEX
 // stored), when the picture was taken and the report sent (local and UTC),
@@ -384,8 +407,8 @@ int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const Auto
 // its pictures: there a page's rows still count among its list's
 // (listRows), and it is still a newer page of its list (pageFinal), for half
 // an hour. True where it left; one turned down, or with a row still to go,
-// stays for the player. (One Send sends every picture ready: closing each
-// one after it by hand would take the click back.)
+// stays for the player. (One Send sends every picture of a visit: closing
+// each one after it by hand would take the click back.)
 bool leaveIfOnUex(std::vector<std::shared_ptr<Shot>>& shots, std::vector<std::shared_ptr<Shot>>& gone, int id,
                   Answer answer, const std::vector<Sent>& sent, long long now);
 

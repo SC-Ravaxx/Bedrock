@@ -1227,6 +1227,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 if (drListKind_ != 0) {
                     drListKind_ = 0;
                     drListRow_ = -1;
+                    drListShot_ = 0;
                     drFilter_.clear();
                 } else if (drEditRow_ >= 0) {
                     commitDatarunnerEdit();
@@ -1613,7 +1614,8 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 if (phoneTapping_) return 0;
                 // the picture the line is about, where it is about one; else,
                 // where the one on the card cannot go, the first that can -
-                // its Send sends every one ready (Datarunner::picturesToSend)
+                // the card shows its visit, its Send sends all of it
+                // (Datarunner::visitToSend)
                 bool about = false;
                 for (size_t i = 0; i < datarunner_.shots.size(); i++) {
                     if (datarunner_.shots[i]->id == datarunnerHitShot_) {

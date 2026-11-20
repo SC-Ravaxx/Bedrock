@@ -540,24 +540,63 @@ std::vector<const Row*> rowsToSend(const Shot& shot, const std::vector<Sent>& se
     return out;
 }
 
-std::vector<int> picturesToSend(const std::vector<std::shared_ptr<Shot>>& shots, int shown,
-                                const std::vector<Sent>& sent, long long now, const std::string& liveVersion,
-                                const std::string& ptuVersion) {
-    auto ready = [&](const Shot& shot) {
-        if (shot.state == Shot::State::Sending || shot.state == Shot::State::Sent || !shot.matched) return false;
-        if (shot.state == Shot::State::Refused && shot.id != shown) return false;
+bool sameVisit(const Shot& a, const Shot& b) {
+    if (a.channel != b.channel) return false;
+    const long long apart = a.taken > b.taken ? a.taken - b.taken : b.taken - a.taken;
+    if (a.taken <= 0 || b.taken <= 0 || apart > VISIT_SECONDS) return false;
+    if (a.terminal > 0 && b.terminal > 0) return a.terminal == b.terminal;
+    // a page not matched yet, a terminal not known: the game's shop
+    if (a.shop.empty() || a.shop != b.shop) return false;
+    return a.place.empty() || b.place.empty() || a.place == b.place;
+}
+
+std::vector<std::vector<size_t>> visitsOf(const std::vector<const Shot*>& shots) {
+    std::vector<std::vector<size_t>> visits;
+    for (size_t i = 0; i < shots.size(); i++) {
+        if (!shots[i]) continue;
+        bool joined = false;
+        for (std::vector<size_t>& visit : visits) {
+            joined = std::any_of(visit.begin(), visit.end(),
+                                 [&](size_t j) { return sameVisit(*shots[i], *shots[j]); });
+            if (joined) {
+                visit.push_back(i);
+                break;
+            }
+        }
+        if (!joined) visits.push_back({i});
+    }
+    return visits;
+}
+
+std::vector<size_t> visitOf(const std::vector<const Shot*>& shots, size_t index) {
+    for (const std::vector<size_t>& visit : visitsOf(shots)) {
+        if (std::find(visit.begin(), visit.end(), index) != visit.end()) return visit;
+    }
+    return {};
+}
+
+VisitSend visitToSend(const std::vector<std::shared_ptr<Shot>>& shots, int shown, const std::vector<Sent>& sent,
+                      long long now, const std::string& liveVersion, const std::string& ptuVersion) {
+    VisitSend go;
+    size_t at = shots.size();
+    for (size_t i = 0; i < shots.size(); i++) {
+        if (shots[i] && shots[i]->id == shown) at = i;
+    }
+    if (at == shots.size()) return go;
+    for (size_t i : visitOf(shotsOf(shots), at)) {
+        const Shot& shot = *shots[i];
+        if (shot.state == Shot::State::Sending) return {};
+        if (shot.state == Shot::State::Sent) continue;
+        if (rowsToSend(shot, sent, now).empty()) {
+            go.drop.push_back(shot.id);
+            continue;
+        }
         const std::string& version = shot.channel == "PTU" ? ptuVersion : liveVersion;
-        return !version.empty() && whyNotSend(shot, sent, now).empty();
-    };
-    std::vector<int> ids;
-    for (const auto& shot : shots) {
-        if (shot && shot->id == shown && ready(*shot)) ids.push_back(shot->id);
+        if (!shot.matched || version.empty() || !whyNotSend(shot, sent, now).empty()) return {};
+        go.send.push_back(shot.id);
     }
-    if (ids.empty()) return ids;
-    for (const auto& shot : shots) {
-        if (shot && shot->id != shown && ready(*shot)) ids.push_back(shot->id);
-    }
-    return ids;
+    if (go.send.empty()) return {};
+    return go;
 }
 
 std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long long now) {

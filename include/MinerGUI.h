@@ -219,7 +219,8 @@ public:
     // player took with the game's Print Screen, waiting for them to be
     // checked, and what came of those sent (Application::pushDatarunner).
     // The foot of the main window says they are waiting; its card shows
-    // them one at a time.
+    // them a visit to a terminal at a time (Datarunner::visitsOf), all of
+    // its rows as one report.
     struct DatarunnerState {
         std::vector<std::shared_ptr<const Datarunner::Shot>> shots;   // oldest first
         std::vector<std::string> blocked;          // per picture: what stands in the way of Send; "" nothing
@@ -243,9 +244,9 @@ public:
     // as are kept (`full`), the reading paused; after, the pictures waiting -
     // with the rows of the one, where it is one. "" for nothing to say.
     static std::wstring datarunnerFootWords(bool reading, int waiting, int rows, int length, bool full = false);
-    // The card's READY line: the rows Send reports - and from how many
-    // pictures, where it sends more than the one shown (picturesToSend)
-    static std::wstring datarunnerReadyWords(int rows, int pictures);
+    // The card's READY line: the rows its Send reports, of every picture of
+    // the visit (Datarunner::visitToSend)
+    static std::wstring datarunnerReadyWords(int rows);
     // What the player did on the card, of the picture with that id: 1 Send,
     // 2 Discard (Close, once sent), 3 a row removed or put back, 4 a row's
     // values to check confirmed, 5 a row's level set (value 1..7), 6 its
@@ -1843,26 +1844,31 @@ private:
     DatarunnerState datarunner_;
     DatarunnerCallback onDatarunner_;
     bool datarunnerOpen_ = false;
-    int drIndex_ = 0;
+    int drIndex_ = 0;                        // a picture of the visit on the card
     float drScroll_ = 0;
     int drEditRow_ = -1, drEditField_ = 0;   // 6 stock, 7 price
+    int drEditShot_ = 0;                     // ...of the picture with that id
     std::wstring drEntry_;
     int drListKind_ = 0, drListRow_ = -1;    // 5 levels, 8 commodities, 9 terminals
+    int drListShot_ = 0;                     // ...of the picture with that id
     std::wstring drFilter_;
-    struct DrHit { Gdiplus::RectF rect; int kind; int row; int value; };
+    // what can be pressed: of the picture with the id `shot`, 0 the card's
+    struct DrHit { Gdiplus::RectF rect; int kind; int row; int value; int shot = 0; };
     std::vector<DrHit> drHits_;
     Gdiplus::RectF drRect_, drRows_, drList_, drListAnchor_;
     Gdiplus::RectF datarunnerHit_;            // the foot's way in
     int datarunnerHitShot_ = 0;               // ...to the picture its line is about; 0 the card's own
     std::map<std::string, std::unique_ptr<Gdiplus::Bitmap>> drSnippets_;
-    int datarunnerWaiting() const;            // pictures still to be sent or let go
+    int datarunnerWaiting() const;            // visits with pictures still to be sent or let go
     bool datarunnerReady(size_t i) const;     // ...picture i, nothing in the way of its Send
+    std::vector<std::vector<size_t>> datarunnerVisits() const;   // Datarunner::visitsOf
+    size_t datarunnerVisitAt(const std::vector<std::vector<size_t>>& visits) const;   // ...the card's
     // `evenEmpty`: the rail's page, which opens with no picture waiting too
     void showDatarunner(bool on, bool evenEmpty = false);
     void drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch);
     void pressDatarunner(const DrHit& hit, HWND owner);
     bool datarunnerChar(wchar_t c);           // a key typed while the card is up
-    void datarunnerDo(int action, int row, int value);
+    void datarunnerDo(int action, int shot, int row, int value);   // `shot` 0: the card's picture
     void endDatarunnerEdit();
     void commitDatarunnerEdit();
     std::vector<std::pair<std::wstring, int>> datarunnerListEntries() const;

@@ -600,24 +600,20 @@ void checkDatarunnerReport(bool& allPassed) {
             allPassed &= check(whileReading, "the foot while a terminal is read: the rows of its list so far, out of the "
                                              "BUY list's length - more than that or no length, the rows alone; the "
                                              "list whole, the way to it");
-            const std::wstring oneWaiting = L"1 terminal screenshot to check" + dot;
+            const std::wstring oneWaiting = L"1 terminal to check" + dot;
             const bool afterwards =
                 MinerGUI::datarunnerFootWords(false, 1, 4, 14) == oneWaiting + L"4 of 14 rows" + dot + L"Click to open" &&
                 MinerGUI::datarunnerFootWords(false, 1, 24, 0) == oneWaiting + L"24 rows" + dot + L"Click to open" &&
                 MinerGUI::datarunnerFootWords(false, 1, 0, 0) == oneWaiting + L"Click to open" &&
-                MinerGUI::datarunnerFootWords(false, 2, 4, 14) ==
-                    L"2 terminal screenshots to check" + dot + L"Click to open" &&
+                MinerGUI::datarunnerFootWords(false, 2, 4, 14) == L"2 terminals to check" + dot + L"Click to open" &&
                 MinerGUI::datarunnerFootWords(false, 0, 0, 0).empty();
-            allPassed &= check(afterwards, "the foot once the terminal is left: the one picture waiting with its rows, "
-                                           "two or more counted");
-            // ...and the card's READY line: the rows its Send reports, and
-            // from how many pictures where it sends others with the one shown
-            allPassed &= check(MinerGUI::datarunnerReadyWords(4, 1) == L"READY - Click Send to report 4 rows to UEX" &&
-                                   MinerGUI::datarunnerReadyWords(1, 1) == L"READY - Click Send to report 1 row to UEX" &&
-                                   MinerGUI::datarunnerReadyWords(13, 5) ==
-                                       L"READY - Click Send to report 13 rows from 5 pictures to UEX",
-                               "the card's READY line: the rows Send reports - from how many pictures, where it sends "
-                               "more than the one shown");
+            allPassed &= check(afterwards, "the foot once the terminal is left: the one visit to a terminal waiting, "
+                                           "with the rows of its pictures - two or more counted");
+            // ...and the card's READY line: the rows its Send reports, of
+            // every picture of the visit
+            allPassed &= check(MinerGUI::datarunnerReadyWords(13) == L"READY - Click Send to report 13 rows to UEX" &&
+                                   MinerGUI::datarunnerReadyWords(1) == L"READY - Click Send to report 1 row to UEX",
+                               "the card's READY line: the rows Send reports");
             // the length: the fill of the picture's shop, its BUY list only
             D::Shot buyList;
             buyList.side = 1;
@@ -1388,29 +1384,82 @@ void checkDatarunnerReport(bool& allPassed) {
                                    "picture not sent; one sent by a click leaves once on UEX, as one sent without");
         }();
         [&] {
-            // One Send click sends every picture ready to go, each its own
-            // report: the one on the card first, then the others oldest
-            // first - none in the way of Send, on its way, matched not yet, of
-            // a game version not known, nor one UEX turned down unless it is
-            // the one on the card. Nothing where that one cannot go itself.
+            // The pictures of one visit to a terminal are one report on the
+            // card: its BUY page and its SELL pages, one not matched yet by
+            // the game's shop at the place. Another terminal there - with a
+            // page of it not matched yet -, the same one three hours later,
+            // another game, the same shop at another place: each a visit of
+            // its own.
             std::vector<std::shared_ptr<D::Shot>> pictures;
-            for (int i = 1; i <= 8; i++) pictures.push_back(surePage(i, 10 * i));
-            pictures[1]->rows[0].price = -1;   // 2: a value missing
-            pictures[1]->rows[0].priceSure = SCMiner::Certainty::Missing;
-            pictures[2]->state = D::Shot::State::Sending;   // 3: on its way
-            pictures[3]->state = D::Shot::State::Refused;   // 4: turned down by UEX
-            pictures[4]->channel = "PTU";                   // 5: PTU's version not known yet
-            pictures[5]->automatic = false;                 // 6: a Print Screen picture
-            pictures[6]->matched = false;                   // 7: UEX's lists not in yet
-            const bool ok =
-                D::picturesToSend(pictures, 8, {}, clock0, liveVersion, "") == std::vector<int>{8, 1, 6} &&
-                D::picturesToSend(pictures, 4, {}, clock0, liveVersion, "") == std::vector<int>{4, 1, 6, 8} &&
-                D::picturesToSend(pictures, 2, {}, clock0, liveVersion, "").empty() &&
-                D::picturesToSend(pictures, 3, {}, clock0, liveVersion, "").empty() &&
-                D::picturesToSend(pictures, 1, {}, clock0, liveVersion, ptuVersion) == std::vector<int>{1, 5, 6, 8};
-            allPassed &= check(ok, "one Send click sends every picture ready to go, each its own report: the one shown "
-                                   "first, then the others oldest first - none in the way of Send, on its way, not "
-                                   "matched, of a version not known, nor one UEX turned down unless shown");
+            for (int i = 1; i <= 8; i++) {
+                pictures.push_back(surePage(i, 10 * i));
+                pictures.back()->taken = clock0 - 600 + 10 * i;
+                pictures.back()->shop = "SCShop_AdminOffice_Nyx_SocialStation";
+                pictures.back()->place = "People's Service Station Theta";
+            }
+            pictures[1]->side = 2;                          // 2: its SELL list
+            pictures[2]->terminal = 0;                      // 3: not matched yet
+            pictures[3]->terminal = 859;                    // 4: another terminal there
+            pictures[3]->shop = "SCShop_OreSales";
+            pictures[4]->taken += 3 * 3600;                 // 5: three hours later
+            pictures[5]->channel = "PTU";                   // 6: another game
+            pictures[6]->terminal = 0;                      // 7: a page of 4's not matched yet
+            pictures[6]->shop = "SCShop_OreSales";
+            pictures[7]->terminal = 0;                      // 8: another place
+            pictures[7]->place = "People's Service Station Alpha";
+            const auto visits = D::visitsOf(D::shotsOf(pictures));
+            const std::vector<std::vector<size_t>> expected = {{0, 1, 2}, {3, 6}, {4}, {5}, {7}};
+            const bool ok = visits == expected && D::visitOf(D::shotsOf(pictures), 1) == expected[0] &&
+                            D::visitOf(D::shotsOf(pictures), 9).empty();
+            allPassed &= check(ok, "the pictures of one visit to a terminal are one report on the card - its lists' "
+                                   "pages, one not matched yet by the shop at the place; another terminal there, the "
+                                   "same one hours later, another game or place, each one of its own");
+        }();
+        [&] {
+            // One Send on the card sends the visit: each picture its own
+            // report, oldest first, one with nothing left to send put away
+            // with them - nothing while one of it has something in the way
+            // or is on its way; another visit's pictures stay
+            auto visitOfFour = [&] {
+                std::vector<std::shared_ptr<D::Shot>> pictures;
+                for (int i = 1; i <= 4; i++) {
+                    pictures.push_back(surePage(i, 10 * i));
+                    pictures.back()->taken = clock0 - 300 + 10 * i;
+                }
+                pictures[1]->side = 2;                      // 2: its SELL list
+                for (D::Row& row : pictures[2]->rows) row.removed = true;   // 3: every row taken out
+                pictures[3]->terminal = 839;                // 4: another terminal
+                return pictures;
+            };
+            auto sends = [&](const std::vector<std::shared_ptr<D::Shot>>& pictures, int shown,
+                             const std::string& ptu, std::vector<int> send, std::vector<int> drop) {
+                const D::VisitSend go = D::visitToSend(pictures, shown, {}, clock0, liveVersion, ptu);
+                return go.send == send && go.drop == drop;
+            };
+            auto all = visitOfFour();
+            bool ok = sends(all, 2, ptuVersion, {1, 2}, {3}) && sends(all, 4, ptuVersion, {4}, {});
+            all[1]->rows[0].price = -1;                     // a value missing
+            all[1]->rows[0].priceSure = SCMiner::Certainty::Missing;
+            ok &= sends(all, 1, ptuVersion, {}, {});
+            all = visitOfFour();
+            all[0]->state = D::Shot::State::Sending;        // one on its way
+            ok &= sends(all, 2, ptuVersion, {}, {});
+            all[0]->state = D::Shot::State::Sent;           // ...on UEX
+            ok &= sends(all, 2, ptuVersion, {2}, {3});
+            all = visitOfFour();
+            all[0]->state = D::Shot::State::Refused;        // turned down by UEX, seen on the card
+            ok &= sends(all, 2, ptuVersion, {1, 2}, {3});
+            all[1]->matched = false;                        // UEX's lists not in yet
+            ok &= sends(all, 1, ptuVersion, {}, {});
+            all = visitOfFour();
+            for (const auto& picture : all) picture->channel = "PTU";
+            ok &= sends(all, 1, "", {}, {}) && sends(all, 1, ptuVersion, {1, 2}, {3});
+            for (D::Row& row : all[0]->rows) row.removed = true;   // nothing left to send at all
+            for (D::Row& row : all[1]->rows) row.removed = true;
+            ok &= sends(all, 1, ptuVersion, {}, {});
+            allPassed &= check(ok, "one Send sends the visit on the card, each picture its own report, one with "
+                                   "nothing left to send put away with them - nothing while one of it has something "
+                                   "in the way or is on its way; another visit's stay");
         }();
         [&] {
             // (c) 20 pictures waiting for the player stop the reading: no
@@ -1443,7 +1492,7 @@ void checkDatarunnerReport(bool& allPassed) {
             const std::wstring dot = L"  \u00B7  ";
             const bool foot =
                 SCMiner::MinerGUI::datarunnerFootWords(true, 25, 4, 14, true) ==
-                    L"Reading paused" + dot + L"25 terminal screenshots to check" + dot + L"Click to open" &&
+                    L"Reading paused" + dot + L"25 terminals to check" + dot + L"Click to open" &&
                 SCMiner::MinerGUI::datarunnerFootWords(true, 25, 4, 14) ==
                     L"Reading the terminal" + dot + L"4 of 14 rows" + dot + L"Scroll down, then hold still";
             allPassed &= check(room && full && foot, "20 pictures waiting for the player stop the reading - pages still "

@@ -230,10 +230,20 @@ void ShotRun::shootDatarunner() {
             shot->matched = true;
             return shot;
         };
+        // each its own visit to a terminal (Datarunner::sameVisit): the card
+        // shows a visit at a time
+        auto elsewhere = [](const std::shared_ptr<D::Shot>& shot, int terminal, const char* name, const char* place,
+                            const char* shop) {
+            shot->terminal = terminal;
+            shot->terminals = {{terminal, name}};
+            shot->place = place;
+            shot->shop = shop;
+        };
         auto good = shotOf(1);
         // read with doubts: a price and a level to check, a name UEX does
         // not have, a stock not made out
         auto doubts = shotOf(2);
+        elsewhere(doubts, 436, "Admin - Checkmate", "Checkmate", "SCShop_Admin_checkmate");
         doubts->rows = read;
         if (doubts->rows.size() >= 5) {
             doubts->rows[1].priceSure = Certainty::Check;
@@ -254,6 +264,7 @@ void ShotRun::shootDatarunner() {
         city->terminal = 0;
         // a cargo box picked in the game: one box's price on the picture
         auto box = shotOf(4);
+        elsewhere(box, 18, "CBD - Central Business District - Lorville", "Lorville", "SCShop_CBD");
         if (!box->rows.empty()) {
             box->rows[0].perUnit = true;
             box->rows[0].price = 1879;
@@ -311,6 +322,7 @@ void ShotRun::shootDatarunner() {
         sent->state = D::Shot::State::Sent;
         sent->ids = std::vector<std::string>(sent->rows.size(), "964307");
         auto refused = shotOf(6);
+        elsewhere(refused, 436, "Admin - Checkmate", "Checkmate", "SCShop_Admin_checkmate");
         refused->state = D::Shot::State::Refused;
         refused->note = "Already reported in the last 5 minutes";
         auto notRunner = shotOf(7);
@@ -327,6 +339,73 @@ void ShotRun::shootDatarunner() {
         gui.openDatarunnerForShot(0);
         pump();
         shoot(gui.windowHandle(), "datarunner_sign_up.png");
+        // A visit to a terminal - its BUY list, LOCAL MARKET VALUE in three
+        // pages - on the card as one report: real pictures where
+        // SCMINER_DATARUNNER_VISIT names them (';' between), each row as the
+        // first page whole with it has it; else the rows drawn here
+        {
+            const std::vector<std::pair<std::string, int>> theta = {
+                {"Compboard", 18},       {"Dymantium", 127}, {"Degnous Root", 24},           {"Sunset Berries", 72},
+                {"Organics", 186},       {"Iodine", 43},     {"Stims", 70},                  {"Medical Supplies", 51},
+                {"Processed Food", 56},  {"Iron", 44},       {"Audio-Visual Equipment", 10}, {"Beryl", 11},
+                {"Borase (Ore)", 16}};
+            std::vector<std::shared_ptr<D::Shot>> pictures;
+            auto page = [&](int side) {
+                auto shot = shotOf(20 + (int)pictures.size());
+                elsewhere(shot, 839, "Admin - People's Service Station Theta", "People's Service Station Theta",
+                          "SCShop_AdminOffice_Nyx_SocialStation");
+                shot->channel = "PTU";
+                shot->taken = now - 300 + 20 * (long long)pictures.size();
+                shot->side = side;
+                shot->rows.clear();
+                return shot;
+            };
+            if (const char* list = std::getenv("SCMINER_DATARUNNER_VISIT")) {
+                static SCMiner::TextLineReader reader;
+                static const bool loaded = reader.loadEmbedded();
+                std::vector<std::string> seen;
+                std::string rest = list;
+                while (loaded && !rest.empty()) {
+                    const size_t cut = rest.find(';');
+                    const std::string path = rest.substr(0, cut);
+                    rest = cut == std::string::npos ? std::string() : rest.substr(cut + 1);
+                    const D::Shot look = D::wholeRowsOf(D::readPicture(std::filesystem::path(path), reader));
+                    auto shot = page(look.side);
+                    shot->file = path;
+                    shot->sideSure = look.sideSure;
+                    for (D::Row row : look.rows) {
+                        Certainty sure = Certainty::Missing;
+                        row.commodity = D::matchCommodity(row.read, theta, {}, row.name, sure);
+                        const std::string key = std::to_string(look.side) + ":" + std::to_string(row.commodity);
+                        if (row.commodity == 0 || std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+                        seen.push_back(key);
+                        row.nameSure = row.levelSure = row.stockSure = row.priceSure = Certainty::Sure;
+                        if (row.level < 1) row.levelSure = Certainty::Missing;
+                        if (row.stock < 0) row.stockSure = Certainty::Missing;
+                        if (row.price < 0) row.priceSure = Certainty::Missing;
+                        shot->rows.push_back(row);
+                    }
+                    std::cout << "  Datarunner visit page from " << path << ": " << shot->rows.size() << " rows"
+                              << std::endl;
+                    if (!shot->rows.empty()) pictures.push_back(shot);
+                }
+            }
+            if (pictures.empty()) {
+                for (size_t from = 0; from < rows.size(); from += 3) {
+                    auto shot = page(from == 0 ? 1 : 2);
+                    for (size_t r = from; r < (std::min)(rows.size(), from + 3); r++) shot->rows.push_back(rows[r]);
+                    pictures.push_back(shot);
+                }
+            }
+            gui.setDatarunner(stateOf(pictures, false));
+            gui.openDatarunnerForShot(0);
+            pump();
+            shoot(gui.windowHandle(), "datarunner_visit.png");
+            // ...and the foot of the main window with it waiting
+            gui.openDatarunnerForShot(-1);
+            pump();
+            shoot(gui.windowHandle(), "main_datarunner_visit_waiting.png");
+        }
         // the narrowest, shortest window: the rows scroll
         gui.setDatarunner(stateOf(waiting, false));
         RECT was = {};

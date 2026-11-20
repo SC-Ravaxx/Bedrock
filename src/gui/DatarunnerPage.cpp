@@ -5,17 +5,32 @@
 namespace SCMiner {
 
 // ---- UEX Datarunner ---------------------------------------------------------
-// The pictures of a commodity terminal the player took with the game's Print
-// Screen (Datarunner.h), one at a time on a card over the main window: each
-// row's piece of the picture over what was read off it - green as read,
-// yellow to check, red missing -, the terminal and the list, and Send once
-// nothing stands in the way. The card never opens by itself: the foot of
-// the window says pictures are waiting.
+// The pictures of a commodity terminal (Datarunner.h), a visit to a terminal
+// at a time on a card over the main window, all of its rows as one report:
+// each row's piece of the picture over what was read off it - green as
+// read, yellow to check, red missing -, the terminal, the lists, and one
+// Send once nothing stands in the way. The card never opens by itself: the
+// foot of the window says pictures are waiting.
+
+std::vector<std::vector<size_t>> MinerGUI::datarunnerVisits() const {
+    return Datarunner::visitsOf(Datarunner::shotsOf(datarunner_.shots));
+}
+
+size_t MinerGUI::datarunnerVisitAt(const std::vector<std::vector<size_t>>& visits) const {
+    for (size_t v = 0; v < visits.size(); v++) {
+        if (std::find(visits[v].begin(), visits[v].end(), (size_t)(std::max)(drIndex_, 0)) != visits[v].end()) return v;
+    }
+    return 0;
+}
 
 int MinerGUI::datarunnerWaiting() const {
     int waiting = 0;
-    for (const auto& shot : datarunner_.shots) {
-        if (shot->state != Datarunner::Shot::State::Sent && shot->state != Datarunner::Shot::State::Sending) waiting++;
+    for (const std::vector<size_t>& visit : datarunnerVisits()) {
+        const bool any = std::any_of(visit.begin(), visit.end(), [&](size_t i) {
+            const Datarunner::Shot& shot = *datarunner_.shots[i];
+            return shot.state != Datarunner::Shot::State::Sent && shot.state != Datarunner::Shot::State::Sending;
+        });
+        if (any) waiting++;
     }
     return waiting;
 }
@@ -27,12 +42,8 @@ bool MinerGUI::datarunnerReady(size_t i) const {
     return open && (i >= datarunner_.blocked.size() || datarunner_.blocked[i].empty());
 }
 
-std::wstring MinerGUI::datarunnerReadyWords(int rows, int pictures) {
-    const std::wstring count = std::to_wstring(rows) + (rows == 1 ? L" row" : L" rows");
-    if (pictures > 1) {
-        return L"READY - Click Send to report " + count + L" from " + std::to_wstring(pictures) + L" pictures to UEX";
-    }
-    return L"READY - Click Send to report " + count + L" to UEX";
+std::wstring MinerGUI::datarunnerReadyWords(int rows) {
+    return L"READY - Click Send to report " + std::to_wstring(rows) + (rows == 1 ? L" row" : L" rows") + L" to UEX";
 }
 
 std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, int length, bool full) {
@@ -56,25 +67,40 @@ std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, 
         const bool whole = length > 0 && rows == length;
         return L"Reading the terminal" + dot + count + dot + (whole ? L"Click to open" : L"Scroll down, then hold still");
     }
+    // ...the visits to a terminal waiting, each one report on the card
     if (waiting <= 0) return std::wstring();
-    if (waiting > 1) return std::to_wstring(waiting) + L" terminal screenshots to check" + dot + L"Click to open";
-    return L"1 terminal screenshot to check" + dot + (count.empty() ? std::wstring() : count + dot) + L"Click to open";
+    if (waiting > 1) return std::to_wstring(waiting) + L" terminals to check" + dot + L"Click to open";
+    return L"1 terminal to check" + dot + (count.empty() ? std::wstring() : count + dot) + L"Click to open";
 }
 
 void MinerGUI::setDatarunner(const DatarunnerState& state) {
     const int shown = drIndex_ >= 0 && drIndex_ < (int)datarunner_.shots.size() ? datarunner_.shots[drIndex_]->id : 0;
     const bool had = !datarunner_.shots.empty();
-    datarunner_ = state;
-    int index = -1;
-    for (size_t i = 0; i < datarunner_.shots.size(); i++) {
-        if (datarunner_.shots[i]->id == shown) index = (int)i;
+    // the visit on the card, oldest first: it stays while one of it does
+    std::vector<int> visit;
+    if (!datarunner_.shots.empty()) {
+        const auto visits = datarunnerVisits();
+        for (size_t i : visits[datarunnerVisitAt(visits)]) visit.push_back(datarunner_.shots[i]->id);
     }
+    datarunner_ = state;
+    auto indexOf = [&](int id) {
+        for (size_t i = 0; i < datarunner_.shots.size(); i++) {
+            if (id != 0 && datarunner_.shots[i]->id == id) return (int)i;
+        }
+        return -1;
+    };
+    int index = indexOf(shown);
+    for (size_t k = 0; index < 0 && k < visit.size(); k++) index = indexOf(visit[k]);
     if (index >= 0) {
         drIndex_ = index;
     } else {
-        // the picture on the card went: the next one in its place
+        // the visit on the card went: the next one in its place
         drIndex_ = (std::max)(0, (std::min)(drIndex_, (int)datarunner_.shots.size() - 1));
         drScroll_ = 0;
+        endDatarunnerEdit();
+    }
+    // ...a value typed or a list dropped for a picture that went
+    if ((drEditRow_ >= 0 && indexOf(drEditShot_) < 0) || (drListRow_ >= 0 && indexOf(drListShot_) < 0)) {
         endDatarunnerEdit();
     }
     // the pieces of pictures that are gone, let go
@@ -573,50 +599,58 @@ void MinerGUI::openDatarunnerForShot(int index, int kind, int row, const std::ws
     if (!datarunnerOpen_) showDatarunner(true);
     drIndex_ = index;
     endDatarunnerEdit();
+    const int id = datarunner_.shots[index]->id;
     if (kind == 6 || kind == 7) {
         drEditRow_ = row;
         drEditField_ = kind;
+        drEditShot_ = id;
         drEntry_ = entry;
     } else if (kind == 5 || kind == 8 || kind == 9) {
         drListKind_ = kind;
         drListRow_ = row;
+        drListShot_ = id;
         drFilter_ = entry;
     }
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void MinerGUI::datarunnerDo(int action, int row, int value) {
+void MinerGUI::datarunnerDo(int action, int shot, int row, int value) {
     if (drIndex_ < 0 || drIndex_ >= (int)datarunner_.shots.size() || !onDatarunner_) return;
     // (the application answers with the pictures anew: nothing of the old
     // ones is held across this)
-    onDatarunner_(action, datarunner_.shots[drIndex_]->id, row, value);
+    onDatarunner_(action, shot != 0 ? shot : datarunner_.shots[drIndex_]->id, row, value);
 }
 
 void MinerGUI::endDatarunnerEdit() {
     drEditRow_ = -1;
     drEditField_ = 0;
+    drEditShot_ = 0;
     drEntry_.clear();
     drListKind_ = 0;
     drListRow_ = -1;
+    drListShot_ = 0;
     drFilter_.clear();
 }
 
 // A figure typed into a value: kept. Nothing typed keeps the value as it
 // stands - looked at and found right.
 void MinerGUI::commitDatarunnerEdit() {
-    if (drEditRow_ < 0 || drIndex_ < 0 || drIndex_ >= (int)datarunner_.shots.size()) {
+    const Datarunner::Shot* shot = nullptr;
+    for (const auto& one : datarunner_.shots) {
+        if (one->id == drEditShot_) shot = one.get();
+    }
+    if (drEditRow_ < 0 || !shot) {
         endDatarunnerEdit();
         return;
     }
-    const Datarunner::Shot& shot = *datarunner_.shots[drIndex_];
-    const int row = drEditRow_, field = drEditField_;
+    const int row = drEditRow_, field = drEditField_, id = drEditShot_;
     const std::wstring entry = drEntry_;
     endDatarunnerEdit();
-    if (row >= (int)shot.rows.size()) return;
-    long long value = field == 6 ? shot.rows[row].stock : shot.rows[row].price;
+    if (row >= (int)shot->rows.size()) return;
+    long long value = field == 6 ? shot->rows[row].stock : shot->rows[row].price;
     if (!entry.empty()) value = std::wcstoll(entry.c_str(), nullptr, 10);
     if (value < 0 || value > 2000000000LL) return;
-    datarunnerDo(field, row, (int)value);
+    datarunnerDo(field, id, row, (int)value);
 }
 
 // What a dropped list offers: the game's words for the stock's level; UEX's
@@ -625,7 +659,22 @@ void MinerGUI::commitDatarunnerEdit() {
 std::vector<std::pair<std::wstring, int>> MinerGUI::datarunnerListEntries() const {
     std::vector<std::pair<std::wstring, int>> entries;
     if (drIndex_ < 0 || drIndex_ >= (int)datarunner_.shots.size()) return entries;
-    const Datarunner::Shot& shot = *datarunner_.shots[drIndex_];
+    // the row's picture; the terminals: those of a picture of the visit
+    // that has some
+    const Datarunner::Shot* listed = datarunner_.shots[drIndex_].get();
+    for (const auto& one : datarunner_.shots) {
+        if (one->id == drListShot_) listed = one.get();
+    }
+    if (drListKind_ == 9) {
+        const auto visits = datarunnerVisits();
+        for (size_t i : visits[datarunnerVisitAt(visits)]) {
+            if (!datarunner_.shots[i]->terminals.empty()) {
+                listed = datarunner_.shots[i].get();
+                break;
+            }
+        }
+    }
+    const Datarunner::Shot& shot = *listed;
     auto folded = [](const std::wstring& s) {
         std::wstring out;
         for (wchar_t c : s) {
@@ -710,13 +759,13 @@ bool MinerGUI::datarunnerChar(wchar_t c) {
         } else if (c == VK_RETURN) {
             // the first one offered
             const auto entries = datarunnerListEntries();
-            const int kind = drListKind_, row = drListRow_;
+            const int kind = drListKind_, row = drListRow_, shot = drListShot_;
             endDatarunnerEdit();
-            if (!entries.empty()) datarunnerDo(kind == 5 ? 5 : kind == 8 ? 8 : 9, row, entries.front().second);
+            if (!entries.empty()) datarunnerDo(kind == 5 ? 5 : kind == 8 ? 8 : 9, shot, row, entries.front().second);
         } else if (drListKind_ == 5 && c >= L'1' && c <= L'7') {
-            const int row = drListRow_;
+            const int row = drListRow_, shot = drListShot_;
             endDatarunnerEdit();
-            datarunnerDo(5, row, c - L'0');
+            datarunnerDo(5, shot, row, c - L'0');
         } else if (drListKind_ != 5 && c == VK_BACK) {
             if (!drFilter_.empty()) drFilter_.pop_back();
         } else if (drListKind_ != 5 && c >= L' ' && drFilter_.size() < 32) {
@@ -731,73 +780,80 @@ bool MinerGUI::datarunnerChar(wchar_t c) {
 
 void MinerGUI::pressDatarunner(const DrHit& hit, HWND owner) {
     // a figure being typed is kept by a click anywhere else
-    if (drEditRow_ >= 0 && !((hit.kind == 9 || hit.kind == 10) && hit.row == drEditRow_)) commitDatarunnerEdit();
+    if (drEditRow_ >= 0 && !((hit.kind == 9 || hit.kind == 10) && hit.row == drEditRow_ && hit.shot == drEditShot_)) {
+        commitDatarunnerEdit();
+    }
     if (hit.kind != 14) {
         drListKind_ = 0;
         drListRow_ = -1;
+        drListShot_ = 0;
         drFilter_.clear();
     }
-    const int count = (int)datarunner_.shots.size();
     switch (hit.kind) {
-        case 1:   // Send
-            datarunnerDo(1, -1, 0);
+        case 1:   // Send: the visit
+            datarunnerDo(1, 0, -1, 0);
             break;
-        case 2:   // Discard, or Close once sent
-            datarunnerDo(2, -1, 0);
+        case 2:   // Discard, or Close once sent: the visit
+            datarunnerDo(2, 0, -1, 0);
             break;
-        case 3:   // Back
-            if (drIndex_ > 0) drIndex_--;
+        case 3:   // Back, Next: the visit before or after it
+        case 4: {
+            const auto visits = datarunnerVisits();
+            const size_t at = datarunnerVisitAt(visits);
+            if (hit.kind == 3 && at > 0) drIndex_ = (int)visits[at - 1].front();
+            if (hit.kind == 4 && at + 1 < visits.size()) drIndex_ = (int)visits[at + 1].front();
             drScroll_ = 0;
             endDatarunnerEdit();
             break;
-        case 4:   // Next
-            if (drIndex_ + 1 < count) drIndex_++;
-            drScroll_ = 0;
-            endDatarunnerEdit();
-            break;
+        }
         case 5:   // Remove, Restore
-            datarunnerDo(3, hit.row, 0);
+            datarunnerDo(3, hit.shot, hit.row, 0);
             break;
         case 6:   // Confirm
-            datarunnerDo(4, hit.row, 0);
+            datarunnerDo(4, hit.shot, hit.row, 0);
             break;
         case 7:   // the commodity: picked from UEX's
             drListKind_ = 8;
             drListRow_ = hit.row;
+            drListShot_ = hit.shot;
             break;
         case 8:   // the level: picked from the game's words
             drListKind_ = 5;
             drListRow_ = hit.row;
+            drListShot_ = hit.shot;
             break;
         case 9:   // the stock and the price: typed
         case 10:
-            if (drEditRow_ != hit.row || drEditField_ != (hit.kind == 9 ? 6 : 7)) {
+            if (drEditRow_ != hit.row || drEditShot_ != hit.shot || drEditField_ != (hit.kind == 9 ? 6 : 7)) {
                 drEditRow_ = hit.row;
                 drEditField_ = hit.kind == 9 ? 6 : 7;
+                drEditShot_ = hit.shot;
                 drEntry_.clear();
             }
             break;
-        case 11:  // the terminal: one of those it can be, or any
+        case 11:  // the terminal: one of those it can be, or any - the visit's
             drListKind_ = 9;
             drListRow_ = -1;
+            drListShot_ = 0;
             break;
-        case 12:  // BUY, SELL
+        case 12:  // BUY, SELL: for the visit's pictures of that list
         case 13:
-            datarunnerDo(10, -1, hit.kind == 12 ? 1 : 2);
+            datarunnerDo(10, hit.shot, -1, hit.kind == 12 ? 1 : 2);
             break;
         case 14: {  // a list's entry
-            const int kind = drListKind_, row = drListRow_;
+            const int kind = drListKind_, row = drListRow_, shot = drListShot_;
             endDatarunnerEdit();
-            datarunnerDo(kind == 5 ? 5 : kind == 8 ? 8 : 9, row, hit.value);
+            datarunnerDo(kind == 5 ? 5 : kind == 8 ? 8 : 9, shot, row, hit.value);
             break;
         }
         case 15:  // UEX's page for becoming a datarunner
             ShellExecuteW(owner, L"open", L"https://uexcorp.space/data/signup", nullptr, nullptr, SW_SHOWNORMAL);
             break;
-        case 16:  // the picture, whole, in the player's own viewer: the game's, or Bedrock's own where the game's was black
-            if (drIndex_ >= 0 && drIndex_ < count) {
-                const Datarunner::Shot& open = *datarunner_.shots[drIndex_];
-                const std::filesystem::path& picture = open.shown.empty() ? open.file : open.shown;
+        case 16:  // a picture, whole, in the player's own viewer: the game's, or Bedrock's own where the game's was
+                  // black - the card's, or that of the row clicked
+            for (const auto& one : datarunner_.shots) {
+                if (one->id != hit.shot) continue;
+                const std::filesystem::path& picture = one->shown.empty() ? one->file : one->shown;
                 if (!picture.empty()) {
                     ShellExecuteW(owner, L"open", picture.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                 }
@@ -871,14 +927,34 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         return;
     }
     if (drIndex_ < 0 || drIndex_ >= (int)datarunner_.shots.size()) drIndex_ = 0;
-    const Datarunner::Shot& shot = *datarunner_.shots[drIndex_];
-    const size_t index = (size_t)drIndex_;
-    const std::string blocked = index < datarunner_.blocked.size() ? datarunner_.blocked[index] : std::string();
-    const std::vector<int> noHolds;
-    const std::vector<int>& holds = index < datarunner_.holds.size() ? datarunner_.holds[index] : noHolds;
-    const std::string version = index < datarunner_.versions.size() ? datarunner_.versions[index] : std::string();
     using State = Datarunner::Shot::State;
-    const bool open = shot.state != State::Sending && shot.state != State::Sent;
+    // The visit on the card: its pictures, oldest first, as one report
+    const std::vector<std::vector<size_t>> visits = datarunnerVisits();
+    const size_t visitAt = datarunnerVisitAt(visits);
+    const std::vector<size_t>& visit = visits[visitAt];
+    const std::vector<int> noHolds;
+    auto blockedOf = [&](size_t i) { return i < datarunner_.blocked.size() ? datarunner_.blocked[i] : std::string(); };
+    auto holdsOf = [&](size_t i) -> const std::vector<int>& {
+        return i < datarunner_.holds.size() ? datarunner_.holds[i] : noHolds;
+    };
+    auto isOpen = [](const Datarunner::Shot& s) { return s.state != State::Sending && s.state != State::Sent; };
+    // ...a picture's rows that go with Send: neither removed nor on UEX already
+    auto toSendOf = [&](size_t i) {
+        const Datarunner::Shot& s = *datarunner_.shots[i];
+        const std::vector<int>& holds = holdsOf(i);
+        int count = 0;
+        for (size_t r = 0; r < s.rows.size(); r++) {
+            if (!s.rows[r].removed && (r >= holds.size() || holds[r] != (int)Datarunner::Hold::Sent)) count++;
+        }
+        return count;
+    };
+    bool anyOpen = false, sending = false, sent = true;
+    for (size_t i : visit) {
+        const Datarunner::Shot& s = *datarunner_.shots[i];
+        anyOpen = anyOpen || isOpen(s);
+        sending = sending || s.state == State::Sending;
+        sent = sent && s.state == State::Sent;
+    }
     const long long now = (long long)std::time(nullptr);
     const POINT hover = hoverMain_;
 
@@ -912,10 +988,10 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         return room.Width;
     };
     auto button = [&](const wchar_t* label, float x, float top, float w, float h, const Gdiplus::Font& font,
-                      ButtonKind kind, int hitKind, int row) {
+                      ButtonKind kind, int hitKind, int row, int shot = 0) {
         const Gdiplus::RectF box(x, top, w, h);
         drawButton(g, box, label, font, kind, hitKind > 0 && isHot(hover, box), scaleF(R_CONTROL));
-        if (hitKind > 0) drHits_.push_back({box, hitKind, row, 0});
+        if (hitKind > 0) drHits_.push_back({box, hitKind, row, 0, shot});
         return box;
     };
 
@@ -926,73 +1002,95 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     introLink(headFont, left, y, width);
     y += scaleF(32);
 
-    // Which picture, when it was taken, and the way to see it whole
+    // Which visit, when its pictures were taken - and the way to see the
+    // one picture whole (with more, each row's piece is the way to its own)
     {
-        std::wstring which = L"PICTURE " + std::to_wstring(drIndex_ + 1) + L" OF " +
-                             std::to_wstring(datarunner_.shots.size());
-        if (shot.taken > 0) which += L"  \u00B7  TAKEN " + upperWords(clockOf(shot.taken, now));
-        const std::wstring link = L"Open picture";
-        const float linkW = measure(link, headFont);
+        std::wstring which;
+        if (visits.size() > 1) which = std::to_wstring(visitAt + 1) + L" OF " + std::to_wstring(visits.size());
+        long long first = 0, last = 0;
+        for (size_t i : visit) {
+            const long long taken = datarunner_.shots[i]->taken;
+            if (taken <= 0) continue;
+            first = first == 0 ? taken : (std::min)(first, taken);
+            last = (std::max)(last, taken);
+        }
+        if (first > 0) {
+            const std::wstring from = upperWords(clockOf(first, now)), until = upperWords(clockOf(last, now));
+            which += (which.empty() ? std::wstring() : std::wstring(L"  \u00B7  ")) + L"TAKEN " + from +
+                     (until != from ? L" - " + until : std::wstring());
+        }
+        const Datarunner::Shot& one = *datarunner_.shots[visit.front()];
+        const bool link = visit.size() == 1 && (!one.shown.empty() || (!one.file.empty() && !one.own));
+        const std::wstring words = L"Open picture";
+        const float linkW = link ? measure(words, headFont) : 0.0f;
         g.DrawString(which.c_str(), -1, &headFont, Gdiplus::RectF(left, y, width - linkW - scaleF(12), scaleF(16)),
                      &oneLine, &dimBrush);
-        // the game's picture, or Bedrock's own where it was read instead
-        if (!shot.shown.empty() || (!shot.file.empty() && !shot.own)) {
+        if (link) {
             const Gdiplus::RectF at(left + width - linkW - scaleF(2), y, linkW + scaleF(2), scaleF(16));
             Gdiplus::SolidBrush linkBrush(isHot(hover, at) ? COL_ACCENT_HI : COL_ACCENT);
-            g.DrawString(link.c_str(), -1, &headFont, at, &rightLine, &linkBrush);
-            drHits_.push_back({at, 16, -1, 0});
+            g.DrawString(words.c_str(), -1, &headFont, at, &rightLine, &linkBrush);
+            drHits_.push_back({at, 16, -1, 0, one.id});
         }
         y += scaleF(22);
     }
 
-    // The terminal, and the list it shows: BUY what it sells, SELL what it buys
+    // The terminal: the visit's, picked for all of its pictures
     {
         const std::wstring label = L"TERMINAL";
         const float labelW = measure(label, headFont) + scaleF(8);
-        const float sideW = scaleF(52);
         g.DrawString(label.c_str(), -1, &headFont, Gdiplus::RectF(left, y, labelW, scaleF(24)), &oneLine, &faintBrush);
-        std::wstring name;
-        for (const auto& [id, written] : shot.terminals) {
-            if (id == shot.terminal) name = toW(written);
+        int terminal = 0;
+        bool known = true;
+        const std::vector<std::pair<int, std::string>>* fits = nullptr;
+        for (size_t i : visit) {
+            const Datarunner::Shot& s = *datarunner_.shots[i];
+            if (terminal == 0 && s.terminal > 0) terminal = s.terminal;
+            if (s.terminal <= 0 && isOpen(s)) known = false;
+            if (!fits && !s.terminals.empty()) fits = &s.terminals;
         }
-        if (name.empty() && shot.terminal > 0 && datarunner_.terminals) {
-            for (const auto& [id, written] : *datarunner_.terminals) {
-                if (id == shot.terminal) name = toW(written);
+        known = known && terminal > 0;
+        std::wstring name;
+        if (fits) {
+            for (const auto& [id, written] : *fits) {
+                if (id == terminal) name = toW(written);
             }
         }
-        const bool known = shot.terminal > 0;
-        if (!known) {
-            name = shot.terminals.size() > 1 ? L"Select terminal  \u00B7  " + std::to_wstring(shot.terminals.size()) +
-                                                   L" at this place"
-                                             : std::wstring(L"Select terminal");
+        if (name.empty() && terminal > 0 && datarunner_.terminals) {
+            for (const auto& [id, written] : *datarunner_.terminals) {
+                if (id == terminal) name = toW(written);
+            }
         }
-        const Gdiplus::RectF box(left + labelW, y, width - labelW - 2 * sideW - scaleF(12), scaleF(24));
+        if (terminal <= 0) {
+            const size_t count = fits ? fits->size() : 0;
+            name = count > 1 ? L"Select terminal  \u00B7  " + std::to_wstring(count) + L" at this place"
+                             : std::wstring(L"Select terminal");
+        }
+        const Gdiplus::RectF box(left + labelW, y, width - labelW, scaleF(24));
         drListAnchor_ = drListKind_ == 9 ? box : drListAnchor_;
-        const bool hot = open && isHot(hover, box);
+        const bool editable = anyOpen && !sending;
+        const bool hot = editable && isHot(hover, box);
         const Gdiplus::Color tone = known ? COL_GREEN : COL_RED;
         fillRoundRect(g, box, scaleF(R_CONTROL), drListKind_ == 9 ? COL_CARD_HI : tint(tone, 26));
         strokeRoundRect(g, box, scaleF(R_CONTROL), drListKind_ == 9 ? COL_ACCENT : tint(tone, hot ? 255 : 170));
         Gdiplus::SolidBrush ink(known ? COL_TEXT : COL_RED);
         g.DrawString(name.c_str(), -1, &textFont,
                      Gdiplus::RectF(box.X + scaleF(8), box.Y, box.Width - scaleF(14), box.Height), &oneLine, &ink);
-        if (open) drHits_.push_back({box, 11, -1, 0});
-        const float sideX = box.GetRight() + scaleF(12);
-        const ButtonKind buy = shot.side == 1 ? ButtonKind::Selected : ButtonKind::Secondary;
-        const ButtonKind sell = shot.side == 2 ? ButtonKind::Selected : ButtonKind::Secondary;
-        button(L"BUY", sideX, y, sideW, scaleF(24), rowBtnFont, buy, open ? 12 : 0, -1);
-        button(L"SELL", sideX + sideW, y, sideW, scaleF(24), rowBtnFont, sell, open ? 13 : 0, -1);
-        if (shot.side == 0) {
-            // neither made out: the pair framed as missing
-            strokeRoundRect(g, Gdiplus::RectF(sideX, y, 2 * sideW, scaleF(24)), scaleF(R_CONTROL), COL_RED);
-        }
+        if (editable) drHits_.push_back({box, 11, -1, 0});
         y += scaleF(30);
     }
 
     // Where, and of which game
     {
-        std::wstring where = L"PLACE  " + (shot.place.empty() ? std::wstring(L"NOT KNOWN") : upperWords(toW(shot.place)));
+        std::string place, channel, version;
+        for (size_t i : visit) {
+            const Datarunner::Shot& s = *datarunner_.shots[i];
+            if (place.empty()) place = s.place;
+            if (channel.empty()) channel = s.channel;
+            if (version.empty() && i < datarunner_.versions.size()) version = datarunner_.versions[i];
+        }
+        std::wstring where = L"PLACE  " + (place.empty() ? std::wstring(L"NOT KNOWN") : upperWords(toW(place)));
         where += L"  \u00B7  GAME " + (version.empty() ? std::wstring(L"VERSION NOT KNOWN")
-                                                       : toW(version) + L" " + upperWords(toW(shot.channel)));
+                                                       : toW(version) + L" " + upperWords(toW(channel)));
         g.DrawString(where.c_str(), -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(16)), &oneLine, &faintBrush);
         y += scaleF(24);
     }
@@ -1018,58 +1116,51 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         y += scaleF(18);
     }
 
-    // The foot first: it decides how much room the rows have
-    int toSend = 0;
-    for (size_t i = 0; i < shot.rows.size(); i++) {
-        if (!shot.rows[i].removed && (i >= holds.size() || holds[i] != (int)Datarunner::Hold::Sent)) toSend++;
+    // The foot first: it decides how much room the rows have. One Send for
+    // the visit, once nothing stands in the way of any of its pictures
+    // (Datarunner::visitToSend, the same rule): the rows of them all; a
+    // picture with none left to send goes with it
+    int rowsToGo = 0, picturesToGo = 0;
+    std::string inTheWay, nothingLeft;   // ...of a picture with rows to send; of one with none
+    std::wstring said;                   // UEX's word on a picture of it
+    const Gdiplus::SolidBrush* saidBrush = &yellowBrush;
+    for (size_t i : visit) {
+        const Datarunner::Shot& s = *datarunner_.shots[i];
+        if (!isOpen(s)) continue;
+        if (said.empty() && s.state == State::Partly) said = L"PARTLY SENT - " + toW(s.note);
+        if (said.empty() && (s.state == State::Refused || s.state == State::Failed)) {
+            said = (s.state == State::Refused ? L"NOT TAKEN - " : L"NOT SENT - ") + toW(s.note);
+            saidBrush = &redBrush;
+        }
+        const std::string blocked = blockedOf(i);
+        if (toSendOf(i) == 0) {
+            if (nothingLeft.empty()) nothingLeft = blocked;
+        } else if (!blocked.empty()) {
+            if (inTheWay.empty()) inTheWay = blocked;
+        } else {
+            picturesToGo++;
+            rowsToGo += toSendOf(i);
+        }
     }
+    const bool ready = anyOpen && !sending && inTheWay.empty() && picturesToGo > 0;
     std::wstring status;
     const Gdiplus::SolidBrush* statusBrush = &yellowBrush;
-    switch (shot.state) {
-        case State::Sending:
-            status = L"SENDING - Waiting for UEX";
-            statusBrush = &dimBrush;
-            break;
-        case State::Sent:
-            status = L"SENT - The report is on UEX";
-            if (!shot.ids.empty()) {
-                status += L"  \u00B7  " + std::to_wstring(shot.ids.size()) + (shot.ids.size() == 1 ? L" row" : L" rows");
-            }
-            statusBrush = &greenBrush;
-            break;
-        case State::Partly:
-            status = L"PARTLY SENT - " + toW(shot.note);
-            break;
-        case State::Refused:
-            status = L"NOT TAKEN - " + toW(shot.note);
-            statusBrush = &redBrush;
-            break;
-        case State::Failed:
-            status = L"NOT SENT - " + toW(shot.note);
-            statusBrush = &redBrush;
-            break;
-        default:
-            break;
-    }
-    if (open && blocked.empty() && (shot.state == State::Check || status.empty())) {
-        // ...and every other picture ready to go with it: Send sends them all
-        // (Datarunner::picturesToSend, the same rule)
-        int rows = toSend, pictures = 1;
-        for (size_t j = 0; j < datarunner_.shots.size(); j++) {
-            const Datarunner::Shot& other = *datarunner_.shots[j];
-            if (j == index || !datarunnerReady(j) || other.state == State::Refused) continue;
-            pictures++;
-            const std::vector<int>& its = j < datarunner_.holds.size() ? datarunner_.holds[j] : noHolds;
-            for (size_t r = 0; r < other.rows.size(); r++) {
-                if (!other.rows[r].removed && (r >= its.size() || its[r] != (int)Datarunner::Hold::Sent)) rows++;
-            }
-        }
-        status = datarunnerReadyWords(rows, pictures);
+    if (sending) {
+        status = L"SENDING - Waiting for UEX";
+        statusBrush = &dimBrush;
+    } else if (sent) {
+        status = L"SENT - The report is on UEX";
         statusBrush = &greenBrush;
-    } else if (open && !blocked.empty() && shot.state == State::Check) {
-        status = toW(blocked);
-    } else if (open && !blocked.empty()) {
-        status += L"  \u00B7  " + toW(blocked);
+    } else {
+        status = said;
+        statusBrush = saidBrush;
+        const std::string why = !inTheWay.empty() ? inTheWay : picturesToGo == 0 ? nothingLeft : std::string();
+        if (!ready && !why.empty()) {
+            status = status.empty() ? toW(why) : status + L"  \u00B7  " + toW(why);
+        } else if (ready && status.empty()) {
+            status = datarunnerReadyWords(rowsToGo);
+            statusBrush = &greenBrush;
+        }
     }
     Gdiplus::RectF statusRoom;
     g.MeasureString(status.c_str(), -1, &textFont, Gdiplus::RectF(0, 0, width, scaleF(200)), nullptr, &statusRoom);
@@ -1079,25 +1170,87 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     const float footY = cardY + cardH - scaleF(12) - buttonsH;
     const float rowsBottom = footY - scaleF(10) - statusH - signUpH - scaleF(4);
 
-    // The rows: each its piece of the picture, and under it what was read
+    // The rows, list by list - BUY, SELL, one not made out -, the pictures
+    // of a list one after the other: each row its piece of the picture, and
+    // under it what was read
     const float snipH = scaleF(54), chipH = scaleF(20);
     const float rowH = snipH + scaleF(4) + chipH + scaleF(12);
+    const float headH = scaleF(28);
     const float sideW = scaleF(80);
+    auto listOf = [](const Datarunner::Shot& s) { return s.side == 1 || s.side == 2 ? s.side : 0; };
+    struct Item {
+        size_t picture;
+        int row;        // -1: the list's heading
+        int list;
+        float top, height;
+    };
+    std::vector<Item> items;
+    float total = 0;
+    for (int list : {1, 2, 0}) {
+        bool begun = false;
+        for (size_t i : visit) {
+            const Datarunner::Shot& s = *datarunner_.shots[i];
+            if (listOf(s) != list) continue;
+            if (!begun) {
+                items.push_back({i, -1, list, total, headH});
+                total += headH;
+                begun = true;
+            }
+            for (size_t r = 0; r < s.rows.size(); r++) {
+                items.push_back({i, (int)r, list, total, rowH});
+                total += rowH;
+            }
+        }
+    }
     drRows_ = Gdiplus::RectF(left, y, width, (std::max)(0.0f, rowsBottom - y));
-    const float total = rowH * (float)shot.rows.size();
     const float scrollMost = (std::max)(0.0f, total - drRows_.Height);
     drScroll_ = (std::max)(0.0f, (std::min)(drScroll_, scrollMost));
+    // whole within the rows' room: what can be pressed
+    auto visible = [&](const Gdiplus::RectF& r) { return r.Y >= drRows_.Y - 0.5f && r.GetBottom() <= drRows_.GetBottom() + 0.5f; };
     g.SetClip(Gdiplus::RectF(cardX, drRows_.Y, cardW, drRows_.Height));
-    for (size_t i = 0; i < shot.rows.size(); i++) {
+    for (const Item& item : items) {
+        const float ry = drRows_.Y - drScroll_ + item.top;
+        if (ry + item.height < drRows_.Y || ry > drRows_.GetBottom()) continue;
+        const Datarunner::Shot& shot = *datarunner_.shots[item.picture];
+        if (item.row < 0) {
+            // A list's heading, with its rows - in red where it was not made
+            // out; BUY and SELL to pick from where it was not read off the
+            // picture's tab, for each picture of that list
+            int count = 0;
+            bool sure = item.list != 0, open = false;
+            for (size_t i : visit) {
+                const Datarunner::Shot& s = *datarunner_.shots[i];
+                if (listOf(s) != item.list) continue;
+                count += (int)s.rows.size();
+                sure = sure && s.sideSure;
+                open = open || isOpen(s);
+            }
+            const std::wstring words = std::wstring(item.list == 1 ? L"BUY" : item.list == 2 ? L"SELL" : L"LIST NOT KNOWN") +
+                                       L"  \u00B7  " + std::to_wstring(count) + (count == 1 ? L" ROW" : L" ROWS");
+            const float top = ry + scaleF(2);
+            const float pairW = scaleF(52);
+            const bool pick = !sure && open && !sending;
+            g.DrawString(words.c_str(), -1, &headFont, Gdiplus::RectF(left, top, width - (pick ? 2 * pairW : 0.0f), scaleF(22)),
+                         &oneLine, item.list == 0 ? &redBrush : &dimBrush);
+            if (pick) {
+                const Gdiplus::RectF pair(left + width - 2 * pairW, top, 2 * pairW, scaleF(22));
+                const bool can = visible(pair);
+                button(L"BUY", pair.X, top, pairW, pair.Height, rowBtnFont,
+                       item.list == 1 ? ButtonKind::Selected : ButtonKind::Secondary, can ? 12 : 0, -1, shot.id);
+                button(L"SELL", pair.X + pairW, top, pairW, pair.Height, rowBtnFont,
+                       item.list == 2 ? ButtonKind::Selected : ButtonKind::Secondary, can ? 13 : 0, -1, shot.id);
+                if (item.list == 0) strokeRoundRect(g, pair, scaleF(R_CONTROL), COL_RED);
+            }
+            continue;
+        }
+        const size_t i = (size_t)item.row;
         const Datarunner::Row& row = shot.rows[i];
-        const float ry = drRows_.Y - drScroll_ + rowH * (float)i;
-        if (ry + rowH < drRows_.Y || ry > drRows_.GetBottom()) continue;
+        const std::vector<int>& holds = holdsOf(item.picture);
+        const bool open = isOpen(shot);
         const int hold = i < holds.size() ? holds[i] : 0;
         const bool already = hold == (int)Datarunner::Hold::Sent;
         const bool gone = row.removed || already;
         const bool editable = open && !gone;
-        // whole within the rows' room: what can be pressed
-        auto visible = [&](const Gdiplus::RectF& r) { return r.Y >= drRows_.Y - 0.5f && r.GetBottom() <= drRows_.GetBottom() + 0.5f; };
         // the piece of the picture
         float snipW = width - sideW - scaleF(10);
         if (!row.snippet.empty()) snipW = (std::min)(snipW, snipH * (float)row.snippet.cols / (float)row.snippet.rows);
@@ -1109,6 +1262,11 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         }
         strokeRoundRect(g, snip, scaleF(3), COL_BORDER);
         if (gone) fillRoundRect(g, snip, scaleF(3), tint(COL_CARD, 170));
+        // ...with more pictures than one, the way to its own, whole
+        if (visit.size() > 1 && (!shot.shown.empty() || (!shot.file.empty() && !shot.own)) && visible(snip)) {
+            if (isHot(hover, snip)) strokeRoundRect(g, snip, scaleF(3), COL_ACCENT);
+            drHits_.push_back({snip, 16, -1, 0, shot.id});
+        }
         // beside it: Confirm what is to check, Remove (or Restore) the row
         const float bx = left + width - sideW;
         if (already) {
@@ -1122,18 +1280,20 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             if (toCheck && !row.removed) {
                 const Gdiplus::RectF box(bx, ry, sideW, scaleF(20));
                 button(L"Confirm", box.X, box.Y, box.Width, box.Height, rowBtnFont, ButtonKind::Secondary,
-                       visible(box) ? 6 : 0, (int)i);
+                       visible(box) ? 6 : 0, (int)i, shot.id);
             }
             const Gdiplus::RectF box(bx, ry + scaleF(24), sideW, scaleF(20));
             button(row.removed ? L"Restore" : L"Remove", box.X, box.Y, box.Width, box.Height, rowBtnFont,
-                   ButtonKind::Ghost, visible(box) ? 5 : 0, (int)i);
+                   ButtonKind::Ghost, visible(box) ? 5 : 0, (int)i, shot.id);
         }
         // the values, each in the colour of how sure it is
         const float cy = ry + snipH + scaleF(4);
         auto chip = [&](int column, std::wstring text, Certainty sure, int field, int hitKind) {
             const Gdiplus::RectF box(colX[column], cy, colW[column], chipH);
-            const bool editing = (field == 6 || field == 7) && drEditRow_ == (int)i && drEditField_ == field;
-            const bool listed = (field == 5 || field == 8) && drListRow_ == (int)i && drListKind_ == field;
+            const bool editing =
+                (field == 6 || field == 7) && drEditShot_ == shot.id && drEditRow_ == (int)i && drEditField_ == field;
+            const bool listed =
+                (field == 5 || field == 8) && drListShot_ == shot.id && drListRow_ == (int)i && drListKind_ == field;
             if (listed) drListAnchor_ = box;
             const Gdiplus::Color tone = sure == Certainty::Sure ? COL_GREEN : sure == Certainty::Check ? COL_YELLOW : COL_RED;
             const bool hot = editable && hitKind > 0 && isHot(hover, box);
@@ -1154,7 +1314,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
                 g.DrawString(text.c_str(), -1, &chipFont,
                              Gdiplus::RectF(box.X + scaleF(6), box.Y, box.Width - scaleF(10), box.Height), &oneLine, &ink);
             }
-            if (editable && hitKind > 0 && visible(box)) drHits_.push_back({box, hitKind, (int)i, 0});
+            if (editable && hitKind > 0 && visible(box)) drHits_.push_back({box, hitKind, (int)i, 0, shot.id});
         };
         std::wstring name = row.commodity > 0 ? toW(row.name) : toW(row.read);
         if (name.empty()) name = L"Select commodity";
@@ -1203,24 +1363,24 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     }
     g.DrawString(status.c_str(), -1, &textFont, Gdiplus::RectF(left, fy, width, statusH), nullptr, statusBrush);
 
-    // Send, Discard; Back and Next where there are more pictures
+    // Send and Discard, for the whole visit; Back and Next where there are
+    // more visits
     const float buttonW = scaleF(100);
-    if (shot.state == State::Sent) {
+    if (sent) {
         button(L"Close", left, footY, buttonW, buttonsH, btnFont, ButtonKind::Secondary, 2, -1);
     } else {
-        const bool ready = open && blocked.empty();
         button(L"Send", left, footY, buttonW, buttonsH, btnFont, ready ? ButtonKind::Primary : ButtonKind::Ghost,
                ready ? 1 : 0, -1);
         button(L"Discard", left + buttonW + scaleF(10), footY, buttonW, buttonsH, btnFont, ButtonKind::Secondary,
-               shot.state == State::Sending ? 0 : 2, -1);
+               sending ? 0 : 2, -1);
     }
-    if (datarunner_.shots.size() > 1) {
+    if (visits.size() > 1) {
         const float stepW = scaleF(64);
-        const bool later = drIndex_ + 1 < (int)datarunner_.shots.size();
+        const bool later = visitAt + 1 < visits.size();
         button(L"Next", left + width - stepW, footY, stepW, buttonsH, btnFont, later ? ButtonKind::Secondary : ButtonKind::Ghost,
                later ? 4 : 0, -1);
         button(L"Back", left + width - 2 * stepW - scaleF(8), footY, stepW, buttonsH, btnFont,
-               drIndex_ > 0 ? ButtonKind::Secondary : ButtonKind::Ghost, drIndex_ > 0 ? 3 : 0, -1);
+               visitAt > 0 ? ButtonKind::Secondary : ButtonKind::Ghost, visitAt > 0 ? 3 : 0, -1);
     }
 
     // A dropped list lies over everything: the levels, the commodities, the

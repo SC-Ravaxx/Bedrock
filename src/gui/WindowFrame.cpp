@@ -754,25 +754,41 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
     bool pluginNoteNow = false;
     const bool updateWaiting = updateWorthShowing();
     // The Datarunner's picture the line is about: that of the list being
-    // read at a terminal, else the one waiting where only one is
+    // read at a terminal, else one of the visit waiting where only one is -
+    // with the rows of all its pictures, and the length of its list where
+    // it is one BUY list
     struct DrPicture {
         int id = 0, rows = 0, length = 0;
     } beingRead, onlyOne;
     const int waiting = datarunnerWaiting();
     for (size_t i = 0; i < datarunner_.shots.size(); i++) {
         const Datarunner::Shot& shot = *datarunner_.shots[i];
-        DrPicture it;
-        it.id = shot.id;
-        it.rows = (int)shot.rows.size();
-        it.length = i < datarunner_.lengths.size() ? datarunner_.lengths[i] : 0;
         if (datarunner_.readingShot > 0 && shot.id == datarunner_.readingShot) {
             // its newest picture: the one a click opens, the rows of all of them
-            beingRead = it;
-            beingRead.rows = (std::max)(it.rows, datarunner_.readingRows);
+            beingRead.id = shot.id;
+            beingRead.rows = (std::max)((int)shot.rows.size(), datarunner_.readingRows);
+            beingRead.length = i < datarunner_.lengths.size() ? datarunner_.lengths[i] : 0;
         }
-        if (waiting == 1 && shot.state != Datarunner::Shot::State::Sent &&
-            shot.state != Datarunner::Shot::State::Sending) {
-            onlyOne = it;
+    }
+    if (waiting == 1) {
+        for (const std::vector<size_t>& visit : datarunnerVisits()) {
+            const Datarunner::Shot* first = nullptr;
+            bool oneList = true;
+            int rows = 0;
+            for (size_t i : visit) {
+                const Datarunner::Shot& shot = *datarunner_.shots[i];
+                if (shot.state == Datarunner::Shot::State::Sent || shot.state == Datarunner::Shot::State::Sending) continue;
+                if (!first) {
+                    first = &shot;
+                    onlyOne.id = shot.id;
+                    onlyOne.length = i < datarunner_.lengths.size() ? datarunner_.lengths[i] : 0;
+                }
+                oneList = oneList && shot.shop == first->shop && shot.side == first->side;
+                rows += (int)shot.rows.size();
+            }
+            if (!first) continue;
+            onlyOne.rows = rows;
+            if (!oneList) onlyOne.length = 0;
         }
     }
     // A terminal being read comes first, before an update even: it is up
