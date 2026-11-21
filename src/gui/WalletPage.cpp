@@ -93,11 +93,12 @@ void MinerGUI::setWallet(WalletView view) {
 }
 
 // The day the balance at the top is of: the one going on, else the last one
-// - also while the game loads, until its own balance comes; not with Game
-// Telemetry off, nor with its server not started (the card says that instead)
+// - also while the game loads, until its own balance comes, and with Game
+// Telemetry's server not started (a card under it says so); not with Game
+// Telemetry off (the card says that instead)
 int MinerGUI::walletCurrent() const {
     const int count = (int)walletDays_.size();
-    const bool balance = wallet_.mode != WalletView::Off && wallet_.mode != WalletView::Refused;
+    const bool balance = wallet_.mode != WalletView::Off;
     return balance && count > 0 ? count - 1 : -1;
 }
 
@@ -256,6 +257,18 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         g.DrawString(since.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(68), wide, scaleF(16)), &rightLine,
                      &faintBrush);
         y = card.GetBottom();
+        if (wallet_.mode == WalletView::Refused) {
+            // ...and under it, that no new balance comes: the game's Game
+            // Telemetry server did not start, its port blocked
+            const Gdiplus::RectF warn(cardX, y + scaleF(8), cardW, scaleF(64));
+            mainscanCard(g, warn, px);
+            g.DrawString(L"Game Telemetry could not start", -1, &strongFont,
+                         Gdiplus::RectF(left, warn.Y + scaleF(12), wide, scaleF(22)), &oneLine, &redBrush);
+            const std::wstring why = L"Port " + std::to_wstring(wallet_.port) + L" is blocked on this PC.";
+            g.DrawString(why.c_str(), -1, &bodyFont, Gdiplus::RectF(left, warn.Y + scaleF(36), wide, scaleF(18)), &oneLine,
+                         &dimBrush);
+            y = warn.GetBottom();
+        }
     } else {
         // no balance to show: why, and where it is turned on - or that the
         // game's server did not start, its port blocked
@@ -275,7 +288,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                                   : waiting ? std::wstring(L"The balance comes once the game has loaded.")
                                             : std::wstring(L"Bedrock reads it from Game Telemetry while Star Citizen runs.");
         g.DrawString(head.c_str(), -1, &strongFont, Gdiplus::RectF(left, y + scaleF(32), wide, scaleF(22)), &oneLine,
-                     &textBrush);
+                     refused ? &redBrush : &textBrush);
         g.DrawString(line.c_str(), -1, &bodyFont, Gdiplus::RectF(left, y + scaleF(56), wide, scaleF(18)), &oneLine,
                      &dimBrush);
         if (button) {

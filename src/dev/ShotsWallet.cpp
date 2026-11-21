@@ -161,7 +161,7 @@ void ShotRun::shootWallet() {
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_off_history.png");
     // the game running, its Game Telemetry server not started - the port
-    // blocked: the last day below all the same
+    // blocked: the last day's balance all the same, the warning under it
     {
         V view;
         view.mode = V::Refused;
