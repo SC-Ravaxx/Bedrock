@@ -687,9 +687,9 @@ public:
     void setWallet(WalletView view);
     // The page in view: the app sends it more often then
     bool walletPageShown() const { return walletPageUp(); }
-    // ...for a picture: the page up on a tab (0 the session, 1 Summary, 2 History), an
-    // earlier session picked there (-1 none), scrolled so far down
-    void walletPageForShot(int tab, int session, float scroll = 0.0f);
+    // ...for a picture: the page up on a tab (0 the day, 1 Summary, 2 History), an
+    // earlier day picked there (-1 none), scrolled so far down
+    void walletPageForShot(int tab, int day, float scroll = 0.0f);
 
     // Callback when live mode is toggled
     using LiveModeCallback = std::function<void(bool)>;
@@ -1823,24 +1823,26 @@ private:
     };
     std::vector<GearHit> gearHits_;
     void showGearPage();
-    // The Wallet page (walletPage_): what the app last sent; the tab - the
-    // session, or History with the sessions before it -, the one picked there
-    // (-1: their list), how far down it is scrolled, and what takes a click
+    // The Wallet page (walletPage_): what the app last sent, and its sessions
+    // by day; the tab - the day, its summary, or History with the days before
+    // it -, the one picked there (-1: their list), how far down it is
+    // scrolled, and what takes a click
     WalletView wallet_;
+    std::vector<WalletDay> walletDays_;
     int walletTab_ = 0;
     int walletPick_ = -1;
     float walletScroll_ = 0.0f;
-    struct WalletHit { Gdiplus::RectF rect; int kind; int value; };   // kind 0 a session, 1 back to the list, 2 Settings, 3 a tab
+    struct WalletHit { Gdiplus::RectF rect; int kind; int value; };   // kind 0 a day, 1 back to the list, 2 Settings, 3 a tab
     std::vector<WalletHit> walletHits_;
     void showWalletPage();
     void leaveWalletPage();
     void drawWalletPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressWallet(HWND hwnd, float px, float py);
-    // The session the balance is from: the one going on, else the last (also
+    // The day the balance is from: the one going on, else the last (also
     // while the game loads); -1 none, or Game Telemetry off (WalletPage.cpp)
     int walletCurrent() const;
     // ...and what the rail says under the Wallet's icon: the balance in
-    // short, green where the session has brought aUEC in, red where it has
+    // short, green where the day has brought aUEC in, red where it has
     // cost; "Wallet" while there is none. `figure` where it is the balance.
     std::wstring railWalletWord(Gdiplus::Color& ink, bool& figure) const;
     void drawGearPage(Gdiplus::Graphics& g, int cw, int ch);

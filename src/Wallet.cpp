@@ -4,6 +4,7 @@
 #include "Wallet.h"
 
 #include <algorithm>
+#include <ctime>
 #include <fstream>
 #include <sstream>
 #include <system_error>
@@ -118,6 +119,57 @@ void Wallet::write(const std::string& line) {
     if (file_.has_parent_path()) std::filesystem::create_directories(file_.parent_path(), ec);
     std::ofstream out(file_, std::ios::binary | std::ios::app);
     out << line << "\n";
+}
+
+namespace {
+
+// The local day a moment is on, as one number
+long long localDay(long long t) {
+    const std::time_t at = (std::time_t)t;
+    std::tm day{};
+#ifdef _WIN32
+    localtime_s(&day, &at);
+#else
+    localtime_r(&at, &day);
+#endif
+    return (long long)(day.tm_year + 1900) * 1000 + day.tm_yday;
+}
+
+}  // namespace
+
+long long WalletDay::total() const {
+    long long sum = 0;
+    for (const Wallet::Session& s : sessions) sum += s.total();
+    return sum;
+}
+
+long long WalletDay::played(long long end) const {
+    long long seconds = 0;
+    for (size_t i = 0; i < sessions.size(); i++) {
+        const Wallet::Session& s = sessions[i];
+        const long long until = i + 1 == sessions.size() ? (std::max)(end, s.to) : s.to;
+        seconds += (std::max)(0LL, until - s.from);
+    }
+    return seconds;
+}
+
+std::vector<WalletDay> walletDays(const std::vector<Wallet::Session>& sessions) {
+    std::vector<WalletDay> days;
+    for (const Wallet::Session& s : sessions) {
+        if (!days.empty()) {
+            WalletDay& day = days.back();
+            if (localDay(s.from) == localDay(day.from()) || s.from - day.to() < SAME_DAY_GAP) {
+                day.sessions.push_back(s);
+                day.changes.insert(day.changes.end(), s.changes.begin(), s.changes.end());
+                continue;
+            }
+        }
+        WalletDay day;
+        day.sessions.push_back(s);
+        day.changes = s.changes;
+        days.push_back(std::move(day));
+    }
+    return days;
 }
 
 namespace {

@@ -1,8 +1,9 @@
 // The Wallet page, under Blueprints on the rail: the aUEC balance as Game
-// Telemetry tells it (Wallet.h) - the balance and the session's change; on
-// the Session tab the session's course and its changes (the last session's
-// while none goes on), on Summary what it earned and spent by kind and per
-// hour, on History the sessions before it, each to be looked at in its turn.
+// Telemetry tells it (Wallet.h) - the balance and the day's change; on the
+// Day tab the day's course and its changes (the last day's while the game
+// does not run), on Summary what it earned and spent by kind and per hour, on
+// History the days before it, each to be looked at in its turn. A day: the
+// sessions begun on it, one past midnight its evening's (walletDays).
 
 #include "GuiInternal.h"
 #include "RefineryWorth.h"
@@ -56,6 +57,22 @@ std::wstring dayOf(long long t) {
     return s;
 }
 
+// A day as a card names it: TODAY and YESTERDAY as seen at `now`, any other
+// by its date
+std::wstring dayName(long long t, long long now) {
+    const std::tm at = localOf(t), today = localOf(now);
+    const auto same = [](const std::tm& a, const std::tm& b) { return a.tm_year == b.tm_year && a.tm_yday == b.tm_yday; };
+    if (same(at, today)) return L"TODAY";
+    std::tm before = today;   // the day before at noon: a day of 23 or 25 hours moves no date
+    before.tm_mday -= 1;
+    before.tm_hour = 12;
+    before.tm_min = 0;
+    before.tm_sec = 0;
+    before.tm_isdst = -1;
+    if (same(at, localOf((long long)std::mktime(&before)))) return L"YESTERDAY";
+    return dayOf(t);
+}
+
 // Minutes between the time marks under a chart, so that five fit at most
 int tickMinutes(long long seconds) {
     static const int STEPS[] = {1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440};
@@ -69,16 +86,17 @@ int tickMinutes(long long seconds) {
 
 void MinerGUI::setWallet(WalletView view) {
     wallet_ = std::move(view);
-    if (walletPick_ >= (int)wallet_.sessions.size()) walletPick_ = -1;
+    walletDays_ = walletDays(wallet_.sessions);
+    if (walletPick_ >= (int)walletDays_.size()) walletPick_ = -1;
     // (the rail shows the balance on every page)
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-// The session the balance at the top is of: the one going on, else the last
-// one - also while the game loads, until its own balance comes; not with Game
+// The day the balance at the top is of: the one going on, else the last one
+// - also while the game loads, until its own balance comes; not with Game
 // Telemetry off (the card says that instead)
 int MinerGUI::walletCurrent() const {
-    const int count = (int)wallet_.sessions.size();
+    const int count = (int)walletDays_.size();
     const bool balance = wallet_.mode != WalletView::Off;
     return balance && count > 0 ? count - 1 : -1;
 }
@@ -88,7 +106,7 @@ std::wstring MinerGUI::railWalletWord(Gdiplus::Color& ink, bool& figure) const {
     figure = false;
     const int current = walletCurrent();
     if (current < 0) return L"Wallet";
-    const Wallet::Session& s = wallet_.sessions[(size_t)current];
+    const WalletDay& s = walletDays_[(size_t)current];
     if (s.total() > 0) ink = COL_GREEN;
     if (s.total() < 0) ink = COL_RED;
     figure = true;
@@ -102,7 +120,7 @@ void MinerGUI::showWalletPage() {
     gearPage_ = false;   // (one page at a time)
     leaveFeedbackPage();
     if (!walletPage_) {
-        // a fresh look: the session going on, at the top
+        // a fresh look: the day going on, at the top
         walletScroll_ = 0.0f;
         walletTab_ = 0;
         walletPick_ = -1;
@@ -117,10 +135,10 @@ void MinerGUI::leaveWalletPage() {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void MinerGUI::walletPageForShot(int tab, int session, float scroll) {
+void MinerGUI::walletPageForShot(int tab, int day, float scroll) {
     showWalletPage();
     walletTab_ = std::clamp(tab, 0, 2);
-    walletPick_ = session < (int)wallet_.sessions.size() ? session : -1;
+    walletPick_ = day < (int)walletDays_.size() ? day : -1;
     walletScroll_ = scroll;   // (held to the page's length when drawn)
 }
 
@@ -129,7 +147,7 @@ void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
         if (!h.rect.Contains(px, py)) continue;
         switch (h.kind) {
             case 0:
-                // a session of History's list: its course and changes
+                // a day of History's list: its course and changes
                 walletPick_ = h.value;
                 walletScroll_ = 0.0f;
                 break;
@@ -188,18 +206,18 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float cardX = M - scaleF(6), cardW = (float)cw - 2 * M + scaleF(12);
     const float left = M + scaleF(6), right = (float)cw - M - scaleF(6), wide = right - left;
     const float top = (float)scale(LY_CONTEXT);
-    const auto& sessions = wallet_.sessions;
-    const int count = (int)sessions.size();
+    const auto& days = walletDays_;
+    const int count = (int)days.size();
     const bool live = wallet_.mode == WalletView::Live && count > 0;
     const int current = walletCurrent();
 
-    // ---- the balance, and the session's change beside it; under them what
+    // ---- the balance, and the day's change beside it; under them what
     // the open refinery orders will fetch, and the two together ----
     RefineryWorth worth;
     if (uexPrices_ && !refineryOrders_.empty()) worth = refineryWorth(refineryOrders_, *uexPrices_);
     float y = top;
     if (current >= 0) {
-        const Wallet::Session& s = sessions[(size_t)current];
+        const WalletDay& s = days[(size_t)current];
         const bool withWorth = worth.aUec > 0;
         const Gdiplus::RectF card(cardX, y, cardW, scaleF(withWorth ? 128.0f : 100.0f));
         mainscanCard(g, card, px);
@@ -229,12 +247,12 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const float baseline = y + scaleF(30) + fontAscent(heroFont);
         const float unitX = figureX + lineWidth(g, figure, heroFont);
         g.DrawString(L"aUEC", -1, &bodyFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(bodyFont))), &dimBrush);
-        g.DrawString(live ? L"THIS SESSION" : L"LAST SESSION", -1, &labelFont,
-                     Gdiplus::RectF(left, y + scaleF(12), wide, scaleF(14)), &rightLine, &faintBrush);
+        const std::wstring day = live ? std::wstring(L"TODAY") : dayName(s.from(), wallet_.now);
+        g.DrawString(day.c_str(), -1, &labelFont, Gdiplus::RectF(left, y + scaleF(12), wide, scaleF(14)), &rightLine,
+                     &faintBrush);
         g.DrawString(signedUec(s.total()).c_str(), -1, &sideFont, Gdiplus::RectF(left, y + scaleF(30), wide, scaleF(32)),
                      &rightLine, deltaBrush(s.total()));
-        const std::wstring since =
-            live ? L"since " + clockOf(s.from) : dayOf(s.from) + L"  \u00B7  " + clockOf(s.from) + L" \u2013 " + clockOf(s.to);
+        const std::wstring since = live ? L"since " + clockOf(s.from()) : clockOf(s.from()) + L" \u2013 " + clockOf(s.to());
         g.DrawString(since.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(68), wide, scaleF(16)), &rightLine,
                      &faintBrush);
         y = card.GetBottom();
@@ -261,11 +279,11 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         y = card.GetBottom();
     }
 
-    // ---- the tabs: the session, and History - the sessions before it ----
+    // ---- the tabs: the day, its summary, and History - the days before it ----
     const float segY = std::round(y + scaleF(12)), segH = scaleF(28);
     {
         std::vector<Segment> segs(3);
-        segs[0].text = L"Session";
+        segs[0].text = L"Day";
         segs[1].text = L"Summary";
         segs[2].text = L"History";
         segs[(size_t)std::clamp(walletTab_, 0, 2)].on = true;
@@ -274,7 +292,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         for (size_t k = 0; k < places.size(); k++) walletHits_.push_back({places[k], 3, (int)k});
     }
 
-    // ---- under them, scrolled as one: a session's course and changes, or
+    // ---- under them, scrolled as one: a day's course and changes, or
     // History's list ----
     const float viewTop = std::round(segY + segH + scaleF(12));
     const Gdiplus::RectF view(cardX - scaleF(2), viewTop, cardW + scaleF(4), (std::max)(0.0f, (float)ch - scaleF(12) - viewTop));
@@ -285,21 +303,23 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const bool history = walletTab_ == 2;
     const bool summary = walletTab_ == 1;
     const bool picked = history && walletPick_ >= 0 && walletPick_ < count && walletPick_ != current;
-    // the Session tab: the session going on, else the last one - also while
-    // the game loads or Game Telemetry is off, with no balance at the top
+    // the Day tab: the day going on, else the last one - also while the game
+    // loads or Game Telemetry is off, with no balance at the top
     const int shown = summary ? -1 : history ? (picked ? walletPick_ : -1) : (current >= 0 ? current : count - 1);
-    // ...the last one called "this session" or "last session", not by its day
-    const auto lastOne = [&](int i) { return i >= 0 && (i == current || (current < 0 && i == count - 1 && !picked)); };
+    // ...each card naming its day: TODAY while the game runs, else as seen now
+    const auto nameOf = [&](int i, bool going) {
+        return going ? std::wstring(L"TODAY") : dayName(days[(size_t)i].from(), wallet_.now);
+    };
     const float chartH = scaleF(176);
     const float rowStep = scaleF(30);
     const float gap = scaleF(12);
-    // Summary: the session going on, else the last one - what it earned and
+    // Summary: the day going on, else the last one - what it earned and
     // spent, kind by kind, the most first
     const int summed = summary ? (current >= 0 ? current : count - 1) : -1;
     std::vector<std::pair<std::string, long long>> earned, spent;
     if (summed >= 0) {
         std::map<std::string, long long> in, out;
-        for (const Wallet::Change& c : sessions[(size_t)summed].changes) {
+        for (const Wallet::Change& c : days[(size_t)summed].changes) {
             (c.delta > 0 ? in : out)[walletKindOf(c.what)] += c.delta;
         }
         earned.assign(in.begin(), in.end());
@@ -311,7 +331,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const auto sideH = [&](size_t rows) { return scaleF(40) + (float)(std::max)((size_t)1, rows) * rowStep; };
     // a change's row, a line taller where it says what made it
     const float whatH = scaleF(15);
-    const auto changesH = [&](const Wallet::Session& s) {
+    const auto changesH = [&](const WalletDay& s) {
         float h = scaleF(44) + scaleF(6) + (s.changes.empty() ? rowStep : 0.0f);
         for (const Wallet::Change& c : s.changes) h += rowStep + (c.what.empty() ? 0.0f : whatH);
         return h;
@@ -320,7 +340,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     if (summed >= 0) {
         contentH = scaleF(84) + gap + sideH(earned.size()) + gap + sideH(spent.size());
     } else if (shown >= 0) {
-        contentH = chartH + gap + changesH(sessions[(size_t)shown]);
+        contentH = chartH + gap + changesH(days[(size_t)shown]);
     } else if (history && !earlier.empty()) {
         contentH = scaleF(44) + (float)earlier.size() * rowStep + scaleF(6);
     }
@@ -338,26 +358,24 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
 
     if (shown < 0 && summed < 0 && !(history && !earlier.empty())) {
         // nothing to show on this tab
-        const wchar_t* none = history ? L"No earlier session yet" : L"No session yet";
+        const wchar_t* none = history ? L"No earlier days yet" : L"Nothing yet";
         g.DrawString(none, -1, &bodyFont, Gdiplus::PointF(left, y + scaleF(2)), &faintBrush);
     }
 
     if (shown >= 0) {
-        const Wallet::Session& s = sessions[(size_t)shown];
+        const WalletDay& s = days[(size_t)shown];
         const bool going = live && shown == current;
-        // ---- the course of the balance through the session ----
+        // ---- the course of the balance through the day ----
         const Gdiplus::RectF card(cardX, y, cardW, chartH);
         mainscanCard(g, card, px);
-        const std::wstring name = lastOne(shown) ? (going ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
+        const std::wstring name = nameOf(shown, going);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
-        const long long end = going ? (std::max)(wallet_.now, s.to) : s.to;
-        std::wstring when = clockOf(s.from) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end));
-        // (its day, where no balance card above says it)
-        if (current < 0 && lastOne(shown)) when = dayOf(s.from) + L"  \u00B7  " + when;
+        const long long end = going ? (std::max)(wallet_.now, s.to()) : s.to();
+        const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end));
         float whenRight = right;
         if (picked) {
             // back to History's list
-            const wchar_t* back = L"All sessions";
+            const wchar_t* back = L"All days";
             const Gdiplus::RectF b(right - lineWidth(g, back, buttonFont) - scaleF(20), y + scaleF(7),
                                    lineWidth(g, back, buttonFont) + scaleF(20), scaleF(24));
             drawButton(g, b, back, buttonFont, ButtonKind::Secondary, seen(b), scaleF(R_CONTROL));
@@ -370,7 +388,11 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         // the chart: the balance as a step for each change, the changes
         // marked green or red; the highest and the lowest it came to as
         // lines, their figures right of the plot; the time under it
-        long long lo = s.first, hi = s.first;
+        long long lo = s.first(), hi = s.first();
+        for (const Wallet::Session& part : s.sessions) {
+            lo = (std::min)(lo, part.first);
+            hi = (std::max)(hi, part.first);
+        }
         for (const Wallet::Change& c : s.changes) {
             lo = (std::min)(lo, c.balance);
             hi = (std::max)(hi, c.balance);
@@ -378,7 +400,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const std::wstring hiText = aUec(hi), loText = aUec(lo);
         const float figuresW = (std::max)(lineWidth(g, hiText, tickFont), lineWidth(g, loText, tickFont));
         const Gdiplus::RectF plot(left + scaleF(8), y + scaleF(44), wide - scaleF(16) - figuresW - scaleF(6), scaleF(100));
-        const long long t0 = s.from, t1 = (std::max)(end, s.from + 60);
+        const long long t0 = s.from(), t1 = (std::max)(end, s.from() + 60);
         const double pad = hi > lo ? (double)(hi - lo) * 0.12 : (std::max)(1.0, std::fabs((double)hi) * 0.01);
         const double bottom = (double)lo - pad, span = (double)(hi - lo) + 2 * pad;
         const auto X = [&](long long t) {
@@ -401,13 +423,22 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             level(hi, hiText);
             if (lo != hi) level(lo, loText);
         }
+        // (a session begun at another balance than the one before it ended
+        // with - it moved while the game was closed - a step without a mark)
         std::vector<Gdiplus::PointF> line;
-        line.emplace_back(X(t0), Y(s.first));
-        long long was = s.first;
-        for (const Wallet::Change& c : s.changes) {
-            line.emplace_back(X(c.at), Y(was));
-            line.emplace_back(X(c.at), Y(c.balance));
-            was = c.balance;
+        line.emplace_back(X(t0), Y(s.first()));
+        long long was = s.first();
+        for (const Wallet::Session& part : s.sessions) {
+            if (part.first != was) {
+                line.emplace_back(X(part.from), Y(was));
+                line.emplace_back(X(part.from), Y(part.first));
+                was = part.first;
+            }
+            for (const Wallet::Change& c : part.changes) {
+                line.emplace_back(X(c.at), Y(was));
+                line.emplace_back(X(c.at), Y(c.balance));
+                was = c.balance;
+            }
         }
         line.emplace_back(X(t1), Y(was));
         {
@@ -481,18 +512,19 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- Summary: how long, what came of it an hour; then earned and spent
     // by kind ----
     if (summed >= 0) {
-        const Wallet::Session& s = sessions[(size_t)summed];
+        const WalletDay& s = days[(size_t)summed];
         const bool going = live && summed == current;
-        const long long end = going ? (std::max)(wallet_.now, s.to) : s.to;
-        const long long seconds = (std::max)(60LL, end - s.from);
+        const long long end = going ? (std::max)(wallet_.now, s.to()) : s.to();
+        // an hour's worth: of the hours in the game, not the ones between
+        const long long seconds = (std::max)(60LL, s.played(end));
         const Gdiplus::RectF head(cardX, y, cardW, scaleF(84));
         mainscanCard(g, head, px);
-        const std::wstring name = lastOne(summed) ? (going ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
+        const std::wstring name = nameOf(summed, going);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         wchar_t lasted[48];
-        std::swprintf(lasted, 48, L"%lld h %02lld min", seconds / 3600, seconds / 60 % 60);
-        const std::wstring when = (current < 0 ? dayOf(s.from) + L"  \u00B7  " : std::wstring()) + clockOf(s.from) +
-                                  L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end)) + L"  \u00B7  " + lasted;
+        std::swprintf(lasted, 48, L"%lld h %02lld min played", seconds / 3600, seconds / 60 % 60);
+        const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end)) +
+                                  L"  \u00B7  " + lasted;
         g.DrawString(when.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(11), wide, scaleF(16)), &rightLine,
                      &faintBrush);
         const long long hourly = (long long)std::llround((double)s.total() * 3600.0 / (double)seconds);
@@ -534,22 +566,22 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         side(L"SPENT", spent);
     }
 
-    // ---- History: the sessions before, when and how much came of each ----
+    // ---- History: the days before, when and how much came of each ----
     if (history && shown < 0 && !earlier.empty()) {
         const Gdiplus::RectF list(cardX, y, cardW, contentH);
         mainscanCard(g, list, px);
-        g.DrawString(current >= 0 ? L"EARLIER SESSIONS" : L"SESSIONS", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
+        g.DrawString(current >= 0 ? L"EARLIER DAYS" : L"DAYS", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
                      &faintBrush);
         float ry = y + scaleF(38);
         for (const int i : earlier) {
-            const Wallet::Session& s = sessions[(size_t)i];
+            const WalletDay& s = days[(size_t)i];
             const Gdiplus::RectF row(cardX + scaleF(6), ry - scaleF(5), cardW - scaleF(12), rowStep - scaleF(2));
             if (seen(row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
             // the day and its times on the total's baseline
             const float textY = std::round(ry + fontAscent(deltaFont) - fontAscent(bodyFont));
-            const std::wstring day = dayOf(s.from);
+            const std::wstring day = dayOf(s.from());
             g.DrawString(day.c_str(), -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), textY), &textBrush);
-            const std::wstring times = L"\u00B7  " + clockOf(s.from) + L" \u2013 " + clockOf(s.to);
+            const std::wstring times = L"\u00B7  " + clockOf(s.from()) + L" \u2013 " + clockOf(s.to());
             g.DrawString(times.c_str(), -1, &bodyFont,
                          Gdiplus::PointF(left + scaleF(8) + lineWidth(g, day, bodyFont) + scaleF(4), textY), &dimBrush);
             g.DrawString(signedUec(s.total()).c_str(), -1, &deltaFont,

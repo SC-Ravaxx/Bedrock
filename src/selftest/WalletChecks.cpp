@@ -25,6 +25,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <ctime>
 #include <thread>
 
 namespace selftest_detail {
@@ -273,6 +274,54 @@ void checkWallet(bool& allPassed) {
                                w.sessions()[1].first == 1500,
                            "Wallet: where the game's start cannot be told, a balance within a quarter of an hour of the "
                            "last is the same session, after longer a new one");
+    }
+    {
+        // The sessions by day: one past midnight stays the day it began on,
+        // and so does one begun within the hour after it (the game started
+        // again); one begun the next evening, and one after midnight long
+        // after the day's last ended, days of their own. A day's total is
+        // what its sessions came to - not a balance moved while the game was
+        // closed -, its time in the game theirs together.
+        const auto local = [](int day, int hour, int minute) {
+            std::tm t{};
+            t.tm_year = 2026 - 1900;
+            t.tm_mon = 10;
+            t.tm_mday = day;
+            t.tm_hour = hour;
+            t.tm_min = minute;
+            t.tm_isdst = -1;
+            return (long long)std::mktime(&t);
+        };
+        const auto session = [](long long from, long long to, long long first, long long delta) {
+            Wallet::Session s;
+            s.from = from;
+            s.to = to;
+            s.first = first;
+            Wallet::Change c;
+            c.at = from + 60;
+            c.delta = delta;
+            c.balance = first + delta;
+            s.changes.push_back(c);
+            return s;
+        };
+        const std::vector<Wallet::Session> sessions = {
+            session(local(18, 14, 0), local(18, 15, 0), 1000, 200),
+            session(local(18, 20, 0), local(19, 0, 30), 1200, 500),
+            session(local(19, 1, 10), local(19, 2, 0), 1750, -100),   // 50 more while the game was closed
+            session(local(19, 19, 0), local(19, 20, 0), 1650, 300),
+            session(local(20, 0, 15), local(20, 0, 45), 1950, -20),
+        };
+        const std::vector<SCMiner::WalletDay> days = SCMiner::walletDays(sessions);
+        const bool ok = days.size() == 3 && days[0].sessions.size() == 3 && days[0].changes.size() == 3 &&
+                        days[0].from() == local(18, 14, 0) && days[0].to() == local(19, 2, 0) &&
+                        days[0].first() == 1000 && days[0].last() == 1650 && days[0].total() == 600 &&
+                        days[0].played(days[0].to()) == (60 + 270 + 50) * 60LL &&
+                        days[0].played(local(19, 2, 30)) == (60 + 270 + 80) * 60LL && days[1].sessions.size() == 1 &&
+                        days[1].total() == 300 && days[2].sessions.size() == 1 && days[2].from() == local(20, 0, 15) &&
+                        SCMiner::walletDays({}).empty();
+        allPassed &= check(ok, "Wallet by day: a session past midnight the day it began on, one begun within the hour "
+                               "after it too; the next evening its own day, and one after midnight long after the "
+                               "day's last ended; a day's total what its sessions came to, its time theirs");
     }
     {
         const fs::path odd = root / "odd.txt";

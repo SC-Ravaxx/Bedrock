@@ -1,8 +1,8 @@
 // Shots of the Wallet page: the balance while the game runs, with the
-// session's course and changes; History, and an earlier session looked at
-// there; the game closed; Game Telemetry off; the game loading; nothing
-// yet; a session of many changes, at the top and scrolled to its end; and
-// the rail's balance in red on the scan page. The figures are made up.
+// day's course and changes; History, an earlier day looked at there and
+// one past midnight; the game closed; Game Telemetry off; the game loading;
+// nothing yet; a day of many changes, at the top and scrolled to its end;
+// and the rail's balance in red on the scan page. The figures are made up.
 #if defined(BEDROCK_DEV_TOOLS) || !defined(_WIN32)
 
 #include "DevSwitch.h"
@@ -68,11 +68,17 @@ Wallet::Session session(int day, int fromH, int fromM, int toH, int toM, long lo
 
 void ShotRun::shootWallet() {
     using V = MinerGUI::WalletView;
-    // three evenings before, then today's: bought, refined, sold
+    // three evenings before - the 18th's in two goes, the 19th's on past
+    // midnight - then today's: a short afternoon, and the evening going on:
+    // bought, refined, sold
     std::vector<Wallet::Session> sessions;
     sessions.push_back(session(17, 17, 40, 20, 45, 128000, {{35, -2400, nullptr}, {80, 186400, nullptr}, {150, 36400, nullptr}}));
     sessions.push_back(session(18, 19, 2, 20, 0, 348400, {{12, -84000, nullptr}, {40, -4950, nullptr}}));
-    sessions.push_back(session(19, 20, 10, 22, 41, 259450, {{42, 128240, nullptr}, {65, -2340, nullptr}, {141, 286400, nullptr}}));
+    sessions.push_back(session(18, 21, 35, 22, 20, 259450, {{20, 61300, nullptr}}));
+    sessions.push_back(session(19, 20, 10, 24, 41, 320750,
+                               {{42, 128240, nullptr}, {65, -2340, nullptr}, {141, 286400, nullptr}, {250, -61300, nullptr}}));
+    sessions.push_back(session(20, 13, 10, 14, 5, sessions.back().last(),
+                               {{25, 18400, "Sold 2 SCU Gold \xC2\xB7 ARC-L1 Wide Forest Station"}}));
     const long long today = sessions.back().last();
     sessions.push_back(session(20, 18, 5, 20, 41, today,
                                {{16, -4230, "Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each"},
@@ -136,12 +142,16 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(2, 1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_earlier.png");
-    // the game closed: the last session
+    // ...and the 19th, on past midnight
+    gui.walletPageForShot(2, 2);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_midnight.png");
+    // the game closed: the last day
     put(V::Closed, sessions, now);
     gui.walletPageForShot(0, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_closed.png");
-    // Game Telemetry off, the sessions before kept
+    // Game Telemetry off, the sessions before kept (today's afternoon too)
     std::vector<Wallet::Session> before(sessions.begin(), sessions.end() - 1);
     put(V::Off, before, now);
     gui.walletPageForShot(0, -1);
@@ -187,7 +197,7 @@ void ShotRun::shootWallet() {
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_long_end.png");
 
-    // the rail on the scan page: a session that has cost, in millions
+    // the rail on the scan page: a day that has cost, in millions
     std::vector<Wallet::Session> down = before;
     down.push_back(session(20, 18, 5, 20, 41, 12480000, {{30, -38250, "Insurance claim"}}));
     put(V::Live, down, now);

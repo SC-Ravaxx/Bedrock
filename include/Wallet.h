@@ -55,6 +55,28 @@ private:
     long long writtenTo_ = 0;   // the session's end as the file has it
 };
 
+// The sessions by day, as the Wallet page shows them: a session counts to
+// the day it began on - one going on past midnight stays that day's - and so
+// does one begun within the hour after the one before it ended (the game
+// started again: the same evening, midnight or not)
+struct WalletDay {
+    std::vector<Wallet::Session> sessions;   // oldest first, one at least
+    std::vector<Wallet::Change> changes;     // theirs, oldest first
+    long long from() const { return sessions.front().from; }
+    long long to() const { return sessions.back().to; }
+    long long first() const { return sessions.front().first; }
+    long long last() const { return sessions.back().last(); }
+    // What its sessions came to together - not what the balance did while
+    // the game was closed
+    long long total() const;
+    // How long the game ran in it, the last session up to `end` (one going
+    // on: now)
+    long long played(long long end) const;
+};
+std::vector<WalletDay> walletDays(const std::vector<Wallet::Session>& sessions);
+// ...one begun this long after the one before ended still counts to its day
+constexpr long long SAME_DAY_GAP = 60 * 60;
+
 // The balance in a few letters, under the rail's icon: in full below a
 // hundred thousand (45,320), then in k (944 k), from a million in Mil with
 // three figures (1.56 Mil, 15.3 Mil, 153 Mil) - cut, never rounded up: it

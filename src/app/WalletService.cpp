@@ -196,8 +196,11 @@ void Application::serviceWallet() {
         }
         plugins_->setPlayer(std::move(who));
     }
+    // (in view: again every 5 s while the balance comes in - the chart's end
+    // - else once a minute, a card naming its day TODAY or YESTERDAY as of
+    // then)
     if (changed || (int)mode != walletMode_ ||
-        (mode == V::Live && gui_->walletPageShown() && now - lastWalletPush_ >= std::chrono::seconds(5))) {
+        (gui_->walletPageShown() && now - lastWalletPush_ >= std::chrono::seconds(mode == V::Live ? 5 : 60))) {
         walletMode_ = (int)mode;
         lastWalletPush_ = now;
         V view;
