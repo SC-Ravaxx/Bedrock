@@ -94,12 +94,10 @@ void MinerGUI::setWallet(WalletView view) {
 
 // The day the balance at the top is of: the one going on, else the last one
 // - also while the game loads, until its own balance comes, and with Game
-// Telemetry's server not started (a card under it says so); not with Game
-// Telemetry off (the card says that instead)
+// Telemetry off or its server not started (a card under it says so)
 int MinerGUI::walletCurrent() const {
     const int count = (int)walletDays_.size();
-    const bool balance = wallet_.mode != WalletView::Off;
-    return balance && count > 0 ? count - 1 : -1;
+    return count > 0 ? count - 1 : -1;
 }
 
 std::wstring MinerGUI::railWalletWord(Gdiplus::Color& ink, bool& figure) const {
@@ -257,17 +255,27 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         g.DrawString(since.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(68), wide, scaleF(16)), &rightLine,
                      &faintBrush);
         y = card.GetBottom();
-        if (wallet_.mode == WalletView::Refused) {
-            // ...and under it, that no new balance comes: the game's Game
-            // Telemetry server did not start, its port blocked
-            const Gdiplus::RectF warn(cardX, y + scaleF(8), cardW, scaleF(64));
-            mainscanCard(g, warn, px);
-            g.DrawString(L"Game Telemetry could not start", -1, &strongFont,
-                         Gdiplus::RectF(left, warn.Y + scaleF(12), wide, scaleF(22)), &oneLine, &redBrush);
-            const std::wstring why = L"Port " + std::to_wstring(wallet_.port) + L" is blocked on this PC.";
-            g.DrawString(why.c_str(), -1, &bodyFont, Gdiplus::RectF(left, warn.Y + scaleF(36), wide, scaleF(18)), &oneLine,
+        if (wallet_.mode == WalletView::Off || wallet_.mode == WalletView::Refused) {
+            // ...and under it why no new balance comes: Game Telemetry off,
+            // and where it is turned on - or the game's server not started,
+            // its port blocked
+            const bool off = wallet_.mode == WalletView::Off;
+            const Gdiplus::RectF note(cardX, y + scaleF(8), cardW, scaleF(off ? 104.0f : 64.0f));
+            mainscanCard(g, note, px);
+            const wchar_t* head = off ? L"Game Telemetry is off" : L"Game Telemetry could not start";
+            const std::wstring why = off ? std::wstring(L"Bedrock reads the aUEC balance from it.")
+                                         : L"Port " + std::to_wstring(wallet_.port) + L" is blocked on this PC.";
+            g.DrawString(head, -1, &strongFont, Gdiplus::RectF(left, note.Y + scaleF(12), wide, scaleF(22)), &oneLine,
+                         off ? &textBrush : &redBrush);
+            g.DrawString(why.c_str(), -1, &bodyFont, Gdiplus::RectF(left, note.Y + scaleF(36), wide, scaleF(18)), &oneLine,
                          &dimBrush);
-            y = warn.GetBottom();
+            if (off) {
+                const wchar_t* words = L"Turn on in Settings";
+                const Gdiplus::RectF b(left, note.Y + scaleF(64), lineWidth(g, words, buttonFont) + scaleF(28), scaleF(28));
+                drawButton(g, b, words, buttonFont, ButtonKind::Secondary, isHot(hoverMain_, b), scaleF(R_CONTROL));
+                walletHits_.push_back({b, 2, 0});
+            }
+            y = note.GetBottom();
         }
     } else {
         // no balance to show: why, and where it is turned on - or that the
@@ -324,8 +332,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const bool history = walletTab_ == 2;
     const bool summary = walletTab_ == 1;
     const bool picked = history && walletPick_ >= 0 && walletPick_ < count && walletPick_ != current;
-    // the Day tab: the day going on, else the last one - also while the game
-    // loads or Game Telemetry is off, with no balance at the top
+    // the Day tab: the day going on, else the last one
     const int shown = summary ? -1 : history ? (picked ? walletPick_ : -1) : (current >= 0 ? current : count - 1);
     // ...each card naming its day: TODAY while the game runs, else as seen now
     const auto nameOf = [&](int i, bool going) {

@@ -151,7 +151,8 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(0, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_closed.png");
-    // Game Telemetry off, the sessions before kept (today's afternoon too)
+    // Game Telemetry off, the sessions before kept (today's afternoon too):
+    // their last balance all the same, where to turn it on under it
     std::vector<Wallet::Session> before(sessions.begin(), sessions.end() - 1);
     put(V::Off, before, now);
     gui.walletPageForShot(0, -1);
