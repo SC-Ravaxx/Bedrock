@@ -2252,6 +2252,7 @@ private:
     bool dbTyping_ = false;
     int dbScroll_ = 0;
     int dbOpen_ = -1;
+    bool dbBringOpen_ = false;     // a row just opened: up to the top if its card does not fit below
     void paintGrindRankMenu(Gdiplus::Graphics& g, int cw);
     static LRESULT CALLBACK GrindProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);

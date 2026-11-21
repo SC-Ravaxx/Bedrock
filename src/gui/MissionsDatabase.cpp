@@ -25,6 +25,22 @@ std::wstring gainText(long long low, long long high) {
     return L"+" + groupedNumber(low) + (high != low ? L"\u2013" + groupedNumber(high) : std::wstring());
 }
 
+// A ladder by the game's name for it - or, where the game has no words for
+// it ("ShipCombat_HeadHunters"), by its own name in words: Ship Combat
+std::wstring ladderWord(int ladder) {
+    if (ladder < 0 || ladder >= REP_LADDER_COUNT) return L"";
+    const std::string name = REP_LADDERS[ladder].name;
+    const size_t cut = name.find('_');
+    if (cut == std::string::npos) return toW(name);
+    std::wstring out;
+    for (size_t i = 0; i < cut; i++) {
+        const char c = name[i];
+        if (i > 0 && c >= 'A' && c <= 'Z') out += L' ';
+        out += (wchar_t)c;
+    }
+    return out;
+}
+
 // "300 Standing, 50 Affinity" - what one run of a contract adds, ladder by ladder
 std::wstring awardsText(int contract) {
     std::wstring out;
@@ -33,7 +49,7 @@ std::wstring awardsText(int contract) {
         const RepAward& a = REP_AWARDS[k];
         if (a.amount <= 0 || a.ladder < 0 || a.ladder >= REP_LADDER_COUNT) continue;
         if (!out.empty()) out += L", ";
-        out += groupedNumber(a.amount) + L" " + toW(REP_LADDERS[a.ladder].name);
+        out += groupedNumber(a.amount) + L" " + ladderWord(a.ladder);
     }
     return out;
 }
@@ -62,6 +78,7 @@ void MinerGUI::missionsDbForShot(const std::wstring& query, const std::string& o
         for (size_t i = 0; i < book.size(); i++) {
             if (book[i].title.rfind(openTitle, 0) == 0) {
                 dbOpen_ = (int)i;
+                dbBringOpen_ = true;
                 break;
             }
         }
@@ -202,11 +219,11 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
 
     // ---- the head ----
     {
-        std::wstring sub = groupedNumber((long long)book.size()) + L" missions";
+        // as the planner says it: "12 of 848 missions match  ·  Esc to clear"
+        const std::wstring all = groupedNumber((long long)book.size());
         const bool cleared = !dbQuery_.empty() || !dbFactions_.empty() || !dbType_.empty() || dbLegal_ != 0;
-        if (cleared || dbSystem_ != 4 || (dbOpenOnly_ && ranksKnown_)) {
-            sub += L"  \u00B7  " + groupedNumber(count) + L" match";
-        }
+        const bool narrowed = cleared || dbSystem_ != 4 || (dbOpenOnly_ && ranksKnown_);
+        std::wstring sub = narrowed ? groupedNumber(count) + L" of " + all + L" missions match" : all + L" missions";
         if (cleared) sub += L"  \u00B7  Esc to clear";
         paintMissionsHead(g, cw, sub);
     }
@@ -386,7 +403,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     const float whereW = scaleF(150);
     const float bpRight = edge - scaleF(160);
     const float gainRight = edge - scaleF(270);
-    const float rankX = edge - scaleF(410);
+    const float rankX = edge - scaleF(470);
     hairline(g, M, top + scaleF(16), right);
     g.DrawString(L"MISSION", -1, &headFont, Gdiplus::PointF(left, top), &faintBrush);
     g.DrawString(L"RANK", -1, &headFont, Gdiplus::PointF(rankX, top), &faintBrush);
@@ -551,6 +568,54 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         return cy;
     };
 
+    // The open row's card, laid out once - the same lines measure it and
+    // draw it. The briefing is broken by fitLines (at GDI+'s widths, so the
+    // Linux build breaks where Windows does) and drawn a line at a time.
+    const int openAt = dbOpen_ < 0 ? -1 : (int)(std::find(list.begin(), list.end(), dbOpen_) - list.begin());
+    const bool openShown = openAt >= 0 && openAt < count;
+    std::vector<std::wstring> briefLines;
+    Gdiplus::RectF agBox;
+    g.MeasureString(L"Ag", -1, &valueFont, Gdiplus::PointF(0, 0), &agBox);
+    const float briefLineH = agBox.Height;
+    float openBody = 0.0f;   // the card under the open row's head: the taller of its two sides
+    if (openShown) {
+        const MissionEntry& e = book[(size_t)dbOpen_];
+        const MissionFacts& f = MISSION_FACTS[e.lowest];
+        if (f.briefing > 0 && f.briefing < MISSION_BRIEFING_COUNT) {
+            const std::wstring text = fillSlots(toW(MISSION_BRIEFINGS[f.briefing]));
+            for (size_t from = 0;;) {
+                const size_t at = text.find(L'\n', from);
+                const std::wstring para = text.substr(from, at == std::wstring::npos ? std::wstring::npos : at - from);
+                if (para.empty()) {
+                    briefLines.push_back(L"");
+                } else {
+                    const std::wstring lines = fitLines(g, para, valueFont, briefW).text;
+                    for (size_t l = 0;;) {
+                        const size_t nl = lines.find(L'\n', l);
+                        briefLines.push_back(lines.substr(l, nl == std::wstring::npos ? std::wstring::npos : nl - l));
+                        if (nl == std::wstring::npos) break;
+                        l = nl + 1;
+                    }
+                }
+                if (at == std::wstring::npos) break;
+                from = at + 1;
+            }
+            while (!briefLines.empty() && briefLines.back().empty()) briefLines.pop_back();
+        }
+        const float briefH = briefLines.empty() ? 0.0f : scaleF(20) + (float)briefLines.size() * briefLineH;
+        openBody = (std::max)(cardLeft(e, dbOpen_, 0.0f, false), briefH);
+    }
+    // A row just opened that would not fit under the rows above it comes up
+    // to the top; one taller than the list is cut at the rule over the foot.
+    // Scrolled afterwards, the list goes where the wheel takes it.
+    const float listEnd = footY - scaleF(12);
+    const float openHead = std::floor(nameAsc + 0.5f) + scaleF(16) + scaleF(18) + scaleF(4);   // band top to card top
+    if (dbBringOpen_ && openShown && openAt > dbScroll_) {
+        const float openTop = y - scaleF(4) + (float)(openAt - dbScroll_) * (scaleF(40) + scaleF(4));
+        if (openTop + openHead + openBody + scaleF(14) > listEnd) dbScroll_ = openAt;
+    }
+    dbBringOpen_ = false;
+
     int drawn = 0;
     for (int k = dbScroll_; k < count; k++) {
         const int idx = list[(size_t)k];
@@ -558,36 +623,13 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         const bool open = dbOpen_ == idx;
         const float headBase = std::floor(y + nameAsc + 0.5f);
         const float subBase = headBase + scaleF(16);
-        float rowH = scaleF(40);
-        std::wstring briefing;
-        float briefH = 0.0f;
         const float cardTop = subBase + scaleF(18);
-        if (open) {
-            const MissionFacts& f = MISSION_FACTS[e.lowest];
-            if (f.briefing > 0 && f.briefing < MISSION_BRIEFING_COUNT) briefing = fillSlots(toW(MISSION_BRIEFINGS[f.briefing]));
-            if (!briefing.empty()) {
-                Gdiplus::StringFormat wrap;
-                wrap.SetTrimming(Gdiplus::StringTrimmingEllipsisWord);
-                Gdiplus::RectF used;
-                g.MeasureString(briefing.c_str(), -1, &valueFont, Gdiplus::RectF(0, 0, briefW, (float)ch), &wrap, &used);
-                briefH = scaleF(20) + used.Height;
-            }
-            const float leftH = cardLeft(e, idx, cardTop, false) - cardTop;
-            rowH = (cardTop - (y - scaleF(4))) + (std::max)(leftH, briefH) + scaleF(14);
-        }
-        // the band begins above the row's head and must end clear of the rule
-        // over the foot; an open card that does not fit is brought up to the
-        // top, and one taller than the list is cut there
+        // the band begins above the row's head and must end clear of the
+        // rule over the foot
         const float bandTop = y - scaleF(4);
-        const bool fits = bandTop + rowH <= footY - scaleF(12);
-        if (!fits && !(open && drawn == 0)) {
-            if (open && drawn > 0) {
-                dbScroll_ = k;
-                if (grind_) InvalidateRect(grind_, nullptr, FALSE);
-            }
-            break;
-        }
-        const Gdiplus::RectF band(M, bandTop, right - M, (std::min)(rowH, footY - scaleF(12) - bandTop));
+        const float rowH = open ? (cardTop - bandTop) + openBody + scaleF(14) : scaleF(40);
+        if (bandTop + (open ? scaleF(40) : rowH) > listEnd) break;
+        const Gdiplus::RectF band(M, bandTop, right - M, (std::min)(rowH, listEnd - bandTop));
         if (open) {
             dropShadow(g, band, scaleF(R_CARD), scaleF(10));
             fillRoundRect(g, band, scaleF(R_CARD), COL_CARD);
@@ -627,19 +669,19 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         {
             const std::wstring rank = toW(MissionBook::rankName(e.lowest));
             g.DrawString(rank.empty() ? L"Any" : rank.c_str(), -1, &valueFont,
-                         Gdiplus::RectF(rankX, headBase - valueAsc, gainRight - scaleF(70) - rankX, scaleF(18)), &leftCut,
+                         Gdiplus::RectF(rankX, headBase - valueAsc, gainRight - scaleF(58) - rankX, scaleF(18)), &leftCut,
                          rank.empty() ? &dimBrush : &textBrush);
         }
         // STANDING: what one run adds on its ladder, other ladders under it
         if (e.gainLadder >= 0) {
             figure(gainText(e.gainLow, e.gainHigh), L"", gainRight, headBase + scaleF(1));
             std::wstring more;
-            const std::string ladder = REP_LADDERS[e.gainLadder].name;
-            if (ladder != "Standing") more = toW(ladder);
+            const std::wstring ladder = ladderWord(e.gainLadder);
+            if (ladder != L"Standing") more = ladder;
             for (const auto& o : e.others) {
                 if (o.ladder < 0 || o.ladder >= REP_LADDER_COUNT || o.high <= 0) continue;
                 if (!more.empty()) more += L"  \u00B7  ";
-                more += gainText(o.low, o.high) + L" " + toW(REP_LADDERS[o.ladder].name);
+                more += gainText(o.low, o.high) + L" " + ladderWord(o.ladder);
             }
             if (!more.empty()) {
                 g.DrawString(more.c_str(), -1, &subFont,
@@ -666,14 +708,23 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
 
         if (open) {
             // (a card taller than the list is cut at the rule over the foot)
-            g.SetClip(Gdiplus::RectF(0, 0, (float)cw, footY - scaleF(12)));
+            g.SetClip(Gdiplus::RectF(0, 0, (float)cw, listEnd));
             cardLeft(e, idx, cardTop, true);
-            if (!briefing.empty()) {
+            if (!briefLines.empty()) {
                 g.DrawString(L"BRIEFING", -1, &headFont, Gdiplus::PointF(briefX, cardTop + scaleF(2)), &faintBrush);
-                Gdiplus::StringFormat wrap;
-                wrap.SetTrimming(Gdiplus::StringTrimmingEllipsisWord);
-                g.DrawString(briefing.c_str(), -1, &valueFont,
-                             Gdiplus::RectF(briefX, cardTop + scaleF(20), briefW, briefH), &wrap, &dimBrush);
+                // as many lines as the card holds; the last of a cut one ends in "..."
+                const float firstY = cardTop + scaleF(20);
+                const int room = (int)std::floor((band.GetBottom() - scaleF(8) - firstY) / briefLineH);
+                const int shown = (std::min)((int)briefLines.size(), (std::max)(0, room));
+                Gdiplus::StringFormat plain;
+                plain.SetTrimming(Gdiplus::StringTrimmingNone);
+                for (int l = 0; l < shown; l++) {
+                    const bool last = l == shown - 1 && shown < (int)briefLines.size();
+                    const std::wstring line = last ? briefLines[(size_t)l] + L" \u2026" : briefLines[(size_t)l];
+                    g.DrawString(line.c_str(), -1, &valueFont,
+                                 Gdiplus::RectF(briefX, firstY + (float)l * briefLineH, briefW + scaleF(12), briefLineH + scaleF(2)),
+                                 last ? &leftCut : &plain, &dimBrush);
+                }
             }
             g.ResetClip();
         }
@@ -754,6 +805,7 @@ bool MinerGUI::missionsDbClick(const GrindHit& hit) {
             return true;
         case 29:
             dbOpen_ = dbOpen_ == hit.value ? -1 : hit.value;
+            dbBringOpen_ = dbOpen_ >= 0;
             return true;
         case 30:   // the planner, on this mission's name
             if (hit.value >= 0 && hit.value < (int)MissionBook::all().size()) {
