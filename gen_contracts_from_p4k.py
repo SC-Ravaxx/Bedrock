@@ -517,17 +517,62 @@ def contractor_strings(org, slot):
     return keys
 
 
-def fill_contractor_slots(raw, org, depth=0):
+def contractor_strings_by_key(org, slot, hint):
+    """A slot none of the outfit's keys is named like - Vaughn's
+    BountyTitleEasy, whose keys say "assassination" - found by the key that
+    asks for it: vaughn_assassination_title_E names the family, the slot its
+    role and tier. Taken only when one tag holds every key found."""
+    words = re.findall(r"[A-Z][a-z]*", slot)
+    tier = None
+    if len(words) >= 2 and words[-2] + words[-1] in TIERS:
+        tier = words[-2] + words[-1]
+    elif words and words[-1] in TIERS:
+        tier = words[-1]
+    if any(w in ("Title", "Name") for w in words):
+        role = "title"
+    elif any(w in ("Description", "Desc") for w in words):
+        role = "desc"
+    else:
+        return []
+    family = [t for t in (hint or "").lower().split("_")
+              if t and t not in TIER_TOKENS and t not in ("title", "name", "desc", "description") and not t.isdigit()]
+    if not family:
+        return []
+    want = set(TIERS[tier]) if tier else set()
+    chosen = []
+    for t, k in org["variants"]:
+        tokens = k.lower().split("_")
+        flat = "".join(tokens)
+        if not all(f in flat for f in family):
+            continue
+        if role == "title" and not any(x in ("title", "name") for x in tokens):
+            continue
+        if role == "desc" and not any(x.startswith("desc") for x in tokens):
+            continue
+        tiers = {x for x in tokens if x in TIER_TOKENS}
+        if (tier and not (tiers and tiers <= want)) or (not tier and tiers):
+            continue
+        chosen.append((t, k))
+    if len({t for t, _k in chosen}) != 1:
+        return []
+    keys = [k for _t, k in chosen]
+    slot_log[(org["file"], slot)] = keys
+    return keys
+
+
+def fill_contractor_slots(raw, org, depth=0, hint=None):
     """Every ~mission(Contractor|X) in a string, replaced by what the outfit
     writes there. Several strings under one tag are all given: titles side
-    by side, briefings one after the other."""
+    by side, briefings one after the other. `hint`: the key of the string,
+    for slots its outfit names otherwise (contractor_strings_by_key)."""
     if not org or depth > 2 or "~mission(Contractor|" not in raw:
         return raw
 
     def one(m):
         slot = m.group(1)
         texts = []
-        for k in contractor_strings(org, slot):
+        keys = contractor_strings(org, slot) or (contractor_strings_by_key(org, slot, hint) if hint else [])
+        for k in keys:
             t = titles.get(k.lower(), "")
             if t:
                 texts.append(fill_contractor_slots(t, org, depth + 1).strip())
@@ -551,7 +596,20 @@ def clean_title(key, org=None):
     raw = titles.get((key or "").lstrip("@").lower())
     if not raw:
         return ""
-    raw = fill_contractor_slots(raw, org)
+    raw = fill_contractor_slots(raw, org, hint=(key or "").lstrip("@"))
+    # a name the outfit gives in game and the files do not: the slot's own
+    # words, "[Prisoner Break]" for ~mission(Contractor|PrisonerBreakTitle);
+    # a briefing the files do not have is none
+    whole = re.fullmatch(r"\s*~mission\(Contractor\|([A-Za-z0-9_]+)\)\s*", raw)
+    if whole:
+        words = re.findall(r"[A-Z][a-z0-9]*", whole.group(1))
+        if any(w in ("Desc", "Description") for w in words):
+            return ""
+        words = [w for w in words if w not in ("Title", "Name")]
+        while words and (words[-1] in TIERS or (len(words) >= 2 and words[-2] + words[-1] in TIERS)):
+            words = words[:-2] if len(words) >= 2 and words[-2] + words[-1] in TIERS else words[:-1]
+        if words:
+            return "[" + " ".join(words) + "]"
     raw = re.sub(r"<[^>]+>", "", raw)                       # <EM4>...</EM4>
     raw = re.sub(r"~mission\(([^)]*)\)", lambda m: "[" + m.group(1).upper() + "]", raw)
     raw = re.sub(r"\[[\d]+ Rep\]|\[BP\]\*?|\[BP\]", "", raw)

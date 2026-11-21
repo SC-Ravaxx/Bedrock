@@ -36,7 +36,14 @@ std::string sortKey(const std::string& title) {
         else if (!depth && (unsigned char)c >= 0x80) out += c;
     }
     const size_t first = out.find_first_not_of(' ');
-    return first == std::string::npos ? std::string() : out.substr(first);
+    if (first != std::string::npos) return out.substr(first);
+    // nothing but slots - "[Title]", a name only the game gives: after the rest
+    std::string inner = "~";
+    for (char c : title) {
+        if (c >= 'A' && c <= 'Z') inner += (char)(c - 'A' + 'a');
+        else if (c != '[' && c != ']') inner += c;
+    }
+    return inner;
 }
 
 unsigned systemsOf(const std::string& where) {

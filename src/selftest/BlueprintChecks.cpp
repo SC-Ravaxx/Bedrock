@@ -659,6 +659,17 @@ void checkMissionBook(bool& allPassed) {
     for (int i : B::pick(f)) defend = defend || B::shownTitle(book[(size_t)i].title) == "Defend [location] From Mercs";
     allPassed &= check(stanton && unlawful && defend,
                        "the Database's SYSTEM, LEGAL and FROM filters (Unverified: Headhunters' Defend [location] From Mercs)");
+    // Vaughn's bounties by the names his own strings give them, three to a
+    // tier; a name only the game gives ("[Prisoner Break]") after the rest
+    B::Filter any;
+    any.query = "Uncomplicated";
+    const std::vector<int> task = B::pick(any);
+    const bool named = task.size() == 1 && book[(size_t)task[0]].contractor == "Vaughn" &&
+                       book[(size_t)task[0]].title == "A Basic Task / An Uncomplicated Task / A Straightforward Task";
+    const std::string& tail = book.back().title;
+    const bool after = !tail.empty() && tail.front() == '[' && tail.back() == ']' && book.front().title.front() != '[';
+    allPassed &= check(named && after, "Vaughn's bounties named as in game (A Basic Task / An Uncomplicated Task / "
+                                       "A Straightforward Task); a name only the game gives sorts last");
 }
 
 void checkQualitySlider(bool& allPassed) {
