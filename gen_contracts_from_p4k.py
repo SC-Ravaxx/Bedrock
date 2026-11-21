@@ -1252,6 +1252,51 @@ for _var, _records in (("BP_CONTRACT_KEYS", contract_records), ("ALL_CONTRACT_KE
 # of Covalex's and a Rookie one of Red Wind's. Every contract of every file,
 # with blueprints or without - a rank is earned on all of them.
 rep_out = os.environ.get("REPUTATION_JSON", "")
+
+
+# ---- the Missions window's Database ------------------------------------------
+# Every contract once more, with or without blueprints: what the Blueprints
+# window's contract card says of the ones that pay out a recipe, for all of
+# them. Read the same way as the blueprint rows above, so the same contract
+# says the same thing in both windows.
+def mission_facts(block, head, part, handler, debug, org):
+    """Where it runs, its tab and legality, its briefing, how hard it is, how
+    soon it comes back and what blocks it - and which handler offers it: the
+    contracts of one handler are the rungs of one career"""
+    facts = contract_facts(block)
+    kinds = contract_kinds(block, head, handler_kind(part))
+    md = re.search(r'<ContractStringParam param="Description" value="@?([\w]+)"', block)
+    # the same systems the blueprint rows read off the debug name; with no
+    # pool to fall back on, "Multi" stays as the systems it names
+    named = [s.capitalize() for s in ("stanton", "pyro", "nyx") if s in (debug or "").lower()]
+    respawn = respawn_var = 0
+    gp = re.search(r"<ContractGenerationParams_Legacy[^>]*>", block)
+    if gp:
+        respawn = int((re.search(r'respawnTime="(\d+)"', gp.group(0)) or [None, 0])[1])
+        respawn_var = int((re.search(r'respawnTimeVariation="(\d+)"', gp.group(0)) or [None, 0])[1])
+    cool_done = cool_abandon = 0
+    once_only = False
+    avail = re.search(r"<defaultAvailability[^>]*>", part)
+    if avail:
+        a = avail.group(0)
+        cool_done = int((re.search(r'personalCooldownTime="(\d+)"', a) or [None, 0])[1])
+        cool_abandon = int((re.search(r'abandonedCooldownTime="(\d+)"', a) or [None, 0])[1])
+        once_only = 'onceOnly="1"' in a
+        if 'hasPersonalCooldown="0"' in a:
+            cool_done = 0
+    return {"systems": named, "region": region_of(debug), "type": mission_types.get(kinds[0][0], ""),
+            "illegal": bool(kinds[0][1]), "description": clean_title(md.group(1), org) if md else "",
+            "axes": facts["axes"], "score": facts["score"], "risk": facts["risk"], "ships": facts["ships"],
+            "respawn": respawn, "respawnVar": respawn_var, "cooldown": cool_done, "abandon": cool_abandon,
+            "onceOnly": once_only, "handler": handler}
+
+
+def mission_contractor(block, need, h_outfit, h_any, h_contractor):
+    """Who offers it, by the name the blueprint rows give it"""
+    outfit = offering_outfit(block, need, h_outfit or h_any) or h_any
+    return faction_names.get(outfit, "") or (clean_title(h_contractor.group(1)) if h_contractor else "")
+
+
 if rep_out:
     rep_contracts = {}
     twice = 0
@@ -1289,6 +1334,9 @@ if rep_out:
                     (re.search(r'template="([0-9a-f-]{36})"', head) or [None, ""])[1], "")
                 rec = {"need": requirement_of(block, outfit, h_scope), "awards": awards_of(block),
                        "title": clean_title(title_key, h_org) or debug, "order": order_of(block, head)}
+                # ...and what the Missions window's Database tells of it
+                rec["mission"] = mission_facts(block, head, part, "%s#%d" % (gen.group(1), i), debug, h_org)
+                rec["mission"]["contractor"] = mission_contractor(block, rec["need"], h_outfit, h_any, h_contractor)
                 key = gen.group(1) + "/" + debug
                 old = rep_contracts.get(key)
                 if old:

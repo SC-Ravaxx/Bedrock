@@ -600,6 +600,24 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("    uint16_t oreFirst;     // ORDER_ORES: what a gathering order wants brought\n")
     w("    uint8_t oreCount;      // 0: not an order\n")
     w("    bool oreChoice;        // any one of them will do\n};\n\n")
+    w("// The Missions window's Database: what the game files say of each contract\n")
+    w("// of REP_CONTRACTS beyond its rank and award, at the same index\n")
+    w("struct MissionFacts {\n")
+    w("    const char* contractor;  // who offers it, by the game's name; empty when unsaid\n")
+    w("    const char* where;       // Stanton, Pyro: Bloom, Stanton, Nyx ...; empty when unsaid\n")
+    w("    const char* type;        // the contract manager's tab: Mercenary, ...; empty for none\n")
+    w("    bool illegal;            // the game's own flag - Unverified in its manager\n")
+    w("    uint16_t briefing;       // MISSION_BRIEFINGS, 0 none\n")
+    w("    uint8_t skill, load, risk, know;   // the four difficulty axes, 1..7, 0 unknown\n")
+    w("    uint8_t score;           // the four weighted the way the game does, in tenths\n")
+    w("    const char* riskText;    // what the risk axis says in words\n")
+    w("    uint8_t ships;           // enemy ships at once, 0 = the files do not say\n")
+    w("    uint16_t respawn;        // minutes after a run ends until it is offered again\n")
+    w("    uint8_t respawnVar;      // ...give or take this many\n")
+    w("    uint16_t cooldown;       // minutes blocked after completing it\n")
+    w("    uint16_t abandonCd;      // minutes blocked after abandoning it\n")
+    w("    bool onceOnly;           // can only ever be done once\n")
+    w("    uint16_t handler;        // the same for the contracts one handler offers: one career's rungs\n};\n\n")
 
     w("struct CraftBlueprint {\n")
     w("    const char* name;\n")
@@ -751,8 +769,32 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
         # title which mission of its list was just finished
         rep_rows.append((c["key"], outfit, ladder, rank, highest, first, len(rep_awards) - first,
                          " ".join(game_text(c.get("title") or "").split()), ore_first,
-                         len(order_ores) - ore_first, bool(order.get("choice"))))
+                         len(order_ores) - ore_first, bool(order.get("choice")), c.get("mission") or {}))
     rep_rows.sort(key=lambda r: r[0].encode("utf-8"))
+    # ...and the Database's facts of each, in the same order (see MissionFacts):
+    # a briefing is written once and shared, as are a handler's number
+    mission_briefings, mission_rows, handler_index = [""], [], {}
+    briefing_index = {"": 0}
+    for row in rep_rows:
+        m = row[11]
+        brief = game_text(m.get("description") or "").strip()[:3000]
+        if brief not in briefing_index:
+            briefing_index[brief] = len(mission_briefings)
+            mission_briefings.append(brief)
+        order = {"Stanton": 0, "Pyro": 1, "Nyx": 2}
+        where = ", ".join(sorted(set(m.get("systems") or []), key=lambda x: order.get(x, 9)))
+        if m.get("region"):
+            # one of Pyro's four regions, by its planets, as CRAFT_SOURCES names it
+            where = (where or "Pyro") + ": " + PYRO_REGION_BODIES.get(m["region"], m["region"])
+        axes = m.get("axes") or {}
+        handler = handler_index.setdefault(m.get("handler") or row[0], len(handler_index))
+        mission_rows.append((m.get("contractor") or "", where, m.get("type") or "", bool(m.get("illegal")),
+                             briefing_index[brief], axes.get("mechanicalSkill", 0), axes.get("mentalLoad", 0),
+                             axes.get("riskOfLoss", 0), axes.get("gameKnowledge", 0),
+                             int(round(float(m.get("score") or 0) * 10)), m.get("risk") or "", int(m.get("ships") or 0),
+                             int(m.get("respawn") or 0), int(m.get("respawnVar") or 0), int(m.get("cooldown") or 0),
+                             int(m.get("abandon") or 0), bool(m.get("onceOnly")), handler))
+    assert len(mission_briefings) < 65536 and len(handler_index) < 65536
     assert len(rep_ranks) < 65536 and len(rep_awards) < 65536 and len(order_ores) < 65536
 
     w("inline const RepRank REP_RANKS[] = {\n")
@@ -787,12 +829,26 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
         w('    {"", 0, 0, false},\n')
     w("};\n\n")
     w("inline const RepContract REP_CONTRACTS[] = {\n")
-    for key, f, s, rank, highest, first, count, title, ore_first, ore_count, choice in rep_rows:
+    for key, f, s, rank, highest, first, count, title, ore_first, ore_count, choice, _m in rep_rows:
         w('    {"%s", %d, %d, %d, %d, %d, %d, "%s", %d, %d, %s},\n'
           % (esc(key), f, s, rank, highest, first, count, esc(title), ore_first, min(255, ore_count),
              "true" if choice else "false"))
     if not rep_rows:
         w('    {"", -1, -1, -1, -1, 0, 0, "", 0, 0, false},\n')
+    w("};\n\n")
+    w("inline const char* const MISSION_BRIEFINGS[] = {\n")
+    for brief in mission_briefings:
+        w('    "%s",\n' % esc(brief))
+    w("};\n\n")
+    w("inline const MissionFacts MISSION_FACTS[] = {\n")
+    for (contractor, where, kind, illegal, brief, skill, load, risk, know, score, risk_text, ships, respawn,
+         respawn_var, cooldown, abandon, once, handler) in mission_rows:
+        w('    {"%s", "%s", "%s", %s, %d, %d, %d, %d, %d, %d, "%s", %d, %d, %d, %d, %d, %s, %d},\n'
+          % (esc(contractor), esc(where), esc(kind), "true" if illegal else "false", brief, skill, load, risk,
+             know, min(255, score), esc(risk_text), min(255, ships), min(65535, respawn), min(255, respawn_var),
+             min(65535, cooldown), min(65535, abandon), "true" if once else "false", handler))
+    if not mission_rows:
+        w('    {"", "", "", false, 0, 0, 0, 0, 0, 0, "", 0, 0, 0, 0, 0, false, 0},\n')
     w("};\n\n")
 
     w("inline const CraftBlueprint CRAFT_BLUEPRINTS[] = {\n")
@@ -820,6 +876,7 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("inline constexpr int REP_FACTION_COUNT = %d;\n" % len(outfit_order))
     w("inline constexpr int REP_AWARD_COUNT = %d;\n" % len(rep_awards))
     w("inline constexpr int REP_CONTRACT_COUNT = %d;\n" % len(rep_rows))
+    w("inline constexpr int MISSION_BRIEFING_COUNT = %d;\n" % len(mission_briefings))
     w("inline constexpr int ORDER_ORE_COUNT = %d;\n" % len(order_ores))
     w('inline constexpr const char* CRAFT_DATA_VERSION = "%s";\n\n' % esc(versions[0] if versions else "unknown"))
 

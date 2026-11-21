@@ -140,6 +140,7 @@ void checkBreakModel(bool& allPassed);
 // called by checkBreakModel, in the middle of its checks
 void checkFivePanel(bool& allPassed);
 void checkQualitySlider(bool& allPassed);
+void checkMissionBook(bool& allPassed);
 void checkSignaturesInSpace(bool& allPassed);
 void checkNyxSignatures(bool& allPassed);
 void checkCaptureMasking(bool& allPassed);

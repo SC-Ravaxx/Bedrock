@@ -71,6 +71,7 @@ int runSelfTest() {
     checkLooksAsOne(allPassed);
     checkBreakModel(allPassed);
     checkQualitySlider(allPassed);
+    checkMissionBook(allPassed);
     checkSignaturesInSpace(allPassed);
     checkNyxSignatures(allPassed);
     checkCaptureMasking(allPassed);

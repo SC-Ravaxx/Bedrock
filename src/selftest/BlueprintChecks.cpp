@@ -2,6 +2,7 @@
 // nothing and the ranks they prove; the blueprint list by contract, the crafted
 // item's number, contract cards and names, the quality slider's marks.
 #include "SelfTestSupport.h"
+#include "MissionBook.h"
 
 namespace selftest_detail {
 
@@ -588,6 +589,76 @@ void checkCraftingCards(bool& allPassed) {
         allPassed &= check(hitSeen && hitLawful, "Headhunters' Deep space hit is a lawful Mercenary contract");
         allPassed &= check(defendSeen && defendUnlawful, "Headhunters' Defend [LOCATION] From Mercs is unlawful");
     }
+}
+
+void checkMissionBook(bool& allPassed) {
+    // --- The Missions window's Database: every released contract once,
+    //     with or without blueprints. Eradicate UEE Threat pays out none, so
+    //     the Grind Planner never listed it - the Database has it, with the
+    //     game's own facts ---
+    namespace B = SCMiner::MissionBook;
+    using SCMiner::REP_CONTRACTS;
+    using SCMiner::MISSION_FACTS;
+    const auto& book = B::all();
+    int titled = 0, listed = 0;
+    for (int i = 0; i < SCMiner::REP_CONTRACT_COUNT; i++) titled += *REP_CONTRACTS[i].title ? 1 : 0;
+    for (const auto& e : book) listed += (int)e.contracts.size();
+    allPassed &= check(sizeof(MISSION_FACTS) / sizeof(MISSION_FACTS[0]) == (size_t)SCMiner::REP_CONTRACT_COUNT &&
+                           titled == listed && book.size() > 700,
+                       "the Database holds every named contract once (" + std::to_string(listed) + " in " +
+                           std::to_string(book.size()) + " missions)");
+    B::Filter f;
+    f.query = "Eradicate UEE";
+    const std::vector<int> found = B::pick(f);
+    bool eradicate = false, career = false;
+    if (found.size() == 1) {
+        const auto& e = book[(size_t)found[0]];
+        const auto& c = REP_CONTRACTS[e.lowest];
+        eradicate = e.contractor == "InterSec Defense Solutions" && e.type == "Mercenary" && e.legal == 1 &&
+                    e.where == "Nyx" && e.recipes == 0 && e.craftSource < 0 && B::rankName(e.lowest) == "Head Contractor" &&
+                    e.gainLow == 300 && e.gainHigh == 300 && e.gainLadder == c.ladder &&
+                    MISSION_FACTS[e.lowest].ships == 6 && MISSION_FACTS[e.lowest].briefing > 0;
+        // its handler's rungs: Terminate UEE Threat below it, Draw Out Maulers above
+        const std::vector<int> rungs = B::career(e.lowest);
+        int terminate = -1, self = -1, maulers = -1;
+        for (int k = 0; k < (int)rungs.size(); k++) {
+            const std::string t = REP_CONTRACTS[rungs[(size_t)k]].title;
+            if (t.rfind("Terminate UEE Threat", 0) == 0) terminate = k;
+            if (t.rfind("Eradicate UEE Threat", 0) == 0) self = k;
+            if (t == "Draw Out Maulers") maulers = k;
+        }
+        career = terminate >= 0 && self > terminate && maulers > self;
+    }
+    allPassed &= check(eradicate, "Eradicate UEE Threat: InterSec's, Mercenary, lawful, Nyx, Head Contractor, "
+                                  "+300 Standing, 6 ships at a time, no blueprints");
+    allPassed &= check(career, "Eradicate UEE Threat's career: Terminate UEE Threat below it, Draw Out Maulers above");
+    // a word of the title finds both outfits' Eradicate missions; the one
+    // that pays out blueprints counts them
+    f.query = "eradicate";
+    bool both = false;
+    const std::vector<int> two = B::pick(f);
+    if (two.size() == 2) {
+        const auto& a = book[(size_t)two[0]];
+        const auto& b = book[(size_t)two[1]];
+        both = a.title == "Eradicate All Traces of Headhunter Data" && a.contractor == "Citizens For Prosperity" &&
+               a.recipes > 0 && a.craftSource >= 0 && b.title.rfind("Eradicate UEE Threat", 0) == 0;
+    }
+    allPassed &= check(both, "\"eradicate\" finds CFP's Eradicate All Traces of Headhunter Data (with blueprints) "
+                             "and InterSec's Eradicate UEE Threat");
+    // the filters: Stanton has no Eradicate UEE Threat, nor do the unlawful
+    // ones; Unverified keeps Headhunters' Defend [LOCATION] From Mercs
+    f.query = "Eradicate UEE";
+    f.systems = 1;
+    const bool stanton = B::pick(f).empty();
+    f.systems = 7;
+    f.legal = 2;
+    const bool unlawful = B::pick(f).empty();
+    f.query = "Defend";
+    f.contractors = {"Headhunters"};
+    bool defend = false;
+    for (int i : B::pick(f)) defend = defend || B::shownTitle(book[(size_t)i].title) == "Defend [location] From Mercs";
+    allPassed &= check(stanton && unlawful && defend,
+                       "the Database's SYSTEM, LEGAL and FROM filters (Unverified: Headhunters' Defend [location] From Mercs)");
 }
 
 void checkQualitySlider(bool& allPassed) {

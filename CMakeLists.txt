@@ -262,6 +262,7 @@ set(CORE_SOURCES
     src/LaserRange.cpp
     src/RockContents.cpp
     src/RockScans.cpp
+    src/MissionBook.cpp
     src/Feedback.cpp
     src/DebugZip.cpp
     src/TextField.cpp
@@ -447,6 +448,7 @@ set(HEADERS
     include/PanelFiveShapes.h
     include/PanelKeep.h
     include/RockScans.h
+    include/MissionBook.h
     include/Feedback.h
     include/DebugZip.h
     include/TextField.h
