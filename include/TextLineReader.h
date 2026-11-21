@@ -51,12 +51,12 @@ public:
     // The exe carries two models of the same net, and the reader's owner
     // says which it runs. Shipped (resources/textline.onnx) reads every line
     // as it has since 2.6.5. Five (resources/textline_five.onnx) has its
-    // weights fine-tuned on 5.0's HUD lettering: on the seven 5.0 bench sets
-    // it reads 86 rocks right where Shipped reads 80, but on LIVE 4.10 it
-    // read nothing by line on the MOLE pilot seat's HDR panel and a 5022 kg
-    // as 522. So the 5.0 panel and its composition list are read with Five,
-    // everything else - 4.10's panels, the signatures, the loadout, the
-    // terminals - with Shipped.
+    // weights fine-tuned on 5.0's HUD lettering: on five 5.0 bench sets it
+    // reads 77 rocks right where Shipped reads 70, but on LIVE 4.10 the
+    // first such model read nothing by line on the MOLE pilot seat's HDR
+    // panel and a 5022 kg as 522. So the 5.0 panel and its composition list
+    // are read with Five, everything else - 4.10's panels, the signatures,
+    // the loadout, the terminals - with Shipped.
     enum class Model { Shipped, Five };
     // The model the exe carries (resources TEXTLINE_MODEL or
     // TEXTLINE_MODEL_FIVE) with its alphabet (TEXTLINE_KEYS). Dev builds:

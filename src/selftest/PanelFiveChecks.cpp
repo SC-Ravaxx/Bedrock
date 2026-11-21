@@ -282,7 +282,7 @@ void checkFivePanel(bool& allPassed) {
                 allPassed &= check(shipped && five && shipped->model() == Model::Shipped &&
                                        five->model() == Model::Five && shipped->modelBytes() == 10822280 &&
                                        five->modelBytes() == 10822280 && shippedHash == 0xe7e82f9922c0acebull &&
-                                       fiveHash == 0x1f7b770b187db483ull,
+                                       fiveHash == 0x5194dc2600d16719ull,
                                    std::string("the line reader's two models: the shipped one for 4.10's panels, "
                                                "the HUD and the terminals, the fine-tuned one for the 5.0 panel "
                                                "and its list (got ") + got + ")");
