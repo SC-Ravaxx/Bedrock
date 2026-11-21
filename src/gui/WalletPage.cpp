@@ -1,8 +1,8 @@
 // The Wallet page, under Blueprints on the rail: the aUEC balance as Game
 // Telemetry tells it (Wallet.h) - the balance and the session's change; on
-// the Session tab the session's course and its changes, on Summary what it
-// earned and spent by kind and per hour, on History the sessions before it,
-// each to be looked at in its turn.
+// the Session tab the session's course and its changes (the last session's
+// while none goes on), on Summary what it earned and spent by kind and per
+// hour, on History the sessions before it, each to be looked at in its turn.
 
 #include "GuiInternal.h"
 #include "RefineryWorth.h"
@@ -74,9 +74,12 @@ void MinerGUI::setWallet(WalletView view) {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+// The session the balance at the top is of: the one going on, else the last
+// one - also while the game loads, until its own balance comes; not with Game
+// Telemetry off (the card says that instead)
 int MinerGUI::walletCurrent() const {
     const int count = (int)wallet_.sessions.size();
-    const bool balance = wallet_.mode == WalletView::Live || wallet_.mode == WalletView::Closed;
+    const bool balance = wallet_.mode != WalletView::Off;
     return balance && count > 0 ? count - 1 : -1;
 }
 
@@ -282,7 +285,11 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const bool history = walletTab_ == 2;
     const bool summary = walletTab_ == 1;
     const bool picked = history && walletPick_ >= 0 && walletPick_ < count && walletPick_ != current;
-    const int shown = summary ? -1 : history ? (picked ? walletPick_ : -1) : current;
+    // the Session tab: the session going on, else the last one - also while
+    // the game loads or Game Telemetry is off, with no balance at the top
+    const int shown = summary ? -1 : history ? (picked ? walletPick_ : -1) : (current >= 0 ? current : count - 1);
+    // ...the last one called "this session" or "last session", not by its day
+    const auto lastOne = [&](int i) { return i >= 0 && (i == current || (current < 0 && i == count - 1 && !picked)); };
     const float chartH = scaleF(176);
     const float rowStep = scaleF(30);
     const float gap = scaleF(12);
@@ -331,7 +338,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
 
     if (shown < 0 && summed < 0 && !(history && !earlier.empty())) {
         // nothing to show on this tab
-        const wchar_t* none = history ? L"No earlier session yet" : count > 0 ? L"No session going on" : L"No session yet";
+        const wchar_t* none = history ? L"No earlier session yet" : L"No session yet";
         g.DrawString(none, -1, &bodyFont, Gdiplus::PointF(left, y + scaleF(2)), &faintBrush);
     }
 
@@ -341,10 +348,12 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         // ---- the course of the balance through the session ----
         const Gdiplus::RectF card(cardX, y, cardW, chartH);
         mainscanCard(g, card, px);
-        const std::wstring name = shown == current ? (live ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
+        const std::wstring name = lastOne(shown) ? (going ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         const long long end = going ? (std::max)(wallet_.now, s.to) : s.to;
         std::wstring when = clockOf(s.from) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end));
+        // (its day, where no balance card above says it)
+        if (current < 0 && lastOne(shown)) when = dayOf(s.from) + L"  \u00B7  " + when;
         float whenRight = right;
         if (picked) {
             // back to History's list
@@ -478,12 +487,12 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const long long seconds = (std::max)(60LL, end - s.from);
         const Gdiplus::RectF head(cardX, y, cardW, scaleF(84));
         mainscanCard(g, head, px);
-        const std::wstring name = summed == current ? (live ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
+        const std::wstring name = lastOne(summed) ? (going ? L"THIS SESSION" : L"LAST SESSION") : dayOf(s.from);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         wchar_t lasted[48];
         std::swprintf(lasted, 48, L"%lld h %02lld min", seconds / 3600, seconds / 60 % 60);
-        const std::wstring when = clockOf(s.from) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end)) +
-                                  L"  \u00B7  " + lasted;
+        const std::wstring when = (current < 0 ? dayOf(s.from) + L"  \u00B7  " : std::wstring()) + clockOf(s.from) +
+                                  L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end)) + L"  \u00B7  " + lasted;
         g.DrawString(when.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(11), wide, scaleF(16)), &rightLine,
                      &faintBrush);
         const long long hourly = (long long)std::llround((double)s.total() * 3600.0 / (double)seconds);

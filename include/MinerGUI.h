@@ -1836,8 +1836,8 @@ private:
     void leaveWalletPage();
     void drawWalletPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressWallet(HWND hwnd, float px, float py);
-    // The session the balance is from: the one going on, or with the game
-    // closed the last; -1 none (WalletPage.cpp)
+    // The session the balance is from: the one going on, else the last (also
+    // while the game loads); -1 none, or Game Telemetry off (WalletPage.cpp)
     int walletCurrent() const;
     // ...and what the rail says under the Wallet's icon: the balance in
     // short, green where the session has brought aUEC in, red where it has

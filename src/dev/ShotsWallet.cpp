@@ -150,6 +150,15 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(2, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_off_history.png");
+    // the game loading, the sessions before kept: the last one's course and
+    // changes all the same, and its summary
+    put(V::Waiting, before, now);
+    gui.walletPageForShot(0, -1);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_waiting_last.png");
+    gui.walletPageForShot(1, -1);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_waiting_summary.png");
     // the game loading; nothing at all yet
     put(V::Waiting, {}, now);
     gui.walletPageForShot(0, -1);
