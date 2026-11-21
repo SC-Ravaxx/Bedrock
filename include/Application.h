@@ -554,6 +554,10 @@ private:
     // (WalletService.cpp)
     void serviceWallet();
     std::unique_ptr<Telemetry::Feed> telemetryFeed_;
+    // ...whether the game's server came up at all, off its log (the lines
+    // from PluginService.cpp), and what the Settings were told of it
+    Telemetry::Startup telemetryStartup_;
+    int telemetryRefusedShown_ = 0;
     std::unique_ptr<Wallet> wallet_;
     Settle walletSettle_{3000};               // a balance held three seconds is one
     long long walletGame_ = 0;                // the game's start, for the stream that came up...

@@ -80,6 +80,11 @@ void ShotRun::shootSettings() {
         gui.settingsPageForShot(MinerGUI::PAGE_GAME);
         pump();
         shoot(gui.settingsHandle(), "settings_game.png", true);
+        // ...on, and the running game's server not started: its port blocked
+        gui.setGameTelemetryRefused("PTU", 2942);
+        pump();
+        shoot(gui.settingsHandle(), "settings_game_blocked.png", true);
+        gui.setGameTelemetryRefused(std::string(), 0);
         gui.setGameTelemetry({live, ptu}, true, 0, true, std::string());
         pump();
         shoot(gui.settingsHandle(), "settings_game_waiting.png", true);

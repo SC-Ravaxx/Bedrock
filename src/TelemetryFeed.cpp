@@ -528,5 +528,33 @@ void Feed::run() {
     }
 }
 
+void Startup::line(std::string_view text) {
+    if (endpointNext_) {
+        endpointNext_ = false;
+        const size_t at = text.find("Endpoint '");
+        if (at != std::string_view::npos) {
+            const size_t colon = text.find(':', at), end = text.find('\'', at + 10);
+            int port = 0;
+            for (size_t i = colon + 1; colon != std::string_view::npos && i < end && i < text.size(); i++) {
+                if (text[i] < '0' || text[i] > '9' || port > 65535) {
+                    port = 0;
+                    break;
+                }
+                port = port * 10 + (text[i] - '0');
+            }
+            if (end != std::string_view::npos && port > 0 && port <= 65535) refused_ = port;
+            return;
+        }
+    }
+    if (text.find("Log started on") != std::string_view::npos) {
+        refused_ = 0;
+    } else if (text.find("<Service Startup Failed>") != std::string_view::npos) {
+        refused_ = PORT;
+        endpointNext_ = true;
+    } else if (text.find("<GameTelemetry> Local services server is running") != std::string_view::npos) {
+        refused_ = 0;
+    }
+}
+
 }  // namespace Telemetry
 }  // namespace SCMiner

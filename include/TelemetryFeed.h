@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -87,6 +88,27 @@ private:
     std::mutex mutex_;
     std::condition_variable wake_;
     State state_;
+};
+
+// Whether the game's Game Telemetry server came up, as its log says when the
+// game starts (5.0 PTU, 21 Nov 2026):
+//   <..> [Notice] <GameTelemetry> Local services server is running on 127.0.0.1:2942 [..]
+// or, the port held by another program or kept by Windows for itself (a
+// range Windows excludes, as for Hyper-V):
+//   <..> [Error] <Service Startup Failed> gRPC service server failed to start. The listening
+//   port might already be used by another process. Startup arguments: [Team_OnlineTech][gRPC]
+//   <..>    Endpoint '127.0.0.1:2942' Secured: False
+// A new log ("Log started on": the game started again) begins anew.
+class Startup {
+public:
+    // A line of the live log
+    void line(std::string_view text);
+    // The port the server could not open; 0 it did, or nothing said so
+    int refusedPort() const { return refused_; }
+
+private:
+    int refused_ = 0;
+    bool endpointNext_ = false;   // the line after the failure names the port
 };
 
 }  // namespace Telemetry

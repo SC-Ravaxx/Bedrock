@@ -94,10 +94,10 @@ void MinerGUI::setWallet(WalletView view) {
 
 // The day the balance at the top is of: the one going on, else the last one
 // - also while the game loads, until its own balance comes; not with Game
-// Telemetry off (the card says that instead)
+// Telemetry off, nor with its server not started (the card says that instead)
 int MinerGUI::walletCurrent() const {
     const int count = (int)walletDays_.size();
-    const bool balance = wallet_.mode != WalletView::Off;
+    const bool balance = wallet_.mode != WalletView::Off && wallet_.mode != WalletView::Refused;
     return balance && count > 0 ? count - 1 : -1;
 }
 
@@ -257,19 +257,27 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                      &faintBrush);
         y = card.GetBottom();
     } else {
-        // no balance to show: why, and where it is turned on
+        // no balance to show: why, and where it is turned on - or that the
+        // game's server did not start, its port blocked
         const bool off = wallet_.mode == WalletView::Off;
         const bool waiting = wallet_.mode == WalletView::Waiting;
-        const bool button = !waiting;
+        const bool refused = wallet_.mode == WalletView::Refused;
+        const bool button = !waiting && !refused;
         const Gdiplus::RectF card(cardX, y, cardW, scaleF(button ? 126.0f : 90.0f));
         mainscanCard(g, card, px);
         g.DrawString(L"BALANCE", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
-        const wchar_t* head = off ? L"Game Telemetry is off" : waiting ? L"Waiting for Star Citizen" : L"No balance yet";
-        const wchar_t* line = off       ? L"Bedrock reads the aUEC balance from it."
-                              : waiting ? L"The balance comes once the game has loaded."
-                                        : L"Bedrock reads it from Game Telemetry while Star Citizen runs.";
-        g.DrawString(head, -1, &strongFont, Gdiplus::RectF(left, y + scaleF(32), wide, scaleF(22)), &oneLine, &textBrush);
-        g.DrawString(line, -1, &bodyFont, Gdiplus::RectF(left, y + scaleF(56), wide, scaleF(18)), &oneLine, &dimBrush);
+        const std::wstring head = off       ? L"Game Telemetry is off"
+                                  : refused ? L"Game Telemetry could not start"
+                                  : waiting ? L"Waiting for Star Citizen"
+                                            : L"No balance yet";
+        const std::wstring line = off       ? std::wstring(L"Bedrock reads the aUEC balance from it.")
+                                  : refused ? L"Port " + std::to_wstring(wallet_.port) + L" is blocked on this PC."
+                                  : waiting ? std::wstring(L"The balance comes once the game has loaded.")
+                                            : std::wstring(L"Bedrock reads it from Game Telemetry while Star Citizen runs.");
+        g.DrawString(head.c_str(), -1, &strongFont, Gdiplus::RectF(left, y + scaleF(32), wide, scaleF(22)), &oneLine,
+                     &textBrush);
+        g.DrawString(line.c_str(), -1, &bodyFont, Gdiplus::RectF(left, y + scaleF(56), wide, scaleF(18)), &oneLine,
+                     &dimBrush);
         if (button) {
             const wchar_t* words = off ? L"Turn on in Settings" : L"Game Telemetry in Settings";
             const Gdiplus::RectF b(left, y + scaleF(84), lineWidth(g, words, buttonFont) + scaleF(28), scaleF(28));

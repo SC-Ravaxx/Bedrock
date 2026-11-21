@@ -66,6 +66,13 @@ void Application::serviceGameTelemetry() {
         pushGameTelemetry();
     }
     if (library_.gameLog().empty()) return;
+    // the running game's server not started, as its log says: the Star
+    // Citizen page says so beside the log's channel
+    const int refused = telemetryGameRunning_ ? telemetryStartup_.refusedPort() : 0;
+    if (refused != telemetryRefusedShown_ && gui_) {
+        telemetryRefusedShown_ = refused;
+        gui_->setGameTelemetryRefused(library_.gameLog().parent_path().filename().string(), refused);
+    }
     // (the Wallet page says too whether the option is on)
     const bool shown = gui_ && (gui_->gamePageShown() || gui_->walletPageShown());
     if (telemetryWanted_ < 0 && !shown) return;

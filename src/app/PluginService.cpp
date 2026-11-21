@@ -23,8 +23,10 @@ void Application::setUpPlugins() {
     plugins_->load();
     library_.setLiveSink([this](std::string_view line) {
         if (plugins_) plugins_->liveLine(line);
-        // (and what moved the aUEC, for the Wallet: WalletService.cpp)
+        // (and what moved the aUEC, for the Wallet: WalletService.cpp; and
+        // whether Game Telemetry's server came up)
         walletLog_.line(line);
+        telemetryStartup_.line(line);
     });
     pluginIndexUrl_ = Plugins::indexUrlBeside(updateUrl_.empty() ? std::string(BEDROCK_UPDATE_URL) : updateUrl_);
 #ifdef BEDROCK_DEV_TOOLS

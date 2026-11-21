@@ -209,6 +209,33 @@ void checkTelemetryFeed(bool& allPassed) {
         allPassed &= check(stopped < std::chrono::seconds(2),
                            "Game Telemetry's stream: its thread ends at once when Bedrock closes, waiting to try again");
     }
+    {
+        // Whether the game's server came up, off its log (5.0 PTU, 21 Nov
+        // 2026): not started, the port it could not open off the line after
+        // (else 2942); a new log - the game started again - or the server
+        // running, nothing refused
+        T::Startup up;
+        const bool none = up.refusedPort() == 0;
+        up.line("<2026-11-21T07:44:23.444Z> Log started on Sat Nov 21 07:44:23 2026");
+        up.line("<2026-11-21T07:44:39.806Z> [Notice] <Service Startup> Services started with: [Team_OnlineTech][gRPC]");
+        up.line("<2026-11-21T07:44:39.806Z>    Endpoint '127.0.0.1:2942' Secured: False");
+        const bool notYet = up.refusedPort() == 0;
+        up.line("<2026-11-21T07:44:39.807Z> [Error] <Service Startup Failed> gRPC service server failed to start. The "
+                "listening port might already be used by another process. Startup arguments: [Team_OnlineTech][gRPC]");
+        up.line("<2026-11-21T07:44:39.807Z>    Endpoint '127.0.0.1:2950' Secured: False");
+        up.line("<2026-11-21T07:44:39.807Z>    Service 'sc.game.telemetry.v1.GameTelemetryService'");
+        const bool refused = up.refusedPort() == 2950;
+        up.line("<2026-11-21T08:43:16.061Z> Log started on Sat Nov 21 08:43:16 2026");
+        const bool anew = up.refusedPort() == 0;
+        up.line("<2026-11-21T08:43:29.375Z> [Error] <Service Startup Failed> gRPC service server failed to start.");
+        up.line("<2026-11-21T08:43:29.376Z> [Notice] <GI Startup> GI not enabled [Team_Graphics][Graphics]");
+        const bool assumed = up.refusedPort() == T::PORT;
+        up.line("<2026-11-21T08:43:29.375Z> [Notice] <GameTelemetry> Local services server is running on "
+                "127.0.0.1:2942 [Team_GameServices][Services]");
+        allPassed &= check(none && notYet && refused && anew && assumed && up.refusedPort() == 0,
+                           "Game Telemetry's server, off the game's log: not started - the port it could not open, "
+                           "off the line after, else 2942 -; the game started again, or the server running, nothing");
+    }
 }
 
 void checkWallet(bool& allPassed) {

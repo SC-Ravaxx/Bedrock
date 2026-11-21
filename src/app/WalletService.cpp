@@ -170,7 +170,9 @@ void Application::serviceWallet() {
             on |= c.hasOption && c.on;
         }
         const bool off = telemetryLooked_ && offered && !on;
-        mode = off ? V::Off : walletGameRunning_ ? V::Waiting : V::Closed;
+        // ...or on, and the game's server did not start, as its log says
+        const bool refused = walletGameRunning_ && telemetryStartup_.refusedPort() > 0;
+        mode = off ? V::Off : refused ? V::Refused : walletGameRunning_ ? V::Waiting : V::Closed;
     }
     // ...and for the plugins that read the player's money or seat
     if (plugins_ && plugins_->wantsPlayer()) {
@@ -207,6 +209,7 @@ void Application::serviceWallet() {
         view.mode = mode;
         view.sessions = wallet_->sessions();
         view.now = secondsNow;
+        view.port = telemetryStartup_.refusedPort();
         gui_->setWallet(std::move(view));
     }
 }

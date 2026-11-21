@@ -160,6 +160,19 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(2, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_off_history.png");
+    // the game running, its Game Telemetry server not started - the port
+    // blocked: the last day below all the same
+    {
+        V view;
+        view.mode = V::Refused;
+        view.sessions = before;
+        view.now = now;
+        view.port = 2942;
+        gui.setWallet(view);
+    }
+    gui.walletPageForShot(0, -1);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_blocked.png");
     // the game loading, the sessions before kept: the last one's course and
     // changes all the same, and its summary
     put(V::Waiting, before, now);

@@ -437,6 +437,12 @@ void MinerGUI::setGameTelemetry(std::vector<GameTelemetry::Channel> channels, bo
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
 }
 
+void MinerGUI::setGameTelemetryRefused(const std::string& channel, int port) {
+    telemetryRefusedChannel_ = channel;
+    telemetryRefusedPort_ = port;
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
 void MinerGUI::paintSettingsTo(HDC hdc) {
     if (settings_) paintSettings(hdc);
 }
@@ -1116,7 +1122,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                                  &faintBrush);
                     const bool waits = telemetryWanted_ >= 0 && c.hasOption && c.on != (telemetryWanted_ == 1);
                     std::wstring first, rest;
-                    Gdiplus::Color firstInk = COL_TEXT_DIM;
+                    Gdiplus::Color firstInk = COL_TEXT_DIM, restInk = COL_TEXT;
                     if (!c.hasOption) {
                         first = L"Not in this game version";
                     } else if (waits) {
@@ -1124,6 +1130,12 @@ void MinerGUI::paintSettings(HDC hdc) {
                                 : telemetryWanted_ == 1 ? L"Turns on when Star Citizen closes"
                                                         : L"Turns off when Star Citizen closes";
                         firstInk = COL_YELLOW;
+                    } else if (c.on && telemetryRefusedPort_ > 0 && c.name == telemetryRefusedChannel_) {
+                        // on, and the running game's server did not start
+                        first = L"On";
+                        firstInk = COL_GREEN;
+                        rest = L"  \u00B7  Port " + std::to_wstring(telemetryRefusedPort_) + L" blocked, nothing comes in";
+                        restInk = COL_RED;
                     } else if (c.on) {
                         first = L"On";
                         firstInk = COL_GREEN;
@@ -1135,9 +1147,10 @@ void MinerGUI::paintSettings(HDC hdc) {
                     g.DrawString(first.c_str(), -1, &rowFont, Gdiplus::RectF(valueX, cy, valueW, scaleF(18)), &oneLine,
                                  &firstBrush);
                     if (!rest.empty()) {
+                        Gdiplus::SolidBrush restBrush(restInk);
                         g.DrawString(rest.c_str(), -1, &rowFont,
                                      Gdiplus::RectF(valueX + widthOf(first, rowFont), cy, valueW, scaleF(18)), &oneLine,
-                                     &textBrush);
+                                     &restBrush);
                     }
                 }
                 if (!telemetryNote_.empty()) {

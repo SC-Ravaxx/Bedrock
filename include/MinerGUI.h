@@ -670,6 +670,9 @@ public:
     void setGameTelemetryCallback(GameTelemetryCallback callback) { onGameTelemetry_ = std::move(callback); }
     void setGameTelemetry(std::vector<GameTelemetry::Channel> channels, bool looked, int wanted, bool gameRunning,
                           const std::string& note);
+    // ...and the running game's server not started, as its log says: the
+    // log's channel and the port it could not open (0 none)
+    void setGameTelemetryRefused(const std::string& channel, int port);
     // The Settings' pages, down the window's left
     enum SettingsPage { PAGE_GENERAL, PAGE_COLOURS, PAGE_OVERLAY, PAGE_PHONE, PAGE_GAME, PAGE_COUNT };
     // The Star Citizen page in view: the app looks at the channels then
@@ -678,9 +681,12 @@ public:
     // ---- the Wallet page: the aUEC from Game Telemetry (Wallet.h) ----
     struct WalletView {
         // the game closed; the balance coming in; the game running, the
-        // stream not up yet; the game running with Game Telemetry off
-        enum Mode { Closed, Live, Waiting, Off };
+        // stream not up yet; the game running with Game Telemetry off; the
+        // game running, its Game Telemetry server not started (`port`
+        // blocked, as its log says)
+        enum Mode { Closed, Live, Waiting, Off, Refused };
         Mode mode = Closed;
+        int port = 0;
         std::vector<Wallet::Session> sessions;   // oldest first; while Live the last is the one going on
         long long now = 0;                       // Unix seconds, where a live session's chart ends
     };
@@ -2610,6 +2616,8 @@ private:
     bool telemetryGameRunning_ = false;
     bool telemetryKnown_ = false;             // a look has come in
     std::string telemetryNote_;
+    std::string telemetryRefusedChannel_;     // (setGameTelemetryRefused)
+    int telemetryRefusedPort_ = 0;
     GameTelemetryCallback onGameTelemetry_;
     bool settingsPulse_ = false;              // the preview's own beat
     // What colours.txt says, and the colours in use from it
