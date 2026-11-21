@@ -308,7 +308,8 @@ public:
     // the main window; the others open their windows. Not in the overlay,
     // nor in a phone's picture of the window.
     enum class RailItem {
-        Scan, Datarunner, Refinery, Finder, Blueprints, Notes, Plugin, Plugins, Settings, Gear, Feedback, Wallet
+        Scan, Datarunner, Refinery, Finder, Blueprints, Notes, Plugin, Plugins, Settings, Gear, Feedback, Wallet,
+        Missions
     };
     // ...a click on one, for a picture (`id`: the plugin's)
     void railPickForShot(RailItem item, const std::string& id = "") { railPick(item, id); }
@@ -914,10 +915,12 @@ public:
     // picked material what it goes into. Mining and crafting are one trip -
     // the ore in the hold is only worth what it builds.
     void toggleCrafting();
-    // The grind planner: which reward set is worth working through, which
-    // mission feeds it, and how many runs it takes. Opened from the button in
-    // the Blueprints window.
+    // The Missions window: a Database of every mission in the game files, and
+    // the grind planner - which reward set is worth working through, which
+    // mission feeds it, and how many runs it takes. The sidebar opens it on
+    // the tab last shown, the Blueprints window's button on the planner.
     void toggleGrind();
+    void showMissions(int tab);   // 0 Database, 1 Grind Planner; opened if shut
 
     // The notebook: folders and notes of your own, in their own window (N)
     // What a note points at. Nothing is marked up: the names of ores, mining
@@ -1052,6 +1055,9 @@ public:
     void openGrindForGroup(int group, int source);
     void grindWarningForShot(bool show);   // ...and the notice over it
     void grindRankMenuForShot(int source); // ...and the ranks under the pill of that mission's ladder, -1 shut
+    // --screenshot only: the Missions window's Database, the finder filled in
+    // and the first mission whose title starts so unfolded ("" none)
+    void missionsDbForShot(const std::wstring& query, const std::string& openTitle);
     void openRecoilBlueprintForShot();
     void openQualityForShot(const std::string& blueprint,
                             const std::vector<std::pair<std::string, int>>& byMaterial);
@@ -2119,7 +2125,11 @@ private:
     // runs pay into, 6 a rank picked, 7 "Open to me", 8 back to the logs,
     // 9 a pill in the rank line, (outfit << 8) | ladder, 10 FROM's "Any"
     // (-1) or an outfit's chip (its place in grindFactionHits_), 11 FROM's
-    // second segment: the chips opened (1) or shut (0)
+    // second segment: the chips opened (1) or shut (0); from 20 on the
+    // Missions window's own (missionsDbClick): 20 a tab, 21 a system chip,
+    // 22 "Open to me", 23 the finder, 24 FROM's "Any" (-1) or an outfit's
+    // chip, 25 FROM's list opened (1) or shut (0), 26 and 27 the same for
+    // TYPE, 28 LEGAL, 29 a mission, 30 its blueprints in the planner
     struct GrindHit { Gdiplus::RectF rect; int kind; int value; };
     std::vector<GrindHit> grindHits_;
     // The ranks of one ladder, open under its pill: (outfit << 8) | ladder,
@@ -2216,6 +2226,32 @@ private:
     void placeGrind();
     void paintGrind(HDC hdc);
     void paintGrindList(Gdiplus::Graphics& g, int cw, int ch);
+    // The Missions window's head, both tabs: the title, the tabs at the right
+    // of its row and the place the log puts the player left of them; `sub`
+    // is the tab's own line under the title
+    void paintMissionsHead(Gdiplus::Graphics& g, int cw, const std::wstring& sub);
+    // ...the Database tab (src/gui/MissionsDatabase.cpp)
+    void paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch);
+    bool missionsDbClick(const GrindHit& hit);
+    bool missionsDbKey(WPARAM key);
+    int missionsTab_ = 0;          // 0 Database, 1 Grind Planner
+    // The Database's own filters, apart from the planner's: SYSTEM as
+    // grindSystem_ (default everywhere), "Open to me", FROM, TYPE, LEGAL
+    // (0 any, 1 Verified, 2 Unverified), the finder, the list's first row
+    // and the mission unfolded (an index into MissionBook::all())
+    int dbSystem_ = 4;
+    bool dbOpenOnly_ = false;
+    std::vector<std::string> dbFactions_;
+    std::vector<std::string> dbFactionHits_;
+    bool dbFactionPick_ = false;
+    std::string dbType_;
+    std::vector<std::string> dbTypeHits_;
+    bool dbTypePick_ = false;
+    int dbLegal_ = 0;
+    std::wstring dbQuery_;
+    bool dbTyping_ = false;
+    int dbScroll_ = 0;
+    int dbOpen_ = -1;
     void paintGrindRankMenu(Gdiplus::Graphics& g, int cw);
     static LRESULT CALLBACK GrindProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);

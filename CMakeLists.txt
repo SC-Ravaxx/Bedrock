@@ -359,6 +359,7 @@ set(SOURCES
     src/gui/BlueprintsRecipe.cpp
     src/gui/GrindPlanner.cpp
     src/gui/GrindList.cpp
+    src/gui/MissionsDatabase.cpp
     src/gui/Wanted.cpp
     src/gui/OreFinderWindow.cpp
     src/gui/OreFinderPaint.cpp
@@ -642,6 +643,7 @@ else()
             src/gui/BlueprintsRecipe.cpp
             src/gui/GrindPlanner.cpp
             src/gui/GrindList.cpp
+            src/gui/MissionsDatabase.cpp
             src/gui/Wanted.cpp
             src/gui/OreFinderWindow.cpp
             src/gui/OreFinderPaint.cpp

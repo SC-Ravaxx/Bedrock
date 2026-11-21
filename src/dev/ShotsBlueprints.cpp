@@ -297,6 +297,16 @@ void ShotRun::shootGrindPlanner() {
     if (gui.grindHandle()) shoot(gui.grindHandle(), "grind_warning.png", true);
     gui.grindWarningForShot(false);
     pump();
+    // ...and the window's other tab, the Database: every mission of the game
+    // files, with or without blueprints - the list, and one looked up
+    gui.missionsDbForShot(L"", "");
+    pump();
+    if (gui.grindHandle()) shoot(gui.grindHandle(), "missions_database.png", true);
+    gui.missionsDbForShot(L"eradicate", "Eradicate UEE Threat");
+    pump();
+    if (gui.grindHandle()) shoot(gui.grindHandle(), "missions_database_open.png", true);
+    gui.missionsDbForShot(L"", "");
+    pump();
     gui.toggleGrind();
     pump();
     gui.toggleCrafting();

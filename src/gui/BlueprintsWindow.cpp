@@ -1002,7 +1002,9 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     craftContract_ = hit.value;
                     craftScroll_ = 0;
                 } else if (hit.kind == 29) {
-                    toggleGrind();
+                    // the Missions window, on the planner - or away again
+                    if (grindVisible_ && missionsTab_ == 1) toggleGrind();
+                    else showMissions(1);
                     return 0;
                 } else if (hit.kind == 44) {
                     // the box for the game's texts: the app writes or takes away,
@@ -1190,7 +1192,8 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 return 0;
             }
             if (wParam == 'G' && craftSearch_.empty() && craftOpen_ < 0) {
-                toggleGrind();
+                if (grindVisible_ && missionsTab_ == 1) toggleGrind();
+                else showMissions(1);
                 return 0;
             }
             // The sliders by keyboard: up and down pick the slot, left and

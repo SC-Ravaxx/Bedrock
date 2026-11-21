@@ -219,6 +219,11 @@ void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float 
             line(7, 13, 11, 13);
             break;
         }
+        case R::Missions:
+            // a flag on its pole: a mission marker
+            line(5, 2.5f, 5, 17.5f);
+            shape({{5, 3.5f}, {15.5f, 3.5f}, {12.5f, 7.5f}, {15.5f, 11.5f}, {5, 11.5f}}, false);
+            break;
         case R::Notes:
             shape({{4, 16}, {5, 12}, {13, 4}, {16, 7}, {8, 15}}, true);
             line(11, 6, 14, 9);
@@ -619,6 +624,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
            {R::Finder, L"Ore Finder", "", plannerVisible_, 0, COL_ACCENT},
            {R::Gear, L"Gear", "", gearPage_, 0, COL_ACCENT},
            {R::Blueprints, L"Blueprints", "", craftingVisible_, 0, COL_ACCENT},
+           {R::Missions, L"Missions", "", grindVisible_, 0, COL_ACCENT},
            {R::Wallet, walletWord, "", walletPage_, 0, COL_ACCENT},
            {R::Notes, L"Notes", "", notesVisible_, 0, COL_ACCENT}},
           footY);
@@ -678,6 +684,9 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
             break;
         case R::Blueprints:
             toggleCrafting();
+            break;
+        case R::Missions:
+            toggleGrind();
             break;
         case R::Notes:
             toggleNotes();

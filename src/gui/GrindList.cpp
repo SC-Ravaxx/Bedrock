@@ -44,7 +44,6 @@ static std::wstring dayOf(const std::string& stamp) {
 }
 
 void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
-    Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font nameFont(&markFamily(), scaleF(Type::STRONG), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font headFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
@@ -86,9 +85,6 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     const std::vector<GrindSet> sets = grindSets();
     const unsigned want = grindMask();
 
-    g.FillRectangle(&accentBrush, M, (float)scale(18), scaleF(8), scaleF(8));
-    g.DrawString(L"Grind Planner", -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)),
-                 &textBrush);
     {
         const int missing = CRAFT_BLUEPRINT_COUNT - ownedCount();
         int here = 0;
@@ -112,43 +108,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                                           L" sets match  \u00B7  ";
             sub += L"Esc to clear";
         }
-        g.DrawString(sub.c_str(), -1, &subFont, Gdiplus::PointF(M + scaleF(15), (float)scale(36)),
-                     &dimBrush);
-    }
-    // Where the log puts the player, said plainly - the window's default is
-    // "here", and a player has to be able to see what it thinks "here" is
-    {
-        // The log's own words, not a system name worked out from them: if the
-        // planner has the place wrong, the line it went by is what shows it
-        std::wstring where = L"No system in log - Showing all";
-        if (!placeLine_.empty()) where = L"Location: " + placeLine_;
-        else if (systemIAmIn()) {
-            where = std::wstring(L"Location: ") + CRAFT_SYSTEM_NAMES[systemIAmIn()];
-        }
-        // In a pill level with the title, with a dot that is green while the
-        // log has a fix on the player and grey while it has none. Held to
-        // the part of the row the title leaves free: a long line from the
-        // log is cut rather than running into the line under the title.
-        const bool fixed = !placeLine_.empty() || systemIAmIn();
-        Gdiplus::RectF w;
-        g.MeasureString(where.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &w);
-        const float pillH = scaleF(22);
-        const float pillW = (std::min)(w.Width + scaleF(32), scaleF(420));
-        const Gdiplus::RectF pill(edge - pillW, scaleF(11), pillW, pillH);
-        fillRoundRect(g, pill, pillH / 2.0f, COL_CARD);
-        const float dotX = pill.X + scaleF(13), dotY = pill.Y + pillH / 2.0f;
-        const Gdiplus::Color dot = fixed ? COL_GREEN : COL_TEXT_FAINT;
-        Gdiplus::SolidBrush halo(tint(dot, 44));
-        g.FillEllipse(&halo, dotX - scaleF(5), dotY - scaleF(5), scaleF(10), scaleF(10));
-        Gdiplus::SolidBrush core(dot);
-        g.FillEllipse(&core, dotX - scaleF(3), dotY - scaleF(3), scaleF(6), scaleF(6));
-        Gdiplus::StringFormat cut;
-        cut.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-        cut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-        cut.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-        g.DrawString(where.c_str(), -1, &subFont,
-                     Gdiplus::RectF(pill.X + scaleF(21), pill.Y, pill.Width - scaleF(29), pillH), &cut,
-                     fixed ? &dimBrush : &faintBrush);
+        paintMissionsHead(g, cw, sub);
     }
 
     // ---- the system chips ----

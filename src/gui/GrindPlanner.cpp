@@ -397,7 +397,7 @@ bool MinerGUI::createGrind() {
     RECT desired = {0, 0, scale(GRIND_WIDTH), scale(GRIND_HEIGHT)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    grind_ = CreateWindowExW(0, L"BedrockGrind", L"Bedrock · Grind Planner",
+    grind_ = CreateWindowExW(0, L"BedrockGrind", L"Bedrock · Missions",
                              style, CW_USEDEFAULT, CW_USEDEFAULT,
                              desired.right - desired.left, desired.bottom - desired.top,
                              hwnd_, nullptr, hInstance_, nullptr);
@@ -448,6 +448,7 @@ void MinerGUI::toggleGrind() {
     } else {
         ShowWindow(grind_, SW_HIDE);
     }
+    railRepaint();   // the rail shows it open or shut
 }
 
 void MinerGUI::grindWarningForShot(bool show) {
@@ -465,6 +466,7 @@ void MinerGUI::grindRankMenuForShot(int source) {
 }
 
 void MinerGUI::openGrindForShot() {
+    missionsTab_ = 1;
     toggleGrind();
     // The second row, not the first: a picture wants one folded row above the
     // open one, so both shapes are in it
@@ -477,6 +479,8 @@ void MinerGUI::openGrindForShot() {
 // Blueprints window sends a recipe's name this way - "which sets hand this
 // out" - and a picture is taken of it with a word.
 void MinerGUI::openGrindFor(const std::wstring& query) {
+    missionsTab_ = 1;
+    dbTyping_ = false;
     grindQuery_ = query;
     grindGroup_ = -1;
     // a question from outside: FROM would answer it for some outfits only
@@ -537,7 +541,11 @@ void MinerGUI::paintGrind(HDC hdc) {
         Gdiplus::SolidBrush bg(COL_BG);
         g.FillRectangle(&bg, 0, 0, cw, ch);
         grindHits_.clear();
-        if (grindWarned_) {
+        if (missionsTab_ == 0) {
+            // the Database: every mission, nothing of the planner's over it
+            frostGrind_.clear();
+            paintMissionsDb(g, cw, ch);
+        } else if (grindWarned_) {
             frostGrind_.clear();   // no glass up: its blur is not kept
             // Under the open rank list nothing of the page lights up
             const POINT hover = hoverGrind_;
@@ -666,7 +674,8 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 1;
         case WM_MOUSEWHEEL: {
             const int notches = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
-            grindScroll_ = (std::max)(0, grindScroll_ - notches);
+            if (missionsTab_ == 0) dbScroll_ = (std::max)(0, dbScroll_ - notches);
+            else grindScroll_ = (std::max)(0, grindScroll_ - notches);
             InvalidateRect(hwnd, nullptr, TRUE);
             return 0;
         }
@@ -675,8 +684,9 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             const float py = (float)(short)HIWORD(lParam);
             // A click anywhere but in the finder gives the keys back to the
             // window's shortcuts; a click in it takes them
-            const bool wasTyping = grindTyping_;
+            const bool wasTyping = grindTyping_ || dbTyping_;
             grindTyping_ = false;
+            dbTyping_ = false;
             // The rank list under a pill answers first: a rank in it is
             // set, and a click anywhere else shuts it and goes on to what
             // lies there
@@ -700,6 +710,12 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             }
             for (const auto& hit : grindHits_) {
                 if (!hit.rect.Contains(px, py)) continue;
+                if (hit.kind >= 20) {
+                    // the tabs, and the Database's own (MissionsDatabase.cpp)
+                    missionsDbClick(hit);
+                    InvalidateRect(hwnd, nullptr, TRUE);
+                    return 0;
+                }
                 if (hit.kind == 4) {
                     grindTyping_ = true;
                     // held to a card's set, the box showed that contract's
@@ -769,6 +785,22 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             break;
         }
         case WM_CHAR: {
+            if (missionsTab_ == 0) {
+                if (!dbTyping_) break;
+                const wchar_t c = (wchar_t)wParam;
+                if (c == VK_BACK) {
+                    if (!dbQuery_.empty()) dbQuery_.pop_back();
+                } else if (c >= L' ' && dbQuery_.size() < 40) {
+                    dbQuery_ += c;
+                } else {
+                    return 0;
+                }
+                // the list is another list now: from the top, nothing unfolded
+                dbScroll_ = 0;
+                dbOpen_ = -1;
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
             if (!grindTyping_) break;
             const wchar_t c = (wchar_t)wParam;
             if (c == VK_BACK) {
@@ -786,6 +818,17 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         }
         case WM_KEYDOWN:
+            if (missionsTab_ == 0) {
+                // the Database's keys first: its finder, its lists, its rows
+                if (missionsDbKey(wParam)) {
+                    InvalidateRect(hwnd, nullptr, TRUE);
+                    return 0;
+                }
+                if (wParam == VK_ESCAPE) {
+                    toggleGrind();
+                    return 0;
+                }
+            }
             if (grindTyping_) {
                 // While the finder has the keys the letter shortcuts are off
                 // - a G belongs to "Gallant", not to the window. Esc empties
@@ -872,6 +915,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         case WM_CLOSE:
             grindVisible_ = false;
             ShowWindow(hwnd, SW_HIDE);
+            railRepaint();
             return 0;
     }
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);

@@ -82,7 +82,7 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     row(L"F", L"Ore Finder", L"\u2013 Locations and prices per ore");
     row(L"R", L"Refinery", L"\u2013 Refining yield, cost and time per station");
     row(L"B", L"Blueprints", L"\u2013 All recipes and owned blueprints");
-    row(L"G", L"Grind Planner", L"\u2013 Missions that pay out missing blueprints");
+    row(L"G", L"Missions", L"\u2013 Every mission, and the Grind Planner");
     row(L"N", L"Notes", L"\u2013 Personal notebook");
     row(L"O", L"Overlay", L"\u2013 Compact view over the game");
 
