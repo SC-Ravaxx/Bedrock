@@ -54,6 +54,16 @@ std::vector<std::string> merged(const std::vector<std::string>& saved, const std
     return out;
 }
 
+std::vector<std::string> added(const std::vector<std::string>& saved, const std::string& key, const std::string& after) {
+    if (std::find(saved.begin(), saved.end(), key) != saved.end()) return saved;
+    const auto at = std::find(saved.begin(), saved.end(), after);
+    if (at == saved.end()) return saved;
+    std::vector<std::string> out(saved.begin(), at + 1);
+    out.push_back(key);
+    out.insert(out.end(), at + 1, saved.end());
+    return out;
+}
+
 std::string text(const std::vector<std::string>& order) {
     std::string out;
     for (const std::string& key : order) out += (out.empty() ? "" : ",") + key;

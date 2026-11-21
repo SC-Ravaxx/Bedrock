@@ -1137,7 +1137,9 @@ void Application::loadRegionConfig() {
 #endif
                 // the plugins kept off the rail, by id: "wikelo,blackbox"
                 if (key == "railorder") {
-                    railOrder_ = RailOrder::parse(line.substr(pos + 1));
+                    // (one saved before the Missions window: Missions under
+                    // Blueprints, as on a rail never dragged)
+                    railOrder_ = RailOrder::added(RailOrder::parse(line.substr(pos + 1)), "missions", "blueprints");
                     continue;
                 }
                 if (key == "railhidden") {

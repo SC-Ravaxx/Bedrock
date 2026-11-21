@@ -539,6 +539,16 @@ void checkRailOrder(bool& allPassed) {
                           O::arranged({"plugin:blackbox", "plugin:wikelo", "plugin:hauling"}, merged) ==
                               V{"plugin:hauling", "plugin:wikelo", "plugin:blackbox"} &&
                           O::merged({}, {"plugin:a", "plugin:b"}) == V{"plugin:a", "plugin:b"};
+    // an order saved before the Missions window has Missions under
+    // Blueprints; one that has it keeps it where it was dragged
+    const V before = O::parse("scan,refinery,finder,wallet,gear,blueprints,notes,plugin:blackbox,plugin:hauling");
+    const V tools8 = {"scan", "refinery", "finder", "gear", "blueprints", "missions", "wallet", "notes"};
+    const bool joined =
+        O::arranged(tools8, O::added(before, "missions", "blueprints")) ==
+            V{"scan", "refinery", "finder", "wallet", "gear", "blueprints", "missions", "notes"} &&
+        O::added(V{"missions", "scan", "blueprints"}, "missions", "blueprints") == V{"missions", "scan", "blueprints"} &&
+        O::added({}, "missions", "blueprints").empty();
+    allPassed &= check(joined, "a rail order saved before the Missions window: Missions under Blueprints there too");
     const bool line = O::text({"scan", "plugin:hauling"}) == "scan,plugin:hauling" &&
                       O::parse("scan, plugin:hauling,,wallet\r") == V{"scan", "plugin:hauling", "wallet"} &&
                       O::parse("").empty();

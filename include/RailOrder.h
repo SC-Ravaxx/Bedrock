@@ -18,6 +18,10 @@ std::vector<std::string> moved(const std::vector<std::string>& list, const std::
 // The saved order with `group` (one group's keys, as now) in it: the
 // group's keys where they stood, in their new order; the rest kept as was
 std::vector<std::string> merged(const std::vector<std::string>& saved, const std::vector<std::string>& group);
+// An order saved before `key` was on the rail: `key` put in right after
+// `after`, where it stands by default; as it was if it has `key` already
+// or lacks `after`
+std::vector<std::string> added(const std::vector<std::string>& saved, const std::string& key, const std::string& after);
 // As the file has it: "scan,gear,plugin:hauling"; and back
 std::string text(const std::vector<std::string>& order);
 std::vector<std::string> parse(const std::string& text);
