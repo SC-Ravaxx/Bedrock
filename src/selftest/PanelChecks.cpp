@@ -682,6 +682,37 @@ void checkShapeReader(bool& allPassed) {
                                                std::to_string((int)a.resistance) + " %, " +
                                                std::to_string(a.instability) + ", " + std::to_string(a.scu) + ")");
                     }();
+                    // A Prospector's panel off his HDR screen whose mass the
+                    // shapes read short (the app's own picture, 17 November
+                    // 2026, 18:58:30): the panel shows 2125 kg and 5.40 SCU,
+                    // the shapes read 2 and kept no volume, and the view
+                    // showed 2 kg. The volume the panel shows comes back with
+                    // the look, and the view's check holds the mass against it.
+                    const cv::Mat readShort =
+                        testPicture("scanpanel/panel_prospector_short_hdr.png", L"SELFTEST_PROSPECTOR_SHORT");
+                    allPassed &= check(!readShort.empty(),
+                                       "the Prospector's panel whose mass was read short is beside the build or inside "
+                                       "the exe");
+                    if (!readShort.empty()) {
+                        cv::Mat shortScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                        readShort.copyTo(shortScreen(cv::Rect(3068, 635, readShort.cols, readShort.rows)));
+                        SCMiner::setPanelToneMapped(true);
+                        SCMiner::ScanPanel cut;
+                        for (int look = 0; look < 4 && !cut.found; look++) {
+                            cut = SCMiner::ScanPanel();
+                            SCMiner::readPanelByShape(shortScreen, cut);
+                        }
+                        SCMiner::setPanelToneMapped(false);
+                        SCMiner::RockScans::LookCheck view;
+                        const std::string why = view.notTaken(cut.stats, cut.volumeShown);
+                        allPassed &= check(cut.found && cut.stats.mass == 2.0f && cut.stats.scu == 0.0f &&
+                                               std::abs(cut.volumeShown - 5.40f) < 0.005f &&
+                                               why == "lighter than the volume shown",
+                                           "...a Prospector's mass read short, 2 kg for 2125: the volume the panel "
+                                           "shows, 5.40 SCU, comes with the look and the view holds the mass (got " +
+                                               std::to_string((int)cut.stats.mass) + " kg, " +
+                                               std::to_string(cut.volumeShown) + " shown, '" + why + "')");
+                    }
                 }
                 // The MOLE's TURRET, over a sunlit red rock: its figures
                 // are the largest on the screen and no shapes are cut for
