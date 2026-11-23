@@ -317,8 +317,12 @@ void Application::lookForRock() {
     // ship that cannot mine.
     if (!panelUp && !shipCanMine()) return;
     // ...three times running at most: labels whose figures cannot be read at
-    // all would otherwise be looked at on every scan, and the signatures wait
-    const bool quick = rockLabelsOnly_ && rockQuickLooks_ < 3;
+    // all would otherwise be looked at on every scan, and the signatures wait.
+    // A 5.0 rock held and not given yet, twelve times: it is given on the
+    // next look that agrees, and after the pause that look came 1.6 s after
+    // the one before (recording of 23 November 2026, Nyx I)
+    const int quickMost = fiveSteadier_.waiting() ? 12 : 3;
+    const bool quick = rockLabelsOnly_ && rockQuickLooks_ < quickMost;
     // A panel found whose figures have not settled is looked at again on the
     // very next scan, four times at most: the steadier wants a second look
     // that agrees, and at 700 ms between looks that second look comes 0.9 to

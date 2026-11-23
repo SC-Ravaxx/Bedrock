@@ -59,6 +59,7 @@ void FiveSteadier::clear() {
     heard_.clear();
     heardLooks_ = 0;
     doubted_ = false;
+    given_ = false;
     ore_.clear();
     list_.clear();
     for (std::vector<LineText>& l : labels_) l.clear();
@@ -591,7 +592,10 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         heard_.push_back(h);
     }
     heardLooks_++;
-    if (ok) rock = r;
+    if (ok) {
+        rock = r;
+        given_ = true;
+    }
     return ok;
 }
 

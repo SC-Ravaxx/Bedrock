@@ -422,11 +422,18 @@ void checkFivePanel(bool& allPassed) {
             // stand 0.40 from it
             SCMiner::FiveSteadier sums;
             const bool firstGiven = sums.add(look(0.90f, 0.86f, 0.80f, 0.92f), rock);
+            const bool waitedOnFirst = sums.waiting();
             const bool secondGiven = sums.add(look(0.92f, 0.80f, 0.87f, 0.92f), rock);
             allPassed &= check(!firstGiven && secondGiven && rock.mass == 68.0f && rock.resistance == 22.0f &&
                                    std::abs(rock.instability - 1.25f) < 1e-4f,
                                "5.0 panel over several looks: two looks, neither sure of the mass, settle 68 "
                                "together (got " + sums.note() + ")");
+            // the app looks again on the next scan while the steadier waits
+            const bool waitedOnGiven = sums.waiting();
+            sums.clear();
+            allPassed &= check(waitedOnFirst && !waitedOnGiven && !sums.waiting(),
+                               "5.0 panel over several looks: a rock held and not given yet is waited for, a rock "
+                               "given and an empty steadier are not");
             // another rock: a look clearly an eight where the sums of
             // four looks read a six starts them again, and the last
             // rock's 68 is not given on it - summed on, it would be

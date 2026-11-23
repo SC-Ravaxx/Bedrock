@@ -172,6 +172,9 @@ public:
     bool add(const FiveLook& look, RockStats& rock);
     void clear();
     int looks() const { return looks_; }
+    // A rock held over its looks and not given yet: the app looks again on
+    // the next scan then (lookForRock), the next look that agrees gives it
+    bool waiting() const { return looks_ > 0 && !given_; }
     // The second reader for the rows a look carries (FiveFigure::row); without
     // it only the texts a look already has count
     void readRowsWith(TextLineReader* lines) { lines_ = lines; }
@@ -301,6 +304,7 @@ private:
     bool doubted_ = false;
     int doubts_ = 0;                     // looks so kept, for the note
     bool labelOnly_ = false;             // the last look so kept: its glyphs are heard as nothing
+    bool given_ = false;                 // the rock was given on a look since clear()
     std::string doubtNote_;              // the last look's check against the rows, for the note
     bool toneMapped_ = false;
     std::string why_;                // why the sums last started again, for the note
