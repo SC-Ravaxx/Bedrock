@@ -282,7 +282,7 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
 }
 
 // The ship the log names mines - or no ship is named yet, which says nothing
-// either way. The three Bedrock reads, and whatever else carries a mining
+// either way. The four Bedrock reads, and whatever else carries a mining
 // head: its scan panel comes up there too, even where the view cannot read
 // its HUD yet. Standing beside the ship, or in one of a MOLE's turrets, the
 // ship is still the one last boarded. Out of a ship's seat the panel is

@@ -496,6 +496,24 @@ void checkShipOffLog(bool& allPassed) {
                             panelsWanted("Greycat ROC", true);
         allPassed &= check(wanted, "a panel is looked for everywhere but in the seat of a ship that cannot mine - "
                                    "also once out of that seat, where the log may not name the next ship");
+        // ...and the Gatac Hyun's (4.10 from 21 November 2026; PTU 5.0 on
+        // 22 November, where the 5.0 line looked for none in its seat): one
+        // S1 head on its mining arm, any but the Golem's Pitman, the Arbor
+        // MH1 from the factory, as nothing reads its head off its HUD
+        {
+            const SCMiner::MiningShip* hyun = SCMiner::shipById("hyun");
+            const SCMiner::MiningLaser* arbor = SCMiner::laserById("grin_arbor_s1");
+            const SCMiner::MiningLaser* arborTwo = SCMiner::laserById("grin_arbor_s2");
+            const SCMiner::MiningLaser* pitman = SCMiner::laserById("drak_golem_s1");
+            allPassed &= check(hyun && hyun->heads == 1 && hyun->size == 1 && !hyun->ownLaser && arbor &&
+                                   arborTwo && pitman && hyun->stockLaser &&
+                                   std::string(hyun->stockLaser) == arbor->id && SCMiner::laserFits(*arbor, *hyun) &&
+                                   !SCMiner::laserFits(*pitman, *hyun) && !SCMiner::laserFits(*arborTwo, *hyun) &&
+                                   panelsWanted("Gatac Hyun", true) && panelsWanted("Hyun", true) &&
+                                   is(hudShipOf(SCMiner::FIVE_PANEL, "Gatac Hyun", true), nullptr),
+                               "the Gatac Hyun: one S1 head, any but the Golem's Pitman, the Arbor MH1 from the "
+                               "factory; its panels are looked for in its seat, its head is not read off its HUD");
+        }
         {
             SCMiner::PanelShipWitness w;
             // two sure MOLE panels: its fit, once

@@ -1210,7 +1210,7 @@ bool panelsWanted(const std::string& logShip, bool inSeat) {
     if (logShip.empty() || !inSeat) return true;
     std::string ship = logShip;
     for (char& ch : ship) ch = (char)std::tolower((unsigned char)ch);
-    for (const char* miner : {"prospector", "mole", "golem", "roc", "arrastra", "orion"}) {
+    for (const char* miner : {"prospector", "mole", "golem", "hyun", "roc", "arrastra", "orion"}) {
         if (ship.find(miner) != std::string::npos) return true;
     }
     return false;
