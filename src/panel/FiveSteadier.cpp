@@ -427,6 +427,10 @@ int FiveSteadier::wordsOf(int row, std::string& lineModifier) const {
 }
 
 bool FiveSteadier::open(const Place& p, char glyph, double weight) const {
+    // In the Gatac Hyun's lettering the sums close no numeral: its split of
+    // colour has the glyphs sure of a wrong one in its place, 0 for 9 and 5
+    // for 6 (setPanelHyun), and the line reads the figure
+    if (panelHyun()) return true;
     static const double margin = steadyEnv("SCMINER_FIVE_STEADY_MARGIN", 0.3);
     const size_t n = p.glyphs.size();
     if (n == 0 || p.sums.size() != n || p.apart.size() != n * n) return false;
@@ -604,6 +608,7 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
             const size_t at = (size_t)k * 2 + v;
             if (at < last_.third.size() && last_.third[at].mean >= 0) texts.push_back(&last_.third[at].text);
         }
+        std::vector<float> values;
         for (const std::string* t : texts) {
             std::string value, modifier;
             if (!lineFigure(*t, kinds[k], value, modifier, nullptr)) continue;
@@ -613,7 +618,16 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
                 std::replace(six.begin(), six.end(), 'B', '6');
                 if (!lineFigure(six, kinds[k], other, modifier, nullptr) || other != value) continue;
             }
-            into.push_back(Heard{0, k, (float)std::atof(value.c_str()), false});
+            values.push_back((float)std::atof(value.c_str()));
+        }
+        // ...in the Gatac Hyun's lettering only where they agree: on the
+        // recording of 22 November 2026 two cuts of its resistance's row read
+        // "+25% 1%" as 51% on looks whose own row read 1% (setPanelHyun)
+        const bool split = panelHyun() && std::any_of(values.begin(), values.end(), [&](float v) {
+                               return std::fabs(v - values[0]) >= 0.001f;
+                           });
+        for (float v : values) {
+            if (!split) into.push_back(Heard{0, k, v, false});
         }
         // the glyphs' text, where they read the figure whole
         if (f.seen && f.whole && !f.text.empty()) {
@@ -680,11 +694,15 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now
             }
         }
     }
-    // this look's glyphs sure of another numeral
+    // this look's glyphs sure of another numeral - in the Gatac Hyun's
+    // lettering only where they read the figure sure as a whole: there
+    // they are sure of a wrong numeral in its place (setPanelHyun)
     const FiveFigure* figs[3] = {&last_.mass, &last_.res, &last_.inst};
+    const bool hyun = panelHyun();
     for (int k = 0; k < 3; k++) {
         const FiveFigure& f = *figs[k];
         if (!f.seen || !f.whole || f.places.empty()) continue;
+        if (hyun && !f.sure) continue;
         const std::string t = textOf(k, value[k]);
         if (f.text.size() != t.size() || f.places.size() != t.size()) continue;
         for (size_t i = 0; i < t.size(); i++) {
@@ -1045,9 +1063,14 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
                 return "";
             const Figure& f = figures_[k];
             if (f.looks > 0 && !f.places.empty()) {
-                if ((f.settled && f.text != best->text) || best->text.size() != f.places.size()) return "";
-                for (size_t i = 0; i < f.places.size(); i++) {
-                    if (!open(f.places[i], best->text[i], f.weight)) return "";
+                if (f.settled && f.text != best->text) return "";
+                // ...in the Gatac Hyun's lettering whatever numerals the
+                // glyphs count (setPanelHyun): they read 14.10 as 0.30
+                if (!panelHyun()) {
+                    if (best->text.size() != f.places.size()) return "";
+                    for (size_t i = 0; i < f.places.size(); i++) {
+                        if (!open(f.places[i], best->text[i], f.weight)) return "";
+                    }
                 }
             }
             return best->text;

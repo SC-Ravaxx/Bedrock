@@ -409,6 +409,17 @@ void throttlePanelSearch(bool throttled);
 void setPanelGeneration(int generation);
 int panelGeneration();
 
+// Whether the player sits in a Gatac Hyun, as the game log has it. Its HUD
+// draws the panel's lettering with a split of colour, red to one side and
+// blue to the other, that 5.0's glyph shapes were not cut for: on the
+// app's recording of 22 November 2026 (PTU 5.0, Nyx I, on the ground) they
+// read 3.97 as 3.07 and 1644 as 1544, sure of the wrong numeral in its
+// place, where the line reader read the figures right. In the Hyun the
+// glyphs hold a figure only where they read it sure as a whole
+// (FiveSteadier). For the bench and the tools: BEDROCK_PANEL_HYUN=1.
+void setPanelHyun(bool hyun);
+bool panelHyun();
+
 // Whether the pictures come off an HDR desktop, tone mapped in the app
 // (ToneMap.h): the Golem's lettering has another colour there than in an SDR
 // capture, and is looked for in another ink. For the bench and the tools,

@@ -408,6 +408,12 @@ void Application::lookForRock() {
             std::cout << "[rock] panel of game " << (generation > 0 ? std::to_string(generation) : std::string("unknown"))
                       << std::endl;
         }
+        // ...and in the Gatac Hyun's lettering, by the ship sat in
+        const bool hyun = hyunShip(seatShip());
+        if (hyun != panelHyun()) {
+            setPanelHyun(hyun);
+            std::cout << "[rock] panel of the Hyun: " << (hyun ? "on" : "off") << std::endl;
+        }
     }
 
     if (!rockOcrTried_) {

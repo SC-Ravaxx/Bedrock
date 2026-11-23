@@ -127,6 +127,10 @@ const char* panelShipOf(char glyph);
 // have boarded a mining ship the log did not name (PanelShipWitness).
 bool panelsWanted(const std::string& logShip, bool inSeat);
 
+// Whether the ship the log names is a Gatac Hyun, whose panel's lettering
+// the 5.0 glyphs misread (setPanelHyun)
+bool hyunShip(const std::string& logShip);
+
 // The ship the scan panels show the player in, where the log has no seat
 // to say it. The log names a ship boarded only by its crew channel ("You
 // have joined channel"), and on 16 November 2026 the game stopped writing

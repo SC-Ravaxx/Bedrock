@@ -513,6 +513,13 @@ void checkShipOffLog(bool& allPassed) {
                                    is(hudShipOf(SCMiner::FIVE_PANEL, "Gatac Hyun", true), nullptr),
                                "the Gatac Hyun: one S1 head, any but the Golem's Pitman, the Arbor MH1 from the "
                                "factory; its panels are looked for in its seat, its head is not read off its HUD");
+            // ...and its panel read in its lettering (setPanelHyun) by any
+            // name of it the seat gives
+            allPassed &= check(SCMiner::hyunShip("Gatac Hyun") && SCMiner::hyunShip("Hyun") &&
+                                   SCMiner::hyunShip("GAMA_Hyun_8132") && !SCMiner::hyunShip("MISC Prospector") &&
+                                   !SCMiner::hyunShip(""),
+                               "the Gatac Hyun's seat by any of its names - Gatac Hyun, Hyun, GAMA_Hyun_<id> - "
+                               "and no other");
         }
         {
             SCMiner::PanelShipWitness w;

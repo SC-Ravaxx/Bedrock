@@ -94,6 +94,23 @@ int panelGeneration() {
     return g_panelGeneration;
 }
 
+namespace {
+
+bool g_panelHyun = [] {
+    const char* set = DEV_ENV("BEDROCK_PANEL_HYUN");
+    return set && std::atoi(set) != 0;
+}();
+
+}  // namespace
+
+void setPanelHyun(bool hyun) {
+    g_panelHyun = hyun;
+}
+
+bool panelHyun() {
+    return g_panelHyun;
+}
+
 namespace panel_detail {
 
 bool g_panelToneMapped = [] {

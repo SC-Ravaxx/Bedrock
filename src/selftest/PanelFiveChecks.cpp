@@ -264,6 +264,51 @@ void checkFivePanel(bool& allPassed) {
             SCMiner::setPanelToneMapped(wasToneMapped);
             allPassed &= check(golemOre == "Iron", "5.0 panel on the app's picture of the Golem: the ore's row "
                                                    "cut for the steadier reads Iron by line (got " + golemOre + ")");
+            // The Gatac Hyun's 5.0 panel (the app's recording of 22 November
+            // 2026, PTU 5.0, Nyx I, on the ground): 925 kg, 0%, -35% 3.97,
+            // 14.10 SCU in its lettering split in colour. The glyphs read
+            // 935, 3.07 and 0.30, sure of the 0 in the 9's place; the rows by
+            // label read every figure right. Outside the Hyun the glyphs hold
+            // the rock over four looks; in it (setPanelHyun) the second look
+            // gives it, its volume too.
+            [&] {
+                const cv::Mat hyunCut = testPicture("scanpanel/panel5_hyun_ground.png", L"SELFTEST_FIVE_HYUN");
+                const bool wasHyun = SCMiner::panelHyun();
+                SCMiner::FiveSteadier outside, inside;
+                for (SCMiner::FiveSteadier* s : {&outside, &inside}) {
+                    s->readRowsWith(&rowReader);
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats insideRock;
+                bool outsideGiven = false;
+                int insideAt = 0;
+                SCMiner::setPanelToneMapped(true);
+                for (int i = 1; i <= 4 && rowReaderReady && !hyunCut.empty(); i++) {
+                    SCMiner::ScanPanel p;
+                    SCMiner::FiveLook l;
+                    SCMiner::readPanelFive(onScreen(hyunCut, 3015, 525), p, &rowReader, &l);
+                    SCMiner::RockStats r;
+                    SCMiner::setPanelHyun(false);
+                    outsideGiven = outside.add(l, r) || outsideGiven;
+                    SCMiner::setPanelHyun(true);
+                    if (inside.add(l, r) && insideAt == 0) {
+                        insideAt = i;
+                        insideRock = r;
+                    }
+                }
+                SCMiner::setPanelHyun(wasHyun);
+                SCMiner::setPanelToneMapped(wasToneMapped);
+                allPassed &= check(!hyunCut.empty() && rowReaderReady && !outsideGiven && insideAt == 2 &&
+                                       insideRock.mass == 925.0f && insideRock.resistance == 0.0f &&
+                                       std::abs(insideRock.instability - 3.97f) < 1e-3f &&
+                                       insideRock.instabilityDelta == -35.0f && std::abs(insideRock.scu - 14.10f) < 1e-3f,
+                                   "5.0 panel of the Gatac Hyun, its lettering split in colour: outside the Hyun its "
+                                   "glyphs (3.07 for 3.97) hold it over four looks, in it the second look gives 925, "
+                                   "0%, -35% 3.97 and 14.10 SCU (outside " +
+                                       outside.note().substr(0, 120) + "; in it at look " + std::to_string(insideAt) +
+                                       ", " + inside.note().substr(0, 120) + ")");
+            }();
             // The line reader's two models as their owners load them:
             // the shipped one for 4.10's panels, the HUD and the
             // terminals, the one fine-tuned on 5.0's lettering

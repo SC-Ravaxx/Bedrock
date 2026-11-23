@@ -1216,6 +1216,12 @@ bool panelsWanted(const std::string& logShip, bool inSeat) {
     return false;
 }
 
+bool hyunShip(const std::string& logShip) {
+    std::string ship = logShip;
+    for (char& ch : ship) ch = (char)std::tolower((unsigned char)ch);
+    return ship.find("hyun") != std::string::npos;
+}
+
 const char* PanelShipWitness::look(char glyph, bool logSeat) {
     const auto same = [](const char* a, const char* b) { return a && b && std::strcmp(a, b) == 0; };
     if (logSeat) {
