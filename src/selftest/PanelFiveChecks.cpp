@@ -439,6 +439,36 @@ void checkFivePanel(bool& allPassed) {
             allPassed &= check(aGiven && aMass == 68.0f && !bGiven && rock.mass == 0.0f,
                                "5.0 panel over several looks: a look clearly of another glyph starts the sums "
                                "again, the rock before is not given on it (got " + other.note() + ")");
+            // ...unless its rows by label read the rock as before: then the
+            // glyphs misread (before Nyx I's ground, 23 November 2026), and
+            // the look keeps the rock by label, the glyphs in doubt; where
+            // the rows read the other mass too, the sums start again
+            auto labelled = [](SCMiner::FiveLook l, const std::string& mass) {
+                l.mass.labelText = mass;
+                l.mass.labelMean = 0.95f;
+                l.res.labelText = "22%";
+                l.res.labelMean = 0.95f;
+                l.inst.labelText = "1.25";
+                l.inst.labelMean = 0.95f;
+                return l;
+            };
+            SCMiner::FiveSteadier misread, otherMass;
+            for (SCMiner::FiveSteadier* s : {&misread, &otherMass}) {
+                s->readByLabel(true);
+                for (int i = 0; i < 4; i++) s->add(labelled(sure, "68"), rock);
+            }
+            const SCMiner::FiveLook eight = look(0.84f, 0.95f, 0.80f, 0.95f);
+            rock = SCMiner::RockStats();
+            const bool keptGiven = misread.add(labelled(eight, "68"), rock);
+            const float keptMass = rock.mass;
+            rock = SCMiner::RockStats();
+            const bool otherGiven = otherMass.add(labelled(eight, "88"), rock);
+            allPassed &= check(keptGiven && keptMass == 68.0f &&
+                                   misread.note().find("glyphs doubted") != std::string::npos && !otherGiven &&
+                                   rock.mass == 0.0f,
+                               "5.0 panel over several looks: a look whose glyphs clearly read another mass keeps "
+                               "the rock where its rows by label read the rock's mass, and starts again where they "
+                               "read the other (got " + misread.note() + "; " + otherMass.note() + ")");
             // a leading glyph that is not there, matching at 0.60,
             // makes a figure of another shape but not another rock:
             // the sums go on, and the next look gives the rock

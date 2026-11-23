@@ -292,6 +292,16 @@ private:
     std::string lastRows_;               // the rows read for the last look, for the note
     int looks_ = 0;
     int restarts_ = 0;
+    // The glyphs in doubt (see addLook): from a look whose glyphs called it
+    // another rock where its rows by label read it as before, until the
+    // panel goes. The sums then close no numeral (open), and a glyph sure of
+    // another numeral holds the rock only where the glyphs read that figure
+    // on an earlier look too (evidence). Emptied by clear(), kept when the
+    // sums start again
+    bool doubted_ = false;
+    int doubts_ = 0;                     // looks so kept, for the note
+    bool labelOnly_ = false;             // the last look so kept: its glyphs are heard as nothing
+    std::string doubtNote_;              // the last look's check against the rows, for the note
     bool toneMapped_ = false;
     std::string why_;                // why the sums last started again, for the note
 };
