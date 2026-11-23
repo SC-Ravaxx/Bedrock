@@ -425,6 +425,7 @@ void MinerGUI::setLauncherStart(bool on, bool available, const std::string& note
     launcherStartAvailable_ = available;
     launcherStartNote_ = note;
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    if (news_ && newsVisible_) InvalidateRect(news_, nullptr, FALSE);   // (the tour's second page)
 }
 
 void MinerGUI::setGameTelemetry(std::vector<GameTelemetry::Channel> channels, bool looked, int wanted,
@@ -435,12 +436,14 @@ void MinerGUI::setGameTelemetry(std::vector<GameTelemetry::Channel> channels, bo
     telemetryGameRunning_ = gameRunning;
     telemetryNote_ = note;
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    if (news_ && newsVisible_) InvalidateRect(news_, nullptr, FALSE);   // (the tour's first page)
 }
 
 void MinerGUI::setGameTelemetryRefused(const std::string& channel, int port) {
     telemetryRefusedChannel_ = channel;
     telemetryRefusedPort_ = port;
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    if (news_ && newsVisible_) InvalidateRect(news_, nullptr, FALSE);
 }
 
 void MinerGUI::paintSettingsTo(HDC hdc) {

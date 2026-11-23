@@ -179,6 +179,11 @@ int runScreenshots(const std::string& dir) {
             run.shootWallet();
             return 0;
         }
+        // =news the news window's: 2.5, 2.0, the thank-you and the tour
+        if (std::string(only) == "news") {
+            run.shootNews();
+            return 0;
+        }
     }
     run.shootMainWindow();
     run.shootSettings();

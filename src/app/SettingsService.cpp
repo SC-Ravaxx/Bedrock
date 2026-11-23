@@ -73,8 +73,9 @@ void Application::serviceGameTelemetry() {
         telemetryRefusedShown_ = refused;
         gui_->setGameTelemetryRefused(library_.gameLog().parent_path().filename().string(), refused);
     }
-    // (the Wallet page says too whether the option is on)
-    const bool shown = gui_ && (gui_->gamePageShown() || gui_->walletPageShown());
+    // (the Wallet page and the tour's first page say too whether the option
+    // is on)
+    const bool shown = gui_ && (gui_->gamePageShown() || gui_->walletPageShown() || gui_->tourTelemetryShown());
     if (telemetryWanted_ < 0 && !shown) return;
     const auto now = std::chrono::steady_clock::now();
     if (telemetryLooked_ && now - lastTelemetryLook_ < std::chrono::seconds(telemetryWanted_ >= 0 ? 2 : 5)) return;

@@ -110,10 +110,13 @@ BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_compact, BEDROCK_TESTS_DIR "/d
 BEDROCK_BLOB(bedrock_blob_appicon, BEDROCK_RES_DIR "/icon_256.png")
 BEDROCK_BLOB(bedrock_blob_news_2_5, BEDROCK_RES_DIR "/news_2_5.jpg")
 BEDROCK_BLOB(bedrock_blob_uex_powered, BEDROCK_RES_DIR "/uex_powered.png")
-BEDROCK_BLOB(bedrock_blob_tour_main, BEDROCK_RES_DIR "/tour_main.png")
-BEDROCK_BLOB(bedrock_blob_tour_plugin, BEDROCK_RES_DIR "/tour_plugin.png")
-BEDROCK_BLOB(bedrock_blob_tour_datarunner, BEDROCK_RES_DIR "/tour_datarunner.png")
-BEDROCK_BLOB(bedrock_blob_tour_phone, BEDROCK_RES_DIR "/tour_phone.png")
+BEDROCK_BLOB(bedrock_blob_tour_telemetry, BEDROCK_RES_DIR "/tour_telemetry.png")
+BEDROCK_BLOB(bedrock_blob_tour_launcher, BEDROCK_RES_DIR "/tour_launcher.png")
+BEDROCK_BLOB(bedrock_blob_tour_wallet, BEDROCK_RES_DIR "/tour_wallet.png")
+BEDROCK_BLOB(bedrock_blob_tour_missions, BEDROCK_RES_DIR "/tour_missions.png")
+BEDROCK_BLOB(bedrock_blob_tour_hauling, BEDROCK_RES_DIR "/tour_hauling.png")
+BEDROCK_BLOB(bedrock_blob_tour_sidebar, BEDROCK_RES_DIR "/tour_sidebar.png")
+BEDROCK_BLOB(bedrock_blob_tour_uex, BEDROCK_RES_DIR "/tour_uex.png")
 BEDROCK_BLOB(bedrock_blob_intro_terminal, BEDROCK_RES_DIR "/intro_terminal.jpg")
 BEDROCK_BLOB(bedrock_blob_intro_row, BEDROCK_RES_DIR "/intro_row.png")
 // ...and the faces the layout was measured in, or their metric twins: the
@@ -237,10 +240,13 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_datarunner_buy_compact_end},
         {"NEWS_2_5", bedrock_blob_news_2_5_start, bedrock_blob_news_2_5_end},
         {"UEX_POWERED", bedrock_blob_uex_powered_start, bedrock_blob_uex_powered_end},
-        {"TOUR_MAIN", bedrock_blob_tour_main_start, bedrock_blob_tour_main_end},
-        {"TOUR_PLUGIN", bedrock_blob_tour_plugin_start, bedrock_blob_tour_plugin_end},
-        {"TOUR_DATARUNNER", bedrock_blob_tour_datarunner_start, bedrock_blob_tour_datarunner_end},
-        {"TOUR_PHONE", bedrock_blob_tour_phone_start, bedrock_blob_tour_phone_end},
+        {"TOUR_TELEMETRY", bedrock_blob_tour_telemetry_start, bedrock_blob_tour_telemetry_end},
+        {"TOUR_LAUNCHER", bedrock_blob_tour_launcher_start, bedrock_blob_tour_launcher_end},
+        {"TOUR_WALLET", bedrock_blob_tour_wallet_start, bedrock_blob_tour_wallet_end},
+        {"TOUR_MISSIONS", bedrock_blob_tour_missions_start, bedrock_blob_tour_missions_end},
+        {"TOUR_HAULING", bedrock_blob_tour_hauling_start, bedrock_blob_tour_hauling_end},
+        {"TOUR_SIDEBAR", bedrock_blob_tour_sidebar_start, bedrock_blob_tour_sidebar_end},
+        {"TOUR_UEX", bedrock_blob_tour_uex_start, bedrock_blob_tour_uex_end},
         {"INTRO_TERMINAL", bedrock_blob_intro_terminal_start, bedrock_blob_intro_terminal_end},
         {"INTRO_ROW", bedrock_blob_intro_row_start, bedrock_blob_intro_row_end},
         {"APPICON", bedrock_blob_appicon_start, bedrock_blob_appicon_end},

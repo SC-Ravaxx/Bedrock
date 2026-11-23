@@ -57,12 +57,31 @@ void ShotRun::shootNews() {
     if (gui.newsHandle()) shoot(gui.newsHandle(), "news_thanks.png", true);
     gui.hideNewsForShot();
     pump();
-    // ...and 3.0's tour: the same window, every page of it
+    // ...and 3.1's tour: the same window, every page of it - its switches
+    // as a player meets them: Game Telemetry off in LIVE's settings and on in
+    // the PTU's, the RSI Launcher's box off, as on Windows
+    GameTelemetry::Channel live, ptu;
+    live.name = "LIVE";
+    live.hasOption = true;
+    ptu.name = "PTU";
+    ptu.hasOption = true;
+    ptu.on = true;
+    gui.setGameTelemetry({live, ptu}, true, -1, false, std::string());
+    gui.setLauncherStart(false, true, std::string());
     gui.showTourForShot();
     for (int page = 0; page < SCMiner::MinerGUI::TOUR_PAGES; page++) {
         gui.tourPageForShot(page);
         pump();
         if (gui.newsHandle()) shoot(gui.newsHandle(), "tour_" + std::to_string(page + 1) + ".png", true);
+    }
+    // ...the first two pages once their buttons are pressed: Game Telemetry
+    // waiting for the game to close, the launcher's start on
+    gui.setGameTelemetry({live, ptu}, true, 1, true, std::string());
+    gui.setLauncherStart(true, true, std::string());
+    for (int page = 0; page < 2; page++) {
+        gui.tourPageForShot(page);
+        pump();
+        if (gui.newsHandle()) shoot(gui.newsHandle(), "tour_" + std::to_string(page + 1) + "_pressed.png", true);
     }
     gui.hideNewsForShot();
     pump();

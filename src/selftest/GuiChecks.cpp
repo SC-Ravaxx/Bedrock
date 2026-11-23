@@ -382,8 +382,17 @@ void checkNotes(bool& allPassed) {
             allPassed &= check(Application::whatsNewAfter("3.0.0", "3.0.0", false) == W::Nothing &&
                                    Application::whatsNewAfter("", "3.0.0", true) == W::Nothing &&
                                    Application::whatsNewAfter("3.0.0", "3.0.1", false) == W::Card &&
-                                   Application::whatsNewAfter("3.0.1", "3.1.0", false) == W::Card,
-                               "...3.0.0 -> 3.0.0 and a first start nothing, 3.0.0 -> 3.0.1 and 3.1 the card");
+                                   Application::whatsNewAfter("3.1.0", "3.1.1", false) == W::Card,
+                               "...3.0.0 -> 3.0.0 and a first start nothing, 3.0.0 -> 3.0.1 and 3.1.0 -> 3.1.1 "
+                               "the card");
+            allPassed &= check(Application::whatsNewAfter("3.0.5", "3.1.0", false) == W::Tour &&
+                                   Application::whatsNewAfter("2.7.0", "3.1.0", false) == W::Tour &&
+                                   Application::whatsNewAfter("3.0.5", "3.1.0.1", false) == W::Tour &&
+                                   Application::whatsNewAfter("", "3.1.0", true) == W::Nothing &&
+                                   Application::whatsNewAfter("3.1.0", "3.2.0", false) == W::Card &&
+                                   Application::whatsNewAfter("3.0.5", "3.10.0", false) == W::Card,
+                               "3.0.5 -> 3.1.0 puts up 3.1's tour (from 2.7.0, straight to a hotfix too), a first "
+                               "start nothing, 3.2 and 3.10 the card");
             allPassed &= check(Application::whatsNewAfter("2.4.0", "2.7.0", false) == W::News &&
                                    Application::whatsNewAfter("2.6.6", "2.6.7", false) == W::Thanks &&
                                    Application::whatsNewAfter("2.6.7", "2.7.0", false) == W::Card,

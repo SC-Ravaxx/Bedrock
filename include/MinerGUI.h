@@ -677,6 +677,8 @@ public:
     enum SettingsPage { PAGE_GENERAL, PAGE_COLOURS, PAGE_OVERLAY, PAGE_PHONE, PAGE_GAME, PAGE_COUNT };
     // The Star Citizen page in view: the app looks at the channels then
     bool gamePageShown() const { return settingsVisible_ && settingsPage_ == PAGE_GAME; }
+    // ...and the tour's first page, which shows Game Telemetry's state too
+    bool tourTelemetryShown() const { return newsVisible_ && newsTour_ && tourPage_ == 0; }
 
     // ---- the Wallet page: the aUEC from Game Telemetry (Wallet.h) ----
     struct WalletView {
@@ -812,12 +814,13 @@ public:
     // closed, it puts up the "what's new" card
     void showThanks();
     void showThanksForShot();
-    // ...and 3.0's tour: the same window, six pages to turn with Back and
-    // Next; the last one leads to the "what's new" card
+    // ...and 3.1's tour: the same window, nine pages to turn with Back and
+    // Next; the first two offer Game Telemetry and the RSI Launcher's start,
+    // the last one leads to the "what's new" card
     void showTour();
     void showTourForShot();
     void tourPageForShot(int page);   // --screenshot only: page 0..TOUR_PAGES-1
-    static constexpr int TOUR_PAGES = 5;
+    static constexpr int TOUR_PAGES = 9;
     HWND newsHandle() const { return news_; }
     void paintNewsTo(HDC hdc);
     // The settings, a window of their own behind the gear in the header:
@@ -2551,8 +2554,9 @@ private:
     // null where the build has none by that name
     static Gdiplus::Bitmap* carriedPicture(const char* name, std::unique_ptr<Gdiplus::Bitmap>& kept);
     // The tour: the page shown, what can be pressed (1 Back, 2 Next or Done,
-    // 3 a page's dot, 4 the way to the "what's new" card), where the pointer
-    // is over it; its pictures, once decoded
+    // 3 a page's dot, 4 the way to the "what's new" card, 5 Game Telemetry
+    // on, 6 Bedrock started with the RSI Launcher), where the pointer is over
+    // it; its pictures, once decoded
     int tourPage_ = 0;
     struct TourHit { Gdiplus::RectF rect; int kind; int page; };
     std::vector<TourHit> tourHits_;

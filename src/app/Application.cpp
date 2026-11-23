@@ -993,6 +993,10 @@ Application::WhatsNew Application::whatsNewAfter(const std::string& seen, const 
     // coming from before it; the card is a link on its last page. A hotfix
     // of it does not show it twice, and the release after it no longer at all.
     if ((version == "3.0" || version.rfind("3.0.", 0) == 0) && major < 3) return WhatsNew::Tour;
+    // ...and 3.1's, for Star Citizen 5.0, the same way: to everyone coming
+    // from before it, first of all Game Telemetry and the RSI Launcher
+    if ((version == "3.1" || version.rfind("3.1.", 0) == 0) && (major < 3 || (major == 3 && minor < 1)))
+        return WhatsNew::Tour;
     // Coming from anything before 2.5 (1.x, 2.0.x, or a build older than the
     // marker): the news window, since the rock view and the game's contract
     // texts change what the window is for and a scrolling card would bury
