@@ -339,6 +339,7 @@ set(SOURCES
     src/app/TelemetrySeatService.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
+    src/gui/TypedLine.cpp
     src/gui/Overlay.cpp
     src/gui/WindowFrame.cpp
     src/gui/ScanPage.cpp
@@ -453,6 +454,7 @@ set(HEADERS
     include/Feedback.h
     include/DebugZip.h
     include/TextField.h
+    include/TypedLine.h
     include/RefineryTerminal.h
     include/RefineryOrders.h
     include/TradeBook.h
@@ -623,6 +625,7 @@ else()
             src/app/TelemetrySeatService.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
+            src/gui/TypedLine.cpp
             src/gui/Overlay.cpp
             src/gui/WindowFrame.cpp
             src/gui/ScanPage.cpp

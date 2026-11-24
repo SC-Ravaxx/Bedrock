@@ -164,6 +164,7 @@ void checkWalletKinds(bool& allPassed);
 void checkRailOrder(bool& allPassed);
 void checkCargoPack(bool& allPassed);
 void checkSessionRecording(bool& allPassed);
+void checkTypedCaret(bool& allPassed);
 
 }  // namespace selftest_detail
 

@@ -200,17 +200,13 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 g.DrawString(grindQuery_.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
             }
             if (grindTyping_) {
-                // The caret, where the words end - measured with the spaces
-                // at the end in, or a space typed would not move it
+                // The caret, where the words end - the spaces at the end in,
+                // or a space typed would not move it
                 float end = typed.X + scaleF(2);
                 if (!grindQuery_.empty()) {
-                    Gdiplus::StringFormat measure;
-                    measure.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap |
-                                           Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
-                    Gdiplus::RectF w;
-                    g.MeasureString(grindQuery_.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, 4000, chipH),
-                                    &measure, &w);
-                    end = (std::min)(typed.X + w.Width, typed.GetRight());
+                    end = (std::min)(typedCaretX(g, grindQuery_, grindQuery_.size(), subFont,
+                                                 Gdiplus::PointF(typed.X, typed.Y), &oneLine),
+                                     typed.GetRight());
                 }
                 Gdiplus::Pen caret(COL_ACCENT, scaleF(1.2f));
                 g.DrawLine(&caret, end, box.Y + scaleF(5), end, box.GetBottom() - scaleF(5));

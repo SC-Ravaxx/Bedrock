@@ -185,10 +185,10 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(L"Type to search - Item, material, outfit or contract, e.g. helmet, aslarite, foxwell",
                          -1, &searchFont, Gdiplus::PointF(tx + scaleF(8), sy + scaleF(6)), &faintBrush);
         } else {
-            g.DrawString(craftSearch_.c_str(), -1, &searchFont, Gdiplus::PointF(tx, sy + scaleF(6)), &textBrush);
-            Gdiplus::RectF w;
-            g.MeasureString(craftSearch_.c_str(), -1, &searchFont, Gdiplus::PointF(0, 0), &w);
-            caretX = tx + scaleF(1) + w.Width;
+            const Gdiplus::PointF typedAt(tx, sy + scaleF(6));
+            g.DrawString(craftSearch_.c_str(), -1, &searchFont, typedAt, &textBrush);
+            // right after the last letter, or space, as the line is drawn
+            caretX = std::round(typedCaretX(g, craftSearch_, craftSearch_.size(), searchFont, typedAt));
             Gdiplus::RectF hint(M, sy + scaleF(8), (float)cw - 2 * M - scaleF(12), scaleF(16));
             g.DrawString(L"Esc to clear", -1, &subFont, hint, &rightAlign, &faintBrush);
         }

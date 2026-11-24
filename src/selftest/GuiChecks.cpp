@@ -1,7 +1,9 @@
 // The self-test of the GUI's words and rules: notebook names, the colour sets, notes
-// (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour.
+// (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour,
+// the rail's order and where a typed field's caret stands.
 #include "SelfTestSupport.h"
 #include "RailOrder.h"
+#include "TypedLine.h"
 
 namespace selftest_detail {
 
@@ -555,6 +557,118 @@ void checkRailOrder(bool& allPassed) {
     allPassed &= check(plain && kept && moved && mergedOk && line,
                        "Rail: the tools and plugins in the order dragged into - kept in it, a new one after them, "
                        "one group moved leaves the other, railorder= written and read");
+}
+
+void checkTypedCaret(bool& allPassed) {
+    // --- A typed field's caret (TypedLine.h): after a word it stands in the
+    //     space behind it, all along the line. GDI+ draws a line narrower
+    //     than the words before the caret measure on their own, and a caret
+    //     measured so ran on ahead, further with every space. Windows only:
+    //     the Linux build lays a line out at its letters' widths. ---
+#ifdef _WIN32
+    ULONG_PTR token = 0;
+    Gdiplus::GdiplusStartupInput startup;
+    if (Gdiplus::GdiplusStartup(&token, &startup, nullptr) != Gdiplus::Ok) {
+        allPassed &= check(false, "Typed fields: GDI+ starts for the caret's check");
+        return;
+    }
+    {
+        Gdiplus::FontFamily segoe(L"Segoe UI");
+        const Gdiplus::FontFamily& family =
+            segoe.GetLastStatus() == Gdiplus::Ok ? segoe : *Gdiplus::FontFamily::GenericSansSerif();
+        const std::wstring line = L"On the blueprint page search bar the text cursor is not aligned";
+        std::vector<size_t> ends;
+        for (size_t i = 0; i < line.size(); i++) {
+            if (line[i] != L' ' && (i + 1 == line.size() || line[i + 1] == L' ')) ends.push_back(i + 1);
+        }
+        std::string wrong;
+        int looked = 0;
+        // the fields' type at 100, 125 and 150 %, and 11 px at 150 %: half a
+        // pixel past a whole one, which GDI+ draws and measures apart
+        const float sizes[] = {12.0f, 15.0f, 16.5f, 18.0f};
+        for (const float px : sizes) {
+            Gdiplus::Font font(&family, px, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            const int w = (int)(px * 40), h = (int)(px * 2);
+            Gdiplus::Bitmap picture(w, h, PixelFormat32bppARGB);
+            Gdiplus::Graphics g(&picture);
+            g.Clear(Gdiplus::Color(255, 0, 0, 0));
+            // as the window draws (prepareGraphics), from a place off the
+            // pixel grid as a field's is less GDI+'s room before the letters
+            g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
+            g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+            Gdiplus::StringFormat typed;
+            typed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
+            const Gdiplus::PointF origin(20.0f - px / 6.0f, 2.0f);
+            Gdiplus::SolidBrush white(Gdiplus::Color(255, 255, 255, 255));
+            g.DrawString(line.c_str(), (INT)line.size(), &font, origin, &typed, &white);
+            g.Flush();
+            // the columns with ink, then the words: runs of them, joined
+            // over the narrowest gaps until there are as many as words
+            std::vector<bool> ink((size_t)w, false);
+            Gdiplus::BitmapData pixels;
+            Gdiplus::Rect whole(0, 0, w, h);
+            if (picture.LockBits(&whole, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &pixels) == Gdiplus::Ok) {
+                for (int y = 0; y < h; y++) {
+                    const auto* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(pixels.Scan0) +
+                                                                             (size_t)y * pixels.Stride);
+                    for (int x = 0; x < w; x++) {
+                        const std::uint32_t p = row[x];
+                        if ((std::max)({(p >> 16) & 255u, (p >> 8) & 255u, p & 255u}) >= 60u) ink[(size_t)x] = true;
+                    }
+                }
+                picture.UnlockBits(&pixels);
+            }
+            std::vector<std::pair<int, int>> runs;
+            for (int x = 0; x < w; x++) {
+                if (!ink[(size_t)x]) continue;
+                if (!runs.empty() && runs.back().second == x) runs.back().second = x + 1;
+                else runs.push_back({x, x + 1});
+            }
+            while (runs.size() > ends.size()) {
+                size_t narrowest = 0;
+                for (size_t k = 1; k + 1 < runs.size(); k++) {
+                    if (runs[k + 1].first - runs[k].second < runs[narrowest + 1].first - runs[narrowest].second) narrowest = k;
+                }
+                runs[narrowest].second = runs[narrowest + 1].second;
+                runs.erase(runs.begin() + (std::ptrdiff_t)narrowest + 1);
+            }
+            char size[16];
+            std::snprintf(size, sizeof(size), " %.1f px", px);
+            if (runs.size() != ends.size()) {
+                wrong += size + (": " + std::to_string(runs.size()) + " words of ink");
+                continue;
+            }
+            for (size_t k = 0; k < ends.size(); k++) {
+                const float caret = SCMiner::typedCaretX(g, line, ends[k], font, origin, &typed);
+                // behind the word's last letter (its ink's soft edge may reach
+                // past it), short of the next word
+                const float least = (float)runs[k].second - 2.0f;
+                const float most = k + 1 < ends.size() ? (float)runs[k + 1].first + 1.0f : (float)runs[k].second + 3.0f;
+                looked++;
+                if (caret < least || caret > most) {
+                    char seen[96];
+                    std::snprintf(seen, sizeof(seen), "%s word %d: %.1f for %.0f-%.0f", size, (int)k + 1, caret, least, most);
+                    wrong += seen;
+                }
+            }
+            // ...and a space typed at the end moves it on
+            const std::wstring spaced = line + L" ";
+            if (SCMiner::typedCaretX(g, spaced, spaced.size(), font, origin, &typed) -
+                    SCMiner::typedCaretX(g, spaced, line.size(), font, origin, &typed) <
+                px / 8.0f) {
+                wrong += size + std::string(": a space at the end");
+            }
+        }
+        allPassed &= check(wrong.empty() && looked == (int)std::size(sizes) * (int)ends.size(),
+                           "Typed fields: the caret after each word stands in the space behind it, all along a line, "
+                           "at 12, 15, 16.5 and 18 px, and a space typed at the end moves it on" +
+                               (wrong.empty() ? std::string() : " -" + wrong));
+    }
+    Gdiplus::GdiplusShutdown(token);
+#else
+    (void)allPassed;
+#endif
 }
 
 }  // namespace selftest_detail

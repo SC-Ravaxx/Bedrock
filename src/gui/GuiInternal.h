@@ -22,6 +22,7 @@
 #include "RefiningData.h"
 #include "RefineryShare.h"
 #include "RefineryTerminal.h"
+#include "TypedLine.h"
 #include "resource.h"
 #include <dwmapi.h>
 #include <shellapi.h>

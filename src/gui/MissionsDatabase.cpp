@@ -292,11 +292,8 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         if (dbTyping_) {
             float end = typed.X + scaleF(2);
             if (!dbQuery_.empty()) {
-                Gdiplus::StringFormat measure;
-                measure.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
-                Gdiplus::RectF w;
-                g.MeasureString(dbQuery_.c_str(), -1, &subFont, Gdiplus::RectF(0, 0, 4000, chipH), &measure, &w);
-                end = (std::min)(typed.X + w.Width, typed.GetRight());
+                end = (std::min)(typedCaretX(g, dbQuery_, dbQuery_.size(), subFont, Gdiplus::PointF(typed.X, typed.Y), &oneLine),
+                                 typed.GetRight());
             }
             Gdiplus::Pen caret(COL_ACCENT, scaleF(1.2f));
             g.DrawLine(&caret, end, box.Y + scaleF(5), end, box.GetBottom() - scaleF(5));

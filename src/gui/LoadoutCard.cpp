@@ -139,12 +139,11 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         typedLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
         const float textX = left - scaleF(1);
         const float pad = titleFont.GetSize() / 6.0f;   // GDI+'s room before a line's first letter
-        float typedW = 0;
-        if (!nameEntry_.empty()) {
-            Gdiplus::RectF w;
-            g.MeasureString(nameEntry_.c_str(), -1, &titleFont, Gdiplus::PointF(0, 0), &typedLine, &w);
-            typedW = (std::max)(0.0f, w.Width - 2 * pad);
-        }
+        // (as the line is drawn, where the caret stands after it)
+        const float typedW = nameEntry_.empty() ? 0.0f
+                                                : typedCaretX(g, nameEntry_, nameEntry_.size(), titleFont,
+                                                              Gdiplus::PointF(textX, titleTop), &typedLine) -
+                                                      (textX + pad);
         const float barH = std::round(scaleF(22));
         const float barY = std::round(titleMiddle - barH / 2);
         if (nameSelected_ && !nameEntry_.empty()) {
@@ -467,10 +466,11 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
             const float pad = rowFont.GetSize() / 6.0f;
             float typedW = 0;
             if (!moduleFilter_.empty()) {
-                Gdiplus::RectF w;
-                g.MeasureString(moduleFilter_.c_str(), -1, &rowFont, Gdiplus::PointF(0, 0), &typedLine, &w);
-                typedW = (std::max)(0.0f, w.Width - 2 * pad);
                 g.DrawString(moduleFilter_.c_str(), -1, &rowFont, textBox, &typedLine, &textBrush);
+                // (as the line is drawn, where the caret stands after it)
+                typedW = typedCaretX(g, moduleFilter_, moduleFilter_.size(), rowFont, Gdiplus::PointF(textBox.X, textBox.Y),
+                                     &typedLine) -
+                         (textBox.X + pad);
             }
             // A bar, not a "|": the glyph hangs below the line into the frame.
             const float barH = std::round(scaleF(14));

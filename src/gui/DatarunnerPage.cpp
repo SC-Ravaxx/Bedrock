@@ -1307,7 +1307,9 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
                 const std::wstring shown = drEntry_.empty() ? text : drEntry_;
                 const Gdiplus::RectF inside(box.X + scaleF(6), box.Y, box.Width - scaleF(10), box.Height);
                 g.DrawString(shown.c_str(), -1, &chipFont, inside, &oneLine, drEntry_.empty() ? &faintBrush : &typed);
-                const float caret = (std::min)(inside.GetRight() - scaleF(1), inside.X + measure(shown, chipFont));
+                const float caret = (std::min)(inside.GetRight() - scaleF(1),
+                                               typedCaretX(g, shown, shown.size(), chipFont, Gdiplus::PointF(inside.X, inside.Y),
+                                                           &oneLine));
                 Gdiplus::Pen caretPen(COL_ACCENT, scaleF(1.2f));
                 g.DrawLine(&caretPen, caret, box.Y + scaleF(4), caret, box.GetBottom() - scaleF(4));
             } else {
@@ -1408,7 +1410,8 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             const Gdiplus::RectF field(lx + scaleF(8), ey, listW - scaleF(16), entryH);
             g.DrawString(shown.c_str(), -1, &textFont, field, &oneLine, drFilter_.empty() ? &faintBrush : &textBrush);
             if (!drFilter_.empty()) {
-                const float caret = (std::min)(field.GetRight(), field.X + measure(drFilter_, textFont));
+                const float caret = (std::min)(field.GetRight(), typedCaretX(g, drFilter_, drFilter_.size(), textFont,
+                                                                             Gdiplus::PointF(field.X, field.Y), &oneLine));
                 Gdiplus::Pen caretPen(COL_ACCENT, scaleF(1.2f));
                 g.DrawLine(&caretPen, caret, field.Y + scaleF(5), caret, field.GetBottom() - scaleF(5));
             }
