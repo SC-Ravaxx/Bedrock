@@ -596,13 +596,13 @@ void checkShapeReader(bool& allPassed) {
                     cv::Mat golemScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
                     golemHdr.copyTo(golemScreen(cv::Rect(3160, 520, golemHdr.cols, golemHdr.rows)));
                     const auto look = [&](bool toneMapped) {
+                        const PanelSwitches keep;
                         SCMiner::setPanelToneMapped(toneMapped);
                         SCMiner::ScanPanel golem;
                         for (int n = 0; n < 4 && !golem.found; n++) {
                             golem = SCMiner::ScanPanel();
                             SCMiner::readPanelByShape(golemScreen, golem);
                         }
-                        SCMiner::setPanelToneMapped(false);
                         return golem;
                     };
                     // (as an SDR picture first: once the column is known,
@@ -695,13 +695,13 @@ void checkShapeReader(bool& allPassed) {
                     if (!readShort.empty()) {
                         cv::Mat shortScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
                         readShort.copyTo(shortScreen(cv::Rect(3068, 635, readShort.cols, readShort.rows)));
-                        SCMiner::setPanelToneMapped(true);
                         SCMiner::ScanPanel cut;
                         for (int look = 0; look < 4 && !cut.found; look++) {
+                            const PanelSwitches keep;
+                            SCMiner::setPanelToneMapped(true);
                             cut = SCMiner::ScanPanel();
                             SCMiner::readPanelByShape(shortScreen, cut);
                         }
-                        SCMiner::setPanelToneMapped(false);
                         SCMiner::RockScans::LookCheck view;
                         const std::string why = view.notTaken(cut.stats, cut.volumeShown);
                         allPassed &= check(cut.found && cut.stats.mass == 2.0f && cut.stats.scu == 0.0f &&
@@ -832,11 +832,23 @@ void checkShapeReader(bool& allPassed) {
                                        std::to_string((int)w.mass) + " kg, " + std::to_string((int)w.resistance) +
                                        " %, " + std::to_string(w.instability) + ")");
                 // A 5.0 game: only the 5.0 reader looks, and it takes this
-                // 4.10 panel for none of its own; back at 4.10 it reads again
-                SCMiner::setPanelGeneration(5);
-                const SCMiner::ScanPanel five =
-                    SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
-                SCMiner::setPanelGeneration(0);
+                // 4.10 panel for none of its own; back at 4.10 it reads again.
+                // (The look at 5.0 starts from a game known as 4.10, so that
+                // what it leaves behind shows: it set the generation to 0
+                // after it whatever it had found, and with
+                // BEDROCK_PANEL_GENERATION set every later check read at 0.)
+                SCMiner::ScanPanel five;
+                int generationLeft = -1;
+                {
+                    const PanelSwitches before;
+                    SCMiner::setPanelGeneration(4);
+                    {
+                        const PanelSwitches keep;
+                        SCMiner::setPanelGeneration(5);
+                        five = SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
+                    }
+                    generationLeft = SCMiner::panelGeneration();
+                }
                 SCMiner::ScanPanel again;
                 for (int look = 0; look < 4 && !again.found; look++) {
                     again = SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
@@ -846,6 +858,9 @@ void checkShapeReader(bool& allPassed) {
                                    "...a 5.0 game's look leaves the 4.10 panel unread, a 4.10 game's reads it (got " +
                                        std::to_string((int)five.stats.mass) + " kg, then " +
                                        std::to_string((int)again.stats.mass) + " kg; " + five.note + ")");
+                allPassed &= check(generationLeft == 4,
+                                   "...and the look at 5.0 leaves the generation it found, a 4.10 game's (got " +
+                                       std::to_string(generationLeft) + ")");
             }
         }
     }
