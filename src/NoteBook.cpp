@@ -1,5 +1,7 @@
 #include "NoteBook.h"
 
+#include "FileTimes.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -60,20 +62,9 @@ std::string NoteBook::stampOf(const std::filesystem::path& p, std::int64_t* raw)
         if (raw) *raw = 0;
         return "";
     }
-#ifdef _WIN32
-    // file_clock to something printable, the long way round because
-    // clock_cast is not in every toolchain yet
-    const auto sys = std::chrono::time_point_cast<std::chrono::seconds>(t).time_since_epoch().count();
-    // file_time epoch is 1601-01-01, time_t is 1970-01-01
-    const std::int64_t seconds = (std::int64_t)sys - 11644473600LL;
-#else
-    // libstdc++ counts file_clock from 2174-01-01, not 1601: the arithmetic
-    // above would date every note to the year 1453. The clock itself knows the
-    // way to system time.
-    const auto sysTime = std::chrono::file_clock::to_sys(t);
-    const std::int64_t seconds =
-        (std::int64_t)std::chrono::duration_cast<std::chrono::seconds>(sysTime.time_since_epoch()).count();
-#endif
+    const std::int64_t seconds = (std::int64_t)std::chrono::duration_cast<std::chrono::seconds>(
+                                     FileTimes::systemTimeOf(t).time_since_epoch())
+                                     .count();
     if (raw) *raw = seconds;
     return timeText(seconds);
 }

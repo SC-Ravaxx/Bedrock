@@ -1,5 +1,6 @@
 #include "Datarunner.h"
 
+#include "FileTimes.h"
 #include "TextLineReader.h"
 #include "TextTools.h"
 
@@ -32,20 +33,6 @@ std::string folded(const std::string& s) {
 std::string upper(std::string s) {
     for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return s;
-}
-
-// A file's time on disk, in Unix seconds
-long long writtenAt(const std::filesystem::path& file) {
-    std::error_code ec;
-    const auto written = std::filesystem::last_write_time(file, ec);
-    if (ec) return 0;
-#ifdef _WIN32
-    const auto system = std::chrono::clock_cast<std::chrono::system_clock>(written);
-#else
-    // clock_cast is GCC 13's; the Linux package is built with GCC 11
-    const auto system = std::chrono::file_clock::to_sys(written);
-#endif
-    return (long long)std::chrono::duration_cast<std::chrono::seconds>(system.time_since_epoch()).count();
 }
 
 // A row read whole: a name, the level, the stock and a price per SCU
@@ -275,7 +262,7 @@ Shot readPicture(const std::filesystem::path& file, TextLineReader& reader, cons
     shot.own = useOwn;
     shot.black = black && !useOwn;
     shot.file = file;
-    shot.taken = writtenAt(file);
+    shot.taken = FileTimes::writtenAt(file);
     shot.channel = channelOf(file.parent_path());
     return shot;
 }

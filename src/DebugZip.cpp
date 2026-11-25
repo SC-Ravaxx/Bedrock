@@ -1,5 +1,7 @@
 #include "DebugZip.h"
 
+#include "FileTimes.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -122,20 +124,6 @@ std::string maskedAll(const std::string& text, const std::vector<Masks>& masks) 
 
 constexpr std::size_t HEADER_MOST = 64 * 1024;   // a CSV's header line is looked for this far
 
-// A file's time on disk, in Unix seconds
-std::int64_t writtenAt(const fs::path& file) {
-    std::error_code ec;
-    const auto written = fs::last_write_time(file, ec);
-    if (ec) return 0;
-#ifdef _WIN32
-    const auto system = std::chrono::clock_cast<std::chrono::system_clock>(written);
-#else
-    // clock_cast is GCC 13's; the Linux package is built with GCC 11
-    const auto system = std::chrono::file_clock::to_sys(written);
-#endif
-    return (std::int64_t)std::chrono::duration_cast<std::chrono::seconds>(system.time_since_epoch()).count();
-}
-
 // A file's name as UTF-8, whatever the system's code page
 std::string nameOf(const fs::path& file) {
     const std::u8string name = file.filename().u8string();
@@ -235,7 +223,7 @@ std::int64_t takenAt(const fs::path& file, const std::string& name) {
             if (taken != (std::time_t)-1) return (std::int64_t)taken;
         }
     }
-    return writtenAt(file);
+    return FileTimes::writtenAt(file);
 }
 
 // A cut of the rock panel (PanelKeep.h): panel_<n>.png or panel5_<n>.png,
@@ -405,7 +393,7 @@ std::vector<Entry> pick(const fs::path& debugFolder, const Masks& masks, std::si
         Entry entry;
         if (!fs::is_regular_file(file, ec) || !textOf(file, limit, header, spelled, entry.data)) return false;
         entry.name = nameOf(file);
-        entry.written = writtenAt(file);
+        entry.written = FileTimes::writtenAt(file);
         out.push_back(std::move(entry));
         return true;
     };
@@ -440,7 +428,7 @@ std::vector<Entry> pick(const fs::path& debugFolder, const Masks& masks, std::si
         Entry picture;
         if (!wholeFile(png, most, picture.data)) return;   // no picture over the limit is read at all
         picture.name = name;
-        picture.written = writtenAt(png);
+        picture.written = FileTimes::writtenAt(png);
         out.push_back(std::move(picture));
         fs::path note = png;
         note.replace_extension(".txt");

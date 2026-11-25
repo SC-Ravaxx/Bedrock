@@ -2,6 +2,7 @@
 // file goes by (TextTools and the like), each pinned on a table of values
 // with the cases where the copies it replaced were written differently.
 #include "SelfTestSupport.h"
+#include "FileTimes.h"
 #include "TextTools.h"
 
 namespace selftest_detail {
@@ -70,6 +71,33 @@ void checkCoreHelpers(bool& allPassed) {
                                Text::editsWithin("", "") == 0,
                            "Text tools: a word is no edit from a text it stands in, one from MINIGMODULES inside a "
                            "longer line, and every letter of it from an empty text");
+    }
+    // ---- a file's time ----
+    {
+        namespace fs = std::filesystem;
+        namespace Times = SCMiner::FileTimes;
+        std::error_code ec;
+        const fs::path dir = fs::temp_directory_path(ec) / "bedrock_selftest_corehelpers";
+        fs::remove_all(dir, ec);
+        fs::create_directories(dir, ec);
+        const fs::path file = dir / "written.txt";
+        { std::ofstream(file) << "x"; }
+        const long long now = (long long)std::time(nullptr);
+        const long long at = Times::writtenAt(file);
+        const auto fileTime = fs::last_write_time(file, ec);
+        // the file clock's own count is not Unix time, and the copies went
+        // three ways about it: clock_cast, to_sys, and 1601's seconds by hand
+        bool byHand = true;
+#ifdef _WIN32
+        byHand = std::chrono::time_point_cast<std::chrono::seconds>(fileTime).time_since_epoch().count() -
+                     11644473600LL == at;
+#endif
+        allPassed &= check(at > 0 && at >= now - 5 && at <= now + 5 && byHand &&
+                               (long long)std::chrono::system_clock::to_time_t(Times::systemTimeOf(fileTime)) == at &&
+                               Times::writtenAt(dir / "none.txt") == 0,
+                           "File times: a file just written is dated now, in Unix seconds, by its system time and "
+                           "by the count from 1601 alike - and one that is not there is 0");
+        fs::remove_all(dir, ec);
     }
 }
 

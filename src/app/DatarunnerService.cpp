@@ -1,6 +1,7 @@
 // UEX Datarunner: the screenshots folder, the commodity terminal watched, its
 // pages, sending them and UEX's answers.
 #include "AppInternal.h"
+#include "FileTimes.h"
 
 namespace SCMiner {
 
@@ -98,13 +99,9 @@ bool Application::watchScreenshots() {
                 // one from before: never read
                 const auto written = entry.last_write_time(ec);
                 if (ec) continue;
-#ifdef _WIN32
-                const auto system = std::chrono::clock_cast<std::chrono::system_clock>(written);
-#else
-                const auto system = std::chrono::file_clock::to_sys(written);
-#endif
-                const long long at =
-                    (long long)std::chrono::duration_cast<std::chrono::seconds>(system.time_since_epoch()).count();
+                const long long at = (long long)std::chrono::duration_cast<std::chrono::seconds>(
+                                         FileTimes::systemTimeOf(written).time_since_epoch())
+                                         .count();
                 if (at < datarunnerFrom_) {
                     datarunnerKnown_.insert(name);
                     continue;

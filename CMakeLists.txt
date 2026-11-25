@@ -466,6 +466,7 @@ set(HEADERS
     include/CommodityData.h
     include/MiniJson.h
     include/TextTools.h
+    include/FileTimes.h
     include/UexPrices.h
     include/UexVehicles.h
     include/WhereToBuy.h

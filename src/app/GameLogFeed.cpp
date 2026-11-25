@@ -1,6 +1,7 @@
 // What comes off the game's log: finding it, the game state and the place, the
 // library's round, the game's texts, contracts, gadgets and ranks.
 #include "AppInternal.h"
+#include "FileTimes.h"
 
 namespace SCMiner {
 
@@ -145,13 +146,7 @@ void Application::loadPlaceOverride() {
     if (!name.empty() && (stamp.size() != 19 || stamp[10] != 'T')) {
         std::error_code ec;
         const auto written = std::filesystem::last_write_time(AppPaths::file(PLACE_OVERRIDE_FILE), ec);
-#ifdef _WIN32
-        stamp = ec ? std::string() : utcStamp(std::chrono::clock_cast<std::chrono::system_clock>(written));
-#else
-        // clock_cast is GCC 13's; the Linux package is built with GCC 11,
-        // whose file_clock knows the way to system time itself
-        stamp = ec ? std::string() : utcStamp(std::chrono::file_clock::to_sys(written));
-#endif
+        stamp = ec ? std::string() : utcStamp(FileTimes::systemTimeOf(written));
     }
     placeOverrideStamp_ = name.empty() ? std::string() : stamp;
     if (gui_) gui_->setPlaceOverride(placeOverride_);
