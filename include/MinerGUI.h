@@ -69,6 +69,25 @@ struct FrostCache {
     }
 };
 
+// A size of type, in unscaled pixels (GuiInternal.h, Type): what scaleF makes
+// a font's size of (fontPixels)
+struct TypeSize {
+    float px;
+    constexpr operator float() const { return px; }
+};
+
+// A font's size in pixels as it goes to GDI+: on Windows never exactly half a
+// pixel past a whole one. At such a size GDI+ sets a letter of a line a pixel
+// off, in bold most ("M ESSAGE", a label at 125 %: 12.5 px); a thousandth of a
+// pixel less sets it right, at the same size and width. scaleF(Type::X) gives
+// a font's size so; a size of its own: fontPixels(scaleF(n)).
+inline float fontPixels(float px) {
+#ifdef _WIN32
+    if (std::fabs(px - std::floor(px) - 0.5f) < 0.0005f) return px - 0.001f;
+#endif
+    return px;
+}
+
 // Forward declaration
 class MinerGUI;
 struct OreLocation;   // MiningLocations.h
@@ -1145,6 +1164,8 @@ private:
     int uiScale_ = 100;
     int scale(int value) const { return MulDiv(value, (int)dpi_ * uiScale_, 9600); }
     float scaleF(float value) const { return value * dpi_ * uiScale_ / 9600.0f; }
+    // ...a size of type, for a font (fontPixels)
+    float scaleF(TypeSize size) const { return fontPixels(scaleF(size.px)); }
 
     // Cached GDI objects (created once, freed in the destructor)
     HBRUSH editBrush_ = nullptr;

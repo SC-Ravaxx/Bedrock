@@ -1,6 +1,7 @@
 // The self-test of the GUI's words and rules: notebook names, the colour sets, notes
 // (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour,
-// the rail's order and where a typed field's caret stands.
+// the rail's order, where a typed field's caret stands and a font's size off the
+// half pixel.
 #include "SelfTestSupport.h"
 #include "RailOrder.h"
 #include "TypedLine.h"
@@ -666,6 +667,76 @@ void checkTypedCaret(bool& allPassed) {
                                (wrong.empty() ? std::string() : " -" + wrong));
     }
     Gdiplus::GdiplusShutdown(token);
+#else
+    (void)allPassed;
+#endif
+}
+
+void checkHalfPixelType(bool& allPassed) {
+    // --- A font's size never exactly half a pixel past a whole one on
+    //     Windows (fontPixels, MinerGUI.h): there GDI+ set the letter after
+    //     an M a pixel off in a label at 125 % - "M ESSAGE", "NAM E" (a
+    //     player's feedback). Drawn at the label's size there, the gap after
+    //     the M is the gap 12 px have. ---
+#ifdef _WIN32
+    using SCMiner::fontPixels;
+    const bool sizes = fontPixels(12.5f) < 12.5f && fontPixels(12.5f) > 12.498f && fontPixels(12.0f) == 12.0f &&
+                       fontPixels(13.75f) == 13.75f && fontPixels(16.25f) == 16.25f;
+    ULONG_PTR token = 0;
+    Gdiplus::GdiplusStartupInput startup;
+    if (Gdiplus::GdiplusStartup(&token, &startup, nullptr) != Gdiplus::Ok) {
+        allPassed &= check(false, "Labels: GDI+ starts for the half pixel's check");
+        return;
+    }
+    std::string seen;
+    bool even = true;
+    {
+        Gdiplus::FontFamily segoe(L"Segoe UI");
+        // the gap after the first stretch of ink: after the M of MESSAGE,
+        // after NAM, in bold white on black as the window sets text
+        const auto gapAfterM = [&](const wchar_t* word, float px) {
+            Gdiplus::Font font(&segoe, px, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            const int w = 140, h = 30;
+            Gdiplus::Bitmap picture(w, h, PixelFormat32bppARGB);
+            Gdiplus::Graphics g(&picture);
+            g.Clear(Gdiplus::Color(255, 0, 0, 0));
+            g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+            g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
+            Gdiplus::SolidBrush white(Gdiplus::Color(255, 255, 255, 255));
+            g.DrawString(word, -1, &font, Gdiplus::PointF(4.0f, 2.0f), &white);
+            g.Flush();
+            std::vector<bool> ink((size_t)w, false);
+            Gdiplus::BitmapData pixels;
+            Gdiplus::Rect whole(0, 0, w, h);
+            if (picture.LockBits(&whole, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &pixels) != Gdiplus::Ok) return -1;
+            for (int y = 0; y < h; y++) {
+                const auto* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(pixels.Scan0) +
+                                                                         (size_t)y * pixels.Stride);
+                for (int x = 0; x < w; x++) {
+                    const std::uint32_t p = row[x];
+                    if ((std::max)({(p >> 16) & 255u, (p >> 8) & 255u, p & 255u}) >= 60u) ink[(size_t)x] = true;
+                }
+            }
+            picture.UnlockBits(&pixels);
+            int x = 0;
+            while (x < w && !ink[(size_t)x]) x++;
+            while (x < w && ink[(size_t)x]) x++;
+            const int end = x;
+            while (x < w && !ink[(size_t)x]) x++;
+            return x < w ? x - end : -1;
+        };
+        for (const wchar_t* word : {L"MESSAGE", L"NAME"}) {
+            const int label = gapAfterM(word, fontPixels(10.0f * 1.25f)), whole = gapAfterM(word, 12.0f);
+            char line[96];
+            std::snprintf(line, sizeof(line), " %ls: %d px after the M, %d at 12 px", word, label, whole);
+            seen += line;
+            even = even && label >= 0 && label <= whole;
+        }
+    }
+    Gdiplus::GdiplusShutdown(token);
+    allPassed &= check(sizes && even, "Labels: a font's size never half a pixel past a whole one, and the letter after an M "
+                                      "of a label at 125 % where it belongs -" + seen);
 #else
     (void)allPassed;
 #endif

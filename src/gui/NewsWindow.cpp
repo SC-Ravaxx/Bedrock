@@ -280,12 +280,12 @@ void MinerGUI::paintNews(HDC hdc) {
         Gdiplus::SolidBrush bg(COL_BG);
         g.FillRectangle(&bg, 0, 0, cw, ch);
 
-        Gdiplus::Font titleFont(&markFamily(), scaleF(30), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font subFont(&textFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font leadFont(&textFamily(), scaleF(13), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-        Gdiplus::Font bodyFont(&textFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font smallFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font buttonFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font titleFont(&markFamily(), fontPixels(scaleF(30)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font subFont(&textFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font leadFont(&textFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font bodyFont(&textFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font smallFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font buttonFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush textBrush(COL_TEXT);
         Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
         Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
@@ -341,9 +341,9 @@ void MinerGUI::paintNews(HDC hdc) {
             // checked for an update in a week, mid-September (49 and 47) and
             // in the week before this release (104), by the site's own count.
             // A letter, to be read at leisure: a size up from the other pages
-            Gdiplus::Font letterTitle(&markFamily(), scaleF(36), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::Font letterLead(&textFamily(), scaleF(16), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-            Gdiplus::Font letterFont(&textFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font letterTitle(&markFamily(), fontPixels(scaleF(36)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font letterLead(&textFamily(), fontPixels(scaleF(16)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::Font letterFont(&textFamily(), fontPixels(scaleF(14)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             g.DrawString(L"Thank you!", -1, &letterTitle, Gdiplus::PointF(M - scaleF(2), y), &textBrush);
             y += scaleF(54);
             para(L"Bedrock " BEDROCK_VERSION_W L"  \u00B7  A message before the release notes", subFont, faintBrush,
@@ -374,10 +374,10 @@ void MinerGUI::paintNews(HDC hdc) {
             const Gdiplus::RectF pane(roomLeft, top, (float)cw - scaleF(30) - roomLeft,
                                       newsButton_.GetBottom() - top);
             refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
-            Gdiplus::Font thenFont(&markFamily(), scaleF(56), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::Font nowFont(&markFamily(), scaleF(104), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::Font arrowFont(&textFamily(), scaleF(34), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            Gdiplus::Font oneFont(&markFamily(), scaleF(20), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font thenFont(&markFamily(), fontPixels(scaleF(56)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font nowFont(&markFamily(), fontPixels(scaleF(104)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font arrowFont(&textFamily(), fontPixels(scaleF(34)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font oneFont(&markFamily(), fontPixels(scaleF(20)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             // drawn at y, a line of a face stands on y + its ascent
             const auto ascent = [](const Gdiplus::Font& font, const Gdiplus::FontFamily& family) {
                 return font.GetSize() * (float)family.GetCellAscent(Gdiplus::FontStyleRegular) /
@@ -719,12 +719,12 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     // The titles as on the other pages of this window; the words a size up
     // from them, as in the thank-you letter: a few lines a page, read at
     // leisure
-    Gdiplus::Font titleFont(&markFamily(), scaleF(30), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font leadFont(&textFamily(), scaleF(16), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font bodyFont(&textFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font itemFont(&markFamily(), scaleF(16), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font smallFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font buttonFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font titleFont(&markFamily(), fontPixels(scaleF(30)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font leadFont(&textFamily(), fontPixels(scaleF(16)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font bodyFont(&textFamily(), fontPixels(scaleF(14)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font itemFont(&markFamily(), fontPixels(scaleF(16)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font smallFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font buttonFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
@@ -838,8 +838,8 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     // page's own that says to click it - Next steps back beside it - and how
     // it stands below it, in the Settings' own words. Greyed out, while there
     // is nothing to turn on yet, it names what it would do
-    Gdiplus::Font actionFont(&markFamily(), scaleF(15), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font statusFont(&textFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font actionFont(&markFamily(), fontPixels(scaleF(15)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font statusFont(&textFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     const auto offer = [&](const wchar_t* words, bool can, int kind) {
         const float w = (std::max)(lineWidth(g, words, actionFont) + scaleF(56), scaleF(300));
         const Gdiplus::RectF b(M, y, w, scaleF(46));

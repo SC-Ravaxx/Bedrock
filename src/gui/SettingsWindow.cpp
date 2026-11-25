@@ -460,7 +460,7 @@ float MinerGUI::drawOverlaySample(Gdiplus::Graphics& g, float width) {
     Gdiplus::Font infoFont(&textFamily(), textF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font labelFont(&textFamily(), textF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font unitFont(&textFamily(), textF(7.5f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font buttonFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font buttonFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush accentBrush(COL_ACCENT), textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
     Gdiplus::StringFormat oneLine;
     oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
@@ -601,14 +601,14 @@ float MinerGUI::drawOverlaySample(Gdiplus::Graphics& g, float width) {
 // part's quality in each band, and the three kinds of verdict. As
 // drawResults draws them.
 void MinerGUI::drawMainSample(Gdiplus::Graphics& g, float x0, float y0, float width) {
-    Gdiplus::Font headerFont(&textFamily(), scaleF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font nameFont(&markFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font infoFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font pctFont(&numeralFamily(), scaleF(15), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font badgeFont(&textFamily(), scaleF(8), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font wordFont(&textFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font qualityFont(&numeralFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font verdictFont(&textFamily(), scaleF(11), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font headerFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font nameFont(&markFamily(), fontPixels(scaleF(14)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font infoFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font pctFont(&numeralFamily(), fontPixels(scaleF(15)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font badgeFont(&textFamily(), fontPixels(scaleF(8)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font wordFont(&textFamily(), fontPixels(scaleF(11)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font qualityFont(&numeralFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font verdictFont(&textFamily(), fontPixels(scaleF(11)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
     Gdiplus::StringFormat rightAlign;
     rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
@@ -882,17 +882,17 @@ void MinerGUI::paintSettings(HDC hdc) {
         g.FillRectangle(&bgBrush, 0.0f, 0.0f, (float)cw, (float)ch);
         settingsHits_.clear();
 
-        Gdiplus::Font markFont(&markFamily(), scaleF(21), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font subFont(&textFamily(), scaleF(9), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font smallFont(&textFamily(), scaleF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-        Gdiplus::Font chipFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font visionFont(&markFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font rowFont(&textFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font hexFont(&numeralFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font nameFont(&markFamily(), scaleF(14), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font noteFont(&textFamily(), scaleF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font labelFont(&textFamily(), scaleF(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        Gdiplus::Font valueFont(&numeralFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font markFont(&markFamily(), fontPixels(scaleF(21)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font subFont(&textFamily(), fontPixels(scaleF(9)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font smallFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font chipFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font visionFont(&markFamily(), fontPixels(scaleF(11)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font rowFont(&textFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font hexFont(&numeralFamily(), fontPixels(scaleF(11)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font nameFont(&markFamily(), fontPixels(scaleF(14)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font noteFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font labelFont(&textFamily(), fontPixels(scaleF(11)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font valueFont(&numeralFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT),
             accentBrush(COL_ACCENT);
         Gdiplus::StringFormat rightAlign;
@@ -922,7 +922,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                                                               L"Star Citizen"};
         const float navW = scaleF(166);
         {
-            Gdiplus::Font navFont(&markFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            Gdiplus::Font navFont(&markFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             for (int p = 0; p < PAGE_COUNT; p++) {
                 const Gdiplus::RectF item(M, scaleF(62) + p * scaleF(38), navW, scaleF(34));
                 const bool chosen = p == settingsPage_, hot = !chosen && isHot(hoverSettings_, item);
@@ -989,7 +989,7 @@ void MinerGUI::paintSettings(HDC hdc) {
 
         // A box to tick in a row of its own: its words, and under them a line
         // that says more where there is one. Faint where it cannot be ticked.
-        Gdiplus::Font rowTitleFont(&markFamily(), scaleF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font rowTitleFont(&markFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::StringFormat oneLine;
         oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
         oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
@@ -1076,7 +1076,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                 cardHead(col2X, y2, colW, L"WINDOW SIZE", L"Ctrl + and Ctrl - in the main window");
                 const float by = y2 + scaleF(40);
                 // (the signs as big as the figure between them)
-                Gdiplus::Font sizeFont(&numeralFamily(), scaleF(15), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+                Gdiplus::Font sizeFont(&numeralFamily(), fontPixels(scaleF(15)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
                 const Gdiplus::RectF minus(col2X + scaleF(16), by, scaleF(30), scaleF(26));
                 drawButton(g, minus, L"\u2212", sizeFont, ButtonKind::Secondary, isHot(hoverSettings_, minus),
                            scaleF(R_CONTROL));

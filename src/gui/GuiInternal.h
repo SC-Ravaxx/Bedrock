@@ -115,15 +115,16 @@ constexpr float R_CONTROL = 8.0f;
 // STRONG are set in markFamily (Segoe UI Semibold), LABEL in textFamily bold
 // and capitals, figures in numeralFamily (Bahnschrift) at the size of the part
 // they play, HERO in lightNumeralFamily. The overlay keeps its own sizes (textF).
+// scaleF of one is a font's size (fontPixels, MinerGUI.h).
 namespace Type {
-constexpr float HERO = 46.0f;    // the signature scanned, a rock's mass: the page's one big figure
-constexpr float TITLE = 22.0f;   // a page's or a window's title
-constexpr float NUMBER = 15.0f;  // a figure that is the point of its row: a share, an amount, a price
-constexpr float STRONG = 13.0f;  // a row's title, a name
-constexpr float BODY = 12.0f;    // running text, fields, buttons (buttons in Semibold)
-constexpr float SMALL = 11.0f;   // second lines, meta, hints, footers
-constexpr float LABEL = 10.0f;   // a section's label: bold, capitals, dim
-constexpr float MICRO = 9.0f;    // badges, a chart's ticks
+constexpr TypeSize HERO{46.0f};    // the signature scanned, a rock's mass: the page's one big figure
+constexpr TypeSize TITLE{22.0f};   // a page's or a window's title
+constexpr TypeSize NUMBER{15.0f};  // a figure that is the point of its row: a share, an amount, a price
+constexpr TypeSize STRONG{13.0f};  // a row's title, a name
+constexpr TypeSize BODY{12.0f};    // running text, fields, buttons (buttons in Semibold)
+constexpr TypeSize SMALL{11.0f};   // second lines, meta, hints, footers
+constexpr TypeSize LABEL{10.0f};   // a section's label: bold, capitals, dim
+constexpr TypeSize MICRO{9.0f};    // badges, a chart's ticks
 }  // namespace Type
 
 extern COLORREF CR_BG;

@@ -96,6 +96,7 @@ int runSelfTest() {
     checkCargoPack(allPassed);
     checkSessionRecording(allPassed);
     checkTypedCaret(allPassed);
+    checkHalfPixelType(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;
