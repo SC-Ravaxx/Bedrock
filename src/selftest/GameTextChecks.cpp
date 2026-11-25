@@ -269,10 +269,7 @@ void checkGameTexts(bool& allPassed) {
         put32(zip, 0x06054b50); put16(zip, 0xFFFF); put16(zip, 0xFFFF); put16(zip, 0xFFFF); put16(zip, 0xFFFF);
         put32(zip, 0xFFFFFFFFu); put32(zip, 0xFFFFFFFFu); put16(zip, 0);
         const std::filesystem::path archive = std::filesystem::temp_directory_path() / "bedrock_selftest.p4k";
-        {
-            std::ofstream f(archive, std::ios::binary);
-            f.write(zip.data(), (std::streamsize)zip.size());
-        }
+        writeFile(archive, zip);
         std::string got, error;
         const bool readIni = SCMiner::P4kReader::read(archive, "data/localization/ENGLISH/global.ini", got, error);
         allPassed &= check(readIni && got == ini,
@@ -296,20 +293,8 @@ void checkGameTexts(bool& allPassed) {
         const std::filesystem::path channel = std::filesystem::temp_directory_path() / "bedrock_selftest_LIVE";
         std::filesystem::remove_all(channel, ec);
         std::filesystem::create_directories(channel / "Data" / "localization", ec);
-        {
-            std::ofstream f(channel / "Data.p4k", std::ios::binary);
-            f.write(zip.data(), (std::streamsize)zip.size());
-        }
-        {
-            std::ofstream f(channel / "USER.cfg", std::ios::binary);
-            f << "r_displayinfo = 0\r\n";
-        }
-        auto slurp = [](const std::filesystem::path& p) {
-            std::ifstream in(p, std::ios::binary);
-            std::ostringstream s;
-            s << in.rdbuf();
-            return s.str();
-        };
+        writeFile(channel / "Data.p4k", zip);
+        writeFile(channel / "USER.cfg", "r_displayinfo = 0\r\n");
         auto cfgFiles = [&channel]() {
             int n = 0;
             std::error_code e;
@@ -325,53 +310,41 @@ void checkGameTexts(bool& allPassed) {
         const std::filesystem::path packPlace = channel / "Data" / "localization" / "english" / "global.ini";
         const GameTexts::Outcome wrote = GameTexts::write(channel, none);
         std::vector<std::filesystem::path> found = GameTexts::spellings(channel, steps);
-        const std::string written = found.size() == 1 ? slurp(found[0]) : std::string();
+        const std::string written = found.size() == 1 ? readFile(found[0]) : std::string();
         allPassed &= check(wrote.written && found.size() == 1 && found[0] == packPlace && GameTexts::isOurs(written) &&
                                written.find("=A contract <EM4>[BP") != std::string::npos &&
-                               slurp(channel / "USER.cfg").find("g_language = english") != std::string::npos &&
+                               readFile(channel / "USER.cfg").find("g_language = english") != std::string::npos &&
                                cfgFiles() == 1,
                            "the file goes into the Data\\localization there is, USER.cfg is told english in its "
                            "own spelling (" + wrote.note + ")");
 
         const std::string pack = "\xEF\xBB\xBFsome_pack_key=Ein Paket\r\n";
-        {
-            std::ofstream f(packPlace, std::ios::binary | std::ios::trunc);
-            f << pack;
-        }
+        writeFile(packPlace, pack);
         const GameTexts::Outcome leftAlone = GameTexts::write(channel, none);
         const GameTexts::Outcome keptPack = GameTexts::remove(channel);
         allPassed &= check(!leftAlone.written && leftAlone.note.find("Another language file") != std::string::npos &&
-                               keptPack.note.find("Another language file") != std::string::npos && slurp(packPlace) == pack &&
-                               GameTexts::spellings(channel, steps).size() == 1,
+                               keptPack.note.find("Another language file") != std::string::npos &&
+                               readFile(packPlace) == pack && GameTexts::spellings(channel, steps).size() == 1,
                            "a pack in another spelling is seen, and left as it is");
 #ifndef _WIN32
         // Only Linux can hold both: Bedrock's beside the pack, in the other
         // spelling. The game would read one of them - Bedrock's goes.
         std::filesystem::create_directories(channel / "data" / "Localization" / "english", ec);
-        {
-            std::ofstream f(channel / "data" / "Localization" / "english" / "global.ini", std::ios::binary);
-            f << written;
-        }
+        writeFile(channel / "data" / "Localization" / "english" / "global.ini", written);
         const bool both = GameTexts::spellings(channel, steps).size() == 2;
         GameTexts::write(channel, none);
         found = GameTexts::spellings(channel, steps);
-        allPassed &= check(both && found.size() == 1 && found[0] == packPlace && slurp(packPlace) == pack,
+        allPassed &= check(both && found.size() == 1 && found[0] == packPlace && readFile(packPlace) == pack,
                            "Bedrock's file beside a pack in another spelling is taken away, the pack kept");
         std::filesystem::remove_all(channel / "data", ec);
 #endif
 
-        {
-            std::ofstream f(packPlace, std::ios::binary | std::ios::trunc);
-            f << written;
-        }
+        writeFile(packPlace, written);
         const GameTexts::Outcome taken = GameTexts::remove(channel);
         allPassed &= check(GameTexts::spellings(channel, steps).empty() && taken.note.rfind("Removed", 0) == 0,
                            "Bedrock's file is taken away in the spelling it has (" + taken.note + ")");
 
-        {
-            std::ofstream f(channel / "USER.cfg", std::ios::binary | std::ios::trunc);
-            f << "g_language = german_(germany)\r\n";
-        }
+        writeFile(channel / "USER.cfg", "g_language = german_(germany)\r\n");
         const GameTexts::Outcome german = GameTexts::write(channel, none);
         allPassed &= check(!german.written && german.note.find("german_(germany)") != std::string::npos &&
                                GameTexts::spellings(channel, steps).empty() && cfgFiles() == 1,
@@ -392,11 +365,11 @@ void checkGameTexts(bool& allPassed) {
             const std::filesystem::path live = root / "LIVE", ptu = root / "PTU";
             for (const auto& d : {live, ptu}) {
                 std::filesystem::create_directories(d / "data" / "Localization" / "english", ec);
-                std::ofstream(d / "Data.p4k", std::ios::binary) << "p4k";
+                writeFile(d / "Data.p4k", "p4k");
             }
             std::filesystem::create_directories(root / "Screenshots", ec);
             const std::filesystem::path ptuFile = ptu / "data" / "Localization" / "english" / "global.ini";
-            std::ofstream(ptuFile, std::ios::binary) << "a=b\r\n" << GameTexts::MARKER_KEY << "=Written by Bedrock\r\n";
+            writeFile(ptuFile, std::string("a=b\r\n") + GameTexts::MARKER_KEY + "=Written by Bedrock\r\n");
             const auto now = std::filesystem::file_time_type::clock::now();
             const auto minutes2 = std::chrono::minutes(2);
             std::filesystem::last_write_time(ptuFile, now - std::chrono::hours(48), ec);
@@ -407,7 +380,7 @@ void checkGameTexts(bool& allPassed) {
             std::filesystem::last_write_time(ptu / "Data.p4k", now - std::chrono::hours(72), ec);
             const bool older = GameTexts::outdatedSince(ptu, minutes2) != 0;
             std::filesystem::last_write_time(ptu / "Data.p4k", now - std::chrono::hours(3), ec);
-            std::ofstream(ptuFile, std::ios::binary | std::ios::trunc) << "a=b\r\n";
+            writeFile(ptuFile, "a=b\r\n");
             std::filesystem::last_write_time(ptuFile, now - std::chrono::hours(48), ec);
             const bool foreign = GameTexts::outdatedSince(ptu, minutes2) != 0;
             const std::vector<std::filesystem::path> beside = GameTexts::channelsBeside(live);

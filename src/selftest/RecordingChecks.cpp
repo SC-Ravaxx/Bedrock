@@ -81,13 +81,6 @@ std::string recMasked(const std::string& line) {
     return out;
 }
 
-// A file's text, the file closed again: one held open keeps Windows from
-// deleting it, and the check's folder with it
-std::string recText(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-}
-
 std::string recJoined(const std::vector<std::string>& fields) {
     std::string out;
     for (size_t i = 0; i < fields.size(); i++) out += (i ? "," : "") + fields[i];
@@ -180,7 +173,7 @@ void checkSessionRecording(bool& allPassed) {
         const bool took2 = rec.offer(rec.take("view", frame, wall, at + std::chrono::seconds(1)), "view", Rec::Reading());
         rec.stop("key");
         const bool idle = rec.take("view", frame, wall, at).empty() && !rec.offer(Rec::Picture(), "view", Rec::Reading());
-        const std::string sessionA = recText(fs::path(folderA) / "session.txt");
+        const std::string sessionA = readFile(fs::path(folderA) / "session.txt");
         const std::string base = (root / Rec::folderName(wall)).string();
         allPassed &= check(first && on1 && took1 && off1 && second && on2 && took2 && !rec.active() && idle &&
                                folderA == base && folderB == base + "_2" &&
@@ -387,7 +380,7 @@ void checkSessionRecording(bool& allPassed) {
         *free = std::uintmax_t(19) << 30;
         const bool at5 = rec.tend(at + std::chrono::seconds(5));     // not looked at again yet
         const bool at11 = rec.tend(at + std::chrono::seconds(11));   // looked at: 19 GB
-        const std::string session = recText(fs::path(rec.folder()) / "session.txt");
+        const std::string session = readFile(fs::path(rec.folder()) / "session.txt");
         Rec again;
         const bool startedLow = again.start(options, recWall() + std::chrono::seconds(5), at);
         int folders = 0;
@@ -509,9 +502,7 @@ void checkSessionRecording(bool& allPassed) {
         const int decoded = recRun("\"" + ffmpeg + "\" -nostdin -y -v error -i \"" + video.string() +
                                        "\" -f rawvideo -pix_fmt bgr24 \"" + raw.string() + "\"",
                                    (root / "decode.txt").string());
-        std::ifstream in(raw, std::ios::binary);
-        const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        in.close();
+        const std::string bytes = readFile(raw);
         std::string wanted;
         for (const auto& frame : frames) wanted.append(reinterpret_cast<const char*>(frame.data), frame.total() * 3);
         const int framesBack = static_cast<int>(bytes.size() / (96 * 64 * 3));

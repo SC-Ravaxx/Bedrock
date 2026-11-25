@@ -12,11 +12,6 @@ void checkPlugins(bool& allPassed) {
         const std::filesystem::path root = std::filesystem::temp_directory_path() / "bedrock_selftest_plugins";
         std::error_code ec;
         std::filesystem::remove_all(root, ec);
-        auto write = [](const std::filesystem::path& file, const std::string& text) {
-            std::filesystem::create_directories(file.parent_path());
-            std::ofstream out(file, std::ios::binary | std::ios::trunc);
-            out << text;
-        };
         const std::string probeLua = R"LUA(
 title = "PROBE"
 local sandbox = io == nil and os == nil and load == nil and dofile == nil and loadfile == nil
@@ -51,15 +46,17 @@ function draw(ui)
 end
 )LUA";
         auto plugin = [&](const std::string& id, const std::string& needs) {
-            write(root / id / "plugin.json",
-                  "{\"id\":\"" + id + "\",\"name\":\"Probe\",\"version\":\"1.0\",\"bedrock\":\"" + needs + "\"}");
-            write(root / id / "main.lua", probeLua);
-            write(root / id / "data" / "things.json",
-                  "{\"trades\":[{\"id\":\"a\",\"wants\":[{\"name\":\"Carinite\",\"amount\":10}]}]}");
+            writeFile(root / id / "plugin.json",
+                      "{\"id\":\"" + id + "\",\"name\":\"Probe\",\"version\":\"1.0\",\"bedrock\":\"" + needs + "\"}");
+            writeFile(root / id / "main.lua", probeLua);
+            writeFile(root / id / "data" / "things.json",
+                      "{\"trades\":[{\"id\":\"a\",\"wants\":[{\"name\":\"Carinite\",\"amount\":10}]}]}");
         };
         const P::Key seed = P::testSeed();
         const std::vector<P::Key> keys = {P::publicKeyOf(seed)};
-        auto sign = [&](const std::string& id) { write(root / id / "plugin.sig", P::signatureOf(P::manifestOf(root / id), seed)); };
+        auto sign = [&](const std::string& id) {
+            writeFile(root / id / "plugin.sig", P::signatureOf(P::manifestOf(root / id), seed));
+        };
         plugin("probe", "2.0");
         sign("probe");
         plugin("loose", "");
@@ -67,8 +64,8 @@ end
         sign("newer");
         plugin("tampered", "");
         sign("tampered");
-        write(root / "tampered" / "main.lua", probeLua + "\n-- one line more\n");
-        write(root / "broken" / "plugin.json", "{\"id\": not json");
+        writeFile(root / "tampered" / "main.lua", probeLua + "\n-- one line more\n");
+        writeFile(root / "broken" / "plugin.json", "{\"id\": not json");
         // a signature: the manifest by the key, nothing else
         const std::string manifest = P::manifestOf(root / "probe");
         P::Key otherSeed = seed;
@@ -138,9 +135,7 @@ end
         state.clicked = "go";
         const std::vector<P::UiItem> third = probe.draw(state);
         const std::vector<P::UiItem> fourth = probe.draw(state);
-        std::ifstream savedFile(root / "state" / "probe.json", std::ios::binary);
-        const std::string saved((std::istreambuf_iterator<char>(savedFile)), std::istreambuf_iterator<char>());
-        savedFile.close();
+        const std::string saved = readFile(root / "state" / "probe.json");
         bool rowInCard = false;
         for (size_t i = 0; i + 2 < second.size(); i++) {
             rowInCard |= second[i].kind == P::UiItem::Kind::Card && second[i].open && second[i].chip == "READY" &&
@@ -172,7 +167,7 @@ end
             figures.id = "figures";
             figures.folder = root.parent_path() / "bedrock_selftest_plugin_figures";
             std::filesystem::remove_all(figures.folder, ec);
-            write(figures.folder / "main.lua", R"LUA(
+            writeFile(figures.folder / "main.lua", R"LUA(
 title = "FIGURES"
 function draw(ui)
   local v = ui.number("money", "To spend", 500000, "aUEC")
@@ -203,7 +198,7 @@ end
             market.id = "market";
             market.folder = root.parent_path() / "bedrock_selftest_plugin_market";
             std::filesystem::remove_all(market.folder, ec);
-            write(market.folder / "main.lua", R"LUA(
+            writeFile(market.folder / "main.lua", R"LUA(
 title = "MARKET"
 function draw(ui)
   if not bedrock.uex then ui.text("no uex") return end
@@ -266,7 +261,7 @@ end
             me.id = "player";
             me.folder = root.parent_path() / "bedrock_selftest_plugin_player";
             std::filesystem::remove_all(me.folder, ec);
-            write(me.folder / "main.lua", R"LUA(
+            writeFile(me.folder / "main.lua", R"LUA(
 title = "PLAYER"
 function draw(ui)
   local w, s = bedrock.wallet and bedrock.wallet(), bedrock.ship and bedrock.ship()
@@ -378,22 +373,20 @@ end
         }
         {
             const std::filesystem::path src = root / "src" / "probe2";
-            write(src / "plugin.json", "{\"id\":\"probe2\",\"name\":\"Probe two\",\"version\":\"1.0\"}");
-            write(src / "main.lua", "title = \"PROBE\\226\\128\\148TWO\"\nfunction draw(ui) ui.text(\"x\\ty\\r\\n\") end\n");
-            write(src / "data" / "things.json", "{\"a\": \"\\u00e9\\u00df\"}\r\n");
+            writeFile(src / "plugin.json", "{\"id\":\"probe2\",\"name\":\"Probe two\",\"version\":\"1.0\"}");
+            writeFile(src / "main.lua",
+                      "title = \"PROBE\\226\\128\\148TWO\"\nfunction draw(ui) ui.text(\"x\\ty\\r\\n\") end\n");
+            writeFile(src / "data" / "things.json", "{\"a\": \"\\u00e9\\u00df\"}\r\n");
             std::string why;
             const std::string package = P::pack(src, seed, why);
             const std::filesystem::path installed = root / "installed";
             std::string id;
             const bool in = !package.empty() && P::unpack(package, installed, keys, false, id, why);
-            std::ifstream original(src / "main.lua", std::ios::binary), copied(installed / "probe2" / "main.lua", std::ios::binary);
-            const std::string a((std::istreambuf_iterator<char>(original)), std::istreambuf_iterator<char>());
-            const std::string b((std::istreambuf_iterator<char>(copied)), std::istreambuf_iterator<char>());
-            original.close();
-            copied.close();
+            const std::string a = readFile(src / "main.lua");
+            const std::string b = readFile(installed / "probe2" / "main.lua");
             const std::vector<P::Info> there = P::discover(installed, keys, false, "2.7.0");
             // ...a second time, a new version over the old one
-            write(src / "plugin.json", "{\"id\":\"probe2\",\"name\":\"Probe two\",\"version\":\"1.1\"}");
+            writeFile(src / "plugin.json", "{\"id\":\"probe2\",\"name\":\"Probe two\",\"version\":\"1.1\"}");
             const std::string newer = P::pack(src, seed, why);
             const bool over = P::unpack(newer, installed, keys, false, id, why);
             const std::vector<P::Info> after = P::discover(installed, keys, false, "2.7.0");
@@ -411,7 +404,7 @@ end
             if (name != std::string::npos) sneaky.replace(name, 18, "\"../evil.json\"");
             const bool notOutside = !P::unpack(sneaky, root / "t3", keys, true, id, bad3) &&
                                     !std::filesystem::exists(root / "evil.json");
-            write(src / "tool.exe", "MZ");
+            writeFile(src / "tool.exe", "MZ");
             const bool notPacked = P::pack(src, seed, bad4).empty();
             allPassed &= check(in && id == "probe2" && a == b && there.size() == 1 && there[0].trusted &&
                                    there[0].problem.empty() && over && after.size() == 1 && after[0].version == "1.1" &&
@@ -424,18 +417,19 @@ end
             // the older logs once, oldest first, and the live log's lines
             // held back until they are read
             const std::filesystem::path game = root / "game", plugins = root / "hosted", state = root / "hoststate";
-            write(game / "logbackups" / "a.log", "<2026-10-01T10:00:00.000Z> MARK A1\n<2026-10-01T10:00:01.000Z> other\n"
-                                                 "<2026-10-01T10:00:02.000Z> MARK A2\r\n");
-            write(game / "logbackups" / "b.log", "<2026-10-02T10:00:00.000Z> MARK B1\n  MARK notaline\n");
+            writeFile(game / "logbackups" / "a.log",
+                      "<2026-10-01T10:00:00.000Z> MARK A1\n<2026-10-01T10:00:01.000Z> other\n"
+                      "<2026-10-01T10:00:02.000Z> MARK A2\r\n");
+            writeFile(game / "logbackups" / "b.log", "<2026-10-02T10:00:00.000Z> MARK B1\n  MARK notaline\n");
             const auto now = std::filesystem::file_time_type::clock::now();
             std::filesystem::last_write_time(game / "logbackups" / "a.log", now - std::chrono::hours(48), ec);
             std::filesystem::last_write_time(game / "logbackups" / "b.log", now - std::chrono::hours(24), ec);
-            write(plugins / "rec" / "plugin.json", "{\"id\":\"rec\",\"name\":\"Rec\",\"version\":\"1\"}");
-            write(plugins / "rec" / "main.lua",
-                  "local got = {}\n"
-                  "bedrock.watch('MARK', function(line, old) got[#got + 1] = (old and 'o:' or 'l:') .. line:match('MARK (%w+)') ..\n"
-                  "  ':' .. tostring(bedrock.time(line) % 60000) end, true)\n"
-                  "function draw(ui) ui.text(table.concat(got, ',')) end\n");
+            writeFile(plugins / "rec" / "plugin.json", "{\"id\":\"rec\",\"name\":\"Rec\",\"version\":\"1\"}");
+            writeFile(plugins / "rec" / "main.lua",
+                      "local got = {}\n"
+                      "bedrock.watch('MARK', function(line, old) got[#got + 1] = (old and 'o:' or 'l:') .. line:match('MARK (%w+)') ..\n"
+                      "  ':' .. tostring(bedrock.time(line) % 60000) end, true)\n"
+                      "function draw(ui) ui.text(table.concat(got, ',')) end\n");
             auto seen = [&](P::Host& host) {
                 P::UiState st;
                 const auto items = host.draw("rec", st);
@@ -454,7 +448,7 @@ end
             }
             {
                 // started again: what was read stays read; a new backup is read
-                write(game / "logbackups" / "c.log", "<2026-10-04T10:00:00.000Z> MARK C1\n");
+                writeFile(game / "logbackups" / "c.log", "<2026-10-04T10:00:00.000Z> MARK C1\n");
                 P::Host host(plugins, state, "2.7.0", keys, true);
                 host.setGameFolder(game);
                 host.load();
@@ -475,9 +469,9 @@ end
             // The blueprint library reads them the same way: every backup
             // once, and when started again only the ones new since
             const std::filesystem::path live = root / "bp" / "LIVE";
-            write(live / "Game.log", "");
-            write(live / "logbackups" / "a.log", "<2026-10-01T10:00:00.000Z> other\n");
-            write(live / "logbackups" / "b.log", "<2026-10-02T10:00:00.000Z> other\n");
+            writeFile(live / "Game.log", "");
+            writeFile(live / "logbackups" / "a.log", "<2026-10-01T10:00:00.000Z> other\n");
+            writeFile(live / "logbackups" / "b.log", "<2026-10-02T10:00:00.000Z> other\n");
             const auto now = std::filesystem::file_time_type::clock::now();
             std::filesystem::last_write_time(live / "logbackups" / "a.log", now - std::chrono::hours(48), ec);
             std::filesystem::last_write_time(live / "logbackups" / "b.log", now - std::chrono::hours(24), ec);
@@ -490,7 +484,7 @@ end
                 return lib.historyRead();
             };
             const int fresh = readNow();
-            write(live / "logbackups" / "c.log", "<2026-10-04T10:00:00.000Z> other\n");
+            writeFile(live / "logbackups" / "c.log", "<2026-10-04T10:00:00.000Z> other\n");
             const int again = readNow();
             SCMiner::AppPaths::useDataFolder({});
             allPassed &= check(fresh == 2 && again == 1,

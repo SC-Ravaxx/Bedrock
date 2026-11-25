@@ -352,10 +352,7 @@ void checkWallet(bool& allPassed) {
     }
     {
         const fs::path odd = root / "odd.txt";
-        {
-            std::ofstream out(odd, std::ios::binary);
-            out << "C 5 10\r\nS 0 100 5000\r\nC x\r\nC 160 5200\r\nE 200\r\n";
-        }
+        writeFile(odd, "C 5 10\r\nS 0 100 5000\r\nC x\r\nC 160 5200\r\nE 200\r\n");
         Wallet w(odd);
         w.load();
         allPassed &= check(w.sessions().size() == 1 && w.sessions()[0].changes.size() == 1 &&
@@ -431,11 +428,9 @@ void checkWalletLog(bool& allPassed) {
     const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_walletlog";
     fs::remove_all(root, ec);
     fs::create_directories(root, ec);
-    {
-        std::ofstream ini(root / "game_text_LIVE.ini", std::ios::binary);
-        ini << "item_Namebehr_rifle_ballistic_02_mag=P8-ARM Rifle Magazine (30 cap)\r\n"
-               "item_Name_behr_rifle_ballistic_02_mag_civilian=P8-ARM Rifle Magazine (30 cap) Civilian\r\n";
-    }
+    writeFile(root / "game_text_LIVE.ini",
+              "item_Namebehr_rifle_ballistic_02_mag=P8-ARM Rifle Magazine (30 cap)\r\n"
+              "item_Name_behr_rifle_ballistic_02_mag_civilian=P8-ARM Rifle Magazine (30 cap) Civilian\r\n");
     WalletLog log;
     log.setTexts(root / "game_text_LIVE.ini");
     for (const std::string* l : {&buy, &module, &sale, &refinery, &claim, &claimFailed, &ended, &title, &failed}) log.line(*l);
@@ -526,12 +521,10 @@ void checkWalletLog(bool& allPassed) {
         ok &= laterNamed.size() == 1 && laterNamed[0].what == "Insurance claim \xC2\xB7 RSI Constellation Mk V Centaurus" &&
               shipName("ARGO_MPUV_1T", {}) == "Argo MPUV Tractor" && shipName("ABCD_Some_Ship", {}) == "Some Ship";
         // the older logs read for it
-        {
-            std::ofstream a(root / "old1.log", std::ios::binary);
-            a << delivered << "\r\n" << spawn("12:50:03.000", "100000000124") << "\r\n" << prospector << "\r\n";
-            std::ofstream b(root / "old2.log", std::ios::binary);
-            b << claimed << "\r\n" << answered << "\r\n" << spawn("12:39:20.275", "100000000123") << "\r\n" << hornet << "\r\n";
-        }
+        writeFile(root / "old1.log",
+                  delivered + "\r\n" + spawn("12:50:03.000", "100000000124") + "\r\n" + prospector + "\r\n");
+        writeFile(root / "old2.log", claimed + "\r\n" + answered + "\r\n" + spawn("12:39:20.275", "100000000123") +
+                                         "\r\n" + hornet + "\r\n");
         const auto found = shipsIn({root / "old1.log", root / "old2.log"});
         ok &= found.size() == 2 && found[0] == std::make_pair(e2, std::string("MISC_Prospector")) &&
               found[1] == std::make_pair(e1, std::string("ANVL_Hornet_F7CM_Mk2"));

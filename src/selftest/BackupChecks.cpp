@@ -75,18 +75,14 @@ void checkBackup(bool& allPassed) {
         fs::remove_all(root, ec);
         fs::create_directories(root / "notes" / "Routes", ec);
         fs::create_directories(root / "debug", ec);
-        auto put = [&](const fs::path& p, const std::string& what) {
-            std::ofstream out(p, std::ios::binary | std::ios::trunc);
-            out.write(what.data(), (std::streamsize)what.size());
-        };
-        put(root / "craft_list.txt", "two recipes\n");
-        put(root / "notes" / "Routes" / "Monox run.txt", "Iron at Monox");
-        put(root / "debug" / "scan_log.csv", "not worth carrying");
+        writeFile(root / "craft_list.txt", "two recipes\n");
+        writeFile(root / "notes" / "Routes" / "Monox run.txt", "Iron at Monox");
+        writeFile(root / "debug" / "scan_log.csv", "not worth carrying");
         fs::create_directories(root / "notes" / "media", ec);
-        put(root / "notes" / "media" / "20260914_114200.jpg", "\xFF\xD8 a note's picture");
-        put(root / "game_text_LIVE.ini", "the game's own texts");
-        put(root / "game_text_LIVE.txt", "10491521 1234");
-        put(root / "scanpanel_live.png", "a developer tool's picture");
+        writeFile(root / "notes" / "media" / "20260914_114200.jpg", "\xFF\xD8 a note's picture");
+        writeFile(root / "game_text_LIVE.ini", "the game's own texts");
+        writeFile(root / "game_text_LIVE.txt", "10491521 1234");
+        writeFile(root / "scanpanel_live.png", "a developer tool's picture");
 
         auto entries = DB::collect(root);
         bool carriedDebug = false, carriedNested = false, carriedPicture = false,
@@ -106,7 +102,7 @@ void checkBackup(bool& allPassed) {
 
         // The player changes their mind about everything, then puts it back
         const std::string backup = DB::write(entries);
-        put(root / "craft_list.txt", "nothing at all\n");
+        writeFile(root / "craft_list.txt", "nothing at all\n");
         fs::remove(root / "notes" / "Routes" / "Monox run.txt", ec);
 
         std::vector<DB::Entry> back;
@@ -117,28 +113,23 @@ void checkBackup(bool& allPassed) {
         back.push_back({"scanpanel_live.png", "an old picture"});
         allPassed &= check(DB::restore(root, back, aside, error) && !aside.empty(),
                            "a restore goes through (" + error + ")");
-        auto slurp = [&](const fs::path& p) {
-            std::ifstream in(p, std::ios::binary);
-            return std::string((std::istreambuf_iterator<char>(in)),
-                               std::istreambuf_iterator<char>());
-        };
-        allPassed &= check(slurp(root / "craft_list.txt") == "two recipes\n",
+        allPassed &= check(readFile(root / "craft_list.txt") == "two recipes\n",
                            "a file that was written over comes back as it was");
-        allPassed &= check(slurp(root / "notes" / "Routes" / "Monox run.txt") == "Iron at Monox",
+        allPassed &= check(readFile(root / "notes" / "Routes" / "Monox run.txt") == "Iron at Monox",
                            "a file that was deleted comes back, folder and all");
         allPassed &= check(fs::exists(root / DB::ASIDE / aside / "craft_list.txt", ec),
                            "what was there before the restore is put aside, not erased");
         allPassed &= check(fs::exists(root / "debug" / "scan_log.csv", ec),
                            "debug\\ is left where it is by a restore too");
-        allPassed &= check(slurp(root / "game_text_LIVE.ini") == "the game's own texts" &&
-                               slurp(root / "scanpanel_live.png") == "a developer tool's picture" &&
+        allPassed &= check(readFile(root / "game_text_LIVE.ini") == "the game's own texts" &&
+                               readFile(root / "scanpanel_live.png") == "a developer tool's picture" &&
                                !fs::exists(root / DB::ASIDE / aside / "game_text_LIVE.ini", ec),
                            "what no backup carries is neither written back nor put aside");
         {
             std::vector<DB::Entry> copyOnly = {{"game_text_LIVE.ini", "only this"}};
             std::string none;
             allPassed &= check(!DB::restore(root, copyOnly, none, error) &&
-                                   slurp(root / "craft_list.txt") == "two recipes\n",
+                                   readFile(root / "craft_list.txt") == "two recipes\n",
                                "a backup with nothing to put back is refused before anything moves");
         }
         // ...and the folder it puts aside into is not itself carried next time
@@ -159,31 +150,22 @@ void checkBackup(bool& allPassed) {
         std::error_code ec;
         const fs::path base = fs::temp_directory_path(ec) / "bedrock-backup-selftest-blackbox";
         fs::remove_all(base, ec);
-        auto put = [&](const fs::path& p, const std::string& what) {
-            fs::create_directories(p.parent_path(), ec);
-            std::ofstream out(p, std::ios::binary | std::ios::trunc);
-            out.write(what.data(), (std::streamsize)what.size());
-        };
-        auto slurp = [&](const fs::path& p) {
-            std::ifstream in(p, std::ios::binary);
-            return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        };
         const fs::path root = base / "backups";
         const fs::path keys = fs::path("user") / "client" / "0" / "Profiles" / "default" / "actionmaps.xml";
         const fs::path face = fs::path("user") / "client" / "0" / "CustomCharacters" / "a.chf";
         // LIVE: the newest from SC Blackbox (no characters counted), an
         // older one that counts them, and an older one still
-        put(root / "LIVE" / "2026-11-05_22-48-27" / "backup-info.txt", "reason=while-playing\r\nbinds=211\r\n");
-        put(root / "LIVE" / "2026-11-05_22-48-27" / keys, "<newest/>");
-        put(root / "LIVE" / "2026-10-30_11-13-19" / "backup-info.txt", "reason=start\r\ncharacters=1\r\n");
-        put(root / "LIVE" / "2026-10-30_11-13-19" / keys, "<older/>");
-        put(root / "LIVE" / "2026-10-30_11-13-19" / face, std::string("\x00\x01 a face", 8));
-        put(root / "LIVE" / "2026-10-01_10-00-00" / "backup-info.txt", "reason=start\r\ncharacters=0\r\n");
-        put(root / "LIVE" / "2026-10-01_10-00-00" / keys, "<oldest/>");
+        writeFile(root / "LIVE" / "2026-11-05_22-48-27" / "backup-info.txt", "reason=while-playing\r\nbinds=211\r\n");
+        writeFile(root / "LIVE" / "2026-11-05_22-48-27" / keys, "<newest/>");
+        writeFile(root / "LIVE" / "2026-10-30_11-13-19" / "backup-info.txt", "reason=start\r\ncharacters=1\r\n");
+        writeFile(root / "LIVE" / "2026-10-30_11-13-19" / keys, "<older/>");
+        writeFile(root / "LIVE" / "2026-10-30_11-13-19" / face, std::string("\x00\x01 a face", 8));
+        writeFile(root / "LIVE" / "2026-10-01_10-00-00" / "backup-info.txt", "reason=start\r\ncharacters=0\r\n");
+        writeFile(root / "LIVE" / "2026-10-01_10-00-00" / keys, "<oldest/>");
         // PTU: the newest counts them itself (none)
-        put(root / "PTU" / "2026-11-06_16-58-37" / "backup-info.txt", "reason=change\r\ncharacters=0\r\n");
-        put(root / "PTU" / "2026-11-06_16-58-37" / keys, "<ptu/>");
-        put(root / "log.txt", "a line\r\n");
+        writeFile(root / "PTU" / "2026-11-06_16-58-37" / "backup-info.txt", "reason=change\r\ncharacters=0\r\n");
+        writeFile(root / "PTU" / "2026-11-06_16-58-37" / keys, "<ptu/>");
+        writeFile(root / "log.txt", "a line\r\n");
 
         const auto entries = DB::collectBlackbox(root);
         bool anyCarried = false;
@@ -206,15 +188,17 @@ void checkBackup(bool& allPassed) {
 
         // Back on another PC: a folder with one of them there already, changed
         const fs::path other = base / "other";
-        put(other / "LIVE" / "2026-11-05_22-48-27" / "backup-info.txt", "reason=manual\r\n");
+        writeFile(other / "LIVE" / "2026-11-05_22-48-27" / "backup-info.txt", "reason=manual\r\n");
         std::vector<DB::Entry> back;
         std::string error;
         DB::read(DB::write(entries), back, error);
         const auto first = DB::restoreBlackbox(other, back, error);
         allPassed &= check(first.added == 2 && first.there == 1 && error.empty() &&
-                               slurp(other / "LIVE" / "2026-10-30_11-13-19" / face) == std::string("\x00\x01 a face", 8) &&
-                               slurp(other / "PTU" / "2026-11-06_16-58-37" / keys) == "<ptu/>" &&
-                               slurp(other / "LIVE" / "2026-11-05_22-48-27" / "backup-info.txt") == "reason=manual\r\n" &&
+                               readFile(other / "LIVE" / "2026-10-30_11-13-19" / face) ==
+                                   std::string("\x00\x01 a face", 8) &&
+                               readFile(other / "PTU" / "2026-11-06_16-58-37" / keys) == "<ptu/>" &&
+                               readFile(other / "LIVE" / "2026-11-05_22-48-27" / "backup-info.txt") ==
+                                   "reason=manual\r\n" &&
                                !fs::exists(other / "LIVE" / "2026-11-05_22-48-27" / keys, ec),
                            "...put back, each comes back byte for byte beside the backups there, and one there "
                            "already stays as it is (added " + std::to_string(first.added) + ", there " +
@@ -224,11 +208,12 @@ void checkBackup(bool& allPassed) {
 
         // A data backup with them in it leaves them out of the data folder
         const fs::path data = base / "data";
-        put(data / "craft_list.txt", "two recipes\n");
+        writeFile(data / "craft_list.txt", "two recipes\n");
         std::vector<DB::Entry> both = DB::collect(data);
         both.insert(both.end(), back.begin(), back.end());
         std::string aside;
-        allPassed &= check(DB::restore(data, both, aside, error) && slurp(data / "craft_list.txt") == "two recipes\n" &&
+        allPassed &= check(DB::restore(data, both, aside, error) &&
+                               readFile(data / "craft_list.txt") == "two recipes\n" &&
                                !fs::exists(data / DB::BLACKBOX, ec),
                            "...and the restore of the data writes none of them into the data folder");
         fs::remove_all(base, ec);
@@ -243,15 +228,6 @@ void checkGameSettingsFiles(bool& allPassed) {
         const std::filesystem::path root = std::filesystem::temp_directory_path() / "bedrock_selftest_gamefiles";
         std::error_code ec;
         std::filesystem::remove_all(root, ec);
-        auto write = [](const std::filesystem::path& file, const std::string& text) {
-            std::filesystem::create_directories(file.parent_path());
-            std::ofstream out(file, std::ios::binary | std::ios::trunc);
-            out << text;
-        };
-        auto readBack = [](const std::filesystem::path& file) {
-            std::ifstream in(file, std::ios::binary);
-            return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        };
         using K = G::Kind;
         const bool named =
             G::kindOf("client\\0\\Profiles\\default\\actionmaps.xml") == K::Keybinds &&
@@ -276,13 +252,13 @@ void checkGameSettingsFiles(bool& allPassed) {
                           at = "client\\0\\Profiles\\default\\attributes.xml",
                           lay = "client\\0\\controls\\mappings\\layout_Pilot_exported.xml",
                           chf = "client\\0\\CustomCharacters\\Pilot.chf";
-        write(user / "client" / "0" / "Profiles" / "default" / "actionmaps.xml",
-              "<ActionMaps><ActionProfiles profileName=\"default\"/></ActionMaps>");
-        write(user / "client" / "0" / "Profiles" / "default" / "attributes.xml", "<Attributes Version=\"1\"/>");
-        write(user / "client" / "0" / "Profiles" / "default" / "profile.xml", "<Profile/>");
-        write(user / "client" / "0" / "controls" / "mappings" / "layout_Pilot_exported.xml", "<ActionMaps/>");
-        write(user / "client" / "0" / "CustomCharacters" / "Pilot.chf", std::string("\x01\x02" "chf"));
-        write(root / "game" / "PTU" / "Data.p4k", "");
+        writeFile(user / "client" / "0" / "Profiles" / "default" / "actionmaps.xml",
+                  "<ActionMaps><ActionProfiles profileName=\"default\"/></ActionMaps>");
+        writeFile(user / "client" / "0" / "Profiles" / "default" / "attributes.xml", "<Attributes Version=\"1\"/>");
+        writeFile(user / "client" / "0" / "Profiles" / "default" / "profile.xml", "<Profile/>");
+        writeFile(user / "client" / "0" / "controls" / "mappings" / "layout_Pilot_exported.xml", "<ActionMaps/>");
+        writeFile(user / "client" / "0" / "CustomCharacters" / "Pilot.chf", std::string("\x01\x02" "chf"));
+        writeFile(root / "game" / "PTU" / "Data.p4k", "");
         std::filesystem::create_directories(root / "game" / "Other" / "user", ec);
         const std::vector<G::Channel> chans = G::channels(live);
         const G::Set set = G::read(user);
@@ -318,7 +294,7 @@ void checkGameSettingsFiles(bool& allPassed) {
         for (const auto& [rel, f] : set) {
             sameFiles &= again.count(rel) && again.at(rel).data == f.data && again.at(rel).time == f.time;
         }
-        const std::string infoText = readBack(backups / "LIVE" / id1 / "backup-info.txt");
+        const std::string infoText = readFile(backups / "LIVE" / id1 / "backup-info.txt");
         const bool written = id1.size() == 19 && id1[10] == '_' && !id2.empty() && id2 != id1 && cleaned &&
                              listed.size() == 2 && listed[0].id == id2 && listed[1].id == id1 &&
                              listed[1].reason == "change" && listed[1].detail == info.detail && listed[1].binds == 12 &&
@@ -337,12 +313,12 @@ void checkGameSettingsFiles(bool& allPassed) {
                              !G::removeBackup(backups, "LIVE", "..", why6) && !G::removeBackup(backups, "LIVE", "nope", why7) &&
                              G::backups(backups, "LIVE").size() == 1;
         // ...and one SC Blackbox wrote
-        write(backups / "LIVE" / "2026-10-29_15-47-24" / "backup-info.txt",
-              "# SC Blackbox. The game files are in the \"user\" folder next to this file.\r\n"
-              "created=2026-10-29T15:47:24.5681841+01:00\r\nchannel=LIVE\r\nsource=X\r\nreason=while-playing\r\n"
-              "summary=1 game setting\r\nkept=0\r\nbinds=211\r\nallhash=a\r\nkeybindhash=b\r\n");
-        write(backups / "LIVE" / "2026-10-29_15-47-24" / "user" / "client" / "0" / "Profiles" / "default" /
-                  "actionmaps.xml", "<ActionMaps/>");
+        writeFile(backups / "LIVE" / "2026-10-29_15-47-24" / "backup-info.txt",
+                  "# SC Blackbox. The game files are in the \"user\" folder next to this file.\r\n"
+                  "created=2026-10-29T15:47:24.5681841+01:00\r\nchannel=LIVE\r\nsource=X\r\nreason=while-playing\r\n"
+                  "summary=1 game setting\r\nkept=0\r\nbinds=211\r\nallhash=a\r\nkeybindhash=b\r\n");
+        writeFile(backups / "LIVE" / "2026-10-29_15-47-24" / "user" / "client" / "0" / "Profiles" / "default" /
+                      "actionmaps.xml", "<ActionMaps/>");
         listed = G::backups(backups, "LIVE");
         std::string why8;
         const G::Set theirs = G::backupFiles(backups, "LIVE", "2026-10-29_15-47-24", why8);
@@ -372,17 +348,17 @@ void checkGameSettingsFiles(bool& allPassed) {
 #endif
         const bool refused = G::write(user, {{"client\\0\\..\\..\\evil.xml", "x"}}, why10) < 0 &&
                              !std::filesystem::exists(user / "evil.xml");
-        allPassed &= check(n == 2 && readBack(amFile) == "<ActionMaps version=\"2\"/>" && stillReadOnly &&
-                               readBack(user / "client" / "0" / "CustomCharacters" / "Pilot.chf") ==
+        allPassed &= check(n == 2 && readFile(amFile) == "<ActionMaps version=\"2\"/>" && stillReadOnly &&
+                               readFile(user / "client" / "0" / "CustomCharacters" / "Pilot.chf") ==
                                    std::string("\x01\x02" "chf") &&
-                               readBack(user / "client" / "0" / "CustomCharacters" / "Scout.chf") == "c2" && refused,
+                               readFile(user / "client" / "0" / "CustomCharacters" / "Scout.chf") == "c2" && refused,
                            "files put back into the game's folder: each whole, a read-only one left read-only, the "
                            "others as they were; a name out of the folder refused (" + why10 + ")");
 
         // a plugin that asks for them, and one that does not
-        write(root / "hosted" / "gf" / "plugin.json",
-              "{\"id\":\"gf\",\"name\":\"GF\",\"version\":\"1\",\"access\":[\"game-files\"]}");
-        write(root / "hosted" / "gf" / "main.lua", R"LUA(
+        writeFile(root / "hosted" / "gf" / "plugin.json",
+                  "{\"id\":\"gf\",\"name\":\"GF\",\"version\":\"1\",\"access\":[\"game-files\"]}");
+        writeFile(root / "hosted" / "gf" / "main.lua", R"LUA(
 local ticks = 0
 bedrock.every(1, function() ticks = ticks + 1 end)
 function draw(ui)
@@ -406,10 +382,10 @@ function draw(ui)
   ui.text(tostring(none) .. "|" .. tostring(nowhy))
 end
 )LUA");
-        write(root / "hosted" / "plain" / "plugin.json", "{\"id\":\"plain\",\"name\":\"Plain\",\"version\":\"1\"}");
-        write(root / "hosted" / "plain" / "main.lua",
-              "function draw(ui) ui.text(tostring(bedrock.game) .. '|' .. tostring(bedrock.backups) .. '|' .. "
-              "tostring(bedrock.hashes) .. '|' .. type(bedrock.every)) end\n");
+        writeFile(root / "hosted" / "plain" / "plugin.json", "{\"id\":\"plain\",\"name\":\"Plain\",\"version\":\"1\"}");
+        writeFile(root / "hosted" / "plain" / "main.lua",
+                  "function draw(ui) ui.text(tostring(bedrock.game) .. '|' .. tostring(bedrock.backups) .. '|' .. "
+                  "tostring(bedrock.hashes) .. '|' .. type(bedrock.every)) end\n");
         std::string seenGf, seenPlain;
         {
             P::Host host(root / "hosted", root / "hoststate", "2.7.0", P::trustedKeys(), true);

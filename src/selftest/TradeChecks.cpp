@@ -534,7 +534,7 @@ void checkGearShops(bool& allPassed) {
             fs::create_directories(folder, ec);
             auto keep = [&](int category, const std::string& text) {
                 const fs::path file = folder / ("items_prices_" + std::to_string(category) + ".json");
-                std::ofstream(file, std::ios::binary) << text;
+                writeFile(file, text);
                 return fs::file_size(file, ec) == text.size();
             };
             const bool kept =

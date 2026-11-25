@@ -53,19 +53,10 @@ void checkGameTelemetry(bool& allPassed) {
     std::error_code ec;
     const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_telemetry";
     fs::remove_all(root, ec);
-    auto write = [](const fs::path& file, const std::string& text) {
-        fs::create_directories(file.parent_path());
-        std::ofstream out(file, std::ios::binary | std::ios::trunc);
-        out << text;
-    };
-    auto readBack = [](const fs::path& file) {
-        std::ifstream in(file, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
     {
         const std::string mark = T::EXE_MARK;
-        write(root / "with.exe", std::string(10, 'x') + mark + std::string(40, 'y'));
-        write(root / "without.exe", std::string(300, 'x') + "server.game.telemetry" + std::string(30, 'y'));
+        writeFile(root / "with.exe", std::string(10, 'x') + mark + std::string(40, 'y'));
+        writeFile(root / "without.exe", std::string(300, 'x') + "server.game.telemetry" + std::string(30, 'y'));
         allPassed &= check(T::exeHasOption(root / "with.exe") && T::exeHasOption(root / "with.exe", 16) &&
                                T::exeHasOption(root / "with.exe", 7) && !T::exeHasOption(root / "without.exe", 16) &&
                                !T::exeHasOption(root / "nothing.exe"),
@@ -80,10 +71,10 @@ void checkGameTelemetry(bool& allPassed) {
                                      "</Attributes>\r\n";
         const fs::path game = root / "StarCitizen";
         const fs::path ptuFile = game / "PTU" / "user" / "client" / "0" / "Profiles" / "default" / "attributes.xml";
-        write(game / "LIVE" / "Bin64" / "StarCitizen.exe", std::string(64, 'L'));
-        write(game / "LIVE" / "user" / "client" / "0" / "Profiles" / "default" / "attributes.xml", settings);
-        write(game / "PTU" / "Bin64" / "StarCitizen.exe", std::string(64, 'P') + T::EXE_MARK);
-        write(ptuFile, settings);
+        writeFile(game / "LIVE" / "Bin64" / "StarCitizen.exe", std::string(64, 'L'));
+        writeFile(game / "LIVE" / "user" / "client" / "0" / "Profiles" / "default" / "attributes.xml", settings);
+        writeFile(game / "PTU" / "Bin64" / "StarCitizen.exe", std::string(64, 'P') + T::EXE_MARK);
+        writeFile(ptuFile, settings);
         const fs::path backups = root / "backups";
         T::Cache cache;
         std::vector<T::Channel> seen = T::look(game / "PTU", cache);
@@ -98,13 +89,13 @@ void checkGameTelemetry(bool& allPassed) {
         }
         std::string why;
         const bool refused = ptu && !T::apply(*ptu, true, backups, true, why) && why == "Star Citizen is running" &&
-                             readBack(ptuFile) == settings && G::backups(backups, "PTU").empty();
+                             readFile(ptuFile) == settings && G::backups(backups, "PTU").empty();
         allPassed &= check(refused, "Game Telemetry: nothing written while Star Citizen runs - it writes the file over");
 
         why.clear();
         const bool wrote = ptu && T::apply(*ptu, true, backups, false, why);
         std::string value;
-        const std::string now = readBack(ptuFile);
+        const std::string now = readFile(ptuFile);
         const std::vector<G::Backup> kept = G::backups(backups, "PTU");
         std::string was;
         if (kept.size() == 1) {
@@ -124,14 +115,14 @@ void checkGameTelemetry(bool& allPassed) {
                            "Game Telemetry: a look says it is on; asked again, nothing is written and no backup made");
 
         const bool offWrote = ptu && T::apply(*ptu, false, backups, false, why);
-        allPassed &= check(offWrote && T::valueOf(readBack(ptuFile), T::OPTION, value) && value == "0" &&
+        allPassed &= check(offWrote && T::valueOf(readFile(ptuFile), T::OPTION, value) && value == "0" &&
                                G::backups(backups, "PTU").size() == 2,
                            "Game Telemetry: turned off again, with a backup before");
 
         // the LIVE game patched to a build that has it: the exe is read again
-        write(game / "LIVE" / "Bin64" / "StarCitizen.exe", std::string(80, 'L') + T::EXE_MARK);
-        write(game / "LIVE" / "user" / "client" / "0" / "Profiles" / "default" / "attributes.xml",
-              T::withValue(T::withValue(settings, T::OPTION, "1"), T::ACCESS, "1"));
+        writeFile(game / "LIVE" / "Bin64" / "StarCitizen.exe", std::string(80, 'L') + T::EXE_MARK);
+        writeFile(game / "LIVE" / "user" / "client" / "0" / "Profiles" / "default" / "attributes.xml",
+                  T::withValue(T::withValue(settings, T::OPTION, "1"), T::ACCESS, "1"));
         seen = T::look(game / "PTU", cache);
         allPassed &= check(seen.size() == 2 && seen[0].hasOption && seen[0].on && seen[0].external,
                            "Game Telemetry: a game updated is read again; the access for other PCs is seen");

@@ -103,6 +103,13 @@ namespace selftest_detail {
 bool check(bool condition, const std::string& label);
 cv::Mat testPicture(const std::string& underTests, const wchar_t* resource);
 
+// A file's bytes, written whole with the folders above it made first, and read
+// back whole ("" where there is none): the bytes as they are, no line end
+// translated. Both leave the file closed - one held open keeps Windows from
+// deleting it, and the check's folder with it.
+void writeFile(const std::filesystem::path& file, const std::string& bytes);
+std::string readFile(const std::filesystem::path& file);
+
 // The panel readers' switches as a check found them (ScanPanel.h: the game's
 // generation, the Hyun, tone mapping). A check that sets one makes this first,
 // and all three are put back when its block ends - to what they were, which

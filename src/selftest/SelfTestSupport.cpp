@@ -31,6 +31,18 @@ cv::Mat testPicture(const std::string& underTests, const wchar_t* resource) {
     return cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(bytes)), cv::IMREAD_COLOR);
 }
 
+void writeFile(const std::filesystem::path& file, const std::string& bytes) {
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out.write(bytes.data(), (std::streamsize)bytes.size());
+}
+
+std::string readFile(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
 PanelSwitches::PanelSwitches()
     : generation_(SCMiner::panelGeneration()), hyun_(SCMiner::panelHyun()), toneMapped_(SCMiner::panelToneMapped()) {}
 

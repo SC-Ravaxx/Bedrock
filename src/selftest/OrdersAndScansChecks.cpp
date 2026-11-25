@@ -1022,11 +1022,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
             }
             int files = 0;
             for (fs::directory_iterator it(folder, ec), done; !ec && it != done; it.increment(ec)) files++;
-            auto textOf = [](const fs::path& file) {
-                std::ifstream in(file, std::ios::binary);
-                return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-            };
-            const std::string first = textOf(folder / "panel_1.txt"), second = textOf(folder / "panel_2.txt");
+            const std::string first = readFile(folder / "panel_1.txt"), second = readFile(folder / "panel_2.txt");
             const bool named = names.size() == 42 && names[0] == "panel_1" && names[1] == "panel5_1" &&
                                names[38] == "panel_20" && names[39] == "panel5_20" && names[40] == "panel_1" &&
                                names[41] == "panel5_1";
@@ -1036,7 +1032,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
                               first.find("\nship ARGO MOLE, seated") != std::string::npos &&
                               first.find("\nchannel LIVE") != std::string::npos &&
                               second.find("\nkept rock 11294") != std::string::npos &&
-                              textOf(folder / "panel5_2.txt").find("\npanel 5.0") != std::string::npos;
+                              readFile(folder / "panel5_2.txt").find("\npanel 5.0") != std::string::npos;
             // a new start: panel_7 the newest file, panel5_20 too
             const auto now = fs::file_time_type::clock::now();
             fs::last_write_time(folder / "panel_7.png", now + std::chrono::hours(1), ec);
@@ -1069,9 +1065,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
             fs::remove_all(folder, ec);
             fs::create_directories(folder / "uex_sent", ec);
             fs::create_directories(folder / "recording", ec);
-            auto put = [&](const std::string& name, const std::string& bytes) {
-                std::ofstream(folder / name, std::ios::binary | std::ios::trunc) << bytes;
-            };
+            auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
             const D::Masks masks{"C:\\Users\\Mining", "Mining"};
             const std::string session = "Bedrock 3.0.4  2026-11-16 20:15:00\n"
                                         "program: C:\\Bedrock\n"
@@ -1285,9 +1279,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
             const fs::path folder = fs::temp_directory_path(ec) / "bedrock-debugzip-cuts-selftest";
             fs::remove_all(folder, ec);
             fs::create_directories(folder, ec);
-            auto put = [&](const std::string& name, const std::string& bytes) {
-                std::ofstream(folder / name, std::ios::binary | std::ios::trunc) << bytes;
-            };
+            auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
             // the home folder by this system's rules, as pick() masks it
             // (Linux: ~)
             const bool windowsRules = D::RULES_HERE == D::Rules::Windows;
