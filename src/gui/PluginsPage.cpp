@@ -128,8 +128,6 @@ void MinerGUI::setPlugins(std::vector<PluginEntry> list, const std::string& serv
     railRepaint();   // the rail lists them
 }
 
-// How many plugins put in the server has a newer version of for this
-// Bedrock: the count on the rail's Plugins
 int MinerGUI::pluginUpdates() const {
     return (int)std::count_if(pluginList_.begin(), pluginList_.end(), [](const PluginEntry& e) {
         return e.installed && Plugins::updateOffered(e.version, e.offered, e.offeredNeeds, BEDROCK_VERSION);
@@ -220,7 +218,8 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
         card.text = e.name;
         card.value = e.version + (e.description.empty() ? std::string() : "  \u00B7  " + e.description);
         card.open = true;
-        const bool newer = !e.offered.empty() && Plugins::olderVersion(e.version, e.offered);
+        // (an update for a newer Bedrock is none yet: no chip, no button, no count)
+        const bool update = Plugins::updateOffered(e.version, e.offered, e.offeredNeeds, BEDROCK_VERSION);
         if (!e.problem.empty()) {
             card.chip = e.problem.substr(0, e.problem.find(" - "));
             card.tone = UiItem::Tone::Bad;
@@ -230,7 +229,7 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
         } else if (e.historyAll > 0) {
             card.chip = "READING LOGS";
             card.tone = UiItem::Tone::Warn;
-        } else if (newer) {
+        } else if (update) {
             card.chip = "UPDATE " + e.offered;
             card.tone = UiItem::Tone::Warn;
         } else {
@@ -259,9 +258,9 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
             buttons.kinds.push_back(kind);
         };
         // an update offered comes first and lit, Open behind it
-        const bool update = !e.busy && Plugins::updateOffered(e.version, e.offered, e.offeredNeeds, BEDROCK_VERSION);
-        if (update) button("install:" + e.id, "Update to " + e.offered, "primary");
-        if (e.running) button("open:" + e.id, "Open", update ? "plain" : "primary");
+        const bool updateFirst = update && !e.busy;
+        if (updateFirst) button("install:" + e.id, "Update to " + e.offered, "primary");
+        if (e.running) button("open:" + e.id, "Open", updateFirst ? "plain" : "primary");
         if (e.busy) button("", "Installing...", "plain");
         if (!e.running && e.problem.empty()) button("restart:" + e.id, "Start again", "plain");
         // on the rail or not: the list kept tidy
@@ -286,7 +285,7 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
         card.text = e.name;
         card.value = e.offered + (e.offeredText.empty() ? std::string() : "  \u00B7  " + e.offeredText);
         card.open = true;
-        const bool tooNew = !e.offeredNeeds.empty() && Plugins::olderVersion(BEDROCK_VERSION, e.offeredNeeds);
+        const bool tooNew = Plugins::needsNewerBedrock(e.offeredNeeds, BEDROCK_VERSION);
         if (tooNew) {
             card.chip = "NEEDS BEDROCK " + e.offeredNeeds;
             card.tone = UiItem::Tone::Warn;

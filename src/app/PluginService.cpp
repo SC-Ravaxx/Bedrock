@@ -2,13 +2,16 @@
 // actions and fetches served.
 #include "AppInternal.h"
 
+#include <utility>
+
 namespace SCMiner {
 
 // ---------------------------------------------------------------------------
 // Plugins (PluginHost.h): found in the data folder and started once the
 // window is up, fed the live log through the library's reading of it and
 // the older logs a while every round, and put in from the server's list
-// when the player asks for one in the Plugins window.
+// when the player asks for one in the Plugins window. The list comes along
+// with the update check as well, for the sidebar to count updates.
 // ---------------------------------------------------------------------------
 void Application::setUpPlugins() {
     const std::filesystem::path data = AppPaths::data();
@@ -121,8 +124,8 @@ void Application::pushPlugins() {
         at->offeredNeeds = offer.needs;
         at->offeredText = offer.description;
     }
-    for (auto& e : list) e.busy = (e.id == pluginBusy_);
-    gui_->setPlugins(std::move(list), pluginServerNote_);
+    for (auto& e : list) e.busy = e.id == pluginBusy_ || e.id == pluginInstallNext_;
+    gui_->setPlugins(std::move(list), pluginNote_.empty() ? pluginListNote_ : pluginNote_);
 }
 
 void Application::fetchForPlugins(const std::string& id, const std::string& url) {
@@ -153,32 +156,40 @@ void Application::fetchForPlugins(const std::string& id, const std::string& url)
 void Application::pluginAction(const std::string& id, const std::string& action) {
     if (!plugins_) return;
     if (action == "refresh") {
-        if (pluginJob_.valid()) {
-            pluginListQuiet_ = false;   // (the list asked for behind the window: now by the player)
-            return;
-        }
         if (pluginIndexUrl_.empty()) {
-            pluginServerNote_ = "No plugin server in this build";
-            pushPlugins();
-            return;
+            pluginListNote_ = "No plugin server in this build";
+        } else if (!pluginJob_.valid()) {
+            pluginNote_.clear();
+            pluginListNote_ = "Checking for plugins...";
+            fetchForPlugins("", pluginIndexUrl_);
+        } else if (pluginBusy_.empty()) {
+            // the list asked for behind the window is on its way: the
+            // player's now, what fails of it shown
+            pluginListQuiet_ = false;
+            pluginNote_.clear();
+            pluginListNote_ = "Checking for plugins...";
         }
-        pluginServerNote_ = "Checking for plugins...";
-        fetchForPlugins("", pluginIndexUrl_);
     } else if (action == "install") {
-        if (pluginJob_.valid()) return;
-        const auto offer = std::find_if(pluginOffers_.begin(), pluginOffers_.end(),
-                                        [&](const Plugins::Offer& o) { return o.id == id; });
-        if (offer == pluginOffers_.end()) return;
-        const std::string url = Plugins::packageUrl(pluginIndexUrl_, offer->url);
-        if (url.empty()) return;
-        std::cout << "[plugins] fetching " << id << " " << offer->version << std::endl;
-        fetchForPlugins(id, url);
+        if (pluginJob_.valid()) {
+            // a fetch on its way - the list behind the window, most likely:
+            // this one follows it (servicePlugins)
+            pluginInstallNext_ = id;
+        } else {
+            const auto offer = std::find_if(pluginOffers_.begin(), pluginOffers_.end(),
+                                            [&](const Plugins::Offer& o) { return o.id == id; });
+            const std::string url =
+                offer == pluginOffers_.end() ? std::string() : Plugins::packageUrl(pluginIndexUrl_, offer->url);
+            if (!url.empty()) {
+                std::cout << "[plugins] fetching " << id << " " << offer->version << std::endl;
+                fetchForPlugins(id, url);
+            }
+        }
     } else if (action == "remove") {
         std::string why;
         if (plugins_->remove(id, why)) {
             std::cout << "[plugins] " << id << " removed" << std::endl;
         } else {
-            pluginServerNote_ = "Could not remove it - " + why;
+            pluginNote_ = "Could not remove it - " + why;
         }
     } else if (action == "restart") {
         plugins_->restart(id);
@@ -225,12 +236,11 @@ void Application::servicePlugins() {
             pushPlugins();
         }
     }
-    // The server's list behind the window as well, while a plugin is put in:
-    // with the update check - at the start and once an hour, update=0 stops
-    // both -, so that the rail shows an update before the list is opened
+    // The server's list behind the window as well, while a plugin is put in,
+    // so that the sidebar counts updates before Plugins is opened: with the
+    // update check's setting (update=0 stops both) and hour
     if (updateCheck_ && !pluginIndexUrl_.empty() && !pluginJob_.valid() && now >= pluginListDue_ &&
         !plugins_->found().empty()) {
-        pluginListDue_ = now + std::chrono::minutes(UPDATE_RECHECK_MINUTES);
         pluginListQuiet_ = true;
         fetchForPlugins("", pluginIndexUrl_);
     }
@@ -243,12 +253,16 @@ void Application::servicePlugins() {
             std::vector<Plugins::Offer> offers;
             if (f.ok && Plugins::readIndex(f.body, offers, why)) {
                 pluginOffers_ = offers;
-                pluginServerNote_.clear();
+                pluginListNote_.clear();
+                // a list read, asked for or not, is the hour's
+                pluginListDue_ = now + std::chrono::minutes(UPDATE_RECHECK_MINUTES);
                 std::cout << "[plugins] the server offers " << offers.size() << std::endl;
             } else {
-                // (a list asked for behind the window fails unseen: the
-                // player asked for nothing)
-                if (!pluginListQuiet_) pluginServerNote_ = "Plugin list not available - " + why;
+                // Not asked for again behind the window: a list that failed
+                // is the player's to retry, as the update check is (Check
+                // again). What fails behind the window is not shown.
+                pluginListDue_ = std::chrono::steady_clock::time_point::max();
+                if (!pluginListQuiet_) pluginListNote_ = "Plugin list not available - " + why;
                 std::cout << "[plugins] list: " << why << std::endl;
             }
             pluginListQuiet_ = false;
@@ -257,14 +271,16 @@ void Application::servicePlugins() {
             if (f.ok && Plugins::unpack(f.body, plugins_->root(), plugins_->keys(), plugins_->acceptsUnsigned(), id, why)) {
                 plugins_->load();
                 plugins_->restart(id);
-                pluginServerNote_.clear();
+                pluginNote_.clear();
                 std::cout << "[plugins] " << id << " installed" << std::endl;
             } else {
-                pluginServerNote_ = "Not installed - " + why;
+                pluginNote_ = "Not installed - " + why;
                 std::cout << "[plugins] " << f.id << ": " << why << std::endl;
             }
         }
         pushPlugins();
+        // an Install clicked while that was on its way
+        if (!pluginInstallNext_.empty()) pluginAction(std::exchange(pluginInstallNext_, std::string()), "install");
     }
 }
 

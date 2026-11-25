@@ -112,9 +112,13 @@ bool olderVersion(const std::string& version, const std::string& needed) {
     return false;
 }
 
+bool needsNewerBedrock(const std::string& needs, const std::string& bedrock) {
+    return !needs.empty() && olderVersion(bedrock, needs);
+}
+
 bool updateOffered(const std::string& installed, const std::string& offered, const std::string& needs,
                    const std::string& bedrock) {
-    return !offered.empty() && olderVersion(installed, offered) && (needs.empty() || !olderVersion(bedrock, needs));
+    return !offered.empty() && olderVersion(installed, offered) && !needsNewerBedrock(needs, bedrock);
 }
 
 bool plainName(const std::string& name, size_t longest) {
@@ -517,7 +521,7 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
         if (!info.trusted && !acceptUnsigned) {
             info.problem = signature.empty() ? "NOT SIGNED - Install it again"
                                              : "FILES CHANGED - Install it again";
-        } else if (!info.needs.empty() && olderVersion(bedrockVersion, info.needs)) {
+        } else if (needsNewerBedrock(info.needs, bedrockVersion)) {
             info.problem = "NEEDS BEDROCK " + info.needs + " - Update Bedrock to run it";
         }
         found.push_back(info);

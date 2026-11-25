@@ -177,6 +177,9 @@ struct Places {
 
 // Whether version a is older than b: "2.10.1" against "2.9.0", by numbers
 bool olderVersion(const std::string& a, const std::string& b);
+// Whether a plugin that needs Bedrock `needs` ("" any) asks for a newer one
+// than `bedrock`
+bool needsNewerBedrock(const std::string& needs, const std::string& bedrock);
 // Whether the server's version of a plugin put in is one to update to: newer
 // than the one put in (`installed`), and for this Bedrock (`needs`, the
 // offer's oldest Bedrock, "" or not newer than `bedrock`)

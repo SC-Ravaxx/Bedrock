@@ -186,7 +186,8 @@ private:
     // ---- plugins (PluginHost.h) ----
     std::unique_ptr<Plugins::Host> plugins_;
     std::vector<Plugins::Offer> pluginOffers_;     // what the server's list has
-    std::string pluginServerNote_;                  // what the window says of that list; "" all well
+    std::string pluginListNote_;                    // what the window says of that list; "" all well
+    std::string pluginNote_;                        // ...of the last install or removal; "" all well
     std::string pluginIndexUrl_;                    // where the list is; "" nowhere
     struct PluginFetch {
         std::string id;      // the plugin fetched; "" the list
@@ -195,9 +196,10 @@ private:
     };
     std::future<PluginFetch> pluginJob_;            // the list or a plugin, off the window's thread
     std::string pluginBusy_;                        // the plugin being fetched; "" none
+    std::string pluginInstallNext_;                 // an Install clicked while a fetch was on its way; "" none
     // The list asked for behind the window, with the update check, while a
-    // plugin is put in: when next, and whether the one in flight was asked
-    // for so (what fails of it is not shown)
+    // plugin is put in: when next (never after one failed - the player's to
+    // retry), and whether the one on its way was asked for so
     std::chrono::steady_clock::time_point pluginListDue_{};
     bool pluginListQuiet_ = false;
     unsigned long long pluginPushedLook_ = ~0ull;   // what the list showed last, in one figure

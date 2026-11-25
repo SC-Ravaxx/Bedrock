@@ -545,7 +545,6 @@ int ShotRun::shootPluginsAlone(const char* from) {
     // an update on the server for Wikelo (its version a step on): the list
     // with its Update button, and the rail's Plugins with the count
     for (auto& e : list) {
-        e.offered = e.version;
         if (e.id != "wikelo") continue;
         const size_t dot = e.version.rfind('.');
         const std::string head = dot == std::string::npos ? std::string() : e.version.substr(0, dot + 1);
