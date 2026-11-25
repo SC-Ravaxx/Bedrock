@@ -542,6 +542,23 @@ int ShotRun::shootPluginsAlone(const char* from) {
     shoot(gui.windowHandle(), "main_page_rail_order.png");
     gui.setRailOrder({});
     pump();
+    // an update on the server for Wikelo (its version a step on): the list
+    // with its Update button, and the rail's Plugins with the count
+    for (auto& e : list) {
+        e.offered = e.version;
+        if (e.id != "wikelo") continue;
+        const size_t dot = e.version.rfind('.');
+        const std::string head = dot == std::string::npos ? std::string() : e.version.substr(0, dot + 1);
+        e.offered = head + std::to_string(std::atoi(e.version.c_str() + head.size()) + 1);
+    }
+    gui.setPlugins(list, "");
+    gui.railPickForShot(Rail::Plugins);
+    pump();
+    shoot(gui.windowHandle(), "main_page_plugins_update.png");
+    for (auto& e : list) e.offered = e.version;
+    gui.setPlugins(list, "");
+    gui.railPickForShot(Rail::Scan);
+    pump();
     return 0;
 }
 

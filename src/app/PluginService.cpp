@@ -39,6 +39,8 @@ void Application::setUpPlugins() {
                   << (p && p->running() ? std::string("running") : info.problem.empty() && p ? p->error() : info.problem)
                   << std::endl;
     }
+    // the server's list first asked for once the window is up a while
+    pluginListDue_ = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     if (!gui_) return;
     gui_->setPluginCallbacks(
         [this](const std::string& id, Plugins::UiState& state) { return pluginView(id, state); },
@@ -151,7 +153,10 @@ void Application::fetchForPlugins(const std::string& id, const std::string& url)
 void Application::pluginAction(const std::string& id, const std::string& action) {
     if (!plugins_) return;
     if (action == "refresh") {
-        if (pluginJob_.valid()) return;
+        if (pluginJob_.valid()) {
+            pluginListQuiet_ = false;   // (the list asked for behind the window: now by the player)
+            return;
+        }
         if (pluginIndexUrl_.empty()) {
             pluginServerNote_ = "No plugin server in this build";
             pushPlugins();
@@ -220,6 +225,15 @@ void Application::servicePlugins() {
             pushPlugins();
         }
     }
+    // The server's list behind the window as well, while a plugin is put in:
+    // with the update check - at the start and once an hour, update=0 stops
+    // both -, so that the rail shows an update before the list is opened
+    if (updateCheck_ && !pluginIndexUrl_.empty() && !pluginJob_.valid() && now >= pluginListDue_ &&
+        !plugins_->found().empty()) {
+        pluginListDue_ = now + std::chrono::minutes(UPDATE_RECHECK_MINUTES);
+        pluginListQuiet_ = true;
+        fetchForPlugins("", pluginIndexUrl_);
+    }
     // ...and what the server sent
     if (pluginJob_.valid() && pluginJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const PluginFetch f = pluginJob_.get();
@@ -232,9 +246,12 @@ void Application::servicePlugins() {
                 pluginServerNote_.clear();
                 std::cout << "[plugins] the server offers " << offers.size() << std::endl;
             } else {
-                pluginServerNote_ = "Plugin list not available - " + why;
+                // (a list asked for behind the window fails unseen: the
+                // player asked for nothing)
+                if (!pluginListQuiet_) pluginServerNote_ = "Plugin list not available - " + why;
                 std::cout << "[plugins] list: " << why << std::endl;
             }
+            pluginListQuiet_ = false;
         } else {
             std::string id, why = f.why;
             if (f.ok && Plugins::unpack(f.body, plugins_->root(), plugins_->keys(), plugins_->acceptsUnsigned(), id, why)) {

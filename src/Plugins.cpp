@@ -112,6 +112,11 @@ bool olderVersion(const std::string& version, const std::string& needed) {
     return false;
 }
 
+bool updateOffered(const std::string& installed, const std::string& offered, const std::string& needs,
+                   const std::string& bedrock) {
+    return !offered.empty() && olderVersion(installed, offered) && (needs.empty() || !olderVersion(bedrock, needs));
+}
+
 bool plainName(const std::string& name, size_t longest) {
     if (name.empty() || name.size() > longest) return false;
     return std::all_of(name.begin(), name.end(),

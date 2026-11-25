@@ -644,9 +644,10 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
         group(plugins, footY - gap);
     }
 
-    // the foot: the plugins' list over the feedback
+    // the foot: the plugins' list - with how many of them have an update -
+    // over the feedback
     y = (std::max)(y, footY);
-    item(R::Plugins, L"Plugins", "", pluginPage_ && pluginShown_.empty(), 0, COL_ACCENT);
+    item(R::Plugins, L"Plugins", "", pluginPage_ && pluginShown_.empty(), pluginUpdates(), COL_ACCENT);
     if (fbAvailable_) item(R::Feedback, L"Feedback", "", feedbackPage_, 0, COL_ACCENT);
     item(R::Settings, L"Settings", "", settingsVisible_, 0, COL_ACCENT);
     item(R::Datarunner, L"Datarunner", "", page && datarunnerOpen_, datarunnerWaiting(), COL_ACCENT);

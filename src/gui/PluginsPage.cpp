@@ -128,6 +128,14 @@ void MinerGUI::setPlugins(std::vector<PluginEntry> list, const std::string& serv
     railRepaint();   // the rail lists them
 }
 
+// How many plugins put in the server has a newer version of for this
+// Bedrock: the count on the rail's Plugins
+int MinerGUI::pluginUpdates() const {
+    return (int)std::count_if(pluginList_.begin(), pluginList_.end(), [](const PluginEntry& e) {
+        return e.installed && Plugins::updateOffered(e.version, e.offered, e.offeredNeeds, BEDROCK_VERSION);
+    });
+}
+
 void MinerGUI::pluginChanged(const std::string& id) {
     if (!(pluginsVisible_ || pluginPage_) || id != pluginShown_) return;
     refreshPluginView(false);
@@ -250,12 +258,11 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
             buttons.options.push_back(label);
             buttons.kinds.push_back(kind);
         };
-        if (e.running) button("open:" + e.id, "Open", "primary");
-        if (e.busy) {
-            button("", "Installing...", "plain");
-        } else if (newer && (e.offeredNeeds.empty() || !Plugins::olderVersion(BEDROCK_VERSION, e.offeredNeeds))) {
-            button("install:" + e.id, "Update to " + e.offered, e.running ? "plain" : "primary");
-        }
+        // an update offered comes first and lit, Open behind it
+        const bool update = !e.busy && Plugins::updateOffered(e.version, e.offered, e.offeredNeeds, BEDROCK_VERSION);
+        if (update) button("install:" + e.id, "Update to " + e.offered, "primary");
+        if (e.running) button("open:" + e.id, "Open", update ? "plain" : "primary");
+        if (e.busy) button("", "Installing...", "plain");
         if (!e.running && e.problem.empty()) button("restart:" + e.id, "Start again", "plain");
         // on the rail or not: the list kept tidy
         if (e.problem.empty()) button((e.shown ? "hide:" : "show:") + e.id, "Show", e.shown ? "ticked" : "tick");

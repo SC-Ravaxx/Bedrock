@@ -195,6 +195,11 @@ private:
     };
     std::future<PluginFetch> pluginJob_;            // the list or a plugin, off the window's thread
     std::string pluginBusy_;                        // the plugin being fetched; "" none
+    // The list asked for behind the window, with the update check, while a
+    // plugin is put in: when next, and whether the one in flight was asked
+    // for so (what fails of it is not shown)
+    std::chrono::steady_clock::time_point pluginListDue_{};
+    bool pluginListQuiet_ = false;
     unsigned long long pluginPushedLook_ = ~0ull;   // what the list showed last, in one figure
     std::chrono::steady_clock::time_point pluginPushedAt_{}, pluginDrawnAt_{};
     void setUpPlugins();

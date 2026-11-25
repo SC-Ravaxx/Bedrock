@@ -367,6 +367,14 @@ end
                                    P::indexUrlBeside("").empty() && !P::readIndex("{\"plugins\": 5}", offers, why),
                                "the server's list of plugins: plain ids with a version and a package, the package "
                                "beside the list or at an https address of its own");
+            allPassed &= check(P::updateOffered("1.0.1", "1.0.2", "", "3.0.5") &&
+                                   P::updateOffered("1.9", "1.10", "3.0", "3.0.5") &&
+                                   !P::updateOffered("1.0.2", "1.0.2", "", "3.0.5") &&
+                                   !P::updateOffered("1.1.0", "1.0.2", "", "3.0.5") &&
+                                   !P::updateOffered("1.0.1", "1.0.2", "3.1", "3.0.5") &&
+                                   !P::updateOffered("1.0.1", "", "", "3.0.5"),
+                               "an update of a plugin: a newer version on the server that this Bedrock runs - not the same "
+                               "or an older one, nor one that needs a newer Bedrock");
         }
         {
             const std::filesystem::path src = root / "src" / "probe2";

@@ -2324,6 +2324,9 @@ private:
     float paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugins::UiItem>& items, int cw, float top,
                             bool draw, std::vector<float>& cardEnds, float stopBelow = 1e9f);
     std::vector<Plugins::UiItem> pluginListPieces();
+    // How many plugins put in have an update on the server for this
+    // Bedrock (Plugins::updateOffered): the count on the rail's Plugins
+    int pluginUpdates() const;
     void refreshPluginView(bool twice);
     // A click, a letter, a key on the list or a plugin, in `host` - the
     // window of their own or the main window. A letter or a key: true

@@ -177,6 +177,11 @@ struct Places {
 
 // Whether version a is older than b: "2.10.1" against "2.9.0", by numbers
 bool olderVersion(const std::string& a, const std::string& b);
+// Whether the server's version of a plugin put in is one to update to: newer
+// than the one put in (`installed`), and for this Bedrock (`needs`, the
+// offer's oldest Bedrock, "" or not newer than `bedrock`)
+bool updateOffered(const std::string& installed, const std::string& offered, const std::string& needs,
+                   const std::string& bedrock);
 // A text as a JSON string, quotes and all
 std::string jsonText(std::string_view text);
 // A plugin's id or a data file's name: lower-case letters, figures, - and _
