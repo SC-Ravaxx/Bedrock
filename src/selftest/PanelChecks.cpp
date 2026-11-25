@@ -666,13 +666,12 @@ void checkShapeReader(bool& allPassed) {
                         SCMiner::GlyphReader templates;
                         templates.loadTemplates("./glyphs");
                         templates.loadMfdTemplates("./glyphs");
-                        const int generation = SCMiner::panelGeneration();
+                        const PanelSwitches keep;
                         SCMiner::setPanelGeneration(4);
                         SCMiner::ScanPanel app;
                         for (int look = 0; look < 4 && !app.found; look++) {
                             app = SCMiner::readScanPanel(seatScreen, never, &templates, panelLines(), panelLinesFive());
                         }
-                        SCMiner::setPanelGeneration(generation);
                         const SCMiner::RockStats& a = app.stats;
                         allPassed &= check(app.found && a.mass == 11294.0f && a.resistance == 50.0f &&
                                                std::abs(a.instability - 513.44f) < 0.005f &&

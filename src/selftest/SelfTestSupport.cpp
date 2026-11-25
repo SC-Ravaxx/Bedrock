@@ -1,6 +1,6 @@
 // The self-test's shared helpers (SelfTestSupport.h): check(), which prints one
-// check's line, and testPicture(), a picture beside the build or out of the exe.
-// No checks of their own.
+// check's line, testPicture(), a picture beside the build or out of the exe, and
+// what the areas set up and put back around their checks. No checks of their own.
 #include "SelfTestSupport.h"
 
 namespace selftest_detail {
@@ -29,6 +29,15 @@ cv::Mat testPicture(const std::string& underTests, const wchar_t* resource) {
     for (const wchar_t* c = resource; *c; c++) name += (char)*c;   // the names are plain ASCII
     if (!SCMiner::embeddedResource(name, &bytes, &size) || !bytes || size == 0) return cv::Mat();
     return cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(bytes)), cv::IMREAD_COLOR);
+}
+
+PanelSwitches::PanelSwitches()
+    : generation_(SCMiner::panelGeneration()), hyun_(SCMiner::panelHyun()), toneMapped_(SCMiner::panelToneMapped()) {}
+
+PanelSwitches::~PanelSwitches() {
+    SCMiner::setPanelGeneration(generation_);
+    SCMiner::setPanelHyun(hyun_);
+    SCMiner::setPanelToneMapped(toneMapped_);
 }
 
 }  // namespace selftest_detail

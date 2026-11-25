@@ -1,6 +1,7 @@
 // The self-test's shared part: the headers of the old src/SelfTest.cpp in their
-// order, the helpers more than one area calls (check, testPicture) and the
-// areas in the order runSelfTest calls them. No checks here.
+// order, the helpers more than one area calls (check, testPicture and the ones
+// declared with them) and the areas in the order runSelfTest calls them. No
+// checks here.
 #pragma once
 
 #include "DevSwitch.h"
@@ -101,6 +102,23 @@ namespace selftest_detail {
 
 bool check(bool condition, const std::string& label);
 cv::Mat testPicture(const std::string& underTests, const wchar_t* resource);
+
+// The panel readers' switches as a check found them (ScanPanel.h: the game's
+// generation, the Hyun, tone mapping). A check that sets one makes this first,
+// and all three are put back when its block ends - to what they were, which
+// BEDROCK_PANEL_GENERATION and its like may have set, not to a default. The
+// search's throttle has no getter: its two calls stay with the check.
+struct PanelSwitches {
+    PanelSwitches();
+    ~PanelSwitches();
+    PanelSwitches(const PanelSwitches&) = delete;
+    PanelSwitches& operator=(const PanelSwitches&) = delete;
+
+private:
+    int generation_;
+    bool hyun_;
+    bool toneMapped_;
+};
 
 // The areas, in the order runSelfTest calls them (src/selftest/<area>Checks.cpp)
 void checkDecimalPoint(bool& allPassed);

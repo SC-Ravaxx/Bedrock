@@ -533,7 +533,7 @@ void checkHudLoadout(bool& allPassed) {
                     {"scanpanel/turret_laser_five_high.png", L"SELFTEST_TURRET_FIVE_HIGH", 2000, 960},
                     {"scanpanel/turret_laser_five_low.png", L"SELFTEST_TURRET_FIVE_LOW", 2000, 1080},
                 };
-                const int generation = SCMiner::panelGeneration();
+                const PanelSwitches keep;
                 for (const auto& f : fives) {
                     const cv::Mat cut = testPicture(f.file, f.resource);
                     allPassed &= check(!cut.empty(), std::string("the 5.0 turret HUD's picture ") + f.file +
@@ -546,7 +546,6 @@ void checkHudLoadout(bool& allPassed) {
                     const SCMiner::MiningLaser* laser = SCMiner::readTurretLaser(screen, *reader, &line);
                     SCMiner::setPanelGeneration(4);
                     const SCMiner::MiningLaser* four = SCMiner::readTurretLaser(screen, *reader, &onFour);
-                    SCMiner::setPanelGeneration(generation);
                     allPassed &= check(laser && std::string(laser->name) == "Arbor MH2 Mining Laser" && !four,
                                        std::string("...and 5.0's, in the row under the crosshair (") + f.file +
                                            "), reads as Arbor MH2 (got '" + line + "'), and as nothing on 4.10 (got '" +
