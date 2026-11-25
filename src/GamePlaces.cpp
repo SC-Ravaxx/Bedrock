@@ -1,5 +1,6 @@
 #include "GamePlaces.h"
 #include "MiningLocations.h"
+#include "TextTools.h"
 #include <cctype>
 #include <cstring>
 #include <regex>
@@ -8,24 +9,8 @@
 namespace SCMiner {
 namespace {
 
-std::string trimmed(std::string_view s) {
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.remove_prefix(1);
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.remove_suffix(1);
-    return std::string(s);
-}
-
-bool sameName(std::string_view a, std::string_view b) {
-    if (a.size() != b.size()) return false;
-    for (size_t i = 0; i < a.size(); i++) {
-        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) {
-            return false;
-        }
-    }
-    return true;
-}
-
 bool startsWith(std::string_view s, std::string_view head) {
-    return s.size() >= head.size() && sameName(s.substr(0, head.size()), head);
+    return s.size() >= head.size() && TextTools::sameAscii(s.substr(0, head.size()), head);
 }
 
 // The named places. Where the ore tables list the place, its spelling
@@ -105,7 +90,8 @@ const Moved MOVED[] = {
 // its quantum marker), where `generation` has it moved - or nullptr
 const Moved* moved(std::string_view name, int generation) {
     for (const Moved& m : MOVED) {
-        if (generation >= m.from && (sameName(name, m.station) || sameName(name, m.code) || sameName(name, m.marker))) {
+        if (generation >= m.from && (TextTools::sameAscii(name, m.station) || TextTools::sameAscii(name, m.code) ||
+                                     TextTools::sameAscii(name, m.marker))) {
             return &m;
         }
     }
@@ -174,12 +160,12 @@ const PyroStop PYRO_STOPS[] = {{2, "L4", "Checkmate"},          {3, "L1", "Starl
                                {6, "LEO", "Ruin Station"}};
 
 std::string systemOfAbbreviation(std::string_view s) {
-    if (sameName(s, "stan") || sameName(s, "stanton")) return "Stanton";
-    if (sameName(s, "pyro")) return "Pyro";
-    if (sameName(s, "nyx")) return "Nyx";
-    if (sameName(s, "castra")) return "Castra";
-    if (sameName(s, "magnus")) return "Magnus";
-    if (sameName(s, "terra")) return "Terra";
+    if (TextTools::sameAscii(s, "stan") || TextTools::sameAscii(s, "stanton")) return "Stanton";
+    if (TextTools::sameAscii(s, "pyro")) return "Pyro";
+    if (TextTools::sameAscii(s, "nyx")) return "Nyx";
+    if (TextTools::sameAscii(s, "castra")) return "Castra";
+    if (TextTools::sameAscii(s, "magnus")) return "Magnus";
+    if (TextTools::sameAscii(s, "terra")) return "Terra";
     return "";
 }
 
@@ -191,8 +177,8 @@ std::string systemOfAbbreviation(std::string_view s) {
 // Gateway (Nyx_Stanton_JPStation) at the second (4.10.2), and neither
 // Magnus nor Castra can be reached: each leads to the other of the two.
 std::string leadsTo(const std::string& from, const std::string& named) {
-    if (sameName(from, "Stanton") && sameName(named, "Magnus")) return "Nyx";
-    if (sameName(from, "Nyx") && sameName(named, "Castra")) return "Stanton";
+    if (TextTools::sameAscii(from, "Stanton") && TextTools::sameAscii(named, "Magnus")) return "Nyx";
+    if (TextTools::sameAscii(from, "Nyx") && TextTools::sameAscii(named, "Castra")) return "Stanton";
     return named;
 }
 
@@ -233,20 +219,20 @@ const std::vector<GamePlace>& minablePlaces() {
 
 std::string oreLocationOf(std::string_view placeName) {
     for (const auto& n : NAMED) {
-        if (sameName(placeName, n.name)) return n.ore;
+        if (TextTools::sameAscii(placeName, n.name)) return n.ore;
     }
     return "";
 }
 
 GamePlace placeByLogName(std::string_view logName, std::string_view systemHint) {
-    const std::string name = trimmed(logName);
+    const std::string name = TextTools::trimmed(logName);
     if (name.empty() || name == "<= UNINITIALIZED =>") return {};
     // The system itself, out in space: no place
     for (const char* sys : {"Stanton", "Pyro", "Nyx"}) {
-        if (sameName(name, sys) || sameName(name, std::string(sys) + " System")) return {};
+        if (TextTools::sameAscii(name, sys) || TextTools::sameAscii(name, std::string(sys) + " System")) return {};
     }
     for (const auto& n : NAMED) {
-        if (sameName(name, n.name)) return {n.name, n.system, n.ore, n.surface};
+        if (TextTools::sameAscii(name, n.name)) return {n.name, n.system, n.ore, n.surface};
     }
     if (GamePlace lg = lagrange(name); lg.known()) return lg;
     // "PYR2 L4", "PYR2-L4": a Pyro Lagrange point
@@ -260,13 +246,13 @@ GamePlace placeByLogName(std::string_view logName, std::string_view systemHint) 
     // Remote asteroid / mining bases: "RAB-CHARLIE", "RMB-..."
     if (startsWith(name, "RAB-") || startsWith(name, "RMB-")) return {name, "Pyro", PYRO_CLUSTERS, 0};
     if (startsWith(name, "People's Service Station")) return {name, "Nyx", "", 0};
-    if (sameName(name, "Asteroid Cluster")) {
+    if (TextTools::sameAscii(name, "Asteroid Cluster")) {
         // One in every system; only Pyro's share one table
-        const std::string sys = trimmed(systemHint);
-        return {name, sys, sameName(sys, "Pyro") ? PYRO_CLUSTERS : "", 0};
+        const std::string sys = TextTools::trimmed(systemHint);
+        return {name, sys, TextTools::sameAscii(sys, "Pyro") ? PYRO_CLUSTERS : "", 0};
     }
     // "Stanton Gateway" stands in Pyro AND in Nyx: named for where it leads
-    if (name.size() > 8 && sameName(name.substr(name.size() - 8), " Gateway")) return {name, "", "", 0};
+    if (name.size() > 8 && TextTools::sameAscii(name.substr(name.size() - 8), " Gateway")) return {name, "", "", 0};
     // "Stanton-Pyro Jump Point", "Nyx - Castra Jump Point": the near side
     {
         static const std::regex form(R"(^([A-Za-z]+)\s*-\s*([A-Za-z]+) Jump Point)", std::regex::icase);
@@ -277,7 +263,7 @@ GamePlace placeByLogName(std::string_view logName, std::string_view systemHint) 
     }
     // Known by the ore tables under this very name?
     for (const auto& row : ORE_LOCATIONS) {
-        if (sameName(name, row.location)) {
+        if (TextTools::sameAscii(name, row.location)) {
             const bool body = std::strcmp(row.kind, "planet") == 0 || std::strcmp(row.kind, "moon") == 0 ||
                               std::strcmp(row.kind, "cave") == 0;
             return {row.location, row.system, row.location, body ? 1 : 0};
@@ -295,8 +281,8 @@ GamePlace placeByLogName(std::string_view logName, std::string_view systemHint) 
 // RR_P2_L4), the gateways (RR_JP_StantonPyro: in Stanton, to Pyro) - and
 // outposts, which say nothing here. Pyro's rest stops by PYRO_STOPS.
 GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint, int generation) {
-    const std::string name = trimmed(code);
-    if (name.empty() || sameName(name, "INVALID_LOCATION_ID")) return {};
+    const std::string name = TextTools::trimmed(code);
+    if (name.empty() || TextTools::sameAscii(name, "INVALID_LOCATION_ID")) return {};
     std::cmatch m;
     {
         static const std::regex form(R"(^RR_JP_([A-Z][a-z]+)([A-Z][a-z]+)$)");
@@ -327,7 +313,7 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
         if (std::regex_match(name.c_str(), m, form)) {
             const int planet = m[1].str()[0] - '0';
             for (const PyroStop& s : PYRO_STOPS) {
-                if (s.planet == planet && sameName(m[2].str(), s.point)) {
+                if (s.planet == planet && TextTools::sameAscii(m[2].str(), s.point)) {
                     const GamePlace known = placeByLogName(s.name, systemHint);
                     return {known.known() ? known.name : std::string(s.name), "Pyro", known.oreLocation,
                             known.surface < 0 ? 0 : known.surface};
@@ -348,7 +334,7 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
                                                                          {"Orison", "Orison"},
                                                                          {"NewBabbage", "New Babbage"}};
             for (const auto& [code, city] : CITIES) {
-                if (sameName(rest, code)) return placeByLogName(city, systemHint);
+                if (TextTools::sameAscii(rest, code)) return placeByLogName(city, systemHint);
             }
             return {};
         }
@@ -373,15 +359,15 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
 }
 
 std::string stationByLocationCode(std::string_view code) {
-    const std::string name = trimmed(code);
+    const std::string name = TextTools::trimmed(code);
     for (const CodedStation& s : CODED_STATIONS) {
-        if (sameName(name, s.code)) return s.station;
+        if (TextTools::sameAscii(name, s.code)) return s.station;
     }
     return "";
 }
 
 GamePlace placeByDestination(std::string_view internalName, std::string_view systemHint, int generation) {
-    const std::string name = trimmed(internalName);
+    const std::string name = TextTools::trimmed(internalName);
     if (name.empty()) return {};
     std::cmatch m;
     // pyro2, pyro5c: Pyro's bodies by number and moon letter
@@ -400,7 +386,7 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
     }
     // nyx1: Nyx I, as the physics statistics name its terrain (5.0 PTU:
     // "planet cells: 70 ... name: nyx1"); Nyx II and III have none yet
-    if (sameName(name, "nyx1")) return placeByLogName("Nyx I", systemHint);
+    if (TextTools::sameAscii(name, "nyx1")) return placeByLogName("Nyx I", systemHint);
     // OOC_Stanton2_L2: a Lagrange point itself, out by its asteroids rather
     // than at its station
     {
@@ -493,7 +479,7 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
         return placeByLogName("Aaron Halo", systemHint);
     }
     if (lower.find("cluster") != std::string::npos) {
-        return {"Asteroid Cluster", trimmed(systemHint), "", 0};
+        return {"Asteroid Cluster", TextTools::trimmed(systemHint), "", 0};
     }
     // ObjectContainer_RestStop (which one?), mission beacons, nav points,
     // party markers: nothing to say
@@ -502,17 +488,17 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
 
 std::string jumpDestination(std::string_view internalName) {
     std::string to;
-    return jumpPoint(trimmed(internalName), nullptr, &to) ? to : "";
+    return jumpPoint(TextTools::trimmed(internalName), nullptr, &to) ? to : "";
 }
 
 bool contradictsHandPlace(std::string_view handPlace, std::string_view namedPlace, std::string_view namedSystem) {
     const GamePlace hand = placeByLogName(handPlace, "");
     if (!hand.known() || hand.system.empty()) return false;
-    const std::string named = trimmed(namedPlace);
-    if (!named.empty()) return !sameName(named, hand.name);
-    const std::string system = trimmed(namedSystem);
+    const std::string named = TextTools::trimmed(namedPlace);
+    if (!named.empty()) return !TextTools::sameAscii(named, hand.name);
+    const std::string system = TextTools::trimmed(namedSystem);
     if (system.empty()) return false;
-    return !sameName(system, hand.system);
+    return !TextTools::sameAscii(system, hand.system);
 }
 
 namespace {
@@ -537,7 +523,7 @@ std::string plainName(std::string_view s) {
             more = true;
         }
     }
-    if (sameName(s, "Ariel")) return "Arial";
+    if (TextTools::sameAscii(s, "Ariel")) return "Arial";
     return std::string(s);
 }
 
@@ -568,7 +554,7 @@ const Around AROUND[] = {
 const char* aroundOf(const std::string& name, int generation) {
     if (const Moved* moving = moved(name, generation)) return moving->place;
     for (const Around& around : AROUND) {
-        if (sameName(name, around.station)) return around.place;
+        if (TextTools::sameAscii(name, around.station)) return around.place;
     }
     return nullptr;
 }
@@ -604,7 +590,7 @@ std::string tablePlace(const std::string& name, int generation) {
     // a Pyro rest stop stands at its Lagrange point; one in low orbit at none
     std::string point = name;
     for (const PyroStop& stop : PYRO_STOPS) {
-        if (!sameName(name, stop.name)) continue;
+        if (!TextTools::sameAscii(name, stop.name)) continue;
         if (std::strcmp(stop.point, "LEO") == 0) return "";
         point = "PYR" + std::to_string(stop.planet) + " " + stop.point;
     }
@@ -614,7 +600,7 @@ std::string tablePlace(const std::string& name, int generation) {
     // ship rocks (Grim HEX, the one station there with a location, is
     // AROUND's)
     for (const Named& n : NAMED) {
-        if (!sameName(name, n.name)) continue;
+        if (!TextTools::sameAscii(name, n.name)) continue;
         for (const auto& row : ORE_LOCATIONS) {
             if (row.family == MiningFamily::Ship && *n.ore && std::strcmp(row.location, n.ore) == 0) {
                 return std::string(n.system) + " - " + n.name;
@@ -636,7 +622,7 @@ std::string rockPlace(const RockPlaceState& state) {
     // either starts at "Yela". Only the statistics tell them apart: the
     // moon's terrain loaded, or none anywhere in a whole round of them
     // (at Grim HEX they list OOC_Stanton_2c_Yela with 0 cells).
-    if (sameName(name, "Yela")) {
+    if (TextTools::sameAscii(name, "Yela")) {
         if (state.terrain == RockPlaceState::Terrain::Loaded) return tablePlace("Yela", state.generation);
         if (state.terrain == RockPlaceState::Terrain::None) return tablePlace("Yela Asteroid Belt", state.generation);
         return "";

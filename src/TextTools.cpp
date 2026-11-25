@@ -2,9 +2,65 @@
 #include "TextTools.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace SCMiner {
 namespace TextTools {
+
+namespace {
+
+bool blank(char c) {
+    return std::isspace(static_cast<unsigned char>(c)) != 0;
+}
+
+bool lineBlank(char c) {
+    return c == ' ' || c == '\t' || c == '\r';
+}
+
+char lowerOf(char c) {
+    return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c;
+}
+
+}  // namespace
+
+std::string trimmed(std::string_view text) {
+    while (!text.empty() && blank(text.front())) text.remove_prefix(1);
+    while (!text.empty() && blank(text.back())) text.remove_suffix(1);
+    return std::string(text);
+}
+
+std::string trimmedLine(std::string_view text) {
+    while (!text.empty() && lineBlank(text.front())) text.remove_prefix(1);
+    while (!text.empty() && lineBlank(text.back())) text.remove_suffix(1);
+    return std::string(text);
+}
+
+std::string lowerAscii(std::string text) {
+    for (char& c : text) c = lowerOf(c);
+    return text;
+}
+
+bool sameAscii(std::string_view a, std::string_view b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); i++) {
+        if (lowerOf(a[i]) != lowerOf(b[i])) return false;
+    }
+    return true;
+}
+
+std::vector<std::string> split(std::string_view text, char sep) {
+    std::vector<std::string> fields;
+    for (size_t from = 0; from < text.size();) {
+        const size_t at = text.find(sep, from);
+        if (at == std::string_view::npos) {
+            fields.emplace_back(text.substr(from));
+            break;
+        }
+        fields.emplace_back(text.substr(from, at - from));
+        from = at + 1;
+    }
+    return fields;
+}
 
 int editDistance(std::string_view a, std::string_view b) {
     std::vector<int> row(b.size() + 1);

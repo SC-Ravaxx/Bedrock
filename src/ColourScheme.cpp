@@ -1,5 +1,7 @@
 #include "ColourScheme.h"
 
+#include "TextTools.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -102,13 +104,6 @@ const char* const ROLE_KEYS[ROLE_COUNT] = {
     "good", "caution", "bad", "lookedfor", "background", "text",
 };
 const char* const SET_KEYS[(int)Set::COUNT] = {"bedrock", "protanopia", "deuteranopia", "tritanopia", "own"};
-
-std::string trimmed(const std::string& s) {
-    size_t from = 0, to = s.size();
-    while (from < to && (s[from] == ' ' || s[from] == '\t' || s[from] == '\r')) from++;
-    while (to > from && (s[to - 1] == ' ' || s[to - 1] == '\t' || s[to - 1] == '\r')) to--;
-    return s.substr(from, to - from);
-}
 
 // sRGB to linear light, by table: every colour has one of 256 values a channel
 const std::array<double, 256>& linearTable() {
@@ -223,12 +218,12 @@ Settings read(const std::string& text) {
     std::string line;
     bool anyOwn = false;
     while (std::getline(in, line)) {
-        line = trimmed(line);
+        line = TextTools::trimmedLine(line);
         if (line.empty() || line[0] == '#') continue;
         const size_t eq = line.find('=');
         if (eq == std::string::npos) continue;
-        const std::string key = trimmed(line.substr(0, eq));
-        const std::string value = trimmed(line.substr(eq + 1));
+        const std::string key = TextTools::trimmedLine(line.substr(0, eq));
+        const std::string value = TextTools::trimmedLine(line.substr(eq + 1));
         if (key == "set") {
             for (int i = 0; i < (int)Set::COUNT; i++) {
                 if (value == SET_KEYS[i]) s.set = (Set)i;
@@ -261,7 +256,7 @@ std::string hex(Rgb c) {
 }
 
 bool parseHex(const std::string& text, Rgb& out) {
-    std::string t = trimmed(text);
+    std::string t = TextTools::trimmedLine(text);
     if (!t.empty() && t[0] == '#') t = t.substr(1);
     if (t.size() != 6) return false;
     for (char ch : t) {

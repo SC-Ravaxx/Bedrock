@@ -1,6 +1,7 @@
 #include "GameState.h"
 #include "GamePlaces.h"
 #include "HaloRoute.h"
+#include "TextTools.h"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -25,14 +26,7 @@ constexpr std::uintmax_t TAIL_BYTES = 64 * 1024 * 1024;
 bool systemWord(std::string_view word, std::string* out) {
     static const char* const NAMES[] = {"Stanton", "Pyro", "Nyx"};
     for (const char* name : NAMES) {
-        const size_t len = std::strlen(name);
-        if (word.size() != len) continue;
-        bool same = true;
-        for (size_t i = 0; i < len && same; i++) {
-            same = std::tolower(static_cast<unsigned char>(word[i])) ==
-                   std::tolower(static_cast<unsigned char>(name[i]));
-        }
-        if (same) {
+        if (TextTools::sameAscii(word, name)) {
             if (out) *out = name;
             return true;
         }
@@ -777,12 +771,7 @@ bool GameState::applyOwn(const Event& event) {
             // thing before the crossing, not the first thing after it, so the
             // jump stays pending until somewhere else is named.
             const std::string nearSide = jumpTo_ + " Gateway";
-            const bool atNearSide =
-                place_.size() == nearSide.size() &&
-                std::equal(place_.begin(), place_.end(), nearSide.begin(), [](char a, char b) {
-                    return std::tolower(static_cast<unsigned char>(a)) ==
-                           std::tolower(static_cast<unsigned char>(b));
-                });
+            const bool atNearSide = TextTools::sameAscii(place_, nearSide);
             if (!atNearSide) {
                 setSystem(jumpTo_);
                 jumpTo_.clear();

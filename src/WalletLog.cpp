@@ -5,6 +5,7 @@
 #include "WalletLog.h"
 
 #include "MiningHardware.h"
+#include "TextTools.h"
 #include "WalletLogDetail.h"
 
 #include <algorithm>
@@ -18,11 +19,6 @@
 namespace SCMiner {
 
 namespace wallet_detail {
-
-std::string lower(std::string s) {
-    for (char& c : s) c = (char)std::tolower((unsigned char)c);
-    return s;
-}
 
 // The line's own time: "<2026-11-20T12:11:45.619Z> ..."
 long long stampOf(std::string_view line) {
@@ -108,7 +104,7 @@ void WalletLog::readTexts() {
         const size_t eq = line.find('=');
         if (eq == std::string::npos) continue;
         const size_t from = item ? 9 : 12;
-        std::string key = lower(line.substr(from, eq - from));
+        std::string key = TextTools::lowerAscii(line.substr(from, eq - from));
         const size_t comma = key.find(',');   // "...,P=" a text with a parameter
         if (comma != std::string::npos) key.erase(comma);
         if (!key.empty() && key[0] == '_') key.erase(0, 1);
@@ -133,7 +129,7 @@ std::vector<MoneyEvent> WalletLog::named() {
 }
 
 std::string WalletLog::itemName(const std::string& itemClass) {
-    const std::string cls = lower(itemClass);
+    const std::string cls = TextTools::lowerAscii(itemClass);
     const auto ours = [&](const char* id) { return cls == id || endsWith(cls, std::string("_") + id); };
     for (const MiningLaser& l : MINING_LASERS) {
         if (ours(l.id)) return l.name;
@@ -286,7 +282,7 @@ std::string walletKindOf(const std::string& what) {
     for (const MiningGadget& g : MINING_GADGETS) {
         if (item == g.name) return "Mining gear";
     }
-    const std::string low = lower(item);
+    const std::string low = TextTools::lowerAscii(item);
     const auto has = [&](std::initializer_list<const char*> words) {
         for (const char* w : words) {
             if (low.find(w) != std::string::npos) return true;

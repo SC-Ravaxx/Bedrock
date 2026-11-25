@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "MiniJson.h"
+#include "TextTools.h"
 
 namespace SCMiner {
 
@@ -39,11 +40,6 @@ Place placeOf(const JsonValue& terminal) {
     out.place = out.system;
     if (!body.empty() && body != out.system) out.place += (out.place.empty() ? "" : "  \xC2\xB7  ") + body;
     return out;
-}
-
-std::string lowered(std::string text) {
-    for (char& c : text) c = (char)std::tolower((unsigned char)c);
-    return text;
 }
 
 // The rows of an answer: {"status":"ok","data":[...]}
@@ -135,7 +131,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
             UexOffer pays = offer;
             pays.price = sell;
             pays.status = sellStatus;
-            UexOffer& best = bestBySystem[commodity][lowered(pays.system)];
+            UexOffer& best = bestBySystem[commodity][TextTools::lowerAscii(pays.system)];
             if (pays.price > best.price || (pays.price == best.price && pays.reported > best.reported)) best = pays;
             byCommodity[commodity].push_back(std::move(pays));
         }
@@ -186,7 +182,7 @@ double UexPrices::bestPrice(const std::string& ore) const {
 const UexOffer* UexPrices::bestIn(const std::string& ore, const std::string& system) const {
     const auto bySystem = bestBySystem_.find(commodityOf(ore));
     if (bySystem == bestBySystem_.end() || system.empty()) return nullptr;
-    const auto best = bySystem->second.find(lowered(system));
+    const auto best = bySystem->second.find(TextTools::lowerAscii(system));
     return best == bySystem->second.end() ? nullptr : &best->second;
 }
 

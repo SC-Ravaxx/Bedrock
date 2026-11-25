@@ -3,6 +3,7 @@
 // have them, and the older logs read for them. Not here: the claim's money.
 #include "ShipBook.h"
 
+#include "TextTools.h"
 #include "WalletLogDetail.h"
 
 #include <algorithm>
@@ -21,7 +22,7 @@ std::string entitlementOf(std::string_view line) {
     const size_t from = at + key.size();
     size_t to = from;
     while (to < line.size() && (std::isxdigit((unsigned char)line[to]) || line[to] == '-')) to++;
-    return to - from == 36 ? lower(std::string(line.substr(from, to - from))) : std::string();
+    return to - from == 36 ? TextTools::lowerAscii(std::string(line.substr(from, to - from))) : std::string();
 }
 
 bool ShipBook::learn(const std::string& entitlement, const std::string& shipClass) {
@@ -101,7 +102,7 @@ std::string shipName(const std::string& shipClass, const std::map<std::string, s
         {"gama_railen", "xian_railen", "Gatac Railen"},
         {"rsi_constellation_mk5_centaurus", "rsi_constellation_mk5_andromeda", "RSI Constellation Mk V Centaurus"},
     };
-    const std::string cls = lower(shipClass);
+    const std::string cls = TextTools::lowerAscii(shipClass);
     const auto found = vehicleNames.find(cls);
     if (found != vehicleNames.end()) return found->second;
     for (const auto& o : OTHER) {

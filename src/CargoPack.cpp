@@ -5,6 +5,7 @@
 #include "CargoPack.h"
 
 #include "CargoGridData.h"
+#include "TextTools.h"
 #include "UexVehicles.h"
 
 #include <algorithm>
@@ -161,11 +162,6 @@ void change(int room, const std::vector<int>& sizes, int most, std::vector<int>&
     }
 }
 
-std::string lower(std::string s) {
-    for (char& c : s) c = (char)std::tolower((unsigned char)c);
-    return s;
-}
-
 }  // namespace
 
 Load fit(const std::vector<Grid>& grids, const std::vector<int>& sizes, int want) {
@@ -214,22 +210,26 @@ Load fit(const std::vector<Grid>& grids, const std::vector<int>& sizes, int want
 }
 
 std::vector<Grid> gridsOf(const std::string& ship, const std::vector<UexVehicle>* vehicles, std::string* name) {
-    const std::string want = lower(ship);
+    const std::string want = TextTools::lowerAscii(ship);
     std::string uuid;
     if (vehicles) {
         for (const UexVehicle& v : *vehicles) {
-            if (!v.uuid.empty() && (lower(v.fullName) == want || lower(v.name) == want)) uuid = v.uuid;
+            if (!v.uuid.empty() &&
+                (TextTools::lowerAscii(v.fullName) == want || TextTools::lowerAscii(v.name) == want)) {
+                uuid = v.uuid;
+            }
         }
     }
     const ShipCargo* found = nullptr;
     size_t longest = 0;
     for (const ShipCargo& s : SHIP_CARGO) {
-        if (lower(s.ship) == want || s.uuid == uuid || s.uuid == ship || lower(s.name) == want) {
+        if (TextTools::lowerAscii(s.ship) == want || s.uuid == uuid || s.uuid == ship ||
+            TextTools::lowerAscii(s.name) == want) {
             found = &s;
             break;
         }
         // "Drake Caterpillar Best In Show Edition": the longest game name it starts with
-        const std::string n = lower(s.name);
+        const std::string n = TextTools::lowerAscii(s.name);
         if (!n.empty() && want.size() > n.size() && want.compare(0, n.size(), n) == 0 && want[n.size()] == ' ' &&
             n.size() > longest) {
             longest = n.size();

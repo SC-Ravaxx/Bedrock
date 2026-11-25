@@ -8,26 +8,11 @@
 
 #include "MiniJson.h"
 #include "NavPlaces.h"
+#include "TextTools.h"
 
 namespace SCMiner {
 
 namespace {
-
-bool sameName(std::string_view a, std::string_view b) {
-    if (a.size() != b.size()) return false;
-    for (size_t i = 0; i < a.size(); i++) {
-        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-std::string trimmed(std::string_view s) {
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.remove_prefix(1);
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.remove_suffix(1);
-    return std::string(s);
-}
 
 // "Pyro Gateway (Nyx)", "Pyro Gateway (Nyx system)": the place, and the
 // system it stands in - which the name says better than anything around it
@@ -37,13 +22,14 @@ void bracketSystem(std::string& name, std::string& system) {
     if (open == std::string::npos) return;
     std::string inner = name.substr(open + 2, name.size() - open - 3);
     static const std::string_view WORD = " system";
-    if (inner.size() > WORD.size() && sameName(std::string_view(inner).substr(inner.size() - WORD.size()), WORD)) {
+    if (inner.size() > WORD.size() &&
+        TextTools::sameAscii(std::string_view(inner).substr(inner.size() - WORD.size()), WORD)) {
         inner.resize(inner.size() - WORD.size());
     }
     for (const char* known : {"Stanton", "Pyro", "Nyx"}) {
-        if (!sameName(inner, known)) continue;
+        if (!TextTools::sameAscii(inner, known)) continue;
         system = known;
-        name = trimmed(std::string_view(name).substr(0, open));
+        name = TextTools::trimmed(std::string_view(name).substr(0, open));
         return;
     }
 }
@@ -65,13 +51,13 @@ bool lagrangeName(const std::string& name, std::string& out) {
     char digit = 0;
     if (name.size() >= 5) {
         for (const char* code : {"HUR", "CRU", "ARC", "MIC"}) {
-            if (sameName(std::string_view(name).substr(0, 3), code) && pointAfter(name, 3, digit)) {
+            if (TextTools::sameAscii(std::string_view(name).substr(0, 3), code) && pointAfter(name, 3, digit)) {
                 out = std::string(code) + "-L" + digit;
                 return true;
             }
         }
     }
-    if (name.size() >= 6 && sameName(std::string_view(name).substr(0, 3), "PYR") && name[3] >= '1' &&
+    if (name.size() >= 6 && TextTools::sameAscii(std::string_view(name).substr(0, 3), "PYR") && name[3] >= '1' &&
         name[3] <= '6' && pointAfter(name, 4, digit)) {
         out = "PYR" + std::string(1, name[3]) + " L" + digit;
         return true;
@@ -83,14 +69,15 @@ bool lagrangeName(const std::string& name, std::string& out) {
 // gateway, which stands at it - "Pyro Gateway" in Stanton
 bool jumpPointName(std::string& name, std::string& system) {
     static const std::string_view TAIL = " Jump Point";
-    if (name.size() <= TAIL.size() || !sameName(std::string_view(name).substr(name.size() - TAIL.size()), TAIL)) {
+    if (name.size() <= TAIL.size() ||
+        !TextTools::sameAscii(std::string_view(name).substr(name.size() - TAIL.size()), TAIL)) {
         return false;
     }
     const std::string pair = name.substr(0, name.size() - TAIL.size());
     const size_t dash = pair.find('-');
     if (dash == std::string::npos) return false;
-    const std::string from = trimmed(std::string_view(pair).substr(0, dash));
-    const std::string to = trimmed(std::string_view(pair).substr(dash + 1));
+    const std::string from = TextTools::trimmed(std::string_view(pair).substr(0, dash));
+    const std::string to = TextTools::trimmed(std::string_view(pair).substr(dash + 1));
     if (from.empty() || to.empty()) return false;
     name = to + " Gateway";
     system = from;
@@ -105,7 +92,7 @@ double across(const NavPoint& a, const NavPoint& b) {
 }  // namespace
 
 bool navPoint(const std::string& nameIn, const std::string& systemIn, NavPoint& out) {
-    std::string name = trimmed(nameIn), system = trimmed(systemIn);
+    std::string name = TextTools::trimmed(nameIn), system = TextTools::trimmed(systemIn);
     if (name.empty()) return false;
     bracketSystem(name, system);
     if (!jumpPointName(name, system)) {
@@ -114,11 +101,14 @@ bool navPoint(const std::string& nameIn, const std::string& systemIn, NavPoint& 
     }
     const NavPlace* found = nullptr;
     for (const NavPlace& place : NAV_PLACES) {
-        if (!sameName(place.name, name) || (!system.empty() && !sameName(place.system, system))) continue;
+        if (!TextTools::sameAscii(place.name, name) ||
+            (!system.empty() && !TextTools::sameAscii(place.system, system))) {
+            continue;
+        }
         // two places of that name - a gateway in each of two systems - and
         // nothing to tell them apart
         if (found && (found->x != place.x || found->y != place.y || found->z != place.z ||
-                      !sameName(found->system, place.system))) {
+                      !TextTools::sameAscii(found->system, place.system))) {
             return false;
         }
         found = &place;
@@ -132,7 +122,7 @@ bool navPoint(const std::string& nameIn, const std::string& systemIn, NavPoint& 
 }
 
 double travelMetres(const NavPoint& from, const NavPoint& to) {
-    if (sameName(from.system, to.system)) return across(from, to);
+    if (TextTools::sameAscii(from.system, to.system)) return across(from, to);
     // Gateways are named for where they lead: "Pyro Gateway" in Stanton
     // leads to Pyro, arriving at "Stanton Gateway" there
     NavPoint out, in;
@@ -146,12 +136,12 @@ void UexShops::splitTerminal(const std::string& terminal, const std::string& sys
                              std::string& where) {
     const size_t dash = terminal.rfind(" - ");
     if (dash == std::string::npos) {
-        shop = trimmed(terminal);
+        shop = TextTools::trimmed(terminal);
         where.clear();
         return;
     }
-    shop = trimmed(std::string_view(terminal).substr(0, dash));
-    where = trimmed(std::string_view(terminal).substr(dash + 3));
+    shop = TextTools::trimmed(std::string_view(terminal).substr(0, dash));
+    where = TextTools::trimmed(std::string_view(terminal).substr(dash + 3));
     std::string named = system;
     bracketSystem(where, named);
 }
@@ -174,10 +164,10 @@ bool UexShops::read(const std::string& json, std::string& why) {
     }
     for (const JsonValue& row : data->items) {
         ShopOffer offer;
-        offer.item = trimmed(row.textOr("item_name"));
+        offer.item = TextTools::trimmed(row.textOr("item_name"));
         offer.price = row.numberOr("price_buy");
         if (offer.item.empty() || offer.price <= 0) continue;
-        offer.system = trimmed(row.textOr("star_system_name"));
+        offer.system = TextTools::trimmed(row.textOr("star_system_name"));
         offer.reported = (long long)row.numberOr("date_modified");
         splitTerminal(row.textOr("terminal_name"), offer.system, offer.shop, offer.where);
         // where it is: the place's own name, then what it is at or on - an
@@ -186,7 +176,7 @@ bool UexShops::read(const std::string& json, std::string& why) {
         std::vector<std::string> names = {offer.where};
         for (const char* key : {"space_station_name", "city_name", "outpost_name", "orbit_name", "moon_name",
                                 "planet_name"}) {
-            names.push_back(trimmed(row.textOr(key)));
+            names.push_back(TextTools::trimmed(row.textOr(key)));
         }
         if (offer.where.empty()) {
             for (size_t i = 1; i <= 3 && offer.where.empty(); i++) offer.where = names[i];
@@ -220,14 +210,14 @@ const std::vector<ShopOffer>& UexShops::offersFor(const std::string& item) const
 std::vector<ShopInOrder> nearestFirst(const std::vector<ShopOffer>& offers, const std::string& system,
                                       const std::string& place) {
     NavPoint me;
-    const bool placed = !trimmed(place).empty() && navPoint(place, system, me);
-    const std::string mine = placed ? me.system : trimmed(system);
+    const bool placed = !TextTools::trimmed(place).empty() && navPoint(place, system, me);
+    const std::string mine = placed ? me.system : TextTools::trimmed(system);
     std::vector<ShopInOrder> out;
     out.reserve(offers.size());
     for (const ShopOffer& offer : offers) {
         ShopInOrder shop;
         shop.offer = offer;
-        shop.home = !mine.empty() && sameName(offer.system, mine);
+        shop.home = !mine.empty() && TextTools::sameAscii(offer.system, mine);
         if (placed && offer.located) shop.metres = travelMetres(me, offer.at);
         out.push_back(std::move(shop));
     }
@@ -256,7 +246,8 @@ std::vector<ShopInOrder> onePerPlace(const std::vector<ShopInOrder>& shops) {
     std::vector<ShopInOrder> out;
     for (const ShopInOrder& shop : shops) {
         const bool listed = std::any_of(out.begin(), out.end(), [&](const ShopInOrder& o) {
-            return sameName(o.offer.where, shop.offer.where) && sameName(o.offer.system, shop.offer.system);
+            return TextTools::sameAscii(o.offer.where, shop.offer.where) &&
+                   TextTools::sameAscii(o.offer.system, shop.offer.system);
         });
         if (!listed) out.push_back(shop);
     }
@@ -267,7 +258,7 @@ std::string shopPlace(const ShopOffer& offer) {
     static const std::string_view GATEWAY = " Gateway";
     const std::string& where = offer.where;
     const bool gateway = where.size() > GATEWAY.size() &&
-                         sameName(std::string_view(where).substr(where.size() - GATEWAY.size()), GATEWAY);
+                         TextTools::sameAscii(std::string_view(where).substr(where.size() - GATEWAY.size()), GATEWAY);
     return gateway && !offer.system.empty() ? where + " (" + offer.system + ")" : where;
 }
 

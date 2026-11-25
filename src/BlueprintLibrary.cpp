@@ -3,6 +3,7 @@
 #include "AppPaths.h"
 #include "CraftingData.h"
 #include "GameTextMarks.h"
+#include "TextTools.h"
 
 #include <algorithm>
 #include <chrono>
@@ -16,13 +17,6 @@ namespace SCMiner {
 
 namespace {
 
-std::string trim(const std::string& s) {
-    size_t a = 0, b = s.size();
-    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) a++;
-    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) b--;
-    return s.substr(a, b - a);
-}
-
 std::string now() {
     const std::time_t t = std::time(nullptr);
     std::tm local{};
@@ -30,13 +24,6 @@ std::string now() {
     char buf[32];
     std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &local);
     return buf;
-}
-
-std::string lowerAscii(std::string s) {
-    for (auto& c : s) {
-        if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
-    }
-    return s;
 }
 
 // The time now the way the game's log writes it, "2026-10-04T13:05:00.000"
@@ -135,7 +122,7 @@ std::string ContractScan::bareTitle(std::string_view logTitle) {
 }
 
 bool ContractScan::titleMatches(const char* pattern, const std::string& bare) {
-    const std::string p = lowerAscii(pattern), t = lowerAscii(bare);
+    const std::string p = TextTools::lowerAscii(pattern), t = TextTools::lowerAscii(bare);
     static const std::string ANY = "{*}";
     std::vector<std::string> parts;
     for (size_t at = 0;;) {
@@ -326,7 +313,7 @@ void ContractScan::line(std::string_view text, std::vector<Unpaid>& out) {
                 if (v > 0 && text[v - 1] == '-') {
                     size_t b = v - 1;
                     while (b > 0 && std::isalnum((unsigned char)text[b - 1])) b--;
-                    env_ = lowerAscii(std::string(text.substr(b, v - 1 - b)));
+                    env_ = TextTools::lowerAscii(std::string(text.substr(b, v - 1 - b)));
                 }
             }
         }
@@ -451,7 +438,7 @@ bool BlueprintLibrary::parseReceived(const std::string& line, std::string& name,
     // itself may carry quotes (Arclight "Stormfall" Pistol)
     const size_t end = line.rfind(": \" [", tail);
     if (end == std::string::npos || end < start) return false;
-    name = trim(line.substr(start, end - start));
+    name = TextTools::trimmedLine(line.substr(start, end - start));
     if (name.empty()) return false;
     // <2026-08-30T21:17:49.987Z> at the front
     stamp.clear();
@@ -505,7 +492,7 @@ void BlueprintLibrary::load() {
             continue;
         }
         if (line.rfind("doubt\t", 0) == 0) {
-            doubted_.insert(lowerAscii(line.substr(6)));
+            doubted_.insert(TextTools::lowerAscii(line.substr(6)));
             continue;
         }
         if (line.rfind("history_until=", 0) == 0) {
@@ -522,10 +509,7 @@ void BlueprintLibrary::load() {
             continue;
         }
         // state <TAB> stamp <TAB> name <TAB> source
-        std::vector<std::string> f;
-        std::stringstream ss(line);
-        std::string part;
-        while (std::getline(ss, part, '\t')) f.push_back(part);
+        const std::vector<std::string> f = TextTools::split(line, '\t');
         if (f.size() < 3) continue;
         const std::string key = normalise(f[2]);
         if (f[0] == "owned") {
@@ -775,7 +759,7 @@ bool BlueprintLibrary::importLine(const std::string& line) {
 }
 
 int BlueprintLibrary::assume(const ContractScan::Unpaid& unpaid) {
-    if (!unpaid.payout || doubted_.count(lowerAscii(unpaid.title))) return 0;
+    if (!unpaid.payout || doubted_.count(TextTools::lowerAscii(unpaid.title))) return 0;
     std::vector<int> rows;
     for (const char* p = unpaid.payout->rows; *p;) {
         char* end = nullptr;
@@ -808,10 +792,10 @@ int BlueprintLibrary::assume(const ContractScan::Unpaid& unpaid) {
 // it did assume goes back to missing - the blue of a blueprint still to get
 // is worth more than a guess
 void BlueprintLibrary::doubt(const std::string& title) {
-    doubted_.insert(lowerAscii(title));
-    const std::string source = lowerAscii("assumed: " + title);
+    doubted_.insert(TextTools::lowerAscii(title));
+    const std::string source = TextTools::lowerAscii("assumed: " + title);
     for (auto it = owned_.begin(); it != owned_.end();) {
-        if (lowerAscii(it->second.source) == source) it = owned_.erase(it);
+        if (TextTools::lowerAscii(it->second.source) == source) it = owned_.erase(it);
         else ++it;
     }
     dirty_ = true;
@@ -974,13 +958,6 @@ void BlueprintLibrary::loadRanks() {
     sharedMissions_.clear();
     toRankArchive_.clear();
     rankSettings_.clear();
-    auto fields = [](const std::string& line) {
-        std::vector<std::string> f;
-        std::stringstream ss(line);
-        std::string part;
-        while (std::getline(ss, part, '\t')) f.push_back(part);
-        return f;
-    };
     std::string line;
     std::ifstream kept(AppPaths::file(channelFile(RANK_ARCHIVE_NAME).c_str()));
     readRankArchive(kept);
@@ -988,7 +965,7 @@ void BlueprintLibrary::loadRanks() {
     while (std::getline(set, line)) {
         while (!line.empty() && line.back() == '\r') line.pop_back();
         // set <TAB> outfit's GUID <TAB> ladder's GUID <TAB> reputation <TAB> when <TAB> what, for the eye
-        const std::vector<std::string> f = fields(line);
+        const std::vector<std::string> f = TextTools::split(line, '\t');
         if (f.size() < 5 || f[0] != "set") continue;
         rankSettings_.push_back(RankSetting{f[1], f[2], std::atoll(f[3].c_str()), f[4]});
     }
@@ -999,10 +976,7 @@ void BlueprintLibrary::readRankArchive(std::istream& in) {
     std::string line;
     while (std::getline(in, line)) {
         while (!line.empty() && line.back() == '\r') line.pop_back();
-        std::vector<std::string> f;
-        std::stringstream ss(line);
-        std::string part;
-        while (std::getline(ss, part, '\t')) f.push_back(part);
+        const std::vector<std::string> f = TextTools::split(line, '\t');
         // shared <TAB> when <TAB> MissionId - written after the contract's
         // own lines where a later log was read first
         if (f.size() >= 3 && f[0] == "shared") {

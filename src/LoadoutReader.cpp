@@ -1152,8 +1152,7 @@ const char* hudShipOf(char glyph, const std::string& logShip, bool inSeat) {
     if (glyph == FIVE_PANEL) glyph = 0;
     // another ship's panel - a MOLE's - or nobody at the controls
     if (glyph != 0 || !inSeat) return nullptr;
-    std::string ship = logShip;
-    for (char& ch : ship) ch = (char)std::tolower((unsigned char)ch);
+    const std::string ship = TextTools::lowerAscii(logShip);
     if (ship.find("prospector") != std::string::npos) return "prospector";
     if (ship.find("golem") != std::string::npos) return "golem";
     return nullptr;
@@ -1180,8 +1179,7 @@ const char* panelShipOf(char glyph) {
 
 bool panelsWanted(const std::string& logShip, bool inSeat) {
     if (logShip.empty() || !inSeat) return true;
-    std::string ship = logShip;
-    for (char& ch : ship) ch = (char)std::tolower((unsigned char)ch);
+    const std::string ship = TextTools::lowerAscii(logShip);
     for (const char* miner : {"prospector", "mole", "golem", "hyun", "roc", "arrastra", "orion"}) {
         if (ship.find(miner) != std::string::npos) return true;
     }
@@ -1189,8 +1187,7 @@ bool panelsWanted(const std::string& logShip, bool inSeat) {
 }
 
 bool hyunShip(const std::string& logShip) {
-    std::string ship = logShip;
-    for (char& ch : ship) ch = (char)std::tolower((unsigned char)ch);
+    const std::string ship = TextTools::lowerAscii(logShip);
     return ship.find("hyun") != std::string::npos;
 }
 

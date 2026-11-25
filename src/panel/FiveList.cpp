@@ -10,6 +10,7 @@
 #include "RockContents.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
+#include "TextTools.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -273,19 +274,12 @@ std::vector<FiveListLine> readFiveList(const cv::Mat& frame, const ScanPanel& pa
 }
 
 std::vector<int> fiveQualities(const std::string& rockOre) {
-    auto same = [](const char* a, const std::string& b) {
-        if (std::strlen(a) != b.size()) return false;
-        for (size_t i = 0; i < b.size(); i++) {
-            if (std::tolower((unsigned char)a[i]) != std::tolower((unsigned char)b[i])) return false;
-        }
-        return true;
-    };
     std::vector<int> out;
     for (int i = 0; i < ROCK_PART_COUNT; i++) {
         const RockPart& part = ROCK_PARTS[i];
-        if (!same(part.rock, rockOre)) continue;
+        if (!TextTools::sameAscii(part.rock, rockOre)) continue;
         for (int b = 0; b < ORE_BANDS_COUNT; b++) {
-            if (!same(ORE_BANDS[b].ore, part.ore)) continue;
+            if (!TextTools::sameAscii(ORE_BANDS[b].ore, part.ore)) continue;
             for (int band = lowestQualityBand(part); band <= topQualityBand(part.qualityScale); band++) {
                 out.push_back(ORE_BANDS[b].bands[band]);
             }

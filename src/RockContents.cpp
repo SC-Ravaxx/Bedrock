@@ -8,6 +8,7 @@
 #include "RockScans.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
+#include "TextTools.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -60,17 +61,9 @@ constexpr double QUALITY_HOLDS = 0.135;   // of the table's width: what three nu
 constexpr double NUMERAL_GAP = 6.5;       // the most room between two numerals: a 1 stands narrow in a numeral's width
 constexpr double SAME_TONE = 0.22;        // how far a quality's colour may be off its share's, each channel as its part of the three: 0.05 to 0.15 measured, 0.35 and more for ice and rock
 
-bool sameName(const char* a, const std::string& b) {
-    if (std::strlen(a) != b.size()) return false;
-    for (size_t i = 0; i < b.size(); i++) {
-        if (std::tolower((unsigned char)a[i]) != std::tolower((unsigned char)b[i])) return false;
-    }
-    return true;
-}
-
 const OreBands* bandsOf(const std::string& ore) {
     for (int b = 0; b < ORE_BANDS_COUNT; b++) {
-        if (sameName(ORE_BANDS[b].ore, ore)) return &ORE_BANDS[b];
+        if (TextTools::sameAscii(ORE_BANDS[b].ore, ore)) return &ORE_BANDS[b];
     }
     return nullptr;
 }
@@ -254,7 +247,7 @@ bool nameByParts(const std::vector<const RockPart*>& parts, const RockContents& 
 bool nameContentsByRock(const std::string& rockOre, RockContents& contents, double kgPerScu) {
     std::vector<const RockPart*> parts;
     for (int i = 0; i < ROCK_PART_COUNT; i++) {
-        if (sameName(ROCK_PARTS[i].rock, rockOre)) parts.push_back(&ROCK_PARTS[i]);
+        if (TextTools::sameAscii(ROCK_PARTS[i].rock, rockOre)) parts.push_back(&ROCK_PARTS[i]);
     }
     if (parts.empty() || contents.parts.empty()) return false;
     // A line is the ore whose value its quality is - of the ores a rock of
@@ -281,7 +274,8 @@ bool nameContentsByRock(const std::string& rockOre, RockContents& contents, doub
         for (const RockPart* part : parts) {
             const int band = bandOf(part->ore, line.quality);
             if (band < 0 || band > topQualityBand(part->qualityScale)) continue;
-            if (!named[i].empty() && !sameName(part->ore, named[i])) twoOres = true;   // two ores have that value
+            // two ores have that value
+            if (!named[i].empty() && !TextTools::sameAscii(part->ore, named[i])) twoOres = true;
             named[i] = part->ore;
         }
         if (named[i].empty()) return false;
@@ -298,7 +292,7 @@ bool nameContentsByRock(const std::string& rockOre, RockContents& contents, doub
 bool contentsFitRock(const std::string& rockOre, const RockContents& contents) {
     std::vector<const RockPart*> parts;
     for (int i = 0; i < ROCK_PART_COUNT; i++) {
-        if (sameName(ROCK_PARTS[i].rock, rockOre)) parts.push_back(&ROCK_PARTS[i]);
+        if (TextTools::sameAscii(ROCK_PARTS[i].rock, rockOre)) parts.push_back(&ROCK_PARTS[i]);
     }
     // Ore by ore, of the ores the rock is built of: its lines' bands, the
     // highest first, against what its parts can come to, the furthest first.
@@ -307,10 +301,12 @@ bool contentsFitRock(const std::string& rockOre, const RockContents& contents) {
     for (const RockPart* part : parts) {
         std::vector<int> reach, bands;
         for (const RockPart* other : parts) {
-            if (sameName(other->ore, part->ore)) reach.push_back(topQualityBand(other->qualityScale));
+            if (TextTools::sameAscii(other->ore, part->ore)) reach.push_back(topQualityBand(other->qualityScale));
         }
         for (const RockPartRead& line : contents.parts) {
-            if (!line.inert && sameName(part->ore, line.ore)) bands.push_back(bandOf(line.ore, line.quality));
+            if (!line.inert && TextTools::sameAscii(part->ore, line.ore)) {
+                bands.push_back(bandOf(line.ore, line.quality));
+            }
         }
         if (bands.size() > reach.size()) return false;
         std::sort(reach.rbegin(), reach.rend());

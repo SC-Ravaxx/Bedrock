@@ -1,6 +1,7 @@
 #include "GameFiles.h"
 
 #include "DevSwitch.h"
+#include "TextTools.h"
 
 #include <algorithm>
 #include <array>
@@ -559,12 +560,6 @@ std::vector<std::pair<std::string, std::string>> readInfo(const fs::path& file, 
     return out;
 }
 
-std::string trimmed(std::string v) {
-    while (!v.empty() && std::isspace(static_cast<unsigned char>(v.back()))) v.pop_back();
-    while (!v.empty() && std::isspace(static_cast<unsigned char>(v.front()))) v.erase(0, 1);
-    return v;
-}
-
 std::string infoText(const Backup& b) {
     std::string out = "# SC Blackbox. The game files are in the \"user\" folder next to this file.\r\n";
     auto add = [&](const char* key, const std::string& value) {
@@ -969,8 +964,8 @@ Where where() {
             from = nl + 1;
             const size_t eq = line.find('=');
             if (eq == std::string::npos || eq == 0) continue;
-            const std::string key = recased(trimmed(line.substr(0, eq)), false);
-            const std::string value = trimmed(line.substr(eq + 1));
+            const std::string key = recased(TextTools::trimmed(line.substr(0, eq)), false);
+            const std::string value = TextTools::trimmed(line.substr(eq + 1));
             if (key == "backupfolder" && !value.empty()) {
 #ifdef _WIN32
                 // %VARIABLES% as Environment.ExpandEnvironmentVariables has them
@@ -1011,7 +1006,7 @@ std::vector<Backup> backups(const fs::path& root, const std::string& channel) {
         Backup b;
         b.id = id;
         for (const auto& [key, value] : info) {
-            if (key == "created") b.created = parseRoundTrip(trimmed(value));
+            if (key == "created") b.created = parseRoundTrip(TextTools::trimmed(value));
             else if (key == "channel") b.channel = value;
             else if (key == "source") b.source = value;
             else if (key == "reason") b.reason = value;
@@ -1020,10 +1015,11 @@ std::vector<Backup> backups(const fs::path& root, const std::string& channel) {
             else if (key == "summary") b.summary = value;
             else if (key == "detail") b.detail = value;
             else if (key == "flag") b.flag = value;
-            else if (key == "kept") b.kept = trimmed(value) == "1";
-            else if (key == "binds") b.binds = trimmed(value).empty() ? -1 : std::atoi(trimmed(value).c_str());
-            else if (key == "allhash") b.allHash = trimmed(value);
-            else if (key == "keybindhash") b.keybindHash = trimmed(value);
+            else if (key == "kept") b.kept = TextTools::trimmed(value) == "1";
+            else if (key == "binds")
+                b.binds = TextTools::trimmed(value).empty() ? -1 : std::atoi(TextTools::trimmed(value).c_str());
+            else if (key == "allhash") b.allHash = TextTools::trimmed(value);
+            else if (key == "keybindhash") b.keybindHash = TextTools::trimmed(value);
             else if (key == "characters") b.counted = true;
         }
         if (!b.created) b.created = timeOfId(id);

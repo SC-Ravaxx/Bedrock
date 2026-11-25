@@ -5,16 +5,12 @@
 #include <cstdlib>
 
 #include "MiniJson.h"
+#include "TextTools.h"
 #include "UexPrices.h"
 
 namespace SCMiner {
 
 namespace {
-
-std::string lowered(std::string text) {
-    for (char& c : text) c = (char)std::tolower((unsigned char)c);
-    return text;
-}
 
 // The marketplace writes its figures as numbers or as strings ("81000000"),
 // as it pleases
@@ -50,7 +46,7 @@ std::string UexThreads::threadUrl(long long listing) const {
 }
 
 double UexListing::perScu() const {
-    const std::string u = lowered(unit);
+    const std::string u = TextTools::lowerAscii(unit);
     if (u == "scu") return price;
     if (u == "cscu") return price * 100.0;
     return 0;
@@ -72,7 +68,7 @@ bool readItems(const std::string& averagesJson, std::map<std::string, int>& item
     std::map<std::string, int> read;
     for (const JsonValue& row : rows->items) {
         const int id = (int)figureOf(row, "id_item");
-        const std::string name = lowered(row.textOr("item_name"));
+        const std::string name = TextTools::lowerAscii(row.textOr("item_name"));
         if (id > 0 && !name.empty()) read.emplace(name, id);
     }
     if (read.empty()) {
@@ -84,7 +80,7 @@ bool readItems(const std::string& averagesJson, std::map<std::string, int>& item
 }
 
 int itemFor(const std::map<std::string, int>& items, const std::string& ore) {
-    const auto found = items.find(lowered(UexPrices::commodityOf(ore)));
+    const auto found = items.find(TextTools::lowerAscii(UexPrices::commodityOf(ore)));
     return found == items.end() ? 0 : found->second;
 }
 
@@ -108,13 +104,13 @@ bool readListings(const std::string& json, long long now, std::vector<UexListing
         if (listing.expires > 0 && now > 0 && listing.expires < now) continue;
         listing.currency = row.textOr("currency");
         // aUEC alone: the marketplace also deals in other currencies
-        if (lowered(listing.currency) != "uec") continue;
+        if (TextTools::lowerAscii(listing.currency) != "uec") continue;
         listing.price = figureOf(row, "price");
         if (!(listing.price > 0)) continue;
         listing.id = (long long)figureOf(row, "id");
         listing.slug = row.textOr("slug");
         listing.title = row.textOr("title");
-        listing.buying = lowered(row.textOr("operation")) == "buy";
+        listing.buying = TextTools::lowerAscii(row.textOr("operation")) == "buy";
         listing.unit = row.textOr("unit");
         const double quality = figureOf(row, "quality", -1);
         // 0 and 1 stand for "not said" in most listings

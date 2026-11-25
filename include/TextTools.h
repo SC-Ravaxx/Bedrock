@@ -1,7 +1,8 @@
 // Small rules about plain text that more than one part of Bedrock goes by:
-// how many letters two words are apart, for the readers that match what they
-// read against the names the game has. Bytes only - nothing here knows UTF-8,
-// a file or the game.
+// blanks cut off a text's ends, ASCII case, a line's fields, and how many
+// letters two words are apart (for the readers that match what they read
+// against the names the game has). Bytes only - nothing here knows UTF-8, a
+// file or the game, and no byte of 0x80 or above is ever changed.
 #pragma once
 
 #include <string>
@@ -10,6 +11,29 @@
 
 namespace SCMiner {
 namespace TextTools {
+
+// `text` without the blanks at its ends: space, tab, the line ends, form
+// feed and vertical tab (what std::isspace counts). A no-break space is two
+// bytes of UTF-8 and stays.
+std::string trimmed(std::string_view text);
+
+// The same for one line of a file: space, tab and carriage return go, and
+// nothing else does.
+std::string trimmedLine(std::string_view text);
+
+// A to Z in lower case and every other byte as it is, whatever the system's
+// language: std::tolower follows the locale, which Qt takes from the
+// environment under Linux.
+std::string lowerAscii(std::string text);
+
+// Equal, with A-Z and a-z taken for the same letters; every other byte has
+// to match.
+bool sameAscii(std::string_view a, std::string_view b);
+
+// The fields of `text` between `sep`, empty ones too, as a std::getline loop
+// gives them: none after a separator that ends the text, and none at all for
+// an empty text. "a\t\tb" has three, "a\t" one, "\t" one that is empty.
+std::vector<std::string> split(std::string_view text, char sep);
 
 // The fewest letters put in, left out or changed that make `a` into `b`
 // (Levenshtein): 3 for KITTEN and SITTING, the other's length against "".

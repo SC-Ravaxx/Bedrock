@@ -3,20 +3,18 @@
 #include "RefineryWorth.h"
 
 #include "RefineryData.h"
-#include "WalletLogDetail.h"
+#include "TextTools.h"
 
 #include <cmath>
 
 namespace SCMiner {
 
-using namespace wallet_detail;
-
 namespace {
 
 const char* systemOfRefinery(const std::string& station) {
-    const std::string s = lower(station);
+    const std::string s = TextTools::lowerAscii(station);
     for (const Refinery& r : REFINERIES) {
-        if (lower(r.name) == s) return r.system;
+        if (TextTools::lowerAscii(r.name) == s) return r.system;
     }
     return "";
 }

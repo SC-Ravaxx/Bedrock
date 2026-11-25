@@ -4,6 +4,7 @@
 #include "CraftingData.h"
 #include "GameTextMarks.h"
 #include "P4kReader.h"
+#include "TextTools.h"
 #include "resource.h"
 
 #include <cstdlib>
@@ -28,16 +29,9 @@ constexpr const char* ARCHIVE_NAME = "Data\\Localization\\english\\global.ini";
 // arrows - all empty boxes). Blue against plain is the whole choice.
 std::string stillToGet(const std::string& text) { return "<EM4>" + text + "</EM4>"; }
 
-std::string lower(std::string s) {
-    for (auto& c : s) {
-        if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
-    }
-    return s;
-}
-
 // "Foxwell_..._Desc,P" and "Foxwell_..._Desc" are one key to the game
 std::string bare(const std::string& key) {
-    std::string k = lower(key);
+    std::string k = TextTools::lowerAscii(key);
     if (k.size() > 2 && k.compare(k.size() - 2, 2, ",p") == 0) k.resize(k.size() - 2);
     return k;
 }
@@ -85,7 +79,7 @@ std::string sizeOf(const std::string& s) {
 // missile or torpedo of size 10, nothing for anything else
 std::string prefixFor(const std::string& description) {
     const std::string size = sizeOf(headLine(description, "Size"));
-    const std::string signal = lower(headLine(description, "Tracking Signal"));
+    const std::string signal = TextTools::lowerAscii(headLine(description, "Tracking Signal"));
     if (!signal.empty()) {
         // "Infrared" - and "Infared", as the S12 Executor has it
         const char* s = signal.compare(0, 3, "inf") == 0   ? "IR"
@@ -97,7 +91,7 @@ std::string prefixFor(const std::string& description) {
     // the Burke QD's head says "Type:", every other one "Item Type:"
     std::string kind = headLine(description, "Item Type");
     if (kind.empty()) kind = headLine(description, "Type");
-    kind = lower(kind);
+    kind = TextTools::lowerAscii(kind);
     static const char* const COMPONENTS[] = {"cooler",       "power plant",      "shield generator",
                                              "quantum drive", "life support",    "radar",
                                              "computer",     "jump module",      "quantum dampener",
@@ -108,7 +102,7 @@ std::string prefixFor(const std::string& description) {
     const std::string grade = headLine(description, "Grade");
     const char g = grade.size() == 1 ? grade[0] : '\0';
     if (size.empty() || !((g >= 'A' && g <= 'Z') || (g >= 'a' && g <= 'z'))) return std::string();
-    const std::string cls = lower(headLine(description, "Class"));
+    const std::string cls = TextTools::lowerAscii(headLine(description, "Class"));
     const char* c = cls == "civilian"      ? "Civ"
                     : cls == "military"    ? "Mil"
                     : cls == "industrial"  ? "Ind"
@@ -340,7 +334,7 @@ int GameTexts::compose(const std::string& base, const OwnedFn& owned, std::strin
     // which a patch has been known to add or drop
     static const auto byKey = [] {
         std::unordered_map<std::string, int> m;
-        for (int i = 0; i < GAME_TEXT_MARK_COUNT; i++) m.emplace(lower(GAME_TEXT_MARKS[i].key), i);
+        for (int i = 0; i < GAME_TEXT_MARK_COUNT; i++) m.emplace(TextTools::lowerAscii(GAME_TEXT_MARKS[i].key), i);
         for (int i = 0; i < GAME_TEXT_MARK_COUNT; i++) m.emplace(bare(GAME_TEXT_MARKS[i].key), i);
         return m;
     }();
@@ -361,7 +355,7 @@ int GameTexts::compose(const std::string& base, const OwnedFn& owned, std::strin
             // the BOM belongs to the file, not to the first key
             std::string key = line.substr(0, eq);
             if (at == 0 && key.compare(0, 3, "\xEF\xBB\xBF") == 0) key.erase(0, 3);
-            const std::string lowerKey = lower(key);
+            const std::string lowerKey = TextTools::lowerAscii(key);
             // the name's prefix goes in front of the game's value - once - and
             // a missile's size stands in it alone
             const auto prefix = prefixes.find(lowerKey);
@@ -416,7 +410,7 @@ std::unordered_map<std::string, std::string> GameTexts::namePrefixes(const std::
         if (eq != std::string::npos && eq > at && eq < end) {
             std::string key = base.substr(at, eq - at);
             if (at == 0 && key.compare(0, 3, "\xEF\xBB\xBF") == 0) key.erase(0, 3);
-            key = lower(key);
+            key = TextTools::lowerAscii(key);
             const std::string description = stemAfter(key, "item_desc");
             if (!description.empty()) {
                 if (byDescription.find(description) == byDescription.end()) {
@@ -460,7 +454,7 @@ bool GameTexts::wantEnglish(std::string& cfg, std::string& language, bool& chang
         if (end == std::string::npos) end = cfg.size();
         std::string line = cfg.substr(at, end - at);
         size_t a = line.find_first_not_of(" \t");
-        if (a != std::string::npos && lower(line.substr(a, 10)) == "g_language") {
+        if (a != std::string::npos && TextTools::lowerAscii(line.substr(a, 10)) == "g_language") {
             // g_language, then '=' - not g_languageAudio
             size_t b = line.find_first_not_of(" \t", a + 10);
             if (b != std::string::npos && line[b] == '=') {
@@ -469,7 +463,7 @@ bool GameTexts::wantEnglish(std::string& cfg, std::string& language, bool& chang
                 const size_t v1 = value.find_last_not_of(" \t\r\"");
                 value = (v0 == std::string::npos) ? std::string() : value.substr(v0, v1 - v0 + 1);
                 language = value;
-                return lower(value) == "english";
+                return TextTools::lowerAscii(value) == "english";
             }
         }
         at = end + 1;
