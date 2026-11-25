@@ -97,6 +97,7 @@ int runSelfTest() {
     checkSessionRecording(allPassed);
     checkTypedCaret(allPassed);
     checkHalfPixelType(allPassed);
+    checkCoreHelpers(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;

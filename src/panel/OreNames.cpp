@@ -6,6 +6,7 @@
 #include "PanelFive.h"
 #include "MiningData.h"
 #include "TextLineReader.h"
+#include "TextTools.h"
 
 #include <algorithm>
 #include <array>
@@ -21,25 +22,6 @@
 #include "ScanPanelDetail.h"
 
 namespace SCMiner {
-
-namespace {
-
-int editDistance(const std::string& a, const std::string& b) {
-    std::vector<int> row(b.size() + 1);
-    for (size_t j = 0; j <= b.size(); j++) row[j] = (int)j;
-    for (size_t i = 1; i <= a.size(); i++) {
-        int diagonal = row[0];
-        row[0] = (int)i;
-        for (size_t j = 1; j <= b.size(); j++) {
-            const int above = row[j];
-            row[j] = (std::min)({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
-            diagonal = above;
-        }
-    }
-    return row[b.size()];
-}
-
-}  // namespace
 
 // What Tesseract made of the ore's line, put right against the minerals the
 // game has: over the ice rock's bright face ICE (RAW) came back as JCE (RAW),
@@ -60,7 +42,7 @@ std::string snapOreName(const std::string& read) {
     for (const MineralSignature& m : MINERAL_SIGNATURES) {
         std::string upper;
         for (char c : m.name) upper += (char)std::toupper((unsigned char)c);
-        const int d = editDistance(name, upper);
+        const int d = TextTools::editDistance(name, upper);
         if (d < bestDistance) {
             bestDistance = d;
             best = &m;

@@ -6,6 +6,7 @@
 #include "PanelShapes.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
+#include "TextTools.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -128,21 +129,6 @@ std::string folded(const std::string& text, bool read = false) {
     return out;
 }
 
-int editDistance(const std::string& a, const std::string& b) {
-    std::vector<int> row(b.size() + 1);
-    for (size_t j = 0; j <= b.size(); j++) row[j] = (int)j;
-    for (size_t i = 1; i <= a.size(); i++) {
-        int diagonal = row[0];
-        row[0] = (int)i;
-        for (size_t j = 1; j <= b.size(); j++) {
-            const int above = row[j];
-            row[j] = (std::min)({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
-            diagonal = above;
-        }
-    }
-    return row[b.size()];
-}
-
 // The item whose name, its last word left off, is what was read: the very
 // name, or one edit away when no other name is - of the items `keep` lets in
 template <typename Item, typename Keep>
@@ -158,7 +144,7 @@ const Item* byName(const std::string& read, const Item* items, int count, const 
             name.resize(name.size() - tail.size());
         }
         if (name == read) return &items[i];
-        if (read.size() >= 5 && editDistance(name, read) == 1) {
+        if (read.size() >= 5 && TextTools::editDistance(name, read) == 1) {
             near = &items[i];
             nearCount++;
         }
@@ -232,21 +218,6 @@ std::vector<cv::Rect> paleRows(const cv::Mat& bgr, double s) {
     return rowsOfInk(ink, s);
 }
 
-// The fewest edits that make `name` out of some stretch of `read`
-int editsWithin(const std::string& name, const std::string& read) {
-    std::vector<int> row(read.size() + 1, 0);
-    for (size_t i = 1; i <= name.size(); i++) {
-        int diagonal = row[0];
-        row[0] = (int)i;
-        for (size_t j = 1; j <= read.size(); j++) {
-            const int above = row[j];
-            row[j] = (std::min)({row[j] + 1, row[j - 1] + 1, diagonal + (name[i - 1] == read[j - 1] ? 0 : 1)});
-            diagonal = above;
-        }
-    }
-    return *std::min_element(row.begin(), row.end());
-}
-
 // The heading over the module list, the game's own MINING MODULES, as the
 // second reader gave it (folded): with MODULES in it - no module's name ends
 // in MODULES - and on 5.0 a line two letters from the whole heading as well.
@@ -257,7 +228,7 @@ int editsWithin(const std::string& name, const std::string& read) {
 // be (the pale pass below allows more).
 bool namesModuleList(const std::string& f, bool fiveHud, int edits = 2) {
     if (f.find("MODULES") != std::string::npos) return true;
-    return fiveHud && editsWithin("MININGMODULES", f) <= edits;
+    return fiveHud && TextTools::editsWithin("MININGMODULES", f) <= edits;
 }
 
 // The rows of the light lettering alone. Over sand that is bright and
@@ -690,7 +661,8 @@ const MiningModule* moduleFromBlock(const std::string& nameLine, const std::vect
     for (int i = 0; i < MINING_MODULE_COUNT; i++) {
         const std::string base = moduleBase(MINING_MODULES[i]);
         if (base == read) exact = &MINING_MODULES[i];
-        if (base == read || (family.size() >= 3 && familyOf(base) == family) || editDistance(base, read) <= 2) {
+        if (base == read || (family.size() >= 3 && familyOf(base) == family) ||
+            TextTools::editDistance(base, read) <= 2) {
             kin.push_back(&MINING_MODULES[i]);
         }
     }

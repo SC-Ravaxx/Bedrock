@@ -266,6 +266,7 @@ set(CORE_SOURCES
     src/Feedback.cpp
     src/DebugZip.cpp
     src/TextField.cpp
+    src/TextTools.cpp
     src/RefineryTerminal.cpp
     src/RefineryOrders.cpp
     src/RefineryShare.cpp
@@ -413,6 +414,7 @@ set(SOURCES
     src/selftest/RefineryChecks.cpp
     src/selftest/SignatureChecks.cpp
     src/selftest/TradeChecks.cpp
+    src/selftest/CoreHelperChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -463,6 +465,7 @@ set(HEADERS
     include/Datarunner.h
     include/CommodityData.h
     include/MiniJson.h
+    include/TextTools.h
     include/UexPrices.h
     include/UexVehicles.h
     include/WhereToBuy.h
@@ -700,6 +703,7 @@ else()
             src/selftest/RefineryChecks.cpp
             src/selftest/SignatureChecks.cpp
             src/selftest/TradeChecks.cpp
+            src/selftest/CoreHelperChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

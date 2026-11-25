@@ -1,6 +1,7 @@
 #include "Datarunner.h"
 
 #include "TextLineReader.h"
+#include "TextTools.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -411,19 +412,8 @@ std::vector<std::pair<std::string, int>> nearestCommodities(const std::string& r
     std::vector<std::pair<int, size_t>> ranked;
     for (size_t i = 0; i < names.size(); i++) {
         const std::string other = folded(names[i].first);
-        std::vector<int> row(other.size() + 1);
-        for (size_t j = 0; j <= other.size(); j++) row[j] = (int)j;
-        for (size_t a = 1; a <= key.size(); a++) {
-            int diagonal = row[0];
-            row[0] = (int)a;
-            for (size_t b = 1; b <= other.size(); b++) {
-                const int above = row[b];
-                row[b] = (std::min)({row[b] + 1, row[b - 1] + 1, diagonal + (key[a - 1] != other[b - 1] ? 1 : 0)});
-                diagonal = above;
-            }
-        }
         const bool begins = !key.empty() && other.rfind(key, 0) == 0;
-        ranked.push_back({row[other.size()] * 2 - (begins ? 1 : 0), i});
+        ranked.push_back({TextTools::editDistance(key, other) * 2 - (begins ? 1 : 0), i});
     }
     std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     std::vector<std::pair<std::string, int>> out;

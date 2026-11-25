@@ -5,6 +5,7 @@
 #include "RefineryData.h"
 #include "RefiningData.h"
 #include "TextLineReader.h"
+#include "TextTools.h"
 #include "DevSwitch.h"
 
 #include <opencv2/imgproc.hpp>
@@ -654,33 +655,6 @@ std::string letters(const std::string& s) {
     return out;
 }
 
-int editDistance(const std::string& a, const std::string& b) {
-    std::vector<int> prev(b.size() + 1), cur(b.size() + 1);
-    for (size_t j = 0; j <= b.size(); j++) prev[j] = static_cast<int>(j);
-    for (size_t i = 1; i <= a.size(); i++) {
-        cur[0] = static_cast<int>(i);
-        for (size_t j = 1; j <= b.size(); j++) {
-            cur[j] = (std::min)({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)});
-        }
-        std::swap(prev, cur);
-    }
-    return prev[b.size()];
-}
-
-// The edits that make `a` a piece of `b`, wherever in it: "TRUCTIONPIECES" is
-// 0 from "CONSTRUCTIONPIECES"
-int pieceDistance(const std::string& a, const std::string& b) {
-    std::vector<int> prev(b.size() + 1, 0), cur(b.size() + 1);
-    for (size_t i = 1; i <= a.size(); i++) {
-        cur[0] = static_cast<int>(i);
-        for (size_t j = 1; j <= b.size(); j++) {
-            cur[j] = (std::min)({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)});
-        }
-        std::swap(prev, cur);
-    }
-    return *std::min_element(prev.begin(), prev.end());
-}
-
 // The digits a reader of words gives for numerals it took for letters
 char asDigit(char c) {
     switch (c) {
@@ -761,7 +735,7 @@ int refineryWorkloadIn(const std::string& text) {
         const size_t n = word.size();
         for (size_t len = n - 1; len <= n + 1; len++) {
             for (size_t i = 0; i + len <= t.size(); i++) {
-                if (editDistance(t.substr(i, len), word) <= 1) return true;
+                if (TextTools::editDistance(t.substr(i, len), word) <= 1) return true;
             }
         }
         return false;
@@ -825,7 +799,7 @@ std::string refiningMethodIn(const std::string& text) {
         // A long name squeezed into the reader's line may come back cut short:
         // compare with as much of the name as was read
         const std::string head = want.substr(0, (std::min)(want.size(), t.size()));
-        const int d = editDistance(t, t.size() < want.size() ? head : want);
+        const int d = TextTools::editDistance(t, t.size() < want.size() ? head : want);
         if (d < best) {
             best = d;
             name = m.name;
@@ -838,7 +812,7 @@ std::string refineryMaterialIn(const std::string& text, bool* inert) {
     if (inert) *inert = false;
     const std::string t = letters(text);
     if (t.size() < 3) return "";
-    if (editDistance(t, "INERTMATERIALS") <= 3 || editDistance(t, "NERTMATERIALS") <= 2 ||
+    if (TextTools::editDistance(t, "INERTMATERIALS") <= 3 || TextTools::editDistance(t, "NERTMATERIALS") <= 2 ||
         t.rfind("INERT", 0) == 0) {
         if (inert) *inert = true;
         return "";
@@ -865,7 +839,7 @@ std::string refineryMaterialIn(const std::string& text, bool* inert) {
         int best = 1 << 30, other = 1 << 30;
         std::string name;
         for (const Form& f : FORMS) {
-            const int d = pieceDistance(t, f.name);
+            const int d = TextTools::editsWithin(t, f.name);
             if (d < best) {
                 if (!name.empty() && name != f.material) other = best;
                 best = d;
@@ -887,7 +861,7 @@ std::string refineryMaterialIn(const std::string& text, bool* inert) {
         static const Refined REFINED[] = {{"PRESSURIZEDICE", "Raw Ice"}, {"SILICON", "Raw Silicon"}};
         for (const Refined& r : REFINED) {
             const std::string want = r.name;
-            if (editDistance(t, want) <= (std::max)(1, static_cast<int>(want.size()) / 5)) return r.material;
+            if (TextTools::editDistance(t, want) <= (std::max)(1, static_cast<int>(want.size()) / 5)) return r.material;
         }
     }
     int best = 1 << 30;
@@ -899,7 +873,7 @@ std::string refineryMaterialIn(const std::string& text, bool* inert) {
         const size_t paren = bare.find(" (");
         if (paren != std::string::npos) bare = bare.substr(0, paren);
         for (const std::string& want : {full, letters(bare)}) {
-            const int d = editDistance(t, want);
+            const int d = TextTools::editDistance(t, want);
             if (d < best) {
                 best = d;
                 name = material;
@@ -1257,7 +1231,10 @@ bool findDeliveredNotice(const cv::Mat& input, TextLineReader& reader) {
                               cv::Rect(0, 0, bgr.cols, bgr.rows);
         const std::string said = letters(readText(bgr, full, reader, "notice"));
         if (trace) std::printf("      notice? %d,%d %dx%d '%s'\n", full.x, full.y, full.width, full.height, said.c_str());
-        if (said.find("DELIVERED") != std::string::npos || editDistance(said, "WORKORDERDELIVERED") <= 3) return true;
+        if (said.find("DELIVERED") != std::string::npos ||
+            TextTools::editDistance(said, "WORKORDERDELIVERED") <= 3) {
+            return true;
+        }
     }
     return false;
 }
@@ -1288,11 +1265,11 @@ RefineryScreen readRefineryScreen(const cv::Mat& input, const std::vector<Refine
         // can take the shape of Pyro's block (one picture in twenty) - and the
         // title, not the colour, says which kind it is.
         const std::string title = letters(readText(bgr, place(bar, pyro ? PYRO_TITLE : LEVSKI_TITLE, size), reader, "title"));
-        if (title.find("SETUP") != std::string::npos || editDistance(title, "SETUP") <= 1) {
+        if (title.find("SETUP") != std::string::npos || TextTools::editDistance(title, "SETUP") <= 1) {
             panel.kind = RefineryBar::Band::Setup;
-        } else if (title.find("PROCESSING") != std::string::npos || editDistance(title, "PROCESSING") <= 2) {
+        } else if (title.find("PROCESSING") != std::string::npos || TextTools::editDistance(title, "PROCESSING") <= 2) {
             panel.kind = RefineryBar::Band::Processing;
-        } else if (title.find("COMPLETE") != std::string::npos || editDistance(title, "COMPLETED") <= 2) {
+        } else if (title.find("COMPLETE") != std::string::npos || TextTools::editDistance(title, "COMPLETED") <= 2) {
             panel.kind = RefineryBar::Band::Completed;
         } else {
             continue;

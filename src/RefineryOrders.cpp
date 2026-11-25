@@ -2,6 +2,7 @@
 #include "RefineryOrders.h"
 
 #include "RefineryData.h"
+#include "TextTools.h"
 
 #include <algorithm>
 #include <cctype>
@@ -133,19 +134,6 @@ std::string upperAlnum(const std::string& s) {
     return out;
 }
 
-int distance(const std::string& a, const std::string& b) {
-    std::vector<int> prev(b.size() + 1), cur(b.size() + 1);
-    for (size_t j = 0; j <= b.size(); j++) prev[j] = static_cast<int>(j);
-    for (size_t i = 1; i <= a.size(); i++) {
-        cur[0] = static_cast<int>(i);
-        for (size_t j = 1; j <= b.size(); j++) {
-            cur[j] = (std::min)({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)});
-        }
-        std::swap(prev, cur);
-    }
-    return prev[b.size()];
-}
-
 }  // namespace
 
 std::string refineryStationNamed(const std::string& text, const std::string& system) {
@@ -162,7 +150,7 @@ std::string refineryStationNamed(const std::string& text, const std::string& sys
             if (!system.empty() && system != r.system) continue;
             bare = bare.substr(0, paren);
         }
-        const int d = distance(t, upperAlnum(bare));
+        const int d = TextTools::editDistance(t, upperAlnum(bare));
         if (d < best) {
             best = d;
             name = r.name;

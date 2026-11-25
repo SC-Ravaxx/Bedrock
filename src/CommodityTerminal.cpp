@@ -2,6 +2,7 @@
 
 #include "DevSwitch.h"
 #include "TextLineReader.h"
+#include "TextTools.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -25,21 +26,6 @@ std::string folded(const std::string& s, bool figures) {
         else if (figures && std::isdigit(c)) out += static_cast<char>(c);
     }
     return out;
-}
-
-int distance(const std::string& a, const std::string& b) {
-    std::vector<int> row(b.size() + 1);
-    for (size_t j = 0; j <= b.size(); j++) row[j] = static_cast<int>(j);
-    for (size_t i = 1; i <= a.size(); i++) {
-        int diagonal = row[0];
-        row[0] = static_cast<int>(i);
-        for (size_t j = 1; j <= b.size(); j++) {
-            const int above = row[j];
-            row[j] = (std::min)({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
-            diagonal = above;
-        }
-    }
-    return row[b.size()];
 }
 
 // A figure's character as the reader may have taken it
@@ -423,7 +409,7 @@ int commodityLevelIn(const std::string& text, int* slips, int* margin) {
     if (t.size() < 6) return -1;
     int best = 1 << 20, second = 1 << 20, level = -1, allowed = 0;
     for (const auto& l : LEVELS) {
-        const int d = distance(t, l.words);
+        const int d = TextTools::editDistance(t, l.words);
         if (d < best) {
             second = best;
             best = d;
@@ -450,7 +436,7 @@ static bool stockLike(const std::string& text) {
     while (end > 0 && text[end - 1] == ' ') end--;
     size_t unit = end;
     while (unit > 0 && std::isalpha(static_cast<unsigned char>(text[unit - 1]))) unit--;
-    return end - unit >= 2 && distance(folded(text.substr(unit, end - unit), false), "SCU") <= 1;
+    return end - unit >= 2 && TextTools::editDistance(folded(text.substr(unit, end - unit), false), "SCU") <= 1;
 }
 
 int parseShopQuantity(const std::string& text) {
@@ -465,7 +451,7 @@ int parseShopQuantity(const std::string& text) {
         const int figure = wholeFigure(text.substr(0, end - 3));
         if (figure >= 0) return figure;
     }
-    if (end - unit < 2 || distance(letters, "SCU") > 1) return -1;
+    if (end - unit < 2 || TextTools::editDistance(letters, "SCU") > 1) return -1;
     return wholeFigure(text.substr(0, unit));
 }
 
@@ -475,7 +461,7 @@ int parseCargoTotal(const std::string& text) {
     while (at < text.size() && !std::isalpha(static_cast<unsigned char>(text[at]))) at++;
     const size_t word = at;
     while (at < text.size() && std::isalpha(static_cast<unsigned char>(text[at]))) at++;
-    if (at == word || distance(folded(text.substr(word, at - word), false), "TOTAL") > 1) return -1;
+    if (at == word || TextTools::editDistance(folded(text.substr(word, at - word), false), "TOTAL") > 1) return -1;
     while (at < text.size() && (text[at] == ':' || text[at] == ';' || text[at] == '.' || text[at] == ' ')) at++;
     // the 1 with its foot, written that small, comes as an L: one standing
     // alone or among figures ("Total:L SCU" at 1080 for 1 SCU at 1440)
@@ -493,8 +479,8 @@ int parseCommodityPrice(const std::string& text, bool& perUnit) {
     const size_t slash = text.rfind('/');
     if (slash == std::string::npos) return -1;
     const std::string unit = folded(text.substr(slash + 1), false);
-    if (distance(unit, "SCU") <= 1) perUnit = false;
-    else if (distance(unit, "UNITS") <= 1 || distance(unit, "UNIT") <= 1) perUnit = true;
+    if (TextTools::editDistance(unit, "SCU") <= 1) perUnit = false;
+    else if (TextTools::editDistance(unit, "UNITS") <= 1 || TextTools::editDistance(unit, "UNIT") <= 1) perUnit = true;
     else return -1;
     // the figure right before the slash, back to the currency sign
     std::string figure;
@@ -520,7 +506,7 @@ bool commodityNamed(const std::string& read, const std::string& name) {
         if (std::isdigit(c)) figuresB += static_cast<char>(c);
     }
     const int slips = (std::max)(1, static_cast<int>(b.size()) / 6);
-    if (figuresA == figuresB) return distance(a, b) <= slips;
+    if (figuresA == figuresB) return TextTools::editDistance(a, b) <= slips;
     // a name ending in figures whose last marks the reader took for letters,
     // as Pyro's 1 for an l ("Sizel"): those marks as figures
     if (figuresB.empty() || !figuresA.empty()) return false;
@@ -533,7 +519,7 @@ bool commodityNamed(const std::string& read, const std::string& name) {
         tail.insert(tail.begin(), d);
         end--;
     }
-    return tail == figuresB && distance(folded(read.substr(0, end), false), b) <= slips;
+    return tail == figuresB && TextTools::editDistance(folded(read.substr(0, end), false), b) <= slips;
 }
 
 Certainty CommodityCard::levelSure() const {
@@ -696,7 +682,7 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
         const cv::Rect& q = boxes[qi];
         const cv::Rect& p = boxes[pi];
         if (q.height < a.height || q.height < p.height || q.height > 2 * a.height) continue;
-        if (distance(folded(text(i), false), "SHOPQUANTITY") > 3) continue;
+        if (TextTools::editDistance(folded(text(i), false), "SHOPQUANTITY") > 3) continue;
         used[i] = used[qi] = used[pi] = true;
         columns.push_back({i, qi, pi});
     }
@@ -1030,17 +1016,20 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
             const std::string& read = text(i);
             const bool capitals =
                 std::count_if(read.begin(), read.end(), [](char c) { return std::islower(static_cast<unsigned char>(c)) != 0; }) <= 1;
-            if (capitals && (distance(t, "INSTOCK") <= 1 || distance(t, "NOSTOCK") <= 1 || distance(t, "OUTOFSTOCK") <= 2)) {
+            if (capitals && (TextTools::editDistance(t, "INSTOCK") <= 1 || TextTools::editDistance(t, "NOSTOCK") <= 1 ||
+                             TextTools::editDistance(t, "OUTOFSTOCK") <= 2)) {
                 heading = 1;
-            } else if (capitals && (distance(t, "INDEMAND") <= 2 || distance(t, "NODEMAND") <= 2 ||
-                                    distance(t, "SELLABLECARGO") <= 2 || distance(t, "READYFORTRADE") <= 2)) {
+            } else if (capitals &&
+                       (TextTools::editDistance(t, "INDEMAND") <= 2 || TextTools::editDistance(t, "NODEMAND") <= 2 ||
+                        TextTools::editDistance(t, "SELLABLECARGO") <= 2 ||
+                        TextTools::editDistance(t, "READYFORTRADE") <= 2)) {
                 heading = 2;
             }
             else if (t == "BUY") {
                 buyFill = fillBeside(bgr, b);
                 buyTab = b;
             }
-            else if (distance(t, "LOCALMARKETVALUE") <= 3) {
+            else if (TextTools::editDistance(t, "LOCALMARKETVALUE") <= 3) {
                 sellFill = fillBeside(bgr, b);
                 sellTab = b;
             }
@@ -1061,7 +1050,7 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
                     buyFill = fillBeside(bgr, b);
                     buyTab = b;
                 }
-                else if (distance(t, "LOCALMARKETVALUE") <= 3) {
+                else if (TextTools::editDistance(t, "LOCALMARKETVALUE") <= 3) {
                     sellFill = fillBeside(bgr, b);
                     sellTab = b;
                 }
