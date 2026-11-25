@@ -138,12 +138,11 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         Gdiplus::StringFormat typedLine;   // (a typed space moves the caret on)
         typedLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
         const float textX = left - scaleF(1);
-        const float pad = titleFont.GetSize() / 6.0f;   // GDI+'s room before a line's first letter
+        const float pad = lineLead(titleFont);
         // (as the line is drawn, where the caret stands after it)
-        const float typedW = nameEntry_.empty() ? 0.0f
-                                                : typedCaretX(g, nameEntry_, nameEntry_.size(), titleFont,
-                                                              Gdiplus::PointF(textX, titleTop), &typedLine) -
-                                                      (textX + pad);
+        const float typedW =
+            typedCaretX(g, nameEntry_, nameEntry_.size(), titleFont, Gdiplus::PointF(textX, titleTop), &typedLine) -
+            (textX + pad);
         const float barH = std::round(scaleF(22));
         const float barY = std::round(titleMiddle - barH / 2);
         if (nameSelected_ && !nameEntry_.empty()) {
@@ -463,7 +462,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
             typedLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap |
                                      Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
             typedLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-            const float pad = rowFont.GetSize() / 6.0f;
+            const float pad = lineLead(rowFont);
             float typedW = 0;
             if (!moduleFilter_.empty()) {
                 g.DrawString(moduleFilter_.c_str(), -1, &rowFont, textBox, &typedLine, &textBrush);

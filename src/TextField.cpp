@@ -423,11 +423,12 @@ size_t lineOfCaret(const std::vector<TextLine>& lines, size_t caret, bool atEnd)
     return lines.empty() ? 0 : lines.size() - 1;
 }
 
-size_t placeAt(const TextLine& line, float x, const TextWidth& width) {
+size_t placeAt(const TextLine& line, float x, const CaretX& caretX) {
     if (x <= 0 || line.to <= line.from) return line.from;
-    // the last place not right of x, then the nearer of it and the next
-    size_t at = fitting(line.from, line.to, x, width);
-    if (at < line.to && x - width(line.from, at) > width(line.from, at + 1) - x) at++;
+    // the last place not right of x, then the nearer of it and the next (a
+    // piece from the line's start is as wide as the caret after it is far)
+    size_t at = fitting(line.from, line.to, x, [&](size_t, size_t to) { return caretX(to); });
+    if (at < line.to && x - caretX(at) > caretX(at + 1) - x) at++;
     return at;
 }
 

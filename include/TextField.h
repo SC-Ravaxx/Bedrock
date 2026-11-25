@@ -129,6 +129,9 @@ struct TextLine {
 
 // How wide text[from, to) is, as the window measures it
 using TextWidth = std::function<float(size_t from, size_t to)>;
+// How far into a line, as the window draws it, the caret before place `at`
+// stands
+using CaretX = std::function<float(size_t at)>;
 
 // The lines of a text in a field `room` wide: broken at its line breaks,
 // and where a line is too wide after the last space that fits - the spaces
@@ -141,7 +144,7 @@ std::vector<TextLine> wrapLines(const std::u32string& text, float room, const Te
 size_t lineOfCaret(const std::vector<TextLine>& lines, size_t caret, bool atEnd);
 
 // The place in a line nearest to `x` from its start
-size_t placeAt(const TextLine& line, float x, const TextWidth& width);
+size_t placeAt(const TextLine& line, float x, const CaretX& caretX);
 
 // Where End puts the caret on a line: before the spaces a broken line ends
 // in (== line.to where it was broken inside a word, or is not broken)

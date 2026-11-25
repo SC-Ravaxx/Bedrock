@@ -115,7 +115,7 @@ constexpr float R_CONTROL = 8.0f;
 // STRONG are set in markFamily (Segoe UI Semibold), LABEL in textFamily bold
 // and capitals, figures in numeralFamily (Bahnschrift) at the size of the part
 // they play, HERO in lightNumeralFamily. The overlay keeps its own sizes (textF).
-// scaleF of one is a font's size (fontPixels, MinerGUI.h).
+// scaleF of one is a font's size (fontPixels, TypeSetting.h).
 namespace Type {
 constexpr TypeSize HERO{46.0f};    // the signature scanned, a rock's mass: the page's one big figure
 constexpr TypeSize TITLE{22.0f};   // a page's or a window's title
@@ -186,6 +186,15 @@ enum class ButtonKind { Primary, Secondary, Ghost, Selected, Danger };
 void drawButton(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* label,
                 const Gdiplus::Font& font, ButtonKind kind, bool hot, float radius);
 
+// A search field's caret: a thin amber line where its words end as drawn in
+// `typed` with `format` (typedCaretX: a space typed at the end moves it on),
+// kept inside `typed`, from 5 px below the top of the field `box` to 5 px
+// above its bottom; at the start while nothing is typed. `s` is the window's
+// scale.
+void drawSearchCaret(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
+                     const Gdiplus::RectF& typed, const Gdiplus::StringFormat& format, const Gdiplus::RectF& box,
+                     float s);
+
 // A segmented control: the choices of one setting side by side on one
 // raised surface (COL_CARD_HI), the picked one amber, the one under the
 // pointer a step up. segmentedWidth measures a group before anything is
@@ -238,8 +247,6 @@ Fitted fitLines(Gdiplus::Graphics& g, const std::wstring& t, const Gdiplus::Font
                 const std::wstring& sep = L"  \u00B7  ", bool keepMark = false);
 
 float inkMiddle(const std::wstring& t, const Gdiplus::FontFamily& family, int style, float size);
-
-void prepareGraphics(Gdiplus::Graphics& g);
 
 void roundPopupCorners(HWND popup);
 

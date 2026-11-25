@@ -199,18 +199,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             } else {
                 g.DrawString(grindQuery_.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
             }
-            if (grindTyping_) {
-                // The caret, where the words end - the spaces at the end in,
-                // or a space typed would not move it
-                float end = typed.X + scaleF(2);
-                if (!grindQuery_.empty()) {
-                    end = (std::min)(typedCaretX(g, grindQuery_, grindQuery_.size(), subFont,
-                                                 Gdiplus::PointF(typed.X, typed.Y), &oneLine),
-                                     typed.GetRight());
-                }
-                Gdiplus::Pen caret(COL_ACCENT, scaleF(1.2f));
-                g.DrawLine(&caret, end, box.Y + scaleF(5), end, box.GetBottom() - scaleF(5));
-            }
+            if (grindTyping_) drawSearchCaret(g, grindQuery_, subFont, typed, oneLine, box, scaleF(1));
             grindHits_.push_back({box, 4, 0});
         }
     }

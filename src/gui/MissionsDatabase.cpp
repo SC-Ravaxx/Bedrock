@@ -289,15 +289,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         } else {
             g.DrawString(dbQuery_.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
         }
-        if (dbTyping_) {
-            float end = typed.X + scaleF(2);
-            if (!dbQuery_.empty()) {
-                end = (std::min)(typedCaretX(g, dbQuery_, dbQuery_.size(), subFont, Gdiplus::PointF(typed.X, typed.Y), &oneLine),
-                                 typed.GetRight());
-            }
-            Gdiplus::Pen caret(COL_ACCENT, scaleF(1.2f));
-            g.DrawLine(&caret, end, box.Y + scaleF(5), end, box.GetBottom() - scaleF(5));
-        }
+        if (dbTyping_) drawSearchCaret(g, dbQuery_, subFont, typed, oneLine, box, scaleF(1));
         grindHits_.push_back({box, 23, 0});
     }
 

@@ -306,6 +306,17 @@ void drawButton(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* la
     g.DrawString(label, -1, &font, r, &centred, &brush);
 }
 
+void drawSearchCaret(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
+                     const Gdiplus::RectF& typed, const Gdiplus::StringFormat& format, const Gdiplus::RectF& box,
+                     float s) {
+    const float end = words.empty() ? typed.X + 2 * s
+                                    : (std::min)(typedCaretX(g, words, words.size(), font,
+                                                             Gdiplus::PointF(typed.X, typed.Y), &format),
+                                                 typed.GetRight());
+    Gdiplus::Pen caret(COL_ACCENT, 1.2f * s);
+    g.DrawLine(&caret, end, box.Y + 5 * s, end, box.GetBottom() - 5 * s);
+}
+
 }  // namespace gui_detail
 
 namespace {

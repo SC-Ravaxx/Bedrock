@@ -12,6 +12,14 @@
 
 namespace SCMiner {
 
+// GDI+'s room before a line's first letter, and after its last: a sixth of
+// the em
+inline float lineLead(const Gdiplus::Font& font) { return font.GetSize() / 6.0f; }
+
+// How wide `count` letters of `text` measure on their own, from the first
+// one's left edge to the last one's right, spaces at the end counted
+float typedPieceWidth(Gdiplus::Graphics& g, const wchar_t* text, size_t count, const Gdiplus::Font& font);
+
 // The x of the caret before letter `at` (0 to line.size()) of `line`, drawn
 // by DrawString in one line from `origin` - the point it is drawn at, or the
 // left of its box - in `format` (GDI+'s default without one; near-aligned).

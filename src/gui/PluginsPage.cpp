@@ -484,16 +484,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                     } else {
                         g.DrawString(words.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
                     }
-                    if (typing) {
-                        float end = typed.X + scaleF(2);
-                        if (!words.empty()) {
-                            end = (std::min)(typedCaretX(g, words, words.size(), subFont, Gdiplus::PointF(typed.X, typed.Y),
-                                                         &oneLine),
-                                             typed.GetRight());
-                        }
-                        Gdiplus::Pen caret(COL_ACCENT, scaleF(1.2f));
-                        g.DrawLine(&caret, end, box.Y + scaleF(5), end, box.GetBottom() - scaleF(5));
-                    }
+                    if (typing) drawSearchCaret(g, words, subFont, typed, oneLine, box, scaleF(1));
                 }
                 hit(box, 6, it.id, 0);
                 y += h + scaleF(12);

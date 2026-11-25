@@ -1440,8 +1440,11 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                 SCMiner::lineOfCaret(lines, 28, true) == 3 && SCMiner::lineOfCaret(lines, 30, false) == 4;
             const bool ends = laid && SCMiner::lineEnd(text, lines[0]) == 10 && SCMiner::lineEnd(text, lines[1]) == 16 &&
                               SCMiner::lineEnd(text, lines[3]) == 28;
-            const bool places = laid && SCMiner::placeAt(lines[1], 2.4f, each) == 13 && SCMiner::placeAt(lines[1], 2.6f, each) == 14 &&
-                                SCMiner::placeAt(lines[1], 99.0f, each) == 16 && SCMiner::placeAt(lines[1], -3.0f, each) == 11;
+            const SCMiner::CaretX intoLine1 = [&](size_t at) { return each(lines[1].from, at); };
+            const bool places = laid && SCMiner::placeAt(lines[1], 2.4f, intoLine1) == 13 &&
+                                SCMiner::placeAt(lines[1], 2.6f, intoLine1) == 14 &&
+                                SCMiner::placeAt(lines[1], 99.0f, intoLine1) == 16 &&
+                                SCMiner::placeAt(lines[1], -3.0f, intoLine1) == 11;
             const std::vector<SCMiner::TextLine> spaces = SCMiner::wrapLines(U"aaaa      ", 5.0f, each);
             const std::vector<SCMiner::TextLine> none = SCMiner::wrapLines(U"", 5.0f, each);
             const std::vector<SCMiner::TextLine> last = SCMiner::wrapLines(U"a\n", 5.0f, each);

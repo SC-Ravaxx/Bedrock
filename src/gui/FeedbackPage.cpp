@@ -14,18 +14,12 @@ namespace SCMiner {
 
 namespace {
 
-// How wide a piece of a typed text measures on its own: from its first
-// letter's left edge to its last one's right, a space at its end counted
+// How wide a piece of a field's text measures on its own (typedPieceWidth)
 float typedWidth(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u32string& text, size_t from, size_t to) {
     to = (std::min)(to, text.size());
     if (to <= from) return 0.0f;
     const std::wstring part = Chars::toWide(text.substr(from, to - from));
-    Gdiplus::StringFormat typed;
-    typed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
-    Gdiplus::RectF w;
-    g.MeasureString(part.c_str(), (INT)part.size(), &font, Gdiplus::PointF(0, 0), &typed, &w);
-    // (less GDI+'s room before and after a line, a sixth of the em each)
-    return (std::max)(0.0f, w.Width - font.GetSize() / 3.0f);
+    return typedPieceWidth(g, part.c_str(), part.size(), font);
 }
 
 // ...and as Windows lays it, which is what a field's lines are broken by:
@@ -50,7 +44,7 @@ float typedAcross(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u3
     // (a letter beyond the Basic Multilingual Plane is two of the line's)
     const size_t before = Chars::toWide(text.substr(line.from, at - line.from)).size();
     // drawn less GDI+'s room before a line's first letter, as the page draws it
-    return typedCaretX(g, shown, before, font, Gdiplus::PointF(x - font.GetSize() / 6.0f, 0.0f)) - x;
+    return typedCaretX(g, shown, before, font, Gdiplus::PointF(x - lineLead(font), 0.0f)) - x;
 }
 
 // The clipboard's text
@@ -245,14 +239,14 @@ size_t MinerGUI::feedbackPlaceAt(Gdiplus::Graphics& g, int field, float px, floa
         const std::u32string& text = fbName_.text();
         const TextLine all{0, text.size(), true};
         return placeAt(all, px - inside.X + fbNameScroll_,
-                       [&](size_t, size_t to) { return typedAcross(g, font, text, all, to, inside.X); });
+                       [&](size_t at) { return typedAcross(g, font, text, all, at, inside.X); });
     }
     const std::u32string& text = fbText_.text();
     const std::vector<TextLine>& lines = feedbackLines(g, font, inside.Width);
     const float down = py - inside.Y + fbScroll_;
     const size_t k = down <= 0 ? 0 : (std::min)(lines.size() - 1, (size_t)(down / feedbackPitch()));
     const TextLine& line = lines[k];
-    size_t at = placeAt(line, px - inside.X, [&](size_t, size_t to) { return typedAcross(g, font, text, line, to, inside.X); });
+    size_t at = placeAt(line, px - inside.X, [&](size_t place) { return typedAcross(g, font, text, line, place, inside.X); });
     // a line the field's width broke ends before the spaces it ends in -
     // and one broken inside a word keeps the caret at its own end
     if (!line.hard) {
@@ -417,7 +411,7 @@ bool MinerGUI::feedbackKey(HWND hwnd, WPARAM key) {
         if (to == k) return;
         if (fbGoalX_ < 0) fbGoalX_ = typedAcross(g, font, text, lines[k], fbText_.caret(), inside.X);
         size_t at = placeAt(lines[to], fbGoalX_,
-                            [&](size_t, size_t place) { return typedAcross(g, font, text, lines[to], place, inside.X); });
+                            [&](size_t place) { return typedAcross(g, font, text, lines[to], place, inside.X); });
         bool atEnd = false;
         if (!lines[to].hard) {
             at = (std::min)(at, lineEnd(text, lines[to]));
@@ -595,7 +589,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         }
     }
     const bool typing = feedbackTyping();
-    const float pad = textFont.GetSize() / 6.0f;   // GDI+'s room before a line's first letter
+    const float pad = lineLead(textFont);
     const float caretW = (std::max)(1.0f, std::floor(scaleF(1.5f)));
     const float caretH = std::round(scaleF(16));
     // the letters' middle below the top of their line (inkMiddle), for the
@@ -676,7 +670,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         const float middle = fbNameRect_.Y + fbNameRect_.Height / 2;
         const float textTop = std::round(middle - inkAt);
         const float all = across(text.size());
-        const float caretX = across(fbName_.caret());
+        const float caretX = fbName_.caret() == text.size() ? all : across(fbName_.caret());
         if (fbToCaret_ && fbTyping_ == 2) {
             // the caret into view, a name longer than its field moved under it
             if (caretX < fbNameScroll_) fbNameScroll_ = caretX;

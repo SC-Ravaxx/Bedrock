@@ -302,7 +302,7 @@ void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float 
 void railBadge(Gdiplus::Graphics& g, float right, float top, int count, const Gdiplus::Color& face, float s) {
     const std::wstring n = std::to_wstring(count);
     Gdiplus::GraphicsPath numeral;
-    numeral.AddString(n.c_str(), -1, &numeralFamily(), Gdiplus::FontStyleBold, Type::MICRO * s, Gdiplus::PointF(0, 0),
+    numeral.AddString(n.c_str(), -1, &numeralFamily(), Gdiplus::FontStyleBold, Type::MICRO.px * s, Gdiplus::PointF(0, 0),
                       nullptr);
     Gdiplus::RectF outline;
     numeral.GetBounds(&outline);

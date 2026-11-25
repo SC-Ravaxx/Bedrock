@@ -455,6 +455,7 @@ set(HEADERS
     include/DebugZip.h
     include/TextField.h
     include/TypedLine.h
+    include/TypeSetting.h
     include/RefineryTerminal.h
     include/RefineryOrders.h
     include/TradeBook.h
