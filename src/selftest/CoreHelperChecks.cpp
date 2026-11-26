@@ -6,6 +6,7 @@
 #include "Feedback.h"
 #include "FileTimes.h"
 #include "GameLogLine.h"
+#include "GameState.h"
 #include "Reputation.h"
 #include "TextTools.h"
 
@@ -151,6 +152,41 @@ void checkCoreHelpers(bool& allPassed) {
                                SCMiner::Feedback::gameName(1000000).empty(),
                            "Game log line: the servers' name says the game - 4100 is 4.10.0, 490 4.9.0, PTU's the "
                            "ptu - and two figures, no dash after them or seven figures say none");
+    }
+    // ---- two stamps either side of midnight UTC ----
+    {
+        // The player picks a target in one ship, the game plots a route for
+        // another, then the player picks in that one: the route is held for
+        // the pick and counts when the pick follows within 5 s - at noon and
+        // at midnight alike
+        auto heldRouteCounts = [](const std::string& pickA, const std::string& routeB, const std::string& pickB) {
+            SCMiner::GameState state;
+            auto feed = [&](const std::string& line) {
+                SCMiner::GameState::Event event;
+                if (SCMiner::GameState::parse(line, &event)) state.apply(event);
+            };
+            auto pick = [](const std::string& at, const std::string& ship) {
+                return "<" + at + "Z> [Notice] <Player Selected Quantum Target - Local> [ItemNavigation][CL][41716] | "
+                       "NOT AUTH | " + ship + "|CSCItemNavigation::OnPlayerSelectedQuantumTarget|Player has selected "
+                       "point LOC_RR_S2_L4 as their destination, routing locally [Team_CGP4][QuantumTravel]";
+            };
+            const std::string mole = "ARGO_MOLE_820000000404[820000000404]";
+            const std::string prospector = "MISC_Prospector_824000000606[824000000606]";
+            feed(pick(pickA, mole));
+            feed("<" + routeB + "Z> [Notice] <Calculate Route> [ItemNavigation][CL][41716] | NOT AUTH | " + prospector +
+                 "|CSCItemNavigation::CalculateRoute|Projected Start Location is Monox for route to destination "
+                 "LOC_RR_S2_L4 [Team_CGP4][QuantumTravel]");
+            feed(pick(pickB, prospector));
+            return state.place() == "Monox";
+        };
+        allPassed &= check(heldRouteCounts("2026-11-21T11:59:50.000", "2026-11-21T11:59:59.800",
+                                           "2026-11-21T12:00:00.100") &&
+                               heldRouteCounts("2026-11-21T23:59:50.000", "2026-11-21T23:59:59.800",
+                                               "2026-11-22T00:00:00.100") &&
+                               !heldRouteCounts("2026-11-21T23:59:50.000", "2026-11-21T23:59:52.800",
+                                                "2026-11-22T00:00:00.100"),
+                           "Game log line: a route held for the ship the player picks in next counts across midnight "
+                           "UTC as at noon - and not when the pick comes more than 5 seconds later");
     }
 }
 

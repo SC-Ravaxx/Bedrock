@@ -36,15 +36,11 @@ bool systemWord(std::string_view word, std::string* out) {
 }
 
 // Two stamps of the parse ("2026-09-27T09:27:53") no more than `seconds`
-// apart. A stamp that is missing counts as close: a line without a time
-// cannot be told apart by it.
+// apart - across midnight UTC too. A stamp that is missing counts as close:
+// a line without a time cannot be told apart by it.
 bool withinSeconds(const std::string& a, const std::string& b, int seconds) {
     if (a.size() != 19 || b.size() != 19) return true;
-    if (a.compare(0, 11, b, 0, 11) != 0) return false;   // another day
-    auto secs = [](const std::string& s) {
-        return (std::atoi(s.c_str() + 11) * 60 + std::atoi(s.c_str() + 14)) * 60 + std::atoi(s.c_str() + 17);
-    };
-    return std::abs(secs(a) - secs(b)) <= seconds;
+    return std::llabs(GameLogLine::stampSeconds(a) - GameLogLine::stampSeconds(b)) <= seconds;
 }
 
 // Open space in Stanton, as the game's inventory names where the player is
