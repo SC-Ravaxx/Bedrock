@@ -114,6 +114,9 @@ private:
     void startSlot(Slot& s);
     void queueHistory(Slot& s);
     void finishHistory(Slot& s);
+    // The mark of the older logs read - this version, the newest backup read -
+    // with the state folder made first
+    void keepMark(const Slot& s) const;
     std::filesystem::path statePath(const std::string& id, const char* ending) const;
 
     std::filesystem::path root_, stateDir_, gameFolder_;

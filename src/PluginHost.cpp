@@ -354,13 +354,15 @@ void Host::queueHistory(Slot& s) {
     s.historyDone = s.backlog.empty();
 }
 
+void Host::keepMark(const Slot& s) const {
+    std::error_code ec;
+    std::filesystem::create_directories(stateDir_, ec);
+    std::ofstream out(statePath(s.info.id, ".logs"), std::ios::trunc);
+    out << s.info.version << '\t' << s.until << '\n';
+}
+
 void Host::finishHistory(Slot& s) {
-    {
-        std::error_code ec;
-        std::filesystem::create_directories(stateDir_, ec);
-        std::ofstream out(statePath(s.info.id, ".logs"), std::ios::trunc);
-        out << s.info.version << '\t' << s.until << '\n';
-    }
+    keepMark(s);
     s.historyDone = true;
     s.backlog.clear();
     s.next = 0;
@@ -483,10 +485,7 @@ bool Host::tick(int budgetMs) {
             }
             s.until = (std::max)(s.until, writeTime(file));
             // kept now and then, so a Bedrock closed half way starts there again
-            if (s.next % 50 == 0) {
-                std::ofstream out(statePath(s.info.id, ".logs"), std::ios::trunc);
-                out << s.info.version << '\t' << s.until << '\n';
-            }
+            if (s.next % 50 == 0) keepMark(s);
         }
     }
     return took;

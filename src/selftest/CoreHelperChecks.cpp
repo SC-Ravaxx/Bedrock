@@ -341,6 +341,41 @@ void checkCoreHelpers(bool& allPassed) {
                            "Plugins: the signature hashes and the package carries the same files of a plugin's "
                            "folder, by their path, plugin.sig not among them");
     }();
+    // ---- the plugins' mark of the older logs read, on a first install ----
+    [&] {
+        namespace P = SCMiner::Plugins;
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const TempFolder temp("bedrock_selftest_historymark");
+        // a plugin that never saves anything: its state folder is not there
+        const fs::path game = temp.path() / "game", plugins = temp.path() / "plugins", state = temp.path() / "state";
+        const auto now = fs::file_time_type::clock::now();
+        for (int i = 1; i <= 60; i++) {
+            const fs::path file = game / "logbackups" / ("b" + std::to_string(100 + i) + ".log");
+            // the 51st long, so the reading stops after it, before the last ten
+            writeFile(file, i == 51 ? std::string(16u << 20, 'x') + "\n" : "<2026-10-01T10:00:00.000Z> MARK\n");
+            fs::last_write_time(file, now - std::chrono::minutes(100 - i), ec);
+        }
+        writeFile(plugins / "hist" / "plugin.json", "{\"id\":\"hist\",\"name\":\"Hist\",\"version\":\"1\"}");
+        writeFile(plugins / "hist" / "main.lua", "bedrock.watch('MARK', function(line, old) end, true)\n");
+        int done = 0, left = 0;
+        {
+            P::Host host(plugins, state, "2.7.0", {}, true);
+            host.setGameFolder(game);
+            host.load();
+            for (int i = 0; i < 400 && host.readingHistory("hist", &done) && done < 50; i++) host.tick(1);
+        }
+        {
+            // Bedrock closed and started again
+            P::Host host(plugins, state, "2.7.0", {}, true);
+            host.setGameFolder(game);
+            host.load();
+            host.readingHistory("hist", nullptr, &left);
+        }
+        allPassed &= check(done >= 50 && done < 60 && left == 10,
+                           "Plugins: a Bedrock closed half way through a plugin's first read of the older logs "
+                           "starts again after the fiftieth backup, though the plugin has saved nothing");
+    }();
 }
 
 }  // namespace selftest_detail
