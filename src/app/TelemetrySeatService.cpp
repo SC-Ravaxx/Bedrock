@@ -14,11 +14,16 @@ void Application::takeTelemetrySeat(const Telemetry::Feed::State& state) {
                              : seat.onFoot ? std::string("on foot")
                                            : (seat.pilot ? "pilot of " : "aboard ") + seat.ship +
                                                  (seat.turret >= 0 ? ", turret " + std::to_string(seat.turret + 1) : "");
-    if (said != telemetrySeatSaid_) {
+    const bool changed = said != telemetrySeatSaid_;
+    if (changed) {
         telemetrySeatSaid_ = said;
         std::cout << "\n[telemetry] seat: " << said << std::endl;
     }
     telemetrySeat_ = seat;
+    // ...and the ship it names goes where the log's does: the scan log, the
+    // header, the window's fit, the loadout's seat (applyShip's own checks
+    // say each change once)
+    if (changed) applyShip();
     if (!gui_) return;
     // the turret's head: three heads, and the seat one of the MOLE's turrets
     const int head = seat.known && seat.turret >= 0 && gui_->headCount() == 3 ? seat.turret : -1;

@@ -472,6 +472,7 @@ private:
     void setGameTextsWanted(bool wanted);   // the box in the Blueprints window
     void setGameNamesWanted(bool wanted);   // ...and the one beside it, for the components' names
     void applyGameState();
+    void applyShip();   // ...its ship part, also on Game Telemetry's seat (TelemetrySeatService.cpp)
     std::string gameLogOverride_;    // region_config.txt: gamelog=<path to Game.log>
     // region_config.txt: update=0 stops the app ever looking for a newer
     // version, updateurl= points it somewhere else. Looking sends nothing

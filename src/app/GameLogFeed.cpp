@@ -269,6 +269,14 @@ void Application::applyGameState() {
                                                           : placeByDestination(gameState_.target(), gameState_.system(), gameState_.generation());
         gui_->setRoute(start.known() ? start.name : std::string(), end.known() ? end.name : std::string());
     }
+    applyShip();
+}
+
+// The ship sat in (seatShip(): Game Telemetry, else the log) into the scan
+// log, the header and the window's fit, and the loadout read again when the
+// seat changed. Called by applyGameState on the log's word and by
+// takeTelemetrySeat on Game Telemetry's, which names the ship sooner.
+void Application::applyShip() {
     const std::string label = GameState::label(seatShip());
     g_ship = GameState::model(seatShip());
     g_shipLabel = label;
