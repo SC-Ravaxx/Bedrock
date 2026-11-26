@@ -1,6 +1,7 @@
 #include "PluginHost.h"
 
 #include "MiniJson.h"
+#include "PluginsDetail.h"
 #include "WholeFile.h"
 
 #include <algorithm>
@@ -36,11 +37,6 @@ std::int64_t writeTime(const std::filesystem::path& file) {
     return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::file_clock::to_sys(t).time_since_epoch())
         .count();
 #endif
-}
-
-std::string pathText(const std::filesystem::path& p) {
-    const std::u8string u = p.generic_u8string();
-    return std::string(u.begin(), u.end());
 }
 
 // A file of a plugin, by its path in the folder: plain names, '/' between
@@ -134,23 +130,17 @@ std::string pack(const std::filesystem::path& folder, const std::string& signatu
         return {};
     }
     std::error_code ec;
-    std::vector<std::pair<std::string, std::filesystem::path>> files;
-    for (auto it = std::filesystem::recursive_directory_iterator(folder, ec);
-         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        const std::string relative = pathText(std::filesystem::relative(it->path(), folder, ec));
-        if (relative == "plugin.sig") continue;
-        if (!plainFile(relative)) {
-            why = relative + " is no plugin file - plain names, .lua, .json or .txt";
+    const std::vector<std::pair<std::string, std::filesystem::path>> files = detail::pluginFiles(folder, ec);
+    for (const auto& f : files) {
+        if (!plainFile(f.first)) {
+            why = f.first + " is no plugin file - plain names, .lua, .json or .txt";
             return {};
         }
-        files.push_back({relative, it->path()});
     }
     if (ec || files.size() > FILES_LIMIT) {
         why = ec ? "the folder cannot be read" : "too many files";
         return {};
     }
-    std::sort(files.begin(), files.end());
     std::string out = "{\"format\":1,\"id\":" + jsonText(id) + ",\"version\":" + jsonText(version) +
                       ",\"signature\":" + jsonText(signature) + ",\"files\":{";
     for (size_t i = 0; i < files.size(); i++) {
@@ -448,9 +438,7 @@ void Host::liveLine(std::string_view line) {
 }
 
 bool Host::runTimers(bool all) {
-    const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                              std::chrono::system_clock::now().time_since_epoch())
-                              .count();
+    const long long now = detail::nowUnixMs();
     bool ran = false;
     for (auto& s : slots_) {
         if (s->plugin && s->plugin->running()) ran |= s->plugin->runTimers(now, all);

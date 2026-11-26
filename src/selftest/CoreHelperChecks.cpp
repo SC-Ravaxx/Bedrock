@@ -13,6 +13,7 @@
 #include "MiningData.h"
 #include "MiniJson.h"
 #include "PhoneServer.h"
+#include "PluginHost.h"
 #include "Plugins.h"
 #include "Reputation.h"
 #include "UexReports.h"
@@ -312,6 +313,33 @@ void checkCoreHelpers(bool& allPassed) {
                                kept.find("Received Blueprint: Arrowhead Sniper Rifle") != std::string::npos,
                            "Blueprint library: a line whose evidence file could not be opened is written there "
                            "the next time it can be, with the lines after it");
+    }();
+    // ---- the files that make a plugin: what its signature hashes, what its package carries ----
+    [&] {
+        namespace P = SCMiner::Plugins;
+        const TempFolder temp("bedrock_selftest_pluginfiles");
+        const std::filesystem::path folder = temp.path() / "probe";
+        writeFile(folder / "plugin.json", "{\"id\":\"probe\",\"version\":\"1\"}");
+        writeFile(folder / "main.lua", "-- probe\n");
+        writeFile(folder / "data" / "a.json", "{}");
+        writeFile(folder / "plugin.sig", "signature");
+        const std::string manifest = P::manifestOf(folder);
+        std::string why;
+        const std::string package = P::pack(folder, std::string("signature"), why);
+        std::string names;
+        for (size_t at = 0; at < manifest.size();) {
+            const size_t end = manifest.find('\n', at), gap = manifest.find("  ", at);
+            if (end == std::string::npos || gap == std::string::npos || gap > end) break;
+            names += manifest.substr(gap + 2, end - gap - 2) + ";";
+            at = end + 1;
+        }
+        const size_t files = package.find("\"files\":{"), a = package.find("\"data/a.json\":"),
+                     b = package.find("\"main.lua\":"), c = package.find("\"plugin.json\":");
+        allPassed &= check(names == "data/a.json;main.lua;plugin.json;" && files != std::string::npos && files < a &&
+                               a < b && b < c && c != std::string::npos &&
+                               package.find("plugin.sig") == std::string::npos,
+                           "Plugins: the signature hashes and the package carries the same files of a plugin's "
+                           "folder, by their path, plugin.sig not among them");
     }();
 }
 

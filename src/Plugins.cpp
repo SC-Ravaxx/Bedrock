@@ -7,6 +7,7 @@
 #include "Reputation.h"
 #include "UexPrices.h"
 #include "UexVehicles.h"
+#include "PluginsDetail.h"
 #include "WholeFile.h"
 
 // Lua is compiled as C++ here (third_party/lua/LICENSE.txt): no extern "C"
@@ -69,12 +70,36 @@ std::string readText(const std::filesystem::path& file, size_t limit = 16u << 20
     return WholeFile::readUpTo(file, limit);
 }
 
+}  // namespace
+
+namespace detail {
+
 std::string pathText(const std::filesystem::path& p) {
     const std::u8string u = p.generic_u8string();
     return std::string(u.begin(), u.end());
 }
 
-}  // namespace
+std::vector<std::pair<std::string, std::filesystem::path>> pluginFiles(const std::filesystem::path& folder,
+                                                                       std::error_code& ec) {
+    std::vector<std::pair<std::string, std::filesystem::path>> files;
+    for (auto it = std::filesystem::recursive_directory_iterator(folder, ec);
+         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        const std::string relative = pathText(std::filesystem::relative(it->path(), folder, ec));
+        if (ec || relative.empty() || relative == "plugin.sig") continue;
+        files.push_back({relative, it->path()});
+    }
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
+long long nowUnixMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+        .count();
+}
+
+}  // namespace detail
 
 // "2.10.1" against "2.9.0": the parts as numbers, from the left
 bool olderVersion(const std::string& version, const std::string& needed) {
@@ -368,16 +393,8 @@ std::vector<Key> trustedKeys() {
 
 std::string manifestOf(const std::filesystem::path& folder) {
     std::error_code ec;
-    std::vector<std::pair<std::string, std::filesystem::path>> files;
-    for (auto it = std::filesystem::recursive_directory_iterator(folder, ec);
-         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        const std::string relative = pathText(std::filesystem::relative(it->path(), folder, ec));
-        if (ec || relative.empty() || relative == "plugin.sig") continue;
-        files.push_back({relative, it->path()});
-    }
+    const std::vector<std::pair<std::string, std::filesystem::path>> files = detail::pluginFiles(folder, ec);
     if (ec) return {};
-    std::sort(files.begin(), files.end());
     std::string manifest;
     for (const auto& [relative, file] : files) {
         const std::string hash = sha512OfFile(file);
@@ -451,10 +468,10 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
         if (!entry.is_directory(ec)) continue;
-        if (pathText(entry.path().filename()).rfind('.', 0) == 0) continue;
+        if (detail::pathText(entry.path().filename()).rfind('.', 0) == 0) continue;
         Info info;
         info.folder = entry.path();
-        info.id = pathText(entry.path().filename());
+        info.id = detail::pathText(entry.path().filename());
         JsonValue json;
         std::string why;
         const std::string text = readText(entry.path() / "plugin.json", 1 << 16);
@@ -588,10 +605,7 @@ struct Api {
     }
 
     static int now(lua_State* L) {
-        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                            std::chrono::system_clock::now().time_since_epoch())
-                            .count();
-        lua_pushinteger(L, static_cast<lua_Integer>(ms));
+        lua_pushinteger(L, static_cast<lua_Integer>(detail::nowUnixMs()));
         return 1;
     }
 
@@ -671,12 +685,6 @@ struct Api {
         return 1;
     }
 
-    static long long unixMs() {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(
-                   std::chrono::system_clock::now().time_since_epoch())
-            .count();
-    }
-
     static int every(lua_State* L) {
         Plugin* p = of(L);
         const lua_Number seconds = luaL_checknumber(L, 1);
@@ -687,7 +695,7 @@ struct Api {
         Plugin::Timer t;
         t.function = luaL_ref(L, LUA_REGISTRYINDEX);
         t.everyMs = static_cast<long long>(seconds * 1000);
-        t.dueMs = unixMs() + t.everyMs;
+        t.dueMs = detail::nowUnixMs() + t.everyMs;
         p->timers_.push_back(t);
         return 0;
     }
@@ -728,16 +736,11 @@ struct Api {
         return GameFiles::where().root;
     }
 
-    static void pushText(lua_State* L, const char* key, const std::string& value) {
-        lua_pushlstring(L, value.data(), value.size());
-        lua_setfield(L, -2, key);
-    }
-
     static void pushFiles(lua_State* L, const GameFiles::Set& set) {
         lua_createtable(L, 0, static_cast<int>(set.size()));
         for (const auto& [rel, f] : set) {
             lua_createtable(L, 0, 2);
-            pushText(L, "data", f.data);
+            field(L, "data", f.data);
             lua_pushinteger(L, static_cast<lua_Integer>(f.time));
             lua_setfield(L, -2, "time");
             lua_setfield(L, -2, rel.c_str());
@@ -991,7 +994,7 @@ struct Api {
         lua_Integer i = 1;
         for (const GameFiles::Channel& c : list) {
             lua_createtable(L, 0, 2);
-            pushText(L, "name", c.name);
+            field(L, "name", c.name);
             lua_createtable(L, static_cast<int>(c.aliases.size()), 0);
             lua_Integer k = 1;
             for (const std::string& a : c.aliases) {
@@ -1063,7 +1066,7 @@ struct Api {
         const GameFiles::Where w = GameFiles::where();
         const std::filesystem::path root = p->places_ && !p->places_->backupRoot.empty() ? p->places_->backupRoot : w.root;
         lua_createtable(L, 0, 3);
-        pushText(L, "folder", GameFiles::textOf(root));
+        field(L, "folder", GameFiles::textOf(root));
         lua_pushinteger(L, w.keep);
         lua_setfield(L, -2, "keep");
         lua_pushinteger(L, w.keepDistinct);
@@ -1081,21 +1084,21 @@ struct Api {
         lua_Integer i = 1;
         for (const GameFiles::Backup& b : list) {
             lua_createtable(L, 0, 16);
-            pushText(L, "id", b.id);
+            field(L, "id", b.id);
             lua_pushinteger(L, static_cast<lua_Integer>(b.created));
             lua_setfield(L, -2, "created");
-            pushText(L, "reason", b.reason);
-            pushText(L, "restoredfrom", b.restoredFrom);
-            pushText(L, "restoredparts", b.restoredParts);
-            pushText(L, "summary", b.summary);
-            pushText(L, "detail", b.detail);
-            pushText(L, "flag", b.flag);
+            field(L, "reason", b.reason);
+            field(L, "restoredfrom", b.restoredFrom);
+            field(L, "restoredparts", b.restoredParts);
+            field(L, "summary", b.summary);
+            field(L, "detail", b.detail);
+            field(L, "flag", b.flag);
             lua_pushboolean(L, b.kept);
             lua_setfield(L, -2, "kept");
             lua_pushinteger(L, b.binds);
             lua_setfield(L, -2, "binds");
-            pushText(L, "allhash", b.allHash);
-            pushText(L, "keybindhash", b.keybindHash);
+            field(L, "allhash", b.allHash);
+            field(L, "keybindhash", b.keybindHash);
             lua_pushinteger(L, b.characters);
             lua_setfield(L, -2, "characters");
             lua_pushboolean(L, b.counted);
@@ -1182,9 +1185,9 @@ struct Api {
         Untimed untimed(of(L));
         const GameFiles::Hashes h = GameFiles::hashesOf(filesAt(L, 1, "bedrock.hashes"));
         lua_createtable(L, 0, 3);
-        pushText(L, "all", h.all);
-        pushText(L, "keybinds", h.keybinds);
-        pushText(L, "characters", h.characters);
+        field(L, "all", h.all);
+        field(L, "keybinds", h.keybinds);
+        field(L, "characters", h.characters);
         return 1;
     }
 

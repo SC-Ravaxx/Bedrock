@@ -294,6 +294,7 @@ set(CORE_SOURCES
     third_party/qrcodegen/qrcodegen.cpp
     src/Plugins.cpp
     src/PluginHost.cpp
+    src/PluginsDetail.h
     src/GameFiles.cpp
     src/GameTelemetry.cpp
     src/LauncherStart.cpp
