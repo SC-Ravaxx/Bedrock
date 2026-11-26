@@ -43,6 +43,20 @@ cv::Mat onBlackScreen(const cv::Mat& cut, int x, int y, cv::Size screen) {
     return black;
 }
 
+const SCMiner::MiningLaser* laserNamed(const char* name) {
+    for (int i = 0; i < SCMiner::MINING_LASER_COUNT; i++) {
+        if (std::string(SCMiner::MINING_LASERS[i].name) == name) return &SCMiner::MINING_LASERS[i];
+    }
+    return nullptr;
+}
+
+const SCMiner::MiningModule* moduleNamed(const char* name) {
+    for (int i = 0; i < SCMiner::MINING_MODULE_COUNT; i++) {
+        if (std::string(SCMiner::MINING_MODULES[i].name) == name) return &SCMiner::MINING_MODULES[i];
+    }
+    return nullptr;
+}
+
 void writeFile(const std::filesystem::path& file, const std::string& bytes) {
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);

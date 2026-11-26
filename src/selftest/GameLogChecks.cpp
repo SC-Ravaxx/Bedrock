@@ -190,12 +190,8 @@ void checkShipOffLog(bool& allPassed) {
     // its kind no fit knows is the claimed one
     {
         using SCMiner::MinerGUI;
-        const SCMiner::MiningShip* prospector = nullptr;
-        const SCMiner::MiningShip* mole = nullptr;
-        for (int i = 0; i < SCMiner::MINING_SHIP_COUNT; i++) {
-            if (std::string(SCMiner::MINING_SHIPS[i].name).find("Prospector") != std::string::npos) prospector = &SCMiner::MINING_SHIPS[i];
-            if (std::string(SCMiner::MINING_SHIPS[i].name).find("MOLE") != std::string::npos) mole = &SCMiner::MINING_SHIPS[i];
-        }
+        const SCMiner::MiningShip* prospector = SCMiner::shipById("prospector");
+        const SCMiner::MiningShip* mole = SCMiner::shipById("mole");
         std::vector<MinerGUI::ShipFit> fits(3);
         fits[0].ship = prospector; fits[0].name = "Fast"; fits[0].hulls = {"111111111111"};
         fits[1].ship = prospector; fits[1].name = "Wide"; fits[1].hulls = {"222222222222"};
@@ -229,24 +225,8 @@ void checkShipOffLog(bool& allPassed) {
     // not name before the next quantum jump
     {
         using SCMiner::MinerGUI;
-        auto laserNamed = [](const char* name) -> const SCMiner::MiningLaser* {
-            for (int i = 0; i < SCMiner::MINING_LASER_COUNT; i++) {
-                if (std::string(SCMiner::MINING_LASERS[i].name) == name) return &SCMiner::MINING_LASERS[i];
-            }
-            return nullptr;
-        };
-        auto moduleNamed = [](const char* name) -> const SCMiner::MiningModule* {
-            for (int i = 0; i < SCMiner::MINING_MODULE_COUNT; i++) {
-                if (std::string(SCMiner::MINING_MODULES[i].name) == name) return &SCMiner::MINING_MODULES[i];
-            }
-            return nullptr;
-        };
-        const SCMiner::MiningShip* prospector = nullptr;
-        const SCMiner::MiningShip* golem = nullptr;
-        for (int i = 0; i < SCMiner::MINING_SHIP_COUNT; i++) {
-            if (std::string(SCMiner::MINING_SHIPS[i].id) == "prospector") prospector = &SCMiner::MINING_SHIPS[i];
-            if (std::string(SCMiner::MINING_SHIPS[i].id) == "golem") golem = &SCMiner::MINING_SHIPS[i];
-        }
+        const SCMiner::MiningShip* prospector = SCMiner::shipById("prospector");
+        const SCMiner::MiningShip* golem = SCMiner::shipById("golem");
         const SCMiner::MiningLaser* helix = laserNamed("Helix I Mining Laser");
         const SCMiner::MiningLaser* hofstede = laserNamed("Hofstede-S1 Mining Laser");
         const SCMiner::MiningLaser* pitman = laserNamed("Pitman Mining Laser");
@@ -375,9 +355,7 @@ void checkShipOffLog(bool& allPassed) {
         // own laser on a Prospector, more modules than the head has slots,
         // and a ship of three heads at all
         MinerGUI::ShipFit threeHeads;
-        for (int i = 0; i < SCMiner::MINING_SHIP_COUNT; i++) {
-            if (std::string(SCMiner::MINING_SHIPS[i].id) == "mole") threeHeads.ship = &SCMiner::MINING_SHIPS[i];
-        }
+        threeHeads.ship = SCMiner::shipById("mole");
         threeHeads.heads.assign(3, SCMiner::MiningLoadout{});
         const bool refused = !MinerGUI::fitTakes(flown, *pitman, {}) &&
                              !MinerGUI::fitTakes(flown, *hofstede, {focus3, rieger3}) &&

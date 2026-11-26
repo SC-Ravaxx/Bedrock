@@ -105,6 +105,10 @@ cv::Mat testPicture(const std::string& underTests, const wchar_t* resource);
 // A picture under tests/ beside the build (up to three folders up from where the
 // self-test runs); empty where there is none, as in a release folder.
 cv::Mat besideBuild(const std::string& underTests);
+// A laser or a module by its full name as the game writes it (the HUD checks
+// use these); null where there is none of that name
+const SCMiner::MiningLaser* laserNamed(const char* name);
+const SCMiner::MiningModule* moduleNamed(const char* name);
 // A cut put back where it was on a black screen of the given size, its top
 // left at x,y: the stage the reader checks look at. An empty cut leaves the
 // screen black.

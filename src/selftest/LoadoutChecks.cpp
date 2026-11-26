@@ -238,11 +238,7 @@ void checkHudLoadout(bool& allPassed) {
             std::string whole, cut, runTogether;
             int known = 0;
             for (const Block& b : blocks) {
-                bool inData = false;
-                for (int i = 0; i < SCMiner::MINING_MODULE_COUNT; i++) {
-                    if (std::string(SCMiner::MINING_MODULES[i].name) == b.name) inData = true;
-                }
-                if (inData) known++;
+                if (moduleNamed(b.name) != nullptr) known++;
                 const std::string name = upper(b.name);
                 const std::string got = named(SCMiner::moduleByHudBlock(name, b.lines));
                 if (got != b.name) whole += " " + name + " -> " + got + ";";
@@ -292,24 +288,12 @@ void checkHudLoadout(bool& allPassed) {
         // another figure, unsure of it - a Golem's FRACTURE PWR can come
         // back 200 at 0.56.
         {
-            auto laserCalled = [](const char* name) -> const SCMiner::MiningLaser& {
-                for (int i = 0; i < SCMiner::MINING_LASER_COUNT; i++) {
-                    if (std::string(SCMiner::MINING_LASERS[i].name) == name) return SCMiner::MINING_LASERS[i];
-                }
-                return SCMiner::MINING_LASERS[0];
-            };
-            auto moduleCalled = [](const char* name) -> const SCMiner::MiningModule* {
-                for (int i = 0; i < SCMiner::MINING_MODULE_COUNT; i++) {
-                    if (std::string(SCMiner::MINING_MODULES[i].name) == name) return &SCMiner::MINING_MODULES[i];
-                }
-                return nullptr;
-            };
-            const SCMiner::MiningLaser& helix = laserCalled("Helix I Mining Laser");
-            const SCMiner::MiningLaser& pitman = laserCalled("Pitman Mining Laser");
-            const SCMiner::MiningModule* focus3 = moduleCalled("Focus III Module");
-            const SCMiner::MiningModule* focus2 = moduleCalled("Focus II Module");
-            const SCMiner::MiningModule* rieger3 = moduleCalled("Rieger-C3 Module");
-            const SCMiner::MiningModule* surge = moduleCalled("Surge Module");
+            const SCMiner::MiningLaser& helix = *laserNamed("Helix I Mining Laser");
+            const SCMiner::MiningLaser& pitman = *laserNamed("Pitman Mining Laser");
+            const SCMiner::MiningModule* focus3 = moduleNamed("Focus III Module");
+            const SCMiner::MiningModule* focus2 = moduleNamed("Focus II Module");
+            const SCMiner::MiningModule* rieger3 = moduleNamed("Rieger-C3 Module");
+            const SCMiner::MiningModule* surge = moduleNamed("Surge Module");
             const int helixHud[6] = {119, 70, 100, 100, -1, 83};
             const double sure[6] = {0.99, 0.99, 0.99, 0.99, 0, 0.99};
             const bool helixChecks = SCMiner::headColumnAgrees(helix, {focus3, rieger3}, helixHud, sure) &&
