@@ -67,6 +67,12 @@ std::vector<std::string> recFields(const std::string& line) {
     return fields;
 }
 
+std::string recJoined(const std::vector<std::string>& fields) {
+    std::string out;
+    for (size_t i = 0; i < fields.size(); i++) out += (i ? "," : "") + fields[i];
+    return out;
+}
+
 // A line with its hand-over time (field 8, measured) put as <H>, or "" where
 // that field is no time
 std::string recMasked(const std::string& line) {
@@ -76,15 +82,7 @@ std::string recMasked(const std::string& line) {
     const double ms = std::strtod(fields[8].c_str(), &end);
     if (fields[8].empty() || !end || *end != 0 || ms < 0) return "";
     fields[8] = "<H>";
-    std::string out;
-    for (size_t i = 0; i < fields.size(); i++) out += (i ? "," : "") + fields[i];
-    return out;
-}
-
-std::string recJoined(const std::vector<std::string>& fields) {
-    std::string out;
-    for (size_t i = 0; i < fields.size(); i++) out += (i ? "," : "") + fields[i];
-    return out;
+    return recJoined(fields);
 }
 
 // 2026-11-19 20:15:03 on this machine's clock
@@ -98,6 +96,16 @@ std::chrono::system_clock::time_point recWall() {
     parts.tm_sec = 3;
     parts.tm_isdst = -1;
     return std::chrono::system_clock::from_time_t(std::mktime(&parts));
+}
+
+// A recorder's options for a check: its folder, the test sink where a log is
+// given (else the real writer), and 500 GB free; the check sets the rest
+SCMiner::SessionRecorder::Options recOptions(const std::filesystem::path& root, std::shared_ptr<RecSinkLog> log) {
+    SCMiner::SessionRecorder::Options options;
+    options.root = root.string();
+    if (log) options.sink = [log]() { return std::make_unique<RecTestSink>(log); };
+    options.freeBytes = [](const std::string&) { return std::uintmax_t(500) << 30; };
+    return options;
 }
 
 // A tool's run, its output to a file; the exit code, -1 where it did not start
@@ -150,10 +158,7 @@ void checkSessionRecording(bool& allPassed) {
         const TempFolder temp("bedrock_selftest_sessionrec_toggle");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
-        Rec::Options options;
-        options.root = root.string();
-        options.sink = [log]() { return std::make_unique<RecTestSink>(log); };
-        options.freeBytes = [](const std::string&) { return std::uintmax_t(500) << 30; };
+        Rec::Options options = recOptions(root, log);
         const auto wall = recWall();
         const auto at = RecClock::now();
         const cv::Mat frame(48, 64, CV_8UC3, cv::Scalar(10, 20, 30));
@@ -192,10 +197,7 @@ void checkSessionRecording(bool& allPassed) {
         const TempFolder temp("bedrock_selftest_sessionrec_csv");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
-        Rec::Options options;
-        options.root = root.string();
-        options.sink = [log]() { return std::make_unique<RecTestSink>(log); };
-        options.freeBytes = [](const std::string&) { return std::uintmax_t(500) << 30; };
+        Rec::Options options = recOptions(root, log);
         options.queueFrames = 16;   // the writer may start late; nothing here is to be dropped
         const auto wall = recWall() + std::chrono::milliseconds(123);
         const auto at = RecClock::now();
@@ -279,10 +281,7 @@ void checkSessionRecording(bool& allPassed) {
         const TempFolder temp("bedrock_selftest_sessionrec_names");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
-        Rec::Options options;
-        options.root = root.string();
-        options.sink = [log]() { return std::make_unique<RecTestSink>(log); };
-        options.freeBytes = [](const std::string&) { return std::uintmax_t(500) << 30; };
+        Rec::Options options = recOptions(root, log);
         options.queueFrames = 16;   // the writer may start late; nothing here is to be dropped
         const auto wall = recWall();
         const auto at = RecClock::now();
@@ -360,9 +359,7 @@ void checkSessionRecording(bool& allPassed) {
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         auto free = std::make_shared<std::uintmax_t>(std::uintmax_t(25) << 30);
-        Rec::Options options;
-        options.root = root.string();
-        options.sink = [log]() { return std::make_unique<RecTestSink>(log); };
+        Rec::Options options = recOptions(root, log);
         options.freeBytes = [free](const std::string&) { return *free; };
         const auto at = RecClock::now();
         const cv::Mat frame(48, 64, CV_8UC3, cv::Scalar(10, 20, 30));
@@ -394,10 +391,7 @@ void checkSessionRecording(bool& allPassed) {
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         log->hold = true;
-        Rec::Options options;
-        options.root = root.string();
-        options.sink = [log]() { return std::make_unique<RecTestSink>(log); };
-        options.freeBytes = [](const std::string&) { return std::uintmax_t(500) << 30; };
+        Rec::Options options = recOptions(root, log);
         options.queueFrames = 3;
         const auto at = RecClock::now();
         const cv::Mat frame(1440, 5120, CV_8UC3, cv::Scalar(10, 20, 30));   // a 32:9 screen's picture
@@ -449,11 +443,9 @@ void checkSessionRecording(bool& allPassed) {
         }
         const TempFolder temp("bedrock_selftest_sessionrec_ffmpeg");
         const fs::path& root = temp.path();
-        Rec::Options options;
-        options.root = root.string();
+        Rec::Options options = recOptions(root, nullptr);
         options.ffmpeg = ffmpeg;
         options.queueFrames = 16;
-        options.freeBytes = [](const std::string&) { return std::uintmax_t(500) << 30; };
         const auto at = RecClock::now();
         Rec rec;
         const bool started = rec.start(options, recWall(), at);
