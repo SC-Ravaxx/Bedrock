@@ -6,6 +6,17 @@ namespace SCMiner {
 
 namespace {
 
+// The recorder's two sounds (see keepRecording): two rising notes for kept,
+// two falling for nothing
+void beepKept() {
+    Beep(1200, 90);
+    Beep(1600, 90);
+}
+void beepNothing() {
+    Beep(400, 160);
+    Beep(300, 320);
+}
+
 std::uintmax_t folderBytes(const std::filesystem::path& folder) {
     std::uintmax_t total = 0;
     std::error_code ec;
@@ -39,8 +50,7 @@ void Application::keepRecording() {
     if (!wasRunning) {
         std::cout << "\n[recorder] not running - nothing to keep. "
                      "Live mode records; turn it on first." << std::endl;
-        Beep(400, 160);
-        Beep(300, 320);
+        beepNothing();
         return;
     }
 
@@ -61,10 +71,8 @@ void Application::keepRecording() {
     }
     if (freeBytesAt(dir) < ringBytes + 512ull * 1024 * 1024) {
         std::cout << "\n[recorder] not enough free space to keep the recording" << std::endl;
-        Beep(400, 160);
-        Beep(300, 320);
-        recorder_.start(dir, 1000.0 / (std::max)(1, captureIntervalMs_),
-                        RECORD_SEGMENT_SECONDS, RECORD_SEGMENTS);
+        beepNothing();
+        startRecorder();
         return;
     }
 
@@ -104,15 +112,12 @@ void Application::keepRecording() {
     // whether it worked: two rising notes for saved, two falling for nothing.
     std::cout << "\n[recorder] kept " << kept << " clip(s) in " << target << std::endl;
     if (kept > 0) {
-        Beep(1200, 90);
-        Beep(1600, 90);
+        beepKept();
     } else {
-        Beep(400, 160);
-        Beep(300, 320);
+        beepNothing();
     }
 
-    recorder_.start(dir, 1000.0 / (std::max)(1, captureIntervalMs_),
-                    RECORD_SEGMENT_SECONDS, RECORD_SEGMENTS);
+    startRecorder();
 }
 
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
@@ -142,15 +147,13 @@ void Application::toggleSessionRecording() {
                    ", a scan every " + std::to_string(captureIntervalMs_) + " ms at most";
     if (!session_.start(options, std::chrono::system_clock::now(), std::chrono::steady_clock::now())) {
         std::cout << "\n[record] " << session_.lastError() << std::endl;
-        Beep(400, 160);
-        Beep(300, 320);
+        beepNothing();
         return;
     }
     lastFullPicture_ = {};   // the first full picture at once
     recLabelSeconds_ = -1;
     std::cout << "\n[record] session recording to " << session_.folder() << " - Ctrl+Alt+R stops it" << std::endl;
-    Beep(1200, 90);
-    Beep(1600, 90);
+    beepKept();
 }
 
 void Application::stopSessionRecording(const std::string& why, bool beep) {
@@ -177,8 +180,7 @@ void Application::tendSessionRecording() {
                   << session_.summary() << std::flush;
         if (gui_) gui_->setRecordingLabel(L"");
         recLabelSeconds_ = -1;
-        Beep(400, 160);
-        Beep(300, 320);
+        beepNothing();
         return;
     }
     // REC and its time first in the window's status line, once a second

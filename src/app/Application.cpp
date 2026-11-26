@@ -414,10 +414,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         std::cout << "System switched to: " << system << std::endl;
 
         // Re-run the analysis for the current signature with the new filter
-        if (lastRecognizedSignature_ > 0) {
-            auto results = analyzer_.analyzeSignature(lastRecognizedSignature_);
-            gui_->updateResults(lastRecognizedSignature_, results, -1.0, analyzer_.outOfPlace());
-        }
+        reshowSignature();
     });
 
     // Live mode callback
@@ -890,6 +887,12 @@ int Application::effectiveIntervalMs() const {
     if (onFoot()) ms = (std::max)(ms, 1000);
 
     return (std::max)(ms, captureIntervalMs_);
+}
+
+void Application::reshowSignature() {
+    if (!gui_ || lastRecognizedSignature_ <= 0) return;
+    auto results = analyzer_.analyzeSignature(lastRecognizedSignature_);
+    gui_->updateResults(lastRecognizedSignature_, results, -1.0, analyzer_.outOfPlace());
 }
 
 OCREngine::ReadingPolicy Application::readingPolicy() {

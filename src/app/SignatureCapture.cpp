@@ -110,8 +110,7 @@ void Application::applyLiveMode(bool active) {
         if (free < RECORD_MIN_FREE_BYTES) {
             std::cout << "[recorder] only " << (free >> 20)
                       << " MB free on this drive - recording stays off" << std::endl;
-        } else if (!recorder_.start(dataPath("debug/recording"), 1000.0 / (std::max)(1, captureIntervalMs_),
-                                    RECORD_SEGMENT_SECONDS, RECORD_SEGMENTS)) {
+        } else if (!startRecorder()) {
             std::cout << "[recorder] " << recorder_.lastError() << std::endl;
         }
     } else {
@@ -124,6 +123,11 @@ void Application::applyLiveMode(bool active) {
     }
 
     saveRegionConfig();   // so a restart comes back in the same state
+}
+
+bool Application::startRecorder() {
+    return recorder_.start(dataPath("debug/recording"), 1000.0 / (std::max)(1, captureIntervalMs_),
+                           RECORD_SEGMENT_SECONDS, RECORD_SEGMENTS);
 }
 
 void Application::trackCameraMotion(const cv::Mat& view) {

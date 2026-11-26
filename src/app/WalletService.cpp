@@ -85,7 +85,7 @@ void Application::serviceWallet() {
         // a balance held anew
         walletStreamAt_ = state.connectedAt;
         walletGame_ = GameFiles::gameStarted();
-        walletSettle_ = Settle(3000);
+        walletSettle_ = Settle(WALLET_SETTLE_MS);
         walletTaken_ = false;
         std::cout << "\nGame Telemetry: the game's stream is up" << std::endl;
     }

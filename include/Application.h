@@ -472,6 +472,9 @@ private:
     void setGameTextsWanted(bool wanted);   // the box in the Blueprints window
     void setGameNamesWanted(bool wanted);   // ...and the one beside it, for the components' names
     void applyGameState();
+    // The signature on view analysed again and shown, after a filter it is
+    // read against changed
+    void reshowSignature();
     void applyShip();   // ...its ship part, also on Game Telemetry's seat (TelemetrySeatService.cpp)
     std::string gameLogOverride_;    // region_config.txt: gamelog=<path to Game.log>
     // region_config.txt: update=0 stops the app ever looking for a newer
@@ -552,7 +555,8 @@ private:
     Telemetry::Startup telemetryStartup_;
     int telemetryRefusedShown_ = 0;
     std::unique_ptr<Wallet> wallet_;
-    Settle walletSettle_{3000};               // a balance held three seconds is one
+    static constexpr int WALLET_SETTLE_MS = 3000;
+    Settle walletSettle_{WALLET_SETTLE_MS};   // a balance held three seconds is one
     long long walletGame_ = 0;                // the game's start, for the stream that came up...
     long long walletStreamAt_ = 0;            // ...then
     bool walletTaken_ = false;                // a balance has held in this stream
@@ -1001,6 +1005,8 @@ private:
     // playing, and by the time it has been reported the clips holding it are
     // long gone.
     void keepRecording();
+    // The rolling record started: the area the scan looks at, at its pace
+    bool startRecorder();
 
     // Sets the reader's HUD scale from the picture the game is drawn in:
     // its window when it is running, the monitor under the aim box until

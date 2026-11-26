@@ -196,10 +196,7 @@ void Application::applyGameState() {
             std::cout << "\nSystem from Game.log: " << system << std::endl;
             if (gui_) {
                 gui_->setCurrentSystem(system);
-                if (lastRecognizedSignature_ > 0) {
-                    auto results = analyzer_.analyzeSignature(lastRecognizedSignature_);
-                    gui_->updateResults(lastRecognizedSignature_, results, -1.0, analyzer_.outOfPlace());
-                }
+                reshowSignature();
             }
         }
     }
@@ -251,10 +248,7 @@ void Application::applyGameState() {
                 gui_->setPlace(line, analyzer_.placeFilter(), ground == Ground::Space);
                 // ...and the place itself, for the gear's shops, nearest first
                 gui_->setWhereAt(place.known() ? place.name : std::string(), pretty);
-                if (lastRecognizedSignature_ > 0) {
-                    auto results = analyzer_.analyzeSignature(lastRecognizedSignature_);
-                    gui_->updateResults(lastRecognizedSignature_, results, -1.0, analyzer_.outOfPlace());
-                }
+                reshowSignature();
             }
             std::cout << "\nYou are at: " << (line.empty() ? "unknown" : line)
                       << (analyzer_.placeFilter().empty() ? "" : " - ores of " + analyzer_.placeFilter() + " only")
@@ -368,10 +362,7 @@ void Application::pollLibrary() {
         analyzer_.setGameGeneration(generation);
         std::cout << "\nSignatures of game " << (generation > 0 ? std::to_string(generation) : std::string("unknown"))
                   << (generation > 0 && generation < 5 ? ": no place has rocks of its own" : "") << std::endl;
-        if (gui_ && lastRecognizedSignature_ > 0) {
-            auto results = analyzer_.analyzeSignature(lastRecognizedSignature_);
-            gui_->updateResults(lastRecognizedSignature_, results, -1.0, analyzer_.outOfPlace());
-        }
+        reshowSignature();
     }
     if (gameState_.gadgetChanges() != gadgetChangesSeen_) applyGadget();
     // Ask again once an hour. Only from UpToDate: a check in flight must
