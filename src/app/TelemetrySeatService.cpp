@@ -45,6 +45,11 @@ std::string Application::seatShip() const {
     return telemetrySeat_.known && !telemetrySeat_.ship.empty() ? telemetrySeat_.ship : gameState_.ship();
 }
 
+std::string Application::seatKey() const {
+    return g_ship + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +
+           std::to_string(gameState_.boardings());
+}
+
 bool Application::onFoot() const { return telemetrySeat_.known && telemetrySeat_.onFoot; }
 
 }  // namespace SCMiner

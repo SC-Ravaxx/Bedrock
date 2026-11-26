@@ -23,6 +23,15 @@ static std::filesystem::path writeJpeg(const std::filesystem::path& file, const 
     return out.good() ? file : std::filesystem::path();
 }
 
+// A line reader of the Datarunner's own, made on first use
+static TextLineReader* ownReader(std::unique_ptr<TextLineReader>& reader) {
+    if (!reader) {
+        reader = std::make_unique<TextLineReader>();
+        if (!reader->loadEmbedded()) std::cout << "\nUEX Datarunner: the line reader did not load" << std::endl;
+    }
+    return reader.get();
+}
+
 // A picture of Bedrock's own for the player to open, as UEX gets it: in the
 // data folder's debug\uex_pictures, kept 30 days like the ones sent; "" where
 // it could not be written
@@ -149,14 +158,10 @@ bool Application::watchScreenshots() {
     }
     // the next picture, read off the UI thread with a reader of its own
     if (!datarunnerReadJob_.valid() && !datarunnerToRead_.empty()) {
-        if (!datarunnerLines_) {
-            datarunnerLines_ = std::make_unique<TextLineReader>();
-            if (!datarunnerLines_->loadEmbedded()) std::cout << "\nUEX Datarunner: the line reader did not load" << std::endl;
-        }
+        TextLineReader* reader = ownReader(datarunnerLines_);
         const std::filesystem::path file = datarunnerToRead_.front().first;
         const cv::Mat own = datarunnerToRead_.front().second;
         datarunnerToRead_.pop_front();
-        TextLineReader* reader = datarunnerLines_.get();
         // where Bedrock's own picture is the one read, it is written for the
         // player to open, as UEX would get it
         const std::filesystem::path pictures = AppPaths::data() / "debug" / "uex_pictures";
@@ -217,8 +222,7 @@ bool Application::watchTerminal() {
             // in another look is the same
             if (uexDirectory_) {
                 Datarunner::Shot named = *look;
-                Datarunner::match(named, *uexDirectory_,
-                                  library_.trades().terminalAt(look->taken * 1000 + 999, 30ll * 60 * 1000));
+                Datarunner::match(named, *uexDirectory_, fillFor(*look));
                 for (size_t i = 0; i < look->rows.size() && i < named.rows.size(); i++) {
                     look->rows[i].commodity = named.rows[i].commodity;
                 }
@@ -295,10 +299,7 @@ bool Application::watchTerminal() {
         return changed;
     };
     if (!on) {
-        terminalLooking_ = false;
-        terminalLastLook_.reset();
-        terminalSeenLook_.reset();
-        terminalDone_.clear();
+        stopTerminalLooking();
         return reading();
     }
     // a terminal's line in the log since the looking began last, and lately
@@ -318,10 +319,7 @@ bool Application::watchTerminal() {
     if (!terminalLooking_) return reading();
     // ...until no terminal has been in sight for twenty seconds
     if (now - terminalSeen_ > std::chrono::seconds(20)) {
-        terminalLooking_ = false;
-        terminalLastLook_.reset();
-        terminalSeenLook_.reset();
-        terminalDone_.clear();
+        stopTerminalLooking();
         return reading();
     }
     // one look after the other while a terminal is in sight
@@ -343,11 +341,7 @@ bool Application::watchTerminal() {
     const cv::Mat frame = screenCapture_.captureRegion(regionOf(*viewport));
     terminalLooked_ = now;
     if (frame.empty()) return reading();
-    if (!terminalLines_) {
-        terminalLines_ = std::make_unique<TextLineReader>();
-        if (!terminalLines_->loadEmbedded()) std::cout << "\nUEX Datarunner: the line reader did not load" << std::endl;
-    }
-    TextLineReader* reader = terminalLines_.get();
+    TextLineReader* reader = ownReader(terminalLines_);
     const long long taken = (long long)std::time(nullptr);
     const std::string channel = Datarunner::channelOf(Datarunner::screenshotsBeside(library_.gameLog()));
     const std::string shop = library_.trades().terminalUsedShop();
@@ -365,6 +359,13 @@ bool Application::watchTerminal() {
         return look;
     });
     return reading();
+}
+
+void Application::stopTerminalLooking() {
+    terminalLooking_ = false;
+    terminalLastLook_.reset();
+    terminalSeenLook_.reset();
+    terminalDone_.clear();
 }
 
 // A terminal in use being read: one in sight within the last six seconds,
@@ -454,8 +455,7 @@ void Application::serviceDatarunner() {
             if (shot->matched) continue;
             // the terminal the log saw fill last before the picture, within
             // half an hour; else where the player is
-            const TradeBook::TerminalFill* fill =
-                library_.trades().terminalAt(shot->taken * 1000 + 999, 30ll * 60 * 1000);
+            const TradeBook::TerminalFill* fill = fillFor(*shot);
             TradeBook::TerminalFill here;
             if (!fill) {
                 here.place = TradeBook::placeOf(gameState_);
@@ -499,15 +499,14 @@ void Application::pushDatarunner() {
         std::string blocked;
         if (!shot->matched) blocked = "Waiting for UEX's lists - The picture is checked once they are in";
         else blocked = Datarunner::whyNotSend(*shot, datarunnerSent_, now);
-        const std::string& version = shot->channel == "PTU" ? uexVersions_[1] : uexVersions_[0];
+        const std::string& version = uexVersionOf(*shot);
         if (blocked.empty() && version.empty()) blocked = "Game version not known yet - Waiting for UEX";
         state.blocked.push_back(blocked);
         std::vector<int> holds;
         for (const Datarunner::Row& row : shot->rows) holds.push_back((int)Datarunner::holdOf(*shot, row, datarunnerSent_, now));
         state.holds.push_back(holds);
         state.versions.push_back(version);
-        state.lengths.push_back(
-            Datarunner::listLength(*shot, library_.trades().terminalAt(shot->taken * 1000 + 999, 30ll * 60 * 1000)));
+        state.lengths.push_back(Datarunner::listLength(*shot, fillFor(*shot)));
     }
     if (uexDirectory_) {
         state.commodities = std::make_shared<const std::vector<std::pair<std::string, int>>>(uexDirectory_->commodityNames());
@@ -529,6 +528,19 @@ void Application::pushDatarunner() {
     gui_->setDatarunner(state);
 }
 
+const std::string& Application::uexVersionOf(const Datarunner::Shot& shot) const {
+    return shot.channel == "PTU" ? uexVersions_[1] : uexVersions_[0];
+}
+
+const TradeBook::TerminalFill* Application::fillFor(const Datarunner::Shot& shot) const {
+    return library_.trades().terminalAt(shot.taken * 1000 + 999, 30ll * 60 * 1000);
+}
+
+std::vector<std::shared_ptr<Datarunner::Shot>>::iterator Application::shotById(int id) {
+    return std::find_if(datarunnerShots_.begin(), datarunnerShots_.end(),
+                        [id](const std::shared_ptr<Datarunner::Shot>& s) { return s->id == id; });
+}
+
 int Application::datarunnerWaiting() const {
     return Datarunner::waitingForPlayer(datarunnerShots_, datarunnerAuto_,
                                         {datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
@@ -543,7 +555,7 @@ void Application::sendDatarunner(Datarunner::Shot& shot, bool automatic) {
     const bool open = shot.state != Datarunner::Shot::State::Sending && shot.state != Datarunner::Shot::State::Sent;
     const long long now = (long long)std::time(nullptr);
     readUexReported();
-    const std::string& version = shot.channel == "PTU" ? uexVersions_[1] : uexVersions_[0];
+    const std::string& version = uexVersionOf(shot);
     if (!open || !shot.matched || version.empty() || !Datarunner::whyNotSend(shot, datarunnerSent_, now).empty()) return;
     const bool production = DEV_ENV("SCMINER_UEX_DRYRUN") == nullptr;
     UexPending item;
@@ -575,8 +587,7 @@ void Application::sendDatarunner(Datarunner::Shot& shot, bool automatic) {
 
 // What the player did on the Datarunner card (MinerGUI::DatarunnerCallback)
 void Application::datarunnerAction(int action, int shotId, int rowIndex, int value) {
-    auto it = std::find_if(datarunnerShots_.begin(), datarunnerShots_.end(),
-                           [&](const std::shared_ptr<Datarunner::Shot>& s) { return s->id == shotId; });
+    auto it = shotById(shotId);
     if (it == datarunnerShots_.end()) return;
     Datarunner::Shot& shot = **it;
     Datarunner::Row* row = rowIndex >= 0 && rowIndex < (int)shot.rows.size() ? &shot.rows[rowIndex] : nullptr;
@@ -595,8 +606,7 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
     // a picture put away: done with its list while the player is at the
     // terminal, unless a later page of it is still open
     auto discard = [&](int id) {
-        auto at = std::find_if(datarunnerShots_.begin(), datarunnerShots_.end(),
-                               [&](const std::shared_ptr<Datarunner::Shot>& s) { return s->id == id; });
+        auto at = shotById(id);
         if (at == datarunnerShots_.end() || (*at)->state == Datarunner::Shot::State::Sending) return;
         if ((*at)->automatic && !laterOpen(**at)) terminalDone_.push_back({(*at)->shop, (*at)->side});
         datarunnerShots_.erase(at);
@@ -690,8 +700,7 @@ void Application::datarunnerAction(int action, int shotId, int rowIndex, int val
 // duplicate, or not at all - in UEX's words
 void Application::datarunnerAnswered(const UexSent& sent) {
     const long long now = (long long)std::time(nullptr);
-    auto it = std::find_if(datarunnerShots_.begin(), datarunnerShots_.end(),
-                           [&](const std::shared_ptr<Datarunner::Shot>& s) { return s->id == sent.shot; });
+    auto it = shotById(sent.shot);
     Datarunner::Shot* shot = it == datarunnerShots_.end() ? nullptr : it->get();
     // the rows UEX stored: all of them, or - turned down as a duplicate -
     // the ones before the entry it names. That entry is on UEX too, from
@@ -765,7 +774,7 @@ void Application::datarunnerAnswered(const UexSent& sent) {
             // find it on UEX again
             const std::filesystem::path kept = keepSentPicture(*shot);
             if (!kept.empty() && !sent.ids.empty()) {
-                const std::string& version = shot->channel == "PTU" ? uexVersions_[1] : uexVersions_[0];
+                const std::string& version = uexVersionOf(*shot);
                 const std::string terminal = uexDirectory_ ? uexDirectory_->terminalName(shot->terminal) : std::string();
                 std::ofstream note(std::filesystem::path(kept).replace_extension(".txt"), std::ios::binary);
                 note << Datarunner::sentNote(*shot, stored, sent.ids, terminal, version, now, shot->autoLast);

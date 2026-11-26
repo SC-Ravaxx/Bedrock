@@ -178,7 +178,7 @@ void Application::shareRefineryScreen(const RefineryScreen& read, const std::str
 
 bool Application::queueRefineryShare(const RefineryShare::Reading& reading) {
     if (!refineryShare_ || refineryServiceUrl().empty()) return false;
-    if (library_.channel().empty() || !library_.live()) return false;   // the PTU's refineries are not LIVE's
+    if (!liveChannel()) return false;   // the PTU's refineries are not LIVE's
     shareQueue_.push_back(RefineryShare::body(reading, BEDROCK_VERSION, library_.liveGameVersion(), "LIVE"));
     while (shareQueue_.size() > 200) shareQueue_.pop_front();
     return true;

@@ -754,9 +754,8 @@ void Application::uexAccountAction(int action, const std::string& text) {
                     ++it;
                     continue;
                 }
-                for (const auto& shot : datarunnerShots_) {
-                    if (shot->id == it->shot) datarunnerAuto_.takeBack(*shot);
-                }
+                const auto shot = shotById(it->shot);
+                if (shot != datarunnerShots_.end()) datarunnerAuto_.takeBack(**shot);
                 it = uexQueue_.erase(it);
             }
         }

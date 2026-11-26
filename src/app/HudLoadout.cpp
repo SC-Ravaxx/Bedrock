@@ -29,8 +29,7 @@ void Application::readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel)
     const MiningShip* kind = kindId ? shipById(kindId) : nullptr;
     // another seat, another hull named: read afresh
     if (kind) {
-        const std::string seat = g_ship + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +
-                                 std::to_string(gameState_.boardings()) + "|" + kindId;
+        const std::string seat = seatKey() + "|" + kindId;
         if (seat != loadoutSeat_) {
             loadoutSeat_ = seat;
             loadoutSeen_.clear();

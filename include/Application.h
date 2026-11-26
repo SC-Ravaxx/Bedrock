@@ -251,6 +251,7 @@ private:
     void sendFeedback(const std::string& text, const std::string& name, bool debugFolder);
     void serviceFeedback();
     int feedbackGame();
+    bool liveChannel() const;   // the log known, and LIVE's
     // ...how far the zip's upload is: its bytes out and its size, 0 until it
     // starts - the job's to write; serviceFeedback reads them for the page
     struct FeedbackUpload {
@@ -573,6 +574,9 @@ private:
     void takeTelemetrySeat(const Telemetry::Feed::State& state);
     bool seated() const;          // in a ship's pilot seat
     std::string seatShip() const; // the ship's class sat in, else the log's last
+    // The seat as the loadout's reading knows it: ship, hull, in or out and
+    // the boardings - another key, the loadout read afresh
+    std::string seatKey() const;
     bool onFoot() const;          // known to be walking or floating
     Telemetry::Seat telemetrySeat_;
     std::string telemetrySeatSaid_;
@@ -827,6 +831,14 @@ private:
     // list not sent yet, taken from `since` on (Unix seconds); null none
     std::shared_ptr<Datarunner::Shot> terminalPicture(const std::string& shop, int side, long long since) const;
     void pushDatarunner();
+    // UEX's game version a picture is reported under: PTU's or LIVE's, "" not known yet
+    const std::string& uexVersionOf(const Datarunner::Shot& shot) const;
+    // The terminal the log saw fill last before a picture, within half an hour; null none
+    const TradeBook::TerminalFill* fillFor(const Datarunner::Shot& shot) const;
+    // A picture in datarunnerShots_ by its id; end() where none has it
+    std::vector<std::shared_ptr<Datarunner::Shot>>::iterator shotById(int id);
+    // The terminal's looking ended: its looks and the lists done with forgotten
+    void stopTerminalLooking();
     void datarunnerAction(int action, int shot, int row, int value);
     void datarunnerAnswered(const UexSent& sent);
     // A sent report's picture, kept in debug\uex_sent for 30 days: where it

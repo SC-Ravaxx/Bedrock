@@ -285,8 +285,7 @@ void Application::applyShip() {
     // Sat down, got up, boarded another: the loadout is read on the next look,
     // live mode on or not. Left to the looks alone, a ship change made with
     // live mode off could leave the last ship's reading settled for good.
-    const std::string logSeat = g_ship + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +
-                                std::to_string(gameState_.boardings());
+    const std::string logSeat = seatKey();
     if (logSeat != loadoutLogSeat_) {
         loadoutLogSeat_ = logSeat;
         loadoutLookAgain();
