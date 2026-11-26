@@ -478,6 +478,30 @@ void checkCoreHelpers(bool& allPassed) {
                            "Game log: what is read off a growing log ends at its last newline - a line written in "
                            "two goes once, whole; a log that cannot be opened is no read");
     }();
+    // ---- which mining ship the log names, for every reader that asks ----
+    [&] {
+        const auto said = [](const char* s) { return std::string(s ? s : "-"); };
+        std::string got;
+        for (const char* name : {"MISC Prospector", "Argo MOLE Teach's Special", "Drake Golem Teach's Special",
+                                 "GAMA_Hyun", "Greycat ROC", "Anvil Arrastra", "RSI Orion", "Drake Cutlass Black",
+                                 ""}) {
+            const std::string ship = name;
+            got += SCMiner::RockScans::shipKind(ship) + "/" + said(SCMiner::hudShipOf(0, ship, true)) +
+                   said(SCMiner::hudShipOf(0, ship, false)) + "/" + said(SCMiner::gaugeShipOf(ship, true)) +
+                   said(SCMiner::gaugeShipOf(ship, false)) + "/" + (SCMiner::hyunShip(ship) ? "h" : "") +
+                   (SCMiner::panelsWanted(ship, true) ? "w" : "") + ";";
+        }
+        allPassed &= check(got == "prospector/prospector-/prospector-/w;"
+                                  "mole/--/molemole/w;"
+                                  "golem/golem-/golem-/w;"
+                                  "hyun/--/--/hw;"
+                                  "/--/--/w;/--/--/w;/--/--/w;"
+                                  "/--/--/;"
+                                  "/--/--/w;",
+                           "Ships: the log's ship name read the one way for the rock scans' kind, the HUD, the gauge, "
+                           "the Hyun and whether to look for a panel - the MOLE's gauge out of the seat too (" +
+                               got + ")");
+    }();
 }
 
 }  // namespace selftest_detail

@@ -1134,6 +1134,14 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     return true;
 }
 
+const char* minerKind(const std::string& logShip) {
+    const std::string ship = TextTools::lowerAscii(logShip);
+    for (const char* kind : {"prospector", "mole", "golem", "hyun"}) {
+        if (ship.find(kind) != std::string::npos) return kind;
+    }
+    return nullptr;
+}
+
 const char* hudShipOf(char glyph, const std::string& logShip, bool inSeat) {
     if (glyph == 'L' || glyph == 'M') return "prospector";
     if (glyph == 'G' || glyph == 'H') return "golem";
@@ -1142,9 +1150,8 @@ const char* hudShipOf(char glyph, const std::string& logShip, bool inSeat) {
     if (glyph == FIVE_PANEL) glyph = 0;
     // another ship's panel - a MOLE's - or nobody at the controls
     if (glyph != 0 || !inSeat) return nullptr;
-    const std::string ship = TextTools::lowerAscii(logShip);
-    if (ship.find("prospector") != std::string::npos) return "prospector";
-    if (ship.find("golem") != std::string::npos) return "golem";
+    const char* kind = minerKind(logShip);
+    if (kind && (std::strcmp(kind, "prospector") == 0 || std::strcmp(kind, "golem") == 0)) return kind;
     return nullptr;
 }
 
@@ -1169,16 +1176,18 @@ const char* panelShipOf(char glyph) {
 
 bool panelsWanted(const std::string& logShip, bool inSeat) {
     if (logShip.empty() || !inSeat) return true;
+    if (minerKind(logShip)) return true;
+    // ...and the ships that mine by hand or by the ton, without a scan panel of their own
     const std::string ship = TextTools::lowerAscii(logShip);
-    for (const char* miner : {"prospector", "mole", "golem", "hyun", "roc", "arrastra", "orion"}) {
+    for (const char* miner : {"roc", "arrastra", "orion"}) {
         if (ship.find(miner) != std::string::npos) return true;
     }
     return false;
 }
 
 bool hyunShip(const std::string& logShip) {
-    const std::string ship = TextTools::lowerAscii(logShip);
-    return ship.find("hyun") != std::string::npos;
+    const char* kind = minerKind(logShip);
+    return kind && std::strcmp(kind, "hyun") == 0;
 }
 
 const char* PanelShipWitness::look(char glyph, bool logSeat) {

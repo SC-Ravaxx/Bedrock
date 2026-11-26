@@ -108,6 +108,13 @@ const MiningModule* moduleByHudBlock(const std::string& nameLine, const std::vec
 bool headColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
                       const double sure[6]);
 
+// Which mining ship the game's log names - "prospector", "mole", "golem",
+// "hyun", looked for in that order in its name, case aside - and nullptr for
+// any other. The one place a new mining ship, or a new edition's name, is
+// taught to hudShipOf, gaugeShipOf (LaserRange.h), hyunShip, panelsWanted and
+// RockScans::shipKind.
+const char* minerKind(const std::string& logShip);
+
 // Whose mining HUD a picture shows, by a ship's id - "prospector" or
 // "golem", the two whose HUD lists what they carry - and nullptr for any
 // other: by the label column of the scan panel (`glyph`, 0 where no panel

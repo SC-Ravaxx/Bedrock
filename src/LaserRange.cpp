@@ -4,6 +4,7 @@
 
 #include "DevSwitch.h"
 #include "GaugeDigits.h"
+#include "LoadoutReader.h"
 #include "PanelFive.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <initializer_list>
 #include <vector>
 
@@ -475,12 +477,10 @@ int metresWritten(const std::string& text) {
 }  // namespace
 
 const char* gaugeShipOf(const std::string& logShip, bool inSeat) {
-    std::string ship = logShip;
-    for (char& ch : ship) ch = (char)std::tolower((unsigned char)ch);
-    if (ship.find("mole") != std::string::npos) return "mole";
+    const char* kind = minerKind(logShip);
+    if (kind && std::strcmp(kind, "mole") == 0) return "mole";
     if (!inSeat) return nullptr;
-    if (ship.find("prospector") != std::string::npos) return "prospector";
-    if (ship.find("golem") != std::string::npos) return "golem";
+    if (kind && (std::strcmp(kind, "prospector") == 0 || std::strcmp(kind, "golem") == 0)) return kind;
     return nullptr;
 }
 

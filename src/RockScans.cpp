@@ -4,6 +4,7 @@
 
 #include "CsvText.h"
 #include "GameLogLine.h"
+#include "LoadoutReader.h"
 #include "MiningAdvice.h"
 #include "MiningHardware.h"
 #include "MiningLocations.h"
@@ -344,12 +345,8 @@ bool ListReadings::confirms(float mass, const std::vector<ScanPart>& parts) {
 }
 
 std::string shipKind(const std::string& logShip) {
-    std::string lower;
-    for (char c : logShip) lower += (char)std::tolower((unsigned char)c);
-    for (const char* kind : {"prospector", "mole", "golem", "hyun"}) {
-        if (lower.find(kind) != std::string::npos) return kind;
-    }
-    return "";
+    const char* kind = minerKind(logShip);
+    return kind ? kind : "";
 }
 
 std::string partsText(const std::vector<ScanPart>& parts) {
