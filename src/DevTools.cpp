@@ -917,15 +917,7 @@ int runRefineryShare(const std::string& picture, const std::string& service) {
     r.workload = screen.workload;
     for (const SCMiner::RefineryPanel& panel : screen.panels) {
         if (panel.kind != SCMiner::RefineryBar::Band::Setup || !panel.whole()) continue;
-        for (const SCMiner::RefiningMethod& m : SCMiner::REFINING_METHODS) {
-            if (panel.method == m.name) r.method = m.key;
-        }
-        r.cost = panel.cost;
-        r.seconds = panel.seconds;
-        for (const SCMiner::RefineryRow& row : panel.rows) {
-            if (row.inert || row.material.empty() || row.quantity <= 0 || row.yield < 0) continue;
-            r.items.push_back({row.material, row.quantity, row.quality, row.yield});
-        }
+        r = SCMiner::RefineryShare::readingOf(panel, r.station, r.observed, r.capacity, r.workload);
         break;
     }
     if (station.empty() || (r.capacity < 0 && r.workload < 0 && r.items.empty())) {

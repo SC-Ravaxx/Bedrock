@@ -12,6 +12,7 @@
 #include <vector>
 
 namespace SCMiner {
+struct RefineryPanel;
 namespace RefineryShare {
 
 struct Item {
@@ -32,6 +33,13 @@ struct Reading {
     int seconds = -1;
     std::vector<Item> items;
 };
+
+// A work order's quote as it is sent, off a SETUP panel read whole (the
+// caller's to check): the method by its game key, the cost, the seconds, and
+// the rows that go - not inert, a material made out, a quantity, a yield read
+// (0 counts). Station, moment, capacity and workload as given.
+Reading readingOf(const RefineryPanel& panel, const std::string& station, long long observed, int capacity,
+                  int workload);
 
 // The report as the service takes it (server/refinery/README.md). The game's
 // version as Game.log's header gives it: 41002 is 4.10.2, 0 leaves it out.

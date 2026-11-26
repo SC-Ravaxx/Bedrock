@@ -126,6 +126,36 @@ void checkAppServices(bool& allPassed) {
                            "App: rock_readings.csv past 20 MB is put aside as rock_readings.old.csv and starts "
                            "over, at 20 MB it is kept");
     }
+    // ---- a refinery quote as it is sent: the app's and the dev tool's ----
+    [&] {
+        SCMiner::RefineryPanel panel;
+        panel.kind = SCMiner::RefineryBar::Band::Setup;
+        panel.method = SCMiner::REFINING_METHODS[0].name;
+        panel.cost = 1234.5;
+        panel.seconds = 3600;
+        auto row = [](const char* material, bool inert, int quantity, int yield) {
+            SCMiner::RefineryRow r;
+            r.material = material;
+            r.inert = inert;
+            r.quantity = quantity;
+            r.quality = 500;
+            r.yield = yield;
+            return r;
+        };
+        panel.rows = {row("Iron (Ore)", false, 120, 90), row("Inert Materials", true, 40, 0), row("", false, 10, 5),
+                      row("Tin (Ore)", false, 0, 0), row("Gold (Ore)", false, 30, -1), row("Copper (Ore)", false, 15, 0)};
+        const SCMiner::RefineryShare::Reading r = SCMiner::RefineryShare::readingOf(panel, "Levski", 1764140000, 42, 2);
+        SCMiner::RefineryPanel unknown = panel;
+        unknown.method = "No Such Method";
+        allPassed &= check(r.station == "Levski" && r.observed == 1764140000 && r.capacity == 42 && r.workload == 2 &&
+                               r.method == SCMiner::REFINING_METHODS[0].key && r.cost == 1234.5 && r.seconds == 3600 &&
+                               r.items.size() == 2 && r.items[0].material == "Iron (Ore)" && r.items[0].quantity == 120 &&
+                               r.items[0].quality == 500 && r.items[0].yield == 90 &&
+                               r.items[1].material == "Copper (Ore)" && r.items[1].yield == 0 &&
+                               SCMiner::RefineryShare::readingOf(unknown, "Levski", 0, -1, -1).method.empty(),
+                           "App: a refinery quote is sent with the method's game key and only the rows with a "
+                           "material, a quantity and a yield read, inert ones left out");
+    }();
 }
 
 }  // namespace selftest_detail

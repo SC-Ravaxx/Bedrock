@@ -151,22 +151,11 @@ void Application::shareRefineryScreen(const RefineryScreen& read, const std::str
     }
     for (const RefineryPanel& panel : read.panels) {
         if (panel.kind != RefineryBar::Band::Setup || !panel.whole()) continue;
-        RefineryShare::Reading r;
-        r.station = station;
-        r.observed = taken;
-        r.capacity = read.capacity;
-        r.workload = read.workload;
-        for (const RefiningMethod& m : REFINING_METHODS) {
-            if (panel.method == m.name) r.method = m.key;
-        }
-        r.cost = panel.cost;
-        r.seconds = panel.seconds;
+        const RefineryShare::Reading r = RefineryShare::readingOf(panel, station, taken, read.capacity, read.workload);
         std::string key = station + "|" + std::to_string(panel.order) + "|" + r.method + "|" +
-                          std::to_string(std::llround(panel.cost)) + "|" + std::to_string(panel.seconds);
-        for (const RefineryRow& row : panel.rows) {
-            if (row.inert || row.material.empty() || row.quantity <= 0 || row.yield < 0) continue;
-            r.items.push_back({row.material, row.quantity, row.quality, row.yield});
-            key += "|" + row.material + ":" + std::to_string(row.quantity) + ":" + std::to_string(row.yield);
+                          std::to_string(std::llround(r.cost)) + "|" + std::to_string(r.seconds);
+        for (const RefineryShare::Item& item : r.items) {
+            key += "|" + item.material + ":" + std::to_string(item.quantity) + ":" + std::to_string(item.yield);
         }
         if (r.method.empty() || r.items.empty()) continue;
         const bool agrees = key == quoteLast_;

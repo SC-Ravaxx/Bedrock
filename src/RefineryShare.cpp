@@ -3,6 +3,8 @@
 #include "GameLogLine.h"
 #include "MiniJson.h"
 #include "RefineryTerminal.h"
+#include "RefineryData.h"   // RefiningData.h's tables are sized by it
+#include "RefiningData.h"
 #include "UexReports.h"
 
 #include <algorithm>
@@ -92,6 +94,25 @@ bool cheaperFirst(const PriceRank& a, const PriceRank& b, bool cargo) {
     // in the order they came in
     auto cents = [](double v) { return std::llround((std::min)((std::max)(v, 0.0), 1e12) * 100.0); };
     return cents(a.perScu) < cents(b.perScu);
+}
+
+Reading readingOf(const RefineryPanel& panel, const std::string& station, long long observed, int capacity,
+                  int workload) {
+    Reading r;
+    r.station = station;
+    r.observed = observed;
+    r.capacity = capacity;
+    r.workload = workload;
+    for (const RefiningMethod& m : REFINING_METHODS) {
+        if (panel.method == m.name) r.method = m.key;
+    }
+    r.cost = panel.cost;
+    r.seconds = panel.seconds;
+    for (const RefineryRow& row : panel.rows) {
+        if (row.inert || row.material.empty() || row.quantity <= 0 || row.yield < 0) continue;
+        r.items.push_back({row.material, row.quantity, row.quality, row.yield});
+    }
+    return r;
 }
 
 }  // namespace RefineryShare
