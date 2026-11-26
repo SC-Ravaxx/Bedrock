@@ -173,11 +173,7 @@ namespace {
 std::string icalUtc(long long t) {
     const std::time_t at = (std::time_t)t;
     std::tm utc = {};
-#ifdef _WIN32
     if (gmtime_s(&utc, &at) != 0) return "";
-#else
-    if (!gmtime_r(&at, &utc)) return "";
-#endif
     char buf[24];
     return std::strftime(buf, sizeof buf, "%Y%m%dT%H%M%SZ", &utc) ? std::string(buf) : std::string();
 }

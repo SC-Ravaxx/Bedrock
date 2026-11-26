@@ -627,11 +627,7 @@ struct Api {
     static int date(lua_State* L) {
         const std::time_t t = static_cast<std::time_t>(luaL_checkinteger(L, 1) / 1000);
         std::tm local{};
-#ifdef _WIN32
         if (localtime_s(&local, &t) != 0) return luaL_error(L, "bedrock.date: no such time");
-#else
-        if (!localtime_r(&t, &local)) return luaL_error(L, "bedrock.date: no such time");
-#endif
         static const char* const MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
         char text[32];

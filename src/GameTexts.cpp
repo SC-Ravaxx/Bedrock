@@ -192,11 +192,7 @@ bool writeFile(const std::filesystem::path& path, const std::string& text) {
 std::string now() {
     const std::time_t t = std::time(nullptr);
     std::tm local{};
-#ifdef _WIN32
     localtime_s(&local, &t);
-#else
-    localtime_r(&t, &local);
-#endif
     char buf[16];
     std::strftime(buf, sizeof(buf), "%H:%M", &local);
     return buf;

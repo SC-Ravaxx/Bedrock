@@ -299,11 +299,7 @@ DosStamp dosStamp(std::int64_t written) {
     if (written <= 0) return out;
     const std::time_t when = (std::time_t)written;
     std::tm local{};
-#ifdef _WIN32
     if (localtime_s(&local, &when) != 0) return out;
-#else
-    if (!localtime_r(&when, &local)) return out;
-#endif
     if (local.tm_year < 80) return out;
     if (local.tm_year > 207) {
         out.date = (127u << 9) | (12u << 5) | 31u;

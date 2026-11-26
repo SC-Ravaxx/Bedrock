@@ -17,6 +17,7 @@
 // ...\user\<the files>. The root and how many are kept come from SC
 // Blackbox's settings.ini, or its defaults.
 #include <filesystem>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <string_view>
@@ -61,6 +62,10 @@ int write(const std::filesystem::path& user, const std::map<std::string, std::st
 
 // Whether Star Citizen runs; whether the SC Blackbox app does
 bool gameRunning();
+// The id of the first running process whose exe is one of `exes`, case
+// aside: one walk of Windows' process list. 0 where none runs, and always 0
+// outside Windows (gameRunning asks /proc there)
+unsigned long processId(std::initializer_list<const wchar_t*> exes);
 // ...and when the game's process started (Unix seconds), 0 where it does not
 // run or cannot be told
 long long gameStarted();

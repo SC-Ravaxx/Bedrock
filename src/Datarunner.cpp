@@ -631,13 +631,8 @@ namespace {
 std::string clockOf(long long when, bool utc) {
     const std::time_t t = (std::time_t)when;
     std::tm tm{};
-#ifdef _WIN32
     if (utc) gmtime_s(&tm, &t);
     else localtime_s(&tm, &t);
-#else
-    if (utc) gmtime_r(&t, &tm);
-    else localtime_r(&t, &tm);
-#endif
     char text[32] = "";
     std::strftime(text, sizeof text, "%Y-%m-%d %H:%M:%S", &tm);
     return text;

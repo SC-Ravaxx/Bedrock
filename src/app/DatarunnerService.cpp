@@ -58,11 +58,7 @@ bool Application::watchScreenshots() {
             // rather than nothing happening at all
             std::time_t taken = (std::time_t)shot->taken;
             std::tm local = {};
-#ifdef _WIN32
             localtime_s(&local, &taken);
-#else
-            localtime_r(&taken, &local);
-#endif
             char clock[8] = "";
             std::strftime(clock, sizeof clock, "%H:%M", &local);
             datarunnerNote_ = std::string("Screenshot ") + clock + "  \xC2\xB7  " +

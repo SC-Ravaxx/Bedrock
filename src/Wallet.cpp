@@ -127,11 +127,7 @@ namespace {
 long long localDay(long long t) {
     const std::time_t at = (std::time_t)t;
     std::tm day{};
-#ifdef _WIN32
     localtime_s(&day, &at);
-#else
-    localtime_r(&at, &day);
-#endif
     return (long long)(day.tm_year + 1900) * 1000 + day.tm_yday;
 }
 

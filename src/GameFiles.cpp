@@ -412,11 +412,7 @@ struct Sha256 {
 
 std::tm localOf(std::time_t t) {
     std::tm local{};
-#ifdef _WIN32
     localtime_s(&local, &t);
-#else
-    localtime_r(&t, &local);
-#endif
     return local;
 }
 
@@ -818,7 +814,7 @@ int write(const fs::path& user, const std::map<std::string, std::string>& files,
     return written;
 }
 
-long long gameStarted() {
+unsigned long processId(std::initializer_list<const wchar_t*> exes) {
 #ifdef _WIN32
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return 0;
@@ -827,13 +823,25 @@ long long gameStarted() {
     DWORD pid = 0;
     if (Process32FirstW(snapshot, &entry)) {
         do {
-            if (!_wcsicmp(entry.szExeFile, L"StarCitizen.exe")) {
-                pid = entry.th32ProcessID;
-                break;
+            for (const wchar_t* exe : exes) {
+                if (!_wcsicmp(entry.szExeFile, exe)) {
+                    pid = entry.th32ProcessID;
+                    break;
+                }
             }
-        } while (Process32NextW(snapshot, &entry));
+        } while (!pid && Process32NextW(snapshot, &entry));
     }
     CloseHandle(snapshot);
+    return pid;
+#else
+    (void)exes;
+    return 0;
+#endif
+}
+
+long long gameStarted() {
+#ifdef _WIN32
+    const DWORD pid = processId({L"StarCitizen.exe"});
     if (!pid) return 0;
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process) return 0;
@@ -853,21 +861,7 @@ bool gameRunning() {
     // (a test's own answer, in a developer's build)
     if (const char* own = DEV_ENV("BEDROCK_GAME_RUNNING")) return *own == '1';
 #ifdef _WIN32
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) return false;
-    PROCESSENTRY32W entry{};
-    entry.dwSize = sizeof entry;
-    bool running = false;
-    if (Process32FirstW(snapshot, &entry)) {
-        do {
-            if (!_wcsicmp(entry.szExeFile, L"StarCitizen.exe") || !_wcsicmp(entry.szExeFile, L"StarCitizen_Launcher.exe")) {
-                running = true;
-                break;
-            }
-        } while (Process32NextW(snapshot, &entry));
-    }
-    CloseHandle(snapshot);
-    return running;
+    return processId({L"StarCitizen.exe", L"StarCitizen_Launcher.exe"}) != 0;
 #else
     // under Wine the process's name is the exe's, cut to 15 letters
     std::error_code ec;

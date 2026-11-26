@@ -6,6 +6,7 @@
 #include "CsvText.h"
 #include "Feedback.h"
 #include "FileTimes.h"
+#include "GameFiles.h"
 #include "GameLogLine.h"
 #include "GameState.h"
 #include "MiniJson.h"
@@ -219,6 +220,20 @@ void checkCoreHelpers(bool& allPassed) {
                                SCMiner::csvQuoted("") == "\"\"" && SCMiner::csvQuoted("\xC3\xA9'") == "\"\xC3\xA9'\"",
                            "CSV text: a field is quoted, a quote in it made an apostrophe and a line break a space; "
                            "an empty one is two quotes");
+    }
+    // ---- the process list ----
+    {
+        // one walk of the list for the game's start, whether it runs and the
+        // launcher waiter; the names compared case aside, as _wcsicmp did
+        namespace Files = SCMiner::GameFiles;
+        bool found = true;
+#ifdef _WIN32
+        found = Files::processId({L"no-such-program-of-bedrock.exe", L"BEDROCK.EXE"}) != 0;
+#endif
+        allPassed &= check(found && Files::processId({L"no-such-program-of-bedrock.exe"}) == 0 &&
+                               Files::processId({}) == 0,
+                           "Processes: a running program is found by any of the names asked for, case aside, and "
+                           "one that does not run is not");
     }
 }
 

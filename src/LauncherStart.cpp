@@ -1,5 +1,6 @@
 #include "LauncherStart.h"
 #include "DevSwitch.h"
+#include "GameFiles.h"
 
 #include <cwctype>
 #include <filesystem>
@@ -51,24 +52,6 @@ std::wstring ownExe() {
         if (n < path.size()) return std::wstring(path.data(), n);
         path.resize(path.size() * 2);
     }
-}
-
-bool processRunning(const wchar_t* name) {
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) return false;
-    PROCESSENTRY32W e{};
-    e.dwSize = sizeof e;
-    bool found = false;
-    if (Process32FirstW(snapshot, &e)) {
-        do {
-            if (!_wcsicmp(e.szExeFile, name)) {
-                found = true;
-                break;
-            }
-        } while (Process32NextW(snapshot, &e));
-    }
-    CloseHandle(snapshot);
-    return found;
 }
 
 bool waiterRunning() {
@@ -221,7 +204,7 @@ int wait() {
     for (;;) {
         // unticked, or ticked in another folder's Bedrock: this one is done
         if (!sameText(exeOf(entry()), exe)) break;
-        const bool up = processRunning(LAUNCHER_EXE);
+        const bool up = GameFiles::processId({LAUNCHER_EXE}) != 0;
         if (opensNow(up, was, FindWindowW(MAIN_WINDOW, nullptr) != nullptr)) start(exe, std::wstring());
         was = up;
         if (quit ? WaitForSingleObject(quit, 2000) == WAIT_OBJECT_0 : (Sleep(2000), false)) break;
