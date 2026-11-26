@@ -1,5 +1,6 @@
 #include "MiniJson.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -254,6 +255,36 @@ bool parseJson(const std::string& text, JsonValue& out, std::string& why) {
     out = JsonValue();
     Reader reader(text);
     return reader.document(out, why);
+}
+
+void appendJsonText(std::string& out, std::string_view text) {
+    out += '"';
+    for (const char ch : text) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char buffer[8];
+                    std::snprintf(buffer, sizeof buffer, "\\u%04x", c);
+                    out += buffer;
+                } else {
+                    out += ch;
+                }
+        }
+    }
+    out += '"';
+}
+
+std::string jsonText(std::string_view text) {
+    std::string out;
+    out.reserve(text.size() + 2);
+    appendJsonText(out, text);
+    return out;
 }
 
 }  // namespace SCMiner

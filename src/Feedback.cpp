@@ -1,6 +1,7 @@
 #include "Feedback.h"
 
 #include "GameLogLine.h"
+#include "MiniJson.h"
 #include "RockScans.h"
 #include "TextField.h"
 
@@ -11,27 +12,6 @@ namespace SCMiner {
 namespace Feedback {
 
 namespace {
-
-// A UTF-8 text as a JSON string: the quote and the backslash escaped, a
-// line break as \n, any other control character as \u00XX; everything else
-// as it stands - JSON is UTF-8
-std::string quoted(const std::string& text) {
-    std::string out = "\"";
-    for (unsigned char c : text) {
-        if (c == '"') out += "\\\"";
-        else if (c == '\\') out += "\\\\";
-        else if (c == '\n') out += "\\n";
-        else if (c < 0x20 || c == 0x7F) {
-            char escaped[8];
-            std::snprintf(escaped, sizeof(escaped), "\\u%04x", c);
-            out += escaped;
-        } else {
-            out += (char)c;
-        }
-    }
-    out += "\"";
-    return out;
-}
 
 bool space(char c) {
     return c == ' ' || c == '\t' || c == '\r' || c == '\n';
@@ -117,14 +97,14 @@ const char* platform() {
 std::string body(const std::string& typedText, const std::string& typedName, const std::string& bedrockVersion,
                  int gameVersion, const std::string& channel, const std::string& os, std::int64_t debugBytes) {
     if (fault(typedText, typedName) != Fault::None) return "";
-    std::string out = "{\"text\":" + quoted(message(typedText));
+    std::string out = "{\"text\":" + jsonText(message(typedText));
     const std::string from = name(typedName);
-    if (!from.empty()) out += ",\"name\":" + quoted(from);
-    out += ",\"version\":" + quoted(bedrockVersion);
+    if (!from.empty()) out += ",\"name\":" + jsonText(from);
+    out += ",\"version\":" + jsonText(bedrockVersion);
     out += ",\"game\":" + std::to_string(gameVersion > 0 && gameVersion <= 999999 ? gameVersion : 0);
     const std::string kind = RockScans::channelKind(channel);
-    if (!kind.empty()) out += ",\"channel\":" + quoted(kind);
-    out += ",\"os\":" + quoted(os);
+    if (!kind.empty()) out += ",\"channel\":" + jsonText(kind);
+    out += ",\"os\":" + jsonText(os);
     if (debugBytes > 0) out += ",\"debug\":" + std::to_string(debugBytes);
     out += "}";
     return out.size() <= BODY_MOST ? out : std::string();

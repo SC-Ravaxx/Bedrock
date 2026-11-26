@@ -4,6 +4,7 @@
 // build compile an empty file.
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
 
+#include "CsvText.h"
 #include "FrameRecorder.h"
 
 #include <opencv2/imgproc.hpp>
@@ -30,15 +31,10 @@ double msBetween(steady_clock::time_point from, steady_clock::time_point to) {
     return std::chrono::duration<double, std::milli>(to - from).count();
 }
 
-// A name or a note may hold a comma: quoted, a quote inside made an
-// apostrophe, as rock_readings.csv does
-std::string quoted(std::string text) {
-    if (text.empty()) return {};
-    for (char& c : text) {
-        if (c == '"') c = '\'';
-        if (c == '\n' || c == '\r') c = ' ';
-    }
-    return "\"" + text + "\"";
+// A name or a note may hold a comma: quoted as rock_readings.csv does
+// (CsvText.h) - and an empty one stays an empty field
+std::string quoted(const std::string& text) {
+    return text.empty() ? std::string() : csvQuoted(text);
 }
 
 std::string fixed(double value, int decimals) {

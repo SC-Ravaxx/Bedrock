@@ -464,24 +464,9 @@ std::string base64(const unsigned char* bytes, size_t size) {
     return out;
 }
 
+// (MiniJson.h's, under the name the reports' callers know)
 std::string jsonText(const std::string& text) {
-    std::string out = "\"";
-    for (unsigned char c : text) {
-        if (c == '"') out += "\\\"";
-        else if (c == '\\') out += "\\\\";
-        else if (c == '\n') out += "\\n";
-        else if (c == '\r') out += "\\r";
-        else if (c == '\t') out += "\\t";
-        else if (c < 0x20) {
-            char escaped[8];
-            std::snprintf(escaped, sizeof(escaped), "\\u%04x", c);
-            out += escaped;
-        } else {
-            out += (char)c;
-        }
-    }
-    out += "\"";
-    return out;
+    return SCMiner::jsonText(text);
 }
 
 }  // namespace UexReports

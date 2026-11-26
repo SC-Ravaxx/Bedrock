@@ -1,5 +1,7 @@
 #include "PhoneServer.h"
 
+#include "MiniJson.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -558,25 +560,7 @@ PhoneServer::Route PhoneServer::route(const Request& request, const std::string&
 }
 
 std::string PhoneServer::jsonString(const std::string& text) {
-    std::string out = "\"";
-    for (const char c : text) {
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            default:
-                if ((unsigned char)c < 0x20) {
-                    char escaped[8];
-                    std::snprintf(escaped, sizeof(escaped), "\\u%04x", (unsigned)(unsigned char)c);
-                    out += escaped;
-                } else {
-                    out += c;
-                }
-        }
-    }
-    return out + "\"";
+    return SCMiner::jsonText(text);
 }
 
 std::string PhoneServer::newToken() {

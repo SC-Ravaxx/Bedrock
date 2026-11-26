@@ -165,29 +165,6 @@ void pushJson(lua_State* L, const JsonValue& v, int depth) {
     }
 }
 
-void quoted(std::string& out, const char* s, size_t n) {
-    out += '"';
-    for (size_t i = 0; i < n; i++) {
-        const unsigned char c = static_cast<unsigned char>(s[i]);
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            default:
-                if (c < 0x20) {
-                    char buffer[8];
-                    std::snprintf(buffer, sizeof buffer, "\\u%04x", c);
-                    out += buffer;
-                } else {
-                    out += static_cast<char>(c);
-                }
-        }
-    }
-    out += '"';
-}
-
 // The value at `index` as JSON: a table with the keys 1 to n alone is an
 // array, any other an object (number keys written as text). False, and
 // `why`, for what JSON has no word for - a function, a table in itself.
@@ -218,7 +195,7 @@ bool toJson(lua_State* L, int index, std::string& out, int depth, std::string& w
         case LUA_TSTRING: {
             size_t n = 0;
             const char* s = lua_tolstring(L, index, &n);
-            quoted(out, s, n);
+            appendJsonText(out, std::string_view(s, n));
             return true;
         }
         case LUA_TTABLE: {
@@ -262,7 +239,7 @@ bool toJson(lua_State* L, int index, std::string& out, int depth, std::string& w
                 }
                 if (!first) out += ',';
                 first = false;
-                quoted(out, key.data(), key.size());
+                appendJsonText(out, key);
                 out += ':';
                 if (!toJson(L, -1, out, depth + 1, why)) {
                     lua_pop(L, 2);
@@ -281,11 +258,9 @@ bool toJson(lua_State* L, int index, std::string& out, int depth, std::string& w
 
 }  // namespace
 
+// (MiniJson.h's, under the name the plugins' callers know)
 std::string jsonText(std::string_view text) {
-    std::string out;
-    out.reserve(text.size() + 2);
-    quoted(out, text.data(), text.size());
-    return out;
+    return SCMiner::jsonText(text);
 }
 
 // ---- keys and signatures -----------------------------------------------------

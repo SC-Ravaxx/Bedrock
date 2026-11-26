@@ -3,11 +3,16 @@
 // with the cases where the copies it replaced were written differently.
 #include "SelfTestSupport.h"
 #include "BlueprintLibrary.h"
+#include "CsvText.h"
 #include "Feedback.h"
 #include "FileTimes.h"
 #include "GameLogLine.h"
 #include "GameState.h"
+#include "MiniJson.h"
+#include "PhoneServer.h"
+#include "Plugins.h"
 #include "Reputation.h"
+#include "UexReports.h"
 #include "TextTools.h"
 
 namespace selftest_detail {
@@ -187,6 +192,33 @@ void checkCoreHelpers(bool& allPassed) {
                                                 "2026-11-22T00:00:00.100"),
                            "Game log line: a route held for the ship the player picks in next counts across midnight "
                            "UTC as at noon - and not when the pick comes more than 5 seconds later");
+    }
+    // ---- JSON and CSV text ----
+    {
+        // four JSON string writers were in the core: three gave these bytes,
+        // Feedback's wrote \r and \t as \u000d and \u0009 and escaped DEL
+        const std::string raw = "a\"b\\c\n\r\t\x01\x1f\x7f \xC3\xA9";
+        const std::string want = "\"a\\\"b\\\\c\\n\\r\\t\\u0001\\u001f\x7f \xC3\xA9\"";
+        std::string appended = "x:";
+        SCMiner::appendJsonText(appended, raw);
+        allPassed &= check(SCMiner::jsonText(raw) == want && appended == "x:" + want &&
+                               SCMiner::jsonText("") == "\"\"" && SCMiner::UexReports::jsonText(raw) == want &&
+                               SCMiner::Plugins::jsonText(raw) == want && SCMiner::PhoneServer::jsonString(raw) == want,
+                           "JSON text: a quote, a backslash, a line break, CR and tab are escaped by name, other "
+                           "control bytes as \\u00xx, DEL and UTF-8 stand as they are - under every old name alike");
+        // ...and none of those three reaches Feedback's writer: its texts are
+        // made plain first, so its message bytes stay what they were
+        allPassed &= check(SCMiner::Feedback::body(" a\tb\r\nc\x7f ", "N\tM", "3.1.0", 41003, "LIVE + HOTFIX", "windows",
+                                                   0) ==
+                               "{\"text\":\"a b\\nc\",\"name\":\"N M\",\"version\":\"3.1.0\",\"game\":41003,"
+                               "\"channel\":\"LIVE\",\"os\":\"windows\"}",
+                           "JSON text: a feedback message with a tab, a CR and a DEL goes out as the same bytes as "
+                           "before - a space, a line break and nothing");
+        allPassed &= check(SCMiner::csvQuoted("Quantainium, raw") == "\"Quantainium, raw\"" &&
+                               SCMiner::csvQuoted("the \"big\" one\r\nhere") == "\"the 'big' one  here\"" &&
+                               SCMiner::csvQuoted("") == "\"\"" && SCMiner::csvQuoted("\xC3\xA9'") == "\"\xC3\xA9'\"",
+                           "CSV text: a field is quoted, a quote in it made an apostrophe and a line break a space; "
+                           "an empty one is two quotes");
     }
 }
 

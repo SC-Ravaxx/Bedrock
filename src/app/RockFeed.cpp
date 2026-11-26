@@ -1,6 +1,7 @@
 // The rock view's feed: the scan panel's looks (lookForRock), the steady rock,
 // the panel pictures, rock_readings.csv and when a rock is gone.
 #include "AppInternal.h"
+#include "CsvText.h"
 
 namespace SCMiner {
 
@@ -164,15 +165,6 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
     char when[40] = {};
     std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &local);
 
-    // A name or a note may hold a comma; quoted, and a quote inside turned
-    // into an apostrophe rather than escaped, so any spreadsheet opens it
-    auto quoted = [](std::string text) {
-        for (char& c : text) {
-            if (c == '"') c = '\'';
-            if (c == '\n' || c == '\r') c = ' ';
-        }
-        return "\"" + text + "\"";
-    };
     auto colour = [](const RockStats& r) {
         return r.resistance < 0 ? "" : (r.resistanceAdjusted ? "colour" : "white");
     };
@@ -180,7 +172,7 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
     const RockStats& read = panel.stats;
     char line[512];
     std::snprintf(line, sizeof(line), "%s.%03d,%d,%s,%.0f,%.0f,%s,%.2f,%.2f,",
-                  when, millis, panel.figuresRead, quoted(read.ore).c_str(), read.mass,
+                  when, millis, panel.figuresRead, csvQuoted(read.ore).c_str(), read.mass,
                   read.resistance, colour(read), read.instability, read.scu);
     out << line;
     if (steady) {
@@ -193,7 +185,7 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
     out << rangeMetres << "," << (steady ? std::to_string((int)std::lround(steady->distance)) : std::string()) << ",";
     out << panel.box.x << "," << panel.box.y << "," << panel.box.width << ","
         << panel.box.height << ","
-        << quoted(notTaken.empty() ? panel.note : "not taken: " + notTaken + "; " + panel.note) << std::endl;
+        << csvQuoted(notTaken.empty() ? panel.note : "not taken: " + notTaken + "; " + panel.note) << std::endl;
 }
 
 // The middle of the gauge's recent readings: the figure a flash or a

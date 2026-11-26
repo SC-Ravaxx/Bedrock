@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,5 +29,12 @@ struct JsonValue {
 // False, and `why`, for anything that is not one JSON value with nothing but
 // white space around it
 bool parseJson(const std::string& text, JsonValue& out, std::string& why);
+
+// A UTF-8 text as a JSON string, quotes and all: the quote and the backslash
+// escaped, a line break, CR and tab by name, any other byte below 0x20 as
+// \u00xx; everything else as it stands - JSON is UTF-8
+std::string jsonText(std::string_view text);
+// ...the same, put on the end of `out`
+void appendJsonText(std::string& out, std::string_view text);
 
 }  // namespace SCMiner

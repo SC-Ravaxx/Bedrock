@@ -4,6 +4,7 @@
 // --gaugebench are in DevTools.cpp, --scanpanel on the live screen in main.cpp.
 
 #include <iostream>
+#include "CsvText.h"
 #include "DevSwitch.h"
 #include <iomanip>
 #include <sstream>
@@ -71,12 +72,6 @@ int runSteadyBench(const std::string& dir, const std::string& outCsv, int step, 
     SCMiner::throttlePanelSearch(true);
     std::ofstream out(outCsv, std::ios::trunc);
     out << "file,found,figures,ore,mass,res,res_printed,inst,scu,box_x,box_y,box_w,box_h,head,body,ms,note" << std::endl;
-    auto quoted = [](std::string text) {
-        for (char& c : text) {
-            if (c == '"') c = '\'';
-        }
-        return "\"" + text + "\"";
-    };
     SCMiner::PanelSteadier steadier;
     SCMiner::RockStats shown;
     bool showing = false;
@@ -110,8 +105,8 @@ int runSteadyBench(const std::string& dir, const std::string& outCsv, int step, 
         std::snprintf(figures, sizeof(figures), "%.0f,%.0f,%s,%.2f,%.2f", shown.mass, shown.resistance,
                       shown.resistanceAdjusted ? "colour" : "white", shown.instability, shown.scu);
         out << std::filesystem::path(files[i]).filename().string() << "," << (showing ? 1 : 0) << ","
-            << (showing ? 4 : 0) << "," << quoted(showing ? shown.ore : "") << "," << figures << ",0,0,0,0,0,0,"
-            << lastMs << "," << quoted(lastNote) << std::endl;
+            << (showing ? 4 : 0) << "," << SCMiner::csvQuoted(showing ? shown.ore : "") << "," << figures << ",0,0,0,0,0,0,"
+            << lastMs << "," << SCMiner::csvQuoted(lastNote) << std::endl;
     }
     return 0;
 }

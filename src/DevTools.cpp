@@ -3,6 +3,7 @@
 // over the same frames; nothing in it is Windows-only.
 #define _CRT_SECURE_NO_WARNINGS
 #include "DevTools.h"
+#include "CsvText.h"
 #include "DevSwitch.h"
 #include "FileTimes.h"
 #include "LaserRange.h"
@@ -147,14 +148,6 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     }
     out << std::endl;
 
-    // A name or a note can hold a comma, and a quote would end the field
-    auto quoted = [](std::string text) {
-        for (char& c : text) {
-            if (c == '"') c = '\'';
-        }
-        return "\"" + text + "\"";
-    };
-
     int done = 0;
     // BEDROCK_PANEL_KEEP=<folder>: every frame through the app's keep
     // (PanelKeep.h), the looks 0.7 s apart, and the cut of each frame with a
@@ -231,9 +224,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                       r.resistance < 0 ? "" : (r.resistanceAdjusted ? "colour" : "white"),
                       r.instability, r.scu);
         out << std::filesystem::path(files[i]).filename().string() << "," << (p.found ? 1 : 0)
-            << "," << p.figuresRead << "," << quoted(r.ore) << "," << figures << ","
+            << "," << p.figuresRead << "," << SCMiner::csvQuoted(r.ore) << "," << figures << ","
             << p.box.x << "," << p.box.y << "," << p.box.width << "," << p.box.height << ","
-            << p.headRule << "," << p.bodyRule << "," << (int)ms << "," << quoted(p.note);
+            << p.headRule << "," << p.bodyRule << "," << (int)ms << "," << SCMiner::csvQuoted(p.note);
         if (sequence) {
             // the look as the steadier took it, with the rows it read
             looks << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()
@@ -241,7 +234,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             char steady[200];
             std::snprintf(steady, sizeof(steady), "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f", settled ? 1 : 0, rock.mass,
                           rock.resistance, rock.instability, rock.resistanceDelta, rock.instabilityDelta, rock.scu);
-            out << "," << (settled ? std::string(steady) : std::string("0,,,,,,")) << "," << quoted(steadier.note());
+            out << "," << (settled ? std::string(steady) : std::string("0,,,,,,")) << "," << SCMiner::csvQuoted(steadier.note());
             SCMiner::RockContents contents;
             std::string key;
             if (onView.mass > 0 && p.labels.x >= 0 && frame.rows >= 900 && panelLines() && panelLinesFive()) {
@@ -255,7 +248,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 }
                 if (!contents.whole) key.clear();
             }
-            out << "," << quoted(key) << "," << quoted(contents.note);
+            out << "," << SCMiner::csvQuoted(key) << "," << SCMiner::csvQuoted(contents.note);
         }
         out << std::endl;
         if (++done % 25 == 0) std::cout << done << " read" << std::endl;

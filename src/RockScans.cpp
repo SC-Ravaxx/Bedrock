@@ -1,5 +1,6 @@
 #include "RockScans.h"
 
+#include "CsvText.h"
 #include "GameLogLine.h"
 #include "MiningAdvice.h"
 #include "MiningHardware.h"
@@ -369,16 +370,8 @@ std::string partsText(const std::vector<ScanPart>& parts) {
 const char* const CSV_HEADER = "time,ore,mass,scu,res,res_printed,inst,range_m,ship,place,parts";
 
 std::string csvLine(const Scan& scan, const std::string& time) {
-    // a name may hold a comma: quoted, and a quote inside made an apostrophe
-    auto quoted = [](std::string text) {
-        for (char& c : text) {
-            if (c == '"') c = '\'';
-            if (c == '\n' || c == '\r') c = ' ';
-        }
-        return "\"" + text + "\"";
-    };
     char text[64];
-    std::string line = time + "," + quoted(scan.ore);
+    std::string line = time + "," + csvQuoted(scan.ore);
     std::snprintf(text, sizeof(text), ",%.0f,%.2f,", scan.mass, scan.scu);
     line += text;
     if (scan.resistance >= 0) {
@@ -392,8 +385,8 @@ std::string csvLine(const Scan& scan, const std::string& time) {
         std::snprintf(text, sizeof(text), "%.2f", scan.instability);
         line += text;
     }
-    return line + "," + std::to_string(scan.rangeMetres) + "," + quoted(scan.ship) + "," + quoted(scan.place) + "," +
-           quoted(partsText(scan.parts));
+    return line + "," + std::to_string(scan.rangeMetres) + "," + csvQuoted(scan.ship) + "," + csvQuoted(scan.place) + "," +
+           csvQuoted(partsText(scan.parts));
 }
 
 std::string newSession() {

@@ -469,6 +469,7 @@ set(HEADERS
     include/TextTools.h
     include/FileTimes.h
     include/GameLogLine.h
+    include/CsvText.h
     include/UexPrices.h
     include/UexVehicles.h
     include/WhereToBuy.h
