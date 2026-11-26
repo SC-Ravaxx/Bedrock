@@ -160,14 +160,13 @@ const Item* byName(const std::string& read, const Item* items, int count, const 
 // falls in, so that two lines with no gap between them - MODULE over PASSIVE
 // at 1080 lines - stay two, and a long row is cut where a gap wider than a
 // few letters opens.
-cv::Mat letteringInk(const cv::Mat& bgr, double s);
 std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s);
 std::vector<cv::Rect> rowsOfPieces(std::vector<cv::Rect> pieces, int width, double s);
 
 std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s) {
     std::vector<cv::Rect> rows;
     if (bgr.empty()) return rows;
-    const cv::Mat ink = letteringInk(bgr, s);
+    const cv::Mat ink = hudLetteringInk(bgr, s);
     if (const char* dump = DEV_ENV("SCMINER_LOADOUT_DUMP")) {
         static int n = 0;
         cv::imwrite(std::string(dump) + "_" + std::to_string(n) + "_region.png", bgr);
@@ -181,7 +180,7 @@ std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s) {
 // every colour channel at once, as white and grey lettering does and the
 // sky between dark rocks does not - it stands out in blue and green only.
 // Star Citizen 5.0 writes the module list's heading in a pale grey, and over
-// the ring's rocks against a bright sky the rows of letteringInk run the
+// the ring's rocks against a bright sky the rows of hudLetteringInk run the
 // list's whole width and read nothing: on 34 of the 56 looks of a Golem in
 // the recording of 17 November 2026 that named its laser, where the heading
 // stood clear to the eye. Its pale lettering gave the heading on 12 of them.
@@ -242,7 +241,7 @@ std::vector<cv::Rect> lightRows(const cv::Mat& bgr, double s) {
     std::vector<cv::Mat> planes;
     cv::split(bgr, planes);
     cv::Mat ink = (planes[1] >= 200) & (planes[0] >= 120) & (planes[2] >= 120);
-    // ...less the rules, as in letteringInk
+    // ...less the rules, as in hudLetteringInk
     cv::Mat rules;
     cv::morphologyEx(ink, rules, cv::MORPH_OPEN,
                      cv::getStructuringElement(cv::MORPH_RECT, cv::Size((std::max)(9, (int)std::lround(25 * s)), 1)));
@@ -264,7 +263,9 @@ std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s) {
     return rowsOfPieces(pieces, ink.cols, s);
 }
 
-cv::Mat letteringInk(const cv::Mat& bgr, double s) {
+}  // namespace
+
+cv::Mat hudLetteringInk(const cv::Mat& bgr, double s) {
     // ...in whichever channel it stands out most: the Golem's amber over sand
     // is 255/202/87 against 230/140/100 - nothing in red, everything in green
     std::vector<cv::Mat> planes;
@@ -296,6 +297,8 @@ cv::Mat letteringInk(const cv::Mat& bgr, double s) {
     ink.setTo(0, rules);
     return ink;
 }
+
+namespace {
 
 // The rows a stretch of lettering's pieces make - pieces as tall as a letter
 // of the HUD's lists, 5 to 22 at size 1, and no wider than a few letters run
@@ -469,7 +472,7 @@ std::vector<double> moduleIcons(const cv::Mat& bgr, const cv::Point& table, doub
                                     (int)std::lround(layout.iconsWidth * s), (int)std::lround(layout.iconsHeight * s)) &
                            cv::Rect(0, 0, bgr.cols, bgr.rows);
     if (where.width < 10 || where.height < 6) return icons;
-    const cv::Mat ink = letteringInk(bgr(where), s);
+    const cv::Mat ink = hudLetteringInk(bgr(where), s);
     if (const char* dump = DEV_ENV("SCMINER_LOADOUT_DUMP")) {
         cv::imwrite(std::string(dump) + "_icons_region.png", bgr(where));
         cv::imwrite(std::string(dump) + "_icons_ink.png", ink);
@@ -639,13 +642,15 @@ std::string moduleBase(const MiningModule& m) {
     return nameWithout(folded(m.name), "MODULE");
 }
 
+}  // namespace
+
 // The module a name line and the lines under it name. Every module whose name
 // is the one read, one of its family, or within two letters of it is a
 // candidate, and what the lines under the name say it does decides: a
 // figure that agrees counts for it, one that disagrees against. Without a
 // figure only the very name will do. XTR-L and XTR-XL, Torrent II and III
 // are a letter apart; what they do is not.
-const MiningModule* moduleFromBlock(const std::string& nameLine, const std::vector<std::string>& below) {
+const MiningModule* moduleByHudBlock(const std::string& nameLine, const std::vector<std::string>& below) {
     const std::string f = folded(nameLine, true);
     const size_t at = f.find("MODULE");
     if (at == std::string::npos) return nullptr;
@@ -726,8 +731,6 @@ const MiningModule* moduleFromBlock(const std::string& nameLine, const std::vect
     }
     return ties == 0 ? best : nullptr;
 }
-
-}  // namespace
 
 // Whether a line names a laser of size 2 to the letter - HOFSTEDE-S2 MINING
 // LASER, HELIX II MINING LASER: a MOLE turret's, over a table drawn as the
@@ -870,10 +873,6 @@ const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, 
     return nullptr;
 }
 
-const MiningModule* moduleByHudBlock(const std::string& nameLine, const std::vector<std::string>& below) {
-    return moduleFromBlock(nameLine, below);
-}
-
 // Whether the table's Head column is what the laser and the modules read
 // make of it (readHeadCell). They multiply, as everywhere in the game. An
 // active module counts only while it fires, which the HUD may show it
@@ -960,10 +959,6 @@ bool findLaserTable(const cv::Mat& frame, SeenLoadout& seen) {
     seen.tableFound = true;
     seen.tableShape = taken->shape;
     return true;
-}
-
-cv::Mat hudLetteringInk(const cv::Mat& bgr, double scale) {
-    return letteringInk(bgr, scale);
 }
 
 bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen, int generation) {
@@ -1103,7 +1098,7 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     seen.modules.clear();
     for (const auto& block : blocks) {
         seen.moduleTexts.push_back(block.first);
-        if (const MiningModule* module = moduleFromBlock(block.first, block.second)) {
+        if (const MiningModule* module = moduleByHudBlock(block.first, block.second)) {
             seen.modules.push_back(module);
         } else {
             unknown = true;

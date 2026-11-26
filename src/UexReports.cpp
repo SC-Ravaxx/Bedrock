@@ -309,15 +309,13 @@ namespace {
 // not a data runner yet answers user_not_allowed to a valid key.
 const char* const KEY_ANSWERS[] = {"missing_secret_key", "invalid_secret_key", "user_not_found"};
 
-std::string statusOf(const std::string& body) {
+}  // namespace
+
+std::string statusWord(const std::string& body) {
     JsonValue answer;
     std::string why;
     return parseJson(body, answer, why) ? answer.textOr("status") : std::string();
 }
-
-}  // namespace
-
-std::string statusWord(const std::string& body) { return statusOf(body); }
 
 std::string verdict(int httpStatus, const std::string& body, std::string* username) {
     JsonValue answer;
@@ -403,7 +401,7 @@ std::string duplicateNamed(const std::string& body) {
 }
 
 bool keyTrouble(int httpStatus, const std::string& body) {
-    const std::string status = statusOf(body);
+    const std::string status = statusWord(body);
     for (const char* answer : KEY_ANSWERS) {
         if (status == answer) return true;
     }
@@ -412,7 +410,7 @@ bool keyTrouble(int httpStatus, const std::string& body) {
 
 std::string accountTrouble(int httpStatus, const std::string& body) {
     (void)httpStatus;
-    const std::string status = statusOf(body);
+    const std::string status = statusWord(body);
     if (status == "user_not_allowed") return "datarunner";
     if (status == "user_disabled") return "blocked";
     if (status == "user_not_verified") return "unverified";
