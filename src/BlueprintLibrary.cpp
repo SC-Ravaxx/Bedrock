@@ -2,6 +2,7 @@
 
 #include "AppPaths.h"
 #include "CraftingData.h"
+#include "GameLogLine.h"
 #include "GameTextMarks.h"
 #include "TextTools.h"
 
@@ -38,16 +39,6 @@ std::string logStampNow() {
     return buf;
 }
 
-// Days since 1970-01-01 of a civil date (Howard Hinnant's days_from_civil)
-std::int64_t daysFromCivil(int y, unsigned m, unsigned d) {
-    y -= m <= 2;
-    const int era = (y >= 0 ? y : y - 399) / 400;
-    const unsigned yoe = (unsigned)(y - era * 400);
-    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return (std::int64_t)era * 146097 + (std::int64_t)doe - 719468;
-}
-
 // "<2026-09-30T14:01:53.116Z> ..." -> "2026-09-30 14:01"
 std::string stampOf(std::string_view line) {
     if (line.size() < 20 || line[0] != '<' || line[11] != 'T') return {};
@@ -60,21 +51,8 @@ std::string stampOf(std::string_view line) {
 
 std::int64_t ContractScan::secondsOf(std::string_view line) {
     // <2026-09-30T14:01:53.116Z>
-    if (line.size() < 21 || line[0] != '<' || line[5] != '-' || line[8] != '-' || line[11] != 'T' ||
-        line[14] != ':' || line[17] != ':') {
-        return -1;
-    }
-    auto num = [&](size_t at, size_t n) {
-        int v = 0;
-        for (size_t i = at; i < at + n; i++) {
-            if (line[i] < '0' || line[i] > '9') return -1;
-            v = v * 10 + (line[i] - '0');
-        }
-        return v;
-    };
-    const int y = num(1, 4), mo = num(6, 2), d = num(9, 2), h = num(12, 2), mi = num(15, 2), s = num(18, 2);
-    if (y < 0 || mo < 1 || mo > 12 || d < 1 || h < 0 || mi < 0 || s < 0) return -1;
-    return daysFromCivil(y, (unsigned)mo, (unsigned)d) * 86400 + h * 3600 + mi * 60 + s;
+    if (line.size() < 21 || line[0] != '<') return -1;
+    return GameLogLine::stampSeconds(line.substr(1, 19));
 }
 
 std::string ContractScan::bareTitle(std::string_view logTitle) {
@@ -240,8 +218,7 @@ void ContractScan::rankLine(std::string_view text) {
         const std::string_view mission = bracketed("missionId[", at, end);
         if (mission.size() == 36) {
             shared_.insert(std::string(mission));
-            const bool stamped = text.size() >= 25 && text[11] == 'T';
-            shares_.emplace_back(stamped ? std::string(text.substr(1, 23)) : std::string(), std::string(mission));
+            shares_.emplace_back(std::string(GameLogLine::stampIn(text)), std::string(mission));
         }
         return;
     }
@@ -274,19 +251,19 @@ void ContractScan::rankLine(std::string_view text) {
     const auto named = contractOf_.find(std::string(mission));
     if (named == contractOf_.end()) return;
     // <2026-10-02T16:39:32.688Z> at the front
-    if (text.size() < 25 || text[11] != 'T') return;
+    const std::string stamp(GameLogLine::stampIn(text));
+    if (stamp.empty()) return;
     if (!completed) {
         bool known = false;
         for (const Running& r : running_) known = known || r.mission == mission;
         if (!known) {
-            running_.push_back(Running{std::string(mission), named->second, std::string(text.substr(1, 23)), shared});
+            running_.push_back(Running{std::string(mission), named->second, stamp, shared});
             runningChanges_++;
         }
     }
     // a contract somebody shared proves no rank and earns its owner's board nothing
     if (shared) return;
-    rankEvents_.push_back(RankEvent{std::string(text.substr(1, 23)), completed, std::string(mission),
-                                    named->second, version_});
+    rankEvents_.push_back(RankEvent{stamp, completed, std::string(mission), named->second, version_});
 }
 
 void ContractScan::line(std::string_view text, std::vector<Unpaid>& out) {
@@ -294,28 +271,12 @@ void ContractScan::line(std::string_view text, std::vector<Unpaid>& out) {
     // The header says which game wrote the log, in the name of the servers it
     // talks to: "@env_session: 'pub-sc-alpha-4100-12519617'" is 4.10.0,
     // "...-490-..." 4.9.0. (Its FileVersion is no help: 1.0.191 in August's.)
+    // ...and whose servers: "pub" LIVE, "ptu" the PTU
     if (!versionSeen_) {
-        const size_t v = text.find("sc-alpha-");
-        if (v != std::string_view::npos) {
-            size_t i = v + 9;
-            std::string digits;
-            while (i < text.size() && text[i] >= '0' && text[i] <= '9') digits += text[i++];
-            if (digits.size() >= 3 && i < text.size() && text[i] == '-') {
-                const int major = digits[0] - '0';
-                const std::string rest = digits.substr(1);
-                const int minor = rest.size() >= 3 ? std::atoi(rest.substr(0, 2).c_str()) : rest[0] - '0';
-                const int patch = rest.size() >= 3 ? rest[2] - '0' : rest[1] - '0';
-                ruleHolds_ = major > 4 || (major == 4 && minor >= 10);
-                versionSeen_ = true;
-                version_ = major * 10000 + minor * 100 + patch;
-                // ...and whose servers: "pub" LIVE, "ptu" the PTU - the word
-                // in front of "-sc-alpha-"
-                if (v > 0 && text[v - 1] == '-') {
-                    size_t b = v - 1;
-                    while (b > 0 && std::isalnum((unsigned char)text[b - 1])) b--;
-                    env_ = TextTools::lowerAscii(std::string(text.substr(b, v - 1 - b)));
-                }
-            }
+        if (const int version = GameLogLine::versionIn(text, &env_); version > 0) {
+            ruleHolds_ = version >= 41000;
+            versionSeen_ = true;
+            version_ = version;
         }
     }
     rankLine(text);
@@ -441,10 +402,7 @@ bool BlueprintLibrary::parseReceived(const std::string& line, std::string& name,
     name = TextTools::trimmedLine(line.substr(start, end - start));
     if (name.empty()) return false;
     // <2026-08-30T21:17:49.987Z> at the front
-    stamp.clear();
-    if (line.size() > 20 && line[0] == '<' && line[11] == 'T') {
-        stamp = line.substr(1, 10) + " " + line.substr(12, 5);
-    }
+    stamp = stampOf(line);
     return true;
 }
 
@@ -901,8 +859,7 @@ int BlueprintLibrary::finishFile(ContractScan& scan) {
 // in the PTU's. A log whose header was never read counts as this channel's.
 bool BlueprintLibrary::foreign(const ContractScan& scan) const {
     if (scan.env().empty()) return false;
-    const bool live = channel_.empty() || channel_.rfind("LIVE", 0) == 0;
-    return live ? scan.env() != "pub" : scan.env() == "pub";
+    return live() ? scan.env() != "pub" : scan.env() == "pub";
 }
 
 void BlueprintLibrary::takeRankEvents(ContractScan& scan) {
@@ -1045,8 +1002,7 @@ std::vector<Standing> BlueprintLibrary::standings() const {
 }
 
 int BlueprintLibrary::countsFrom() const {
-    const bool live = channel_.empty() || channel_.rfind("LIVE", 0) == 0;
-    if (live) return Reputation::LIVE_WIPE;
+    if (live()) return Reputation::LIVE_WIPE;
     int newest = 0;
     for (const auto& [key, e] : rankEvents_) {
         (void)key;

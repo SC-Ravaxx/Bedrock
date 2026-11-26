@@ -1,5 +1,6 @@
 #include "RockScans.h"
 
+#include "GameLogLine.h"
 #include "MiningAdvice.h"
 #include "MiningHardware.h"
 #include "MiningLocations.h"
@@ -443,11 +444,7 @@ std::string body(const std::vector<Scan>& scans, const std::string& bedrockVersi
     using UexReports::jsonText;
     std::ostringstream out;
     out << "{\"v\":1,\"bedrock\":" << jsonText(bedrockVersion);
-    if (gameVersion > 0) {
-        char game[32];
-        std::snprintf(game, sizeof(game), "%d.%d.%d", gameVersion / 10000, gameVersion / 100 % 100, gameVersion % 100);
-        out << ",\"game\":" << jsonText(game);
-    }
+    if (gameVersion > 0) out << ",\"game\":" << jsonText(GameLogLine::versionText(gameVersion));
     const std::string kind = channelKind(channel);
     if (!kind.empty()) out << ",\"channel\":" << jsonText(kind);
     out << ",\"session\":" << jsonText(session) << ",\"rocks\":[";

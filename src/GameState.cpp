@@ -1,4 +1,5 @@
 #include "GameState.h"
+#include "GameLogLine.h"
 #include "GamePlaces.h"
 #include "HaloRoute.h"
 #include "TextTools.h"
@@ -44,22 +45,6 @@ bool withinSeconds(const std::string& a, const std::string& b, int seconds) {
         return (std::atoi(s.c_str() + 11) * 60 + std::atoi(s.c_str() + 14)) * 60 + std::atoi(s.c_str() + 17);
     };
     return std::abs(secs(a) - secs(b)) <= seconds;
-}
-
-// "2026-11-21T23:49:11" -> seconds since 1970, UTC; -1 for no stamp
-long long stampSeconds(const std::string& s) {
-    if (s.size() != 19) return -1;
-    const int y = std::atoi(s.c_str()), m = std::atoi(s.c_str() + 5), d = std::atoi(s.c_str() + 8);
-    if (m < 1 || m > 12 || d < 1 || d > 31) return -1;
-    // days since 1970-01-01 of a date in the proleptic Gregorian calendar
-    const int yy = y - (m <= 2 ? 1 : 0);
-    const int era = (yy >= 0 ? yy : yy - 399) / 400;
-    const int yoe = yy - era * 400;
-    const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    const long long days = (long long)era * 146097 + doe - 719468;
-    return days * 86400 + std::atoi(s.c_str() + 11) * 3600LL + std::atoi(s.c_str() + 14) * 60LL +
-           std::atoi(s.c_str() + 17);
 }
 
 // Open space in Stanton, as the game's inventory names where the player is
@@ -174,18 +159,12 @@ bool GameState::parse(std::string_view line, Event* out) {
     if (line.size() > 25 && line[0] == '<' && line[5] == '-' && line[11] == 'T' && line[20] == '.') {
         event.stamp = std::string(line.substr(1, 19));
     }
-    // Which game wrote the log, in the name of the servers it talks to, the
-    // way ContractScan reads it: "@env_session: 'ptu-sc-alpha-500-13215521'"
+    // Which game wrote the log, in the name of the servers it talks to, as
+    // ContractScan reads it: "@env_session: 'ptu-sc-alpha-500-13215521'"
     // is 5.0.0, "...-sc-alpha-4100-..." 4.10.0
-    if (const size_t v = line.find("sc-alpha-"); v != std::string_view::npos && !line.empty() && line[0] == '<') {
-        size_t i = v + 9;
-        std::string digits;
-        while (i < line.size() && digits.size() < 6 && std::isdigit(static_cast<unsigned char>(line[i]))) digits += line[i++];
-        if (digits.size() >= 3 && i < line.size() && line[i] == '-') {
-            const std::string rest = digits.substr(1);
-            const int minor = rest.size() >= 3 ? std::atoi(rest.substr(0, 2).c_str()) : rest[0] - '0';
-            const int patch = rest.size() >= 3 ? rest[2] - '0' : rest[1] - '0';
-            event.game = (digits[0] - '0') * 10000 + minor * 100 + patch;
+    if (!line.empty() && line[0] == '<') {
+        if (const int game = GameLogLine::versionIn(line); game > 0) {
+            event.game = game;
             said = true;
         }
     }
@@ -629,7 +608,7 @@ bool GameState::apply(const Event& line) {
     // which game wrote the log: its header, the first such line
     if (line.game > 0 && game_ == 0) game_ = line.game;
     // an arrival held for the Aaron Halo, by the line's own time
-    const bool settled = !line.stamp.empty() && settle(stampSeconds(line.stamp));
+    const bool settled = !line.stamp.empty() && settle(GameLogLine::stampSeconds(line.stamp));
     if (!line.gadget.empty()) return applyGadget(line) || settled;   // a line of its own, about no ship
     // A body's entity id, for the 5.0 targets that give only the id...
     if (!line.bodyId.empty()) {
@@ -964,7 +943,7 @@ std::string GameState::hull() const {
 
 bool GameState::settle(long long nowUtc) {
     if (haloTarget_.empty() || haloSince_.empty()) return false;
-    const long long since = stampSeconds(haloSince_);
+    const long long since = GameLogLine::stampSeconds(haloSince_);
     if (since < 0 || nowUtc < since + HALO_WAIT_SECONDS) return false;
     // In the Halo: its place, out in space. The target and where its route
     // set off stand until the ship moves - which gives the target back - or

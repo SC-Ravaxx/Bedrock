@@ -1,6 +1,7 @@
 #include "Reputation.h"
 
 #include "CraftingData.h"
+#include "GameLogLine.h"
 
 #include <algorithm>
 #include <cstring>
@@ -68,35 +69,13 @@ int ladderByGuid(std::string_view guid) {
     return -1;
 }
 
+// (the two below keep the names their callers know; GameLogLine has the rules)
 long long epochOf(const std::string& stamp) {
-    if (stamp.size() < 19 || stamp[4] != '-' || stamp[7] != '-' || stamp[10] != 'T' || stamp[13] != ':' ||
-        stamp[16] != ':') {
-        return -1;
-    }
-    auto num = [&](size_t at, size_t n) {
-        int v = 0;
-        for (size_t i = at; i < at + n; i++) {
-            if (stamp[i] < '0' || stamp[i] > '9') return -1;
-            v = v * 10 + (stamp[i] - '0');
-        }
-        return v;
-    };
-    int y = num(0, 4);
-    const int mo = num(5, 2), d = num(8, 2), h = num(11, 2), mi = num(14, 2), s = num(17, 2);
-    if (y < 0 || mo < 1 || mo > 12 || d < 1 || h < 0 || mi < 0 || s < 0) return -1;
-    // days since 1970-01-01 of a civil date (Howard Hinnant's days_from_civil)
-    y -= mo <= 2;
-    const int era = (y >= 0 ? y : y - 399) / 400;
-    const unsigned yoe = (unsigned)(y - era * 400);
-    const unsigned doy = (153u * (unsigned)(mo + (mo > 2 ? -3 : 9)) + 2) / 5 + (unsigned)d - 1;
-    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    const long long days = (long long)era * 146097 + (long long)doe - 719468;
-    return days * 86400 + h * 3600 + mi * 60 + s;
+    return GameLogLine::stampSeconds(stamp);
 }
 
 std::string versionName(int version) {
-    return std::to_string(version / 10000) + "." + std::to_string(version / 100 % 100) + "." +
-           std::to_string(version % 100);
+    return GameLogLine::versionText(version);
 }
 
 // Per outfit and ladder, a lower bound on what the player holds. Each piece

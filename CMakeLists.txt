@@ -267,6 +267,7 @@ set(CORE_SOURCES
     src/DebugZip.cpp
     src/TextField.cpp
     src/TextTools.cpp
+    src/GameLogLine.cpp
     src/RefineryTerminal.cpp
     src/RefineryOrders.cpp
     src/RefineryShare.cpp
@@ -467,6 +468,7 @@ set(HEADERS
     include/MiniJson.h
     include/TextTools.h
     include/FileTimes.h
+    include/GameLogLine.h
     include/UexPrices.h
     include/UexVehicles.h
     include/WhereToBuy.h

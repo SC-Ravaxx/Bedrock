@@ -166,6 +166,8 @@ public:
     void setGameLog(const std::filesystem::path& gameLog);
     const std::filesystem::path& gameLog() const { return gameLog_; }
     const std::string& channel() const { return channel_; }      // "LIVE", "LIVE + HOTFIX", "PTU"...
+    // LIVE's library - "LIVE + HOTFIX" is LIVE's too - or one of no known channel
+    bool live() const { return channel_.empty() || channel_.rfind("LIVE", 0) == 0; }
     const std::string& fileName() const { return fileName_; }
 
     // One step of work: the next unread backup, or whatever Game.log has

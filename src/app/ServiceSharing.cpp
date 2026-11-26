@@ -110,7 +110,7 @@ void Application::serviceRockShare() {
         rockShareQueue_.pop_front();
     }
     rockShareNext_ = now + std::chrono::minutes(2);
-    const int game = library_.channel().rfind("LIVE", 0) == 0 ? library_.liveGameVersion() : 0;
+    const int game = !library_.channel().empty() && library_.live() ? library_.liveGameVersion() : 0;
     std::vector<std::string> headers = installHeader();
     headers.push_back("Content-Type: application/json");
     try {
@@ -133,7 +133,7 @@ void Application::serviceRockShare() {
 // The game's version as a message carries it, and as the rock scans send
 // theirs: LIVE's, where the log is LIVE's; 0 otherwise
 int Application::feedbackGame() {
-    return library_.channel().rfind("LIVE", 0) == 0 ? library_.liveGameVersion() : 0;
+    return !library_.channel().empty() && library_.live() ? library_.liveGameVersion() : 0;
 }
 
 // Send clicked: the message to the service and, with the page's tick, the

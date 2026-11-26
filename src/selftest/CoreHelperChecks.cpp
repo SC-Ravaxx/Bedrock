@@ -2,7 +2,11 @@
 // file goes by (TextTools and the like), each pinned on a table of values
 // with the cases where the copies it replaced were written differently.
 #include "SelfTestSupport.h"
+#include "BlueprintLibrary.h"
+#include "Feedback.h"
 #include "FileTimes.h"
+#include "GameLogLine.h"
+#include "Reputation.h"
 #include "TextTools.h"
 
 namespace selftest_detail {
@@ -98,6 +102,55 @@ void checkCoreHelpers(bool& allPassed) {
                            "File times: a file just written is dated now, in Unix seconds, by its system time and "
                            "by the count from 1601 alike - and one that is not there is 0");
         fs::remove_all(dir, ec);
+    }
+    // ---- a line of the game's log ----
+    {
+        namespace Log = SCMiner::GameLogLine;
+        // the calendar was written four times; GameState's copy read the
+        // figures with atoi and let anything else through, the others took
+        // every figure and separator for what it is
+        allPassed &= check(Log::daysFromCivil(1970, 1, 1) == 0 && Log::daysFromCivil(1969, 12, 31) == -1 &&
+                               Log::daysFromCivil(2000, 3, 1) == 11017 &&
+                               Log::daysFromCivil(2028, 3, 1) - Log::daysFromCivil(2028, 2, 28) == 2 &&
+                               Log::daysFromCivil(2100, 3, 1) - Log::daysFromCivil(2100, 2, 28) == 1 &&
+                               Log::stampSeconds("1970-01-01T00:00:00") == 0 &&
+                               Log::stampSeconds("2026-10-02T16:39:32") == 1790959172LL &&
+                               Log::stampSeconds("2026-10-02T16:39:32.688") == 1790959172LL &&
+                               Log::stampSeconds("2026-11-22T00:00:01") - Log::stampSeconds("2026-11-21T23:59:59") == 2 &&
+                               Log::stampSeconds("2026-13-01T00:00:00") == -1 &&
+                               Log::stampSeconds("2026-11-00T00:00:00") == -1 &&
+                               Log::stampSeconds("2026-11-21 23:59:59") == -1 &&
+                               Log::stampSeconds("2026-11-21T23:59:5x") == -1 &&
+                               Log::stampSeconds("2026-11-21T23:59") == -1 &&
+                               SCMiner::Reputation::epochOf("2026-10-02T16:39:32") == 1790959172LL &&
+                               SCMiner::ContractScan::secondsOf("<2026-10-02T16:39:32.688Z> x") == 1790959172LL &&
+                               SCMiner::ContractScan::secondsOf("2026-10-02T16:39:32.688Z> x") == -1,
+                           "Game log line: a stamp is seconds since 1970 in UTC, milliseconds or not, two seconds "
+                           "across midnight - and -1 for a month 13, a day 0, a blank for the T or a letter");
+        allPassed &= check(Log::stampIn("<2026-09-30T14:01:53.116Z> [Notice] x") == "2026-09-30T14:01:53.116" &&
+                               Log::stampIn("<2026-09-30T14:01:53.116Z") == "2026-09-30T14:01:53.116" &&
+                               Log::stampIn("<2026-09-30T14:01:53.116").empty() &&
+                               Log::stampIn(" 2026-09-30T14:01:53.116Z> x").empty() &&
+                               Log::stampIn("<2026-09-30 14:01:53.116Z> x").empty() && Log::stampIn("").empty(),
+                           "Game log line: the stamp a line begins with is the 23 characters in its bracket, and "
+                           "none for a line of 24 bytes, without the bracket or without the T");
+        std::string env = "x";
+        const bool envKept = Log::versionIn("<2026-11-17T23:13:28.643Z> [Trace] @env_session:  'none'", &env) == 0 &&
+                             Log::versionIn("sc-alpha-4100-1", &env) == 41000 && env == "x";
+        std::string ptu;
+        allPassed &= check(Log::versionIn("[Trace] @env_session:  'pub-sc-alpha-4100-12519617'", &env) == 41000 &&
+                               env == "pub" && envKept &&
+                               Log::versionIn("[Trace] @env_session:  'PTU-sc-alpha-500-13215521'", &ptu) == 50000 &&
+                               ptu == "ptu" && Log::versionIn("'pub-sc-alpha-490-12232306'") == 40900 &&
+                               Log::versionIn("'pub-sc-alpha-4103-13165946'") == 41003 &&
+                               Log::versionIn("'pub-sc-alpha-41-1'") == 0 && Log::versionIn("'pub-sc-alpha-4100'") == 0 &&
+                               Log::versionIn("'pub-sc-alpha-1234567-1'") == 0 && Log::versionText(41000) == "4.10.0" &&
+                               Log::versionText(40900) == "4.9.0" && Log::versionText(41003) == "4.10.3" &&
+                               SCMiner::Reputation::versionName(50000) == "5.0.0" &&
+                               SCMiner::Feedback::gameName(41003) == "4.10.3" && SCMiner::Feedback::gameName(0).empty() &&
+                               SCMiner::Feedback::gameName(1000000).empty(),
+                           "Game log line: the servers' name says the game - 4100 is 4.10.0, 490 4.9.0, PTU's the "
+                           "ptu - and two figures, no dash after them or seven figures say none");
     }
 }
 

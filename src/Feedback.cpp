@@ -1,5 +1,6 @@
 #include "Feedback.h"
 
+#include "GameLogLine.h"
 #include "RockScans.h"
 #include "TextField.h"
 
@@ -224,9 +225,7 @@ int megabytes(std::int64_t bytes) {
 
 std::string gameName(int gameVersion) {
     if (gameVersion <= 0 || gameVersion > 999999) return "";
-    char text[32];
-    std::snprintf(text, sizeof(text), "%d.%d.%d", gameVersion / 10000, gameVersion / 100 % 100, gameVersion % 100);
-    return text;
+    return GameLogLine::versionText(gameVersion);
 }
 
 std::string sentWith(const std::string& bedrockVersion, int gameVersion, bool installSent, bool debugFolder) {

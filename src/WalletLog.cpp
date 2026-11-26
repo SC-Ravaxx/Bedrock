@@ -4,6 +4,7 @@
 // ShipBook.cpp; what the refinery orders will fetch, RefineryWorth.cpp.
 #include "WalletLog.h"
 
+#include "GameLogLine.h"
 #include "MiningHardware.h"
 #include "TextTools.h"
 #include "WalletLogDetail.h"
@@ -22,8 +23,9 @@ namespace wallet_detail {
 
 // The line's own time: "<2026-11-20T12:11:45.619Z> ..."
 long long stampOf(std::string_view line) {
-    if (line.size() < 26 || line[0] != '<' || line[11] != 'T') return -1;
-    return TradeBook::millisOf(std::string(line.substr(1, 23)));
+    const std::string_view stamp = GameLogLine::stampIn(line);
+    if (line.size() < 26 || stamp.empty()) return -1;
+    return TradeBook::millisOf(std::string(stamp));
 }
 
 // What stands in name[...]; "" where it is not there

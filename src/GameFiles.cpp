@@ -1,6 +1,7 @@
 #include "GameFiles.h"
 
 #include "DevSwitch.h"
+#include "GameLogLine.h"
 #include "TextTools.h"
 
 #include <algorithm>
@@ -494,15 +495,8 @@ long long parseRoundTrip(const std::string& s) {
         }
     }
     // days since 1970 for the date, as UTC
-    auto daysOf = [](int y, int m, int d) {
-        y -= m <= 2;
-        const int era = (y >= 0 ? y : y - 399) / 400;
-        const unsigned yoe = static_cast<unsigned>(y - era * 400);
-        const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-        const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        return static_cast<long long>(era) * 146097 + static_cast<long long>(doe) - 719468;
-    };
-    const long long asUtc = ((daysOf(year, month, day) * 24 + hour) * 60 + minute) * 60 + second;
+    const long long days = GameLogLine::daysFromCivil(year, (unsigned)month, (unsigned)day);
+    const long long asUtc = ((days * 24 + hour) * 60 + minute) * 60 + second;
     if (at < s.size() && (s[at] == 'Z' || s[at] == 'z')) return asUtc * 1000 + ms;
     if (at + 6 <= s.size() && (s[at] == '+' || s[at] == '-') && figures(s, at + 1, 2) && s[at + 3] == ':' &&
         figures(s, at + 4, 2)) {

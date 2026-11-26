@@ -1,5 +1,6 @@
 #include "RefineryShare.h"
 
+#include "GameLogLine.h"
 #include "MiniJson.h"
 #include "RefineryTerminal.h"
 #include "UexReports.h"
@@ -17,11 +18,7 @@ std::string body(const Reading& r, const std::string& bedrockVersion, int gameVe
     using UexReports::jsonText;
     std::ostringstream out;
     out << "{\"v\":1,\"bedrock\":" << jsonText(bedrockVersion);
-    if (gameVersion > 0) {
-        char game[32];
-        std::snprintf(game, sizeof(game), "%d.%d.%d", gameVersion / 10000, gameVersion / 100 % 100, gameVersion % 100);
-        out << ",\"game\":" << jsonText(game);
-    }
+    if (gameVersion > 0) out << ",\"game\":" << jsonText(GameLogLine::versionText(gameVersion));
     if (!channel.empty()) out << ",\"channel\":" << jsonText(channel);
     out << ",\"observed\":" << r.observed << ",\"station\":" << jsonText(r.station);
     if (r.capacity >= 0) out << ",\"capacity\":" << r.capacity;
