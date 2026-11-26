@@ -31,6 +31,12 @@ cv::Mat testPicture(const std::string& underTests, const wchar_t* resource) {
     return cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(bytes)), cv::IMREAD_COLOR);
 }
 
+cv::Mat onBlackScreen(const cv::Mat& cut, int x, int y, cv::Size screen) {
+    cv::Mat black(screen, CV_8UC3, cv::Scalar(0, 0, 0));
+    if (!cut.empty()) cut.copyTo(black(cv::Rect(x, y, cut.cols, cut.rows)));
+    return black;
+}
+
 void writeFile(const std::filesystem::path& file, const std::string& bytes) {
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);

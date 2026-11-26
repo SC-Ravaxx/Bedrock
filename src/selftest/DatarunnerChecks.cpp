@@ -871,8 +871,7 @@ void checkDatarunnerReport(bool& allPassed) {
             bool boxed = !cut.empty() && cut.cols == 520 && cut.rows == 609;
             int found = 0, cutOff = 0;
             if (boxed) {
-                cv::Mat screen(1080, 3840, CV_8UC3, cv::Scalar(0, 0, 0));
-                cut.copyTo(screen(cv::Rect(2120, 296, cut.cols, cut.rows)));
+                cv::Mat screen = onBlackScreen(cut, 2120, 296, cv::Size(3840, 1080));
                 SCMiner::TextLineReader lines;
                 lines.loadEmbedded();
                 const D::Shot read = D::readPicture(screen, lines);
@@ -918,8 +917,7 @@ void checkDatarunnerReport(bool& allPassed) {
             bool boxed = !cut.empty() && cut.cols == 560 && cut.rows == 230;
             int found = 0;
             if (boxed) {
-                cv::Mat screen(1080, 3840, CV_8UC3, cv::Scalar(0, 0, 0));
-                cut.copyTo(screen(cv::Rect(2140, 600, cut.cols, cut.rows)));
+                cv::Mat screen = onBlackScreen(cut, 2140, 600, cv::Size(3840, 1080));
                 SCMiner::TextLineReader lines;
                 lines.loadEmbedded();
                 const D::Shot read = D::readPicture(screen, lines);
@@ -944,8 +942,7 @@ void checkDatarunnerReport(bool& allPassed) {
             bool whole = !cut.empty() && cut.cols == 610 && cut.rows == 362;
             int found = 0;
             if (whole) {
-                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                cut.copyTo(screen(cv::Rect(2880, 596, cut.cols, cut.rows)));
+                cv::Mat screen = onBlackScreen(cut, 2880, 596);
                 SCMiner::TextLineReader lines;
                 lines.loadEmbedded();
                 const D::Shot read = D::readPicture(screen, lines);
@@ -985,8 +982,7 @@ void checkDatarunnerReport(bool& allPassed) {
                 };
                 // the rows read whole, by name
                 auto wholeOf = [&](int high) {
-                    cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    cut(cv::Rect(0, 0, cut.cols, high)).copyTo(screen(cv::Rect(2860, 400, cut.cols, high)));
+                    cv::Mat screen = onBlackScreen(cut(cv::Rect(0, 0, cut.cols, high)), 2860, 400);
                     std::string out;
                     for (const D::Row& row : D::readPicture(screen, lines).rows) {
                         out += letters(row.read) + (row.closed ? "+" : "-");

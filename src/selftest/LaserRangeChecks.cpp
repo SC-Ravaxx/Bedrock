@@ -14,8 +14,7 @@ void checkLaserRange(bool& allPassed) {
         allPassed &= check(!gauge.empty(), "the Prospector's LASER RANGE picture is beside the build or inside the exe");
         if (!gauge.empty()) {
             const cv::Rect at(2236, 568, gauge.cols, gauge.rows);
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge.copyTo(screen(at));
+            cv::Mat screen = onBlackScreen(gauge, at.x, at.y);
             SCMiner::ScanPanel panel;
             panel.labels = cv::Point(3096, 699);
             panel.labelScale = 1.001;
@@ -24,8 +23,7 @@ void checkLaserRange(bool& allPassed) {
             allPassed &= check(look.metres == 27, "the Prospector's LASER RANGE gauge reads 27 m (got " +
                                                       std::to_string(look.metres) + ": " + look.note + ")");
             // the triangle without its figure is no reading
-            cv::Mat bare(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge.colRange(0, 22).copyTo(bare(cv::Rect(at.x, at.y, 22, at.height)));
+            cv::Mat bare = onBlackScreen(gauge.colRange(0, 22), at.x, at.y);
             const SCMiner::LaserRangeLook none = SCMiner::readLaserRange(bare, panel);
             // ...nor a figure that stands where another one belongs: the
             // labels 30 units lower put 27 m some ten degrees off its place
@@ -51,8 +49,7 @@ void checkLaserRange(bool& allPassed) {
         allPassed &= check(!gauge.empty(), "the current Prospector HUD's LASER RANGE picture is beside the build or "
                                            "inside the exe");
         if (!gauge.empty()) {
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge.copyTo(screen(cv::Rect(2215, 584, gauge.cols, gauge.rows)));
+            cv::Mat screen = onBlackScreen(gauge, 2215, 584);
             SCMiner::ScanPanel panel;
             panel.labels = cv::Point(3108, 696);
             panel.labelScale = 1.003;
@@ -76,8 +73,7 @@ void checkLaserRange(bool& allPassed) {
         const cv::Mat gauge = testPicture("scanpanel/gauge_prospector_live12.png", L"SELFTEST_GAUGE_PROSPECTOR_LIVE");
         allPassed &= check(!gauge.empty(), "the tone-mapped LASER RANGE picture is beside the build or inside the exe");
         if (!gauge.empty()) {
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge.copyTo(screen(cv::Rect(2256, 498, gauge.cols, gauge.rows)));
+            cv::Mat screen = onBlackScreen(gauge, 2256, 498);
             SCMiner::ScanPanel panel;
             panel.labels = cv::Point(3093, 642);
             panel.labelScale = 0.965;
@@ -107,8 +103,7 @@ void checkLaserRange(bool& allPassed) {
         allPassed &= check(!gauge.empty(), "the MOLE turret's LASER RANGE picture is beside the build or inside "
                                            "the exe");
         if (!gauge.empty()) {
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge.copyTo(screen(cv::Rect(2180, 488, gauge.cols, gauge.rows)));
+            cv::Mat screen = onBlackScreen(gauge, 2180, 488);
             SCMiner::ScanPanel panel;
             panel.labels = cv::Point(3436, 602);
             panel.labelScale = 1.468;
@@ -136,8 +131,7 @@ void checkLaserRange(bool& allPassed) {
         const cv::Mat gauge = testPicture("scanpanel/gauge_golem_33.png", L"SELFTEST_GAUGE_GOLEM");
         allPassed &= check(!gauge.empty(), "the Golem's LASER RANGE picture is beside the build or inside the exe");
         if (!gauge.empty()) {
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge.copyTo(screen(cv::Rect(2156, 623, gauge.cols, gauge.rows)));
+            cv::Mat screen = onBlackScreen(gauge, 2156, 623);
             SCMiner::ScanPanel panel;
             panel.labels = cv::Point(3216, 543);
             panel.labelScale = 1.242;
@@ -163,15 +157,13 @@ void checkLaserRange(bool& allPassed) {
         allPassed &= check(!gauge.empty() && !gauge118.empty(),
                            "the Golem's pale 78 and 118 are beside the build or inside the exe");
         if (!gauge.empty() && !gauge118.empty()) {
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge.copyTo(screen(cv::Rect(2131, 679, gauge.cols, gauge.rows)));
+            cv::Mat screen = onBlackScreen(gauge, 2131, 679);
             SCMiner::ScanPanel panel;
             panel.labels = cv::Point(3190, 546);
             panel.labelScale = 1.217;
             panel.labelGlyph = 'H';
             const SCMiner::LaserRangeLook look = SCMiner::readLaserRange(screen, panel);
-            cv::Mat screen2(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            gauge118.copyTo(screen2(cv::Rect(2130, 704, gauge118.cols, gauge118.rows)));
+            cv::Mat screen2 = onBlackScreen(gauge118, 2130, 704);
             SCMiner::ScanPanel panel2 = panel;
             panel2.labels = cv::Point(3202, 529);
             const SCMiner::LaserRangeLook look2 = SCMiner::readLaserRange(screen2, panel2);
@@ -203,11 +195,6 @@ void checkLaserRange(bool& allPassed) {
                            "the 5.0 Golem's LASER RANGE pictures are beside the build or inside the exe, and the "
                            "line reader loads");
         if (!hdr.empty() && !sdr.empty() && !unsure.empty() && loaded) {
-            const auto put = [](const cv::Mat& cut, int x, int y) {
-                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                cut.copyTo(screen(cv::Rect(x, y, cut.cols, cut.rows)));
-                return screen;
-            };
             const auto fivePanel = [](int x, int y, double size) {
                 SCMiner::ScanPanel p;
                 p.labels = cv::Point(x, y);
@@ -215,8 +202,8 @@ void checkLaserRange(bool& allPassed) {
                 p.labelGlyph = SCMiner::FIVE_PANEL;
                 return p;
             };
-            const cv::Mat screen260 = put(hdr, 2102, 824), screen279 = put(sdr, 2105, 842),
-                          screen288 = put(unsure, 2107, 846);
+            const cv::Mat screen260 = onBlackScreen(hdr, 2102, 824), screen279 = onBlackScreen(sdr, 2105, 842),
+                          screen288 = onBlackScreen(unsure, 2107, 846);
             const SCMiner::ScanPanel at260 = fivePanel(3189, 555, 1.123), at279 = fivePanel(3190, 561, 1.123),
                                      at288 = fivePanel(3194, 563, 1.123);
             const SCMiner::LaserRangeLook look260 = SCMiner::readLaserRange(screen260, at260, true, &lines, "golem");
@@ -254,9 +241,7 @@ void checkLaserRange(bool& allPassed) {
         allPassed &= check(!hdr.empty() && !sdr.empty() && loaded,
                            "the 5.0 MOLE turret's LASER RANGE pictures are beside the build or inside the exe");
         if (!hdr.empty() && !sdr.empty() && loaded) {
-            cv::Mat screen250(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0)), screen41 = screen250.clone();
-            hdr.copyTo(screen250(cv::Rect(2172, 672, hdr.cols, hdr.rows)));
-            sdr.copyTo(screen41(cv::Rect(2203, 526, sdr.cols, sdr.rows)));
+            cv::Mat screen250 = onBlackScreen(hdr, 2172, 672), screen41 = onBlackScreen(sdr, 2203, 526);
             SCMiner::ScanPanel at250, at41;
             at250.labels = cv::Point(2388, 1162);
             at250.labelScale = 1.096;
@@ -275,8 +260,7 @@ void checkLaserRange(bool& allPassed) {
             // past 235 m its figure leans the other way: the recording's
             // 365 m (labels 2388,1181 at 1.096), its lean -10 degrees
             const cv::Mat cut365 = testPicture("scanpanel/gauge5_turret_365.png", L"SELFTEST_GAUGE5_TURRET_365");
-            cv::Mat screen365(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            if (!cut365.empty()) cut365.copyTo(screen365(cv::Rect(2181, 745, cut365.cols, cut365.rows)));
+            cv::Mat screen365 = onBlackScreen(cut365, 2181, 745);
             SCMiner::ScanPanel at365 = at250;
             at365.labels = cv::Point(2388, 1181);
             const SCMiner::LaserRangeLook look365 = SCMiner::readLaserRange(screen365, at365, false, &lines, "mole");

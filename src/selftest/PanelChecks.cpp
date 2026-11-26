@@ -80,9 +80,7 @@ static cv::Mat testFrame1080() {
     }
     const cv::Mat region = testPicture("scanpanel/scan_panel_1080_region.png", L"SELFTEST_PANEL_1080");
     if (region.empty()) return cv::Mat();
-    cv::Mat screen(1080, 1920, CV_8UC3, cv::Scalar(0, 0, 0));
-    region.copyTo(screen(cv::Rect(1229, 335, region.cols, region.rows)));
-    return screen;
+    return onBlackScreen(region, 1229, 335, cv::Size(1920, 1080));
 }
 
 }  // namespace
@@ -327,8 +325,7 @@ void checkGolemLabels(bool& allPassed) {
         const cv::Mat golemCrop = testPicture("scanpanel/panel_golem_long_1440.png", L"SELFTEST_GOLEM");
         allPassed &= check(!golemCrop.empty(), "the long Golem panel's picture is beside the build or inside the exe");
         if (!golemCrop.empty()) {
-            cv::Mat golemScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            golemCrop.copyTo(golemScreen(cv::Rect(3150, 480, golemCrop.cols, golemCrop.rows)));
+            cv::Mat golemScreen = onBlackScreen(golemCrop, 3150, 480);
             // a few looks, as the app takes them: the orange pass, where
             // the Golem's amber column is looked for, comes every other look
             SCMiner::ScanPanel golem;
@@ -358,8 +355,7 @@ void checkShapeReader(bool& allPassed) {
         const cv::Mat crop = testPicture("scanpanel/panel_prospector_1440.png", L"SELFTEST_PROSPECTOR");
         allPassed &= check(!crop.empty(), "the Prospector's panel picture is beside the build or inside the exe");
         if (!crop.empty()) {
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            crop.copyTo(screen(cv::Rect(2977, 578, crop.cols, crop.rows)));
+            cv::Mat screen = onBlackScreen(crop, 2977, 578);
             SCMiner::ScanPanel shape;
             const bool sure = SCMiner::readPanelByShape(screen, shape);
             allPassed &= check(shape.found, "the shape reader finds the panel's labels and places its figures");
@@ -377,8 +373,7 @@ void checkShapeReader(bool& allPassed) {
             allPassed &= check(!cockpit.empty(),
                                "the MOLE cockpit's panel picture is beside the build or inside the exe");
             if (!cockpit.empty()) {
-                cv::Mat moleScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                cockpit.copyTo(moleScreen(cv::Rect(2960, 560, cockpit.cols, cockpit.rows)));
+                cv::Mat moleScreen = onBlackScreen(cockpit, 2960, 560);
                 // a few looks, as the app takes them: the orange ink is
                 // looked in every other look while nothing is found
                 SCMiner::ScanPanel mole;
@@ -444,8 +439,7 @@ void checkShapeReader(bool& allPassed) {
                 allPassed &= check(!copper.empty(),
                                    "the MOLE turret's panel with its volume is beside the build or inside the exe");
                 if (!copper.empty()) {
-                    cv::Mat towerScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    copper.copyTo(towerScreen(cv::Rect(3395, 515, copper.cols, copper.rows)));
+                    cv::Mat towerScreen = onBlackScreen(copper, 3395, 515);
                     SCMiner::ScanPanel tower;
                     for (int look = 0; look < 4 && !tower.found; look++) {
                         tower = SCMiner::ScanPanel();
@@ -471,8 +465,7 @@ void checkShapeReader(bool& allPassed) {
                                    "the MOLE turret's panel of a rock under one SCU is beside the build or "
                                    "inside the exe");
                 if (!milli.empty()) {
-                    cv::Mat towerScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    milli.copyTo(towerScreen(cv::Rect(3395, 430, milli.cols, milli.rows)));
+                    cv::Mat towerScreen = onBlackScreen(milli, 3395, 430);
                     SCMiner::ScanPanel tower;
                     for (int look = 0; look < 4 && !tower.found; look++) {
                         tower = SCMiner::ScanPanel();
@@ -492,8 +485,7 @@ void checkShapeReader(bool& allPassed) {
                 allPassed &= check(!turret4103.empty(),
                                    "the MOLE turret's panel of 4.10.3 is beside the build or inside the exe");
                 if (!turret4103.empty()) {
-                    cv::Mat towerScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    turret4103.copyTo(towerScreen(cv::Rect(3240, 500, turret4103.cols, turret4103.rows)));
+                    cv::Mat towerScreen = onBlackScreen(turret4103, 3240, 500);
                     SCMiner::ScanPanel tower;
                     for (int look = 0; look < 4 && !tower.found; look++) {
                         tower = SCMiner::ScanPanel();
@@ -524,11 +516,8 @@ void checkShapeReader(bool& allPassed) {
                 allPassed &= check(!prospector4103.empty(),
                                    "the Prospector's panel of 4.10.3 is beside the build or inside the exe");
                 if (!prospector4103.empty() && !copper.empty()) {
-                    cv::Mat prospectorScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    prospector4103.copyTo(
-                        prospectorScreen(cv::Rect(3060, 600, prospector4103.cols, prospector4103.rows)));
-                    cv::Mat towerScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    copper.copyTo(towerScreen(cv::Rect(3395, 515, copper.cols, copper.rows)));
+                    cv::Mat prospectorScreen = onBlackScreen(prospector4103, 3060, 600);
+                    cv::Mat towerScreen = onBlackScreen(copper, 3395, 515);
                     auto lookAt = [](const cv::Mat& screen, int looks) {
                         SCMiner::ScanPanel panel;
                         for (int look = 0; look < looks && !panel.found; look++) {
@@ -563,8 +552,7 @@ void checkShapeReader(bool& allPassed) {
                 allPassed &= check(!pilot4103.empty(),
                                    "the MOLE pilot seat's panel of 4.10.3 is beside the build or inside the exe");
                 if (!pilot4103.empty()) {
-                    cv::Mat seatScreen(1440, 2560, CV_8UC3, cv::Scalar(0, 0, 0));
-                    pilot4103.copyTo(seatScreen(cv::Rect(1740, 640, pilot4103.cols, pilot4103.rows)));
+                    cv::Mat seatScreen = onBlackScreen(pilot4103, 1740, 640, cv::Size(2560, 1440));
                     SCMiner::ScanPanel seat;
                     for (int look = 0; look < 4 && !seat.found; look++) {
                         seat = SCMiner::ScanPanel();
@@ -593,8 +581,7 @@ void checkShapeReader(bool& allPassed) {
                 allPassed &= check(!golemHdr.empty(),
                                    "the Golem's panel off an HDR desktop is beside the build or inside the exe");
                 if (!golemHdr.empty()) {
-                    cv::Mat golemScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    golemHdr.copyTo(golemScreen(cv::Rect(3160, 520, golemHdr.cols, golemHdr.rows)));
+                    cv::Mat golemScreen = onBlackScreen(golemHdr, 3160, 520);
                     const auto look = [&](bool toneMapped) {
                         const PanelSwitches keep;
                         SCMiner::setPanelToneMapped(toneMapped);
@@ -636,8 +623,7 @@ void checkShapeReader(bool& allPassed) {
                                    "the MOLE pilot seat's panel off his HDR screen is beside the build or inside "
                                    "the exe");
                 if (SCMiner::TextLineReader* const second = panelLines(); second && !pilotHdr.empty()) {
-                    cv::Mat seatScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    pilotHdr.copyTo(seatScreen(cv::Rect(3020, 620, pilotHdr.cols, pilotHdr.rows)));
+                    cv::Mat seatScreen = onBlackScreen(pilotHdr, 3020, 620);
                     // the app's way: the shapes, then the second reader on
                     // the rows their labels place
                     SCMiner::ScanPanel seat;
@@ -693,8 +679,7 @@ void checkShapeReader(bool& allPassed) {
                                        "the Prospector's panel whose mass was read short is beside the build or inside "
                                        "the exe");
                     if (!readShort.empty()) {
-                        cv::Mat shortScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                        readShort.copyTo(shortScreen(cv::Rect(3068, 635, readShort.cols, readShort.rows)));
+                        cv::Mat shortScreen = onBlackScreen(readShort, 3068, 635);
                         SCMiner::ScanPanel cut;
                         for (int look = 0; look < 4 && !cut.found; look++) {
                             const PanelSwitches keep;
@@ -725,8 +710,7 @@ void checkShapeReader(bool& allPassed) {
                 SCMiner::TextLineReader* const reader = panelLines();
                 allPassed &= check(reader != nullptr, "the second reader loads out of the exe");
                 if (!turret.empty() && reader) {
-                    cv::Mat turretScreen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    turret.copyTo(turretScreen(cv::Rect(3430, 505, turret.cols, turret.rows)));
+                    cv::Mat turretScreen = onBlackScreen(turret, 3430, 505);
                     const cv::Rect around =
                         cv::Rect(3400, 480, turret.cols + 60, turret.rows + 60) & cv::Rect(0, 0, 5120, 1440);
                     const std::vector<SCMiner::FigureLines> shapes =

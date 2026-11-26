@@ -102,6 +102,10 @@ namespace selftest_detail {
 
 bool check(bool condition, const std::string& label);
 cv::Mat testPicture(const std::string& underTests, const wchar_t* resource);
+// A cut put back where it was on a black screen of the given size, its top
+// left at x,y: the stage the reader checks look at. An empty cut leaves the
+// screen black.
+cv::Mat onBlackScreen(const cv::Mat& cut, int x, int y, cv::Size screen = cv::Size(5120, 1440));
 
 // A file's bytes, written whole with the folders above it made first, and read
 // back whole ("" where there is none): the bytes as they are, no line end

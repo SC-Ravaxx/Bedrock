@@ -73,18 +73,14 @@ void checkFivePanel(bool& allPassed) {
         // recording does not tell the thin numerals apart well enough
         // (PanelFive.cpp).
         {
-            auto onScreen = [](const cv::Mat& cut, int x, int y) {
-                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                if (!cut.empty()) cut.copyTo(screen(cv::Rect(x, y, cut.cols, cut.rows)));
-                return screen;
-            };
             const cv::Mat golemCut = testPicture("scanpanel/panel5_golem.png", L"SELFTEST_FIVE_GOLEM");
             const cv::Mat moleCut = testPicture("scanpanel/panel5_mole_pilot.png", L"SELFTEST_FIVE_MOLE");
             const cv::Mat turretCut = testPicture("scanpanel/panel5_turret.png", L"SELFTEST_FIVE_TURRET");
             allPassed &= check(!golemCut.empty() && !moleCut.empty() && !turretCut.empty(),
                                "the 5.0 panels of the Golem, the MOLE pilot seat and the MOLE turret are beside "
                                "the build or inside the exe");
-            const cv::Mat golemScreen = onScreen(golemCut, 3086, 413), moleScreen = onScreen(moleCut, 3018, 582);
+            const cv::Mat golemScreen = onBlackScreen(golemCut, 3086, 413),
+                          moleScreen = onBlackScreen(moleCut, 3018, 582);
             SCMiner::ScanPanel golem, mole;
             const bool golemSeen = !golemCut.empty() && SCMiner::readPanelFive(golemScreen, golem, nullptr);
             const bool moleSeen = !moleCut.empty() && SCMiner::readPanelFive(moleScreen, mole, nullptr);
@@ -113,7 +109,7 @@ void checkFivePanel(bool& allPassed) {
             // the MOLE turret: its row under the reticle - 27519, 0%,
             // -35% 20.83, 34.63 SCU right of the figures, and the same
             // three lines with INERT MATERIAL cut by its scroll
-            const cv::Mat turretScreen = onScreen(turretCut, 2311, 1056);
+            const cv::Mat turretScreen = onBlackScreen(turretCut, 2311, 1056);
             SCMiner::ScanPanel turret;
             const bool turretSeen = !turretCut.empty() && SCMiner::readPanelFive(turretScreen, turret, nullptr);
             const std::vector<SCMiner::FiveListLine> turretRows =
@@ -144,7 +140,7 @@ void checkFivePanel(bool& allPassed) {
                 const PanelSwitches keep;
                 SCMiner::setPanelToneMapped(true);
                 toriteSeen =
-                    !toriteCut.empty() && SCMiner::readPanelFive(onScreen(toriteCut, 3001, 596), torite, nullptr);
+                    !toriteCut.empty() && SCMiner::readPanelFive(onBlackScreen(toriteCut, 3001, 596), torite, nullptr);
             }
             allPassed &= check(toriteSeen && torite.note.find(" -/24%(") != std::string::npos,
                                "5.0 panel on the app's picture of a Torite rock: the resistance 24% sure (got " +
@@ -161,7 +157,7 @@ void checkFivePanel(bool& allPassed) {
                 const PanelSwitches keep;
                 SCMiner::setPanelToneMapped(true);
                 golemAppSeen = !golemAppCut.empty() &&
-                               SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), golemApp, nullptr);
+                               SCMiner::readPanelFive(onBlackScreen(golemAppCut, 3133, 462), golemApp, nullptr);
             }
             allPassed &= check(golemAppSeen && golemApp.note.find(" -/0%(") != std::string::npos,
                                "5.0 panel on the app's picture of the Golem: the resistance 0% sure (got " +
@@ -180,7 +176,7 @@ void checkFivePanel(bool& allPassed) {
                 const cv::Mat cut = testPicture(file, resource);
                 SCMiner::ScanPanel p;
                 SCMiner::FiveLook l;
-                const bool seen = !cut.empty() && SCMiner::readPanelFive(onScreen(cut, 3018, 582), p, nullptr, &l);
+                const bool seen = !cut.empty() && SCMiner::readPanelFive(onBlackScreen(cut, 3018, 582), p, nullptr, &l);
                 eachUnsure = eachUnsure && seen && l.mass.seen && !l.mass.sure && l.mass.text == "27519";
                 lookTexts += " " + l.mass.text + (l.mass.sure ? "" : "?");
                 SCMiner::RockStats unused;
@@ -208,7 +204,7 @@ void checkFivePanel(bool& allPassed) {
                 SCMiner::setPanelToneMapped(true);
                 SCMiner::ScanPanel p;
                 SCMiner::FiveLook l;
-                SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                SCMiner::readPanelFive(onBlackScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
                 golemGiven = golemLines.add(l, golemRock);
                 if (i == 0) {
                     const SCMiner::FiveLook& read = golemLines.lastLook();
@@ -241,7 +237,7 @@ void checkFivePanel(bool& allPassed) {
                 SCMiner::setPanelToneMapped(true);
                 SCMiner::ScanPanel p;
                 SCMiner::FiveLook l;
-                SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                SCMiner::readPanelFive(onBlackScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
                 for (const SCMiner::FiveFigure* f : {&l.mass, &l.res, &l.inst, &l.volume})
                     cutNotRead = cutNotRead && f->lineMean < 0 && !f->row.empty();
                 SCMiner::RockStats r;
@@ -264,7 +260,7 @@ void checkFivePanel(bool& allPassed) {
                 SCMiner::setPanelToneMapped(true);
                 SCMiner::ScanPanel p;
                 SCMiner::FiveLook l;
-                SCMiner::readPanelFive(onScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                SCMiner::readPanelFive(onBlackScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
                 golemOre = l.ore.row.empty() ? "no row" : SCMiner::snapOreName(rowReader.read(l.ore.row).text);
             }
             allPassed &= check(golemOre == "Iron", "5.0 panel on the app's picture of the Golem: the ore's row "
@@ -292,7 +288,7 @@ void checkFivePanel(bool& allPassed) {
                 for (int i = 1; i <= 4 && rowReaderReady && !hyunCut.empty(); i++) {
                     SCMiner::ScanPanel p;
                     SCMiner::FiveLook l;
-                    SCMiner::readPanelFive(onScreen(hyunCut, 3015, 525), p, &rowReader, &l);
+                    SCMiner::readPanelFive(onBlackScreen(hyunCut, 3015, 525), p, &rowReader, &l);
                     SCMiner::RockStats r;
                     SCMiner::setPanelHyun(false);
                     outsideGiven = outside.add(l, r) || outsideGiven;
@@ -356,8 +352,8 @@ void checkFivePanel(bool& allPassed) {
                     const std::vector<SCMiner::FiveLook::Tight>& cuts = stretched ? l.third : l.tight;
                     return k < cuts.size() ? cuts[k].row.clone() : cv::Mat();
                 };
-                const cv::Mat turretRes = cutOf(onScreen(turretCut, 2311, 1056), false, 1);
-                const cv::Mat golemMass = cutOf(onScreen(golemCut, 3086, 413), true, 1);
+                const cv::Mat turretRes = cutOf(onBlackScreen(turretCut, 2311, 1056), false, 1);
+                const cv::Mat golemMass = cutOf(onBlackScreen(golemCut, 3086, 413), true, 1);
                 auto text = [](SCMiner::TextLineReader* reader, const cv::Mat& row) {
                     if (!reader || row.empty()) return std::string("-");
                     std::string read = reader->read(row).text;

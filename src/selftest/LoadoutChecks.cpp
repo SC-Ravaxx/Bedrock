@@ -335,8 +335,7 @@ void checkHudLoadout(bool& allPassed) {
         allPassed &= check(!hud.empty(), "the Prospector HUD's picture is beside the build or inside the exe");
         SCMiner::TextLineReader* const reader = panelLines();
         if (!hud.empty() && reader) {
-            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-            hud.copyTo(screen(cv::Rect(1772, 590, hud.cols, hud.rows)));
+            cv::Mat screen = onBlackScreen(hud, 1772, 590);
             SCMiner::SeenLoadout seen;
             SCMiner::readSeenLoadout(screen, *reader, seen);
             std::string got = seen.laser ? seen.laser->name : "-";
@@ -381,8 +380,7 @@ void checkHudLoadout(bool& allPassed) {
                 allPassed &= check(!cut.empty(), std::string("the 4.10.3 HUD's picture ") + h.file +
                                                      " is beside the build or inside the exe");
                 if (cut.empty() || !reader) continue;
-                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                cut.copyTo(screen(cv::Rect(h.x, h.y, cut.cols, cut.rows)));
+                cv::Mat screen = onBlackScreen(cut, h.x, h.y);
                 SCMiner::SeenLoadout seen;
                 SCMiner::readSeenLoadout(screen, *reader, seen);
                 std::vector<std::string> names;
@@ -444,8 +442,7 @@ void checkHudLoadout(bool& allPassed) {
                 allPassed &= check(!cut.empty(), std::string("the 5.0 HUD's picture ") + h.file +
                                                      " is beside the build or inside the exe");
                 if (cut.empty() || !reader) continue;
-                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                cut.copyTo(screen(cv::Rect(h.x, h.y, cut.cols, cut.rows)));
+                cv::Mat screen = onBlackScreen(cut, h.x, h.y);
                 SCMiner::SeenLoadout five, four;
                 SCMiner::readSeenLoadout(screen, *reader, five, 5);
                 SCMiner::readSeenLoadout(screen, *reader, four, 4);
@@ -497,8 +494,7 @@ void checkHudLoadout(bool& allPassed) {
                 allPassed &= check(!cut.empty(), std::string("the turret HUD's picture ") + t.file +
                                                      " is beside the build or inside the exe");
                 if (cut.empty() || !reader) continue;
-                cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                cut.copyTo(screen(cv::Rect(t.x, t.y, cut.cols, cut.rows)));
+                cv::Mat screen = onBlackScreen(cut, t.x, t.y);
                 std::string line;
                 const SCMiner::MiningLaser* laser = SCMiner::readTurretLaser(screen, *reader, &line);
                 allPassed &= check(laser && std::string(laser->name) == t.laser,
@@ -510,8 +506,7 @@ void checkHudLoadout(bool& allPassed) {
             {
                 const cv::Mat cut = testPicture("scanpanel/turret_laser_hofstede.png", L"SELFTEST_TURRET_HOFSTEDE");
                 if (!cut.empty() && reader) {
-                    cv::Mat screen(1440, 2560, CV_8UC3, cv::Scalar(0, 0, 0));
-                    cut.copyTo(screen(cv::Rect(387, 849, cut.cols, cut.rows)));
+                    cv::Mat screen = onBlackScreen(cut, 387, 849, cv::Size(2560, 1440));
                     std::string line;
                     const SCMiner::MiningLaser* laser = SCMiner::readTurretLaser(screen, *reader, &line);
                     allPassed &= check(laser && std::string(laser->name) == "Hofstede-S2 Mining Laser",
@@ -539,8 +534,7 @@ void checkHudLoadout(bool& allPassed) {
                     allPassed &= check(!cut.empty(), std::string("the 5.0 turret HUD's picture ") + f.file +
                                                          " is beside the build or inside the exe");
                     if (cut.empty() || !reader) continue;
-                    cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    cut.copyTo(screen(cv::Rect(f.x, f.y, cut.cols, cut.rows)));
+                    cv::Mat screen = onBlackScreen(cut, f.x, f.y);
                     std::string line, onFour;
                     SCMiner::setPanelGeneration(5);
                     const SCMiner::MiningLaser* laser = SCMiner::readTurretLaser(screen, *reader, &line);
@@ -564,8 +558,7 @@ void checkHudLoadout(bool& allPassed) {
                     testPicture("scanpanel/loadout_turret_five.png", L"SELFTEST_LOADOUT_TURRET_FIVE");
                 allPassed &= check(!cut.empty(), "the 5.0 turret's table picture is beside the build or inside the exe");
                 if (!cut.empty() && reader) {
-                    cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
-                    cut.copyTo(screen(cv::Rect(1950, 1040, cut.cols, cut.rows)));
+                    cv::Mat screen = onBlackScreen(cut, 1950, 1040);
                     SCMiner::SeenLoadout seen;
                     SCMiner::readSeenLoadout(screen, *reader, seen);
                     allPassed &= check(seen.tableFound && seen.tableShape == 'F' && !seen.laser,
