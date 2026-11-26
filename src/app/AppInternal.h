@@ -262,6 +262,13 @@ inline CaptureRegion regionOf(const cv::Rect& r) {
     return region;
 }
 
+// OverlayWindow.cpp
+// The screen point a mouse message carries. Signed, as everywhere else in
+// the app (GET_X_LPARAM): left of and above the primary monitor it is negative.
+inline POINT screenPointOf(LPARAM lParam) {
+    return POINT{(LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam)};
+}
+
 // ScanRecording.cpp
 std::uintmax_t freeBytesAt(const std::string& dir);
 

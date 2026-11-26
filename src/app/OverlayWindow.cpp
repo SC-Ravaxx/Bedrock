@@ -57,7 +57,7 @@ LRESULT CALLBACK Application::OverlayProc(HWND hwnd, UINT uMsg, WPARAM wParam, L
 
         case WM_NCHITTEST: {
             // Enables dragging and resizing
-            POINT pt = {LOWORD(lParam), HIWORD(lParam)};
+            POINT pt = screenPointOf(lParam);
             ScreenToClient(hwnd, &pt);
 
             RECT rect;

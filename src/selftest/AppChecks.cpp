@@ -86,6 +86,17 @@ void checkAppServices(bool& allPassed) {
                                std::isdigit((unsigned char)clock[9]) && std::isdigit((unsigned char)clock[11]),
                            "App: clockMillis writes the time of day with its milliseconds, hh:mm:ss.mmm");
     }
+    // ---- the overlay frame's hit test: the mouse's point signed (B5) ----
+    {
+        auto lParamOf = [](int x, int y) {
+            return (LPARAM)(((unsigned long)(y & 0xFFFF) << 16) | (unsigned long)(x & 0xFFFF));
+        };
+        const POINT left = App::screenPointOf(lParamOf(-1700, -300));
+        const POINT right = App::screenPointOf(lParamOf(2500, 1400));
+        allPassed &= check(left.x == -1700 && left.y == -300 && right.x == 2500 && right.y == 1400,
+                           "App: the overlay frame reads the mouse's point signed - on a monitor left of or above "
+                           "the primary one it is negative, not 65,000 and more");
+    }
     // ---- rock_readings.csv: 20 MB, then it starts over (the user's decision) ----
     {
         namespace fs = std::filesystem;
