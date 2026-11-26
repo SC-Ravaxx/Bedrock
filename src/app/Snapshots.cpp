@@ -170,6 +170,26 @@ void Application::requestSnapshot() {
     else saveSnapshot();
 }
 
+// The game's picture, whole, for the snapshot. The overlay frame would end
+// up in it, so it steps aside.
+cv::Mat Application::grabGamePicture(Datarunner::View* view) {
+    const cv::Rect picture = pictureFor(signatureRegion_);
+    const bool overlayShown = overlayHwnd_ && IsWindowVisible(overlayHwnd_);
+    if (overlayShown) {
+        ShowWindow(overlayHwnd_, SW_HIDE);
+        Sleep(50);
+    }
+    // ...and what else lies over the game, with the overlay gone
+    if (view) {
+        std::vector<Datarunner::OverWindow> over;
+        const bool known = Datarunner::windowsOver(ScreenCapture::gameWindow(), over);
+        *view = Datarunner::viewOf(known, over, picture);
+    }
+    cv::Mat frame = screenCapture_.captureRegion(regionOf(picture));
+    if (overlayShown) ShowWindow(overlayHwnd_, SW_SHOW);
+    return frame;
+}
+
 void Application::saveSnapshot() {
     std::error_code ec;
     std::filesystem::create_directories(dataPath("debug"), ec);
@@ -202,9 +222,6 @@ void Application::saveSnapshot() {
     cv::Mat frame;
     if (game) frame = grabGamePicture();
     noteCapture(frame);   // the note describes THIS picture
-    CaptureRegion whole;
-    whole.x = picture.x;
-    whole.y = picture.y;
 
     const std::string base = dataPath("debug/snapshot_") + timeStamp("%Y%m%d_%H%M%S");
     std::ofstream note(base + ".txt", std::ios::trunc);
@@ -215,7 +232,7 @@ void Application::saveSnapshot() {
             what = ScreenCapture::gameMinimised() ? "none, Star Citizen is minimised"
                                                   : "none, Star Citizen is not running";
         }
-        note << "snapshot: " << what << " at " << whole.x << "," << whole.y << "\n";
+        note << "snapshot: " << what << " at " << picture.x << "," << picture.y << "\n";
     }
     bool saved = false;
     if (!frame.empty()) saved = cv::imwrite(base + ".png", frame);

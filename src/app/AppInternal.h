@@ -226,6 +226,15 @@ void logRockList(const char* event, float jobMass, float rockMass, const RockCon
 
 // SignatureCapture.cpp
 cv::Rect pictureFor(const CaptureRegion& aim);
+// A rectangle of the screen as the capture takes it
+inline CaptureRegion regionOf(const cv::Rect& r) {
+    CaptureRegion region;
+    region.x = r.x;
+    region.y = r.y;
+    region.width = r.width;
+    region.height = r.height;
+    return region;
+}
 
 // ScanRecording.cpp
 std::uintmax_t freeBytesAt(const std::string& dir);

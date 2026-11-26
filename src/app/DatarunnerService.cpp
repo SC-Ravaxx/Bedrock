@@ -327,18 +327,12 @@ bool Application::watchTerminal() {
     }
     const auto viewport = ScreenCapture::gameViewport();
     if (!viewport) return reading();
-    CaptureRegion whole;
-    whole.x = viewport->x;
-    whole.y = viewport->y;
-    whole.width = viewport->width;
-    whole.height = viewport->height;
-    whole.autoDetect = false;
     // what lies over the game the moment the look is taken (the picture is
     // the screen as shown): judged against the look's cut once it is read
     std::vector<Datarunner::OverWindow> over;
     const bool overKnown = Datarunner::windowsOver(game, over);
     const cv::Point onScreen(viewport->x, viewport->y);
-    const cv::Mat frame = screenCapture_.captureRegion(whole);
+    const cv::Mat frame = screenCapture_.captureRegion(regionOf(*viewport));
     terminalLooked_ = now;
     if (frame.empty()) return reading();
     if (!terminalLines_) {

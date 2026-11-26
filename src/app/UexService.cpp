@@ -498,31 +498,6 @@ void Application::rememberUexReported(const std::string& key) {
     }
 }
 
-// The game's picture, whole, for the snapshot. The overlay frame would end
-// up in it, so it steps aside.
-cv::Mat Application::grabGamePicture(Datarunner::View* view) {
-    const cv::Rect picture = pictureFor(signatureRegion_);
-    CaptureRegion whole;
-    whole.x = picture.x;
-    whole.y = picture.y;
-    whole.width = picture.width;
-    whole.height = picture.height;
-    const bool overlayShown = overlayHwnd_ && IsWindowVisible(overlayHwnd_);
-    if (overlayShown) {
-        ShowWindow(overlayHwnd_, SW_HIDE);
-        Sleep(50);
-    }
-    // ...and what else lies over the game, with the overlay gone
-    if (view) {
-        std::vector<Datarunner::OverWindow> over;
-        const bool known = Datarunner::windowsOver(ScreenCapture::gameWindow(), over);
-        *view = Datarunner::viewOf(known, over, picture);
-    }
-    cv::Mat frame = screenCapture_.captureRegion(whole);
-    if (overlayShown) ShowWindow(overlayHwnd_, SW_SHOW);
-    return frame;
-}
-
 void Application::reportRefineryJob(const UexRefineryJob& job) {
     if (uexReportSince_ <= 0 || uexKey_.empty() || uexKeyTrouble_) return;
     if (job.placed > 0 && job.placed < uexReportSince_) return;   // placed before the player agreed

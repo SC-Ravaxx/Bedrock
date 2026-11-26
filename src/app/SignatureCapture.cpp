@@ -280,11 +280,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     // with the lock makes every frame incomparable with the last, and
     // comparing them is exactly how the view movement is measured below.
     const cv::Rect bounds = allowedArea();
-    CaptureRegion search;
-    search.x = bounds.x;
-    search.y = bounds.y;
-    search.width = bounds.width;
-    search.height = bounds.height;
+    const CaptureRegion search = regionOf(bounds);
     if (search.width < 40 || search.height < 20) {
         return fixedOnly();
     }

@@ -332,13 +332,7 @@ void Application::lookForRock() {
             if (auto viewport = ScreenCapture::gameViewport()) {
                 const cv::Rect window = panelSpotWindow(spot, cv::Size(viewport->width, viewport->height));
                 if (window.width > 20 && window.height > 20) {
-                    CaptureRegion part;
-                    part.x = viewport->x + window.x;
-                    part.y = viewport->y + window.y;
-                    part.width = window.width;
-                    part.height = window.height;
-                    part.autoDetect = false;
-                    const cv::Mat piece = screenCapture_.captureRegion(part);
+                    const cv::Mat piece = screenCapture_.captureRegion(regionOf(window + viewport->tl()));
                     setPanelToneMapped(screenCapture_.lastSource() == ScreenCapture::Source::DxgiHdr);
                     glance = glanceAtPanelSpot(spot, piece);
                     if (glance >= glanceBar(spot)) {
@@ -357,17 +351,11 @@ void Application::lookForRock() {
     auto viewport = ScreenCapture::gameViewport();
     if (!viewport) return;          // the game is not up; leave the view alone
 
-    CaptureRegion whole;
-    whole.x = viewport->x;
-    whole.y = viewport->y;
-    whole.width = viewport->width;
-    whole.height = viewport->height;
-    whole.autoDetect = false;
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     const auto lookWall = std::chrono::system_clock::now();
     const auto lookGrab = std::chrono::steady_clock::now();
 #endif
-    const cv::Mat frame = screenCapture_.captureRegion(whole);
+    const cv::Mat frame = screenCapture_.captureRegion(regionOf(*viewport));
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     const double lookGrabMs =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - lookGrab).count();

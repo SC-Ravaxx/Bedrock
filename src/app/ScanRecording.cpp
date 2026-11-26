@@ -201,15 +201,9 @@ void Application::tendSessionRecording() {
     if (inScan_ || !gameOnScreen()) return;
     const auto viewport = ScreenCapture::gameViewport();
     if (!viewport) return;
-    CaptureRegion whole;
-    whole.x = viewport->x;
-    whole.y = viewport->y;
-    whole.width = viewport->width;
-    whole.height = viewport->height;
-    whole.autoDetect = false;
     const auto wall = std::chrono::system_clock::now();
     const auto grab = std::chrono::steady_clock::now();
-    const cv::Mat frame = screenCapture_.captureRegion(whole);
+    const cv::Mat frame = screenCapture_.captureRegion(regionOf(*viewport));
     const double grabMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - grab).count();
     lastFullPicture_ = grab;
     if (frame.empty()) return;

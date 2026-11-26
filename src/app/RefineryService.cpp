@@ -35,13 +35,7 @@ void Application::lookForRefinery() {
     lastRefineryLook_ = now;
     auto viewport = ScreenCapture::gameViewport();
     if (!viewport) return;
-    CaptureRegion whole;
-    whole.x = viewport->x;
-    whole.y = viewport->y;
-    whole.width = viewport->width;
-    whole.height = viewport->height;
-    whole.autoDetect = false;
-    const cv::Mat frame = screenCapture_.captureRegion(whole);
+    const cv::Mat frame = screenCapture_.captureRegion(regionOf(*viewport));
     if (frame.empty()) return;
     std::vector<RefineryBar> bars = findRefineryBars(frame);
     refineryUp_ = !bars.empty();

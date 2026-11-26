@@ -30,6 +30,13 @@ void checkAppServices(bool& allPassed) {
                            "App: timeStamp writes the moment it is given in local time, in the format asked, "
                            "and now where it is given none");
     }
+    // ---- a screen rectangle as the capture takes it ----
+    {
+        const SCMiner::CaptureRegion left = App::regionOf(cv::Rect(-2560, -40, 1920, 1080));
+        allPassed &= check(left.x == -2560 && left.y == -40 && left.width == 1920 && left.height == 1080,
+                           "App: regionOf hands the capture a screen rectangle as it is, left of and above the "
+                           "primary monitor too");
+    }
 }
 
 }  // namespace selftest_detail
