@@ -712,13 +712,18 @@ void Application::runWithGUI(HINSTANCE hInstance) {
             auto now = std::chrono::steady_clock::now();
             auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastScanTime_).count();
 
-            const int wait = effectiveIntervalMs();
-            if (elapsed >= wait) {
-                g_intervalMs = (double)wait;   // logged, so it can be checked
-                lastScanTime_ = now;
-                // ...while the game is on screen: without it the screen is
-                // other programs', and nothing on it is Bedrock's to read
-                if (gameOnScreen()) processScanWithGUI();
+            // The wait is never shorter than captureIntervalMs_, and working
+            // it out walks every window on the desktop: asked only once that
+            // much has passed, not on every round of this loop
+            if (elapsed >= captureIntervalMs_) {
+                const int wait = effectiveIntervalMs();
+                if (elapsed >= wait) {
+                    g_intervalMs = (double)wait;   // logged, so it can be checked
+                    lastScanTime_ = now;
+                    // ...while the game is on screen: without it the screen is
+                    // other programs', and nothing on it is Bedrock's to read
+                    if (gameOnScreen()) processScanWithGUI();
+                }
             }
         }
 
