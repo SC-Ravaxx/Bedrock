@@ -6,6 +6,9 @@ namespace SCMiner {
 
 namespace {
 
+// Appends one line per live scan to debug/scan_log.csv. The image ring
+// buffer only holds the last 40 captures, so this log is the durable
+// record of what was read, and why it was shown or held back.
 void logScan(int slot, const std::string& result, int value,
              double confidence, int agreement) {
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)

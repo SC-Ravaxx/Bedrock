@@ -5,8 +5,6 @@
 
 namespace SCMiner {
 
-// Everything a scan on this machine works from, for the session file and
-// the snapshot note
 std::filesystem::path Application::locateGameLog() const {
     std::error_code ec;
     // 1. pinned by hand
@@ -126,9 +124,6 @@ static std::string utcStamp(std::chrono::system_clock::time_point at) {
     return text;
 }
 
-// What Game.log says, into the app: the system onto the buttons and the
-// filter, the ship into the header and the scan log. The log sets the
-// system when IT changes; a button pressed by hand holds until then.
 void Application::loadPlaceOverride() {
     std::ifstream in(AppPaths::file(PLACE_OVERRIDE_FILE));
     if (!in) return;
@@ -165,6 +160,9 @@ void Application::setPlaceOverride(const std::string& placeName) {
               << std::endl;
 }
 
+// What Game.log says, into the app: the system onto the buttons and the
+// filter, the ship into the header and the scan log. The log sets the
+// system when IT changes; a button pressed by hand holds until then.
 void Application::applyGameState() {
     // A place set by hand holds until the game itself says otherwise: a
     // line written AFTER the setting that names another place the tables

@@ -1035,7 +1035,7 @@ private:
     // view has only turned.
     void followLockedMarker(const cv::Mat& searchImage, const CaptureRegion& search);
 
-    // Processes a single scan cycle (console mode, auto-detects the region)
+    // Processes a single scan cycle (console mode)
     void processScan();
 
     // Live mode scan (quiet, only reports changes)

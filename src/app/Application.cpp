@@ -20,9 +20,6 @@ std::string dataPath(const std::string& name) {
 
 namespace {
 
-// debug/snapshot_* files, oldest making room - the number is snapshotKeep_,
-// snapshots= in region_config.txt, ten unless said otherwise
-
 // Debug pictures follow the recording switch - see recordScans_
 static bool g_debugImages = false;
 }  // namespace
@@ -75,7 +72,7 @@ bool g_pinSlid = false;
 // looks exactly like empty space.
 int g_found = 0;
 int g_bestPin = 0;
-std::string g_ship;         // the ship Game.log names, for the scan log ("" when unknown)
+std::string g_ship;         // the ship sat in (seatShip(): Game Telemetry, else the log), for the scan log ("" when unknown)
 std::string g_shipLabel;    // ...and as a name, for the notes
 std::string g_place;        // where Game.log puts the player, "System - Place", for the scan log
 const char* g_font = "";    // "panel" or "canopy": the set the accepted row was read against
@@ -769,20 +766,6 @@ bool Application::gameProcessUp() {
 }
 namespace app_detail {
 
-// How long to wait before the next scan. The base is what the player
-// set; on top of it comes what the situation allows.
-//
-// One thing stretches it, and the very next find undoes it:
-//
-//  - The game is not the window in front. Then there is nothing on
-//    screen to read at all and the scan is pure heat.
-//
-// The ceiling is deliberately low. Two seconds saves nearly everything
-// there is to save; ten would save a little more and would now and then
-// lose the first sight of a signature, which is the one thing this
-// program is for. And nothing here returns zero scans: the slowest
-// setting still looks four times a minute, so a wrong guess about what
-// the player is doing shows up as latency, never as a dead program.
 // Whether the window in front lies over the game. Not when it is the game,
 // one of this app's own windows, or the desktop and the taskbar behind
 // everything - and not when it is on another screen: the game is in full
@@ -814,6 +797,22 @@ bool gameCovered(HWND game) {
 }
 }  // namespace app_detail
 
+// How long to wait before the next scan. The base is what the player
+// set; on top of it comes what the situation allows.
+//
+// Two things stretch it:
+//
+//  - The game is not the window in front. Then there is nothing on
+//    screen to read at all and the scan is pure heat.
+//  - The player is on foot, as Game Telemetry says: there is no ship's
+//    scan to read.
+//
+// The ceiling is deliberately low. Two seconds saves nearly everything
+// there is to save; ten would save a little more and would now and then
+// lose the first sight of a signature, which is the one thing this
+// program is for. And nothing here returns zero scans: the slowest
+// setting still looks four times a minute, so a wrong guess about what
+// the player is doing shows up as latency, never as a dead program.
 int Application::effectiveIntervalMs() const {
     if (!easeIdle_) return captureIntervalMs_;
     const double quiet = std::chrono::duration<double>(
@@ -970,7 +969,7 @@ Application::WhatsNew Application::whatsNewAfter(const std::string& seen, const 
 void Application::saveRegionConfig() {
     // After a restore the file is the backup's until the next start
     if (settingsHeld_) return;
-    // Relative to the working directory (main() sets it to the exe folder)
+    // Under AppPaths::data() (dataPath)
     std::ofstream file(dataPath(REGION_CONFIG_FILE));
     if (file.is_open()) {
         file << "x=" << signatureRegion_.x << std::endl;
@@ -1090,13 +1089,13 @@ void Application::loadRegionConfig() {
                     continue;
                 }
 #endif
-                // the plugins kept off the rail, by id: "wikelo,blackbox"
                 if (key == "railorder") {
                     // (one saved before the Missions window: Missions under
                     // Blueprints, as on a rail never dragged)
                     railOrder_ = RailOrder::added(RailOrder::parse(line.substr(pos + 1)), "missions", "blueprints");
                     continue;
                 }
+                // the plugins kept off the rail, by id: "wikelo,blackbox"
                 if (key == "railhidden") {
                     pluginsHidden_.clear();
                     std::stringstream ids(line.substr(pos + 1));

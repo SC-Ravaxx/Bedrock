@@ -25,6 +25,8 @@ std::string timeStamp(const char* format) {
 }
 }  // namespace app_detail
 
+// Everything a scan on this machine works from, for the session file and
+// the snapshot note
 void Application::describeSetup(std::ostream& out) const {
     out << "Bedrock " << BEDROCK_VERSION << "  " << timeStamp("%Y-%m-%d %H:%M:%S") << "\n";
     out << "commit:  " << BEDROCK_GIT_SHA << "\n";
@@ -174,8 +176,9 @@ void Application::saveSnapshot() {
     std::filesystem::create_directories(dataPath("debug"), ec);
     if (ec) return;
 
-    // Ten at most, the oldest making room: a report needs one or two, and a
-    // 4K picture is ten megabytes
+    // snapshotKeep_ at most (snapshots=, 50 unless said otherwise), the
+    // oldest making room: a report needs one or two, and a 4K picture is ten
+    // megabytes
     std::vector<std::filesystem::path> older;
     // dataPath("debug"), not "debug": the snapshots are written beside the
     // player data, while a bare relative path points at the folder the exe
