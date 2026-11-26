@@ -77,7 +77,7 @@ bool Application::collectRockContents() {
         std::cerr << "[rock] list reading failed: " << e.what() << std::endl;
     }
     if (DEV_ENV("SCMINER_CONTENTS_LOG")) {
-        std::cout << "\n[rock] list for " << (int)contentsJobMass_ << " kg at " << (int)shownMass_ << " kg: "
+        std::cout << "\n[rock] list for " << (int)contentsJobMass_ << " kg at " << (int)shownRock_.mass << " kg: "
                   << (read.whole ? "whole" : "not whole") << ", " << read.parts.size() << " lines, sum " << read.sum
                   << "; " << read.note << std::endl;
     }
@@ -90,13 +90,13 @@ bool Application::collectRockContents() {
         for (const RockPartRead& part : read.parts) parts.push_back({part.ore, part.inert, part.percent, part.quality});
         if (listReadings_.confirms(contentsJobMass_, parts)) rockScans_.listed(contentsJobMass_, parts);
     }
-    const bool thisRock = rockSeen_ && sameMassRead(contentsJobMass_, shownMass_);
-    logRockList("result", contentsJobMass_, shownMass_, &read, contentsTries_,
+    const bool thisRock = rockSeen_ && sameMassRead(contentsJobMass_, shownRock_.mass);
+    logRockList("result", contentsJobMass_, shownRock_.mass, &read, contentsTries_,
                 thisRock ? "for this rock" : "for another mass than on view: dropped");
     if (!thisRock) return false;
     RockStats rock;
-    rock.mass = shownMass_;
-    rock.ore = shownOre_;
+    rock.mass = shownRock_.mass;
+    rock.ore = shownRock_.ore;
     const bool firstOfTwo = read.whole && contentsFor_ <= 0;
     takeRockContents(read, rock);
     return firstOfTwo && contentsFor_ <= 0;

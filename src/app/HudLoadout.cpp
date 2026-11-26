@@ -203,7 +203,7 @@ void Application::takeTurretLaser(const MiningLaser* laser) {
 // loadout again when the last reading is half a minute old - one reading a
 // rock at the most.
 void Application::loadoutCheckForRock(float mass) {
-    const bool newRock = shownMass_ <= 0 || RockScans::massFarOff(shownMass_, mass);
+    const bool newRock = shownRock_.mass <= 0 || RockScans::massFarOff(shownRock_.mass, mass);
     if (!newRock || !loadoutSettled_) return;
     const auto now = std::chrono::steady_clock::now();
     if (now - lastLoadoutRead_ >= std::chrono::seconds(LOADOUT_ROCK_CHECK_S)) {

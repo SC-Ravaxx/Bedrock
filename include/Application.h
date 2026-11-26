@@ -270,7 +270,8 @@ private:
     static constexpr int RANGE_KEPT_SECONDS = 15;
     float laserRange(std::chrono::steady_clock::time_point now) const;
     // ...and the rock as last given to the view, to give again with a new
-    // range on looks that read the gauge and no figures
+    // range on looks that read the gauge and no figures; empty (mass 0) when
+    // none is on view
     RockStats shownRock_;
     // The rock to the view with the gauge's range on it. A rock of another
     // mass than the one on view drops the readings taken before this look.
@@ -281,8 +282,6 @@ private:
     bool rockOcrTried_ = false;
     bool rockOcrReady_ = false;
     bool rockSeen_ = false;       // the last look had one, for the log line
-    float shownMass_ = 0;         // the mass of the rock on view, 0 when none is
-    std::string shownOre_;        // ...and its ore, as the panel's heading read
     float otherMass_ = 0;         // a mass read with no figures beside it that is not that rock's
     int otherLooks_ = 0;          // ...and how many looks in a row read it
     // The last few readings of the same rock. Every look reads the panel

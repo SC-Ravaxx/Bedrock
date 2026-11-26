@@ -179,9 +179,9 @@ float Application::laserRange(std::chrono::steady_clock::time_point now) const {
 void Application::rockToView(RockStats& rock, std::chrono::steady_clock::time_point look) {
     // a look of this rock without its SCU keeps the one on view - and so does
     // the caller's rock, for the composition's kg per SCU
-    if (shownMass_ > 0) RockScans::keepScu(shownRock_, rock);
+    if (shownRock_.mass > 0) RockScans::keepScu(shownRock_, rock);
     // another rock: the range read at the last one is not this one's
-    if (shownMass_ > 0 && RockScans::anotherRock(shownRock_, rock)) {
+    if (shownRock_.mass > 0 && RockScans::anotherRock(shownRock_, rock)) {
         while (!rangeReadings_.empty() && rangeReadings_.front().first < look) rangeReadings_.pop_front();
     }
     rock.distance = laserRange(look);
@@ -466,18 +466,16 @@ void Application::lookForRock() {
                     std::cout << "\n[rock] gone" << std::endl;
                 }
                 clearRockView();
-                shownMass_ = 0;
+                shownRock_ = {};
                 rangeReadings_.clear();
             }
             return;
         }
         rockUnsettled_ = 0;
+        loadoutCheckForRock(rock.mass);
         rockToView(rock, now);
         logRockReading(panel, &shownRock_, range.metres);
         noteRockScan(panel.stats, frame.rows, panel.labels.x >= 0 ? (float)panel.labelScale : 0.0f);
-        loadoutCheckForRock(rock.mass);
-        shownMass_ = rock.mass;
-        shownOre_ = rock.ore;
         readContentsOnHud(frame, panel, rock);
         if (!rockSeen_) {
             rockSeen_ = true;
@@ -531,7 +529,7 @@ void Application::lookForRock() {
                         std::cout << "\n[rock] gone" << std::endl;
                     }
                     clearRockView();
-                    shownMass_ = 0;
+                    shownRock_ = {};
                     rangeReadings_.clear();
                 }
                 return;
@@ -542,7 +540,7 @@ void Application::lookForRock() {
         // second reader makes of the pilot seat's fringed figures now and
         // then - waits for a second look that reads it the same
         // (RockScans::MassCheck)
-        if (shownMass_ > 0 && !massCheck_.takes(shownRock_, panel.stats)) {
+        if (shownRock_.mass > 0 && !massCheck_.takes(shownRock_, panel.stats)) {
             logRockReading(panel, nullptr, range.metres, "a numeral off the mass on view, once");
             return;
         }
@@ -565,12 +563,10 @@ void Application::lookForRock() {
         }
         // The distance is not in the panel: it comes off the LASER RANGE
         // gauge beside it, where that is read - see laserRange
+        loadoutCheckForRock(rock.mass);
         rockToView(rock, now);
         logRockReading(panel, &shownRock_, range.metres);
         noteRockScan(panel.stats, frame.rows, panel.labels.x >= 0 ? (float)panel.labelScale : 0.0f);
-        loadoutCheckForRock(rock.mass);
-        shownMass_ = rock.mass;
-        shownOre_ = rock.ore;
         readContentsOnHud(frame, panel, rock);
         if (!rockSeen_) {
             rockSeen_ = true;
@@ -599,12 +595,12 @@ void Application::lookForRock() {
         // resistance and instability in red over its labels, which nothing
         // reads, so the rock looked at before would otherwise stay on view
         // for the next one.
-        if (rockSeen_ && shownMass_ > 0 && panel.figures[0].placed) {
+        if (rockSeen_ && shownRock_.mass > 0 && panel.figures[0].placed) {
             const std::string& text = panel.figures[0].text;
             const bool digits = !text.empty() && text.size() <= 7 &&
                                 std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
             const float mass = digits ? (float)std::atof(text.c_str()) : 0.0f;
-            if (mass > 0 && RockScans::massFarOff(shownMass_, mass)) {
+            if (mass > 0 && RockScans::massFarOff(shownRock_.mass, mass)) {
                 if (otherMass_ > 0 && std::fabs(mass - otherMass_) <= otherMass_ * 0.05f) {
                     otherLooks_++;
                 } else {
@@ -619,7 +615,7 @@ void Application::lookForRock() {
                     rockSteadier_.clear();
                     fiveSteadier_.clear();
                     rockUnsettled_ = 0;
-                    shownMass_ = 0;
+                    shownRock_ = {};
                     otherMass_ = 0;
                     otherLooks_ = 0;
                     rangeReadings_.clear();
@@ -632,7 +628,7 @@ void Application::lookForRock() {
         }
         // A look that reads the gauge and none of the figures moves the
         // range on view all the same
-        if (rockSeen_ && shownMass_ > 0 && otherLooks_ == 0 && range.metres > 0) {
+        if (rockSeen_ && shownRock_.mass > 0 && otherLooks_ == 0 && range.metres > 0) {
             const float metres = laserRange(now);
             if (std::fabs(metres - shownRock_.distance) >= 0.5f) {
                 shownRock_.distance = metres;
@@ -644,11 +640,11 @@ void Application::lookForRock() {
         // as long as its laser is on, and for three Golem rocks tested not one
         // list came in on the looks that read them. Not while the mass says
         // another rock may be there.
-        if (rockSeen_ && shownMass_ > 0 && otherLooks_ == 0) {
+        if (rockSeen_ && shownRock_.mass > 0 && otherLooks_ == 0) {
             RockStats shown;
-            shown.mass = shownMass_;
-            shown.ore = shownOre_;
-            shown.scu = shownRock_.mass == shownMass_ ? shownRock_.scu : 0.0f;
+            shown.mass = shownRock_.mass;
+            shown.ore = shownRock_.ore;
+            shown.scu = shownRock_.scu;
             shown.v5 = shownRock_.v5;
             readContentsOnHud(frame, panel, shown);
         }
@@ -696,7 +692,7 @@ void Application::rockGone(const char* why) {
     rockUnsettled_ = 0;
     rangeReadings_.clear();
     clearRockView();
-    shownMass_ = 0;
+    shownRock_ = {};
     rockHold_.gone();
 }
 
