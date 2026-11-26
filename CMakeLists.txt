@@ -379,6 +379,7 @@ set(SOURCES
     src/gui/FeedbackPage.cpp
     src/gui/WalletPage.cpp
     src/gui/PluginsPage.cpp
+    src/Https.cpp
     src/Updater.cpp
     src/DevTools.cpp
     src/dev/DevShots.cpp
@@ -673,6 +674,7 @@ else()
             src/gui/FeedbackPage.cpp
             src/gui/WalletPage.cpp
             src/gui/PluginsPage.cpp
+            src/Https.cpp
             src/Updater.cpp
             src/FrameRecorder.cpp
             src/dev/DevShots.cpp
