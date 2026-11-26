@@ -286,9 +286,18 @@ void checkHudLoadout(bool& allPassed) {
         // says 125 and 59. The HUD's grey 100 the reader may take for
         // another figure, unsure of it - a Golem's FRACTURE PWR can come
         // back 200 at 0.56.
-        {
-            const SCMiner::MiningLaser& helix = *laserNamed("Helix I Mining Laser");
-            const SCMiner::MiningLaser& pitman = *laserNamed("Pitman Mining Laser");
+        // (a laser gone from the data fails the check instead of ending the run)
+        [&] {
+            const std::string label = "the table's Head column agrees with the laser and modules read, and not with a list "
+                                      "that lost one; a grey 100 read unsure does not count against it";
+            const SCMiner::MiningLaser* helixFound = laserNamed("Helix I Mining Laser");
+            const SCMiner::MiningLaser* pitmanFound = laserNamed("Pitman Mining Laser");
+            if (!helixFound || !pitmanFound) {
+                allPassed &= check(false, label);
+                return;
+            }
+            const SCMiner::MiningLaser& helix = *helixFound;
+            const SCMiner::MiningLaser& pitman = *pitmanFound;
             const SCMiner::MiningModule* focus3 = moduleNamed("Focus III Module");
             const SCMiner::MiningModule* focus2 = moduleNamed("Focus II Module");
             const SCMiner::MiningModule* rieger3 = moduleNamed("Rieger-C3 Module");
@@ -310,10 +319,8 @@ void checkHudLoadout(bool& allPassed) {
             const bool surgeChecks = SCMiner::headColumnAgrees(helix, {surge}, surgeIdle, sure) &&
                                      SCMiner::headColumnAgrees(helix, {surge}, surgeFiring, sure) &&
                                      !SCMiner::headColumnAgrees(helix, {}, surgeFiring, sure);
-            allPassed &= check(helixChecks && pitmanChecks && surgeChecks,
-                               "the table's Head column agrees with the laser and modules read, and not with a list "
-                               "that lost one; a grey 100 read unsure does not count against it");
-        }
+            allPassed &= check(helixChecks && pitmanChecks && surgeChecks, label);
+        }();
         const cv::Mat hud = testPicture("scanpanel/loadout_prospector_1440.jpg", L"SELFTEST_LOADOUT");
         allPassed &= check(!hud.empty(), "the Prospector HUD's picture is beside the build or inside the exe");
         SCMiner::TextLineReader* const reader = panelLines();
