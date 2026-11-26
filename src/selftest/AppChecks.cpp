@@ -86,6 +86,28 @@ void checkAppServices(bool& allPassed) {
                                std::isdigit((unsigned char)clock[9]) && std::isdigit((unsigned char)clock[11]),
                            "App: clockMillis writes the time of day with its milliseconds, hh:mm:ss.mmm");
     }
+    // ---- rock_readings.csv: 20 MB, then it starts over (the user's decision) ----
+    {
+        namespace fs = std::filesystem;
+        TempFolder temp("app_rock_readings");
+        const fs::path file = temp.path() / "rock_readings.csv", old = temp.path() / "rock_readings.old.csv";
+        auto openAt = [&](std::uintmax_t size) {
+            writeFile(file, std::string(App::ROCK_READINGS_LOG.header) + "\n");
+            std::error_code ec;
+            fs::resize_file(file, size, ec);
+            std::ofstream out;
+            return !ec && App::openDebugCsv(out, App::ROCK_READINGS_LOG, true, temp.path());
+        };
+        std::error_code ec;
+        const bool atCap = openAt(App::ROCK_LOG_MAX_BYTES) && fs::file_size(file, ec) == App::ROCK_LOG_MAX_BYTES &&
+                           !fs::exists(old, ec);
+        const bool pastCap = openAt(App::ROCK_LOG_MAX_BYTES + 1) &&
+                             fs::file_size(old, ec) == App::ROCK_LOG_MAX_BYTES + 1 &&
+                             fs::file_size(file, ec) < 1000;
+        allPassed &= check(App::ROCK_LOG_MAX_BYTES == 20ull * 1024 * 1024 && atCap && pastCap,
+                           "App: rock_readings.csv past 20 MB is put aside as rock_readings.old.csv and starts "
+                           "over, at 20 MB it is kept");
+    }
 }
 
 }  // namespace selftest_detail

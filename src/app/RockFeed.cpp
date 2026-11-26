@@ -102,7 +102,7 @@ const DebugCsv ROCK_READINGS_LOG{"rock_readings",
                                  "time,figures,ore,mass,res,res_printed,inst,scu,"
                                  "steady_mass,steady_res,steady_res_printed,steady_inst,steady_scu,"
                                  "range_m,steady_range_m,box_x,box_y,box_w,box_h,note",
-                                 0};
+                                 ROCK_LOG_MAX_BYTES};
 }  // namespace app_detail
 
 // What the reader made of a panel, one line per look, for laying against
@@ -129,9 +129,17 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
     }
     lookRead_.notTaken = notTaken;
 #endif
-    // a log with other columns in it starts over
-    std::ofstream out;
-    if (!openDebugCsv(out, ROCK_READINGS_LOG)) return;
+    // a long session's worth, then it starts over - and a log with other
+    // columns in it starts over too. It is written in a release as well, a
+    // line a look while a panel is up: without the cap it grew by about a
+    // megabyte an hour of mining.
+    static std::ofstream out;
+    static bool opened = false;
+    if (!opened) {
+        opened = true;
+        openDebugCsv(out, ROCK_READINGS_LOG);
+    }
+    if (!out.is_open()) return;
 
     auto colour = [](const RockStats& r) {
         return r.resistance < 0 ? "" : (r.resistanceAdjusted ? "colour" : "white");

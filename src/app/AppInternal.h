@@ -202,7 +202,7 @@ struct DebugCsv {
     const char* header;
     std::uintmax_t maxBytes;
 };
-// rock_lists.csv's and rock_looks.csv's size
+// rock_lists.csv's, rock_looks.csv's and rock_readings.csv's size
 constexpr std::uintmax_t ROCK_LOG_MAX_BYTES = 20ull * 1024 * 1024;
 // Opens `log` in `folder` for appending. With lookAtOld a file whose first
 // line is another header, or that is past maxBytes, becomes <name>.old.csv
