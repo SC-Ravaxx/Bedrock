@@ -125,26 +125,42 @@ bool listsPoint(const std::string& note, const std::string& key) {
     return false;
 }
 
+// Stanton's planets I to IV by the codes its Lagrange points go by
+constexpr const char* STANTON_PLANETS[] = {"HUR", "CRU", "ARC", "MIC"};
+
+// "HUR-L1", "hur l1", "HUR-L1 Green Glade Station" -> "HUR-L1", the point
+// the way the tables' notes spell it; "" for none. `pyroToo` takes Pyro's
+// points as well ("PYR2 L4" -> "PYR2-L4")
+std::string lagrangeKey(std::string_view name, bool pyroToo) {
+    static const std::regex stanton(R"(^(HUR|CRU|ARC|MIC)[- ]?L([1-5])\b)", std::regex::icase);
+    static const std::regex withPyro(R"(^(HUR|CRU|ARC|MIC|PYR[1-6])[- ]?L([1-5])\b)", std::regex::icase);
+    std::cmatch m;
+    const std::string text(name);
+    if (!std::regex_search(text.c_str(), m, pyroToo ? withPyro : stanton)) return "";
+    std::string key = m[1].str();
+    for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return key + "-L" + m[2].str();
+}
+
+// The first Lagrange group of the ore tables, among the rows `taken`
+// accepts, whose note lists `key` ("HUR-L1, HUR-L4") - or nullptr
+const OreLocation* lagrangeGroup(const std::string& key, bool (*taken)(const OreLocation&)) {
+    for (const auto& row : ORE_LOCATIONS) {
+        if (std::strcmp(row.kind, "lagrange") == 0 && taken(row) && listsPoint(row.note, key)) return &row;
+    }
+    return nullptr;
+}
+
 // "HUR-L1", "HUR L1", "HUR-L1 Green Glade Station" -> the ore tables'
 // Lagrange group, read off their own notes ("HUR-L1, HUR-L4" under
 // "Lagrange A"), so the data stays the one authority
 GamePlace lagrange(std::string_view name) {
-    static const std::regex form(R"(^(HUR|CRU|ARC|MIC)[- ]?L([1-5])\b)", std::regex::icase);
-    std::cmatch m;
-    const std::string text(name);
-    if (!std::regex_search(text.c_str(), m, form)) return {};
-    std::string key = m[1].str();
-    for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    key += "-L" + m[2].str();
+    const std::string key = lagrangeKey(name, false);
+    if (key.empty()) return {};
     GamePlace place{key, "Stanton", "", 0};
-    for (const auto& row : ORE_LOCATIONS) {
-        if (std::strcmp(row.kind, "lagrange") != 0 || std::strcmp(row.system, "Stanton") != 0) continue;
-        // the note lists the points: "HUR-L1, HUR-L4"
-        if (listsPoint(row.note, key)) {
-            place.oreLocation = row.location;
-            return place;
-        }
-    }
+    const OreLocation* group =
+        lagrangeGroup(key, [](const OreLocation& row) { return std::strcmp(row.system, "Stanton") == 0; });
+    if (group) place.oreLocation = group->location;
     return place;
 }
 
@@ -209,7 +225,7 @@ const std::vector<GamePlace>& minablePlaces() {
         }
         // ...and Stanton's Lagrange points, each with its group of the
         // tables (HUR-L3 is Lagrange E), so one can be picked by hand
-        for (const char* planet : {"HUR", "CRU", "ARC", "MIC"}) {
+        for (const char* planet : STANTON_PLANETS) {
             for (int point = 1; point <= 5; point++) {
                 const GamePlace place = lagrange(std::string(planet) + "-L" + std::to_string(point));
                 if (place.known() && !place.oreLocation.empty()) out.push_back(place);
@@ -391,26 +407,18 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
     // "planet cells: 70 ... name: nyx1"); Nyx II and III have none yet
     if (TextTools::sameAscii(name, "nyx1")) return placeByLogName("Nyx I", systemHint);
     // OOC_Stanton2_L2: a Lagrange point itself, out by its asteroids rather
-    // than at its station
+    // than at its station; LOC_RR_S1_L2: the rest stop at Stanton planet 1's
+    // Lagrange point 2
     {
-        static const std::regex form(R"(^OOC_Stanton_?([1-4])_L([1-5])$)", std::regex::icase);
+        static const std::regex form(R"(^(?:OOC_Stanton_?|LOC_RR_S)([1-4])_L([1-5])$)", std::regex::icase);
         if (std::regex_match(name.c_str(), m, form)) {
-            static const char* const PLANETS[] = {"HUR", "CRU", "ARC", "MIC"};
-            return placeByLogName(std::string(PLANETS[m[1].str()[0] - '1']) + "-L" + m[2].str(), systemHint);
+            return placeByLogName(std::string(STANTON_PLANETS[m[1].str()[0] - '1']) + "-L" + m[2].str(), systemHint);
         }
     }
     // OOC_Stanton_2b_Daymar, OOC_Stanton_4_Microtech: the name is at the end
     {
         static const std::regex form(R"(^OOC_Stanton_?[1-4][a-d]?_([A-Za-z]+)$)", std::regex::icase);
         if (std::regex_match(name.c_str(), m, form)) return placeByLogName(m[1].str(), systemHint);
-    }
-    // LOC_RR_S1_L2: the rest stop at Stanton planet 1's Lagrange point 2
-    {
-        static const std::regex form(R"(^LOC_RR_S([1-4])_L([1-5])$)", std::regex::icase);
-        if (std::regex_match(name.c_str(), m, form)) {
-            static const char* const PLANETS[] = {"HUR", "CRU", "ARC", "MIC"};
-            return placeByLogName(std::string(PLANETS[m[1].str()[0] - '1']) + "-L" + m[2].str(), systemHint);
-        }
     }
     // rs_ext_pyro3_leo, rs_ext_cru-leo1: the station in a planet's low orbit
     // - Orbituary, Ruin Station, Seraphim Station - and no Lagrange point: in
@@ -566,20 +574,9 @@ const char* aroundOf(const std::string& name, int generation) {
 // point, and `group` the row of the tables whose note lists it - or
 // nullptr, as for every point of Pyro's, which the tables do not list
 bool lagrangePoint(std::string_view name, const OreLocation** group) {
-    static const std::regex form(R"(^(HUR|CRU|ARC|MIC|PYR[1-6])[- ]?L([1-5])\b)", std::regex::icase);
-    std::cmatch m;
-    const std::string text(name);
-    if (!std::regex_search(text.c_str(), m, form)) return false;
-    std::string key = m[1].str();
-    for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    key += "-L" + m[2].str();
-    *group = nullptr;
-    for (const auto& row : ORE_LOCATIONS) {
-        if (row.family == MiningFamily::Ship && std::strcmp(row.kind, "lagrange") == 0 && listsPoint(row.note, key)) {
-            *group = &row;
-            break;
-        }
-    }
+    const std::string key = lagrangeKey(name, true);
+    if (key.empty()) return false;
+    *group = lagrangeGroup(key, [](const OreLocation& row) { return row.family == MiningFamily::Ship; });
     return true;
 }
 
