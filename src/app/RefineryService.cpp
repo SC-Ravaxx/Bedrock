@@ -209,13 +209,9 @@ void Application::serviceRefineryShare() {
     if (!shareJob_.valid() && refineryShare_ && !shareQueue_.empty() && now >= shareRetryAt_) {
         shareSending_ = shareQueue_.front();
         shareQueue_.pop_front();
-        std::vector<std::string> headers = installHeader();
-        headers.push_back("Content-Type: application/json");
         shareJob_ = std::async(std::launch::async, [url = base + "/v1/refinery/observations", body = shareSending_,
-                                                    headers]() {
-            HttpAnswer answer;
-            httpsPost(url, headers, body, answer, 64 * 1024);
-            return answer.status;
+                                                    headers = installHeader()]() {
+            return postToService(url, headers, body);
         });
     }
     if (stationsJob_.valid() && stationsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {

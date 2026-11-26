@@ -264,6 +264,19 @@ Application::UexMarketAnswer Application::loadUexMarket(const std::filesystem::p
     return out;
 }
 
+HttpAnswer Application::postToUex(const std::string& url, const std::string& token, const std::string& key,
+                                  const std::string& body, UexSent& sent) {
+    HttpAnswer answer;
+    const std::vector<std::string> headers = {uexAuthHeader(token), "secret-key: " + key, "Content-Type: application/json"};
+    if (!httpsPost(url, headers, body, answer)) return answer;
+    sent.answered = true;
+    sent.httpStatus = answer.status;
+    sent.said = UexReports::verdict(answer.status, answer.body, &sent.user);
+    sent.keyTrouble = UexReports::keyTrouble(answer.status, answer.body);
+    sent.accountTrouble = UexReports::accountTrouble(answer.status, answer.body);
+    return answer;
+}
+
 // The player's conversations and notifications, with their key - off the UI
 // thread. Null where UEX would not answer.
 std::shared_ptr<UexThreads> Application::loadUexThreads(const std::string& key) {
@@ -561,19 +574,12 @@ void Application::serviceUexReports() {
             UexSent sent;
             sent.shot = item.shot;
             sent.rows = item.rows;
-            HttpAnswer answer;
-            const std::vector<std::string> headers = {uexAuthHeader(token), "secret-key: " + key,
-                                                      "Content-Type: application/json"};
-            if (!httpsPost(url, headers, item.body, answer)) {
+            const HttpAnswer answer = postToUex(url, token, key, item.body, sent);
+            if (!sent.answered) {
                 sent.note = "Not sent (" + answer.why + ")";
                 return sent;
             }
-            sent.answered = true;
-            sent.httpStatus = answer.status;
             sent.status = UexReports::statusWord(answer.body);
-            sent.said = UexReports::verdict(answer.status, answer.body, &sent.user);
-            sent.keyTrouble = UexReports::keyTrouble(answer.status, answer.body);
-            sent.accountTrouble = UexReports::accountTrouble(answer.status, answer.body);
             sent.ids = UexReports::reportIds(answer.body);
             sent.duplicate = UexReports::duplicateNamed(answer.body);
             sent.note = sent.said;
@@ -624,19 +630,13 @@ void Application::serviceUexReports() {
     uexSendJob_ = std::async(std::launch::async, [url, token, key, body, label, itemKey]() {
         UexSent sent;
         sent.key = itemKey;
-        HttpAnswer answer;
-        const std::vector<std::string> headers = {uexAuthHeader(token), "secret-key: " + key,
-                                                  "Content-Type: application/json"};
-        if (!httpsPost(url, headers, body, answer)) {
+        const HttpAnswer answer = postToUex(url, token, key, body, sent);
+        if (!sent.answered) {
             sent.note = label + ": Not sent (" + answer.why + ")";
             return sent;
         }
-        sent.answered = true;
-        const std::string said = UexReports::verdict(answer.status, answer.body, &sent.user);
-        sent.keyTrouble = UexReports::keyTrouble(answer.status, answer.body);
-        sent.accountTrouble = UexReports::accountTrouble(answer.status, answer.body);
         if (sent.keyTrouble) sent.key.clear();   // not done: it goes again once the key is right
-        sent.note = label + (said.empty() ? ": Accepted by UEX" : ": " + said);
+        sent.note = label + (sent.said.empty() ? ": Accepted by UEX" : ": " + sent.said);
         return sent;
     });
 }

@@ -730,6 +730,12 @@ private:
     std::chrono::steady_clock::time_point uexThreadsAsked_{};
     bool uexThreadsEver_ = false;
     static std::shared_ptr<UexThreads> loadUexThreads(const std::string& key);
+    // A report to UEX with the app token and the player's key, off the UI
+    // thread: what UEX answered read into `sent` (answered, httpStatus, said,
+    // user, keyTrouble, accountTrouble); the answer itself for the rest, its
+    // `why` where the report did not get there
+    static HttpAnswer postToUex(const std::string& url, const std::string& token, const std::string& key,
+                                const std::string& body, UexSent& sent);
     static constexpr int UEX_MARKET_MINUTES = 10;
     static constexpr int UEX_MARKET_QUALITY = 900;
     static std::shared_ptr<UexDirectory> loadUexDirectory(const std::filesystem::path& folder);

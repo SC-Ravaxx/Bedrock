@@ -94,15 +94,11 @@ void Application::serviceRockShare() {
     }
     rockShareNext_ = now + std::chrono::minutes(2);
     const int game = feedbackGame();
-    std::vector<std::string> headers = installHeader();
-    headers.push_back("Content-Type: application/json");
     try {
-        rockShareJob_ = std::async(std::launch::async, [url = base + "/v1/rocks/observations", headers,
+        rockShareJob_ = std::async(std::launch::async, [url = base + "/v1/rocks/observations", headers = installHeader(),
                                                         body = RockScans::body(rockShareSending_, BEDROCK_VERSION, game,
                                                                                library_.channel(), rockSession_)]() {
-            HttpAnswer answer;
-            httpsPost(url, headers, body, answer, 64 * 1024);
-            return answer.status;
+            return postToService(url, headers, body);
         });
     } catch (const std::system_error&) {
         // no thread to be had: they go on the next round
@@ -110,6 +106,15 @@ void Application::serviceRockShare() {
         rockShareSending_.clear();
     }
 }
+
+namespace app_detail {
+int postToService(const std::string& url, std::vector<std::string> headers, const std::string& body) {
+    headers.push_back("Content-Type: application/json");
+    HttpAnswer answer;
+    httpsPost(url, headers, body, answer, 64 * 1024);
+    return answer.status;
+}
+}  // namespace app_detail
 
 // ---- a message from the Feedback page (Feedback.h) -----------------------
 

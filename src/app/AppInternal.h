@@ -272,6 +272,11 @@ inline POINT screenPointOf(LPARAM lParam) {
 // ScanRecording.cpp
 std::uintmax_t freeBytesAt(const std::string& dir);
 
+// ServiceSharing.cpp
+// A report posted to Bedrock's service as JSON, off the UI thread: its HTTP
+// status, 0 where it did not get there
+int postToService(const std::string& url, std::vector<std::string> headers, const std::string& body);
+
 // UexService.cpp
 // Bedrock's UEX app token, read from beside the program
 std::string uexToken();
