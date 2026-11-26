@@ -158,7 +158,7 @@ void Application::serviceWallet() {
     } else {
         if (gui_->walletPageShown() && now - lastWalletGameLook_ >= std::chrono::seconds(5)) {
             lastWalletGameLook_ = now;
-            walletGameRunning_ = GameFiles::gameRunning();
+            walletGameRunning_ = gameProcessUp();
         }
         bool offered = false, on = telemetryWanted_ == 1;
         for (const GameTelemetry::Channel& c : telemetryChannels_) {

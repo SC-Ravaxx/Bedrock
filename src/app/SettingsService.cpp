@@ -80,7 +80,9 @@ void Application::serviceGameTelemetry() {
     const auto now = std::chrono::steady_clock::now();
     if (telemetryLooked_ && now - lastTelemetryLook_ < std::chrono::seconds(telemetryWanted_ >= 0 ? 2 : 5)) return;
     lastTelemetryLook_ = now;
-    const bool running = GameFiles::gameRunning();
+    // the main loop's answer, two seconds old at most; the job looks again
+    // itself before it writes
+    const bool running = gameProcessUp();
     if (running != telemetryGameRunning_) {
         telemetryGameRunning_ = running;
         pushGameTelemetry();
