@@ -15,6 +15,7 @@
 #include "PhoneServer.h"
 #include "PluginHost.h"
 #include "Plugins.h"
+#include "RefineryTerminal.h"
 #include "Reputation.h"
 #include "UexPrices.h"
 #include "UexReports.h"
@@ -403,6 +404,14 @@ void checkCoreHelpers(bool& allPassed) {
                                SCMiner::uexBoxSizes("").empty(),
                            "UEX: an answer's rows are taken with status ok and a data list, else UEX's word or "
                            "the missing data is said; box sizes read off their list, what is no size left out");
+    }();
+    // ---- the refinery terminal's picture: a grey one is refused ----
+    [&] {
+        SCMiner::TextLineReader* const lines = panelLines();
+        const cv::Mat grey(600, 800, CV_8UC1, cv::Scalar(200));
+        allPassed &= check(lines && !SCMiner::findDeliveredNotice(grey, *lines) &&
+                               SCMiner::findRefineryBars(grey).empty(),
+                           "Refinery terminal: a one-channel picture is no terminal's - no delivered notice, no bars");
     }();
 }
 

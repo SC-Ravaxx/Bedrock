@@ -602,33 +602,43 @@ void findHatchedBlocks(const cv::Mat& bgr, const cv::Mat& small, double s, std::
     }
 }
 
-}  // namespace
-
-std::vector<RefineryBar> findRefineryBars(const cv::Mat& input, bool everyBar) {
-    std::vector<RefineryBar> found;
-    if (input.empty()) return found;
+// The terminal's picture as the readers take it: BGR, a second copy halved
+// where it has over 900 rows (`scale`), both in the light of the recordings.
+// False for an empty or a one-channel picture.
+bool preparedPicture(const cv::Mat& input, cv::Mat& bgr, cv::Mat& small, double& scale, Light* light = nullptr) {
+    if (input.empty() || input.channels() == 1) return false;
     cv::Mat raw;
     if (input.channels() == 4) {
         cv::cvtColor(input, raw, cv::COLOR_BGRA2BGR);
-    } else if (input.channels() == 1) {
-        return found;
     } else {
         raw = input;
     }
     // Half size where there is plenty: a bar stays 7-8 pixels tall at 1440
-    const double s = raw.rows > 900 ? 0.5 : 1.0;
+    scale = raw.rows > 900 ? 0.5 : 1.0;
     cv::Mat rawSmall;
-    if (s < 1.0) {
-        cv::resize(raw, rawSmall, cv::Size(), s, s, cv::INTER_AREA);
+    if (scale < 1.0) {
+        cv::resize(raw, rawSmall, cv::Size(), scale, scale, cv::INTER_AREA);
     } else {
         rawSmall = raw;
     }
     // ...both in the light of the recordings
-    const Light light = lightOf(rawSmall, 2);
+    const Light seen = lightOf(rawSmall, 2);
+    if (light) *light = seen;
+    bgr = inRecordedLight(raw, seen);
+    small = inRecordedLight(rawSmall, seen);
+    return true;
+}
+
+}  // namespace
+
+std::vector<RefineryBar> findRefineryBars(const cv::Mat& input, bool everyBar) {
+    std::vector<RefineryBar> found;
+    cv::Mat bgr, small;
+    double s = 1.0;
+    Light light;
+    if (!preparedPicture(input, bgr, small, s, &light)) return found;
     static const bool traceLight = DEV_ENV("SCMINER_REFINERY_LIGHT") != nullptr;
     if (traceLight) std::printf("LIGHT white %.0f gain %.2f\n", light.white, light.gain);
-    const cv::Mat bgr = inRecordedLight(raw, light);
-    const cv::Mat small = inRecordedLight(rawSmall, light);
     findGreyBars(small, s, everyBar, found);
     findHatchedBlocks(bgr, small, s, found);
     std::sort(found.begin(), found.end(), [](const RefineryBar& a, const RefineryBar& b) { return a.bar.x < b.bar.x; });
@@ -1171,23 +1181,10 @@ cv::Rect inkBox(const cv::Mat& bgr, const cv::Rect& where) {
 // run together into a line about a quarter of the picture's height long and
 // a fiftieth high, and the two largest such lines are read.
 bool findDeliveredNotice(const cv::Mat& input, TextLineReader& reader) {
-    if (input.empty() || !reader.ready()) return false;
-    cv::Mat raw;
-    if (input.channels() == 4) {
-        cv::cvtColor(input, raw, cv::COLOR_BGRA2BGR);
-    } else {
-        raw = input;
-    }
-    const double s = raw.rows > 900 ? 0.5 : 1.0;
-    cv::Mat rawSmall;
-    if (s < 1.0) {
-        cv::resize(raw, rawSmall, cv::Size(), s, s, cv::INTER_AREA);
-    } else {
-        rawSmall = raw;
-    }
-    const Light light = lightOf(rawSmall, 2);
-    const cv::Mat bgr = inRecordedLight(raw, light);
-    const cv::Mat small = inRecordedLight(rawSmall, light);
+    if (!reader.ready()) return false;
+    cv::Mat bgr, small;
+    double s = 1.0;
+    if (!preparedPicture(input, bgr, small, s)) return false;
     std::vector<cv::Mat> ch;
     cv::split(small, ch);
     cv::Mat mask = (ch[1] > 120) & (ch[1] > ch[2] * 1.2) & (ch[1] > ch[0] * 1.7);
