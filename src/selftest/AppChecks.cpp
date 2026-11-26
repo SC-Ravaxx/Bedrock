@@ -97,6 +97,13 @@ void checkAppServices(bool& allPassed) {
                            "App: the overlay frame reads the mouse's point signed - on a monitor left of or above "
                            "the primary one it is negative, not 65,000 and more");
     }
+    // ---- the copy of the game's text the Wallet reads names from ----
+    {
+        const auto kept = SCMiner::GameTexts::keptText(std::filesystem::path("E:/RSI/StarCitizen/LIVE"));
+        allPassed &= check(kept == SCMiner::AppPaths::data() / "game_text_LIVE.ini",
+                           "App: the game's text kept for a channel is game_text_<channel>.ini in the data folder - "
+                           "the name GameTexts writes and the Wallet reads");
+    }
     // ---- rock_readings.csv: 20 MB, then it starts over (the user's decision) ----
     {
         namespace fs = std::filesystem;

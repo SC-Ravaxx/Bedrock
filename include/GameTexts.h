@@ -119,6 +119,9 @@ public:
     // that is there, else the first entry that differs only in case - and,
     // where nothing is there yet, where Bedrock puts it (the spelling given).
     static std::filesystem::path placeFor(const std::filesystem::path& base, const std::vector<std::string>& steps);
+    // The copy of a channel's text Bedrock keeps in its data folder,
+    // game_text_<channel folder's name>.ini (the Wallet reads names from it)
+    static std::filesystem::path keptText(const std::filesystem::path& channel);
 
     // <channel>\data\Localization\english\global.ini, in the spelling there is
     static std::filesystem::path target(const std::filesystem::path& channel);

@@ -199,9 +199,8 @@ bool baseText(const std::filesystem::path& channel, std::string& text, std::stri
     const auto time = std::filesystem::last_write_time(archive, ec);
     const std::string stamp = std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count());
     // one copy per channel: LIVE and PTU are different builds
-    const std::string name = "game_text_" + channel.filename().string();
-    const std::filesystem::path copy = AppPaths::data() / (name + ".ini");
-    const std::filesystem::path copyStamp = AppPaths::data() / (name + ".txt");
+    const std::filesystem::path copy = GameTexts::keptText(channel);
+    const std::filesystem::path copyStamp = std::filesystem::path(copy).replace_extension(".txt");
     std::string kept;
     if (WholeFile::read(copyStamp, kept) && kept == stamp && WholeFile::read(copy, text) && !text.empty()) return true;
     if (!P4kReader::read(archive, ARCHIVE_NAME, text, error)) return false;
@@ -231,6 +230,10 @@ std::vector<std::filesystem::path> GameTexts::spellings(const std::filesystem::p
         found = std::move(next);
     }
     return found;
+}
+
+std::filesystem::path GameTexts::keptText(const std::filesystem::path& channel) {
+    return AppPaths::data() / ("game_text_" + channel.filename().string() + ".ini");
 }
 
 std::filesystem::path GameTexts::placeFor(const std::filesystem::path& base, const std::vector<std::string>& steps) {

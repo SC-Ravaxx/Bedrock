@@ -129,11 +129,7 @@ void Application::serviceWallet() {
             }
         }
         if (!open.empty()) {
-            if (!library_.gameLog().empty()) {
-                std::string channel = library_.gameLog().parent_path().filename().string();
-                for (char& ch : channel) ch = (char)std::toupper((unsigned char)ch);
-                walletLog_.setTexts(AppPaths::data() / ("game_text_" + channel + ".ini"));
-            }
+            if (!library_.gameLog().empty()) walletLog_.setTexts(GameTexts::keptText(library_.gameLog().parent_path()));
             std::vector<MoneyEvent> events = walletLog_.named();
             for (const Trade& t : library_.trades().trades()) {
                 if (t.refused) continue;
