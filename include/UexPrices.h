@@ -80,4 +80,16 @@ private:
     std::vector<UexCommodityLine> rows_;
 };
 
+struct JsonValue;
+
+// UEX's answer envelope, {"status":"ok","data":[...]}: whether its status is
+// "ok" - else `why` is "UEX responded: <the status, or nothing>" -...
+bool uexOk(const JsonValue& answer, std::string& why);
+// ...and its rows: nullptr where the status is not ok or no data list came
+// ("Response contained no data")
+const JsonValue* uexRows(const JsonValue& answer, std::string& why);
+// UEX's container sizes, "1,2,4,8", as figures; a part that is no size above 0
+// is left out
+std::vector<int> uexBoxSizes(const std::string& list);
+
 }  // namespace SCMiner

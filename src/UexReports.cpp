@@ -10,6 +10,7 @@
 
 #include "AppPaths.h"
 #include "MiniJson.h"
+#include "UexPrices.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -56,9 +57,8 @@ std::string lettersOf(const std::string& name) {
 }
 
 const JsonValue* rowsOf(const JsonValue& answer) {
-    if (answer.textOr("status") != "ok") return nullptr;
-    const JsonValue* data = answer.find("data");
-    return data && data->kind == JsonValue::Kind::Array ? data : nullptr;
+    std::string unsaid;
+    return uexRows(answer, unsaid);
 }
 
 // "24300", "4.5": no more places than it has

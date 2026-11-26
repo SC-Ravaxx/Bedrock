@@ -16,6 +16,7 @@
 #include "PluginHost.h"
 #include "Plugins.h"
 #include "Reputation.h"
+#include "UexPrices.h"
 #include "UexReports.h"
 #include "Updater.h"
 #include "WholeFile.h"
@@ -382,6 +383,27 @@ void checkCoreHelpers(bool& allPassed) {
                                std::vector<std::string>{"X-Bedrock-Install: 0123abcd"} &&
                            SCMiner::Updater::installHeader("").empty(),
                        "Updater: the install header names the install's id, and there is none without an id");
+    // ---- UEX's answer envelope and its box sizes ----
+    [&] {
+        auto read = [](const std::string& json, bool& rows) {
+            SCMiner::JsonValue answer;
+            std::string why;
+            SCMiner::parseJson(json, answer, why);
+            why.clear();
+            rows = SCMiner::uexRows(answer, why) != nullptr;
+            return why;
+        };
+        bool r1 = true, r2 = true, r3 = true, r4 = false;
+        const std::string w1 = read("{\"status\":\"error\",\"data\":[]}", r1), w2 = read("{\"data\":[]}", r2),
+                          w3 = read("{\"status\":\"ok\",\"data\":{}}", r3),
+                          w4 = read("{\"status\":\"ok\",\"data\":[]}", r4);
+        allPassed &= check(!r1 && w1 == "UEX responded: error" && !r2 && w2 == "UEX responded: nothing" && !r3 &&
+                               w3 == "Response contained no data" && r4 && w4.empty() &&
+                               SCMiner::uexBoxSizes("1,2,x,32,0,") == std::vector<int>{1, 2, 32} &&
+                               SCMiner::uexBoxSizes("").empty(),
+                           "UEX: an answer's rows are taken with status ok and a data list, else UEX's word or "
+                           "the missing data is said; box sizes read off their list, what is no size left out");
+    }();
 }
 
 }  // namespace selftest_detail

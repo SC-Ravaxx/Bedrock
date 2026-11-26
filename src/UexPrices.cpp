@@ -43,12 +43,25 @@ Place placeOf(const JsonValue& terminal) {
 }
 
 // The rows of an answer: {"status":"ok","data":[...]}
+// ...with its own word for an answer without a status
 const JsonValue* rowsOf(const JsonValue& answer, std::string& why) {
-    const std::string status = answer.textOr("status");
-    if (status != "ok") {
-        why = status.empty() ? "Response without status" : "UEX responded: " + status;
+    if (answer.textOr("status").empty()) {
+        why = "Response without status";
         return nullptr;
     }
+    return uexRows(answer, why);
+}
+
+}  // namespace
+
+bool uexOk(const JsonValue& answer, std::string& why) {
+    if (answer.textOr("status") == "ok") return true;
+    why = "UEX responded: " + answer.textOr("status", "nothing");
+    return false;
+}
+
+const JsonValue* uexRows(const JsonValue& answer, std::string& why) {
+    if (!uexOk(answer, why)) return nullptr;
     const JsonValue* data = answer.find("data");
     if (!data || data->kind != JsonValue::Kind::Array) {
         why = "Response contained no data";
@@ -57,7 +70,17 @@ const JsonValue* rowsOf(const JsonValue& answer, std::string& why) {
     return data;
 }
 
-}  // namespace
+std::vector<int> uexBoxSizes(const std::string& list) {
+    std::vector<int> sizes;
+    for (size_t at = 0; at < list.size();) {
+        size_t end = list.find(',', at);
+        if (end == std::string::npos) end = list.size();
+        const int size = std::atoi(list.substr(at, end - at).c_str());
+        if (size > 0) sizes.push_back(size);
+        at = end + 1;
+    }
+    return sizes;
+}
 
 bool UexPrices::read(const std::string& pricesJson, const std::string& terminalsJson, long long now,
                      std::string& why) {
@@ -113,14 +136,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
             line.stockBuy = (int)row.numberOr("status_buy");
             line.scuSellStock = (int)row.numberOr("scu_sell_stock");
             line.stockSell = (int)row.numberOr("status_sell");
-            const std::string sizes = row.textOr("container_sizes");
-            for (size_t at = 0; at < sizes.size();) {
-                size_t end = sizes.find(',', at);
-                if (end == std::string::npos) end = sizes.size();
-                const int size = std::atoi(sizes.substr(at, end - at).c_str());
-                if (size > 0) line.boxes.push_back(size);
-                at = end + 1;
-            }
+            line.boxes = uexBoxSizes(row.textOr("container_sizes"));
             line.reported = reported;
             if (line.buy > 0 || line.sell > 0) lines.push_back(std::move(line));
         }

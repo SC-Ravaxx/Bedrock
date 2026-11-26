@@ -60,8 +60,8 @@ bool readItems(const std::string& averagesJson, std::map<std::string, int>& item
         why = "Marketplace items: " + why;
         return false;
     }
-    const JsonValue* rows = answer.find("data");
-    if (answer.textOr("status") != "ok" || !rows || rows->kind != JsonValue::Kind::Array) {
+    const JsonValue* rows = uexRows(answer, why);
+    if (!rows) {
         why = "Item list empty";
         return false;
     }
@@ -91,11 +91,8 @@ bool readListings(const std::string& json, long long now, std::vector<UexListing
         why = "Listings: " + why;
         return false;
     }
+    if (!uexOk(answer, why)) return false;
     const JsonValue* rows = answer.find("data");
-    if (answer.textOr("status") != "ok") {
-        why = "UEX responded: " + answer.textOr("status", "nothing");
-        return false;
-    }
     if (!rows || rows->kind != JsonValue::Kind::Array) return true;   // none open
     for (const JsonValue& row : rows->items) {
         if (figureOf(row, "is_sold_out") != 0) continue;
@@ -134,10 +131,7 @@ bool readNegotiations(const std::string& json, UexThreads& threads, std::string&
         why = "Conversations: " + why;
         return false;
     }
-    if (answer.textOr("status") != "ok") {
-        why = "UEX responded: " + answer.textOr("status", "nothing");
-        return false;
-    }
+    if (!uexOk(answer, why)) return false;
     threads.hashByListing.clear();
     const JsonValue* rows = answer.find("data");
     if (!rows || rows->kind != JsonValue::Kind::Array) return true;   // none
@@ -158,7 +152,7 @@ bool readNegotiations(const std::string& json, UexThreads& threads, std::string&
 void readNotifications(const std::string& json, UexThreads& threads) {
     JsonValue answer;
     std::string why;
-    if (!parseJson(json, answer, why) || answer.textOr("status") != "ok") return;
+    if (!parseJson(json, answer, why) || !uexOk(answer, why)) return;
     const JsonValue* rows = answer.find("data");
     if (!rows || rows->kind != JsonValue::Kind::Array) return;
     for (const JsonValue& row : rows->items) {
