@@ -554,7 +554,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
             Sleep(100);
         }
 
-        hasLastLabel_ = false;   // the aim point moved, restart tracking
+        dropLock();   // the aim point moved, restart tracking
         cv::Rect takenFrom;
         cv::Mat signatureImage = captureSignatureImage(&takenFrom);
 
@@ -880,7 +880,7 @@ void Application::toggleLiveMode() {
 
 void Application::setAutoTrack(bool enabled) {
     autoTrack_ = enabled;
-    hasLastLabel_ = false;
+    dropLock();
     std::cout << "Auto-tracking: " << (enabled ? "ON" : "OFF") << std::endl;
     saveRegionConfig();
 }

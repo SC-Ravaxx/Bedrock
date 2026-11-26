@@ -1112,6 +1112,12 @@ private:
     // when a scan read nothing: the plate is usually still on screen and the
     // view has only turned.
     void followLockedMarker(const cv::Mat& searchImage, const CaptureRegion& search);
+    // The marker's lock taken on `onScreen` (virtual screen coordinates) with
+    // this picture of it, copied - and let go. Both set lockMisses_,
+    // followOnly_, followMissed_ and lockLost_ back, so a lock never starts
+    // with the counts of the one before it.
+    void takeLock(const cv::Rect& onScreen, const cv::Mat& patch);
+    void dropLock();
 
     // Processes a single scan cycle (console mode)
     void processScan();

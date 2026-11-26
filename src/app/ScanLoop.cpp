@@ -528,12 +528,6 @@ void Application::processScanWithGUI() {
 
     // Remember where the winning label sits so the next scan starts there
     if (recognizedValue && lastScanTracked_) {
-        lastLabelRect_ = takenFrom;
-        hasLastLabel_ = true;
-        lockMisses_ = 0;
-        followOnly_ = 0;
-        followMissed_ = false;
-        lockLost_ = 0;
         // Track the PLATE, not the crop it was cut from. The crop carries a
         // margin of terrain and sky around the marker, and that margin is
         // exactly the part that changes when the view turns - matching it
@@ -541,10 +535,7 @@ void Application::processScanWithGUI() {
         // a couple of frames. The plate itself is the same pixels every time.
         cv::Rect plate = winningPlate & cv::Rect(0, 0, winningImage.cols, winningImage.rows);
         if (plate.width < 12 || plate.height < 6) plate = cv::Rect();
-        if (!winningImage.empty()) {
-            lockPatch_ = plate.area() > 0 ? winningImage(plate).clone() : winningImage.clone();
-        }
-
+        takeLock(takenFrom, plate.area() > 0 ? winningImage(plate) : winningImage);
     }
 
     // Where that marker sat against the box the player marked. Taken
@@ -769,9 +760,7 @@ void Application::processScanWithGUI() {
                   << std::endl;
         blacklistRect_ = takenFrom;
         blacklistLeft_ = BLACKLIST_SCANS;
-        hasLastLabel_ = false;
-        lockPatch_.release();
-        lockMisses_ = 0;
+        dropLock();
         stuckCount_ = 0;
         stuckValue_ = 0;
         lastRecognizedSignature_ = 0;

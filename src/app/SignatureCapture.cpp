@@ -40,8 +40,7 @@ bool Application::refreshAutoAim(bool announce) {
     int margin = trackMargin_;
     signatureRegion_ = defaultAimBox(viewport, &margin);
     trackMargin_ = margin;
-    hasLastLabel_ = false;   // the box moved, tracking starts over
-    lockPatch_.release();
+    dropLock();   // the box moved, tracking starts over
     if (announce) {
         std::cout << "Aim box from the " << viewport.width << "x" << viewport.height << " viewport at "
                   << viewport.x << "," << viewport.y << ": " << signatureRegion_.x << ","
@@ -227,14 +226,7 @@ void Application::followLockedMarker(const cv::Mat& searchImage, const CaptureRe
         followMissed_ = true;   // widen the window for the next scan
         // ...and a picture found nowhere for LOCK_LOST_AFTER scans has left
         // the screen: the lock goes with it
-        if (++lockLost_ >= LOCK_LOST_AFTER) {
-            hasLastLabel_ = false;
-            lockPatch_.release();
-            lockLost_ = 0;
-            lockMisses_ = 0;
-            followOnly_ = 0;
-            followMissed_ = false;
-        }
+        if (++lockLost_ >= LOCK_LOST_AFTER) dropLock();
         return;
     }
 
@@ -250,11 +242,26 @@ void Application::followLockedMarker(const cv::Mat& searchImage, const CaptureRe
     // the lock die here throws the search back onto the dashboard every time
     // the light changes.
     lockMisses_ = 0;
-    if (++followOnly_ > LOCK_FOLLOW_PATIENCE) {
-        hasLastLabel_ = false;
-        lockPatch_.release();
-        followOnly_ = 0;
-    }
+    if (++followOnly_ > LOCK_FOLLOW_PATIENCE) dropLock();
+}
+
+void Application::takeLock(const cv::Rect& onScreen, const cv::Mat& patch) {
+    lastLabelRect_ = onScreen;
+    hasLastLabel_ = true;
+    lockPatch_ = patch.clone();
+    lockMisses_ = 0;
+    followOnly_ = 0;
+    followMissed_ = false;
+    lockLost_ = 0;
+}
+
+void Application::dropLock() {
+    hasLastLabel_ = false;
+    lockPatch_.release();
+    lockMisses_ = 0;
+    followOnly_ = 0;
+    followMissed_ = false;
+    lockLost_ = 0;
 }
 
 
@@ -313,7 +320,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     if (gui_ && inScan_) gui_->processMessages();   // the capture is in; let the window breathe
     if (searchImage.empty()) {
         lastScanTracked_ = false;
-        hasLastLabel_ = false;
+        dropLock();
         return {};
     }
 
@@ -382,11 +389,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
         // sends the search back to the wide area, where it picks up chat text.
         // Only a run of empty scans really means the marker is gone.
         lastScanTracked_ = false;
-        if (hasLastLabel_ && ++lockMisses_ > LOCK_PATIENCE) {
-            hasLastLabel_ = false;
-            lockMisses_ = 0;
-            lockPatch_.release();
-        }
+        if (hasLastLabel_ && ++lockMisses_ > LOCK_PATIENCE) dropLock();
         cv::Rect local(signatureRegion_.x - search.x, signatureRegion_.y - search.y,
                        signatureRegion_.width, signatureRegion_.height);
         local &= cv::Rect(0, 0, searchImage.cols, searchImage.rows);
@@ -450,11 +453,7 @@ cv::Mat Application::captureSignatureImage(cv::Rect* outScreenRect) {
         return {};
     }
 
-    if (lastScanTracked_) {
-        lastLabelRect_ = candidates.front().screenRect;
-        hasLastLabel_ = true;
-        lockPatch_ = candidates.front().image.clone();
-    }
+    if (lastScanTracked_) takeLock(candidates.front().screenRect, candidates.front().image);
     if (outScreenRect) *outScreenRect = candidates.front().screenRect;
     return candidates.front().image;
 }
@@ -595,8 +594,7 @@ bool Application::refreshHudScale() {
     hudScale_ = scale;
     GlyphReader::setHudScale(scale);
     // The lock patch was cut at the old scale
-    hasLastLabel_ = false;
-    lockPatch_.release();
+    dropLock();
     std::ostringstream line;
     line << "HUD scale " << std::fixed << std::setprecision(2) << scale << " (picture "
          << picture.width << "x" << picture.height << ", reference "
