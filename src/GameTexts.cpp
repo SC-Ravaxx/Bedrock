@@ -174,13 +174,6 @@ const std::vector<std::string>& targetSteps() {
     return steps;
 }
 
-bool writeFile(const std::filesystem::path& path, const std::string& text) {
-    std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) return false;
-    out.write(text.data(), (std::streamsize)text.size());
-    return out.good();
-}
-
 std::string now() {
     const std::time_t t = std::time(nullptr);
     std::tm local{};
@@ -211,7 +204,7 @@ bool baseText(const std::filesystem::path& channel, std::string& text, std::stri
     if (!P4kReader::read(archive, ARCHIVE_NAME, text, error)) return false;
     // kept for the next time; a copy that could not be written only costs
     // the next write another read of the archive
-    if (writeFile(copy, text)) writeFile(copyStamp, stamp);
+    if (WholeFile::write(copy, text)) WholeFile::write(copyStamp, stamp);
     return true;
 }
 
@@ -525,7 +518,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
     // Written beside and then put in place: a game starting this very moment
     // reads the old file or the new one, never half of one
     const std::filesystem::path fresh = file.string() + ".bedrock";
-    if (!writeFile(fresh, text)) {
+    if (!WholeFile::write(fresh, text)) {
         o.note = "Cannot write to " + file.parent_path().string();
         return o;
     }
@@ -544,7 +537,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
         std::error_code ignored;
         std::filesystem::remove(ours[i], ignored);
     }
-    if (cfgChanged && !writeFile(cfgPath, cfg)) {
+    if (cfgChanged && !WholeFile::write(cfgPath, cfg)) {
         o.note = "Written, but g_language = english could not be set in user.cfg";
         o.written = true;
         return o;
