@@ -225,31 +225,21 @@ void Recorder::taken(const RockStats& shown, const RockStats& look, long long ob
     if (look.scu > 0 && look.mass > 0 && ofMass(rock_, look.mass)) rock_.read[hundredths(look.scu)]++;
 }
 
+Recorder::Rock* Recorder::ofMassHeld(float mass) {
+    if (open_ && ofMass(rock_, mass)) return &rock_;
+    for (auto it = waiting_.rbegin(); it != waiting_.rend(); ++it) {
+        if (ofMass(*it, mass)) return &*it;
+    }
+    return nullptr;
+}
+
 void Recorder::listed(float mass, const std::vector<ScanPart>& parts) {
     if (parts.empty()) return;
-    if (open_ && ofMass(rock_, mass)) {
-        rock_.scan.parts = parts;
-        return;
-    }
-    for (auto it = waiting_.rbegin(); it != waiting_.rend(); ++it) {
-        if (ofMass(*it, mass)) {
-            it->scan.parts = parts;
-            return;
-        }
-    }
+    if (Rock* rock = ofMassHeld(mass)) rock->scan.parts = parts;
 }
 
 void Recorder::tried(float mass) {
-    if (open_ && ofMass(rock_, mass)) {
-        rock_.scan.listTried = true;
-        return;
-    }
-    for (auto it = waiting_.rbegin(); it != waiting_.rend(); ++it) {
-        if (ofMass(*it, mass)) {
-            it->scan.listTried = true;
-            return;
-        }
-    }
+    if (Rock* rock = ofMassHeld(mass)) rock->scan.listTried = true;
 }
 
 void Recorder::gone() {

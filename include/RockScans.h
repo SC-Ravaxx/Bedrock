@@ -201,6 +201,8 @@ private:
     // read again as 21,464)
     static bool sameRock(const Rock& rock, const RockStats& shown);
     static bool ofMass(const Rock& rock, float mass);
+    // The rock of that mass: the one on view, else the newest waiting; none
+    Rock* ofMassHeld(float mass);
     void release(long long now);
     void finish(Rock& rock);
     bool open_ = false;

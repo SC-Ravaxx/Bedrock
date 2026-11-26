@@ -651,13 +651,7 @@ std::vector<std::string> RefineryOrderBook::takeNotes() {
     return out;
 }
 
-bool RefineryOrder::complete() const {
-    if (method.empty() || cost < 0 || seconds <= 0 || placed <= 0 || parts.empty()) return false;
-    for (const Part& p : parts) {
-        if (p.quantity < 0 || p.yield < 0) return false;
-    }
-    return true;
-}
+bool RefineryOrder::complete() const { return missingOf(*this).empty(); }
 
 bool RefineryOrderBook::markHanded(size_t index, long long when) {
     if (index >= orders_.size() || orders_[index].handed > 0) return false;
