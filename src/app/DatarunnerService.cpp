@@ -56,12 +56,7 @@ bool Application::watchScreenshots() {
         } else if (shot && datarunnerSince_ > 0) {
             // ...and one without a terminal on it says so for a minute,
             // rather than nothing happening at all
-            std::time_t taken = (std::time_t)shot->taken;
-            std::tm local = {};
-            localtime_s(&local, &taken);
-            char clock[8] = "";
-            std::strftime(clock, sizeof clock, "%H:%M", &local);
-            datarunnerNote_ = std::string("Screenshot ") + clock + "  \xC2\xB7  " +
+            datarunnerNote_ = "Screenshot " + timeStamp("%H:%M", (std::time_t)shot->taken) + "  \xC2\xB7  " +
                               (shot->black ? "The picture is black, nothing to read" : "No commodity terminal found");
             datarunnerNoteAt_ = now;
             std::cout << "\nUEX Datarunner: " << shot->file.filename().string() << " - no commodity terminal"

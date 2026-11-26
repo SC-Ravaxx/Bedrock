@@ -40,12 +40,7 @@ void Application::keepRockScans(bool all) {
     if (!out.is_open()) return;
     if (fresh) out << RockScans::CSV_HEADER << std::endl;
     for (const RockScans::Scan& scan : done) {
-        const std::time_t secs = (std::time_t)scan.observed;
-        std::tm local{};
-        localtime_s(&local, &secs);
-        char when[40] = {};
-        std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &local);
-        out << RockScans::csvLine(scan, when) << std::endl;
+        out << RockScans::csvLine(scan, timeStamp("%Y-%m-%d %H:%M:%S", (std::time_t)scan.observed)) << std::endl;
         // ...and to the service, where the player shares
         if (rockShare_ && !refineryServiceUrl().empty() && RockScans::sendable(scan)) rockShareQueue_.push_back(scan);
     }

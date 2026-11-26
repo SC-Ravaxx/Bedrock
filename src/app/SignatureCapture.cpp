@@ -509,17 +509,8 @@ void Application::displayResults(const std::vector<AnalysisResult>& results, int
 void Application::displayResultsCompact(const std::vector<AnalysisResult>& results, int scannedValue) {
     if (results.empty()) return;
 
-    // Timestamp
-    auto now = std::chrono::system_clock::now();
-    auto time_t = std::chrono::system_clock::to_time_t(now);
-    struct tm timeinfo;
-    localtime_s(&timeinfo, &time_t);
-
-    char timeStr[12];
-    strftime(timeStr, sizeof(timeStr), "%H:%M:%S", &timeinfo);
-
     // Compact one-line output
-    std::cout << "[" << timeStr << "] Signature: " << scannedValue << " -> ";
+    std::cout << "[" << timeStamp("%H:%M:%S") << "] Signature: " << scannedValue << " -> ";
 
     // Top 3 results
     int count = 0;

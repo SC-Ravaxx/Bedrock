@@ -48,12 +48,7 @@ void Application::keepRecording() {
     // worth keeping - are still inside ffmpeg until its input is closed.
     recorder_.stop();
 
-    std::time_t now = std::time(nullptr);
-    std::tm parts{};
-    localtime_s(&parts, &now);
-    char stamp[32] = {};
-    std::strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", &parts);
-    const std::string target = dir + "/keep_" + stamp;
+    const std::string target = dir + "/keep_" + timeStamp("%Y%m%d_%H%M%S");
 
     std::error_code ec;
 

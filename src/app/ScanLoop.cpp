@@ -64,14 +64,7 @@ void logScan(int slot, const std::string& result, int value,
         log << LOG_HEADER << "\n";
     }
 
-    auto now = std::chrono::system_clock::now();
-    auto time_t = std::chrono::system_clock::to_time_t(now);
-    struct tm timeinfo;
-    localtime_s(&timeinfo, &time_t);
-    char timeStr[16];
-    strftime(timeStr, sizeof(timeStr), "%H:%M:%S", &timeinfo);
-
-    log << timeStr << "," << slot << "," << result << "," << value << ","
+    log << timeStamp("%H:%M:%S") << "," << slot << "," << result << "," << value << ","
         << static_cast<int>(confidence) << "," << agreement << ","
         << static_cast<int>(g_scanMs) << "," << static_cast<int>(g_captureMs) << ","
         << static_cast<int>(g_recordMs) << "," << static_cast<int>(g_trackMs) << ","

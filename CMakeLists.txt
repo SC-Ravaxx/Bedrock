@@ -418,6 +418,7 @@ set(SOURCES
     src/selftest/SignatureChecks.cpp
     src/selftest/TradeChecks.cpp
     src/selftest/CoreHelperChecks.cpp
+    src/selftest/AppChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -711,6 +712,7 @@ else()
             src/selftest/SignatureChecks.cpp
             src/selftest/TradeChecks.cpp
             src/selftest/CoreHelperChecks.cpp
+            src/selftest/AppChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

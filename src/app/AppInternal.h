@@ -238,7 +238,8 @@ std::string uexListCached(const std::filesystem::path& file, const char* endpoin
                           std::string& why);
 
 // Snapshots.cpp
-std::string timeStamp(const char* format);
+// A moment in local time as strftime's format writes it (40 bytes at most)
+std::string timeStamp(const char* format, std::time_t when = std::time(nullptr));
 
 }  // namespace app_detail
 

@@ -15,11 +15,10 @@ static const char* sourceName(ScreenCapture::Source source) {
 }
 namespace app_detail {
 
-std::string timeStamp(const char* format) {
+std::string timeStamp(const char* format, std::time_t when) {
     char stamp[40] = {};
-    const std::time_t now = std::time(nullptr);
     std::tm local{};
-    localtime_s(&local, &now);
+    localtime_s(&local, &when);
     std::strftime(stamp, sizeof(stamp), format, &local);
     return stamp;
 }
