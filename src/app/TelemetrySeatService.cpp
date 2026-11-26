@@ -46,7 +46,7 @@ std::string Application::seatShip() const {
 }
 
 std::string Application::seatKey() const {
-    return g_ship + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +
+    return shipModel_ + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +
            std::to_string(gameState_.boardings());
 }
 

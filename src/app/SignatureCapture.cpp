@@ -8,7 +8,7 @@ namespace SCMiner {
 // 5120x1440 viewport: 352x180 with its centre at 2560,475 - centred on the
 // crosshair, a third of the way down - and 250 px of search margin around
 // it (400 takes in the top of a Prospector's screen and the lower canopy
-// of a fighter: see g_outside). On 53 markers read in that setup, the
+// of a fighter: see ScanLogLine::outside). On 53 markers read in that setup, the
 // centres sat at y 402-547 (mean 486) and x 2522-2565, the plates from
 // 382 to 567. Everything scales with the HEIGHT: the HUD keeps its size
 // relative to the vertical field of view, an ultrawide only adds width at
@@ -298,7 +298,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
             std::chrono::steady_clock::now() - t).count();
     };
     cv::Mat searchImage = screenCapture_.captureRegion(search);
-    g_captureMs = stageMs(stageClock);
+    scanLine_.captureMs = stageMs(stageClock);
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     // Ctrl+Alt+R: the crop as captured, before anything reads it
     if (session_.active()) aimPicture_ = session_.take("aim", searchImage, stageWall, stageClock);
@@ -308,7 +308,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     // a diagnosis tool, and it should be obvious what it costs to leave on.
     const auto recStart = std::chrono::steady_clock::now();
     recorder_.write(searchImage);
-    g_recordMs = stageMs(recStart);
+    scanLine_.recordMs = stageMs(recStart);
     if (captureStats_.empty()) noteCapture(searchImage);
     if (gui_ && inScan_) gui_->processMessages();   // the capture is in; let the window breathe
     if (searchImage.empty()) {
@@ -331,7 +331,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     const auto trackStart = std::chrono::steady_clock::now();
     trackCameraMotion(searchImage);
     followLockedMarker(searchImage, search);
-    g_trackMs = stageMs(trackStart);
+    scanLine_.trackMs = stageMs(trackStart);
     if (blacklistLeft_ > 0) blacklistLeft_--;
 
     // How much of the captured area the locator is handed - worked out after
@@ -348,7 +348,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     cv::Rect lookIn(0, 0, searchImage.cols, searchImage.rows);
     {
         const double quiet = std::chrono::duration<double>(
-            std::chrono::steady_clock::now() - g_lastFind).count();
+            std::chrono::steady_clock::now() - lastFind_).count();
         static int sweepTick = 0;
         const bool wide = (++sweepTick % WIDE_SWEEP_EVERY) == 0;
         // Not "near": <windows.h> still defines that as nothing at all
@@ -374,7 +374,7 @@ std::vector<Application::LabelCandidate> Application::captureSignatureCandidates
     const cv::Mat lookImage = (lookIn.width == searchImage.cols && lookIn.height == searchImage.rows)
                                   ? searchImage : searchImage(lookIn);
     auto labels = screenCapture_.locateSignatureLabels(lookImage, maxCandidates);
-    g_locateMs = stageMs(locStart);
+    scanLine_.locateMs = stageMs(locStart);
 
     if (labels.empty()) {
         // Nothing in view right now. Keep the lock for a while: a marker

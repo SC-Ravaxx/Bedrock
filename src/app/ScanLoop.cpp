@@ -4,13 +4,11 @@
 
 namespace SCMiner {
 
-namespace {
-
 // Appends one line per live scan to debug/scan_log.csv. The image ring
 // buffer only holds the last 40 captures, so this log is the durable
 // record of what was read, and why it was shown or held back.
-void logScan(int slot, const std::string& result, int value,
-             double confidence, int agreement) {
+void Application::logScan(int slot, const std::string& result, int value,
+                          double confidence, int agreement) {
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     g_recResult = result;
     g_recValue = value;
@@ -31,16 +29,16 @@ void logScan(int slot, const std::string& result, int value,
 
     log << timeStamp("%H:%M:%S") << "," << slot << "," << result << "," << value << ","
         << static_cast<int>(confidence) << "," << agreement << ","
-        << static_cast<int>(g_scanMs) << "," << static_cast<int>(g_captureMs) << ","
-        << static_cast<int>(g_recordMs) << "," << static_cast<int>(g_trackMs) << ","
-        << static_cast<int>(g_locateMs) << "," << (g_pinSlid ? 1 : 0) << ","
-        << static_cast<int>(g_intervalMs) << "," << g_found << "," << g_bestPin << ",";
+        << static_cast<int>(scanLine_.scanMs) << "," << static_cast<int>(scanLine_.captureMs) << ","
+        << static_cast<int>(scanLine_.recordMs) << "," << static_cast<int>(scanLine_.trackMs) << ","
+        << static_cast<int>(scanLine_.locateMs) << "," << (scanLine_.pinSlid ? 1 : 0) << ","
+        << static_cast<int>(intervalMs_) << "," << scanLine_.found << "," << scanLine_.bestPin << ",";
     // Blank rather than 0 where there was no marker: a zero offset is a
     // marker dead centre, which is the opposite of not having one.
-    if (g_havePos) log << g_offX << "," << g_offY << "," << g_outside;
+    if (scanLine_.havePos) log << scanLine_.offX << "," << scanLine_.offY << "," << scanLine_.outside;
     else log << ",,";
-    log << "," << g_line << "," << static_cast<int>(g_lineMs);
-    log << "," << g_ship << "," << g_font << "," << g_place;
+    log << "," << scanLine_.line << "," << static_cast<int>(scanLine_.lineMs);
+    log << "," << shipModel_ << "," << scanLine_.font << "," << placeLine_;
 #ifdef BEDROCK_DEV_TOOLS
     // the recording's frame on show, while one is replayed (SCMINER_REPLAY)
     if (ScreenCapture::replayFrame() >= 0) log << "," << ScreenCapture::replayFrame();
@@ -49,9 +47,8 @@ void logScan(int slot, const std::string& result, int value,
 
     // Anything but a blank screen counts as the player being at work,
     // and puts the scan back to full speed on the very next round.
-    if (result != "no-read") g_lastFind = std::chrono::steady_clock::now();
+    if (result != "no-read") lastFind_ = std::chrono::steady_clock::now();
 }
-}  // namespace
 
 // Whether the second reader has already looked at this row and found no
 // signature in it, lately. The HUD sways a pixel or two and the row is cut
@@ -106,23 +103,18 @@ void Application::processScanWithGUI() {
     // zero because not every scan runs all of them, and carrying the last
     // scan's figure into a stage that never ran is how a log starts lying.
     const auto scanStart = std::chrono::steady_clock::now();
-    g_captureMs = g_recordMs = g_trackMs = g_locateMs = 0.0;
-    g_havePos = false;
-    g_offX = g_offY = g_outside = 0;
-    g_pinSlid = false;
-    g_found = 0;
-    g_bestPin = 0;
-    g_font = "";
+    scanLine_ = ScanLogLine{};
     auto msSince = [](std::chrono::steady_clock::time_point t) {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
     };
     struct ScanClock {
         std::chrono::steady_clock::time_point start;
+        double& ms;
         ~ScanClock() {
-            g_scanMs = std::chrono::duration<double, std::milli>(
+            ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - start).count();
         }
-    } scanClock{scanStart};
+    } scanClock{scanStart, scanLine_.scanMs};
 
     // Debug: print the region once
     static bool showRegionOnce = true;
@@ -194,8 +186,8 @@ void Application::processScanWithGUI() {
     }
 
     auto labelCandidates = captureSignatureCandidates(SCAN_CANDIDATES);
-    g_found = static_cast<int>(labelCandidates.size());
-    g_scanMs = msSince(scanStart);
+    scanLine_.found = static_cast<int>(labelCandidates.size());
+    scanLine_.scanMs = msSince(scanStart);
     // The capture path is only known once something was captured; the
     // settings are written out here too, so debug/ carries them from the
     // first scan on, not only from the first orderly exit
@@ -262,11 +254,9 @@ void Application::processScanWithGUI() {
     // From its first reading on - which counts as a find - it reads on
     // every scan again, as many rows as before.
     const bool linesIdle =
-        std::chrono::duration<double>(std::chrono::steady_clock::now() - g_lastFind).count() > LINE_IDLE_AFTER_S;
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - lastFind_).count() > LINE_IDLE_AFTER_S;
     int linesLeft = linesIdle ? LINE_IDLE_ROWS : TextLineReader::FALLBACK_CANDIDATES;
     auto lineKnown = [this](int v) { return analyzer_.explainsExactly(v); };
-    g_line = "";
-    g_lineMs = 0.0;
     // Both readers read this value off the same row: evidence enough for
     // a single frame, even where the glyph reader alone would have had to
     // repeat itself (172 of 172 such values right on the labelled frames)
@@ -302,8 +292,9 @@ void Application::processScanWithGUI() {
         SCMiner::GlyphReader::Reading glyphReading;
         struct PinNote {   // the best pin of the scan, read or not
             const SCMiner::GlyphReader::Reading& r;
-            ~PinNote() { g_bestPin = (std::max)(g_bestPin, static_cast<int>(r.pinScore * 100)); }
-        } pinNote{glyphReading};
+            int& best;
+            ~PinNote() { best = (std::max)(best, static_cast<int>(r.pinScore * 100)); }
+        } pinNote{glyphReading, scanLine_.bestPin};
         auto isSignature = [this](int v) { return analyzer_.isSingleSignature(v); };
         auto isSum = [this](int v) { return analyzer_.isKnownSignature(v); };
         // where the ship is: Nyx I's own rocks read other values
@@ -350,8 +341,8 @@ void Application::processScanWithGUI() {
                 if (textLines_.ready() && !agreedHere && !candidate.source.empty()) {
                     opinion = textLines_.judge(candidate.source, candidate.origin, glyphReading, *glyphValue,
                                                lineKnown);
-                    g_lineMs += opinion->line.ms;
-                    g_line = TextLineReader::name(opinion->verdict);
+                    scanLine_.lineMs += opinion->line.ms;
+                    scanLine_.line = TextLineReader::name(opinion->verdict);
                 }
                 // ...and where it reads the row written as no signature is -
                 // decimals, a longer group (Refutes) - the row is no marker's,
@@ -369,14 +360,14 @@ void Application::processScanWithGUI() {
                                !analyzer_.isSingleSignature(*glyphValue);
                 cleanUnknown = glyphReading.unknown && !glyphReading.repaired &&
                                !glyphReading.pinSlid && GlyphReader::strictlyGood(glyphReading);
-                g_pinSlid = glyphReading.pinSlid;
-                g_font = glyphReading.mfd ? "panel" : "canopy";
+                scanLine_.pinSlid = glyphReading.pinSlid;
+                scanLine_.font = glyphReading.mfd ? "panel" : "canopy";
                 // The ship from the log says which font to expect - the Drake's panel
                 // face, everyone else's canopy face. The picture decides (the comma
                 // gap, see GlyphReader); a disagreement is worth a line in the console
                 // because it is either a new hull or a misread.
-                if (!g_ship.empty() && (GameState::maker(g_ship) == "Drake") != glyphReading.mfd) {
-                    std::cout << "\nnote: Game.log says " << g_shipLabel << ", the row was read in the "
+                if (!shipModel_.empty() && (GameState::maker(shipModel_) == "Drake") != glyphReading.mfd) {
+                    std::cout << "\nnote: Game.log says " << shipLabel_ << ", the row was read in the "
                               << (glyphReading.mfd ? "panel" : "canopy") << " font" << std::endl;
                 }
                 agreement = 4;
@@ -413,7 +404,7 @@ void Application::processScanWithGUI() {
                         voiceNow = SignatureVoice{false, true, true};
                     }
                 } else if (agreedHere) {
-                    g_line = "agreed before";
+                    scanLine_.line = "agreed before";
                     bothAgreed = true;
                     voiceNow.line = true;
                     // ...and "where it stood" moves with it. Kept at the spot where
@@ -445,7 +436,7 @@ void Application::processScanWithGUI() {
             // With per-scan resting a new marker once went unread for
             // 55 scans (18 s), 22 of them spent resting.
             if (linesIdle && lineLookedAt(candidate.screenRect)) {
-                if (g_line.empty()) g_line = "resting";
+                if (scanLine_.line.empty()) scanLine_.line = "resting";
             } else {
                 linesLeft--;
                 lineTries.push_back({&candidate, glyphReading});
@@ -508,8 +499,8 @@ void Application::processScanWithGUI() {
             const LabelCandidate& candidate = *tried.candidate;
             const auto opinion = textLines_.judge(candidate.source, candidate.origin, tried.reading, std::nullopt,
                                                   lineKnown);
-            g_lineMs += opinion.line.ms;
-            if (g_line.empty() || g_line == "none") g_line = TextLineReader::name(opinion.verdict);
+            scanLine_.lineMs += opinion.line.ms;
+            if (scanLine_.line.empty() || scanLine_.line == "none") scanLine_.line = TextLineReader::name(opinion.verdict);
             if (opinion.verdict != TextLineReader::Verdict::Reads) {
                 rememberLineLook(candidate.screenRect);
                 continue;
@@ -562,14 +553,14 @@ void Application::processScanWithGUI() {
     if (recognizedValue && takenFrom.area() > 0) {
         const cv::Rect aim(signatureRegion_.x, signatureRegion_.y,
                            signatureRegion_.width, signatureRegion_.height);
-        g_offX = (takenFrom.x + takenFrom.width / 2) - (aim.x + aim.width / 2);
-        g_offY = (takenFrom.y + takenFrom.height / 2) - (aim.y + aim.height / 2);
-        g_outside = (std::max)({0,
+        scanLine_.offX = (takenFrom.x + takenFrom.width / 2) - (aim.x + aim.width / 2);
+        scanLine_.offY = (takenFrom.y + takenFrom.height / 2) - (aim.y + aim.height / 2);
+        scanLine_.outside = (std::max)({0,
                                 aim.x - takenFrom.x,
                                 takenFrom.x + takenFrom.width - (aim.x + aim.width),
                                 aim.y - takenFrom.y,
                                 takenFrom.y + takenFrom.height - (aim.y + aim.height)});
-        g_havePos = true;
+        scanLine_.havePos = true;
     }
 
     // Report where the label currently sits so the GUI can show it
@@ -580,7 +571,7 @@ void Application::processScanWithGUI() {
 
     if (!recognizedValue) {
         std::cout << "x" << std::flush;  // OCR failed
-        g_scanMs = msSince(scanStart);
+        scanLine_.scanMs = msSince(scanStart);
         logScan(debugSlot, "no-read", 0, 0.0, 0);
         // Keep failures in their own ring: the normal buffer is overwritten
         // within seconds of scanning, so the frames worth investigating would
@@ -598,7 +589,7 @@ void Application::processScanWithGUI() {
     // out-of-range reading instead of dropping it silently.
     if (scannedValue < 1500 || scannedValue > MAX_VALID_SIGNATURE + 5000) {
         std::cout << "." << std::flush;  // out of range
-        g_scanMs = msSince(scanStart);
+        scanLine_.scanMs = msSince(scanStart);
         logScan(debugSlot, "out-of-range", scannedValue, confidence, agreement);
         return;
     }
@@ -633,7 +624,7 @@ void Application::processScanWithGUI() {
             const int value = recent.value;
             if (fragmentOf(scannedValue, value)) {
                 std::cout << "f" << std::flush;
-                g_scanMs = msSince(scanStart);
+                scanLine_.scanMs = msSince(scanStart);
                 logScan(debugSlot, "fragment-of-" + std::to_string(value), scannedValue, confidence, agreement);
                 scannedValue = value;
                 exactValue = analyzer_.isKnownSignature(value);
@@ -735,7 +726,7 @@ void Application::processScanWithGUI() {
 
     if (!singleFrameProof && consistentCount < requiredReads) {
         std::cout << "?" << std::flush;  // uncertain, wait for confirmation
-        g_scanMs = msSince(scanStart);
+        scanLine_.scanMs = msSince(scanStart);
         logScan(debugSlot, "held-back", scannedValue, confidence, agreement);
         return;
     }
@@ -746,13 +737,13 @@ void Application::processScanWithGUI() {
     // the display keeps what it showed.
     if (!heardEnough(voices)) {
         std::cout << "?" << std::flush;
-        g_scanMs = msSince(scanStart);
+        scanLine_.scanMs = msSince(scanStart);
         logScan(debugSlot, "held-one-reader", scannedValue, confidence, agreement);
         return;
     }
 
     std::cout << "\n[OCR: " << scannedValue << " (" << (int)confidence << "%)]" << std::flush;
-    g_scanMs = msSince(scanStart);
+    scanLine_.scanMs = msSince(scanStart);
     logScan(debugSlot, singleFrameProof ? "accepted-flash" : "accepted",
             scannedValue, confidence, agreement);
 

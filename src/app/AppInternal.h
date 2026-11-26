@@ -214,24 +214,6 @@ std::string clockMillis(const char* format = "%H:%M:%S");
 // A text for a quoted CSV field: '"' becomes '\'', a line end a blank, cut
 // to `most` bytes
 std::string csvSafe(std::string text, std::size_t most = std::string::npos);
-extern double g_scanMs;
-extern double g_captureMs;
-extern double g_recordMs;
-extern double g_intervalMs;
-extern int g_offX, g_offY, g_outside;
-extern bool g_havePos;
-extern std::chrono::steady_clock::time_point g_lastFind;
-extern double g_trackMs;
-extern double g_locateMs;
-extern bool g_pinSlid;
-extern int g_found;
-extern int g_bestPin;
-extern std::string g_ship;
-extern std::string g_shipLabel;
-extern std::string g_place;
-extern const char* g_font;
-extern std::string g_line;
-extern double g_lineMs;
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
 extern std::string g_recResult;
 extern int g_recValue;

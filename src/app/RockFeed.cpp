@@ -669,7 +669,7 @@ void Application::keepPanelPicture(const cv::Mat& frame, const ScanPanel& panel,
     if (kept == PanelKeep::Kept::None) return;
     PanelKeep::About about;
     about.channel = library_.channel();
-    about.ship = g_shipLabel;
+    about.ship = shipLabel_;
     about.seated = seated();
     about.toneMapped = toneMapped;
     std::string name;

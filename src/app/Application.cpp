@@ -74,53 +74,6 @@ void saveDebugCapture(const std::string& name, const cv::Mat& image) {
     }
 }
 
-// The duration of the scan being logged, set by the scan itself, split by
-// stage (grab, recorder, tracking, locator) so the log shows where the time
-// goes; the locator is usually most of it.
-double g_scanMs = 0.0;
-double g_captureMs = 0.0;   // the screen grab alone
-double g_recordMs = 0.0;    // handing the frame to ffmpeg
-double g_intervalMs = 0.0;  // what the scan waited before this one
-// Where the marker that was read sat, against the aim box the player
-// marked. off_x/off_y is its centre against the box's centre; outside is
-// how far it reached past the box's edge, 0 while it is inside.
-//
-// The search area is the aim box plus trackmargin in every direction; this
-// column sizes that margin. 250 px for a 1440-line picture (defaultAimBox):
-// further out stand mostly the cockpit's own figures, read as signatures -
-// one value at one spot for minutes, such as 10,110 (Ouratite x3) low in a
-// fighter's canopy. 73 of 78 such readings stood more than 250 px out, and
-// real readings that far out mostly reappear nearer the box within half a
-// minute.
-int g_offX = 0, g_offY = 0, g_outside = 0;
-bool g_havePos = false;
-// When something was last found - anything at all, including a reading
-// that was held back. Set in logScan so no path can forget it.
-std::chrono::steady_clock::time_point g_lastFind =
-    std::chrono::steady_clock::now();
-double g_trackMs = 0.0;     // camera motion + following the lock
-double g_locateMs = 0.0;    // finding the marker in the picture
-// Whether the pin under this reading only cleared the bar once the
-// comparison was allowed to slide. Such a reading is deliberately held
-// back until it repeats, and without this column the log shows the
-// holding back but never the reason for it.
-bool g_pinSlid = false;
-// How many candidates the locator handed the reader on this scan, and how
-// the best of them scored as a pin. Without these two a "no-read" line
-// says nothing about WHY: a marker on screen that no channel could cut
-// looks exactly like empty space.
-int g_found = 0;
-int g_bestPin = 0;
-std::string g_ship;         // the ship sat in (seatShip(): Game Telemetry, else the log), for the scan log ("" when unknown)
-std::string g_shipLabel;    // ...and as a name, for the notes
-std::string g_place;        // where Game.log puts the player, "System - Place", for the scan log
-const char* g_font = "";    // "panel" or "canopy": the set the accepted row was read against
-// What the second reader said on this scan - agrees, differs, doubts, reads,
-// none; "agreed before" when it was not asked again, "resting" when the idle
-// pace kept it from reading on its own, blank when it was not asked - and
-// what it cost (TextLineReader)
-std::string g_line;
-double g_lineMs = 0.0;
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
 // What logScan said of the scan being made, for its picture in a session
 // recording (Ctrl+Alt+R): the result word and the value, -1 none logged yet
@@ -754,7 +707,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
             if (elapsed >= captureIntervalMs_) {
                 const int wait = effectiveIntervalMs();
                 if (elapsed >= wait) {
-                    g_intervalMs = (double)wait;   // logged, so it can be checked
+                    intervalMs_ = (double)wait;   // logged, so it can be checked
                     lastScanTime_ = now;
                     // ...while the game is on screen: without it the screen is
                     // other programs', and nothing on it is Bedrock's to read
@@ -857,7 +810,7 @@ bool gameCovered(HWND game) {
 int Application::effectiveIntervalMs() const {
     if (!easeIdle_) return captureIntervalMs_;
     const double quiet = std::chrono::duration<double>(
-        std::chrono::steady_clock::now() - g_lastFind).count();
+        std::chrono::steady_clock::now() - lastFind_).count();
 
     // Is the game in view? Only meaningful when one was actually FOUND:
     // with none, this says nothing about whether the game is running, and

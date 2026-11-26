@@ -129,8 +129,8 @@ std::string Application::sessionRoot() const {
 void Application::fillSessionReading(SessionRecorder::Reading& reading) const {
     reading.signatureShown = lastRecognizedSignature_;
     reading.game = panelGeneration();
-    reading.ship = g_ship;
-    reading.place = g_place;
+    reading.ship = shipModel_;
+    reading.place = placeLine_;
 }
 
 void Application::toggleSessionRecording() {
@@ -243,7 +243,7 @@ void Application::recordAim() {
     fillSessionReading(reading);
     reading.signature = g_recValue;
     reading.signatureResult = g_recResult;
-    reading.captureMs = g_captureMs;
+    reading.captureMs = scanLine_.captureMs;
     session_.offer(std::move(aimPicture_), "aim", reading);
     aimPicture_ = SessionRecorder::Picture();
 }

@@ -881,6 +881,60 @@ private:
     // Live mode: last recognized signature (to avoid duplicate updates)
     int lastRecognizedSignature_ = 0;
     std::chrono::steady_clock::time_point lastScanTime_;
+    // One line of debug/scan_log.csv (logScan), set anew at each scan's
+    // start (processScanWithGUI says why)
+    struct ScanLogLine {
+        // The duration of the scan being logged, set by the scan itself, split by
+        // stage (grab, recorder, tracking, locator) so the log shows where the time
+        // goes; the locator is usually most of it.
+        double scanMs = 0.0;
+        double captureMs = 0.0;   // the screen grab alone
+        double recordMs = 0.0;    // handing the frame to ffmpeg
+        double trackMs = 0.0;     // camera motion + following the lock
+        double locateMs = 0.0;    // finding the marker in the picture
+        // Where the marker that was read sat, against the aim box the player
+        // marked. off_x/off_y is its centre against the box's centre; outside is
+        // how far it reached past the box's edge, 0 while it is inside.
+        //
+        // The search area is the aim box plus trackmargin in every direction; this
+        // column sizes that margin. 250 px for a 1440-line picture (defaultAimBox):
+        // further out stand mostly the cockpit's own figures, read as signatures -
+        // one value at one spot for minutes, such as 10,110 (Ouratite x3) low in a
+        // fighter's canopy. 73 of 78 such readings stood more than 250 px out, and
+        // real readings that far out mostly reappear nearer the box within half a
+        // minute.
+        int offX = 0, offY = 0, outside = 0;
+        bool havePos = false;
+        // Whether the pin under this reading only cleared the bar once the
+        // comparison was allowed to slide. Such a reading is deliberately held
+        // back until it repeats, and without this column the log shows the
+        // holding back but never the reason for it.
+        bool pinSlid = false;
+        // How many candidates the locator handed the reader on this scan, and how
+        // the best of them scored as a pin. Without these two a "no-read" line
+        // says nothing about WHY: a marker on screen that no channel could cut
+        // looks exactly like empty space.
+        int found = 0;
+        int bestPin = 0;
+        const char* font = "";    // "panel" or "canopy": the set the accepted row was read against
+        // What the second reader said on this scan - agrees, differs, doubts, reads,
+        // none; "agreed before" when it was not asked again, "resting" when the idle
+        // pace kept it from reading on its own, blank when it was not asked - and
+        // what it cost (TextLineReader)
+        std::string line;
+        double lineMs = 0.0;
+    };
+    ScanLogLine scanLine_;
+    // Appends one line per live scan to debug/scan_log.csv (ScanLoop.cpp)
+    void logScan(int slot, const std::string& result, int value, double confidence, int agreement);
+    double intervalMs_ = 0.0;     // what the scan waited before this one
+    // When something was last found - anything at all, including a reading
+    // that was held back. Set in logScan so no path can forget it.
+    std::chrono::steady_clock::time_point lastFind_ = std::chrono::steady_clock::now();
+    // The ship sat in (seatShip(): Game Telemetry, else the log), for the scan
+    // log ("" when unknown), and as a name, for the notes (applyShip)
+    std::string shipModel_;
+    std::string shipLabel_;
 
     CaptureRegion signatureRegion_;
     // The aim box follows the game: derived from its viewport - the monitor

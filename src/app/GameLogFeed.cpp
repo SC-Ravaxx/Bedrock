@@ -236,7 +236,6 @@ void Application::applyGameState() {
         if (line != placeLine_ || ore != placeOre_) {
             placeLine_ = line;
             placeOre_ = ore;
-            g_place = line;
             // The place's ores, the rocks around a station or city (Levski:
             // the Glaciem Ring's) and the ground under the ship - a body,
             // open space, or no idea; a station or a belt the tables know
@@ -272,8 +271,8 @@ void Application::applyGameState() {
 // takeTelemetrySeat on Game Telemetry's, which names the ship sooner.
 void Application::applyShip() {
     const std::string label = GameState::label(seatShip());
-    g_ship = GameState::model(seatShip());
-    g_shipLabel = label;
+    shipModel_ = GameState::model(seatShip());
+    shipLabel_ = label;
     // Hulls lost with the player in them, before the ship: a replacement the
     // same lines name is then already waited for
     const auto& lost = gameState_.lostHulls();
@@ -281,7 +280,7 @@ void Application::applyShip() {
     for (; lostHullsPassed_ < lost.size(); lostHullsPassed_++) {
         if (gui_) gui_->shipLost(lost[lostHullsPassed_]);
     }
-    if (gui_) gui_->setShip(g_ship, seated(), gameState_.hull());
+    if (gui_) gui_->setShip(shipModel_, seated(), gameState_.hull());
     // Sat down, got up, boarded another: the loadout is read on the next look,
     // live mode on or not. Left to the looks alone, a ship change made with
     // live mode off could leave the last ship's reading settled for good.
