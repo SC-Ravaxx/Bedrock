@@ -26,10 +26,7 @@ void Application::readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel)
     // every flip throws the readings so far away.
     const char glyph = panel.labels.x >= 0 ? panel.labelGlyph : seated() ? 0 : panel.tryGlyph;
     const char* kindId = hudShipOf(glyph, seatShip(), seated());
-    const MiningShip* kind = nullptr;
-    for (int i = 0; i < MINING_SHIP_COUNT && kindId; i++) {
-        if (std::strcmp(MINING_SHIPS[i].id, kindId) == 0) kind = &MINING_SHIPS[i];
-    }
+    const MiningShip* kind = kindId ? shipById(kindId) : nullptr;
     // another seat, another hull named: read afresh
     if (kind) {
         const std::string seat = g_ship + "|" + gameState_.hull() + "|" + (seated() ? "in" : "out") + "|" +

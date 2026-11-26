@@ -463,9 +463,7 @@ void Application::lookForRock() {
     // The panel's own ship, where the log has the player in no seat
     if (const char* id = panelShip_.look(panel.found && panel.labels.x >= 0 ? panel.labelGlyph : 0,
                                          seated())) {
-        for (int i = 0; i < MINING_SHIP_COUNT; i++) {
-            if (std::strcmp(MINING_SHIPS[i].id, id) == 0) gui_->shipSeenOnHud(MINING_SHIPS[i]);
-        }
+        if (const MiningShip* ship = shipById(id)) gui_->shipSeenOnHud(*ship);
         std::cout << "\n[rock] the panels are a " << id << "'s and the log has no seat: that fit" << std::endl;
     }
     readLoadoutOnHud(frame, panel);
