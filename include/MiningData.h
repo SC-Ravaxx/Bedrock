@@ -1,11 +1,22 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 #include <map>
 #include <cstdint>
 
 namespace SCMiner {
+
+// A part's name without its last words: "Rieger-C3 Module" -> "Rieger-C3",
+// "Helix I Mining Laser" -> "Helix I". A name that does not end in them, or
+// is nothing else, stays as it is.
+inline std::string nameWithout(std::string name, std::string_view tail) {
+    if (name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
+        name.resize(name.size() - tail.size());
+    }
+    return name;
+}
 
 // ---------------------------------------------------------------------------
 // Signature model (Star Citizen 4.10, per-mineral signatures)

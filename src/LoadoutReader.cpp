@@ -1,6 +1,7 @@
 #include "LoadoutReader.h"
 
 #include "DevSwitch.h"
+#include "MiningData.h"
 #include "MiningHardware.h"
 #include "PanelFive.h"
 #include "PanelShapes.h"
@@ -139,10 +140,7 @@ const Item* byName(const std::string& read, const Item* items, int count, const 
     int nearCount = 0;
     for (int i = 0; i < count; i++) {
         if (!keep(items[i])) continue;
-        std::string name = folded(items[i].name);
-        if (name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
-            name.resize(name.size() - tail.size());
-        }
+        const std::string name = nameWithout(folded(items[i].name), tail);
         if (name == read) return &items[i];
         if (read.size() >= 5 && TextTools::editDistance(name, read) == 1) {
             near = &items[i];
@@ -638,9 +636,7 @@ std::string familyOf(std::string folded) {
 }
 
 std::string moduleBase(const MiningModule& m) {
-    std::string name = folded(m.name);
-    if (name.size() > 6 && name.compare(name.size() - 6, 6, "MODULE") == 0) name.resize(name.size() - 6);
-    return name;
+    return nameWithout(folded(m.name), "MODULE");
 }
 
 // The module a name line and the lines under it name. Every module whose name
@@ -755,10 +751,7 @@ bool namesTurretLaser(const std::string& line) {
     const std::string tail = folded("Mining Laser");
     bool numeralLost = false;
     for (int i = 0; i < MINING_LASER_COUNT; i++) {
-        std::string name = folded(MINING_LASERS[i].name);
-        if (name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
-            name.resize(name.size() - tail.size());
-        }
+        const std::string name = nameWithout(folded(MINING_LASERS[i].name), tail);
         if (name == read) return MINING_LASERS[i].size == 2;
         if (MINING_LASERS[i].size == 2 && read.size() >= 5 && name.size() == read.size() + 1 &&
             name.compare(0, read.size(), read) == 0) {

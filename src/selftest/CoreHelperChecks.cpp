@@ -9,6 +9,7 @@
 #include "GameFiles.h"
 #include "GameLogLine.h"
 #include "GameState.h"
+#include "MiningData.h"
 #include "MiniJson.h"
 #include "PhoneServer.h"
 #include "Plugins.h"
@@ -234,6 +235,21 @@ void checkCoreHelpers(bool& allPassed) {
                                Files::processId({}) == 0,
                            "Processes: a running program is found by any of the names asked for, case aside, and "
                            "one that does not run is not");
+    }
+    // ---- a part's name without its last words ----
+    {
+        // the copies all cut only from a longer name: a name that is the
+        // tail alone stays whole
+        allPassed &= check(SCMiner::nameWithout("Rieger-C3 Module", " Module") == "Rieger-C3" &&
+                               SCMiner::nameWithout("Helix I Mining Laser", " Mining Laser") == "Helix I" &&
+                               SCMiner::nameWithout("FOCUSIIIMODULE", "MODULE") == "FOCUSIII" &&
+                               SCMiner::nameWithout(" Module", " Module") == " Module" &&
+                               SCMiner::nameWithout("Surge", " Module") == "Surge" &&
+                               SCMiner::nameWithout("Module", " Module") == "Module" &&
+                               SCMiner::nameWithout("Rieger-C3 module", " Module") == "Rieger-C3 module" &&
+                               SCMiner::nameWithout("", " Module").empty(),
+                           "Part names: the last words come off a longer name - Module, Mining Laser - and a name "
+                           "that is nothing but them, ends otherwise or in another case stays whole");
     }
 }
 

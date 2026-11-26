@@ -19,6 +19,7 @@
 // None of them is free and none is redundant - there is no gadget another one
 // beats on every axis. So "the best gadget" has no answer without knowing what
 // the miner is short of, which is why advise() is asked for a goal.
+#include "MiningData.h"
 #include "MiningHardware.h"
 
 #include <algorithm>
@@ -821,11 +822,7 @@ inline std::string whileRuns(const std::vector<const MiningModule*>& modules) {
     int seconds = 0;
     for (const MiningModule* m : modules) {
         if (!m || !m->active) continue;
-        std::string name = m->name;
-        static const std::string TAIL = " Module";
-        if (name.size() > TAIL.size() && name.compare(name.size() - TAIL.size(), TAIL.size(), TAIL) == 0) {
-            name.resize(name.size() - TAIL.size());
-        }
+        const std::string name = nameWithout(m->name, " Module");
         if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
         if (m->seconds > 0 && (seconds == 0 || m->seconds < seconds)) seconds = m->seconds;
     }
