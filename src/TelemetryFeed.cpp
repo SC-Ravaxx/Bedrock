@@ -142,97 +142,73 @@ struct Wire {
                 return false;   // groups are not in proto3
         }
     }
+    // Every field to the end, each handed to `take(number, type)`: it reads
+    // the value or skips it, and says whether that went well
+    template <class F>
+    bool each(F take) {
+        while (p < end) {
+            uint32_t number = 0;
+            int type = 0;
+            if (!field(number, type) || !take(number, type)) return false;
+        }
+        return true;
+    }
 };
 
 // VehicleFrame { VehicleState state = 2 } - VehicleState { name = 1; class_name = 2 }
 bool vehicleFrame(Wire w, Frame& out) {
-    while (w.p < w.end) {
-        uint32_t n = 0;
-        int t = 0;
-        if (!w.field(n, t)) return false;
-        if (n == 2 && t == 2) {
-            Wire state{};
-            if (!w.bytes(state)) return false;
-            while (state.p < state.end) {
-                uint32_t m = 0;
-                int u = 0;
-                if (!state.field(m, u)) return false;
-                if (m == 1 && u == 2) {
-                    if (!state.text(out.vehicleName)) return false;
-                } else if (m == 2 && u == 2) {
-                    if (!state.text(out.vehicleClass)) return false;
-                } else if (!state.skip(u)) {
-                    return false;
-                }
-            }
-        } else if (!w.skip(t)) {
-            return false;
-        }
-    }
-    return true;
+    return w.each([&](uint32_t n, int t) {
+        if (n != 2 || t != 2) return w.skip(t);
+        Wire state{};
+        if (!w.bytes(state)) return false;
+        return state.each([&](uint32_t m, int u) {
+            if (m == 1 && u == 2) return state.text(out.vehicleName);
+            if (m == 2 && u == 2) return state.text(out.vehicleClass);
+            return state.skip(u);
+        });
+    });
 }
 
 // EventsFrame { repeated GameEvent events = 1 } - GameEvent { type = 1 }
 bool eventsFrame(Wire w, Frame& out) {
-    while (w.p < w.end) {
-        uint32_t n = 0;
-        int t = 0;
-        if (!w.field(n, t)) return false;
-        if (n == 1 && t == 2) {
-            Wire event{};
-            if (!w.bytes(event)) return false;
-            int type = 0;
-            while (event.p < event.end) {
-                uint32_t m = 0;
-                int u = 0;
-                if (!event.field(m, u)) return false;
-                if (m == 1 && u == 0) {
-                    uint64_t v = 0;
-                    if (!event.varint(v)) return false;
-                    type = (int)v;
-                } else if (!event.skip(u)) {
-                    return false;
-                }
-            }
-            out.events.push_back(type);
-        } else if (!w.skip(t)) {
-            return false;
-        }
-    }
-    return true;
+    return w.each([&](uint32_t n, int t) {
+        if (n != 1 || t != 2) return w.skip(t);
+        Wire event{};
+        if (!w.bytes(event)) return false;
+        int type = 0;
+        const bool read = event.each([&](uint32_t m, int u) {
+            if (m != 1 || u != 0) return event.skip(u);
+            uint64_t v = 0;
+            if (!event.varint(v)) return false;
+            type = (int)v;
+            return true;
+        });
+        if (!read) return false;
+        out.events.push_back(type);
+        return true;
+    });
 }
 
 // ActorFrame { ActorState state = 2 } - ActorState { locomotion = 1;
 // crew_role = 2; seat_name = 3; int64 uec_balance = 4 }
 bool actorFrame(Wire w, Frame& out) {
-    while (w.p < w.end) {
-        uint32_t n = 0;
-        int t = 0;
-        if (!w.field(n, t)) return false;
-        if (n == 2 && t == 2) {
-            Wire state{};
-            if (!w.bytes(state)) return false;
-            while (state.p < state.end) {
-                uint32_t m = 0;
-                int u = 0;
-                if (!state.field(m, u)) return false;
+    return w.each([&](uint32_t n, int t) {
+        if (n != 2 || t != 2) return w.skip(t);
+        Wire state{};
+        if (!w.bytes(state)) return false;
+        return state.each([&](uint32_t m, int u) {
+            if (m == 3 && u == 2) return state.text(out.seat);
+            if ((m == 1 || m == 2 || m == 4) && u == 0) {
                 uint64_t v = 0;
-                if (m == 3 && u == 2) {
-                    if (!state.text(out.seat)) return false;
-                } else if ((m == 1 || m == 2 || m == 4) && u == 0) {
-                    if (!state.varint(v)) return false;
-                    if (m == 1) out.locomotion = (int)v;
-                    if (m == 2) out.role = (int)v;
-                    if (m == 4) out.uec = (long long)v;
-                } else if (!state.skip(u)) {
-                    return false;
-                }
+                if (!state.varint(v)) return false;
+                if (m == 1) out.locomotion = (int)v;
+                if (m == 2) out.role = (int)v;
+                if (m == 4) out.uec = (long long)v;
+                return true;
             }
-        } else if (!w.skip(t)) {
-            return false;
-        }
-    }
-    return true;
+            return state.skip(u);
+        });
+    });
 }
 
 bool netReady() {
@@ -311,25 +287,16 @@ bool sendAll(Socket s, const std::string& bytes) {
 bool decode(const std::string& message, Frame& out) {
     out = Frame();
     Wire w{(const unsigned char*)message.data(), (const unsigned char*)message.data() + message.size()};
-    while (w.p < w.end) {
-        uint32_t n = 0;
-        int t = 0;
-        if (!w.field(n, t)) return false;
+    return w.each([&](uint32_t n, int t) {
         // TelemetryStreamResponse { vehicle = 3; weapons = 4; events = 5; actor = 6; ... }
-        if (t == 2 && (n == 3 || n == 5 || n == 6)) {
-            Wire inside{};
-            if (!w.bytes(inside)) return false;
-            if (n == 3 && !vehicleFrame(inside, out)) return false;
-            if (n == 5 && !eventsFrame(inside, out)) return false;
-            if (n == 6) {
-                out.actor = true;
-                if (!actorFrame(inside, out)) return false;
-            }
-        } else if (!w.skip(t)) {
-            return false;
-        }
-    }
-    return true;
+        if (t != 2 || (n != 3 && n != 5 && n != 6)) return w.skip(t);
+        Wire inside{};
+        if (!w.bytes(inside)) return false;
+        if (n == 3) return vehicleFrame(inside, out);
+        if (n == 5) return eventsFrame(inside, out);
+        out.actor = true;
+        return actorFrame(inside, out);
+    });
 }
 
 std::string frameOf(int type, int flags, unsigned stream, const std::string& payload) {
