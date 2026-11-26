@@ -1050,13 +1050,11 @@ bool GameState::poll() {
 }
 
 int GameState::readFrom(std::uintmax_t from, std::uintmax_t* end, bool midLine) {
-    std::ifstream in(log_, std::ios::binary);
-    if (!in.is_open()) {
+    std::string data;
+    if (!GameLogLine::wholeLinesFrom(log_, from, data)) {
         if (end) *end = from;
         return 0;
     }
-    in.seekg(static_cast<std::streamoff>(from));
-    std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     size_t pos = 0;
     if (midLine) {
         const size_t nl = data.find('\n');
@@ -1066,24 +1064,15 @@ int GameState::readFrom(std::uintmax_t from, std::uintmax_t* end, bool midLine) 
         }
         pos = nl + 1;
     }
-    // The game may be mid-line: everything up to the last newline is whole,
-    // the rest waits for the next round
-    size_t usable = data.rfind('\n');
-    if (usable == std::string::npos || usable < pos) {
-        if (end) *end = from + pos;
-        return 0;
-    }
-    usable += 1;
     int changes = 0;
-    while (pos < usable) {
-        size_t nl = data.find('\n', pos);
-        if (nl == std::string::npos || nl >= usable) nl = usable - 1;
+    while (pos < data.size()) {
+        const size_t nl = data.find('\n', pos);   // every line of `data` ends in one
         const std::string_view line(data.data() + pos, nl - pos);
         Event event;
         if (parse(line, &event) && apply(event)) changes++;
         pos = nl + 1;
     }
-    if (end) *end = from + usable;
+    if (end) *end = from + data.size();
     return changes;
 }
 

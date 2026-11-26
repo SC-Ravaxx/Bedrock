@@ -1,11 +1,14 @@
-// The game log's line basics of GameLogLine.h: the calendar arithmetic and
-// the header's version, written once for every reader of the log.
+// The game log's line basics of GameLogLine.h: the calendar arithmetic, the
+// header's version and the whole lines read off the log, written once for
+// every reader of the log.
 #include "GameLogLine.h"
 
 #include "TextTools.h"
 
 #include <cctype>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 
 namespace SCMiner {
 namespace GameLogLine {
@@ -69,6 +72,17 @@ int versionIn(std::string_view line, std::string* env) {
 std::string versionText(int version) {
     return std::to_string(version / 10000) + "." + std::to_string(version / 100 % 100) + "." +
            std::to_string(version % 100);
+}
+
+bool wholeLinesFrom(const std::filesystem::path& file, std::uintmax_t from, std::string& lines) {
+    lines.clear();
+    std::ifstream in(file, std::ios::binary);
+    if (!in.is_open()) return false;
+    in.seekg(static_cast<std::streamoff>(from));
+    lines.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    const size_t last = lines.rfind('\n');
+    lines.resize(last == std::string::npos ? 0 : last + 1);
+    return true;
 }
 
 }  // namespace GameLogLine

@@ -759,18 +759,13 @@ void BlueprintLibrary::doubt(const std::string& title) {
 
 int BlueprintLibrary::readFile(const std::filesystem::path& path, std::uintmax_t from, std::uintmax_t* endOffset,
                                ContractScan& scan, bool whole) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) return 0;
-    in.seekg((std::streamoff)from);
-    std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    // The game may be mid-line: everything up to the last newline is whole,
-    // the rest waits for the next round
-    size_t usable = data.rfind('\n');
-    if (usable == std::string::npos) {
+    std::string data;
+    if (!GameLogLine::wholeLinesFrom(path, from, data)) return 0;
+    if (data.empty()) {
         if (endOffset) *endOffset = from;
         return 0;
     }
-    usable += 1;
+    const size_t usable = data.size();
     int added = 0;
     size_t pos = 0;
     size_t stamped = std::string::npos;      // the last line that carries its time

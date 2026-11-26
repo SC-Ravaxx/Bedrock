@@ -1,10 +1,11 @@
 // The basics of a line of the game's log (Game.log): the time stamp it
-// begins with, a stamp as seconds, and the game's version off the header's
-// server name. What a line says beyond that - places, ships, contracts,
+// begins with, a stamp as seconds, the game's version off the header's
+// server name, and the whole lines of a log from a byte on. What a line says beyond that - places, ships, contracts,
 // trades - is its reader's (GameState, BlueprintLibrary, TradeBook, WalletLog).
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -34,6 +35,11 @@ int versionIn(std::string_view line, std::string* env = nullptr);
 
 // "4.10.0" of 41000
 std::string versionText(int version);
+
+// What `file` holds from byte `from` on, up to and with its last newline:
+// the game may be writing a line, and its rest waits for the next round.
+// Empty where no newline came; false where the file cannot be opened.
+bool wholeLinesFrom(const std::filesystem::path& file, std::uintmax_t from, std::string& lines);
 
 }  // namespace GameLogLine
 }  // namespace SCMiner

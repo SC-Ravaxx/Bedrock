@@ -455,6 +455,29 @@ void checkCoreHelpers(bool& allPassed) {
                            "Plugins: an older log read in pieces hands the plugin each line it watches once and in "
                            "order - the one a piece's end cuts and the last without a line end too (" + seen + ")");
     }();
+    // ---- the live log's whole lines, for GameState and the blueprint library ----
+    [&] {
+        const TempFolder temp("bedrock_selftest_wholelines");
+        const std::filesystem::path log = temp.path() / "Game.log";
+        std::string got[3];
+        bool read[3] = {};
+        std::uintmax_t at = 0;
+        // grown in three writes, the second line cut between the first two
+        const char* const writes[3] = {"<a> one\n<b> tw", "o\n<c> thr", "ee\n"};
+        std::string sofar;
+        for (int i = 0; i < 3; i++) {
+            sofar += writes[i];
+            writeFile(log, sofar);
+            read[i] = SCMiner::GameLogLine::wholeLinesFrom(log, at, got[i]);
+            at += got[i].size();
+        }
+        std::string none = "x";
+        const bool missing = !SCMiner::GameLogLine::wholeLinesFrom(temp.path() / "nothing.log", 0, none) && none.empty();
+        allPassed &= check(read[0] && read[1] && read[2] && got[0] == "<a> one\n" && got[1] == "<b> two\n" &&
+                               got[2] == "<c> three\n" && at == sofar.size() && missing,
+                           "Game log: what is read off a growing log ends at its last newline - a line written in "
+                           "two goes once, whole; a log that cannot be opened is no read");
+    }();
 }
 
 }  // namespace selftest_detail
