@@ -71,13 +71,8 @@ static bool panelCutHolds(const SCMiner::ScanPanel& panel, const cv::Size& scree
 // the exe, put back where it was on a black screen. The panel is found at the
 // same box and read to the same figures either way.
 static cv::Mat testFrame1080() {
-    for (const char* up : {"", "../", "../../", "../../../"}) {
-        const std::string path = std::string(up) + "tests/scanpanel/scan_fullscreen_1080.png";
-        std::error_code ec;
-        if (!std::filesystem::exists(path, ec)) continue;
-        cv::Mat whole = cv::imread(path, cv::IMREAD_COLOR);
-        if (!whole.empty()) return whole;
-    }
+    cv::Mat whole = besideBuild("scanpanel/scan_fullscreen_1080.png");
+    if (!whole.empty()) return whole;
     const cv::Mat region = testPicture("scanpanel/scan_panel_1080_region.png", L"SELFTEST_PANEL_1080");
     if (region.empty()) return cv::Mat();
     return onBlackScreen(region, 1229, 335, cv::Size(1920, 1080));
