@@ -1,3 +1,6 @@
+// Places by the names the log gives them - route starts, quantum destinations,
+// terminal codes - with the ore tables' location under each, and the place a
+// rock scan is sent with (rockPlace).
 #include "GamePlaces.h"
 #include "MiningLocations.h"
 #include "TextTools.h"

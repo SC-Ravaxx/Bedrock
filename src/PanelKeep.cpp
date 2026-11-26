@@ -1,3 +1,5 @@
+// The rock panel's pictures kept for a bug report: which looks are kept, and
+// the ring of files they go into.
 #include "PanelKeep.h"
 
 #include "PanelFive.h"

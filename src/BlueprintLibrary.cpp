@@ -1,3 +1,6 @@
+// The blueprint library: the blueprints the game's logs say were received, the
+// contracts that paid nothing (ContractScan), the evidence files, the contracts
+// kept for the ranks, and the old logs read one per tick.
 #include "BlueprintLibrary.h"
 
 #include "AppPaths.h"

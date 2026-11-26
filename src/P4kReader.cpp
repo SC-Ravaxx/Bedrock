@@ -1,3 +1,5 @@
+// One file out of Data.p4k: the ZIP64 directory streamed to its entry, the
+// entry stored or zstd-packed.
 #include "P4kReader.h"
 
 #include <zstd.h>

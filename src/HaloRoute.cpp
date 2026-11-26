@@ -1,3 +1,4 @@
+// The Aaron Halo's bands, and where a quantum route crosses them.
 #include "HaloRoute.h"
 
 #include <algorithm>

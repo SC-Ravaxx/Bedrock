@@ -1,3 +1,5 @@
+// The game's telemetry option in a channel's attributes.xml: read, and written
+// with a backup of the channel's files first.
 #include "GameTelemetry.h"
 
 #include <algorithm>

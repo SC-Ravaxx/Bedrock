@@ -1,3 +1,4 @@
+// The notebook on disk: notes, folders, their media and the trash.
 #include "NoteBook.h"
 
 #include "FileTimes.h"

@@ -1,3 +1,5 @@
+// A scanned signature explained: the tables (usual, a place's own rocks), the
+// matches, misread digits repaired, and sums of two or three.
 #include "SignatureAnalyzer.h"
 #include "MiningLocations.h"
 #include <algorithm>

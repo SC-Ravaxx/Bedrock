@@ -1,3 +1,5 @@
+// The ship's loadout off the HUD: the laser's table, the module list and the
+// Head column, a turret's laser, and which ship a panel is.
 #include "LoadoutReader.h"
 
 #include "DevSwitch.h"

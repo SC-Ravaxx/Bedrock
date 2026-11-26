@@ -1,3 +1,5 @@
+// The laser range gauge read: its pointer and figure, 4.10 by picture, 5.0 by
+// line.
 #include "LaserRange.h"
 
 #include "DevSwitch.h"

@@ -1,3 +1,5 @@
+// Rock scans: whether a panel's figures can be one rock's, a rock's looks
+// gathered into one scan, rock_scans.csv's line and the service's body.
 #include "RockScans.h"
 
 #include "CsvText.h"

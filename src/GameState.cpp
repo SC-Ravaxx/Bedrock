@@ -1,3 +1,6 @@
+// Game.log read for where the player is and what they fly: one line's events
+// (parse), the state they make (apply), the Aaron Halo's held arrival, and the
+// file's tail.
 #include "GameState.h"
 #include "GameLogLine.h"
 #include "GamePlaces.h"

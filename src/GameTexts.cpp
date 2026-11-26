@@ -1,3 +1,5 @@
+// Bedrock's global.ini for the game: the marks and name prefixes put into the
+// game's own text out of Data.p4k, written, removed and renewed after a patch.
 #include "GameTexts.h"
 
 #include "AppPaths.h"

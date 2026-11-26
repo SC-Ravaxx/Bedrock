@@ -1,3 +1,5 @@
+// What a rock is made of, off the panel's composition list: 4.10's list by its
+// table, 5.0's by line, named by the rock's kind and checked against it.
 #include "RockContents.h"
 
 #include "DevSwitch.h"

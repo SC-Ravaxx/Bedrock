@@ -1,3 +1,6 @@
+// The game's settings files and SC Blackbox's backups of them: names, reading
+// while the game holds them, SHA-256, backup-info.txt, and whether the game or
+// Blackbox runs.
 #include "GameFiles.h"
 
 #include "DevSwitch.h"

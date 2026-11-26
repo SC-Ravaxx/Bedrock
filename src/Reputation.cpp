@@ -1,3 +1,5 @@
+// Standings from the player's contracts in the logs, and the ranks set by
+// hand.
 #include "Reputation.h"
 
 #include "CraftingData.h"
