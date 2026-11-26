@@ -4,6 +4,18 @@
 #include "SelfTestSupport.h"
 #include "MissionBook.h"
 
+namespace {
+
+// A blueprint's row in CRAFT_BLUEPRINTS by its name, -1 where there is none
+int rowOf(const char* name) {
+    for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+        if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
+    }
+    return -1;
+}
+
+}  // namespace
+
 namespace selftest_detail {
 
 void checkBlueprintLog(bool& allPassed) {
@@ -63,18 +75,8 @@ void checkBlueprintLog(bool& allPassed) {
                                ContractScan::payoutFor("Additional Resources For Research") == nullptr,
                            "only a contract sure to pay has a payout: not one whose pool goes by region, not a 25 % roll");
 
-        auto rowOf = [](const char* name) {
-            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
-                if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
-            }
-            return -1;
-        };
         const int marlin = rowOf("Marlin"), rn7 = rowOf("RN-7s"), lawson = rowOf("Lawson Mining Laser");
-        auto at = [](const char* time) { return std::string("<2026-08-27T") + time + ".000Z> "; };
-        auto received = [](const char* name) {
-            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: ") + name +
-                   ": \" [3] to queue. New queue size: 1";
-        };
+        auto at = [](const char* time) { return gamelog::at("2026-08-27", time); };
         auto complete = [](const char* title) {
             return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: ") + title +
                    ": \" [12] to queue. New queue size: 1, MissionId: [11111111-2222-3333-4444-555555555555]";
@@ -85,14 +87,14 @@ void checkBlueprintLog(bool& allPassed) {
         BlueprintLibrary lib;
         ContractScan scan;
         lib.feedLine(at("22:00:00") + v410, scan);
-        lib.feedLine(at("22:10:00") + received("Marlin"), scan);
+        lib.feedLine(at("22:10:00") + gamelog::receivedBlueprint("Marlin"), scan);
         lib.feedLine(at("22:47:00") + complete("Ship In Distress <EM4>[300 Rep] [BP]*</EM4>"), scan);
         lib.feedLine(at("22:47:50") + later, scan);
         allPassed &= check(lawson >= 0 && lib.owned(lawson) && lib.sourceOf(lawson) == "assumed: Ship In Distress" &&
                                lib.sourceOf(marlin) == "log" && lib.assumedCount() == 3,
                            "Ship In Distress paid nothing: the three of its set not received are assumed owned (" +
                                std::to_string(lib.assumedCount()) + ")");
-        lib.feedLine(at("23:30:00") + received("RN-7s"), scan);
+        lib.feedLine(at("23:30:00") + gamelog::receivedBlueprint("RN-7s"), scan);
         lib.feedLine(at("23:40:00") + complete("Ship In Distress [300 Rep]*"), scan);
         lib.feedLine(at("23:41:00") + later, scan);
         allPassed &= check(lib.sourceOf(rn7) == "log" && !lib.owned(lawson) && lib.assumedCount() == 0 &&
@@ -106,12 +108,12 @@ void checkBlueprintLog(bool& allPassed) {
         older.feedLine(at("22:47:50") + later, s1);
         paid.feedLine(at("22:00:00") + v410, s2);
         paid.feedLine(at("22:47:00") + complete("Ship In Distress [300 Rep]*"), s2);
-        paid.feedLine(at("22:47:01") + received("Marlin"), s2);
+        paid.feedLine(at("22:47:01") + gamelog::receivedBlueprint("Marlin"), s2);
         paid.feedLine(at("22:47:50") + later, s2);
         twice.feedLine(at("22:00:00") + v410, s3);
         twice.feedLine(at("22:47:00") + complete("Ship In Distress [300 Rep]*"), s3);
         twice.feedLine(at("22:47:10") + complete("Ship In Distress [300 Rep]*"), s3);
-        twice.feedLine(at("22:47:11") + received("Marlin"), s3);
+        twice.feedLine(at("22:47:11") + gamelog::receivedBlueprint("Marlin"), s3);
         twice.feedLine(at("22:48:00") + later, s3);
         allPassed &= check(older.assumedCount() == 0 && paid.assumedCount() == 0 && twice.assumedCount() == 0 &&
                                twice.finishFile(s3) == 0,
@@ -122,10 +124,10 @@ void checkBlueprintLog(bool& allPassed) {
         // another in Pyro IV, Pyro V and Terminus. By the title nothing is
         // sure, by the contract its whole pool is.
         auto marker = [](const char* mission, const char* contract) {
-            return std::string("[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId [") +
-                   mission + "], generator name [CitizensForProsperity_DestroyItems], contract [" + contract +
-                   "], contractDefinitionId[8b18d982-1e25-41a5-b159-e7e4ea5c9620], objectiveId "
-                   "[2a2bd487-7482-5841-9a54-d616df63de71], markerEntityId [85661]";
+            return gamelog::objectiveMarker(mission, "CitizensForProsperity_DestroyItems", contract,
+                                            "8b18d982-1e25-41a5-b159-e7e4ea5c9620",
+                                            "objectiveId [2a2bd487-7482-5841-9a54-d616df63de71], "
+                                            "markerEntityId [85661]");
         };
         auto completeOf = [](const char* title, const char* mission) {
             return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: ") + title +
@@ -152,12 +154,12 @@ void checkBlueprintLog(bool& allPassed) {
         const char* mission = "8243b854-f258-4aef-8d1f-3cc19c43a756";
         const char* title = "Disable Outlaw Stronghold at Asteroid Base <EM4>[BP]</EM4>";
         named.feedLine(at("14:00:00") + v410, s4);
-        named.feedLine(at("14:47:50") + received("BR-2 Shotgun"), s4);
+        named.feedLine(at("14:47:50") + gamelog::receivedBlueprint("BR-2 Shotgun"), s4);
         named.feedLine(at("14:52:47") + marker(mission, regionA), s4);
         named.feedLine(at("15:00:43") + completeOf(title, mission), s4);
         named.feedLine(at("15:01:30") + later, s4);
         unnamed.feedLine(at("14:00:00") + v410, s5);
-        unnamed.feedLine(at("14:47:50") + received("BR-2 Shotgun"), s5);
+        unnamed.feedLine(at("14:47:50") + gamelog::receivedBlueprint("BR-2 Shotgun"), s5);
         unnamed.feedLine(at("15:00:43") + completeOf(title, mission), s5);
         unnamed.feedLine(at("15:01:30") + later, s5);
         allPassed &= check(legs >= 0 && named.owned(legs) &&
@@ -207,16 +209,10 @@ void checkBlueprintLog(bool& allPassed) {
         }
         const size_t slash = key.find('/');
         const std::string gen = key.substr(0, slash), name = slash == std::string::npos ? "" : key.substr(slash + 1);
-        auto at = [](const char* time) { return std::string("<2026-10-01T") + time + ".000Z> "; };
-        auto marker = [&](const char* mission) {
-            return "[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId [" +
-                   std::string(mission) + "], generator name [" + gen + "], contract [" + name +
-                   "], contractDefinitionId[00000000-0000-0000-0000-000000000000], objectiveId [x]";
-        };
+        auto at = [](const char* time) { return gamelog::at("2026-10-01", time); };
+        auto marker = [&](const char* mission) { return gamelog::objectiveMarker(mission, gen, name); };
         auto note = [](const char* kind, const char* mission) {
-            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract ") + kind +
-                   ":  Some Contract: \" [3] to queue. New queue size: 1, MissionId: [" + mission +
-                   "], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]";
+            return gamelog::contractNote(kind, "Some Contract", mission);
         };
         const char* own = "11111111-1111-1111-1111-111111111111";
         const char* shared = "22222222-2222-2222-2222-222222222222";
@@ -340,23 +336,13 @@ void checkBlueprintLog(bool& allPassed) {
                            "from itself, the contract taken before it no more");
 
         // A PTU log in LIVE's folder: its blueprints are not LIVE's
-        auto received = [](const char* name) {
-            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: ") + name +
-                   ": \" [3] to queue. New queue size: 1";
-        };
-        auto rowOf = [](const char* name) {
-            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
-                if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
-            }
-            return -1;
-        };
         BlueprintLibrary live;
         ContractScan ptuScan, pubScan;
         live.feedLine(at("09:00:00") + "[Trace] @env_session:  'ptu-sc-alpha-470-11414557'", ptuScan);
-        live.feedLine(at("09:10:00") + received("Testudo Arms Nightveil"), ptuScan);
+        live.feedLine(at("09:10:00") + gamelog::receivedBlueprint("Testudo Arms Nightveil"), ptuScan);
         live.finishFile(ptuScan);
         live.feedLine(at("11:00:00") + "[Trace] @env_session:  'pub-sc-alpha-470-11638371'", pubScan);
-        live.feedLine(at("11:10:00") + received("Marlin"), pubScan);
+        live.feedLine(at("11:10:00") + gamelog::receivedBlueprint("Marlin"), pubScan);
         live.finishFile(pubScan);
         const int nightveil = rowOf("Testudo Arms Nightveil"), marlin = rowOf("Marlin");
         allPassed &= check(nightveil >= 0 && !live.owned(nightveil) && live.owned(marlin),

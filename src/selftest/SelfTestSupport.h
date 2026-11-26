@@ -109,6 +109,21 @@ cv::Mat besideBuild(const std::string& underTests);
 // use these); null where there is none of that name
 const SCMiner::MiningLaser* laserNamed(const char* name);
 const SCMiner::MiningModule* moduleNamed(const char* name);
+
+// Game.log's lines as the game writes them, for the checks that feed a made-up
+// log: what differs between the checks is a parameter, the rest is the game's.
+namespace gamelog {
+// a line's time stamp, "<2026-08-27T22:00:00.000Z> "
+std::string at(const char* day, const char* time);
+// the notification of a blueprint received
+std::string receivedBlueprint(const char* name);
+// the objective marker that names a mission's generator and contract
+std::string objectiveMarker(const std::string& mission, const std::string& generator, const std::string& contract,
+                            const char* definitionId = "00000000-0000-0000-0000-000000000000",
+                            const char* tail = "objectiveId [x]");
+// a contract's notification ("Accepted", "Complete", ...) with its mission id
+std::string contractNote(const char* kind, const std::string& title, const std::string& mission);
+}  // namespace gamelog
 // A cut put back where it was on a black screen of the given size, its top
 // left at x,y: the stage the reader checks look at. An empty cut leaves the
 // screen black.

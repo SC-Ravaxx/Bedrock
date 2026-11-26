@@ -57,6 +57,32 @@ const SCMiner::MiningModule* moduleNamed(const char* name) {
     return nullptr;
 }
 
+namespace gamelog {
+
+std::string at(const char* day, const char* time) {
+    return std::string("<") + day + "T" + time + ".000Z> ";
+}
+
+std::string receivedBlueprint(const char* name) {
+    return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: ") + name +
+           ": \" [3] to queue. New queue size: 1";
+}
+
+std::string objectiveMarker(const std::string& mission, const std::string& generator, const std::string& contract,
+                            const char* definitionId, const char* tail) {
+    return "[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId [" + mission +
+           "], generator name [" + generator + "], contract [" + contract + "], contractDefinitionId[" +
+           definitionId + "], " + tail;
+}
+
+std::string contractNote(const char* kind, const std::string& title, const std::string& mission) {
+    return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract ") + kind + ":  " + title +
+           ": \" [3] to queue. New queue size: 1, MissionId: [" + mission +
+           "], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]";
+}
+
+}  // namespace gamelog
+
 void writeFile(const std::filesystem::path& file, const std::string& bytes) {
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);

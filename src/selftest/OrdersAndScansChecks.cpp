@@ -34,16 +34,12 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                Rep::epochOf("2026-10-02T16:39:32") == 1790959172LL && Rep::epochOf("yesterday") == -1,
                            "a log stamp is a time, with its milliseconds or without");
 
-        auto at = [](const char* time) { return std::string("<2026-10-01T") + time + ".000Z> "; };
+        auto at = [](const char* time) { return gamelog::at("2026-10-01", time); };
         auto marker = [&](const char* mission, const std::string& contract) {
-            return "[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId [" +
-                   std::string(mission) + "], generator name [" + generator + "], contract [" + contract +
-                   "], contractDefinitionId[00000000-0000-0000-0000-000000000000], objectiveId [x]";
+            return gamelog::objectiveMarker(mission, generator, contract);
         };
         auto note = [](const char* kind, const char* mission) {
-            return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract ") + kind +
-                   ":  Lrg. Purchase Order: Ship Mined Ore: \" [3] to queue. New queue size: 1, MissionId: [" + mission +
-                   "], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]";
+            return gamelog::contractNote(kind, "Lrg. Purchase Order: Ship Mined Ore", mission);
         };
         const char* own = "11111111-1111-1111-1111-111111111111";
         const char* shared = "22222222-2222-2222-2222-222222222222";
