@@ -185,8 +185,8 @@ void checkLaserRange(bool& allPassed) {
         const cv::Mat hdr = testPicture("scanpanel/gauge5_golem_260_hdr.png", L"SELFTEST_GAUGE5_GOLEM_260");
         const cv::Mat sdr = testPicture("scanpanel/gauge5_golem_279.png", L"SELFTEST_GAUGE5_GOLEM_279");
         const cv::Mat unsure = testPicture("scanpanel/gauge5_golem_288_unsure.png", L"SELFTEST_GAUGE5_GOLEM_288");
-        SCMiner::TextLineReader lines;
-        const bool loaded = lines.loadEmbedded();
+        SCMiner::TextLineReader* const lines = panelLines();
+        const bool loaded = lines != nullptr;
         allPassed &= check(!hdr.empty() && !sdr.empty() && !unsure.empty() && loaded,
                            "the 5.0 Golem's LASER RANGE pictures are beside the build or inside the exe, and the "
                            "line reader loads");
@@ -196,8 +196,8 @@ void checkLaserRange(bool& allPassed) {
             const SCMiner::ScanPanel at260 = panelAt(3189, 555, 1.123, SCMiner::FIVE_PANEL),
                                      at279 = panelAt(3190, 561, 1.123, SCMiner::FIVE_PANEL),
                                      at288 = panelAt(3194, 563, 1.123, SCMiner::FIVE_PANEL);
-            const SCMiner::LaserRangeLook look260 = SCMiner::readLaserRange(screen260, at260, true, &lines, "golem");
-            const SCMiner::LaserRangeLook look279 = SCMiner::readLaserRange(screen279, at279, false, &lines, "golem");
+            const SCMiner::LaserRangeLook look260 = SCMiner::readLaserRange(screen260, at260, true, lines, "golem");
+            const SCMiner::LaserRangeLook look279 = SCMiner::readLaserRange(screen279, at279, false, lines, "golem");
             allPassed &= check(look260.metres == 260 && look279.metres == 279,
                                "a 5.0 Golem's gauge reads by line: the app's HDR 260 m and the recording's 279 m (got " +
                                    std::to_string(look260.metres) + ", " + std::to_string(look279.metres) + ": " +
@@ -205,10 +205,10 @@ void checkLaserRange(bool& allPassed) {
             // ...and nothing where the log names no ship, or one whose
             // gauge stands elsewhere, or with no line reader at hand; nor
             // a figure the line is not sure of
-            const SCMiner::LaserRangeLook noShip = SCMiner::readLaserRange(screen279, at279, false, &lines, nullptr);
-            const SCMiner::LaserRangeLook other = SCMiner::readLaserRange(screen279, at279, false, &lines, "prospector");
+            const SCMiner::LaserRangeLook noShip = SCMiner::readLaserRange(screen279, at279, false, lines, nullptr);
+            const SCMiner::LaserRangeLook other = SCMiner::readLaserRange(screen279, at279, false, lines, "prospector");
             const SCMiner::LaserRangeLook noLines = SCMiner::readLaserRange(screen279, at279, false, nullptr, "golem");
-            const SCMiner::LaserRangeLook look288 = SCMiner::readLaserRange(screen288, at288, false, &lines, "golem");
+            const SCMiner::LaserRangeLook look288 = SCMiner::readLaserRange(screen288, at288, false, lines, "golem");
             allPassed &= check(noShip.metres == 0 && other.metres == 0 && noLines.metres == 0 && look288.metres == 0,
                                "...and nothing beside a 5.0 panel with no ship, a Prospector's, no line reader, or "
                                "for 288 m read at 0.87 (got " +
@@ -226,17 +226,17 @@ void checkLaserRange(bool& allPassed) {
     {
         const cv::Mat hdr = testPicture("scanpanel/gauge5_turret_250_hdr.png", L"SELFTEST_GAUGE5_TURRET_250");
         const cv::Mat sdr = testPicture("scanpanel/gauge5_turret_41.png", L"SELFTEST_GAUGE5_TURRET_41");
-        SCMiner::TextLineReader lines;
-        const bool loaded = lines.loadEmbedded();
+        SCMiner::TextLineReader* const lines = panelLines();
+        const bool loaded = lines != nullptr;
         allPassed &= check(!hdr.empty() && !sdr.empty() && loaded,
                            "the 5.0 MOLE turret's LASER RANGE pictures are beside the build or inside the exe");
         if (!hdr.empty() && !sdr.empty() && loaded) {
             cv::Mat screen250 = onBlackScreen(hdr, 2172, 672), screen41 = onBlackScreen(sdr, 2203, 526);
             SCMiner::ScanPanel at250 = panelAt(2388, 1162, 1.096, SCMiner::FIVE_PANEL),
                                at41 = panelAt(2387, 1177, 1.112, SCMiner::FIVE_PANEL);
-            const SCMiner::LaserRangeLook look250 = SCMiner::readLaserRange(screen250, at250, true, &lines, "mole");
-            const SCMiner::LaserRangeLook look41 = SCMiner::readLaserRange(screen41, at41, false, &lines, "mole");
-            const SCMiner::LaserRangeLook golem = SCMiner::readLaserRange(screen250, at250, true, &lines, "golem");
+            const SCMiner::LaserRangeLook look250 = SCMiner::readLaserRange(screen250, at250, true, lines, "mole");
+            const SCMiner::LaserRangeLook look41 = SCMiner::readLaserRange(screen41, at41, false, lines, "mole");
+            const SCMiner::LaserRangeLook golem = SCMiner::readLaserRange(screen250, at250, true, lines, "golem");
             allPassed &= check(look250.metres == 250 && look41.metres == 41 && golem.metres == 0,
                                "a 5.0 MOLE turret's gauge reads by line: the app's HDR 250 m and the recording's "
                                "41 m, and nothing as a Golem's (got " +
@@ -248,7 +248,7 @@ void checkLaserRange(bool& allPassed) {
             cv::Mat screen365 = onBlackScreen(cut365, 2181, 745);
             SCMiner::ScanPanel at365 = at250;
             at365.labels = cv::Point(2388, 1181);
-            const SCMiner::LaserRangeLook look365 = SCMiner::readLaserRange(screen365, at365, false, &lines, "mole");
+            const SCMiner::LaserRangeLook look365 = SCMiner::readLaserRange(screen365, at365, false, lines, "mole");
             allPassed &= check(!cut365.empty() && look365.metres == 365,
                                "...and past 235 m, where its figure leans the other way: the recording's 365 m "
                                "(got " +

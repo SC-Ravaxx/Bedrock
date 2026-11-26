@@ -2,6 +2,19 @@
 // the report as UEX wants it - pages, sending, answers, the five minutes.
 #include "SelfTestSupport.h"
 
+namespace {
+
+// A name as the checks compare it: its letters and figures alone, upper case
+std::string lettersOf(const std::string& s) {
+    std::string out;
+    for (unsigned char c : s) {
+        if (std::isalnum(c)) out += (char)std::toupper(c);
+    }
+    return out;
+}
+
+}  // namespace
+
 namespace selftest_detail {
 
 void checkDatarunnerCard(bool& allPassed) {
@@ -868,20 +881,12 @@ void checkDatarunnerReport(bool& allPassed) {
             // from x 2176, the right column to 2583. The fourth card is cut
             // under its AVAILABLE CARGO SIZE (SCU), its boxes gone: not whole.
             const cv::Mat cut = testPicture("datarunner/buy_cards_1080.png", L"SELFTEST_DATARUNNER_BUY");
-            bool boxed = !cut.empty() && cut.cols == 520 && cut.rows == 609;
+            SCMiner::TextLineReader* const lines = panelLines();
+            bool boxed = !cut.empty() && cut.cols == 520 && cut.rows == 609 && lines;
             int found = 0, cutOff = 0;
             if (boxed) {
                 cv::Mat screen = onBlackScreen(cut, 2120, 296, cv::Size(3840, 1080));
-                SCMiner::TextLineReader lines;
-                lines.loadEmbedded();
-                const D::Shot read = D::readPicture(screen, lines);
-                auto letters = [](const std::string& s) {
-                    std::string out;
-                    for (unsigned char c : s) {
-                        if (std::isalnum(c)) out += (char)std::toupper(c);
-                    }
-                    return out;
-                };
+                const D::Shot read = D::readPicture(screen, *lines);
                 const struct {
                     const char* name;
                     int top, before, boxes, next;
@@ -890,7 +895,7 @@ void checkDatarunnerReport(bool& allPassed) {
                              {"CORUNDUM", 645, 611, 764, 796}};
                 for (const auto& card : cards) {
                     for (const D::Row& row : read.rows) {
-                        if (letters(row.read) != card.name) continue;
+                        if (lettersOf(row.read) != card.name) continue;
                         found++;
                         const cv::Rect& w = row.whole;
                         boxed &= row.closed && w.y > card.before && w.y < card.top && w.y + w.height > card.boxes &&
@@ -914,13 +919,12 @@ void checkDatarunnerReport(bool& allPassed) {
             // 642, the icon from x 2230, the right column to 2631
             const cv::Mat cut =
                 testPicture("datarunner/buy_card_two_lines_1080.png", L"SELFTEST_DATARUNNER_BUY_TWO_LINES");
-            bool boxed = !cut.empty() && cut.cols == 560 && cut.rows == 230;
+            SCMiner::TextLineReader* const lines = panelLines();
+            bool boxed = !cut.empty() && cut.cols == 560 && cut.rows == 230 && lines;
             int found = 0;
             if (boxed) {
                 cv::Mat screen = onBlackScreen(cut, 2140, 600, cv::Size(3840, 1080));
-                SCMiner::TextLineReader lines;
-                lines.loadEmbedded();
-                const D::Shot read = D::readPicture(screen, lines);
+                const D::Shot read = D::readPicture(screen, *lines);
                 for (const D::Row& row : read.rows) {
                     if ((row.card & cv::Rect(2282, 646, 349, 50)).area() <= 0) continue;
                     found++;
@@ -939,24 +943,16 @@ void checkDatarunnerReport(bool& allPassed) {
             // gap off the stock. Its name whole and its stock 0, as IRON's
             // above it - before, neither was read and the row never went.
             const cv::Mat cut = testPicture("datarunner/lmv_long_name_1440.png", L"SELFTEST_DATARUNNER_LMV_LONG_NAME");
-            bool whole = !cut.empty() && cut.cols == 610 && cut.rows == 362;
+            SCMiner::TextLineReader* const lines = panelLines();
+            bool whole = !cut.empty() && cut.cols == 610 && cut.rows == 362 && lines;
             int found = 0;
             if (whole) {
                 cv::Mat screen = onBlackScreen(cut, 2880, 596);
-                SCMiner::TextLineReader lines;
-                lines.loadEmbedded();
-                const D::Shot read = D::readPicture(screen, lines);
-                auto letters = [](const std::string& s) {
-                    std::string out;
-                    for (unsigned char c : s) {
-                        if (std::isalnum(c)) out += (char)std::toupper(c);
-                    }
-                    return out;
-                };
+                const D::Shot read = D::readPicture(screen, *lines);
                 for (const D::Row& row : read.rows) {
                     const bool outOfStock = row.level == 1 && row.stock == 0 && row.stockSure == SCMiner::Certainty::Sure;
-                    if (letters(row.read) == "AUDIOVISUALEQUIPMENT" && outOfStock && row.price == 37000) found += 10;
-                    if (letters(row.read) == "IRON" && outOfStock && row.price == 3500) found += 1;
+                    if (lettersOf(row.read) == "AUDIOVISUALEQUIPMENT" && outOfStock && row.price == 37000) found += 10;
+                    if (lettersOf(row.read) == "IRON" && outOfStock && row.price == 3500) found += 1;
                 }
             }
             allPassed &= check(whole && found == 11, "a long name in 5.0's LOCAL MARKET VALUE, up to its stock past the "
@@ -969,23 +965,15 @@ void checkDatarunnerReport(bool& allPassed) {
             // whole as the three above it, which the card under each closes.
             // Cut off under its frame, nothing under it: not whole.
             const cv::Mat cut = testPicture("datarunner/buy_compact_1440.png", L"SELFTEST_DATARUNNER_BUY_COMPACT");
-            bool ok = !cut.empty() && cut.cols == 700 && cut.rows == 600;
+            SCMiner::TextLineReader* const lines = panelLines();
+            bool ok = !cut.empty() && cut.cols == 700 && cut.rows == 600 && lines;
             if (ok) {
-                SCMiner::TextLineReader lines;
-                lines.loadEmbedded();
-                auto letters = [](const std::string& s) {
-                    std::string out;
-                    for (unsigned char c : s) {
-                        if (std::isalnum(c)) out += (char)std::toupper(c);
-                    }
-                    return out;
-                };
                 // the rows read whole, by name
                 auto wholeOf = [&](int high) {
                     cv::Mat screen = onBlackScreen(cut(cv::Rect(0, 0, cut.cols, high)), 2860, 400);
                     std::string out;
-                    for (const D::Row& row : D::readPicture(screen, lines).rows) {
-                        out += letters(row.read) + (row.closed ? "+" : "-");
+                    for (const D::Row& row : D::readPicture(screen, *lines).rows) {
+                        out += lettersOf(row.read) + (row.closed ? "+" : "-");
                     }
                     return out;
                 };
