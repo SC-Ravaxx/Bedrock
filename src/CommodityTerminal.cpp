@@ -354,10 +354,9 @@ int bottom(const cv::Rect& r) { return r.y + r.height; }
 
 // The fill right of a tab's name: its ground, lighter on the tab picked; -1
 // where the picture ends there
-int fillBeside(const cv::Mat& bgr, const cv::Rect& name) {
-    const int h = name.height;
-    const cv::Rect patch = cv::Rect(right(name) + h / 3, name.y, (std::max)(2, h * 2 / 3), h) &
-                           cv::Rect(0, 0, bgr.cols, bgr.rows);
+// The median of the brightest channel over a patch inside the picture; -1
+// for a patch under 2 x 2
+int medianValue(const cv::Mat& bgr, const cv::Rect& patch) {
     if (patch.width < 2 || patch.height < 2) return -1;
     std::vector<cv::Mat> channels;
     cv::split(bgr(patch), channels);
@@ -366,6 +365,13 @@ int fillBeside(const cv::Mat& bgr, const cv::Rect& name) {
     std::vector<uchar> v(value.begin<uchar>(), value.end<uchar>());
     std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
     return v[v.size() / 2];
+}
+
+int fillBeside(const cv::Mat& bgr, const cv::Rect& name) {
+    const int h = name.height;
+    const cv::Rect patch = cv::Rect(right(name) + h / 3, name.y, (std::max)(2, h * 2 / 3), h) &
+                           cv::Rect(0, 0, bgr.cols, bgr.rows);
+    return medianValue(bgr, patch);
 }
 
 // A stock's or a price's whole line: the pieces beside it on its row, two
@@ -1065,14 +1071,8 @@ CommodityScreen readCommodityScreen(const cv::Mat& bgr, TextLineReader& reader) 
             const int h = buyTab.height;
             const int mid = top.x + top.width * 31 / 50;
             const cv::Rect strip = cv::Rect(mid - h, buyTab.y, 2 * h, h) & cv::Rect(0, 0, bgr.cols, bgr.rows);
-            if (strip.width >= 2 && strip.height >= 2) {
-                std::vector<cv::Mat> channels;
-                cv::split(bgr(strip), channels);
-                cv::Mat value = cv::max(cv::max(channels[0], channels[1]), channels[2]);
-                value = value.reshape(1, 1).clone();
-                std::vector<uchar> v(value.begin<uchar>(), value.end<uchar>());
-                std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
-                const int other = v[v.size() / 2];
+            const int other = medianValue(bgr, strip);
+            if (other >= 0) {
                 if (trace) std::printf("    LOCAL MARKET VALUE's tab, where it stands: fill %d\n", other);
                 if (std::abs(buyFill - other) >= 12) screen.side = buyFill > other ? 1 : 2;
             }
