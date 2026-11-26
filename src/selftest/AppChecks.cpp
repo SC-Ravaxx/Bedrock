@@ -46,6 +46,46 @@ void checkAppServices(bool& allPassed) {
                            "App: a mass more than a quarter off the held one is another rock, a quarter "
                            "exactly is not - measured from the held mass, either way");
     }
+    // ---- the debug CSV logs: a new file with its header, an old one put aside ----
+    {
+        namespace fs = std::filesystem;
+        TempFolder temp("app_debug_csv");
+        const fs::path file = temp.path() / "probe.csv", old = temp.path() / "probe.old.csv";
+        // the file's text without the carriage returns a Windows stream writes
+        auto text = [](const fs::path& at) {
+            std::string all = readFile(at);
+            all.erase(std::remove(all.begin(), all.end(), '\r'), all.end());
+            return all;
+        };
+        auto append = [&](const App::DebugCsv& log, bool lookAtOld) {
+            std::ofstream out;
+            const bool open = App::openDebugCsv(out, log, lookAtOld, temp.path());
+            if (open) out << "1,2" << std::endl;
+            return open;
+        };
+        const App::DebugCsv any{"probe", "a,b", 0};
+        const bool fresh = append(any, true) && text(file) == "a,b\n1,2\n" && !fs::exists(old);
+        // a cap the file is at: kept; one line on it is past: put aside
+        std::error_code ec;
+        const App::DebugCsv capped{"probe", "a,b", fs::file_size(file, ec)};
+        const bool atCap = append(capped, true) && text(file) == "a,b\n1,2\n1,2\n" && !fs::exists(old);
+        const bool pastCap = append(capped, true) && text(old) == "a,b\n1,2\n1,2\n" && text(file) == "a,b\n1,2\n";
+        // another header: put aside, unless the old one is not looked at
+        writeFile(file, "x,y\n7\n");
+        const bool notLooked = append(any, false) && text(file) == "x,y\n7\n1,2\n";
+        const bool otherHeader = append(any, true) && text(old) == "x,y\n7\n1,2\n" && text(file) == "a,b\n1,2\n";
+        allPassed &= check(fresh && atCap && pastCap && notLooked && otherHeader,
+                           "App: a debug CSV log starts with its header, and one with another header or past its "
+                           "size is put aside as <name>.old.csv - up to its size it is kept");
+        allPassed &= check(App::csvSafe("a \"b\"\r\nc", 6) == "a 'b' " && App::csvSafe("x\ny") == "x y" &&
+                               App::csvSafe("") .empty(),
+                           "App: csvSafe makes double quotes single and line ends blanks, and cuts to the length "
+                           "asked");
+        const std::string clock = App::clockMillis();
+        allPassed &= check(clock.size() == 12 && clock[2] == ':' && clock[5] == ':' && clock[8] == '.' &&
+                               std::isdigit((unsigned char)clock[9]) && std::isdigit((unsigned char)clock[11]),
+                           "App: clockMillis writes the time of day with its milliseconds, hh:mm:ss.mmm");
+    }
 }
 
 }  // namespace selftest_detail

@@ -15,54 +15,19 @@ void logScan(int slot, const std::string& result, int value,
     g_recResult = result;
     g_recValue = value;
 #endif
-    std::error_code ec;
-    std::filesystem::create_directories(dataPath("debug"), ec);
-    if (ec) return;
-
     // One line per scan adds up to megabytes a day, so the log rotates:
-    // over the cap it becomes scan_log.old.csv and a fresh one starts.
-    // Checked every 500 lines, not on every one.
-    static int lines = 0;
-    if (lines++ % 500 == 0) {
-        std::error_code sec;
-        const auto size = std::filesystem::file_size(dataPath("debug/scan_log.csv"), sec);
-        if (!sec && size > SCAN_LOG_MAX_BYTES) {
-            std::filesystem::remove(dataPath("debug/scan_log.old.csv"), sec);
-            std::filesystem::rename(dataPath("debug/scan_log.csv"), dataPath("debug/scan_log.old.csv"), sec);
-        }
-    }
-
-    static const char* const LOG_HEADER =
+    // over the cap it becomes scan_log.old.csv and a fresh one starts. A log
+    // from an older build has fewer columns; appending to it would leave both
+    // halves unreadable, so it is put aside and started over too. Both are
+    // looked at every 500 lines, not on every one.
+    static const DebugCsv LOG{
+        "scan_log",
         "time,slot,result,value,confidence,agreement,scan_ms,capture_ms,record_ms,track_ms,"
-        "locate_ms,pin_slid,interval_ms,found,best_pin,off_x,off_y,outside,second,second_ms,ship,font,place";
-    bool writeHeader = !std::filesystem::exists(dataPath("debug/scan_log.csv"), ec);
-    // A log from an older build has fewer columns. Appending to it would
-    // leave both halves unreadable, so it is put aside once and started over.
-    if (!writeHeader) {
-        static bool headerChecked = false;
-        if (!headerChecked) {
-            headerChecked = true;
-            std::string first;
-            std::ifstream old(dataPath("debug/scan_log.csv"));
-            if (old.is_open() && std::getline(old, first)) {
-                if (!first.empty() && first.back() == 13) first.pop_back();
-                if (first != LOG_HEADER) {
-                    old.close();
-                    std::error_code rec;
-                    std::filesystem::remove(dataPath("debug/scan_log.old.csv"), rec);
-                    std::filesystem::rename(dataPath("debug/scan_log.csv"),
-                                            dataPath("debug/scan_log.old.csv"), rec);
-                    writeHeader = !rec;
-                }
-            }
-        }
-    }
-    std::ofstream log(dataPath("debug/scan_log.csv"), std::ios::app);
-    if (!log.is_open()) return;
-
-    if (writeHeader) {
-        log << LOG_HEADER << "\n";
-    }
+        "locate_ms,pin_slid,interval_ms,found,best_pin,off_x,off_y,outside,second,second_ms,ship,font,place",
+        SCAN_LOG_MAX_BYTES};
+    static int lines = 0;
+    std::ofstream log;
+    if (!openDebugCsv(log, LOG, lines++ % 500 == 0)) return;
 
     log << timeStamp("%H:%M:%S") << "," << slot << "," << result << "," << value << ","
         << static_cast<int>(confidence) << "," << agreement << ","

@@ -97,6 +97,14 @@ void Application::rockModelFor(RockStats& rock) const {
     rock.v5 = here == Rocks::Own || (here == Rocks::Either && RockScans::v5Fits(rock));
 }
 
+namespace app_detail {
+const DebugCsv ROCK_READINGS_LOG{"rock_readings",
+                                 "time,figures,ore,mass,res,res_printed,inst,scu,"
+                                 "steady_mass,steady_res,steady_res_printed,steady_inst,steady_scu,"
+                                 "range_m,steady_range_m,box_x,box_y,box_w,box_h,note",
+                                 0};
+}  // namespace app_detail
+
 // What the reader made of a panel, one line per look, for laying against
 // a recording of the same minutes. The figures of this one look sit
 // beside what the median over the last five made of them: a misread shows up
@@ -121,34 +129,9 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
     }
     lookRead_.notTaken = notTaken;
 #endif
-    std::error_code ec;
-    std::filesystem::create_directories(dataPath("debug"), ec);
-    const std::string path = dataPath("debug") + "/rock_readings.csv";
-    const char* HEADER = "time,figures,ore,mass,res,res_printed,inst,scu,"
-                         "steady_mass,steady_res,steady_res_printed,steady_inst,steady_scu,"
-                         "range_m,steady_range_m,box_x,box_y,box_w,box_h,note";
     // a log with other columns in it starts over
-    if (std::filesystem::exists(path, ec)) {
-        std::ifstream in(path);
-        std::string first;
-        std::getline(in, first);
-        in.close();
-        while (!first.empty() && (first.back() == '\r' || first.back() == '\n')) first.pop_back();
-        if (first != HEADER) std::filesystem::rename(path, dataPath("debug") + "/rock_readings.old.csv", ec);
-    }
-    const bool fresh = !std::filesystem::exists(path, ec);
-    std::ofstream out(path, std::ios::app);
-    if (!out.is_open()) return;
-    if (fresh) out << HEADER << std::endl;
-
-    const auto now = std::chrono::system_clock::now();
-    const std::time_t secs = std::chrono::system_clock::to_time_t(now);
-    const int millis = (int)(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                 now.time_since_epoch()).count() % 1000);
-    std::tm local{};
-    localtime_s(&local, &secs);
-    char when[40] = {};
-    std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", &local);
+    std::ofstream out;
+    if (!openDebugCsv(out, ROCK_READINGS_LOG)) return;
 
     auto colour = [](const RockStats& r) {
         return r.resistance < 0 ? "" : (r.resistanceAdjusted ? "colour" : "white");
@@ -156,8 +139,8 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
 
     const RockStats& read = panel.stats;
     char line[512];
-    std::snprintf(line, sizeof(line), "%s.%03d,%d,%s,%.0f,%.0f,%s,%.2f,%.2f,",
-                  when, millis, panel.figuresRead, csvQuoted(read.ore).c_str(), read.mass,
+    std::snprintf(line, sizeof(line), "%s,%d,%s,%.0f,%.0f,%s,%.2f,%.2f,",
+                  clockMillis("%Y-%m-%d %H:%M:%S").c_str(), panel.figuresRead, csvQuoted(read.ore).c_str(), read.mass,
                   read.resistance, colour(read), read.instability, read.scu);
     out << line;
     if (steady) {
@@ -214,45 +197,20 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
     static bool opened = false;
     if (!opened) {
         opened = true;
-        std::error_code ec;
-        std::filesystem::create_directories(dataPath("debug"), ec);
-        const std::string path = dataPath("debug") + "/rock_looks.csv";
-        const char* HEADER =
-            "time,look_ms,since_last_ms,wait_ms,panel_up,quick,misses,found,figures,labels_x,labels_y,scale,ink,glance,"
-            "range_m,note,range_note";
         // a long session's worth, then it starts over - and a log with other
         // columns in it starts over too
-        bool stale = std::filesystem::exists(path, ec) && std::filesystem::file_size(path, ec) > 20u * 1024u * 1024u;
-        if (!stale && std::filesystem::exists(path, ec)) {
-            std::ifstream in(path);
-            std::string first;
-            std::getline(in, first);
-            while (!first.empty() && (first.back() == '\r' || first.back() == '\n')) first.pop_back();
-            stale = first != HEADER;
-        }
-        if (stale) std::filesystem::rename(path, dataPath("debug") + "/rock_looks.old.csv", ec);
-        const bool fresh = !std::filesystem::exists(path, ec);
-        out.open(path, std::ios::app);
-        if (fresh && out.is_open()) out << HEADER << std::endl;
+        static constexpr DebugCsv LOG{
+            "rock_looks",
+            "time,look_ms,since_last_ms,wait_ms,panel_up,quick,misses,found,figures,labels_x,labels_y,scale,ink,glance,"
+            "range_m,note,range_note",
+            ROCK_LOG_MAX_BYTES};
+        openDebugCsv(out, LOG);
     }
     if (!out.is_open()) return;
-    const auto clock = std::chrono::system_clock::now();
-    const std::time_t secs = std::chrono::system_clock::to_time_t(clock);
-    const int millis = (int)(std::chrono::duration_cast<std::chrono::milliseconds>(clock.time_since_epoch()).count() % 1000);
-    std::tm local{};
-    localtime_s(&local, &secs);
-    char when[16] = {};
-    std::strftime(when, sizeof(when), "%H:%M:%S", &local);
-    std::string note = panel.note.substr(0, 110);
-    std::string rangeNote = range.note.substr(0, 160);
-    for (std::string* text : {&note, &rangeNote}) {
-        for (char& c : *text) {
-            if (c == '"') c = '\'';
-            if (c == '\n' || c == '\r') c = ' ';
-        }
-    }
+    const std::string note = csvSafe(panel.note, 110);
+    const std::string rangeNote = csvSafe(range.note, 160);
     char line[220];
-    std::snprintf(line, sizeof(line), "%s.%03d,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%d,%.2f,%d,", when, millis, lookMs,
+    std::snprintf(line, sizeof(line), "%s,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%d,%.2f,%d,", clockMillis().c_str(), lookMs,
                   (std::min)(sinceLastMs, 99999.0), waitMs, panelUp ? 1 : 0, quick ? 1 : 0, misses, panel.found ? 1 : 0,
                   panel.figuresRead, panel.labels.x, panel.labels.y, panel.labelScale, panel.ink, glance, range.metres);
     out << line << '"' << note << "\",\"" << rangeNote << '"' << std::endl;

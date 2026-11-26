@@ -195,6 +195,25 @@ const char* const INSTALL_ID_FILE = "install_id.txt";
 // Application.cpp
 std::string dataPath(const std::string& name);
 void saveDebugCapture(const std::string& name, const cv::Mat& image);
+// A debug CSV log: debug/<name>.csv, the header its first line must be, and
+// the size past which it is started over (0: only another header does)
+struct DebugCsv {
+    const char* name;
+    const char* header;
+    std::uintmax_t maxBytes;
+};
+// rock_lists.csv's and rock_looks.csv's size
+constexpr std::uintmax_t ROCK_LOG_MAX_BYTES = 20ull * 1024 * 1024;
+// Opens `log` in `folder` for appending. With lookAtOld a file whose first
+// line is another header, or that is past maxBytes, becomes <name>.old.csv
+// first; a new file starts with the header. False where it did not open.
+bool openDebugCsv(std::ofstream& out, const DebugCsv& log, bool lookAtOld = true,
+                  const std::filesystem::path& folder = dataPath("debug"));
+// This moment in local time as `format` writes it, and its milliseconds: ".mmm"
+std::string clockMillis(const char* format = "%H:%M:%S");
+// A text for a quoted CSV field: '"' becomes '\'', a line end a blank, cut
+// to `most` bytes
+std::string csvSafe(std::string text, std::size_t most = std::string::npos);
 extern double g_scanMs;
 extern double g_captureMs;
 extern double g_recordMs;
@@ -223,6 +242,9 @@ bool gameCovered(HWND game);
 // The composition list's readings asked for one rock before the list stops
 // asking every look; the loadout check waits for them too (HudLoadout.cpp)
 constexpr int LIST_TRIES_RUNNING = 8;
+
+// RockFeed.cpp
+extern const DebugCsv ROCK_READINGS_LOG;
 
 // ContentsJob.cpp
 void logRockList(const char* event, float jobMass, float rockMass, const RockContents* read, int tries,

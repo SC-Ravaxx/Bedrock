@@ -16,6 +16,45 @@ namespace app_detail {
 std::string dataPath(const std::string& name) {
     return (AppPaths::data() / name).string();
 }
+
+bool openDebugCsv(std::ofstream& out, const DebugCsv& log, bool lookAtOld, const std::filesystem::path& folder) {
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    const std::filesystem::path path = folder / (std::string(log.name) + ".csv");
+    if (lookAtOld && std::filesystem::exists(path, ec)) {
+        bool stale = log.maxBytes > 0 && std::filesystem::file_size(path, ec) > log.maxBytes;
+        if (!stale) {
+            std::ifstream in(path);
+            std::string first;
+            std::getline(in, first);
+            while (!first.empty() && (first.back() == '\r' || first.back() == '\n')) first.pop_back();
+            stale = first != log.header;
+        }
+        if (stale) std::filesystem::rename(path, folder / (std::string(log.name) + ".old.csv"), ec);
+    }
+    const bool fresh = !std::filesystem::exists(path, ec);
+    out.open(path, std::ios::app);
+    if (fresh && out.is_open()) out << log.header << std::endl;
+    return out.is_open();
+}
+
+std::string clockMillis(const char* format) {
+    const auto clock = std::chrono::system_clock::now();
+    const int millis =
+        (int)(std::chrono::duration_cast<std::chrono::milliseconds>(clock.time_since_epoch()).count() % 1000);
+    char ms[8] = {};
+    std::snprintf(ms, sizeof(ms), ".%03d", millis);
+    return timeStamp(format, std::chrono::system_clock::to_time_t(clock)) + ms;
+}
+
+std::string csvSafe(std::string text, std::size_t most) {
+    if (text.size() > most) text.resize(most);
+    for (char& c : text) {
+        if (c == '"') c = '\'';
+        if (c == '\n' || c == '\r') c = ' ';
+    }
+    return text;
+}
 }  // namespace app_detail
 
 namespace {

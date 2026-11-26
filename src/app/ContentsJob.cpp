@@ -20,39 +20,14 @@ void logRockList(const char* event, float jobMass, float rockMass, const RockCon
     static bool opened = false;
     if (!opened) {
         opened = true;
-        std::error_code ec;
-        std::filesystem::create_directories(dataPath("debug"), ec);
-        const std::string path = dataPath("debug") + "/rock_lists.csv";
-        const char* HEADER = "time,event,job_mass,rock_mass,whole,lines,sum,ms,tries,note";
-        bool stale = std::filesystem::exists(path, ec) && std::filesystem::file_size(path, ec) > 20u * 1024u * 1024u;
-        if (!stale && std::filesystem::exists(path, ec)) {
-            std::ifstream in(path);
-            std::string first;
-            std::getline(in, first);
-            while (!first.empty() && (first.back() == '\r' || first.back() == '\n')) first.pop_back();
-            stale = first != HEADER;
-        }
-        if (stale) std::filesystem::rename(path, dataPath("debug") + "/rock_lists.old.csv", ec);
-        const bool fresh = !std::filesystem::exists(path, ec);
-        out.open(path, std::ios::app);
-        if (fresh && out.is_open()) out << HEADER << std::endl;
+        static constexpr DebugCsv LOG{"rock_lists", "time,event,job_mass,rock_mass,whole,lines,sum,ms,tries,note",
+                                      ROCK_LOG_MAX_BYTES};
+        openDebugCsv(out, LOG);
     }
     if (!out.is_open()) return;
-    const auto clock = std::chrono::system_clock::now();
-    const std::time_t secs = std::chrono::system_clock::to_time_t(clock);
-    const int millis = (int)(std::chrono::duration_cast<std::chrono::milliseconds>(clock.time_since_epoch()).count() % 1000);
-    std::tm local{};
-    localtime_s(&local, &secs);
-    char when[16] = {};
-    std::strftime(when, sizeof(when), "%H:%M:%S", &local);
-    std::string note = why + (read ? (why.empty() ? "" : "; ") + read->note : std::string());
-    note = note.substr(0, 160);
-    for (char& c : note) {
-        if (c == '"') c = '\'';
-        if (c == '\n' || c == '\r') c = ' ';
-    }
+    const std::string note = csvSafe(why + (read ? (why.empty() ? "" : "; ") + read->note : std::string()), 160);
     char line[200];
-    std::snprintf(line, sizeof(line), "%s.%03d,%s,%.0f,%.0f,%d,%d,%.2f,%.0f,%d,", when, millis, event, jobMass, rockMass,
+    std::snprintf(line, sizeof(line), "%s,%s,%.0f,%.0f,%d,%d,%.2f,%.0f,%d,", clockMillis().c_str(), event, jobMass, rockMass,
                   read ? (read->whole ? 1 : 0) : -1, read ? (int)read->parts.size() : -1, read ? read->sum : -1.0f,
                   read ? read->ms : -1.0, tries);
     out << line << '"' << note << '"' << std::endl;

@@ -23,22 +23,10 @@ void Application::keepRockScans(bool all) {
     const long long now = (long long)std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     const std::vector<RockScans::Scan> done = all ? rockScans_.done() : rockScans_.done(now);
     if (done.empty()) return;
-    std::error_code ec;
-    std::filesystem::create_directories(dataPath("debug"), ec);
-    const std::string path = dataPath("debug") + "/rock_scans.csv";
     // a file with other columns in it starts over
-    if (std::filesystem::exists(path, ec)) {
-        std::ifstream in(path);
-        std::string first;
-        std::getline(in, first);
-        in.close();
-        while (!first.empty() && (first.back() == '\r' || first.back() == '\n')) first.pop_back();
-        if (first != RockScans::CSV_HEADER) std::filesystem::rename(path, dataPath("debug") + "/rock_scans.old.csv", ec);
-    }
-    const bool fresh = !std::filesystem::exists(path, ec);
-    std::ofstream out(path, std::ios::app);
-    if (!out.is_open()) return;
-    if (fresh) out << RockScans::CSV_HEADER << std::endl;
+    static const DebugCsv LOG{"rock_scans", RockScans::CSV_HEADER, 0};
+    std::ofstream out;
+    if (!openDebugCsv(out, LOG)) return;
     for (const RockScans::Scan& scan : done) {
         out << RockScans::csvLine(scan, timeStamp("%Y-%m-%d %H:%M:%S", (std::time_t)scan.observed)) << std::endl;
         // ...and to the service, where the player shares
