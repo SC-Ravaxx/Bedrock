@@ -3,6 +3,7 @@
 #include "GameTexts.h"
 
 #include "AppPaths.h"
+#include "GameFiles.h"
 #include "CraftingData.h"
 #include "GameTextMarks.h"
 #include "P4kReader.h"
@@ -234,19 +235,7 @@ std::vector<std::filesystem::path> GameTexts::spellings(const std::filesystem::p
 
 std::filesystem::path GameTexts::placeFor(const std::filesystem::path& base, const std::vector<std::string>& steps) {
     std::filesystem::path at = base;
-    for (const auto& step : steps) {
-        std::filesystem::path next = at / step;
-        std::error_code ec;
-        if (!std::filesystem::exists(next, ec)) {
-            for (std::filesystem::directory_iterator it(at, ec), end; !ec && it != end; it.increment(ec)) {
-                if (sameName(it->path().filename(), step)) {
-                    next = it->path();
-                    break;
-                }
-            }
-        }
-        at = next;
-    }
+    for (const auto& step : steps) at = GameFiles::child(at, step);
     return at;
 }
 

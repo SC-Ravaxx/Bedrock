@@ -285,6 +285,8 @@ bool removeTree(const fs::path& dir) {
     return ok;
 }
 
+}  // namespace
+
 // A child of a folder by its name, case aside: under Linux the game's
 // folders sit in a Wine prefix, whose case is the game's, not ours
 fs::path child(const fs::path& dir, const std::string& name) {
@@ -300,6 +302,8 @@ fs::path child(const fs::path& dir, const std::string& name) {
     return direct;
 #endif
 }
+
+namespace {
 
 fs::path placeOf(const fs::path& user, const std::string& rel) {
     fs::path p = user;

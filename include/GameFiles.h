@@ -118,6 +118,9 @@ void log(const std::filesystem::path& root, const std::string& text);
 // Text and path, UTF-8 both ways
 std::string textOf(const std::filesystem::path& path);
 std::filesystem::path pathOf(const std::string& text);
+// A child of a folder by its name, case aside (under Linux a Wine prefix's
+// case is the game's); the direct path where none matches
+std::filesystem::path child(const std::filesystem::path& dir, const std::string& name);
 
 }  // namespace GameFiles
 }  // namespace SCMiner
