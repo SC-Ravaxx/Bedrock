@@ -9,6 +9,15 @@ void checkPlugins(bool& allPassed) {
     // ---- Plugins: signed folders of Lua, run apart ----
     {
         namespace P = SCMiner::Plugins;
+        // what the plugin drew, printed when a check of it fails
+        const auto dumpItems = [](const char* what, std::initializer_list<const std::vector<P::UiItem>*> lists,
+                                  const std::string& error) {
+            for (const auto* items : lists) {
+                std::cout << "    " << what << ": " << items->size();
+                for (const P::UiItem& item : *items) std::cout << " [" << item.text << "]";
+                std::cout << " " << error << std::endl;
+            }
+        };
         const TempFolder temp("bedrock_selftest_plugins");
         const std::filesystem::path& root = temp.path();
         std::error_code ec;
@@ -242,13 +251,7 @@ end
                                  shut[0].text == "no uex" && got.size() == 1 &&
                                  got[0].text == "2 1795000050000 Agricium Lorville Stanton 2400 0 312 4 0 4 "
                                                 "1795000000000 MISC Freelancer MAX 120 32";
-            if (!reaches) {
-                for (const auto* items : {&none, &shut, &got}) {
-                    std::cout << "    market: " << items->size();
-                    for (const P::UiItem& item : *items) std::cout << " [" << item.text << "]";
-                    std::cout << " " << before.error() << std::endl;
-                }
-            }
+            if (!reaches) dumpItems("market", {&none, &shut, &got}, before.error());
             allPassed &= check(reaches, "...UEX's prices and vehicles for a plugin with uex access - every line, its "
                                         "stock and boxes, the holds -, nil before Bedrock has them, nothing for others");
         }
@@ -304,13 +307,7 @@ end
                                 got.size() == 1 &&
                                 got[0].text == "ws 1250000 1795000200000 1795000000000 1200000 50000 2 1795000150000 -25000 "
                                                "Bought FLTR-XL Module/Mining gear ARGO_MOLE Argo MOLE false false 2";
-            if (!player) {
-                for (const auto* items : {&before, &got, &other}) {
-                    std::cout << "    player: " << items->size();
-                    for (const P::UiItem& item : *items) std::cout << " [" << item.text << "]";
-                    std::cout << " " << open.error() << std::endl;
-                }
-            }
+            if (!player) dumpItems("player", {&before, &got, &other}, open.error());
             allPassed &= check(player, "...the player's balance, session and changes with what made them, the ship "
                                        "and seat (a MOLE's front turret 2) for a plugin with wallet and ship access, nil "
                                        "before the game tells them, nothing for others");

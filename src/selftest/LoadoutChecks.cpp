@@ -272,11 +272,10 @@ void checkHudLoadout(bool& allPassed) {
             // it is an FLTR-XL; the Head column cannot tell them apart,
             // so it is neither. A Rieger-C3 read as C2 is put right by
             // its figure as before - the Head column checks that one.
-            auto nameOf = [](const SCMiner::MiningModule* m) { return std::string(m ? m->name : "-"); };
-            const std::string fltrMisread = nameOf(SCMiner::moduleByHudBlock("FLTR MODULE", {"Extraction Rate (-5%)"}));
-            const std::string fltrWhole = nameOf(SCMiner::moduleByHudBlock("FLTR MODULE", {"Extraction Rate (-15%)"}));
+            const std::string fltrMisread = named(SCMiner::moduleByHudBlock("FLTR MODULE", {"Extraction Rate (-5%)"}));
+            const std::string fltrWhole = named(SCMiner::moduleByHudBlock("FLTR MODULE", {"Extraction Rate (-15%)"}));
             const std::string riegerMisread =
-                nameOf(SCMiner::moduleByHudBlock("RIEGER-C2 MODULE", {"Laser Power (+25%)"}));
+                named(SCMiner::moduleByHudBlock("RIEGER-C2 MODULE", {"Laser Power (+25%)"}));
             allPassed &= check(fltrMisread == "-" && fltrWhole == "FLTR Module" && riegerMisread == "Rieger-C3 Module",
                                "a name and a figure that say two modules the Head column cannot tell apart are "
                                "neither (got " + fltrMisread + ", " + fltrWhole + ", " + riegerMisread + ")");
