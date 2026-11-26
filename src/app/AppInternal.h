@@ -276,8 +276,9 @@ std::uintmax_t freeBytesAt(const std::string& dir);
 // Bedrock's UEX app token, read from beside the program
 std::string uexToken();
 long long secondsSinceWritten(const std::filesystem::path& file);
+// `withoutToken` as uexAsk's: in, ask without the app token; out, UEX turned it away
 std::string uexListCached(const std::filesystem::path& file, const char* endpoint, long long maxAge,
-                          std::string& why);
+                          std::string& why, bool* withoutToken = nullptr);
 
 // Snapshots.cpp
 // A moment in local time as strftime's format writes it (40 bytes at most)

@@ -52,51 +52,47 @@ static void keepFile(const std::filesystem::path& file, const std::string& bytes
     std::filesystem::rename(fresh, file, ec);
 }
 
+// The header that carries Bedrock's app token to UEX
+static std::string uexAuthHeader(const std::string& token) { return "Authorization: Bearer " + token; }
+
+// One question to UEX's API with Bedrock's app token, and once more without
+// it where UEX turns the token away. `withoutToken`, where given: true on the
+// way in asks without the token; set true where UEX turned it away - a run
+// that was refused once asks without it from then on (loadUex).
+static bool uexAsk(const std::string& path, std::string& body, std::string& why, bool* withoutToken = nullptr) {
+    std::vector<std::string> headers;
+    if (const std::string token = uexToken(); !token.empty() && !(withoutToken && *withoutToken)) {
+        headers.push_back(uexAuthHeader(token));
+    }
+    if (httpsGet(std::string(UEX_API) + path, headers, body, why)) return true;
+    if (headers.empty() || (why != "Server responded 401" && why != "Server responded 403")) return false;
+    if (withoutToken) *withoutToken = true;
+    why.clear();
+    return httpsGet(std::string(UEX_API) + path, {}, body, why);
+}
+
 // The Ore Finder's prices, off the UI thread: two lists of a megabyte each,
 // fetched and read. Each is the one kept in uex\ while that is young enough -
 // the price list for half an hour, the terminal list for a week - and UEX's
 // after that. One that cannot be fetched leaves the one kept in place,
 // however old: an old price says its age, a missing one says nothing.
 Application::UexOutcome Application::loadUex(const std::filesystem::path& folder) {
-    static const std::string API = UEX_API;
     UexOutcome out;
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
     const std::filesystem::path pricesFile = folder / "prices.json";
     const std::filesystem::path terminalsFile = folder / "terminals.json";
-    std::vector<std::string> headers;
-    if (const std::string token = uexToken(); !token.empty()) headers.push_back("Authorization: Bearer " + token);
     const long long now = (long long)std::time(nullptr);
     // A token UEX no longer takes is answered 403, "Invalid bearer token.",
     // where the same question without one is answered in full - so a token
     // withdrawn must not cost every Bedrock its prices: asked again without
-    auto ask = [&](const char* endpoint, std::string& body, std::string& why) {
-        if (httpsGet(API + endpoint, headers, body, why)) return true;
-        if (headers.empty() || (why != "Server responded 401" && why != "Server responded 403")) return false;
-        out.tokenRefused = true;
-        headers.clear();
-        why.clear();
-        return httpsGet(API + endpoint, headers, body, why);
-    };
+    // (uexAsk), and for the rest of this run (out.tokenRefused)
 
     // The terminals first: the prices are read against them for the places
-    std::string terminals = wholeFile(terminalsFile);
-    const long long terminalsAge = secondsSinceWritten(terminalsFile);
-    if (terminals.empty() || terminalsAge < 0 || terminalsAge > 7ll * 24 * 3600) {
-        std::string body, why;
-        JsonValue answer;
-        bool fetched = ask("terminals", body, why);
-        if (fetched && (!parseJson(body, answer, why) || answer.textOr("status") != "ok")) {
-            fetched = false;
-            if (why.empty()) why = "UEX responded: " + answer.textOr("status", "nothing");
-        }
-        if (fetched) {
-            terminals = std::move(body);
-            keepFile(terminalsFile, terminals);
-        } else if (terminals.empty()) {
-            out.placesNote = "No terminal list: " + why;
-        }
-    }
+    std::string terminalsWhy;
+    const std::string terminals =
+        uexListCached(terminalsFile, "terminals", 7ll * 24 * 3600, terminalsWhy, &out.tokenRefused);
+    if (terminals.empty()) out.placesNote = "No terminal list: " + terminalsWhy;
 
     // ...the vehicles, for the plugins that plan cargo: kept a week
     {
@@ -117,7 +113,7 @@ Application::UexOutcome Application::loadUex(const std::filesystem::path& folder
     }
     std::string body;
     why.clear();
-    if (ask("commodities_prices_all", body, why) && prices->read(body, terminals, now, why)) {
+    if (uexAsk("commodities_prices_all", body, why, &out.tokenRefused) && prices->read(body, terminals, now, why)) {
         keepFile(pricesFile, body);
         out.prices = prices;
         out.fetchedAt = now;
@@ -178,18 +174,12 @@ namespace app_detail {
 // seconds, else fetched (and kept); the one kept, however old, where it
 // cannot be. "" and `why` when there is neither.
 std::string uexListCached(const std::filesystem::path& file, const char* endpoint, long long maxAge,
-                                 std::string& why) {
+                                 std::string& why, bool* withoutToken) {
     std::string kept = wholeFile(file);
     const long long age = secondsSinceWritten(file);
     if (!kept.empty() && age >= 0 && age < maxAge) return kept;
-    std::vector<std::string> headers;
-    if (const std::string token = uexToken(); !token.empty()) headers.push_back("Authorization: Bearer " + token);
     std::string body;
-    bool fetched = httpsGet(std::string(UEX_API) + endpoint, headers, body, why);
-    if (!fetched && !headers.empty() && (why == "Server responded 401" || why == "Server responded 403")) {
-        why.clear();
-        fetched = httpsGet(std::string(UEX_API) + endpoint, {}, body, why);
-    }
+    bool fetched = uexAsk(endpoint, body, why, withoutToken);
     JsonValue answer;
     if (fetched && (!parseJson(body, answer, why) || answer.textOr("status") != "ok")) {
         fetched = false;
@@ -226,17 +216,6 @@ std::string Application::uexMarketForProbe(const std::filesystem::path& folder, 
                std::to_string((now - listing.renewed) / 86400) + " d ago\n";
     }
     return out;
-}
-
-// One question to UEX's API with Bedrock's app token, and once more without
-// it where UEX turns the token away
-static bool uexAsk(const std::string& path, std::string& body, std::string& why) {
-    std::vector<std::string> headers;
-    if (const std::string token = uexToken(); !token.empty()) headers.push_back("Authorization: Bearer " + token);
-    if (httpsGet(std::string(UEX_API) + path, headers, body, why)) return true;
-    if (headers.empty() || (why != "Server responded 401" && why != "Server responded 403")) return false;
-    why.clear();
-    return httpsGet(std::string(UEX_API) + path, {}, body, why);
 }
 
 // The marketplace's listings of one ore, both ways, off the UI thread - and
@@ -290,7 +269,7 @@ Application::UexMarketAnswer Application::loadUexMarket(const std::filesystem::p
 std::shared_ptr<UexThreads> Application::loadUexThreads(const std::string& key) {
     const std::string token = uexToken();
     std::vector<std::string> headers = {"secret-key: " + key};
-    if (!token.empty()) headers.push_back("Authorization: Bearer " + token);
+    if (!token.empty()) headers.push_back(uexAuthHeader(token));
     std::string body, why;
     auto threads = std::make_shared<UexThreads>();
     if (!httpsGet(std::string(UEX_API) + "marketplace_negotiations", headers, body, why) ||
@@ -583,7 +562,7 @@ void Application::serviceUexReports() {
             sent.shot = item.shot;
             sent.rows = item.rows;
             HttpAnswer answer;
-            const std::vector<std::string> headers = {"Authorization: Bearer " + token, "secret-key: " + key,
+            const std::vector<std::string> headers = {uexAuthHeader(token), "secret-key: " + key,
                                                       "Content-Type: application/json"};
             if (!httpsPost(url, headers, item.body, answer)) {
                 sent.note = "Not sent (" + answer.why + ")";
@@ -646,7 +625,7 @@ void Application::serviceUexReports() {
         UexSent sent;
         sent.key = itemKey;
         HttpAnswer answer;
-        const std::vector<std::string> headers = {"Authorization: Bearer " + token, "secret-key: " + key,
+        const std::vector<std::string> headers = {uexAuthHeader(token), "secret-key: " + key,
                                                   "Content-Type: application/json"};
         if (!httpsPost(url, headers, body, answer)) {
             sent.note = label + ": Not sent (" + answer.why + ")";
