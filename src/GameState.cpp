@@ -55,25 +55,18 @@ constexpr const char* STANTON_OPEN_SPACE = "1902223495";
 // (GameState::settle)
 constexpr long long HALO_WAIT_SECONDS = 30;
 
-// "MISC_Prospector_824000000606" -> "MISC_Prospector": the entity id at the
-// end goes, and what is left has to look like MAKER_Model
-std::string shipClass(std::string_view name) {
-    while (!name.empty() && name.front() == ' ') name.remove_prefix(1);
-    while (!name.empty() && name.back() == ' ') name.remove_suffix(1);
-    const size_t us = name.rfind('_');
-    if (us != std::string_view::npos && us + 1 < name.size()) {
-        bool digits = true;
-        for (size_t i = us + 1; i < name.size() && digits; i++) {
-            digits = std::isdigit(static_cast<unsigned char>(name[i])) != 0;
-        }
-        if (digits && name.size() - us - 1 >= 6) name = name.substr(0, us);
+// "Mining_Gadget_SHIN_Sabir_800000000101" -> class and entity id: the part
+// after the last '_', all figures, is the id
+bool splitEntity(std::string_view token, std::string* cls, std::string* id) {
+    const size_t us = token.rfind('_');
+    if (us == std::string_view::npos || us + 1 >= token.size() ||
+        !std::all_of(token.begin() + us + 1, token.end(),
+                     [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)) != 0; })) {
+        return false;
     }
-    const size_t sep = name.find('_');
-    if (sep == std::string_view::npos || sep < 3 || sep > 5 || sep + 1 >= name.size()) return "";
-    for (size_t i = 0; i < sep; i++) {
-        if (!std::isupper(static_cast<unsigned char>(name[i]))) return "";
-    }
-    return std::string(name);
+    *cls = std::string(token.substr(0, us));
+    *id = std::string(token.substr(us + 1));
+    return true;
 }
 
 // "MISC_Prospector" is a class, "MISC Prospector" a display name
@@ -84,6 +77,16 @@ bool isClass(const std::string& s) {
         if (!std::isupper(static_cast<unsigned char>(s[i]))) return false;
     }
     return true;
+}
+
+// "MISC_Prospector_824000000606" -> "MISC_Prospector": the entity id at the
+// end goes (six figures at least), and what is left has to look like MAKER_Model
+std::string shipClass(std::string_view name) {
+    while (!name.empty() && name.front() == ' ') name.remove_prefix(1);
+    while (!name.empty() && name.back() == ' ') name.remove_suffix(1);
+    std::string cls, id;
+    if (splitEntity(name, &cls, &id) && id.size() >= 6) name = name.substr(0, name.size() - id.size() - 1);
+    return isClass(std::string(name)) ? std::string(name) : "";
 }
 
 }  // namespace
@@ -425,12 +428,8 @@ bool GameState::parse(std::string_view line, Event* out) {
                 said = true;
             }
             // ...and which one of its kind: the id after the class
-            const size_t us = token.rfind('_');
-            if (!cls.empty() && us != std::string_view::npos && us + 1 < token.size() &&
-                std::all_of(token.begin() + us + 1, token.end(),
-                            [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
-                event.hull = std::string(token.substr(us + 1));
-            }
+            std::string kind, id;
+            if (!cls.empty() && splitEntity(token, &kind, &id)) event.hull = id;
         }
     }
     // "<[ActorState] Dead> ... Actor '...' [...] ejected from zone
@@ -446,11 +445,9 @@ bool GameState::parse(std::string_view line, Event* out) {
         const size_t e = line.find('\'', b);
         if (e != std::string_view::npos) {
             const std::string_view token = line.substr(b, e - b);
-            const size_t us = token.rfind('_');
-            if (!shipClass(token).empty() && us != std::string_view::npos && us + 1 < token.size() &&
-                std::all_of(token.begin() + us + 1, token.end(),
-                            [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
-                event.lost = std::string(token.substr(us + 1));
+            std::string kind, id;
+            if (!shipClass(token).empty() && splitEntity(token, &kind, &id)) {
+                event.lost = id;
                 said = true;
             }
         }
@@ -491,18 +488,6 @@ bool GameState::parse(std::string_view line, Event* out) {
     // - the same line that puts it in the hand before it goes on, which is
     // why the entity id is kept: only the one on the rock coming back counts.
     {
-        // "Mining_Gadget_SHIN_Sabir_800000000101" -> class and entity id
-        auto classAndId = [](std::string_view token, std::string* cls, std::string* id) {
-            const size_t us = token.rfind('_');
-            if (us == std::string_view::npos || us + 1 >= token.size() ||
-                !std::all_of(token.begin() + us + 1, token.end(),
-                             [](char ch) { return std::isdigit(static_cast<unsigned char>(ch)) != 0; })) {
-                return false;
-            }
-            *cls = std::string(token.substr(0, us));
-            *id = std::string(token.substr(us + 1));
-            return true;
-        };
         static constexpr std::string_view PLACED = " placed 'Mining_Gadget_";
         static constexpr std::string_view PLACING = " placing 'Mining_Gadget_";
         static constexpr std::string_view ON = " on entity '";
@@ -514,13 +499,13 @@ bool GameState::parse(std::string_view line, Event* out) {
                 const size_t b = line.find('\'', k) + 1;
                 const size_t e = line.find('\'', b);
                 if (e != std::string_view::npos &&
-                    classAndId(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
+                    splitEntity(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
                     said = true;
                     if (const size_t on = line.find(ON, e); on != std::string_view::npos) {
                         const size_t rb = on + ON.size();
                         const size_t re = line.find('\'', rb);
                         std::string id;
-                        if (re != std::string_view::npos) classAndId(line.substr(rb, re - rb), &event.gadgetRock, &id);
+                        if (re != std::string_view::npos) splitEntity(line.substr(rb, re - rb), &event.gadgetRock, &id);
                     }
                 }
             }
@@ -528,7 +513,7 @@ bool GameState::parse(std::string_view line, Event* out) {
                    k != std::string_view::npos && line.find("<AttachmentReceived>") != std::string_view::npos) {
             const size_t b = k + 11;      // past "Attachment["
             const size_t e = line.find(',', b);
-            if (e != std::string_view::npos && classAndId(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
+            if (e != std::string_view::npos && splitEntity(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
                 event.gadgetInHand = true;
                 said = true;
             }
@@ -707,6 +692,14 @@ bool GameState::applyOwn(const Event& event) {
         travelling_ = false;
         rockPlaceFresh();
     };
+    // the player is at a known place: a zone's or a terminal's
+    auto standAt = [&](const GamePlace& place) {
+        name(place.name, place.system);
+        setPlace(place.name);
+        if (!place.system.empty()) setSystem(place.system);
+        jumpTo_.clear();
+        placeSaid(false);
+    };
     setSystem(event.system);
     if (!event.system.empty()) name("", event.system);
     // A loading screen is a spawn: the place named before is not where the
@@ -759,11 +752,7 @@ bool GameState::applyOwn(const Event& event) {
     if (!event.zone.empty()) {
         // Where the ship IS, over anything a route said it set off from.
         if (const GamePlace place = placeByDestination(event.zone, system_, generation()); place.known()) {
-            name(place.name, place.system);
-            setPlace(place.name);
-            if (!place.system.empty()) setSystem(place.system);
-            jumpTo_.clear();
-            placeSaid(false);
+            standAt(place);
             // ...from the statistics: the terrain of the body it is at
             if (event.cells > 0) terrain_ = RockPlaceState::Terrain::Loaded;
         }
@@ -773,11 +762,7 @@ bool GameState::applyOwn(const Event& event) {
         // or a zone said - and the code names the system, so a jump that was
         // pending is settled too
         if (const GamePlace place = placeByLocationCode(event.location, system_, generation()); place.known()) {
-            name(place.name, place.system);
-            setPlace(place.name);
-            if (!place.system.empty()) setSystem(place.system);
-            jumpTo_.clear();
-            placeSaid(false);
+            standAt(place);
             locationStamp_ = event.stamp;
             // ...and the station there, where the place is wider: People's
             // Service Station Theta in the Keeger Belt
@@ -974,15 +959,8 @@ std::string GameState::rockPlace() const {
     return SCMiner::rockPlace(state);
 }
 
-void GameState::rockPlaceFresh() {
-    terrain_ = RockPlaceState::Terrain::Unknown;
-    statsWhole_ = false;
-}
-
-void GameState::setGameLog(const std::filesystem::path& log) {
-    log_ = log;
+bool GameState::forgetSession() {
     offset_ = 0;
-    system_.clear();
     ship_.clear();
     inSeat_ = false;
     place_.clear();
@@ -996,18 +974,15 @@ void GameState::setGameLog(const std::filesystem::path& log) {
     hullShip_.clear();
     lost_.clear();
     bodies_.clear();
-    if (!gadget_.empty()) gadgetChanges_++;
+    locationStamp_.clear();
+    game_ = 0;   // the new log's header says it again
+    const bool gadget = !gadget_.empty();
+    if (gadget) gadgetChanges_++;
     gadget_.clear();
     gadgetEntity_.clear();
     gadgetRock_.clear();
     gadgetStamp_.clear();
-    boardings_ = 0;
     holding_ = false;
-    namedPlace_.clear();
-    namedSystem_.clear();
-    namedStamp_.clear();
-    locationStamp_.clear();
-    game_ = 0;
     travelling_ = false;
     unnamed_ = false;
     inventoryAt_.clear();
@@ -1015,6 +990,22 @@ void GameState::setGameLog(const std::filesystem::path& log) {
     haloSince_.clear();
     inHalo_ = false;
     rockPlaceFresh();
+    return gadget;
+}
+
+void GameState::rockPlaceFresh() {
+    terrain_ = RockPlaceState::Terrain::Unknown;
+    statsWhole_ = false;
+}
+
+void GameState::setGameLog(const std::filesystem::path& log) {
+    log_ = log;
+    system_.clear();
+    boardings_ = 0;
+    namedPlace_.clear();
+    namedSystem_.clear();
+    namedStamp_.clear();
+    forgetSession();
     if (log_.empty()) return;
     std::error_code ec;
     const auto size = std::filesystem::file_size(log_, ec);
@@ -1043,42 +1034,11 @@ bool GameState::poll() {
         // The game started again: a new log and a new session. The ship
         // does not carry over; the system holds until the loading screen
         // says which one it is this time.
-        offset_ = 0;
         if (!ship_.empty() || inSeat_ || !place_.empty() || inSpace_) changed = true;
-        ship_.clear();
-        inSeat_ = false;
-        place_.clear();
-        station_.clear();
-        inSpace_ = false;
-        target_.clear();
-        routeStart_.clear();
-        jumpTo_.clear();
-        ownShip_.clear();
-        hull_.clear();
-        hullShip_.clear();
-        lost_.clear();
-        bodies_.clear();
-        locationStamp_.clear();
-        game_ = 0;   // the new log's header says it again
-        if (!gadget_.empty()) {
-            gadgetChanges_++;
-            changed = true;
-        }
-        gadget_.clear();
-        gadgetEntity_.clear();
-        gadgetRock_.clear();
-        gadgetStamp_.clear();
+        if (forgetSession()) changed = true;
         // boardings_ counts on: the first boarding after a restart is not the
         // one before it, and a reset would let the loadout read for that seat
         // stand for this one's
-        holding_ = false;
-        travelling_ = false;
-        unnamed_ = false;
-        inventoryAt_.clear();
-        haloTarget_.clear();
-        haloSince_.clear();
-        inHalo_ = false;
-        rockPlaceFresh();
     }
     if (size > offset_) changed = readFrom(offset_, &offset_, false) > 0 || changed;
     // ...and an arrival held for the Halo, by the wall clock: after one the

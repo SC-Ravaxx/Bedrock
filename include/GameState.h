@@ -269,6 +269,11 @@ private:
     RockPlaceState::Terrain terrain_ = RockPlaceState::Terrain::Unknown;
     bool statsWhole_ = false, statsBodies_ = false, statsTerrain_ = false;
     void rockPlaceFresh();   // a new place line: what the statistics said before is old
+    // What a game session leaves behind, forgotten - a new log, or the game
+    // started again -, but for the system, the boardings and the place named
+    // by hand, which each of the two treats its own way. True when a gadget
+    // was on a rock.
+    bool forgetSession();
 };
 
 }  // namespace SCMiner
