@@ -47,6 +47,22 @@ struct SignatureAnalyzer::Table {
 
 namespace {
 
+// The cluster size from 1 to `most` whose multiple of `base` is nearest the
+// scanned value, the smallest of equals; `diff` how far off it is
+int nearestCount(int scanned, int base, int most, double* diff) {
+    int bestN = 1;
+    double bestDiff = std::abs(scanned - base);
+    for (int n = 2; n <= most; n++) {
+        double d = std::abs(scanned - base * n);
+        if (d < bestDiff) {
+            bestDiff = d;
+            bestN = n;
+        }
+    }
+    *diff = bestDiff;
+    return bestN;
+}
+
 SignatureAnalyzer::Table makeTable(std::vector<MineralSignature> minerals) {
     SignatureAnalyzer::Table table;
     table.minerals = std::move(minerals);
@@ -238,15 +254,8 @@ std::vector<AnalysisResult> SignatureAnalyzer::analyzeSignature(int scannedSigna
     // Ship mining: every mineral, every cluster size its rarity allows
     for (const auto& mineral : signatures().minerals) {
         // Only the cluster size closest to the scanned value matters
-        int bestN = 1;
-        double bestDiff = std::abs(scannedSignature - mineral.baseSignature);
-        for (int n = 2; n <= maxClusterSize(mineral.rarity); n++) {
-            double diff = std::abs(scannedSignature - mineral.baseSignature * n);
-            if (diff < bestDiff) {
-                bestDiff = diff;
-                bestN = n;
-            }
-        }
+        double bestDiff = 0;
+        const int bestN = nearestCount(scannedSignature, mineral.baseSignature, maxClusterSize(mineral.rarity), &bestDiff);
 
         const int expected = mineral.baseSignature * bestN;
         const double probability = scoreCandidate(bestDiff, expected);
@@ -269,16 +278,9 @@ std::vector<AnalysisResult> SignatureAnalyzer::analyzeSignature(int scannedSigna
     // Special families: ground deposits (vehicle / hand) and salvage panels.
     // These only occur at specific node counts - a lone deposit or a field.
     for (const auto& special : SPECIAL_SIGNATURES) {
-        const auto sizes = clusterSizesFor(special);
-        int bestN = sizes.front();
-        double bestDiff = std::abs(scannedSignature - special.baseSignature * bestN);
-        for (int n : sizes) {
-            double diff = std::abs(scannedSignature - special.baseSignature * n);
-            if (diff < bestDiff) {
-                bestDiff = diff;
-                bestN = n;
-            }
-        }
+        // (clusterSizesFor is 1 to maxSize)
+        double bestDiff = 0;
+        const int bestN = nearestCount(scannedSignature, special.baseSignature, special.maxSize, &bestDiff);
 
         const int expected = special.baseSignature * bestN;
         const double probability = scoreCandidate(bestDiff, expected);
@@ -441,26 +443,15 @@ void SignatureAnalyzer::setTolerance(int tolerance) {
     tolerance_ = static_cast<double>(tolerance);
 }
 
+// The table holds every mineral's and family's multiples in this order, the
+// first one kept: the same answer the walk over them gave
 bool SignatureAnalyzer::isExactMatch(int scannedSignature, std::string& outName, int& outClusterSize) {
-    for (const auto& mineral : signatures().minerals) {
-        for (int n = 1; n <= maxClusterSize(mineral.rarity); n++) {
-            if (scannedSignature == mineral.baseSignature * n) {
-                outName = mineral.name;
-                outClusterSize = n;
-                return true;
-            }
-        }
-    }
-    for (const auto& special : SPECIAL_SIGNATURES) {
-        for (int n : clusterSizesFor(special)) {
-            if (scannedSignature == special.baseSignature * n) {
-                outName = special.name;
-                outClusterSize = n;
-                return true;
-            }
-        }
-    }
-    return false;
+    const auto& single = signatures().single;
+    const auto it = single.find(scannedSignature);
+    if (it == single.end()) return false;
+    outName = it->second.name;
+    outClusterSize = it->second.count;
+    return true;
 }
 
 bool SignatureAnalyzer::snapToExact(int scannedSignature, int& outCorrected) {
