@@ -45,6 +45,18 @@ std::string stampOf(std::string_view line) {
     return std::string(line.substr(1, 10)) + " " + std::string(line.substr(12, 5));
 }
 
+// Every "<...>" taken out: the HUD's markup ("<EM4>[BP]</EM4>") on names in
+// the logs
+void stripMarkup(std::string& s) {
+    for (;;) {
+        const size_t a = s.find('<');
+        if (a == std::string::npos) break;
+        const size_t b = s.find('>', a);
+        if (b == std::string::npos) break;
+        s.erase(a, b - a + 1);
+    }
+}
+
 }  // namespace
 
 // --- contracts that paid nothing -----------------------------------------------
@@ -58,13 +70,7 @@ std::int64_t ContractScan::secondsOf(std::string_view line) {
 std::string ContractScan::bareTitle(std::string_view logTitle) {
     std::string s(logTitle);
     // Bedrock's own marks, when its language file is in: "<EM4>[BP]</EM4>"
-    for (;;) {
-        const size_t a = s.find('<');
-        if (a == std::string::npos) break;
-        const size_t b = s.find('>', a);
-        if (b == std::string::npos) break;
-        s.erase(a, b - a + 1);
-    }
+    stripMarkup(s);
     for (const char* mark : {"[BP*]", "[BP]"}) {
         for (size_t k; (k = s.find(mark)) != std::string::npos;) s.erase(k, std::strlen(mark));
     }
@@ -353,13 +359,7 @@ void ContractScan::finish(std::vector<Unpaid>& out) {
 std::string BlueprintLibrary::normalise(const std::string& raw) {
     std::string s = raw;
     // "<EM4>[BP]</EM4>": the HUD's own markup, still on the names in older logs
-    for (;;) {
-        const size_t a = s.find('<');
-        if (a == std::string::npos) break;
-        const size_t b = s.find('>', a);
-        if (b == std::string::npos) break;
-        s.erase(a, b - a + 1);
-    }
+    stripMarkup(s);
     for (size_t k; (k = s.find("[BP]")) != std::string::npos;) s.erase(k, 4);
 
     // One case, letters and digits only, one space between words. This also
@@ -534,11 +534,7 @@ void BlueprintLibrary::loadArchive() {
 std::string BlueprintLibrary::archiveName() const {
     // One per channel, the way the library file is: PTU is a different
     // character and its evidence does not belong with LIVE's
-    if (fileName_ == FILE_NAME) return ARCHIVE_NAME;
-    const size_t under = fileName_.find('_', 6);      // owned_blueprints_PTU.txt
-    const size_t dot = fileName_.rfind('.');
-    if (under == std::string::npos || dot == std::string::npos || dot <= under) return ARCHIVE_NAME;
-    return "blueprint_log_backup" + fileName_.substr(under, dot - under) + ".txt";
+    return channelFile(ARCHIVE_NAME);
 }
 
 // Appended, never rewritten: one line per blueprint ever received, and
