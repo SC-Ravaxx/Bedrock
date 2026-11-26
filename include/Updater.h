@@ -34,6 +34,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -114,8 +115,9 @@ public:
     bool apply();
 
     State state() const { return state_.load(); }
-    const Release& latest() const { return latest_; }
-    const std::string& couldNotSay() const { return error_; }
+    // Copies: the worker writes both while the window reads them
+    Release latest() const;
+    std::string couldNotSay() const;
     int percent() const { return percent_.load(); }
     // False when update=0, or when the build was never pointed at an
     // address. The window leaves the button out entirely then.
@@ -140,12 +142,14 @@ private:
     void join();
 
     std::vector<std::string> installHeader() const;
+    void setError(const std::string& why);
 
     std::atomic<State> state_{State::Idle};
     std::atomic<int> percent_{0};
     std::string url_;
     std::string installId_;
     bool enabled_ = false;
+    mutable std::mutex mutex_;   // latest_ and error_: set on the worker, read on the window's thread
     Release latest_;
     std::string error_;
     std::string zipPath_;

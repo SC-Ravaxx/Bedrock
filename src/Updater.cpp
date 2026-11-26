@@ -508,6 +508,21 @@ std::vector<std::string> Updater::installHeader(const std::string& id) {
 
 std::vector<std::string> Updater::installHeader() const { return installHeader(installId_); }
 
+Updater::Release Updater::latest() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return latest_;
+}
+
+std::string Updater::couldNotSay() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return error_;
+}
+
+void Updater::setError(const std::string& why) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    error_ = why;
+}
+
 void Updater::checkInBackground() {
     if (!enabled_ || state_ == State::Checking || state_ == State::Downloading) return;
     join();
@@ -515,17 +530,20 @@ void Updater::checkInBackground() {
     worker_ = std::thread([this] {
         std::string body, why;
         if (!fetch(url_, body, why, nullptr, 256 * 1024, installHeader())) {
-            error_ = why;
+            setError(why);
             state_ = State::Failed;
             return;
         }
         Release found;
         if (!parseManifest(body, found)) {
-            error_ = "Invalid version file";
+            setError("Invalid version file");
             state_ = State::Failed;
             return;
         }
-        latest_ = found;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            latest_ = found;
+        }
         state_ = isNewer(found.version, BEDROCK_VERSION) ? State::Available : State::UpToDate;
     });
 }
@@ -536,23 +554,24 @@ void Updater::downloadInBackground() {
     percent_ = 0;
     state_ = State::Downloading;
     worker_ = std::thread([this] {
+        const Release release = latest();
         std::string body, why;
         // the install's number only where the update lies beside the
         // version file - not to GitHub or wherever else url= points
-        const bool beside = hostOf(latest_.url) == hostOf(url_);
-        if (!fetch(latest_.url, body, why, &percent_, 64ll * 1024 * 1024,
+        const bool beside = hostOf(release.url) == hostOf(url_);
+        if (!fetch(release.url, body, why, &percent_, 64ll * 1024 * 1024,
                    beside ? installHeader() : std::vector<std::string>())) {
-            error_ = why;
+            setError(why);
             state_ = State::Failed;
             return;
         }
         std::string digest = sha256Of(body);
         std::transform(digest.begin(), digest.end(), digest.begin(), ::tolower);
-        std::string want = latest_.sha256;
+        std::string want = release.sha256;
         std::transform(want.begin(), want.end(), want.begin(), ::tolower);
         if (digest.empty() || digest != want) {
             // Not unpacked, not kept: what arrived is not what was promised
-            error_ = "Checksum mismatch - Nothing was unpacked";
+            setError("Checksum mismatch - Nothing was unpacked");
             state_ = State::Failed;
             return;
         }
@@ -560,13 +579,13 @@ void Updater::downloadInBackground() {
         const std::filesystem::path folder = AppPaths::data() / "update";
         std::filesystem::create_directories(folder, ec);
 #ifdef _WIN32
-        const std::filesystem::path zip = folder / ("Bedrock_" + latest_.version + ".zip");
+        const std::filesystem::path zip = folder / ("Bedrock_" + release.version + ".zip");
 #else
-        const std::filesystem::path zip = folder / ("Bedrock-" + latest_.version + "-x86_64.AppImage");
+        const std::filesystem::path zip = folder / ("Bedrock-" + release.version + "-x86_64.AppImage");
 #endif
         std::ofstream out(zip, std::ios::binary | std::ios::trunc);
         if (!out.is_open()) {
-            error_ = "Cannot write to " + folder.string();
+            setError("Cannot write to " + folder.string());
             state_ = State::Failed;
             return;
         }
@@ -632,7 +651,7 @@ bool Updater::apply() {
     join();
     const char* self = std::getenv("APPIMAGE");
     if (!self || !*self) {
-        error_ = "Not running as an AppImage - New package saved to " + zipPath_;
+        setError("Not running as an AppImage - New package saved to " + zipPath_);
         return false;
     }
     std::error_code ec;
@@ -640,7 +659,7 @@ bool Updater::apply() {
     const std::filesystem::path fresh = target.parent_path() / (target.filename().string() + ".new");
     std::filesystem::copy_file(zipPath_, fresh, std::filesystem::copy_options::overwrite_existing, ec);
     if (ec) {
-        error_ = "Cannot write next to " + target.string() + ": " + ec.message();
+        setError("Cannot write next to " + target.string() + ": " + ec.message());
         return false;
     }
     std::filesystem::permissions(fresh, std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec |
@@ -648,7 +667,7 @@ bool Updater::apply() {
                                  std::filesystem::perm_options::add, ec);
     std::filesystem::rename(fresh, target, ec);
     if (ec) {
-        error_ = "Cannot replace " + target.string() + ": " + ec.message();
+        setError("Cannot replace " + target.string() + ": " + ec.message());
         std::filesystem::remove(fresh, ec);
         return false;
     }
@@ -656,7 +675,7 @@ bool Updater::apply() {
     // The new one, detached, so it outlives this process
     const std::string command = "nohup \"" + target.string() + "\" >/dev/null 2>&1 &";
     if (std::system(command.c_str()) != 0) {
-        error_ = "New version did not start - Installed at " + target.string();
+        setError("New version did not start - Installed at " + target.string());
         return false;
     }
     return true;
