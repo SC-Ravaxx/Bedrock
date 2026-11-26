@@ -17,6 +17,7 @@
 #include "Plugins.h"
 #include "Reputation.h"
 #include "UexReports.h"
+#include "Updater.h"
 #include "WholeFile.h"
 #include "TextTools.h"
 
@@ -376,6 +377,11 @@ void checkCoreHelpers(bool& allPassed) {
                            "Plugins: a Bedrock closed half way through a plugin's first read of the older logs "
                            "starts again after the fiftieth backup, though the plugin has saved nothing");
     }();
+    // ---- the install header, for the updater and the app's services ----
+    allPassed &= check(SCMiner::Updater::installHeader("0123abcd") ==
+                               std::vector<std::string>{"X-Bedrock-Install: 0123abcd"} &&
+                           SCMiner::Updater::installHeader("").empty(),
+                       "Updater: the install header names the install's id, and there is none without an id");
 }
 
 }  // namespace selftest_detail

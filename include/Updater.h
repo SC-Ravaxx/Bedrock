@@ -124,6 +124,9 @@ public:
     // "4.9.0" > "4.10.0" is false: compared as numbers, part by part, so 10
     // sorts after 9. Pure, and the one piece of this worth a test.
     static bool isNewer(const std::string& candidate, const std::string& current);
+    // The header that tells Bedrock's service which install asks ("X-Bedrock-Install: <id>"):
+    // none for an empty id - the player turned the count off
+    static std::vector<std::string> installHeader(const std::string& id);
     // Reads the key=value manifest. False when it carries no usable version
     // or no https url.
     static bool parseManifest(const std::string& text, Release& out);

@@ -112,10 +112,7 @@ void Application::takeRefineryScreen(const RefineryScreen& read, const std::stri
 
 // ---- refinery workloads (RefineryShare) ---------------------------------
 
-std::vector<std::string> Application::installHeader() const {
-    if (installId_.empty()) return {};
-    return {"X-Bedrock-Install: " + installId_};
-}
+std::vector<std::string> Application::installHeader() const { return Updater::installHeader(installId_); }
 
 std::string Application::refineryServiceUrl() {
     if (const char* dev = DEV_ENV("SCMINER_REFINERY_URL")) return dev;

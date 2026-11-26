@@ -501,10 +501,12 @@ std::string Updater::installId(const std::string& file) {
     return out ? id : std::string();
 }
 
-std::vector<std::string> Updater::installHeader() const {
-    if (installId_.empty()) return {};
-    return {"X-Bedrock-Install: " + installId_};
+std::vector<std::string> Updater::installHeader(const std::string& id) {
+    if (id.empty()) return {};
+    return {"X-Bedrock-Install: " + id};
 }
+
+std::vector<std::string> Updater::installHeader() const { return installHeader(installId_); }
 
 void Updater::checkInBackground() {
     if (!enabled_ || state_ == State::Checking || state_ == State::Downloading) return;
