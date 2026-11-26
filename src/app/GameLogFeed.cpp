@@ -375,11 +375,13 @@ void Application::pollLibrary() {
         updater_.checkInBackground();
     }
     if (gui_) {
+        // one copy of the release: its version and notes from the same check
+        const Updater::Release latest = updater_.latest();
         gui_->setUpdateStatus(updater_.enabled() ? (int)updater_.state() : -1,
-                              updater_.latest().version,
+                              latest.version,
                               updater_.state() == Updater::State::Failed
                                   ? updater_.couldNotSay()
-                                  : updater_.latest().notes,
+                                  : latest.notes,
                               updater_.percent());
     }
 }
