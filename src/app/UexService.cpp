@@ -1,6 +1,7 @@
 // UEX: the token, prices, marketplace, shops, directory, the reports and the
 // account. The Datarunner is in DatarunnerService.cpp.
 #include "AppInternal.h"
+#include "WholeFile.h"
 
 namespace SCMiner {
 
@@ -32,9 +33,9 @@ long long secondsSinceWritten(const std::filesystem::path& file) {
 }  // namespace app_detail
 
 static std::string wholeFile(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in.is_open()) return {};
-    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string text;
+    WholeFile::read(file, text);
+    return text;
 }
 
 // Written beside it and moved into place: a run that ends halfway leaves the

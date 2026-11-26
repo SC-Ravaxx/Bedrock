@@ -7,6 +7,7 @@
 #include "Reputation.h"
 #include "UexPrices.h"
 #include "UexVehicles.h"
+#include "WholeFile.h"
 
 // Lua is compiled as C++ here (third_party/lua/LICENSE.txt): no extern "C"
 #include "../third_party/lua/lauxlib.h"
@@ -65,15 +66,7 @@ std::string sha512OfFile(const std::filesystem::path& file) {
 }
 
 std::string readText(const std::filesystem::path& file, size_t limit = 16u << 20) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return {};
-    std::string text;
-    char buffer[1 << 14];
-    while (in && text.size() <= limit) {
-        in.read(buffer, sizeof buffer);
-        text.append(buffer, static_cast<size_t>(in.gcount()));
-    }
-    return text.size() > limit ? std::string() : text;
+    return WholeFile::readUpTo(file, limit);
 }
 
 std::string pathText(const std::filesystem::path& p) {

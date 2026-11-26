@@ -15,6 +15,7 @@
 #include "Plugins.h"
 #include "Reputation.h"
 #include "UexReports.h"
+#include "WholeFile.h"
 #include "TextTools.h"
 
 namespace selftest_detail {
@@ -250,6 +251,30 @@ void checkCoreHelpers(bool& allPassed) {
                                SCMiner::nameWithout("", " Module").empty(),
                            "Part names: the last words come off a longer name - Module, Mining Laser - and a name "
                            "that is nothing but them, ends otherwise or in another case stays whole");
+    }
+    // ---- a file read and written whole ----
+    {
+        namespace fs = std::filesystem;
+        namespace Whole = SCMiner::WholeFile;
+        std::error_code ec;
+        const fs::path dir = fs::temp_directory_path(ec) / "bedrock_selftest_wholefile";
+        fs::remove_all(dir, ec);
+        fs::create_directories(dir, ec);
+        const fs::path file = dir / "bytes.bin";
+        const std::string bytes("a\0b\r\n\xC3\xA9\n", 8);
+        const bool wrote = Whole::write(file, bytes);
+        std::string back = "old", none = "kept";
+        const bool read = Whole::read(file, back);
+        const bool missing = !Whole::read(dir / "none.bin", none) && none == "kept";
+        const bool upTo = Whole::readUpTo(file, 8) == bytes && Whole::readUpTo(file, 7).empty() &&
+                          Whole::readUpTo(dir / "none.bin", 100).empty();
+        const bool nowhere = !Whole::write(dir / "no-folder" / "x.txt", "x");
+        std::string empty = "old";
+        const bool emptied = Whole::write(file, "") && Whole::read(file, empty) && empty.empty();
+        allPassed &= check(wrote && read && back == bytes && missing && upTo && nowhere && emptied,
+                           "Whole files: written and read back byte for byte - a zero, CR LF, UTF-8 - a file over "
+                           "the limit or not there read as nothing, and no file written into a folder that is not");
+        fs::remove_all(dir, ec);
     }
 }
 

@@ -5,6 +5,7 @@
 #include "GameTextMarks.h"
 #include "P4kReader.h"
 #include "TextTools.h"
+#include "WholeFile.h"
 #include "resource.h"
 
 #include <cstdlib>
@@ -173,15 +174,6 @@ const std::vector<std::string>& targetSteps() {
     return steps;
 }
 
-bool readFile(const std::filesystem::path& path, std::string& out) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in.is_open()) return false;
-    std::ostringstream s;
-    s << in.rdbuf();
-    out = s.str();
-    return true;
-}
-
 bool writeFile(const std::filesystem::path& path, const std::string& text) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) return false;
@@ -215,7 +207,7 @@ bool baseText(const std::filesystem::path& channel, std::string& text, std::stri
     const std::filesystem::path copy = AppPaths::data() / (name + ".ini");
     const std::filesystem::path copyStamp = AppPaths::data() / (name + ".txt");
     std::string kept;
-    if (readFile(copyStamp, kept) && kept == stamp && readFile(copy, text) && !text.empty()) return true;
+    if (WholeFile::read(copyStamp, kept) && kept == stamp && WholeFile::read(copy, text) && !text.empty()) return true;
     if (!P4kReader::read(archive, ARCHIVE_NAME, text, error)) return false;
     // kept for the next time; a copy that could not be written only costs
     // the next write another read of the archive
@@ -504,7 +496,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
     bool foreign = false;
     for (const auto& one : spellings(channel, targetSteps())) {
         std::string present;
-        if (!readFile(one, present)) continue;
+        if (!WholeFile::read(one, present)) continue;
         if (isOurs(present)) ours.push_back(one);
         else foreign = true;
     }
@@ -519,7 +511,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
     const std::filesystem::path file = ours.empty() ? target(channel) : ours.front();
     const std::filesystem::path cfgPath = placeFor(channel, {"user.cfg"});
     std::string cfg, language;
-    readFile(cfgPath, cfg);
+    WholeFile::read(cfgPath, cfg);
     bool cfgChanged = false;
     if (!wantEnglish(cfg, language, cfgChanged)) {
         o.note = "Game language is " + language + " - Marks are English only";
@@ -569,7 +561,7 @@ GameTexts::Outcome GameTexts::remove(const std::filesystem::path& channel) {
     std::error_code failed;
     for (const auto& one : spellings(channel, targetSteps())) {
         std::string present;
-        if (!readFile(one, present)) continue;
+        if (!WholeFile::read(one, present)) continue;
         any = true;
         if (!isOurs(present)) {
             foreign = true;
@@ -599,7 +591,7 @@ long long GameTexts::outdatedSince(const std::filesystem::path& channel, std::ch
         if (e || written >= archive) continue;
         // read only now: ten megabytes, and nearly always the newer one
         std::string present;
-        if (readFile(one, present) && isOurs(present)) return (long long)archive.time_since_epoch().count();
+        if (WholeFile::read(one, present) && isOurs(present)) return (long long)archive.time_since_epoch().count();
     }
     return 0;
 }

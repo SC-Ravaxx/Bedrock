@@ -1,6 +1,7 @@
 #include "DataBackup.h"
 
 #include "GameFiles.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <cctype>
@@ -34,16 +35,6 @@ bool isPicture(const std::string& name) {
 std::string slashes(std::filesystem::path relative) {
     std::string out = relative.generic_string();
     return out;
-}
-
-std::string readWhole(const std::filesystem::path& p, bool* ok) {
-    std::ifstream in(p, std::ios::binary);
-    if (!in.is_open()) {
-        if (ok) *ok = false;
-        return {};
-    }
-    if (ok) *ok = true;
-    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
 }  // namespace
@@ -105,16 +96,14 @@ std::vector<Entry> collect(const std::filesystem::path& dataFolder) {
                 const std::string rel =
                     slashes(std::filesystem::relative(sub.path(), dataFolder, ec));
                 if (rel.empty() || !safePath(rel) || !carried(rel)) continue;
-                bool ok = false;
-                std::string bytes = readWhole(sub.path(), &ok);
-                if (!ok) continue;
+                std::string bytes;
+                if (!WholeFile::read(sub.path(), bytes)) continue;
                 out.push_back({rel, std::move(bytes)});
             }
         } else if (top.is_regular_file(ec)) {
             if (!safePath(name) || !carried(name)) continue;
-            bool ok = false;
-            std::string bytes = readWhole(top.path(), &ok);
-            if (!ok) continue;
+            std::string bytes;
+            if (!WholeFile::read(top.path(), bytes)) continue;
             out.push_back({name, std::move(bytes)});
         }
     }
@@ -310,9 +299,8 @@ std::vector<Entry> collectBlackbox(const std::filesystem::path& root) {
                 std::replace(rel.begin(), rel.end(), '\\', '/');
                 const std::string path = std::string(BLACKBOX) + "/" + channel + "/" + id + "/" + rel;
                 if (rel.empty() || !safePath(path)) continue;
-                bool ok = false;
-                std::string bytes = readWhole(f.path(), &ok);
-                if (!ok) continue;
+                std::string bytes;
+                if (!WholeFile::read(f.path(), bytes)) continue;
                 out.push_back({path, std::move(bytes)});
             }
         }

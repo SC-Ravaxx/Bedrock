@@ -1,6 +1,7 @@
 #include "PluginHost.h"
 
 #include "MiniJson.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <chrono>
@@ -12,18 +13,6 @@ namespace SCMiner {
 namespace Plugins {
 
 namespace {
-
-std::string readWhole(const std::filesystem::path& file, size_t limit) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return {};
-    std::string text;
-    char buffer[1 << 15];
-    while (in && text.size() <= limit) {
-        in.read(buffer, sizeof buffer);
-        text.append(buffer, static_cast<size_t>(in.gcount()));
-    }
-    return text.size() > limit ? std::string() : text;
-}
 
 bool writeWhole(const std::filesystem::path& file, const std::string& text) {
     std::error_code ec;
@@ -134,7 +123,7 @@ std::string pack(const std::filesystem::path& folder, const Key& seed, std::stri
 
 std::string pack(const std::filesystem::path& folder, const std::string& signature, std::string& why) {
     JsonValue manifest;
-    const std::string pluginJson = readWhole(folder / "plugin.json", 1 << 16);
+    const std::string pluginJson = WholeFile::readUpTo(folder / "plugin.json", 1 << 16);
     if (pluginJson.empty() || !parseJson(pluginJson, manifest, why) || manifest.kind != JsonValue::Kind::Object) {
         why = "plugin.json is missing or no JSON object";
         return {};
@@ -165,7 +154,7 @@ std::string pack(const std::filesystem::path& folder, const std::string& signatu
     std::string out = "{\"format\":1,\"id\":" + jsonText(id) + ",\"version\":" + jsonText(version) +
                       ",\"signature\":" + jsonText(signature) + ",\"files\":{";
     for (size_t i = 0; i < files.size(); i++) {
-        const std::string text = readWhole(files[i].second, PACKAGE_LIMIT);
+        const std::string text = WholeFile::readUpTo(files[i].second, PACKAGE_LIMIT);
         if (i) out += ',';
         out += jsonText(files[i].first) + ":" + jsonText(text);
     }
@@ -213,7 +202,7 @@ bool unpack(const std::string& package, const std::filesystem::path& root, const
     written = writeWhole(staging / "plugin.sig", signature + "\n") && written;
     JsonValue own;
     std::string ownWhy;
-    const bool named = parseJson(readWhole(staging / "plugin.json", 1 << 16), own, ownWhy) && own.textOr("id") == id;
+    const bool named = parseJson(WholeFile::readUpTo(staging / "plugin.json", 1 << 16), own, ownWhy) && own.textOr("id") == id;
     const bool trusted = signedBy(manifestOf(staging), signature, keys);
     if (!written || !named || (!trusted && !acceptUnsigned)) {
         std::filesystem::remove_all(staging, ec);
@@ -488,7 +477,7 @@ bool Host::tick(int budgetMs) {
                 break;
             }
             const std::filesystem::path file = s.backlog[s.next++];
-            const std::string data = readWhole(file, size_t(1) << 31);
+            const std::string data = WholeFile::readUpTo(file, size_t(1) << 31);
             size_t pos = 0;
             while (pos < data.size() && s.plugin->running()) {
                 size_t nl = data.find('\n', pos);

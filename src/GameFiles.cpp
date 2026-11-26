@@ -3,6 +3,7 @@
 #include "DevSwitch.h"
 #include "GameLogLine.h"
 #include "TextTools.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <array>
@@ -206,14 +207,6 @@ bool readShared(const fs::path& file, std::string& out, size_t limit = size_t(16
     }
     return !in.bad();
 #endif
-}
-
-bool writeWhole(const fs::path& file, const std::string& data) {
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out) return false;
-    out.write(data.data(), static_cast<std::streamsize>(data.size()));
-    out.close();
-    return !out.fail();
 }
 
 bool readOnly(const fs::path& p) {
@@ -591,7 +584,7 @@ bool plainId(const std::string& id) { return plainPart(id) && id[0] != '.'; }
 bool replaceText(const fs::path& file, const std::string& text) {
     fs::path partial = file;
     partial += ".sckb-tmp";
-    if (!writeWhole(partial, text)) return false;
+    if (!WholeFile::write(partial, text)) return false;
     std::error_code ec;
     const bool was = readOnly(file);
     if (was) setReadOnly(file, false);
@@ -791,7 +784,7 @@ int write(const fs::path& user, const std::map<std::string, std::string>& files,
         fs::create_directories(target.parent_path(), ec);
         fs::path partial = target;
         partial += ".bedrock-tmp";
-        if (!writeWhole(partial, data)) {
+        if (!WholeFile::write(partial, data)) {
             fs::remove(partial, ec);
             why = "could not write " + rel;
             return -1;
@@ -1079,10 +1072,10 @@ std::string writeBackup(const fs::path& root, const std::string& channel, const 
         fs::path target = partial / "user";
         for (const std::string& part : split(rel, '\\')) target /= pathOf(part);
         fs::create_directories(target.parent_path(), ec);
-        ok = writeWhole(target, f.data);
+        ok = WholeFile::write(target, f.data);
         if (ok) setWriteTime(target, f.time);
     }
-    ok = ok && writeWhole(partial / INFO_FILE, infoText(b));
+    ok = ok && WholeFile::write(partial / INFO_FILE, infoText(b));
     if (!ok) {
         removeTree(partial);
         why = "cannot write into " + textOf(store);

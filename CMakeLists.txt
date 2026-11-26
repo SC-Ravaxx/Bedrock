@@ -268,6 +268,7 @@ set(CORE_SOURCES
     src/TextField.cpp
     src/TextTools.cpp
     src/GameLogLine.cpp
+    src/WholeFile.cpp
     src/RefineryTerminal.cpp
     src/RefineryOrders.cpp
     src/RefineryShare.cpp
@@ -470,6 +471,7 @@ set(HEADERS
     include/FileTimes.h
     include/GameLogLine.h
     include/CsvText.h
+    include/WholeFile.h
     include/UexPrices.h
     include/UexVehicles.h
     include/WhereToBuy.h

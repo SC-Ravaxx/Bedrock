@@ -1,0 +1,28 @@
+// A file read or written whole as one string, the plain way, for the files
+// Bedrock keeps itself and the game's text files it reads at rest. Not for
+// the game's files while it may hold them open: GameFiles' readShared reads
+// with Windows' share flags and a limit of its own.
+#pragma once
+
+#include <cstddef>
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+namespace SCMiner {
+namespace WholeFile {
+
+// Every byte of the file into `out`; false, and `out` as it was, where the
+// file does not open
+bool read(const std::filesystem::path& file, std::string& out);
+
+// Every byte of a file of at most `limit` bytes; "" where it does not open
+// or is longer
+std::string readUpTo(const std::filesystem::path& file, std::size_t limit);
+
+// `text` as the whole file; false where it does not open or a byte of it is
+// not written - the flush at the close included, where a full disk shows
+bool write(const std::filesystem::path& file, std::string_view text);
+
+}  // namespace WholeFile
+}  // namespace SCMiner
