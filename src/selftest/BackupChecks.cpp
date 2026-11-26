@@ -71,8 +71,8 @@ void checkBackup(bool& allPassed) {
         namespace DB = SCMiner::DataBackup;
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock-backup-selftest";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock-backup-selftest");
+        const fs::path& root = temp.path();
         fs::create_directories(root / "notes" / "Routes", ec);
         fs::create_directories(root / "debug", ec);
         writeFile(root / "craft_list.txt", "two recipes\n");
@@ -139,7 +139,6 @@ void checkBackup(bool& allPassed) {
             if (e.path.find(std::string(DB::ASIDE) + "/") == 0) carriedAside = true;
         }
         allPassed &= check(!carriedAside, "the put-aside folder is not swept into the next backup");
-        fs::remove_all(root, ec);
     }
 
     // --- ...and Blackbox's newest backups of the game's own files, carried
@@ -148,8 +147,8 @@ void checkBackup(bool& allPassed) {
         namespace DB = SCMiner::DataBackup;
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path base = fs::temp_directory_path(ec) / "bedrock-backup-selftest-blackbox";
-        fs::remove_all(base, ec);
+        const TempFolder temp("bedrock-backup-selftest-blackbox");
+        const fs::path& base = temp.path();
         const fs::path root = base / "backups";
         const fs::path keys = fs::path("user") / "client" / "0" / "Profiles" / "default" / "actionmaps.xml";
         const fs::path face = fs::path("user") / "client" / "0" / "CustomCharacters" / "a.chf";
@@ -216,7 +215,6 @@ void checkBackup(bool& allPassed) {
                                readFile(data / "craft_list.txt") == "two recipes\n" &&
                                !fs::exists(data / DB::BLACKBOX, ec),
                            "...and the restore of the data writes none of them into the data folder");
-        fs::remove_all(base, ec);
     }
 }
 
@@ -225,9 +223,9 @@ void checkGameSettingsFiles(bool& allPassed) {
     {
         namespace G = SCMiner::GameFiles;
         namespace P = SCMiner::Plugins;
-        const std::filesystem::path root = std::filesystem::temp_directory_path() / "bedrock_selftest_gamefiles";
+        const TempFolder temp("bedrock_selftest_gamefiles");
+        const std::filesystem::path& root = temp.path();
         std::error_code ec;
-        std::filesystem::remove_all(root, ec);
         using K = G::Kind;
         const bool named =
             G::kindOf("client\\0\\Profiles\\default\\actionmaps.xml") == K::Keybinds &&
@@ -406,7 +404,6 @@ end
                            "a plugin with game-files access: channels, files, hashes, backups written and read back, "
                            "files put back unless the game runs, a bad name refused, its timer run; one without "
                            "has none of it (" + seenGf + " / " + seenPlain + ")");
-        std::filesystem::remove_all(root, ec);
     }
 }
 

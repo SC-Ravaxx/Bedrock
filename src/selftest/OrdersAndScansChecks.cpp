@@ -1000,8 +1000,8 @@ void checkOrdersAndRockScans(bool& allPassed) {
             // the newest file; the .txt says what it is
             namespace fs = std::filesystem;
             std::error_code ec;
-            const fs::path folder = fs::temp_directory_path(ec) / "bedrock-panelkeep-selftest";
-            fs::remove_all(folder, ec);
+            const TempFolder temp("bedrock-panelkeep-selftest");
+            const fs::path& folder = temp.path();
             cv::Mat frame(screen, CV_8UC3, cv::Scalar(0, 0, 0));
             cv::putText(frame, "MASS: 11294", cv::Point(3056, 700), cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 140, 255), 2);
             PanelKeep::About about;
@@ -1052,7 +1052,6 @@ void checkOrdersAndRockScans(bool& allPassed) {
                 std::cout << "    names: " << (names.size() > 41 ? names[40] + " " + names[41] : std::string("-"))
                           << "\n    panel_1.txt: " << first << std::endl;
             }
-            fs::remove_all(folder, ec);
         }
 
         // ...and the debug folder that goes with a bug report, as a zip
@@ -1061,8 +1060,8 @@ void checkOrdersAndRockScans(bool& allPassed) {
             namespace D = SCMiner::DebugZip;
             namespace fs = std::filesystem;
             std::error_code ec;
-            const fs::path folder = fs::temp_directory_path(ec) / "bedrock-debugzip-selftest";
-            fs::remove_all(folder, ec);
+            const TempFolder temp("bedrock-debugzip-selftest");
+            const fs::path& folder = temp.path();
             fs::create_directories(folder / "uex_sent", ec);
             fs::create_directories(folder / "recording", ec);
             auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
@@ -1266,7 +1265,6 @@ void checkOrdersAndRockScans(bool& allPassed) {
             }
             allPassed &= check(cutWhole, "a text over its limit goes as whole lines of its end, within the limit also where "
                                          "<user> is longer than the name it hides");
-            fs::remove_all(folder, ec);
         }
 
         // ...with the rock panel's cuts (PanelKeep.h): the ten newest by the
@@ -1276,8 +1274,8 @@ void checkOrdersAndRockScans(bool& allPassed) {
             namespace D = SCMiner::DebugZip;
             namespace fs = std::filesystem;
             std::error_code ec;
-            const fs::path folder = fs::temp_directory_path(ec) / "bedrock-debugzip-cuts-selftest";
-            fs::remove_all(folder, ec);
+            const TempFolder temp("bedrock-debugzip-cuts-selftest");
+            const fs::path& folder = temp.path();
             fs::create_directories(folder, ec);
             auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
             // the home folder by this system's rules, as pick() masks it
@@ -1344,7 +1342,6 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                  namesOf(three) == std::vector<std::string>(expected.begin(), expected.begin() + 9);
             allPassed &= check(limited, "...within the zip's limit: a cut that would take it over is left out, and no "
                                         "older one in its place");
-            fs::remove_all(folder, ec);
         }
 
         // ...typed into fields the window paints itself (TextField.h)

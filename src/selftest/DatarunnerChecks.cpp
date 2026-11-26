@@ -426,31 +426,32 @@ void checkDatarunnerReport(bool& allPassed) {
         allGone.rows[0].removed = allGone.rows[1].removed = true;
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path folder = fs::temp_directory_path(ec) / "bedrock-datarunner-selftest";
-        fs::remove_all(folder, ec);
-        fs::create_directories(folder, ec);
-        {
-            // sent a minute ago, off a picture taken under five minutes
-            // before this one
-            D::Sent went;
-            went.terminal = 252;
-            went.side = 1;
-            went.commodity = 234;
-            went.sent = now - 60;
-            went.taken = now - 400;
-            std::ofstream out(folder / "reported.txt");
-            out << "refinery|Levski|1|1791000000\n" << D::sentKey(went) << "\nprice|252|3|234|1|2\n";
-        }
         std::vector<D::Sent> record;   // read back as after a restart
         {
-            std::ifstream in(folder / "reported.txt");
-            std::string line;
-            while (std::getline(in, line)) {
-                D::Sent s;
-                if (D::readSentKey(line, s)) record.push_back(s);
+            const TempFolder temp("bedrock-datarunner-selftest");
+            const fs::path& folder = temp.path();
+            fs::create_directories(folder, ec);
+            {
+                // sent a minute ago, off a picture taken under five minutes
+                // before this one
+                D::Sent went;
+                went.terminal = 252;
+                went.side = 1;
+                went.commodity = 234;
+                went.sent = now - 60;
+                went.taken = now - 400;
+                std::ofstream out(folder / "reported.txt");
+                out << "refinery|Levski|1|1791000000\n" << D::sentKey(went) << "\nprice|252|3|234|1|2\n";
+            }
+            {
+                std::ifstream in(folder / "reported.txt");
+                std::string line;
+                while (std::getline(in, line)) {
+                    D::Sent s;
+                    if (D::readSentKey(line, s)) record.push_back(s);
+                }
             }
         }
-        fs::remove_all(folder, ec);
         D::Shot later = checked;
         later.taken = now - 10;       // a new look, six and a half minutes after the one that went
         long long wait = 0;
@@ -1598,8 +1599,8 @@ void checkDatarunnerReport(bool& allPassed) {
             // The switch in region_config.txt, beside the Datarunner's own
             // datarunner=: written as the app writes the file, read back as
             // it reads it - on stays on, off stays off
-            const std::filesystem::path folder =
-                std::filesystem::temp_directory_path() / "bedrock_selftest_datarunner_auto";
+            const TempFolder temp("bedrock_selftest_datarunner_auto");
+            const std::filesystem::path& folder = temp.path();
             std::error_code ec;
             std::filesystem::create_directories(folder, ec);
             const std::filesystem::path file = folder / "region_config.txt";
@@ -1619,7 +1620,6 @@ void checkDatarunnerReport(bool& allPassed) {
                 for (std::string line; std::getline(in, line);) lines += D::readAutoSendLine(line, read.on) ? 1 : 0;
                 ok &= lines == 1 && read.on == was;
             }
-            std::filesystem::remove_all(folder, ec);
             allPassed &= check(ok, "sending without a click survives a save and a load of region_config.txt: "
                                    "datarunner_auto=1 on, 0 off");
         }();
@@ -1709,8 +1709,8 @@ void checkDatarunnerReport(bool& allPassed) {
         {
             namespace fs = std::filesystem;
             std::error_code ec;
-            const fs::path folder = fs::temp_directory_path(ec) / "bedrock-datarunner-black";
-            fs::remove_all(folder, ec);
+            const TempFolder temp("bedrock-datarunner-black");
+            const fs::path& folder = temp.path();
             fs::create_directories(folder, ec);
             const cv::Mat black(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
             cv::Mat dark(720, 1280, CV_8UC3, cv::Scalar(6, 6, 6));
@@ -1725,7 +1725,6 @@ void checkDatarunnerReport(bool& allPassed) {
             const D::Shot noneTaken = D::readPicture(blackFile, lines);
             const D::Shot fromDark = D::readPicture(darkFile, lines, dark);
             const bool blackSeen = D::blackPicture(cv::imread(blackFile.string(), cv::IMREAD_COLOR));
-            fs::remove_all(folder, ec);
             allPassed &= check(written && blackSeen && D::blackPicture(black) && !D::blackPicture(dark) &&
                                    !D::blackPicture(cv::Mat()) && fromBlack.own && fromBlack.file == blackFile &&
                                    !fromBlack.black && fromBlack.width == 1280 && !noneTaken.own &&

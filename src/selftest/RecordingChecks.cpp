@@ -148,9 +148,8 @@ void checkSessionRecording(bool& allPassed) {
     // nothing taken while it is off
     [&] {
         namespace fs = std::filesystem;
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_sessionrec_toggle";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock_selftest_sessionrec_toggle");
+        const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         Rec::Options options;
         options.root = root.string();
@@ -185,16 +184,14 @@ void checkSessionRecording(bool& allPassed) {
                            "second as _2, a second stop changes nothing, nothing taken while off (got " +
                                fs::path(folderA).filename().string() + " / " + fs::path(folderB).filename().string() +
                                ")");
-        fs::remove_all(root, ec);
     }();
 
     // The CSV beside each stream: one line per frame in the video, its time,
     // kind and size, and what was read on it
     [&] {
         namespace fs = std::filesystem;
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_sessionrec_csv";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock_selftest_sessionrec_csv");
+        const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         Rec::Options options;
         options.root = root.string();
@@ -274,16 +271,14 @@ void checkSessionRecording(bool& allPassed) {
             for (const auto& line : view) std::cout << "    " << line << std::endl;
             for (const auto& line : aims) std::cout << "    " << line << std::endl;
         }
-        fs::remove_all(root, ec);
     }();
 
     // The names: session_<date>_<time>, a stream per kind and size, segments
     // of five minutes by the pictures' own times
     [&] {
         namespace fs = std::filesystem;
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_sessionrec_names";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock_selftest_sessionrec_names");
+        const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         Rec::Options options;
         options.root = root.string();
@@ -332,16 +327,14 @@ void checkSessionRecording(bool& allPassed) {
                            "a session's folder is session_<date>_<time>, each kind and size a stream of its own "
                            "(view_<w>x<h>_<n>.mkv), a new file every five minutes by the pictures' times, the CSV "
                            "saying which file and frame (got " + folder + ": " + all + "| " + segments + ")");
-        fs::remove_all(root, ec);
     }();
 
     // No ffmpeg: a message, no folder, no copy of any picture - the scan's
     // own pictures go on as before
     [&] {
         namespace fs = std::filesystem;
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_sessionrec_noffmpeg";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock_selftest_sessionrec_noffmpeg");
+        const fs::path& root = temp.path();
         Rec::Options options;
         options.root = root.string();
         options.ffmpeg.clear();
@@ -364,8 +357,8 @@ void checkSessionRecording(bool& allPassed) {
     [&] {
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_sessionrec_disk";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock_selftest_sessionrec_disk");
+        const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         auto free = std::make_shared<std::uintmax_t>(std::uintmax_t(25) << 30);
         Rec::Options options;
@@ -392,16 +385,14 @@ void checkSessionRecording(bool& allPassed) {
                            "under 20 GB free on its drive the session recording stops by itself, its files finished, "
                            "and does not start (" + rec.stopReason() + " / " +
                                again.lastError().substr(0, again.lastError().find(" at ")) + ")");
-        fs::remove_all(root, ec);
     }();
 
     // An encoder that lags: the picture is dropped and counted, the scan does
     // not wait for it
     [&] {
         namespace fs = std::filesystem;
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_sessionrec_drop";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock_selftest_sessionrec_drop");
+        const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         log->hold = true;
         Rec::Options options;
@@ -445,7 +436,6 @@ void checkSessionRecording(bool& allPassed) {
                            "to a writer stuck in a write, three wait, six are dropped (got " + std::to_string(taken) +
                                " taken, " + std::to_string(totals.dropped) + " dropped in " +
                                std::to_string((int)handMs) + " ms" + costs + ")");
-        fs::remove_all(root, ec);
     }();
 
     // Through the real ffmpeg: the frames come back out of the file bit for
@@ -458,9 +448,8 @@ void checkSessionRecording(bool& allPassed) {
                       << std::endl;
             return;
         }
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_sessionrec_ffmpeg";
-        fs::remove_all(root, ec);
+        const TempFolder temp("bedrock_selftest_sessionrec_ffmpeg");
+        const fs::path& root = temp.path();
         Rec::Options options;
         options.root = root.string();
         options.ffmpeg = ffmpeg;
@@ -513,7 +502,6 @@ void checkSessionRecording(bool& allPassed) {
                            "the file bit for bit (" + std::string(ffprobe.empty() ? "no ffprobe, " : "ffprobe: ") +
                                (ffprobe.empty() ? "" : std::to_string(counted) + " frames, " + codec + ", ") +
                                std::to_string(framesBack) + " decoded)");
-        fs::remove_all(root, ec);
     }();
 #endif
 }

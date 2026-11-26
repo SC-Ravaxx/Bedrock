@@ -110,6 +110,22 @@ cv::Mat testPicture(const std::string& underTests, const wchar_t* resource);
 void writeFile(const std::filesystem::path& file, const std::string& bytes);
 std::string readFile(const std::filesystem::path& file);
 
+// A check's own folder under the temp dir, by its fixed name: emptied when this
+// is made (a run that ended early may have left it) and removed when its block
+// ends. Not created - the check or what it tests makes it, and one check wants
+// to see that none appears.
+class TempFolder {
+public:
+    explicit TempFolder(const std::string& name);
+    ~TempFolder();
+    TempFolder(const TempFolder&) = delete;
+    TempFolder& operator=(const TempFolder&) = delete;
+    const std::filesystem::path& path() const { return path_; }
+
+private:
+    std::filesystem::path path_;
+};
+
 // The panel readers' switches as a check found them (ScanPanel.h: the game's
 // generation, the Hyun, tone mapping). A check that sets one makes this first,
 // and all three are put back when its block ends - to what they were, which

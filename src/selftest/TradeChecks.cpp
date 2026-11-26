@@ -529,8 +529,8 @@ void checkGearShops(bool& allPassed) {
         {
             namespace fs = std::filesystem;
             std::error_code ec;
-            const fs::path folder = fs::temp_directory_path(ec) / "bedrock-gear-shops-selftest";
-            fs::remove_all(folder, ec);
+            const TempFolder temp("bedrock-gear-shops-selftest");
+            const fs::path& folder = temp.path();
             fs::create_directories(folder, ec);
             auto keep = [&](int category, const std::string& text) {
                 const fs::path file = folder / ("items_prices_" + std::to_string(category) + ".json");
@@ -568,7 +568,6 @@ void checkGearShops(bool& allPassed) {
             if (kept && keep(29, "{\"status\":\"error\",\"message\":\"x\"}")) {
                 refusedOne = SCMiner::Application::loadUexShops(folder);
             }
-            fs::remove_all(folder, ec);
             allPassed &= check(oldKept.keptOnly && oldKept.shops && oldKept.shops->itemCount() == 3 &&
                                    oldKept.note.empty() && noneKept.keptOnly && !noneKept.shops,
                                "at the start the shop lists kept from before are read whatever their age, without "

@@ -290,8 +290,8 @@ void checkGameTexts(bool& allPassed) {
         // beside it; a pack in another spelling keeps Bedrock out; remove()
         // finds Bedrock's own in any spelling. Under Windows each spelling is
         // one file anyway, and the same checks hold.
-        const std::filesystem::path channel = std::filesystem::temp_directory_path() / "bedrock_selftest_LIVE";
-        std::filesystem::remove_all(channel, ec);
+        const TempFolder temp("bedrock_selftest_LIVE");
+        const std::filesystem::path& channel = temp.path();
         std::filesystem::create_directories(channel / "Data" / "localization", ec);
         writeFile(channel / "Data.p4k", zip);
         writeFile(channel / "USER.cfg", "r_displayinfo = 0\r\n");
@@ -349,7 +349,6 @@ void checkGameTexts(bool& allPassed) {
         allPassed &= check(!german.written && german.note.find("german_(germany)") != std::string::npos &&
                                GameTexts::spellings(channel, steps).empty() && cfgFiles() == 1,
                            "a USER.cfg set to another language is read in its spelling, and nothing is written");
-        std::filesystem::remove_all(channel, ec);
         // and the game's text the first write kept for this channel
         std::filesystem::remove(SCMiner::AppPaths::data() / "game_text_bedrock_selftest_LIVE.ini", ec);
         std::filesystem::remove(SCMiner::AppPaths::data() / "game_text_bedrock_selftest_LIVE.txt", ec);
@@ -360,8 +359,8 @@ void checkGameTexts(bool& allPassed) {
         // written, not when the file is the newer, not for anyone else's. The
         // channels beside one are the folders with a Data.p4k of their own.
         {
-            const std::filesystem::path root = std::filesystem::temp_directory_path() / "bedrock_selftest_channels";
-            std::filesystem::remove_all(root, ec);
+            const TempFolder channels("bedrock_selftest_channels");
+            const std::filesystem::path& root = channels.path();
             const std::filesystem::path live = root / "LIVE", ptu = root / "PTU";
             for (const auto& d : {live, ptu}) {
                 std::filesystem::create_directories(d / "data" / "Localization" / "english", ec);
@@ -388,7 +387,6 @@ void checkGameTexts(bool& allPassed) {
                                    beside[1] == ptu,
                                "Bedrock's file under a game patched since is found out - not while the patch runs, "
                                "not for anyone else's file; the channels beside LIVE are those with a Data.p4k");
-            std::filesystem::remove_all(root, ec);
         }
     }
 }

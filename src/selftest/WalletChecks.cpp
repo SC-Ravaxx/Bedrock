@@ -241,9 +241,8 @@ void checkTelemetryFeed(bool& allPassed) {
 void checkWallet(bool& allPassed) {
     using SCMiner::Wallet;
     namespace fs = std::filesystem;
-    std::error_code ec;
-    const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_wallet";
-    fs::remove_all(root, ec);
+    const TempFolder temp("bedrock_selftest_wallet");
+    const fs::path& root = temp.path();
     const fs::path file = root / "wallet.txt";
     const long long GAME = 1763650000, T0 = 1763650100;
     {
@@ -383,7 +382,6 @@ void checkWallet(bool& allPassed) {
                            "Wallet: a balance taken once it has held three seconds - one that flickers through another "
                            "for a moment is no change");
     }
-    fs::remove_all(root, ec);
 }
 
 void checkWalletLog(bool& allPassed) {
@@ -425,8 +423,8 @@ void checkWalletLog(bool& allPassed) {
                                "mission_id 00000000-0000-0000-0000-000000000007 - mission_state MISSION_STATE_FAILED "
                                "[Team_GameServices][Missions]";
     std::error_code ec;
-    const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_walletlog";
-    fs::remove_all(root, ec);
+    const TempFolder temp("bedrock_selftest_walletlog");
+    const fs::path& root = temp.path();
     fs::create_directories(root, ec);
     writeFile(root / "game_text_LIVE.ini",
               "item_Namebehr_rifle_ballistic_02_mag=P8-ARM Rifle Magazine (30 cap)\r\n"
@@ -616,7 +614,6 @@ void checkWalletLog(bool& allPassed) {
                            "Wallet: the open refinery orders' worth - each part's yield at the best price in its "
                            "refinery's system, the best anywhere where none there buys it; inert material nothing");
     }
-    fs::remove_all(root, ec);
 }
 
 void checkWalletKinds(bool& allPassed) {

@@ -43,6 +43,17 @@ std::string readFile(const std::filesystem::path& file) {
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
+TempFolder::TempFolder(const std::string& name) {
+    std::error_code ec;
+    path_ = std::filesystem::temp_directory_path(ec) / name;
+    std::filesystem::remove_all(path_, ec);
+}
+
+TempFolder::~TempFolder() {
+    std::error_code ec;
+    std::filesystem::remove_all(path_, ec);
+}
+
 PanelSwitches::PanelSwitches()
     : generation_(SCMiner::panelGeneration()), hyun_(SCMiner::panelHyun()), toneMapped_(SCMiner::panelToneMapped()) {}
 

@@ -50,9 +50,8 @@ void checkGameTelemetry(bool& allPassed) {
     }
     // ---- the game's exe: whether it has the option, read in pieces ----
     namespace fs = std::filesystem;
-    std::error_code ec;
-    const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_telemetry";
-    fs::remove_all(root, ec);
+    const TempFolder temp("bedrock_selftest_telemetry");
+    const fs::path& root = temp.path();
     {
         const std::string mark = T::EXE_MARK;
         writeFile(root / "with.exe", std::string(10, 'x') + mark + std::string(40, 'y'));
@@ -127,7 +126,6 @@ void checkGameTelemetry(bool& allPassed) {
         allPassed &= check(seen.size() == 2 && seen[0].hasOption && seen[0].on && seen[0].external,
                            "Game Telemetry: a game updated is read again; the access for other PCs is seen");
     }
-    fs::remove_all(root, ec);
 }
 
 void checkLauncherStart(bool& allPassed) {

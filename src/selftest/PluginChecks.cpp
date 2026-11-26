@@ -9,9 +9,9 @@ void checkPlugins(bool& allPassed) {
     // ---- Plugins: signed folders of Lua, run apart ----
     {
         namespace P = SCMiner::Plugins;
-        const std::filesystem::path root = std::filesystem::temp_directory_path() / "bedrock_selftest_plugins";
+        const TempFolder temp("bedrock_selftest_plugins");
+        const std::filesystem::path& root = temp.path();
         std::error_code ec;
-        std::filesystem::remove_all(root, ec);
         const std::string probeLua = R"LUA(
 title = "PROBE"
 local sandbox = io == nil and os == nil and load == nil and dofile == nil and loadfile == nil
@@ -165,8 +165,8 @@ end
         {
             P::Info figures = info("probe");
             figures.id = "figures";
-            figures.folder = root.parent_path() / "bedrock_selftest_plugin_figures";
-            std::filesystem::remove_all(figures.folder, ec);
+            const TempFolder figuresFolder("bedrock_selftest_plugin_figures");
+            figures.folder = figuresFolder.path();
             writeFile(figures.folder / "main.lua", R"LUA(
 title = "FIGURES"
 function draw(ui)
@@ -187,7 +187,6 @@ end
                                before[1].text == "money 500000 true" && after.size() == 2 &&
                                after[1].text == "money 12500000000 true" && most.size() == 2 &&
                                most[0].value == "999999999999";
-            std::filesystem::remove_all(figures.folder, ec);
             allPassed &= check(typed, "...a number field: a figure typed into it, beyond a counter's 999,999, up to 12 "
                                       "figures, with its unit; ui.features names it");
         }
@@ -196,8 +195,8 @@ end
         {
             P::Info market = info("probe");
             market.id = "market";
-            market.folder = root.parent_path() / "bedrock_selftest_plugin_market";
-            std::filesystem::remove_all(market.folder, ec);
+            const TempFolder marketFolder("bedrock_selftest_plugin_market");
+            market.folder = marketFolder.path();
             writeFile(market.folder / "main.lua", R"LUA(
 title = "MARKET"
 function draw(ui)
@@ -243,7 +242,6 @@ end
                                  shut[0].text == "no uex" && got.size() == 1 &&
                                  got[0].text == "2 1795000050000 Agricium Lorville Stanton 2400 0 312 4 0 4 "
                                                 "1795000000000 MISC Freelancer MAX 120 32";
-            std::filesystem::remove_all(market.folder, ec);
             if (!reaches) {
                 for (const auto* items : {&none, &shut, &got}) {
                     std::cout << "    market: " << items->size();
@@ -259,8 +257,8 @@ end
         {
             P::Info me = info("probe");
             me.id = "player";
-            me.folder = root.parent_path() / "bedrock_selftest_plugin_player";
-            std::filesystem::remove_all(me.folder, ec);
+            const TempFolder playerFolder("bedrock_selftest_plugin_player");
+            me.folder = playerFolder.path();
             writeFile(me.folder / "main.lua", R"LUA(
 title = "PLAYER"
 function draw(ui)
@@ -306,7 +304,6 @@ end
                                 got.size() == 1 &&
                                 got[0].text == "ws 1250000 1795000200000 1795000000000 1200000 50000 2 1795000150000 -25000 "
                                                "Bought FLTR-XL Module/Mining gear ARGO_MOLE Argo MOLE false false 2";
-            std::filesystem::remove_all(me.folder, ec);
             if (!player) {
                 for (const auto* items : {&before, &got, &other}) {
                     std::cout << "    player: " << items->size();
@@ -491,7 +488,6 @@ end
                                "the blueprint library reads the older logs once, and started again only the ones new "
                                "since (" + std::to_string(fresh) + ", then " + std::to_string(again) + " read)");
         }
-        std::filesystem::remove_all(root, ec);
     }
 }
 
