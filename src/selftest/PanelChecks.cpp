@@ -78,6 +78,38 @@ static cv::Mat testFrame1080() {
     return onBlackScreen(region, 1229, 335, cv::Size(1920, 1080));
 }
 
+// A few looks by the shapes, as the app takes them: a fresh panel each time
+// until one is found, the reader trying its inks by turns. `sure` gets what
+// the last look said of its figures.
+SCMiner::ScanPanel lookByShape(const cv::Mat& screen, int looks = 4, bool* sure = nullptr) {
+    SCMiner::ScanPanel panel;
+    for (int look = 0; look < looks && !panel.found; look++) {
+        panel = SCMiner::ScanPanel();
+        const bool said = SCMiner::readPanelByShape(screen, panel);
+        if (sure) *sure = said;
+    }
+    return panel;
+}
+
+// ...and the app's whole look (readScanPanel), given both line readers
+SCMiner::ScanPanel lookWhole(const cv::Mat& screen, SCMiner::OCREngine& ocr, SCMiner::GlyphReader& glyphs,
+                             int looks = 4) {
+    SCMiner::ScanPanel panel;
+    for (int look = 0; look < looks && !panel.found; look++) {
+        panel = SCMiner::readScanPanel(screen, ocr, &glyphs, panelLines(), panelLinesFive());
+    }
+    return panel;
+}
+
+// A rock's figures as the checks' "got" text: mass, resistance, instability
+// and, unless left out, the volume
+std::string statsAs(const SCMiner::RockStats& r, bool withScu = true) {
+    std::string text = std::to_string((int)r.mass) + ", " + std::to_string((int)r.resistance) + " %, " +
+                       std::to_string(r.instability);
+    if (withScu) text += ", " + std::to_string(r.scu);
+    return text;
+}
+
 }  // namespace
 
 namespace selftest_detail {
@@ -323,20 +355,15 @@ void checkGolemLabels(bool& allPassed) {
             cv::Mat golemScreen = onBlackScreen(golemCrop, 3150, 480);
             // a few looks, as the app takes them: the orange pass, where
             // the Golem's amber column is looked for, comes every other look
-            SCMiner::ScanPanel golem;
             bool golemSure = false;
-            for (int look = 0; look < 4 && !golem.found; look++) {
-                golem = SCMiner::ScanPanel();
-                golemSure = SCMiner::readPanelByShape(golemScreen, golem);
-            }
+            SCMiner::ScanPanel golem = lookByShape(golemScreen, 4, &golemSure);
             const SCMiner::RockStats& g = golem.stats;
             allPassed &= check(golem.found && golemSure && golem.labelGlyph == 'H' && g.mass == 4627.0f &&
                                    g.resistance == 56.0f && !g.resistanceAdjusted &&
                                    std::abs(g.instability - 64.16f) < 0.005f,
                                "...and the Golem's, its labels written out over the figures (got " +
                                    std::string(1, golem.labelGlyph ? golem.labelGlyph : '-') + ", " +
-                                   std::to_string((int)g.mass) + ", " + std::to_string((int)g.resistance) +
-                                   " %, " + std::to_string(g.instability) + ")");
+                                   statsAs(g, false) + ")");
         }
     }
 }
@@ -357,9 +384,7 @@ void checkShapeReader(bool& allPassed) {
             const SCMiner::RockStats& r = shape.stats;
             allPassed &= check(sure && r.mass == 2895.0f && r.resistance == 0.0f && !r.resistanceAdjusted &&
                                    std::abs(r.instability - 3.58f) < 0.005f && std::abs(r.scu - 2.57f) < 0.005f,
-                               "...and reads 2,895 kg, 0 % in white, 3.58 and 2.57 SCU (got " +
-                                   std::to_string((int)r.mass) + ", " + std::to_string((int)r.resistance) +
-                                   " %, " + std::to_string(r.instability) + ", " + std::to_string(r.scu) + ")");
+                               "...and reads 2,895 kg, 0 % in white, 3.58 and 2.57 SCU (got " + statsAs(r) + ")");
 
             // The MOLE's pilot seat writes the labels in a narrow orange
             // face beside white figures: a captured panel, put back where
@@ -371,19 +396,14 @@ void checkShapeReader(bool& allPassed) {
                 cv::Mat moleScreen = onBlackScreen(cockpit, 2960, 560);
                 // a few looks, as the app takes them: the orange ink is
                 // looked in every other look while nothing is found
-                SCMiner::ScanPanel mole;
                 bool moleSure = false;
-                for (int look = 0; look < 4 && !mole.found; look++) {
-                    mole = SCMiner::ScanPanel();
-                    moleSure = SCMiner::readPanelByShape(moleScreen, mole);
-                }
+                SCMiner::ScanPanel mole = lookByShape(moleScreen, 4, &moleSure);
                 const SCMiner::RockStats& o = mole.stats;
                 allPassed &= check(mole.found && moleSure && o.mass == 25005.0f && o.resistance == 36.0f &&
                                        !o.resistanceAdjusted && std::abs(o.instability - 302.71f) < 0.005f &&
                                        std::abs(o.scu - 32.38f) < 0.005f,
                                    "...and the MOLE cockpit's, orange labels and white figures (got " +
-                                       std::to_string((int)o.mass) + ", " + std::to_string((int)o.resistance) +
-                                       " %, " + std::to_string(o.instability) + ", " + std::to_string(o.scu) + ")");
+                                       statsAs(o) + ")");
                 // The composition lists under those two panels: the
                 // MOLE's Taranite rock part by part, named by the rock's
                 // kind and again by reading the names off a cut-out the
@@ -435,19 +455,13 @@ void checkShapeReader(bool& allPassed) {
                                    "the MOLE turret's panel with its volume is beside the build or inside the exe");
                 if (!copper.empty()) {
                     cv::Mat towerScreen = onBlackScreen(copper, 3395, 515);
-                    SCMiner::ScanPanel tower;
-                    for (int look = 0; look < 4 && !tower.found; look++) {
-                        tower = SCMiner::ScanPanel();
-                        SCMiner::readPanelByShape(towerScreen, tower);
-                    }
+                    SCMiner::ScanPanel tower = lookByShape(towerScreen);
                     const SCMiner::RockStats& c = tower.stats;
                     allPassed &= check(tower.found && c.mass == 21126.0f && c.resistance == 0.0f &&
                                            std::abs(c.instability - 23.23f) < 0.005f &&
                                            std::abs(c.scu - 19.35f) < 0.005f,
                                        "...and the turret's figures by their shapes, its volume with them: 21126, "
-                                       "0 %, 23.23 and 19.35 SCU (got " + std::to_string((int)c.mass) + ", " +
-                                           std::to_string((int)c.resistance) + " %, " +
-                                           std::to_string(c.instability) + ", " + std::to_string(c.scu) + ")");
+                                       "0 %, 23.23 and 19.35 SCU (got " + statsAs(c) + ")");
                 }
                 // ...and a rock under one SCU, whose volume the turret
                 // writes in thousandths: COMP.  582.28m SCU. Not read
@@ -461,11 +475,7 @@ void checkShapeReader(bool& allPassed) {
                                    "inside the exe");
                 if (!milli.empty()) {
                     cv::Mat towerScreen = onBlackScreen(milli, 3395, 430);
-                    SCMiner::ScanPanel tower;
-                    for (int look = 0; look < 4 && !tower.found; look++) {
-                        tower = SCMiner::ScanPanel();
-                        SCMiner::readPanelByShape(towerScreen, tower);
-                    }
+                    SCMiner::ScanPanel tower = lookByShape(towerScreen);
                     const SCMiner::RockStats& c = tower.stats;
                     allPassed &= check(tower.found && c.mass == 745.0f && std::abs(c.scu - 0.58228f) < 0.000005f,
                                        "...and a volume in thousandths: 745 kg and 582.28m SCU, 0.58228 SCU (got " +
@@ -481,18 +491,13 @@ void checkShapeReader(bool& allPassed) {
                                    "the MOLE turret's panel of 4.10.3 is beside the build or inside the exe");
                 if (!turret4103.empty()) {
                     cv::Mat towerScreen = onBlackScreen(turret4103, 3240, 500);
-                    SCMiner::ScanPanel tower;
-                    for (int look = 0; look < 4 && !tower.found; look++) {
-                        tower = SCMiner::ScanPanel();
-                        SCMiner::readPanelByShape(towerScreen, tower);
-                    }
+                    SCMiner::ScanPanel tower = lookByShape(towerScreen);
                     const SCMiner::RockStats& c = tower.stats;
                     allPassed &= check(tower.found && c.mass == 13923.0f && c.resistance == 15.0f &&
                                            std::abs(c.instability - 491.9f) < 0.005f &&
                                            std::abs(c.scu - 44.98f) < 0.005f,
                                        "...and at its 4.10.3 size: 13923, 15 %, 491.90 and 44.98 SCU (got " +
-                                           std::to_string((int)c.mass) + ", " + std::to_string((int)c.resistance) +
-                                           " %, " + std::to_string(c.instability) + ", " + std::to_string(c.scu) + ")");
+                                           statsAs(c) + ")");
                     std::string cutAt;
                     const bool held = tower.found && panelCutHolds(tower, towerScreen.size(), cutAt);
                     allPassed &= check(held, "...and the app's own picture of it: the panel with its heading and its "
@@ -513,20 +518,12 @@ void checkShapeReader(bool& allPassed) {
                 if (!prospector4103.empty() && !copper.empty()) {
                     cv::Mat prospectorScreen = onBlackScreen(prospector4103, 3060, 600);
                     cv::Mat towerScreen = onBlackScreen(copper, 3395, 515);
-                    auto lookAt = [](const cv::Mat& screen, int looks) {
-                        SCMiner::ScanPanel panel;
-                        for (int look = 0; look < looks && !panel.found; look++) {
-                            panel = SCMiner::ScanPanel();
-                            SCMiner::readPanelByShape(screen, panel);
-                        }
-                        return panel;
-                    };
-                    const SCMiner::ScanPanel first = lookAt(prospectorScreen, 4);
-                    const SCMiner::ScanPanel second = lookAt(prospectorScreen, 4);
+                    const SCMiner::ScanPanel first = lookByShape(prospectorScreen, 4);
+                    const SCMiner::ScanPanel second = lookByShape(prospectorScreen, 4);
                     SCMiner::throttlePanelSearch(true);
                     int towerLooks = 0;
-                    for (int i = 0; i < 3; i++) towerLooks += lookAt(towerScreen, 4).found ? 1 : 0;
-                    const SCMiner::ScanPanel after = lookAt(prospectorScreen, 2);
+                    for (int i = 0; i < 3; i++) towerLooks += lookByShape(towerScreen, 4).found ? 1 : 0;
+                    const SCMiner::ScanPanel after = lookByShape(prospectorScreen, 2);
                     SCMiner::throttlePanelSearch(false);
                     allPassed &= check(first.found && second.found && towerLooks == 3 && after.found &&
                                            after.stats.mass == 74277.0f,
@@ -548,11 +545,7 @@ void checkShapeReader(bool& allPassed) {
                                    "the MOLE pilot seat's panel of 4.10.3 is beside the build or inside the exe");
                 if (!pilot4103.empty()) {
                     cv::Mat seatScreen = onBlackScreen(pilot4103, 1740, 640, cv::Size(2560, 1440));
-                    SCMiner::ScanPanel seat;
-                    for (int look = 0; look < 4 && !seat.found; look++) {
-                        seat = SCMiner::ScanPanel();
-                        SCMiner::readPanelByShape(seatScreen, seat);
-                    }
+                    SCMiner::ScanPanel seat = lookByShape(seatScreen);
                     const SCMiner::RockStats& c = seat.stats;
                     allPassed &= check(seat.found && seat.labelGlyph == 'Q' && c.mass == 20199.0f &&
                                            c.resistance == 51.0f && std::abs(c.instability - 279.69f) < 0.005f &&
@@ -560,9 +553,7 @@ void checkShapeReader(bool& allPassed) {
                                        "...and the pilot seat's of 4.10.3, its labels larger: 20199, 51 %, 279.69 "
                                        "and 28.99 SCU (got " +
                                            std::string(1, seat.labelGlyph ? seat.labelGlyph : '-') + ", " +
-                                           std::to_string((int)c.mass) + ", " + std::to_string((int)c.resistance) +
-                                           " %, " + std::to_string(c.instability) + ", " + std::to_string(c.scu) +
-                                           ")");
+                                           statsAs(c) + ")");
                     std::string cutAt;
                     const bool held = seat.found && panelCutHolds(seat, seatScreen.size(), cutAt);
                     allPassed &= check(held, "...and the app's own picture of the pilot seat's: the panel with its "
@@ -580,12 +571,7 @@ void checkShapeReader(bool& allPassed) {
                     const auto look = [&](bool toneMapped) {
                         const PanelSwitches keep;
                         SCMiner::setPanelToneMapped(toneMapped);
-                        SCMiner::ScanPanel golem;
-                        for (int n = 0; n < 4 && !golem.found; n++) {
-                            golem = SCMiner::ScanPanel();
-                            SCMiner::readPanelByShape(golemScreen, golem);
-                        }
-                        return golem;
+                        return lookByShape(golemScreen);
                     };
                     // (as an SDR picture first: once the column is known,
                     // the little that amber sees of it is tried at its spot)
@@ -633,9 +619,7 @@ void checkShapeReader(bool& allPassed) {
                     allPassed &= check(seat.found && c.mass == 11294.0f && c.resistance == 50.0f &&
                                            std::abs(c.instability - 513.44f) < 0.005f,
                                        "...its mass by line with the numerals its ink shows: 11294, 50 %, 513.44 "
-                                       "(got " + std::to_string((int)c.mass) + ", " +
-                                           std::to_string((int)c.resistance) + " %, " +
-                                           std::to_string(c.instability) + "; " + seat.note + ")");
+                                       "(got " + statsAs(c, false) + "; " + seat.note + ")");
                     allPassed &= check(seat.found && std::abs(c.scu - 33.38f) < 0.005f,
                                        "...and its volume by line: 33.38 SCU (got " + std::to_string(c.scu) + ")");
                     // ...and the same through the app's look given both line
@@ -649,18 +633,13 @@ void checkShapeReader(bool& allPassed) {
                         templates.loadMfdTemplates("./glyphs");
                         const PanelSwitches keep;
                         SCMiner::setPanelGeneration(4);
-                        SCMiner::ScanPanel app;
-                        for (int look = 0; look < 4 && !app.found; look++) {
-                            app = SCMiner::readScanPanel(seatScreen, never, &templates, panelLines(), panelLinesFive());
-                        }
+                        SCMiner::ScanPanel app = lookWhole(seatScreen, never, templates);
                         const SCMiner::RockStats& a = app.stats;
                         allPassed &= check(app.found && a.mass == 11294.0f && a.resistance == 50.0f &&
                                                std::abs(a.instability - 513.44f) < 0.005f &&
                                                std::abs(a.scu - 33.38f) < 0.005f,
                                            "...and so does the app's look, given both line readers, at 4.10: 11294, "
-                                           "50 %, 513.44, 33.38 SCU (got " + std::to_string((int)a.mass) + ", " +
-                                               std::to_string((int)a.resistance) + " %, " +
-                                               std::to_string(a.instability) + ", " + std::to_string(a.scu) + ")");
+                                           "50 %, 513.44, 33.38 SCU (got " + statsAs(a) + ")");
                     }();
                     // A Prospector's panel off his HDR screen whose mass the
                     // shapes read short (the app's own picture, 17 November
@@ -676,11 +655,10 @@ void checkShapeReader(bool& allPassed) {
                     if (!readShort.empty()) {
                         cv::Mat shortScreen = onBlackScreen(readShort, 3068, 635);
                         SCMiner::ScanPanel cut;
-                        for (int look = 0; look < 4 && !cut.found; look++) {
+                        {
                             const PanelSwitches keep;
                             SCMiner::setPanelToneMapped(true);
-                            cut = SCMiner::ScanPanel();
-                            SCMiner::readPanelByShape(shortScreen, cut);
+                            cut = lookByShape(shortScreen);
                         }
                         SCMiner::RockScans::LookCheck view;
                         const std::string why = view.notTaken(cut.stats, cut.volumeShown);
@@ -726,9 +704,7 @@ void checkShapeReader(bool& allPassed) {
                                            !t.resistanceAdjusted && std::abs(t.instability - 5.81f) < 0.005f &&
                                            t.ore == "Stileron",
                                        "...and the second reader reads 173 kg, 56 % in white, 5.81, Stileron"
-                                       " (got " + std::to_string((int)t.mass) + ", " +
-                                           std::to_string((int)t.resistance) + " %, " +
-                                           std::to_string(t.instability) + ", '" + t.ore + "')");
+                                       " (got " + statsAs(t, false) + ", '" + t.ore + "')");
                     if (worked) {
                         // What the app is handed decides which way a reading
                         // goes: a mass that still carries the shapes' likeness
@@ -781,12 +757,8 @@ void checkShapeReader(bool& allPassed) {
                     }
                 }
                 // ...and the white one again after it
-                SCMiner::ScanPanel back;
                 bool backSure = false;
-                for (int look = 0; look < 4 && !back.found; look++) {
-                    back = SCMiner::ScanPanel();
-                    backSure = SCMiner::readPanelByShape(screen, back);
-                }
+                SCMiner::ScanPanel back = lookByShape(screen, 4, &backSure);
                 allPassed &= check(back.found && backSure && back.stats.mass == 2895.0f,
                                    "...and the white one again after it");
             }
@@ -800,10 +772,7 @@ void checkShapeReader(bool& allPassed) {
                 templates.loadTemplates("./glyphs");
                 templates.loadMfdTemplates("./glyphs");
                 SCMiner::OCREngine never;
-                SCMiner::ScanPanel whole;
-                for (int look = 0; look < 4 && !whole.found; look++) {
-                    whole = SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
-                }
+                SCMiner::ScanPanel whole = lookWhole(screen, never, templates);
                 const SCMiner::RockStats& w = whole.stats;
                 allPassed &= check(whole.found && w.mass == 2895.0f && w.resistance == 0.0f &&
                                        std::abs(w.instability - 3.58f) < 0.005f,
@@ -828,10 +797,7 @@ void checkShapeReader(bool& allPassed) {
                     }
                     generationLeft = SCMiner::panelGeneration();
                 }
-                SCMiner::ScanPanel again;
-                for (int look = 0; look < 4 && !again.found; look++) {
-                    again = SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
-                }
+                SCMiner::ScanPanel again = lookWhole(screen, never, templates);
                 allPassed &= check(five.note.rfind("five:", 0) == 0 && !five.found && five.stats.mass == 0 &&
                                        again.found && again.stats.mass == 2895.0f,
                                    "...a 5.0 game's look leaves the 4.10 panel unread, a 4.10 game's reads it (got " +
@@ -854,20 +820,14 @@ void checkShapeReader(bool& allPassed) {
             // a few looks, as the app takes them: the reader tries its inks
             // by turns, and the tests before this one may have left it in
             // another
-            SCMiner::ScanPanel shape;
             bool sure = false;
-            for (int look = 0; look < 6 && !shape.found; look++) {
-                shape = SCMiner::ScanPanel();
-                sure = SCMiner::readPanelByShape(frame, shape);
-            }
+            SCMiner::ScanPanel shape = lookByShape(frame, 6, &sure);
             const SCMiner::RockStats& r = shape.stats;
             allPassed &= check(shape.found && shape.note.find(" long") != std::string::npos,
                                "the shape reader knows the panel with the labels written out");
             allPassed &= check(sure && r.mass == 22593.0f && r.resistance == 0.0f && !r.resistanceAdjusted &&
                                    std::abs(r.instability - 3.52f) < 0.005f && std::abs(r.scu - 30.21f) < 0.005f,
-                               "...and reads 22,593 kg, 0 %, 3.52 and 30.21 SCU off it (got " +
-                                   std::to_string((int)r.mass) + ", " + std::to_string((int)r.resistance) +
-                                   " %, " + std::to_string(r.instability) + ", " + std::to_string(r.scu) + ")");
+                               "...and reads 22,593 kg, 0 %, 3.52 and 30.21 SCU off it (got " + statsAs(r) + ")");
             // ...and its composition list, at 1080 lines: two parts of
             // Tin, one of Copper, the rest inert
             if (SCMiner::TextLineReader* const second = panelLines()) {
