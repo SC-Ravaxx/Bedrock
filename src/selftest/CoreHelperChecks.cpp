@@ -413,6 +413,48 @@ void checkCoreHelpers(bool& allPassed) {
                                SCMiner::findRefineryBars(grey).empty(),
                            "Refinery terminal: a one-channel picture is no terminal's - no delivered notice, no bars");
     }();
+    // ---- the plugins' older logs, read a piece at a time ----
+    [&] {
+        namespace P = SCMiner::Plugins;
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const TempFolder temp("bedrock_selftest_historypieces");
+        const fs::path game = temp.path() / "game", plugins = temp.path() / "plugins", state = temp.path() / "state";
+        // 3 MiB and a bit: B cut by the first piece's end, C at the third's start, D without a line end
+        const std::string filler = std::string(999, 'x') + "\n";
+        std::string big = "<2026-10-01T10:00:00.000Z> MARK A\n";
+        while (big.size() + filler.size() < (1u << 20) - 10) big += filler;
+        big += std::string((1u << 20) - 10 - big.size() - 1, 'y') + "\n";
+        big += "<2026-10-01T10:00:01.000Z> MARK B\n";
+        while (big.size() + filler.size() < (2u << 20)) big += filler;
+        big += std::string((2u << 20) - big.size() - 1, 'z') + "\n";
+        big += "<2026-10-01T10:00:02.000Z> MARK C\n";
+        while (big.size() < (3u << 20)) big += filler;
+        big += "<2026-10-01T10:00:03.000Z> MARK D";
+        writeFile(game / "logbackups" / "big.log", big);
+        writeFile(game / "logbackups" / "next.log", "<2026-10-02T10:00:00.000Z> MARK E\n");
+        const auto now = fs::file_time_type::clock::now();
+        fs::last_write_time(game / "logbackups" / "big.log", now - std::chrono::hours(48), ec);
+        fs::last_write_time(game / "logbackups" / "next.log", now - std::chrono::hours(24), ec);
+        writeFile(plugins / "pieces" / "plugin.json", "{\"id\":\"pieces\",\"name\":\"Pieces\",\"version\":\"1\"}");
+        writeFile(plugins / "pieces" / "main.lua",
+                  "local got = {}\n"
+                  "bedrock.watch('MARK', function(line, old) got[#got + 1] = line:match('MARK (%w+)') end, true)\n"
+                  "function draw(ui) ui.text(table.concat(got, ',')) end\n");
+        std::string seen = "?";
+        {
+            P::Host host(plugins, state, "2.7.0", {}, true);
+            host.setGameFolder(game);
+            host.load();
+            for (int i = 0; i < 400 && host.readingHistory("pieces"); i++) host.tick(1);
+            P::UiState st;
+            const auto items = host.draw("pieces", st);
+            if (!items.empty()) seen = items[0].text;
+        }
+        allPassed &= check(seen == "A,B,C,D,E",
+                           "Plugins: an older log read in pieces hands the plugin each line it watches once and in "
+                           "order - the one a piece's end cuts and the last without a line end too (" + seen + ")");
+    }();
 }
 
 }  // namespace selftest_detail

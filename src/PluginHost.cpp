@@ -233,6 +233,8 @@ struct Host::Slot {
     std::vector<std::string> texts;           // what its watches look for in them
     std::vector<std::filesystem::path> backlog;
     size_t next = 0;
+    std::uint64_t offset = 0;                 // how far backlog[next] is read
+    std::string carry;                        // its line cut by the end of the last piece
     std::int64_t until = 0;                   // the newest backup read, by its write time
     bool historyDone = true;
     std::vector<std::string> held;            // the live log's lines, held back meanwhile
@@ -295,6 +297,8 @@ void Host::startSlot(Slot& s) {
     s.held.clear();
     s.backlog.clear();
     s.next = 0;
+    s.offset = 0;
+    s.carry.clear();
     s.historyDone = true;
     s.plugin = std::make_unique<Plugin>(s.info, statePath(s.info.id, ".json"), &places_);
     if (!s.plugin->start()) return;
@@ -333,6 +337,8 @@ bool Host::remove(const std::string& id, std::string& why) {
 void Host::queueHistory(Slot& s) {
     s.backlog.clear();
     s.next = 0;
+    s.offset = 0;
+    s.carry.clear();
     s.until = 0;
     s.historyDone = true;
     if (s.texts.empty() || gameFolder_.empty()) return;
@@ -448,6 +454,12 @@ bool Host::runTimers(bool all) {
     return ran;
 }
 
+// An older log is read in pieces of this size, the deadline looked at after
+// each: one backup of many MB must not hold up the thread that pumps the
+// window's messages. A backup over 2 GiB is passed over, as always.
+constexpr std::size_t HISTORY_PIECE = std::size_t(1) << 20;
+constexpr std::uintmax_t HISTORY_FILE_LIMIT = std::uintmax_t(1) << 31;
+
 bool Host::tick(int budgetMs) {
     runTimers();
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(budgetMs);
@@ -458,6 +470,8 @@ bool Host::tick(int budgetMs) {
             if (!s.plugin || !s.plugin->running()) {
                 s.historyDone = true;
                 s.backlog.clear();
+                s.offset = 0;
+                s.carry.clear();
                 s.held.clear();
                 break;
             }
@@ -466,13 +480,35 @@ bool Host::tick(int budgetMs) {
                 took = true;
                 break;
             }
-            const std::filesystem::path file = s.backlog[s.next++];
-            const std::string data = WholeFile::readUpTo(file, size_t(1) << 31);
+            const std::filesystem::path file = s.backlog[s.next];
+            std::string piece;
+            piece.swap(s.carry);
+            bool atEnd = true;
+            std::error_code ec;
+            if (s.offset > 0 || std::filesystem::file_size(file, ec) <= HISTORY_FILE_LIMIT) {
+                std::ifstream in(file, std::ios::binary);
+                if (in && in.seekg(static_cast<std::streamoff>(s.offset))) {
+                    const size_t had = piece.size();
+                    piece.resize(had + HISTORY_PIECE);
+                    in.read(piece.data() + had, static_cast<std::streamsize>(HISTORY_PIECE));
+                    const size_t got = static_cast<size_t>(in.gcount());
+                    piece.resize(had + got);
+                    s.offset += got;
+                    atEnd = got < HISTORY_PIECE;
+                }
+            }
+            // whole lines only: the one the piece's end cuts waits for the next piece
+            size_t end = piece.size();
+            if (!atEnd) {
+                const size_t lastNl = piece.rfind('\n');
+                end = lastNl == std::string::npos ? 0 : lastNl + 1;
+                s.carry.assign(piece, end, std::string::npos);
+            }
             size_t pos = 0;
-            while (pos < data.size() && s.plugin->running()) {
-                size_t nl = data.find('\n', pos);
-                if (nl == std::string::npos) nl = data.size();
-                const std::string_view line(data.data() + pos, nl - pos);
+            while (pos < end && s.plugin->running()) {
+                size_t nl = piece.find('\n', pos);
+                if (nl == std::string::npos) nl = end;
+                const std::string_view line(piece.data() + pos, nl - pos);
                 pos = nl + 1;
                 if (line.empty() || line[0] != '<') continue;
                 for (const std::string& text : s.texts) {
@@ -483,6 +519,11 @@ bool Host::tick(int budgetMs) {
                     }
                 }
             }
+            if (!atEnd && s.plugin->running()) continue;
+            // the backup is done with (or the plugin stopped in it, as it did when it was read whole)
+            s.offset = 0;
+            s.carry.clear();
+            s.next++;
             s.until = (std::max)(s.until, writeTime(file));
             // kept now and then, so a Bedrock closed half way starts there again
             if (s.next % 50 == 0) keepMark(s);
