@@ -91,7 +91,7 @@ double g_lineMs = 0.0;
 std::string g_recResult;
 int g_recValue = -1;
 #endif
-// Static instance for the hotkey callback
+// The one Application, for the overlay's window procedure
 Application* g_appInstance = nullptr;
 }  // namespace app_detail
 
@@ -278,7 +278,6 @@ void Application::run() {
 
                 case 'r':
                 case 'R':
-                    regionDetected_ = false;
                     lastRecognizedSignature_ = 0;
                     std::cout << "\nThe region will be re-detected on the next scan..." << std::endl;
                     break;
@@ -588,8 +587,6 @@ void Application::runWithGUI(HINSTANCE hInstance) {
                 candidates, readingPolicy());
 
             if (recognizedValue) {
-                missStreak_ = 0;
-
     int scannedValue = *recognizedValue;   // already repaired by the reading policy
                 std::cout << "[OCR recognized: " << scannedValue << "]" << std::endl;
                 lastRecognizedSignature_ = scannedValue;
@@ -678,7 +675,6 @@ void Application::runWithGUI(HINSTANCE hInstance) {
 
                 case 'r':
                 case 'R':
-                    regionDetected_ = false;
                     lastRecognizedSignature_ = 0;
                     std::cout << "The region will be re-detected..." << std::endl;
                     break;
@@ -861,18 +857,6 @@ void Application::stop() {
     running_ = false;
 }
 
-void Application::setResultCallback(ResultCallback callback) {
-    resultCallback_ = callback;
-}
-
-void Application::setCaptureInterval(int milliseconds) {
-    captureIntervalMs_ = milliseconds;
-}
-
-void Application::setHotkey(int vkCode) {
-    hotkeyVkCode_ = vkCode;
-}
-
 void Application::triggerScan() {
     scanRequested_ = true;
     loadoutLookAgain();
@@ -895,41 +879,12 @@ void Application::toggleLiveMode() {
     }
 }
 
-bool Application::isLiveModeActive() const {
-    return liveModeActive_;
-}
-
 void Application::setAutoTrack(bool enabled) {
     autoTrack_ = enabled;
     hasLastLabel_ = false;
     std::cout << "Auto-tracking: " << (enabled ? "ON" : "OFF") << std::endl;
     saveRegionConfig();
 }
-
-bool Application::isAutoTrackActive() const {
-    return autoTrack_;
-}
-
-void Application::setupHotkey() {
-    // Register the hotkey (F9)
-    if (!RegisterHotKey(nullptr, 1, 0, hotkeyVkCode_)) {
-        std::cerr << "Warning: could not register the hotkey." << std::endl;
-    }
-}
-
-#ifdef _WIN32
-LRESULT CALLBACK Application::KeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode >= 0 && wParam == WM_KEYDOWN) {
-        KBDLLHOOKSTRUCT* kbStruct = reinterpret_cast<KBDLLHOOKSTRUCT*>(lParam);
-
-        if (g_appInstance && kbStruct->vkCode == static_cast<DWORD>(g_appInstance->hotkeyVkCode_)) {
-            g_appInstance->triggerScan();
-        }
-    }
-
-    return CallNextHookEx(nullptr, nCode, wParam, lParam);
-}
-#endif
 
 // What changed, put up once on the first start after an update. The marker
 // lives beside the player's things, not beside the exe: the program folder

@@ -78,24 +78,14 @@ public:
     // Stops the application
     void stop();
 
-    // Callback for new analysis results
-    using ResultCallback = std::function<void(const std::vector<AnalysisResult>&)>;
-    void setResultCallback(ResultCallback callback);
-
-    // Settings
-    void setCaptureInterval(int milliseconds);
-    void setHotkey(int vkCode);
-
     // Manual scan (for hotkey triggers)
     void triggerScan();
 
     // Toggle live mode on/off
     void toggleLiveMode();
-    bool isLiveModeActive() const;
 
     // Auto-tracking of the signature label (for head tracking / Tobii)
     void setAutoTrack(bool enabled);
-    bool isAutoTrackActive() const;
 
 private:
     ScreenCapture screenCapture_;
@@ -175,9 +165,6 @@ private:
     // away - the one thing the app is for, and one button less to miss
     bool startLive_ = true;
     bool inScan_ = false;          // a scan is running; messages pumped inside it must not start another
-    // Scans in a row that produced nothing. After a streak the search widens
-    // to the whole monitor once, to pick the marker up again wherever it went.
-    mutable int missStreak_ = 0;
     SignatureAnalyzer analyzer_;
     std::unique_ptr<MinerGUI> gui_;
     // What the player owns, off the game's log - see BlueprintLibrary
@@ -287,8 +274,6 @@ private:
     // The rock to the view with the gauge's range on it. A rock of another
     // mass than the one on view drops the readings taken before this look.
     void rockToView(RockStats& rock, std::chrono::steady_clock::time_point look);
-    // Whether the rock view is fed at all; see the definition
-    static bool rockViewWanted();
     std::chrono::steady_clock::time_point lastRockLook_{};
     RockViewHold rockHold_;       // when the view goes back to the signatures
     OCREngine rockOcr_;
@@ -870,14 +855,12 @@ private:
     bool gameProcessUp();   // its process, looked for every two seconds at the most
     std::chrono::steady_clock::time_point gameProcessChecked_{};
     bool gameProcess_ = false;
-    int hotkeyVkCode_ = VK_F9;      // default: F9
 
     // Live mode: last recognized signature (to avoid duplicate updates)
     int lastRecognizedSignature_ = 0;
     std::chrono::steady_clock::time_point lastScanTime_;
 
     CaptureRegion signatureRegion_;
-    bool regionDetected_ = false;
     // The aim box follows the game: derived from its viewport - the monitor
     // the game is drawn on, scaled to its size - unless the user typed one
     bool aimAuto_ = true;
@@ -981,8 +964,6 @@ public:
     void reportRefineryJob(const UexRefineryJob& job);
 
 private:
-    ResultCallback resultCallback_;
-
     // Domain knowledge for the OCR consensus vote: repair misread digits
     // against the signature table and reward exact hits
     OCREngine::ReadingPolicy readingPolicy();
@@ -1048,9 +1029,6 @@ private:
     // the picture itself. Moves the lock with it.
     void trackCameraMotion(const cv::Mat& view);
 
-    // The area searched for labels when tracking, in virtual screen coords
-    CaptureRegion trackingSearchArea() const;
-
     // Moves the lock onto wherever the marker has drifted to, by matching the
     // last picture of it inside the freshly captured search window. Called
     // when a scan read nothing: the plate is usually still on screen and the
@@ -1071,12 +1049,6 @@ private:
 
     // Compact one-line output for live mode
     void displayResultsCompact(const std::vector<AnalysisResult>& results, int scannedValue);
-
-    // Hotkey handling
-    void setupHotkey();
-#ifdef _WIN32
-    static LRESULT CALLBACK KeyboardProc(int nCode, WPARAM wParam, LPARAM lParam);
-#endif
 };
 
 } // namespace SCMiner

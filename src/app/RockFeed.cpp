@@ -97,21 +97,6 @@ void Application::rockModelFor(RockStats& rock) const {
     rock.v5 = here == Rocks::Own || (here == Rocks::Either && RockScans::v5Fits(rock));
 }
 
-// The rock in front of the ship, if the game is showing its figures: this
-// is what makes the window switch to the rock view.
-//
-// On its own clock, and a slow one. The panel slides with the rock, so the
-// search has to cover the whole viewport (5120x1440 on a 32:9 screen)
-// where the signature reader only ever looks at a few hundred pixels. Once
-// every second and a half is cheap enough not to be felt, and a glance at
-// the place the last panel stood goes with every scan, so that a rock is
-// not waited for.
-// One constant rather than a setting, so that the reader, the search and
-// the harvest tools stay testable with it either way.
-bool Application::rockViewWanted() {
-    return true;
-}
-
 // What the reader made of a panel, one line per look, for laying against
 // a recording of the same minutes. The figures of this one look sit
 // beside what the median over the last five made of them: a misread shows up
@@ -284,8 +269,17 @@ bool Application::shipCanMine() const {
     return panelsWanted(seatShip(), seated());
 }
 
+// The rock in front of the ship, if the game is showing its figures: this
+// is what makes the window switch to the rock view.
+//
+// On its own clock, and a slow one. The panel slides with the rock, so the
+// search has to cover the whole viewport (5120x1440 on a 32:9 screen)
+// where the signature reader only ever looks at a few hundred pixels. Once
+// every second and a half is cheap enough not to be felt, and a glance at
+// the place the last panel stood goes with every scan, so that a rock is
+// not waited for.
 void Application::lookForRock() {
-    if (!gui_ || !rockViewWanted()) return;
+    if (!gui_) return;
     const auto now = std::chrono::steady_clock::now();
     // A list reading come back is taken before the look; where it was the
     // first of two for the rock on view, the look comes now and the second

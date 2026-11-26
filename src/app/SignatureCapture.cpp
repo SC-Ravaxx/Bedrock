@@ -94,50 +94,6 @@ cv::Rect Application::allowedArea() const {
     return area;
 }
 
-CaptureRegion Application::trackingSearchArea() const {
-    const cv::Rect aim(signatureRegion_.x, signatureRegion_.y,
-                       signatureRegion_.width, signatureRegion_.height);
-    const cv::Rect screen = allowedArea();
-
-    // Lost the marker for a while? Search the whole ALLOWED AREA again - the
-    // marked region and its margin, not the monitor. That is what the boundary
-    // is for: re-acquiring may look anywhere the signature can legitimately
-    // appear, and nowhere else.
-    if (missStreak_ >= REACQUIRE_AFTER_MISSES) {
-        missStreak_ = 0;
-        CaptureRegion whole;
-        whole.x = screen.x;
-        whole.y = screen.y;
-        whole.width = screen.width;
-        whole.height = screen.height;
-        return whole;
-    }
-
-    // Pinned to the marker while the lock holds, wide around the aim point
-    // once it is gone
-    cv::Rect anchor = aim;
-    int margin = trackMargin_;
-    if (hasLastLabel_ && (lastLabelRect_ & screen).area() > 0) {
-        anchor = lastLabelRect_;
-        margin = (std::max)(LOCK_MARGIN_PX, anchor.height * 3);
-        // The picture was not where it was left - a head turn, most likely.
-        // Look further before concluding the marker is gone.
-        if (followMissed_) margin *= LOCK_WIDEN_FACTOR;
-    }
-
-
-    cv::Rect area(anchor.x - margin, anchor.y - margin,
-                  anchor.width + 2 * margin, anchor.height + 2 * margin);
-    area &= screen;
-
-    CaptureRegion region;
-    region.x = area.x;
-    region.y = area.y;
-    region.width = area.width;
-    region.height = area.height;
-    return region;
-}
-
 void Application::applyLiveMode(bool active) {
     liveModeActive_ = active;
     std::cout << "Live mode: " << (active ? "ON" : "OFF") << std::endl;
@@ -543,10 +499,6 @@ void Application::processScan() {
 
     // Show the results
     displayResults(results, scannedValue);
-
-    if (resultCallback_) {
-        resultCallback_(results);
-    }
 }
 
 void Application::displayResults(const std::vector<AnalysisResult>& results, int scannedValue) {
@@ -619,10 +571,6 @@ void Application::processScanLive() {
 
     // Show compact results
     displayResultsCompact(results, scannedValue);
-
-    if (resultCallback_) {
-        resultCallback_(results);
-    }
 }
 namespace app_detail {
 

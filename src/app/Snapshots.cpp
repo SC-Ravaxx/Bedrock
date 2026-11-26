@@ -112,7 +112,7 @@ void Application::describeSetup(std::ostream& out) const {
     {
         std::error_code ec;
         const bool data = std::filesystem::exists("./tessdata/eng.traineddata", ec);
-        out << "rock view: " << (rockViewWanted() ? "on" : "off") << ", ore names: "
+        out << "rock view: on, ore names: "
             << (data ? "read (tessdata beside the program)" : "not read (no tessdata beside the program)") << "\n";
     }
 }

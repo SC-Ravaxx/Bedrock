@@ -45,9 +45,6 @@ namespace app_detail {
 
 // The OCR floor lives in MiningData.h, shared with the offline benchmark
 
-// Empty scans in a row before the search widens to the whole monitor
-constexpr int REACQUIRE_AFTER_MISSES = 8;
-
 // The rolling record: five clips of a minute, overwriting each other
 constexpr int RECORD_SEGMENT_SECONDS = 60;
 constexpr int RECORD_SEGMENTS = 5;
@@ -63,13 +60,6 @@ constexpr int RECORD_SEGMENTS = 5;
 constexpr std::uintmax_t RECORD_MIN_FREE_BYTES = 1536ull * 1024 * 1024;
 constexpr std::uintmax_t SCAN_LOG_MAX_BYTES = 10ull * 1024 * 1024;
 
-// Once a marker has been read, the search sticks to it: a small window around
-// where it was, rather than the wide area around the aim point. The marker is
-// anchored to a rock in 3D, so head movement and the ship's own sway shift it
-// by a few centimetres at most between two scans - but the wide window also
-// contained chat text and cockpit labels, and the scan kept locking onto those
-// instead. Held for PATIENCE scans of nothing before the search opens up again.
-constexpr int LOCK_MARGIN_PX = 150;
 // How many scans that read nothing the lock survives.
 //
 // The marker travels 29 px between scans on average, 130 px at worst,
@@ -79,9 +69,9 @@ constexpr int LOCK_MARGIN_PX = 150;
 // whose HUD is a colour the templates have not seen - throws the search
 // back to the aim point, where it settles on the dashboard and stays.
 //
-// Holding longer costs nothing: the full-screen sweep is driven by its own
-// counter and still fires every 8 unread scans, so a lock that really is dead
-// does not block re-acquisition.
+// Holding longer costs nothing: the wide sweep is driven by its own counter
+// and still comes every WIDE_SWEEP_EVERY-th scan, so a lock that really is
+// dead does not block re-acquisition.
 constexpr int LOCK_PATIENCE = 60;   // ~20 s
 // How well the last picture of the marker has to match before the lock is
 // moved onto it. High enough that terrain or a different HUD element does not
@@ -170,10 +160,6 @@ constexpr int NEAR_SWEEP_MARGIN = 150;      // px around the aim box
 // safeguard, not a schedule: without one, a patch of terrain that happens to
 // correlate would hold the lock for the rest of the session.
 constexpr int LOCK_FOLLOW_PATIENCE = 200;   // ~60 s of tracking with no reading
-// A head turn moves the marker much further than the ship's own sway. When
-// the picture is not found in the pinned window, the next scan looks in a
-// wider one before the lock is given up.
-constexpr int LOCK_WIDEN_FACTOR = 3;
 
 // Reading the camera movement out of the picture. The response is phase
 // correlation's own confidence that the two frames really are the same scene

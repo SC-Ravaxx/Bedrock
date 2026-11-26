@@ -627,7 +627,6 @@ void Application::processScanWithGUI() {
         saveDebugCapture("unread_" + std::to_string(unreadCounter % 20) + ".png",
                          labelCandidates.front().image);
         unreadCounter++;
-        missStreak_++;
         return;
     }
 
@@ -821,7 +820,6 @@ void Application::processScanWithGUI() {
         hasLastLabel_ = false;
         lockPatch_.release();
         lockMisses_ = 0;
-        missStreak_ = REACQUIRE_AFTER_MISSES;   // sweep the whole screen next
         stuckCount_ = 0;
         stuckValue_ = 0;
         lastRecognizedSignature_ = 0;
@@ -842,10 +840,6 @@ void Application::processScanWithGUI() {
     }
 
     displayResultsCompact(results, scannedValue);
-
-    if (resultCallback_) {
-        resultCallback_(results);
-    }
 }
 
 }  // namespace SCMiner
