@@ -20,6 +20,7 @@
 #include "UexPrices.h"
 #include "UexReports.h"
 #include "Updater.h"
+#include "Versions.h"
 #include "WholeFile.h"
 #include "TextTools.h"
 
@@ -502,6 +503,41 @@ void checkCoreHelpers(bool& allPassed) {
                            "the Hyun and whether to look for a panel - the MOLE's gauge out of the seat too (" +
                                got + ")");
     }();
+    // ---- version numbers: one compare for the updater and the plugin list ----
+    {
+        // The plugin list's rule for both (the user's decision of 26.11.): the
+        // part a suffix cuts counts - the updater read "4.9.5-beta" as 4.9
+        // before - and a part not there is 0. order: -1 older, 0 the same, 1 newer
+        struct Pair {
+            const char* a;
+            const char* b;
+            int order;
+        };
+        const Pair pairs[] = {
+            {"2.10.1", "2.9.0", 1},     {"4.8.0", "4.8.0", 0},       {"4.9.0", "4.10.0", -1},
+            {"3.0", "3.0.0", 0},        {"3", "3.0.1", -1},          {"3.0.1", "3", 1},
+            {"4.9.5-beta", "4.9.4", 1}, {"4.9.5-beta", "4.9.5", 0},  {"4.9.0-beta", "4.9.0", 0},
+            {"4.9.5-rc1", "4.9.6", -1}, {"4.9.5-beta", "4.9.5.1", -1}, {"", "0", 0},
+            {"v2", "0", 0},             {"abc", "0.0.1", -1},
+        };
+        bool same = true;
+        for (const Pair& p : pairs) {
+            const int order = SCMiner::Versions::older(p.a, p.b) ? -1 : SCMiner::Versions::older(p.b, p.a) ? 1 : 0;
+            same &= order == p.order && SCMiner::Plugins::olderVersion(p.a, p.b) == (order < 0) &&
+                    SCMiner::Updater::isNewer(p.a, p.b) == (order > 0);
+        }
+        // What the updater takes as a version stays its own: a number before the first dot
+        const std::string tail = "\nurl=https://example.org/b.zip\nurl_linux=https://example.org/b.AppImage\nsha256=" +
+                                 std::string(64, 'a') + "\nsha256_linux=" + std::string(64, 'a') + "\n";
+        SCMiner::Updater::Release r;
+        same &= SCMiner::Updater::parseManifest("version=4.9.5-beta" + tail, r) &&
+                SCMiner::Updater::parseManifest("version=.5" + tail, r) &&
+                !SCMiner::Updater::parseManifest("version=4-beta" + tail, r) &&
+                !SCMiner::Updater::parseManifest("version=v4.9" + tail, r);
+        allPassed &= check(same, "Versions: the updater and the plugin list compare by the full number - 2.10.1 after "
+                                 "2.9.0, 3.0 the same as 3.0.0, 4.9.5-beta after 4.9.4 and the same as 4.9.5; the "
+                                 "updater's version file still wants a number before the first dot (4-beta, v4.9 refused)");
+    }
 }
 
 }  // namespace selftest_detail

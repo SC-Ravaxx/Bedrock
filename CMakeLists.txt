@@ -475,6 +475,7 @@ set(HEADERS
     include/GameLogLine.h
     include/CsvText.h
     include/WholeFile.h
+    include/Versions.h
     include/UexPrices.h
     include/UexVehicles.h
     include/WhereToBuy.h

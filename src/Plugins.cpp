@@ -8,6 +8,7 @@
 #include "UexPrices.h"
 #include "UexVehicles.h"
 #include "PluginsDetail.h"
+#include "Versions.h"
 #include "WholeFile.h"
 
 // Lua is compiled as C++ here (third_party/lua/LICENSE.txt): no extern "C"
@@ -101,33 +102,8 @@ long long nowUnixMs() {
 
 }  // namespace detail
 
-// "2.10.1" against "2.9.0": the parts as numbers, from the left
 bool olderVersion(const std::string& version, const std::string& needed) {
-    auto parts = [](const std::string& v) {
-        std::vector<int> out;
-        int n = 0;
-        bool any = false;
-        for (char c : v) {
-            if (c >= '0' && c <= '9') {
-                n = n * 10 + (c - '0');
-                any = true;
-            } else if (c == '.') {
-                out.push_back(any ? n : 0);
-                n = 0;
-                any = false;
-            } else {
-                break;
-            }
-        }
-        out.push_back(any ? n : 0);
-        return out;
-    };
-    const std::vector<int> a = parts(version), b = parts(needed);
-    for (size_t i = 0; i < (std::max)(a.size(), b.size()); i++) {
-        const int x = i < a.size() ? a[i] : 0, y = i < b.size() ? b[i] : 0;
-        if (x != y) return x < y;
-    }
-    return false;
+    return Versions::older(version, needed);
 }
 
 bool needsNewerBedrock(const std::string& needs, const std::string& bedrock) {

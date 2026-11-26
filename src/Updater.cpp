@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "AppPaths.h"
+#include "Versions.h"
 #include "resource.h"
 
 #ifdef _WIN32
@@ -75,32 +76,18 @@ std::string sha256Of(const std::string& bytes) {
 
 #endif  // _WIN32
 
-std::vector<int> partsOf(const std::string& version) {
-    std::vector<int> out;
-    std::string digits;
-    for (char c : version + ".") {
-        if (c >= '0' && c <= '9') {
-            digits += c;
-        } else if (c == '.') {
-            out.push_back(digits.empty() ? 0 : std::atoi(digits.c_str()));
-            digits.clear();
-        } else {
-            break;      // "4.9.0-beta" compares as 4.9.0
-        }
-    }
-    return out;
+// A manifest's version is usable when it starts with a number: what stands
+// before its first dot (or the whole of it) is figures only - "4.10.0",
+// "4.9.0-beta" and ".5" are, "v4.9" and "4-beta" are not
+bool usableVersion(const std::string& version) {
+    const std::string head = version.substr(0, version.find('.'));
+    return std::all_of(head.begin(), head.end(), [](char c) { return c >= '0' && c <= '9'; });
 }
 
 }  // namespace
 
 bool Updater::isNewer(const std::string& candidate, const std::string& current) {
-    const std::vector<int> a = partsOf(candidate), b = partsOf(current);
-    for (size_t i = 0; i < (std::max)(a.size(), b.size()); i++) {
-        const int x = i < a.size() ? a[i] : 0;
-        const int y = i < b.size() ? b[i] : 0;
-        if (x != y) return x > y;
-    }
-    return false;
+    return Versions::older(current, candidate);
 }
 
 bool Updater::parseManifest(const std::string& text, Release& out) {
@@ -126,7 +113,7 @@ bool Updater::parseManifest(const std::string& text, Release& out) {
         else if (key == "sha256_linux") out.sha256 = value;
 #endif
     }
-    if (out.version.empty() || partsOf(out.version).empty()) return false;
+    if (out.version.empty() || !usableVersion(out.version)) return false;
     if (out.url.rfind("https://", 0) != 0) return false;
     // No hash, no update: it is the only thing standing between a truncated
     // download and an unpacked one.
