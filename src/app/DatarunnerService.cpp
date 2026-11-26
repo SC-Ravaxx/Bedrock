@@ -5,6 +5,24 @@
 
 namespace SCMiner {
 
+// The files in `folder` written longer than `seconds` ago go
+static void pruneOlderThan(const std::filesystem::path& folder, long long seconds) {
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+        if (entry.is_regular_file(ec) && secondsSinceWritten(entry.path()) > seconds) {
+            std::filesystem::remove(entry.path(), ec);
+        }
+    }
+}
+
+// A jpeg's bytes into `file`, over what was there: the file, empty where it
+// was not written
+static std::filesystem::path writeJpeg(const std::filesystem::path& file, const std::vector<unsigned char>& jpeg) {
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(jpeg.data()), (std::streamsize)jpeg.size());
+    return out.good() ? file : std::filesystem::path();
+}
+
 // A picture of Bedrock's own for the player to open, as UEX gets it: in the
 // data folder's debug\uex_pictures, kept 30 days like the ones sent; "" where
 // it could not be written
@@ -13,15 +31,8 @@ static std::filesystem::path keepPicture(const std::vector<unsigned char>& jpeg,
     if (jpeg.empty()) return {};
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
-    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
-        if (entry.is_regular_file(ec) && secondsSinceWritten(entry.path()) > Datarunner::OLDEST_SECONDS) {
-            std::filesystem::remove(entry.path(), ec);
-        }
-    }
-    const std::filesystem::path shown = folder / (stem + "_bedrock.jpg");
-    std::ofstream out(shown, std::ios::binary | std::ios::trunc);
-    out.write(reinterpret_cast<const char*>(jpeg.data()), (std::streamsize)jpeg.size());
-    return out.good() ? shown : std::filesystem::path();
+    pruneOlderThan(folder, Datarunner::OLDEST_SECONDS);
+    return writeJpeg(folder / (stem + "_bedrock.jpg"), jpeg);
 }
 
 // UEX Datarunner: the game's ScreenShots folder, looked at every half second
@@ -250,10 +261,7 @@ bool Application::watchTerminal() {
                     const size_t more = fresh->rows.size();
                     if (Datarunner::takeLook(into.get(), *fresh, *look)) {
                         into->grewMs = into->quietMs = nowMs;
-                        if (!into->shown.empty()) {
-                            std::ofstream out(into->shown, std::ios::binary | std::ios::trunc);
-                            out.write(reinterpret_cast<const char*>(into->jpeg.data()), (std::streamsize)into->jpeg.size());
-                        }
+                        if (!into->shown.empty()) writeJpeg(into->shown, into->jpeg);
                         std::cout << "\nUEX Datarunner: the terminal at " << (into->shop.empty() ? "?" : into->shop)
                                   << " - " << more << " rows more, " << into->rows.size() << " in all" << std::endl;
                     } else {
@@ -781,15 +789,9 @@ std::filesystem::path Application::keepSentPicture(const Datarunner::Shot& shot)
     const std::filesystem::path folder = AppPaths::data() / "debug" / "uex_sent";
     std::filesystem::create_directories(folder, ec);
     const long long now = (long long)std::time(nullptr);
-    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
-        if (entry.is_regular_file(ec) && secondsSinceWritten(entry.path()) > Datarunner::OLDEST_SECONDS) {
-            std::filesystem::remove(entry.path(), ec);
-        }
-    }
+    pruneOlderThan(folder, Datarunner::OLDEST_SECONDS);
     const std::string name = std::to_string(now) + "_" + std::to_string(shot.terminal) + "_" + shot.file.stem().string() + ".jpg";
-    std::ofstream out(folder / name, std::ios::binary);
-    out.write((const char*)shot.jpeg.data(), (std::streamsize)shot.jpeg.size());
-    return out ? folder / name : std::filesystem::path();
+    return writeJpeg(folder / name, shot.jpeg);
 }
 
 }  // namespace SCMiner
