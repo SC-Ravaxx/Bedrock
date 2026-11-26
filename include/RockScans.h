@@ -95,6 +95,9 @@ bool oneNumeralApart(float a, float b, int places);
 // it, and of his 1,079 looks of 17 September 2026 by the face reader, 16
 // showed figures no look had read together.
 bool anotherRock(const RockStats& held, const RockStats& look);
+// ...its last rule alone: the look's mass more than a quarter off the held
+// one. The app's rock view, its list and the loadout check go by it too.
+bool massFarOff(float held, float look);
 
 // A look of the rock on view (`held`, the same mass to the kilogram) that read
 // no SCU takes the view's. The line and face readers read no SCU, and the

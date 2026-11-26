@@ -220,6 +220,10 @@ extern int g_recValue;
 extern Application* g_appInstance;
 bool gameCovered(HWND game);
 
+// The composition list's readings asked for one rock before the list stops
+// asking every look; the loadout check waits for them too (HudLoadout.cpp)
+constexpr int LIST_TRIES_RUNNING = 8;
+
 // ContentsJob.cpp
 void logRockList(const char* event, float jobMass, float rockMass, const RockContents* read, int tries,
                  const std::string& why);

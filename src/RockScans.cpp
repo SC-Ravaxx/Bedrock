@@ -110,6 +110,10 @@ bool oneNumeralApart(float a, float b, int places) {
     return differ <= 1;
 }
 
+bool massFarOff(float held, float look) {
+    return std::fabs(look - held) > held * 0.25f;
+}
+
 bool anotherRock(const RockStats& held, const RockStats& look) {
     if (held.mass <= 0 || look.mass <= 0) return false;
     if (std::fabs(held.mass - look.mass) <= 1.0f || oneNumeralApart(held.mass, look.mass, 0)) return false;
@@ -129,7 +133,7 @@ bool anotherRock(const RockStats& held, const RockStats& look) {
         return true;
     }
     if (scus || instabilities || resistances) return false;
-    return std::fabs(look.mass - held.mass) > held.mass * 0.25f;
+    return massFarOff(held.mass, look.mass);
 }
 
 void keepScu(const RockStats& held, RockStats& look) {

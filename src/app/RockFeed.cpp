@@ -638,7 +638,7 @@ void Application::lookForRock() {
             const bool digits = !text.empty() && text.size() <= 7 &&
                                 std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
             const float mass = digits ? (float)std::atof(text.c_str()) : 0.0f;
-            if (mass > 0 && std::fabs(mass - shownMass_) > shownMass_ * 0.25f) {
+            if (mass > 0 && RockScans::massFarOff(shownMass_, mass)) {
                 if (otherMass_ > 0 && std::fabs(mass - otherMass_) <= otherMass_ * 0.05f) {
                     otherLooks_++;
                 } else {

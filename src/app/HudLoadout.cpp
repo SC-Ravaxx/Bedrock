@@ -88,7 +88,7 @@ void Application::readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel)
     // through the one second reader, one line at a time, and started side by
     // side at the same rock the list - which is what the player is looking
     // at - comes the better part of a second later.
-    if (loadoutRockCheck_ && (contentsFor_ > 0 || contentsTries_ >= 8 ||
+    if (loadoutRockCheck_ && (contentsFor_ > 0 || contentsTries_ >= LIST_TRIES_RUNNING ||
                               now - loadoutRockCheckSince_ >= std::chrono::seconds(6))) {
         loadoutRockCheck_ = false;
         lastLoadoutRead_ = {};
@@ -204,7 +204,7 @@ void Application::takeTurretLaser(const MiningLaser* laser) {
 // loadout again when the last reading is half a minute old - one reading a
 // rock at the most.
 void Application::loadoutCheckForRock(float mass) {
-    const bool newRock = shownMass_ <= 0 || std::fabs(mass - shownMass_) > shownMass_ * 0.25f;
+    const bool newRock = shownMass_ <= 0 || RockScans::massFarOff(shownMass_, mass);
     if (!newRock || !loadoutSettled_) return;
     const auto now = std::chrono::steady_clock::now();
     if (now - lastLoadoutRead_ >= std::chrono::seconds(LOADOUT_ROCK_CHECK_S)) {

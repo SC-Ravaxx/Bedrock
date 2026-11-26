@@ -146,7 +146,7 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // rock it says nothing.
     const auto alike = [&](float mass, const std::string& ore) {
         return mass > 0 && (ore.empty() || rock.ore.empty() || ore == rock.ore) &&
-               std::fabs(rock.mass - mass) <= mass * 0.25f;
+               !RockScans::massFarOff(mass, rock.mass);
     };
     bool shown = alike(contentsFor_, contentsOre_);
     if (!shown && contentsFor_ > 0) {
@@ -177,7 +177,7 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
         shown = false;
     }
     if (shown ? contentsSeen_ == contentsShown_ && now - lastContentsRead_ < std::chrono::seconds(5)
-              : contentsTries_ >= 8 && now - lastContentsRead_ < std::chrono::seconds(5)) {
+              : contentsTries_ >= LIST_TRIES_RUNNING && now - lastContentsRead_ < std::chrono::seconds(5)) {
         return;
     }
     lastContentsRead_ = now;

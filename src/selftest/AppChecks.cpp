@@ -37,6 +37,15 @@ void checkAppServices(bool& allPassed) {
                            "App: regionOf hands the capture a screen rectangle as it is, left of and above the "
                            "primary monitor too");
     }
+    // ---- another rock by its mass: a quarter off the held one ----
+    {
+        using SCMiner::RockScans::massFarOff;
+        allPassed &= check(!massFarOff(1000, 1250) && massFarOff(1000, 1251) && !massFarOff(1000, 750) &&
+                               massFarOff(1000, 749) && !massFarOff(1000, 1000) && !massFarOff(0, 0) &&
+                               massFarOff(4000, 2999) && !massFarOff(4000, 3000),
+                           "App: a mass more than a quarter off the held one is another rock, a quarter "
+                           "exactly is not - measured from the held mass, either way");
+    }
 }
 
 }  // namespace selftest_detail
