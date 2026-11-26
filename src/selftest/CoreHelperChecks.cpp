@@ -2,6 +2,7 @@
 // file goes by (TextTools and the like), each pinned on a table of values
 // with the cases where the copies it replaced were written differently.
 #include "SelfTestSupport.h"
+#include "AppPaths.h"
 #include "BlueprintLibrary.h"
 #include "CsvText.h"
 #include "Feedback.h"
@@ -276,6 +277,42 @@ void checkCoreHelpers(bool& allPassed) {
                            "the limit or not there read as nothing, and no file written into a folder that is not");
         fs::remove_all(dir, ec);
     }
+    // ---- evidence kept when its file cannot be opened at first ----
+    [&] {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_archive";
+        fs::remove_all(root, ec);
+        const fs::path live = root / "LIVE" / "Game.log";
+        fs::create_directories(live.parent_path(), ec);
+        const fs::path archive = root / "data" / SCMiner::BlueprintLibrary::ARCHIVE_NAME;
+        // a folder where the file goes: the file cannot be opened
+        fs::create_directories(archive, ec);
+        auto received = [](const char* time, const char* name) {
+            return std::string("<2026-08-27T") + time +
+                   ".000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: " + name +
+                   ": \" [3] to queue. New queue size: 1\n";
+        };
+        { std::ofstream(live, std::ios::binary) << received("10:00:00", "FS-9 LMG"); }
+        SCMiner::AppPaths::useDataFolder(root / "data");
+        {
+            SCMiner::BlueprintLibrary lib;
+            lib.load();
+            lib.setGameLog(live);
+            for (int i = 0; i < 3; i++) lib.poll();
+            fs::remove_all(archive, ec);
+            { std::ofstream(live, std::ios::binary | std::ios::app) << received("10:05:00", "Arrowhead Sniper Rifle"); }
+            for (int i = 0; i < 3; i++) lib.poll();
+        }
+        SCMiner::AppPaths::useDataFolder({});
+        std::string kept;
+        SCMiner::WholeFile::read(archive, kept);
+        fs::remove_all(root, ec);
+        allPassed &= check(kept.find("Received Blueprint: FS-9 LMG") != std::string::npos &&
+                               kept.find("Received Blueprint: Arrowhead Sniper Rifle") != std::string::npos,
+                           "Blueprint library: a line whose evidence file could not be opened is written there "
+                           "the next time it can be, with the lines after it");
+    }();
 }
 
 }  // namespace selftest_detail

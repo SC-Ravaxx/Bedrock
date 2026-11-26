@@ -547,10 +547,9 @@ void BlueprintLibrary::flushArchive() {
     if (toArchive_.empty()) return;
     const bool fresh = !std::filesystem::exists(AppPaths::file(archiveName().c_str()));
     std::ofstream out(AppPaths::file(archiveName().c_str()), std::ios::app);
-    if (!out.is_open()) {
-        toArchive_.clear();
-        return;
-    }
+    // not opened: the lines wait for the next flush - archived_ holds them
+    // already and would not queue them again
+    if (!out.is_open()) return;
     if (fresh) {
         out << "# Bedrock - every \"Received Blueprint\" line the game has written, kept.\n"
                "# The game's own logbackups folder runs to gigabytes and the launcher\n"
@@ -957,10 +956,7 @@ void BlueprintLibrary::flushRankArchive() {
     const std::string name = channelFile(RANK_ARCHIVE_NAME);
     const bool fresh = !std::filesystem::exists(AppPaths::file(name.c_str()));
     std::ofstream out(AppPaths::file(name.c_str()), std::ios::app);
-    if (!out.is_open()) {
-        toRankArchive_.clear();
-        return;
-    }
+    if (!out.is_open()) return;   // the lines wait for the next flush, as the blueprints' do
     if (fresh) {
         out << "# Bedrock - every contract you took or finished yourself, as the game's log\n"
                "# names it: when, its MissionId, the contract's generator and name, the\n"
