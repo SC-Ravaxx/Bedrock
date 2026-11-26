@@ -376,11 +376,28 @@ std::string autoSendLine(bool on);
 // ...a line of the file: true where it is the switch's, `on` as it says (1
 // on, anything else off)
 bool readAutoSendLine(const std::string& line, bool& on);
+// What the send rules below go by in one round, the same for both: the
+// reports sent, the clock (s), whether the terminal's looking has ended, the
+// game versions UEX knows for LIVE and PTU (pageSure), whether UEX takes
+// reports from the account, and `left`: the pages that left the list
+// (leaveIfOnUex), newer pages of theirs all the same (pageFinal). It holds
+// references: built for one call, by the caller's own values.
+struct Round {
+    const std::vector<Sent>& sent;
+    long long now;
+    bool lookingEnded;
+    const std::string& liveVersion;
+    const std::string& ptuVersion;
+    bool accountFine;
+    const std::vector<std::shared_ptr<Shot>>& left;
+};
 // The pages to go now, oldest first, each handed to `send` - the Send
 // click's own path in the app, a test's hook in the self-test -, as many as
 // `guard` lets; true from `send` where it went. Their number. None while the
-// switch is off (`guard.on`). `left`: the pages that left the list
-// (leaveIfOnUex), newer pages of theirs all the same (pageFinal).
+// switch is off (`guard.on`).
+int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const Round& round,
+                   const std::function<bool(Shot&)>& send);
+// ...the round's values one by one: the self-test's calls (DatarunnerChecks)
 int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& guard, const std::vector<Sent>& sent,
                    long long now, bool lookingEnded, const std::string& liveVersion, const std::string& ptuVersion,
                    bool accountFine, const std::function<bool(Shot&)>& send,
@@ -389,13 +406,15 @@ int sendFinalPages(const std::vector<std::shared_ptr<Shot>>& shots, AutoSend& gu
 // At most KEPT pictures wait for the player: with as many waiting, Bedrock
 // reads no other picture and makes or turns no page - the reading stops
 // until he sends or puts some away. Waiting: every picture but Bedrock's own
-// pages still being read (not final, pageFinal - `lookingEnded` and `left`
-// as there) or on their way to UEX by themselves - sure and not sent yet
+// pages still being read (not final, pageFinal - the round's `lookingEnded`
+// and `left`) or on their way to UEX by themselves - sure and not sent yet
 // (pageSure) while sending without a click is on (`guard.on`), sending or
 // sent without a click. A final page unsure, one turned down or waiting for
 // its one more try waits; so does a final page sure while the switch is
 // off, and any picture sent by a click until it is on UEX (leaveIfOnUex).
 constexpr int KEPT = 20;
+int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const AutoSend& guard, const Round& round);
+// ...the round's values one by one: the self-test's calls (DatarunnerChecks)
 int waitingForPlayer(const std::vector<std::shared_ptr<Shot>>& shots, const AutoSend& guard,
                      const std::vector<Sent>& sent, long long now, bool lookingEnded, const std::string& liveVersion,
                      const std::string& ptuVersion, bool accountFine,

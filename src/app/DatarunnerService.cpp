@@ -472,13 +472,13 @@ void Application::serviceDatarunner() {
     // every page while it is off, wait for him (Datarunner::sendFinalPages)
     if (uexDirectory_ && !datarunnerShots_.empty()) {
         const int gone = Datarunner::sendFinalPages(
-            datarunnerShots_, datarunnerAuto_, datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
-            uexVersions_[0], uexVersions_[1], uexAccountFine(),
+            datarunnerShots_, datarunnerAuto_,
+            {datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_, uexVersions_[0], uexVersions_[1],
+             uexAccountFine(), datarunnerGone_},
             [this](Datarunner::Shot& page) {
                 sendDatarunner(page, true);
                 return page.state == Datarunner::Shot::State::Sending;
-            },
-            datarunnerGone_);
+            });
         if (gone > 0) changed = true;
     }
     // what stands in the way of Send changes with the clock: five minutes
@@ -530,9 +530,9 @@ void Application::pushDatarunner() {
 }
 
 int Application::datarunnerWaiting() const {
-    return Datarunner::waitingForPlayer(datarunnerShots_, datarunnerAuto_, datarunnerSent_, (long long)std::time(nullptr),
-                                        !terminalLooking_, uexVersions_[0], uexVersions_[1], uexAccountFine(),
-                                        datarunnerGone_);
+    return Datarunner::waitingForPlayer(datarunnerShots_, datarunnerAuto_,
+                                        {datarunnerSent_, (long long)std::time(nullptr), !terminalLooking_,
+                                         uexVersions_[0], uexVersions_[1], uexAccountFine(), datarunnerGone_});
 }
 
 // Send: one report, the rows as checked and the picture they were read off -
