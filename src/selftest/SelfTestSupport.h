@@ -150,6 +150,9 @@ private:
     bool toneMapped_;
 };
 
+// Each area runs in a stack frame of its own, and the largest come near the 1 MB
+// main stack: a check that makes big objects (pictures, readers, steadiers) makes
+// them inside an immediately called lambda, `[&] { ... }();`.
 // The areas, in the order runSelfTest calls them (src/selftest/<area>Checks.cpp)
 void checkDecimalPoint(bool& allPassed);
 void checkBlueprintLog(bool& allPassed);

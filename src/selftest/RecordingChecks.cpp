@@ -139,8 +139,7 @@ void checkSessionRecording(bool& allPassed) {
     // --- The session recording (Ctrl+Alt+R, dev builds on Windows): every picture the
     //     scan takes to a lossless video per kind and size, a CSV beside each
     //     with what was read on it, one folder per session (SessionRecorder).
-    //     Each check in a lambda of its own: runSelfTest's frame is near the
-    //     stack's end ---
+    //     Each check in a lambda of its own (see SelfTestSupport.h) ---
     using RecClock = std::chrono::steady_clock;
     using Rec = SCMiner::SessionRecorder;
 

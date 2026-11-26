@@ -693,8 +693,8 @@ void checkDatarunnerReport(bool& allPassed) {
         // terminal as it was, cut to the terminal, its report the rows whole
         // on it; the list's open page turns to a newer look that shows all of
         // its rows whole, else the look's new rows start a page of their own.
-        // Each check in a lambda of its own (runSelfTest's frame is near the
-        // stack's limit). A look of his at 5120x1440, made up: the kiosk's
+        // Each check in a lambda of its own (see SelfTestSupport.h). A look of
+        // his at 5120x1440, made up: the kiosk's
         // screen as his terminals stand in the view - its frame bright, 2.8
         // card widths left of the list to 0.3 right of it, the widest of his
         // -, the list's cards in it, card k a shade of its own
