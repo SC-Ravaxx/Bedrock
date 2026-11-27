@@ -194,9 +194,10 @@ static std::vector<cv::Rect> ownWindows() {
             // Not the frame round the search area: it is see-through but for
             // its edge, and put away before every look (Application)
             if (std::strcmp(cls, "SCMinerOverlay") == 0) return TRUE;
-            // ...nor one the picture leaves out on its own (the overlay,
-            // see MinerGUI::toggleOverlayMode): what is under it is the game,
-            // and the game is what is to be read there
+            // ...nor one the picture leaves out on its own (the overlay while
+            // the scan runs with "Show in screen captures" off, see
+            // MinerGUI::keepOutOfCaptures): what is under it is the game, and
+            // the game is what is to be read there
             DWORD affinity = 0;
             if (GetWindowDisplayAffinity(hwnd, &affinity) && affinity == 0x00000011 /* WDA_EXCLUDEFROMCAPTURE */) {
                 return TRUE;

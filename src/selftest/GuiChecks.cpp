@@ -1,7 +1,7 @@
 // The self-test of the GUI's words and rules: notebook names, the colour sets, notes
 // (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour,
-// the rail's order, where a typed field's caret stands and a font's size off the
-// half pixel.
+// the rail's order, where a typed field's caret stands, a font's size off the
+// half pixel, and the overlay in screen captures.
 #include "SelfTestSupport.h"
 #include "RailOrder.h"
 #include "TypeSetting.h"
@@ -209,6 +209,20 @@ void checkColours(bool& allPassed) {
                                "a colour's figure: #EEB246 or eeb246, six hex digits and nothing else");
         }
     }
+}
+
+// The overlay in screen captures (Settings > Overlay): on unless switched off,
+// and off it is kept out of them only while the scan runs. Left in, Bedrock
+// blacks it out of its own picture (ScreenCapture's ownWindows).
+void checkOverlayInCaptures(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    allPassed &= check(MinerGUI::OVERLAY_IN_CAPTURES_DEFAULT,
+                       "the overlay shows in screen captures - OBS, Discord - unless Settings > Overlay says otherwise");
+    allPassed &= check(!MinerGUI::keptOutOfCaptures(true, true, true) && MinerGUI::keptOutOfCaptures(true, true, false) &&
+                           !MinerGUI::keptOutOfCaptures(true, false, false) &&
+                           !MinerGUI::keptOutOfCaptures(false, true, false),
+                       "with 'Show in screen captures' on the overlay stays in captures while the scan runs; off, it is "
+                       "kept out of them while the scan runs, and only then");
 }
 
 void checkNotes(bool& allPassed) {

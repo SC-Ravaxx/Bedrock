@@ -30,11 +30,11 @@ void MinerGUI::toggleOverlayMode() {
         LONG_PTR ex = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
         SetWindowLongPtr(hwnd_, GWL_EXSTYLE, ex | WS_EX_LAYERED);
         SetLayeredWindowAttributes(hwnd_, 0, overlayAlpha(), LWA_ALPHA);  // a little of the game through it
-        // Exclude the overlay from screen capture: the scan reads the desktop, and
-        // the overlay's own figures would be read back as a signature. It also
-        // hides the overlay from screenshots and streams, so the full window is
-        // left alone. Windows 10 2004+; where it fails, ownWindows masks it.
-        // Only while scanning (keepOutOfCaptures).
+        // In screen captures or out of them (keepOutOfCaptures). The scan reads
+        // the desktop, and the overlay's own figures must not come back as a
+        // signature: kept out ("Show in screen captures" off, while scanning;
+        // Windows 10 2004+), the picture has the game under it; left in, or
+        // where keeping it out fails, ownWindows blacks it out.
         keepOutOfCaptures();
 
         SetWindowTextW(btnOverlay_, L"Full");
@@ -351,6 +351,15 @@ void MinerGUI::setOverlayZoom(float zoom, bool keep) {
     }
     if (settings_ && settingsVisible_) InvalidateRect(settings_, nullptr, FALSE);
     if (keep && !headless_) saveWindowPlace();
+}
+
+// ...whether screen captures show it while the scan runs
+void MinerGUI::setOverlayInCaptures(bool on) {
+    if (on == overlayInCaptures_) return;
+    overlayInCaptures_ = on;
+    keepOutOfCaptures();
+    if (settings_ && settingsVisible_) InvalidateRect(settings_, nullptr, FALSE);
+    if (!headless_) saveWindowPlace();
 }
 
 // ...and how much of the game shows through it

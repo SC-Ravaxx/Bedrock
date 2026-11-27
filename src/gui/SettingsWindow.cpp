@@ -1303,7 +1303,12 @@ void MinerGUI::paintSettings(HDC hdc) {
         // ---- the overlay ----
         if (settingsPage_ == PAGE_OVERLAY) {
             const float otop = top;
-            card(Gdiplus::RectF(leftX, otop, leftW, scaleF(128)));
+#ifdef _WIN32
+            const float cardH = scaleF(186);   // with the box for screen captures, a Windows setting
+#else
+            const float cardH = scaleF(128);
+#endif
+            card(Gdiplus::RectF(leftX, otop, leftW, cardH));
             float oy = otop + scaleF(12);
             g.DrawString(L"OVERLAY", -1, &smallFont, Gdiplus::PointF(ix, oy), &faintBrush);
             g.DrawString(L"On the overlay: drag its corner, or use Ctrl + and Ctrl -", -1, &subFont,
@@ -1321,6 +1326,12 @@ void MinerGUI::paintSettings(HDC hdc) {
             std::swprintf(figure, 32, L"%d %%", (int)std::lround(overlayZoom_ * 100));
             slider(SLIDE_SIZE, L"Size", oy, (overlayZoom_ - OVERLAY_ZOOM_MIN) / (OVERLAY_ZOOM_MAX - OVERLAY_ZOOM_MIN), figure,
                    nullptr, COL_TEXT);
+#ifdef _WIN32
+            oy += scaleF(34);
+            tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), overlayInCaptures_,
+                    L"Show in screen captures", L"OBS and Discord see it too; Bedrock can't read the game under it", 17,
+                    true);
+#endif
         }
 
         // ---- the phone or tablet ----
@@ -1599,6 +1610,9 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         gameNamesOn_ = !gameNamesOn_;
                         if (onGameNames_) onGameNames_(gameNamesOn_);
                         if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
+                        break;
+                    case 17:
+                        setOverlayInCaptures(!overlayInCaptures_);
                         break;
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);

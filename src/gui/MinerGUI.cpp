@@ -358,6 +358,7 @@ void MinerGUI::saveWindowPlace() const {
     out << "overlay_zoom=" << (int)std::lround(overlayZoom_ * 100) << std::endl;
     out << "overlay_text=" << (int)std::lround(overlayText_ * 100) << std::endl;
     out << "overlay_opacity=" << overlayOpacity_ << std::endl;
+    out << "overlay_in_captures=" << (overlayInCaptures_ ? 1 : 0) << std::endl;
 }
 
 int MinerGUI::restoreWindowPlace() {
@@ -386,6 +387,7 @@ int MinerGUI::restoreWindowPlace() {
         else if (key == "overlay_zoom") overlayZoom_ = std::clamp(value / 100.0f, OVERLAY_ZOOM_MIN, OVERLAY_ZOOM_MAX);
         else if (key == "overlay_text") overlayText_ = std::clamp(value / 100.0f, OVERLAY_TEXT_MIN, OVERLAY_TEXT_MAX);
         else if (key == "overlay_opacity") overlayOpacity_ = std::clamp((int)value, OVERLAY_OPACITY_MIN, 100);
+        else if (key == "overlay_in_captures") overlayInCaptures_ = value != 0;
     }
     // the overlay's place is checked against the screens when it opens
     if (overlaySeen == 2) {
@@ -720,14 +722,27 @@ bool MinerGUI::isOpen() const {
     return isOpen_;
 }
 
-// The overlay is kept out of screen captures while the scan runs, and only
-// then: with live mode off Bedrock captures nothing it could see itself in,
-// and a window kept out shows in Virtual Desktop's stream as "Protected
-// content blocked". What keeping it out costs the compositor has not been
-// measured.
+// The overlay is kept out of screen captures only with "Show in screen
+// captures" off, and then only while the scan runs: with live mode off
+// Bedrock captures nothing it could see itself in, and a window kept out
+// shows in Virtual Desktop's stream as "Protected content blocked". Left in,
+// it is blacked out of Bedrock's own picture like its other windows
+// (ScreenCapture's ownWindows): the scan does not read its figures back, and
+// the game under it goes unread. Set with the setting and the scan, never per
+// look. What keeping it out costs the compositor has not been measured.
+const bool MinerGUI::OVERLAY_IN_CAPTURES_DEFAULT = true;
+
+bool MinerGUI::keptOutOfCaptures(bool overlayMode, bool scanning, bool inCaptures) {
+    return overlayMode && scanning && !inCaptures;
+}
+
 void MinerGUI::keepOutOfCaptures() {
 #ifdef _WIN32
-    if (hwnd_) SetWindowDisplayAffinity(hwnd_, overlayMode_ && liveModeActive_ ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+    if (hwnd_) {
+        SetWindowDisplayAffinity(hwnd_, keptOutOfCaptures(overlayMode_, liveModeActive_, overlayInCaptures_)
+                                            ? WDA_EXCLUDEFROMCAPTURE
+                                            : WDA_NONE);
+    }
 #endif
 }
 

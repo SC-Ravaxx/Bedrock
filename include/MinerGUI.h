@@ -890,8 +890,13 @@ public:
     // Compact always-on-top overlay mode (for use while the game is running)
     void toggleOverlayMode();
     bool isOverlayMode() const { return overlayMode_; }
-    // The overlay out of screen captures while live mode is on, in them otherwise
+    // The overlay in screen captures (OBS, Discord, Virtual Desktop) unless
+    // "Show in screen captures" is off, and then out of them while the scan
+    // runs; the rule, and the setting on a new install (on)
     void keepOutOfCaptures();
+    static bool keptOutOfCaptures(bool overlayMode, bool scanning, bool inCaptures);
+    static const bool OVERLAY_IN_CAPTURES_DEFAULT;
+    void setOverlayInCaptures(bool on);
     // ...and every click through it to the game while Bedrock is not the
     // window in front; Alt-Tab to Bedrock, and it takes clicks again
     void updateClickThrough();
@@ -1546,6 +1551,8 @@ private:
     static constexpr int OVERLAY_OPACITY_MIN = 40;
     void setOverlayOpacity(int percent, bool keep = true);
     BYTE overlayAlpha() const { return (BYTE)std::lround(overlayOpacity_ * 255 / 100.0); }
+    // ...and whether screen captures show it (Settings > Overlay); kept in window.txt
+    bool overlayInCaptures_ = OVERLAY_IN_CAPTURES_DEFAULT;
     float textF(float value) const { return scaleF(value * overlayText_); }   // a size of the overlay's text
     static constexpr int OVERLAY_GRIP = 14;   // unscaled: the corner the grip answers in
     int overlayZoomed(int pixels) const;      // pixels at the overlay's own size, as it stands

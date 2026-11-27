@@ -55,6 +55,7 @@ int runSelfTest() {
     checkBackup(allPassed);
     checkCraftingCards(allPassed);
     checkNotes(allPassed);
+    checkOverlayInCaptures(allPassed);
     // --- Analyzer ---
     SCMiner::SignatureAnalyzer analyzer;
     checkAnalyzer(allPassed, analyzer);
