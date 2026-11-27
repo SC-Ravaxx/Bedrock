@@ -739,6 +739,89 @@ void checkMissionBook(bool& allPassed) {
                            "...an outfit's word and a title's: 'headhunters mercs' is what both find alone (" +
                                std::to_string(pair.size()) + "), and a search of no letters keeps every mission");
     }
+    // The game's titles where the files keep them out of the usual way: under
+    // a key with a hyphen (cfp_defend-xenothreat_title_001), or on the handler
+    // for every contract under it that names none. Missed, a contract went by
+    // its debug name - CFP_Pyro_RegionB_E_ChainElimAll_1Cluster
+    {
+        const auto entryOf = [&](const std::string& key) -> const SCMiner::MissionEntry* {
+            for (const auto& e : book) {
+                for (int i : e.contracts) {
+                    if (key == REP_CONTRACTS[i].key) return &e;
+                }
+            }
+            return nullptr;
+        };
+        static const struct {
+            const char* debug;
+            const char* shown;
+        } CFP_BLOOM[] = {
+            {"CFP_Pyro_RegionB_E_ChainElimAll_1Cluster", "Defend [location] from Outlaws"},
+            {"CFP_Pyro_RegionB_H_CFPXSOutposts_XT_EliminateAll", "Protect [location] from XenoThreat Raid"},
+            {"CFP_Pyro_RegionB_M_ChainElimAll_1Cluster_XTAttack", "Protect [location] from XenoThreat Attack"},
+            {"CFP_Pyro_RegionB_VH_CFPOutposts_XT_EliminateAll", "Protect [location] from XenoThreat Incursion"},
+        };
+        int gameTitled = 0;
+        for (const auto& c : CFP_BLOOM) {
+            const SCMiner::MissionEntry* e = entryOf(std::string("CitizensForProsperity_Mercenary_FPS/") + c.debug);
+            if (e && e->contractor == "Citizens For Prosperity" && B::shownTitle(e->title) == c.shown) gameTitled++;
+        }
+        allPassed &= check(gameTitled == 4, "Citizens For Prosperity's Defend and Protect contracts in Bloom go by the game's "
+                                            "titles, not their debug names: Defend [location] from Outlaws, Protect [location] "
+                                            "from XenoThreat Raid, Attack and Incursion");
+        // ...and no contract goes by its debug name, in the Database or the
+        // Grind Planner, save three the files give no title in words: two name
+        // a key the game's texts lack (cfp_EliminateAllFF_Title_001,
+        // WIP_Goto_Manfred_Title), MW_CH3 of Foxwell's test handler names none
+        static const char* const UNTITLED[] = {"CFP_Pyro_EliminateAll_FrontierFighters", "MW_CH3", "Manfred_Search"};
+        std::vector<std::string> debugNames;
+        int byDebugName = 0;
+        for (const auto& e : book) {
+            for (int i : e.contracts) {
+                const std::string key = REP_CONTRACTS[i].key;
+                const std::string debug = key.substr(key.find('/') + 1);
+                debugNames.push_back(debug);
+                if (e.title == debug && std::find(std::begin(UNTITLED), std::end(UNTITLED), debug) == std::end(UNTITLED)) {
+                    byDebugName++;
+                }
+            }
+        }
+        std::sort(debugNames.begin(), debugNames.end());
+        for (int s = 0; s < SCMiner::CRAFT_SOURCE_COUNT; s++) {
+            const std::string title = SCMiner::CRAFT_SOURCES[s].title;
+            if (std::binary_search(debugNames.begin(), debugNames.end(), title)) byDebugName++;
+        }
+        allPassed &= check(byDebugName == 0, "no mission in the Database or the Grind Planner goes by a debug name, save "
+                                             "three the files give no title in words (CFP_Pyro_EliminateAll_FrontierFighters, "
+                                             "MW_CH3, Manfred_Search)");
+        // A handler's title and briefing go to every contract under it that
+        // names none, and a contract's own still wins: Adagio's salvage claims
+        // are one mission in all three systems, the Hard ones with a briefing
+        // of their own
+        B::Filter claims;
+        claims.query = "salvage rights";
+        claims.contractors = {"Adagio Holdings"};
+        const std::vector<int> claim = B::pick(claims);
+        bool handed = false;
+        if (claim.size() == 1) {
+            const SCMiner::MissionEntry& e = book[(size_t)claim[0]];
+            std::vector<uint16_t> plainBriefings, hardBriefings;
+            for (int i : e.contracts) {
+                const std::string key = REP_CONTRACTS[i].key;
+                const bool hard = key.size() > 5 && key.compare(key.size() - 5, 5, "_Hard") == 0;
+                (hard ? hardBriefings : plainBriefings).push_back(MISSION_FACTS[i].briefing);
+            }
+            const uint16_t handlers = plainBriefings.empty() ? 0 : plainBriefings.front();
+            bool briefed = handlers > 0 && hardBriefings.size() == 3;
+            for (uint16_t b : plainBriefings) briefed = briefed && b == handlers;
+            for (uint16_t b : hardBriefings) briefed = briefed && b > 0 && b != handlers;
+            handed = B::shownTitle(e.title) == "Claim #[CLAIMNUMBER]: [ship] Salvage Rights" && e.contracts.size() == 15 &&
+                     e.where == "Stanton, Pyro, Nyx" && briefed;
+        }
+        allPassed &= check(handed, "Adagio's salvage claims go by the title and briefing their handler gives: Claim "
+                                   "#[CLAIMNUMBER]: [ship] Salvage Rights, 15 contracts in Stanton, Pyro and Nyx, the Hard "
+                                   "ones with a briefing of their own");
+    }
 }
 
 void checkQualitySlider(bool& allPassed) {

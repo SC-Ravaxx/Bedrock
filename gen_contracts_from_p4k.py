@@ -240,6 +240,10 @@ print(f"{len(pools)} blueprint pools")
 # Without this, ten contracts fall back to their debug name
 # ("Hockrow_FacilityDelve_P3MM_Repeat" instead of "Jorrit Dossier: Project
 # Hyperion").
+# A key is everything up to the closing quote: a few hold a hyphen
+# (cfp_defend-criminals_title_001, CleanAir_Defense-Milestone1_title), and
+# one cut at it matched nothing - the contract fell back to its
+# template's title, and where that had none, to its debug name.
 template_titles = {}
 template_names = {}      # the record's own name: "ItemResourceGathering_Generic", "HaulCargo_AtoB_Override"
 for path in walk(os.path.join("contracts", "contracttemplates")):
@@ -253,7 +257,7 @@ for path in walk(os.path.join("contracts", "contracttemplates")):
     info = re.search(r"<contractDisplayInfo>.*?</contractDisplayInfo>", text, re.S)
     if not info:
         continue
-    ids = [k for k in re.findall(r'<LocID value="@?([\w]+)"', info.group(0))
+    ids = [k for k in re.findall(r'<LocID value="@?([^"\s]+)"', info.group(0))
            if not k.startswith("LOC_")]
     if ids:
         template_titles[ref.group(1)] = ids[0]
@@ -622,7 +626,7 @@ faction_names = {}
 for path in walk(os.path.join("factions", "factionreputation")):
     text = read(path)
     ref = re.search(r'__ref="([0-9a-f-]{36})"', text)
-    disp = re.search(r'displayName="@?([\w]+)"', text)
+    disp = re.search(r'displayName="@?([^"\s]+)"', text)
     if ref:
         name = clean_title(disp.group(1)) if disp else ""
         if not name:
@@ -636,7 +640,7 @@ print(f"{len(faction_names)} factions")
 standing_names = {}
 for path in walk(os.path.join("reputation", "standings")):
     text = read(path)
-    for m in re.finditer(r'displayName="@?([\w]+)"[^>]*?__ref="([0-9a-f-]{36})"', text):
+    for m in re.finditer(r'displayName="@?([^"\s]+)"[^>]*?__ref="([0-9a-f-]{36})"', text):
         standing_names[m.group(2)] = clean_title(m.group(1))
     for m in re.finditer(r'__ref="([0-9a-f-]{36})"', text):
         standing_names.setdefault(m.group(1), "")
@@ -668,7 +672,7 @@ for path in walk(os.path.join("reputation", "scopes")):
         continue
     # the name the mobiGlas gives it - Standing, Affinity, Hauling - else the
     # files' own, where the game has none in words
-    disp = re.search(r'displayName="@?([\w]+)"', text)
+    disp = re.search(r'displayName="@?([^"\s]+)"', text)
     label = clean_title(disp.group(1)) if disp else ""
     if not label or "PLACEHOLDER" in label:
         own = re.search(r'scopeName="([^"]*)"', text)
@@ -887,6 +891,31 @@ def system_of(debug_name):
     return "Multi" if len(hits) > 1 else ""
 
 
+HANDLER = re.compile(r"<ContractGeneratorHandler_\w+[^>]*>")
+
+
+def handler_parts(text):
+    """A generator file cut at its handlers: each part one handler and the
+    contracts under it - the whole text where it names none"""
+    marks = [m.start() for m in HANDLER.finditer(text)]
+    if not marks:
+        return [text]
+    return [text[start:marks[i + 1] if i + 1 < len(marks) else len(text)] for i, start in enumerate(marks)]
+
+
+def handler_strings(part):
+    """The title and briefing keys a handler gives every contract under it
+    that names none of its own: its <contractParams>, ahead of its first
+    contract - Adagio's salvage claims, the Bounty Hunters Guild's rehires,
+    Tar Pits' cover-ups. A contract's own win over them, they over the
+    template's (no contract in the files has both of the last two)."""
+    first = re.search(r"<(?:Career)?Contract\s", part)
+    head = part[:first.start()] if first else part
+    title = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', head)
+    desc = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', head)
+    return (title.group(1) if title else ""), (desc.group(1) if desc else "")
+
+
 # ---- contracts -----------------------------------------------------------
 
 per_tag = collections.defaultdict(list)
@@ -901,21 +930,27 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
     _gen = re.match(r"\s*<ContractGenerator\.(\w+)", text)
     gen_name = _gen.group(1) if _gen else ""
     if "BlueprintRewards" not in text:
-        for _blk in re.split(r"(?=<(?:Career)?Contract\s)", text):
+        # cut at the handlers first: a contract's block would run on into the
+        # next handler's own strings and take them for its
+        _blocks = [(b, handler_strings(p)) for p in handler_parts(text)
+                   for b in re.split(r"(?=<(?:Career)?Contract\s)", p)]
+        for _blk, (_ht, _hd) in _blocks:
             if not re.match(r"<(?:Career)?Contract\s", _blk):
                 continue
             _head = _blk[:_blk.find(">") + 1]
             _tk = ""
-            _mt = re.search(r'<ContractStringParam param="Title" value="@?([\w]+)"', _blk)
+            _mt = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', _blk)
             if _mt:
                 _tk = _mt.group(1)
+            elif _ht:
+                _tk = _ht
             else:
                 _tm = re.search(r'template="([0-9a-f-]{36})"', _head)
                 if _tm:
                     _tk = template_titles.get(_tm.group(1), "")
-            _md = re.search(r'<ContractStringParam param="Description" value="@?([\w]+)"', _blk)
+            _md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', _blk)
             _dbg = (re.search(r'debugName="([^"]*)"', _blk) or [None, ""])[1]
-            all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else "",
+            all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else _hd,
                                 "debug": _dbg, "contract": gen_name + "/" + _dbg if gen_name and _dbg else "",
                                 "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', _blk) or [None, ""])[1], ""),
                                 "bp": "blueprintPool" in _blk, "unreleased": 'notForRelease="1"' in _head,
@@ -938,6 +973,8 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         parts = [text]
 
     for part in parts:
+        # the title and briefing it gives contracts that name none
+        h_title_key, h_desc_key = handler_strings(part)
         handler_faction = ""
         hm = re.search(r'factionReputation="([0-9a-f-]{36})"', part)
         if hm:
@@ -955,7 +992,7 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         # filled from, and an outfit's name is worth more in the list than an
         # empty column.
         handler_contractor = ""
-        cm = re.search(r'<ContractStringParam param="Contractor" value="@?([\w]+)"', part)
+        cm = re.search(r'<ContractStringParam param="Contractor" value="@?([^"\s]+)"', part)
         if cm:
             handler_contractor = clean_title(cm.group(1))
         # ...and the outfit's own strings, for a title or briefing that is
@@ -995,16 +1032,18 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
         for block in blocks:
             _head = block[:block.find(">") + 1]
             _tk = ""
-            _mt = re.search(r'<ContractStringParam param="Title" value="@?([\w]+)"', block)
+            _mt = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', block)
             if _mt:
                 _tk = _mt.group(1)
+            elif h_title_key:
+                _tk = h_title_key
             else:
                 _tm = re.search(r'template="([0-9a-f-]{36})"', _head)
                 if _tm:
                     _tk = template_titles.get(_tm.group(1), "")
-            _md = re.search(r'<ContractStringParam param="Description" value="@?([\w]+)"', block)
+            _md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', block)
             _dbg = (re.search(r'debugName="([^"]*)"', block) or [None, ""])[1]
-            all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else "",
+            all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else h_desc_key,
                                 "debug": _dbg, "contract": gen_name + "/" + _dbg if gen_name and _dbg else "",
                                 "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', block) or [None, ""])[1], ""),
                                 "bp": "blueprintPool" in block, "unreleased": 'notForRelease="1"' in _head,
@@ -1020,17 +1059,20 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             # The title is a string parameter, not an attribute:
             #   <ContractStringParam param="Title" value="@..._title_001" />
             title_key = ""
-            mt = re.search(r'<ContractStringParam param="Title" value="@?([\w]+)"', block)
+            mt = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', block)
             if mt:
                 title_key = mt.group(1)
+            elif h_title_key:
+                # ...and when it names none, its handler may
+                title_key = h_title_key
             else:
-                # ...and when it names none, the template it is built on does
+                # ...and failing that, the template it is built on does
                 tm = re.search(r'template="([0-9a-f-]{36})"', head)
                 if tm:
                     title_key = template_titles.get(tm.group(1), "")
             # The briefing, and how long the contract gives you
-            desc_key = ""
-            md = re.search(r'<ContractStringParam param="Description" value="@?([\w]+)"', block)
+            desc_key = h_desc_key
+            md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', block)
             if md:
                 desc_key = md.group(1)
             minutes = 0
@@ -1323,7 +1365,8 @@ def mission_facts(block, head, part, handler, debug, org):
     contracts of one handler are the rungs of one career"""
     facts = contract_facts(block)
     kinds = contract_kinds(block, head, handler_kind(part))
-    md = re.search(r'<ContractStringParam param="Description" value="@?([\w]+)"', block)
+    md = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', block)
+    desc_key = md.group(1) if md else handler_strings(part)[1]
     # the same systems the blueprint rows read off the debug name; with no
     # pool to fall back on, "Multi" stays as the systems it names
     named = [s.capitalize() for s in ("stanton", "pyro", "nyx") if s in (debug or "").lower()]
@@ -1343,7 +1386,7 @@ def mission_facts(block, head, part, handler, debug, org):
         if 'hasPersonalCooldown="0"' in a:
             cool_done = 0
     return {"systems": named, "region": region_of(debug), "type": mission_types.get(kinds[0][0], ""),
-            "illegal": bool(kinds[0][1]), "description": clean_title(md.group(1), org) if md else "",
+            "illegal": bool(kinds[0][1]), "description": clean_title(desc_key, org) if desc_key else "",
             "axes": facts["axes"], "score": facts["score"], "risk": facts["risk"], "ships": facts["ships"],
             "respawn": respawn, "respawnVar": respawn_var, "cooldown": cool_done, "abandon": cool_abandon,
             "onceOnly": once_only, "handler": handler}
@@ -1374,8 +1417,9 @@ if rep_out:
             # the outfit's own strings, as the blueprint rows above get them:
             # the same contract has to come out under the same title here
             h_any = (re.search(r'factionReputation="([0-9a-f-]{36})"', part) or [None, ""])[1]
-            h_contractor = re.search(r'<ContractStringParam param="Contractor" value="@?([\w]+)"', part)
+            h_contractor = re.search(r'<ContractStringParam param="Contractor" value="@?([^"\s]+)"', part)
             h_org = organization_for(h_any, h_contractor.group(1) if h_contractor else "")
+            h_title_key = handler_strings(part)[0]
             for block in re.split(r"(?=<(?:Career)?Contract\s)", part):
                 if not re.match(r"<(?:Career)?Contract\s", block):
                     continue
@@ -1387,8 +1431,8 @@ if rep_out:
                 if not debug:
                     continue
                 outfit = h_outfit or (re.search(r'factionReputation="([0-9a-f-]{36})"', block) or [None, ""])[1]
-                title_key = re.search(r'<ContractStringParam param="Title" value="@?([\w]+)"', block)
-                title_key = title_key.group(1) if title_key else template_titles.get(
+                title_key = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', block)
+                title_key = title_key.group(1) if title_key else h_title_key or template_titles.get(
                     (re.search(r'template="([0-9a-f-]{36})"', head) or [None, ""])[1], "")
                 rec = {"need": requirement_of(block, outfit, h_scope), "awards": awards_of(block),
                        "title": clean_title(title_key, h_org) or debug, "order": order_of(block, head)}
