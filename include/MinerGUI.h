@@ -755,6 +755,10 @@ public:
     // The player's blueprint library: one stamp per blueprint ("" = not
     // owned) and a note on where that knowledge comes from
     void setOwnedBlueprints(std::vector<std::string> stamps, const std::string& note);
+    // The Blueprints search (craftRows): whether recipe `blueprint` has every
+    // word of `typed` in its name, its kind of item, an ore that goes into it
+    // or a contract that hands it out. Public for the self-test.
+    static bool craftFinds(int blueprint, const std::wstring& typed);
     // The player's rank with each outfit, out of their own logs (see
     // Reputation), for the Grind Planner. `known` false while the logs are
     // still being read, or with none found: nothing is marked open or locked

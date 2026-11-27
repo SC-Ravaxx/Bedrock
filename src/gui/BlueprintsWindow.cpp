@@ -25,6 +25,42 @@ static const std::wstring& foldedSource(int i) {
     return cache[i];
 }
 
+// A recipe as the Blueprints finder reads it, folded once like the contracts:
+// its name, its kind of item and the ores that go into it, each apart
+static const std::wstring& foldedRecipe(int b) {
+    static const std::vector<std::wstring> cache = [] {
+        std::vector<std::wstring> out;
+        out.reserve(CRAFT_BLUEPRINT_COUNT);
+        for (int k = 0; k < CRAFT_BLUEPRINT_COUNT; k++) {
+            const CraftBlueprint& bp = CRAFT_BLUEPRINTS[k];
+            std::wstring all = foldForSearch(toW(bp.name)) + L"|" + foldForSearch(toW(CRAFT_TYPES[bp.type]));
+            for (int s = 0; s < bp.count; s++) {
+                all += L"|" + foldForSearch(toW(CRAFT_MATERIALS[CRAFT_SLOTS[bp.first + s].material].name));
+            }
+            out.push_back(std::move(all));
+        }
+        return out;
+    }();
+    return cache[b];
+}
+
+// Typing searches everything anyone would type: the item, the kind of item,
+// the ore that goes into it - and who hands it out and for which contract,
+// so "fox" keeps what Foxwell gives. Each word on its own, wherever in the
+// recipe it stands: "defiance tactical" keeps the Defiance pieces named
+// Tactical, though no name has the two words side by side
+static bool hasEveryWord(int b, const std::vector<std::wstring>& words) {
+    const CraftBlueprint& bp = CRAFT_BLUEPRINTS[b];
+    for (const std::wstring& word : words) {
+        bool found = foldedRecipe(b).find(word) != std::wstring::npos;
+        for (int i = 0; !found && i < bp.srcCount; i++) {
+            found = foldedSource(bp.srcFirst + i).find(word) != std::wstring::npos;
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 LRESULT CALLBACK MinerGUI::CraftingProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -327,7 +363,7 @@ void MinerGUI::saveCart() {
 // order that answers the question being asked: with a material picked, the
 // recipes that need least of it first - that is the one you can afford.
 std::vector<int> MinerGUI::craftRows() const {
-    const std::wstring needle = foldForSearch(craftSearch_);
+    const std::vector<std::wstring> words = searchWords(craftSearch_);
 
     std::vector<int> rows;
     for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
@@ -370,20 +406,7 @@ std::vector<int> MinerGUI::craftRows() const {
             }
             if (!reachable) continue;
         }
-        if (!needle.empty()) {
-            // Typing searches everything anyone would type: the item, the
-            // kind of item, the ore that goes into it - and who hands it out
-            // and for which contract, so "fox" keeps what Foxwell gives
-            auto has = [&](const char* p) { return foldForSearch(toW(p)).find(needle) != std::wstring::npos; };
-            bool hit = has(bp.name) || has(CRAFT_TYPES[bp.type]);
-            for (int s = 0; !hit && s < bp.count; s++) {
-                if (has(CRAFT_MATERIALS[CRAFT_SLOTS[bp.first + s].material].name)) hit = true;
-            }
-            for (int i = 0; !hit && i < bp.srcCount; i++) {
-                if (foldedSource(bp.srcFirst + i).find(needle) != std::wstring::npos) hit = true;
-            }
-            if (!hit) continue;
-        }
+        if (!hasEveryWord(b, words)) continue;
         rows.push_back(b);
     }
 
@@ -399,6 +422,10 @@ std::vector<int> MinerGUI::craftRows() const {
         std::stable_sort(rows.begin(), rows.end(), [&](int a, int b) { return amount(a) < amount(b); });
     }
     return rows;
+}
+
+bool MinerGUI::craftFinds(int blueprint, const std::wstring& typed) {
+    return blueprint >= 0 && blueprint < CRAFT_BLUEPRINT_COUNT && hasEveryWord(blueprint, searchWords(typed));
 }
 
 void MinerGUI::setOwnedBlueprints(std::vector<std::string> stamps, const std::string& note) {

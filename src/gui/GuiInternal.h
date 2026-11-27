@@ -277,6 +277,11 @@ std::wstring contractTitle(const CraftSource& src);
 
 std::wstring foldForSearch(const std::wstring& text);
 
+// What is typed into a finder as the words it looks for: cut at the blanks,
+// each folded like the names (foldForSearch). A word that folds to nothing,
+// a lone "-", asks for nothing.
+std::vector<std::wstring> searchWords(const std::wstring& typed);
+
 // A contract's title as the game stores it is a template: "Disable Outlaw
 // Stronghold at [LOCATION]", where the game fills the slot with an outpost
 // when it offers the mission. The slots are the game's own -

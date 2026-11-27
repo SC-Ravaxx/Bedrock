@@ -371,6 +371,35 @@ void checkCraftingCards(bool& allPassed) {
         allPassed &= check(inRange, "every blueprint's contracts point into the source table");
     }
 
+    // --- The Blueprints search: each word typed narrows the list on its own,
+    // wherever in the recipe it stands ---
+    {
+        auto found = [](const std::wstring& typed) {
+            std::vector<std::string> names;
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                if (SCMiner::MinerGUI::craftFinds(b, typed)) names.push_back(SCMiner::CRAFT_BLUEPRINTS[b].name);
+            }
+            std::sort(names.begin(), names.end());
+            return names;
+        };
+        const std::vector<std::string> pieces = {"Defiance Arms Tactical", "Defiance Core Tactical",
+                                                 "Defiance Helmet Tactical", "Defiance Legs Tactical"};
+        const std::vector<std::string> tactical = found(L"defiance tactical");
+        allPassed &= check(tactical == pieces, "the Blueprints search takes each word on its own: 'defiance tactical' "
+                                               "finds the four Defiance Tactical pieces (" +
+                                                   std::to_string(tactical.size()) + ")");
+        const size_t defiance = found(L"defiance").size();
+        allPassed &= check(found(L"Tactical  DEFIANCE") == pieces && defiance > pieces.size(),
+                           "...in any order and case, out of " + std::to_string(defiance) + " for 'defiance' alone");
+        allPassed &= check(found(L"northrock defiance") == pieces,
+                           "...and a word of who hands it out goes with one of its name: 'northrock defiance'");
+        const size_t spaced = found(L"Bit Zeros").size();
+        allPassed &= check(spaced > 0 && spaced == found(L"BitZeros").size() &&
+                               found(L" - ").size() == (size_t)SCMiner::CRAFT_BLUEPRINT_COUNT,
+                           "...an outfit found with or without its space (" + std::to_string(spaced) +
+                               "), and a search of no letters leaves every blueprint");
+    }
+
     // --- One number for the crafted item: each value by what the item is for ---
     {
         // A blueprint's Avg. Q from a quality per material - each a band

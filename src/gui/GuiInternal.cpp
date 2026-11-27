@@ -955,6 +955,20 @@ std::wstring foldForSearch(const std::wstring& text) {
     return out;
 }
 
+std::vector<std::wstring> searchWords(const std::wstring& typed) {
+    std::vector<std::wstring> words;
+    size_t from = 0;
+    while (from < typed.size()) {
+        while (from < typed.size() && ::iswspace(typed[from])) from++;
+        size_t to = from;
+        while (to < typed.size() && !::iswspace(typed[to])) to++;
+        const std::wstring word = foldForSearch(typed.substr(from, to - from));
+        if (!word.empty()) words.push_back(word);
+        from = to;
+    }
+    return words;
+}
+
 // The same slots turn up in the briefing - "head over to [LOCATION|ADDRESS]"
 // - and read the same way there
 std::wstring fillSlots(std::wstring title) {
