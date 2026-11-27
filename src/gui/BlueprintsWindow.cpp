@@ -1169,7 +1169,10 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
             return 0;
         }
         case WM_CHAR: {
-            if (craftOpen_ >= 0) return 0;   // the list is what gets searched
+            // Every letter goes to the search - none is a shortcut in this
+            // window, so a search can start with a B or a G. Not while a
+            // recipe is open: the list is what gets searched.
+            if (craftOpen_ >= 0) return 0;
             const wchar_t c = (wchar_t)wParam;
             if (c == VK_BACK) {
                 if (!craftSearch_.empty()) craftSearch_.pop_back();
@@ -1212,15 +1215,6 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 }
                 else { toggleCrafting(); return 0; }
                 InvalidateRect(hwnd, nullptr, TRUE);
-                return 0;
-            }
-            if (wParam == 'B' && craftSearch_.empty() && craftOpen_ < 0) {
-                toggleCrafting();
-                return 0;
-            }
-            if (wParam == 'G' && craftSearch_.empty() && craftOpen_ < 0) {
-                if (grindVisible_ && missionsTab_ == 1) toggleGrind();
-                else showMissions(1);
                 return 0;
             }
             // The sliders by keyboard: up and down pick the slot, left and
