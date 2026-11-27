@@ -400,6 +400,35 @@ void checkCraftingCards(bool& allPassed) {
                                "), and a search of no letters leaves every blueprint");
     }
 
+    // --- The Grind Planner's search the same way: each word in a mission of
+    // the set - its title or its outfit - or in a blueprint it pays out ---
+    {
+        using G = SCMiner::MinerGUI;
+        const std::vector<int> tactical = G::grindFinds(L"defiance tactical");
+        bool pays = !tactical.empty();
+        for (int row : tactical) {
+            const SCMiner::CraftSource& src = SCMiner::CRAFT_SOURCES[row];
+            bool piece = false;
+            for (int k = 0; k < src.poolCount; k++) {
+                const std::string item = SCMiner::CRAFT_POOL_ITEMS[src.poolFirst + k];
+                piece = piece || (item.find("Defiance") != std::string::npos && item.find("Tactical") != std::string::npos);
+            }
+            pays = pays && piece;
+        }
+        allPassed &= check(pays && G::grindFinds(L"Tactical  DEFIANCE") == tactical,
+                           "the Grind Planner's search takes each word on its own: 'defiance tactical' finds the sets "
+                           "that pay out a Defiance Tactical piece (" + std::to_string(tactical.size()) + "), in any order");
+        const std::vector<int> pair = G::grindFinds(L"northrock defiance");
+        const std::vector<int> outfit = G::grindFinds(L"northrock"), defiance = G::grindFinds(L"defiance");
+        std::vector<int> both;
+        for (int row : outfit) {
+            if (std::find(defiance.begin(), defiance.end(), row) != defiance.end()) both.push_back(row);
+        }
+        allPassed &= check(!pair.empty() && pair == both,
+                           "...a word of a mission's outfit with one of a blueprint the set pays out: 'northrock "
+                           "defiance' is what both find alone (" + std::to_string(pair.size()) + ")");
+    }
+
     // --- One number for the crafted item: each value by what the item is for ---
     {
         // A blueprint's Avg. Q from a quality per material - each a band
@@ -685,6 +714,31 @@ void checkMissionBook(bool& allPassed) {
     const bool after = !tail.empty() && tail.front() == '[' && tail.back() == ']' && book.front().title.front() != '[';
     allPassed &= check(named && after, "Vaughn's bounties named as in game (A Basic Task / An Uncomplicated Task / "
                                        "A Straightforward Task); a name only the game gives sorts last");
+    // The search takes each word on its own, in whichever field: two words
+    // find what both find alone
+    {
+        const auto picked = [](const std::string& typed) {
+            B::Filter w;
+            w.query = typed;
+            return B::pick(w);
+        };
+        bool defends = false;
+        for (int i : picked("mercs defend")) {
+            defends = defends || (book[(size_t)i].contractor == "Headhunters" &&
+                                  B::shownTitle(book[(size_t)i].title) == "Defend [location] From Mercs");
+        }
+        allPassed &= check(defends, "the Database's search takes each word on its own: 'mercs defend' finds "
+                                    "Headhunters' Defend [location] From Mercs");
+        const std::vector<int> pair = picked("headhunters mercs");
+        const std::vector<int> outfit = picked("headhunters"), title = picked("mercs");
+        std::vector<int> both;
+        for (int i : outfit) {
+            if (std::find(title.begin(), title.end(), i) != title.end()) both.push_back(i);
+        }
+        allPassed &= check(!pair.empty() && pair == both && picked(" - ").size() == book.size(),
+                           "...an outfit's word and a title's: 'headhunters mercs' is what both find alone (" +
+                               std::to_string(pair.size()) + "), and a search of no letters keeps every mission");
+    }
 }
 
 void checkQualitySlider(bool& allPassed) {

@@ -22,6 +22,23 @@ std::string fold(const std::string& text) {
     return out;
 }
 
+// What is typed as the words looked for, as the windows' finders take it
+// (searchWords): cut at the blanks, each folded; one that folds to nothing
+// asks for nothing
+std::vector<std::string> wordsOf(const std::string& typed) {
+    std::vector<std::string> words;
+    size_t from = 0;
+    while (from < typed.size()) {
+        while (from < typed.size() && (typed[from] == ' ' || typed[from] == '\t')) from++;
+        size_t to = from;
+        while (to < typed.size() && typed[to] != ' ' && typed[to] != '\t') to++;
+        const std::string word = fold(typed.substr(from, to - from));
+        if (!word.empty()) words.push_back(word);
+        from = to;
+    }
+    return words;
+}
+
 // A title's place in the list: its letters and figures, case aside, the
 // game's slots left out - "[target] Elimination" among the E's of its words
 // would be found nowhere
@@ -220,7 +237,7 @@ std::string shownTitle(const std::string& title) {
 
 std::vector<int> pick(const Filter& filter) {
     const std::vector<MissionEntry>& entries = all();
-    const std::string query = fold(filter.query);
+    const std::vector<std::string> words = wordsOf(filter.query);
     std::vector<int> out;
     for (int i = 0; i < (int)entries.size(); i++) {
         const MissionEntry& e = entries[(size_t)i];
@@ -232,16 +249,21 @@ std::vector<int> pick(const Filter& filter) {
         if (!filter.type.empty() && e.type != filter.type) continue;
         if (filter.legal == 1 && !(e.legal & 1)) continue;
         if (filter.legal == 2 && !(e.legal & 2)) continue;
-        if (!query.empty()) {
-            const std::string fields[] = {shownTitle(e.title), e.contractor, e.type, e.where, e.regions};
-            bool found = false;
-            for (const std::string& field : fields) {
-                if (fold(field).find(query) != std::string::npos) {
-                    found = true;
+        if (!words.empty()) {
+            // every word in one field or another: "headhunters mercs" is
+            // Headhunters' Defend [location] From Mercs
+            std::string fields[] = {shownTitle(e.title), e.contractor, e.type, e.where, e.regions};
+            for (std::string& field : fields) field = fold(field);
+            bool every = true;
+            for (const std::string& word : words) {
+                bool found = false;
+                for (const std::string& field : fields) found = found || field.find(word) != std::string::npos;
+                if (!found) {
+                    every = false;
                     break;
                 }
             }
-            if (!found) continue;
+            if (!every) continue;
         }
         out.push_back(i);
     }

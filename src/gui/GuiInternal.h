@@ -282,6 +282,21 @@ std::wstring foldForSearch(const std::wstring& text);
 // a lone "-", asks for nothing.
 std::vector<std::wstring> searchWords(const std::wstring& typed);
 
+// Whether a folded text holds every one of the words
+bool hasEveryWord(const std::wstring& folded, const std::vector<std::wstring>& words);
+
+// The Grind Planner's finder on one set: `rungs` are its missions (rows of
+// CRAFT_SOURCES), the pool the blueprints it pays out. Every word has to be
+// in a mission - its title or its outfit - or in a blueprint of the pool, so
+// "foxwell cooler" keeps a Foxwell set that pays out coolers.
+struct SetFind {
+    bool kept = false;
+    int lead = -1;                   // the first rung that holds every word the missions hold
+    bool named = false;              // ...in its title: a mission asked for by name
+    std::vector<std::wstring> rest;  // the words no mission holds, for the blueprints to hold
+};
+SetFind findInSet(const std::vector<int>& rungs, int poolFirst, int poolCount, const std::vector<std::wstring>& words);
+
 // A contract's title as the game stores it is a template: "Disable Outlaw
 // Stronghold at [LOCATION]", where the game fills the slot with an outpost
 // when it offers the mission. The slots are the game's own -

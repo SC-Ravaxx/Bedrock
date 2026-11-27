@@ -101,16 +101,13 @@ bool MinerGUI::grindFromHas(int source) const {
 
 std::vector<MinerGUI::GrindSet> MinerGUI::grindSets(bool filtered, bool byOutfit) const {
     const unsigned want = grindMask();
-    // What the finder holds, folded for the comparison: any part of a name
-    const std::wstring needle = filtered ? foldForSearch(grindQuery_) : std::wstring();
+    // What the finder holds, as words (searchWords)
+    const std::vector<std::wstring> words = filtered ? searchWords(grindQuery_) : std::vector<std::wstring>();
     const int onlyGroup = filtered ? grindGroup_ : -1;
     // FROM: a set stays when a picked outfit feeds it, and only that
     // outfit's missions count - its ladder, where it runs, the sets they
     // also pay into
     const bool byFrom = filtered && byOutfit && onlyGroup < 0 && !grindFactions_.empty();
-    auto has = [&](const std::wstring& text) {
-        return needle.empty() || foldForSearch(text).find(needle) != std::wstring::npos;
-    };
     std::vector<GrindSet> out;
     std::vector<int> fromPicked;
     for (int gi = 0; gi < (int)poolGroups().size(); gi++) {
@@ -188,32 +185,24 @@ std::vector<MinerGUI::GrindSet> MinerGUI::grindSets(bool filtered, bool byOutfit
             for (int r : rungs) set.open += rungOpen(r) == 1 ? 1 : 0;
             if (filtered && grindOpenOnly_ && set.open == 0 && onlyGroup < 0) continue;
         }
-        // The finder: what is typed has to be in a mission's name, in an
+        // The finder: every word typed has to be in a mission's name, in an
         // outfit's, or in the name of a blueprint the set hands out -
-        // "woodland" finds the set behind "ADP Arms Woodland". A mission it
-        // names leads its row, so the row reads as the contract on the
-        // screen in game.
+        // "woodland" finds the set behind "ADP Arms Woodland" (findInSet).
+        // A mission it names leads its row, so the row reads as the contract
+        // on the screen in game.
         set.lead = 0;
-        if (!needle.empty()) {
-            int hit = -1;
-            for (size_t r = 0; r < rungs.size() && hit < 0; r++) {
-                const CraftSource& src = CRAFT_SOURCES[rungs[r]];
-                if (has(contractTitle(src)) || has(toW(src.faction))) hit = (int)r;
-            }
-            bool inPool = false;
-            for (int k = 0; k < set.poolCount && !inPool; k++) {
-                inPool = has(toW(CRAFT_POOL_ITEMS[set.poolFirst + k]));
-            }
+        bool named = false;
+        if (!words.empty()) {
+            const SetFind found = findInSet(rungs, set.poolFirst, set.poolCount, words);
             // the finder narrows the list; a set it was opened on stays
-            if (onlyGroup < 0 && hit < 0 && !inPool) continue;
-            if (hit > 0) set.lead = hit;
+            if (onlyGroup < 0 && !found.kept) continue;
+            if (found.lead > 0) set.lead = found.lead;
+            named = found.named;
         }
         // Unless a mission was asked for by name, the row is headed by the
         // one the game offers the player at their rank: the highest rung
         // they are offered, an outfit's intro last - the one they see on
         // the board, where the lowest rung is long behind them
-        bool named = false;
-        for (int r : rungs) named = named || (!needle.empty() && has(contractTitle(CRAFT_SOURCES[r])));
         if (!named && set.open > 0) {
             int pick = -1;
             for (int r = (int)rungs.size() - 1; r >= 0 && pick < 0; r--) {
@@ -270,6 +259,17 @@ std::vector<MinerGUI::GrindSet> MinerGUI::grindSets(bool filtered, bool byOutfit
         if (a.runs != b.runs) return a.runs < b.runs;
         return std::string(CRAFT_SOURCES[a.best].title) < CRAFT_SOURCES[b.best].title;
     });
+    return out;
+}
+
+std::vector<int> MinerGUI::grindFinds(const std::wstring& typed) {
+    const std::vector<std::wstring> words = searchWords(typed);
+    std::vector<int> out;
+    for (const std::vector<int>& group : poolGroups()) {
+        if (group.empty()) continue;
+        const CraftSource& first = CRAFT_SOURCES[group.front()];
+        if (findInSet(group, first.poolFirst, first.poolCount, words).kept) out.push_back(group.front());
+    }
     return out;
 }
 

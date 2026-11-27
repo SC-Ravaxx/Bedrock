@@ -256,8 +256,8 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
             fx += scaleF(10);
             chip(L"Open to me", dbOpenOnly_, 22, 0);
         }
-        // the finder, at the row's right: any part of a mission's name, an
-        // outfit's, a tab's or a place's
+        // the finder, at the row's right: words of a mission's name, an
+        // outfit's, a tab's or a place's, each anywhere (MissionBook::pick)
         const float boxW = scaleF(250);
         const Gdiplus::RectF box(edge - boxW, fy, boxW, chipH);
         const float round = chipH / 2.0f;

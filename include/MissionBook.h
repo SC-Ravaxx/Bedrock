@@ -40,7 +40,7 @@ namespace MissionBook {
 const std::vector<MissionEntry>& all();
 
 struct Filter {
-    std::string query;                       // any part of title, outfit, tab or place; case does not matter
+    std::string query;                       // words, each in title, outfit, tab or place; case does not matter
     unsigned systems = 7;                    // 1 Stanton, 2 Pyro, 4 Nyx; a mission the files place nowhere passes any
     std::vector<std::string> contractors;    // empty: any
     std::string type;                        // empty: any

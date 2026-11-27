@@ -157,8 +157,8 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             fx += box.Width + scaleF(6);
         }
 
-        // The finder, at the row's right. Any part of a mission's name, a
-        // blueprint's or an outfit's; the list keeps the sets it is true of.
+        // The finder, at the row's right. Words of a mission's name, a
+        // blueprint's or an outfit's; the list keeps the sets that hold them all.
         // It is the way in from the game's side (a mission seen on the contract
         // board) and from the recipe's side, when the Blueprints window sends a
         // recipe's name over.
@@ -457,7 +457,11 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         std::vector<std::wstring> hits, stillMissing;
         std::wstring whereLine;
         if (open) {
-            const std::wstring needle = foldForSearch(grindQuery_);
+            // lit: a blueprint that holds every word typed - or every word
+            // no mission of the set holds, so "foxwell cooler" lights the coolers
+            const std::vector<std::wstring> words = searchWords(grindQuery_);
+            const std::vector<std::wstring> rest =
+                words.empty() ? words : findInSet(set.rungs, set.poolFirst, set.poolCount, words).rest;
             for (int k = 0; k < set.poolCount; k++) {
                 const char* name = CRAFT_POOL_ITEMS[set.poolFirst + k];
                 const std::vector<int>* named = blueprintsNamed(name);
@@ -467,7 +471,9 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 }
                 if (have) continue;
                 const std::wstring shown = toW(name);
-                const bool hit = !needle.empty() && foldForSearch(shown).find(needle) != std::wstring::npos;
+                const std::wstring folded = foldForSearch(shown);
+                const bool hit = !words.empty() &&
+                                 (hasEveryWord(folded, words) || (!rest.empty() && hasEveryWord(folded, rest)));
                 (hit ? hits : stillMissing).push_back(shown);
             }
             // ...and where this set can be earned: the places its missions run in,

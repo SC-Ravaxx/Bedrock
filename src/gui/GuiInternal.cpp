@@ -969,6 +969,50 @@ std::vector<std::wstring> searchWords(const std::wstring& typed) {
     return words;
 }
 
+bool hasEveryWord(const std::wstring& folded, const std::vector<std::wstring>& words) {
+    for (const std::wstring& word : words) {
+        if (folded.find(word) == std::wstring::npos) return false;
+    }
+    return true;
+}
+
+SetFind findInSet(const std::vector<int>& rungs, int poolFirst, int poolCount, const std::vector<std::wstring>& words) {
+    SetFind found;
+    // each mission as the finder reads it: its title, and its outfit apart
+    // from it, so a word cannot run from one into the other
+    std::vector<std::wstring> titles, missions;
+    for (int r : rungs) {
+        const CraftSource& src = CRAFT_SOURCES[r];
+        titles.push_back(foldForSearch(contractTitle(src)));
+        missions.push_back(titles.back() + L"|" + foldForSearch(toW(src.faction)));
+    }
+    std::vector<std::wstring> said;   // the words a mission holds
+    for (const std::wstring& word : words) {
+        bool inMission = false;
+        for (size_t r = 0; r < missions.size() && !inMission; r++) {
+            inMission = missions[r].find(word) != std::wstring::npos;
+        }
+        (inMission ? said : found.rest).push_back(word);
+    }
+    found.kept = true;
+    for (const std::wstring& word : found.rest) {
+        bool inPool = false;
+        for (int k = 0; k < poolCount && !inPool; k++) {
+            inPool = foldForSearch(toW(CRAFT_POOL_ITEMS[poolFirst + k])).find(word) != std::wstring::npos;
+        }
+        if (!inPool) {
+            found.kept = false;
+            break;
+        }
+    }
+    if (said.empty()) return found;
+    for (size_t r = 0; r < missions.size(); r++) {
+        if (found.lead < 0 && hasEveryWord(missions[r], said)) found.lead = (int)r;
+        found.named = found.named || hasEveryWord(titles[r], said);
+    }
+    return found;
+}
+
 // The same slots turn up in the briefing - "head over to [LOCATION|ADDRESS]"
 // - and read the same way there
 std::wstring fillSlots(std::wstring title) {
