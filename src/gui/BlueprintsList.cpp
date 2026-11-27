@@ -1372,10 +1372,11 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
 
     const float fy = (float)ch - scaleF(24);
     hairline(g, M, fy - scaleF(10), (float)cw - M);
+    // Esc alone: every letter is the search's (bf0a95c), B among them
     g.DrawString(cartOpen_ ? L"Click a recipe to open it  \u00B7  Click a material "
-                           L"for mining locations  \u00B7  B / Esc: Close"
+                           L"for mining locations  \u00B7  Esc: Close"
                            : L"Click a blueprint for its slots  \u00B7  + adds "
-                             L"it to the shopping list  \u00B7  B / Esc: Close",
+                             L"it to the shopping list  \u00B7  Esc: Close",
                  -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
     Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
     std::wstring src = L"Game data  \u00B7  " + toW(CRAFT_DATA_VERSION);
