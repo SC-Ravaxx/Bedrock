@@ -185,10 +185,18 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(L"Type to search - Item, material, outfit or contract, e.g. helmet, aslarite, foxwell",
                          -1, &searchFont, Gdiplus::PointF(tx + scaleF(8), sy + scaleF(6)), &faintBrush);
         } else {
+            const std::u32string& text = craftSearch_.text();
+            const std::wstring shown = Chars::toWide(text);
             const Gdiplus::PointF typedAt(tx, sy + scaleF(6));
-            g.DrawString(craftSearch_.c_str(), -1, &searchFont, typedAt, &textBrush);
-            // right after the last letter, or space, as the line is drawn
-            caretX = std::round(typedCaretX(g, craftSearch_, craftSearch_.size(), searchFont, typedAt));
+            // what is marked (Ctrl+A, Shift with an arrow) behind the words
+            if (craftSearch_.marked()) {
+                drawTypedMark(g, shown, wideAt(text, craftSearch_.markFrom()), wideAt(text, craftSearch_.markTo()),
+                              searchFont, typedAt, nullptr, sy + scaleF(6), scaleF(18), box.GetRight() - scaleF(8));
+            }
+            g.DrawString(shown.c_str(), -1, &searchFont, typedAt, &textBrush);
+            // where the caret stands as the line is drawn: after the last
+            // letter, or space, while typing on
+            caretX = std::round(typedCaretX(g, shown, wideAt(text, craftSearch_.caret()), searchFont, typedAt));
             Gdiplus::RectF hint(M, sy + scaleF(8), (float)cw - 2 * M - scaleF(12), scaleF(16));
             g.DrawString(L"Esc to clear", -1, &subFont, hint, &rightAlign, &faintBrush);
         }

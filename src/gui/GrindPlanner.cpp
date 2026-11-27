@@ -102,7 +102,8 @@ bool MinerGUI::grindFromHas(int source) const {
 std::vector<MinerGUI::GrindSet> MinerGUI::grindSets(bool filtered, bool byOutfit) const {
     const unsigned want = grindMask();
     // What the finder holds, as words (searchWords)
-    const std::vector<std::wstring> words = filtered ? searchWords(grindQuery_) : std::vector<std::wstring>();
+    const std::vector<std::wstring> words =
+        filtered ? searchWords(Chars::toWide(grindQuery_.text())) : std::vector<std::wstring>();
     const int onlyGroup = filtered ? grindGroup_ : -1;
     // FROM: a set stays when a picked outfit feeds it, and only that
     // outfit's missions count - its ladder, where it runs, the sets they
@@ -481,7 +482,7 @@ void MinerGUI::openGrindForShot() {
 void MinerGUI::openGrindFor(const std::wstring& query) {
     missionsTab_ = 1;
     dbTyping_ = false;
-    grindQuery_ = query;
+    grindQuery_.set(Chars::fromWide(query));
     grindGroup_ = -1;
     // a question from outside: FROM would answer it for some outfits only
     grindFactions_.clear();
@@ -722,7 +723,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                     // name: a click into it is a new search, not an edit
                     if (grindGroup_ >= 0) {
                         grindGroup_ = -1;
-                        grindQuery_.clear();
+                        grindQuery_.set({});
                         grindScroll_ = 0;
                         grindOpen_ = -1;
                     }
@@ -758,7 +759,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                     bool changed = grindGroup_ >= 0;
                     if (changed) {
                         grindGroup_ = -1;
-                        grindQuery_.clear();
+                        grindQuery_.set({});
                     }
                     if (hit.kind == 11) {
                         grindFactionPick_ = (hit.value == 1);
@@ -787,14 +788,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         case WM_CHAR: {
             if (missionsTab_ == 0) {
                 if (!dbTyping_) break;
-                const wchar_t c = (wchar_t)wParam;
-                if (c == VK_BACK) {
-                    if (!dbQuery_.empty()) dbQuery_.pop_back();
-                } else if (c >= L' ' && dbQuery_.size() < 40) {
-                    dbQuery_ += c;
-                } else {
-                    return 0;
-                }
+                if (!fieldChar(dbQuery_, wParam, missionsHalf_)) return 0;
                 // the list is another list now: from the top, nothing unfolded
                 dbScroll_ = 0;
                 dbOpen_ = -1;
@@ -802,14 +796,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                 return 0;
             }
             if (!grindTyping_) break;
-            const wchar_t c = (wchar_t)wParam;
-            if (c == VK_BACK) {
-                if (!grindQuery_.empty()) grindQuery_.pop_back();
-            } else if (c >= L' ' && grindQuery_.size() < 40) {
-                grindQuery_ += c;
-            } else {
-                return 0;
-            }
+            if (!fieldChar(grindQuery_, wParam, missionsHalf_)) return 0;
             grindGroup_ = -1;     // a word of one's own lets go of a card's set
             // the list is another list now: from the top, nothing unfolded
             grindScroll_ = 0;
@@ -835,7 +822,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                 // the finder first and hands the keys back second.
                 if (wParam == VK_ESCAPE) {
                     if (!grindQuery_.empty() || grindGroup_ >= 0) {
-                        grindQuery_.clear();
+                        grindQuery_.set({});
                         grindGroup_ = -1;
                         grindScroll_ = 0;
                         grindOpen_ = -1;
@@ -843,6 +830,18 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                         grindTyping_ = false;
                     }
                     InvalidateRect(hwnd, nullptr, TRUE);
+                    return 0;
+                }
+                // the finder's own keys: the caret, Ctrl+A and what is
+                // marked, Backspace and Delete, the clipboard, undo
+                const FieldKey done = fieldKey(grindQuery_, wParam, hwnd);
+                if (done != FieldKey::Other) {
+                    if (done == FieldKey::Edited) {
+                        grindGroup_ = -1;     // a word of one's own lets go of a card's set
+                        grindScroll_ = 0;
+                        grindOpen_ = -1;
+                    }
+                    if (done != FieldKey::Kept) InvalidateRect(hwnd, nullptr, TRUE);
                     return 0;
                 }
                 if ((wParam >= 'A' && wParam <= 'Z') || (wParam >= '0' && wParam <= '9')) return 0;
@@ -860,7 +859,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                         return 0;
                     }
                     if (!grindQuery_.empty() || grindGroup_ >= 0) {
-                        grindQuery_.clear();
+                        grindQuery_.set({});
                         grindGroup_ = -1;
                         grindScroll_ = 0;
                         grindOpen_ = -1;

@@ -3,6 +3,7 @@
 // scans (rock_scans.csv), feedback, panel pictures, the debug zip, text fields and
 // gadgets. Kept whole: its checks share their locals.
 #include "SelfTestSupport.h"
+#include "FieldKeys.h"
 
 namespace selftest_detail {
 
@@ -1395,6 +1396,36 @@ void checkOrdersAndRockScans(bool& allPassed) {
             allPassed &= check(w1 && w2 && w3 && w4 && w5 && w6 && w7 && w8 && w9 && w10 && w11,
                                "a typed field's keys: the caret goes word by word, a double click marks a word, letters "
                                "typed in a row are one step back, and forward again");
+
+            // ...and as the windows hand them on (FieldKeys.h), the same in the
+            // Feedback page and in every search
+            {
+                using SCMiner::FieldKey;
+                TextField search(false, 40);
+                search.set(U"defiance tactical");
+                char32_t half = 0;
+                const bool all = SCMiner::fieldKey(search, 'A', false, true, nullptr) == FieldKey::Moved &&
+                                 search.markFrom() == 0 && search.markTo() == search.text().size();
+                // Ctrl+A comes as a character as well (U+0001): it types nothing
+                const bool ctrlChar = !SCMiner::fieldChar(search, 0x01, half) && search.text() == U"defiance tactical";
+                const bool replaced = SCMiner::fieldChar(search, L'h', half) && search.text() == U"h" && !search.marked();
+                const bool letter = SCMiner::fieldKey(search, 'A', false, false, nullptr) == FieldKey::Other &&
+                                    SCMiner::fieldKey(search, VK_ESCAPE, false, false, nullptr) == FieldKey::Other;
+                search.set(U"gold ore");
+                const bool keys = SCMiner::fieldKey(search, VK_HOME, true, false, nullptr) == FieldKey::Moved &&
+                                  search.markedText() == U"gold ore" &&
+                                  SCMiner::fieldKey(search, VK_DELETE, false, false, nullptr) == FieldKey::Edited &&
+                                  search.empty() &&
+                                  SCMiner::fieldKey(search, 'Z', false, true, nullptr) == FieldKey::Edited &&
+                                  search.text() == U"gold ore";
+                search.set(U"a");
+                const bool halves = !SCMiner::fieldChar(search, 0xD83D, half) && SCMiner::fieldChar(search, 0xDE00, half) &&
+                                    search.text() == U"a\U0001F600";
+                allPassed &= check(all && ctrlChar && replaced && letter && keys && halves,
+                                   "a search field's keys: Ctrl+A marks all of it and the next letter takes its place, "
+                                   "Shift+Home marks back to the start, Delete takes it out, Ctrl+Z brings it back; a "
+                                   "letter without Ctrl and Esc are the window's");
+            }
 
             const std::string faceBytes = "a\xF0\x9F\x98\x80" "b";   // U+1F600 between two letters
             const std::u32string face = T::fromUtf8(faceBytes);

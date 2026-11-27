@@ -70,7 +70,7 @@ void MinerGUI::showMissions(int tab) {
 
 void MinerGUI::missionsDbForShot(const std::wstring& query, const std::string& openTitle) {
     showMissions(0);
-    dbQuery_ = query;
+    dbQuery_.set(Chars::fromWide(query));
     dbScroll_ = 0;
     dbOpen_ = -1;
     if (!openTitle.empty()) {
@@ -195,7 +195,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     filter.contractors = dbFactions_;
     filter.type = dbType_;
     filter.legal = dbLegal_;
-    filter.query = fromW(dbQuery_);
+    filter.query = fromW(Chars::toWide(dbQuery_.text()));
     std::vector<int> list = MissionBook::pick(filter);
     // "Open to me": a mission one of whose contracts the game offers the
     // player at their rank with its outfit (or that asks for none)
@@ -284,12 +284,22 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
         oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
         oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
         const Gdiplus::RectF typed(box.X + scaleF(24), box.Y, box.Width - scaleF(34), box.Height);
+        const std::u32string& text = dbQuery_.text();
+        const std::wstring shown = Chars::toWide(text);
         if (dbQuery_.empty() && !dbTyping_) {
             g.DrawString(L"Search missions, outfits or places", -1, &subFont, typed, &oneLine, &faintBrush);
         } else {
-            g.DrawString(dbQuery_.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
+            // what is marked (Ctrl+A, Shift with an arrow) behind the words
+            if (dbTyping_ && dbQuery_.marked()) {
+                drawTypedMark(g, shown, wideAt(text, dbQuery_.markFrom()), wideAt(text, dbQuery_.markTo()), subFont,
+                              Gdiplus::PointF(typed.X, typed.Y), &oneLine, box.Y + scaleF(5), box.Height - scaleF(10),
+                              typed.GetRight());
+            }
+            g.DrawString(shown.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
         }
-        if (dbTyping_) drawSearchCaret(g, dbQuery_, subFont, typed, oneLine, box, scaleF(1));
+        if (dbTyping_) {
+            drawSearchCaret(g, shown, subFont, typed, oneLine, box, scaleF(1), wideAt(text, dbQuery_.caret()));
+        }
         grindHits_.push_back({box, 23, 0});
     }
 
@@ -420,7 +430,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     const float footY = (float)ch - scaleF(30);
     float y = top + scaleF(26);
     if (list.empty()) {
-        const std::wstring why = !dbQuery_.empty() ? L"No mission matches \u201C" + dbQuery_ + L"\u201D"
+        const std::wstring why = !dbQuery_.empty() ? L"No mission matches \u201C" + Chars::toWide(dbQuery_.text()) + L"\u201D"
                                                    : std::wstring(L"No mission with these filters");
         g.DrawString(why.c_str(), -1, &subFont, Gdiplus::RectF(left, y, edge - left, scaleF(40)), nullptr, &dimBrush);
     }
@@ -812,7 +822,7 @@ bool MinerGUI::missionsDbKey(WPARAM key) {
         // empties it first and hands the keys back second.
         if (key == VK_ESCAPE) {
             if (!dbQuery_.empty()) {
-                dbQuery_.clear();
+                dbQuery_.set({});
                 dbScroll_ = 0;
                 dbOpen_ = -1;
             } else {
@@ -820,6 +830,15 @@ bool MinerGUI::missionsDbKey(WPARAM key) {
             }
             return true;
         }
+        // the finder's own keys: the caret, Ctrl+A and what is marked,
+        // Backspace and Delete, the clipboard, undo
+        const FieldKey done = fieldKey(dbQuery_, key, grind_);
+        if (done == FieldKey::Edited) {
+            // the list is another list now: from the top, nothing unfolded
+            dbScroll_ = 0;
+            dbOpen_ = -1;
+        }
+        if (done != FieldKey::Other) return true;
         if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9')) return true;
     }
     switch (key) {
@@ -831,7 +850,7 @@ bool MinerGUI::missionsDbKey(WPARAM key) {
                 return true;
             }
             if (!dbQuery_.empty()) {
-                dbQuery_.clear();
+                dbQuery_.set({});
                 dbScroll_ = 0;
                 dbOpen_ = -1;
                 return true;

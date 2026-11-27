@@ -47,20 +47,6 @@ float typedAcross(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u3
     return typedCaretX(g, shown, before, font, Gdiplus::PointF(x - lineLead(font), 0.0f)) - x;
 }
 
-// The clipboard's text
-std::u32string clipboardTyped(HWND owner) {
-    std::wstring text;
-    if (!OpenClipboard(owner)) return {};
-    if (HANDLE data = GetClipboardData(CF_UNICODETEXT)) {
-        if (const wchar_t* chars = static_cast<const wchar_t*>(GlobalLock(data))) {
-            text = chars;
-            GlobalUnlock(data);
-        }
-    }
-    CloseClipboard();
-    return Chars::fromWide(text);
-}
-
 constexpr int FEEDBACK_ROWS = 12;   // the lines of a message its field shows
 
 }  // namespace
@@ -342,23 +328,8 @@ void MinerGUI::wheelFeedback(HWND hwnd, int notches) {
 }
 
 void MinerGUI::feedbackChar(HWND hwnd, WPARAM typedChar) {
-    char32_t c = (char32_t)typedChar;
-    // Windows sends a character beyond the Basic Multilingual Plane as its
-    // two halves, one after the other
-    if (c >= 0xD800 && c <= 0xDBFF) {
-        fbHalf_ = c;
-        return;
-    }
-    if (c >= 0xDC00 && c <= 0xDFFF) {
-        if (fbHalf_ == 0) return;
-        c = 0x10000 + ((fbHalf_ - 0xD800) << 10) + (c - 0xDC00);
-    }
-    fbHalf_ = 0;
-    // Enter, Backspace, Tab and Esc are keys (feedbackKey), and Ctrl with a
-    // letter comes as a control character as well: none of them is typed
-    if (c < 0x20 || c == 0x7F) return;
-    if (fbState_ == FeedbackState::Sending) return;   // on its way: it stays as it went
-    if (!feedbackField().type(c)) return;
+    // on its way, a message stays as it went
+    if (!fieldChar(feedbackField(), typedChar, fbHalf_, fbState_ == FeedbackState::Sending)) return;
     fbCaretAtEnd_ = false;
     fbGoalX_ = -1.0f;
     feedbackTouched(hwnd, true);
@@ -373,20 +344,6 @@ bool MinerGUI::feedbackKey(HWND hwnd, WPARAM key) {
     const bool locked = fbState_ == FeedbackState::Sending;               // on its way: it stays as it went
     bool edited = false, moved = false, keepGoal = false;
 
-    const auto copy = [&]() {
-        if (!typed.marked()) return;
-        std::wstring text = Chars::toWide(typed.markedText());
-#ifdef _WIN32
-        // (a line break on Windows' clipboard is CR LF)
-        std::wstring lines;
-        for (wchar_t ch : text) {
-            if (ch == L'\n') lines += L'\r';
-            lines += ch;
-        }
-        text.swap(lines);
-#endif
-        putOnClipboard(hwnd, text);
-    };
     // The caret a number of lines up or down, at the place nearest to where
     // it stood across (the message only: a name is one line)
     const auto byLines = [&](int count, int toEdge) {
@@ -422,16 +379,6 @@ bool MinerGUI::feedbackKey(HWND hwnd, WPARAM key) {
     };
 
     switch (key) {
-        case VK_LEFT:
-            typed.left(shift, ctrl);
-            fbCaretAtEnd_ = false;
-            moved = true;
-            break;
-        case VK_RIGHT:
-            typed.right(shift, ctrl);
-            fbCaretAtEnd_ = false;
-            moved = true;
-            break;
         case VK_UP:
         case VK_DOWN:
         case VK_PRIOR:
@@ -442,24 +389,6 @@ bool MinerGUI::feedbackKey(HWND hwnd, WPARAM key) {
                 keepGoal = true;
             }
             moved = true;
-            break;
-        case VK_HOME:
-        case VK_END:
-            if (ctrl || !message) {
-                typed.moveTo(key == VK_HOME ? 0 : typed.text().size(), shift);
-                fbCaretAtEnd_ = false;
-            } else {
-                byLines(0, key == VK_HOME ? -1 : 1);
-            }
-            moved = true;
-            break;
-        case VK_BACK:
-            edited = !locked && typed.backspace(ctrl);
-            break;
-        case VK_DELETE:
-            if (locked) break;
-            if (shift && typed.marked()) copy();   // Shift+Del cuts
-            edited = typed.erase(ctrl);
             break;
         case VK_RETURN:
             // a new line in the message; in the name it is no key
@@ -478,37 +407,28 @@ bool MinerGUI::feedbackKey(HWND hwnd, WPARAM key) {
                 moved = true;
             }
             break;
-        case VK_INSERT:
-            if (ctrl) copy();
-            else if (shift && !locked) edited = typed.put(clipboardTyped(hwnd));
-            break;
-        case 'A':
-            if (ctrl) {
-                typed.markAll();
-                fbCaretAtEnd_ = false;
-                moved = true;
-            }
-            break;
-        case 'C':
-            if (ctrl) copy();
-            break;
-        case 'X':
-            if (ctrl && !locked) {
-                copy();
-                edited = typed.cut();
-            }
-            break;
-        case 'V':
-            if (ctrl && !locked) edited = typed.put(clipboardTyped(hwnd));
-            break;
-        case 'Z':
-            if (ctrl && !locked) edited = shift ? typed.redo() : typed.undo();
-            break;
-        case 'Y':
-            if (ctrl && !locked) edited = typed.redo();
-            break;
         default:
-            return false;
+            // Home and End in the message: the line's start and end; with
+            // Ctrl, and in the name, the text's (fieldKey)
+            if ((key == VK_HOME || key == VK_END) && message && !ctrl) {
+                byLines(0, key == VK_HOME ? -1 : 1);
+                moved = true;
+                break;
+            }
+            // the keys every painted field takes alike
+            switch (fieldKey(typed, key, hwnd, locked)) {
+                case FieldKey::Other:
+                    return false;
+                case FieldKey::Kept:
+                    break;
+                case FieldKey::Moved:
+                    fbCaretAtEnd_ = false;
+                    moved = true;
+                    break;
+                case FieldKey::Edited:
+                    edited = true;
+                    break;
+            }
     }
     if (edited) fbCaretAtEnd_ = false;
     if (edited || moved) {

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "MinerGUI.h"
+#include "FieldKeys.h"
 #include "EmbeddedData.h"
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -186,14 +187,21 @@ enum class ButtonKind { Primary, Secondary, Ghost, Selected, Danger };
 void drawButton(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* label,
                 const Gdiplus::Font& font, ButtonKind kind, bool hot, float radius);
 
-// A search field's caret: a thin amber line where its words end as drawn in
-// `typed` with `format` (typedCaretX: a space typed at the end moves it on),
-// kept inside `typed`, from 5 px below the top of the field `box` to 5 px
-// above its bottom; at the start while nothing is typed. `s` is the window's
-// scale.
+// A search field's caret: a thin amber line before place `at` of its words
+// (wideAt; past their end, after them) as drawn in `typed` with `format`
+// (typedCaretX: a space typed at the end moves it on), kept inside `typed`,
+// from 5 px below the top of the field `box` to 5 px above its bottom; at the
+// start while nothing is typed. `s` is the window's scale.
 void drawSearchCaret(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
                      const Gdiplus::RectF& typed, const Gdiplus::StringFormat& format, const Gdiplus::RectF& box,
-                     float s);
+                     float s, size_t at = std::wstring::npos);
+
+// What is marked in a field's words, behind them: places [from, to) of
+// `words` (wideAt) as drawn from `origin` in `format` (null: GDI+'s default),
+// from `top` down `height`, cut at `right`
+void drawTypedMark(Gdiplus::Graphics& g, const std::wstring& words, size_t from, size_t to,
+                   const Gdiplus::Font& font, const Gdiplus::PointF& origin, const Gdiplus::StringFormat* format,
+                   float top, float height, float right);
 
 // A segmented control: the choices of one setting side by side on one
 // raised surface (COL_CARD_HI), the picked one amber, the one under the

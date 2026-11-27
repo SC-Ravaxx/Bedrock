@@ -363,7 +363,7 @@ void MinerGUI::saveCart() {
 // order that answers the question being asked: with a material picked, the
 // recipes that need least of it first - that is the one you can afford.
 std::vector<int> MinerGUI::craftRows() const {
-    const std::vector<std::wstring> words = searchWords(craftSearch_);
+    const std::vector<std::wstring> words = searchWords(Chars::toWide(craftSearch_.text()));
 
     std::vector<int> rows;
     for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
@@ -627,12 +627,12 @@ int MinerGUI::craftSearchCountForShot(const std::wstring& query) {
               cls = craftClass_, owned = craftOwned_, contract = craftContract_, system = craftSystem_;
     const char grade = craftGrade_;
     const std::vector<std::string> factions = craftFactions_;
-    const std::wstring was = craftSearch_;
+    const TextField was = craftSearch_;
     craftMaterial_ = craftType_ = craftGroup_ = craftSize_ = craftClass_ = -1;
     craftOwned_ = craftContract_ = craftSystem_ = 0;
     craftGrade_ = 0;
     craftFactions_.clear();
-    craftSearch_ = query;
+    craftSearch_.set(Chars::fromWide(query));
     const int n = (int)craftRows().size();
     craftMaterial_ = material; craftType_ = type; craftGroup_ = group; craftSize_ = size;
     craftClass_ = cls; craftOwned_ = owned; craftContract_ = contract; craftSystem_ = system;
@@ -1173,14 +1173,7 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
             // window, so a search can start with a B or a G. Not while a
             // recipe is open: the list is what gets searched.
             if (craftOpen_ >= 0) return 0;
-            const wchar_t c = (wchar_t)wParam;
-            if (c == VK_BACK) {
-                if (!craftSearch_.empty()) craftSearch_.pop_back();
-            } else if (c >= L' ') {
-                if (craftSearch_.size() < 40) craftSearch_ += c;
-            } else {
-                return 0;
-            }
+            if (!fieldChar(craftSearch_, wParam, craftHalf_)) return 0;
             craftScroll_ = 0;
             InvalidateRect(hwnd, nullptr, TRUE);
             return 0;
@@ -1196,7 +1189,7 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 if (craftQualityInfo_ && craftOpen_ >= 0) craftQualityInfo_ = false;
                 else if (craftSourceOpen_ >= 0) craftSourceOpen_ = -1;
                 else if (craftOpen_ >= 0) craftOpen_ = -1;
-                else if (!craftSearch_.empty()) { craftSearch_.clear(); craftScroll_ = 0; }
+                else if (!craftSearch_.empty()) { craftSearch_.set({}); craftScroll_ = 0; }
                 else if (craftType_ >= 0 || craftMaterial_ >= 0 || craftGrade_ ||
                          craftSize_ >= 0 || craftClass_ >= 0 || craftOwned_ ||
                          craftContract_ || craftSystem_ || !craftFactions_.empty()) {
@@ -1216,6 +1209,16 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 else { toggleCrafting(); return 0; }
                 InvalidateRect(hwnd, nullptr, TRUE);
                 return 0;
+            }
+            // The search's own keys while the list shows: the caret, Ctrl+A
+            // and what is marked, Backspace and Delete, the clipboard, undo
+            if (craftOpen_ < 0) {
+                const FieldKey done = fieldKey(craftSearch_, wParam, hwnd);
+                if (done != FieldKey::Other) {
+                    if (done == FieldKey::Edited) craftScroll_ = 0;
+                    if (done != FieldKey::Kept) InvalidateRect(hwnd, nullptr, TRUE);
+                    return 0;
+                }
             }
             // The sliders by keyboard: up and down pick the slot, left and
             // right move it - one band per press while snapped

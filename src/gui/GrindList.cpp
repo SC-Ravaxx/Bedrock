@@ -194,12 +194,22 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
             oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             const Gdiplus::RectF typed(box.X + scaleF(24), box.Y, box.Width - scaleF(34), box.Height);
+            const std::u32string& text = grindQuery_.text();
+            const std::wstring shown = Chars::toWide(text);
             if (grindQuery_.empty() && !grindTyping_) {
                 g.DrawString(L"Search missions, outfits or blueprints", -1, &subFont, typed, &oneLine, &faintBrush);
             } else {
-                g.DrawString(grindQuery_.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
+                // what is marked (Ctrl+A, Shift with an arrow) behind the words
+                if (grindTyping_ && grindQuery_.marked()) {
+                    drawTypedMark(g, shown, wideAt(text, grindQuery_.markFrom()), wideAt(text, grindQuery_.markTo()),
+                                  subFont, Gdiplus::PointF(typed.X, typed.Y), &oneLine, box.Y + scaleF(5),
+                                  box.Height - scaleF(10), typed.GetRight());
+                }
+                g.DrawString(shown.c_str(), -1, &subFont, typed, &oneLine, &textBrush);
             }
-            if (grindTyping_) drawSearchCaret(g, grindQuery_, subFont, typed, oneLine, box, scaleF(1));
+            if (grindTyping_) {
+                drawSearchCaret(g, shown, subFont, typed, oneLine, box, scaleF(1), wideAt(text, grindQuery_.caret()));
+            }
             grindHits_.push_back({box, 4, 0});
         }
     }
@@ -402,7 +412,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         const std::wstring why =
             grindGroup_ >= 0 ? L"All blueprints of this set are in your library"
             : !grindQuery_.empty()
-                ? L"No missing blueprint matches \u201C" + grindQuery_ +
+                ? L"No missing blueprint matches \u201C" + Chars::toWide(grindQuery_.text()) +
                       L"\u201D - Already in library, or no mission, "
                       L"blueprint or outfit with that name"
             : !grindFactions_.empty()
@@ -459,7 +469,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         if (open) {
             // lit: a blueprint that holds every word typed - or every word
             // no mission of the set holds, so "foxwell cooler" lights the coolers
-            const std::vector<std::wstring> words = searchWords(grindQuery_);
+            const std::vector<std::wstring> words = searchWords(Chars::toWide(grindQuery_.text()));
             const std::vector<std::wstring> rest =
                 words.empty() ? words : findInSet(set.rungs, set.poolFirst, set.poolCount, words).rest;
             for (int k = 0; k < set.poolCount; k++) {

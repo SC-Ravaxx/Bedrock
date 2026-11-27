@@ -2176,10 +2176,11 @@ private:
     // their rank: 1 it does, -1 not yet (it asks for more), -2 no more (it
     // stops below their rank), 0 not known
     int rungOpen(int source) const;
-    // The finder: any part of a mission's name, a blueprint's name or an
+    // The finder: words of a mission's name, a blueprint's name or an
     // outfit's, typed into the box beside the system chips. The list keeps the
-    // sets it is true of, and a mission it names leads its row.
-    std::wstring grindQuery_;
+    // sets that hold them all, and a mission they name leads its row.
+    TextField grindQuery_{false, 40};
+    char32_t missionsHalf_ = 0;   // the first half of a character typed into the window's finders
     // Where the open contract card's own hits begin in craftHits_ - see
     // paintContractCard and the crafting window's click handler
     size_t craftCardHitsFrom_ = 0;
@@ -2259,7 +2260,7 @@ private:
     std::vector<std::string> dbTypeHits_;
     bool dbTypePick_ = false;
     int dbLegal_ = 0;
-    std::wstring dbQuery_;
+    TextField dbQuery_{false, 40};
     bool dbTyping_ = false;
     int dbScroll_ = 0;
     int dbOpen_ = -1;
@@ -2357,7 +2358,8 @@ private:
     bool craftFactionPick_ = false;
     bool craftByComponent_ = false;  // which list the left column shows
     int craftScroll_ = 0;            // first blueprint row shown
-    std::wstring craftSearch_;       // typed filter: item, type, material, outfit or contract
+    TextField craftSearch_{false, 40};   // typed filter: item, type, material, outfit or contract
+    char32_t craftHalf_ = 0;             // ...the first half of a character typed in two
     // kind 0 material filter, 1 blueprint row, 2 quality slider, 3 material
     // in the open blueprint (jumps to the ore finder), 4 back, 5 preset
     struct CraftHit { Gdiplus::RectF rect; int kind; int value; };

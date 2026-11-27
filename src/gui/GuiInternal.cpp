@@ -308,13 +308,27 @@ void drawButton(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* la
 
 void drawSearchCaret(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
                      const Gdiplus::RectF& typed, const Gdiplus::StringFormat& format, const Gdiplus::RectF& box,
-                     float s) {
+                     float s, size_t at) {
     const float end = words.empty() ? typed.X + 2 * s
-                                    : (std::min)(typedCaretX(g, words, words.size(), font,
+                                    : (std::min)(typedCaretX(g, words, (std::min)(at, words.size()), font,
                                                              Gdiplus::PointF(typed.X, typed.Y), &format),
                                                  typed.GetRight());
     Gdiplus::Pen caret(COL_ACCENT, 1.2f * s);
     g.DrawLine(&caret, end, box.Y + 5 * s, end, box.GetBottom() - 5 * s);
+}
+
+void drawTypedMark(Gdiplus::Graphics& g, const std::wstring& words, size_t from, size_t to,
+                   const Gdiplus::Font& font, const Gdiplus::PointF& origin, const Gdiplus::StringFormat* format,
+                   float top, float height, float right) {
+    if (from >= to || words.empty()) return;
+    const auto xAt = [&](size_t at) {
+        return std::round((std::min)(typedCaretX(g, words, (std::min)(at, words.size()), font, origin, format), right));
+    };
+    const float x1 = xAt(from), x2 = xAt(to);
+    if (x2 <= x1) return;
+    // the tint the Feedback page marks with
+    Gdiplus::SolidBrush mark(tint(COL_ACCENT, 77));
+    g.FillRectangle(&mark, Gdiplus::RectF(x1, top, x2 - x1, height));
 }
 
 }  // namespace gui_detail

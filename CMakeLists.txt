@@ -344,6 +344,7 @@ set(SOURCES
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
     src/gui/TypedLine.cpp
+    src/gui/FieldKeys.cpp
     src/gui/Overlay.cpp
     src/gui/WindowFrame.cpp
     src/gui/ScanPage.cpp
@@ -462,6 +463,7 @@ set(HEADERS
     include/DebugZip.h
     include/TextField.h
     include/TypedLine.h
+    include/FieldKeys.h
     include/TypeSetting.h
     include/RefineryTerminal.h
     include/RefineryOrders.h
@@ -640,6 +642,7 @@ else()
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
             src/gui/TypedLine.cpp
+            src/gui/FieldKeys.cpp
             src/gui/Overlay.cpp
             src/gui/WindowFrame.cpp
             src/gui/ScanPage.cpp
