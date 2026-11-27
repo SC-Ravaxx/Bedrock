@@ -225,6 +225,24 @@ void checkOverlayInCaptures(bool& allPassed) {
                        "kept out of them while the scan runs, and only then");
 }
 
+// The line under the Blueprints heading: short of room, the hint about
+// clicking goes, and what the library says - "No Game.log found" and what to
+// do - stays whole
+void checkBlueprintsSubtitle(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    const auto sevenEach = [](const std::wstring& text) { return 7.0f * (float)text.size(); };
+    const std::wstring note = L"No Game.log found - Tick manually, or set gamelog=<path> in region_config.txt";
+    const std::wstring roomy = MinerGUI::craftSubtitle(1632, 175, note, 7.0f * 400, sevenEach);
+    const std::wstring tight = MinerGUI::craftSubtitle(1632, 175, note, 7.0f * 120, sevenEach);
+    const std::wstring plain = MinerGUI::craftSubtitle(1632, 0, L"", 7.0f * 20, sevenEach);
+    const std::wstring click = L"Click one for slots and quality effects";
+    allPassed &= check(roomy.find(click) != std::wstring::npos && roomy.find(note) != std::wstring::npos &&
+                           tight.find(click) == std::wstring::npos && tight.find(note) != std::wstring::npos &&
+                           tight.size() <= 120 && plain.find(click) != std::wstring::npos,
+                       "the line under the Blueprints heading drops 'Click one for slots and quality effects' before "
+                       "it cuts what the library says: 'No Game.log found' and what to do are read whole");
+}
+
 void checkNotes(bool& allPassed) {
     // --- Notes out to a file and back in: the format has to survive a note
     //     that talks about the format ---

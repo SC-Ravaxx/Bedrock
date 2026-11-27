@@ -763,6 +763,12 @@ public:
     // missions run and whatever is owned: the first CRAFT_SOURCES row of each
     // set it keeps. Public for the self-test.
     static std::vector<int> grindFinds(const std::wstring& typed);
+    // The line under the Blueprints heading: the count, how to open one, and
+    // what the library says. Where `room` (as `width` measures it) is too
+    // short for all of it, the hint about clicking goes before what the
+    // library says is cut: "No Game.log found" and what to do about it.
+    static std::wstring craftSubtitle(int recipes, int owned, const std::wstring& note, float room,
+                                      const std::function<float(const std::wstring&)>& width);
     // The player's rank with each outfit, out of their own logs (see
     // Reputation), for the Grind Planner. `known` false while the logs are
     // still being read, or with none found: nothing is marked open or locked

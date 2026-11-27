@@ -127,7 +127,7 @@ bool Application::initialize() {
     // The blueprint library: what was ticked and read so far, then the
     // game's log - its backups are read one per tick from here on
     library_.load();
-    library_.setGameLog(locateGameLog());
+    followGameLog();
 
     // Ask once, in the background, whether there is a newer version.
     // Nothing is downloaded by asking and nothing is installed without
@@ -1002,6 +1002,9 @@ void Application::saveRegionConfig() {
         // gamelog=<path to Game.log> pins the log the blueprint library
         // reads; normally it is found from the running game or the launcher
         if (!gameLogOverride_.empty()) file << "gamelog=" << gameLogOverride_ << std::endl;
+        // ...and the one found last, for a start with neither the game nor
+        // the launcher's log to say where it is
+        if (!gameLogFound_.empty()) file << "gamelog_found=" << gameLogFound_ << std::endl;
         // Whether the scan was running when the app was last closed. A restart
         // that comes back idle looks identical to one that is working, and the
         // difference only shows up much later - in a recording that turns out
@@ -1069,6 +1072,10 @@ void Application::loadRegionConfig() {
                 // The one key whose value is a path, not a number
                 if (key == "gamelog") {
                     gameLogOverride_ = line.substr(pos + 1);
+                    continue;
+                }
+                if (key == "gamelog_found") {
+                    gameLogFound_ = line.substr(pos + 1);
                     continue;
                 }
                 if (key == "updateurl") {

@@ -2,62 +2,27 @@
 // library's round, the game's texts, contracts, gadgets and ranks.
 #include "AppInternal.h"
 #include "FileTimes.h"
+#include "GameLogPlaces.h"
 
 namespace SCMiner {
 
 std::filesystem::path Application::locateGameLog() const {
-    std::error_code ec;
-    // 1. pinned by hand
-    if (!gameLogOverride_.empty()) {
-        std::filesystem::path pinned(gameLogOverride_);
-        if (std::filesystem::exists(pinned, ec)) return pinned;
-    }
+    // In the order GameLogPlaces::locate takes them: pinned by hand, the
+    // running game's exe (off the process list, so a minimised game counts),
+    // the launcher's word on where it last started the game (log.log, else
+    // log.old.log), the Wine prefixes, and the log found the last time
+    GameLogPlaces::Clues clues;
+    clues.pinned = gameLogOverride_;
+    clues.foundBefore = gameLogFound_;
 #ifdef _WIN32
-    // 2. the running game: its exe sits in <channel>\Bin64, the log one up
-    if (HWND window = ScreenCapture::gameWindow()) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(window, &pid);
-        if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
-            wchar_t exe[1024] = {};
-            DWORD length = 1024;
-            std::filesystem::path log;
-            if (QueryFullProcessImageNameW(process, 0, exe, &length)) {
-                log = std::filesystem::path(exe).parent_path().parent_path() / "Game.log";
-            }
-            CloseHandle(process);
-            if (!log.empty() && std::filesystem::exists(log, ec)) return log;
-        }
-    }
-    // 3. the launcher's log names the folder it last started the game from:
-    //    "[Launcher::launch] Launching Star Citizen LIVE from (E:\\RSI\\StarCitizen\\LIVE)"
-    char appdata[1024] = {};
-    if (GetEnvironmentVariableA("APPDATA", appdata, sizeof(appdata)) > 0) {
-        std::ifstream in(std::filesystem::path(appdata) / "rsilauncher" / "logs" / "log.log");
-        std::string line, folder;
-        while (std::getline(in, line)) {
-            const size_t k = line.find("Launching Star Citizen ");
-            if (k == std::string::npos) continue;
-            const size_t a = line.find(" from (", k);
-            const size_t b = (a == std::string::npos) ? a : line.find(')', a);
-            if (a == std::string::npos || b == std::string::npos) continue;
-            const std::string raw = line.substr(a + 7, b - a - 7);
-            std::string path;
-            for (size_t i = 0; i < raw.size(); i++) {
-                if (raw[i] == '\\' && i + 1 < raw.size() && raw[i + 1] == '\\') i++;   // JSON doubles them
-                path += raw[i];
-            }
-            folder = path;   // the last launch wins
-        }
-        if (!folder.empty()) {
-            const std::filesystem::path log = std::filesystem::path(folder) / "Game.log";
-            if (std::filesystem::exists(log, ec)) return log;
-        }
-    }
+    clues.exes = GameLogPlaces::gameExes();
+    wchar_t appdata[1024] = {};
+    const DWORD length = GetEnvironmentVariableW(L"APPDATA", appdata, 1024);
+    if (length > 0 && length < 1024) clues.launcherLogs = std::filesystem::path(appdata) / "rsilauncher" / "logs";
 #else
-    // 2. Linux: the game runs in a Wine prefix, and the prefix is wherever
-    //    Steam, Lutris or Bottles put it. The usual places, and of the logs
-    //    found the one written to last - the one the running game writes.
-    //    gamelog= in region_config.txt names it outright (step 1 above).
+    // Linux: the game runs in a Wine prefix, and the prefix is wherever
+    // Steam, Lutris or Bottles put it. The usual places, and of the logs
+    // found the one written to last - the one the running game writes.
     const char* home = std::getenv("HOME");
     if (home && *home) {
         const std::filesystem::path h(home);
@@ -96,10 +61,19 @@ std::filesystem::path Application::locateGameLog() const {
                 }
             }
         }
-        if (!newest.empty()) return newest;
+        clues.scanned = newest;
     }
 #endif
-    return {};
+    return GameLogPlaces::locate(clues);
+}
+
+// ...and kept for the next start: written with region_config.txt, which is
+// rewritten on every close. Not written here - at the start the file would
+// get live=0 before the scan is back on.
+void Application::followGameLog() {
+    const std::filesystem::path log = locateGameLog();
+    library_.setGameLog(log);
+    if (!log.empty()) gameLogFound_ = GameLogPlaces::toUtf8(log);
 }
 
 // "STANTON" -> "tanton", for the place line's "Stanton - Daymar"
@@ -305,7 +279,7 @@ void Application::pollLibrary() {
     lastLibraryPoll_ = now;
     if (library_.gameLog().empty() && ++libraryLooks_ % 15 == 0) {
         // The game may have started since - look again every half minute
-        library_.setGameLog(locateGameLog());
+        followGameLog();
     }
     const bool changed = library_.poll();
     if (changed || !libraryPushed_) pushLibrary();

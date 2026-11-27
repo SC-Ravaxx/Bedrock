@@ -268,6 +268,7 @@ set(CORE_SOURCES
     src/TextField.cpp
     src/TextTools.cpp
     src/GameLogLine.cpp
+    src/GameLogPlaces.cpp
     src/WholeFile.cpp
     src/RefineryTerminal.cpp
     src/RefineryOrders.cpp
@@ -475,6 +476,7 @@ set(HEADERS
     include/TextTools.h
     include/FileTimes.h
     include/GameLogLine.h
+    include/GameLogPlaces.h
     include/CsvText.h
     include/WholeFile.h
     include/Versions.h

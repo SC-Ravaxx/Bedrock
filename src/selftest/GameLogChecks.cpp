@@ -1,8 +1,103 @@
 // The self-test of the ship off Game.log: where the player is and what they fly, which
-// hull, the fit that waits for a replacement, the loadout a HUD shows.
+// hull, the fit that waits for a replacement, the loadout a HUD shows. And where
+// Game.log is.
 #include "SelfTestSupport.h"
+#include "GameLogPlaces.h"
+
+#include <cwctype>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace selftest_detail {
+
+// Where Game.log is (GameLogPlaces): the launcher's log and the one it moved
+// aside, a folder named outside ASCII, the clues in their order, and a running
+// program's exe off the process list - the way the game's is found while it is
+// minimised.
+void checkGameLogPlaces(bool& allPassed) {
+    namespace P = SCMiner::GameLogPlaces;
+    namespace fs = std::filesystem;
+    const TempFolder temp("bedrock-gamelog-selftest");
+    std::error_code ec;
+    // two installs: LIVE under a folder with brackets in its name, the PTU
+    // under one with an a-umlaut in it, written in UTF-8
+    const fs::path live = temp.path() / "Games (SSD)" / "StarCitizen" / "LIVE";
+    const fs::path ptu = temp.path() / P::fromUtf8("Spiele") / P::fromUtf8("St\xC3\xA4r Citizen") / "PTU";
+    fs::create_directories(live / "Bin64", ec);
+    fs::create_directories(ptu, ec);
+    writeFile(live / "Game.log", "<LIVE>\n");
+    writeFile(ptu / "Game.log", "<PTU>\n");
+    // the launcher's lines as its log has them: JSON, the backslashes doubled
+    const auto launched = [](const fs::path& folder) {
+        std::string doubled;
+        for (char c : P::toUtf8(folder)) {
+            doubled += c;
+            if (c == '\\') doubled += '\\';
+        }
+        return "{ \"t\":\"2026-11-27 20:56:56.279\", \"[main][info] \": \"[Launcher::launch] Launching Star Citizen "
+               "LIVE from (" + doubled + ")\"  },\n";
+    };
+    const std::string other = "{ \"t\":\"2026-11-27 21:00:00.000\", \"[main][info] \": \"[Library] Games refreshed\" },\n";
+    const fs::path logs = temp.path() / "rsilauncher" / "logs";
+    fs::create_directories(logs, ec);
+    {
+        // the log just moved aside: nothing launched since, two launches before
+        writeFile(logs / "log.log", other);
+        writeFile(logs / "log.old.log", launched(ptu) + other + launched(live) + other);
+        const fs::path fromOld = P::launchedFrom(logs);
+        writeFile(logs / "log.log", other + launched(ptu) + other);
+        const fs::path fromNew = P::launchedFrom(logs);
+        allPassed &= check(fromOld == live && fromNew == ptu,
+                           "the launcher's log.log names the folder it last started the game from, a folder with "
+                           "brackets in its name too; with no start in it since the launcher moved it aside at 5 MB, "
+                           "log.old.log does");
+    }
+    {
+        P::Clues pinned;
+        pinned.pinned = P::toUtf8(ptu / "Game.log");
+        P::Clues launcher;
+        launcher.launcherLogs = logs;   // log.log: the PTU
+        allPassed &= check(P::locate(pinned) == ptu / "Game.log" && P::locate(launcher) == ptu / "Game.log",
+                           "a Game.log in a folder named with an umlaut is found from gamelog= and from the launcher's "
+                           "log - both are UTF-8, not the ANSI code page");
+    }
+    {
+        P::Clues all;
+        all.pinned = P::toUtf8(ptu / "Game.log");
+        all.exes = {live / "Bin64" / "StarCitizen.exe"};
+        all.launcherLogs = logs;
+        all.foundBefore = P::toUtf8(live / "Game.log");
+        const fs::path first = P::locate(all);
+        all.pinned.clear();
+        all.launcherLogs.clear();
+        all.foundBefore = P::toUtf8(ptu / "Game.log");
+        const fs::path byExe = P::locate(all);
+        all.exes.clear();
+        const fs::path before = P::locate(all);
+        all.foundBefore = P::toUtf8(temp.path() / "gone" / "Game.log");
+        const fs::path none = P::locate(all);
+        allPassed &= check(first == ptu / "Game.log" && byExe == live / "Game.log" && before == ptu / "Game.log" &&
+                               none.empty(),
+                           "Game.log comes from gamelog=, else from the running game's exe (<channel>\\Bin64), else "
+                           "from the launcher's log, else from where it was found the last time; one that is gone is "
+                           "passed over");
+    }
+#ifdef _WIN32
+    {
+        wchar_t own[1024] = {};
+        GetModuleFileNameW(nullptr, own, 1024);
+        const fs::path self(own);
+        std::wstring name = self.filename().wstring();
+        for (wchar_t& c : name) c = (wchar_t)towupper(c);
+        const std::vector<fs::path> found = P::runningExes(name);
+        bool listed = false;
+        for (const fs::path& exe : found) listed = listed || fs::equivalent(exe, self, ec);
+        allPassed &= check(listed, "the process list gives a running program's exe by its name in any case - the way "
+                                   "the game's is found while it is minimised, or has no window yet");
+    }
+#endif
+}
 
 void checkShipOffLog(bool& allPassed) {
     // Where the player is and what they fly, off Game.log: the four line

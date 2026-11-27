@@ -1,0 +1,46 @@
+#pragma once
+// Where Star Citizen's Game.log is. The clues, in the order they count: the
+// path pinned by hand (gamelog= in region_config.txt), the running game's
+// exe, the folder the RSI Launcher last started the game from, the newest log
+// in the Wine prefixes (Linux), and the log found the last time
+// (gamelog_found=). What is written down - the launcher's log,
+// region_config.txt - is UTF-8.
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace SCMiner::GameLogPlaces {
+
+// A path written in UTF-8, as a path. Windows reads a narrow path in the ANSI
+// code page, where a folder with an umlaut in its name comes out as another.
+std::filesystem::path fromUtf8(const std::string& text);
+// ...and back, for region_config.txt
+std::string toUtf8(const std::filesystem::path& path);
+
+// <channel>\Bin64\StarCitizen.exe -> <channel>\Game.log
+std::filesystem::path besideExe(const std::filesystem::path& exe);
+
+// The exes of the running processes named `name`, in any case, off the
+// process list. Windows; elsewhere none.
+std::vector<std::filesystem::path> runningExes(const std::wstring& name);
+// ...the game's: StarCitizen.exe, and whatever owns a window of class
+// CryENGINE - minimised or not, and its exe has been renamed across builds
+std::vector<std::filesystem::path> gameExes();
+
+// The folder the launcher last started the game from: the last
+//   [Launcher::launch] Launching Star Citizen LIVE from (E:\\RSI\\StarCitizen\\LIVE)
+// in <logs>\log.log, or else in log.old.log, where the launcher moves its log
+// at 5 MB. Empty when neither names one.
+std::filesystem::path launchedFrom(const std::filesystem::path& logs);
+
+struct Clues {
+    std::string pinned;                        // gamelog=, UTF-8
+    std::vector<std::filesystem::path> exes;   // the running game's
+    std::filesystem::path launcherLogs;        // %APPDATA%\rsilauncher\logs
+    std::filesystem::path scanned;             // the newest log in the Wine prefixes
+    std::string foundBefore;                   // gamelog_found=, UTF-8
+};
+// The first clue that leads to a Game.log that is there; empty when none does
+std::filesystem::path locate(const Clues& clues);
+
+}  // namespace SCMiner::GameLogPlaces

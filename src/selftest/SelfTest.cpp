@@ -56,11 +56,13 @@ int runSelfTest() {
     checkCraftingCards(allPassed);
     checkNotes(allPassed);
     checkOverlayInCaptures(allPassed);
+    checkBlueprintsSubtitle(allPassed);
     // --- Analyzer ---
     SCMiner::SignatureAnalyzer analyzer;
     checkAnalyzer(allPassed, analyzer);
     checkOtherMonitors(allPassed);
     checkShipOffLog(allPassed);
+    checkGameLogPlaces(allPassed);
     checkPlacesOffLog(allPassed);
     checkRockPlace(allPassed);
     checkPanelFinder(allPassed);

@@ -40,6 +40,18 @@ void drawToggle(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* la
 }  // namespace
 
 // ---- the list: search on top, materials left, recipes right --------------
+
+std::wstring MinerGUI::craftSubtitle(int recipes, int owned, const std::wstring& note, float room,
+                                     const std::function<float(const std::wstring&)>& width) {
+    const std::wstring count = std::to_wstring(recipes) + L" recipes";
+    std::wstring library;
+    if (owned > 0) library += L"  \u00B7  " + std::to_wstring(owned) + L" in library";
+    if (!note.empty()) library += L"  \u00B7  " + note;
+    const std::wstring whole = count + L"  \u00B7  Click one for slots and quality effects" + library;
+    if (library.empty() || width(whole) <= room) return whole;
+    return count + library;
+}
+
 void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font smallFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
@@ -127,18 +139,24 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
         }
     }
     {
-        std::wstring sub = std::to_wstring(CRAFT_BLUEPRINT_COUNT) +
-                           L" recipes  \u00B7  Click one for slots and quality effects";
-        if (ownedCount() > 0) sub += L"  \u00B7  " + std::to_wstring(ownedCount()) + L" in library";
-        if (!ownedNote_.empty()) sub += L"  \u00B7  " + toW(ownedNote_);
         // Under the boxes, on the line of what the last write said, and cut
         // short of that rather than running under it: beside the heading two
-        // boxes would leave it too little room
+        // boxes would leave it too little room. With nothing said there, it
+        // runs on to the window's edge.
+        const bool noteRight = (gameTextsOn_ || gameNamesOn_) && !gameTextsNote_.empty();
+        const float left = M + scaleF(15);
+        const float end = noteRight ? textsLeft - scaleF(16) : (float)cw - M;
+        const std::wstring sub = craftSubtitle(CRAFT_BLUEPRINT_COUNT, ownedCount(), toW(ownedNote_), end - left,
+                                               [&](const std::wstring& text) {
+                                                   Gdiplus::RectF need;
+                                                   g.MeasureString(text.c_str(), -1, &subFont, Gdiplus::PointF(0, 0),
+                                                                   &need);
+                                                   return need.Width;
+                                               });
         Gdiplus::StringFormat cut;
         cut.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
         cut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-        const Gdiplus::RectF where(M + scaleF(15), (float)scale(44), textsLeft - scaleF(16) - (M + scaleF(15)),
-                                   scaleF(18));
+        const Gdiplus::RectF where(left, (float)scale(44), end - left, scaleF(18));
         g.DrawString(sub.c_str(), -1, &subFont, where, &cut, &dimBrush);
     }
 

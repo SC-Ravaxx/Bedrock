@@ -477,6 +477,7 @@ private:
     void reshowSignature();
     void applyShip();   // ...its ship part, also on Game Telemetry's seat (TelemetrySeatService.cpp)
     std::string gameLogOverride_;    // region_config.txt: gamelog=<path to Game.log>
+    std::string gameLogFound_;       // ...gamelog_found=<the Game.log found last>, UTF-8
     // region_config.txt: update=0 stops the app ever looking for a newer
     // version, updateurl= points it somewhere else. Looking sends nothing
     // but the request itself, and installs nothing without being asked.
@@ -1021,6 +1022,7 @@ private:
     // Game.log: what the user pinned, else the running game's own folder,
     // else the folder the launcher last started from; empty when none
     std::filesystem::path locateGameLog() const;
+    void followGameLog();            // ...hands it to the library, and keeps it for the next start
     void pollLibrary();              // a step of log reading, now and then
     void pushLibrary();              // hands the window what is owned
     void pushRanks();                // ...and the player's rank with each outfit
