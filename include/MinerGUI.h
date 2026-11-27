@@ -759,6 +759,30 @@ public:
     // word of `typed` in its name, its kind of item, an ore that goes into it
     // or a contract that hands it out. Public for the self-test.
     static bool craftFinds(int blueprint, const std::wstring& typed);
+    // What a pick on the left - a material, a type, one of the groups, or
+    // none of them (-1) - leaves to choose between in the filter bar: the
+    // grades, sizes and classes its blueprints come in, how many of them a
+    // contract hands out and how many none does, the systems those
+    // contracts run in, and their outfits with how many recipes each gives,
+    // most first. The bar draws its groups from this. Public for the self-test.
+    struct CraftOffer {
+        struct Outfit { std::string name; int recipes; };
+        std::vector<char> grades;
+        std::vector<int> sizes, classes;
+        int dropped = 0, undropped = 0;
+        unsigned systems = 0;
+        std::vector<Outfit> factions;
+        bool drawsSizes() const { return sizes.size() > 1; }
+        bool drawsContract() const { return dropped && undropped; }
+    };
+    static CraftOffer craftOffer(int material, int type, int group);
+    // The bar's own filters as a new pick on the left leaves them: each stays
+    // only while the bar still draws it for that pick, so none can narrow the
+    // list out of sight. Competition, picked on the shields, would otherwise
+    // leave no trousers, and Trousers have no class to pick back. Public for
+    // the self-test.
+    struct CraftFilters { char grade = 0; int size = -1; int itemClass = -1; int contract = 0; };
+    static CraftFilters craftFiltersKept(const CraftOffer& offer, CraftFilters filters);
     // The Grind Planner's finder (grindSets) over every set, wherever its
     // missions run and whatever is owned: the first CRAFT_SOURCES row of each
     // set it keeps. Public for the self-test.
@@ -2570,6 +2594,7 @@ private:
     void placeCrafting();
     void paintCrafting(HDC hdc);
     std::vector<int> craftRows() const;   // the blueprints the filters leave
+    void keepOfferedFilters();            // after a new pick on the left: craftFiltersKept
     // ---- the notebook ----
     // Notes are plain .txt files under notes\ - the model is in NoteBook,
     // what lives here is the window around it.

@@ -405,9 +405,10 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- the filters: a grid of three rows ----
     // Offered from what the current selection actually contains, so a group
     // never shows a grade or a size that would empty the list, and a group
-    // with nothing to choose between is not there. Two columns of segmented
-    // controls, each column's labels right-aligned in one slot, and a third
-    // column against the right edge:
+    // with nothing to choose between is not there - and a new pick on the
+    // left lets go of a filter it no longer draws (craftFiltersKept). Two
+    // columns of segmented controls, each column's labels right-aligned in
+    // one slot, and a third column against the right edge:
     //   LIBRARY  GRADE                 Shopping list
     //   SIZE     SYSTEM                Has contract
     //   CLASS, across both columns     FROM
@@ -415,72 +416,19 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     // blueprint, so they stay put while the list is cut down.
     float ry = listTop + scaleF(20);
     {
-        std::vector<char> grades, everyGrade;
-        std::vector<int> sizes, classes, everySize, everyClass;
-        unsigned systemMask = 0;
-        struct Outfit { std::string name; int recipes; };
-        std::vector<Outfit> factions;
-        // ...and how the current selection splits on whether a contract
-        // hands the recipe out: the switch is only worth showing when both
-        // kinds are in it, the same rule the other groups follow.
-        int dropped = 0, undropped = 0;
-        for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
-            const CraftBlueprint& c = CRAFT_BLUEPRINTS[b];
-            // every blueprint's, for the widths of the columns
-            if (c.grade && std::find(everyGrade.begin(), everyGrade.end(), c.grade) == everyGrade.end()) {
-                everyGrade.push_back(c.grade);
-            }
-            if (c.size >= 0 && std::find(everySize.begin(), everySize.end(), (int)c.size) == everySize.end()) {
-                everySize.push_back(c.size);
-            }
-            if (c.itemClass >= 0 &&
-                std::find(everyClass.begin(), everyClass.end(), (int)c.itemClass) == everyClass.end()) {
-                everyClass.push_back(c.itemClass);
-            }
-            if (craftType_ >= 0 && c.type != craftType_) continue;
-            if (craftMaterial_ >= 0) {
-                bool uses = false;
-                for (int s = 0; s < c.count; s++) {
-                    if (CRAFT_SLOTS[c.first + s].material == craftMaterial_) { uses = true; break; }
-                }
-                if (!uses) continue;
-            }
-            if (c.grade && std::find(grades.begin(), grades.end(), c.grade) == grades.end()) {
-                grades.push_back(c.grade);
-            }
-            if (c.size >= 0 && std::find(sizes.begin(), sizes.end(), (int)c.size) == sizes.end()) {
-                sizes.push_back(c.size);
-            }
-            if (c.itemClass >= 0 && std::find(classes.begin(), classes.end(), (int)c.itemClass) == classes.end()) {
-                classes.push_back(c.itemClass);
-            }
-            if (c.srcCount) dropped++; else undropped++;
-            // ...and where it can be earned, and from whom. Counted per
-            // RECIPE, not per contract: a chip saying 145 means 145 recipes
-            // to look through, which is the number worth knowing. Templated
-            // contracts repeat dozens of times and would say 759.
-            unsigned reach = 0;
-            std::vector<std::string> outfits;
-            for (int i = 0; i < c.srcCount; i++) {
-                const CraftSource& src = CRAFT_SOURCES[c.srcFirst + i];
-                reach |= craftSystemsOf(src);
-                if (*src.faction &&
-                    std::find(outfits.begin(), outfits.end(), src.faction) == outfits.end()) {
-                    outfits.push_back(src.faction);
-                }
-            }
-            systemMask |= reach;
-            for (const auto& outfit : outfits) {
-                auto it = std::find_if(factions.begin(), factions.end(),
-                                       [&](const Outfit& f) { return f.name == outfit; });
-                if (it == factions.end()) factions.push_back({outfit, 1});
-                else it->recipes++;
-            }
-        }
-        // Most recipes first: the outfit worth looking at is the one with
-        // something to look at
-        std::stable_sort(factions.begin(), factions.end(),
-                         [](const Outfit& a, const Outfit& b) { return a.recipes > b.recipes; });
+        // The pick's offer (craftOffer), and every blueprint's for the
+        // widths of the columns
+        static const CraftOffer every = craftOffer(-1, -1, -1);
+        const CraftOffer offer = craftOffer(craftMaterial_, craftType_, craftGroup_);
+        const std::vector<char>& grades = offer.grades;
+        const std::vector<int>& sizes = offer.sizes;
+        const std::vector<int>& classes = offer.classes;
+        const std::vector<char>& everyGrade = every.grades;
+        const std::vector<int>& everySize = every.sizes;
+        const std::vector<int>& everyClass = every.classes;
+        const unsigned systemMask = offer.systems;
+        using Outfit = CraftOffer::Outfit;
+        std::vector<Outfit> factions = offer.factions;
         // A faction that is picked but no longer in the selection still gets
         // a chip, or there would be no way back out of it
         for (const auto& picked : craftFactions_) {
@@ -490,12 +438,6 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
                 factions.push_back({picked, 0});
             }
         }
-        std::sort(grades.begin(), grades.end());
-        std::sort(sizes.begin(), sizes.end());
-        std::sort(classes.begin(), classes.end());
-        std::sort(everyGrade.begin(), everyGrade.end());
-        std::sort(everySize.begin(), everySize.end());
-        std::sort(everyClass.begin(), everyClass.end());
 
         {
             const float sc = scaleF(1.0f);
@@ -665,7 +607,7 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             // because "any" is simply it being off. 926 of the 1,606 recipes
             // are dropped by nothing at all, so a recipe you do not own is
             // worth a second look only when there is a way to earn it.
-            const bool showContract = dropped && undropped;
+            const bool showContract = offer.drawsContract();
 
             // The library first: what you have, what you still need
             float rowY = ry;
@@ -701,9 +643,9 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             }
             float bottom = rowY + ctrlH;
 
-            if (sizes.size() > 1 || showSystem || showContract) {
+            if (offer.drawsSizes() || showSystem || showContract) {
                 rowY = bottom + rowGap;
-                if (sizes.size() > 1) {
+                if (offer.drawsSizes()) {
                     label(L"SIZE", rx, slot1, rowY);
                     drawGroup(sizeGroup(sizes), x1, rowY, 9);
                 }

@@ -124,7 +124,10 @@ void MinerGUI::toggleCrafting() {
             const size_t cut = ore.find_first_of(" \xC3");
             if (cut != std::string::npos) ore = ore.substr(0, cut);
             const int index = materialIndex(ore);
-            if (index >= 0) craftMaterial_ = index;
+            if (index >= 0) {
+                craftMaterial_ = index;
+                keepOfferedFilters();
+            }
         }
         craftOpen_ = -1;
         caretOn_ = true;
@@ -357,6 +360,91 @@ void MinerGUI::saveCart() {
         if (line.blueprint < 0 || line.blueprint >= CRAFT_BLUEPRINT_COUNT) continue;
         out << line.count << "\t" << CRAFT_BLUEPRINTS[line.blueprint].name << "\n";
     }
+}
+
+// What a pick on the left leaves to choose between in the filter bar: the
+// blueprints craftRows() starts from, before the bar's own filters
+MinerGUI::CraftOffer MinerGUI::craftOffer(int material, int type, int group) {
+    CraftOffer offer;
+    for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
+        const CraftBlueprint& c = CRAFT_BLUEPRINTS[b];
+        if (type >= 0 && c.type != type) continue;
+        if (group >= 0 && !typeInGroup(c.type, group)) continue;
+        if (material >= 0) {
+            bool uses = false;
+            for (int s = 0; s < c.count; s++) {
+                if (CRAFT_SLOTS[c.first + s].material == material) { uses = true; break; }
+            }
+            if (!uses) continue;
+        }
+        if (c.grade && std::find(offer.grades.begin(), offer.grades.end(), c.grade) == offer.grades.end()) {
+            offer.grades.push_back(c.grade);
+        }
+        if (c.size >= 0 && std::find(offer.sizes.begin(), offer.sizes.end(), (int)c.size) == offer.sizes.end()) {
+            offer.sizes.push_back(c.size);
+        }
+        if (c.itemClass >= 0 &&
+            std::find(offer.classes.begin(), offer.classes.end(), (int)c.itemClass) == offer.classes.end()) {
+            offer.classes.push_back(c.itemClass);
+        }
+        // ...how it splits on whether a contract hands the recipe out: the
+        // switch is only worth showing when both kinds are in it, the same
+        // rule the other groups follow...
+        if (c.srcCount) offer.dropped++; else offer.undropped++;
+        // ...and where it can be earned, and from whom. Counted per RECIPE,
+        // not per contract: a chip saying 145 means 145 recipes to look
+        // through, which is the number worth knowing. Templated contracts
+        // repeat dozens of times and would say 759.
+        std::vector<std::string> outfits;
+        for (int i = 0; i < c.srcCount; i++) {
+            const CraftSource& src = CRAFT_SOURCES[c.srcFirst + i];
+            offer.systems |= craftSystemsOf(src);
+            if (*src.faction && std::find(outfits.begin(), outfits.end(), src.faction) == outfits.end()) {
+                outfits.push_back(src.faction);
+            }
+        }
+        for (const auto& outfit : outfits) {
+            auto it = std::find_if(offer.factions.begin(), offer.factions.end(),
+                                   [&](const CraftOffer::Outfit& f) { return f.name == outfit; });
+            if (it == offer.factions.end()) offer.factions.push_back({outfit, 1});
+            else it->recipes++;
+        }
+    }
+    std::sort(offer.grades.begin(), offer.grades.end());
+    std::sort(offer.sizes.begin(), offer.sizes.end());
+    std::sort(offer.classes.begin(), offer.classes.end());
+    // Most recipes first: the outfit worth looking at is the one with
+    // something to look at
+    std::stable_sort(offer.factions.begin(), offer.factions.end(),
+                     [](const CraftOffer::Outfit& a, const CraftOffer::Outfit& b) { return a.recipes > b.recipes; });
+    return offer;
+}
+
+// Each filter as the bar draws it for the pick: a grade or a class among the
+// pick's own, a size where it has more than one, the contract switch where
+// some of its recipes come from a contract and some from none. Anything else
+// goes back to Any. System and From are not touched: the bar keeps a picked
+// one on show whatever the pick, so an empty list says so in plain sight.
+MinerGUI::CraftFilters MinerGUI::craftFiltersKept(const CraftOffer& offer, CraftFilters filters) {
+    auto has = [](const auto& list, int value) { return std::find(list.begin(), list.end(), value) != list.end(); };
+    if (filters.grade && !has(offer.grades, filters.grade)) filters.grade = 0;
+    if (filters.size >= 0 && !(offer.drawsSizes() && has(offer.sizes, filters.size))) filters.size = -1;
+    if (filters.itemClass >= 0 && !has(offer.classes, filters.itemClass)) filters.itemClass = -1;
+    if (filters.contract && !offer.drawsContract()) filters.contract = 0;
+    return filters;
+}
+
+void MinerGUI::keepOfferedFilters() {
+    CraftFilters now;
+    now.grade = craftGrade_;
+    now.size = craftSize_;
+    now.itemClass = craftClass_;
+    now.contract = craftContract_;
+    const CraftFilters kept = craftFiltersKept(craftOffer(craftMaterial_, craftType_, craftGroup_), now);
+    craftGrade_ = kept.grade;
+    craftSize_ = kept.size;
+    craftClass_ = kept.itemClass;
+    craftContract_ = kept.contract;
 }
 
 // The blueprints left by the material pick and the typed name filter, in the
@@ -957,6 +1045,7 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 if (hit.kind == 0) {
                     craftMaterial_ = (craftMaterial_ == hit.value) ? -1 : hit.value;
                     craftMaterialPicked_ = true;
+                    keepOfferedFilters();
                     craftScroll_ = 0;
                 } else if (hit.kind == 1) {
                     openBlueprint(hit.value);
@@ -1003,6 +1092,7 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     // a whole group: armour, ship kit, or what is carried
                     craftGroup_ = (craftGroup_ == hit.value) ? -1 : hit.value;
                     craftType_ = -1;
+                    keepOfferedFilters();
                     craftScroll_ = 0;
                     cartOpen_ = false;
                 } else if (hit.kind == 6) {
@@ -1011,6 +1101,7 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 } else if (hit.kind == 7) {
                     craftType_ = (craftType_ == hit.value) ? -1 : hit.value;
                     craftGroup_ = -1;
+                    keepOfferedFilters();
                     cartOpen_ = false;
                     craftScroll_ = 0;
                 } else if (hit.kind == 8) {

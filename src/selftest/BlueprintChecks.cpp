@@ -429,6 +429,115 @@ void checkCraftingCards(bool& allPassed) {
                            "defiance' is what both find alone (" + std::to_string(pair.size()) + ")");
     }
 
+    // --- A new pick on the left keeps only the filters the bar still draws
+    // for it. Competition carried over to Trousers, which have no class,
+    // emptied the list with no CLASS row left to take it back ---
+    {
+        using G = SCMiner::MinerGUI;
+        const auto typeOf = [](const char* name) {
+            for (int t = 0; t < SCMiner::CRAFT_TYPE_COUNT; t++) {
+                if (std::string(SCMiner::CRAFT_TYPES[t]) == name) return t;
+            }
+            return -1;
+        };
+        int competition = -1;
+        for (int k = 0; k < SCMiner::CRAFT_CLASS_COUNT; k++) {
+            if (std::string(SCMiner::CRAFT_CLASSES[k]) == "Competition") competition = k;
+        }
+        G::CraftFilters picked;
+        picked.itemClass = competition;
+        const G::CraftFilters onTrousers = G::craftFiltersKept(G::craftOffer(-1, typeOf("Trousers"), -1), picked);
+        const G::CraftFilters onCoolers = G::craftFiltersKept(G::craftOffer(-1, typeOf("Cooler"), -1), picked);
+        allPassed &= check(competition >= 0 && onTrousers.itemClass == -1 && onCoolers.itemClass == competition,
+                           "Competition picked on the shields goes back to Any on Trousers, which have no class, "
+                           "and stays on Cooler");
+
+        const G::CraftOffer lasers = G::craftOffer(-1, typeOf("Mining Laser"), -1);
+        G::CraftFilters shieldOnly;   // a grade and a size no mining laser comes in
+        shieldOnly.grade = 'B';
+        shieldOnly.size = 4;
+        G::CraftFilters laserToo;
+        laserToo.grade = 'A';
+        laserToo.size = 2;
+        G::CraftFilters contract;
+        contract.contract = 1;
+        const G::CraftFilters gone = G::craftFiltersKept(lasers, shieldOnly);
+        const G::CraftFilters stay = G::craftFiltersKept(lasers, laserToo);
+        const G::CraftFilters beams = G::craftFiltersKept(G::craftOffer(-1, typeOf("Tractor Beam"), -1), contract);
+        allPassed &= check(gone.grade == 0 && gone.size == -1 && stay.grade == 'A' && stay.size == 2 &&
+                               beams.contract == 0,
+                           "...grade B and size 4 go on Mining Laser while A and 2 stay, and Has contract goes on "
+                           "Tractor Beam, which no contract hands out");
+
+        int clothing = -1;
+        for (int k = 0; k < 3; k++) {
+            if (std::wstring(G::typeGroups()[k].title) == L"ARMOR & CLOTHING") clothing = k;
+        }
+        const G::CraftOffer worn = G::craftOffer(-1, -1, clothing);
+        allPassed &= check(clothing >= 0 && worn.classes.empty() && !worn.sizes.empty() && worn.sizes.back() < 4 &&
+                               G::craftFiltersKept(worn, picked).itemClass == -1,
+                           "...a whole group offers what its own items come in: ARMOR & CLOTHING no class and no "
+                           "size 4, so the class goes there too");
+
+        // Every pick there is, every value of every filter: one still in
+        // force leaves something to show. Counted here from the recipes
+        // themselves, not from the bar's offer.
+        int picks = 0, emptied = 0;
+        const auto sweep = [&](int material, int type, int group) {
+            picks++;
+            const G::CraftOffer offer = G::craftOffer(material, type, group);
+            const auto any = [&](const std::function<bool(const SCMiner::CraftBlueprint&)>& with) {
+                for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                    const SCMiner::CraftBlueprint& c = SCMiner::CRAFT_BLUEPRINTS[b];
+                    if (type >= 0 && c.type != type) continue;
+                    if (group >= 0 && !G::typeInGroup(c.type, group)) continue;
+                    bool uses = material < 0;
+                    for (int s = 0; s < c.count && !uses; s++) {
+                        uses = SCMiner::CRAFT_SLOTS[c.first + s].material == material;
+                    }
+                    if (uses && with(c)) return true;
+                }
+                return false;
+            };
+            for (char grade : std::string("ABCD")) {
+                G::CraftFilters f;
+                f.grade = grade;
+                if (G::craftFiltersKept(offer, f).grade &&
+                    !any([&](const SCMiner::CraftBlueprint& c) { return c.grade == grade; })) {
+                    emptied++;
+                }
+            }
+            for (int size = 0; size <= 12; size++) {
+                G::CraftFilters f;
+                f.size = size;
+                if (G::craftFiltersKept(offer, f).size >= 0 &&
+                    !any([&](const SCMiner::CraftBlueprint& c) { return c.size == size; })) {
+                    emptied++;
+                }
+            }
+            for (int k = 0; k < SCMiner::CRAFT_CLASS_COUNT; k++) {
+                G::CraftFilters f;
+                f.itemClass = k;
+                if (G::craftFiltersKept(offer, f).itemClass >= 0 &&
+                    !any([&](const SCMiner::CraftBlueprint& c) { return c.itemClass == k; })) {
+                    emptied++;
+                }
+            }
+            G::CraftFilters f;
+            f.contract = 1;
+            if (G::craftFiltersKept(offer, f).contract &&
+                !any([](const SCMiner::CraftBlueprint& c) { return c.srcCount > 0; })) {
+                emptied++;
+            }
+        };
+        sweep(-1, -1, -1);
+        for (int t = 0; t < SCMiner::CRAFT_TYPE_COUNT; t++) sweep(-1, t, -1);
+        for (int k = 0; k < 3; k++) sweep(-1, -1, k);
+        for (int m = 0; m < SCMiner::CRAFT_MATERIAL_COUNT; m++) sweep(m, -1, -1);
+        allPassed &= check(emptied == 0, "...and after any of the " + std::to_string(picks) +
+                                             " picks on the left, a filter still in force leaves blueprints to show");
+    }
+
     // --- One number for the crafted item: each value by what the item is for ---
     {
         // A blueprint's Avg. Q from a quality per material - each a band
