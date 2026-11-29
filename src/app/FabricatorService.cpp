@@ -28,6 +28,10 @@ void Application::lookForFabricator() {
                 std::cout << "\n[fabricator] " << CRAFT_BLUEPRINTS[blueprint].name << ": owned, seen at the kiosk"
                           << std::endl;
                 pushLibrary();
+                // ...and into the game's texts, as for a blueprint received:
+                // a few seconds' grace, the kiosk marks several in a row
+                gameTextsDue_ = true;
+                gameTextsDueAt_ = now + std::chrono::seconds(5);
             }
         }
     }
