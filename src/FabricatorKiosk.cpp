@@ -295,7 +295,8 @@ struct Room {
 
 // A line or a group of its words read as one piece, with room round its ink
 std::string readPiece(const cv::Mat& bgr, const cv::Rect& ink, double roomX, double roomY, TextLineReader& reader,
-                      const char* what, double* least = nullptr, const Room& room = Room()) {
+                      const char* what, double* least = nullptr, const Room& room = Room(),
+                      std::vector<KioskPiece>* pieces = nullptr) {
     const int h = ink.height;
     const int rx = (std::max)(3, static_cast<int>(std::lround(h * roomX)));
     const int ry = (std::max)(2, static_cast<int>(std::lround(h * roomY)));
@@ -306,6 +307,7 @@ std::string readPiece(const cv::Mat& bgr, const cv::Rect& ink, double roomX, dou
     const cv::Rect where = cv::Rect(x0, y0, x1 - x0, y1 - y0) & cv::Rect(0, 0, bgr.cols, bgr.rows);
     if (where.width < 4 || where.height < 4) return "";
     const TextLineReader::Line line = reader.read(bgr(where));
+    if (pieces) pieces->push_back({where, 0, line.text});
     if (least) *least = (std::min)(*least, line.least);
     if (tracing()) {
         std::printf("      %s at %d,%d %dx%d: '%s' mean %.2f least %.2f\n", what, where.x, where.y, where.width,
@@ -348,14 +350,15 @@ std::vector<cv::Rect> wordsOf(const cv::Mat& bgr, const cv::Rect& lineInk) {
 // cut at its widest gap, then each part again where it is still too wide; a
 // line short enough is read whole with more room round it.
 void readGroups(const cv::Mat& bgr, const std::vector<cv::Rect>& words, size_t from, size_t to, double most,
-                TextLineReader& reader, double* least, const Room& line, std::string& text) {
+                TextLineReader& reader, double* least, const Room& line, std::string& text,
+                std::vector<KioskPiece>* pieces = nullptr) {
     cv::Rect group = words[from];
     for (size_t i = from + 1; i < to; i++) group |= words[i];
     if (group.width <= most || to - from == 1) {
         Room room = line;
         if (from > 0) room.left = (words[from - 1].x + words[from - 1].width + words[from].x) / 2;
         if (to < words.size()) room.right = (words[to - 1].x + words[to - 1].width + words[to].x) / 2;
-        const std::string piece = readPiece(bgr, group, 1.2, 0.6, reader, "words", least, room);
+        const std::string piece = readPiece(bgr, group, 1.2, 0.6, reader, "words", least, room, pieces);
         if (!piece.empty()) {
             if (!text.empty()) text += ' ';
             text += piece;
@@ -374,15 +377,15 @@ void readGroups(const cv::Mat& bgr, const std::vector<cv::Rect>& words, size_t f
             cut = i;
         }
     }
-    readGroups(bgr, words, from, cut, most, reader, least, line, text);
-    readGroups(bgr, words, cut, to, most, reader, least, line, text);
+    readGroups(bgr, words, from, cut, most, reader, least, line, text, pieces);
+    readGroups(bgr, words, cut, to, most, reader, least, line, text, pieces);
 }
 
 std::string readByWords(const cv::Mat& bgr, const cv::Rect& lineInk, TextLineReader& reader, double* least,
-                        const Room& line) {
+                        const Room& line, std::vector<KioskPiece>* pieces = nullptr) {
     const std::vector<cv::Rect> words = wordsOf(bgr, lineInk);
     std::string text;
-    readGroups(bgr, words, 0, words.size(), lineInk.height * 6.5, reader, least, line, text);
+    readGroups(bgr, words, 0, words.size(), lineInk.height * 6.5, reader, least, line, text, pieces);
     return text;
 }
 
@@ -446,6 +449,26 @@ bool nameNear(const std::string& form, int most) {
         if (TextTools::editDistance(form, other) <= most) return true;
     }
     return false;
+}
+
+// The rows of the names a letter away from a form, each name once
+std::vector<int> namesNear(const std::string& form) {
+    static const std::vector<std::pair<std::string, int>> rows = [] {
+        std::vector<std::pair<std::string, int>> all;
+        std::map<std::string, bool> seen;
+        for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
+            if (seen.emplace(CRAFT_BLUEPRINTS[b].name, true).second) {
+                all.emplace_back(folded(BlueprintLibrary::normalise(CRAFT_BLUEPRINTS[b].name)), b);
+            }
+        }
+        return all;
+    }();
+    std::vector<int> found;
+    for (const auto& [other, row] : rows) {
+        if (other == form || std::abs(static_cast<int>(other.size()) - static_cast<int>(form.size())) > 1) continue;
+        if (TextTools::editDistance(form, other) == 1) found.push_back(row);
+    }
+    return found;
 }
 
 // Every letter a capital, three or more: a heading, never a tooltip's name
@@ -518,6 +541,8 @@ KioskName kioskNameOf(const std::vector<std::string>& lines) {
         if (nameNear(form, 1)) {
             out.certainty = KioskCertainty::Likely;
             out.why = "whole name, another a letter away";
+            // ...weighed on the picture where the rest would make it sure
+            if (!inCapitals(joined) && (tag.empty() || tagAgrees(tag, out.blueprint))) out.aLetterAway = namesNear(form);
         } else if (inCapitals(joined)) {
             out.certainty = KioskCertainty::Likely;
             out.why = "whole name in capitals";
@@ -595,6 +620,175 @@ bool parseKioskPage(const std::string& raw, int& page, int& pages) {
 }
 
 // --------------------------------------------------------------------------
+// Names a letter apart
+// --------------------------------------------------------------------------
+
+namespace {
+
+bool letterOrFigure(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+// A letter or figure as names are compared: lower case, folded
+char foldedOne(char c) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
+    return folded(std::string(1, c))[0];
+}
+
+// How much less likely, in ln P, the line reader has to find every name a
+// letter away than the name it read whole, in both readings, for that name to
+// be sure. Measured on the kiosk's pictures (fabricator_1129/round3): where it
+// read a letter as another - on shrunk, blurred, JPEG-damaged and noisy
+// tooltips, 82 times - what it read was at most 6.2 more likely than the
+// truth, so 10 leaves 3.8 of room. A true letter against any other on
+// the 14 tooltips was at least 4.3 more likely (l against f), for half the
+// pairs of letters 16 and more: names seen clearly still come out sure.
+constexpr double NEIGHBOUR_MARGIN = 10.0;
+
+// ln P(as read) - ln P(as other) on the piece where the two differ; the
+// pieces' probabilities are worked out once, when first asked
+double weighed(const cv::Mat& bgr, const std::vector<KioskPiece>& pieces, int read, int other, TextLineReader& reader,
+               std::vector<cv::Mat>& probabilities) {
+    const double none = std::numeric_limits<double>::quiet_NaN();
+    KioskVariant variant;
+    if (!kioskVariant(pieces, read, other, variant)) return none;
+    const KioskPiece& piece = pieces[variant.piece];
+    std::vector<int> asRead, asOther;
+    if (!reader.classesOf(piece.text, asRead) || !reader.classesOf(variant.text, asOther)) return none;
+    if (probabilities.size() < pieces.size()) probabilities.resize(pieces.size());
+    cv::Mat& p = probabilities[variant.piece];
+    if (p.empty()) {
+        const cv::Rect where = piece.where & cv::Rect(0, 0, bgr.cols, bgr.rows);
+        if (where.area() <= 0) return none;
+        p = reader.probabilities(bgr(where));
+    }
+    const double asReadP = TextLineReader::logLikelihood(p, asRead);
+    const double asOtherP = TextLineReader::logLikelihood(p, asOther);
+    // a text that cannot be laid on the net's steps is not weighed
+    if (!std::isfinite(asReadP) || !std::isfinite(asOtherP)) return none;
+    return asReadP - asOtherP;
+}
+
+// A whole name read so both ways, with others a letter away: sure where the
+// line reader finds every other at least NEIGHBOUR_MARGIN less likely in both
+// readings, else likely as before. `why` names the nearest other.
+void weighNeighbours(const cv::Mat& bgr, const std::vector<int>& others, TextLineReader& reader, KioskTooltip& tip) {
+    std::vector<cv::Mat> firstProbabilities, secondProbabilities;
+    double least = std::numeric_limits<double>::infinity();
+    int nearest = -1, unweighed = -1;
+    for (const int other : others) {
+        KioskNeighbour n;
+        n.blueprint = other;
+        n.first = weighed(bgr, tip.firstPieces, tip.blueprint, other, reader, firstProbabilities);
+        n.second = weighed(bgr, tip.secondPieces, tip.blueprint, other, reader, secondProbabilities);
+        tip.neighbours.push_back(n);
+        for (const double m : {n.first, n.second}) {
+            if (std::isnan(m)) {
+                if (unweighed < 0) unweighed = other;
+            } else if (m < least) {
+                least = m;
+                nearest = other;
+            }
+        }
+    }
+    char text[200];
+    if (unweighed >= 0) {
+        std::snprintf(text, sizeof text, "whole name both ways, %s a letter away not weighed",
+                      CRAFT_BLUEPRINTS[unweighed].name);
+    } else if (least >= kioskNeighbourMargin()) {
+        tip.certainty = KioskCertainty::Sure;
+        std::snprintf(text, sizeof text, "both readings name it whole, %s %.1f less likely",
+                      CRAFT_BLUEPRINTS[nearest].name, least);
+    } else {
+        std::snprintf(text, sizeof text, "whole name both ways, %s only %.1f less likely",
+                      CRAFT_BLUEPRINTS[nearest].name, least);
+    }
+    tip.why = text;
+}
+
+}  // namespace
+
+bool kioskVariant(const std::vector<KioskPiece>& pieces, int read, int other, KioskVariant& out) {
+    out = KioskVariant();
+    if (read < 0 || other < 0 || read >= CRAFT_BLUEPRINT_COUNT || other >= CRAFT_BLUEPRINT_COUNT) return false;
+    const std::string x = CRAFT_BLUEPRINTS[read].name, y = CRAFT_BLUEPRINTS[other].name;
+    // The pieces' letters and figures in order, and where each stands
+    struct At {
+        int piece = -1;
+        size_t byte = 0;
+    };
+    std::vector<At> at;
+    std::string readForm;
+    for (size_t p = 0; p < pieces.size(); p++) {
+        const std::string& t = pieces[p].text;
+        for (size_t i = 0; i < t.size(); i++) {
+            if (!letterOrFigure(t[i])) continue;
+            at.push_back({static_cast<int>(p), i});
+            readForm += foldedOne(t[i]);
+        }
+    }
+    std::vector<size_t> xAt;   // where read's name has its letters and figures
+    std::string xForm;
+    for (size_t i = 0; i < x.size(); i++) {
+        if (!letterOrFigure(x[i])) continue;
+        xAt.push_back(i);
+        xForm += foldedOne(x[i]);
+    }
+    // The pieces read the name whole (a tag may follow)
+    if (xForm.empty() || readForm.compare(0, xForm.size(), xForm) != 0) return false;
+    // What the two names write alike at the start and at the end; between
+    // lie read's own letters [p, xEnd) and the other's way of writing them
+    size_t p = 0;
+    while (p < x.size() && p < y.size() && x[p] == y[p]) p++;
+    size_t s = 0;
+    while (s < x.size() - p && s < y.size() - p && x[x.size() - 1 - s] == y[y.size() - 1 - s]) s++;
+    const size_t xEnd = x.size() - s;
+    const std::string theirs = y.substr(p, y.size() - s - p);
+    const size_t k0 = static_cast<size_t>(std::lower_bound(xAt.begin(), xAt.end(), p) - xAt.begin());
+    const size_t k1 = static_cast<size_t>(std::lower_bound(xAt.begin(), xAt.end(), xEnd) - xAt.begin());
+    auto after = [&](size_t k) { return At{at[k].piece, at[k].byte + 1}; };
+    // In the pieces, from read's own first differing letter, or right after
+    // the letter before...
+    At start, end;
+    if (p < xEnd && letterOrFigure(x[p])) start = at[k0];
+    else if (p > 0 && letterOrFigure(x[p - 1])) start = after(k0 - 1);
+    else if (p == xEnd && s > 0 && letterOrFigure(x[xEnd])) start = at[k1];
+    // ...to right after its own last, or the letter after
+    if (xEnd > p && letterOrFigure(x[xEnd - 1])) end = after(k1 - 1);
+    else if (s > 0 && letterOrFigure(x[xEnd])) end = at[k1];
+    else if (xEnd == p) end = start;
+    if (start.piece < 0 || start.piece != end.piece || end.byte < start.byte) return false;
+    const std::string& t = pieces[start.piece].text;
+    out.piece = start.piece;
+    out.text = t.substr(0, start.byte) + theirs + t.substr(end.byte);
+    // Only a letter changed is weighed, never a letter more or less: the net
+    // loses a letter at a word's edge or in a doubled stroke and stays sure -
+    // on degraded and transplanted pictures a letter lost ("Ballstic",
+    // "rclight Pistol", "Attrition-", "Riifle" read "Rifle") came with ln P up
+    // to 28 above the truth, a letter read as another at most 6.2
+    auto lettersOf = [](const std::string& s) {
+        size_t n = 0;
+        for (char c : s) n += letterOrFigure(c) ? 1 : 0;
+        return n;
+    };
+    if (lettersOf(t) != lettersOf(out.text)) {
+        out = KioskVariant();
+        return false;
+    }
+    return true;
+}
+
+double kioskNeighbourMargin() {
+    static const double margin = DEV_ENV("SCMINER_FABRICATOR_MARGIN") ? std::atof(DEV_ENV("SCMINER_FABRICATOR_MARGIN"))
+                                                                      : NEIGHBOUR_MARGIN;
+    return margin;
+}
+
+double weighKioskNeighbour(const cv::Mat& bgr, const std::vector<KioskPiece>& pieces, int read, int other,
+                           TextLineReader& reader) {
+    std::vector<cv::Mat> probabilities;
+    return weighed(bgr, pieces, read, other, reader, probabilities);
+}
+
+// --------------------------------------------------------------------------
 // The tooltip
 // --------------------------------------------------------------------------
 
@@ -669,8 +863,11 @@ KioskTooltip readKioskTooltip(const cv::Mat& input, const cv::Point& pointer, Te
                   tip.box.y + tip.box.height - border};
         if (i > 0) room.top = (lines[i - 1].y + lines[i - 1].height + lines[i].y) / 2;
         if (i + 1 < lines.size()) room.bottom = (lines[i].y + lines[i].height + lines[i + 1].y) / 2;
-        tip.lines.push_back(readPiece(bgr, lines[i], 0.6, 0.35, reader, "line", &least, room));
-        tip.second.push_back(readByWords(bgr, lines[i], reader, &leastSecond, room));
+        const size_t firstHad = tip.firstPieces.size(), secondHad = tip.secondPieces.size();
+        tip.lines.push_back(readPiece(bgr, lines[i], 0.6, 0.35, reader, "line", &least, room, &tip.firstPieces));
+        tip.second.push_back(readByWords(bgr, lines[i], reader, &leastSecond, room, &tip.secondPieces));
+        for (size_t k = firstHad; k < tip.firstPieces.size(); k++) tip.firstPieces[k].line = static_cast<int>(i);
+        for (size_t k = secondHad; k < tip.secondPieces.size(); k++) tip.secondPieces[k].line = static_cast<int>(i);
     }
     // A line's lettering is as wide as its letters: a reading that lost words
     // has too few letters for its ink. The game's letters are 0.026 to 0.04
@@ -715,6 +912,10 @@ KioskTooltip readKioskTooltip(const cv::Mat& input, const cv::Point& pointer, Te
     tip.why = bothSure ? "both readings name it whole"
                        : (a >= 0 ? "first: " + first.why : "") + (a >= 0 && b >= 0 ? ", " : "") +
                              (b >= 0 ? "second: " + second.why : "");
+    // A whole name both ways that only another a letter away keeps from sure
+    if (!bothSure && a >= 0 && a == b && !first.aLetterAway.empty() && !second.aLetterAway.empty()) {
+        weighNeighbours(bgr, first.aLetterAway, reader, tip);
+    }
     return tip;
 }
 

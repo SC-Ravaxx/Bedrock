@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "GlyphReader.h"
 
@@ -79,6 +80,20 @@ public:
     };
     // The whole picture read as one line of text
     Line read(const cv::Mat& bgr);
+
+    // What read() decides from: for each step of the net's output a
+    // probability over its classes (0 is CTC's blank, k the alphabet's k-th
+    // character), steps x classes in CV_32F, the picture prepared as read()
+    // prepares it. Empty when the reader is not ready.
+    cv::Mat probabilities(const cv::Mat& bgr);
+    // A text as classes of the alphabet, one a character; false where a
+    // character is not in it - such a text cannot be weighed
+    bool classesOf(const std::string& utf8, std::vector<int>& classes) const;
+    // ln P(text) on a line's probabilities: the sum over every run of steps
+    // that comes to the text once repeats are merged and blanks dropped (CTC's
+    // forward pass, in logs). -infinity where the text cannot be laid on the
+    // steps (a doubled letter needs a blank between).
+    static double logLikelihood(const cv::Mat& probabilities, const std::vector<int>& classes);
 
     // A signature in a line of text: "68,000" or "68.000". The HUD always
     // sets the thousands separator, so a bare run of digits - a distance,

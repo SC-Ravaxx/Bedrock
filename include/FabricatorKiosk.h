@@ -13,6 +13,7 @@
 
 #include <opencv2/core.hpp>
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,25 @@ struct KioskList {
     std::string pageText;
 };
 
+// A piece of a tooltip the line reader read: where it was cut, the tooltip's
+// line it belongs to, and what the net wrote for it, untrimmed
+struct KioskPiece {
+    cv::Rect where;
+    int line = 0;
+    std::string text;
+};
+
+// A name a letter away from the one a tooltip reads whole, weighed by the
+// line reader's own probabilities on the piece where the two differ: ln P(the
+// piece as read) - ln P(the same written as this name writes it), in each
+// reading; NaN where it cannot be weighed (the letters that differ are not in
+// one piece, or a character is not in the reader's alphabet)
+struct KioskNeighbour {
+    int blueprint = -1;
+    double first = std::numeric_limits<double>::quiet_NaN();
+    double second = std::numeric_limits<double>::quiet_NaN();
+};
+
 struct KioskTooltip {
     bool found = false;                 // a tooltip's box at the pointer
     cv::Rect box;
@@ -44,6 +64,10 @@ struct KioskTooltip {
     std::string name;                   // ...as the table spells it
     KioskCertainty certainty = KioskCertainty::None;
     std::string why;                    // for the tools: how it was decided
+    // The pieces each reading read: the lines whole; their word groups
+    std::vector<KioskPiece> firstPieces, secondPieces;
+    // A whole name with others a letter away: each weighed (weighKioskNeighbour)
+    std::vector<KioskNeighbour> neighbours;
 };
 
 // Where a reading's tooltip was found: at the pointer, or - the pointer not
@@ -113,10 +137,32 @@ struct KioskName {
     int blueprint = -1;
     KioskCertainty certainty = KioskCertainty::None;
     std::string why;
+    // A whole name, sure but for the names a letter away from it: their rows
+    // (each name once), to be weighed on the picture
+    std::vector<int> aLetterAway;
 };
 KioskName kioskNameOf(const std::vector<std::string>& lines);
 
 // "1/35" -> 1 and 35; false for anything else
 bool parseKioskPage(const std::string& text, int& page, int& pages);
+
+// A name a letter away weighed on the picture: how much less likely the
+// line reader finds the pieces of a reading of blueprint `read` written as
+// blueprint `other` writes its name - the piece where the two differ, its
+// text with read's differing letters as other's name has them. A whole name
+// is sure only where every name a letter away is at least
+// kioskNeighbourMargin() less likely, in both readings. Not weighed (false):
+// letters that differ in two pieces, and a letter more or less (Deadbolt II
+// and III, Suckerpunch-L and -XL Cannon), which the line reader can lose and
+// stay sure.
+struct KioskVariant {
+    int piece = -1;      // which of the pieces
+    std::string text;    // its text as `other` would read
+};
+bool kioskVariant(const std::vector<KioskPiece>& pieces, int read, int other, KioskVariant& out);
+double kioskNeighbourMargin();
+// ln P(as read) - ln P(as other) on the picture; NaN where it cannot be weighed
+double weighKioskNeighbour(const cv::Mat& bgr, const std::vector<KioskPiece>& pieces, int read, int other,
+                           TextLineReader& reader);
 
 }  // namespace SCMiner

@@ -82,4 +82,7 @@ int runHideCheck();                                                             
 #endif
 int runGrabTiming(int w, int h, int times);                                      // --grabtiming
 int runMotionCheck(int seconds);                                                 // --motion
+
+// FabricatorMargins.cpp
+int runFabricatorMargins(const std::string& listFile);                           // --fabricator-margins
 #endif  // BEDROCK_DEV_TOOLS

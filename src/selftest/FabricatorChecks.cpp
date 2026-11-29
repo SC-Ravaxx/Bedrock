@@ -394,8 +394,8 @@ void checkFabricatorKiosk(bool& allPassed) {
             {&ptu, {1018, 471, 160, 1570, 1098}, 1620, 1148, "PTU 172251", "Field Recon Suit Helmet", KioskCertainty::Sure},
             {&ptu, {1178, 471, 160, 1587, 475}, 1637, 525, "PTU 172256", "Field Recon Suit Legs", KioskCertainty::Sure},
             {&ptu, {1338, 471, 160, 1543, 700}, 1593, 750, "PTU 172257", "S-38 Pistol", KioskCertainty::Sure},
-            // P8-AR Rifle lies a letter away: likely, however well it reads
-            {&ptu, {1498, 471, 160, 1592, 923}, 1642, 973, "PTU 172258", "P4-AR Rifle", KioskCertainty::Likely},
+            // P8-AR Rifle lies a letter away: sure only as the line reader weighs the two on the picture
+            {&ptu, {1498, 471, 160, 1592, 923}, 1642, 973, "PTU 172258", "P4-AR Rifle", KioskCertainty::Sure},
             {&live, {0, 471, 189, 643, 410}, 693, 460, "LIVE ammo", "Atzkav Sniper Rifle Battery (8 cap)", KioskCertainty::Sure},
             {&live, {189, 471, 189, 212, 508}, 262, 558, "LIVE ammo", "BR-2 Shotgun Magazine (12 cap)", KioskCertainty::Sure},
             {&live, {378, 471, 160, 358, 379}, 408, 429, "LIVE sidearms", "Arclight Pistol", KioskCertainty::Sure},
@@ -688,6 +688,139 @@ void checkFabricatorKiosk(bool& allPassed) {
     }();
     checkFabricatorWatch(allPassed);
     checkKioskSource(allPassed);
+}
+
+void checkFabricatorNeighbours(bool& allPassed) {
+    // --- Names a letter apart (P4-AR and P8-AR Rifle, M3A to M8A Cannon ...):
+    //     a whole name is sure only where the line reader's own probabilities
+    //     find every name a letter away far less likely, in both readings ---
+    {
+        // CTC on made-up probabilities, two steps over blank, a and b:
+        // "" 0.5 x 0.6 = 0.30, "a" 0.4 x 0.6 + 0.5 x 0.3 + 0.4 x 0.3 = 0.51,
+        // "b" 0.12, "ab" 0.04, "ba" 0.03 - together 1; "aa" needs a blank
+        // between, three steps
+        const cv::Mat two = (cv::Mat_<float>(2, 3) << 0.5f, 0.4f, 0.1f, 0.6f, 0.3f, 0.1f);
+        const cv::Mat three = (cv::Mat_<float>(3, 3) << 0.2f, 0.7f, 0.1f, 0.5f, 0.25f, 0.25f, 0.1f, 0.8f, 0.1f);
+        auto p = [](const cv::Mat& m, const std::vector<int>& text) {
+            return std::exp(SCMiner::TextLineReader::logLikelihood(m, text));
+        };
+        // (the made-up figures are floats: alike to a millionth)
+        auto is = [](double a, double b) { return std::abs(a - b) < 1e-6; };
+        const bool ctc = is(p(two, {}), 0.30) && is(p(two, {1}), 0.51) && is(p(two, {2}), 0.12) &&
+                         is(p(two, {1, 2}), 0.04) && is(p(two, {2, 1}), 0.03) && p(two, {1, 1}) == 0.0 &&
+                         is(p(three, {1, 1}), 0.7 * 0.5 * 0.8) &&
+                         is(p(three, {1}), 0.7 * 0.5 * 0.1 + 0.7 * 0.25 * 0.1 + 0.7 * 0.25 * 0.8 + 0.2 * 0.25 * 0.1 +
+                                               0.2 * 0.25 * 0.8 + 0.2 * 0.5 * 0.8);
+        allPassed &= check(ctc, "the line reader's ln P of a text: on made-up probabilities the sum over every way of "
+                                "laying it on the steps (\"a\" 0.51 of two steps), none for a doubled letter without "
+                                "a blank between");
+    }
+    {
+        // Where the two names differ, written as the other writes it; the
+        // reader's own spaces kept; nothing where the difference spans two
+        // pieces
+        auto row = [](const char* name) {
+            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+                if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
+            }
+            return -1;
+        };
+        auto variant = [&](std::vector<std::string> texts, const char* read, const char* other, int piece,
+                           const char* text) {
+            std::vector<SCMiner::KioskPiece> pieces;
+            for (const std::string& t : texts) pieces.push_back({cv::Rect(0, 0, 10, 10), 0, t});
+            SCMiner::KioskVariant v;
+            const bool placed = SCMiner::kioskVariant(pieces, row(read), row(other), v);
+            return piece < 0 ? !placed : placed && v.piece == piece && v.text == text;
+        };
+        const bool written =
+            variant({"P4-AR Rifle"}, "P4-AR Rifle", "P8-AR Rifle", 0, "P8-AR Rifle") &&
+            variant({"P4 -AR Rifle"}, "P4-AR Rifle", "P8-AR Rifle", 0, "P8 -AR Rifle") &&
+            variant({"CSP-68H", "Backpack"}, "CSP-68H Backpack", "CSP-68L Backpack", 0, "CSP-68L") &&
+            variant({"Cryo-Star SL"}, "Cryo-Star SL", "Cryo-Star XL", 0, "Cryo-Star XL") &&
+            variant({"SNS-R6"}, "SNS-R6", "SNSR5", 0, "SNSR5") && variant({"FS-9 LMG"}, "FS-9 LMG", "F55 LMG", 0, "F55 LMG") &&
+            variant({"Deadbolt V", "Cannon"}, "Deadbolt V Cannon", "Deadbolt I Cannon", 0, "Deadbolt I") &&
+            variant({"SNS-", "R6"}, "SNS-R6", "SNSR5", -1, "") &&
+            variant({"Deadbolt I", "Cannon"}, "Deadbolt I Cannon", "Deadbolt VI Cannon", -1, "") &&
+            variant({"Deadbolt IV Cannon"}, "Deadbolt IV Cannon", "Deadbolt V Cannon", -1, "") &&
+            variant({"Deadbolt II", "Cannon"}, "Deadbolt II Cannon", "Deadbolt III Cannon", -1, "") &&
+            variant({"Suckerpunch", "Cannon"}, "Suckerpunch Cannon", "Suckerpunch-L Cannon", -1, "") &&
+            variant({"SNS-R6"}, "SNS-R6", "SNS-R6x", -1, "");
+        allPassed &= check(written, "a name read whole as a name a letter away writes it: P4-AR as P8-AR Rifle, H as L, "
+                                    "S as X, V as I, SNS-R6 as SNSR5, the reader's own spaces kept; not where the "
+                                    "letters that differ lie in two pieces, nor a letter more or less (I and VI, IV "
+                                    "and V, II and III, -L, x), which the line reader can lose and stay sure");
+    }
+    [&] {
+        SCMiner::TextLineReader* const lines = panelLines();
+        const cv::Mat ptu = testPicture("fabricator/ptu_tooltips.png", L"SELFTEST_FABRICATOR_PTU");
+        if (!lines || ptu.cols != 471 || ptu.rows != 1658) {
+            allPassed &= check(false, "the kiosk's PTU pictures and the line reader, for the names a letter apart");
+            return;
+        }
+        std::vector<int> classes;
+        allPassed &= check(lines->classesOf("P8-AR Rifle", classes) && classes.size() == 11 &&
+                               !lines->classesOf("P8\tAR", classes),
+                           "a text as the line reader's classes, one a character; none with a character it lacks");
+        // P4-AR Rifle on the PTU, where it stood, at three sizes: P8-AR Rifle
+        // weighed in both readings, far less likely
+        const Cut rifle{1498, 471, 160, 1592, 923};
+        int sure = 0;
+        std::string seen;
+        for (const double f : SCALES) {
+            const cv::Mat screen = screenWith(ptu, {rifle}, f);
+            const SCMiner::KioskTooltip tip = SCMiner::readKioskTooltip(
+                screen, cv::Point(static_cast<int>(std::lround(1642 * f)), static_cast<int>(std::lround(973 * f))), *lines);
+            bool weighed = tip.neighbours.size() == 1 && tip.neighbours[0].blueprint == blueprintNamed("P8-AR Rifle");
+            for (const SCMiner::KioskNeighbour& n : tip.neighbours) {
+                weighed &= n.first >= SCMiner::kioskNeighbourMargin() && n.second >= SCMiner::kioskNeighbourMargin();
+                char text[120];
+                std::snprintf(text, sizeof text, " %.2f: %.1f / %.1f", f, n.first, n.second);
+                seen += text;
+            }
+            if (weighed && tip.certainty == KioskCertainty::Sure && tip.blueprint == blueprintNamed("P4-AR Rifle") &&
+                tip.why.find("P8-AR Rifle") != std::string::npos) {
+                sure++;
+            }
+        }
+        allPassed &= check(sure == 3, "PTU 172258: P4-AR Rifle sure at 1, 0.75 and 1.25 times the size, P8-AR Rifle "
+                                      "less likely by the margin in both readings (" + seen + " )");
+
+        // Names a letter apart in the kiosk's own lettering: P4-AR Rifle's 4
+        // replaced by the 8 of S-38 Magazine, and names set from the PTU's
+        // glyphs, each where P4-AR Rifle stood. Each names itself, sure or
+        // likely, and none another sure - P8-AR Rifle never P4-AR.
+        const cv::Mat set = testPicture("fabricator/transplants.png", L"SELFTEST_FABRICATOR_TRANSPLANTS");
+        const char* const setNames[] = {"P8-AR Rifle", "M3A Cannon", "M8A Cannon", "Attrition-3 Repeater",
+                                        "Singe Cannon (S2)", "Taiga", "SunFire"};
+        if (set.cols != 471 || set.rows != 130 * 7) {
+            allPassed &= check(false, "the transplanted names' picture (tests/fabricator/transplants.png)");
+            return;
+        }
+        int named = 0, wrong = 0, readings = 0;
+        std::string missed;
+        for (int i = 0; i < 7; i++) {
+            for (const double f : SCALES) {
+                const cv::Mat screen = screenWith(set, {Cut{130 * i, 471, 130, 1592, 923}}, f);
+                const SCMiner::KioskTooltip tip = SCMiner::readKioskTooltip(
+                    screen, cv::Point(static_cast<int>(std::lround(1642 * f)), static_cast<int>(std::lround(973 * f))), *lines);
+                readings++;
+                const int want = blueprintNamed(setNames[i]);
+                if (tip.blueprint == want && tip.certainty != KioskCertainty::None) {
+                    named++;
+                } else {
+                    missed += std::string(" ") + setNames[i] + " at " + std::to_string(f).substr(0, 4) + ": " +
+                              (tip.name.empty() ? "-" : tip.name) + " " + sureName(tip.certainty);
+                }
+                if (tip.certainty == KioskCertainty::Sure && tip.blueprint != want) wrong++;
+            }
+        }
+        allPassed &= check(named == 21 && wrong == 0 && readings == 21,
+                           "names a letter apart set in the kiosk's lettering (P8-AR Rifle, M3A and M8A Cannon, "
+                           "Attrition-3 Repeater, Singe Cannon (S2), Taiga, SunFire): each named, sure or likely, at "
+                           "1, 0.75 and 1.25 times the size, none sure of another (" + std::to_string(named) +
+                               " of 21 named, " + std::to_string(wrong) + " sure of another)" + missed);
+    }();
 }
 
 }  // namespace selftest_detail

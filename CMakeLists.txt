@@ -322,6 +322,7 @@ set(SOURCES
     src/dev/PanelBenches.cpp
     src/dev/GameDataTools.cpp
     src/dev/CaptureChecks.cpp
+    src/dev/FabricatorMargins.cpp
     src/ScreenCapture.cpp
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp

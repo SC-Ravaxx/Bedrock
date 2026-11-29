@@ -91,6 +91,9 @@ SELFTEST_DATARUNNER_BUY_COMPACT RCDATA "../tests/datarunner/buy_compact_1440.png
 SELFTEST_FABRICATOR_PTU RCDATA "../tests/fabricator/ptu_tooltips.png"
 SELFTEST_FABRICATOR_LIVE RCDATA "../tests/fabricator/live_tooltips.png"
 SELFTEST_FABRICATOR_LISTS RCDATA "../tests/fabricator/lists.png"
+// Names a letter apart in the kiosk's own lettering: glyphs cut from the
+// PTU's tooltips and set as P8-AR Rifle, M3A and M8A Cannon ...
+SELFTEST_FABRICATOR_TRANSPLANTS RCDATA "../tests/fabricator/transplants.png"
 // The 2.5 news page's picture: a contract in the mobiGlas, from the game
 NEWS_2_5 RCDATA "news_2_5.jpg"
 // UEX's "Powered by UEX" badge, in the Ore Finder beside the prices that are theirs

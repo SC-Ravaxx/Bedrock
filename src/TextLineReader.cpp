@@ -14,6 +14,8 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
+#include <unordered_map>
 #include <vector>
 
 #ifdef _WIN32
@@ -93,11 +95,45 @@ const char* resourceOf(TextLineReader::Model model) {
 // to come back in later scans before it is shown, and that is the guard.
 constexpr double MIN_MEAN = 0.0;
 
+// A line as the net takes it: brought to 48 pixels high keeping its shape, at
+// most 320 wide (a wider one squeezed), padded out with mid-grey, normalised
+cv::Mat lineBlob(const cv::Mat& input) {
+    cv::Mat bgr;
+    if (input.channels() == 4) {
+        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
+    } else if (input.channels() == 1) {
+        cv::cvtColor(input, bgr, cv::COLOR_GRAY2BGR);
+    } else {
+        bgr = input;
+    }
+    const int width = std::clamp(static_cast<int>(std::lround(bgr.cols * static_cast<double>(LINE_H) / bgr.rows)),
+                                 1, LINE_W);
+    cv::Mat sized;
+    cv::resize(bgr, sized, cv::Size(width, LINE_H), 0, 0, cv::INTER_CUBIC);
+    if (width < LINE_W) {
+        // Mid-grey: zero once normalised, which is what PaddleOCR pads with
+        cv::Mat padded;
+        cv::copyMakeBorder(sized, padded, 0, 0, 0, LINE_W - width, cv::BORDER_CONSTANT, cv::Scalar::all(127.5));
+        sized = padded;
+    }
+    // (x/255 - 0.5) / 0.5, the normalisation the model was trained with;
+    // the channels stay in OpenCV's BGR order, which is PaddleOCR's too
+    return cv::dnn::blobFromImage(sized, 1.0 / 127.5, cv::Size(), cv::Scalar::all(127.5), false, false);
+}
+
+// ln(e^a + e^b), -infinity taken in
+double logSum(double a, double b) {
+    if (a < b) std::swap(a, b);
+    if (b == -std::numeric_limits<double>::infinity()) return a;
+    return a + std::log1p(std::exp(b - a));
+}
+
 }  // namespace
 
 struct TextLineReader::Impl {
     cv::dnn::Net net;
     std::vector<std::string> keys;   // index 1.. of the model's output; 0 is CTC's blank
+    std::unordered_map<std::string, int> classOf;   // a key's class: its index in keys, plus one
     bool ready = false;
     // The net runs one line at a time: the loadout off the HUD is read on a
     // thread of its own (Application::readLoadoutOnHud), the panels and the
@@ -158,6 +194,8 @@ bool TextLineReader::load(const void* model, size_t modelBytes, const std::strin
     }
     // PaddleOCR's alphabet ends in a space the file does not spell out
     impl_->keys.push_back(" ");
+    impl_->classOf.clear();
+    for (size_t k = 0; k < impl_->keys.size(); k++) impl_->classOf.emplace(impl_->keys[k], static_cast<int>(k) + 1);
     impl_->ready = true;
     // The first pass through a net allocates everything it will need; paid
     // here rather than on the first marker the player looks at
@@ -209,28 +247,7 @@ TextLineReader::Line TextLineReader::read(const cv::Mat& input) {
     Line line;
     if (!impl_->ready || input.empty()) return line;
     const auto start = std::chrono::steady_clock::now();
-    cv::Mat bgr;
-    if (input.channels() == 4) {
-        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
-    } else if (input.channels() == 1) {
-        cv::cvtColor(input, bgr, cv::COLOR_GRAY2BGR);
-    } else {
-        bgr = input;
-    }
-    const int width = std::clamp(static_cast<int>(std::lround(bgr.cols * static_cast<double>(LINE_H) / bgr.rows)),
-                                 1, LINE_W);
-    cv::Mat sized;
-    cv::resize(bgr, sized, cv::Size(width, LINE_H), 0, 0, cv::INTER_CUBIC);
-    if (width < LINE_W) {
-        // Mid-grey: zero once normalised, which is what PaddleOCR pads with
-        cv::Mat padded;
-        cv::copyMakeBorder(sized, padded, 0, 0, 0, LINE_W - width, cv::BORDER_CONSTANT, cv::Scalar::all(127.5));
-        sized = padded;
-    }
-    // (x/255 - 0.5) / 0.5, the normalisation the model was trained with;
-    // the channels stay in OpenCV's BGR order, which is PaddleOCR's too
-    const cv::Mat blob =
-        cv::dnn::blobFromImage(sized, 1.0 / 127.5, cv::Size(), cv::Scalar::all(127.5), false, false);
+    const cv::Mat blob = lineBlob(input);
     // (held until the output is read: it is the net's own memory)
     std::lock_guard<std::mutex> one(impl_->running);
     impl_->net.setInput(blob);
@@ -258,6 +275,61 @@ TextLineReader::Line TextLineReader::read(const cv::Mat& input) {
     if (kept == 0) line.least = 0.0;
     line.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     return line;
+}
+
+cv::Mat TextLineReader::probabilities(const cv::Mat& input) {
+    if (!impl_->ready || input.empty()) return cv::Mat();
+    const cv::Mat blob = lineBlob(input);
+    std::lock_guard<std::mutex> one(impl_->running);
+    impl_->net.setInput(blob);
+    const cv::Mat out = impl_->net.forward();   // 1 x steps x classes, the net's own memory
+    return cv::Mat(out.size[1], out.size[2], CV_32F, const_cast<float*>(out.ptr<float>())).clone();
+}
+
+bool TextLineReader::classesOf(const std::string& text, std::vector<int>& classes) const {
+    classes.clear();
+    for (size_t i = 0; i < text.size();) {
+        // one character of UTF-8: a lead byte says how many bytes it takes
+        const unsigned char lead = static_cast<unsigned char>(text[i]);
+        const size_t n = lead < 0x80 ? 1 : (lead >> 5) == 0x6 ? 2 : (lead >> 4) == 0xE ? 3 : (lead >> 3) == 0x1E ? 4 : 1;
+        const auto at = impl_->classOf.find(text.substr(i, n));
+        if (at == impl_->classOf.end()) return false;
+        classes.push_back(at->second);
+        i += n;
+    }
+    return true;
+}
+
+double TextLineReader::logLikelihood(const cv::Mat& probabilities, const std::vector<int>& classes) {
+    const double none = -std::numeric_limits<double>::infinity();
+    if (probabilities.empty() || probabilities.type() != CV_32F || probabilities.dims != 2) return none;
+    const int steps = probabilities.rows;
+    for (const int c : classes) {
+        if (c <= 0 || c >= probabilities.cols) return none;
+    }
+    // The states: a blank before, between and after the letters, so the
+    // letters stand at the odd states
+    const int states = 2 * static_cast<int>(classes.size()) + 1;
+    auto classAt = [&](int s) { return s % 2 == 0 ? 0 : classes[s / 2]; };
+    // a probability the net rounded to nothing counts as 1e-30
+    auto lnOf = [](float p) { return std::log((std::max)(static_cast<double>(p), 1e-30)); };
+    std::vector<double> alpha(states, none), next(states, none);
+    const float* row = probabilities.ptr<float>(0);
+    alpha[0] = lnOf(row[0]);
+    if (states > 1) alpha[1] = lnOf(row[classAt(1)]);
+    for (int t = 1; t < steps; t++) {
+        row = probabilities.ptr<float>(t);
+        for (int s = 0; s < states; s++) {
+            double a = alpha[s];
+            if (s >= 1) a = logSum(a, alpha[s - 1]);
+            // a letter may follow the one before it straight on, unless the
+            // two are the same: then a blank has to stand between
+            if (s >= 2 && s % 2 == 1 && classAt(s) != classAt(s - 2)) a = logSum(a, alpha[s - 2]);
+            next[s] = a == none ? none : a + lnOf(row[classAt(s)]);
+        }
+        alpha.swap(next);
+    }
+    return states > 1 ? logSum(alpha[states - 1], alpha[states - 2]) : alpha[0];
 }
 
 std::optional<TextLineReader::Number> TextLineReader::signatureIn(const std::string& input) {

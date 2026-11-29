@@ -423,6 +423,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             setupConsole(true);
             return runFabricator(__argv[i + 1], std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]));
         }
+        else if (arg == "--fabricator-margins" && i + 1 < __argc) {
+            // --fabricator-margins <list>: the weighing of names a letter apart
+            // on pictures whose tooltip is known (src/dev/FabricatorMargins.cpp)
+            setupConsole(true);
+            return runFabricatorMargins(__argv[i + 1]);
+        }
         else if (arg == "--contents" && i + 1 < __argc) {
             setupConsole(true);
             std::vector<std::string> files;
