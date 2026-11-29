@@ -1009,6 +1009,28 @@ constexpr int MOST_TRIES = 6;
 // A section's bar, in the picture's heights: at least half as long and high as
 // the kiosk's on the snapshots, 0.43 and 0.022
 constexpr double BAR_LONG_LEAST = 0.2, BAR_HIGH_LEAST = 0.011;
+// ...and solid: its teal and its lettering at least this share of it
+constexpr double BAR_FILL = 0.85;
+
+// A bar's share that is its teal or its lettering. The heading and its icon
+// are pale on the bar - in a dark room too dark for paleOf's level (the 17:22
+// kiosk made 0.3 times as light at three quarters of the size: 0.84), but in
+// every channel lighter than the bar's own green: counted in with it.
+double barShare(const cv::Mat& part, const cv::Mat& teal) {
+    std::vector<uchar> greens;
+    for (int y = 0; y < part.rows; y++) {
+        const cv::Vec3b* px = part.ptr<cv::Vec3b>(y);
+        const uchar* t = teal.ptr<uchar>(y);
+        for (int x = 0; x < part.cols; x++) {
+            if (t[x]) greens.push_back(px[x][1]);
+        }
+    }
+    if (greens.empty() || part.empty()) return 0;
+    std::nth_element(greens.begin(), greens.begin() + greens.size() / 2, greens.end());
+    const int green = greens[greens.size() / 2];
+    const cv::Mat counted = teal | (leastChannel(part) > green) | paleOf(part);
+    return cv::countNonZero(counted) / static_cast<double>(part.total());
+}
 
 // The kiosk's light. Its bar's teal - the green right of its heading - is 49
 // on the PTU's pictures of 17:22 and 50 on LIVE's, where every level the
@@ -1151,12 +1173,15 @@ std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within) 
          solidShapes(half, cv::Rect(0, 0, half.cols, half.rows), 0, 3, minLong, minHigh, true, overGround)) {
         const cv::Rect& r = solid.rect;
         const double aspect = r.width / static_cast<double>(r.height);
+        const double fill = solid.fill >= BAR_FILL || aspect < 12 || aspect > 26
+                                ? solid.fill
+                                : (std::max)(solid.fill, barShare(half(r), overGround(r)));
         if (tracing() && aspect > 8) {
             std::printf("    bar? %d,%d %dx%d fill %.2f aspect %.1f\n", area.x + (int)std::lround(r.x / s),
                         area.y + (int)std::lround(r.y / s), (int)std::lround(r.width / s),
-                        (int)std::lround(r.height / s), solid.fill, aspect);
+                        (int)std::lround(r.height / s), fill, aspect);
         }
-        if (solid.fill < 0.85 || aspect < 12 || aspect > 26 || r.width > rows * 1.6) continue;
+        if (fill < BAR_FILL || aspect < 12 || aspect > 26 || r.width > rows * 1.6) continue;
         bars.push_back(cv::Rect(area.x + static_cast<int>(std::lround(r.x / s)),
                                 area.y + static_cast<int>(std::lround(r.y / s)), static_cast<int>(std::lround(r.width / s)),
                                 static_cast<int>(std::lround(r.height / s))));

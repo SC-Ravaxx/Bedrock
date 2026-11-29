@@ -420,6 +420,24 @@ void checkKioskLight(bool& allPassed, const cv::Mat& ptu, const cv::Mat& lists, 
                                  "rest of the picture as it was");
     }
     {
+        // The 17:22 kiosk further away and darker: its first bar at three
+        // quarters of the size over the tiles below it, made 0.3 and 0.45
+        // times as light - the heading on the bar too dark for paleOf's
+        // level, counted in by standing over the bar's green
+        const cv::Mat tiles = testPicture("fabricator/ptu_tiles.png", L"SELFTEST_FABRICATOR_TILES");
+        bool ok = tiles.cols == 676 && tiles.rows == 330;
+        if (ok) {
+            const cv::Mat screen = screenWith(tiles, {Cut{0, 676, 330, 1508, 303}}, 0.75);
+            for (const double gain : {0.3, 0.45}) {
+                const SCMiner::KioskList list = SCMiner::readKioskList(inOtherLight(screen, gain, 1.0), lines);
+                ok &= list.found && list.owned == KioskFilter::On && list.gain > 1.0;
+            }
+        }
+        allPassed &= check(ok, "...the PTU's kiosk of 17:22 at three quarters of the size, made 0.3 and 0.45 times as "
+                               "light (tests/fabricator/ptu_tiles.png): its bar found over the tiles with the heading "
+                               "counted in, Owned on");
+    }
+    {
         // Lighter and darker still: each channel times 0.3 to 1.4, and the
         // levels darkened as the dark room darkens them (a gamma of 1.5) - the
         // PTU's first page with Demeco's tooltip, and the dark room with F55's
