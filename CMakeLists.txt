@@ -272,6 +272,7 @@ set(CORE_SOURCES
     src/WholeFile.cpp
     src/RefineryTerminal.cpp
     src/FabricatorKiosk.cpp
+    src/FabricatorWatch.cpp
     src/RefineryOrders.cpp
     src/RefineryShare.cpp
     src/TradeBook.cpp
@@ -336,6 +337,7 @@ set(SOURCES
     src/app/ScanRecording.cpp
     src/app/GameLogFeed.cpp
     src/app/RefineryService.cpp
+    src/app/FabricatorService.cpp
     src/app/PluginService.cpp
     src/app/UexService.cpp
     src/app/DatarunnerService.cpp
@@ -470,6 +472,7 @@ set(HEADERS
     include/TypeSetting.h
     include/RefineryTerminal.h
     include/FabricatorKiosk.h
+    include/FabricatorWatch.h
     include/RefineryOrders.h
     include/TradeBook.h
     include/CommodityTerminal.h
@@ -637,6 +640,7 @@ else()
             src/app/ScanRecording.cpp
             src/app/GameLogFeed.cpp
             src/app/RefineryService.cpp
+            src/app/FabricatorService.cpp
             src/app/PluginService.cpp
             src/app/UexService.cpp
             src/app/DatarunnerService.cpp

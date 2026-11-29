@@ -32,6 +32,7 @@
 #include "RockScans.h"
 #include "Feedback.h"
 #include "RefineryOrders.h"
+#include "FabricatorWatch.h"
 #include "FrameRecorder.h"
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
 #include "SessionRecorder.h"
@@ -456,6 +457,21 @@ private:
     void serviceRefineryShare();
     void pushRefineryWorkloads();
     void setRefineryShare(bool on);
+    // The FABRICATION KIOSK (FabricatorKiosk, FabricatorWatch). Its blueprint
+    // list writes nothing to the game's log, so it is read off the screen:
+    // while the game is on screen and the player on foot, a look once a
+    // second for the list, read off the window's thread; while the list is up
+    // with the Owned filter on, one look after the other, each reading the
+    // tooltip at the pointer. A sure name marks that blueprint owned
+    // (BlueprintLibrary::seenAtKiosk), and the foot of the window says what
+    // the visit marked.
+    void lookForFabricator();
+    FabricatorWatch fabricator_;
+    // its own reader, used by one job at a time - made before the job, so
+    // the job, which waits for its look on the way out, goes first
+    std::unique_ptr<TextLineReader> fabricatorLines_;
+    std::future<KioskReading> fabricatorJob_;           // a look under way
+    std::wstring fabricatorFootPushed_;                 // the foot's words the window has
 public:
     // The service's address in this build ("" for none) - a workshop build
     // can be pointed elsewhere with SCMINER_REFINERY_URL

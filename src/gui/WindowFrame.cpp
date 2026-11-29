@@ -915,6 +915,12 @@ void MinerGUI::setUpdateStatus(int state, const std::string& version, const std:
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void MinerGUI::setFabricatorFoot(const std::wstring& words) {
+    if (words == fabricatorFoot_) return;
+    fabricatorFoot_ = words;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
     // A phone's picture has no foot: all it holds works at the PC - the
     // backup, an update, the Datarunner's pictures, a plugin's page, the
@@ -992,6 +998,12 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
         leftText = datarunnerFootWords(true, waiting, beingRead.rows, beingRead.length);
         if (beingRead.rows > 0) leftBrush = &accentBrush;
         else leftClickable = false;
+    } else if (!fabricatorFoot_.empty() && !backupOpen_) {
+        // the fabrication kiosk being read, and a few seconds after: up, like
+        // a terminal, only while the player stands at it - a line, nothing
+        // to press
+        leftText = fabricatorFoot_;
+        leftClickable = false;
     } else if (screenshots > 0) {
         leftBrush = &accentBrush;
         leftText = datarunnerFootWords(false, screenshots, onlyOne.rows, onlyOne.length);

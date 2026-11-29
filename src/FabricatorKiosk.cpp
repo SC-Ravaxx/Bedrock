@@ -804,7 +804,39 @@ cv::Rect counterInk(const cv::Mat& bgr, const cv::Rect& part, double barWidth) {
 
 }  // namespace
 
-KioskList readKioskList(const cv::Mat& input, TextLineReader& reader) {
+std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within) {
+    std::vector<cv::Rect> bars;
+    const cv::Rect whole(0, 0, bgr.cols, bgr.rows);
+    const cv::Rect area = within.area() > 0 ? (within & whole) : whole;
+    if (bgr.empty() || bgr.channels() != 3 || area.area() <= 0) return bars;
+    // looked for at half size on a large picture; the sizes asked of a bar
+    // are the whole picture's, whatever part is looked at
+    cv::Mat half = bgr(area);
+    double s = 1.0;
+    if (bgr.rows > 900) {
+        cv::resize(bgr(area), half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+        s = 0.5;
+    }
+    const double rows = bgr.rows * s;
+    const int minLong = static_cast<int>(rows * 0.12);
+    for (const Solid& solid : solidShapes(half, cv::Rect(0, 0, half.cols, half.rows), TEAL_BAR, 3, minLong, 5, true)) {
+        const cv::Rect& r = solid.rect;
+        const double aspect = r.width / static_cast<double>(r.height);
+        if (tracing() && aspect > 8) {
+            std::printf("    bar? %d,%d %dx%d fill %.2f aspect %.1f\n", area.x + (int)std::lround(r.x / s),
+                        area.y + (int)std::lround(r.y / s), (int)std::lround(r.width / s),
+                        (int)std::lround(r.height / s), solid.fill, aspect);
+        }
+        if (solid.fill < 0.85 || aspect < 12 || aspect > 26 || r.width > rows * 1.6) continue;
+        bars.push_back(cv::Rect(area.x + static_cast<int>(std::lround(r.x / s)),
+                                area.y + static_cast<int>(std::lround(r.y / s)), static_cast<int>(std::lround(r.width / s)),
+                                static_cast<int>(std::lround(r.height / s))));
+    }
+    std::sort(bars.begin(), bars.end(), [](const cv::Rect& a, const cv::Rect& b) { return a.y < b.y; });
+    return bars;
+}
+
+KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::Rect& lastBar) {
     KioskList list;
     if (input.empty() || !reader.ready()) return list;
     cv::Mat bgr;
@@ -813,62 +845,59 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader) {
     } else {
         bgr = input;
     }
-    // The sections' bars, looked for at half size on a large picture: solid
-    // teal, 15-21 times as long as high, at least an eighth of the screen's
-    // height long
-    cv::Mat small = bgr;
-    double s = 1.0;
-    if (bgr.rows > 900) {
-        cv::resize(bgr, small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
-        s = 0.5;
-    }
-    std::vector<cv::Rect> bars;
-    const int minLong = static_cast<int>(small.rows * 0.12);
-    for (const Solid& solid : solidShapes(small, cv::Rect(0, 0, small.cols, small.rows), TEAL_BAR, 3, minLong, 5, true)) {
-        const cv::Rect& r = solid.rect;
-        const double aspect = r.width / static_cast<double>(r.height);
-        if (tracing() && aspect > 8) {
-            std::printf("    bar? %d,%d %dx%d fill %.2f aspect %.1f\n", (int)std::lround(r.x / s),
-                        (int)std::lround(r.y / s), (int)std::lround(r.width / s), (int)std::lround(r.height / s),
-                        solid.fill, aspect);
-        }
-        if (solid.fill < 0.85 || aspect < 12 || aspect > 26 || r.width > small.rows * 1.6) continue;
-        bars.push_back(cv::Rect(static_cast<int>(std::lround(r.x / s)), static_cast<int>(std::lround(r.y / s)),
-                                static_cast<int>(std::lround(r.width / s)), static_cast<int>(std::lround(r.height / s))));
-    }
-    // the first section's bar is the highest; the filter row above it says it
-    // is the kiosk's
-    std::sort(bars.begin(), bars.end(), [](const cv::Rect& a, const cv::Rect& b) { return a.y < b.y; });
     const cv::Size size = bgr.size();
-    int tries = 0;
-    for (const cv::Rect& bar : bars) {
-        if (++tries > 4) break;
-        const cv::Rect filter = partOf(bar, FILTER_X0, FILTER_X1, FILTER_Y0, FILTER_Y1, size);
-        if (filter.width < 8 || filter.height < 6) continue;
-        const TextLineReader::Line read = reader.read(bgr(filter));
-        const std::string letters = lowLetters(read.text);
-        if (tracing()) {
-            std::printf("    filter row over %d,%d %dx%d: '%s' mean %.2f\n", bar.x, bar.y, bar.width, bar.height,
-                        read.text.c_str(), read.mean);
+    // Where the bar stood the last time first: the kiosk moves on the screen
+    // only as the player's head does, or grows as he steps nearer - half a bar
+    // to either side, a quarter above and below. Then the whole picture.
+    std::vector<cv::Rect> areas;
+    if (lastBar.area() > 0) {
+        const int b = lastBar.width;
+        const cv::Rect around = cv::Rect(lastBar.x - b / 2, lastBar.y - b / 4, 2 * b, lastBar.height + b / 2) &
+                                cv::Rect(0, 0, size.width, size.height);
+        if (around.area() > 0) areas.push_back(around);
+    }
+    areas.push_back(cv::Rect());
+    std::vector<cv::Rect> tried;
+    for (const cv::Rect& area : areas) {
+        // the first section's bar is the highest; the filter row above it says
+        // it is the kiosk's
+        int tries = 0;
+        for (const cv::Rect& bar : findKioskBars(bgr, area)) {
+            if (++tries > 4) break;
+            // a bar the look near the last place read already
+            const bool again = std::any_of(tried.begin(), tried.end(), [&](const cv::Rect& t) {
+                return (t & bar).area() >= 0.8 * (std::min)(t.area(), bar.area());
+            });
+            if (again) continue;
+            tried.push_back(bar);
+            const cv::Rect filter = partOf(bar, FILTER_X0, FILTER_X1, FILTER_Y0, FILTER_Y1, size);
+            if (filter.width < 8 || filter.height < 6) continue;
+            const TextLineReader::Line read = reader.read(bgr(filter));
+            const std::string letters = lowLetters(read.text);
+            if (tracing()) {
+                std::printf("    filter row over %d,%d %dx%d: '%s' mean %.2f\n", bar.x, bar.y, bar.width, bar.height,
+                            read.text.c_str(), read.mean);
+            }
+            const bool owned = hasWord(letters, "owned");
+            if (!owned && !hasWord(letters, "affordable")) continue;
+            list.bar = bar;
+            list.filterText = read.text;
+            if (owned) {
+                const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
+                // the bar's own teal, right of its heading, its middle rows
+                const cv::Rect fill = cv::Rect(bar.x + bar.width / 2, bar.y + bar.height / 4, bar.width * 9 / 20,
+                                               (std::max)(1, bar.height / 2)) &
+                                      cv::Rect(0, 0, size.width, size.height);
+                const double barGreen = groundGreen(bgr, fill);
+                const double chipGreen = groundGreen(bgr, chip);
+                list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
+                if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
+                else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
+                if (tracing()) std::printf("    owned chip green %.0f, bar %.0f\n", chipGreen, barGreen);
+            }
+            break;
         }
-        const bool owned = hasWord(letters, "owned");
-        if (!owned && !hasWord(letters, "affordable")) continue;
-        list.bar = bar;
-        list.filterText = read.text;
-        if (owned) {
-            const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
-            // the bar's own teal, right of its heading, its middle rows
-            const cv::Rect fill = cv::Rect(bar.x + bar.width / 2, bar.y + bar.height / 4, bar.width * 9 / 20,
-                                           (std::max)(1, bar.height / 2)) &
-                                  cv::Rect(0, 0, size.width, size.height);
-            const double barGreen = groundGreen(bgr, fill);
-            const double chipGreen = groundGreen(bgr, chip);
-            list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
-            if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
-            else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
-            if (tracing()) std::printf("    owned chip green %.0f, bar %.0f\n", chipGreen, barGreen);
-        }
-        break;
+        if (list.bar.area() > 0) break;
     }
     if (list.bar.area() <= 0) return list;
     const cv::Rect counter = counterInk(bgr, partOf(list.bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size), list.bar.width);
@@ -889,21 +918,21 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader) {
     return list;
 }
 
+void fitTooltipToList(KioskTooltip& tip, const KioskList& list) {
+    if (!list.found || list.bar.width <= 0 || tip.certainty != KioskCertainty::Sure) return;
+    const double share = tip.box.width / static_cast<double>(list.bar.width);
+    if (share < 0.5 || share > 0.66) {
+        tip.certainty = KioskCertainty::Likely;
+        tip.why += ", a box not the list's size";
+    }
+}
+
 KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader) {
     KioskReading reading;
     const auto started = std::chrono::steady_clock::now();
     reading.list = readKioskList(bgr, reader);
     reading.tooltip = readKioskTooltip(bgr, pointer, reader);
-    // The tooltip's box is 0.58 of the bar's width on both kiosks seen; a box
-    // of another size beside a list is not that list's tooltip
-    KioskTooltip& tip = reading.tooltip;
-    if (reading.list.found && tip.certainty == KioskCertainty::Sure) {
-        const double share = tip.box.width / static_cast<double>(reading.list.bar.width);
-        if (share < 0.5 || share > 0.66) {
-            tip.certainty = KioskCertainty::Likely;
-            tip.why += ", a box not the list's size";
-        }
-    }
+    fitTooltipToList(reading.tooltip, reading.list);
     reading.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     return reading;
 }

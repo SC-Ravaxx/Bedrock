@@ -3,10 +3,13 @@
 // of the player's pictures - ten of the PTU's kiosk (5.0, 29 November 2026, as
 // the app saw them) and four of LIVE's (4.10, 18 November) - each read where it
 // stood on the screen, and scaled to 0.75 and 1.25 as a kiosk seen from
-// further away or nearer.
+// further away or nearer. Then what the app does with it (FabricatorWatch):
+// when it looks, what it marks and counts, the foot's words, and the library's
+// new source in a data folder of the check's own.
 #include "SelfTestSupport.h"
 
 #include "FabricatorKiosk.h"
+#include "FabricatorWatch.h"
 
 namespace {
 
@@ -52,6 +55,205 @@ const double SCALES[] = {1.0, 0.75, 1.25};
 
 const char* sureName(KioskCertainty c) {
     return c == KioskCertainty::Sure ? "sure" : c == KioskCertainty::Likely ? "likely" : "none";
+}
+
+// A reading as the app's look would hand it back, made up: the list found or
+// not with its filter, and a tooltip naming a blueprint (-1 none) so surely
+SCMiner::KioskReading madeUp(bool list, KioskFilter owned, int blueprint, KioskCertainty certainty) {
+    SCMiner::KioskReading r;
+    r.list.found = list;
+    if (list) r.list.bar = cv::Rect(1508, 330, 616, 34);
+    r.list.owned = owned;
+    r.tooltip.found = blueprint >= 0;
+    r.tooltip.blueprint = blueprint;
+    r.tooltip.certainty = blueprint >= 0 ? certainty : KioskCertainty::None;
+    return r;
+}
+
+// What the app does with the kiosk, with made-up readings and its own clock:
+// when it looks, what it marks and counts, what the foot says, where the
+// pointer is on the picture, and the recipe card's line
+void checkFabricatorWatch(bool& allPassed) {
+    using SCMiner::FabricatorWatch;
+    using Clock = FabricatorWatch::Clock;
+    const Clock::time_point t0 = Clock::now();
+    auto at = [&](int ms) { return t0 + std::chrono::milliseconds(ms); };
+    const int up = FabricatorWatch::UP_MS, after = FabricatorWatch::RESULT_MS;
+    const int arclight = blueprintNamed("Arclight Pistol"), s38 = blueprintNamed("S-38 Pistol"),
+              p4 = blueprintNamed("P4-AR Rifle");
+    const cv::Rect bar(1508, 330, 616, 34);
+    {
+        FabricatorWatch w;
+        bool timing = w.lookNow(at(0), false) && !w.lookNow(at(0), true);
+        w.looked(at(0));
+        timing &= !w.lookNow(at(999), false) && w.lookNow(at(1000), false);
+        // the list up with Owned on: one look after the other
+        w.looked(at(1000));
+        w.take(madeUp(true, KioskFilter::On, -1, KioskCertainty::None), at(1300));
+        timing &= !w.lookNow(at(1299), false) && w.lookNow(at(1300), false) && !w.lookNow(at(1300), true);
+        // ...looked for where its bar stood while it is up, anywhere once it is gone
+        timing &= w.lastBar(at(1300 + up)) == bar && w.lastBar(at(1301 + up)).area() == 0;
+        // ...once a second again when it is gone, or with the filter off
+        w.looked(at(1300 + up));
+        timing &= !w.lookNow(at(1801 + up), false) && w.lookNow(at(2300 + up), false);
+        const int t = 2300 + up;
+        w.looked(at(t));
+        w.take(madeUp(true, KioskFilter::Off, -1, KioskCertainty::None), at(t + 100));
+        timing &= !w.lookNow(at(t + 500), false) && w.lookNow(at(t + 1000), false);
+        allPassed &= check(timing, "Fabricator: a look once a second, none while one is read; one after the other "
+                                   "(0.3 s apart) while the list is up with Owned on, near where its bar stood");
+    }
+    {
+        auto marks = [&](bool list, KioskFilter owned, KioskCertainty c) {
+            return FabricatorWatch::toMark(madeUp(list, owned, arclight, c));
+        };
+        const bool only = marks(true, KioskFilter::On, KioskCertainty::Sure) == arclight &&
+                          marks(true, KioskFilter::On, KioskCertainty::Likely) < 0 &&
+                          marks(true, KioskFilter::On, KioskCertainty::None) < 0 &&
+                          marks(true, KioskFilter::Off, KioskCertainty::Sure) < 0 &&
+                          marks(true, KioskFilter::Unknown, KioskCertainty::Sure) < 0 &&
+                          marks(false, KioskFilter::On, KioskCertainty::Sure) < 0 &&
+                          FabricatorWatch::readsTooltip(madeUp(true, KioskFilter::On, -1, KioskCertainty::None).list) &&
+                          !FabricatorWatch::readsTooltip(madeUp(true, KioskFilter::Off, -1, KioskCertainty::None).list) &&
+                          !FabricatorWatch::readsTooltip(madeUp(true, KioskFilter::Unknown, -1, KioskCertainty::None).list) &&
+                          !FabricatorWatch::readsTooltip(madeUp(false, KioskFilter::On, -1, KioskCertainty::None).list);
+        allPassed &= check(only, "...the tooltip read only where the list shows the Owned filter on, and only a sure "
+                                 "name marked - never a likely one, never with the filter off or not known");
+    }
+    {
+        // a visit: Arclight new, again (the library has it now), the S-38 owned
+        // already, the P4-AR likely; then away and back while the count still
+        // shows, and back once it has gone
+        FabricatorWatch v;
+        auto take = [&](int ms, int blueprint, KioskCertainty c, bool fresh) {
+            const int b = v.take(madeUp(true, KioskFilter::On, blueprint, c), at(ms));
+            if (b >= 0) v.marked(b, fresh);
+            return b;
+        };
+        bool counts = take(0, arclight, KioskCertainty::Sure, true) == arclight &&
+                      take(600, arclight, KioskCertainty::Sure, false) == arclight &&
+                      take(1200, s38, KioskCertainty::Sure, false) == s38 &&
+                      take(1800, p4, KioskCertainty::Likely, false) < 0;
+        counts &= v.readCount() == 2 && v.freshCount() == 1;
+        v.take(madeUp(false, KioskFilter::Unknown, -1, KioskCertainty::None), at(2400));   // a look that missed it
+        counts &= v.readCount() == 2 && v.freshCount() == 1;
+        take(1800 + up + after, s38, KioskCertainty::Sure, false);
+        counts &= v.readCount() == 2 && v.freshCount() == 1;
+        take(1800 + 2 * (up + after) + 1, s38, KioskCertainty::Sure, false);
+        counts &= v.readCount() == 1 && v.freshCount() == 0;
+        allPassed &= check(counts, "...a visit counts each blueprint read sure once, and the new ones among them; a "
+                                   "list seen again while its count still shows goes on with it, later one starts anew");
+    }
+    {
+        const std::wstring dot = L"  \u00B7  ", reading = L"Reading the fabricator" + dot,
+                           left = L"Fabricator read" + dot;
+        using SCMiner::fabricatorFootWords;
+        const bool words =
+            fabricatorFootWords(true, KioskFilter::On, 0, 0) == reading + L"Point at each blueprint" &&
+            fabricatorFootWords(true, KioskFilter::On, 1, 0) == reading + L"1 blueprint read, none new" &&
+            fabricatorFootWords(true, KioskFilter::On, 4, 0) == reading + L"4 blueprints read, none new" &&
+            fabricatorFootWords(true, KioskFilter::On, 4, 1) == reading + L"1 new blueprint marked" &&
+            fabricatorFootWords(true, KioskFilter::On, 7, 3) == reading + L"3 new blueprints marked" &&
+            fabricatorFootWords(true, KioskFilter::Off, 0, 0) == reading + L"Turn on the Owned filter" &&
+            fabricatorFootWords(true, KioskFilter::Off, 7, 3) ==
+                reading + L"3 new blueprints marked" + dot + L"Turn on the Owned filter" &&
+            fabricatorFootWords(true, KioskFilter::Unknown, 0, 0) == L"Reading the fabricator" &&
+            fabricatorFootWords(false, KioskFilter::On, 7, 3) == left + L"3 new blueprints marked" &&
+            fabricatorFootWords(false, KioskFilter::Off, 4, 0) == left + L"4 blueprints read, none new" &&
+            fabricatorFootWords(false, KioskFilter::On, 0, 0).empty();
+        // ...and as the clock goes: at the kiosk, then the count for a while
+        // after leaving it, then nothing
+        FabricatorWatch f;
+        bool clock = f.footWords(at(0)).empty();
+        f.take(madeUp(true, KioskFilter::On, -1, KioskCertainty::None), at(0));
+        clock &= f.footWords(at(100)) == reading + L"Point at each blueprint";
+        const int b = f.take(madeUp(true, KioskFilter::On, arclight, KioskCertainty::Sure), at(600));
+        f.marked(b, true);
+        clock &= f.footWords(at(600 + up)) == reading + L"1 new blueprint marked" &&
+                 f.footWords(at(601 + up)) == left + L"1 new blueprint marked" &&
+                 f.footWords(at(600 + up + after)) == left + L"1 new blueprint marked" &&
+                 f.footWords(at(601 + up + after)).empty();
+        allPassed &= check(words && clock, "...the foot's words: at the kiosk what it reads and marks or the filter to "
+                                           "turn on, for 10 s after leaving the visit's count, then nothing");
+    }
+    {
+        cv::Point p;
+        const cv::Rect screen(0, 0, 5120, 1440);
+        const cv::Size picture(5120, 1440);
+        // the game on the lower of two monitors, the virtual screen from y -1440
+        bool pointer = SCMiner::pointerInPicture(1625, 506, screen, picture, p) && p == cv::Point(1625, 506);
+        pointer &= !SCMiner::pointerInPicture(1625, -300, screen, picture, p);
+        // ...a window of the game left of the main monitor
+        const cv::Rect window(-2560, 100, 1920, 1080);
+        pointer &= SCMiner::pointerInPicture(-2000, 300, window, cv::Size(1920, 1080), p) && p == cv::Point(560, 200);
+        pointer &= !SCMiner::pointerInPicture(-640, 300, window, cv::Size(1920, 1080), p) &&
+                   !SCMiner::pointerInPicture(-2000, 99, window, cv::Size(1920, 1080), p);
+        allPassed &= check(pointer, "...the pointer on the game's picture: the screen's point less the viewport's top "
+                                    "left, on any monitor; none where it is off the picture");
+    }
+    {
+        const std::wstring click = L"  \u00B7  Click to untick";
+        using SCMiner::MinerGUI;
+        const bool line = MinerGUI::ownedSinceWords(L"2026-11-29 18:05 (kiosk)") ==
+                              L"Seen at the fabricator 2026-11-29" + click &&
+                          MinerGUI::ownedSinceWords(L"2026-03-26 21:17") == L"Since 2026-03-26" + click &&
+                          MinerGUI::ownedSinceWords(L"2026-11-02 10:00 (by hand)") ==
+                              L"Ticked manually 2026-11-02" + click &&
+                          MinerGUI::ownedSinceWords(L"2026-10-01 12:00 (assumed)") ==
+                              L"Assumed - Contract paid none on 2026-10-01" + click &&
+                          MinerGUI::ownedSinceWords(L"(start)") == L"Known from start" + click;
+        allPassed &= check(line, "...the recipe card's line for a blueprint seen at the fabricator, beside the log's, "
+                                 "the hand's and the assumed one's");
+    }
+}
+
+// The library's new source, in a data folder of the check's own: what the
+// kiosk marks, what it leaves, the file written and read back, and the log's
+// line taking over
+void checkKioskSource(bool& allPassed) {
+    namespace fs = std::filesystem;
+    const TempFolder temp("bedrock_selftest_kiosk");
+    std::error_code ec;
+    fs::create_directories(temp.path(), ec);
+    const int fromLog = blueprintNamed("S-38 Pistol"), missing = blueprintNamed("Arclight Pistol"),
+              byHand = blueprintNamed("Field Recon Suit Arms"), assumed = blueprintNamed("Field Recon Suit Core"),
+              unticked = blueprintNamed("Field Recon Suit Legs");
+    writeFile(temp.path() / SCMiner::BlueprintLibrary::FILE_NAME,
+              "owned\t2026-03-26 21:17\tS-38 Pistol\tlog\n"
+              "owned\t2026-11-02 10:00\tField Recon Suit Arms\thand\n"
+              "owned\t2026-10-01 12:00\tField Recon Suit Core\tassumed: ship in distress\n"
+              "not-owned\t2026-11-20 09:00\tfield recon suit legs\thand\n");
+    SCMiner::AppPaths::useDataFolder(temp.path());
+    bool marked = false, kept = false, back = false, logged = false;
+    {
+        SCMiner::BlueprintLibrary lib;
+        lib.load();
+        const bool before = lib.owned(fromLog) && !lib.owned(missing) && !lib.owned(unticked) && lib.owned(assumed);
+        marked = before && lib.seenAtKiosk(missing) && !lib.seenAtKiosk(missing) && !lib.seenAtKiosk(fromLog) &&
+                 !lib.seenAtKiosk(byHand) && !lib.seenAtKiosk(assumed) && lib.seenAtKiosk(unticked) &&
+                 !lib.seenAtKiosk(-1);
+        const std::vector<std::string> stamps = lib.stamps();
+        const std::string seen = stamps[missing];
+        kept = lib.sourceOf(missing) == "kiosk" && lib.sourceOf(unticked) == "kiosk" && lib.owned(unticked) &&
+               lib.sourceOf(fromLog) == "log" && stamps[fromLog] == "2026-03-26 21:17" &&
+               lib.sourceOf(byHand) == "hand" && lib.sourceOf(assumed) == "kiosk" && seen.size() == 24 &&
+               seen.substr(16) == " (kiosk)";
+    }
+    {
+        SCMiner::BlueprintLibrary lib;
+        lib.load();
+        back = lib.sourceOf(missing) == "kiosk" && lib.sourceOf(unticked) == "kiosk" && lib.sourceOf(fromLog) == "log" &&
+               lib.sourceOf(byHand) == "hand" && lib.ownedCount() == 5;
+        SCMiner::ContractScan scan;
+        lib.feedLine(gamelog::at("2026-08-27", "22:10:00") + gamelog::receivedBlueprint("Arclight Pistol"), scan);
+        logged = lib.sourceOf(missing) == "log" && lib.stamps()[missing] == "2026-08-27 22:10";
+    }
+    SCMiner::AppPaths::useDataFolder({});
+    allPassed &= check(marked && kept, "Fabricator: a blueprint seen at the kiosk is owned, new where it was not - one "
+                                       "ticked off by hand too; the log's and the hand's stay as they are, an assumed "
+                                       "one is seen now");
+    allPassed &= check(back && logged, "...written to the library's file and read back as seen at the kiosk; a log line "
+                                       "for it later names when it came");
 }
 
 }  // namespace
@@ -226,6 +428,50 @@ void checkFabricatorKiosk(bool& allPassed) {
                                    larger.tooltip.why + ")");
         }
 
+        // The look the app takes (FabricatorWatch::look): the tooltip read and
+        // marked only with the Owned filter on. The PTU's first page with its
+        // first tile's tooltip, the list looked for anywhere, near where its
+        // bar stood a little off, and near a place far from it; LIVE's
+        // sidearms with the filter off, whose Nightstalker a reading of
+        // everything names sure, read for the list alone.
+        {
+            using SCMiner::FabricatorWatch;
+            const Shot& demeco = shots[0];
+            const ListShot& page1 = listShots[0];
+            cv::Mat onPage = screenWith(lists, {page1.filter, page1.counter}, 1.0);
+            putOn(onPage, *demeco.sheet, demeco.cut, 1.0, demeco.cut.x, demeco.cut.y);
+            const cv::Point pointer(demeco.px, demeco.py);
+            const SCMiner::KioskReading anywhere = FabricatorWatch::look(onPage, pointer, *lines, cv::Rect());
+            const cv::Rect bar = anywhere.list.bar;
+            const SCMiner::KioskReading nearBy =
+                FabricatorWatch::look(onPage, pointer, *lines, bar + cv::Point(40, -20));
+            const SCMiner::KioskReading farOff =
+                FabricatorWatch::look(onPage, pointer, *lines, cv::Rect(4200, 1300, 600, 34));
+            const SCMiner::KioskReading offPicture = FabricatorWatch::look(onPage, cv::Point(-1, -1), *lines, bar);
+            auto sameBar = [&](const SCMiner::KioskReading& r) {
+                return r.list.found && (r.list.bar & bar).area() >= 0.9 * bar.area();
+            };
+            const int want = blueprintNamed(demeco.name);
+            const bool marks = bar.area() > 0 && FabricatorWatch::toMark(anywhere) == want &&
+                               FabricatorWatch::toMark(nearBy) == want && FabricatorWatch::toMark(farOff) == want &&
+                               sameBar(nearBy) && sameBar(farOff) && sameBar(offPicture) && !offPicture.tooltip.found &&
+                               FabricatorWatch::toMark(offPicture) < 0;
+            allPassed &= check(marks, "Fabricator: the app's look marks " + std::string(demeco.name) +
+                                          " off the PTU's list, Owned on, found anywhere, near where its bar stood "
+                                          "and past a place far from it; nothing with the pointer off the picture (" +
+                                          anywhere.tooltip.why + ")");
+            const ListShot& all = listShots[3];
+            const Shot& nightstalker = shots[13];
+            cv::Mat everything = screenWith(lists, {all.filter, all.counter}, 1.0);
+            putOn(everything, *nightstalker.sheet, nightstalker.cut, 1.0, nightstalker.cut.x, nightstalker.cut.y);
+            const SCMiner::KioskReading off =
+                FabricatorWatch::look(everything, cv::Point(nightstalker.px, nightstalker.py), *lines, cv::Rect());
+            allPassed &= check(off.list.found && off.list.owned == KioskFilter::Off && !off.tooltip.found &&
+                                   FabricatorWatch::toMark(off) < 0,
+                               "...and with the Owned filter off reads the list alone: the Nightstalker under the "
+                               "pointer is not read (" + off.tooltip.why + ")");
+        }
+
         // Nothing where there is no kiosk or no tooltip at the pointer: a scan
         // panel's picture, the pointer on it; a tooltip with the pointer a box
         // further down than where the game sets it
@@ -243,6 +489,8 @@ void checkFabricatorKiosk(bool& allPassed) {
         allPassed &= check(nothing, "...no list and no tooltip on a scan panel's picture, and no tooltip where the "
                                     "pointer stands a box away from it");
     }();
+    checkFabricatorWatch(allPassed);
+    checkKioskSource(allPassed);
 }
 
 }  // namespace selftest_detail

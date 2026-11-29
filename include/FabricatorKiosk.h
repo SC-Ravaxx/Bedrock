@@ -52,11 +52,24 @@ struct KioskReading {
     double ms = 0;
 };
 
-// Everything at once: the list, then the tooltip at the pointer
+// Everything at once: the list, then the tooltip at the pointer, weighed
+// against the list (fitTooltipToList). The app reads the tooltip only where
+// the list shows the Owned filter on (FabricatorWatch::look).
 KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader);
 
-// The list's bar, filter and page counter; found false where no list is up
-KioskList readKioskList(const cv::Mat& bgr, TextLineReader& reader);
+// The list's bar, filter and page counter; found false where no list is up.
+// `lastBar`: where the bar stood the last time - looked at first, the whole
+// picture only where no list is found there.
+KioskList readKioskList(const cv::Mat& bgr, TextLineReader& reader, const cv::Rect& lastBar = cv::Rect());
+// The sections' bars in a part of the picture (the whole for an empty one),
+// the highest first: solid teal, 12 to 26 times as long as high, at least an
+// eighth of the picture's height long. Pixels only, nothing read - the look
+// the app takes once a second, whether a kiosk is up or not.
+std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within = cv::Rect());
+// A tooltip read beside a list: the game makes its box 0.58 of the bar's
+// width on both kiosks seen; a box of another size is not that list's
+// tooltip, and a sure name off it is likely only
+void fitTooltipToList(KioskTooltip& tip, const KioskList& list);
 
 // The tooltip's box at the pointer: a teal box with a corner within a fifth of
 // its width of the pointer (right below it, as the game sets it, or turned to

@@ -184,10 +184,19 @@ public:
     bool owned(int blueprint) const { return owned_.count(blueprint) > 0; }
     // "YYYY-MM-DD HH:MM" from the log, "YYYY-MM-DD HH:MM (by hand)" when
     // ticked, "YYYY-MM-DD HH:MM (assumed)" when a contract that pays it out
-    // paid nothing (see ContractScan), "(start)" for one every player has
-    // from the start, "" when not owned - one per blueprint, for the window
+    // paid nothing (see ContractScan), "YYYY-MM-DD HH:MM (kiosk)" when seen
+    // at the fabricator, "(start)" for one every player has from the start,
+    // "" when not owned - one per blueprint, for the window
     std::vector<std::string> stamps() const;
     void setByHand(int blueprint, bool owned);
+    // A blueprint the fabrication kiosk's list showed with the Owned filter
+    // on (FabricatorWatch): owned from now on, source KIOSK, stamped with
+    // when it was seen. The game's own list is the truth, and a blueprint is
+    // never lost: one ticked off by hand is owned again. One the log has
+    // stays as it is, as does one ticked by hand or seen before; one assumed
+    // (see assume) is seen now. True where it was not owned before.
+    bool seenAtKiosk(int blueprint);
+    static constexpr const char* KIOSK = "kiosk";
     int ownedCount() const { return (int)owned_.size(); }
     int byHandCount() const;
     int assumedCount() const;
@@ -203,7 +212,7 @@ public:
     // log that will not grow. Public for the self-test, which reads no file.
     int feedLine(std::string_view line, ContractScan& scan);
     int finishFile(ContractScan& scan);
-    // Where an owned one came from: "log", "hand", "assumed: <contract>",
+    // Where an owned one came from: "log", "hand", "kiosk", "assumed: <contract>",
     // "start"; ""
     std::string sourceOf(int blueprint) const;
     // Received according to the log, but no row in this build's table
@@ -264,7 +273,7 @@ public:
 private:
     struct Entry {
         std::string stamp;
-        std::string source;   // "log", "hand", "assumed: <contract>" or "start"
+        std::string source;   // "log", "hand", "kiosk", "assumed: <contract>" or "start"
         std::string name;     // as the log or the table wrote it
     };
     std::map<int, Entry> owned_;                   // blueprint index -> when, from where

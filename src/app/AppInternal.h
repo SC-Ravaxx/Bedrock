@@ -267,6 +267,11 @@ long long secondsSinceWritten(const std::filesystem::path& file);
 std::string uexListCached(const std::filesystem::path& file, const char* endpoint, long long maxAge,
                           std::string& why, bool* withoutToken = nullptr);
 
+// DatarunnerService.cpp
+// A line reader of a job's own (the Datarunner's, the terminal's, the
+// fabricator's), made on first use: a reader is used by one thread at a time
+TextLineReader* ownReader(std::unique_ptr<TextLineReader>& reader);
+
 // Snapshots.cpp
 // A moment in local time as strftime's format writes it (40 bytes at most)
 std::string timeStamp(const char* format, std::time_t when = std::time(nullptr));

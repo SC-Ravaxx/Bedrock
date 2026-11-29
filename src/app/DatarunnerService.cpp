@@ -23,14 +23,18 @@ static std::filesystem::path writeJpeg(const std::filesystem::path& file, const 
     return out.good() ? file : std::filesystem::path();
 }
 
-// A line reader of the Datarunner's own, made on first use
-static TextLineReader* ownReader(std::unique_ptr<TextLineReader>& reader) {
+namespace app_detail {
+
+// A line reader of a job's own, made on first use
+TextLineReader* ownReader(std::unique_ptr<TextLineReader>& reader) {
     if (!reader) {
         reader = std::make_unique<TextLineReader>();
-        if (!reader->loadEmbedded()) std::cout << "\nUEX Datarunner: the line reader did not load" << std::endl;
+        if (!reader->loadEmbedded()) std::cout << "\nA line reader of a job's own did not load" << std::endl;
     }
     return reader.get();
 }
+
+}  // namespace app_detail
 
 // A picture of Bedrock's own for the player to open, as UEX gets it: in the
 // data folder's debug\uex_pictures, kept 30 days like the ones sent; "" where

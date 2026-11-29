@@ -580,6 +580,7 @@ void BlueprintLibrary::save() {
     out << "# One line per blueprint: state, when, name, source. Delete the file to rebuild it from the logs.\n";
     out << "# 'assumed: <contract>' - that contract was completed and paid no blueprint, so it had none\n";
     out << "# left to give; 'doubt' - a contract that paid one later all the same, and assumes nothing now.\n";
+    out << "# 'kiosk' - seen in the fabrication kiosk's list with the Owned filter on.\n";
     if (!channel_.empty()) out << "# channel: " << channel_ << "\n";
     if (payoutsRead_) out << "payouts\t1\n";
     if (ranksRead_) out << "ranks\t1\n";
@@ -716,6 +717,12 @@ bool BlueprintLibrary::importLine(const std::string& line) {
         // nothing had it to give. The game says so, and it is owned now.
         if (own->second.source.rfind("assumed: ", 0) == 0) {
             if (stamp > own->second.stamp) doubt(own->second.source.substr(9));
+            owned_[it->second] = Entry{stamp, "log", name};
+            dirty_ = true;
+            return true;
+        }
+        // Seen at the fabricator, and the log names when it came: the log's
+        if (own->second.source == KIOSK) {
             owned_[it->second] = Entry{stamp, "log", name};
             dirty_ = true;
             return true;
@@ -1146,7 +1153,10 @@ std::vector<std::string> BlueprintLibrary::stamps() const {
         if (index >= 0 && index < CRAFT_BLUEPRINT_COUNT) {
             const bool assumed = e.source.rfind("assumed: ", 0) == 0;
             out[index] = e.source == "start" ? std::string("(start)")
-                         : e.stamp + (e.source == "hand" ? " (by hand)" : assumed ? " (assumed)" : "");
+                         : e.stamp + (e.source == "hand"  ? " (by hand)"
+                                      : e.source == KIOSK ? " (kiosk)"
+                                      : assumed           ? " (assumed)"
+                                                          : "");
         }
     }
     return out;
@@ -1163,6 +1173,28 @@ void BlueprintLibrary::setByHand(int blueprint, bool owned) {
         denied_.insert(key);
     }
     save();
+}
+
+bool BlueprintLibrary::seenAtKiosk(int blueprint) {
+    if (blueprint < 0 || blueprint >= CRAFT_BLUEPRINT_COUNT) return false;
+    if (byName_.empty()) buildIndex();
+    const std::string key = normalise(CRAFT_BLUEPRINTS[blueprint].name);
+    // the row the file's name comes back to: the first of a name two share
+    const auto row = byName_.find(key);
+    if (row != byName_.end()) blueprint = row->second;
+    const auto own = owned_.find(blueprint);
+    if (own != owned_.end()) {
+        // the log's, a tick by hand or seen before: as it is; assumed: seen now
+        if (own->second.source.rfind("assumed: ", 0) != 0) return false;
+        own->second = Entry{now(), KIOSK, CRAFT_BLUEPRINTS[blueprint].name};
+        save();
+        return false;
+    }
+    // ...ticked off by hand, or never known: owned, and new
+    denied_.erase(key);
+    owned_[blueprint] = Entry{now(), KIOSK, CRAFT_BLUEPRINTS[blueprint].name};
+    save();
+    return true;
 }
 
 int BlueprintLibrary::byHandCount() const {

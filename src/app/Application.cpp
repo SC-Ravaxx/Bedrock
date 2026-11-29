@@ -683,6 +683,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         if (watchTerminal()) pushDatarunner();
         // ...and a refinery's terminal, at a station that has one
         lookForRefinery();
+        // ...and the fabrication kiosk's blueprint list, on foot
+        lookForFabricator();
         handRefineryOrdersToUex();
         serviceRefineryShare();
         tendRockScans();

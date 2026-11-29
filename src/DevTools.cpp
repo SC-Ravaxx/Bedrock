@@ -17,6 +17,8 @@
 #include "SignatureAnalyzer.h"
 #include "TextLineReader.h"
 #include "FabricatorKiosk.h"
+#include "FabricatorWatch.h"
+#include "CraftingData.h"
 #include "RefineryTerminal.h"
 #include "RefineryOrders.h"
 #include "RefineryShare.h"
@@ -1080,6 +1082,22 @@ int runFabricator(const std::string& file, int x, int y) {
               << (r.tooltip.blueprint >= 0 ? r.tooltip.name + " [" + std::to_string(r.tooltip.blueprint) + "]"
                                            : std::string("-"))
               << " " << certainty << " (" << r.tooltip.why << ")" << std::endl;
+    // ...and as the app takes it (FabricatorWatch): the bars looked for over
+    // the whole picture, as once a second whatever is on screen; the look
+    // near where the bar stood, the tooltip read only with Owned on; and
+    // what it would mark
+    using Clock = std::chrono::steady_clock;
+    const auto t0 = Clock::now();
+    const std::vector<cv::Rect> bars = SCMiner::findKioskBars(frame);
+    const double barsMs = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+    const SCMiner::KioskReading app =
+        SCMiner::FabricatorWatch::look(frame, pointer, *lines, r.list.found ? r.list.bar : cv::Rect());
+    const int mark = SCMiner::FabricatorWatch::toMark(app);
+    std::cout << "  app: " << bars.size() << " bar(s) over the whole picture in " << std::lround(barsMs)
+              << " ms; the look near the bar " << std::lround(app.ms) << " ms, list "
+              << (app.list.found ? "found" : "none") << ", marks "
+              << (mark >= 0 ? std::string(SCMiner::CRAFT_BLUEPRINTS[mark].name) : std::string("nothing")) << " ("
+              << app.tooltip.why << ")" << std::endl;
     return 0;
 }
 
