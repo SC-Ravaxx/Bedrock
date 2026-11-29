@@ -19,7 +19,7 @@
 // distributions (PTU 13284307): note = the ground the ore spawns on,
 // chance = its share of all the planet's ship rocks, by the area of its
 // ground and the distributions' densities - not counted in the game. The
-// places on its ground: GROUND_PLACES.
+// outposts to quantum to for an ore: GROUND_PLACES.
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -422,80 +422,73 @@ inline std::vector<OreLocation> bestOfFamily(MiningFamily family) {
     return out;
 }
 
-// Named places on a planet whose rocks spawn by the ground (see note in
-// OreLocation): for each ore, the places around which it is the biggest
-// share of the rocks - the best first; where two are as good, the one in a
-// region not named yet, then the one with more of its ground further out.
+// Quantum targets on a planet whose rocks spawn by the ground (see note in
+// OreLocation): for each ore, the outposts the starmap shows around which
+// it is at least as common as on the whole planet - the best first; where
+// two are as good, the one in a region not named yet, then the one with
+// more of it close by.
 struct GroundPlace {
     const char* mineral;
     const char* location;   // the planet, as ORE_LOCATIONS names it
     const char* name;       // as the game names the place (Game.log, inventory)
     const char* region;     // the region it lies in
-    double share;           // the ore's part of the ship rocks within 5 km, 0..100
+    double share;           // the ore's part of the ship rocks within 20 km, 0..100
 };
 
-// 60 places, Nyx I: PTU 13284307
+// 52 places, Nyx I: PTU 13284307
 inline const std::vector<GroundPlace> GROUND_PLACES = {
-    {"Agricium", "Nyx I", "Free Dale", "Keern Region", 28.7},
-    {"Agricium", "Nyx I", "Rayari Beacham Lab", "Northern Reach", 28.7},
-    {"Agricium", "Nyx I", "Shubin Extraction Center ION-621", "Keern Region", 28.7},
-    {"Agricium", "Nyx I", "Rayari Komori Laboratory", "Northern Reach", 28.7},
-    {"Agricium", "Nyx I", "Shubin Mining Facility QMY-383", "Keern Region", 28.7},
-    {"Aluminium", "Nyx I", "Amity Gables", "Planters Claim", 44.2},
-    {"Aluminium", "Nyx I", "Steady Crossings", "Fenwick Territories", 44.2},
-    {"Aluminium", "Nyx I", "Moraine Growlab of Vigor", "Eastern Expanse", 44.2},
-    {"Aluminium", "Nyx I", "Boomer's Habs", "Northern Reach", 44.2},
-    {"Aluminium", "Nyx I", "Splintered Borough", "Holcomb Territories", 44.2},
-    {"Aslarite", "Nyx I", "Little Tract", "Holcomb Territories", 100.0},
-    {"Aslarite", "Nyx I", "Darcy's Construction Site", "Holcomb Territories", 100.0},
-    {"Aslarite", "Nyx I", "Farren's Homestead", "Holcomb Territories", 100.0},
-    {"Aslarite", "Nyx I", "Guest's Homestead", "Holcomb Territories", 100.0},
-    {"Aslarite", "Nyx I", "Hoffer's Construction Site", "Holcomb Territories", 100.0},
-    {"Bexalite", "Nyx I", "Amity Rock", "Western Expanse", 12.6},
-    {"Bexalite", "Nyx I", "Happy Crest", "Western Expanse", 12.6},
-    {"Bexalite", "Nyx I", "Last View", "Western Expanse", 12.6},
-    {"Bexalite", "Nyx I", "Bladerun Habs", "Western Expanse", 12.6},
-    {"Bexalite", "Nyx I", "Blessed Dig Site PA532", "Western Expanse", 12.6},
-    {"Copper", "Nyx I", "Amity Gables", "Planters Claim", 45.5},
-    {"Copper", "Nyx I", "Dropshot's Bunk", "Fenwick Territories", 45.5},
-    {"Copper", "Nyx I", "Moraine Growlab of Vigor", "Eastern Expanse", 45.5},
-    {"Copper", "Nyx I", "Boomer's Habs", "Northern Reach", 45.5},
-    {"Copper", "Nyx I", "Splintered Borough", "Holcomb Territories", 45.5},
-    {"Gold", "Nyx I", "Amity Rock", "Western Expanse", 13.8},
-    {"Gold", "Nyx I", "Happy Crest", "Western Expanse", 13.8},
-    {"Gold", "Nyx I", "Last View", "Western Expanse", 13.8},
-    {"Gold", "Nyx I", "Bladerun Habs", "Western Expanse", 13.8},
-    {"Gold", "Nyx I", "Blessed Dig Site PA532", "Western Expanse", 13.8},
-    {"Hephaestanite", "Nyx I", "Sky Borough", "Western Expanse", 36.9},
-    {"Hephaestanite", "Nyx I", "Amity Rock", "Western Expanse", 35.2},
-    {"Hephaestanite", "Nyx I", "Happy Crest", "Western Expanse", 35.2},
-    {"Hephaestanite", "Nyx I", "Last View", "Western Expanse", 35.2},
-    {"Hephaestanite", "Nyx I", "Bladerun Habs", "Western Expanse", 35.2},
-    {"Laranite", "Nyx I", "Free Dale", "Keern Region", 28.7},
-    {"Laranite", "Nyx I", "Rayari Beacham Lab", "Northern Reach", 28.7},
-    {"Laranite", "Nyx I", "Shubin Extraction Center ION-621", "Keern Region", 28.7},
-    {"Laranite", "Nyx I", "Rayari Komori Laboratory", "Northern Reach", 28.7},
-    {"Laranite", "Nyx I", "Shubin Mining Facility QMY-383", "Keern Region", 28.7},
-    {"Savrilium", "Nyx I", "Bloody Borough", "Keern Region", 9.9},
-    {"Savrilium", "Nyx I", "Golden Tract", "Northern Reach", 9.9},
-    {"Savrilium", "Nyx I", "Over Haven", "Holcomb Territories", 9.9},
-    {"Savrilium", "Nyx I", "Steady Rest", "Fenwick Territories", 9.9},
-    {"Savrilium", "Nyx I", "Stormy Dale", "Eastern Expanse", 9.9},
-    {"Tin", "Nyx I", "Bloody Borough", "Keern Region", 50.6},
-    {"Tin", "Nyx I", "Golden Tract", "Northern Reach", 50.6},
-    {"Tin", "Nyx I", "Over Haven", "Holcomb Territories", 50.6},
-    {"Tin", "Nyx I", "Steady Rest", "Fenwick Territories", 50.6},
-    {"Tin", "Nyx I", "Stormy Dale", "Eastern Expanse", 50.6},
-    {"Titanium", "Nyx I", "Free Dale", "Keern Region", 27.8},
-    {"Titanium", "Nyx I", "Rayari Beacham Lab", "Northern Reach", 27.8},
-    {"Titanium", "Nyx I", "Shubin Extraction Center ION-621", "Keern Region", 27.8},
-    {"Titanium", "Nyx I", "Rayari Komori Laboratory", "Northern Reach", 27.8},
-    {"Titanium", "Nyx I", "Shubin Mining Facility QMY-383", "Keern Region", 27.8},
-    {"Torite", "Nyx I", "Sky Borough", "Western Expanse", 19.3},
-    {"Torite", "Nyx I", "Amity Rock", "Western Expanse", 18.5},
-    {"Torite", "Nyx I", "Happy Crest", "Western Expanse", 18.5},
-    {"Torite", "Nyx I", "Last View", "Western Expanse", 18.5},
-    {"Torite", "Nyx I", "Bladerun Habs", "Western Expanse", 18.5},
+    {"Agricium", "Nyx I", "Shubin Hub MGB-229", "Keern Region", 28.0},
+    {"Agricium", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 16.2},
+    {"Agricium", "Nyx I", "Covalex Center W9IG05", "Keern Region", 14.3},
+    {"Agricium", "Nyx I", "Rayari Fakier Complex", "Keern Region", 11.7},
+    {"Agricium", "Nyx I", "Covalex Complex C7JN35", "Northern Reach", 10.1},
+    {"Aluminium", "Nyx I", "Breyer's Square", "Planters Claim", 44.2},
+    {"Aluminium", "Nyx I", "Claypool's Operations", "Planters Claim", 44.2},
+    {"Aluminium", "Nyx I", "Covalex Central K3LW79", "Planters Claim", 44.2},
+    {"Aluminium", "Nyx I", "Dohm's Complex", "Planters Claim", 43.5},
+    {"Aluminium", "Nyx I", "Baltz's Main Site", "Eastern Expanse", 42.5},
+    {"Aslarite", "Nyx I", "Martucci's Main Site", "Holcomb Territories", 100.0},
+    {"Aslarite", "Nyx I", "Ortega's Square", "Holcomb Territories", 88.6},
+    {"Aslarite", "Nyx I", "Covalex Hub G7DD04", "Keern Region", 39.4},
+    {"Aslarite", "Nyx I", "Covalex Main Site I2EE57", "Northern Reach", 39.4},
+    {"Aslarite", "Nyx I", "Rayari Fakier Complex", "Keern Region", 29.4},
+    {"Bexalite", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 12.6},
+    {"Bexalite", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 11.7},
+    {"Bexalite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 8.2},
+    {"Copper", "Nyx I", "Breyer's Square", "Planters Claim", 45.5},
+    {"Copper", "Nyx I", "Claypool's Operations", "Planters Claim", 45.5},
+    {"Copper", "Nyx I", "Covalex Central K3LW79", "Planters Claim", 45.5},
+    {"Copper", "Nyx I", "Dohm's Complex", "Planters Claim", 44.7},
+    {"Copper", "Nyx I", "Baltz's Main Site", "Eastern Expanse", 43.7},
+    {"Gold", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 13.8},
+    {"Gold", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 12.8},
+    {"Gold", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 8.9},
+    {"Hephaestanite", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 35.2},
+    {"Hephaestanite", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 32.7},
+    {"Hephaestanite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 22.8},
+    {"Laranite", "Nyx I", "Shubin Hub MGB-229", "Keern Region", 28.0},
+    {"Laranite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 16.2},
+    {"Laranite", "Nyx I", "Covalex Center W9IG05", "Keern Region", 14.3},
+    {"Laranite", "Nyx I", "Rayari Fakier Complex", "Keern Region", 11.7},
+    {"Laranite", "Nyx I", "Covalex Complex C7JN35", "Northern Reach", 10.1},
+    {"Savrilium", "Nyx I", "Covalex Hub G7DD04", "Keern Region", 9.9},
+    {"Savrilium", "Nyx I", "Covalex Main Site I2EE57", "Northern Reach", 9.9},
+    {"Savrilium", "Nyx I", "Covalex Complex L2EO13", "Fenwick Territories", 5.9},
+    {"Savrilium", "Nyx I", "Rayari Fakier Complex", "Keern Region", 5.9},
+    {"Savrilium", "Nyx I", "Rayari Embleton Hub", "Eastern Expanse", 5.0},
+    {"Tin", "Nyx I", "Covalex Hub G7DD04", "Keern Region", 50.6},
+    {"Tin", "Nyx I", "Covalex Main Site I2EE57", "Northern Reach", 50.6},
+    {"Tin", "Nyx I", "Covalex Complex L2EO13", "Fenwick Territories", 29.9},
+    {"Tin", "Nyx I", "Rayari Fakier Complex", "Keern Region", 30.0},
+    {"Tin", "Nyx I", "Rayari Embleton Hub", "Eastern Expanse", 25.2},
+    {"Titanium", "Nyx I", "Shubin Hub MGB-229", "Keern Region", 27.1},
+    {"Titanium", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 15.7},
+    {"Titanium", "Nyx I", "Covalex Center W9IG05", "Keern Region", 13.9},
+    {"Titanium", "Nyx I", "Rayari Fakier Complex", "Keern Region", 11.3},
+    {"Titanium", "Nyx I", "Covalex Complex C7JN35", "Northern Reach", 9.8},
+    {"Torite", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 18.5},
+    {"Torite", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 17.1},
+    {"Torite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 12.0},
 };
 
 // The places for one ore on one planet, best first; none where the planet

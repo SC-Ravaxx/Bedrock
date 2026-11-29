@@ -1062,10 +1062,11 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
                            "An ore's row for Nyx I says its ground: Laranite semi-arid, Copper arid, Tin balanced, "
                            "Aslarite limestone, Gold granite; Quantainium has no row (Laranite: " +
                                nyxGround("Laranite") + ")");
-        // ...and the named places on that ground, best first: five for
-        // Laranite; none for Quartz, whose granite lies away from every named
-        // place, and none on a place of presets. Each on a planet that lists
-        // the ore, with a name and a region.
+        // ...and the outposts to quantum to near that ground, best first: five
+        // for Laranite; none for Quartz, whose granite lies away from every
+        // one, and none on a place of presets. Each on a planet that lists the
+        // ore, with a name and a region, and more of the ore around it than on
+        // the planet as a whole.
         const auto laranite = SCMiner::groundPlacesFor("Laranite", "Nyx I");
         bool bestFirst = laranite.size() == 5;
         for (size_t i = 1; bestFirst && i < laranite.size(); i++) bestFirst = laranite[i - 1].share >= laranite[i].share;
@@ -1074,13 +1075,15 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
             const auto there = SCMiner::oresAt(place.location, SCMiner::MiningFamily::Ship);
             onPlanets &= place.share > 0 && place.share <= 100 && place.name[0] && place.region[0] &&
                          std::any_of(there.begin(), there.end(), [&](const SCMiner::OreLocation& o) {
-                             return std::strcmp(o.mineral, place.mineral) == 0 && std::strcmp(o.kind, "planet") == 0;
+                             return std::strcmp(o.mineral, place.mineral) == 0 && std::strcmp(o.kind, "planet") == 0 &&
+                                    place.share + 0.05 >= o.chance;
                          });
         }
         allPassed &= check(bestFirst && SCMiner::groundPlacesFor("Quartz", "Nyx I").empty() &&
                                SCMiner::groundPlacesFor("Laranite", "Daymar").empty() && onPlanets,
-                           "Nyx I's places on an ore's ground: five for Laranite, best first; none for Quartz, none on "
-                           "Daymar; each named, in a region, on a planet that lists the ore (" +
+                           "Nyx I's outposts to quantum to for an ore: five for Laranite, best first; none for Quartz, "
+                           "none on Daymar; each named, in a region, on a planet that lists the ore, with at least its "
+                           "share of the planet around it (" +
                                std::to_string(laranite.size()) + " for Laranite)");
         // ...and the suit a place's surface asks for, where the game's files
         // make it plain, in its rows and on its card: three hot places and

@@ -5,8 +5,9 @@ import json, io, sys, collections, datetime
 # The ground file (Nyx I, 5.0) holds what was worked out from the planet's
 # ground map (nyx1_geo_soil_type.dds) and its rock distributions (nyx1.ale):
 # planet, system, label (game build), grounds {ore: [soil or rock sets]},
-# planet_share {ore: 0..1}, places [{name, kind, region, near {ore: 0..1},
-# wide {ore: 0..1}}] - near: the ship rocks within 5 km, wide: within 20 km.
+# planet_share {ore: 0..1}, places [{name, kind, region, travel, near {ore:
+# 0..1}, wide {ore: 0..1}}] - travel: a quantum target (its nav point shows on
+# the starmap), near: the ship rocks within 5 km, wide: within 20 km.
 src = sys.argv[1]; out = sys.argv[2]
 ground_src = sys.argv[3] if len(sys.argv) > 3 else None
 d = json.load(io.open(src, encoding="utf-8"))
@@ -66,9 +67,10 @@ for alias, system, kind, source, note in ALIASES:
 # A planet whose ship rocks spawn by the ground under them (Nyx I, 5.0) has
 # no deposit presets in the export. Its rows: note = the ground the ore
 # spawns on, chance = the ore's share of all the planet's ship rocks. Its
-# places: for each ore the named places around which it is the biggest
-# share of the rocks, the best first, where two are as good the one in a
-# region not named yet, then the one with more of the ground further out.
+# places: for each ore the quantum targets (the outposts the starmap shows)
+# around which it is at least as common as on the whole planet, by its share
+# of the rocks within 20 km, the best first; where two are as good, the one
+# in a region not named yet, then the one with more of it close by.
 GROUND_WORDS = {"arid_01": "arid", "semi_arid_01": "semi-arid", "balanced_01": "balanced",
                 "limestone_02": "limestone", "granite_01": "granite", "granite_02": "granite"}
 SPELLING = {"Aluminum": "Aluminium"}   # the game's entity names; the tables spell it this way
@@ -77,6 +79,8 @@ ground = json.load(io.open(ground_src, encoding="utf-8")) if ground_src else Non
 ground_places = []
 if ground:
     ship_minerals = {r[0] for r in rows if r[1] == "Ship"}
+    if not all("travel" in p for p in ground["places"]):
+        sys.exit("%s says of no place whether it is a quantum target (\"travel\")" % ground_src)
     for ore in sorted(ground["planet_share"]):
         name = SPELLING.get(ore, ore)
         if name not in ship_minerals:
@@ -86,14 +90,14 @@ if ground:
             if GROUND_WORDS[s] not in words: words.append(GROUND_WORDS[s])
         rows.append((name, "Ship", ground["planet"], ground["system"], "planet", " / ".join(words) + " ground",
                      100.0 * ground["planet_share"][ore]))
-        left = [p for p in ground["places"] if p["near"].get(ore, 0) >= 0.0005]
+        left = [p for p in ground["places"] if p["travel"] and p["wide"].get(ore, 0) >= ground["planet_share"][ore]]
         named = collections.Counter()
         while left and sum(1 for g in ground_places if g[0] == name) < GROUND_PLACES_PER_ORE:
-            best = min(left, key=lambda p: (-round(100 * p["near"][ore]), named[p["region"]], -p["wide"].get(ore, 0),
-                                            p["kind"] != "cluster", p["name"]))
+            best = min(left, key=lambda p: (-round(100 * p["wide"][ore]), named[p["region"]], -p["near"].get(ore, 0),
+                                            p["name"]))
             left.remove(best)
             named[best["region"]] += 1
-            ground_places.append((name, ground["planet"], best["name"], best["region"], 100.0 * best["near"][ore]))
+            ground_places.append((name, ground["planet"], best["name"], best["region"], 100.0 * best["wide"][ore]))
 rows.sort(key=lambda r: (r[0], r[1], -r[6], r[2]))
 def esc(s): return s.replace("\\", "\\\\").replace('"', '\\"')
 lines = []
@@ -119,7 +123,7 @@ if ground:
     lines.append(f"// distributions ({ground['label']}): note = the ground the ore spawns on,")
     lines.append("// chance = its share of all the planet's ship rocks, by the area of its")
     lines.append("// ground and the distributions' densities - not counted in the game. The")
-    lines.append("// places on its ground: GROUND_PLACES.")
+    lines.append("// outposts to quantum to for an ore: GROUND_PLACES.")
 lines.append("#include <string>")
 lines.append("#include <vector>")
 lines.append("#include <algorithm>")
@@ -193,16 +197,17 @@ lines.append("    std::sort(out.begin(), out.end(), [](const OreLocation& a, con
 lines.append("    return out;")
 lines.append("}")
 lines.append("")
-lines.append("// Named places on a planet whose rocks spawn by the ground (see note in")
-lines.append("// OreLocation): for each ore, the places around which it is the biggest")
-lines.append("// share of the rocks - the best first; where two are as good, the one in a")
-lines.append("// region not named yet, then the one with more of its ground further out.")
+lines.append("// Quantum targets on a planet whose rocks spawn by the ground (see note in")
+lines.append("// OreLocation): for each ore, the outposts the starmap shows around which")
+lines.append("// it is at least as common as on the whole planet - the best first; where")
+lines.append("// two are as good, the one in a region not named yet, then the one with")
+lines.append("// more of it close by.")
 lines.append("struct GroundPlace {")
 lines.append("    const char* mineral;")
 lines.append("    const char* location;   // the planet, as ORE_LOCATIONS names it")
 lines.append("    const char* name;       // as the game names the place (Game.log, inventory)")
 lines.append("    const char* region;     // the region it lies in")
-lines.append("    double share;           // the ore's part of the ship rocks within 5 km, 0..100")
+lines.append("    double share;           // the ore's part of the ship rocks within 20 km, 0..100")
 lines.append("};")
 lines.append("")
 if ground:

@@ -347,8 +347,8 @@ void MinerGUI::paintPlanner(HDC hdc) {
                            }), rows.end());
             }
             // A planet whose rocks spawn by the ground (Nyx I) is no place to
-            // set a course for: under the places, the named places on the
-            // ore's ground around which it is most of the rocks (GROUND_PLACES)
+            // set a course for: under the places, the outposts to quantum to
+            // around which the ore is most of the rocks (GROUND_PLACES)
             std::vector<GroundPlace> outposts;
             std::wstring outpostsHead, outpostsGround;
             if (!byPlace && !roc && !fps) {
@@ -434,7 +434,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             // family's over its gems: the planet and the ground, and on the
             // right what the figures are
             std::vector<PlaceWords> outpostWords;
-            const std::wstring outpostsFigures = L"Share within 5 km";
+            const std::wstring outpostsFigures = L"Share within 20 km";
             bool figuresUnder = false;
             float outpostsH = 0;
             if (!outposts.empty()) {
