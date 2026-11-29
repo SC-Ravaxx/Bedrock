@@ -131,6 +131,7 @@ local V = {
   quick = nil,        -- "Restore last backup": {channel, id, n}
   compareFrom = nil,  -- the first of two backups picked to compare: {channel, id}
   pair = nil,         -- ...both: {channel, from, to}
+  pickRound = 0,      -- Pick two's rows drawn under a new id after each pick
   views = 0,          -- tabs and periods drawn under a new id, to pick Changes for the player
   opened = {},        -- the lines of Changes open as their history: id -> true
   message = nil,      -- { channel, id = card or "page", text, tone, at }
@@ -371,6 +372,10 @@ local function backupCard(ui, name, list, i, reasons, today, keep)
   if kept then ui.row("Kept", kept) end
   local m = V.message
   if m and m.channel == name and m.id == key then ui.text(m.text, m.tone) end
+  local cf = V.compareFrom
+  if cf and cf.channel == name and cf.id == b.id then
+    ui.text("COMPARE - From this backup" .. DOT .. "Click Compare on a second backup", "warn")
+  end
   local showing = V.showing == mine
   local byHand = E.byHand(name, b)
   local clicked = ui.buttons({
@@ -636,6 +641,42 @@ local function changeLine(ui, name, list, key, label, value, subtitle, tone)
   end
 end
 
+-- Pick two in Changes itself (Bedrock 3.1 on: rows with an id): the
+-- backups as rows, the first clicked the start, the second the end. A row
+-- clicked opens, so the rows are drawn under a new id after each pick.
+local function pickTwoRows(ui, name, list)
+  local from = V.compareFrom
+  local fb = from and from.channel == name and E.findBackup(list, from.id) or nil
+  if fb then
+    ui.text("PICK TWO - From " .. when(fb.created) .. DOT .. "Click the second backup", "warn")
+    if ui.buttons({ { "pk:cancel", "Cancel", "plain" } }) == "pk:cancel" then
+      V.compareFrom = nil
+      V.pickRound = V.pickRound + 1
+      bedrock.redraw()
+      return
+    end
+  else
+    ui.text("PICK TWO - Click the first backup", "dim")
+  end
+  local round = "pk" .. V.pickRound .. ":"
+  for _, b in ipairs(list) do
+    local first = fb and fb.id == b.id
+    if ui.row(when(b.created), first and "FROM" or whatOf(b), first and "warn" or nil, round .. b.id) then
+      V.pickRound = V.pickRound + 1
+      if not fb then
+        V.compareFrom = { channel = name, id = b.id }
+      elseif first then
+        V.compareFrom = nil
+      else
+        V.pair = { channel = name, from = fb.id, to = b.id }
+        V.compareFrom = nil
+      end
+      bedrock.redraw()
+      return
+    end
+  end
+end
+
 local function changesTab(ui, name, list)
   local versions = E.versions(name)
   local current = versions and versions[#versions]
@@ -654,8 +695,19 @@ local function changesTab(ui, name, list)
   local first, last = nil, #bs
   if pick == pickTwo then
     local p = V.pair
+    local rows = ui.features and ui.features.rows
     if not (p and p.channel == name and at[p.from] and at[p.to]) then
-      ui.text("NO BACKUPS PICKED - Click Compare on two backups in Backups", "dim")
+      if rows then
+        pickTwoRows(ui, name, list)
+      else
+        ui.text("NO BACKUPS PICKED - Click Compare on two backups in Backups", "dim")
+      end
+      return
+    end
+    if rows and ui.buttons({ { "pk:again", "Pick two others", "plain" } }) == "pk:again" then
+      V.pair = nil
+      V.pickRound = V.pickRound + 1
+      bedrock.redraw()
       return
     end
     local a, z = at[p.from], at[p.to]
