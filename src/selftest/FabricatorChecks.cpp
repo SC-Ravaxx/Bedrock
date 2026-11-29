@@ -305,8 +305,14 @@ void checkKioskSource(bool& allPassed) {
     {
         SCMiner::BlueprintLibrary lib;
         lib.load();
+        // the five of the file; the blueprints every player starts with are
+        // owned beside them, unless the file names them
+        int fromFile = 0;
+        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+            if (lib.owned(b) && lib.sourceOf(b) != "start") fromFile++;
+        }
         back = lib.sourceOf(missing) == "kiosk" && lib.sourceOf(unticked) == "kiosk" && lib.sourceOf(fromLog) == "log" &&
-               lib.sourceOf(byHand) == "hand" && lib.ownedCount() == 5;
+               lib.sourceOf(byHand) == "hand" && fromFile == 5;
         SCMiner::ContractScan scan;
         lib.feedLine(gamelog::at("2026-08-27", "22:10:00") + gamelog::receivedBlueprint("Arclight Pistol"), scan);
         logged = lib.sourceOf(missing) == "log" && lib.stamps()[missing] == "2026-08-27 22:10";
