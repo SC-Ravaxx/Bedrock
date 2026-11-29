@@ -938,7 +938,10 @@ namespace {
 // page counter at 1.42 - and the box right below it, 0.58 of the bar wide,
 // out past the list's right edge where the pointer is on its last column
 constexpr double TIP_AREA_X0 = -0.1, TIP_AREA_X1 = 1.75, TIP_AREA_Y1 = 1.8;
-constexpr double TIP_CORNER_X0 = -0.05, TIP_CORNER_X1 = 1.08, TIP_CORNER_Y1 = 1.5;
+// ...its top left corner over the tiles or a pointer's gap past them: the
+// kiosk's pane right of the list has framed teal boxes with lettering too
+// ("SELECT A BLUEPRINT TO FABRICATE", 1.68 bars right of the bar's start)
+constexpr double TIP_CORNER_X0 = -0.05, TIP_CORNER_X1 = 1.04, TIP_CORNER_Y1 = 1.5;
 // ...as wide as fitTooltipToList asks
 constexpr double TIP_SHARE_MIN = 0.5, TIP_SHARE_MAX = 0.66;
 // The light lines down a tooltip's left and right sides: 31 to 72 greener
@@ -958,20 +961,23 @@ double middleGreen(const cv::Mat& bgr, const cv::Rect& r) {
     return greens[greens.size() / 2];
 }
 
-// The light line down each side of a box: the greenest column a few pixels
-// either way of its edge, over the middle three fifths of its height,
-// against the box's fill with its lettering left out
+// The light line down each side of a box: the greenest column near its edge,
+// over the middle three fifths of its height, against the box's fill with
+// its lettering left out. Looked for further outside than in: the largest
+// rectangle in a box can stop a few pixels short of its edge (7 of 270 on
+// the Field Recon Suit Core's at 0.75 times the size).
 bool framedBox(const cv::Mat& bgr, const cv::Rect& box, double* least = nullptr) {
     const cv::Rect whole(0, 0, bgr.cols, bgr.rows);
     const double fill =
         groundGreen(bgr, cv::Rect(box.x + box.width / 10, box.y + box.height / 4, box.width * 8 / 10,
                                   (std::max)(1, box.height / 2)) & whole);
-    const int band = (std::max)(2, static_cast<int>(std::lround(box.width * 0.012)));
+    const int in = (std::max)(2, static_cast<int>(std::lround(box.width * 0.012)));
+    const int out = (std::max)(3, static_cast<int>(std::lround(box.width * 0.04)));
     double weakest = 1e9;
     for (int side = 0; side < 2; side++) {
         const int edge = side == 0 ? box.x : box.x + box.width - 1;
         double best = -1;
-        for (int x = edge - band; x <= edge + band; x++) {
+        for (int x = edge - (side == 0 ? out : in); x <= edge + (side == 0 ? in : out); x++) {
             const cv::Rect column =
                 cv::Rect(x, box.y + box.height / 5, 1, (std::max)(1, box.height * 3 / 5)) & whole;
             if (column.area() > 0) best = (std::max)(best, middleGreen(bgr, column));

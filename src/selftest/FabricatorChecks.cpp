@@ -622,11 +622,15 @@ void checkFabricatorKiosk(bool& allPassed) {
             unlettered(cv::Rect(box.x + 2 * edge, box.y + edge, box.width - 4 * edge, box.height - 2 * edge)).setTo(fill);
             cv::Mat unframed = withDemeco.clone();
             for (const int x : {box.x, box.x + box.width - 1}) {
-                unframed(cv::Rect(x - 2 * edge, box.y, 4 * edge + 1, box.height)).setTo(fill);
+                unframed(cv::Rect(x - 4 * edge, box.y, 8 * edge + 1, box.height)).setTo(fill);
             }
             cv::Mat twice = withTip(withDemeco.clone(), shots[4], 1.0);   // Field Recon Suit Core, three rows lower
             cv::Mat wider = bare.clone();
             putOn(wider, *demeco.sheet, demeco.cut, 1.25, demeco.cut.x - 12, demeco.cut.y - 12);
+            // ...and one as large right of the list's tiles, where the kiosk's
+            // pane has framed boxes with lettering of its own
+            cv::Mat rightOf = bare.clone();
+            putOn(rightOf, *demeco.sheet, demeco.cut, 1.0, demeco.cut.x + 600, demeco.cut.y);
             struct Case {
                 const char* what;
                 const cv::Mat* screen;
@@ -635,6 +639,7 @@ void checkFabricatorKiosk(bool& allPassed) {
             const Case noTip[] = {{"the list alone", &bare, 0}, {"the box filled over", &filledOver, 0}};
             const Case otherBox[] = {{"two tooltips", &twice, 2},
                                      {"a quarter wider", &wider, 0},
+                                     {"right of the tiles", &rightOf, 0},
                                      {"no lettering", &unlettered, 0},
                                      {"no frame", &unframed, 0}};
             auto noneRead = [&](const Case* cases, size_t n, std::string& seen) {
@@ -652,12 +657,15 @@ void checkFabricatorKiosk(bool& allPassed) {
                 return ok;
             };
             std::string seenNoTip, seenOther;
-            allPassed &= check(noneRead(noTip, std::size(noTip), seenNoTip),
+            const bool noneWithout = noneRead(noTip, std::size(noTip), seenNoTip);
+            const bool noneOther = noneRead(otherBox, std::size(otherBox), seenOther);
+            allPassed &= check(noneWithout,
                                "...no tooltip read beside the PTU's list where it shows none: the list alone, the "
                                "tooltip's box filled over with the arrow and the tile left" + seenNoTip);
-            allPassed &= check(noneRead(otherBox, std::size(otherBox), seenOther),
+            allPassed &= check(noneOther,
                                "...and none where the boxes beside it are not its one tooltip: two tooltips, a box a "
-                               "quarter wider than the list's, one without lettering, one without its light sides" +
+                               "quarter wider than the list's, one right of its tiles, one without lettering, one "
+                               "without its light sides" +
                                    seenOther);
         }();
 
