@@ -276,6 +276,23 @@ for path in walk(os.path.join("crafting", "blueprints")):
         "maker": makers.get(item.get("maker") or "", ""),
     })
 
+# ---- the blueprints every player has from the start -----------------------
+# CraftingGlobalParams names them (defaultBlueprintSelection, a recipe GUID
+# each): no contract hands them out, and no log line ever names them.
+defaults = set()
+for path in walk(os.path.join("crafting", "globalparams")):
+    root = parse(path)
+    if root is None:
+        continue
+    for selection in root.iter("defaultBlueprintSelection"):
+        for ref in selection.iter("Reference"):
+            if ref.get("value"):
+                defaults.add(ref.get("value"))
+for b in blueprints:
+    b["default"] = b["guid"] in defaults
+print(f"{sum(1 for b in blueprints if b['default'])} of the {len(defaults)} blueprints every player "
+      f"has from the start are recipes")
+
 # ---- the curves unforge could not read ----------------------------------
 # Same slot name, same gameplay property, one single curve across every
 # blueprint that does read: then it is that curve. Anything less than

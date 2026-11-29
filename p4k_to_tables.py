@@ -125,7 +125,7 @@ for b in blueprints:
         "output_name": b["name"] or tag,
         "output_item_uuid": guid,          # the item table below is keyed the same way
         "craft_time_seconds": b["seconds"],
-        "is_available_by_default": False,
+        "is_available_by_default": bool(b.get("default")),
         "game_version": "4.10.3-PTU (game files)",
         "ingredient_count": len(ingredients),
         "unlocking_missions_count": 0,

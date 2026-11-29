@@ -512,9 +512,21 @@ void BlueprintLibrary::load() {
         tradesRead_ = true;   // written with the watermarks as the reading goes on
     }
     loadArchive();
+    addStarters();
     loadRanks();
     trades_.load(AppPaths::file(channelFile(TradeBook::FILE_NAME).c_str()));
     dirty_ = false;
+}
+
+// The blueprints every player has from the start, the game's own list
+// (defaultBlueprintSelection): no log names them, so they are owned unless
+// ticked off by hand - after what the logs said, which they do not overrule
+void BlueprintLibrary::addStarters() {
+    for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
+        if (!CRAFT_BLUEPRINTS[b].knownFromStart || owned_.count(b)) continue;
+        if (denied_.count(normalise(CRAFT_BLUEPRINTS[b].name))) continue;
+        owned_[b] = Entry{"", "start", CRAFT_BLUEPRINTS[b].name};
+    }
 }
 
 // The kept lines, read back through the same parser that put them there.
@@ -577,6 +589,7 @@ void BlueprintLibrary::save() {
     for (const auto& title : doubted_) out << "doubt\t" << title << "\n";
     for (const auto& [index, e] : owned_) {
         (void)index;
+        if (e.source == "start") continue;   // the table says which, every start
         out << "owned\t" << e.stamp << "\t" << e.name << "\t" << e.source << "\n";
     }
     for (const auto& [name, stamp] : unknown_) {
@@ -1132,7 +1145,8 @@ std::vector<std::string> BlueprintLibrary::stamps() const {
     for (const auto& [index, e] : owned_) {
         if (index >= 0 && index < CRAFT_BLUEPRINT_COUNT) {
             const bool assumed = e.source.rfind("assumed: ", 0) == 0;
-            out[index] = e.stamp + (e.source == "hand" ? " (by hand)" : assumed ? " (assumed)" : "");
+            out[index] = e.source == "start" ? std::string("(start)")
+                         : e.stamp + (e.source == "hand" ? " (by hand)" : assumed ? " (assumed)" : "");
         }
     }
     return out;

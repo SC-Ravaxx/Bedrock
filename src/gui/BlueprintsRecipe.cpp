@@ -462,9 +462,13 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             // A contract that pays it out paid nothing: it had none left, so
             // this one is owned - concluded, not read, and said so
             const bool assumed = stamp.find(L"(assumed)") != std::wstring::npos;
-            const std::wstring when = (byHand ? L"Ticked manually "
-                                       : assumed ? L"Assumed - Contract paid none on " : L"Since ") +
-                                      stamp.substr(0, 10) + L"  \u00B7  Click to untick";
+            // ...and one every player has from the start has no date
+            const bool start = stamp == L"(start)";
+            const std::wstring when = (start ? std::wstring(L"Known from start")
+                                             : (byHand ? L"Ticked manually "
+                                                : assumed ? L"Assumed - Contract paid none on " : L"Since ") +
+                                                   stamp.substr(0, 10)) +
+                                      L"  \u00B7  Click to untick";
             Gdiplus::RectF r(M, b.GetBottom() + scaleF(3), (float)cw - 2 * M, scaleF(14));
             g.DrawString(when.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
         }

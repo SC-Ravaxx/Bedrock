@@ -132,7 +132,9 @@ private:
 // one such key). The launcher keeps every old Game.log in logbackups\, so
 // the history reaches back months; from then on the live log is tailed.
 // Kept in owned_blueprints.txt beside the exe, with what was ticked by hand
-// on top of it.
+// on top of it. The blueprints every player has from the start
+// (CraftBlueprint::knownFromStart) no log ever names: they are owned unless
+// ticked off by hand, and the file keeps only that tick.
 class BlueprintLibrary {
 public:
     static constexpr const char* FILE_NAME = "owned_blueprints.txt";
@@ -182,8 +184,8 @@ public:
     bool owned(int blueprint) const { return owned_.count(blueprint) > 0; }
     // "YYYY-MM-DD HH:MM" from the log, "YYYY-MM-DD HH:MM (by hand)" when
     // ticked, "YYYY-MM-DD HH:MM (assumed)" when a contract that pays it out
-    // paid nothing (see ContractScan), "" when not owned - one per
-    // blueprint, for the window
+    // paid nothing (see ContractScan), "(start)" for one every player has
+    // from the start, "" when not owned - one per blueprint, for the window
     std::vector<std::string> stamps() const;
     void setByHand(int blueprint, bool owned);
     int ownedCount() const { return (int)owned_.size(); }
@@ -201,7 +203,8 @@ public:
     // log that will not grow. Public for the self-test, which reads no file.
     int feedLine(std::string_view line, ContractScan& scan);
     int finishFile(ContractScan& scan);
-    // Where an owned one came from: "log", "hand", "assumed: <contract>"; ""
+    // Where an owned one came from: "log", "hand", "assumed: <contract>",
+    // "start"; ""
     std::string sourceOf(int blueprint) const;
     // Received according to the log, but no row in this build's table
     // (renamed or removed since) - kept, so nothing is silently lost
@@ -261,7 +264,7 @@ public:
 private:
     struct Entry {
         std::string stamp;
-        std::string source;   // "log" or "hand"
+        std::string source;   // "log", "hand", "assumed: <contract>" or "start"
         std::string name;     // as the log or the table wrote it
     };
     std::map<int, Entry> owned_;                   // blueprint index -> when, from where
@@ -330,6 +333,7 @@ private:
     bool dirty_ = false;
 
     void buildIndex();
+    void addStarters();
     void queueHistory();
     bool importLine(const std::string& line);
     // Reads a file from an offset; the last unfinished line is left for the

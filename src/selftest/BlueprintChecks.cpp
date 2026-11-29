@@ -3,6 +3,7 @@
 // item's number, contract cards and names, the quality slider's marks.
 #include "SelfTestSupport.h"
 #include "MissionBook.h"
+#include "WholeFile.h"
 
 namespace {
 
@@ -348,6 +349,53 @@ void checkBlueprintLog(bool& allPassed) {
         allPassed &= check(nightveil >= 0 && !live.owned(nightveil) && live.owned(marlin),
                            "a blueprint received in a PTU log that lay in LIVE's folder is not LIVE's");
     }
+    // The blueprints every player has from the start, the game's own list:
+    // owned in a library no log has named them in; ticked off by hand, one
+    // stays off, and the file keeps that tick and nothing of the others
+    [&] {
+        namespace fs = std::filesystem;
+        std::vector<std::string> starters;
+        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+            if (SCMiner::CRAFT_BLUEPRINTS[b].knownFromStart) starters.push_back(SCMiner::CRAFT_BLUEPRINTS[b].name);
+        }
+        std::sort(starters.begin(), starters.end());
+        const std::vector<std::string> game = {"Field Recon Suit Arms",   "Field Recon Suit Core",
+                                               "Field Recon Suit Helmet", "Field Recon Suit Legs",
+                                               "P4-AR Magazine (40 cap)", "P4-AR Rifle",
+                                               "S-38 Magazine (20 cap)",  "S-38 Pistol"};
+        std::error_code ec;
+        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_starters";
+        fs::remove_all(root, ec);
+        fs::create_directories(root, ec);
+        SCMiner::AppPaths::useDataFolder(root);
+        const int rifle = rowOf("P4-AR Rifle"), pistol = rowOf("S-38 Pistol");
+        bool fresh = false, offHolds = false, onAgain = false;
+        {
+            SCMiner::BlueprintLibrary lib;
+            lib.load();
+            fresh = rifle >= 0 && pistol >= 0 && lib.owned(rifle) && lib.sourceOf(rifle) == "start" &&
+                    lib.stamps()[rifle] == "(start)" && lib.ownedCount() == (int)starters.size();
+            lib.setByHand(rifle, false);
+        }
+        std::string file;
+        SCMiner::WholeFile::read(root / SCMiner::BlueprintLibrary::FILE_NAME, file);
+        {
+            SCMiner::BlueprintLibrary lib;
+            lib.load();
+            offHolds = !lib.owned(rifle) && lib.owned(pistol) && lib.ownedCount() == (int)starters.size() - 1;
+            lib.setByHand(rifle, true);
+            onAgain = lib.sourceOf(rifle) == "hand";
+        }
+        SCMiner::AppPaths::useDataFolder({});
+        fs::remove_all(root, ec);
+        const bool fileKeepsTick = file.find("not-owned\t") != std::string::npos &&
+                                   file.find("\tstart") == std::string::npos &&
+                                   file.find("S-38 Pistol") == std::string::npos;
+        allPassed &= check(starters == game && fresh && offHolds && onAgain && fileKeepsTick,
+                           "the " + std::to_string(starters.size()) +
+                               " blueprints every player has from the start are owned without a log; ticked off by "
+                               "hand, one stays off; the file keeps the tick, not them");
+    }();
 }
 
 void checkCraftingCards(bool& allPassed) {
