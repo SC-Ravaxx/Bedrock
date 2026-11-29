@@ -1027,6 +1027,61 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
         }
         allPassed &= check(unlisted == 0, "Every place a list names has that mineral on its own list (" +
                                               std::to_string(unlisted) + " missing)");
+        // Nyx I (5.0) has no deposit presets: its ship ores, from its ground
+        // map, are those of its own rocks (PLACE_SIGNATURES), each with the
+        // ground it spawns on, and their shares make up all its rocks
+        std::vector<std::string> ownRocks, nyxRows;
+        for (const auto& own : SCMiner::PLACE_SIGNATURES) {
+            if (own.location == "Nyx I") ownRocks.push_back(own.mineral);
+        }
+        double nyxShares = 0;
+        bool grounded = true;
+        for (const auto& row : SCMiner::oresAt("Nyx I", SCMiner::MiningFamily::Ship)) {
+            nyxRows.push_back(row.mineral);
+            nyxShares += row.chance;
+            const std::string note = row.note;
+            grounded &= note.size() > 7 && note.compare(note.size() - 7, 7, " ground") == 0 &&
+                        std::strcmp(row.system, "Nyx") == 0 && std::strcmp(row.kind, "planet") == 0;
+        }
+        std::sort(ownRocks.begin(), ownRocks.end());
+        std::sort(nyxRows.begin(), nyxRows.end());
+        allPassed &= check(!ownRocks.empty() && nyxRows == ownRocks && grounded && nyxShares > 99.0 && nyxShares < 101.0,
+                           "Nyx I lists the ship ores of its own rocks, each on its ground, their shares all its rocks (" +
+                               std::to_string(nyxRows.size()) + " of " + std::to_string(ownRocks.size()) + ", " +
+                               std::to_string((int)(nyxShares * 10) / 10) + "." + std::to_string((int)(nyxShares * 10) % 10) +
+                               " %)");
+        auto nyxGround = [](const char* ore) {
+            for (const auto& row : SCMiner::locationsFor(ore, SCMiner::MiningFamily::Ship)) {
+                if (std::strcmp(row.location, "Nyx I") == 0) return std::string(row.note);
+            }
+            return std::string();
+        };
+        allPassed &= check(nyxGround("Laranite") == "semi-arid ground" && nyxGround("Copper") == "arid ground" &&
+                               nyxGround("Tin") == "balanced ground" && nyxGround("Aslarite") == "limestone ground" &&
+                               nyxGround("Gold") == "granite ground" && nyxGround("Quantainium").empty(),
+                           "An ore's row for Nyx I says its ground: Laranite semi-arid, Copper arid, Tin balanced, "
+                           "Aslarite limestone, Gold granite; Quantainium has no row (Laranite: " +
+                               nyxGround("Laranite") + ")");
+        // ...and the named places on that ground, best first: five for
+        // Laranite; none for Quartz, whose granite lies away from every named
+        // place, and none on a place of presets. Each on a planet that lists
+        // the ore, with a name and a region.
+        const auto laranite = SCMiner::groundPlacesFor("Laranite", "Nyx I");
+        bool bestFirst = laranite.size() == 5;
+        for (size_t i = 1; bestFirst && i < laranite.size(); i++) bestFirst = laranite[i - 1].share >= laranite[i].share;
+        bool onPlanets = !SCMiner::GROUND_PLACES.empty();
+        for (const auto& place : SCMiner::GROUND_PLACES) {
+            const auto there = SCMiner::oresAt(place.location, SCMiner::MiningFamily::Ship);
+            onPlanets &= place.share > 0 && place.share <= 100 && place.name[0] && place.region[0] &&
+                         std::any_of(there.begin(), there.end(), [&](const SCMiner::OreLocation& o) {
+                             return std::strcmp(o.mineral, place.mineral) == 0 && std::strcmp(o.kind, "planet") == 0;
+                         });
+        }
+        allPassed &= check(bestFirst && SCMiner::groundPlacesFor("Quartz", "Nyx I").empty() &&
+                               SCMiner::groundPlacesFor("Laranite", "Daymar").empty() && onPlanets,
+                           "Nyx I's places on an ore's ground: five for Laranite, best first; none for Quartz, none on "
+                           "Daymar; each named, in a region, on a planet that lists the ore (" +
+                               std::to_string(laranite.size()) + " for Laranite)");
         // ...and the suit a place's surface asks for, where the game's files
         // make it plain, in its rows and on its card: three hot places and
         // Terminus. The Terminus Ring is a belt, and Daymar's figure (160 C)
@@ -1082,8 +1137,9 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
                            "Stanton's places: planets, moons, asteroid fields, caves, 23 in all (" +
                                headings(stantonPlaces) + ", " + std::to_string(stantonFlat.size()) + ")");
         const auto nyxPlaces = SCMiner::placeGroups("nyx");
-        allPassed &= check(headings(nyxPlaces) == "ASTEROID FIELDS / EVENTS" && flat(nyxPlaces).size() == 4,
-                           "Nyx's places, the system in any case: two fields and the Breaker Stations (" +
+        allPassed &= check(headings(nyxPlaces) == "PLANETS / ASTEROID FIELDS / EVENTS" && flat(nyxPlaces).size() == 5 &&
+                               nyxPlaces[0].places == std::vector<std::string>{"Nyx I"},
+                           "Nyx's places, the system in any case: Nyx I, two fields and the Breaker Stations (" +
                                headings(nyxPlaces) + ")");
         const auto allPlaces = SCMiner::placeGroups("ALL");
         std::vector<std::string> everyPlace;
@@ -1099,7 +1155,7 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
         allPassed &= check(allFlat == everyPlace &&
                                allHeads == "Stanton PLANETS / Stanton MOONS / Stanton ASTEROID FIELDS / Stanton CAVES / "
                                            "Pyro PLANETS / Pyro MOONS / Pyro ASTEROID FIELDS / "
-                                           "Nyx ASTEROID FIELDS / Nyx EVENTS",
+                                           "Nyx PLANETS / Nyx ASTEROID FIELDS / Nyx EVENTS",
                            "All systems: every place once (" + std::to_string(allFlat.size()) + " of " +
                                std::to_string(everyPlace.size()) + "), Stanton's kinds, Pyro's, Nyx's (" + allHeads +
                                ")");

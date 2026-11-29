@@ -14,6 +14,12 @@
 // Harvestables and salvage are left out, and so are presets the map has no
 // name for (see HIDDEN in the generator) - scmdb hides the same ones. Place
 // lists (HUR-L1 ...) and the Terminus Ring alias come from scmdb's page.
+// Nyx I has no deposit presets: its ship rocks spawn by the ground
+// under them. Its rows come from the planet's ground map and its rock
+// distributions (PTU 13284307): note = the ground the ore spawns on,
+// chance = its share of all the planet's ship rocks, by the area of its
+// ground and the distributions' densities - not counted in the game. The
+// places on its ground: GROUND_PLACES.
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -29,11 +35,12 @@ struct OreLocation {
     const char* location;
     const char* system;     // Stanton / Pyro / Nyx
     const char* kind;       // planet / moon / belt / lagrange / cluster / cave / event / special
-    const char* note;       // the places behind a generic name, if scmdb lists them
+    const char* note;       // the places behind a generic name, if scmdb lists them; on a planet
+                            // whose rocks spawn by the ground, that ground
     double chance;          // 0..100
 };
 
-// 322 rows, 50 locations, game build 4.10.2-live.12913470
+// 335 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: PTU 13284307
 inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Agricium", MiningFamily::Ship, "Cellin", "Stanton", "moon", "", 28.5},
     {"Agricium", MiningFamily::Ship, "Daymar", "Stanton", "moon", "", 28.5},
@@ -41,12 +48,14 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Agricium", MiningFamily::Ship, "Yela", "Stanton", "moon", "", 28.5},
     {"Agricium", MiningFamily::Ship, "Pyro V-f (Vuur)", "Pyro", "moon", "", 14.2},
     {"Agricium", MiningFamily::Ship, "Pyro VI (Terminus)", "Pyro", "planet", "", 14.2},
+    {"Agricium", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "semi-arid ground", 4.4},
     {"Aluminium", MiningFamily::Ship, "Hurston", "Stanton", "planet", "", 44.0},
     {"Aluminium", MiningFamily::Ship, "Magda", "Stanton", "moon", "", 34.8},
     {"Aluminium", MiningFamily::Ship, "Ita", "Stanton", "moon", "", 34.7},
     {"Aluminium", MiningFamily::Ship, "Aberdeen", "Stanton", "moon", "", 29.7},
     {"Aluminium", MiningFamily::Ship, "Lagrange C", "Stanton", "lagrange", "HUR-L5, MIC-L1, MIC-L2, MIC-L5, CRU-L3", 23.9},
     {"Aluminium", MiningFamily::Ship, "Arial", "Stanton", "moon", "", 22.0},
+    {"Aluminium", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "arid ground", 21.7},
     {"Aluminium", MiningFamily::Ship, "Keeger Belt", "Nyx", "belt", "", 20.8},
     {"Aluminium", MiningFamily::Ship, "Lagrange A", "Stanton", "lagrange", "HUR-L1, HUR-L4", 17.9},
     {"Aluminium", MiningFamily::Ship, "Lagrange F", "Stanton", "lagrange", "HUR-L2, ARC-L1, ARC-L2, ARC-L4", 17.8},
@@ -85,6 +94,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Aslarite", MiningFamily::Ship, "Aaron Halo", "Stanton", "belt", "all Mining Base locations", 14.2},
     {"Aslarite", MiningFamily::Ship, "Magda", "Stanton", "moon", "", 14.2},
     {"Aslarite", MiningFamily::Ship, "Pyro V-f (Vuur)", "Pyro", "moon", "", 14.2},
+    {"Aslarite", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "limestone ground", 11.4},
     {"Beradom", MiningFamily::ROC, "Pyro I", "Pyro", "planet", "", 100.0},
     {"Beradom", MiningFamily::ROC, "Pyro III (Bloom)", "Pyro", "planet", "", 100.0},
     {"Beradom", MiningFamily::ROC, "Pyro V-d (Fairo)", "Pyro", "moon", "", 100.0},
@@ -112,6 +122,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Bexalite", MiningFamily::Ship, "Pyro V-f (Vuur)", "Pyro", "moon", "", 18.0},
     {"Bexalite", MiningFamily::Ship, "Pyro V-d (Fairo)", "Pyro", "moon", "", 9.0},
     {"Bexalite", MiningFamily::Ship, "Pyro V-e (Fuego)", "Pyro", "moon", "", 9.0},
+    {"Bexalite", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "granite ground", 3.4},
     {"Borase", MiningFamily::Ship, "Pyro IV", "Pyro", "planet", "", 18.0},
     {"Borase", MiningFamily::Ship, "Lagrange A", "Stanton", "lagrange", "HUR-L1, HUR-L4", 18.0},
     {"Borase", MiningFamily::Ship, "Pyro III (Bloom)", "Pyro", "planet", "", 18.0},
@@ -126,6 +137,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Copper", MiningFamily::Ship, "Pyro I", "Pyro", "planet", "", 32.6},
     {"Copper", MiningFamily::Ship, "Wala", "Stanton", "moon", "", 25.8},
     {"Copper", MiningFamily::Ship, "Pyro IV", "Pyro", "planet", "", 25.7},
+    {"Copper", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "arid ground", 22.3},
     {"Copper", MiningFamily::Ship, "Pyro VI (Terminus)", "Pyro", "planet", "", 20.8},
     {"Copper", MiningFamily::Ship, "Terminus Ring", "Pyro", "belt", "same rocks as Yela Asteroid Belt", 20.5},
     {"Copper", MiningFamily::Ship, "Yela Asteroid Belt", "Stanton", "belt", "", 20.5},
@@ -205,6 +217,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Gold", MiningFamily::Ship, "Pyro V-b (Vatra)", "Pyro", "moon", "", 18.0},
     {"Gold", MiningFamily::Ship, "Pyro VI (Terminus)", "Pyro", "planet", "", 18.0},
     {"Gold", MiningFamily::Ship, "Pyro V-d (Fairo)", "Pyro", "moon", "", 9.0},
+    {"Gold", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "granite ground", 3.7},
     {"Hadanite", MiningFamily::FPS, "Aberdeen", "Stanton", "moon", "", 6.0},
     {"Hadanite", MiningFamily::FPS, "Arial", "Stanton", "moon", "", 6.0},
     {"Hadanite", MiningFamily::FPS, "Cellin", "Stanton", "moon", "", 6.0},
@@ -231,6 +244,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Hephaestanite", MiningFamily::Ship, "Arial", "Stanton", "moon", "", 22.0},
     {"Hephaestanite", MiningFamily::Ship, "Lagrange A", "Stanton", "lagrange", "HUR-L1, HUR-L4", 17.8},
     {"Hephaestanite", MiningFamily::Ship, "Lagrange F", "Stanton", "lagrange", "HUR-L2, ARC-L1, ARC-L2, ARC-L4", 17.8},
+    {"Hephaestanite", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "granite ground", 7.1},
     {"Ice", MiningFamily::Ship, "Clio", "Stanton", "moon", "", 40.0},
     {"Ice", MiningFamily::Ship, "Euterpe", "Stanton", "moon", "", 40.0},
     {"Ice", MiningFamily::Ship, "microTech", "Stanton", "planet", "", 32.7},
@@ -280,6 +294,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Laranite", MiningFamily::Ship, "Lagrange A", "Stanton", "lagrange", "HUR-L1, HUR-L4", 28.5},
     {"Laranite", MiningFamily::Ship, "Wala", "Stanton", "moon", "", 28.5},
     {"Laranite", MiningFamily::Ship, "Lyria", "Stanton", "moon", "", 28.5},
+    {"Laranite", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "semi-arid ground", 4.4},
     {"Lindinium", MiningFamily::Ship, "Glaciem Ring", "Nyx", "belt", "", 10.0},
     {"Lindinium", MiningFamily::Ship, "Keeger Belt", "Nyx", "belt", "", 10.0},
     {"Ouratite", MiningFamily::Ship, "Aberdeen", "Stanton", "moon", "", 10.0},
@@ -307,6 +322,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Quartz", MiningFamily::Ship, "Cellin", "Stanton", "moon", "", 25.7},
     {"Quartz", MiningFamily::Ship, "Yela", "Stanton", "moon", "", 25.7},
     {"Quartz", MiningFamily::Ship, "Pyro Deep Space Asteroids", "Pyro", "belt", "all Cluster, RAB and RMB locations", 14.9},
+    {"Quartz", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "granite ground", 1.7},
     {"Riccite", MiningFamily::Ship, "Pyro Deep Space Asteroids", "Pyro", "belt", "all Cluster, RAB and RMB locations", 10.0},
     {"Riccite", MiningFamily::Ship, "Pyro III (Bloom)", "Pyro", "planet", "", 10.0},
     {"Riccite", MiningFamily::Ship, "Pyro V-a (Ignis)", "Pyro", "moon", "", 10.0},
@@ -318,6 +334,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Savrilium", MiningFamily::Ship, "Breaker Stations Large Geode", "Nyx", "event", "", 100.0},
     {"Savrilium", MiningFamily::Ship, "Glaciem Ring", "Nyx", "belt", "", 2.0},
     {"Savrilium", MiningFamily::Ship, "Keeger Belt", "Nyx", "belt", "", 2.0},
+    {"Savrilium", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "balanced ground", 2.0},
     {"Silicon", MiningFamily::Ship, "Pyro V-a (Ignis)", "Pyro", "moon", "", 36.0},
     {"Silicon", MiningFamily::Ship, "Pyro V-b (Vatra)", "Pyro", "moon", "", 36.0},
     {"Silicon", MiningFamily::Ship, "Daymar", "Stanton", "moon", "", 34.8},
@@ -343,6 +360,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Tin", MiningFamily::Ship, "Pyro II (Monox)", "Pyro", "planet", "", 32.6},
     {"Tin", MiningFamily::Ship, "Arial", "Stanton", "moon", "", 22.0},
     {"Tin", MiningFamily::Ship, "Pyro Deep Space Asteroids", "Pyro", "belt", "all Cluster, RAB and RMB locations", 14.8},
+    {"Tin", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "balanced ground", 10.1},
     {"Titanium", MiningFamily::Ship, "Aberdeen", "Stanton", "moon", "", 28.5},
     {"Titanium", MiningFamily::Ship, "Lagrange E", "Stanton", "lagrange", "CRU-L1, CRU-L2, HUR-L3", 28.5},
     {"Titanium", MiningFamily::Ship, "Terminus Ring", "Pyro", "belt", "same rocks as Yela Asteroid Belt", 28.5},
@@ -350,10 +368,12 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Titanium", MiningFamily::Ship, "Aaron Halo", "Stanton", "belt", "all Mining Base locations", 14.2},
     {"Titanium", MiningFamily::Ship, "Magda", "Stanton", "moon", "", 14.2},
     {"Titanium", MiningFamily::Ship, "Pyro VI (Terminus)", "Pyro", "planet", "", 14.2},
+    {"Titanium", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "semi-arid ground", 4.3},
     {"Torite", MiningFamily::Ship, "Glaciem Ring", "Nyx", "belt", "", 28.5},
     {"Torite", MiningFamily::Ship, "Keeger Belt", "Nyx", "belt", "", 28.5},
     {"Torite", MiningFamily::Ship, "Pyro Deep Space Asteroids", "Pyro", "belt", "all Cluster, RAB and RMB locations", 28.5},
     {"Torite", MiningFamily::Ship, "Lagrange C", "Stanton", "lagrange", "HUR-L5, MIC-L1, MIC-L2, MIC-L5, CRU-L3", 28.4},
+    {"Torite", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "granite ground", 3.7},
     {"Tungsten", MiningFamily::Ship, "Lagrange F", "Stanton", "lagrange", "HUR-L2, ARC-L1, ARC-L2, ARC-L4", 28.5},
     {"Tungsten", MiningFamily::Ship, "Pyro V-c (Adir)", "Pyro", "moon", "", 28.5},
     {"Tungsten", MiningFamily::Ship, "Pyro V-d (Fairo)", "Pyro", "moon", "", 28.5},
@@ -399,6 +419,92 @@ inline std::vector<OreLocation> bestOfFamily(MiningFamily family) {
         else if (row.chance > it->chance) *it = row;
     }
     std::sort(out.begin(), out.end(), [](const OreLocation& a, const OreLocation& b) { return a.chance > b.chance; });
+    return out;
+}
+
+// Named places on a planet whose rocks spawn by the ground (see note in
+// OreLocation): for each ore, the places around which it is the biggest
+// share of the rocks - the best first; where two are as good, the one in a
+// region not named yet, then the one with more of its ground further out.
+struct GroundPlace {
+    const char* mineral;
+    const char* location;   // the planet, as ORE_LOCATIONS names it
+    const char* name;       // as the game names the place (Game.log, inventory)
+    const char* region;     // the region it lies in
+    double share;           // the ore's part of the ship rocks within 5 km, 0..100
+};
+
+// 60 places, Nyx I: PTU 13284307
+inline const std::vector<GroundPlace> GROUND_PLACES = {
+    {"Agricium", "Nyx I", "Free Dale", "Keern Region", 28.7},
+    {"Agricium", "Nyx I", "Rayari Beacham Lab", "Northern Reach", 28.7},
+    {"Agricium", "Nyx I", "Shubin Extraction Center ION-621", "Keern Region", 28.7},
+    {"Agricium", "Nyx I", "Rayari Komori Laboratory", "Northern Reach", 28.7},
+    {"Agricium", "Nyx I", "Shubin Mining Facility QMY-383", "Keern Region", 28.7},
+    {"Aluminium", "Nyx I", "Amity Gables", "Planters Claim", 44.2},
+    {"Aluminium", "Nyx I", "Steady Crossings", "Fenwick Territories", 44.2},
+    {"Aluminium", "Nyx I", "Moraine Growlab of Vigor", "Eastern Expanse", 44.2},
+    {"Aluminium", "Nyx I", "Boomer's Habs", "Northern Reach", 44.2},
+    {"Aluminium", "Nyx I", "Splintered Borough", "Holcomb Territories", 44.2},
+    {"Aslarite", "Nyx I", "Little Tract", "Holcomb Territories", 100.0},
+    {"Aslarite", "Nyx I", "Darcy's Construction Site", "Holcomb Territories", 100.0},
+    {"Aslarite", "Nyx I", "Farren's Homestead", "Holcomb Territories", 100.0},
+    {"Aslarite", "Nyx I", "Guest's Homestead", "Holcomb Territories", 100.0},
+    {"Aslarite", "Nyx I", "Hoffer's Construction Site", "Holcomb Territories", 100.0},
+    {"Bexalite", "Nyx I", "Amity Rock", "Western Expanse", 12.6},
+    {"Bexalite", "Nyx I", "Happy Crest", "Western Expanse", 12.6},
+    {"Bexalite", "Nyx I", "Last View", "Western Expanse", 12.6},
+    {"Bexalite", "Nyx I", "Bladerun Habs", "Western Expanse", 12.6},
+    {"Bexalite", "Nyx I", "Blessed Dig Site PA532", "Western Expanse", 12.6},
+    {"Copper", "Nyx I", "Amity Gables", "Planters Claim", 45.5},
+    {"Copper", "Nyx I", "Dropshot's Bunk", "Fenwick Territories", 45.5},
+    {"Copper", "Nyx I", "Moraine Growlab of Vigor", "Eastern Expanse", 45.5},
+    {"Copper", "Nyx I", "Boomer's Habs", "Northern Reach", 45.5},
+    {"Copper", "Nyx I", "Splintered Borough", "Holcomb Territories", 45.5},
+    {"Gold", "Nyx I", "Amity Rock", "Western Expanse", 13.8},
+    {"Gold", "Nyx I", "Happy Crest", "Western Expanse", 13.8},
+    {"Gold", "Nyx I", "Last View", "Western Expanse", 13.8},
+    {"Gold", "Nyx I", "Bladerun Habs", "Western Expanse", 13.8},
+    {"Gold", "Nyx I", "Blessed Dig Site PA532", "Western Expanse", 13.8},
+    {"Hephaestanite", "Nyx I", "Sky Borough", "Western Expanse", 36.9},
+    {"Hephaestanite", "Nyx I", "Amity Rock", "Western Expanse", 35.2},
+    {"Hephaestanite", "Nyx I", "Happy Crest", "Western Expanse", 35.2},
+    {"Hephaestanite", "Nyx I", "Last View", "Western Expanse", 35.2},
+    {"Hephaestanite", "Nyx I", "Bladerun Habs", "Western Expanse", 35.2},
+    {"Laranite", "Nyx I", "Free Dale", "Keern Region", 28.7},
+    {"Laranite", "Nyx I", "Rayari Beacham Lab", "Northern Reach", 28.7},
+    {"Laranite", "Nyx I", "Shubin Extraction Center ION-621", "Keern Region", 28.7},
+    {"Laranite", "Nyx I", "Rayari Komori Laboratory", "Northern Reach", 28.7},
+    {"Laranite", "Nyx I", "Shubin Mining Facility QMY-383", "Keern Region", 28.7},
+    {"Savrilium", "Nyx I", "Bloody Borough", "Keern Region", 9.9},
+    {"Savrilium", "Nyx I", "Golden Tract", "Northern Reach", 9.9},
+    {"Savrilium", "Nyx I", "Over Haven", "Holcomb Territories", 9.9},
+    {"Savrilium", "Nyx I", "Steady Rest", "Fenwick Territories", 9.9},
+    {"Savrilium", "Nyx I", "Stormy Dale", "Eastern Expanse", 9.9},
+    {"Tin", "Nyx I", "Bloody Borough", "Keern Region", 50.6},
+    {"Tin", "Nyx I", "Golden Tract", "Northern Reach", 50.6},
+    {"Tin", "Nyx I", "Over Haven", "Holcomb Territories", 50.6},
+    {"Tin", "Nyx I", "Steady Rest", "Fenwick Territories", 50.6},
+    {"Tin", "Nyx I", "Stormy Dale", "Eastern Expanse", 50.6},
+    {"Titanium", "Nyx I", "Free Dale", "Keern Region", 27.8},
+    {"Titanium", "Nyx I", "Rayari Beacham Lab", "Northern Reach", 27.8},
+    {"Titanium", "Nyx I", "Shubin Extraction Center ION-621", "Keern Region", 27.8},
+    {"Titanium", "Nyx I", "Rayari Komori Laboratory", "Northern Reach", 27.8},
+    {"Titanium", "Nyx I", "Shubin Mining Facility QMY-383", "Keern Region", 27.8},
+    {"Torite", "Nyx I", "Sky Borough", "Western Expanse", 19.3},
+    {"Torite", "Nyx I", "Amity Rock", "Western Expanse", 18.5},
+    {"Torite", "Nyx I", "Happy Crest", "Western Expanse", 18.5},
+    {"Torite", "Nyx I", "Last View", "Western Expanse", 18.5},
+    {"Torite", "Nyx I", "Bladerun Habs", "Western Expanse", 18.5},
+};
+
+// The places for one ore on one planet, best first; none where the planet
+// has its rocks from presets
+inline std::vector<GroundPlace> groundPlacesFor(const std::string& mineral, const std::string& location) {
+    std::vector<GroundPlace> out;
+    for (const auto& row : GROUND_PLACES) {
+        if (mineral == row.mineral && _stricmp(row.location, location.c_str()) == 0) out.push_back(row);
+    }
     return out;
 }
 

@@ -1,6 +1,14 @@
 import json, io, sys, collections, datetime
-# Generates include/MiningLocations.h from scmdb's mining_data JSON (game data extract).
+# Generates include/MiningLocations.h from scmdb's mining_data JSON (game data extract)
+# and, given a third file, a planet whose rocks spawn by the ground under them:
+#   python gen_locations.py <mining_data-<version>.json> <out.h> [<planet ground .json>]
+# The ground file (Nyx I, 5.0) holds what was worked out from the planet's
+# ground map (nyx1_geo_soil_type.dds) and its rock distributions (nyx1.ale):
+# planet, system, label (game build), grounds {ore: [soil or rock sets]},
+# planet_share {ore: 0..1}, places [{name, kind, region, near {ore: 0..1},
+# wide {ore: 0..1}}] - near: the ship rocks within 5 km, wide: within 20 km.
 src = sys.argv[1]; out = sys.argv[2]
+ground_src = sys.argv[3] if len(sys.argv) > 3 else None
 d = json.load(io.open(src, encoding="utf-8"))
 comps = d["compositions"]
 FAMILY = {"SpaceShip_Mineables": "Ship", "SpaceShip_Mineables_Rare": "Ship",
@@ -55,6 +63,37 @@ for loc in d["locations"]:
             rows.append((mineral, fam, loc["locationName"], loc["system"], loc["locationType"], NOTES.get(loc["locationName"], ""), min(100.0, p * 100)))
 for alias, system, kind, source, note in ALIASES:
     rows += [(m, fam, alias, system, kind, note, p) for (m, fam, loc, _s, _k, _n, p) in list(rows) if loc == source]
+# A planet whose ship rocks spawn by the ground under them (Nyx I, 5.0) has
+# no deposit presets in the export. Its rows: note = the ground the ore
+# spawns on, chance = the ore's share of all the planet's ship rocks. Its
+# places: for each ore the named places around which it is the biggest
+# share of the rocks, the best first, where two are as good the one in a
+# region not named yet, then the one with more of the ground further out.
+GROUND_WORDS = {"arid_01": "arid", "semi_arid_01": "semi-arid", "balanced_01": "balanced",
+                "limestone_02": "limestone", "granite_01": "granite", "granite_02": "granite"}
+SPELLING = {"Aluminum": "Aluminium"}   # the game's entity names; the tables spell it this way
+GROUND_PLACES_PER_ORE = 5
+ground = json.load(io.open(ground_src, encoding="utf-8")) if ground_src else None
+ground_places = []
+if ground:
+    ship_minerals = {r[0] for r in rows if r[1] == "Ship"}
+    for ore in sorted(ground["planet_share"]):
+        name = SPELLING.get(ore, ore)
+        if name not in ship_minerals:
+            sys.exit("%s on %s is no ship ore of the tables" % (name, ground["planet"]))
+        words = []
+        for s in ground["grounds"][ore]:
+            if GROUND_WORDS[s] not in words: words.append(GROUND_WORDS[s])
+        rows.append((name, "Ship", ground["planet"], ground["system"], "planet", " / ".join(words) + " ground",
+                     100.0 * ground["planet_share"][ore]))
+        left = [p for p in ground["places"] if p["near"].get(ore, 0) >= 0.0005]
+        named = collections.Counter()
+        while left and sum(1 for g in ground_places if g[0] == name) < GROUND_PLACES_PER_ORE:
+            best = min(left, key=lambda p: (-round(100 * p["near"][ore]), named[p["region"]], -p["wide"].get(ore, 0),
+                                            p["kind"] != "cluster", p["name"]))
+            left.remove(best)
+            named[best["region"]] += 1
+            ground_places.append((name, ground["planet"], best["name"], best["region"], 100.0 * best["near"][ore]))
 rows.sort(key=lambda r: (r[0], r[1], -r[6], r[2]))
 def esc(s): return s.replace("\\", "\\\\").replace('"', '\\"')
 lines = []
@@ -74,6 +113,13 @@ lines.append("// Matches scmdb's Resource Guide (Lagrange A: Aluminium 17.9).")
 lines.append("// Harvestables and salvage are left out, and so are presets the map has no")
 lines.append("// name for (see HIDDEN in the generator) - scmdb hides the same ones. Place")
 lines.append("// lists (HUR-L1 ...) and the Terminus Ring alias come from scmdb's page.")
+if ground:
+    lines.append(f"// {ground['planet']} has no deposit presets: its ship rocks spawn by the ground")
+    lines.append("// under them. Its rows come from the planet's ground map and its rock")
+    lines.append(f"// distributions ({ground['label']}): note = the ground the ore spawns on,")
+    lines.append("// chance = its share of all the planet's ship rocks, by the area of its")
+    lines.append("// ground and the distributions' densities - not counted in the game. The")
+    lines.append("// places on its ground: GROUND_PLACES.")
 lines.append("#include <string>")
 lines.append("#include <vector>")
 lines.append("#include <algorithm>")
@@ -89,11 +135,14 @@ lines.append("    MiningFamily family;")
 lines.append("    const char* location;")
 lines.append("    const char* system;     // Stanton / Pyro / Nyx")
 lines.append("    const char* kind;       // planet / moon / belt / lagrange / cluster / cave / event / special")
-lines.append("    const char* note;       // the places behind a generic name, if scmdb lists them")
+lines.append("    const char* note;       // the places behind a generic name, if scmdb lists them; on a planet")
+lines.append("                            // whose rocks spawn by the ground, that ground")
 lines.append("    double chance;          // 0..100")
 lines.append("};")
 lines.append("")
-lines.append(f"// {len(rows)} rows, {len(d['locations'])} locations, game build {d['version']}")
+nlocs = len(d["locations"]) + (1 if ground else 0)
+lines.append(f"// {len(rows)} rows, {nlocs} locations, game build {d['version']}" +
+             (f"; {ground['planet']}: {ground['label']}" if ground else ""))
 lines.append("inline const std::vector<OreLocation> ORE_LOCATIONS = {")
 for m, fam, loc, sysn, kind, note, p in rows:
     lines.append(f'    {{"{esc(m)}", MiningFamily::{fam}, "{esc(loc)}", "{sysn}", "{kind}", "{esc(note)}", {p:.1f}}},')
@@ -141,6 +190,35 @@ lines.append("        if (it == out.end()) out.push_back(row);")
 lines.append("        else if (row.chance > it->chance) *it = row;")
 lines.append("    }")
 lines.append("    std::sort(out.begin(), out.end(), [](const OreLocation& a, const OreLocation& b) { return a.chance > b.chance; });")
+lines.append("    return out;")
+lines.append("}")
+lines.append("")
+lines.append("// Named places on a planet whose rocks spawn by the ground (see note in")
+lines.append("// OreLocation): for each ore, the places around which it is the biggest")
+lines.append("// share of the rocks - the best first; where two are as good, the one in a")
+lines.append("// region not named yet, then the one with more of its ground further out.")
+lines.append("struct GroundPlace {")
+lines.append("    const char* mineral;")
+lines.append("    const char* location;   // the planet, as ORE_LOCATIONS names it")
+lines.append("    const char* name;       // as the game names the place (Game.log, inventory)")
+lines.append("    const char* region;     // the region it lies in")
+lines.append("    double share;           // the ore's part of the ship rocks within 5 km, 0..100")
+lines.append("};")
+lines.append("")
+if ground:
+    lines.append(f"// {len(ground_places)} places, {ground['planet']}: {ground['label']}")
+lines.append("inline const std::vector<GroundPlace> GROUND_PLACES = {")
+for m, planet, name, region, share in ground_places:
+    lines.append(f'    {{"{esc(m)}", "{esc(planet)}", "{esc(name)}", "{esc(region)}", {share:.1f}}},')
+lines.append("};")
+lines.append("")
+lines.append("// The places for one ore on one planet, best first; none where the planet")
+lines.append("// has its rocks from presets")
+lines.append("inline std::vector<GroundPlace> groundPlacesFor(const std::string& mineral, const std::string& location) {")
+lines.append("    std::vector<GroundPlace> out;")
+lines.append("    for (const auto& row : GROUND_PLACES) {")
+lines.append("        if (mineral == row.mineral && _stricmp(row.location, location.c_str()) == 0) out.push_back(row);")
+lines.append("    }")
 lines.append("    return out;")
 lines.append("}")
 lines.append("")
@@ -206,3 +284,8 @@ for m in ("Quantainium", "Bexalite", "Gold", "Iron"):
     print(f"  {m}: " + "; ".join(f"{r[2]} ({r[3]}) {r[6]:.1f}%" for r in ship))
 mins = sorted({r[0] for r in rows if r[1] == "Ship"}); print("  Schiffserze:", len(mins), mins)
 print("  ROC:", sorted({r[0] for r in rows if r[1] == "ROC"})); print("  FPS:", sorted({r[0] for r in rows if r[1] == "FPS"}))
+if ground:
+    for m in sorted({g[0] for g in ground_places} | {r[0] for r in rows if r[2] == ground["planet"]}):
+        row = next(r for r in rows if r[0] == m and r[2] == ground["planet"])
+        print(f"  {ground['planet']} {m}: {row[5]} {row[6]:.1f}% | " +
+              "; ".join(f"{g[2]} ({g[3]}) {g[4]:.1f}%" for g in ground_places if g[0] == m))

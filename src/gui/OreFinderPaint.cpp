@@ -346,6 +346,22 @@ void MinerGUI::paintPlanner(HDC hdc) {
                                return _stricmp(o.system, plannerSystem_.c_str()) != 0;
                            }), rows.end());
             }
+            // A planet whose rocks spawn by the ground (Nyx I) is no place to
+            // set a course for: under the places, the named places on the
+            // ore's ground around which it is most of the rocks (GROUND_PLACES)
+            std::vector<GroundPlace> outposts;
+            std::wstring outpostsHead, outpostsGround;
+            if (!byPlace && !roc && !fps) {
+                for (const OreLocation& row : rows) {
+                    outposts = groundPlacesFor(plannerMineral_, row.location);
+                    if (outposts.empty()) continue;
+                    outpostsHead = toW(row.location) + L" outposts  \u00B7";
+                    outpostsGround = toW(row.note);
+                    std::transform(outpostsHead.begin(), outpostsHead.end(), outpostsHead.begin(), ::towupper);
+                    std::transform(outpostsGround.begin(), outpostsGround.end(), outpostsGround.begin(), ::towupper);
+                    break;
+                }
+            }
 
             // The heading names what is asked about in the bright ink, after
             // the quiet words that say which way round the list runs; on the
@@ -388,6 +404,12 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 g.MeasureString(L"100.0 %", -1, &pctFont, Gdiplus::PointF(0, 0), &pctW);
                 const float room = rw - pctW.Width - scaleF(10);
                 MiningFamily before = MiningFamily::Ship;
+                // A note the same on every row of a place's card is the place's
+                // own (Lagrange A's points) and says nothing about the ore; Nyx
+                // I's says the ground each ore spawns on
+                const bool notesDiffer = std::any_of(rows.begin(), rows.end(), [&](const OreLocation& o) {
+                    return std::strcmp(o.note, rows.front().note) != 0;
+                });
                 for (const OreLocation& row : rows) {
                     PlaceWords w;
                     w.name = byPlace ? toW(row.mineral) : toW(row.location);
@@ -396,6 +418,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     if (row.note[0]) w.sub += L"  ·  " + toW(row.note);
                     if (plannerSystem_ == "ALL") w.sub += L"  ·  " + toW(row.system);
                     if (byPlace) w.sub = toW(row.system) + L"  ·  " + toW(row.kind);
+                    if (byPlace && notesDiffer && row.note[0]) w.sub += L"  ·  " + toW(row.note);
                     if (!byPlace) w.suit = suitWordsAt(row.location).row;
                     if (!w.suit.empty()) w.sub += L"  \u00B7  ";
                     w.headed = byPlace && row.family != before;
@@ -406,6 +429,30 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     w.twoLines = nameW.Width + subW.Width > room;
                     words.push_back(std::move(w));
                 }
+            }
+            // ...the outposts' rows as the places' rows, under a heading as a
+            // family's over its gems: the planet and the ground, and on the
+            // right what the figures are
+            std::vector<PlaceWords> outpostWords;
+            const std::wstring outpostsFigures = L"Share within 5 km";
+            bool figuresUnder = false;
+            float outpostsH = 0;
+            if (!outposts.empty()) {
+                Gdiplus::RectF pctW;
+                g.MeasureString(L"100.0 %", -1, &pctFont, Gdiplus::PointF(0, 0), &pctW);
+                const float room = rw - pctW.Width - scaleF(10);
+                for (const GroundPlace& place : outposts) {
+                    PlaceWords w;
+                    w.name = toW(place.name);
+                    w.sub = toW(place.region);
+                    w.twoLines = lineWidth(g, w.name, placeFont) + lineWidth(g, w.sub, subFont) > room;
+                    outpostsH += prowH + (w.twoLines ? lineH : 0.0f);
+                    outpostWords.push_back(std::move(w));
+                }
+                figuresUnder = lineWidth(g, outpostsHead, smallFont) + scaleF(3) + lineWidth(g, outpostsGround, smallFont) +
+                                   scaleF(8) + lineWidth(g, outpostsFigures, subFont) >
+                               rw;
+                outpostsH += headH + (figuresUnder ? scaleF(16) : 0.0f);
             }
             // Under the places, for a ship's ore: what a rock of it is made of,
             // part by part, and at what quality each part comes (ROCK_PARTS) -
@@ -732,7 +779,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             }
             const float roomDown = (float)ch - scaleF(64) - ry - (rockCardH > 0 ? rockCardH + scaleF(10) : 0.0f) -
                                    (sellCardH > 0 ? sellCardH + scaleF(10) : 0.0f) -
-                                   (dealCardH > 0 ? dealCardH + scaleF(10) : 0.0f) - haloH;
+                                   (dealCardH > 0 ? dealCardH + scaleF(10) : 0.0f) - haloH - outpostsH;
             // More rows than the card has room for and the wheel walks them;
             // a list of another ore, place or system starts at its top
             const std::string listKey = (byPlace ? "at " + plannerPlace_ : "ore " + plannerMineral_ + " " + pickedGem) +
@@ -765,7 +812,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             const bool more = first > 0 || first + shown < (int)rows.size();
             const float listH = more ? (std::max)(rowsH, topH) : rowsH;
             const float cardBottom = ry + listH + (rows.empty() ? scaleF(22) : 0.0f) +
-                                     (more ? scaleF(14) : 0.0f) + haloH + scaleF(8);
+                                     (more ? scaleF(14) : 0.0f) + haloH + outpostsH + scaleF(8);
             const Gdiplus::RectF card(cardX, listTop - scaleF(6), (float)cw - M - cardX, cardBottom - (listTop - scaleF(6)));
             fillRoundRect(g, card, scaleF(R_CARD), COL_CARD);
             cardLight(g, card, scaleF(R_CARD), scaleF(44));
@@ -860,6 +907,37 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 std::wstring moreText = L"+" + std::to_wstring((int)rows.size() - first) + L" more";
                 Gdiplus::RectF r(rx, rowsTop, rw, scaleF(12));
                 g.DrawString(moreText.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
+            }
+            if (!outposts.empty()) {
+                float oy = rowsTop + listH + (rows.empty() ? scaleF(22) : 0.0f) + (more ? scaleF(14) : 0.0f);
+                const float headY = oy + scaleF(10);
+                g.DrawString(outpostsHead.c_str(), -1, &smallFont, Gdiplus::PointF(rx, headY), &faintBrush);
+                Gdiplus::RectF headW;
+                g.MeasureString(outpostsHead.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &headW);
+                g.DrawString(outpostsGround.c_str(), -1, &smallFont,
+                             Gdiplus::PointF(rx + headW.Width + scaleF(3), headY), &textBrush);
+                const float figuresY = figuresUnder ? headY + scaleF(16) : headY + scaleF(1);
+                g.DrawString(outpostsFigures.c_str(), -1, &subFont, Gdiplus::RectF(rx, figuresY, rw, scaleF(14)),
+                             &rightAlign, &faintBrush);
+                oy += headH + (figuresUnder ? scaleF(16) : 0.0f);
+                for (size_t i = 0; i < outposts.size(); i++) {
+                    const PlaceWords& w = outpostWords[i];
+                    g.DrawString(w.name.c_str(), -1, &placeFont, Gdiplus::PointF(rx, oy + scaleF(3)), &textBrush);
+                    if (w.twoLines) {
+                        g.DrawString(w.sub.c_str(), -1, &subFont, Gdiplus::RectF(rx, oy + scaleF(22), rw, lineH),
+                                     &trimmed, &dimBrush);
+                    } else {
+                        Gdiplus::RectF measured;
+                        g.MeasureString(w.name.c_str(), -1, &placeFont, Gdiplus::PointF(0, 0), &measured);
+                        g.DrawString(w.sub.c_str(), -1, &subFont, Gdiplus::PointF(rx + measured.Width, oy + scaleF(6)),
+                                     &dimBrush);
+                    }
+                    std::wstringstream pct;
+                    pct << std::fixed << std::setprecision(1) << outposts[i].share << L" %";
+                    g.DrawString(pct.str().c_str(), -1, &pctFont, Gdiplus::RectF(rx, oy + scaleF(3), rw, prowH), &rightAlign,
+                                 &textBrush);
+                    oy += prowH + (w.twoLines ? lineH : 0.0f);
+                }
             }
             if (haloPlace) {
                 drawHaloCard(g, rx, rowsTop + listH + (rows.empty() ? scaleF(22) : 0.0f) + (more ? scaleF(14) : 0.0f), rw,

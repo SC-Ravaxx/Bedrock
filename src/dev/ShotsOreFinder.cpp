@@ -197,6 +197,25 @@ void ShotRun::shootOreFinder() {
                   << (listed ? "Hadanite listed" : "HADANITE NOT LISTED") << ", "
                   << (shut ? "list shut on the pick" : "LIST STILL OPEN") << std::endl;
     }
+    // ...an ore of Nyx I's own rocks in Nyx: the planet with the ground it
+    // spawns on, and under the places the outposts on that ground; one of
+    // granite, all in one region; then the planet's card, each ore's ground
+    {
+        gui.pointInPlannerForShot(1, "NYX", true);
+        gui.openOreForShot("Laranite");
+        pump();
+        if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_nyx_ground.png", true);
+        gui.openOreForShot("Hephaestanite");
+        pump();
+        if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_nyx_granite.png", true);
+        const bool card = gui.pointInPlannerForShot(10, "Nyx I", true);
+        pump();
+        if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_nyx_place.png", true);
+        gui.pointInPlannerForShot(1, "ALL", true);
+        gui.openOreForShot();
+        pump();
+        std::cout << "ore finder nyx i: " << (card ? "card opened" : "NO NYX I ROW") << std::endl;
+    }
     // ...and the UEX tab: what players buy and sell Ouratite for; then a
     // ground family's gem
     gui.setUexMarket("Ouratite", shotListings("Ouratite", shotNow), shotNow - 60, "");
