@@ -27,6 +27,15 @@ struct Cut {
     int x, y;
 };
 
+// A cut of a sheet scaled by f and put on a screen with its top left at x,y
+void putOn(cv::Mat& screen, const cv::Mat& sheet, const Cut& c, double f, int x, int y) {
+    const cv::Mat piece = sheet(cv::Rect(0, c.sheetY, c.width, c.height));
+    cv::Mat sized = piece;
+    if (f != 1.0) cv::resize(piece, sized, cv::Size(), f, f, f < 1.0 ? cv::INTER_AREA : cv::INTER_CUBIC);
+    const cv::Rect at = cv::Rect(x, y, sized.cols, sized.rows) & cv::Rect(0, 0, screen.cols, screen.rows);
+    sized(cv::Rect(0, 0, at.width, at.height)).copyTo(screen(at));
+}
+
 // A black 5120x1440 screen with cuts of a sheet where they stood, all scaled
 // by f about the screen's top left, the screen growing with them
 cv::Mat screenWith(const cv::Mat& sheet, const std::vector<Cut>& cuts, double f) {
@@ -34,13 +43,7 @@ cv::Mat screenWith(const cv::Mat& sheet, const std::vector<Cut>& cuts, double f)
                         (std::max)(1440, static_cast<int>(std::lround(1440 * f))));
     cv::Mat out(size, CV_8UC3, cv::Scalar::all(0));
     for (const Cut& c : cuts) {
-        const cv::Mat piece = sheet(cv::Rect(0, c.sheetY, c.width, c.height));
-        cv::Mat sized = piece;
-        if (f != 1.0) cv::resize(piece, sized, cv::Size(), f, f, f < 1.0 ? cv::INTER_AREA : cv::INTER_CUBIC);
-        const cv::Rect at = cv::Rect(static_cast<int>(std::lround(c.x * f)), static_cast<int>(std::lround(c.y * f)),
-                                     sized.cols, sized.rows) &
-                            cv::Rect(0, 0, out.cols, out.rows);
-        sized(cv::Rect(0, 0, at.width, at.height)).copyTo(out(at));
+        putOn(out, sheet, c, f, static_cast<int>(std::lround(c.x * f)), static_cast<int>(std::lround(c.y * f)));
     }
     return out;
 }
@@ -194,6 +197,33 @@ void checkFabricatorKiosk(bool& allPassed) {
                                        (shot.owned == KioskFilter::On ? "on" : "off") + ", page " +
                                        std::to_string(shot.page) + "/" + std::to_string(shot.pages) +
                                        " at 1, 0.75 and 1.25 times the size" + (seen.empty() ? "" : " - got" + seen));
+        }
+
+        // The whole reading as the app makes it: the PTU's first page with the
+        // tooltip of its first tile. A tooltip of another size than the list's
+        // (0.58 of its bar's width on both kiosks) is likely at most.
+        {
+            const Shot& demeco = shots[0];
+            const ListShot& page1 = listShots[0];
+            auto whole = [&](double g) {
+                cv::Mat screen = screenWith(lists, {page1.filter, page1.counter}, 1.0);
+                // the tooltip's cut scaled by g about the pointer, 50 pixels in
+                const int at = static_cast<int>(std::lround(50 * g));
+                putOn(screen, *demeco.sheet, demeco.cut, g, demeco.px - at, demeco.py - at);
+                return SCMiner::readFabricatorKiosk(screen, cv::Point(demeco.px, demeco.py), *lines);
+            };
+            const SCMiner::KioskReading same = whole(1.0), larger = whole(1.25);
+            const int want = blueprintNamed(demeco.name);
+            const bool listRead = same.list.found && same.list.owned == KioskFilter::On && same.list.page == 1 &&
+                                  same.list.pages == 2;
+            allPassed &= check(listRead && same.tooltip.blueprint == want &&
+                                   same.tooltip.certainty == KioskCertainty::Sure,
+                               "the whole reading: the PTU's list, Owned on, page 1/2, and its tooltip sure of " +
+                                   std::string(demeco.name) + " (" + same.tooltip.why + ")");
+            allPassed &= check(larger.list.found && larger.tooltip.blueprint == want &&
+                                   larger.tooltip.certainty == KioskCertainty::Likely,
+                               "...a tooltip a quarter larger than the list's own is likely only (" +
+                                   larger.tooltip.why + ")");
         }
 
         // Nothing where there is no kiosk or no tooltip at the pointer: a scan
