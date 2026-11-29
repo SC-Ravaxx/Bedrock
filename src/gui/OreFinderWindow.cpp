@@ -5,8 +5,6 @@
 
 namespace SCMiner {
 
-#define TIMER_PLAN_PULSE   11   // the Ore Finder's best-paid ore, blinking
-
 void MinerGUI::setTrades(std::vector<Trade> trades) {
     trades_ = std::move(trades);
     if (planner_) InvalidateRect(planner_, nullptr, FALSE);
@@ -18,25 +16,6 @@ void MinerGUI::setUexPrices(bool enabled, std::shared_ptr<const UexPrices> price
     uexPrices_ = std::move(prices);
     uexFetchedAt_ = fetchedAt;
     uexNote_ = note;
-    keepPlanPulse();
-    if (planner_) InvalidateRect(planner_, nullptr, FALSE);
-}
-
-// The red row's beat, the reader's 600 ms: only while the Ore Finder is open
-// and there are prices to have picked the ore by. A picture holds it still
-// (setPlanPulseForShot).
-void MinerGUI::keepPlanPulse() {
-    if (!planner_) return;
-    if (plannerVisible_ && uexEnabled_ && uexPrices_ && !uexPrices_->empty() && !headless_) {
-        SetTimer(planner_, TIMER_PLAN_PULSE, 600, nullptr);
-    } else {
-        KillTimer(planner_, TIMER_PLAN_PULSE);
-        planPulse_ = false;
-    }
-}
-
-void MinerGUI::setPlanPulseForShot(bool on) {
-    planPulse_ = on;
     if (planner_) InvalidateRect(planner_, nullptr, FALSE);
 }
 
@@ -192,7 +171,6 @@ void MinerGUI::togglePlanner() {
     } else {
         ShowWindow(planner_, SW_HIDE);
     }
-    keepPlanPulse();
 }
 
 LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -469,24 +447,10 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
                     break;
             }
             break;
-        case WM_TIMER:
-            if (wParam == TIMER_PLAN_PULSE) {
-                planPulse_ = !planPulse_;
-                // the row alone: nothing else in the window moves
-                if (planBlinkRow_.Width > 0) {
-                    RECT row = {(LONG)planBlinkRow_.X - 3, (LONG)planBlinkRow_.Y - 3,
-                                (LONG)(planBlinkRow_.X + planBlinkRow_.Width) + 3,
-                                (LONG)(planBlinkRow_.Y + planBlinkRow_.Height) + 3};
-                    InvalidateRect(hwnd, &row, FALSE);
-                }
-                return 0;
-            }
-            break;
         case WM_CLOSE:
             plannerVisible_ = false;
             railRepaint();
             ShowWindow(hwnd, SW_HIDE);
-            keepPlanPulse();
             return 0;
     }
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);

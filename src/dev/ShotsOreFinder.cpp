@@ -143,12 +143,10 @@ static std::shared_ptr<const SCMiner::UexPrices> shotPrices(long long now) {
 namespace SCMiner::dev_detail {
 
 void ShotRun::shootOreFinder() {
-    // The Ore Finder with UEX's prices in it: where the ore sells best, and
-    // the ore that fetches most, red - caught with its blink on
+    // The Ore Finder with UEX's prices in it: where the ore sells best
     const long long shotNow = (long long)std::time(nullptr);
     gui.setUexPrices(true, shotPrices(shotNow), shotNow - 12 * 60, "");
     gui.togglePlanner();
-    gui.setPlanPulseForShot(true);
     gui.openOreForShot();
     pump();
     if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner.png", true);
@@ -263,7 +261,6 @@ void ShotRun::shootOreFinder() {
     pump();
     if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_prices_failed.png", true);
     gui.setUexPrices(true, shotPrices(shotNow), shotNow - 12 * 60, "");
-    gui.setPlanPulseForShot(true);
     gui.openOreForShot();
     pump();
     // ...and the same window asked the other way round, from a note link

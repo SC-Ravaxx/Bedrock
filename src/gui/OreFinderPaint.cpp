@@ -107,18 +107,6 @@ void MinerGUI::paintPlanner(HDC hdc) {
         // one window would each say the card is about them.
         const bool byPlace = !plannerPlace_.empty();
 
-        // The ore that fetches most once refined, of those listed: its row
-        // blinks red - by the best price UEX knows for a SCU of it, anywhere
-        std::string paysMost;
-        if (uexEnabled_ && uexPrices_ && !plannerByPlace_) {
-            std::vector<std::string> listed;
-            for (const auto& m : MINERAL_SIGNATURES) {
-                if (oreInSystem(m.name, plannerSystem_)) listed.push_back(m.name);
-            }
-            paysMost = uexPrices_->mostValuable(listed);
-        }
-        planBlinkRow_ = Gdiplus::RectF();
-
         // Left column: the ship ores by rarity, then the ground families -
         // or the places. Two tabs over it, as the Blueprints window has
         // them over its two lists: the words alone, the chosen one in full
@@ -155,17 +143,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                           int kind, bool chosen) {
             Gdiplus::RectF row(M, y, leftW, rowH);
             if (!chosen && isHot(hoverPlan_, row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
-            // the ore that fetches most: red over whatever else the row is,
-            // beating as a wanted ore beats in the reader, its frame with it
-            const bool most = !paysMost.empty() && name == paysMost;
-            if (most) {
-                if (planPulse_) fillRoundRect(g, row, scaleF(R_CONTROL), tint(COL_WANTED, 58));
-                strokeRoundRect(g, row, scaleF(R_CONTROL), planPulse_ ? COL_WANTED : tint(COL_WANTED, 170),
-                                planPulse_ ? scaleF(1.6f) : 1.0f);
-                planBlinkRow_ = row;
-            } else if (chosen) {
-                selectionFrame(g, row, scaleF(R_CONTROL));
-            }
+            if (chosen) selectionFrame(g, row, scaleF(R_CONTROL));
             // A tick box in front of every ore puts it on the list: ticked, a
             // marker that says this ore blinks red in the reader. The box takes
             // the click; the rest of the row still picks the ore.
@@ -180,11 +158,10 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 fillRoundRect(g, box, scaleF(2), COL_CARD);
                 strokeRoundRect(g, box, scaleF(2), isHot(hoverPlan_, row) ? COL_TEXT_FAINT : COL_BORDER);
             }
-            // the chip red while the blink is on, so the row reads as one thing
-            Gdiplus::SolidBrush chip((most && planPulse_) ? COL_WANTED : chipColor);
+            Gdiplus::SolidBrush chip(chipColor);
             g.FillEllipse(&chip, M + scaleF(26), y + rowH / 2 - scaleF(3), scaleF(6), scaleF(6));
             g.DrawString(toW(name).c_str(), -1, &rowFont, Gdiplus::PointF(M + scaleF(38), y + scaleF(2)),
-                         (chosen || most) ? &textBrush : &dimBrush);
+                         chosen ? &textBrush : &dimBrush);
             // A ground family's arrow at the row's end opens the list of its
             // gems over the ores; the figure moves in for it
             const bool family = kind == 2;
@@ -1077,7 +1054,6 @@ void MinerGUI::paintPlanner(HDC hdc) {
         g.DrawString(L"Game data 4.10", -1, &subFont, fr, &rightAlign, &faintBrush);
         // ...and before it the way to Report to UEX, a link as the main
         // window's tip jar is one
-        float footerRoom = (float)cw - M;
         if (uexEnabled_) {
             Gdiplus::RectF dataW, linkW;
             g.MeasureString(L"game data 4.10", -1, &subFont, Gdiplus::PointF(0, 0), &dataW);
@@ -1093,19 +1069,11 @@ void MinerGUI::paintPlanner(HDC hdc) {
             Gdiplus::Pen rule(hot ? COL_ACCENT_HI : tint(COL_ACCENT, 150), 1.0f);
             g.DrawLine(&rule, lx, fy + linkW.Height - scaleF(2), lx + linkW.Width - scaleF(2), fy + linkW.Height - scaleF(2));
             planHits_.push_back({hit, 5, ""});
-            footerRoom = lx - scaleF(12);
         }
-        // the left's words, as many of them as end before it
+        // the left's words
         std::wstring footer = plannerByPlace_ ? L"F / Esc: Close"
                                               : L"F / Esc: Close  \u00B7  Tick an ore to highlight it in scans";
         if (placesScroll) footer += L"  \u00B7  Scroll for more places";
-        if (!paysMost.empty()) {
-            // (not "red": the colour is the player's to pick - the beat is not)
-            const std::wstring longer = footer + L"  \u00B7  Blinking: highest price right now";
-            Gdiplus::RectF longW;
-            g.MeasureString(longer.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &longW);
-            if (M + longW.Width <= footerRoom) footer = longer;
-        }
         g.DrawString(footer.c_str(), -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         // a family's list of gems over all of it but the UEX card, and the
         // Aaron Halo's list of places

@@ -1124,7 +1124,6 @@ public:
     // on its button the way the mouse does it; false when there is none
     bool openRefineryCalendarForShot(int index);
     void openLookingForShot();   // --screenshot only: the ore pick, open
-    void setPlanPulseForShot(bool on);   // ...and the Ore Finder's blink held on or off
     void openUexCardForShot(int step);  // ...and its UEX card: 0 shut, 1 the account, 3 send refinery jobs?
     void setOverlayZoomForShot(float zoom);   // ...and the overlay grown or shrunk by its grip
     void setOverlayTextForShot(float text);   // ...or only its text bigger or smaller
@@ -1806,13 +1805,11 @@ private:
     void paintPlanner(HDC hdc);
     static constexpr int PLANNER_WIDTH = 620;
     static constexpr int PLANNER_HEIGHT = 880;   // 840 cut the last ground row off
-    // UEX's prices (setUexPrices): the WHERE TO SELL card, and the ore that
-    // fetches most refined, whose row in the list blinks red
+    // UEX's prices (setUexPrices): the WHERE TO SELL card
     bool uexEnabled_ = false;
     std::shared_ptr<const UexPrices> uexPrices_;
     long long uexFetchedAt_ = 0;
     std::string uexNote_;
-    bool planPulse_ = false;          // the blink's beat
     // The Ore Finder's UEX tab: what players on the UEX marketplace buy and
     // sell the picked ore for, and at what quality
     bool plannerUex_ = false;
@@ -2070,8 +2067,6 @@ private:
     void stopDatarunnerIntro();     // a wheel, key or click: the player reads on by themselves
     void drIntroTick();
     void drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch);
-    Gdiplus::RectF planBlinkRow_;     // where the blinking row was drawn; empty where none was
-    void keepPlanPulse();             // the beat runs while the Ore Finder is open and has a row to blink
 
     // Refinery window: the station table
     HWND refinery_ = nullptr;
