@@ -675,13 +675,17 @@ char foldedOne(char c) {
 constexpr double NEIGHBOUR_MARGIN = 10.0;
 
 // The letters and figures the kiosk's tooltips have shown, as the names write
-// them: those of the 14 pictures the margin was measured on (PTU 5.0 and LIVE
-// 4.10, 29 November 2026). What the line reader makes of a glyph of this font
-// it was never shown is not known - 5, 6, 7, 9, X, V and a capital I were in
-// none - so a name is weighed only against names it differs from in these:
-// Attrition-1 Repeater stays likely beside Attrition-5 until a tooltip shows a
-// 5 and its margins are measured.
-constexpr const char* KIOSK_LETTERS_SEEN = "012348ABCDFGHLMNPRSTacdefghiklmnoprstuvyz";
+// them, where the line reader keeps each apart from the others the names set
+// against it: those of the 14 pictures the margin was measured on (PTU 5.0
+// and LIVE 4.10, 29 November 2026), and X - ORC-mkX Core Woodland on the PTU
+// in a dark room, X against S and T 12.4 and more less likely, S and T
+// against X 13.7 and more, at five sizes and seven lights (round 4). What the
+// line reader makes of a glyph of this font it was never shown is not known -
+// 6, 7, 9, V and a capital I were in none - so a name is weighed only against
+// names it differs from in these. 5 was shown too (F55 LMG Magazine) but
+// stays out: against 3 and 8 it was only 8.4-10.6 less likely, under the
+// margin - JS-500 stays likely beside JS-300.
+constexpr const char* KIOSK_LETTERS_SEEN = "012348ABCDFGHLMNPRSTXacdefghiklmnoprstuvyz";
 
 // ln P(as read) - ln P(as other) on the piece where the two differ; the
 // pieces' probabilities are worked out once, when first asked

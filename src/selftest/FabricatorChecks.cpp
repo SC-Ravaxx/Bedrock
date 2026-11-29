@@ -466,6 +466,41 @@ void checkKioskLight(bool& allPassed, const cv::Mat& ptu, const cv::Mat& lists, 
                            "another (" + std::to_string(sureWrong) + ")" + seen);
     }
     {
+        // The X the kiosk showed (ORC-mkX Core Woodland in the dark room): in
+        // both readings at least the margin less likely written with S or T -
+        // what Cryo-Star SL and XL, QuadraCell MT and MX are weighed on
+        double least = 1e9;
+        int weighed = 0;
+        for (const double f : SCALES) {
+            const cv::Mat screen = darkScreen(&orc, f);
+            const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(screen, at(orc.px, orc.py, f), lines);
+            const cv::Mat lit = SCMiner::kioskInLight(screen, r.list);
+            for (const std::vector<SCMiner::KioskPiece>* pieces : {&r.tooltip.firstPieces, &r.tooltip.secondPieces}) {
+                for (const SCMiner::KioskPiece& piece : *pieces) {
+                    const size_t x = piece.text.find("mkX");
+                    if (x == std::string::npos || (piece.where & cv::Rect(0, 0, lit.cols, lit.rows)) != piece.where) continue;
+                    const cv::Mat p = lines.probabilities(lit(piece.where));
+                    std::vector<int> classes;
+                    if (p.empty() || !lines.classesOf(piece.text, classes)) continue;
+                    const double asRead = SCMiner::TextLineReader::logLikelihood(p, classes);
+                    for (const char other : {'S', 'T'}) {
+                        std::string text = piece.text;
+                        text[x + 2] = other;
+                        if (!lines.classesOf(text, classes)) continue;
+                        least = (std::min)(least, asRead - SCMiner::TextLineReader::logLikelihood(p, classes));
+                        weighed++;
+                    }
+                }
+            }
+        }
+        allPassed &= check(weighed >= 12 && least >= SCMiner::kioskNeighbourMargin(),
+                           "...the X the kiosk showed, ORC-mkX in the dark room: written with S or T at least " +
+                               std::to_string(SCMiner::kioskNeighbourMargin()).substr(0, 4) +
+                               " less likely in both readings at 1, 0.75 and 1.25 times the size (" +
+                               std::to_string(weighed) + " weighed, the least " + std::to_string(least).substr(0, 5) +
+                               ") - so X is one of the letters seen");
+    }
+    {
         // Nothing in the dark where there is nothing: a screen of dark teal
         // noise, a scan panel's picture made dark and light, and the PTU's
         // list without a tooltip made dark - a list, no tooltip
@@ -894,19 +929,21 @@ void checkFabricatorNeighbours(bool& allPassed) {
                                 "a blank between");
     }
     {
-        // Weighed only in letters the kiosk's tooltips have shown: a glyph
-        // never seen may be read as another with any certainty
+        // Weighed only in letters the kiosk's tooltips have shown and kept
+        // apart: a glyph never seen may be read as another with any certainty
         auto seen = [](const char* a, const char* b) {
             return SCMiner::kioskLettersSeen(blueprintNamed(a), blueprintNamed(b));
         };
         const bool ok = seen("P4-AR Rifle", "P8-AR Rifle") && seen("CSP-68H Backpack", "CSP-68L Backpack") &&
-                        seen("CVSA Cannon", "MVSA Cannon") && !seen("Attrition-1 Repeater", "Attrition-5 Repeater") &&
-                        !seen("Attrition-5 Repeater", "Attrition-1 Repeater") &&
+                        seen("CVSA Cannon", "MVSA Cannon") && seen("Cryo-Star SL", "Cryo-Star XL") &&
+                        seen("QuadraCell MX", "QuadraCell MT") && !seen("Attrition-1 Repeater", "Attrition-5 Repeater") &&
+                        !seen("Attrition-5 Repeater", "Attrition-1 Repeater") && !seen("JS-500", "JS-300") &&
                         !seen("ORC-mkV Arms Desert", "ORC-mkX Arms Desert") && !seen("FR-76", "FR-86") &&
-                        !seen("Cryo-Star SL", "Cryo-Star XL") && !seen("P4-AR Rifle", "no such blueprint");
-        allPassed &= check(ok, "names a letter apart are weighed only in letters the kiosk has shown: P4-AR and P8-AR, "
-                               "CSP-68H and L, CVSA and MVSA - not Attrition-1 and 5, ORC-mkV and mkX, FR-76 and 86, "
-                               "Cryo-Star SL and XL");
+                        !seen("Omnisky XII Cannon", "Omnisky III Cannon") && !seen("P4-AR Rifle", "no such blueprint");
+        allPassed &= check(ok, "names a letter apart are weighed only in letters the kiosk has shown and kept apart: "
+                               "P4-AR and P8-AR, CSP-68H and L, CVSA and MVSA, Cryo-Star SL and XL, QuadraCell MX and "
+                               "MT - not Attrition-1 and 5, JS-500 and 300 (the 5 seen, too close to 3), ORC-mkV and "
+                               "mkX, FR-76 and 86, Omnisky XII and III");
     }
     {
         // Where the two names differ, written as the other writes it; the
