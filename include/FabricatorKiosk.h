@@ -1,0 +1,85 @@
+#pragma once
+// The FABRICATION KIOSK's blueprint list read off the screen. The game writes
+// nothing about the kiosk to Game.log, and a tile shows only a picture and its
+// tier: a blueprint's name stands only in the tooltip the game shows beside the
+// pointer over a tile. Read here: whether the list is up, its Owned filter, its
+// page counter, and the tooltip's name as a row of CRAFT_BLUEPRINTS - never as
+// free text. Pure functions on one picture; when to look is the app's.
+//
+// The kiosk is a screen in the world, as large on the picture as the player
+// stands near: every place is measured from what the picture shows - the
+// filter and the page counter from the bar of the page's first section, the
+// lines from the tooltip's own box, whose width the game keeps fixed.
+
+#include <opencv2/core.hpp>
+
+#include <string>
+#include <vector>
+
+namespace SCMiner {
+
+class TextLineReader;
+
+enum class KioskCertainty { None, Likely, Sure };
+enum class KioskFilter { Unknown, Off, On };
+
+// The list's frame: the teal bar of the page's first section (AMMO, ARMOR,
+// WEAPONS ...), the filter chips above it, the page counter below
+struct KioskList {
+    bool found = false;          // the bar, and the filter row or the page counter read
+    cv::Rect bar;                // in the picture's pixels
+    KioskFilter owned = KioskFilter::Unknown;
+    double ownedFill = 0;        // the Owned chip's green over the bar's: filled when on
+    std::string filterText;      // the filter row as read ("Show: Affordable Owned X")
+    int page = -1, pages = -1;   // "1/35"
+    std::string pageText;
+};
+
+struct KioskTooltip {
+    bool found = false;                 // a tooltip's box at the pointer
+    cv::Rect box;
+    std::vector<std::string> lines;     // as read, top to bottom
+    std::vector<std::string> second;    // the same lines read a second way
+    int blueprint = -1;                 // row of CRAFT_BLUEPRINTS, -1 for none
+    std::string name;                   // ...as the table spells it
+    KioskCertainty certainty = KioskCertainty::None;
+    std::string why;                    // for the tools: how it was decided
+};
+
+struct KioskReading {
+    KioskList list;
+    KioskTooltip tooltip;
+    double ms = 0;
+};
+
+// Everything at once: the list, then the tooltip at the pointer
+KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader);
+
+// The list's bar, filter and page counter; found false where no list is up
+KioskList readKioskList(const cv::Mat& bgr, TextLineReader& reader);
+
+// The tooltip's box at the pointer: a teal box with a corner within a fifth of
+// its width of the pointer (right below it, as the game sets it, or turned to
+// another side). An empty rectangle where there is none.
+cv::Rect findKioskTooltip(const cv::Mat& bgr, const cv::Point& pointer);
+// ...its lines read twice and the blueprint they name
+KioskTooltip readKioskTooltip(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader);
+
+// The blueprint a tooltip's lines name, read once: the lines joined (a long
+// name wraps), put the way BlueprintLibrary::normalise puts names, characters
+// the reader mistakes for each other folded together. Sure only for the whole
+// text equal to one name that no other name lies a letter away from and not
+// written in capitals (a heading); likely for one name a letter or two off,
+// clearly nearer than any other; none otherwise. A tag after a ship part's
+// name ("(Ind/2/B)") has to agree with its size and grade.
+struct KioskName {
+    int blueprint = -1;
+    KioskCertainty certainty = KioskCertainty::None;
+    std::string why;
+};
+KioskName kioskNameOf(const std::vector<std::string>& lines);
+
+// "1/35" -> 1 and 35; false for anything else
+bool parseKioskPage(const std::string& text, int& page, int& pages);
+
+}  // namespace SCMiner

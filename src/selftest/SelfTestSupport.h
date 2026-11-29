@@ -178,6 +178,7 @@ void checkBlueprintLog(bool& allPassed);
 void checkOrdersAndRockScans(bool& allPassed);
 void checkRockContents(bool& allPassed);
 void checkRefineryTerminal(bool& allPassed);
+void checkFabricatorKiosk(bool& allPassed);
 void checkCompositionList(bool& allPassed);
 void checkTradeBook(bool& allPassed);
 void checkUexPrices(bool& allPassed);

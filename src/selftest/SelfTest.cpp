@@ -39,6 +39,7 @@ int runSelfTest() {
     checkOrdersAndRockScans(allPassed);
     checkRockContents(allPassed);
     checkRefineryTerminal(allPassed);
+    checkFabricatorKiosk(allPassed);
     checkCompositionList(allPassed);
     checkTradeBook(allPassed);
     checkUexPrices(allPassed);

@@ -104,6 +104,9 @@ BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy, BEDROCK_TESTS_DIR "/datarunne
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_two_lines, BEDROCK_TESTS_DIR "/datarunner/buy_card_two_lines_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_lmv_long_name, BEDROCK_TESTS_DIR "/datarunner/lmv_long_name_1440.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_compact, BEDROCK_TESTS_DIR "/datarunner/buy_compact_1440.png")
+BEDROCK_BLOB(bedrock_blob_selftest_fabricator_ptu, BEDROCK_TESTS_DIR "/fabricator/ptu_tooltips.png")
+BEDROCK_BLOB(bedrock_blob_selftest_fabricator_live, BEDROCK_TESTS_DIR "/fabricator/live_tooltips.png")
+BEDROCK_BLOB(bedrock_blob_selftest_fabricator_lists, BEDROCK_TESTS_DIR "/fabricator/lists.png")
 // ...and the one thing bedrock.rc carries as an ICON rather than RCDATA:
 // the window's icon, which Windows loads through LoadImage and the Linux
 // window asks for by this name
@@ -238,6 +241,11 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_datarunner_lmv_long_name_end},
         {"SELFTEST_DATARUNNER_BUY_COMPACT", bedrock_blob_selftest_datarunner_buy_compact_start,
          bedrock_blob_selftest_datarunner_buy_compact_end},
+        {"SELFTEST_FABRICATOR_PTU", bedrock_blob_selftest_fabricator_ptu_start, bedrock_blob_selftest_fabricator_ptu_end},
+        {"SELFTEST_FABRICATOR_LIVE", bedrock_blob_selftest_fabricator_live_start,
+         bedrock_blob_selftest_fabricator_live_end},
+        {"SELFTEST_FABRICATOR_LISTS", bedrock_blob_selftest_fabricator_lists_start,
+         bedrock_blob_selftest_fabricator_lists_end},
         {"NEWS_2_5", bedrock_blob_news_2_5_start, bedrock_blob_news_2_5_end},
         {"UEX_POWERED", bedrock_blob_uex_powered_start, bedrock_blob_uex_powered_end},
         {"TOUR_TELEMETRY", bedrock_blob_tour_telemetry_start, bedrock_blob_tour_telemetry_end},

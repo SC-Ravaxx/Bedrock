@@ -271,6 +271,7 @@ set(CORE_SOURCES
     src/GameLogPlaces.cpp
     src/WholeFile.cpp
     src/RefineryTerminal.cpp
+    src/FabricatorKiosk.cpp
     src/RefineryOrders.cpp
     src/RefineryShare.cpp
     src/TradeBook.cpp
@@ -418,6 +419,7 @@ set(SOURCES
     src/selftest/PluginChecks.cpp
     src/selftest/RecordingChecks.cpp
     src/selftest/RefineryChecks.cpp
+    src/selftest/FabricatorChecks.cpp
     src/selftest/SignatureChecks.cpp
     src/selftest/TradeChecks.cpp
     src/selftest/CoreHelperChecks.cpp
@@ -467,6 +469,7 @@ set(HEADERS
     include/FieldKeys.h
     include/TypeSetting.h
     include/RefineryTerminal.h
+    include/FabricatorKiosk.h
     include/RefineryOrders.h
     include/TradeBook.h
     include/CommodityTerminal.h
@@ -717,6 +720,7 @@ else()
             src/selftest/PluginChecks.cpp
             src/selftest/RecordingChecks.cpp
             src/selftest/RefineryChecks.cpp
+            src/selftest/FabricatorChecks.cpp
             src/selftest/SignatureChecks.cpp
             src/selftest/TradeChecks.cpp
             src/selftest/CoreHelperChecks.cpp

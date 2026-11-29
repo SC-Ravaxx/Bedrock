@@ -16,6 +16,7 @@
 #include "ScreenCapture.h"
 #include "SignatureAnalyzer.h"
 #include "TextLineReader.h"
+#include "FabricatorKiosk.h"
 #include "RefineryTerminal.h"
 #include "RefineryOrders.h"
 #include "RefineryShare.h"
@@ -1023,6 +1024,62 @@ int runRefinery(const std::vector<std::string>& files, const std::string& drawDi
     std::cout << pictures << " pictures, " << withBars << " with bars, " << panels << " panels, " << wholePanels
               << " whole; find " << (pictures ? findMs / pictures : 0) << " ms, read "
               << (withBars ? readMs / withBars : 0) << " ms per picture" << std::endl;
+    return 0;
+}
+
+int runFabricator(const std::string& file, int x, int y) {
+    SCMiner::TextLineReader* lines = panelLines();
+    if (!lines) return 1;
+    cv::Mat frame = cv::imread(file, cv::IMREAD_COLOR);
+    if (frame.empty()) {
+        std::cerr << "no picture in " << file << std::endl;
+        return 1;
+    }
+    cv::Point pointer(x, y);
+    double scale = 1.0;
+    if (const char* f = std::getenv("SCMINER_FABRICATOR_SCALE")) scale = std::atof(f);
+    if (scale > 0.1 && scale < 4.0 && std::abs(scale - 1.0) > 1e-6) {
+        cv::Mat sized;
+        cv::resize(frame, sized, cv::Size(), scale, scale, scale < 1.0 ? cv::INTER_AREA : cv::INTER_CUBIC);
+        cv::Mat screen((std::max)(frame.rows, sized.rows), (std::max)(frame.cols, sized.cols), CV_8UC3, cv::Scalar::all(0));
+        sized.copyTo(screen(cv::Rect(0, 0, sized.cols, sized.rows)));
+        frame = screen;
+        pointer = cv::Point(static_cast<int>(std::lround(x * scale)), static_cast<int>(std::lround(y * scale)));
+    }
+    const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(frame, pointer, *lines);
+    auto quoted = [](const std::vector<std::string>& texts) {
+        std::string out;
+        for (const std::string& t : texts) out += (out.empty() ? "'" : " | '") + t + "'";
+        return out.empty() ? std::string("-") : out;
+    };
+    const char* owned = r.list.owned == SCMiner::KioskFilter::On    ? "on"
+                        : r.list.owned == SCMiner::KioskFilter::Off ? "off"
+                                                                    : "unknown";
+    const char* certainty = r.tooltip.certainty == SCMiner::KioskCertainty::Sure     ? "sure"
+                            : r.tooltip.certainty == SCMiner::KioskCertainty::Likely ? "likely"
+                                                                                     : "none";
+    std::cout << std::filesystem::path(file).filename().string() << " pointer " << pointer.x << "," << pointer.y
+              << " scale " << scale << " (" << frame.cols << "x" << frame.rows << "): " << std::lround(r.ms) << " ms"
+              << std::endl;
+    if (r.list.found) {
+        std::cout << "  list: bar " << r.list.bar.x << "," << r.list.bar.y << " " << r.list.bar.width << "x"
+                  << r.list.bar.height << ", owned " << owned << " (fill " << r.list.ownedFill << ", '"
+                  << r.list.filterText << "'), page " << r.list.page << "/" << r.list.pages << " ('" << r.list.pageText
+                  << "')" << std::endl;
+    } else {
+        std::cout << "  list: none" << std::endl;
+    }
+    if (r.tooltip.found) {
+        std::cout << "  tooltip: box " << r.tooltip.box.x << "," << r.tooltip.box.y << " " << r.tooltip.box.width << "x"
+                  << r.tooltip.box.height << ", lines " << quoted(r.tooltip.lines) << ", second " << quoted(r.tooltip.second)
+                  << std::endl;
+    } else {
+        std::cout << "  tooltip: none" << std::endl;
+    }
+    std::cout << "  blueprint: "
+              << (r.tooltip.blueprint >= 0 ? r.tooltip.name + " [" + std::to_string(r.tooltip.blueprint) + "]"
+                                           : std::string("-"))
+              << " " << certainty << " (" << r.tooltip.why << ")" << std::endl;
     return 0;
 }
 

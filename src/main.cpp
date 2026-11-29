@@ -417,6 +417,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             std::sort(files.begin(), files.end());
             return runRefinery(files, drawDir);
         }
+        else if (arg == "--fabricator" && i + 3 < __argc) {
+            // --fabricator <picture> <x> <y>: the fabrication kiosk read off a
+            // picture with the pointer at x,y
+            setupConsole(true);
+            return runFabricator(__argv[i + 1], std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]));
+        }
         else if (arg == "--contents" && i + 1 < __argc) {
             setupConsole(true);
             std::vector<std::string> files;

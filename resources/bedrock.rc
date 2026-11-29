@@ -85,6 +85,12 @@ SELFTEST_DATARUNNER_BUY_TWO_LINES RCDATA "../tests/datarunner/buy_card_two_lines
 SELFTEST_DATARUNNER_LMV_LONG_NAME RCDATA "../tests/datarunner/lmv_long_name_1440.png"
 // ...and 5.0's BUY list there: cards without boxes, OUT OF STOCK under them
 SELFTEST_DATARUNNER_BUY_COMPACT RCDATA "../tests/datarunner/buy_compact_1440.png"
+// The fabrication kiosk's tooltips, each cut round its box with the pointer,
+// the PTU's ten (5.0, as the app saw them) and LIVE's four (4.10), and its
+// list's filter rows and page counters (FabricatorChecks.cpp)
+SELFTEST_FABRICATOR_PTU RCDATA "../tests/fabricator/ptu_tooltips.png"
+SELFTEST_FABRICATOR_LIVE RCDATA "../tests/fabricator/live_tooltips.png"
+SELFTEST_FABRICATOR_LISTS RCDATA "../tests/fabricator/lists.png"
 // The 2.5 news page's picture: a contract in the mobiGlas, from the game
 NEWS_2_5 RCDATA "news_2_5.jpg"
 // UEX's "Powered by UEX" badge, in the Ore Finder beside the prices that are theirs

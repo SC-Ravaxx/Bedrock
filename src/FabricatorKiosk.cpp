@@ -1,0 +1,911 @@
+// The FABRICATION KIOSK read off the screen - see FabricatorKiosk.h.
+#include "FabricatorKiosk.h"
+
+#include "BlueprintLibrary.h"
+#include "CraftingData.h"
+#include "DevSwitch.h"
+#include "TextLineReader.h"
+#include "TextTools.h"
+
+#include <opencv2/imgproc.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <utility>
+
+namespace SCMiner {
+
+namespace {
+
+bool tracing() {
+    static const bool on = DEV_ENV("SCMINER_FABRICATOR_TRACE") != nullptr;
+    return on;
+}
+
+// --------------------------------------------------------------------------
+// Colours
+// --------------------------------------------------------------------------
+
+// The kiosk's teal: the tooltip's box (RGB 1,58,54 on the PTU's tone-mapped
+// pictures, 13,67,66 on LIVE's SDR ones), the sections' bars (0,49,46 and
+// 3,50,49) and the Owned chip while it is on. Green and blue stand 45-57 over
+// red there, the list's ground (22,35,31 and 20,40,38) 13-20 - but a tile's
+// ground in the PTU's light up to 39 (4,43,39 round the helmet), where a
+// tooltip over it has to stand apart.
+constexpr int TEAL_BAR = 30;       // green over red for a section's bar
+constexpr int TEAL_TOOLTIP = 42;   // ...and for a tooltip's box
+cv::Mat tealOf(const cv::Mat& bgr, int greenOverRedMin) {
+    std::vector<cv::Mat> ch;
+    cv::split(bgr, ch);
+    cv::Mat greenOverRed, blueOverRed;
+    cv::subtract(ch[1], ch[2], greenOverRed);
+    cv::subtract(ch[0], ch[2], blueOverRed);
+    return (greenOverRed >= greenOverRedMin) & (blueOverRed >= greenOverRedMin - 5);
+}
+
+// The least of a picture's three channels at each pixel
+cv::Mat leastChannel(const cv::Mat& bgr) {
+    std::vector<cv::Mat> ch;
+    cv::split(bgr, ch);
+    return cv::min(cv::min(ch[0], ch[1]), ch[2]);
+}
+
+// ...and the lettering on the teal, near white (175,221,225 and brighter)
+cv::Mat paleOf(const cv::Mat& bgr) {
+    return leastChannel(bgr) >= 140;
+}
+
+// Where lettering stands out of a patch: its middle is the ground, its
+// brightest few pixels the lettering, and ink what stands more than nine
+// twentieths of the way up from one to the other; 256 for a patch with no
+// lettering in it
+int letterLevel(const cv::Mat& grey) {
+    int hist[256] = {0};
+    for (int y = 0; y < grey.rows; y++) {
+        const uchar* row = grey.ptr<uchar>(y);
+        for (int x = 0; x < grey.cols; x++) hist[row[x]]++;
+    }
+    const long total = static_cast<long>(grey.total());
+    int ground = 0;
+    long seen = 0;
+    for (int v = 0; v < 256; v++) {
+        seen += hist[v];
+        if (seen * 2 <= total) ground = v + 1;
+    }
+    const long few = std::clamp(total / 200, 6L, 400L);
+    int letters = 255;
+    for (long brighter = 0; letters > 0; letters--) {
+        brighter += hist[letters];
+        if (brighter >= few) break;
+    }
+    if (letters - ground < 40) return 256;
+    return ground + (letters - ground) * 9 / 20;
+}
+
+// --------------------------------------------------------------------------
+// Solid teal shapes
+// --------------------------------------------------------------------------
+
+// The largest rectangle wholly inside a mask, by the heights of its columns'
+// runs row by row (the histogram's largest rectangle, once a row)
+cv::Rect largestRectangle(const cv::Mat& mask) {
+    std::vector<int> height(mask.cols, 0), stack;
+    cv::Rect best;
+    long bestArea = 0;
+    for (int y = 0; y < mask.rows; y++) {
+        const uchar* row = mask.ptr<uchar>(y);
+        for (int x = 0; x < mask.cols; x++) height[x] = row[x] ? height[x] + 1 : 0;
+        stack.clear();
+        for (int x = 0; x <= mask.cols; x++) {
+            const int here = x < mask.cols ? height[x] : 0;
+            while (!stack.empty() && height[stack.back()] >= here) {
+                const int h = height[stack.back()];
+                stack.pop_back();
+                const int left = stack.empty() ? 0 : stack.back() + 1;
+                const long area = static_cast<long>(h) * (x - left);
+                if (area > bestArea) {
+                    bestArea = area;
+                    best = cv::Rect(left, y - h + 1, x - left, h);
+                }
+            }
+            stack.push_back(x);
+        }
+    }
+    return best;
+}
+
+struct Solid {
+    cv::Rect rect;   // in the picture
+    double fill = 0;
+};
+
+// A rectangle grown while the next column (along) or row (across) is filled
+// over most of it: the largest rectangle in a bar trades a little of its
+// length for a row more where the bar's ends are a pixel lower, the one in a
+// tooltip a few rows where a rendering's light lies over its edge. A
+// tooltip's box only grows across - beside it a tile's rendering can be as
+// high as the box.
+cv::Rect grown(const cv::Rect& r, const cv::Mat& whole, bool along) {
+    cv::Rect g = r;
+    auto column = [&](int x) {
+        return x >= 0 && x < whole.cols && cv::countNonZero(whole(cv::Rect(x, g.y, 1, g.height))) >= 0.8 * g.height;
+    };
+    auto row = [&](int y) {
+        return y >= 0 && y < whole.rows && cv::countNonZero(whole(cv::Rect(g.x, y, g.width, 1))) >= 0.8 * g.width;
+    };
+    if (along) {
+        while (column(g.x - 1)) {
+            g.x--;
+            g.width++;
+        }
+        while (column(g.x + g.width)) g.width++;
+    } else {
+        while (row(g.y - 1)) {
+            g.y--;
+            g.height++;
+        }
+        while (row(g.y + g.height)) g.height++;
+    }
+    return g;
+}
+
+// The solid teal shapes of a part of the picture, lettering counted in, each
+// as the largest rectangle it holds. An opening first takes away what is a
+// few pixels thin - tiles' edges, frames.
+std::vector<Solid> solidShapes(const cv::Mat& bgr, const cv::Rect& area, int teal, int open, int minW, int minH,
+                               bool along = false) {
+    std::vector<Solid> found;
+    if (area.width < minW || area.height < minH) return found;
+    cv::Mat mask = tealOf(bgr(area), teal) | paleOf(bgr(area));
+    cv::morphologyEx(mask, mask, cv::MORPH_OPEN, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(open, open)));
+    cv::Mat labels, stats, centroids;
+    const int n = cv::connectedComponentsWithStats(mask, labels, stats, centroids, 8, CV_32S);
+    for (int i = 1; i < n; i++) {
+        const cv::Rect bbox(stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP),
+                            stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT));
+        if (bbox.width < minW || bbox.height < minH) continue;
+        // its holes filled: the lettering's anti-aliased edges and a
+        // rendering's light through a tooltip are neither teal nor pale
+        const cv::Mat own = labels(bbox) == i;
+        std::vector<std::vector<cv::Point>> outline;
+        cv::findContours(own.clone(), outline, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+        cv::Mat whole = cv::Mat::zeros(own.size(), CV_8U);
+        cv::drawContours(whole, outline, -1, cv::Scalar(255), cv::FILLED);
+        cv::morphologyEx(whole, whole, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(open, open)));
+        // the largest rectangle in it: what hangs on to the box - the pointer
+        // at its corner, a tile's rendering beside it - falls away
+        const cv::Rect core = grown(largestRectangle(whole), whole, along);
+        if (core.width < minW || core.height < minH) continue;
+        Solid s;
+        s.fill = cv::countNonZero(own(core)) / static_cast<double>(core.area());
+        s.rect = core + bbox.tl() + area.tl();
+        found.push_back(s);
+    }
+    return found;
+}
+
+// --------------------------------------------------------------------------
+// The tooltip
+// --------------------------------------------------------------------------
+
+// The tooltip's box is as wide as the game makes it - 351 to 364 pixels on
+// the kiosks of the pictures, 1440 lines high, whatever its name - and a line
+// higher for each line of its name: 0.126 to 0.132 of its width for one line,
+// 0.206 to 0.215 for two. So the lines a box holds follow from its shape.
+constexpr double BOX_MARGINS = 0.045;   // of the width: above and below the lines
+constexpr double BOX_LINE = 0.08;       // of the width: one line more
+int linesForBox(const cv::Rect& box) {
+    return static_cast<int>(std::lround((box.height / static_cast<double>(box.width) - BOX_MARGINS) / BOX_LINE));
+}
+
+// The game sets a tooltip right below the pointer, its top left corner 17-19
+// pixels on in both ways from the pointer's tip where the box is 358 wide.
+// Near the screen's edge it may turn, so every corner counts, the pointer
+// outside the box at it: how far, in box widths; large for none.
+double cornerGap(const cv::Rect& box, const cv::Point& p) {
+    const double w = box.width;
+    double best = 1e9;
+    for (int right = 0; right < 2; right++) {
+        for (int below = 0; below < 2; below++) {
+            const double cx = right ? box.x + box.width : box.x;
+            const double cy = below ? box.y + box.height : box.y;
+            // how far the box lies away from the pointer at this corner
+            const double dx = right ? p.x - cx : cx - p.x;
+            const double dy = below ? p.y - cy : cy - p.y;
+            if (dx < -0.05 * w || dy < -0.05 * w) continue;
+            best = (std::min)(best, std::hypot((std::max)(0.0, dx), (std::max)(0.0, dy)) / w);
+        }
+    }
+    return best;
+}
+constexpr double MAX_CORNER_GAP = 0.2;
+
+// The lines of lettering in a tooltip's box, top to bottom, each as the box
+// of its ink in the picture: the runs of rows with ink where they come to the
+// lines the box has room for, else the box cut into that many bands - a
+// rendering's light through the box can join two lines (BR-2's drum) - each
+// band's ink. Empty where a band has none.
+std::vector<cv::Rect> inkLines(const cv::Mat& bgr, const cv::Rect& box, int expected) {
+    std::vector<cv::Rect> lines;
+    // inside the border; the lettering keeps 0.04 of the width off the sides,
+    // where a rendering's light can come through the box (BR-2's drum)
+    const int edge = (std::max)(2, static_cast<int>(std::lround(box.width * 0.012)));
+    const int side = (std::max)(3, static_cast<int>(std::lround(box.width * 0.025)));
+    const cv::Rect inner =
+        cv::Rect(box.x + side, box.y + edge, box.width - 2 * side, box.height - 2 * edge) & cv::Rect(0, 0, bgr.cols, bgr.rows);
+    if (inner.width < 8 || inner.height < 8 || expected < 1) return lines;
+    // the least of the three channels: the box's teal has next to no red, the
+    // lettering is near white, a rendering's orange light through the box has
+    // next to no blue
+    const cv::Mat least = leastChannel(bgr(inner));
+    const int level = letterLevel(least);
+    if (level > 255) return lines;
+    const cv::Mat ink = least >= level;
+    auto inkOf = [&](int top, int end) {
+        std::vector<cv::Point> points;
+        cv::findNonZero(ink.rowRange(top, end), points);
+        if (points.empty()) return cv::Rect();
+        const cv::Rect r = cv::boundingRect(points);
+        return cv::Rect(inner.x + r.x, inner.y + top, r.width, end - top);
+    };
+    const int minRun = (std::max)(4, static_cast<int>(std::lround(box.width * 0.025)));
+    int start = -1, gap = 0;
+    for (int y = 0; y <= ink.rows; y++) {
+        const bool lit = y < ink.rows && cv::countNonZero(ink.row(y)) >= 2;
+        if (lit) {
+            if (start < 0) start = y;
+            gap = 0;
+            continue;
+        }
+        if (start < 0) continue;
+        // one dark row inside a line (between a letter and its dot) is the line's
+        if (y < ink.rows && ++gap <= 1) continue;
+        const int end = y - gap + (y < ink.rows ? 1 : 0);   // one past the line's last lit row
+        if (end - start >= minRun) {
+            const cv::Rect r = inkOf(start, end);
+            if (r.area() > 0) lines.push_back(r);
+        }
+        start = -1;
+        gap = 0;
+    }
+    if (static_cast<int>(lines.size()) == expected) return lines;
+    // the bands: the box's margins are a little over a quarter of a line each
+    lines.clear();
+    const double margin = box.width * 0.0225 - edge;
+    const double band = (inner.height - 2 * margin) / expected;
+    for (int i = 0; i < expected; i++) {
+        const int top = std::clamp(static_cast<int>(std::lround(margin + i * band)), 0, inner.height - 1);
+        const int end = std::clamp(static_cast<int>(std::lround(margin + (i + 1) * band)), top + 1, inner.height);
+        lines.push_back(inkOf(top, end));
+    }
+    return lines;
+}
+
+// How far a piece's crop may reach, -1 for no bound: inside the box's
+// border, half way to the next line, the middle of the gap to the next word
+// read apart
+struct Room {
+    int left = -1, right = -1, top = -1, bottom = -1;
+};
+
+// A line or a group of its words read as one piece, with room round its ink
+std::string readPiece(const cv::Mat& bgr, const cv::Rect& ink, double roomX, double roomY, TextLineReader& reader,
+                      const char* what, double* least = nullptr, const Room& room = Room()) {
+    const int h = ink.height;
+    const int rx = (std::max)(3, static_cast<int>(std::lround(h * roomX)));
+    const int ry = (std::max)(2, static_cast<int>(std::lround(h * roomY)));
+    const int x0 = room.left >= 0 ? (std::max)(ink.x - rx, room.left) : ink.x - rx;
+    const int x1 = room.right >= 0 ? (std::min)(ink.x + ink.width + rx, room.right) : ink.x + ink.width + rx;
+    const int y0 = room.top >= 0 ? (std::max)(ink.y - ry, room.top) : ink.y - ry;
+    const int y1 = room.bottom >= 0 ? (std::min)(ink.y + ink.height + ry, room.bottom) : ink.y + ink.height + ry;
+    const cv::Rect where = cv::Rect(x0, y0, x1 - x0, y1 - y0) & cv::Rect(0, 0, bgr.cols, bgr.rows);
+    if (where.width < 4 || where.height < 4) return "";
+    const TextLineReader::Line line = reader.read(bgr(where));
+    if (least) *least = (std::min)(*least, line.least);
+    if (tracing()) {
+        std::printf("      %s at %d,%d %dx%d: '%s' mean %.2f least %.2f\n", what, where.x, where.y, where.width,
+                    where.height, line.text.c_str(), line.mean, line.least);
+    }
+    return TextTools::trimmedLine(line.text);
+}
+
+// The words of a line: its ink cut where a gap of a fifth of the line's
+// height or more stands between letters (a word's space is a quarter)
+std::vector<cv::Rect> wordsOf(const cv::Mat& bgr, const cv::Rect& lineInk) {
+    std::vector<cv::Rect> words;
+    const cv::Mat least = leastChannel(bgr(lineInk));
+    const int level = letterLevel(least);
+    if (level > 255) return {lineInk};
+    const cv::Mat ink = least >= level;
+    const int space = (std::max)(3, lineInk.height / 5);
+    int start = -1, dark = 0;
+    for (int x = 0; x <= ink.cols; x++) {
+        const bool lit = x < ink.cols && cv::countNonZero(ink.col(x)) > 0;
+        if (lit) {
+            if (start < 0) start = x;
+            dark = 0;
+            continue;
+        }
+        if (start < 0) continue;
+        if (x < ink.cols && ++dark < space) continue;
+        const int end = x < ink.cols ? x - dark + 1 : x - dark;
+        words.push_back(cv::Rect(lineInk.x + start, lineInk.y, end - start, lineInk.height));
+        start = -1;
+        dark = 0;
+    }
+    if (words.empty()) words.push_back(lineInk);
+    return words;
+}
+
+// The second reading of a line: its words in groups no wider than the
+// reader's line holds without squeezing them (it brings every line to 48
+// pixels high and at most 320 wide), each group read on its own. A line is
+// cut at its widest gap, then each part again where it is still too wide; a
+// line short enough is read whole with more room round it.
+void readGroups(const cv::Mat& bgr, const std::vector<cv::Rect>& words, size_t from, size_t to, double most,
+                TextLineReader& reader, double* least, const Room& line, std::string& text) {
+    cv::Rect group = words[from];
+    for (size_t i = from + 1; i < to; i++) group |= words[i];
+    if (group.width <= most || to - from == 1) {
+        Room room = line;
+        if (from > 0) room.left = (words[from - 1].x + words[from - 1].width + words[from].x) / 2;
+        if (to < words.size()) room.right = (words[to - 1].x + words[to - 1].width + words[to].x) / 2;
+        const std::string piece = readPiece(bgr, group, 1.2, 0.6, reader, "words", least, room);
+        if (!piece.empty()) {
+            if (!text.empty()) text += ' ';
+            text += piece;
+        }
+        return;
+    }
+    size_t cut = from + 1;
+    double widest = -1e9;
+    const double middle = group.x + group.width / 2.0;
+    for (size_t i = from + 1; i < to; i++) {
+        const int gap = words[i].x - (words[i - 1].x + words[i - 1].width);
+        // the widest gap, the one nearer the middle where two are alike
+        const double score = gap - std::abs(words[i].x - middle) / (4.0 * group.height);
+        if (score > widest) {
+            widest = score;
+            cut = i;
+        }
+    }
+    readGroups(bgr, words, from, cut, most, reader, least, line, text);
+    readGroups(bgr, words, cut, to, most, reader, least, line, text);
+}
+
+std::string readByWords(const cv::Mat& bgr, const cv::Rect& lineInk, TextLineReader& reader, double* least,
+                        const Room& line) {
+    const std::vector<cv::Rect> words = wordsOf(bgr, lineInk);
+    std::string text;
+    readGroups(bgr, words, 0, words.size(), lineInk.height * 6.5, reader, least, line, text);
+    return text;
+}
+
+// --------------------------------------------------------------------------
+// Names
+// --------------------------------------------------------------------------
+
+// Characters the line reader takes for one another, folded together: O and
+// 0, l, I and 1, S and 5, B and 8 (after normalise, which keeps letters and
+// digits in lower case) - and no spaces: the reader drops one now and then
+// ("S-38Pistol") or puts one in ("TrueDef- Pro Core")
+std::string folded(const std::string& s) {
+    std::string out;
+    for (char c : s) {
+        switch (c) {
+            case ' ': continue;
+            case '0': c = 'o'; break;
+            case '1': case 'i': c = 'l'; break;
+            case '5': c = 's'; break;
+            case '8': c = 'b'; break;
+            default: break;
+        }
+        out += c;
+    }
+    return out;
+}
+
+// Every blueprint's name as it is compared: normalised and folded, with the
+// first row of each (two rows may share a name) and whether two different
+// names fold to it
+struct NameIndex {
+    std::map<std::string, int> first;
+    std::map<std::string, bool> mixed;
+    std::vector<std::string> forms;
+};
+
+const NameIndex& nameIndex() {
+    static const NameIndex index = [] {
+        NameIndex built;
+        for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) {
+            const std::string form = folded(BlueprintLibrary::normalise(CRAFT_BLUEPRINTS[b].name));
+            if (form.empty()) continue;
+            const auto [at, fresh] = built.first.emplace(form, b);
+            if (fresh) {
+                built.forms.push_back(form);
+                built.mixed[form] = false;
+            } else if (std::string(CRAFT_BLUEPRINTS[at->second].name) != CRAFT_BLUEPRINTS[b].name) {
+                built.mixed[form] = true;
+            }
+        }
+        return built;
+    }();
+    return index;
+}
+
+// Whether another name lies within `most` letters of a form
+bool nameNear(const std::string& form, int most) {
+    for (const std::string& other : nameIndex().forms) {
+        if (other == form) continue;
+        if (std::abs(static_cast<int>(other.size()) - static_cast<int>(form.size())) > most) continue;
+        if (TextTools::editDistance(form, other) <= most) return true;
+    }
+    return false;
+}
+
+// Every letter a capital, three or more: a heading, never a tooltip's name
+bool inCapitals(const std::string& text) {
+    int letters = 0;
+    for (unsigned char c : text) {
+        if (c >= 'a' && c <= 'z') return false;
+        if (c >= 'A' && c <= 'Z') letters++;
+    }
+    return letters >= 3;
+}
+
+// A ship part's tag at the end of its name - "(Ind/2/B)": class, size, grade
+// - taken off the text; whether it agrees with the blueprint's size and grade
+// is said where there is one. "" where there is no tag.
+std::string tagOff(std::string& text) {
+    const size_t close = text.find_last_not_of(' ');
+    if (close == std::string::npos || text[close] != ')') return "";
+    const size_t open = text.rfind('(', close);
+    if (open == std::string::npos) return "";
+    const std::string tag = text.substr(open + 1, close - open - 1);
+    if (tag.find('/') == std::string::npos) return "";
+    text.erase(open);
+    return tag;
+}
+
+bool tagAgrees(const std::string& tag, int blueprint) {
+    const CraftBlueprint& b = CRAFT_BLUEPRINTS[blueprint];
+    std::vector<std::string> parts;
+    size_t start = 0;
+    for (size_t at; (at = tag.find('/', start)) != std::string::npos; start = at + 1) parts.push_back(tag.substr(start, at - start));
+    parts.push_back(tag.substr(start));
+    if (parts.size() != 3) return false;
+    const std::string size = TextTools::trimmedLine(parts[1]), grade = TextTools::trimmedLine(parts[2]);
+    if (size.size() != 1 || grade.size() != 1) return false;
+    const bool sizeOk = b.size < 0 || (size[0] >= '0' && size[0] <= '9' && size[0] - '0' == b.size);
+    const bool gradeOk = b.grade == 0 || std::toupper(static_cast<unsigned char>(grade[0])) == b.grade;
+    return sizeOk && gradeOk;
+}
+
+}  // namespace
+
+// --------------------------------------------------------------------------
+// The name
+// --------------------------------------------------------------------------
+
+KioskName kioskNameOf(const std::vector<std::string>& lines) {
+    KioskName out;
+    std::string joined;
+    for (const std::string& line : lines) {
+        if (line.empty()) continue;
+        if (!joined.empty()) joined += ' ';
+        joined += line;
+    }
+    const std::string tag = tagOff(joined);
+    const std::string form = folded(BlueprintLibrary::normalise(joined));
+    if (form.size() < 3) {
+        out.why = "nothing read";
+        return out;
+    }
+    const NameIndex& index = nameIndex();
+    if (const auto at = index.first.find(form); at != index.first.end()) {
+        if (index.mixed.at(form)) {
+            out.why = "two names read alike";
+            return out;
+        }
+        out.blueprint = at->second;
+        out.certainty = KioskCertainty::Sure;
+        out.why = "whole name";
+        if (nameNear(form, 1)) {
+            out.certainty = KioskCertainty::Likely;
+            out.why = "whole name, another a letter away";
+        } else if (inCapitals(joined)) {
+            out.certainty = KioskCertainty::Likely;
+            out.why = "whole name in capitals";
+        } else if (!tag.empty() && !tagAgrees(tag, out.blueprint)) {
+            out.certainty = KioskCertainty::Likely;
+            out.why = "whole name, its tag off";
+        }
+        return out;
+    }
+    // The nearest name, a letter or two off and clearly nearer than any other
+    if (form.size() < 6) {
+        out.why = "too short to be near";
+        return out;
+    }
+    int best = 1 << 20, second = 1 << 20;
+    const std::string* bestForm = nullptr;
+    for (const std::string& other : index.forms) {
+        const int most = (std::max)(1, static_cast<int>(std::lround(other.size() * 0.15)));
+        if (std::abs(static_cast<int>(other.size()) - static_cast<int>(form.size())) > most + 1) continue;
+        const int d = TextTools::editDistance(form, other);
+        if (d < best) {
+            second = best;
+            best = d;
+            bestForm = &other;
+        } else if (d < second) {
+            second = d;
+        }
+    }
+    if (!bestForm) {
+        out.why = "no name near";
+        return out;
+    }
+    const int most = (std::max)(1, static_cast<int>(std::lround(bestForm->size() * 0.15)));
+    if (best > most) {
+        out.why = "no name near";
+        return out;
+    }
+    if (second - best < 2 || index.mixed.at(*bestForm)) {
+        out.why = "two names near";
+        return out;
+    }
+    out.blueprint = index.first.at(*bestForm);
+    out.certainty = KioskCertainty::Likely;
+    out.why = std::to_string(best) + (best == 1 ? " letter off" : " letters off");
+    return out;
+}
+
+bool parseKioskPage(const std::string& raw, int& page, int& pages) {
+    std::string t;
+    for (size_t i = 0; i < raw.size(); i++) {
+        char c = raw[i];
+        // the reader's alphabet has a full-width solidus as well
+        if (raw.compare(i, 3, "\xEF\xBC\x8F") == 0) {
+            c = '/';
+            i += 2;
+        }
+        if (c == 'O' || c == 'o') c = '0';
+        else if (c == 'l' || c == 'I' || c == '|' || c == 'i') c = '1';
+        if (c != ' ') t += c;
+    }
+    // a stray mark at either end - the box's edge read as a stop or a bar
+    while (!t.empty() && (t.front() == '.' || t.front() == ',' || t.front() == '[' || t.front() == '(')) t.erase(0, 1);
+    while (!t.empty() && (t.back() == '.' || t.back() == ',' || t.back() == ']' || t.back() == ')')) t.pop_back();
+    const size_t slash = t.find('/');
+    if (slash == std::string::npos || slash == 0 || slash + 1 >= t.size() || slash > 3 || t.size() - slash - 1 > 3)
+        return false;
+    for (size_t i = 0; i < t.size(); i++) {
+        if (i != slash && (t[i] < '0' || t[i] > '9')) return false;
+    }
+    const int a = std::stoi(t.substr(0, slash)), b = std::stoi(t.substr(slash + 1));
+    if (a < 1 || b < a) return false;
+    page = a;
+    pages = b;
+    return true;
+}
+
+// --------------------------------------------------------------------------
+// The tooltip
+// --------------------------------------------------------------------------
+
+cv::Rect findKioskTooltip(const cv::Mat& bgr, const cv::Point& p) {
+    if (bgr.empty() || bgr.channels() != 3) return cv::Rect();
+    const int rows = bgr.rows;
+    // a box at most 0.6 of the screen's height wide, on any side of the pointer
+    const cv::Rect area = cv::Rect(p.x - static_cast<int>(rows * 0.8), p.y - static_cast<int>(rows * 0.35),
+                                   static_cast<int>(rows * 1.6), static_cast<int>(rows * 0.7)) &
+                          cv::Rect(0, 0, bgr.cols, bgr.rows);
+    // the box's own teal first; where a tile's ground in the same light comes
+    // near it (and the box with it), once more with less
+    for (const int teal : {TEAL_TOOLTIP, TEAL_BAR}) {
+        cv::Rect best;
+        double bestGap = MAX_CORNER_GAP;
+        for (const Solid& s : solidShapes(bgr, area, teal, 5, 60, 18)) {
+            const cv::Rect& r = s.rect;
+            const double aspect = r.width / static_cast<double>(r.height);
+            const int lines = linesForBox(r);
+            const double gap = cornerGap(r, p);
+            if (tracing()) {
+                std::printf("    box? %d,%d %dx%d fill %.2f aspect %.1f lines %d gap %.2f (teal %d)\n", r.x, r.y, r.width,
+                            r.height, s.fill, aspect, lines, gap, teal);
+            }
+            // one to four lines; a section's bar is twice as long for its height
+            if (s.fill < 0.75 || aspect < 2.4 || aspect > 10.5 || lines < 1 || lines > 4) continue;
+            if (gap <= bestGap) {
+                bestGap = gap;
+                best = r;
+            }
+        }
+        if (!best.empty()) return best;
+    }
+    return cv::Rect();
+}
+
+KioskTooltip readKioskTooltip(const cv::Mat& input, const cv::Point& pointer, TextLineReader& reader) {
+    KioskTooltip tip;
+    if (input.empty() || !reader.ready()) return tip;
+    cv::Mat bgr;
+    if (input.channels() == 4) {
+        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
+    } else {
+        bgr = input;
+    }
+    tip.box = findKioskTooltip(bgr, pointer);
+    if (tip.box.empty()) {
+        tip.why = "no tooltip at the pointer";
+        return tip;
+    }
+    tip.found = true;
+    const int expected = linesForBox(tip.box);
+    const std::vector<cv::Rect> lines = inkLines(bgr, tip.box, expected);
+    if (tracing()) {
+        std::printf("    tooltip %d,%d %dx%d: %zu lines of ink, %d by its height\n", tip.box.x, tip.box.y,
+                    tip.box.width, tip.box.height, lines.size(), expected);
+    }
+    // Every line the box has room for is read, or none: a name with its last
+    // line lost can be another blueprint's whole name
+    bool every = static_cast<int>(lines.size()) == expected;
+    for (const cv::Rect& line : lines) every &= line.width >= 4 && line.height >= 4;
+    if (!every) {
+        tip.why = "a line of the box without ink";
+        return tip;
+    }
+    double least = 1.0, leastSecond = 1.0;
+    for (size_t i = 0; i < lines.size(); i++) {
+        // inside the box's border, and half way to the lines above and below
+        // at most: read with the border, a line can begin with an F or an l
+        const int border = (std::max)(3, static_cast<int>(std::lround(tip.box.width * 0.02)));
+        Room room{tip.box.x + border, tip.box.x + tip.box.width - border, tip.box.y + border,
+                  tip.box.y + tip.box.height - border};
+        if (i > 0) room.top = (lines[i - 1].y + lines[i - 1].height + lines[i].y) / 2;
+        if (i + 1 < lines.size()) room.bottom = (lines[i].y + lines[i].height + lines[i + 1].y) / 2;
+        tip.lines.push_back(readPiece(bgr, lines[i], 0.6, 0.35, reader, "line", &least, room));
+        tip.second.push_back(readByWords(bgr, lines[i], reader, &leastSecond, room));
+    }
+    // A line's lettering is as wide as its letters: a reading that lost words
+    // has too few letters for its ink. The game's letters are 0.026 to 0.04
+    // of the box's width apart on the pictures.
+    auto lettersFit = [&](const std::vector<std::string>& texts) {
+        for (size_t i = 0; i < texts.size(); i++) {
+            int letters = 0;
+            for (unsigned char c : texts[i]) {
+                if (c != ' ') letters++;
+            }
+            const double each = lines[i].width / static_cast<double>((std::max)(1, letters)) / tip.box.width;
+            if (tracing()) std::printf("      line %zu: %d letters, %.4f of the width each\n", i, letters, each);
+            if (letters == 0 || each < 0.018 || each > 0.05) return false;
+        }
+        return true;
+    };
+    const KioskName first = kioskNameOf(tip.lines);
+    const KioskName second = kioskNameOf(tip.second);
+    const bool firstFits = lettersFit(tip.lines), secondFits = lettersFit(tip.second);
+    if (tracing()) {
+        std::printf("    first: %d %s (%s)%s; second: %d %s (%s)%s\n", first.blueprint,
+                    first.blueprint >= 0 ? CRAFT_BLUEPRINTS[first.blueprint].name : "-", first.why.c_str(),
+                    firstFits ? "" : " letters do not fit", second.blueprint,
+                    second.blueprint >= 0 ? CRAFT_BLUEPRINTS[second.blueprint].name : "-", second.why.c_str(),
+                    secondFits ? "" : " letters do not fit");
+    }
+    // Both readings have to say the same: sure where both are sure, likely
+    // where one names it and the other names nothing else; two names, none
+    const int a = firstFits ? first.blueprint : -1, b = secondFits ? second.blueprint : -1;
+    if (a >= 0 && b >= 0 && a != b) {
+        tip.why = "the readings name two blueprints";
+        return tip;
+    }
+    if (a < 0 && b < 0) {
+        tip.why = first.why;
+        return tip;
+    }
+    tip.blueprint = a >= 0 ? a : b;
+    tip.name = CRAFT_BLUEPRINTS[tip.blueprint].name;
+    const bool bothSure = a == b && first.certainty == KioskCertainty::Sure && second.certainty == KioskCertainty::Sure;
+    tip.certainty = bothSure ? KioskCertainty::Sure : KioskCertainty::Likely;
+    tip.why = bothSure ? "both readings name it whole"
+                       : (a >= 0 ? "first: " + first.why : "") + (a >= 0 && b >= 0 ? ", " : "") +
+                             (b >= 0 ? "second: " + second.why : "");
+    return tip;
+}
+
+// --------------------------------------------------------------------------
+// The list
+// --------------------------------------------------------------------------
+
+namespace {
+
+// Where the list's parts stand, in widths of its first section's bar (616
+// pixels on the PTU's pictures, 608 on LIVE's): the Owned chip above the bar's
+// left part, the page counter under the list, the same on both
+constexpr double OWNED_X0 = 0.335, OWNED_X1 = 0.475, OWNED_Y0 = -0.068, OWNED_Y1 = -0.040;
+constexpr double FILTER_X0 = 0.0, FILTER_X1 = 0.62, FILTER_Y0 = -0.105, FILTER_Y1 = -0.012;
+constexpr double PAGE_X0 = 0.40, PAGE_X1 = 0.60, PAGE_Y0 = 1.42, PAGE_Y1 = 1.60;
+// The Owned chip is filled when on: its green 2.2-2.6 times the bar's then,
+// 1.0-1.15 times as an outline only
+constexpr double CHIP_ON = 1.6, CHIP_OFF = 1.35;
+
+cv::Rect partOf(const cv::Rect& bar, double x0, double x1, double y0, double y1, const cv::Size& picture) {
+    const double b = bar.width;
+    const cv::Rect r(static_cast<int>(std::lround(bar.x + x0 * b)), static_cast<int>(std::lround(bar.y + y0 * b)),
+                     static_cast<int>(std::lround((x1 - x0) * b)), static_cast<int>(std::lround((y1 - y0) * b)));
+    return r & cv::Rect(0, 0, picture.width, picture.height);
+}
+
+// The middle green of what is not lettering in a part of the picture
+double groundGreen(const cv::Mat& bgr, const cv::Rect& r) {
+    if (r.area() <= 0) return 0;
+    std::vector<uchar> greens;
+    for (int y = r.y; y < r.y + r.height; y++) {
+        const cv::Vec3b* row = bgr.ptr<cv::Vec3b>(y);
+        for (int x = r.x; x < r.x + r.width; x++) {
+            const cv::Vec3b& c = row[x];
+            if ((std::min)({c[0], c[1], c[2]}) >= 120) continue;
+            greens.push_back(c[1]);
+        }
+    }
+    if (greens.empty()) return 0;
+    std::nth_element(greens.begin(), greens.begin() + greens.size() / 2, greens.end());
+    return greens[greens.size() / 2];
+}
+
+// Letters only, in lower case: "Show: Affordable Owned X" -> "showaffordableownedx"
+std::string lowLetters(const std::string& text) {
+    std::string out;
+    for (unsigned char c : text) {
+        if (c >= 'A' && c <= 'Z') out += static_cast<char>(c + 32);
+        else if (c >= 'a' && c <= 'z') out += static_cast<char>(c);
+    }
+    return out;
+}
+
+// Whether a word stands in letters, a letter off at most
+bool hasWord(const std::string& letters, const std::string& word) {
+    if (letters.find(word) != std::string::npos) return true;
+    for (size_t len : {word.size() - 1, word.size(), word.size() + 1}) {
+        for (size_t at = 0; at + len <= letters.size(); at++) {
+            if (TextTools::editDistance(letters.substr(at, len), word) <= 1) return true;
+        }
+    }
+    return false;
+}
+
+// The page counter's lettering in its part of the list: the box round its
+// letter-sized ink
+cv::Rect counterInk(const cv::Mat& bgr, const cv::Rect& part, double barWidth) {
+    if (part.width < 8 || part.height < 8) return cv::Rect();
+    cv::Mat grey;
+    cv::cvtColor(bgr(part), grey, cv::COLOR_BGR2GRAY);
+    const int level = letterLevel(grey);
+    if (level > 255) return cv::Rect();
+    const cv::Mat ink = grey >= level;
+    cv::Mat labels, stats, centroids;
+    const int n = cv::connectedComponentsWithStats(ink, labels, stats, centroids, 8, CV_32S);
+    cv::Rect box;
+    for (int i = 1; i < n; i++) {
+        const int w = stats.at<int>(i, cv::CC_STAT_WIDTH), h = stats.at<int>(i, cv::CC_STAT_HEIGHT);
+        // letters: 0.025-0.05 of the bar high; the box's edges are long and thin
+        if (h < barWidth * 0.018 || h > barWidth * 0.06 || w > barWidth * 0.06) continue;
+        const cv::Rect r(stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP), w, h);
+        box = box.area() > 0 ? (box | r) : r;
+    }
+    if (box.area() <= 0) return cv::Rect();
+    return box + part.tl();
+}
+
+}  // namespace
+
+KioskList readKioskList(const cv::Mat& input, TextLineReader& reader) {
+    KioskList list;
+    if (input.empty() || !reader.ready()) return list;
+    cv::Mat bgr;
+    if (input.channels() == 4) {
+        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
+    } else {
+        bgr = input;
+    }
+    // The sections' bars, looked for at half size on a large picture: solid
+    // teal, 15-21 times as long as high, at least an eighth of the screen's
+    // height long
+    cv::Mat small = bgr;
+    double s = 1.0;
+    if (bgr.rows > 900) {
+        cv::resize(bgr, small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+        s = 0.5;
+    }
+    std::vector<cv::Rect> bars;
+    const int minLong = static_cast<int>(small.rows * 0.12);
+    for (const Solid& solid : solidShapes(small, cv::Rect(0, 0, small.cols, small.rows), TEAL_BAR, 3, minLong, 5, true)) {
+        const cv::Rect& r = solid.rect;
+        const double aspect = r.width / static_cast<double>(r.height);
+        if (tracing() && aspect > 8) {
+            std::printf("    bar? %d,%d %dx%d fill %.2f aspect %.1f\n", (int)std::lround(r.x / s),
+                        (int)std::lround(r.y / s), (int)std::lround(r.width / s), (int)std::lround(r.height / s),
+                        solid.fill, aspect);
+        }
+        if (solid.fill < 0.85 || aspect < 12 || aspect > 26 || r.width > small.rows * 1.6) continue;
+        bars.push_back(cv::Rect(static_cast<int>(std::lround(r.x / s)), static_cast<int>(std::lround(r.y / s)),
+                                static_cast<int>(std::lround(r.width / s)), static_cast<int>(std::lround(r.height / s))));
+    }
+    // the first section's bar is the highest; the filter row above it says it
+    // is the kiosk's
+    std::sort(bars.begin(), bars.end(), [](const cv::Rect& a, const cv::Rect& b) { return a.y < b.y; });
+    const cv::Size size = bgr.size();
+    int tries = 0;
+    for (const cv::Rect& bar : bars) {
+        if (++tries > 4) break;
+        const cv::Rect filter = partOf(bar, FILTER_X0, FILTER_X1, FILTER_Y0, FILTER_Y1, size);
+        if (filter.width < 8 || filter.height < 6) continue;
+        const TextLineReader::Line read = reader.read(bgr(filter));
+        const std::string letters = lowLetters(read.text);
+        if (tracing()) {
+            std::printf("    filter row over %d,%d %dx%d: '%s' mean %.2f\n", bar.x, bar.y, bar.width, bar.height,
+                        read.text.c_str(), read.mean);
+        }
+        const bool owned = hasWord(letters, "owned");
+        if (!owned && !hasWord(letters, "affordable")) continue;
+        list.bar = bar;
+        list.filterText = read.text;
+        if (owned) {
+            const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
+            // the bar's own teal, right of its heading, its middle rows
+            const cv::Rect fill = cv::Rect(bar.x + bar.width / 2, bar.y + bar.height / 4, bar.width * 9 / 20,
+                                           (std::max)(1, bar.height / 2)) &
+                                  cv::Rect(0, 0, size.width, size.height);
+            const double barGreen = groundGreen(bgr, fill);
+            const double chipGreen = groundGreen(bgr, chip);
+            list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
+            if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
+            else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
+            if (tracing()) std::printf("    owned chip green %.0f, bar %.0f\n", chipGreen, barGreen);
+        }
+        break;
+    }
+    if (list.bar.area() <= 0) return list;
+    const cv::Rect counter = counterInk(bgr, partOf(list.bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size), list.bar.width);
+    if (counter.area() > 0) {
+        const int h = counter.height;
+        const cv::Rect where =
+            cv::Rect(counter.x - h, counter.y - h / 3, counter.width + 2 * h, counter.height + 2 * (h / 3)) &
+            cv::Rect(0, 0, size.width, size.height);
+        const TextLineReader::Line read = reader.read(bgr(where));
+        list.pageText = read.text;
+        if (tracing()) {
+            std::printf("    page counter at %d,%d %dx%d: '%s' mean %.2f\n", where.x, where.y, where.width,
+                        where.height, read.text.c_str(), read.mean);
+        }
+        parseKioskPage(read.text, list.page, list.pages);
+    }
+    list.found = true;
+    return list;
+}
+
+KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader) {
+    KioskReading reading;
+    const auto started = std::chrono::steady_clock::now();
+    reading.list = readKioskList(bgr, reader);
+    reading.tooltip = readKioskTooltip(bgr, pointer, reader);
+    // The tooltip's box is 0.58 of the bar's width on both kiosks seen; a box
+    // of another size beside a list is not that list's tooltip
+    KioskTooltip& tip = reading.tooltip;
+    if (reading.list.found && tip.certainty == KioskCertainty::Sure) {
+        const double share = tip.box.width / static_cast<double>(reading.list.bar.width);
+        if (share < 0.5 || share > 0.66) {
+            tip.certainty = KioskCertainty::Likely;
+            tip.why += ", a box not the list's size";
+        }
+    }
+    reading.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    return reading;
+}
+
+}  // namespace SCMiner

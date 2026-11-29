@@ -46,6 +46,14 @@ int runPipelineOnFiles(const std::vector<std::string>& files);
 // places read marked
 int runRefinery(const std::vector<std::string>& files, const std::string& drawDir);
 
+// --fabricator <picture> <x> <y>: the fabrication kiosk read off a picture
+// with the pointer at x,y - the list's bar, Owned filter and page counter, the
+// tooltip's box, its lines read both ways and the blueprint they name.
+// (SCMINER_FABRICATOR_TRACE: every shape and line looked at;
+// SCMINER_FABRICATOR_SCALE=<f>: the picture scaled by f first, on a screen at
+// least as large as before)
+int runFabricator(const std::string& file, int x, int y);
+
 // --refineryshare <picture> <service address>: one saved picture of a
 // refinery terminal read as the app reads it, and what it says of the
 // station's workload sent to the service as the app would - taken when the
