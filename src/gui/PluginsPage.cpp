@@ -575,13 +575,31 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 const Fitted label = fit(toW(it.text), bodyFont, labelW);
                 const Fitted shown = fit(value, bodyFont, vw);
                 const float h = scaleF(20) + (std::max)(label.more, shown.more);
+                // a row with an id opens and shuts as a card's head does
+                const bool opens = !it.id.empty();
+                const Gdiplus::RectF whole(M, y, right - M, h);
                 if (draw) {
+                    if (opens && isHot(hoverPlugins_, whole)) fillRoundRect(g, whole, scaleF(R_CONTROL), COL_CARD);
                     g.DrawString(label.text.c_str(), -1, &bodyFont, Gdiplus::RectF(left, y, labelW, h),
                                  label.more > 0 ? &lines : &oneLine, &dimBrush);
                     Gdiplus::SolidBrush ink(toneColour(it.tone, COL_TEXT));
                     g.DrawString(shown.text.c_str(), -1, &bodyFont, Gdiplus::RectF(edge - vw, y, vw, h),
                                  shown.more > 0 ? &rightLines : &rightLine, &ink);
+                    if (opens && !pluginShown_.empty()) {
+                        Gdiplus::Pen mark(it.open ? COL_ACCENT : COL_TEXT_FAINT, scaleF(1.4f));
+                        mark.SetStartCap(Gdiplus::LineCapRound);
+                        mark.SetEndCap(Gdiplus::LineCapRound);
+                        const float cx = M + scaleF(6), cy = y + scaleF(10);
+                        if (it.open) {
+                            g.DrawLine(&mark, cx - scaleF(3), cy - scaleF(1.5f), cx, cy + scaleF(1.5f));
+                            g.DrawLine(&mark, cx, cy + scaleF(1.5f), cx + scaleF(3), cy - scaleF(1.5f));
+                        } else {
+                            g.DrawLine(&mark, cx - scaleF(1.5f), cy - scaleF(3), cx + scaleF(1.5f), cy);
+                            g.DrawLine(&mark, cx + scaleF(1.5f), cy, cx - scaleF(1.5f), cy + scaleF(3));
+                        }
+                    }
                 }
+                if (opens && !pluginShown_.empty()) hit(whole, 2, it.id, 0);
                 y += h;
                 break;
             }

@@ -199,6 +199,35 @@ end
             allPassed &= check(typed, "...a number field: a figure typed into it, beyond a counter's 999,999, up to 12 "
                                       "figures, with its unit; ui.features names it");
         }
+        // ...a row with an id opens and shuts as a card's head does, one
+        // without stays a line; ui.features says rows open
+        {
+            P::Info rows = info("probe");
+            rows.id = "rows";
+            const TempFolder rowsFolder("bedrock_selftest_plugin_rows");
+            rows.folder = rowsFolder.path();
+            writeFile(rows.folder / "main.lua", R"LUA(
+title = "ROWS"
+function draw(ui)
+  local open = ui.row("Fog", "5 to 4", "dim", "r:fog")
+  local plain = ui.row("Gas Clouds", "3 to 4")
+  ui.text("row " .. tostring(open) .. " " .. tostring(plain) .. " " .. tostring(ui.features and ui.features.rows))
+end
+)LUA");
+            P::Plugin plugin(rows, rows.folder / "state.json");
+            P::UiState rowState;
+            const bool started = plugin.start();
+            const std::vector<P::UiItem> shut = plugin.draw(rowState);
+            rowState.open.insert("r:fog");
+            const std::vector<P::UiItem> opened = plugin.draw(rowState);
+            const bool opens = started && shut.size() == 3 && shut[0].kind == P::UiItem::Kind::Row &&
+                               shut[0].id == "r:fog" && !shut[0].open && shut[0].tone == P::UiItem::Tone::Dim &&
+                               shut[1].kind == P::UiItem::Kind::Row && shut[1].id.empty() &&
+                               shut[2].text == "row false nil true" && opened.size() == 3 && opened[0].open &&
+                               !opened[1].open && opened[2].text == "row true nil true";
+            allPassed &= check(opens, "...a row with an id opens and shuts as a card's head does, one without stays a "
+                                      "line; ui.features names it");
+        }
         // ...UEX's lists, for a plugin with uex access alone; nil while
         // Bedrock has none
         {

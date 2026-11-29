@@ -18,6 +18,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <mutex>
 #include <random>
 #include <thread>
 
@@ -812,6 +813,154 @@ int write(const fs::path& user, const std::map<std::string, std::string>& files,
         written++;
     }
     return written;
+}
+
+// ---- the game's versions ------------------------------------------------------------
+
+namespace {
+
+// " Build(13220821) 29 Nov 26 (15 09 42)" from `at` (the B) on: the build and
+// that local time as Unix ms; false where the text is not that
+bool buildStamp(const std::string& s, size_t at, long long& build, long long& ms) {
+    if (s.compare(at, 6, "Build(") != 0) return false;
+    size_t i = at + 6, j = i;
+    while (j < s.size() && std::isdigit(static_cast<unsigned char>(s[j]))) j++;
+    if (j == i || j - i > 12 || j >= s.size() || s[j] != ')') return false;
+    build = std::atoll(s.substr(i, j - i).c_str());
+    // " 29 Nov 26 (15 09 42)"
+    i = j + 1;
+    if (s.size() < i + 21 || s[i] != ' ' || !figures(s, i + 1, 2) || s[i + 3] != ' ' || s[i + 7] != ' ' ||
+        !figures(s, i + 8, 2) || s.compare(i + 10, 2, " (") != 0 || !figures(s, i + 12, 2) || s[i + 14] != ' ' ||
+        !figures(s, i + 15, 2) || s[i + 17] != ' ' || !figures(s, i + 18, 2) || s[i + 20] != ')') {
+        return false;
+    }
+    static const char* const MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    int month = 0;
+    for (int m = 0; m < 12; m++) {
+        if (s.compare(i + 4, 3, MONTHS[m]) == 0) month = m + 1;
+    }
+    if (month == 0) return false;
+    ms = localMs(2000 + number(s, i + 8, 2), month, number(s, i + 1, 2), number(s, i + 12, 2), number(s, i + 15, 2),
+                 number(s, i + 18, 2));
+    return build > 0 && ms > 0;
+}
+
+// Every "4.10.3-live.13165946" in a launcher's log: build -> version
+void versionNames(const std::string& text, std::map<long long, std::string>& names) {
+    const auto digit = [&](size_t k) { return std::isdigit(static_cast<unsigned char>(text[k])) != 0; };
+    for (size_t at = text.find('-'); at != std::string::npos; at = text.find('-', at + 1)) {
+        // three numbers before it, with dots between
+        size_t a = at;
+        while (a > 0 && (digit(a - 1) || text[a - 1] == '.')) a--;
+        const std::string version = text.substr(a, at - a);
+        if (version.empty() || version.front() == '.' || version.back() == '.' ||
+            std::count(version.begin(), version.end(), '.') != 2 || version.find("..") != std::string::npos) {
+            continue;
+        }
+        // the branch after it, then a dot and the build
+        size_t b = at + 1;
+        while (b < text.size() && (std::islower(static_cast<unsigned char>(text[b])) || text[b] == '-')) b++;
+        if (b == at + 1 || b >= text.size() || text[b] != '.') continue;
+        size_t c = b + 1;
+        while (c < text.size() && digit(c)) c++;
+        if (c - (b + 1) < 6 || c - (b + 1) > 12) continue;
+        names[std::atoll(text.substr(b + 1, c - b - 1).c_str())] = version;
+    }
+}
+
+}  // namespace
+
+std::vector<Version> versions(const fs::path& channelFolder, const fs::path& launcherLogs) {
+    // each build's first start: the logs kept (the game's own, not the shader
+    // cache's PSOCacheGen), and the one being written
+    std::map<long long, long long> first;
+    const auto started = [&](long long build, long long ms) {
+        const auto it = first.find(build);
+        if (it == first.end() || ms < it->second) first[build] = ms;
+    };
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(channelFolder / "logbackups", ec)) {
+        const std::string name = textOf(e.path().filename());
+        long long build = 0, ms = 0;
+        if (name.rfind("Game Build(", 0) == 0 && buildStamp(name, 5, build, ms)) started(build, ms);
+    }
+    {
+        std::ifstream in(channelFolder / "Game.log", std::ios::binary);
+        std::string head(512, '\0');
+        in.read(head.data(), static_cast<std::streamsize>(head.size()));
+        head.resize(static_cast<size_t>(in.gcount()));
+        const size_t line = head.find('\n');
+        const size_t at = head.find("Build(");
+        long long build = 0, ms = 0;
+        if (at != std::string::npos && at < line && buildStamp(head, at, build, ms)) started(build, ms);
+    }
+    // ...and what each build is, by the launcher's logs (read again only when
+    // one changed: a few MB each)
+    std::map<long long, std::string> names;
+    static std::mutex readLock;
+    static std::map<std::string, std::pair<std::string, std::map<long long, std::string>>> read;   // path -> stamp, names
+    for (const char* file : {"log.old.log", "log.log"}) {
+        if (launcherLogs.empty()) break;
+        const fs::path path = launcherLogs / file;
+        std::error_code ec2;
+        const auto size = fs::file_size(path, ec2);
+        if (ec2) continue;
+        const auto time = fs::last_write_time(path, ec2);
+        if (ec2) continue;
+        const std::string stamp = std::to_string(size) + "/" + std::to_string(time.time_since_epoch().count());
+        std::lock_guard<std::mutex> hold(readLock);
+        auto& [seen, found] = read[textOf(path)];
+        if (seen != stamp) {
+            std::string text;
+            found.clear();
+            if (readShared(path, text, size_t(64) << 20)) versionNames(text, found);
+            seen = stamp;
+        }
+        for (const auto& [build, version] : found) names[build] = version;
+    }
+    // a version from the first start of its first build: its hotfixes, and
+    // its builds that come back after the next version's (the PTU's go back
+    // and forth), are that version
+    std::vector<std::pair<long long, long long>> order;   // first start, build
+    for (const auto& [build, ms] : first) order.push_back({ms, build});
+    std::sort(order.begin(), order.end());
+    std::map<std::string, Version> byName;
+    for (const auto& [ms, build] : order) {
+        const auto named = names.find(build);
+        const std::string version = named != names.end() ? named->second : std::to_string(build);
+        Version& v = byName[version];
+        if (v.builds.empty()) v = {version, build, ms, {}};
+        v.builds.push_back(build);
+    }
+    std::vector<Version> out;
+    for (const auto& [name, v] : byName) out.push_back(v);
+    std::sort(out.begin(), out.end(), [](const Version& a, const Version& b) {
+        return a.since != b.since ? a.since < b.since : a.build < b.build;
+    });
+    return out;
+}
+
+fs::path launcherLogs(const fs::path& gameFolder) {
+    if (const char* own = DEV_ENV("BEDROCK_LAUNCHER_LOGS")) return pathOf(own);
+#ifdef _WIN32
+    (void)gameFolder;
+    const fs::path roaming = knownFolder(FOLDERID_RoamingAppData);
+    return roaming.empty() ? fs::path() : roaming / "rsilauncher" / "logs";
+#else
+    // <prefix>/drive_c/users/<user>/AppData/Roaming/rsilauncher/logs, the
+    // prefix the game's folder lies in
+    std::error_code ec;
+    for (fs::path p = gameFolder; !p.empty() && p != p.parent_path(); p = p.parent_path()) {
+        if (!sameText(textOf(p.filename()), "drive_c")) continue;
+        for (const auto& u : fs::directory_iterator(p / "users", ec)) {
+            const fs::path logs = child(child(child(child(u.path(), "AppData"), "Roaming"), "rsilauncher"), "logs");
+            if (fs::exists(logs / "log.log", ec)) return logs;
+        }
+        break;
+    }
+    return {};
+#endif
 }
 
 unsigned long processId(std::initializer_list<const wchar_t*> exes) {

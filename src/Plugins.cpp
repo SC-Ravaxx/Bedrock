@@ -1036,6 +1036,33 @@ struct Api {
         return 1;
     }
 
+    static int gameVersions(lua_State* L) {
+        Plugin* p = of(L);
+        Untimed untimed(p);
+        GameFiles::Channel c;
+        if (!channelOf(L, 1, c)) return fail(L, "no such channel");
+        const std::vector<GameFiles::Version> list =
+            GameFiles::versions(c.folder, GameFiles::launcherLogs(p->places_->gameFolder));
+        lua_createtable(L, static_cast<int>(list.size()), 0);
+        lua_Integer i = 1;
+        for (const GameFiles::Version& v : list) {
+            lua_createtable(L, 0, 4);
+            field(L, "version", v.version);
+            lua_pushinteger(L, static_cast<lua_Integer>(v.build));
+            lua_setfield(L, -2, "build");
+            lua_pushinteger(L, static_cast<lua_Integer>(v.since));
+            lua_setfield(L, -2, "since");
+            lua_createtable(L, static_cast<int>(v.builds.size()), 0);
+            for (size_t k = 0; k < v.builds.size(); k++) {
+                lua_pushinteger(L, static_cast<lua_Integer>(v.builds[k]));
+                lua_rawseti(L, -2, static_cast<lua_Integer>(k + 1));
+            }
+            lua_setfield(L, -2, "builds");
+            lua_rawseti(L, -2, i++);
+        }
+        return 1;
+    }
+
     static int backupsWhere(lua_State* L) {
         Plugin* p = of(L);
         Untimed untimed(p);
@@ -1273,6 +1300,13 @@ struct Api {
         item.text = luaL_checkstring(L, 1);
         item.value = luaL_optstring(L, 2, "");
         item.tone = toneOf(L, 3);
+        // ...with an id it opens and shuts as a card's head does: whether it is open
+        if (lua_type(L, 4) == LUA_TSTRING) {
+            item.id = lua_tostring(L, 4);
+            item.open = of(L)->drawing_->open.count(item.id) > 0;
+            lua_pushboolean(L, item.open);
+            return 1;
+        }
         return 0;
     }
 
@@ -1473,7 +1507,8 @@ bool Plugin::start() {
         const luaL_Reg game[] = {{"channels", &Api::gameChannels}, {"running", &Api::gameRunning},
                                  {"blackbox", &Api::gameBlackbox},   {"stamp", &Api::gameStamp},
                                  {"files", &Api::gameFiles},         {"played", &Api::gamePlayed},
-                                 {"restore", &Api::gameRestore},     {nullptr, nullptr}};
+                                 {"restore", &Api::gameRestore},     {"versions", &Api::gameVersions},
+                                 {nullptr, nullptr}};
         luaL_newlib(lua_, game);
         lua_setfield(lua_, -2, "game");
         const luaL_Reg backups[] = {{"where", &Api::backupsWhere}, {"list", &Api::backupsList},
@@ -1519,6 +1554,8 @@ bool Plugin::start() {
     lua_setfield(lua_, -2, "faint");
     lua_pushboolean(lua_, 1);
     lua_setfield(lua_, -2, "number");
+    lua_pushboolean(lua_, 1);
+    lua_setfield(lua_, -2, "rows");
     lua_setfield(lua_, -2, "features");
     lua_setfield(lua_, LUA_REGISTRYINDEX, "bedrock.ui");
 

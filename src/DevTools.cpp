@@ -1407,7 +1407,10 @@ void printPieces(const std::vector<SCMiner::Plugins::UiItem>& items) {
                           << tone << (it.faint ? " (faint)" : "") << "\n";
                 break;
             case UiItem::Kind::CardEnd: break;
-            case UiItem::Kind::Row: std::cout << pad << "  " << it.text << " .... " << it.value << tone << "\n"; break;
+            case UiItem::Kind::Row:
+                std::cout << pad << "  " << it.text << " .... " << it.value << tone
+                          << (it.id.empty() ? "" : "  [" + it.id + (it.open ? ", open]" : "]")) << "\n";
+                break;
             case UiItem::Kind::Counter: std::cout << pad << "  " << it.text << "  [- " << it.value << " +]" << tone << "\n"; break;
             case UiItem::Kind::Number: std::cout << pad << "  " << it.text << "  [" << it.value << " " << it.note << "]\n"; break;
             case UiItem::Kind::Buttons:
@@ -1485,8 +1488,11 @@ int runPluginCheck(const std::string& folder, const std::string& gameFolder, con
         P::UiState view;
         int k = 0;
         auto show = [&](const std::string& what) {
+            const auto t1 = std::chrono::steady_clock::now();
             const std::vector<P::UiItem> items = host.draw(id, view);
-            std::cout << "\n---- step " << k << ": " << what << ", " << items.size() << " pieces ----\n";
+            const double drawMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
+            std::cout << "\n---- step " << k << ": " << what << ", " << items.size() << " pieces, drawn in "
+                      << (int)drawMs << " ms ----\n";
             std::cout << "TITLE " << plugin->title() << "  |  " << plugin->subtitle() << "\n";
             printPieces(items);
             std::string nid, n;

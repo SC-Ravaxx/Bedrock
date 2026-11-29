@@ -2,6 +2,8 @@
 // the game's files, and the game's settings files.
 #include "SelfTestSupport.h"
 
+#include <ctime>
+
 namespace selftest_detail {
 
 void checkBackup(bool& allPassed) {
@@ -353,6 +355,64 @@ void checkGameSettingsFiles(bool& allPassed) {
                            "files put back into the game's folder: each whole, a read-only one left read-only, the "
                            "others as they were; a name out of the folder refused (" + why10 + ")");
 
+        // the versions a channel ran: each build's first start off the names
+        // of its logs (the game's, not the shader cache's) and Game.log's first
+        // line, its name off the launcher's logs - hotfixes, and builds of a
+        // version that come back after the next one's, are their version, a
+        // build no log names keeps its number
+        const auto localMs = [](int y, int mo, int d, int h, int mi, int s) {
+            std::tm tm{};
+            tm.tm_year = y - 1900;
+            tm.tm_mon = mo - 1;
+            tm.tm_mday = d;
+            tm.tm_hour = h;
+            tm.tm_min = mi;
+            tm.tm_sec = s;
+            tm.tm_isdst = -1;
+            return static_cast<long long>(std::mktime(&tm)) * 1000;
+        };
+        const std::filesystem::path ran = root / "versions" / "LIVE", launcher = root / "versions" / "launcher";
+        for (const char* name : {"Game Build(12000001) 01 Sep 26 (10 00 00).log", "Game Build(12881860) 09 Oct 26 (19 09 56).log",
+                                 "Game Build(12881860) 08 Oct 26 (08 00 00).log", "Game Build(12913470) 13 Oct 26 (19 03 55).log",
+                                 "PSOCacheGen Build(13165946) 12 Nov 26 (18 34 21).log",
+                                 "Game Build(13165946) 12 Nov 26 (18 35 27).log", "Game Build(13170000) 14 Nov 26 (09 30 00).log",
+                                 "Game Build(13220821) 19 Nov 26 (12 31 30).log",
+                                 "Game Build(1322) 19 Xyz 26 (12 31 30).log", "notes.txt"}) {
+            writeFile(ran / "logbackups" / name, "");
+        }
+        writeFile(ran / "Game.log", "<2026-11-29T14:33:14.934Z> BackupNameAttachment=\" Build(13300000) 29 Nov 26 (15 33 09)\""
+                                    "  -- used by backup system\r\n<2026-11-29T14:33:14.934Z> Log started\r\n");
+        writeFile(launcher / "log.old.log",
+                  "{ \"t\":\"2026-10-08 07:50:00.000\", \"[main][info] \": \"[Pipeline] Installing Star Citizen LIVE "
+                  "4.10.2-live.12881860 at C:\\\\Games (type: update)\"  },\r\n");
+        writeFile(launcher / "log.log",
+                  "{ \"t\":\"2026-10-13 18:00:00.000\", \"[main][info] \": \"[Pipeline] Installing Star Citizen HOTFIX "
+                  "4.10.2-live.12913470 at C:\\\\Games\"  },\r\n"
+                  "{ \"t\":\"2026-11-12 18:30:08.645\", \"[main][info] \": \"[PatcherPhase] Starting delta update (SC LIVE "
+                  "4.10.3-live.13165946) in C:\\\\Games\"  },\r\n"
+                  "{ \"t\":\"2026-11-14 09:00:00.000\", \"[main][info] \": \"Installing Star Citizen LIVE "
+                  "4.10.2-live.13170000\"  },\r\n"
+                  "{ \"t\":\"2026-11-19 12:00:00.000\", \"[main][info] \": \"Installing Star Citizen LIVE "
+                  "4.10.3-live.13220821\"  },\r\n"
+                  "{ \"t\":\"2026-11-29 15:00:00.000\", \"[main][info] \": \"Installing Star Citizen TECH-PREVIEW "
+                  "4.11.0-tech-preview.13300000 at 10.0.0.1-x.123456789\"  },\r\n");
+        const std::vector<G::Version> vs = G::versions(ran, launcher);
+        const bool versioned =
+            vs.size() == 4 && vs[0].version == "12000001" && vs[0].build == 12000001 &&
+            vs[0].since == localMs(2026, 9, 1, 10, 0, 0) && vs[1].version == "4.10.2" && vs[1].build == 12881860 &&
+            vs[1].since == localMs(2026, 10, 8, 8, 0, 0) &&
+            vs[1].builds == std::vector<long long>{12881860, 12913470, 13170000} && vs[2].version == "4.10.3" &&
+            vs[2].build == 13165946 && vs[2].builds == std::vector<long long>{13165946, 13220821} &&
+            vs[2].since == localMs(2026, 11, 12, 18, 35, 27) && vs[3].version == "4.11.0" && vs[3].build == 13300000 &&
+            vs[3].since == localMs(2026, 11, 29, 15, 33, 9) && G::versions(root / "versions" / "PTU", launcher).empty() &&
+            G::versions(ran, root / "versions" / "none").size() == 7;
+        std::string seenVersions;
+        for (const G::Version& v : vs) seenVersions += v.version + "@" + std::to_string(v.build) + " ";
+        allPassed &= check(versioned, "a channel's versions, oldest first: each build's first start off its logs' "
+                                      "names and Game.log, its name off the launcher's logs, hotfixes and a version's "
+                                      "builds that come back as that version, a build no log names by its number (" +
+                                          seenVersions + ")");
+
         // a plugin that asks for them, and one that does not
         writeFile(root / "hosted" / "gf" / "plugin.json",
                   "{\"id\":\"gf\",\"name\":\"GF\",\"version\":\"1\",\"access\":[\"game-files\"]}");
@@ -384,7 +444,22 @@ end
         writeFile(root / "hosted" / "plain" / "main.lua",
                   "function draw(ui) ui.text(tostring(bedrock.game) .. '|' .. tostring(bedrock.backups) .. '|' .. "
                   "tostring(bedrock.hashes) .. '|' .. type(bedrock.every)) end\n");
-        std::string seenGf, seenPlain;
+        // ...and the versions of a channel through it (builds no launcher's log names)
+        writeFile(live / "logbackups" / "Game Build(90000001) 01 Sep 26 (10 00 00).log", "");
+        writeFile(live / "logbackups" / "Game Build(90000002) 02 Sep 26 (11 30 00).log", "");
+        writeFile(root / "hosted" / "vers" / "plugin.json",
+                  "{\"id\":\"vers\",\"name\":\"Vers\",\"version\":\"1\",\"access\":[\"game-files\"]}");
+        writeFile(root / "hosted" / "vers" / "main.lua", R"LUA(
+function draw(ui)
+  local out = {}
+  for _, v in ipairs(bedrock.game.versions("LIVE")) do
+    out[#out + 1] = v.version .. "@" .. v.build .. "@" .. v.since .. "@" .. table.concat(v.builds, "+")
+  end
+  local none, why = bedrock.game.versions("NOPE")
+  ui.text(table.concat(out, ",") .. "|" .. tostring(none) .. "|" .. tostring(why))
+end
+)LUA");
+        std::string seenGf, seenPlain, seenVers;
         {
             P::Host host(root / "hosted", root / "hoststate", "2.7.0", P::trustedKeys(), true);
             host.setGameFolder(live);
@@ -395,6 +470,8 @@ end
             for (const auto& item : host.draw("gf", st)) seenGf += item.text + "/";
             P::UiState st2;
             for (const auto& item : host.draw("plain", st2)) seenPlain += item.text + "/";
+            P::UiState st3;
+            for (const auto& item : host.draw("vers", st3)) seenVers += item.text + "/";
             if (!ran) seenGf += "no timer";
         }
         const std::string restored = G::gameRunning() ? "nil|Star Citizen is running/" : "1|nil/";
@@ -404,6 +481,11 @@ end
                            "a plugin with game-files access: channels, files, hashes, backups written and read back, "
                            "files put back unless the game runs, a bad name refused, its timer run; one without "
                            "has none of it (" + seenGf + " / " + seenPlain + ")");
+        const std::string wantVers = "90000001@90000001@" + std::to_string(localMs(2026, 9, 1, 10, 0, 0)) +
+                                     "@90000001,90000002@90000002@" + std::to_string(localMs(2026, 9, 2, 11, 30, 0)) +
+                                     "@90000002|nil|no such channel/";
+        allPassed &= check(seenVers == wantVers, "...and the versions of a channel, oldest first with the time of "
+                                                 "their first start (" + seenVers + ")");
     }
 }
 

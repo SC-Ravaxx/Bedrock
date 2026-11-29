@@ -60,6 +60,29 @@ long long played(const std::filesystem::path& user);
 // where one could not be
 int write(const std::filesystem::path& user, const std::map<std::string, std::string>& files, std::string& why);
 
+// ---- the game's versions ------------------------------------------------------
+// A version a channel ran: its name, "4.10.3" - a build the launcher's logs
+// do not name keeps its number, "13220821" -, the first build of it that
+// ran and when that first started (Unix ms), and all its builds that ran,
+// in the order they first started
+struct Version {
+    std::string version;
+    long long build = 0;
+    long long since = 0;
+    std::vector<long long> builds;
+};
+// The versions of a channel, oldest first. Each build's first start comes
+// from the names of the logs the game keeps in <channel>\logbackups, such as
+// "Game Build(13220821) 29 Nov 26 (15 09 42).log" (local time), and the first
+// line of its Game.log; its name from the launcher's logs in `launcherLogs`,
+// which write builds as "4.10.3-live.13165946". A version starts with its
+// first build: its hotfixes, and its builds that come back after another
+// version's (the PTU goes back and forth), are that version.
+std::vector<Version> versions(const std::filesystem::path& channelFolder, const std::filesystem::path& launcherLogs);
+// The launcher's logs: %APPDATA%\rsilauncher\logs; under Linux the Wine
+// prefix's around `gameFolder`; empty where there are none
+std::filesystem::path launcherLogs(const std::filesystem::path& gameFolder);
+
 // Whether Star Citizen runs; whether the SC Blackbox app does
 bool gameRunning();
 // The id of the first running process whose exe is one of `exes`, case

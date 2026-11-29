@@ -45,6 +45,11 @@
 //   bedrock.game.played(ch)        when its keybinds were written, Unix ms; 0
 //   bedrock.game.restore(ch, {[name] = <bytes>})   files put in; n, or nil and
 //                                  why (not while the game runs)
+//   bedrock.game.versions(ch)      the versions it ran, oldest first: {{version
+//                                  = "4.10.3", build = 13165946, since = <ms>
+//                                  of its first start, builds = {13165946,
+//                                  13220821}}, ...} (GameFiles.h); Bedrocks
+//                                  before 3.1 have none
 //   bedrock.backups.where()        {folder = ..., keep = 30, keepdistinct = 10}
 //   bedrock.backups.list(ch)       newest first: {id, created, reason, summary,
 //                                  detail, flag, kept, binds, allhash, keybindhash,
@@ -210,6 +215,8 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 //   ui.card(id, title, {subtitle, note, chip, tone, faint}) -> whether it is
 //       open; then its rows, and ui.close()
 //   ui.row(label, value, tone)             a line of a card: left and right
+//   ui.row(label, value, tone, id)         ...that opens and shuts as a card's
+//                                             head does -> whether it is open
 //   ui.counter(id, label, value)           -> the value, changed by - and +
 //                                             or typed
 //   ui.number(id, label, value, unit)      -> the value typed into a wide field
@@ -223,9 +230,10 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 // "danger". A card's note is a third line under its subtitle, fainter; a
 // faint card is one that matters less, its title and lines drawn dimmer.
 // Bedrocks before 3.0.2 leave both out: ui.features (nil there) says what
-// this one draws - {note = true, faint = true, number = true} - so that a
-// plugin can put the note's text elsewhere where it would be lost, and use a
-// counter where there is no ui.number (Bedrocks before 3.1).
+// this one draws - {note = true, faint = true, number = true, rows = true} -
+// so that a plugin can put the note's text elsewhere where it would be lost,
+// use a counter where there is no ui.number (Bedrocks before 3.1) and know
+// whether a row with an id opens (3.1 on).
 struct UiItem {
     enum class Kind { Heading, Text, Tabs, Chips, Search, Card, CardEnd, Row, Counter, Buttons, Progress, Gap, Number };
     enum class Tone { Plain, Good, Warn, Bad, Dim };
@@ -240,7 +248,7 @@ struct UiItem {
     std::vector<std::string> optionIds; // buttons' ids
     std::vector<std::string> kinds;     // buttons' kinds
     int picked = 0;                     // tabs and chips: which, 1 up
-    bool open = false;                  // a card's
+    bool open = false;                  // a card's, and a row's with an id
     bool faint = false;                 // a card's: drawn dimmer
     double fraction = 0;                // a bar's
 };
