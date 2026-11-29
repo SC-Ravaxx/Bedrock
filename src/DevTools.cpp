@@ -1078,6 +1078,11 @@ int runFabricator(const std::string& file, int x, int y) {
     } else {
         std::cout << "  tooltip: none" << std::endl;
     }
+    const char* where = r.tooltipAt == SCMiner::KioskTooltipAt::Pointer      ? "at the pointer"
+                        : r.tooltipAt == SCMiner::KioskTooltipAt::BesideList ? "beside the list"
+                                                                             : "nowhere";
+    std::cout << "  found: " << where << ", " << r.boxesBesideList << " box(es) beside the list like its tooltip"
+              << std::endl;
     std::cout << "  blueprint: "
               << (r.tooltip.blueprint >= 0 ? r.tooltip.name + " [" + std::to_string(r.tooltip.blueprint) + "]"
                                            : std::string("-"))
@@ -1098,6 +1103,25 @@ int runFabricator(const std::string& file, int x, int y) {
               << (app.list.found ? "found" : "none") << ", marks "
               << (mark >= 0 ? std::string(SCMiner::CRAFT_BLUEPRINTS[mark].name) : std::string("nothing")) << " ("
               << app.tooltip.why << ")" << std::endl;
+    if (SCMiner::FabricatorWatch::readsTooltip(app.list)) {
+        std::cout << "  console: [fabricator] " << SCMiner::fabricatorConsoleWords(app, mark, true) << std::endl;
+    }
+    // SCMINER_FABRICATOR_BARS=<w>,<w>...: the boxes anywhere in the picture
+    // that look like the tooltip of a list with a bar that wide
+    if (const char* widths = std::getenv("SCMINER_FABRICATOR_BARS")) {
+        std::stringstream list(widths);
+        for (std::string w; std::getline(list, w, ',');) {
+            const int width = std::atoi(w.c_str());
+            if (width <= 0) continue;
+            const auto b0 = Clock::now();
+            const std::vector<cv::Rect> boxes =
+                SCMiner::kioskTooltipBoxes(frame, cv::Rect(0, 0, frame.cols, frame.rows), width);
+            const double boxMs = std::chrono::duration<double, std::milli>(Clock::now() - b0).count();
+            std::cout << "  boxes like a tooltip of a bar " << width << " wide: " << boxes.size();
+            for (const cv::Rect& b : boxes) std::cout << " [" << b.x << "," << b.y << " " << b.width << "x" << b.height << "]";
+            std::cout << " (" << std::lround(boxMs) << " ms)" << std::endl;
+        }
+    }
     return 0;
 }
 

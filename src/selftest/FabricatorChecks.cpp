@@ -192,6 +192,69 @@ void checkFabricatorWatch(bool& allPassed) {
                                     "left, on any monitor; none where it is off the picture");
     }
     {
+        // Whether Windows' pointer follows the game's arrow at the kiosk: the
+        // console's line says where the pointer was and where the box, once
+        // for each tooltip and way it was found; a snapshot's note where
+        // GetCursorPos had the pointer
+        using SCMiner::fabricatorConsoleWords;
+        using SCMiner::KioskTooltipAt;
+        const int truedef = blueprintNamed("TrueDef-Pro Core Red/Silver");
+        SCMiner::KioskReading r;
+        r.list.found = true;
+        r.list.owned = KioskFilter::On;
+        r.tooltip.found = true;
+        r.tooltip.box = cv::Rect(1804, 973, 356, 72);
+        r.tooltip.blueprint = truedef;
+        r.tooltip.name = "TrueDef-Pro Core Red/Silver";
+        r.tooltip.certainty = KioskCertainty::Sure;
+        r.pointer = cv::Point(1786, 953);
+        r.tooltipAt = KioskTooltipAt::Pointer;
+        bool words = fabricatorConsoleWords(r, truedef, true) ==
+                     "TrueDef-Pro Core Red/Silver: owned, seen at the kiosk - pointer 1786,953, tooltip at 1804,973";
+        SCMiner::KioskReading beside = r;
+        beside.pointer = cv::Point(2560, 720);
+        beside.tooltipAt = KioskTooltipAt::BesideList;
+        words &= fabricatorConsoleWords(beside, truedef, false) ==
+                 "TrueDef-Pro Core Red/Silver: owned already - pointer 2560,720, no tooltip there; found beside the "
+                 "list at 1804,973";
+        SCMiner::KioskReading likely = beside;
+        likely.pointer = cv::Point(-1, -1);
+        likely.tooltip.box = cv::Rect(1660, 991, 359, 44);
+        likely.tooltip.blueprint = p4;
+        likely.tooltip.name = "P4-AR Rifle";
+        likely.tooltip.certainty = KioskCertainty::Likely;
+        words &= fabricatorConsoleWords(likely, -1, false) ==
+                 "P4-AR Rifle: not sure, not marked - no pointer; tooltip found beside the list at 1660,991";
+        SCMiner::KioskReading none;
+        none.list = r.list;
+        none.pointer = cv::Point(2560, 720);
+        none.boxesBesideList = 0;
+        words &= fabricatorConsoleWords(none, -1, false) == "no tooltip - pointer 2560,720";
+        SCMiner::KioskReading two = none;
+        two.pointer = cv::Point(-1, -1);
+        two.boxesBesideList = 2;
+        words &= fabricatorConsoleWords(two, -1, false) == "no tooltip read, 2 boxes beside the list like one - no pointer";
+        FabricatorWatch w;
+        SCMiner::KioskReading moved = beside;
+        moved.pointer += cv::Point(40, 30);
+        moved.tooltip.box += cv::Point(40, 30);
+        const bool once = !w.consoleLine(beside, truedef, false).empty() && w.consoleLine(beside, truedef, false).empty() &&
+                          w.consoleLine(moved, truedef, false).empty() && !w.consoleLine(none, -1, false).empty() &&
+                          !w.consoleLine(beside, truedef, false).empty() && !w.consoleLine(r, truedef, false).empty();
+        const cv::Rect screen(0, 0, 5120, 1440);
+        const std::string lead = "pointer (GetCursorPos): ";
+        const bool note =
+            SCMiner::snapshotPointerWords(true, 1786, 953, screen) == lead + "1786,953 on the screen, 1786,953 in the picture" &&
+            SCMiner::snapshotPointerWords(true, 2600, -500, screen) == lead + "2600,-500 on the screen, off the picture" &&
+            SCMiner::snapshotPointerWords(true, -2000, 300, cv::Rect(-2560, 100, 1920, 1080)) ==
+                lead + "-2000,300 on the screen, 560,200 in the picture" &&
+            SCMiner::snapshotPointerWords(false, 0, 0, screen) == lead + "not known";
+        allPassed &= check(words && once && note,
+                           "...the console says for a tooltip where the pointer was and where its box - at the "
+                           "pointer or found beside the list - once each; a snapshot's note where GetCursorPos had the "
+                           "pointer on the screen and in the picture");
+    }
+    {
         const std::wstring click = L"  \u00B7  Click to untick";
         using SCMiner::MinerGUI;
         const bool line = MinerGUI::ownedSinceWords(L"2026-11-29 18:05 (kiosk)") ==
@@ -454,12 +517,14 @@ void checkFabricatorKiosk(bool& allPassed) {
             const int want = blueprintNamed(demeco.name);
             const bool marks = bar.area() > 0 && FabricatorWatch::toMark(anywhere) == want &&
                                FabricatorWatch::toMark(nearBy) == want && FabricatorWatch::toMark(farOff) == want &&
-                               sameBar(nearBy) && sameBar(farOff) && sameBar(offPicture) && !offPicture.tooltip.found &&
-                               FabricatorWatch::toMark(offPicture) < 0;
+                               sameBar(nearBy) && sameBar(farOff) && sameBar(offPicture) &&
+                               offPicture.tooltipAt == SCMiner::KioskTooltipAt::BesideList &&
+                               FabricatorWatch::toMark(offPicture) == want;
             allPassed &= check(marks, "Fabricator: the app's look marks " + std::string(demeco.name) +
                                           " off the PTU's list, Owned on, found anywhere, near where its bar stood "
-                                          "and past a place far from it; nothing with the pointer off the picture (" +
-                                          anywhere.tooltip.why + ")");
+                                          "and past a place far from it; with the pointer off the picture the one "
+                                          "tooltip beside the list (" +
+                                          anywhere.tooltip.why + "; " + offPicture.tooltip.why + ")");
             const ListShot& all = listShots[3];
             const Shot& nightstalker = shots[13];
             cv::Mat everything = screenWith(lists, {all.filter, all.counter}, 1.0);
@@ -471,6 +536,130 @@ void checkFabricatorKiosk(bool& allPassed) {
                                "...and with the Owned filter off reads the list alone: the Nightstalker under the "
                                "pointer is not read (" + off.tooltip.why + ")");
         }
+
+        // Without the pointer - Windows' pointer may not follow the arrow the
+        // game draws at the kiosk: the one box beside the list like its
+        // tooltip (0.58 of the bar wide, a light line down its sides,
+        // lettering), read by the same rules. Tooltips put beside their
+        // lists, the pointer not known and far from them, at the three sizes.
+        [&] {
+            struct Pair {
+                const Shot* shot;
+                const ListShot* list;
+            };
+            const Pair pairs[] = {{&shots[0], &listShots[0]},  {&shots[5], &listShots[0]},  {&shots[8], &listShots[1]},
+                                  {&shots[9], &listShots[1]},  {&shots[10], &listShots[2]}, {&shots[11], &listShots[2]}};
+            auto onList = [&](const ListShot& list, double f) { return screenWith(lists, {list.filter, list.counter}, f); };
+            auto withTip = [&](cv::Mat screen, const Shot& shot, double f) {
+                putOn(screen, *shot.sheet, shot.cut, f, static_cast<int>(std::lround(shot.cut.x * f)),
+                      static_cast<int>(std::lround(shot.cut.y * f)));
+                return screen;
+            };
+            int sureWrong = 0, readings = 0;
+            for (const Pair& pair : pairs) {
+                const Shot& shot = *pair.shot;
+                const int want = blueprintNamed(shot.name);
+                bool ok = want >= 0;
+                std::string seen;
+                for (const double f : SCALES) {
+                    const cv::Mat screen = withTip(onList(*pair.list, f), shot, f);
+                    std::vector<cv::Point> pointers{cv::Point(-1, -1)};
+                    if (f == 1.0) pointers.push_back(cv::Point(4600, 200));
+                    for (const cv::Point& p : pointers) {
+                        const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(screen, p, *lines);
+                        readings++;
+                        if (r.tooltip.certainty == KioskCertainty::Sure && r.tooltip.blueprint != want) sureWrong++;
+                        const bool right = r.tooltip.blueprint == want && r.tooltip.certainty == shot.certainty &&
+                                           r.tooltipAt == SCMiner::KioskTooltipAt::BesideList && r.boxesBesideList == 1;
+                        ok &= right;
+                        if (!right) {
+                            seen += " " + std::to_string(f).substr(0, 4) + ": " + (r.tooltip.name.empty() ? "-" : r.tooltip.name) +
+                                    " " + sureName(r.tooltip.certainty) + ", " + std::to_string(r.boxesBesideList) +
+                                    " box(es) (" + r.tooltip.why + ")";
+                        }
+                    }
+                }
+                allPassed &= check(ok, "Fabricator, no pointer: " + std::string(shot.picture) + " - the one tooltip beside "
+                                       "the list names " + shot.name + " " + sureName(shot.certainty) +
+                                       " at 1, 0.75 and 1.25 times the size, the pointer not known or far from it" +
+                                       (seen.empty() ? "" : " - got" + seen));
+            }
+            allPassed &= check(sureWrong == 0 && readings == 24,
+                               "...and none of the 24 readings without the pointer is sure of another blueprint (" +
+                                   std::to_string(sureWrong) + ")");
+
+            // None read beside the list where it shows no tooltip - the list
+            // alone, a tooltip's box filled over with the list's ground (the
+            // arrow and the tile left) - and none where the boxes are not
+            // the one tooltip: two of them, one a quarter wider than the
+            // list's, one without its lettering, one without the light lines
+            // down its sides
+            const ListShot& page1 = listShots[0];
+            const Shot& demeco = shots[0];
+            const cv::Mat bare = onList(page1, 1.0);
+            const cv::Mat withDemeco = withTip(bare.clone(), demeco, 1.0);
+            const cv::Rect box = SCMiner::findKioskTooltip(withDemeco, cv::Point(demeco.px, demeco.py));
+            cv::Scalar fill;
+            {
+                // the box's fill: the middle of each channel, its lettering left out
+                std::vector<uchar> ch[3];
+                for (int y = box.y; y < box.y + box.height; y++) {
+                    for (int x = box.x; x < box.x + box.width; x++) {
+                        const cv::Vec3b c = withDemeco.at<cv::Vec3b>(y, x);
+                        if ((std::min)({c[0], c[1], c[2]}) >= 100) continue;
+                        for (int k = 0; k < 3; k++) ch[k].push_back(c[k]);
+                    }
+                }
+                for (int k = 0; k < 3 && !ch[k].empty(); k++) {
+                    std::nth_element(ch[k].begin(), ch[k].begin() + ch[k].size() / 2, ch[k].end());
+                    fill[k] = ch[k][ch[k].size() / 2];
+                }
+            }
+            const int edge = (std::max)(3, box.width / 60);
+            cv::Mat filledOver = withDemeco.clone();
+            filledOver(cv::Rect(box.x - 3, box.y - 3, box.width + 6, box.height + 6)).setTo(cv::Scalar(31, 35, 22));
+            cv::Mat unlettered = withDemeco.clone();
+            unlettered(cv::Rect(box.x + 2 * edge, box.y + edge, box.width - 4 * edge, box.height - 2 * edge)).setTo(fill);
+            cv::Mat unframed = withDemeco.clone();
+            for (const int x : {box.x, box.x + box.width - 1}) {
+                unframed(cv::Rect(x - 2 * edge, box.y, 4 * edge + 1, box.height)).setTo(fill);
+            }
+            cv::Mat twice = withTip(withDemeco.clone(), shots[4], 1.0);   // Field Recon Suit Core, three rows lower
+            cv::Mat wider = bare.clone();
+            putOn(wider, *demeco.sheet, demeco.cut, 1.25, demeco.cut.x - 12, demeco.cut.y - 12);
+            struct Case {
+                const char* what;
+                const cv::Mat* screen;
+                int boxes;
+            };
+            const Case noTip[] = {{"the list alone", &bare, 0}, {"the box filled over", &filledOver, 0}};
+            const Case otherBox[] = {{"two tooltips", &twice, 2},
+                                     {"a quarter wider", &wider, 0},
+                                     {"no lettering", &unlettered, 0},
+                                     {"no frame", &unframed, 0}};
+            auto noneRead = [&](const Case* cases, size_t n, std::string& seen) {
+                bool ok = box.area() > 0;
+                for (size_t i = 0; i < n; i++) {
+                    const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(*cases[i].screen, cv::Point(-1, -1), *lines);
+                    const bool right = r.list.found && !r.tooltip.found && r.tooltip.blueprint < 0 &&
+                                       r.boxesBesideList == cases[i].boxes;
+                    ok &= right;
+                    if (!right) {
+                        seen += std::string(" ") + cases[i].what + ": " + std::to_string(r.boxesBesideList) + " box(es), " +
+                                (r.tooltip.name.empty() ? "-" : r.tooltip.name) + " (" + r.tooltip.why + ")";
+                    }
+                }
+                return ok;
+            };
+            std::string seenNoTip, seenOther;
+            allPassed &= check(noneRead(noTip, std::size(noTip), seenNoTip),
+                               "...no tooltip read beside the PTU's list where it shows none: the list alone, the "
+                               "tooltip's box filled over with the arrow and the tile left" + seenNoTip);
+            allPassed &= check(noneRead(otherBox, std::size(otherBox), seenOther),
+                               "...and none where the boxes beside it are not its one tooltip: two tooltips, a box a "
+                               "quarter wider than the list's, one without lettering, one without its light sides" +
+                                   seenOther);
+        }();
 
         // Nothing where there is no kiosk or no tooltip at the pointer: a scan
         // panel's picture, the pointer on it; a tooltip with the pointer a box

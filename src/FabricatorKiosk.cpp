@@ -927,11 +927,174 @@ void fitTooltipToList(KioskTooltip& tip, const KioskList& list) {
     }
 }
 
+// --------------------------------------------------------------------------
+// The tooltip without the pointer
+// --------------------------------------------------------------------------
+
+namespace {
+
+// Where a list's tooltip stands, in widths of its first section's bar: the
+// pointer on one of its tiles - under the bar, as wide as it, down to the
+// page counter at 1.42 - and the box right below it, 0.58 of the bar wide,
+// out past the list's right edge where the pointer is on its last column
+constexpr double TIP_AREA_X0 = -0.1, TIP_AREA_X1 = 1.75, TIP_AREA_Y1 = 1.8;
+constexpr double TIP_CORNER_X0 = -0.05, TIP_CORNER_X1 = 1.08, TIP_CORNER_Y1 = 1.5;
+// ...as wide as fitTooltipToList asks
+constexpr double TIP_SHARE_MIN = 0.5, TIP_SHARE_MAX = 0.66;
+// The light lines down a tooltip's left and right sides: 31 to 72 greener
+// than its fill on the pictures. The lines along its top and bottom fade
+// into the fill on a kiosk seen from below (0 to 28) and are not asked for.
+constexpr int FRAME_OVER_FILL = 15;
+
+double middleGreen(const cv::Mat& bgr, const cv::Rect& r) {
+    if (r.area() <= 0) return 0;
+    std::vector<uchar> greens;
+    greens.reserve(r.area());
+    for (int y = r.y; y < r.y + r.height; y++) {
+        const cv::Vec3b* row = bgr.ptr<cv::Vec3b>(y);
+        for (int x = r.x; x < r.x + r.width; x++) greens.push_back(row[x][1]);
+    }
+    std::nth_element(greens.begin(), greens.begin() + greens.size() / 2, greens.end());
+    return greens[greens.size() / 2];
+}
+
+// The light line down each side of a box: the greenest column a few pixels
+// either way of its edge, over the middle three fifths of its height,
+// against the box's fill with its lettering left out
+bool framedBox(const cv::Mat& bgr, const cv::Rect& box, double* least = nullptr) {
+    const cv::Rect whole(0, 0, bgr.cols, bgr.rows);
+    const double fill =
+        groundGreen(bgr, cv::Rect(box.x + box.width / 10, box.y + box.height / 4, box.width * 8 / 10,
+                                  (std::max)(1, box.height / 2)) & whole);
+    const int band = (std::max)(2, static_cast<int>(std::lround(box.width * 0.012)));
+    double weakest = 1e9;
+    for (int side = 0; side < 2; side++) {
+        const int edge = side == 0 ? box.x : box.x + box.width - 1;
+        double best = -1;
+        for (int x = edge - band; x <= edge + band; x++) {
+            const cv::Rect column =
+                cv::Rect(x, box.y + box.height / 5, 1, (std::max)(1, box.height * 3 / 5)) & whole;
+            if (column.area() > 0) best = (std::max)(best, middleGreen(bgr, column));
+        }
+        weakest = (std::min)(weakest, best - fill);
+    }
+    if (least) *least = weakest;
+    return fill > 0 && weakest >= FRAME_OVER_FILL;
+}
+
+bool sameBox(const cv::Rect& a, const cv::Rect& b) {
+    return (a & b).area() >= 0.8 * (std::min)(a.area(), b.area());
+}
+
+}  // namespace
+
+std::vector<cv::Rect> kioskTooltipBoxes(const cv::Mat& input, const cv::Rect& within, int barWidth) {
+    std::vector<cv::Rect> boxes;
+    if (input.empty() || barWidth <= 0) return boxes;
+    cv::Mat bgr;
+    if (input.channels() == 4) {
+        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
+    } else {
+        bgr = input;
+    }
+    const cv::Rect area = within & cv::Rect(0, 0, bgr.cols, bgr.rows);
+    const int minW = (std::max)(40, static_cast<int>(std::lround(barWidth * TIP_SHARE_MIN)));
+    const int minH = (std::max)(10, static_cast<int>(std::lround(barWidth * 0.04)));
+    // with the box's own teal and with less (findKioskTooltip): a box found
+    // either way counts once
+    for (const int teal : {TEAL_TOOLTIP, TEAL_BAR}) {
+        for (const Solid& s : solidShapes(bgr, area, teal, 5, minW, minH)) {
+            const cv::Rect& r = s.rect;
+            const double aspect = r.width / static_cast<double>(r.height);
+            const double share = r.width / static_cast<double>(barWidth);
+            const int lines = linesForBox(r);
+            double frame = 0;
+            const bool shaped = s.fill >= 0.75 && aspect >= 2.4 && aspect <= 10.5 && lines >= 1 && lines <= 4 &&
+                                share >= TIP_SHARE_MIN && share <= TIP_SHARE_MAX;
+            const bool framed = shaped && framedBox(bgr, r, &frame);
+            bool lettered = false;
+            if (framed) {
+                const std::vector<cv::Rect> ink = inkLines(bgr, r, lines);
+                lettered = static_cast<int>(ink.size()) == lines;
+                for (const cv::Rect& line : ink) lettered &= line.width >= 4 && line.height >= 4;
+            }
+            if (tracing()) {
+                std::printf("    tooltip-like? %d,%d %dx%d fill %.2f aspect %.1f share %.2f lines %d frame %+.0f%s (teal %d)\n",
+                            r.x, r.y, r.width, r.height, s.fill, aspect, share, lines, frame,
+                            !shaped ? " shape off" : !framed ? " no frame" : !lettered ? " no lettering" : " - yes", teal);
+            }
+            if (!lettered) continue;
+            const bool again =
+                std::any_of(boxes.begin(), boxes.end(), [&](const cv::Rect& b) { return sameBox(b, r); });
+            if (!again) boxes.push_back(r);
+        }
+    }
+    return boxes;
+}
+
+std::vector<cv::Rect> kioskTooltipsBesideList(const cv::Mat& bgr, const cv::Rect& bar) {
+    std::vector<cv::Rect> beside;
+    const double b = bar.width;
+    if (b <= 0) return beside;
+    const cv::Rect area(static_cast<int>(std::lround(bar.x + TIP_AREA_X0 * b)), bar.y,
+                        static_cast<int>(std::lround((TIP_AREA_X1 - TIP_AREA_X0) * b)),
+                        static_cast<int>(std::lround(TIP_AREA_Y1 * b)));
+    for (const cv::Rect& box : kioskTooltipBoxes(bgr, area, bar.width)) {
+        // its top left corner on the tiles, where the game sets it right
+        // below the pointer
+        const double x = (box.x - bar.x) / b, y = (box.y - bar.y) / b;
+        if (x < TIP_CORNER_X0 || x > TIP_CORNER_X1 || y <= 0 || y > TIP_CORNER_Y1) continue;
+        beside.push_back(box);
+    }
+    return beside;
+}
+
+void readTooltipBesideList(const cv::Mat& input, const cv::Point& pointer, KioskReading& reading,
+                           TextLineReader& reader) {
+    const bool known = pointer.x >= 0 && pointer.y >= 0 && pointer.x < input.cols && pointer.y < input.rows;
+    reading.pointer = known ? pointer : cv::Point(-1, -1);
+    KioskTooltip& tip = reading.tooltip;
+    reading.tooltipAt = tip.found ? KioskTooltipAt::Pointer : KioskTooltipAt::Nowhere;
+    // a name off the tooltip at the pointer: that one
+    if (tip.found && tip.blueprint >= 0) return;
+    if (!reading.list.found || reading.list.bar.width <= 0 || input.empty() || !reader.ready()) return;
+    cv::Mat bgr;
+    if (input.channels() == 4) {
+        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
+    } else {
+        bgr = input;
+    }
+    const std::vector<cv::Rect> boxes = kioskTooltipsBesideList(bgr, reading.list.bar);
+    reading.boxesBesideList = static_cast<int>(boxes.size());
+    // the one box only: of two, either could be the tooltip
+    if (boxes.size() != 1) {
+        if (!tip.found) {
+            tip.why = boxes.empty() ? "no tooltip at the pointer or beside the list"
+                                    : std::to_string(boxes.size()) + " boxes beside the list like its tooltip";
+        }
+        return;
+    }
+    const cv::Rect& box = boxes.front();
+    // the box at the pointer, read already
+    if (tip.found && sameBox(tip.box, box)) return;
+    // read as the game shows it: the arrow's tip 0.05 of the box's width up
+    // and left of its corner (18 pixels at 358 wide)
+    const int arrow = static_cast<int>(std::lround(box.width * 0.05));
+    KioskTooltip beside = readKioskTooltip(bgr, box.tl() - cv::Point(arrow, arrow), reader);
+    if (!beside.found || !sameBox(beside.box, box)) {
+        if (!tip.found) tip.why = "the box beside the list read as another";
+        return;
+    }
+    tip = beside;
+    reading.tooltipAt = KioskTooltipAt::BesideList;
+}
+
 KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader) {
     KioskReading reading;
     const auto started = std::chrono::steady_clock::now();
     reading.list = readKioskList(bgr, reader);
     reading.tooltip = readKioskTooltip(bgr, pointer, reader);
+    readTooltipBesideList(bgr, pointer, reading, reader);
     fitTooltipToList(reading.tooltip, reading.list);
     reading.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     return reading;

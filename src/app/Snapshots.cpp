@@ -219,6 +219,10 @@ void Application::saveSnapshot() {
     // No picture without the game on screen: the screen is then other
     // programs'
     const bool game = gameOnScreen();
+    // where Windows has the pointer as the picture is taken: at the kiosk
+    // the game draws an arrow of its own, which the picture shows
+    POINT cursor{};
+    const bool pointed = GetCursorPos(&cursor) != FALSE;
     cv::Mat frame;
     if (game) frame = grabGamePicture();
     noteCapture(frame);   // the note describes THIS picture
@@ -233,6 +237,7 @@ void Application::saveSnapshot() {
                                                   : "none, Star Citizen is not running";
         }
         note << "snapshot: " << what << " at " << picture.x << "," << picture.y << "\n";
+        note << snapshotPointerWords(pointed, cursor.x, cursor.y, picture) << "\n";
     }
     bool saved = false;
     if (!frame.empty()) saved = cv::imwrite(base + ".png", frame);

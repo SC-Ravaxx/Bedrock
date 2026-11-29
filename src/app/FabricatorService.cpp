@@ -21,18 +21,23 @@ void Application::lookForFabricator() {
             std::cerr << "[fabricator] reading failed: " << e.what() << std::endl;
         }
         const int blueprint = fabricator_.take(read, now);
+        bool fresh = false;
         if (blueprint >= 0) {
-            const bool fresh = library_.seenAtKiosk(blueprint);
+            fresh = library_.seenAtKiosk(blueprint);
             fabricator_.marked(blueprint, fresh);
             if (fresh) {
-                std::cout << "\n[fabricator] " << CRAFT_BLUEPRINTS[blueprint].name << ": owned, seen at the kiosk"
-                          << std::endl;
                 pushLibrary();
                 // ...and into the game's texts, as for a blueprint received:
                 // a few seconds' grace, the kiosk marks several in a row
                 gameTextsDue_ = true;
                 gameTextsDueAt_ = now + std::chrono::seconds(5);
             }
+        }
+        // what the tooltip named, where the pointer was and where its box: a
+        // first visit shows whether Windows' pointer follows the game's arrow
+        if (FabricatorWatch::readsTooltip(read.list)) {
+            const std::string line = fabricator_.consoleLine(read, blueprint, fresh);
+            if (!line.empty()) std::cout << "\n[fabricator] " << line << std::endl;
         }
     }
     // what the foot says of it, pushed where it changed - by the clock too

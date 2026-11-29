@@ -47,8 +47,9 @@ public:
     // -1 for none. A likely name is never marked.
     static int toMark(const KioskReading& reading);
     // The look the app takes, off the window's thread: the list (where it
-    // stood last first, `lastBar`), and the tooltip at the pointer only
-    // where readsTooltip says so and the pointer is on the picture
+    // stood last first, `lastBar`), and where readsTooltip says so the
+    // tooltip - at the pointer, or where it gives none or is off the picture
+    // (-1,-1), the one beside the list (readTooltipBesideList)
     static KioskReading look(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader,
                              const cv::Rect& lastBar);
 
@@ -61,6 +62,10 @@ public:
     int freshCount() const { return static_cast<int>(fresh_.size()); }   // ...the new ones among them
     // The foot's words now (fabricatorFootWords); "" for none
     std::wstring footWords(Clock::time_point now) const;
+    // The console's line for a look that read for the tooltip
+    // (fabricatorConsoleWords), once: "" where the look before said the same
+    // of the same tooltip found the same way, the places aside
+    std::string consoleLine(const KioskReading& reading, int marked, bool fresh);
 
 private:
     Clock::time_point lastLook_{};
@@ -69,6 +74,7 @@ private:
     cv::Rect bar_;                         // ...its bar there
     KioskFilter owned_ = KioskFilter::Unknown;   // the visit's filter, as last known
     std::set<int> read_, fresh_;
+    std::string said_;                     // the gist of the console's last line
 };
 
 // The foot's words for the kiosk: at it (`atKiosk`), what it reads and what
@@ -82,5 +88,23 @@ std::wstring fabricatorFootWords(bool atKiosk, KioskFilter owned, int seen, int 
 // picture's place on the screen, ScreenCapture::gameViewport). False where it
 // lies outside the picture.
 bool pointerInPicture(int screenX, int screenY, const cv::Rect& viewport, const cv::Size& picture, cv::Point& at);
+
+// Whether Windows' pointer follows the arrow the game draws at the kiosk is
+// not known: the console says for each tooltip read where the pointer was
+// and where the box was found, and a snapshot's note where GetCursorPos had
+// the pointer. The console's line for a look that read for the tooltip -
+// what it named and what came of it (`marked`: the blueprint marked, -1 for
+// none; `fresh`: new to the library), then the places:
+//   "S-38 Pistol: owned, seen at the kiosk - pointer 1593,750, tooltip at 1614,767"
+//   "S-38 Pistol: owned already - pointer 2560,720, no tooltip there; found beside the list at 1614,767"
+//   "P4-AR Rifle: not sure, not marked - no pointer; tooltip found beside the list at 1660,991"
+//   "no tooltip - pointer 2560,720"
+std::string fabricatorConsoleWords(const KioskReading& reading, int marked, bool fresh);
+// The snapshot note's line: GetCursorPos's point on the screen and in the
+// picture taken at `picture` (virtual screen coordinates) -
+//   "pointer (GetCursorPos): 1786,953 on the screen, 1786,953 in the picture"
+//   "pointer (GetCursorPos): 2600,-500 on the screen, off the picture"
+//   "pointer (GetCursorPos): not known"
+std::string snapshotPointerWords(bool known, int screenX, int screenY, const cv::Rect& picture);
 
 }  // namespace SCMiner

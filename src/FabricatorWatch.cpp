@@ -45,13 +45,13 @@ KioskReading FabricatorWatch::look(const cv::Mat& bgr, const cv::Point& pointer,
     const auto started = Clock::now();
     reading.list = readKioskList(bgr, reader, lastBar);
     const bool onPicture = pointer.x >= 0 && pointer.y >= 0 && pointer.x < bgr.cols && pointer.y < bgr.rows;
-    if (readsTooltip(reading.list) && onPicture) {
-        reading.tooltip = readKioskTooltip(bgr, pointer, reader);
+    if (readsTooltip(reading.list)) {
+        if (onPicture) reading.tooltip = readKioskTooltip(bgr, pointer, reader);
+        // none at the pointer, or the pointer not known: the one beside the list
+        readTooltipBesideList(bgr, onPicture ? pointer : cv::Point(-1, -1), reading, reader);
         fitTooltipToList(reading.tooltip, reading.list);
     } else {
-        reading.tooltip.why = !reading.list.found                  ? "no list"
-                              : reading.list.owned != KioskFilter::On ? "the Owned filter is not on"
-                                                                      : "the pointer is off the picture";
+        reading.tooltip.why = !reading.list.found ? "no list" : "the Owned filter is not on";
     }
     reading.ms = std::chrono::duration<double, std::milli>(Clock::now() - started).count();
     return reading;
@@ -108,6 +108,63 @@ std::wstring fabricatorFootWords(bool atKiosk, KioskFilter owned, int seen, int 
 bool pointerInPicture(int screenX, int screenY, const cv::Rect& viewport, const cv::Size& picture, cv::Point& at) {
     at = cv::Point(screenX - viewport.x, screenY - viewport.y);
     return at.x >= 0 && at.y >= 0 && at.x < picture.width && at.y < picture.height;
+}
+
+namespace {
+
+std::string placeOf(const cv::Point& p) { return std::to_string(p.x) + "," + std::to_string(p.y); }
+
+// What a look's tooltip named and what came of it
+std::string consoleWhat(const KioskReading& reading, int marked, bool fresh) {
+    const KioskTooltip& tip = reading.tooltip;
+    if (marked >= 0 && marked < CRAFT_BLUEPRINT_COUNT) {
+        return std::string(CRAFT_BLUEPRINTS[marked].name) + (fresh ? ": owned, seen at the kiosk" : ": owned already");
+    }
+    if (tip.found && tip.blueprint >= 0) return tip.name + ": not sure, not marked";
+    if (tip.found) return "a tooltip, no blueprint read (" + tip.why + ")";
+    if (reading.boxesBesideList > 1) {
+        return "no tooltip read, " + std::to_string(reading.boxesBesideList) + " boxes beside the list like one";
+    }
+    return "no tooltip";
+}
+
+}  // namespace
+
+std::string fabricatorConsoleWords(const KioskReading& reading, int marked, bool fresh) {
+    const bool pointer = reading.pointer.x >= 0 && reading.pointer.y >= 0;
+    const std::string at = placeOf(reading.tooltip.box.tl());
+    std::string where;
+    switch (reading.tooltipAt) {
+        case KioskTooltipAt::Pointer:
+            where = "pointer " + placeOf(reading.pointer) + ", tooltip at " + at;
+            break;
+        case KioskTooltipAt::BesideList:
+            where = pointer ? "pointer " + placeOf(reading.pointer) + ", no tooltip there; found beside the list at " + at
+                            : "no pointer; tooltip found beside the list at " + at;
+            break;
+        default:
+            where = pointer ? "pointer " + placeOf(reading.pointer) : "no pointer";
+            break;
+    }
+    return consoleWhat(reading, marked, fresh) + " - " + where;
+}
+
+std::string FabricatorWatch::consoleLine(const KioskReading& reading, int marked, bool fresh) {
+    const bool pointer = reading.pointer.x >= 0 && reading.pointer.y >= 0;
+    const std::string gist = consoleWhat(reading, marked, fresh) + "|" +
+                             std::to_string(static_cast<int>(reading.tooltipAt)) + (pointer ? "|pointer" : "|none");
+    if (gist == said_) return std::string();
+    said_ = gist;
+    return fabricatorConsoleWords(reading, marked, fresh);
+}
+
+std::string snapshotPointerWords(bool known, int screenX, int screenY, const cv::Rect& picture) {
+    const std::string lead = "pointer (GetCursorPos): ";
+    if (!known) return lead + "not known";
+    cv::Point at;
+    const bool on = pointerInPicture(screenX, screenY, picture, picture.size(), at);
+    return lead + placeOf(cv::Point(screenX, screenY)) + " on the screen, " +
+           (on ? placeOf(at) + " in the picture" : std::string("off the picture"));
 }
 
 }  // namespace SCMiner

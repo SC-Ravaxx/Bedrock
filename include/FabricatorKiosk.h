@@ -46,10 +46,17 @@ struct KioskTooltip {
     std::string why;                    // for the tools: how it was decided
 };
 
+// Where a reading's tooltip was found: at the pointer, or - the pointer not
+// known or no tooltip there - as the one box beside the list like its tooltip
+enum class KioskTooltipAt { Nowhere, Pointer, BesideList };
+
 struct KioskReading {
     KioskList list;
     KioskTooltip tooltip;
     double ms = 0;
+    cv::Point pointer{-1, -1};                        // the pointer it was read with; -1,-1 for not known
+    KioskTooltipAt tooltipAt = KioskTooltipAt::Nowhere;
+    int boxesBesideList = -1;                         // boxes like a tooltip there; -1 for not looked
 };
 
 // Everything at once: the list, then the tooltip at the pointer, weighed
@@ -70,6 +77,23 @@ std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within =
 // width on both kiosks seen; a box of another size is not that list's
 // tooltip, and a sure name off it is likely only
 void fitTooltipToList(KioskTooltip& tip, const KioskList& list);
+
+// The tooltip without the pointer - Windows' pointer may not follow the
+// arrow the game draws at the kiosk. The boxes in a part of the picture that
+// look like the tooltip of a list whose bar is `barWidth` wide: solid teal,
+// a light line down either side, 0.5 to 0.66 of the bar's width, and
+// lettering on each line its height has room for
+std::vector<cv::Rect> kioskTooltipBoxes(const cv::Mat& bgr, const cv::Rect& area, int barWidth);
+// ...beside a list: in the list's part of the picture, the box's top left
+// corner on its tiles, where the game sets it right below the pointer
+std::vector<cv::Rect> kioskTooltipsBesideList(const cv::Mat& bgr, const cv::Rect& bar);
+// A reading's tooltip where the pointer gave none: the one box beside the
+// list like its tooltip, read as at the pointer (put where the game's arrow
+// stands for that box) and decided by the same rules. None where there are
+// two or more. Kept as it is where the tooltip at the pointer names a
+// blueprint. `pointer`: -1,-1 for not known.
+void readTooltipBesideList(const cv::Mat& bgr, const cv::Point& pointer, KioskReading& reading,
+                           TextLineReader& reader);
 
 // The tooltip's box at the pointer: a teal box with a corner within a fifth of
 // its width of the pointer (right below it, as the game sets it, or turned to
