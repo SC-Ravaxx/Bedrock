@@ -1085,6 +1085,28 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
                            "none on Daymar; each named, in a region, on a planet that lists the ore, with at least its "
                            "share of the planet around it (" +
                                std::to_string(laranite.size()) + " for Laranite)");
+        // ...its hand gems, which spawn in its caves: each row says so, their
+        // shares all the caves' gems; and the outposts with a cave nearest
+        // them, nearest first, each within 20 km of one - none on Daymar
+        std::vector<std::string> caveGems;
+        double caveShares = 0;
+        for (const auto& row : SCMiner::oresAt("Nyx I", SCMiner::MiningFamily::FPS)) {
+            if (std::strcmp(row.note, "caves") != 0) continue;
+            caveGems.push_back(row.mineral);
+            caveShares += row.chance;
+        }
+        std::sort(caveGems.begin(), caveGems.end());
+        const auto byCave = SCMiner::cavePlacesFor("Nyx I");
+        bool nearestFirst = !byCave.empty() && byCave.size() <= 5;
+        for (size_t i = 0; nearestFirst && i < byCave.size(); i++) {
+            nearestFirst = byCave[i].name[0] && byCave[i].region[0] && byCave[i].caveKm >= 0 && byCave[i].caveKm <= 20 &&
+                           (i == 0 || byCave[i - 1].caveKm <= byCave[i].caveKm);
+        }
+        allPassed &= check(caveGems == std::vector<std::string>{"Aphorite", "Dolivine", "Hadanite", "Janalite"} &&
+                               std::fabs(caveShares - 100) < 0.5 && nearestFirst && SCMiner::cavePlacesFor("Daymar").empty(),
+                           "Nyx I's hand gems are its caves': Aphorite, Dolivine, Hadanite, Janalite, all its caves' gems; "
+                           "the outposts nearest a cave, nearest first, within 20 km, none on Daymar (" +
+                               std::to_string(caveGems.size()) + " gems, " + std::to_string(byCave.size()) + " outposts)");
         // ...and the suit a place's surface asks for, where the game's files
         // make it plain, in its rows and on its card: three hot places and
         // Terminus. The Terminus Ring is a belt, and Daymar's figure (160 C)

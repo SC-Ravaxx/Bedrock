@@ -348,12 +348,32 @@ void MinerGUI::paintPlanner(HDC hdc) {
             }
             // A planet whose rocks spawn by the ground (Nyx I) is no place to
             // set a course for: under the places, the outposts to quantum to
-            // around which the ore is most of the rocks (GROUND_PLACES)
-            std::vector<GroundPlace> outposts;
-            std::wstring outpostsHead, outpostsGround;
-            if (!byPlace && !roc && !fps) {
+            // around which the ore is most of the rocks (GROUND_PLACES); for
+            // a hand gem of its caves, those with a cave nearest them
+            // (CAVE_PLACES)
+            struct OutpostRow {
+                std::string name, region;
+                std::wstring figure;
+            };
+            std::vector<OutpostRow> outposts;
+            std::wstring outpostsHead, outpostsGround, outpostsFigures;
+            if (!byPlace && !roc) {
                 for (const OreLocation& row : rows) {
-                    outposts = groundPlacesFor(plannerMineral_, row.location);
+                    if (!fps) {
+                        for (const GroundPlace& place : groundPlacesFor(plannerMineral_, row.location)) {
+                            std::wstringstream pct;
+                            pct << std::fixed << std::setprecision(1) << place.share << L" %";
+                            outposts.push_back({place.name, place.region, pct.str()});
+                        }
+                        outpostsFigures = L"Share within 20 km";
+                    } else if (std::strcmp(row.note, "caves") == 0) {
+                        for (const CavePlace& place : cavePlacesFor(row.location)) {
+                            std::wstringstream km;
+                            km << std::fixed << std::setprecision(1) << place.caveKm << L" km";
+                            outposts.push_back({place.name, place.region, km.str()});
+                        }
+                        outpostsFigures = L"Nearest cave";
+                    }
                     if (outposts.empty()) continue;
                     outpostsHead = toW(row.location) + L" outposts  \u00B7";
                     outpostsGround = toW(row.note);
@@ -434,14 +454,13 @@ void MinerGUI::paintPlanner(HDC hdc) {
             // family's over its gems: the planet and the ground, and on the
             // right what the figures are
             std::vector<PlaceWords> outpostWords;
-            const std::wstring outpostsFigures = L"Share within 20 km";
             bool figuresUnder = false;
             float outpostsH = 0;
             if (!outposts.empty()) {
                 Gdiplus::RectF pctW;
                 g.MeasureString(L"100.0 %", -1, &pctFont, Gdiplus::PointF(0, 0), &pctW);
                 const float room = rw - pctW.Width - scaleF(10);
-                for (const GroundPlace& place : outposts) {
+                for (const OutpostRow& place : outposts) {
                     PlaceWords w;
                     w.name = toW(place.name);
                     w.sub = toW(place.region);
@@ -932,10 +951,8 @@ void MinerGUI::paintPlanner(HDC hdc) {
                         g.DrawString(w.sub.c_str(), -1, &subFont, Gdiplus::PointF(rx + measured.Width, oy + scaleF(6)),
                                      &dimBrush);
                     }
-                    std::wstringstream pct;
-                    pct << std::fixed << std::setprecision(1) << outposts[i].share << L" %";
-                    g.DrawString(pct.str().c_str(), -1, &pctFont, Gdiplus::RectF(rx, oy + scaleF(3), rw, prowH), &rightAlign,
-                                 &textBrush);
+                    g.DrawString(outposts[i].figure.c_str(), -1, &pctFont, Gdiplus::RectF(rx, oy + scaleF(3), rw, prowH),
+                                 &rightAlign, &textBrush);
                     oy += prowH + (w.twoLines ? lineH : 0.0f);
                 }
             }

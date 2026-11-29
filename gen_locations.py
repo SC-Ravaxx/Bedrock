@@ -7,7 +7,10 @@ import json, io, sys, collections, datetime
 # planet, system, label (game build), grounds {ore: [soil or rock sets]},
 # planet_share {ore: 0..1}, places [{name, kind, region, travel, near {ore:
 # 0..1}, wide {ore: 0..1}}] - travel: a quantum target (its nav point shows on
-# the starmap), near: the ship rocks within 5 km, wide: within 20 km.
+# the starmap), near: the ship rocks within 5 km, wide: within 20 km. Where the
+# planet's gems spawn in its caves, also caves {count, family {gem: FPS|ROC},
+# planet_share {gem: 0..1}} and, on a quantum target, cave_km: to the nearest
+# cave.
 src = sys.argv[1]; out = sys.argv[2]
 ground_src = sys.argv[3] if len(sys.argv) > 3 else None
 d = json.load(io.open(src, encoding="utf-8"))
@@ -98,6 +101,21 @@ if ground:
             left.remove(best)
             named[best["region"]] += 1
             ground_places.append((name, ground["planet"], best["name"], best["region"], 100.0 * best["wide"][ore]))
+# ...and its gems, where they spawn in its caves (Nyx I): a row for each, note
+# "caves", chance = its share of the gem slots of the caves, every cave alike.
+# CAVE_PLACES: the quantum targets with a cave nearest them, within 20 km.
+CAVE_PLACES_SHOWN, CAVE_KM = 5, 20.0
+cave_places = []
+if ground and ground.get("caves"):
+    caves = ground["caves"]
+    for gem in sorted(caves["planet_share"]):
+        fam = caves["family"][gem]
+        if gem not in {r[0] for r in rows if r[1] == fam}:
+            sys.exit("%s in %s's caves is no %s gem of the tables" % (gem, ground["planet"], fam))
+        rows.append((gem, fam, ground["planet"], ground["system"], "planet", "caves", 100.0 * caves["planet_share"][gem]))
+    near = sorted((p for p in ground["places"] if p["travel"] and p.get("cave_km", CAVE_KM + 1) <= CAVE_KM),
+                  key=lambda p: (p["cave_km"], p["name"]))
+    cave_places = [(ground["planet"], p["name"], p["region"], p["cave_km"]) for p in near[:CAVE_PLACES_SHOWN]]
 rows.sort(key=lambda r: (r[0], r[1], -r[6], r[2]))
 def esc(s): return s.replace("\\", "\\\\").replace('"', '\\"')
 lines = []
@@ -124,6 +142,10 @@ if ground:
     lines.append("// chance = its share of all the planet's ship rocks, by the area of its")
     lines.append("// ground and the distributions' densities - not counted in the game. The")
     lines.append("// outposts to quantum to for an ore: GROUND_PLACES.")
+    if ground.get("caves"):
+        lines.append(f"// Its gems spawn in its {ground['caves']['count']} caves: note = caves, chance = the gem's")
+        lines.append("// share of the gem slots of the caves' modules, every cave counted alike.")
+        lines.append("// The outposts with a cave nearest them: CAVE_PLACES.")
 lines.append("#include <string>")
 lines.append("#include <vector>")
 lines.append("#include <algorithm>")
@@ -140,7 +162,8 @@ lines.append("    const char* location;")
 lines.append("    const char* system;     // Stanton / Pyro / Nyx")
 lines.append("    const char* kind;       // planet / moon / belt / lagrange / cluster / cave / event / special")
 lines.append("    const char* note;       // the places behind a generic name, if scmdb lists them; on a planet")
-lines.append("                            // whose rocks spawn by the ground, that ground")
+lines.append("                            // whose rocks spawn by the ground, that ground;")
+lines.append("                            // \"caves\" for the gems of its caves")
 lines.append("    double chance;          // 0..100")
 lines.append("};")
 lines.append("")
@@ -227,6 +250,32 @@ lines.append("    }")
 lines.append("    return out;")
 lines.append("}")
 lines.append("")
+lines.append("// Quantum targets on a planet whose gems spawn in its caves (note \"caves\" in")
+lines.append("// OreLocation): the outposts the starmap shows with a cave nearest them,")
+lines.append("// nearest first, each within 20 km of one.")
+lines.append("struct CavePlace {")
+lines.append("    const char* location;   // the planet, as ORE_LOCATIONS names it")
+lines.append("    const char* name;       // as the game names the place (starmap, Game.log)")
+lines.append("    const char* region;     // the region it lies in")
+lines.append("    double caveKm;          // to the nearest cave")
+lines.append("};")
+lines.append("")
+if ground and ground.get("caves"):
+    lines.append(f"// {len(cave_places)} places, {ground['planet']}: {ground['label']}")
+lines.append("inline const std::vector<CavePlace> CAVE_PLACES = {")
+for planet, name, region, km in cave_places:
+    lines.append(f'    {{"{esc(planet)}", "{esc(name)}", "{esc(region)}", {km:.1f}}},')
+lines.append("};")
+lines.append("")
+lines.append("// The places on one planet, nearest first; none where no caves were counted")
+lines.append("inline std::vector<CavePlace> cavePlacesFor(const std::string& location) {")
+lines.append("    std::vector<CavePlace> out;")
+lines.append("    for (const auto& row : CAVE_PLACES) {")
+lines.append("        if (_stricmp(row.location, location.c_str()) == 0) out.push_back(row);")
+lines.append("    }")
+lines.append("    return out;")
+lines.append("}")
+lines.append("")
 # Each ship ore's density, by the name the signature table spells it: every
 # element that is part of a ship rock's composition
 ship_elements = {}
@@ -294,3 +343,5 @@ if ground:
         row = next(r for r in rows if r[0] == m and r[2] == ground["planet"])
         print(f"  {ground['planet']} {m}: {row[5]} {row[6]:.1f}% | " +
               "; ".join(f"{g[2]} ({g[3]}) {g[4]:.1f}%" for g in ground_places if g[0] == m))
+    if cave_places:
+        print(f"  {ground['planet']} by a cave: " + "; ".join(f"{c[1]} ({c[2]}) {c[3]:.1f} km" for c in cave_places))

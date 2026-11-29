@@ -199,7 +199,9 @@ void ShotRun::shootOreFinder() {
     }
     // ...an ore of Nyx I's own rocks in Nyx: the planet with the ground it
     // spawns on, and under the places the outposts on that ground; one of
-    // granite, all in one region; then the planet's card, each ore's ground
+    // granite, all in one region; then the planet's card, each ore's ground;
+    // then a hand gem of its caves, under the places the outposts nearest a
+    // cave
     {
         gui.pointInPlannerForShot(1, "NYX", true);
         gui.openOreForShot("Laranite");
@@ -211,10 +213,18 @@ void ShotRun::shootOreFinder() {
         const bool card = gui.pointInPlannerForShot(10, "Nyx I", true);
         pump();
         if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_nyx_place.png", true);
+        gui.openOreForShot("Hadanite");
+        gui.pointInPlannerForShot(2, "Hand minables", true);
+        gui.pointInPlannerForShot(13, "Hand minables", true);
+        const bool cavesGem = gui.pointInPlannerForShot(14, "Hadanite", true);
+        gui.pointInPlannerForShot(-1, "", false);
+        pump();
+        if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_nyx_caves.png", true);
         gui.pointInPlannerForShot(1, "ALL", true);
         gui.openOreForShot();
         pump();
-        std::cout << "ore finder nyx i: " << (card ? "card opened" : "NO NYX I ROW") << std::endl;
+        std::cout << "ore finder nyx i: " << (card ? "card opened" : "NO NYX I ROW") << ", "
+                  << (cavesGem ? "Hadanite picked" : "HADANITE NOT PICKED") << std::endl;
     }
     // ...and the UEX tab: what players buy and sell Ouratite for; then a
     // ground family's gem

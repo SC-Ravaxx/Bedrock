@@ -20,6 +20,9 @@
 // chance = its share of all the planet's ship rocks, by the area of its
 // ground and the distributions' densities - not counted in the game. The
 // outposts to quantum to for an ore: GROUND_PLACES.
+// Its gems spawn in its 115 caves: note = caves, chance = the gem's
+// share of the gem slots of the caves' modules, every cave counted alike.
+// The outposts with a cave nearest them: CAVE_PLACES.
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -36,11 +39,12 @@ struct OreLocation {
     const char* system;     // Stanton / Pyro / Nyx
     const char* kind;       // planet / moon / belt / lagrange / cluster / cave / event / special
     const char* note;       // the places behind a generic name, if scmdb lists them; on a planet
-                            // whose rocks spawn by the ground, that ground
+                            // whose rocks spawn by the ground, that ground;
+                            // "caves" for the gems of its caves
     double chance;          // 0..100
 };
 
-// 335 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: PTU 13284307
+// 339 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: PTU 13284307
 inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Agricium", MiningFamily::Ship, "Cellin", "Stanton", "moon", "", 28.5},
     {"Agricium", MiningFamily::Ship, "Daymar", "Stanton", "moon", "", 28.5},
@@ -87,6 +91,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Aphorite", MiningFamily::FPS, "Pyro V-d (Fairo)", "Pyro", "moon", "", 58.6},
     {"Aphorite", MiningFamily::FPS, "Pyro V-f (Vuur)", "Pyro", "moon", "", 58.6},
     {"Aphorite", MiningFamily::FPS, "Yela", "Stanton", "moon", "", 58.6},
+    {"Aphorite", MiningFamily::FPS, "Nyx I", "Nyx", "planet", "caves", 51.8},
     {"Aphorite", MiningFamily::FPS, "Hathor Caves", "Stanton", "cave", "", 30.2},
     {"Aslarite", MiningFamily::Ship, "Ita", "Stanton", "moon", "", 28.5},
     {"Aslarite", MiningFamily::Ship, "Lagrange B", "Stanton", "lagrange", "ARC-L5, CRU-L4, MIC-L3", 28.5},
@@ -160,6 +165,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Dolivine", MiningFamily::FPS, "Pyro VI (Terminus)", "Pyro", "planet", "", 36.9},
     {"Dolivine", MiningFamily::FPS, "Wala", "Stanton", "moon", "", 36.9},
     {"Dolivine", MiningFamily::FPS, "microTech", "Stanton", "planet", "", 36.9},
+    {"Dolivine", MiningFamily::FPS, "Nyx I", "Nyx", "planet", "caves", 35.8},
     {"Dolivine", MiningFamily::FPS, "Aberdeen", "Stanton", "moon", "", 35.4},
     {"Dolivine", MiningFamily::FPS, "Arial", "Stanton", "moon", "", 35.4},
     {"Dolivine", MiningFamily::FPS, "Cellin", "Stanton", "moon", "", 35.4},
@@ -218,6 +224,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Gold", MiningFamily::Ship, "Pyro VI (Terminus)", "Pyro", "planet", "", 18.0},
     {"Gold", MiningFamily::Ship, "Pyro V-d (Fairo)", "Pyro", "moon", "", 9.0},
     {"Gold", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "granite ground", 3.7},
+    {"Hadanite", MiningFamily::FPS, "Nyx I", "Nyx", "planet", "caves", 10.6},
     {"Hadanite", MiningFamily::FPS, "Aberdeen", "Stanton", "moon", "", 6.0},
     {"Hadanite", MiningFamily::FPS, "Arial", "Stanton", "moon", "", 6.0},
     {"Hadanite", MiningFamily::FPS, "Cellin", "Stanton", "moon", "", 6.0},
@@ -289,6 +296,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Janalite", MiningFamily::FPS, "Pyro VI (Terminus)", "Pyro", "planet", "", 2.0},
     {"Janalite", MiningFamily::FPS, "Wala", "Stanton", "moon", "", 2.0},
     {"Janalite", MiningFamily::FPS, "microTech", "Stanton", "planet", "", 2.0},
+    {"Janalite", MiningFamily::FPS, "Nyx I", "Nyx", "planet", "caves", 1.8},
     {"Janalite", MiningFamily::FPS, "Hathor Caves", "Stanton", "cave", "", 1.1},
     {"Laranite", MiningFamily::Ship, "Pyro IV", "Pyro", "planet", "", 28.5},
     {"Laranite", MiningFamily::Ship, "Lagrange A", "Stanton", "lagrange", "HUR-L1, HUR-L4", 28.5},
@@ -497,6 +505,34 @@ inline std::vector<GroundPlace> groundPlacesFor(const std::string& mineral, cons
     std::vector<GroundPlace> out;
     for (const auto& row : GROUND_PLACES) {
         if (mineral == row.mineral && _stricmp(row.location, location.c_str()) == 0) out.push_back(row);
+    }
+    return out;
+}
+
+// Quantum targets on a planet whose gems spawn in its caves (note "caves" in
+// OreLocation): the outposts the starmap shows with a cave nearest them,
+// nearest first, each within 20 km of one.
+struct CavePlace {
+    const char* location;   // the planet, as ORE_LOCATIONS names it
+    const char* name;       // as the game names the place (starmap, Game.log)
+    const char* region;     // the region it lies in
+    double caveKm;          // to the nearest cave
+};
+
+// 5 places, Nyx I: PTU 13284307
+inline const std::vector<CavePlace> CAVE_PLACES = {
+    {"Nyx I", "Shubin Center GIL-737", "Western Expanse", 0.6},
+    {"Nyx I", "Shubin Hub MGB-229", "Keern Region", 0.6},
+    {"Nyx I", "Covalex Central K3LW79", "Planters Claim", 3.1},
+    {"Nyx I", "Covalex Complex C7JN35", "Northern Reach", 3.7},
+    {"Nyx I", "Covalex Center W9IG05", "Keern Region", 4.1},
+};
+
+// The places on one planet, nearest first; none where no caves were counted
+inline std::vector<CavePlace> cavePlacesFor(const std::string& location) {
+    std::vector<CavePlace> out;
+    for (const auto& row : CAVE_PLACES) {
+        if (_stricmp(row.location, location.c_str()) == 0) out.push_back(row);
     }
     return out;
 }
