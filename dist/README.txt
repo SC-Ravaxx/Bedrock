@@ -451,7 +451,7 @@ Bedrock.exe, so that replacing or deleting the program folder on an update
 can never take your things with it. Backing up is copying that folder: your
 settings, your notes and your blueprint library come along. Or click
 "Backup / restore data" at the foot of the window: Back up writes all of it
-into one .bedrock file, with the newest Blackbox backups of your keybinds,
+into one .bedrock file, with all Blackbox backups of your keybinds,
 settings and characters; Restore reads it back in (a .txt backup from an
 older version too). Leave that file as it is - edited in a text editor, it
 will not restore. A file called portable.txt beside Bedrock.exe keeps

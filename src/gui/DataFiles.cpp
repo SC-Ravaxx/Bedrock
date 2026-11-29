@@ -217,7 +217,7 @@ void MinerGUI::drawBackupCard(Gdiplus::Graphics& g, int cw, int ch) {
     y += scaleF(32);
 
     Gdiplus::RectF blurb(left, y, width, scaleF(34));
-    g.DrawString(L"Notes, ships, shopping list, target ores, blueprint library and the newest "
+    g.DrawString(L"Notes, ships, shopping list, target ores, blueprint library and all "
                  L"Blackbox backups, saved to one file in a location of your choice.",
                  -1, &textFont, blurb, nullptr, &dimBrush);
     y += scaleF(48);

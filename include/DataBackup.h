@@ -81,10 +81,10 @@ bool restore(const std::filesystem::path& dataFolder, const std::vector<Entry>& 
 
 // Star Citizen's own files - keybinds, game settings, characters - as the
 // Blackbox plugin and SC Blackbox back them up (GameFiles), go along too:
-// of each channel the newest backup, and where that one does not count the
-// characters (SC Blackbox's never do), also the newest that does. Each file
-// as it lies, under BLACKBOX/<channel>/<id>/. They belong in the backups'
-// folder, not in the data folder, so carried() takes none of them.
+// every backup of every channel, because what changed when is what they are
+// for, and all of them are small (69 backups, 8.8 MB at one player). Each
+// file as it lies, under BLACKBOX/<channel>/<id>/. They belong in the
+// backups' folder, not in the data folder, so carried() takes none of them.
 inline constexpr const char* BLACKBOX = "SC Keybind Backups";
 std::vector<Entry> collectBlackbox(const std::filesystem::path& root);
 

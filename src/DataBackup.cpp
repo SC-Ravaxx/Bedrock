@@ -279,18 +279,8 @@ std::vector<Entry> collectBlackbox(const std::filesystem::path& root) {
         std::error_code ec2;
         if (!folder.is_directory(ec2)) continue;
         const std::string channel = GameFiles::textOf(folder.path().filename());
-        const auto list = GameFiles::backups(root, channel);   // newest first
-        if (list.empty()) continue;
-        std::vector<std::string> ids = {list[0].id};
-        if (!list[0].counted) {
-            for (const auto& b : list) {
-                if (b.counted) {
-                    ids.push_back(b.id);
-                    break;
-                }
-            }
-        }
-        for (const auto& id : ids) {
+        for (const auto& b : GameFiles::backups(root, channel)) {
+            const std::string& id = b.id;
             const fs::path backup = folder.path() / GameFiles::pathOf(id);
             for (const auto& f : fs::recursive_directory_iterator(backup, ec2)) {
                 std::error_code ec3;

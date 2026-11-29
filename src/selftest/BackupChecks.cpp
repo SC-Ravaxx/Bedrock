@@ -141,7 +141,7 @@ void checkBackup(bool& allPassed) {
         allPassed &= check(!carriedAside, "the put-aside folder is not swept into the next backup");
     }
 
-    // --- ...and Blackbox's newest backups of the game's own files, carried
+    // --- ...and every Blackbox backup of the game's own files, carried
     //     along and put back beside the ones there, never over one ---
     {
         namespace DB = SCMiner::DataBackup;
@@ -175,14 +175,14 @@ void checkBackup(bool& allPassed) {
         auto has = [&](const std::string& path) {
             return std::any_of(entries.begin(), entries.end(), [&](const DB::Entry& e) { return e.path == pre + path; });
         };
-        allPassed &= check(DB::blackboxBackups(entries) == 3 && entries.size() == 7 &&
+        allPassed &= check(DB::blackboxBackups(entries) == 4 && entries.size() == 9 &&
                                has("LIVE/2026-11-05_22-48-27/user/client/0/Profiles/default/actionmaps.xml") &&
                                has("LIVE/2026-10-30_11-13-19/user/client/0/CustomCharacters/a.chf") &&
-                               has("PTU/2026-11-06_16-58-37/backup-info.txt") &&
-                               !has("LIVE/2026-10-01_10-00-00/backup-info.txt"),
-                           "a backup takes Blackbox's newest backup of each channel, and the newest that counts the "
-                           "characters where that one does not (" + std::to_string(DB::blackboxBackups(entries)) +
-                               " backups, " + std::to_string(entries.size()) + " files)");
+                               has("LIVE/2026-10-01_10-00-00/user/client/0/Profiles/default/actionmaps.xml") &&
+                               has("PTU/2026-11-06_16-58-37/backup-info.txt") && !has("log.txt"),
+                           "a backup takes every Blackbox backup of every channel, the oldest too (" +
+                               std::to_string(DB::blackboxBackups(entries)) + " backups, " +
+                               std::to_string(entries.size()) + " files)");
         allPassed &= check(!anyCarried, "...none of them goes into the data folder");
 
         // Back on another PC: a folder with one of them there already, changed
@@ -192,7 +192,7 @@ void checkBackup(bool& allPassed) {
         std::string error;
         DB::read(DB::write(entries), back, error);
         const auto first = DB::restoreBlackbox(other, back, error);
-        allPassed &= check(first.added == 2 && first.there == 1 && error.empty() &&
+        allPassed &= check(first.added == 3 && first.there == 1 && error.empty() &&
                                readFile(other / "LIVE" / "2026-10-30_11-13-19" / face) ==
                                    std::string("\x00\x01 a face", 8) &&
                                readFile(other / "PTU" / "2026-11-06_16-58-37" / keys) == "<ptu/>" &&
@@ -203,7 +203,7 @@ void checkBackup(bool& allPassed) {
                            "already stays as it is (added " + std::to_string(first.added) + ", there " +
                                std::to_string(first.there) + ")");
         const auto again = DB::restoreBlackbox(other, back, error);
-        allPassed &= check(again.added == 0 && again.there == 3, "...and a second time adds nothing");
+        allPassed &= check(again.added == 0 && again.there == 4, "...and a second time adds nothing");
 
         // A data backup with them in it leaves them out of the data folder
         const fs::path data = base / "data";
