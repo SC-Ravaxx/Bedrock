@@ -160,6 +160,10 @@ struct KioskVariant {
     std::string text;    // its text as `other` would read
 };
 bool kioskVariant(const std::vector<KioskPiece>& pieces, int read, int other, KioskVariant& out);
+// Whether the letters two names differ in are all ones the kiosk's tooltips
+// have shown: only then is one weighed against the other - a glyph never
+// seen in this font may be read as another with any certainty
+bool kioskLettersSeen(int read, int other);
 double kioskNeighbourMargin();
 // ln P(as read) - ln P(as other) on the picture; NaN where it cannot be weighed
 double weighKioskNeighbour(const cv::Mat& bgr, const std::vector<KioskPiece>& pieces, int read, int other,

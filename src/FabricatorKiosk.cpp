@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <utility>
 
@@ -643,6 +644,15 @@ char foldedOne(char c) {
 // pairs of letters 16 and more: names seen clearly still come out sure.
 constexpr double NEIGHBOUR_MARGIN = 10.0;
 
+// The letters and figures the kiosk's tooltips have shown, as the names write
+// them: those of the 14 pictures the margin was measured on (PTU 5.0 and LIVE
+// 4.10, 29 November 2026). What the line reader makes of a glyph of this font
+// it was never shown is not known - 5, 6, 7, 9, X, V and a capital I were in
+// none - so a name is weighed only against names it differs from in these:
+// Attrition-1 Repeater stays likely beside Attrition-5 until a tooltip shows a
+// 5 and its margins are measured.
+constexpr const char* KIOSK_LETTERS_SEEN = "012348ABCDFGHLMNPRSTacdefghiklmnoprstuvyz";
+
 // ln P(as read) - ln P(as other) on the piece where the two differ; the
 // pieces' probabilities are worked out once, when first asked
 double weighed(const cv::Mat& bgr, const std::vector<KioskPiece>& pieces, int read, int other, TextLineReader& reader,
@@ -673,10 +683,15 @@ double weighed(const cv::Mat& bgr, const std::vector<KioskPiece>& pieces, int re
 void weighNeighbours(const cv::Mat& bgr, const std::vector<int>& others, TextLineReader& reader, KioskTooltip& tip) {
     std::vector<cv::Mat> firstProbabilities, secondProbabilities;
     double least = std::numeric_limits<double>::infinity();
-    int nearest = -1, unweighed = -1;
+    int nearest = -1, unweighed = -1, unseen = -1;
     for (const int other : others) {
         KioskNeighbour n;
         n.blueprint = other;
+        if (!kioskLettersSeen(tip.blueprint, other)) {
+            tip.neighbours.push_back(n);
+            if (unseen < 0) unseen = other;
+            continue;
+        }
         n.first = weighed(bgr, tip.firstPieces, tip.blueprint, other, reader, firstProbabilities);
         n.second = weighed(bgr, tip.secondPieces, tip.blueprint, other, reader, secondProbabilities);
         tip.neighbours.push_back(n);
@@ -690,7 +705,10 @@ void weighNeighbours(const cv::Mat& bgr, const std::vector<int>& others, TextLin
         }
     }
     char text[200];
-    if (unweighed >= 0) {
+    if (unseen >= 0) {
+        std::snprintf(text, sizeof text, "whole name both ways, %s a letter away in a glyph the kiosk has not shown",
+                      CRAFT_BLUEPRINTS[unseen].name);
+    } else if (unweighed >= 0) {
         std::snprintf(text, sizeof text, "whole name both ways, %s a letter away not weighed",
                       CRAFT_BLUEPRINTS[unweighed].name);
     } else if (least >= kioskNeighbourMargin()) {
@@ -772,6 +790,22 @@ bool kioskVariant(const std::vector<KioskPiece>& pieces, int read, int other, Ki
     if (lettersOf(t) != lettersOf(out.text)) {
         out = KioskVariant();
         return false;
+    }
+    return true;
+}
+
+bool kioskLettersSeen(int read, int other) {
+    if (read < 0 || other < 0 || read >= CRAFT_BLUEPRINT_COUNT || other >= CRAFT_BLUEPRINT_COUNT) return false;
+    const std::string x = CRAFT_BLUEPRINTS[read].name, y = CRAFT_BLUEPRINTS[other].name;
+    // what the two write alike at the start and at the end, as kioskVariant
+    size_t p = 0;
+    while (p < x.size() && p < y.size() && x[p] == y[p]) p++;
+    size_t s = 0;
+    while (s < x.size() - p && s < y.size() - p && x[x.size() - 1 - s] == y[y.size() - 1 - s]) s++;
+    for (const std::string& part : {x.substr(p, x.size() - s - p), y.substr(p, y.size() - s - p)}) {
+        for (const char c : part) {
+            if (letterOrFigure(c) && !std::strchr(KIOSK_LETTERS_SEEN, c)) return false;
+        }
     }
     return true;
 }
