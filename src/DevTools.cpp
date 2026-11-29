@@ -1029,6 +1029,18 @@ int runRefinery(const std::vector<std::string>& files, const std::string& drawDi
     return 0;
 }
 
+void fabricatorInLight(cv::Mat& frame) {
+    const char* gamma = std::getenv("SCMINER_FABRICATOR_GAMMA");
+    const char* gain = std::getenv("SCMINER_FABRICATOR_GAIN");
+    const double y = gamma ? std::atof(gamma) : 1.0, g = gain ? std::atof(gain) : 1.0;
+    if (frame.empty() || (y == 1.0 && g == 1.0) || y <= 0 || g <= 0) return;
+    cv::Mat levels(1, 256, CV_8U);
+    for (int v = 0; v < 256; v++) {
+        levels.at<uchar>(0, v) = cv::saturate_cast<uchar>(255.0 * std::pow(v / 255.0, y) * g);
+    }
+    cv::LUT(frame, levels, frame);
+}
+
 int runFabricator(const std::string& file, int x, int y) {
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
@@ -1048,6 +1060,7 @@ int runFabricator(const std::string& file, int x, int y) {
         frame = screen;
         pointer = cv::Point(static_cast<int>(std::lround(x * scale)), static_cast<int>(std::lround(y * scale)));
     }
+    fabricatorInLight(frame);
     const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(frame, pointer, *lines);
     auto quoted = [](const std::vector<std::string>& texts) {
         std::string out;
@@ -1067,7 +1080,7 @@ int runFabricator(const std::string& file, int x, int y) {
         std::cout << "  list: bar " << r.list.bar.x << "," << r.list.bar.y << " " << r.list.bar.width << "x"
                   << r.list.bar.height << ", owned " << owned << " (fill " << r.list.ownedFill << ", '"
                   << r.list.filterText << "'), page " << r.list.page << "/" << r.list.pages << " ('" << r.list.pageText
-                  << "')" << std::endl;
+                  << "'), light x" << r.list.gain << std::endl;
     } else {
         std::cout << "  list: none" << std::endl;
     }

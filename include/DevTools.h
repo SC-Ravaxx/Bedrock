@@ -53,6 +53,11 @@ int runRefinery(const std::vector<std::string>& files, const std::string& drawDi
 // SCMINER_FABRICATOR_SCALE=<f>: the picture scaled by f first, on a screen at
 // least as large as before)
 int runFabricator(const std::string& file, int x, int y);
+// The picture of --fabricator and --fabricator-margins in another light, as a
+// kiosk in a darker or lighter room: SCMINER_FABRICATOR_GAMMA=<y> each level v
+// as 255 (v/255)^y (the PTU's dark room against its light one: about 1.5),
+// then SCMINER_FABRICATOR_GAIN=<g> each channel times g
+void fabricatorInLight(cv::Mat& frame);
 
 // --refineryshare <picture> <service address>: one saved picture of a
 // refinery terminal read as the app reads it, and what it says of the

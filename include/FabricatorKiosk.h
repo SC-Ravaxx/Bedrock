@@ -9,7 +9,10 @@
 // The kiosk is a screen in the world, as large on the picture as the player
 // stands near: every place is measured from what the picture shows - the
 // filter and the page counter from the bar of the page's first section, the
-// lines from the tooltip's own box, whose width the game keeps fixed.
+// lines from the tooltip's own box, whose width the game keeps fixed. It is
+// as light as the room it stands in, too: its bar is found by how it stands
+// out of its ground, and its part of the picture brought to the light the
+// reader's levels were measured in before anything is read (kioskInLight).
 
 #include <opencv2/core.hpp>
 
@@ -34,6 +37,10 @@ struct KioskList {
     std::string filterText;      // the filter row as read ("Show: Affordable Owned X")
     int page = -1, pages = -1;   // "1/35"
     std::string pageText;
+    // The kiosk's light: each channel of its part of the picture times this
+    // brings it to the light the reader's levels were measured in (the bar's
+    // green 49); 1 for a kiosk within a tenth of it
+    double gain = 1.0;
 };
 
 // A piece of a tooltip the line reader read: where it was cut, the tooltip's
@@ -92,10 +99,17 @@ KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, T
 // `lastBar`: where the bar stood the last time - looked at first, the whole
 // picture only where no list is found there.
 KioskList readKioskList(const cv::Mat& bgr, TextLineReader& reader, const cv::Rect& lastBar = cv::Rect());
+// The picture with the list's kiosk in the light the reader's levels were
+// measured in: its part (from the bar, a quarter of its width left and above,
+// twice it right and below - the tiles, the page counter, the tooltip) times
+// the list's gain; the picture as it is where the gain is 1 or no list found
+cv::Mat kioskInLight(const cv::Mat& bgr, const KioskList& list);
 // The sections' bars in a part of the picture (the whole for an empty one),
-// the highest first: solid teal, 12 to 26 times as long as high, at least an
-// eighth of the picture's height long. Pixels only, nothing read - the look
-// the app takes once a second, whether a kiosk is up or not.
+// the highest first: solid teal standing out of the ground above and below it
+// as a bar does in any light, 12 to 26 times as long as high, at least a fifth
+// of the picture's height long and a ninetieth high (the kiosk half as large
+// as on the snapshots). Pixels only, nothing read - the look the app takes
+// once a second, whether a kiosk is up or not.
 std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within = cv::Rect());
 // A tooltip read beside a list: the game makes its box 0.58 of the bar's
 // width on both kiosks seen; a box of another size is not that list's

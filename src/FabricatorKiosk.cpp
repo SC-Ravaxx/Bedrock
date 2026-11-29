@@ -37,8 +37,10 @@ bool tracing() {
 // 3,50,49) and the Owned chip while it is on. Green and blue stand 45-57 over
 // red there, the list's ground (22,35,31 and 20,40,38) 13-20 - but a tile's
 // ground in the PTU's light up to 39 (4,43,39 round the helmet), where a
-// tooltip over it has to stand apart.
-constexpr int TEAL_BAR = 30;       // green over red for a section's bar
+// tooltip over it has to stand apart. Levels of the kiosk's light at 17:22:
+// a kiosk in another light is brought to it first (kioskInLight); its bars
+// are found by how they stand out of their ground (tealOverGround).
+constexpr int TEAL_BAR = 30;       // green over red at a section's bar's level
 constexpr int TEAL_TOOLTIP = 42;   // ...and for a tooltip's box
 cv::Mat tealOf(const cv::Mat& bgr, int greenOverRedMin) {
     std::vector<cv::Mat> ch;
@@ -155,14 +157,42 @@ cv::Rect grown(const cv::Rect& r, const cv::Mat& whole, bool along) {
     return g;
 }
 
+// Teal standing out of what lies above and below it, whatever the picture's
+// light: green and blue over red half as much again as the ground a vertical
+// opening `tallest` high leaves there (a band thinner than that is taken
+// away), and 4 at least. The kiosk's bar is 21 over a ground of 9 in the dark
+// room of the 22:54 snapshots, 46 over 23 on the 17:22 ones - an absolute
+// level finds it on the one and not the other.
+constexpr int TEAL_OVER_GROUND_LEAST = 4;
+cv::Mat tealOverGround(const cv::Mat& bgr, int tallest) {
+    std::vector<cv::Mat> ch;
+    cv::split(bgr, ch);
+    cv::Mat teal, ground;
+    cv::subtract(cv::min(ch[0], ch[1]), ch[2], teal);
+    // the ground worked out at half the size: as good for a level, a quarter
+    // of the work
+    cv::Mat small;
+    cv::resize(teal, small, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+    cv::morphologyEx(small, small, cv::MORPH_OPEN,
+                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size(1, (tallest / 2) | 1)));
+    cv::resize(small, ground, teal.size(), 0, 0, cv::INTER_LINEAR);
+    cv::Mat twice, ground3;
+    teal.convertTo(twice, CV_16S, 2.0);
+    ground.convertTo(ground3, CV_16S, 3.0, 2.0);
+    return (twice >= ground3) & (teal >= TEAL_OVER_GROUND_LEAST);
+}
+
 // The solid teal shapes of a part of the picture, lettering counted in, each
 // as the largest rectangle it holds. An opening first takes away what is a
-// few pixels thin - tiles' edges, frames.
+// few pixels thin - tiles' edges, frames. Teal is green and blue `teal` over
+// red; where `teal` is 0, `also` alone - a mask as large as the area.
 std::vector<Solid> solidShapes(const cv::Mat& bgr, const cv::Rect& area, int teal, int open, int minW, int minH,
-                               bool along = false) {
+                               bool along = false, const cv::Mat& also = cv::Mat()) {
     std::vector<Solid> found;
     if (area.width < minW || area.height < minH) return found;
-    cv::Mat mask = tealOf(bgr(area), teal) | paleOf(bgr(area));
+    cv::Mat mask = paleOf(bgr(area));
+    if (teal > 0) mask |= tealOf(bgr(area), teal);
+    if (!also.empty() && also.size() == mask.size()) mask |= also;
     cv::morphologyEx(mask, mask, cv::MORPH_OPEN, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(open, open)));
     cv::Mat labels, stats, centroids;
     const int n = cv::connectedComponentsWithStats(mask, labels, stats, centroids, 8, CV_32S);
@@ -968,12 +998,42 @@ constexpr double PAGE_X0 = 0.40, PAGE_X1 = 0.60, PAGE_Y0 = 1.42, PAGE_Y1 = 1.60;
 // The Owned chip is filled when on: its green 2.2-2.6 times the bar's then,
 // 1.0-1.15 times as an outline only
 constexpr double CHIP_ON = 1.6, CHIP_OFF = 1.35;
+// The bars a look reads the filter row over, the highest first: above the
+// first section's, the kiosk's title and its search field can stand out of
+// their ground as a bar does (two on the 22:54 snapshots)
+constexpr int MOST_TRIES = 6;
+// A section's bar, in the picture's heights: at least half as long and high as
+// the kiosk's on the snapshots, 0.43 and 0.022
+constexpr double BAR_LONG_LEAST = 0.2, BAR_HIGH_LEAST = 0.011;
+
+// The kiosk's light. Its bar's teal - the green right of its heading - is 49
+// on the PTU's pictures of 17:22 and 50 on LIVE's, where every level the
+// reader asks for was measured. In a dark room (the PTU's snapshots of 22:54)
+// the game draws the whole kiosk darker, the darker parts more: the bar 21,
+// the ground round it 11 for 34, the Owned chip 67 for 110, a tooltip's
+// lettering 232 for 248. Its part of the picture is brought to that light
+// first, each channel times the bar's 49 over its green: what is lighter than
+// the bar comes out lighter than at 17:22, what is darker darker - the
+// contrasts the reader asks for only grow.
+constexpr double BAR_GREEN = 49.0;
+// ...not where the bar is within a tenth of it, nor more than ten times
+constexpr double LIGHT_SAME = 0.1, LIGHT_MOST = 10.0;
+// ...the kiosk's part: from the bar, a quarter of its width left and above,
+// twice it right and below - the filter row, the tiles, the page counter at
+// 1.42-1.60 and a tooltip at most 1.75 bars right, 1.8 down
+constexpr double LIGHT_X0 = -0.25, LIGHT_X1 = 2.0, LIGHT_Y0 = -0.25, LIGHT_Y1 = 2.0;
 
 cv::Rect partOf(const cv::Rect& bar, double x0, double x1, double y0, double y1, const cv::Size& picture) {
     const double b = bar.width;
     const cv::Rect r(static_cast<int>(std::lround(bar.x + x0 * b)), static_cast<int>(std::lround(bar.y + y0 * b)),
                      static_cast<int>(std::lround((x1 - x0) * b)), static_cast<int>(std::lround((y1 - y0) * b)));
     return r & cv::Rect(0, 0, picture.width, picture.height);
+}
+
+// The bar's own teal: right of its heading, its middle rows
+cv::Rect barFill(const cv::Rect& bar, const cv::Size& picture) {
+    return cv::Rect(bar.x + bar.width / 2, bar.y + bar.height / 4, bar.width * 9 / 20, (std::max)(1, bar.height / 2)) &
+           cv::Rect(0, 0, picture.width, picture.height);
 }
 
 // The middle green of what is not lettering in a part of the picture
@@ -991,6 +1051,23 @@ double groundGreen(const cv::Mat& bgr, const cv::Rect& r) {
     if (greens.empty()) return 0;
     std::nth_element(greens.begin(), greens.begin() + greens.size() / 2, greens.end());
     return greens[greens.size() / 2];
+}
+double groundGreen(const cv::Mat& part) { return groundGreen(part, cv::Rect(0, 0, part.cols, part.rows)); }
+
+// The gain that brings a bar's kiosk to the light the reader was measured in
+double lightOf(const cv::Mat& bgr, const cv::Rect& bar) {
+    const double green = groundGreen(bgr, barFill(bar, bgr.size()));
+    if (green <= 0) return 1.0;
+    const double gain = (std::min)(BAR_GREEN / green, LIGHT_MOST);
+    return std::abs(gain - 1.0) <= LIGHT_SAME ? 1.0 : gain;
+}
+
+// A part of the picture in a kiosk's light
+cv::Mat inLight(const cv::Mat& bgr, const cv::Rect& r, double gain) {
+    if (gain == 1.0 || r.area() <= 0) return bgr(r);
+    cv::Mat out;
+    bgr(r).convertTo(out, -1, gain);
+    return out;
 }
 
 // Letters only, in lower case: "Show: Affordable Owned X" -> "showaffordableownedx"
@@ -1053,8 +1130,21 @@ std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within) 
         s = 0.5;
     }
     const double rows = bgr.rows * s;
-    const int minLong = static_cast<int>(rows * 0.12);
-    for (const Solid& solid : solidShapes(half, cv::Rect(0, 0, half.cols, half.rows), TEAL_BAR, 3, minLong, 5, true)) {
+    // a bar at least half as long and high as the kiosk's on the snapshots
+    // (0.43 and 0.022 of the picture's height): a kiosk further away has
+    // letters too small to read, and other screens' thin teal bands - a scan
+    // panel's heading, the PTU's watermark - stay out
+    const int minLong = static_cast<int>(rows * BAR_LONG_LEAST);
+    const int minHigh = (std::max)(5, static_cast<int>(std::lround(rows * BAR_HIGH_LEAST)));
+    // ...teal standing out of its ground as a bar does in any light - a band
+    // up to 0.045 of the picture high, a bar 0.8 of it long (the kiosk's is
+    // 0.43 at the snapshots' distance). Not teal over a level: on the 17:22
+    // snapshots made 1.4 times as light the ground round the bar is teal
+    // enough too (green 34 over red), and the bar is lost in it.
+    const int tallest = static_cast<int>(rows * 0.045) | 1;
+    const cv::Mat overGround = tealOverGround(half, tallest);
+    for (const Solid& solid :
+         solidShapes(half, cv::Rect(0, 0, half.cols, half.rows), 0, 3, minLong, minHigh, true, overGround)) {
         const cv::Rect& r = solid.rect;
         const double aspect = r.width / static_cast<double>(r.height);
         if (tracing() && aspect > 8) {
@@ -1095,10 +1185,19 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
     std::vector<cv::Rect> tried;
     for (const cv::Rect& area : areas) {
         // the first section's bar is the highest; the filter row above it says
-        // it is the kiosk's
+        // it is the kiosk's. Near where it stood, the bar most like it first:
+        // the search field above it can stand out of its ground as a bar does.
+        std::vector<cv::Rect> bars = findKioskBars(bgr, area);
+        if (area.area() > 0) {
+            auto unlike = [&](const cv::Rect& r) {
+                return std::abs(r.x - lastBar.x) + std::abs(r.y - lastBar.y) + std::abs(r.width - lastBar.width);
+            };
+            std::stable_sort(bars.begin(), bars.end(),
+                             [&](const cv::Rect& a, const cv::Rect& b) { return unlike(a) < unlike(b); });
+        }
         int tries = 0;
-        for (const cv::Rect& bar : findKioskBars(bgr, area)) {
-            if (++tries > 4) break;
+        for (const cv::Rect& bar : bars) {
+            if (++tries > MOST_TRIES) break;
             // a bar the look near the last place read already
             const bool again = std::any_of(tried.begin(), tried.end(), [&](const cv::Rect& t) {
                 return (t & bar).area() >= 0.8 * (std::min)(t.area(), bar.area());
@@ -1107,24 +1206,23 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
             tried.push_back(bar);
             const cv::Rect filter = partOf(bar, FILTER_X0, FILTER_X1, FILTER_Y0, FILTER_Y1, size);
             if (filter.width < 8 || filter.height < 6) continue;
-            const TextLineReader::Line read = reader.read(bgr(filter));
+            // read in the light the bar says its kiosk is in
+            const double gain = lightOf(bgr, bar);
+            const TextLineReader::Line read = reader.read(inLight(bgr, filter, gain));
             const std::string letters = lowLetters(read.text);
             if (tracing()) {
-                std::printf("    filter row over %d,%d %dx%d: '%s' mean %.2f\n", bar.x, bar.y, bar.width, bar.height,
-                            read.text.c_str(), read.mean);
+                std::printf("    filter row over %d,%d %dx%d (light x%.2f): '%s' mean %.2f\n", bar.x, bar.y, bar.width,
+                            bar.height, gain, read.text.c_str(), read.mean);
             }
             const bool owned = hasWord(letters, "owned");
             if (!owned && !hasWord(letters, "affordable")) continue;
             list.bar = bar;
             list.filterText = read.text;
+            list.gain = gain;
             if (owned) {
                 const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
-                // the bar's own teal, right of its heading, its middle rows
-                const cv::Rect fill = cv::Rect(bar.x + bar.width / 2, bar.y + bar.height / 4, bar.width * 9 / 20,
-                                               (std::max)(1, bar.height / 2)) &
-                                      cv::Rect(0, 0, size.width, size.height);
-                const double barGreen = groundGreen(bgr, fill);
-                const double chipGreen = groundGreen(bgr, chip);
+                const double barGreen = groundGreen(inLight(bgr, barFill(bar, size), gain));
+                const double chipGreen = groundGreen(inLight(bgr, chip, gain));
                 list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
                 if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
                 else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
@@ -1135,13 +1233,16 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
         if (list.bar.area() > 0) break;
     }
     if (list.bar.area() <= 0) return list;
-    const cv::Rect counter = counterInk(bgr, partOf(list.bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size), list.bar.width);
+    const cv::Rect pagePart = partOf(list.bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size);
+    cv::Rect counter = counterInk(inLight(bgr, pagePart, list.gain), cv::Rect(cv::Point(0, 0), pagePart.size()),
+                                  list.bar.width);
     if (counter.area() > 0) {
+        counter += pagePart.tl();
         const int h = counter.height;
         const cv::Rect where =
             cv::Rect(counter.x - h, counter.y - h / 3, counter.width + 2 * h, counter.height + 2 * (h / 3)) &
             cv::Rect(0, 0, size.width, size.height);
-        const TextLineReader::Line read = reader.read(bgr(where));
+        const TextLineReader::Line read = reader.read(inLight(bgr, where, list.gain));
         list.pageText = read.text;
         if (tracing()) {
             std::printf("    page counter at %d,%d %dx%d: '%s' mean %.2f\n", where.x, where.y, where.width,
@@ -1151,6 +1252,19 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
     }
     list.found = true;
     return list;
+}
+
+cv::Mat kioskInLight(const cv::Mat& input, const KioskList& list) {
+    if (!list.found || list.gain == 1.0 || list.bar.width <= 0 || input.empty()) return input;
+    cv::Mat out;
+    if (input.channels() == 4) {
+        cv::cvtColor(input, out, cv::COLOR_BGRA2BGR);
+    } else {
+        out = input.clone();
+    }
+    const cv::Rect part = partOf(list.bar, LIGHT_X0, LIGHT_X1, LIGHT_Y0, LIGHT_Y1, out.size());
+    if (part.area() > 0) out(part).convertTo(out(part), -1, list.gain);
+    return out;
 }
 
 void fitTooltipToList(KioskTooltip& tip, const KioskList& list) {
@@ -1334,8 +1448,10 @@ KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, T
     KioskReading reading;
     const auto started = std::chrono::steady_clock::now();
     reading.list = readKioskList(bgr, reader);
-    reading.tooltip = readKioskTooltip(bgr, pointer, reader);
-    readTooltipBesideList(bgr, pointer, reading, reader);
+    // the tooltip in the light the list's bar says the kiosk is in
+    const cv::Mat seen = kioskInLight(bgr, reading.list);
+    reading.tooltip = readKioskTooltip(seen, pointer, reader);
+    readTooltipBesideList(seen, pointer, reading, reader);
     fitTooltipToList(reading.tooltip, reading.list);
     reading.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     return reading;

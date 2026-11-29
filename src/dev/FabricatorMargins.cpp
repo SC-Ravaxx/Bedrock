@@ -9,6 +9,9 @@
 // SCMINER_FABRICATOR_EDITS=1: also the margin of each piece's truth against
 // every change of one character by one that names have, every such character
 // put in and every character left out (the least per kind and pair).
+// SCMINER_FABRICATOR_GAIN / _GAMMA: the pictures in another light
+// (fabricatorInLight); an item's line ends with the gain its list's bar asked
+// for, and the pieces are weighed in that light, as read.
 #ifdef BEDROCK_DEV_TOOLS
 
 #include "DevCommands.h"
@@ -225,11 +228,14 @@ int runFabricatorMargins(const std::string& listFile) {
             frame = screen;
             pointer = cv::Point(static_cast<int>(std::lround(x * scale)), static_cast<int>(std::lround(y * scale)));
         }
+        fabricatorInLight(frame);
         const SCMiner::KioskReading reading = SCMiner::readFabricatorKiosk(frame, pointer, *lines);
+        // the pieces were read in the light the list's bar says the kiosk is in
+        const cv::Mat seen = SCMiner::kioskInLight(frame, reading.list);
         const SCMiner::KioskTooltip& tip = reading.tooltip;
         std::cout << "item\t" << item << "\t" << std::filesystem::path(file).filename().string() << "\t" << scale << "\t"
                   << (tip.blueprint >= 0 ? tip.name : std::string("-")) << "\t" << certaintyName(tip.certainty) << "\t"
-                  << tip.why << "\t" << std::lround(reading.ms) << "\t" << truth << std::endl;
+                  << tip.why << "\t" << std::lround(reading.ms) << "\t" << truth << "\t" << reading.list.gain << std::endl;
         for (const SCMiner::KioskNeighbour& n : tip.neighbours) {
             std::cout << "near\t" << item << "\t" << SCMiner::CRAFT_BLUEPRINTS[n.blueprint].name << "\t" << n.first << "\t"
                       << n.second << std::endl;
@@ -240,7 +246,7 @@ int runFabricatorMargins(const std::string& listFile) {
                 const SCMiner::KioskPiece& piece = pieces[k];
                 const std::string line = piece.line < static_cast<int>(truthLines.size()) ? truthLines[piece.line] : "";
                 const std::string pieceTruth = r == 0 ? line : truthOfPiece(piece.text, line);
-                const cv::Mat probabilities = lines->probabilities(frame(piece.where));
+                const cv::Mat probabilities = lines->probabilities(seen(piece.where));
                 const double asRead = lnP(*lines, probabilities, piece.text);
                 const double asTruth = pieceTruth.empty() ? std::nan("") : lnP(*lines, probabilities, pieceTruth);
                 std::cout << "piece\t" << item << "\t" << r << "\t" << k << "\t" << piece.line << "\t" << piece.where.x

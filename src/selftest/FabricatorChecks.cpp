@@ -319,6 +319,183 @@ void checkKioskSource(bool& allPassed) {
                                        "for it later names when it came");
 }
 
+// A screen in another light: each level v as 255 (v/255)^gamma, times gain
+cv::Mat inOtherLight(const cv::Mat& screen, double gain, double gamma) {
+    cv::Mat levels(1, 256, CV_8U);
+    for (int v = 0; v < 256; v++) {
+        levels.at<uchar>(0, v) = cv::saturate_cast<uchar>(255.0 * std::pow(v / 255.0, gamma) * gain);
+    }
+    cv::Mat out;
+    cv::LUT(screen, levels, out);
+    return out;
+}
+
+// The kiosk in any light: the PTU's kiosk in a dark room (snapshots of 22:54,
+// 2-2.5 times as dark as at 17:22 - the bar's green 21 for 49), found by its
+// bar standing out of its ground and read once its part is brought to the
+// light the reader was measured in; the PTU's and the dark room's made darker
+// and lighter still; nothing in the dark where there is nothing
+void checkKioskLight(bool& allPassed, const cv::Mat& ptu, const cv::Mat& lists, SCMiner::TextLineReader& lines) {
+    const cv::Mat dark = testPicture("fabricator/dark_room.png", L"SELFTEST_FABRICATOR_DARK");
+    if (dark.cols != 676 || dark.rows != 572) {
+        allPassed &= check(false, "the kiosk in a dark room's picture (tests/fabricator/dark_room.png)");
+        return;
+    }
+    struct Tip {
+        Cut cut;
+        int px, py;
+        const char* name;
+    };
+    const Tip f55{{0, 471, 160, 1600, 446}, 1650, 496, "F55 LMG Magazine (150 cap)"};
+    const Tip orc{{160, 471, 160, 1585, 466}, 1635, 516, "ORC-mkX Core Woodland"};
+    const Cut darkFilter{320, 676, 123, 1508, 303}, darkCounter{443, 676, 129, 1508, 1246};
+    // a screen of the dark room's list with a tooltip (or none), at a size
+    auto darkScreen = [&](const Tip* tip, double f) {
+        cv::Mat screen = screenWith(dark, {darkFilter, darkCounter}, f);
+        if (tip) {
+            putOn(screen, dark, tip->cut, f, static_cast<int>(std::lround(tip->cut.x * f)),
+                  static_cast<int>(std::lround(tip->cut.y * f)));
+        }
+        return screen;
+    };
+    auto at = [](int x, int y, double f) {
+        return cv::Point(static_cast<int>(std::lround(x * f)), static_cast<int>(std::lround(y * f)));
+    };
+    {
+        bool ok = true;
+        std::string seen;
+        for (const double f : SCALES) {
+            for (const Tip* tip : {&f55, &orc}) {
+                const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(darkScreen(tip, f), at(tip->px, tip->py, f), lines);
+                const bool right = r.list.found && r.list.owned == KioskFilter::On && r.list.page == 1 &&
+                                   r.list.pages == 2 && r.list.gain > 2.1 && r.list.gain < 2.6 &&
+                                   r.tooltip.blueprint == blueprintNamed(tip->name) &&
+                                   r.tooltip.certainty == KioskCertainty::Sure;
+                ok &= right;
+                if (!right) {
+                    seen += " " + std::to_string(f).substr(0, 4) + ": list " + (r.list.found ? "found" : "none") +
+                            " light x" + std::to_string(r.list.gain).substr(0, 4) + ", " +
+                            (r.tooltip.name.empty() ? "-" : r.tooltip.name) + " " + sureName(r.tooltip.certainty) + " (" +
+                            r.tooltip.why + ")";
+                }
+            }
+            // ...the pointer between the tiles, as on the snapshot of 22:54:15
+            const SCMiner::KioskReading none = SCMiner::readFabricatorKiosk(darkScreen(nullptr, f), at(1814, 576, f), lines);
+            const bool right = none.list.found && none.list.owned == KioskFilter::On && !none.tooltip.found &&
+                               none.tooltip.blueprint < 0 && none.boxesBesideList == 0;
+            ok &= right;
+            if (!right) seen += " " + std::to_string(f).substr(0, 4) + ": between the tiles " + none.tooltip.why;
+        }
+        // ...and the app's look marks it
+        const SCMiner::KioskReading look = SCMiner::FabricatorWatch::look(darkScreen(&f55, 1.0), at(f55.px, f55.py, 1.0),
+                                                                          lines, cv::Rect());
+        ok &= SCMiner::FabricatorWatch::toMark(look) == blueprintNamed(f55.name);
+        allPassed &= check(ok, "Fabricator, the kiosk in a dark room (PTU 22:54, the bar's green 21 for 49): the list "
+                               "found by its bar standing out of its ground, Owned on, page 1/2, its part brought to "
+                               "the light of 17:22 (x2.3); F55 LMG Magazine (150 cap) and ORC-mkX Core Woodland sure, "
+                               "nothing with the pointer between the tiles, at 1, 0.75 and 1.25 times the size; the "
+                               "app's look marks F55" + seen);
+    }
+    {
+        // The light rule: a kiosk within a tenth of 17:22's light read as it
+        // is - the picture itself, not a copy; the dark room's only its part
+        const cv::Mat ptuScreen = screenWith(lists, {Cut{0, 676, 123, 1508, 303}, Cut{123, 676, 129, 1508, 1246}}, 1.0);
+        const SCMiner::KioskList ptuList = SCMiner::readKioskList(ptuScreen, lines);
+        const cv::Mat darkOne = darkScreen(&f55, 1.0);
+        const SCMiner::KioskList darkList = SCMiner::readKioskList(darkOne, lines);
+        const cv::Mat lit = SCMiner::kioskInLight(darkOne, darkList);
+        bool rule = ptuList.found && ptuList.gain == 1.0 && SCMiner::kioskInLight(ptuScreen, ptuList).data == ptuScreen.data;
+        rule &= darkList.found && lit.data != darkOne.data;
+        if (rule) {
+            // the bar's teal right of its heading at 17:22's green now, the
+            // picture's far corner as it was
+            const cv::Rect& b = darkList.bar;
+            const cv::Vec3b barThen = darkOne.at<cv::Vec3b>(b.y + b.height / 2, b.x + b.width * 3 / 4);
+            const cv::Vec3b barNow = lit.at<cv::Vec3b>(b.y + b.height / 2, b.x + b.width * 3 / 4);
+            rule &= barThen[1] >= 18 && barThen[1] <= 24 && std::abs(barNow[1] - 49) <= 3 &&
+                    lit.at<cv::Vec3b>(5, 5000) == darkOne.at<cv::Vec3b>(5, 5000);
+        }
+        allPassed &= check(rule, "...the light rule: a kiosk within a tenth of 17:22's light is read as it is, the "
+                                 "picture itself; the dark room's part brought to it, the bar's green 21 to 49, the "
+                                 "rest of the picture as it was");
+    }
+    {
+        // Lighter and darker still: each channel times 0.3 to 1.4, and the
+        // levels darkened as the dark room darkens them (a gamma of 1.5) - the
+        // PTU's first page with Demeco's tooltip, and the dark room with F55's
+        struct Light {
+            double gain, gamma;
+        };
+        const Light lights[] = {{0.3, 1.0}, {0.45, 1.0}, {0.7, 1.0}, {1.4, 1.0}, {1.0, 1.5}};
+        const Cut demeco{0, 471, 189, 1575, 456};
+        cv::Mat ptuScreen = screenWith(lists, {Cut{0, 676, 123, 1508, 303}, Cut{123, 676, 129, 1508, 1246}}, 1.0);
+        putOn(ptuScreen, ptu, demeco, 1.0, demeco.x, demeco.y);
+        const cv::Mat darkOne = darkScreen(&f55, 1.0);
+        int readings = 0, sureWrong = 0;
+        bool ok = true;
+        std::string seen;
+        for (const Light& light : lights) {
+            struct Case {
+                const cv::Mat* screen;
+                cv::Point pointer;
+                const char* name;
+            };
+            const Case cases[] = {{&ptuScreen, cv::Point(1625, 506), "Demeco LMG Battery (100 cap)"},
+                                  {&darkOne, cv::Point(f55.px, f55.py), f55.name}};
+            for (const Case& c : cases) {
+                const SCMiner::KioskReading r =
+                    SCMiner::readFabricatorKiosk(inOtherLight(*c.screen, light.gain, light.gamma), c.pointer, lines);
+                readings++;
+                const int want = blueprintNamed(c.name);
+                if (r.tooltip.certainty == KioskCertainty::Sure && r.tooltip.blueprint != want) sureWrong++;
+                const bool right = r.list.found && r.list.owned == KioskFilter::On && r.tooltip.blueprint == want &&
+                                   r.tooltip.certainty == KioskCertainty::Sure;
+                ok &= right;
+                if (!right) {
+                    seen += " " + std::string(c.name).substr(0, 6) + " x" + std::to_string(light.gain).substr(0, 4) +
+                            " ^" + std::to_string(light.gamma).substr(0, 3) + ": list " + (r.list.found ? "found" : "none") +
+                            ", " + (r.tooltip.name.empty() ? "-" : r.tooltip.name) + " " + sureName(r.tooltip.certainty) +
+                            " (" + r.tooltip.why + ")";
+                }
+            }
+        }
+        allPassed &= check(ok && sureWrong == 0 && readings == 10,
+                           "...in any light: the PTU's first page with Demeco LMG Battery (100 cap) and the dark room "
+                           "with F55 LMG Magazine (150 cap), each channel times 0.3, 0.45, 0.7 and 1.4 and darkened "
+                           "by a gamma of 1.5 - the list and the same name sure each time, none of the 10 sure of "
+                           "another (" + std::to_string(sureWrong) + ")" + seen);
+    }
+    {
+        // Nothing in the dark where there is nothing: a screen of dark teal
+        // noise, a scan panel's picture made dark and light, and the PTU's
+        // list without a tooltip made dark - a list, no tooltip
+        cv::Mat noise(1440, 5120, CV_8UC3);
+        cv::RNG rng(1129);
+        rng.fill(noise, cv::RNG::NORMAL, cv::Scalar(10, 10, 3), cv::Scalar(2, 2, 2));
+        bool nothing = SCMiner::findKioskBars(noise).empty();
+        const SCMiner::KioskReading inNoise = SCMiner::readFabricatorKiosk(noise, cv::Point(2560, 720), lines);
+        nothing &= !inNoise.list.found && inNoise.tooltip.blueprint < 0;
+        const cv::Mat panel = testPicture("scanpanel/panel_prospector_1440.png", L"SELFTEST_PROSPECTOR");
+        nothing &= !panel.empty() && panel.cols <= 5000 && panel.rows <= 1400;
+        if (nothing) {
+            const cv::Mat screen = onBlackScreen(panel, 60, 20, cv::Size(5120, 1440));
+            for (const double gain : {0.3, 1.4}) {
+                const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(
+                    inOtherLight(screen, gain, 1.0), cv::Point(60 + panel.cols / 2, 20 + panel.rows / 2), lines);
+                nothing &= !r.list.found && r.tooltip.blueprint < 0;
+            }
+        }
+        const cv::Mat bare = screenWith(lists, {Cut{0, 676, 123, 1508, 303}, Cut{123, 676, 129, 1508, 1246}}, 1.0);
+        for (const double gain : {0.3, 0.45}) {
+            const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(inOtherLight(bare, gain, 1.0), cv::Point(-1, -1), lines);
+            nothing &= r.list.found && !r.tooltip.found && r.tooltip.blueprint < 0 && r.boxesBesideList == 0;
+        }
+        allPassed &= check(nothing, "...and nothing in the dark where there is nothing: no bar in a screen of dark teal "
+                                    "noise, no list on a scan panel's picture made 0.3 and 1.4 times as light, no "
+                                    "tooltip beside the PTU's list made 0.3 and 0.45 times as light");
+    }
+}
+
 }  // namespace
 
 namespace selftest_detail {
@@ -685,6 +862,7 @@ void checkFabricatorKiosk(bool& allPassed) {
         nothing &= !away.found && away.blueprint < 0;
         allPassed &= check(nothing, "...no list and no tooltip on a scan panel's picture, and no tooltip where the "
                                     "pointer stands a box away from it");
+        checkKioskLight(allPassed, ptu, lists, *lines);
     }();
     checkFabricatorWatch(allPassed);
     checkKioskSource(allPassed);
