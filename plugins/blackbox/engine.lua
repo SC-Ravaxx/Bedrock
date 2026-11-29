@@ -5,6 +5,7 @@
 -- form as SC Blackbox, so each reads the other's backups.
 
 local diff = bedrock.require("diff")
+local K = bedrock.require("keep")
 
 local G, B = bedrock.game, bedrock.backups
 
@@ -15,16 +16,24 @@ E.QUIET_MS = 300000       -- ...while Star Citizen runs: a change left alone thi
 E.AFTER_EXIT_MS = 8000    -- after Star Citizen closes
 E.YIELD_MS = 20000        -- while SC Blackbox runs: it backs up first
 E.REFRESH_MS = 30000      -- the lists read again (SC Blackbox's backups)
+E.VERSIONS_MS = 600000    -- the game's versions read again
 
 local XML = { keybinds = true, settings = true }
 local CHARS = { characters = true }
 
 -- ---- what is kept between runs of Bedrock -----------------------------------
 -- ignored  channel -> the id of the reset backup whose notice was ignored
--- oldest   channel -> the id of its oldest backup, marked kept once
+-- auto     channel -> {id -> why}: the kept marks the rule set, for reasons
+--          SC Blackbox's own rule does not know ("weekly", "last in 4.10.2");
+--          a kept mark not in it is the player's
+-- names    channel -> {build -> version}: what the launcher's logs called a
+--          build once (they are cut off after a while)
+-- oldest   (1.1) channel -> the id of its oldest backup, marked kept once:
+--          that mark is the rule's now
 local S = bedrock.load() or {}
 S.ignored = S.ignored or {}
-S.oldest = S.oldest or {}
+S.auto = S.auto or {}
+S.names = S.names or {}
 local function save() bedrock.save(S) end
 
 -- ---- channels ----------------------------------------------------------------
@@ -63,16 +72,102 @@ function E.refreshChannels()
   return changed
 end
 
+-- The player's day of a time (K.dayOf), by Bedrock's words for it: "29 Nov
+-- 18:00" in the player's time, the year from the time itself
+function E.dayOfMs(ms)
+  local d, mon = bedrock.date(ms):match("^(%d+) (%a+)")
+  local utc = ms // 86400000
+  for k = -1, 1 do
+    local _, m, dd = K.dateOf(utc + k)
+    if dd == tonumber(d) and K.MONTHS_SHORT[m] == mon then return utc + k end
+  end
+  return utc
+end
+
+function E.today()
+  return E.dayOfMs(now())
+end
+
 -- A channel's backups, newest first, read again when older than REFRESH_MS
--- or `again`
+-- or `again`; each with its day
 function E.list(name, again)
   local st = E.byName[name]
   if not st then return {} end
   if again or not st.list or now() - (st.listAt or 0) > E.REFRESH_MS then
     st.list = B.list(name) or {}
     st.listAt = now()
+    for _, b in ipairs(st.list) do b.day = K.idDay(b.id) or E.dayOfMs(b.created) end
   end
   return st.list
+end
+
+-- SC Blackbox's settings: the folder, keep and keepdistinct
+local whereAt, whereIs = 0, nil
+function E.where()
+  if not whereIs or now() - whereAt > E.REFRESH_MS then
+    whereIs, whereAt = B.where(), now()
+  end
+  return whereIs
+end
+
+-- Bedrock's versions with the names the launcher's logs once gave: a build
+-- they no longer name ("12913470") is the version it was, one version again
+local function named(name, list)
+  local known = S.names[name] or {}
+  S.names[name] = known
+  local learned = false
+  for _, v in ipairs(list) do
+    if v.version ~= tostring(v.build) then
+      for _, b in ipairs(v.builds or { v.build }) do
+        if known[tostring(b)] ~= v.version then
+          known[tostring(b)] = v.version
+          learned = true
+        end
+      end
+    end
+  end
+  if learned then save() end
+  local out, byName = {}, {}
+  for _, v in ipairs(list) do
+    local version = v.version
+    if version == tostring(v.build) then version = known[version] or version end
+    local w = byName[version]
+    if not w then
+      w = { version = version, build = v.build, since = v.since }
+      byName[version] = w
+      out[#out + 1] = w
+    elseif v.since < w.since then
+      w.build, w.since = v.build, v.since
+    end
+  end
+  table.sort(out, function(a, b) return a.since < b.since end)
+  return out
+end
+
+-- The game's versions on a channel, oldest first ({version, build, since});
+-- nil where Bedrock cannot tell them (before 3.1). Read again now and then,
+-- and when Star Citizen starts or closes.
+local versionsOf, versionsAt, versionsWhileRunning = {}, {}, nil
+function E.versions(name)
+  if not G.versions then return nil end
+  if E.running ~= versionsWhileRunning then
+    versionsOf, versionsAt, versionsWhileRunning = {}, {}, E.running
+  end
+  local v = versionsOf[name]
+  if not v or now() - (versionsAt[name] or 0) > E.VERSIONS_MS then
+    v = named(name, G.versions(name) or {})
+    versionsOf[name], versionsAt[name] = v, now()
+  end
+  return v
+end
+
+-- The version current at a time; nil before the first known
+function E.versionAt(versions, ms)
+  local at
+  for _, v in ipairs(versions or {}) do
+    if v.since <= ms then at = v end
+  end
+  return at
 end
 
 -- ---- backing up (BackupEngine.Run) -------------------------------------------
@@ -80,11 +175,12 @@ end
 -- The characters a backup stands for: those of the newest backup from
 -- `from` on (list index) that counts them or has some - Bedrock's backups
 -- count them, SC Blackbox's leave them out. None where there is no such one.
-local function baselineChars(name, list, from)
+-- `read`: B.files, or one that keeps what it read
+local function baselineChars(name, list, from, read)
   for i = from or 1, #list do
     local b = list[i]
     if b.counted or (b.characters or 0) > 0 then
-      local files = B.files(name, b.id)
+      local files = (read or B.files)(name, b.id)
       return diff.set(files or {}, CHARS), b
     end
   end
@@ -100,27 +196,136 @@ local function findBackup(list, id)
 end
 E.findBackup = findBackup
 
--- Keeps the newest `keep` backups, the newest of each of the last
--- `keepdistinct` keybind sets, and every kept one (SnapshotStore.Prune)
-function E.prune(name)
-  local where = B.where()
-  local list = E.list(name, true)
-  local keep = {}
-  for i = 1, math.min(where.keep, #list) do keep[list[i].id] = true end
-  local distinct, n = {}, 0
+-- ---- keeping (keep.lua) ----------------------------------------------------------
+
+local autoChanges = 0
+
+-- Whether the player keeps a backup by hand: a kept mark the rule did not set
+function E.byHand(name, b)
+  return b.kept and not (S.auto[name] or {})[b.id]
+end
+
+-- Why each backup of a channel is kept, today ({id -> reasons}), and what
+-- the rule takes next - worked out again when the list, the day, the
+-- versions or the marks change
+local reasonsOf = {}
+function E.reasonsFor(name, list)
+  list = list or E.list(name)
+  local today, versions = E.today(), E.versions(name)
+  local c = reasonsOf[name]
+  if not (c and c.list == list and c.today == today and c.versions == versions and c.marks == autoChanges) then
+    local where = E.where()
+    local auto = S.auto[name] or {}
+    local opt = { today = today, now = now(), keep = where.keep, keepdistinct = where.keepdistinct,
+      versions = versions, byHand = function(b) return b.kept and not auto[b.id] end }
+    c = { list = list, today = today, versions = versions, marks = autoChanges, opt = opt,
+      reasons = K.reasons(list, opt) }
+    reasonsOf[name] = c
+  end
+  return c.reasons, c
+end
+
+function E.nextToGo(name, list)
+  local _, c = E.reasonsFor(name, list)
+  c.next = c.next or K.nextToGo(c.list, c.opt)
+  return c.next
+end
+
+-- SC Blackbox prunes by its own rule - the newest `keep`, the newest of
+-- each keybind set, what is kept - and may run beside Bedrock: a backup kept
+-- for a reason it does not know is marked kept (remembered in S.auto, with
+-- why), and the mark taken off when the reason ends. Whether a mark changed.
+function E.retain(name, list, reasons)
+  local auto = S.auto[name] or {}
+  S.auto[name] = auto
+  local changed, marked, present = false, false, {}
   for _, b in ipairs(list) do
-    if not distinct[b.keybindhash] and n < where.keepdistinct then
-      distinct[b.keybindhash] = true
-      n = n + 1
-      keep[b.id] = true
+    present[b.id] = true
+    local why, mine = K.lasting(reasons[b.id]), auto[b.id]
+    if mine and not why then
+      if not b.kept or B.mark(name, b.id, false) then
+        if b.kept then
+          B.log("Not kept any more: " .. name .. "/" .. b.id .. " (was " .. mine .. ")")
+          marked = true
+        end
+        auto[b.id] = nil
+        changed = true
+      end
+    elseif why and (mine or not b.kept) then
+      local markedNow = b.kept
+      if not b.kept and B.mark(name, b.id, true) then
+        markedNow, marked = true, true
+        if not mine then B.log("Kept as " .. why .. ": " .. name .. "/" .. b.id) end
+      end
+      if markedNow and mine ~= why then
+        auto[b.id] = why
+        changed = true
+      end
     end
   end
-  for _, b in ipairs(list) do
-    if b.kept then keep[b.id] = true end
+  for id in pairs(auto) do
+    if not present[id] then
+      auto[id] = nil
+      changed = true
+    end
   end
+  if changed then
+    autoChanges = autoChanges + 1
+    save()
+  end
+  if marked then E.list(name, true) end
+  return marked or changed
+end
+
+-- 1.1 kept the oldest backup of each channel forever (S.oldest): its mark
+-- is the rule's now, kept while a reason holds
+local function takeOverOldest(name, list)
+  local id = S.oldest and S.oldest[name]
+  if not id then return end
+  local b = findBackup(list, id)
+  S.auto[name] = S.auto[name] or {}
+  if b and b.kept and not S.auto[name][id] then S.auto[name][id] = "the oldest" end
+  S.oldest[name] = nil
+  if next(S.oldest) == nil then S.oldest = nil end
+  autoChanges = autoChanges + 1
+  save()
+end
+
+-- Every channel's marks as the rule has them (at the start, and now and
+-- then: weeks and months end without a backup)
+function E.retainAll()
+  for _, st in ipairs(E.states) do
+    local list = E.list(st.name)
+    takeOverOldest(st.name, list)
+    E.retain(st.name, list, (E.reasonsFor(st.name, list)))
+  end
+end
+
+-- By hand: kept, or not. A mark the rule set becomes the player's; one
+-- taken off comes back as the rule's where a reason holds. true; nil and why
+function E.keepByHand(name, b, on)
+  local auto = S.auto[name] or {}
+  local ok, why = true, nil
+  if on and b.kept and auto[b.id] then
+    auto[b.id] = nil
+    autoChanges = autoChanges + 1
+    save()
+  else
+    ok, why = B.mark(name, b.id, on)
+  end
+  local list = E.list(name, true)
+  if ok then E.retain(name, list, (E.reasonsFor(name, list))) end
+  return ok, why
+end
+
+-- Keeps what keep.lua gives a reason and every kept one; removes the rest
+function E.prune(name)
+  local list = E.list(name, true)
+  local reasons = E.reasonsFor(name, list)
+  if E.retain(name, list, reasons) then list = E.list(name) end
   local removed = 0
   for _, b in ipairs(list) do
-    if not keep[b.id] then
+    if not b.kept and not K.any(reasons[b.id]) then
       local ok, why = B.remove(name, b.id)
       if ok then
         B.log("Removed old backup " .. name .. "/" .. b.id)
@@ -183,9 +388,7 @@ function E.run(name, reason, opt)
   }
   local looksReset = false
   if not latest then
-    -- the first backup of a channel is kept forever
     info.summary = "First backup"
-    info.kept = true
   else
     local ok = pcall(function()
       if not before then error("the latest backup can't be read") end
@@ -209,10 +412,6 @@ function E.run(name, reason, opt)
     return { status = "failed", message = why2 or "" }
   end
   B.log("Backup " .. name .. "/" .. id .. " (" .. reason .. "): " .. info.summary .. ", " .. info.binds .. " binds")
-  if not latest then
-    S.oldest[name] = id
-    save()
-  end
   E.prune(name)
   local backup = findBackup(E.list(name), id) or { id = id, created = now(), binds = info.binds, summary = info.summary }
   return { status = "created", backup = backup, previous = latest, looksReset = looksReset, info = info }
@@ -306,28 +505,6 @@ function E.ignore(name)
   setNotice(name, nil)
 end
 
--- The oldest backup of each channel is kept forever: marked once, so a mark
--- taken off by hand stays off
-function E.keepOldest()
-  for _, st in ipairs(E.states) do
-    if not S.oldest[st.name] then
-      local list = E.list(st.name, true)
-      local oldest = list[#list]
-      if oldest then
-        local ok = oldest.kept or B.mark(st.name, oldest.id, true)
-        if ok then
-          S.oldest[st.name] = oldest.id
-          save()
-          if not oldest.kept then
-            B.log("Kept forever: " .. st.name .. "/" .. oldest.id .. " (the oldest)")
-            E.list(st.name, true)
-          end
-        end
-      end
-    end
-  end
-end
-
 -- ---- watching (Watcher) --------------------------------------------------------
 
 function E.check(st, reason)
@@ -369,7 +546,6 @@ function E.tick()
   elseif refreshAt and t >= refreshAt then
     refreshAt = t + E.REFRESH_MS
     E.refreshChannels()
-    E.keepOldest()
     for _, st in ipairs(E.states) do
       if st.fresh then
         st.fresh = nil
@@ -378,12 +554,12 @@ function E.tick()
         E.list(st.name)
       end
     end
+    E.retainAll()
     bedrock.redraw()
   end
   if startAt and t >= startAt then
     startAt = nil
-    -- (before the first prune: the oldest stays)
-    E.keepOldest()
+    E.retainAll()
     E.checkAll("start")
     E.showOpenResets()
   end
@@ -488,14 +664,74 @@ function E.partsOf(name, id)
   return parts
 end
 
+-- One set with the files of another laid over it: what a restore leaves,
+-- which writes the backup's files and removes none
+local function overlaid(a, b)
+  local set = { map = {}, list = {} }
+  for k, e in pairs(a.map) do set.map[k] = e end
+  for k, e in pairs(b.map) do set.map[k] = e end
+  for _, e in pairs(set.map) do set.list[#set.list + 1] = e end
+  table.sort(set.list, function(x, y) return diff.before(x.key, y.key) end)
+  return set
+end
+
+-- What a restore of `part` from backup `b` would change: diff.compare of
+-- the files now against the files after it ({result, differs - whether a
+-- file would be written at all}); nil where something cannot be read
+function E.preview(name, b, part)
+  local nowFiles = G.files(name)
+  local files = B.files(name, b.id)
+  if not nowFiles or not files then return nil end
+  local pick = {}
+  for rel, f in pairs(files) do
+    local p = diff.partOf(rel)
+    if p and (part == "all" or p == part) then pick[rel] = f end
+  end
+  local nowSet = diff.set(nowFiles)
+  local differs = false
+  for rel, f in pairs(pick) do
+    if diff.get(nowSet, rel) ~= f.data then
+      differs = true
+      break
+    end
+  end
+  return { result = diff.compare(nowSet, overlaid(nowSet, diff.set(pick))), differs = differs }
+end
+
+-- What "Restore last backup" puts back: the newest backup whose files are
+-- not the game's now - all parts, with the characters it stands for, the
+-- values the game sets itself aside. After a change in the game that is the
+-- state before it, after a restore the state before the restore, with a file
+-- missing the newest. nil where every backup matches; nil, why where the
+-- game's files cannot be read
+function E.lastTarget(name)
+  local nowFiles, why = G.files(name)
+  if not nowFiles then return nil, why or "" end
+  local nowXml, nowChars = diff.set(nowFiles, XML), diff.set(nowFiles, CHARS)
+  local list = E.list(name, true)
+  for i, b in ipairs(list) do
+    local files = B.files(name, b.id)
+    if files then
+      local xml = diff.set(files, XML)
+      local chars = baselineChars(name, list, i)
+      if not (diff.same(chars, nowChars) and (diff.same(xml, nowXml) or diff.onlyGameStateDiffers(xml, nowXml))) then
+        return b
+      end
+    end
+  end
+  return nil
+end
+
 -- ---- comparing ---------------------------------------------------------------------
 
 -- What changed from backup `from` to backup `to` (nil: the files now).
 -- Characters count where `to` has them: against those `from` stands for.
-function E.compare(name, from, to)
+-- `read` (optional): reads a backup's files in place of B.files
+function E.compare(name, from, to, read)
+  read = read or B.files
   local list = E.list(name)
-  local toFiles = to and B.files(name, to.id) or G.files(name)
-  local fromFiles = from and B.files(name, from.id) or {}
+  local toFiles = to and read(name, to.id) or (not to and G.files(name))
+  local fromFiles = from and read(name, from.id) or (not from and {})
   if not toFiles or not fromFiles then return nil end
   local b = diff.set(toFiles)
   local a = diff.set(fromFiles, XML)
@@ -504,7 +740,7 @@ function E.compare(name, from, to)
     local base = diff.set({}, CHARS)
     if from then
       local _, i = findBackup(list, from.id)
-      base = baselineChars(name, list, i or #list + 1)
+      base = baselineChars(name, list, i or #list + 1, read)
     end
     a = diff.merged(a, base, CHARS)
   else
