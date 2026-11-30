@@ -437,6 +437,9 @@ def block_from_data(key, records):
         body, rows = item_lines(tags)
         chance = min(p["chance"] for p in pools.values())
         head = " · All of these" if singles else count_phrase(len(rows), chance)
+        if not rows:
+            # 5.0: a pool can name a blueprint the game files do not have
+            head = " · Unknown" + count_phrase(0, chance)
         lines.append("<EM4>BLUEPRINTS</EM4>" + head + owned_phrase(rows))
         if only_some:
             ranks = [x for p in pools.values() for x in p["ranks"] if x]
@@ -497,6 +500,9 @@ def block_from_data(key, records):
         lines.append("Only some variants pay out")
     for label, (body, rows), chance in rendered:
         lines.append("")                 # an empty line before each group
+        if not rows:
+            lines.append("<EM4>%s</EM4> · Unknown%s" % (label, count_phrase(0, chance)))
+            continue
         lines.append("<EM4>%s</EM4>%s%s" % (label, count_phrase(len(rows), chance), owned_phrase(rows)))
         lines += body
     return NL + NL + NL.join(lines)
@@ -585,11 +591,13 @@ def span(values):
 
 # Wikelo's own ladder, which the game calls Barter & Trade (New Customer to
 # Very Best Customer), is his alone and no career: it goes by its name, as
-# Standing and Affinity do. A title has each short beside the figure, careers
-# too, as the description has them spelled out above it; a career missing
-# here keeps its name in the title.
-OWN_LADDERS = ("Standing", "Barter & Trade", "Affinity")
-TITLE_WORDS = {"Standing": "STD", "Affinity": "AFF", "Barter & Trade": "B&T",
+# Standing and Affinity do - and from 5.0 a guild's own (Mercenary Guild,
+# United Resource Workers ...), which a guild's contracts award beside the
+# outfit's Standing. A title has each short beside the figure, careers too, as
+# the description has them spelled out above it; a career missing here keeps
+# its name in the title.
+OWN_LADDERS = ("Standing", "Guild", "Barter & Trade", "Affinity")
+TITLE_WORDS = {"Standing": "STD", "Guild": "GUILD", "Affinity": "AFF", "Barter & Trade": "B&T",
                "Security": "SEC", "Bounty Hunting": "BH", "Hauling": "HAUL"}
 
 
@@ -603,7 +611,7 @@ def what_it_brings(users):
     for rep in reps:
         scopes += [scope for scope in rep if scope not in scopes]
     out = []
-    for scope in ["Standing", "Barter & Trade"] + sorted(s for s in scopes if s not in OWN_LADDERS) + ["Affinity"]:
+    for scope in ["Standing", "Guild", "Barter & Trade"] + sorted(s for s in scopes if s not in OWN_LADDERS) + ["Affinity"]:
         values = [rep.get(scope, 0) for rep in reps]
         if not any(values):
             continue

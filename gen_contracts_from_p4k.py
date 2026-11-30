@@ -246,7 +246,24 @@ print(f"{len(pools)} blueprint pools")
 # template's title, and where that had none, to its debug name.
 template_titles = {}
 template_names = {}      # the record's own name: "ItemResourceGathering_Generic", "HaulCargo_AtoB_Override"
-for path in walk(os.path.join("contracts", "contracttemplates")):
+
+
+def template_files():
+    """Every contract template: the folder of them, and the few that sit
+    elsewhere - AssistShipInCombat in contracts/, SOO2_Intro in the records'
+    own root, and from 5.0 ItemResourceGathering_Generic_NyxPlanet in
+    contracts/ (Shubin's orders on Nyx I: without it they named nothing to
+    gather)"""
+    for path in walk(os.path.join("contracts", "contracttemplates")):
+        yield path
+    for sub in ("contracts", ""):
+        root = os.path.join(records, sub)
+        for f in sorted(os.listdir(root)):
+            if f.lower().endswith(".xml"):
+                yield os.path.join(root, f)
+
+
+for path in template_files():
     text = read(path)
     ref = re.search(r'__ref="([0-9a-f-]{36})"', text)
     if not ref:
@@ -307,19 +324,6 @@ for path in walk("missiontype"):
     key = key.group(1) if key else ""
     words = "" if not key or key.startswith("LOC_") else " ".join(titles.get(key.lower(), "").split())
     mission_types[ref.group(1)] = "" if "PLACEHOLDER" in words else words
-
-
-def template_files():
-    """Every contract template: the folder of them, and the few that sit
-    elsewhere - AssistShipInCombat in contracts/, SOO2_Intro in the records'
-    own root"""
-    for path in walk(os.path.join("contracts", "contracttemplates")):
-        yield path
-    for sub in ("contracts", ""):
-        root = os.path.join(records, sub)
-        for f in sorted(os.listdir(root)):
-            if f.lower().endswith(".xml"):
-                yield os.path.join(root, f)
 
 
 template_display = {}    # template GUID -> (type GUID, illegal)
@@ -674,9 +678,15 @@ for path in walk(os.path.join("reputation", "scopes")):
     # files' own, where the game has none in words
     disp = re.search(r'displayName="@?([^"\s]+)"', text)
     label = clean_title(disp.group(1)) if disp else ""
+    own = re.search(r'scopeName="([^"]*)"', text)
     if not label or "PLACEHOLDER" in label:
-        own = re.search(r'scopeName="([^"]*)"', text)
         label = own.group(1) if own else ""
+    # A guild's own ladder (5.0): the mobiGlas calls it Standing, as it does an
+    # outfit's, and a contract awards both - Eckhart's Pursue Wanted Criminal
+    # 200 each, the game's "2 Reputation Rewards". Under one name the two would
+    # add up to 400 Standing; the guild's goes by its own.
+    if own and own.group(1) == "Guild":
+        label = "Guild"
     rep_scope[ref.group(1)] = label
 print(f"{len(rep_amount)} reputation amounts, {len(rep_scope)} reputation scopes")
 

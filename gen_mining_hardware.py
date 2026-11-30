@@ -327,6 +327,10 @@ def lasers():
                      if "Consumable" in x])
 
         name, _ = localisation(s)
+        # A head the game's texts have no name for is not in the game yet: 5.0's
+        # Gama Hyun S1 names keys global.ini lacks, so nobody can see or buy it
+        if not name:
+            continue
         mods = modifiers(s, "<miningLaserModifiers",
                          ("optimalChargeWindowSize", "optimalChargeWindowRate",
                           "resistance", "laserInstability", "filter"))
