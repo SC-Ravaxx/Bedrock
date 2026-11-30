@@ -929,8 +929,14 @@ void checkMissionBook(bool& allPassed) {
         // ...and no contract goes by its debug name, in the Database or the
         // Grind Planner, save three the files give no title in words: two name
         // a key the game's texts lack (cfp_EliminateAllFF_Title_001,
-        // WIP_Goto_Manfred_Title), MW_CH3 of Foxwell's test handler names none
+        // WIP_Goto_Manfred_Title), MW_CH3 of Foxwell's test handler names none.
+        // In 5.0's PTU the Imperial Cartography Center's ICC_ contracts name
+        // keys the game's texts do not have yet (ScienceCollect_title ...)
         static const char* const UNTITLED[] = {"CFP_Pyro_EliminateAll_FrontierFighters", "MW_CH3", "Manfred_Search"};
+        const auto untitled = [&](const std::string& debug) {
+            return std::find(std::begin(UNTITLED), std::end(UNTITLED), debug) != std::end(UNTITLED) ||
+                   debug.rfind("ICC_", 0) == 0;
+        };
         std::vector<std::string> debugNames;
         int byDebugName = 0;
         for (const auto& e : book) {
@@ -938,7 +944,7 @@ void checkMissionBook(bool& allPassed) {
                 const std::string key = REP_CONTRACTS[i].key;
                 const std::string debug = key.substr(key.find('/') + 1);
                 debugNames.push_back(debug);
-                if (e.title == debug && std::find(std::begin(UNTITLED), std::end(UNTITLED), debug) == std::end(UNTITLED)) {
+                if (e.title == debug && !untitled(debug)) {
                     byDebugName++;
                 }
             }
@@ -949,8 +955,8 @@ void checkMissionBook(bool& allPassed) {
             if (std::binary_search(debugNames.begin(), debugNames.end(), title)) byDebugName++;
         }
         allPassed &= check(byDebugName == 0, "no mission in the Database or the Grind Planner goes by a debug name, save "
-                                             "three the files give no title in words (CFP_Pyro_EliminateAll_FrontierFighters, "
-                                             "MW_CH3, Manfred_Search)");
+                                             "those the files give no title in words (CFP_Pyro_EliminateAll_FrontierFighters, "
+                                             "MW_CH3, Manfred_Search, the Imperial Cartography Center's ICC_ in 5.0)");
         // A handler's title and briefing go to every contract under it that
         // names none, and a contract's own still wins: Adagio's salvage claims
         // are one mission in all three systems, the Hard ones with a briefing
@@ -958,7 +964,11 @@ void checkMissionBook(bool& allPassed) {
         B::Filter claims;
         claims.query = "salvage rights";
         claims.contractors = {"Adagio Holdings"};
-        const std::vector<int> claim = B::pick(claims);
+        // (5.0 adds Adagio's own offers, "Salvage Rights Available: [SHIP]")
+        std::vector<int> claim;
+        for (int c : B::pick(claims)) {
+            if (B::shownTitle(book[(size_t)c].title) == "Claim #[CLAIMNUMBER]: [ship] Salvage Rights") claim.push_back(c);
+        }
         bool handed = false;
         if (claim.size() == 1) {
             const SCMiner::MissionEntry& e = book[(size_t)claim[0]];

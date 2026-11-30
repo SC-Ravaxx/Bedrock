@@ -74,7 +74,9 @@ void checkGameTexts(bool& allPassed) {
         // the game: a haul's, a recovered cargo's, a distribution run's (whose
         // first drop-off is Destination1 in one variant), an order's. Where
         // the contracts sharing a text differ (every rank and size of Red
-        // Wind's hauls goes by one title), the least and the most. A Covalex
+        // Wind's hauls goes by one title), the least and the most. From 5.0 a
+        // guild's own ladder apart from Standing: the Bounty Hunters Guild's
+        // permit 0-100 GUILD beside 50-100 BH. A Covalex
         // haul's says nothing of what it brings: its record names the ladder,
         // not how much.
         {
@@ -117,8 +119,9 @@ void checkGameTexts(bool& allPassed) {
                                                    "50 AFF <EM4>[BP]</EM4>\r\n") != std::string::npos &&
                                    withRoutes.find("=Secure Site" + dot + "Normal" + dot + "500 SEC\r\n") !=
                                        std::string::npos &&
-                                   withRoutes.find("=Tracker Beginner's Permit Certification" + dot + "Easy" + dot +
-                                                   "50 BH\r\n") != std::string::npos &&
+                                   withRoutes.find("=Tracker Beginner's Permit Certification" + dot + "Easy" + dot + "0" +
+                                                   dash + "100 GUILD" + dot + "50" + dash + "100 BH\r\n") !=
+                                       std::string::npos &&
                                    withRoutes.find("=Flight suit" + dot + "10 B&T <EM4>[BP]</EM4>\r\n") !=
                                        std::string::npos &&
                                    withRoutes.find("=Haul text\\n\\n<EM4>DIFFICULTY</EM4> Easy" + dash +
@@ -129,7 +132,7 @@ void checkGameTexts(bool& allPassed) {
                                                    "\\n\\n<EM4>BLUEPRINTS</EM4>" + dot + "One of 6") != std::string::npos,
                                "a contract's title says how hard it is, what it brings and where it goes, its description "
                                "how hard it is, how many enemy ships come at once and what it brings, above its "
-                               "blueprints - Standing, a career and Affinity apart, the least and the most where the "
+                               "blueprints - Standing, a guild's, a career and Affinity apart, the least and the most where the "
                                "contracts sharing a text differ");
         }
 
