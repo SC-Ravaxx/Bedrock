@@ -140,4 +140,26 @@ std::filesystem::path locate(const Clues& clues) {
     return {};
 }
 
+std::filesystem::path writtenSince(const std::filesystem::path& log, std::chrono::seconds slack) {
+    std::error_code ec;
+    if (log.empty()) return {};
+    const auto written = std::filesystem::last_write_time(log, ec);
+    if (ec) return {};
+    const std::filesystem::path channel = log.parent_path();
+    std::filesystem::path newest;
+    auto newestTime = written + slack;
+    std::filesystem::directory_iterator it(channel.parent_path(), ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        std::error_code e;
+        if (!it->is_directory(e)) continue;
+        if (std::filesystem::equivalent(it->path(), channel, e)) continue;
+        const std::filesystem::path other = it->path() / "Game.log";
+        const auto when = std::filesystem::last_write_time(other, e);
+        if (e || when <= newestTime) continue;
+        newest = other;
+        newestTime = when;
+    }
+    return newest;
+}
+
 }  // namespace SCMiner::GameLogPlaces

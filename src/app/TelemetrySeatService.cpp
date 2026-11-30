@@ -38,7 +38,9 @@ void Application::takeTelemetrySeat(const Telemetry::Feed::State& state) {
 }
 
 bool Application::seated() const {
-    return telemetrySeat_.known ? telemetrySeat_.pilot : gameState_.inSeat();
+    if (telemetrySeat_.known) return telemetrySeat_.pilot;
+    // a log the running game does not write: its last seat is no one's
+    return logWrittenSince_.empty() && gameState_.inSeat();
 }
 
 std::string Application::seatShip() const {

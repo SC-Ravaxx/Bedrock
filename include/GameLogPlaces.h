@@ -5,6 +5,7 @@
 // in the Wine prefixes (Linux), and the log found the last time
 // (gamelog_found=). What is written down - the launcher's log,
 // region_config.txt - is UTF-8.
+#include <chrono>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -42,5 +43,13 @@ struct Clues {
 };
 // The first clue that leads to a Game.log that is there; empty when none does
 std::filesystem::path locate(const Clues& clues);
+
+// The Game.log of another channel beside `log`'s (...\StarCitizen\LIVE and
+// ...\StarCitizen\PTU stand side by side) written more than `slack` after
+// it, the newest such; empty when none is. One game runs at a time and writes
+// its own channel's log: a log another channel's has been written since is
+// not the running game's. A folder that is `log`'s own under another name (a
+// junction: HOTFIX to LIVE) is passed over.
+std::filesystem::path writtenSince(const std::filesystem::path& log, std::chrono::seconds slack);
 
 }  // namespace SCMiner::GameLogPlaces

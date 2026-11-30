@@ -589,6 +589,14 @@ private:
     // head, the scan slower on foot
     void takeTelemetrySeat(const Telemetry::Feed::State& state);
     bool seated() const;          // in a ship's pilot seat
+    // The log followed is not the running game's: another channel's beside it
+    // has been written since (GameLogPlaces::writtenSince) - a test build
+    // following the PTU's while LIVE is played, or a game started in another
+    // channel since. The log's seat then says nothing of where the player is.
+    // Looked at every two seconds; empty while the log is the running game's.
+    void watchLogLeftBehind();
+    std::filesystem::path logWrittenSince_;
+    std::chrono::steady_clock::time_point logSinceChecked_{};
     std::string seatShip() const; // the ship's class sat in, else the log's last
     // The seat as the loadout's reading knows it: ship, hull, in or out and
     // the boardings - another key, the loadout read afresh

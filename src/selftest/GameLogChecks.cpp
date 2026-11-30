@@ -83,6 +83,34 @@ void checkGameLogPlaces(bool& allPassed) {
                            "from the launcher's log, else from where it was found the last time; one that is gone is "
                            "passed over");
     }
+    {
+        // The channel played last writes the newest log: the PTU's, left ten
+        // hours before LIVE's was written, is not the running game's - its
+        // last seat is no one's (Application::seated)
+        const fs::path root = temp.path() / "RSI" / "StarCitizen";
+        for (const char* channel : {"LIVE", "PTU", "EPTU", "TECH-PREVIEW"}) fs::create_directories(root / channel, ec);
+        const fs::path liveLog = root / "LIVE" / "Game.log", ptuLog = root / "PTU" / "Game.log";
+        writeFile(liveLog, "<LIVE>\n");
+        writeFile(ptuLog, "<PTU>\n");
+        writeFile(root / "TECH-PREVIEW" / "Game.log", "<TECH-PREVIEW>\n");
+        const auto now = fs::file_time_type::clock::now();
+        fs::last_write_time(root / "TECH-PREVIEW" / "Game.log", now - std::chrono::hours(20), ec);
+        fs::last_write_time(ptuLog, now - std::chrono::hours(10), ec);
+        fs::last_write_time(liveLog, now, ec);
+        const std::chrono::seconds slack(30);
+        const fs::path sincePtu = P::writtenSince(ptuLog, slack);
+        const fs::path sinceLive = P::writtenSince(liveLog, slack);
+        // LIVE's written ten seconds after the PTU's: within the slack
+        fs::last_write_time(liveLog, now - std::chrono::hours(10) + std::chrono::seconds(10), ec);
+        const fs::path withinSlack = P::writtenSince(ptuLog, slack);
+        const fs::path gone = P::writtenSince(root / "HOTFIX" / "Game.log", slack);
+        allPassed &= check(!sincePtu.empty() && fs::equivalent(sincePtu, liveLog, ec) && sinceLive.empty() &&
+                               withinSlack.empty() && gone.empty(),
+                           "a Game.log another channel's beside it has been written since is not the running game's: "
+                           "the PTU's, left ten hours before LIVE's, is not - LIVE's, the newest, is, and so is one "
+                           "written within half a minute of the other; a channel's folder without a log counts for "
+                           "nothing, and a log that is not there has no other written since");
+    }
 #ifdef _WIN32
     {
         wchar_t own[1024] = {};

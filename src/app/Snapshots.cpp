@@ -94,6 +94,12 @@ void Application::describeSetup(std::ostream& out) const {
         << (gameLogOverride_.empty() ? "" : " (pinned in region_config.txt)")
         << (library_.channel().empty() ? "" : " - channel " + library_.channel() + ", file " + library_.fileName())
         << "\n";
+    if (!logWrittenSince_.empty()) {
+        out << "  not the running game's: " << logWrittenSince_.string() << " has been written since\n";
+    }
+    out << "seat: " << (seated() ? "in a pilot's seat" : "not in a pilot's seat")
+        << (telemetrySeat_.known ? " (Game Telemetry)" : logWrittenSince_.empty() ? " (Game.log)" : " (Game.log left behind)")
+        << "\n";
     out << "blueprint library: " << library_.ownedCount() << " owned (" << library_.byHandCount()
         << " by hand), " << library_.unknownNames().size() << " received but unknown to this build, "
         << library_.historyRead() << " log files read, "

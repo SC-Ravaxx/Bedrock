@@ -270,6 +270,24 @@ void Application::applyShip() {
     }
 }
 
+// Whether the log followed is still the running game's (logWrittenSince_):
+// where it changes, the seat does, and the window's ship line says so
+void Application::watchLogLeftBehind() {
+    const auto now = std::chrono::steady_clock::now();
+    if (now - logSinceChecked_ < std::chrono::seconds(2)) return;
+    logSinceChecked_ = now;
+    const std::filesystem::path since = GameLogPlaces::writtenSince(gameState_.gameLog(), std::chrono::seconds(30));
+    if (since == logWrittenSince_) return;
+    logWrittenSince_ = since;
+    if (since.empty()) {
+        std::cout << "\n[game log] " << gameState_.gameLog().string() << " is the running game's again" << std::endl;
+    } else {
+        std::cout << "\n[game log] " << since.string() << " has been written since " << gameState_.gameLog().string()
+                  << ": that is not the running game's log, and its seat counts for nothing" << std::endl;
+    }
+    applyShip();
+}
+
 void Application::pollLibrary() {
     // A backup per 15 ms while the history is read, else the live log every
     // two seconds - quicker than anyone walks from a hand-in to the bench
@@ -328,6 +346,8 @@ void Application::pollLibrary() {
     } else if (gameState_.poll()) {
         applyGameState();
     }
+    // ...as long as it is the running game's
+    watchLogLeftBehind();
     // ...and which game it is of, by its header: a place's own rocks (Nyx
     // I's) count from 5.0 on - SignatureAnalyzer::setGameGeneration
     if (const int generation = library_.liveGameVersion() / 10000; generation != analyzer_.gameGeneration()) {
