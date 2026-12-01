@@ -46,6 +46,24 @@ double steadyEnv(const char* name, double fallback) {
     return set ? std::atof(set) : fallback;
 }
 
+// The volume a look read by line - the row's own cut, or the row where its
+// label stands - where it is the volume the mass was weighed by (scu) and the
+// composition by line says the mass is that volume's (fit 1, massFits); 0
+// where not, and where only the glyphs read it so
+float volumeByLine(const FiveFigure& volume, float scu, int fit) {
+    if (fit != 1 || scu <= 0) return 0.0f;
+    const std::pair<const std::string*, float> reads[2] = {{&volume.lineText, volume.lineMean},
+                                                           {&volume.labelText, volume.labelMean}};
+    for (const auto& [text, mean] : reads) {
+        std::string value, modifier;
+        float v = 0;
+        if (mean >= 0 && fiveLineFigure(*text, FiveRow::VOLUME, value, modifier) && fiveVolume(value, v) &&
+            std::fabs(v - scu) < 0.0005f)
+            return scu;
+    }
+    return 0.0f;
+}
+
 }  // namespace
 
 void FiveSteadier::clear() {
@@ -1382,7 +1400,8 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     // mass and SCU by label were right, and caught 24 of 29 masses one look
     // by label read wrong on the app's pictures (NOTES_five_glyph, round 6).
     if (scu > 0 && r.mass > 0) {
-        if (massFits(r.mass, scu) == 0) {
+        const int fit = massFits(r.mass, scu);
+        if (fit == 0) {
             held_ = "the mass against the composition";
             return false;
         }
@@ -1391,6 +1410,15 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
             held_ = "the scan's stand-in, by its list";
             return false;
         }
+        // ...and the rock's SCU, where the sums have not settled the volume,
+        // is the one the line read and the composition vouches for
+        // (volumeByLine): the composition's list job weighs a list by the
+        // rock's SCU alone. On his session of 1 December 2026 (113146) the
+        // glyphs read a rock's 18.36 SCU as 10.30 on ten looks running, the
+        // line 18.36 from the first, and its list came ten looks after its
+        // figures; on the eleven bench sets 42 given looks carry a volume so,
+        // every one the truth's or the one the sums settle on later
+        if (r.scu <= 0 && !inertOnly) r.scu = volumeByLine(last_.volume, scu, fit);
     }
     rock = r;
     return true;

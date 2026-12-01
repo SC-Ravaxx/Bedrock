@@ -775,6 +775,36 @@ void checkFivePanel(bool& allPassed) {
                                    "fit is held, and the stand-in whose list is the inert rest alone (got " +
                                        fitting.note() + "; " + unfitting.note() + "; " + inertList.note() + ")");
             }();
+            // ...and the rock's SCU where the glyphs find no volume: its row
+            // by line reads 26.28 SCU, the volume the mass is weighed by -
+            // the rock carries it where its composition fits (the list job
+            // weighs by the rock's SCU alone), not where the list does not
+            // add up to say (in a lambda of its own: its steadiers' frame is
+            // freed after it)
+            [&] {
+                auto volumeByLine = [](SCMiner::FiveLook l) {
+                    l.volume = SCMiner::FiveFigure();
+                    l.volume.lineText = "26.28 SCU";
+                    l.volume.lineMean = 0.97f;
+                    l.volume.lineLeast = 0.95f;
+                    return l;
+                };
+                SCMiner::FiveSteadier vouched, unsaid;
+                SCMiner::RockStats vouchedR, unsaidR;
+                const bool vouchedGiven = twice(
+                    volumeByLine(listed(scanned("18782", ""), {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325",
+                                                               "41.78% INERT MATERIALS 0"})),
+                    vouched, vouchedR);
+                const bool unsaidGiven = twice(
+                    volumeByLine(listed(scanned("18782", ""), {"13.28% IRON (ORE) 521", "44.92% IRON (ORE) 325"})),
+                    unsaid, unsaidR);
+                allPassed &= check(vouchedGiven && vouchedR.mass == 18782.0f && std::abs(vouchedR.scu - 26.28f) < 1e-4f &&
+                                       unsaidGiven && unsaidR.scu == 0.0f,
+                                   "5.0 panel over several looks: the volume by line the composition vouches for is the "
+                                   "rock's SCU where the glyphs find none; not where the list does not add up (got " +
+                                       vouched.note() + ", scu " + std::to_string(vouchedR.scu) + "; " + unsaid.note() +
+                                       ", scu " + std::to_string(unsaidR.scu) + ")");
+            }();
             // One look by label (readByLabel), judged by the composition:
             // the glyphs find no figure, the rows by label read 18782,
             // 0%, +35% 28.80 and 26.28 SCU, the list 58.20% iron and the
