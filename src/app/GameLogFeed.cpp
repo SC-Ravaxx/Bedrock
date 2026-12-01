@@ -206,6 +206,8 @@ void Application::applyGameState() {
             // has actually said "open space", the line says so too.
             line = gameState_.inSpace() ? pretty + " - Open space" : pretty;
         }
+        // (a crew of the player's on the Community page says where, so)
+        crewPlace_ = line;
         if (byHand && !line.empty()) line += " (set manually)";
         const std::string ore = place.known() ? place.oreLocation : std::string();
         if (line != placeLine_ || ore != placeOre_) {

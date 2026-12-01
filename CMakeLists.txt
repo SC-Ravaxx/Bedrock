@@ -335,6 +335,7 @@ set(SOURCES
     src/app/RockFeed.cpp
     src/app/HudLoadout.cpp
     src/app/ServiceSharing.cpp
+    src/app/CommunityService.cpp
     src/app/ContentsJob.cpp
     src/app/SignatureCapture.cpp
     src/app/ScanRecording.cpp
@@ -642,6 +643,7 @@ else()
             src/app/RockFeed.cpp
             src/app/HudLoadout.cpp
             src/app/ServiceSharing.cpp
+            src/app/CommunityService.cpp
             src/app/ContentsJob.cpp
             src/app/SignatureCapture.cpp
             src/app/ScanRecording.cpp

@@ -269,6 +269,37 @@ private:
     void followHandle(std::chrono::steady_clock::time_point now);
     GameHandle gameHandle_;
     std::chrono::steady_clock::time_point handlePolled_{};
+    // The Community page's crews (Crews.h) and Bedrock's service, in
+    // CommunityService.cpp: the list when the page asks, the player's own
+    // crew posted, kept alive every five minutes while it is listed,
+    // extended and removed - at the close too, three seconds at most - and
+    // someone else's reported. Each request off the UI thread, one about a
+    // crew at a time, the rest queued; serviceCommunity hands what came of
+    // them to the window.
+    struct CrewReply {
+        int status = 0;     // 0 where no answer came
+        std::string body;
+    };
+    struct CrewRequest {
+        std::string what;   // "post", "alive", "extend", "remove", "report"
+        std::string id;     // the crew's, but for a post
+        std::string body;   // a post's
+    };
+    void askCrews();
+    void postCrew(const std::string& discord, const std::string& text);
+    void ownCrew(const std::string& what);
+    void reportCrew(const std::string& id);
+    void serviceCommunity();
+    void startCrewRequest(const CrewRequest& request);
+    void removeCrewAtClose();
+    std::future<CrewReply> crewListJob_;
+    std::future<CrewReply> crewJob_;
+    CrewRequest crewJobNow_;                     // what crewJob_ is
+    std::deque<CrewRequest> crewQueue_;
+    std::string crewId_, crewToken_;             // the player's own crew while listed: its key in memory only
+    std::chrono::steady_clock::time_point crewAliveAt_{};
+    std::string crewDiscord_;                    // the Discord name typed last (crew_discord=)
+    std::string crewPlace_;                      // where the player is, as the header writes it
     // The laser's range to the rock: the middle of the gauge's last five
     // readings, none older than RANGE_KEPT; 0 when there is none, which the
     // rock view reads as full power. A look that reads no gauge leaves the

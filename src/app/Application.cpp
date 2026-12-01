@@ -2,6 +2,7 @@
 // scan's pace, the hotkey, the settings (region_config.txt) and what's new. The
 // services the loop calls are in the other files of src/app/.
 #include "AppInternal.h"
+#include "Crews.h"
 #include "LauncherStart.h"
 #include "RailOrder.h"
 
@@ -406,6 +407,16 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         sendFeedback(text, name, debugFolder);
     });
     serviceFeedback();
+    // ...and the Community page's crews, under the same condition
+    {
+        MinerGUI::CrewCalls calls;
+        calls.list = [this] { askCrews(); };
+        calls.post = [this](const std::string& discord, const std::string& text) { postCrew(discord, text); };
+        calls.own = [this](const std::string& what) { ownCrew(what); };
+        calls.report = [this](const std::string& id) { reportCrew(id); };
+        gui_->setCrewCalls(std::move(calls));
+        gui_->setCrewDiscord(crewDiscord_);
+    }
     loadPlaceOverride();
     gui_->setLiveModeCallback([this](bool active) { applyLiveMode(active); });
     // The update strip: one click fetches, the next installs. Nothing
@@ -690,6 +701,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         tendRockScans();
         serviceRockShare();
         serviceFeedback();
+        serviceCommunity();
         // ...and what the Settings' Star Citizen page asked of the game's files
         serviceGameTelemetry();
         // ...and the aUEC balance from the game's own stream, for the Wallet page
@@ -731,6 +743,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     // A session recording ends with the app: every file finished, so each plays
     stopSessionRecording("exit", false);
 #endif
+    // the player's crew off the Community page's list as Bedrock closes
+    removeCrewAtClose();
     std::cout << "Application closed." << std::endl;
 }
 
@@ -1027,6 +1041,9 @@ void Application::saveRegionConfig() {
         file << "sharerocks=" << (rockShare_ ? 1 : 0) << std::endl;
         // uex=0: the Ore Finder never asks uexcorp.space for prices
         file << "uex=" << (uexWanted_ ? 1 : 0) << std::endl;
+        // The Discord name typed for a crew on the Community page, for the
+        // next one: as it went (Crews::discordName)
+        if (!crewDiscord_.empty()) file << "crew_discord=" << crewDiscord_ << std::endl;
         // The plugins whose Show box is unticked: not on the rail
         {
             std::string hidden;
@@ -1102,6 +1119,12 @@ void Application::loadRegionConfig() {
                     // (one saved before the Missions window: Missions under
                     // Blueprints, as on a rail never dragged)
                     railOrder_ = RailOrder::added(RailOrder::parse(line.substr(pos + 1)), "missions", "blueprints");
+                    continue;
+                }
+                // the Discord name typed for the last crew; one out of form is let go
+                if (key == "crew_discord") {
+                    crewDiscord_ = Crews::discordName(line.substr(pos + 1));
+                    if (!Crews::discordFits(crewDiscord_)) crewDiscord_.clear();
                     continue;
                 }
                 // the plugins kept off the rail, by id: "wikelo,blackbox"

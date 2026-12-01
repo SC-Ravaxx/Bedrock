@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <set>
 #include <memory>
 #include <cstdint>
 #include <functional>
@@ -35,6 +36,7 @@
 #include "Plugins.h"
 #include "Reputation.h"
 #include "Feedback.h"
+#include "Crews.h"
 #include "TextField.h"
 
 #pragma comment(lib, "gdiplus.lib")
@@ -327,6 +329,28 @@ public:
     // The player's in-game handle off the game's log (GameHandle.h): a crew
     // of their own goes with it; "" while none is known
     void setCrewHandle(const std::string& handle);
+    // What the page asks of Bedrock's service (Crews.h), off the UI thread:
+    // the list - when the page opens and every minute while its Crews tab
+    // shows -, the player's crew posted with the Discord name and the text
+    // as typed, extended or removed ("extend", "remove"), and someone
+    // else's reported. What came of it comes back through crewsAnswered and
+    // crewAnswered.
+    struct CrewCalls {
+        std::function<void()> list;
+        std::function<void(const std::string& discord, const std::string& text)> post;
+        std::function<void(const std::string& what)> own;
+        std::function<void(const std::string& id)> report;
+    };
+    void setCrewCalls(CrewCalls calls) { crewCalls_ = std::move(calls); }
+    // The list as the service gave it, or why there is none this time
+    // (`outcome` not Done: the last one stays)
+    void crewsAnswered(const Crews::List& list, Crews::Outcome outcome);
+    // What came of a request about one crew - "post", "alive", "extend",
+    // "remove" or "report" -, the crew's id and, for the player's own, when
+    // it ends now (0: not said)
+    void crewAnswered(const std::string& what, Crews::Outcome outcome, const std::string& id, long long ends);
+    // The Discord name the player typed the last time (region_config.txt)
+    void setCrewDiscord(const std::string& name) { crewDiscord_ = name; }
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
@@ -1927,6 +1951,21 @@ private:
     // the session, in memory only.
     bool fbAvailable_ = false;     // the build carries the service's address: the rail has the entry
     std::string crewHandle_;       // the player's in-game handle off the game's log; "" none known
+    CrewCalls crewCalls_;
+    std::string crewDiscord_;      // the Discord name typed last
+    // The crews as last listed, the ones reported this session left out;
+    // the service's clock when it listed them and the app's then, for their
+    // ages to count on from
+    std::vector<Crews::Crew> crews_;
+    bool crewsRead_ = false;       // a list has come
+    Crews::Outcome crewsOutcome_ = Crews::Outcome::Done;   // ...what came of the last ask
+    long long crewsClock_ = 0;
+    std::chrono::steady_clock::time_point crewsAt_{};
+    std::set<std::string> crewsReported_;
+    // The player's own crew while it is listed: its id and end; "" none
+    std::string ownCrewId_;
+    long long ownCrewEnds_ = 0;
+    Crews::Outcome ownCrewOutcome_ = Crews::Outcome::Done;   // what came of the last request about it
     int fbGame_ = 0;               // the game's version as a message carries it; 0 not known
     bool fbInstallSent_ = false;   // the installation number goes along
     FeedbackCallback onFeedback_;
