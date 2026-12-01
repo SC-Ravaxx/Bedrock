@@ -367,6 +367,8 @@ public:
     void ownCrewForShot(const Crews::Crew& crew);
     // ...a crew's Discord name (1) or handle (2) just copied; 0 nothing
     void crewCopiedForShot(const std::string& id, int what);
+    // ...the last ask for the list unanswered, the list before it shown
+    void crewsRefreshFailedForShot();
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the

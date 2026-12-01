@@ -219,6 +219,11 @@ void MinerGUI::communityForShot(int tab, const std::vector<Crews::Crew>& crews, 
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void MinerGUI::crewsRefreshFailedForShot() {
+    crewsOutcome_ = Crews::Outcome::NoConnection;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 void MinerGUI::crewCopiedForShot(const std::string& id, int what) {
     crewCopiedId_ = id;
     crewCopied_ = what;
@@ -379,9 +384,16 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
     const bool own = !ownCrew_.id.empty();
     const std::vector<Crews::Crew> shown = Crews::others(crews_, crewsReported_, ownCrew_.id);
 
-    // ---- quiet lines over the list: the player's crew ended
+    // ---- quiet lines over the list: the player's crew ended; the list not
+    // updated this time - the one before stays
     std::vector<std::wstring> notes;
     if (ownCrewEnded_) notes.push_back(L"Your crew ended");
+    if (crewsRead_ && crewsOutcome_ != Crews::Outcome::Done) {
+        for (const std::wstring& row :
+             fittedRows(fitLines(g, L"Can't update crews  \u00B7  Bedrock tries again in a minute.", smallFont, room))) {
+            notes.push_back(row);
+        }
+    }
     float listTop = (float)scale(LY_COMMUNITY);
     for (size_t k = 0; k < notes.size(); k++) {
         drawOnBaseline(g, notes[k], smallFont, dimBrush, inkL, listTop + scaleF(11) + smallStep * (float)k);

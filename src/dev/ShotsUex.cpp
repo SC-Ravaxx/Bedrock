@@ -555,6 +555,10 @@ void ShotRun::shootDatarunner() {
             pump();
             shoot(gui.windowHandle(), "main_page_community_copied.png");
             gui.crewCopiedForShot("", 0);
+            // ...and the list again, which did not come: the one before stays
+            gui.crewsRefreshFailedForShot();
+            pump();
+            shoot(gui.windowHandle(), "main_page_community_refresh_failed.png");
             gui.communityForShot(1, crews, now);
             gui.feedbackForShot(L"", L"", 1, 0, 0);
             pump();
