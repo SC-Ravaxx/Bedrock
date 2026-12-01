@@ -440,10 +440,11 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
     const auto hot = [&](const Gdiplus::RectF& r) {
         return isHot(hoverMain_, r) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
     };
-    // a crew's button, kept for its click where it shows
+    // a crew's button, kept for its click where it shows (the view spans
+    // the page: only its top and bottom cut a button)
     const auto hit = [&](int kind, const std::string& id, const Gdiplus::RectF& r) {
-        Gdiplus::RectF seen;
-        if (Gdiplus::RectF::Intersect(seen, r, view)) crewHits_.push_back(CrewHit{kind, id, seen});
+        const float top = (std::max)(r.Y, view.Y), bottom = (std::min)(r.GetBottom(), view.GetBottom());
+        if (bottom > top) crewHits_.push_back(CrewHit{kind, id, Gdiplus::RectF(r.X, top, r.Width, bottom - top)});
     };
     const Gdiplus::GraphicsState unclipped = g.Save();
     g.SetClip(view);
