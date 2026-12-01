@@ -1,0 +1,178 @@
+#pragma once
+// Crews: players looking for others to play with, listed by Bedrock's
+// service and shown on the Community page - what goes to the service, what
+// its answers mean and the words a crew is shown with. Nothing here sends or
+// draws: src/app/CommunityService.cpp sends, src/gui/CommunityPage.cpp shows.
+//
+// The service's routes, all under the build's service address and only
+// where the build carries one:
+//
+//     GET  /v1/crews                 the crews live now, newest first
+//     POST /v1/crews                 a crew of the player's own:
+//         {"handle": "Ravaxx", "discord": ".ravaxx", "text": "...",
+//          "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60,
+//          "channel": "LIVE", "version": "3.1.0"}
+//       answered 201 {"ok": true, "id": <16 hex>, "token": <32 hex>, "ends": <unix>}
+//     POST /v1/crews/<id>/alive      every 5 minutes while it is listed
+//     POST /v1/crews/<id>/extend     3 hours again, 12 at most from its post
+//     POST /v1/crews/<id>/remove     on Remove, and when Bedrock closes
+//       (these three with the header X-Bedrock-Crew: <token>)
+//     POST /v1/crews/<id>/report     someone else's crew
+//
+// Every request carries the installation number's header as the others do
+// (unless stats=0), a body {} where it has none. A refusal says why in
+// {"ok": false, "error": "...", "code": "<code>"}: the app goes by the status
+// and the code, never by the error's words.
+#include <cstddef>
+#include <ctime>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace SCMiner {
+namespace Crews {
+
+inline constexpr size_t TEXT_MOST = 140;        // characters of a crew's text
+inline constexpr size_t SHIP_MOST = 40;         // ...of its ship
+inline constexpr size_t PLACE_MOST = 60;        // ...of its place
+inline constexpr size_t BODY_MOST = 4 * 1024;   // bytes of a post
+inline constexpr size_t LIST_MOST = 100;        // crews in a list
+inline constexpr int ZONE_WEST_MOST = -720;     // minutes from UTC a time zone may be
+inline constexpr int ZONE_EAST_MOST = 840;
+inline constexpr int LIST_SECONDS = 60;         // the list asked for again while the Crews tab shows
+inline constexpr int ALIVE_SECONDS = 5 * 60;    // a sign of life while the player's own crew is listed
+inline constexpr int CLOSE_MS = 3000;           // the crew removed as Bedrock closes: this long at most
+
+// One crew as the list gives it
+struct Crew {
+    std::string id;        // 16 lowercase hex, the service's
+    std::string handle;    // the in-game handle, as Game.log gives it
+    std::string discord;   // the Discord name, as it went
+    std::string text;      // one line, 1 to 140 characters
+    std::string ship;      // "" where Bedrock knew none
+    std::string place;     // "" where unknown
+    int tz = 0;            // minutes east of UTC: 60 for UTC+1
+    std::string channel;   // "LIVE", "PTU" ... or ""
+    long long posted = 0;  // Unix seconds
+    long long ends = 0;
+};
+
+// ---- the handle off the game ----------------------------------------------
+
+// Whether a handle has the game's form: 3 to 60 of A-Z a-z 0-9 _ -
+bool handleFits(const std::string& handle);
+// The handle a line of Game.log gives at login - "<Legacy login response>
+// [CIG-net] User Login Success - Handle[Ravaxx] - Time[...]" - or "" on any
+// other line, and where what stands in the brackets has not the form
+std::string handleIn(std::string_view line);
+
+// ---- what is typed --------------------------------------------------------
+
+// The Discord name as it goes, of what was typed: the white space off its
+// ends, a leading "@" off, in lower case
+std::string discordName(const std::string& typed);
+// ...and whether it has Discord's form: 2 to 32 of a-z 0-9 _ . and no ".."
+bool discordFits(const std::string& name);
+// The text as it goes, UTF-8: one line - line breaks and tabs spaces, no
+// other control character - with the white space off both ends
+std::string crewText(const std::string& typed);
+// How many characters (code points) a UTF-8 text has
+size_t characters(const std::string& text);
+// Whether a text holds a link as the service sees one, case aside: http://
+// or https://, www., discord.gg and its kin, or a word like a domain
+// ("crew.gg", "mine-together.com"). A letter beyond ASCII next to such a
+// word counts as one of the word's - where the service might not, the
+// service says so after the post.
+bool hasLink(const std::string& text);
+
+// Why what was typed cannot go, if it cannot: no handle off the game yet,
+// no Discord name or one without its form, no text or more than 140
+// characters of it, a link in it
+enum class Fault { None, NoHandle, NoDiscord, DiscordForm, TextEmpty, TextTooLong, Link };
+Fault fault(const std::string& handle, const std::string& typedDiscord, const std::string& typedText);
+
+// A crew's post (POST /v1/crews), UTF-8; "" where fault() says it cannot go.
+// A ship or place longer than its room, or of more than one line, goes as
+// unknown; a time zone outside -12 h to +14 h as UTC; a channel without its
+// form (A-Z and "-", 20 at most) as none.
+std::string body(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
+                 const std::string& ship, const std::string& place, int tz, const std::string& channel,
+                 const std::string& bedrockVersion);
+
+// ---- what the service answers ---------------------------------------------
+
+// The list (GET /v1/crews, 200), read strictly: `read` where the answer is
+// {"ok": true, "generated": <unix>, "crews": [...]}. Each crew keeps to the
+// contract or is left out (`skipped`) - a member missing, of a wrong type
+// or outside its bounds -, members it does not know are passed over, and
+// no more than LIST_MOST are taken.
+struct List {
+    bool read = false;
+    long long generated = 0;   // the service's clock when it answered
+    std::vector<Crew> crews;
+    int skipped = 0;
+};
+List list(const std::string& json);
+
+// The answer to a post (201): the crew's id, its token - the key to alive,
+// extend and remove, kept in memory only - and when it ends; `read` only
+// where all three have their form
+struct Posted {
+    bool read = false;
+    std::string id;
+    std::string token;
+    long long ends = 0;
+};
+Posted posted(const std::string& json);
+// The end an answer to alive or extend gives ({"ok": true, "ends": <unix>});
+// 0 where it gives none
+long long endsOf(const std::string& json);
+// The code of a refusal ({"ok": false, ..., "code": "text"}); "" where the
+// answer has none
+std::string codeOf(const std::string& json);
+
+// What came of a request, by its status (0: no answer came) and the
+// refusal's code:
+//   Done          2xx
+//   NoConnection  no answer, or 5xx: the service not reached or not up to it
+//   Limited       429: too many for now
+//   Gone          404 gone: no such live crew (ended, removed, hidden)
+//   NotYours      403 token: the token is not this crew's
+//   AtMost        409 most: extended to its 12 hours already
+//   Own           409 own: a report of the sender's own crew
+//   Refused       anything else: what was sent does not fit (400 and its
+//                 code, 411, 413, 415)
+enum class Outcome { Done, NoConnection, Limited, Gone, NotYours, AtMost, Own, Refused };
+Outcome outcome(int status, const std::string& code);
+
+// Where a crew's requests go - "/v1/crews/<id>/alive" for "alive"; "" for
+// an id without its form - and the header that carries its token
+bool idFits(const std::string& id);
+std::string path(const std::string& id, const char* what);
+std::string tokenHeader(const std::string& token);
+
+// ---- the words a crew is shown with ---------------------------------------
+
+// A time zone by its minutes east of UTC: "UTC", "UTC+1", "UTC\u22125" (a
+// minus sign), "UTC+5:30"
+std::string zoneWords(int minutesEast);
+// How long ago it was posted: "just now", "4 min ago", "1 h 12 min ago", "2 h ago"
+std::string agoWords(long long seconds);
+// ...and how long it has to go: "ends in 2 h 52 min", "ends in 3 h", "ends
+// in 1 min" (minutes rounded up); "ended" where it is over
+std::string endsWords(long long seconds);
+// The line under a crew's handle: "Argo MOLE  \u00B7  Nyx - Keeger Belt  \u00B7  UTC+1",
+// the game's channel last where it is not LIVE's; empty parts left out
+std::string metaLine(const Crew& crew);
+
+// ---- the PC's time zone -----------------------------------------------------
+
+// Its offset from UTC at `at`, in minutes east (60 for Central Europe in
+// winter): the local time's fields against UTC's
+int utcOffsetMinutes(std::time_t at);
+// ...the arithmetic of it, for two readings of one moment: rounded to the
+// whole minute
+int minutesBetween(const std::tm& local, const std::tm& utc);
+
+}  // namespace Crews
+}  // namespace SCMiner

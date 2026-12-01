@@ -264,6 +264,7 @@ set(CORE_SOURCES
     src/RockScans.cpp
     src/MissionBook.cpp
     src/Feedback.cpp
+    src/Crews.cpp
     src/DebugZip.cpp
     src/TextField.cpp
     src/TextTools.cpp
@@ -427,6 +428,7 @@ set(SOURCES
     src/selftest/TradeChecks.cpp
     src/selftest/CoreHelperChecks.cpp
     src/selftest/AppChecks.cpp
+    src/selftest/CommunityChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -466,6 +468,7 @@ set(HEADERS
     include/RockScans.h
     include/MissionBook.h
     include/Feedback.h
+    include/Crews.h
     include/DebugZip.h
     include/TextField.h
     include/TypedLine.h
@@ -730,6 +733,7 @@ else()
             src/selftest/TradeChecks.cpp
             src/selftest/CoreHelperChecks.cpp
             src/selftest/AppChecks.cpp
+            src/selftest/CommunityChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

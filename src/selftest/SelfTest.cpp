@@ -104,6 +104,7 @@ int runSelfTest() {
     checkHalfPixelType(allPassed);
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);
+    checkCommunity(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;

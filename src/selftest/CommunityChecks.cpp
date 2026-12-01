@@ -1,0 +1,274 @@
+// The self-test of the Community page's core: Crews (Crews.h) - a crew's post
+// and what was typed for it, the service's answers read strictly, what came
+// of a request, the words a crew is shown with, the PC's time zone and the
+// handle off a line of Game.log. Nothing here talks to the service.
+#include "SelfTestSupport.h"
+
+#include "Crews.h"
+
+namespace selftest_detail {
+
+void checkCommunity(bool& allPassed) {
+    namespace C = SCMiner::Crews;
+    const std::string minus = "\xE2\x88\x92";   // U+2212, the minus sign
+    const std::string dot = "  \xC2\xB7  ";
+
+    // ---- a post, as it goes ----
+    {
+        // a quote, a backslash, a tab, a line break, a letter beyond ASCII
+        // and one beyond the BMP: JSON escapes the first two, the line is
+        // made one, the rest goes as UTF-8, not \u
+        const std::string text = " MOLE \"run\" \\ in\tthe\r\nKeeger Belt \xC3\xA9 \xF0\x9F\x98\x80 ";
+        const std::string want =
+            "{\"handle\":\"Ravaxx\",\"discord\":\".ravaxx\",\"text\":\"MOLE \\\"run\\\" \\\\ in the Keeger Belt "
+            "\xC3\xA9 \xF0\x9F\x98\x80\",\"ship\":\"Argo MOLE\",\"place\":\"Nyx - Keeger Belt\",\"tz\":60,"
+            "\"channel\":\"LIVE\",\"version\":\"3.1.0\"}";
+        const std::string got = C::body("Ravaxx", "  @.RaVaxx ", text, "Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE", "3.1.0");
+        allPassed &= check(got == want,
+                           "Crews: a post goes as the contract has it - its keys in order, quotes and backslashes "
+                           "escaped, line breaks and tabs spaces, the ends trimmed, UTF-8 as it stands (got " + got + ")");
+        // what has no room or no form goes as unknown, not refused
+        const std::string longShip(41, 'S'), forty(40, 'S');
+        const std::string got2 = C::body("Ravaxx", "ravaxx", "Two Golems", longShip, "Pyro\n- Monox", 900, "live", "3.1.0");
+        const std::string got3 = C::body("Ravaxx", "ravaxx", "Two Golems", forty, "", -720, "TECH-PREVIEW", "3.1.0");
+        allPassed &= check(got2 == "{\"handle\":\"Ravaxx\",\"discord\":\"ravaxx\",\"text\":\"Two Golems\",\"ship\":\"\","
+                                   "\"place\":\"Pyro - Monox\",\"tz\":0,\"channel\":\"\",\"version\":\"3.1.0\"}" &&
+                               got3.find("\"ship\":\"" + forty + "\"") != std::string::npos &&
+                               got3.find("\"tz\":-720,\"channel\":\"TECH-PREVIEW\"") != std::string::npos,
+                           "Crews: a ship past 40 characters goes as none, a place of two lines as one, a time zone "
+                           "past +14 h as UTC, a channel out of form as none - and 40 characters of ship go");
+        allPassed &= check(C::body("", "ravaxx", "Two Golems", "", "", 0, "LIVE", "3.1.0").empty() &&
+                               C::body("Ravaxx", "ravaxx", "see crew.gg", "", "", 0, "LIVE", "3.1.0").empty(),
+                           "Crews: nothing goes without a handle, nor with a link in the text");
+    }
+    // ---- what is typed ----
+    {
+        allPassed &= check(C::discordName(" @Ravaxx ") == "ravaxx" && C::discordName("@.Ra_Vaxx") == ".ra_vaxx" &&
+                               C::discordName("@@ravaxx") == "@ravaxx" && C::discordName("rav@xx") == "rav@xx" &&
+                               C::discordName("") == "",
+                           "Crews: a Discord name goes in lower case, the white space and one leading @ off");
+        allPassed &= check(C::discordFits("ab") && C::discordFits(".ravaxx") && C::discordFits("halvorsen.sc") &&
+                               C::discordFits("tessaly_") && C::discordFits(std::string(32, 'a')) &&
+                               !C::discordFits("a") && !C::discordFits(std::string(33, 'a')) &&
+                               !C::discordFits("halvorsen..sc") && !C::discordFits("Ravaxx") &&
+                               !C::discordFits("rav axx") && !C::discordFits("@ravaxx") &&
+                               !C::discordFits("r\xC3\xA4vaxx"),
+                           "Crews: a Discord name is 2 to 32 of a-z 0-9 _ . with no .. in it");
+        const std::string sixty(60, 'x');
+        allPassed &= check(C::handleFits("Ravaxx") && C::handleFits("Iron_Lark-7") && C::handleFits("abc") &&
+                               C::handleFits(sixty) && !C::handleFits("ab") && !C::handleFits(sixty + "x") &&
+                               !C::handleFits("Rav axx") && !C::handleFits("Rav.axx") && !C::handleFits(""),
+                           "Crews: a handle is 3 to 60 of A-Z a-z 0-9 _ -");
+        const std::string most(140, 'a');
+        std::string wide;   // 140 letters of two bytes each: characters, not bytes, count
+        for (int k = 0; k < 140; k++) wide += "\xC3\xA9";
+        using F = C::Fault;
+        allPassed &= check(C::fault("", "ravaxx", "Two Golems") == F::NoHandle &&
+                               C::fault("Ra", "ravaxx", "Two Golems") == F::NoHandle &&
+                               C::fault("Ravaxx", " @ ", "Two Golems") == F::NoDiscord &&
+                               C::fault("Ravaxx", "ravaxx#1234", "Two Golems") == F::DiscordForm &&
+                               C::fault("Ravaxx", "ravaxx", " \t\r\n ") == F::TextEmpty &&
+                               C::fault("Ravaxx", "ravaxx", most + "a") == F::TextTooLong &&
+                               C::fault("Ravaxx", "ravaxx", " " + most + " ") == F::None &&
+                               C::fault("Ravaxx", "ravaxx", wide) == F::None &&
+                               C::fault("Ravaxx", "ravaxx", wide + "\xC3\xA9") == F::TextTooLong &&
+                               C::fault("Ravaxx", "ravaxx", "join www.example.net") == F::Link &&
+                               C::fault("Ravaxx", "@RAVAXX", "Two Golems on Monox, bring yours.") == F::None,
+                           "Crews: what was typed is told before it goes - no handle, no Discord name or one out of "
+                           "form, no text, more than 140 characters of it, a link");
+        allPassed &= check(C::hasLink("http://x") && C::hasLink("see HTTPS://X") && C::hasLink("www.x") &&
+                               C::hasLink("discord.gg/abc") && C::hasLink("DiscordApp.com/invite") &&
+                               C::hasLink("join crew.gg now") && C::hasLink("mine-together.COM") &&
+                               C::hasLink("x.co.uk") && C::hasLink("(rocks.io)") && C::hasLink("-mole.store") &&
+                               C::hasLink("a.b.link"),
+                           "Crews: a link as the service sees one - http and https, www., Discord's invites, a word "
+                           "like a domain - case aside");
+        allPassed &= check(!C::hasLink("3.5 SCU at Monox.") && !C::hasLink("e.g. the MOLE") &&
+                               !C::hasLink("ARC-L1, U.S. time") && !C::hasLink("talk on discord") &&
+                               !C::hasLink("comet.common") && !C::hasLink("a_b.com") && !C::hasLink("rocks.ioa") &&
+                               !C::hasLink("Pyro.IV") && !C::hasLink("\xC3\xA9mail.com") && !C::hasLink(".com"),
+                           "Crews: no link in figures, abbreviations, a word only like an ending, an ending glued to "
+                           "more letters, nor next to a letter beyond ASCII");
+    }
+    // ---- the service's answers ----
+    {
+        const std::string good = "{\"id\":\"3f9c0a7d21b84e65\",\"handle\":\"Ravaxx\",\"discord\":\".ravaxx\","
+                                 "\"text\":\"MOLE run in the Keeger Belt, need 2 turret operators.\","
+                                 "\"ship\":\"Argo MOLE\",\"place\":\"Nyx - Keeger Belt\",\"tz\":60,"
+                                 "\"channel\":\"LIVE\",\"posted\":1796100000,\"ends\":1796110800";
+        const std::string json =
+            "{\"ok\":true,\"generated\":1796100240,\"later\":[1,2],\"crews\":[" + good + ",\"new\":{\"a\":1}}," +
+            // the time zone as text: a wrong type
+            "{\"id\":\"3f9c0a7d21b84e66\",\"handle\":\"NovaDrift\",\"discord\":\"novadrift\",\"text\":\"x\","
+            "\"ship\":\"\",\"place\":\"\",\"tz\":\"60\",\"channel\":\"\",\"posted\":1796100000,\"ends\":1796110800}," +
+            // a Discord name in capitals, as the service never lists one
+            "{\"id\":\"3f9c0a7d21b84e67\",\"handle\":\"Halvorsen\",\"discord\":\"Halvorsen\",\"text\":\"x\","
+            "\"ship\":\"\",\"place\":\"\",\"tz\":-300,\"channel\":\"\",\"posted\":1796100000,\"ends\":1796110800}," +
+            // two lines of text
+            "{\"id\":\"3f9c0a7d21b84e68\",\"handle\":\"IronLark\",\"discord\":\"ironlark\",\"text\":\"a\\nb\","
+            "\"ship\":\"\",\"place\":\"\",\"tz\":600,\"channel\":\"\",\"posted\":1796100000,\"ends\":1796110800}," +
+            // a half-minute zone, the PTU, a letter written as \u: kept
+            "{\"id\":\"3f9c0a7d21b84e69\",\"handle\":\"Tessaly\",\"discord\":\"tessaly_\",\"text\":\"Caf\\u00e9 \xC3\xA9\","
+            "\"ship\":\"MISC Prospector\",\"place\":\"\",\"tz\":330,\"channel\":\"PTU\",\"posted\":1796100000,"
+            "\"ends\":1796110800}," +
+            // a fractional end, and one before its post
+            "{\"id\":\"3f9c0a7d21b84e6a\",\"handle\":\"Quarry\",\"discord\":\"quarry\",\"text\":\"x\",\"ship\":\"\","
+            "\"place\":\"\",\"tz\":0,\"channel\":\"\",\"posted\":1796100000,\"ends\":1796110800.5}," +
+            "{\"id\":\"3f9c0a7d21b84e6b\",\"handle\":\"Quarry\",\"discord\":\"quarry\",\"text\":\"x\",\"ship\":\"\","
+            "\"place\":\"\",\"tz\":0,\"channel\":\"\",\"posted\":1796100000,\"ends\":1796099999},7]}";
+        const C::List read = C::list(json);
+        const bool first = read.crews.size() == 2 && read.crews[0].id == "3f9c0a7d21b84e65" &&
+                           read.crews[0].handle == "Ravaxx" && read.crews[0].discord == ".ravaxx" &&
+                           read.crews[0].ship == "Argo MOLE" && read.crews[0].place == "Nyx - Keeger Belt" &&
+                           read.crews[0].tz == 60 && read.crews[0].channel == "LIVE" &&
+                           read.crews[0].posted == 1796100000 && read.crews[0].ends == 1796110800;
+        const bool second = read.crews.size() == 2 && read.crews[1].handle == "Tessaly" && read.crews[1].tz == 330 &&
+                            read.crews[1].channel == "PTU" && read.crews[1].text == "Caf\xC3\xA9 \xC3\xA9";
+        const std::string seen = std::to_string(read.crews.size()) + " kept, " + std::to_string(read.skipped) + " skipped";
+        allPassed &= check(read.read && read.generated == 1796100240 && first && second && read.skipped == 6,
+                           "Crews: the list is read strictly - members it does not know passed over, a crew with a "
+                           "wrong type, a name, a text or an end out of bounds left out, the rest kept in order (" +
+                               seen + ")");
+        allPassed &= check(!C::list("{\"ok\":false,\"generated\":1,\"crews\":[]}").read &&
+                               !C::list("{\"ok\":true,\"generated\":1,\"crews\":{}}").read &&
+                               !C::list("{\"ok\":true,\"crews\":[]}").read &&
+                               !C::list("{\"ok\":\"true\",\"generated\":1,\"crews\":[]}").read &&
+                               !C::list("[]").read && !C::list("{\"ok\":true,\"generated\":1,\"crews\":[]").read &&
+                               C::list("{\"ok\":true,\"generated\":1,\"crews\":[]}").read,
+                           "Crews: a list that is not ok, has no crews as a list, no time of its own or is no JSON is "
+                           "not read at all - an empty one is");
+        std::string many = "{\"ok\":true,\"generated\":1796100240,\"crews\":[";
+        for (int k = 0; k < 101; k++) many += std::string(k ? "," : "") + good + "}";
+        many += "]}";
+        const C::List hundred = C::list(many);
+        allPassed &= check(hundred.read && hundred.crews.size() == 100 && hundred.skipped == 1,
+                           "Crews: a list takes 100 crews at most");
+        const C::Posted p = C::posted("{\"ok\":true,\"id\":\"3f9c0a7d21b84e65\","
+                                      "\"token\":\"0123456789abcdef0123456789abcdef\",\"ends\":1796110800}");
+        allPassed &= check(p.read && p.id == "3f9c0a7d21b84e65" && p.token == "0123456789abcdef0123456789abcdef" &&
+                               p.ends == 1796110800 &&
+                               !C::posted("{\"ok\":true,\"id\":\"3f9c0a7d21b84e6\",\"token\":"
+                                          "\"0123456789abcdef0123456789abcdef\",\"ends\":1796110800}").read &&
+                               !C::posted("{\"ok\":true,\"id\":\"3f9c0a7d21b84e65\",\"token\":"
+                                          "\"0123456789ABCDEF0123456789abcdef\",\"ends\":1796110800}").read &&
+                               !C::posted("{\"ok\":true,\"id\":\"3f9c0a7d21b84e65\",\"token\":"
+                                          "\"0123456789abcdef0123456789abcdef\"}").read &&
+                               !C::posted("{\"ok\":false,\"id\":\"3f9c0a7d21b84e65\",\"token\":"
+                                          "\"0123456789abcdef0123456789abcdef\",\"ends\":1796110800}").read,
+                           "Crews: a post's answer counts only with an id of 16 lowercase hex, a token of 32 and an end");
+        allPassed &= check(C::endsOf("{\"ok\":true,\"ends\":1796121600}") == 1796121600 &&
+                               C::endsOf("{\"ok\":true}") == 0 && C::endsOf("{\"ok\":false,\"ends\":1}") == 0 &&
+                               C::codeOf("{\"ok\":false,\"error\":\"a link\",\"code\":\"link\"}") == "link" &&
+                               C::codeOf("{\"ok\":false,\"error\":\"gone\"}").empty() && C::codeOf("gone").empty(),
+                           "Crews: an end read off alive and extend, a refusal's code off its answer - never its words");
+        using O = C::Outcome;
+        allPassed &= check(C::outcome(201, "") == O::Done && C::outcome(200, "") == O::Done &&
+                               C::outcome(0, "") == O::NoConnection && C::outcome(503, "") == O::NoConnection &&
+                               C::outcome(429, "limited") == O::Limited && C::outcome(404, "gone") == O::Gone &&
+                               C::outcome(404, "") == O::Refused && C::outcome(403, "token") == O::NotYours &&
+                               C::outcome(409, "most") == O::AtMost && C::outcome(409, "own") == O::Own &&
+                               C::outcome(400, "link") == O::Refused && C::outcome(413, "") == O::Refused &&
+                               C::outcome(415, "") == O::Refused,
+                           "Crews: what came of a request goes by its status and code - a 404 is gone only with "
+                           "the code gone, a 409 at most or own by its code");
+        allPassed &= check(C::path("3f9c0a7d21b84e65", "alive") == "/v1/crews/3f9c0a7d21b84e65/alive" &&
+                               C::path("3F9C0A7D21B84E65", "alive").empty() && C::path("../stats", "alive").empty() &&
+                               C::tokenHeader("0123456789abcdef0123456789abcdef") ==
+                                   "X-Bedrock-Crew: 0123456789abcdef0123456789abcdef",
+                           "Crews: a crew's requests go to its own path, and only an id of the service's form makes one");
+    }
+    // ---- the words a crew is shown with ----
+    {
+        allPassed &= check(C::zoneWords(60) == "UTC+1" && C::zoneWords(-300) == "UTC" + minus + "5" &&
+                               C::zoneWords(330) == "UTC+5:30" && C::zoneWords(0) == "UTC" &&
+                               C::zoneWords(345) == "UTC+5:45" && C::zoneWords(-210) == "UTC" + minus + "3:30" &&
+                               C::zoneWords(840) == "UTC+14" && C::zoneWords(-720) == "UTC" + minus + "12",
+                           "Crews: a time zone reads UTC+1, UTC" + minus + "5 with a minus sign, UTC+5:30 - and UTC");
+        allPassed &= check(C::agoWords(4 * 60 + 59) == "4 min ago" && C::agoWords(72 * 60) == "1 h 12 min ago" &&
+                               C::agoWords(120 * 60 + 59) == "2 h ago" && C::agoWords(59) == "just now" &&
+                               C::agoWords(-30) == "just now" && C::agoWords(60) == "1 min ago",
+                           "Crews: a crew's age reads 4 min ago, 1 h 12 min ago, 2 h ago - whole minutes down");
+        allPassed &= check(C::endsWords(2 * 3600 + 52 * 60) == "ends in 2 h 52 min" &&
+                               C::endsWords(2 * 3600 + 51 * 60 + 1) == "ends in 2 h 52 min" &&
+                               C::endsWords(3 * 3600) == "ends in 3 h" && C::endsWords(1) == "ends in 1 min" &&
+                               C::endsWords(0) == "ended" && C::endsWords(59 * 60) == "ends in 59 min",
+                           "Crews: the time left reads ends in 2 h 52 min, ends in 3 h - minutes rounded up - and ended");
+        C::Crew crew;
+        crew.ship = "Argo MOLE";
+        crew.place = "Nyx - Keeger Belt";
+        crew.tz = 60;
+        crew.channel = "LIVE";
+        const std::string live = C::metaLine(crew);
+        crew.ship.clear();
+        crew.channel = "PTU";
+        crew.tz = -300;
+        const std::string ptu = C::metaLine(crew);
+        crew.channel.clear();
+        crew.place.clear();
+        const std::string bare = C::metaLine(crew);
+        allPassed &= check(live == "Argo MOLE" + dot + "Nyx - Keeger Belt" + dot + "UTC+1" &&
+                               ptu == "Nyx - Keeger Belt" + dot + "UTC" + minus + "5" + dot + "PTU" &&
+                               bare == "UTC" + minus + "5",
+                           "Crews: the line under a handle is ship, place and time zone, the game's channel where it "
+                           "is not LIVE's, empty parts left out");
+    }
+    // ---- the PC's time zone ----
+    {
+        const auto at = [](int year, int month, int day, int hour, int minute) {
+            std::tm t{};
+            t.tm_year = year - 1900;
+            t.tm_mon = month - 1;
+            t.tm_mday = day;
+            t.tm_hour = hour;
+            t.tm_min = minute;
+            return t;
+        };
+        allPassed &= check(C::minutesBetween(at(2026, 1, 1, 0, 30), at(2025, 12, 31, 23, 30)) == 60 &&
+                               C::minutesBetween(at(2026, 3, 1, 5, 30), at(2026, 3, 1, 0, 0)) == 330 &&
+                               C::minutesBetween(at(2026, 6, 30, 20, 0), at(2026, 7, 1, 0, 0)) == -240 &&
+                               C::minutesBetween(at(2028, 3, 1, 0, 0), at(2028, 2, 29, 10, 0)) == 840 &&
+                               C::minutesBetween(at(2026, 5, 5, 12, 0), at(2026, 5, 5, 12, 0)) == 0,
+                           "Crews: the PC's offset is its local time against UTC's, across a year's end, a leap day "
+                           "and midnight, both ways");
+        const std::time_t now = std::time(nullptr);
+        const int offset = C::utcOffsetMinutes(now);
+        int system = offset;
+        bool asked = false;
+#ifdef _WIN32
+        // the system's own word, where no TZ variable steers the C library
+        if (!std::getenv("TZ")) {
+            TIME_ZONE_INFORMATION zone{};
+            const DWORD kind = GetTimeZoneInformation(&zone);
+            if (kind != TIME_ZONE_ID_INVALID) {
+                system = -(int)(zone.Bias + (kind == TIME_ZONE_ID_DAYLIGHT ? zone.DaylightBias : zone.StandardBias));
+                asked = true;
+            }
+        }
+#else
+        std::tm local{};
+        if (localtime_r(&now, &local)) {
+            system = (int)(local.tm_gmtoff / 60);
+            asked = true;
+        }
+#endif
+        const std::string said = std::to_string(offset) + " min, the system " + (asked ? std::to_string(system) : "not asked");
+        allPassed &= check(offset >= C::ZONE_WEST_MOST && offset <= C::ZONE_EAST_MOST && offset % 15 == 0 &&
+                               offset == system,
+                           "Crews: the PC's offset from UTC is what the system says, whole quarter hours (" + said + ")");
+    }
+    // ---- the handle off the game ----
+    {
+        const std::string line = "<2026-10-21T15:12:15.242Z> [Notice] <Legacy login response> [CIG-net] User Login "
+                                 "Success - Handle[Ravaxx] - Time[180249479] [Team_GameServices][Login]";
+        allPassed &= check(C::handleIn(line) == "Ravaxx" &&
+                               C::handleIn("[CIG-net] User Login Success - Handle[Iron_Lark-7]") == "Iron_Lark-7" &&
+                               C::handleIn("User Login Success - Handle[]").empty() &&
+                               C::handleIn("User Login Success - Handle[Rav axx]").empty() &&
+                               C::handleIn("User Login Success - Handle[Ravaxx").empty() &&
+                               C::handleIn("User Login Success - Handle[" + std::string(61, 'x') + "]").empty() &&
+                               C::handleIn("<2026-10-21T15:12:15.242Z> [Notice] <Join PU> address[1.2.3.4]").empty(),
+                           "Crews: the handle is read off Game.log's login line, and only one of the game's form");
+    }
+}
+
+}  // namespace selftest_detail

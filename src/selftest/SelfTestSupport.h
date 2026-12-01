@@ -244,6 +244,8 @@ void checkHalfPixelType(bool& allPassed);
 void checkCoreHelpers(bool& allPassed);
 // AppChecks.cpp: the app's shared helpers (src/app)
 void checkAppServices(bool& allPassed);
+// CommunityChecks.cpp: the Community page's core (Crews.h)
+void checkCommunity(bool& allPassed);
 
 }  // namespace selftest_detail
 
