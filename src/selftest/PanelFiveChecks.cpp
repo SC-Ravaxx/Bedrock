@@ -2,6 +2,7 @@
 // writing, its looks summed and steadied. Called from the break model's checks,
 // where these checks stood among rocks of one loadout.
 #include "SelfTestSupport.h"
+#include "RockLookPace.h"
 
 namespace selftest_detail {
 
@@ -1304,6 +1305,49 @@ void checkFivePanel(bool& allPassed) {
                                "(got " + changedNote + "; " + flipping.note() + ")");
         }
     }
+    // A 5.0 panel whose labels stand sure and that gave no rock is looked at
+    // again at once (fivePanelWaits): the game's zeros, or a rock held for
+    // its agreeing look - not a given rock, a false column, a 4.10 panel
+    [&] {
+        SCMiner::ScanPanel bare;
+        bare.labelGlyph = SCMiner::FIVE_PANEL;
+        bare.labels = cv::Point(3110, 690);
+        bare.confidence = 0.94;
+        SCMiner::ScanPanel given = bare, falseColumn = bare, older = bare, none = bare;
+        given.found = true;
+        falseColumn.confidence = 0.6;
+        older.labelGlyph = 'M';
+        none.labels = cv::Point(-1, -1);
+        allPassed &= check(SCMiner::fivePanelWaits(bare) && !SCMiner::fivePanelWaits(given) &&
+                               !SCMiner::fivePanelWaits(falseColumn) && !SCMiner::fivePanelWaits(older) &&
+                               !SCMiner::fivePanelWaits(none),
+                           "5.0 panel: labels sure and no rock given - looked at again at once; not a given rock, "
+                           "a column at 0.6, a 4.10 panel, no labels");
+    }();
+    // The glance at a 5.0 panel's last place (glanceAtFiveSpot): on the
+    // app's picture of a Torite rock it finds the label column where the
+    // full look kept the spot, at the column's own score; a black screen
+    // there gives nothing to look at
+    [&] {
+        const cv::Mat cut = testPicture("scanpanel/panel5_torite.png", L"SELFTEST_FIVE_TORITE");
+        if (cut.empty()) {
+            allPassed &= check(false, "5.0 glance: the Torite picture is there");
+            return;
+        }
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(true);
+        const cv::Mat frame = onBlackScreen(cut, 3001, 596);
+        SCMiner::ScanPanel seen;
+        SCMiner::readPanelFive(frame, seen, nullptr);
+        const SCMiner::FiveSpot spot = SCMiner::fiveSpotOf(seen);
+        const cv::Rect window = SCMiner::fiveGlanceWindow(spot, frame.size());
+        const double there = window.area() > 0 ? SCMiner::glanceAtFiveSpot(spot, frame(window), frame.rows) : -1;
+        const cv::Mat black = cv::Mat::zeros(frame.size(), frame.type());
+        const double none = window.area() > 0 ? SCMiner::glanceAtFiveSpot(spot, black(window), frame.rows) : 1;
+        allPassed &= check(spot.known && there >= SCMiner::FIVE_GLANCE_BAR && none < 0.5,
+                           "5.0 glance at the panel's last place: the Torite picture's column " + std::to_string(there) +
+                               " (look " + std::to_string(seen.confidence) + "), a black screen " + std::to_string(none));
+    }();
 }
 
 }  // namespace selftest_detail

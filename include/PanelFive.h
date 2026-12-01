@@ -112,6 +112,19 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
 // ...and the look of the last readPanelFive, for the app, which reads the
 // panel through readScanPanel
 const FiveLook& lastFiveLook();
+// Where a 5.0 panel's labels last stood sure, for a glance between two full
+// looks (Application::lookForRock): its labels and size in the frame
+struct FiveSpot {
+    bool known = false;
+    cv::Point labels{-1, -1};
+    double scale = 0;
+};
+// The part of a frame the glance needs: the label column with room about
+// it for the HUD's sway; empty for a spot not known
+cv::Rect fiveGlanceWindow(const FiveSpot& spot, const cv::Size& frame);
+// How well the panel's label column stands in that part (cut from a frame
+// `frameRows` tall) at the spot's size: the column's score, -1 for none
+double glanceAtFiveSpot(const FiveSpot& spot, const cv::Mat& window, int frameRows);
 // For the bench: a look as one line of JSON
 std::string fiveLookJson(const FiveLook& look);
 

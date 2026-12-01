@@ -495,4 +495,27 @@ const FiveLook& lastFiveLook() {
     return g_lastLook;
 }
 
+// A few hundred pixels about the spot, at its size and a step either way:
+// the full look searches the whole band at nine sizes (0.16 s of a look
+// without a panel), this a part of it at three
+cv::Rect fiveGlanceWindow(const FiveSpot& spot, const cv::Size& frame) {
+    if (!spot.known || spot.scale <= 0) return cv::Rect();
+    // eighty units each way: the labels wander between one rock and the next
+    // and while the HUD sways (as the 4.10 panel's, panelSpotWindow)
+    constexpr double ROOM = 80;
+    const double s = spot.scale;
+    const cv::Rect window((int)std::lround(spot.labels.x - (COLUMN_INSET + ROOM) * s),
+                          (int)std::lround(spot.labels.y - (COLUMN_INSET + ROOM) * s),
+                          (int)std::lround((COLUMN_W + 2 * ROOM) * s), (int)std::lround((COLUMN_H + 2 * ROOM) * s));
+    return window & cv::Rect(0, 0, frame.width, frame.height);
+}
+
+double glanceAtFiveSpot(const FiveSpot& spot, const cv::Mat& window, int frameRows) {
+    if (!spot.known || window.empty() || columnShape().empty() || frameRows <= 0) return -1;
+    const cv::Mat ink = inkOf(bgrOf(window), frameRows / 1440.0);
+    const Column column =
+        findColumn(ink, cv::Rect(0, 0, ink.cols, ink.rows), {spot.scale * 0.94, spot.scale, spot.scale * 1.06});
+    return column.score;
+}
+
 }  // namespace SCMiner

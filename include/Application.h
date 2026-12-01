@@ -362,6 +362,8 @@ private:
     std::chrono::steady_clock::time_point rockShareNext_{}, rockShareRetry_{};
     bool rockLabelsOnly_ = false; // the last look found the labels and no figures
     int rockQuickLooks_ = 0;      // ...and how many looks in a row came straight after
+    bool rockLookAgain_ = false;  // ...and the scan round ends with the look: the next one looks at once
+    FiveSpot fiveSpot_;           // where the last 5.0 panel's labels stood sure, for the glance
     bool rockSettling_ = false;   // the last look found a panel whose figures have not settled
     int rockSettlingLooks_ = 0;   // ...and how many looks in a row came straight after
     int glanceQuiet_ = 0;         // scans left without a glance, after one that led to nothing

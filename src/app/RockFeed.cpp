@@ -2,6 +2,7 @@
 // the panel pictures, rock_readings.csv and when a rock is gone.
 #include "AppInternal.h"
 #include "CsvText.h"
+#include "RockLookPace.h"
 
 namespace SCMiner {
 
@@ -189,6 +190,19 @@ void Application::rockToView(RockStats& rock, std::chrono::steady_clock::time_po
     shownRock_ = rock;
 }
 
+// The glance at the last 5.0 panel's place: its label column at its size in
+// a few hundred pixels about it (glanceAtFiveSpot), a capture of that part
+// alone. -1 where the game's picture cannot be had.
+static double glanceAtFivePlace(ScreenCapture& capture, const FiveSpot& spot) {
+    auto viewport = ScreenCapture::gameViewport();
+    if (!viewport) return -1;
+    const cv::Rect window = fiveGlanceWindow(spot, cv::Size(viewport->width, viewport->height));
+    if (window.width <= 20 || window.height <= 20) return -1;
+    const cv::Mat piece = capture.captureRegion(regionOf(window + viewport->tl()));
+    setPanelToneMapped(capture.lastSource() == ScreenCapture::Source::DxgiHdr);
+    return glanceAtFiveSpot(spot, piece, viewport->height);
+}
+
 // Every look at the screen for a rock, read or not, with what it cost and
 // when it came. rock_readings.csv holds only the looks that read something,
 // and what makes a rock come in late is the looks in between.
@@ -245,6 +259,7 @@ bool Application::shipCanMine() const {
 // the place the last panel stood goes with every scan, so that a rock is
 // not waited for.
 void Application::lookForRock() {
+    rockLookAgain_ = false;
     if (!gui_) return;
     const auto now = std::chrono::steady_clock::now();
     // A list reading come back is taken before the look; where it was the
@@ -294,6 +309,16 @@ void Application::lookForRock() {
     if (!panelUp && !quick && now - lastRockLook_ < std::chrono::milliseconds(waitMs)) {
         if (glanceQuiet_ > 0) {
             glanceQuiet_--;
+        } else if (fiveSpot_.known) {
+            // ...and for a 5.0 panel at the place its labels last stood sure:
+            // its values can stand from its first frame (a rock scanned from
+            // afar, a piece of one just broken), and a look every second and
+            // a half came up to 1.6 s after them
+            glance = glanceAtFivePlace(screenCapture_, fiveSpot_);
+            if (glance >= FIVE_GLANCE_BAR) {
+                waitMs = 0;
+                glanceQuiet_ = 3;
+            }
         } else if (const PanelSpot spot = lastPanelSpot(); spot.known) {
             if (auto viewport = ScreenCapture::gameViewport()) {
                 const cv::Rect window = panelSpotWindow(spot, cv::Size(viewport->width, viewport->height));
@@ -425,6 +450,12 @@ void Application::lookForRock() {
     rockQuickLooks_ = quick ? rockQuickLooks_ + 1 : 0;
     rockSettlingLooks_ = settling ? rockSettlingLooks_ + 1 : 0;
     rockSettling_ = false;
+    // A 5.0 panel whose rock is not given yet is looked at again at once:
+    // the scan round ends with this look (processScanWithGUI), and the next
+    // look does not wait for the signature's scan (fivePanelWaits)
+    rockLookAgain_ = rockLabelsOnly_ && rockQuickLooks_ < quickMost && fivePanelWaits(panel);
+    // ...and its place kept for the glance (fiveSpotOf)
+    if (const FiveSpot spot = fiveSpotOf(panel); spot.known) fiveSpot_ = spot;
     if (panel.found) glanceQuiet_ = 0;
     // The laser's range, off the gauge the panel's labels place: on every
     // look that found them, whether or not its figures were read, and kept

@@ -97,6 +97,9 @@ void Application::processScanWithGUI() {
 #endif
 
     lookForRock();
+    // ...and a 5.0 panel whose rock is not given yet ends the round there:
+    // its next look comes at once, not after the signature's scan
+    if (rockLookAgain_) return;
 
     // Clocked from here to the log line: a scan slower than the interval is
     // what the player experiences as a slow reading. The stages start at
