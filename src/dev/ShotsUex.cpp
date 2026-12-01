@@ -474,7 +474,8 @@ void ShotRun::shootDatarunner() {
             const std::wstring message = L"The rock panel reads nothing from the MOLE's pilot seat.\n"
                                          L"Since 4.10.3, the turrets are fine.\nSnapshot taken with Ctrl+Alt+S.";
             const std::int64_t mb = 1024 * 1024;
-            gui.railPickForShot(SCMiner::MinerGUI::RailItem::Feedback);
+            gui.railPickForShot(SCMiner::MinerGUI::RailItem::Community);
+            gui.communityForShot(1, {}, 0);
             gui.feedbackForShot(L"", L"", 1, 0, 0);
             pump();
             shoot(gui.windowHandle(), "main_page_feedback.png");
@@ -501,6 +502,7 @@ void ShotRun::shootDatarunner() {
             pump();
             shoot(gui.windowHandle(), "main_page_feedback_failed.png");
             gui.feedbackForShot(L"", L"", 1, 0, 0);
+            gui.communityForShot(0, {}, 0);
             gui.railPickForShot(SCMiner::MinerGUI::RailItem::Scan);
             pump();
         }

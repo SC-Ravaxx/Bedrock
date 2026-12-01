@@ -117,7 +117,7 @@ void MinerGUI::showWalletPage() {
     endPluginTyping(false);
     pluginPage_ = false;
     gearPage_ = false;   // (one page at a time)
-    leaveFeedbackPage();
+    leaveCommunityPage();
     if (!walletPage_) {
         // a fresh look: the day going on, at the top
         walletScroll_ = 0.0f;

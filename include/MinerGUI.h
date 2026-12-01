@@ -307,11 +307,11 @@ public:
     void showPluginPage(const std::string& id);
 
     // ---- the rail: the full window's pages and tools, down its left ----
-    // Scan, Gear, Datarunner, Feedback, Plugins and each plugin are pages of
+    // Scan, Gear, Datarunner, Community, Plugins and each plugin are pages of
     // the main window; the others open their windows. Not in the overlay,
     // nor in a phone's picture of the window.
     enum class RailItem {
-        Scan, Datarunner, Refinery, Finder, Blueprints, Notes, Plugin, Plugins, Settings, Gear, Feedback, Wallet,
+        Scan, Datarunner, Refinery, Finder, Blueprints, Notes, Plugin, Plugins, Settings, Gear, Community, Wallet,
         Missions
     };
     // ...a click on one, for a picture (`id`: the plugin's)
@@ -351,6 +351,10 @@ public:
     void crewAnswered(const std::string& what, Crews::Outcome outcome, const std::string& id, long long ends);
     // The Discord name the player typed the last time (region_config.txt)
     void setCrewDiscord(const std::string& name) { crewDiscord_ = name; }
+    // --screenshot only: the page on a tab (0 the crews, 1 the feedback)
+    // with `crews` listed as the service's clock had them at `now` -
+    // nothing asked of the service
+    void communityForShot(int tab, const std::vector<Crews::Crew>& crews, long long now);
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
@@ -1492,7 +1496,8 @@ private:
     void railCancel();
     bool pluginPage_ = false;      // the plugins' page, or one plugin's, is up (pluginShown_)
     bool gearPage_ = false;        // the Gear page is up (showGearPage)
-    bool feedbackPage_ = false;    // the Feedback page is up (showFeedbackPage)
+    bool communityPage_ = false;   // the Community page is up (showCommunityPage)
+    bool feedbackPage_ = false;    // ...on its Feedback tab: the Feedback page (showFeedbackPage)
     bool walletPage_ = false;      // the Wallet page is up (showWalletPage)
     bool phonePainting_ = false;   // the window drawn for a phone: as it was, without the rail
     // The window on screen, not the overlay nor a phone's picture: the rail
@@ -1508,13 +1513,14 @@ private:
     // ...and the Gear page: beside the rail only - a phone's picture is the
     // scan page's
     bool gearPageUp() const { return gearPage_ && railShown(); }
-    // ...and the Feedback page
+    // ...and the Community page, and the Feedback page under its tab
+    bool communityPageUp() const { return communityPage_ && railShown(); }
     bool feedbackPageUp() const { return feedbackPage_ && railShown(); }
     // ...and the Wallet page
     bool walletPageUp() const { return (walletPage_ && railShown()) || phonePageUp_ == 1; }
     void drawRail(Gdiplus::Graphics& g, int rw, int ch);
     void railPick(RailItem item, const std::string& id);
-    void toScanPage();   // a plugin's page, the Gear page or the Feedback page left for the scan, typing let go
+    void toScanPage();   // a plugin's page, the Gear page or the Community page left for the scan, typing let go
     void railRepaint();  // a tool's window opened or shut: the rail shows it
     // A card drawn by the parent cannot cover a child window: the buttons
     // go under it (`on`) and come back as layoutControls has them
@@ -1966,6 +1972,25 @@ private:
     std::string ownCrewId_;
     long long ownCrewEnds_ = 0;
     Crews::Outcome ownCrewOutcome_ = Crews::Outcome::Done;   // what came of the last request about it
+    // The Community page (communityPage_): Bedrock's Discord over two tabs,
+    // the crews and the feedback
+    int communityTab_ = 0;         // 0 the crews, 1 the feedback: the one shown last
+    float crewScroll_ = 0.0f;      // how far down the crews are scrolled
+    std::chrono::steady_clock::time_point crewsAskedAt_{};   // the list last asked for
+    // Where Join, Post your crew and the tabs were drawn, in the page's pixels
+    Gdiplus::RectF joinRect_, postCrewRect_;
+    std::vector<Gdiplus::RectF> communityTabRects_;
+    void showCommunityPage();
+    void leaveCommunityPage();
+    void pickCommunityTab(int tab);
+    void askCrews();
+    void crewsTick();   // TIMER_CREWS: the list again while the Crews tab shows
+    void drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch);
+    void drawCrews(Gdiplus::Graphics& g, int cw, int ch);
+    // A click on the page's own - Join, a tab, Post your crew -, false
+    // elsewhere (the Feedback tab's fields take it); the wheel on the crews
+    bool pressCommunity(HWND hwnd, float px, float py);
+    void wheelCommunity(HWND hwnd, int notches);
     int fbGame_ = 0;               // the game's version as a message carries it; 0 not known
     bool fbInstallSent_ = false;   // the installation number goes along
     FeedbackCallback onFeedback_;
@@ -3038,6 +3063,7 @@ private:
     // notice stands where the context card does and pushes it down by
     // extraTop().
     static constexpr int LY_CONTEXT = 57;       // the context card: place, ship, ores
+    static constexpr int LY_COMMUNITY = 169;    // the Community page under its Discord card and tabs
     static constexpr int CONTEXT_H = 120;       // ...-> 177
     static constexpr int LY_CONTROLS = 187;     // where the action row was, 28 tall -> 215 (scanShift)
     // The aim box has no card: it is worked out from the game window, and a

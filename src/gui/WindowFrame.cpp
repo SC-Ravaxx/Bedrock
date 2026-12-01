@@ -149,8 +149,8 @@ bool drawPluginIcon(Gdiplus::Graphics& g, const std::string& icon, float x, floa
 // unit `s` pixels - a scope for the scan, a flask for the refinery, a lens
 // for the Ore Finder, a laser head for the gear, a sheet for the blueprints,
 // a pencil for the notes, an arrow up for the Datarunner, a jigsaw piece for
-// the plugins, a sun of spokes for the settings, a speech bubble for the
-// feedback, a wallet for the wallet
+// the plugins, a sun of spokes for the settings, two people for the
+// community, a wallet for the wallet
 void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float y, float s,
                   const Gdiplus::Color& ink) {
     using R = MinerGUI::RailItem;
@@ -263,23 +263,31 @@ void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float 
             g.DrawPath(&pen, &square);
             break;
         }
-        case R::Feedback: {
-            // a speech bubble, its tail at the bottom left, and two lines
-            // written in it. One figure: the outline round by its corners,
-            // out to the tail's tip and back.
-            const auto at = [&](float u) { return u * s; };
-            const float d = at(5);   // the corners' arcs
-            Gdiplus::GraphicsPath bubble;
-            bubble.AddArc(x + at(2.5f), y + at(3), d, d, 180.0f, 90.0f);
-            bubble.AddArc(x + at(17.5f) - d, y + at(3), d, d, 270.0f, 90.0f);
-            bubble.AddArc(x + at(17.5f) - d, y + at(13.5f) - d, d, d, 0.0f, 90.0f);
-            bubble.AddLine(x + at(10), y + at(13.5f), x + at(6), y + at(17.2f));
-            bubble.AddLine(x + at(6), y + at(17.2f), x + at(6), y + at(13.5f));
-            bubble.AddArc(x + at(2.5f), y + at(13.5f) - d, d, d, 90.0f, 90.0f);
-            bubble.CloseFigure();
-            g.DrawPath(&pen, &bubble);
-            line(6.5f, 7, 13.5f, 7);
-            line(6.5f, 10, 11, 10);
+        case R::Community: {
+            // two people: the one in front a head and shoulders, the other's
+            // head and shoulder behind it at the right. The shoulders are
+            // curves, drawn in short straight pieces.
+            ring(7.5f, 6.5f, 3);
+            const auto curve = [&](std::vector<Gdiplus::PointF>& out, Gdiplus::PointF a, Gdiplus::PointF b,
+                                   Gdiplus::PointF c, Gdiplus::PointF d) {
+                for (int k = out.empty() ? 0 : 1; k <= 8; k++) {
+                    const float t = (float)k / 8.0f, u = 1.0f - t;
+                    const float wa = u * u * u, wb = 3 * u * u * t, wc = 3 * u * t * t, wd = t * t * t;
+                    out.push_back(Gdiplus::PointF(x + (wa * a.X + wb * b.X + wc * c.X + wd * d.X) * s,
+                                                  y + (wa * a.Y + wb * b.Y + wc * c.Y + wd * d.Y) * s));
+                }
+            };
+            std::vector<Gdiplus::PointF> front, back;
+            curve(front, {2, 17}, {2, 13.2f}, {4.4f, 11.5f}, {7.5f, 11.5f});
+            curve(front, {7.5f, 11.5f}, {10.6f, 11.5f}, {13, 13.2f}, {13, 17});
+            g.DrawLines(&pen, front.data(), (INT)front.size());
+            curve(back, {15, 11.3f}, {16.9f, 11.9f}, {18, 13.6f}, {18, 16.2f});
+            g.DrawLines(&pen, back.data(), (INT)back.size());
+            // the other's head: half a ring from its top round to its foot
+            const float r = 2.741f;
+            Gdiplus::GraphicsPath head;
+            head.AddArc(x + (12.9f - r) * s, y + (6.25f - r) * s, 2 * r * s, 2 * r * s, 255.2f, 180.0f);
+            g.DrawPath(&pen, &head);
             break;
         }
         case R::Wallet: {
@@ -535,7 +543,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     fillRoundRect(g, Gdiplus::RectF(((float)rw - mark) / 2.0f, 12 * s + (40 * s - mark) / 2.0f, mark, mark), 4 * s,
                   COL_ACCENT);
     float y = 52 * s;
-    const bool page = !pluginPage_ && !gearPage_ && !feedbackPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
+    const bool page = !pluginPage_ && !gearPage_ && !communityPage_ && !walletPage_;   // the scan's page, or the Datarunner's over it
     const auto item = [&](R kind, const std::wstring& label, const std::string& id, bool active, int count,
                           const Gdiplus::Color& face, bool lifted = false, const std::string& icon = "") {
         const Gdiplus::RectF box(x, y, itemW, itemH);
@@ -645,10 +653,10 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     }
 
     // the foot: the plugins' list - with how many of them have an update -
-    // over the feedback
+    // over the community
     y = (std::max)(y, footY);
     item(R::Plugins, L"Plugins", "", pluginPage_ && pluginShown_.empty(), pluginUpdates(), COL_ACCENT);
-    if (fbAvailable_) item(R::Feedback, L"Feedback", "", feedbackPage_, 0, COL_ACCENT);
+    if (fbAvailable_) item(R::Community, L"Community", "", communityPage_, 0, COL_ACCENT);
     item(R::Settings, L"Settings", "", settingsVisible_, 0, COL_ACCENT);
     item(R::Datarunner, L"Datarunner", "", page && datarunnerOpen_, datarunnerWaiting(), COL_ACCENT);
 }
@@ -657,7 +665,7 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
     using R = RailItem;
     const bool datarunnerWasOpen = datarunnerOpen_;
     const bool aPage = item == R::Scan || item == R::Gear || item == R::Datarunner || item == R::Plugins ||
-                       item == R::Plugin || item == R::Feedback || item == R::Wallet;
+                       item == R::Plugin || item == R::Community || item == R::Wallet;
     // a card over the page goes, as a click beside it would take it away;
     // the Datarunner's is a page, and goes for another page only
     if (aPage) closeOtherSheets(pluginPage_);
@@ -701,8 +709,8 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
         case R::Plugin:
             showPluginPage(id);
             break;
-        case R::Feedback:
-            showFeedbackPage();
+        case R::Community:
+            showCommunityPage();
             break;
         case R::Wallet:
             showWalletPage();
@@ -714,8 +722,8 @@ void MinerGUI::railPick(RailItem item, const std::string& id) {
 }
 
 void MinerGUI::toScanPage() {
-    // the Gear page goes, the Feedback page or the Wallet's
-    leaveFeedbackPage();
+    // the Gear page goes, the Community page or the Wallet's
+    leaveCommunityPage();
     leaveWalletPage();
     if (gearPage_) {
         gearPage_ = false;
@@ -805,18 +813,18 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         const float x = M - scaleF(5), metaX = M - scaleF(3);
         const bool plugin = pluginPageUp();
         const bool gear = gearPageUp();
-        const bool feedback = feedbackPageUp();
+        const bool community = communityPageUp();
         const bool wallet = walletPageUp();
         const std::wstring title =
             plugin ? toW(pluginCurrent_.title)
-                   : std::wstring(gear ? L"Gear" : feedback ? L"Feedback" : wallet ? L"Wallet" : L"Scan");
+                   : std::wstring(gear ? L"Gear" : community ? L"Community" : wallet ? L"Wallet" : L"Scan");
         g.DrawString(title.c_str(), -1, &titleFont, Gdiplus::RectF(x, scaleF(5), subRight - x, scaleF(31)), &oneLine,
                      &textBrush);
         if (plugin) {
             g.DrawString(toW(pluginCurrent_.subtitle).c_str(), -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
-        } else if (feedback) {
-            g.DrawString(L"Bug reports and ideas", -1, &metaFont,
+        } else if (community) {
+            g.DrawString(L"Crews, Discord and feedback", -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
         } else if (wallet) {
             g.DrawString(L"aUEC from Game Telemetry", -1, &metaFont,

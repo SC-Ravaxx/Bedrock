@@ -19,7 +19,7 @@ void MinerGUI::showGearPage() {
     closeOtherSheets(gearPage_);   // the scan page's lists and cards go
     endPluginTyping(false);
     pluginPage_ = false;
-    leaveFeedbackPage();   // (one page at a time)
+    leaveCommunityPage();   // (one page at a time)
     leaveWalletPage();
     if (!gearPage_) {
         // a fresh look: the list at its top, nothing unfolded

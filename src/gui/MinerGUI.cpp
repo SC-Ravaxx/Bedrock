@@ -1168,9 +1168,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
-            // ...and on the Feedback page a message longer than its field
-            if (feedbackPageUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || uexWelcome_.step)) {
-                wheelFeedback(hwnd, GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA);
+            // ...and on the Community page its crews - or under its Feedback
+            // tab a message longer than its field
+            if (communityPageUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || uexWelcome_.step)) {
+                if (feedbackPageUp()) wheelFeedback(hwnd, GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA);
+                else wheelCommunity(hwnd, GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA);
                 return 0;
             }
             break;
@@ -1370,9 +1372,12 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 pressWallet(hwnd, px, py);
                 return 0;
             }
-            // The Feedback page: its fields and Send
-            if (feedbackPageUp() && !phoneTapping_) {
-                pressFeedback(hwnd, px, py, (wParam & MK_SHIFT) != 0);
+            // The Community page: Join and its tabs - and under its Feedback
+            // tab the Feedback page's fields and Send
+            if (communityPageUp() && !phoneTapping_) {
+                if (!pressCommunity(hwnd, px, py) && feedbackPageUp()) {
+                    pressFeedback(hwnd, px, py, (wParam & MK_SHIFT) != 0);
+                }
                 return 0;
             }
             // What lies over the page takes the click before anything under
@@ -1762,6 +1767,10 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 drIntroTick();
                 return 0;
             }
+            if (wParam == TIMER_CREWS) {
+                crewsTick();
+                return 0;
+            }
             if (wParam == TIMER_FEEDBACK) {
                 // the caret, on and off - while a field has it, the window
                 // has the keys and nothing lies over the page (a sheet's
@@ -1922,10 +1931,10 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
             drawGearPage(b, cw, ch);
             return;
         }
-        // ...or the Feedback page
-        if (feedbackPageUp()) {
+        // ...or the Community page, the Feedback page under its second tab
+        if (communityPageUp()) {
             drawHeader(b, cw, true);
-            drawFeedbackPage(b, cw, ch);
+            drawCommunityPage(b, cw, ch);
             return;
         }
         // ...or the Wallet page
@@ -1957,7 +1966,7 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
     // The three lists that drop out of their fields: the ores, the
     // ship, the place
     auto paintLists = [&](Gdiplus::Graphics& b) {
-        if (pluginPageUp() || feedbackPageUp() || walletPageUp()) return;   // (the scan page's own)
+        if (pluginPageUp() || communityPageUp() || walletPageUp()) return;   // (the scan page's own)
         if (lookingOpen_) drawLookingPanel(b, cw, ch);
         if (shipPickerOpen_) drawShipPicker(b, cw);
         if (placePickerOpen_) drawPlacePicker(b, cw, ch);
@@ -1977,7 +1986,7 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
     const bool backupUp = backupOpen_ && pcCards, uexUp = uexWelcome_.step && pcCards,
                datarunnerUp = datarunnerOpen_ && pcCards;
     const bool sheet = keysOpen_ || aboutOpen_ || backupUp || whatsNewOpen_ || loadoutOpen_ || uexUp || datarunnerUp;
-    const bool lists = !pluginPageUp() && !feedbackPageUp() && !walletPageUp() &&
+    const bool lists = !pluginPageUp() && !communityPageUp() && !walletPageUp() &&
                        (lookingOpen_ || shipPickerOpen_ || placePickerOpen_);
     if (sheet || lists) {
         Gdiplus::Bitmap base(cw, ch, PixelFormat32bppPARGB);

@@ -1,5 +1,6 @@
-// The Feedback page of the main window: typing the message and the name,
-// the debug folder, sending, and drawing the page.
+// The Feedback page of the main window, the Community page's second tab:
+// typing the message and the name, the debug folder, sending, and drawing
+// the page under the tabs.
 #include "GuiInternal.h"
 
 namespace SCMiner {
@@ -56,7 +57,7 @@ void MinerGUI::setFeedback(bool available, int gameVersion, bool installSent) {
     fbAvailable_ = available;
     fbGame_ = gameVersion;
     fbInstallSent_ = installSent;
-    if (!available && feedbackPage_) toScanPage();
+    if (!available && communityPage_) toScanPage();
     railRepaint();   // the rail has its entry, or has it no more
 }
 
@@ -464,7 +465,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float cardX = M - scaleF(6), cardW = (float)cw - 2 * M + scaleF(12);
     const float left = M + scaleF(6), right = (float)cw - M - scaleF(6), wide = right - left;
     const float radius = scaleF(R_CONTROL);
-    const float top = (float)scale(LY_CONTEXT);
+    const float top = (float)scale(LY_COMMUNITY);   // under the Community page's tabs
     const float pitch = feedbackPitch();
     // how tall a text fitLines broke stands
     const auto heightOf = [&](const Fitted& fit, const Gdiplus::Font& font) {

@@ -74,6 +74,7 @@ constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
 #define TIMER_PHONE        14   // the phone's pictures, drawn again where the window changed
 #define TIMER_DR_INTRO     15   // the Datarunner's introduction, moving on by itself
 #define TIMER_FEEDBACK     16   // the Feedback page's caret, blinking
+#define TIMER_CREWS        17   // the Community page's crews, asked for every minute
 #ifndef WM_APP
 #define WM_APP 0x8000   // (the Linux shim has none)
 #endif
