@@ -41,9 +41,15 @@ void Application::askCrews() {
     }
 }
 
-// Post clicked: the player's crew with the handle off the game, the ship and
-// the place the header shows, the PC's time zone and the game's channel. The
-// Discord name is kept for the next time.
+// What goes along with a post now: the ship and the place the header shows,
+// the PC's time zone and the game's channel
+Crews::Crew Application::crewAlong() const {
+    return Crews::along(shipModel_, crewPlace_, Crews::utcOffsetMinutes(std::time(nullptr)),
+                        RockScans::channelKind(library_.channel()));
+}
+
+// Post clicked: the player's crew with the handle off the game and what goes
+// along. The Discord name is kept for the next time.
 void Application::postCrew(const std::string& discord, const std::string& text) {
     if (!gui_) return;
     const std::string name = Crews::discordName(discord);
@@ -51,16 +57,22 @@ void Application::postCrew(const std::string& discord, const std::string& text) 
         crewDiscord_ = name;
         saveRegionConfig();
     }
-    const std::string body = Crews::body(gameHandle_.handle(), discord, text, shipModel_, crewPlace_,
-                                         Crews::utcOffsetMinutes(std::time(nullptr)),
-                                         RockScans::channelKind(library_.channel()), BEDROCK_VERSION);
+    const Crews::Crew along = crewAlong();
+    const std::string handle = gameHandle_.handle();
+    const std::string body =
+        Crews::body(handle, discord, text, along.ship, along.place, along.tz, along.channel, BEDROCK_VERSION);
     if (body.empty() || refineryServiceUrl().empty()) {
         // (the page sends nothing that does not fit; were it to, this is
         // what the service would say)
-        gui_->crewAnswered("post", Crews::Outcome::Refused, "", 0);
+        Crews::Answer refused;
+        refused.what = "post";
+        refused.outcome = Crews::Outcome::Refused;
+        gui_->crewAnswered(refused);
         return;
     }
-    crewQueue_.push_back(CrewRequest{"post", "", body});
+    // what it lists once it went: the answer adds its id and end
+    CrewRequest post{"post", "", body, Crews::listedAs(handle, discord, text, along, Crews::Posted{})};
+    crewQueue_.push_back(std::move(post));
 }
 
 // Extend or Remove on the player's own crew
@@ -95,7 +107,10 @@ void Application::startCrewRequest(const CrewRequest& request) {
         crewJobNow_ = request;
     } catch (const std::system_error&) {
         // no thread to be had: it did not go
-        if (gui_) gui_->crewAnswered(request.what, Crews::Outcome::NoConnection, request.id, 0);
+        Crews::Answer lost;
+        lost.what = request.what;
+        lost.id = request.id;
+        if (gui_) gui_->crewAnswered(lost);
     }
 }
 
@@ -111,9 +126,12 @@ void Application::serviceCommunity() {
         const CrewReply reply = crewJob_.get();
         const CrewRequest request = crewJobNow_;
         crewJobNow_ = CrewRequest{};
-        Crews::Outcome outcome = Crews::outcome(reply.status, Crews::codeOf(reply.body));
-        std::string id = request.id;
-        long long ends = 0;
+        Crews::Answer answer;
+        answer.what = request.what;
+        answer.status = reply.status;
+        answer.code = Crews::codeOf(reply.body);
+        answer.outcome = Crews::outcome(reply.status, answer.code);
+        answer.id = request.id;
         const auto drop = [&] {
             if (request.id != crewId_) return;
             crewId_.clear();
@@ -121,27 +139,32 @@ void Application::serviceCommunity() {
         };
         if (request.what == "post") {
             const Crews::Posted posted = Crews::posted(reply.body);
-            if (outcome == Crews::Outcome::Done && posted.read) {
-                // listed: its key kept in memory, a sign of life in five minutes
-                crewId_ = id = posted.id;
+            if (answer.outcome == Crews::Outcome::Done && posted.read) {
+                // listed - in place of one listed before, which the service
+                // ended: its key kept in memory, a sign of life in five minutes
+                crewId_ = answer.id = posted.id;
                 crewToken_ = posted.token;
-                ends = posted.ends;
+                answer.ends = posted.ends;
+                answer.crew = Crews::listedAs(request.crew.handle, request.crew.discord, request.crew.text, request.crew,
+                                              posted);
                 crewAliveAt_ = now + std::chrono::seconds(Crews::ALIVE_SECONDS);
-            } else if (outcome == Crews::Outcome::Done) {
-                outcome = Crews::Outcome::NoConnection;   // an answer not of the service's form
+            } else if (answer.outcome == Crews::Outcome::Done) {
+                answer.outcome = Crews::Outcome::NoConnection;   // an answer not of the service's form
             }
         } else if (request.what == "alive" || request.what == "extend") {
-            if (outcome == Crews::Outcome::Done) ends = Crews::endsOf(reply.body);
-            else if (outcome == Crews::Outcome::Gone || outcome == Crews::Outcome::NotYours) drop();
+            if (answer.outcome == Crews::Outcome::Done) answer.ends = Crews::endsOf(reply.body);
+            else if (answer.outcome == Crews::Outcome::Gone || answer.outcome == Crews::Outcome::NotYours) drop();
         } else if (request.what == "remove") {
             // gone, or not this token's: removed all the same
-            if (outcome == Crews::Outcome::Done || outcome == Crews::Outcome::Gone ||
-                outcome == Crews::Outcome::NotYours) {
+            if (answer.outcome == Crews::Outcome::Done || answer.outcome == Crews::Outcome::Gone ||
+                answer.outcome == Crews::Outcome::NotYours) {
                 drop();
             }
         }
-        gui_->crewAnswered(request.what, outcome, id, ends);
+        gui_->crewAnswered(answer);
     }
+    // what goes along with a post, for the form to show it as it would go
+    gui_->setCrewAlong(crewAlong());
     // the player's crew alive, every five minutes while it is listed
     if (!crewId_.empty() && now >= crewAliveAt_) {
         crewAliveAt_ = now + std::chrono::seconds(Crews::ALIVE_SECONDS);

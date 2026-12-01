@@ -77,28 +77,58 @@ void MinerGUI::crewsAnswered(const Crews::List& list, Crews::Outcome outcome) {
     if (hwnd_ && communityPage_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void MinerGUI::crewAnswered(const std::string& what, Crews::Outcome outcome, const std::string& id, long long ends) {
+void MinerGUI::crewAnswered(const Crews::Answer& answer) {
     using O = Crews::Outcome;
-    if (what == "report") {
+    if (answer.what == "report") {
         // taken off the list at once - gone or not, it is not shown again
-        if (outcome == O::Done || outcome == O::Gone) {
-            crewsReported_.insert(id);
-            crews_.erase(std::remove_if(crews_.begin(), crews_.end(), [&](const Crews::Crew& c) { return c.id == id; }),
+        if (answer.outcome == O::Done || answer.outcome == O::Gone) {
+            crewsReported_.insert(answer.id);
+            crews_.erase(std::remove_if(crews_.begin(), crews_.end(),
+                                        [&](const Crews::Crew& c) { return c.id == answer.id; }),
                          crews_.end());
         }
-    } else {
-        ownCrewOutcome_ = outcome;
-        if (what == "post" && outcome == O::Done) {
-            ownCrewId_ = id;
-            ownCrewEnds_ = ends;
-        } else if ((what == "alive" || what == "extend") && id == ownCrewId_) {
-            if (outcome == O::Done && ends > 0) ownCrewEnds_ = ends;
-            else if (outcome == O::Gone || outcome == O::NotYours) ownCrewId_.clear();
-        } else if (what == "remove" && id == ownCrewId_) {
-            if (outcome == O::Done || outcome == O::Gone || outcome == O::NotYours) ownCrewId_.clear();
+    } else if (answer.what == "post") {
+        if (answer.outcome == O::Done) {
+            // listed - in place of one listed before, which the service
+            // ended: the form goes, the text with it, the name stays
+            ownCrew_ = answer.crew;
+            ownCrewEnded_ = false;
+            ownCrewFailed_.clear();
+            crewDiscord_ = answer.crew.discord;
+            crewText_.set(U"");
+            crewPostState_ = CrewPostState::Idle;
+            closeCrewForm();
+            crewScroll_ = 0.0f;
+        } else if (crewPostState_ == CrewPostState::Posting) {
+            crewPostState_ = CrewPostState::Refused;
+            crewRefusal_ = answer;
+        }
+    } else if (!ownCrew_.id.empty() && answer.id == ownCrew_.id) {
+        // the player's own: alive, extended, removed
+        if (answer.outcome == O::Done) {
+            ownCrewFailed_.clear();
+            if (answer.what == "remove") ownCrew_ = Crews::Crew{};
+            else if (answer.ends > 0) ownCrew_.ends = answer.ends;
+        } else if (answer.outcome == O::Gone || answer.outcome == O::NotYours) {
+            // gone on the service's side - or, removed, as good as removed
+            ownCrewEnded_ = answer.what != "remove";
+            ownCrewFailed_.clear();
+            ownCrew_ = Crews::Crew{};
+        } else if (answer.what != "alive") {
+            ownCrewFailed_ = answer.what;
+            ownCrewOutcome_ = answer.outcome;
         }
     }
     if (hwnd_ && communityPage_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MinerGUI::setCrewAlong(const Crews::Crew& along) {
+    if (along.ship == crewAlong_.ship && along.place == crewAlong_.place && along.tz == crewAlong_.tz &&
+        along.channel == crewAlong_.channel) {
+        return;
+    }
+    crewAlong_ = along;
+    if (hwnd_ && crewFormUp()) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
 void MinerGUI::askCrews() {
@@ -118,11 +148,12 @@ void MinerGUI::showCommunityPage() {
         crewScroll_ = 0.0f;
         askCrews();
     }
-    // on the tab it was left on
+    // on the tab it was left on - the post form too, where it was up
     if (communityTab_ == 1) {
         showFeedbackPage();
     } else if (hwnd_ && !headless_) {
         SetTimer(hwnd_, TIMER_CREWS, Crews::LIST_SECONDS * 1000, nullptr);
+        if (crewForm_) crewTouched(hwnd_, false);
     }
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
@@ -131,8 +162,12 @@ void MinerGUI::leaveCommunityPage() {
     leaveFeedbackPage();
     if (!communityPage_) return;
     communityPage_ = false;
+    const bool dragging = crewDragging_;
+    crewDragging_ = false;
     if (!hwnd_) return;
     KillTimer(hwnd_, TIMER_CREWS);
+    KillTimer(hwnd_, TIMER_CREW_CARET);
+    if (dragging && GetCapture() == hwnd_) ReleaseCapture();
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
@@ -140,13 +175,19 @@ void MinerGUI::pickCommunityTab(int tab) {
     if (tab == communityTab_ || tab < 0 || tab > 1) return;
     communityTab_ = tab;
     if (tab == 1) {
-        if (hwnd_) KillTimer(hwnd_, TIMER_CREWS);
+        if (hwnd_) {
+            KillTimer(hwnd_, TIMER_CREWS);
+            KillTimer(hwnd_, TIMER_CREW_CARET);
+        }
+        if (crewDragging_ && hwnd_ && GetCapture() == hwnd_) ReleaseCapture();
+        crewDragging_ = false;
         showFeedbackPage();
     } else {
         leaveFeedbackPage();
         // the list again where the last ask is a minute old, and every minute on
         if (std::chrono::steady_clock::now() - crewsAskedAt_ >= std::chrono::seconds(Crews::LIST_SECONDS)) askCrews();
         if (hwnd_ && !headless_) SetTimer(hwnd_, TIMER_CREWS, Crews::LIST_SECONDS * 1000, nullptr);
+        if (crewForm_ && hwnd_) crewTouched(hwnd_, false);
     }
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
@@ -160,6 +201,7 @@ void MinerGUI::crewsTick() {
 }
 
 void MinerGUI::communityForShot(int tab, const std::vector<Crews::Crew>& crews, long long now) {
+    crewForm_ = false;
     Crews::List list;
     list.read = true;
     list.generated = now;
@@ -171,7 +213,9 @@ void MinerGUI::communityForShot(int tab, const std::vector<Crews::Crew>& crews, 
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-bool MinerGUI::pressCommunity(HWND hwnd, float px, float py) {
+bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
+    // the post form, where it is up, before anything beside it
+    if (crewFormUp() && pressCrewForm(hwnd, px, py, shift)) return true;
     if (joinRect_.Contains(px, py)) {
         if (!headless_) ShellExecuteW(hwnd, L"open", DISCORD_URL, nullptr, nullptr, SW_SHOWNORMAL);
         return true;
@@ -182,8 +226,11 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py) {
             return true;
         }
     }
-    // (Post your crew opens its form in the next step of the page)
-    return postCrewRect_.Width > 0 && postCrewRect_.Contains(px, py);
+    if (postCrewRect_.Width > 0 && postCrewRect_.Contains(px, py)) {
+        openCrewForm();
+        return true;
+    }
+    return false;
 }
 
 void MinerGUI::wheelCommunity(HWND hwnd, int notches) {
@@ -198,8 +245,6 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
-    Gdiplus::StringFormat oneLine;
-    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
@@ -207,12 +252,6 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float left = M + scaleF(6);
     const float radius = scaleF(R_CONTROL);
     const float top = (float)scale(LY_CONTEXT);
-    // a line of words, its ink from `x` and its baseline on `base`
-    const auto say = [&](const std::wstring& words, const Gdiplus::Font& font, const Gdiplus::Brush& brush, float x,
-                         float base) {
-        g.DrawString(words.c_str(), -1, &font, Gdiplus::PointF(x - lineLead(font), std::round(base - fontAscent(font))),
-                     &oneLine, &brush);
-    };
 
     // ---- Bedrock's Discord: its mark, what it has, Join
     const Gdiplus::RectF card(cardX, top, cardW, scaleF(60));
@@ -221,8 +260,8 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     fillRoundRect(g, square, radius, DISCORD_BLUE);
     discordMark(g, square.X + scaleF(7), square.Y + scaleF(7), scaleF(18), Gdiplus::Color(255, 255, 255, 255));
     const float wordsX = square.X + scaleF(44);
-    say(L"Bedrock Discord", nameFont, textBrush, wordsX, top + scaleF(26));
-    say(L"#crew-finder  \u00B7  #help  \u00B7  #ideas", smallFont, dimBrush, wordsX, top + scaleF(43));
+    drawOnBaseline(g, L"Bedrock Discord", nameFont, textBrush, wordsX, top + scaleF(26));
+    drawOnBaseline(g, L"#crew-finder  \u00B7  #help  \u00B7  #ideas", smallFont, dimBrush, wordsX, top + scaleF(43));
     joinRect_ = Gdiplus::RectF(card.GetRight() - scaleF(14 + 72), top + scaleF(15), scaleF(72), scaleF(30));
     drawButton(g, joinRect_, L"Join", buttonFont, ButtonKind::Secondary, isHot(hoverMain_, joinRect_), radius);
 
@@ -235,15 +274,17 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     communityTabRects_ =
         drawSegmented(g, left - scaleF(2), tabsY, scaleF(28), segs, buttonFont, figureFont, scaleF(10), px, hoverMain_);
     postCrewRect_ = Gdiplus::RectF();
-    if (communityTab_ == 0) {
+    if (communityTab_ == 0 && !crewForm_) {
         const float w = std::round(lineWidth(g, L"Post your crew", buttonFont)) + scaleF(28);
         postCrewRect_ = Gdiplus::RectF(card.GetRight() - w, tabsY, w, scaleF(28));
         drawButton(g, postCrewRect_, L"Post your crew", buttonFont, ButtonKind::Primary, isHot(hoverMain_, postCrewRect_),
                    radius);
     }
 
-    // ---- under them the tab's own
+    // ---- under them the tab's own: the feedback, or the crews - or the
+    // post form in their place
     if (communityTab_ == 1) drawFeedbackPage(g, cw, ch);
+    else if (crewForm_) drawCrewForm(g, cw, ch);
     else drawCrews(g, cw, ch);
 }
 

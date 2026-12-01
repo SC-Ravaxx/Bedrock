@@ -42,6 +42,8 @@ inline constexpr int ZONE_EAST_MOST = 840;
 inline constexpr int LIST_SECONDS = 60;         // the list asked for again while the Crews tab shows
 inline constexpr int ALIVE_SECONDS = 5 * 60;    // a sign of life while the player's own crew is listed
 inline constexpr int CLOSE_MS = 3000;           // the crew removed as Bedrock closes: this long at most
+inline constexpr int HOURS = 3;                 // a crew's time from its post, and from an extend
+inline constexpr int MOST_HOURS = 12;           // ...extended up to this long after its post at most
 
 // One crew as the list gives it
 struct Crew {
@@ -91,10 +93,16 @@ bool hasLink(const std::string& text);
 enum class Fault { None, NoHandle, NoDiscord, DiscordForm, TextEmpty, TextTooLong, Link };
 Fault fault(const std::string& handle, const std::string& typedDiscord, const std::string& typedText);
 
-// A crew's post (POST /v1/crews), UTF-8; "" where fault() says it cannot go.
-// A ship or place longer than its room, or of more than one line, goes as
+// What goes along with a post - the ship, the place, the time zone and the
+// game's channel, in a Crew with these four alone - as the post carries
+// them: a ship or place longer than its room, or of more than one line, as
 // unknown; a time zone outside -12 h to +14 h as UTC; a channel without its
-// form (A-Z and "-", 20 at most) as none.
+// form (A-Z and "-", 20 at most) as none. The form shows its metaLine
+// before the post goes.
+Crew along(const std::string& ship, const std::string& place, int tz, const std::string& channel);
+
+// A crew's post (POST /v1/crews), UTF-8, with along()'s ship, place, time
+// zone and channel; "" where fault() says it cannot go
 std::string body(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
                  const std::string& ship, const std::string& place, int tz, const std::string& channel,
                  const std::string& bedrockVersion);
@@ -145,11 +153,37 @@ std::string codeOf(const std::string& json);
 enum class Outcome { Done, NoConnection, Limited, Gone, NotYours, AtMost, Own, Refused };
 Outcome outcome(int status, const std::string& code);
 
+// What came of a request about one crew, as the app hands it to the window
+struct Answer {
+    std::string what;                        // "post", "alive", "extend", "remove" or "report"
+    Outcome outcome = Outcome::NoConnection;
+    int status = 0;                          // the service's status; 0 where no answer came
+    std::string code;                        // a refusal's code: "link", "limited" ...
+    std::string id;                          // the crew's
+    long long ends = 0;                      // the player's own: when it ends now (0: not said)
+    Crew crew;                               // a post that went: the crew as it is listed (listedAs)
+};
+
+// What the form says of a post that did not go, by what came of it and the
+// refusal's code: the service not reached, too many posts, a link or a word
+// of the operator's list in the text, a Discord name or a text the service
+// does not take, or turned down for anything else (its status shown)
+enum class PostRefusal { NoConnection, Limited, Link, Words, Discord, Text, Other };
+PostRefusal postRefusal(Outcome outcome, const std::string& code);
+
 // Where a crew's requests go - "/v1/crews/<id>/alive" for "alive"; "" for
 // an id without its form - and the header that carries its token
 bool idFits(const std::string& id);
 std::string path(const std::string& id, const char* what);
 std::string tokenHeader(const std::string& token);
+
+// ---- the player's own crew ------------------------------------------------
+
+// The player's crew as the service lists it once its post went: the handle,
+// what was typed as it went, what went along (along()), and the answer's id
+// and end - posted HOURS before its end
+Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
+              const Crew& along, const Posted& answer);
 
 // ---- the words a crew is shown with ---------------------------------------
 

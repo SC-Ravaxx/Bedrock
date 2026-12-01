@@ -562,12 +562,13 @@ bool MinerGUI::processMessages() {
         // Esc and Enter still arrive either way: the window procedure closes
         // the list and leaves the field on them.
         //
-        // The Feedback page's two fields likewise - and while one of them
-        // has the caret, a key that goes to one of the window's own buttons
-        // (Live, clicked in the middle of a sentence, has the focus then) is
-        // the field's as well: the caret says where the letters go, and Q is
-        // not to quit the app with a message half written.
-        if (feedbackTyping() && msg.hwnd != hwnd_ &&
+        // The Feedback page's two fields likewise, and the Community page's
+        // post form - and while one of them has the caret, a key that goes
+        // to one of the window's own buttons (Live, clicked in the middle of
+        // a sentence, has the focus then) is the field's as well: the caret
+        // says where the letters go, and Q is not to quit the app with a
+        // message half written.
+        if ((feedbackTyping() || crewTyping()) && msg.hwnd != hwnd_ &&
             (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP || msg.message == WM_CHAR ||
              msg.message == WM_SYSKEYDOWN)) {
             // (the header's buttons only: the tools' windows have the main
@@ -586,7 +587,7 @@ bool MinerGUI::processMessages() {
         const bool typingHere = (lookingOpen_ || datarunnerOpen_ ||
                                  editShipTakesKeys(loadoutOpen_, craftedEditing_, nameEditing_, modulePicker_,
                                                    laserPickerOpen_) ||
-                                 (pluginPageUp() && !pluginTyping_.empty()) || feedbackTyping()) &&
+                                 (pluginPageUp() && !pluginTyping_.empty()) || feedbackTyping() || crewTyping()) &&
             msg.hwnd == hwnd_ &&
             (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP ||
              msg.message == WM_CHAR || msg.message == WM_SYSKEYDOWN);
@@ -842,10 +843,14 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 dragOverlayGrip();
                 return 0;
             }
-            // the button held down in a field of the Feedback page: what
-            // the pointer passes is marked
+            // the button held down in a field of the Feedback page or the
+            // post form: what the pointer passes is marked
             if (fbDragging_) {
                 dragFeedback(hwnd, (float)((short)LOWORD(lParam) - railWidth()), (float)(short)HIWORD(lParam));
+                return 0;
+            }
+            if (crewDragging_) {
+                dragCrewForm(hwnd, (float)((short)LOWORD(lParam) - railWidth()), (float)(short)HIWORD(lParam));
                 return 0;
             }
             trackHover(hwnd, hoverMain_, lParam);
@@ -865,10 +870,16 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 if (GetCapture() == hwnd) ReleaseCapture();
                 return 0;
             }
+            if (crewDragging_) {
+                crewDragging_ = false;
+                if (GetCapture() == hwnd) ReleaseCapture();
+                return 0;
+            }
             break;
         case WM_CAPTURECHANGED:
             railCancel();   // (taken away - by another window, Esc - the item goes back)
             fbDragging_ = false;
+            crewDragging_ = false;
             if (moduleScrollDrag_) {
                 moduleScrollDrag_ = false;
                 InvalidateRect(hwnd, nullptr, FALSE);
@@ -903,12 +914,28 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                     return TRUE;
                 }
             }
+            // ...and over a field of the post form
+            if (crewTyping() && LOWORD(lParam) == HTCLIENT) {
+                POINT at = {};
+                GetCursorPos(&at);
+                ScreenToClient(hwnd, &at);
+                const float px = (float)(at.x - railWidth()), py = (float)at.y;
+                if (crewDragging_ || crewNameRect_.Contains(px, py) || crewTextRect_.Contains(px, py)) {
+                    SetCursor(LoadCursor(nullptr, IDC_IBEAM));
+                    return TRUE;
+                }
+            }
             break;
-        // The Feedback page's caret shows while the window has the keys
+        // The Feedback page's caret shows while the window has the keys, and
+        // the post form's
         case WM_SETFOCUS:
         case WM_KILLFOCUS:
             if (feedbackPage_ && !headless_) {
                 fbCaretOn_ = uMsg == WM_SETFOCUS;
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            if (crewFormUp() && !headless_) {
+                crewCaretOn_ = uMsg == WM_SETFOCUS;
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
             break;
@@ -994,6 +1021,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             // caret, and nowhere else
             if (feedbackTyping()) {
                 feedbackChar(hwnd, wParam);
+                return 0;
+            }
+            // ...and the Community page's post form, in its field with the caret
+            if (crewTyping()) {
+                crewChar(hwnd, wParam);
                 return 0;
             }
             // The Datarunner's card: a figure typed into a value, letters
@@ -1086,6 +1118,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             // the caret, taken or not - none is a shortcut then
             if (feedbackTyping()) {
                 feedbackKey(hwnd, wParam);
+                return 0;
+            }
+            // ...and the post form's: Esc closes the form, never Bedrock
+            if (crewTyping()) {
+                crewKey(hwnd, wParam);
                 return 0;
             }
             if (loadoutOpen_ && (modulePicker_ >= 0 || laserPickerOpen_) && wParam == VK_ESCAPE) {
@@ -1375,7 +1412,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             // The Community page: Join and its tabs - and under its Feedback
             // tab the Feedback page's fields and Send
             if (communityPageUp() && !phoneTapping_) {
-                if (!pressCommunity(hwnd, px, py) && feedbackPageUp()) {
+                if (!pressCommunity(hwnd, px, py, (wParam & MK_SHIFT) != 0) && feedbackPageUp()) {
                     pressFeedback(hwnd, px, py, (wParam & MK_SHIFT) != 0);
                 }
                 return 0;
@@ -1769,6 +1806,16 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             }
             if (wParam == TIMER_CREWS) {
                 crewsTick();
+                return 0;
+            }
+            if (wParam == TIMER_CREW_CARET) {
+                // the post form's caret, as the Feedback page's below
+                if (!crewFormUp()) {
+                    KillTimer(hwnd, TIMER_CREW_CARET);
+                } else if (crewTyping() && GetFocus() == hwnd) {
+                    crewCaretOn_ = !crewCaretOn_;
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
                 return 0;
             }
             if (wParam == TIMER_FEEDBACK) {

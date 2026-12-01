@@ -75,6 +75,7 @@ constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
 #define TIMER_DR_INTRO     15   // the Datarunner's introduction, moving on by itself
 #define TIMER_FEEDBACK     16   // the Feedback page's caret, blinking
 #define TIMER_CREWS        17   // the Community page's crews, asked for every minute
+#define TIMER_CREW_CARET   18   // the post form's caret, blinking
 #ifndef WM_APP
 #define WM_APP 0x8000   // (the Linux shim has none)
 #endif
@@ -254,6 +255,31 @@ struct Fitted {
 
 Fitted fitLines(Gdiplus::Graphics& g, const std::wstring& t, const Gdiplus::Font& f, float room,
                 const std::wstring& sep = L"  \u00B7  ", bool keepMark = false);
+
+// A line of words, its ink from `x` and its baseline on `base` (the
+// Community page's words, set by baseline as its mockup has them)
+void drawOnBaseline(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
+                    const Gdiplus::Brush& brush, float x, float base);
+// ...its ink ending at `right` (GDI+ keeps as much clear after a line as
+// before it), in a box from `left`
+void drawOnBaselineRight(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
+                         const Gdiplus::Brush& brush, float left, float right, float base);
+// The lines fitLines broke a text into, one by one
+std::vector<std::wstring> fittedRows(const Fitted& fit);
+
+// A field the window paints itself (TextField.h), measured: how wide a piece
+// of its text is on its own (typedPieceWidth); that width as Windows lays it,
+// which a field's lines are broken by (the Linux build measures at the
+// font's advances, 3 % narrower - lineWidth - and its pictures are to break
+// where Windows does); and how far into one of its lines the caret before
+// letter `at` stands, the line drawn from `x` on (where the field's text
+// starts) - not the piece before it measured on its own: GDI+ draws a line
+// narrower than that, by more the more spaces it has (TypedLine.h). The
+// Feedback page's fields and the post form's.
+float typedWidth(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u32string& text, size_t from, size_t to);
+float typedRoom(float width);
+float typedAcross(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u32string& text, const TextLine& line,
+                  size_t at, float x);
 
 float inkMiddle(const std::wstring& t, const Gdiplus::FontFamily& family, int style, float size);
 

@@ -387,6 +387,7 @@ set(SOURCES
     src/gui/RailDrag.cpp
     src/gui/FeedbackPage.cpp
     src/gui/CommunityPage.cpp
+    src/gui/CrewForm.cpp
     src/gui/WalletPage.cpp
     src/gui/PluginsPage.cpp
     src/Https.cpp
@@ -695,6 +696,7 @@ else()
             src/gui/RailDrag.cpp
             src/gui/FeedbackPage.cpp
             src/gui/CommunityPage.cpp
+            src/gui/CrewForm.cpp
             src/gui/WalletPage.cpp
             src/gui/PluginsPage.cpp
             src/Https.cpp

@@ -1,7 +1,8 @@
 // Crews (Crews.h): the post's body and its faults, the Discord name and the
-// text as they go, the answers of the service read strictly, what came of a
-// request, the words a crew is shown with, the PC's time zone and the
-// handle off a line of Game.log. Nothing here sends anything.
+// text as they go, what goes along with them, the answers of the service
+// read strictly, what came of a request, the player's own crew as listed,
+// the words a crew is shown with, the PC's time zone and the handle off a
+// line of Game.log. Nothing here sends anything.
 #include "Crews.h"
 
 #include "GameLogLine.h"
@@ -225,18 +226,27 @@ Fault fault(const std::string& handle, const std::string& typedDiscord, const st
     return Fault::None;
 }
 
+Crew along(const std::string& ship, const std::string& place, int tz, const std::string& channel) {
+    Crew out;
+    out.ship = lineOrNone(ship, SHIP_MOST);
+    out.place = lineOrNone(place, PLACE_MOST);
+    out.tz = tz >= ZONE_WEST_MOST && tz <= ZONE_EAST_MOST ? tz : 0;
+    out.channel = channelFits(channel) ? channel : std::string();
+    return out;
+}
+
 std::string body(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
                  const std::string& ship, const std::string& place, int tz, const std::string& channel,
                  const std::string& bedrockVersion) {
     if (fault(handle, typedDiscord, typedText) != Fault::None) return "";
-    const int zone = tz >= ZONE_WEST_MOST && tz <= ZONE_EAST_MOST ? tz : 0;
+    const Crew with = along(ship, place, tz, channel);
     std::string out = "{\"handle\":" + jsonText(handle);
     out += ",\"discord\":" + jsonText(discordName(typedDiscord));
     out += ",\"text\":" + jsonText(crewText(typedText));
-    out += ",\"ship\":" + jsonText(lineOrNone(ship, SHIP_MOST));
-    out += ",\"place\":" + jsonText(lineOrNone(place, PLACE_MOST));
-    out += ",\"tz\":" + std::to_string(zone);
-    out += ",\"channel\":" + jsonText(channelFits(channel) ? channel : std::string());
+    out += ",\"ship\":" + jsonText(with.ship);
+    out += ",\"place\":" + jsonText(with.place);
+    out += ",\"tz\":" + std::to_string(with.tz);
+    out += ",\"channel\":" + jsonText(with.channel);
     out += ",\"version\":" + jsonText(bedrockVersion);
     out += "}";
     return out.size() <= BODY_MOST ? out : std::string();
@@ -296,6 +306,18 @@ Outcome outcome(int status, const std::string& code) {
     return Outcome::Refused;
 }
 
+PostRefusal postRefusal(Outcome outcome, const std::string& code) {
+    if (outcome == Outcome::NoConnection) return PostRefusal::NoConnection;
+    if (outcome == Outcome::Limited) return PostRefusal::Limited;
+    if (outcome != Outcome::Refused) return PostRefusal::Other;
+    // the fields a player typed, which they can put right
+    if (code == "link") return PostRefusal::Link;
+    if (code == "words") return PostRefusal::Words;
+    if (code == "discord") return PostRefusal::Discord;
+    if (code == "text") return PostRefusal::Text;
+    return PostRefusal::Other;
+}
+
 bool idFits(const std::string& id) {
     return isLowerHex(id, 16);
 }
@@ -307,6 +329,20 @@ std::string path(const std::string& id, const char* what) {
 
 std::string tokenHeader(const std::string& token) {
     return "X-Bedrock-Crew: " + token;
+}
+
+// ---- the player's own crew ------------------------------------------------------
+
+Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
+              const Crew& along, const Posted& answer) {
+    Crew out = along;
+    out.id = answer.id;
+    out.handle = handle;
+    out.discord = discordName(typedDiscord);
+    out.text = crewText(typedText);
+    out.ends = answer.ends;
+    out.posted = answer.ends - HOURS * 3600LL;
+    return out;
 }
 
 // ---- the words a crew is shown with ---------------------------------------------

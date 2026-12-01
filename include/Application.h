@@ -31,6 +31,7 @@
 #include "RockContents.h"
 #include "RockScans.h"
 #include "Feedback.h"
+#include "Crews.h"
 #include "GameHandle.h"
 #include "RefineryOrders.h"
 #include "FabricatorWatch.h"
@@ -284,8 +285,10 @@ private:
         std::string what;   // "post", "alive", "extend", "remove", "report"
         std::string id;     // the crew's, but for a post
         std::string body;   // a post's
+        Crews::Crew crew;   // ...and what it lists, but for the id and the end the answer gives
     };
     void askCrews();
+    Crews::Crew crewAlong() const;
     void postCrew(const std::string& discord, const std::string& text);
     void ownCrew(const std::string& what);
     void reportCrew(const std::string& id);

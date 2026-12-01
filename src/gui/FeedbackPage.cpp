@@ -15,39 +15,6 @@ namespace SCMiner {
 
 namespace {
 
-// How wide a piece of a field's text measures on its own (typedPieceWidth)
-float typedWidth(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u32string& text, size_t from, size_t to) {
-    to = (std::min)(to, text.size());
-    if (to <= from) return 0.0f;
-    const std::wstring part = Chars::toWide(text.substr(from, to - from));
-    return typedPieceWidth(g, part.c_str(), part.size(), font);
-}
-
-// ...and as Windows lays it, which is what a field's lines are broken by:
-// the Linux build measures at the font's advances, 3 % narrower (lineWidth),
-// and its pictures are to break where Windows does
-float typedRoom(float width) {
-#ifdef _WIN32
-    return width;
-#else
-    return width * 1.03f;
-#endif
-}
-
-// How far into one of a field's lines the caret before letter `at` stands,
-// as the line is drawn from `x` on (where the field's text starts). Not the
-// piece before it measured on its own: GDI+ draws a line narrower than that,
-// by more the more spaces it has (TypedLine.h)
-float typedAcross(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u32string& text, const TextLine& line,
-                  size_t at, float x) {
-    at = std::clamp(at, line.from, line.to);
-    const std::wstring shown = Chars::toWide(text.substr(line.from, line.to - line.from));
-    // (a letter beyond the Basic Multilingual Plane is two of the line's)
-    const size_t before = Chars::toWide(text.substr(line.from, at - line.from)).size();
-    // drawn less GDI+'s room before a line's first letter, as the page draws it
-    return typedCaretX(g, shown, before, font, Gdiplus::PointF(x - lineLead(font), 0.0f)) - x;
-}
-
 constexpr int FEEDBACK_ROWS = 12;   // the lines of a message its field shows
 
 }  // namespace

@@ -515,6 +515,63 @@ Fitted fitLines(Gdiplus::Graphics& g, const std::wstring& t, const Gdiplus::Font
 // how much room a box keeps above and below them differs from font to font -
 // so a figure and a pill put in one band by their boxes do not stand at one
 // height. Set the line's top at (wanted middle - this) to centre the letters.
+void drawOnBaseline(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
+                    const Gdiplus::Brush& brush, float x, float base) {
+    Gdiplus::StringFormat oneLine;
+    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    // GDI+ keeps a sixth of an em clear before a line's first letter
+    g.DrawString(words.c_str(), -1, &font, Gdiplus::PointF(x - lineLead(font), std::round(base - fontAscent(font))),
+                 &oneLine, &brush);
+}
+
+void drawOnBaselineRight(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font,
+                         const Gdiplus::Brush& brush, float left, float right, float base) {
+    Gdiplus::StringFormat rightLine;
+    rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
+    rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    const float lead = lineLead(font);
+    g.DrawString(words.c_str(), -1, &font,
+                 Gdiplus::RectF(left - lead, std::round(base - fontAscent(font)), right - left + 2 * lead,
+                                std::ceil(font.GetSize() * 1.4f)),
+                 &rightLine, &brush);
+}
+
+std::vector<std::wstring> fittedRows(const Fitted& fit) {
+    std::vector<std::wstring> rows;
+    size_t from = 0;
+    for (size_t at = fit.text.find(L'\n'); at != std::wstring::npos; at = fit.text.find(L'\n', from)) {
+        rows.push_back(fit.text.substr(from, at - from));
+        from = at + 1;
+    }
+    rows.push_back(fit.text.substr(from));
+    return rows;
+}
+
+float typedWidth(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u32string& text, size_t from, size_t to) {
+    to = (std::min)(to, text.size());
+    if (to <= from) return 0.0f;
+    const std::wstring part = Chars::toWide(text.substr(from, to - from));
+    return typedPieceWidth(g, part.c_str(), part.size(), font);
+}
+
+float typedRoom(float width) {
+#ifdef _WIN32
+    return width;
+#else
+    return width * 1.03f;
+#endif
+}
+
+float typedAcross(Gdiplus::Graphics& g, const Gdiplus::Font& font, const std::u32string& text, const TextLine& line,
+                  size_t at, float x) {
+    at = std::clamp(at, line.from, line.to);
+    const std::wstring shown = Chars::toWide(text.substr(line.from, line.to - line.from));
+    // (a letter beyond the Basic Multilingual Plane is two of the line's)
+    const size_t before = Chars::toWide(text.substr(line.from, at - line.from)).size();
+    // drawn less GDI+'s room before a line's first letter, as the page draws it
+    return typedCaretX(g, shown, before, font, Gdiplus::PointF(x - lineLead(font), 0.0f)) - x;
+}
+
 float inkMiddle(const std::wstring& t, const Gdiplus::FontFamily& family, int style, float size) {
     Gdiplus::GraphicsPath outline;
     outline.AddString(t.c_str(), -1, &family, style, size, Gdiplus::PointF(0, 0), nullptr);

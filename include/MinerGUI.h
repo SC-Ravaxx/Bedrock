@@ -346,15 +346,23 @@ public:
     // (`outcome` not Done: the last one stays)
     void crewsAnswered(const Crews::List& list, Crews::Outcome outcome);
     // What came of a request about one crew - "post", "alive", "extend",
-    // "remove" or "report" -, the crew's id and, for the player's own, when
-    // it ends now (0: not said)
-    void crewAnswered(const std::string& what, Crews::Outcome outcome, const std::string& id, long long ends);
+    // "remove" or "report" (Crews::Answer)
+    void crewAnswered(const Crews::Answer& answer);
+    // What goes along with a post as the application has it now - the
+    // ship, the place, the time zone and the channel (Crews::along): the
+    // post form shows it
+    void setCrewAlong(const Crews::Crew& along);
     // The Discord name the player typed the last time (region_config.txt)
     void setCrewDiscord(const std::string& name) { crewDiscord_ = name; }
     // --screenshot only: the page on a tab (0 the crews, 1 the feedback)
     // with `crews` listed as the service's clock had them at `now` -
     // nothing asked of the service
     void communityForShot(int tab, const std::vector<Crews::Crew>& crews, long long now);
+    // ...the post form up (`open`) with the Discord name and the text typed,
+    // the caret in `typing` (1 the name, 2 the text) and the post as it
+    // stands: 0 not sent, 1 on its way, 2 refused as `answer` says
+    void crewFormForShot(bool open, const std::wstring& discord, const std::wstring& text, int typing, int state = 0,
+                         const Crews::Answer& answer = {});
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
@@ -1959,19 +1967,25 @@ private:
     std::string crewHandle_;       // the player's in-game handle off the game's log; "" none known
     CrewCalls crewCalls_;
     std::string crewDiscord_;      // the Discord name typed last
-    // The crews as last listed, the ones reported this session left out;
-    // the service's clock when it listed them and the app's then, for their
-    // ages to count on from
+    Crews::Crew crewAlong_;        // what goes along with a post now (setCrewAlong)
+    // The crews as last listed, the service's clock when it listed them and
+    // the app's then, for their ages to count on from; the crews reported
+    // this session, kept off the list (Crews::others)
     std::vector<Crews::Crew> crews_;
     bool crewsRead_ = false;       // a list has come
     Crews::Outcome crewsOutcome_ = Crews::Outcome::Done;   // ...what came of the last ask
     long long crewsClock_ = 0;
     std::chrono::steady_clock::time_point crewsAt_{};
     std::set<std::string> crewsReported_;
-    // The player's own crew while it is listed: its id and end; "" none
-    std::string ownCrewId_;
-    long long ownCrewEnds_ = 0;
-    Crews::Outcome ownCrewOutcome_ = Crews::Outcome::Done;   // what came of the last request about it
+    // The player's own crew while it is listed (an empty id: none), drawn
+    // on top as LISTED with Extend and Remove: as it was posted
+    // (Crews::listedAs), then as the list has it
+    Crews::Crew ownCrew_;
+    bool ownCrewEnded_ = false;    // it went on the service's side (gone, its time up): a line says so
+    // A request about it that did not go - "extend" or "remove" - and what
+    // came of it; "" none
+    std::string ownCrewFailed_;
+    Crews::Outcome ownCrewOutcome_ = Crews::Outcome::Done;
     // The Community page (communityPage_): Bedrock's Discord over two tabs,
     // the crews and the feedback
     int communityTab_ = 0;         // 0 the crews, 1 the feedback: the one shown last
@@ -1987,10 +2001,63 @@ private:
     void crewsTick();   // TIMER_CREWS: the list again while the Crews tab shows
     void drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch);
     void drawCrews(Gdiplus::Graphics& g, int cw, int ch);
-    // A click on the page's own - Join, a tab, Post your crew -, false
-    // elsewhere (the Feedback tab's fields take it); the wheel on the crews
-    bool pressCommunity(HWND hwnd, float px, float py);
+    // A click on the page's own - Join, a tab, Post your crew, the form, a
+    // crew's buttons -, false elsewhere (the Feedback tab's fields take it);
+    // the wheel on the crews
+    bool pressCommunity(HWND hwnd, float px, float py, bool shift);
     void wheelCommunity(HWND hwnd, int notches);
+
+    // The post form on the Crews tab (CrewForm.cpp), in place of the list:
+    // the handle off the game, the Discord name and the text typed into two
+    // fields the window paints itself (TextField.h), what goes along, Post
+    // and Cancel, and what came of a post. What is typed stays for the
+    // session, in memory only; the Discord name of a post that went is kept
+    // (crew_discord=).
+    bool crewForm_ = false;        // the form is up, on the Crews tab
+    TextField crewName_{false, 40};
+    TextField crewText_{false, Crews::TEXT_MOST};
+    int crewTyping_ = 1;           // the field with the caret: 1 the Discord name, 2 the text
+    enum class CrewPostState { Idle, Posting, Refused };
+    CrewPostState crewPostState_ = CrewPostState::Idle;
+    Crews::Answer crewRefusal_;    // Refused: what came of the post
+    bool crewCaretOn_ = true;      // the caret's blink
+    bool crewCaretAtEnd_ = false;  // the caret at the end of a line broken inside a word
+    float crewGoalX_ = -1.0f;      // the arrows up and down keep to this place across the text's lines
+    float crewNameScroll_ = 0.0f;  // how far the Discord name is moved to the left under its field
+    bool crewToCaret_ = false;     // the next painting brings the caret into view
+    bool crewDragging_ = false;    // the button held down in a field: the pointer marks
+    DWORD crewClickAt_ = 0;        // the last click in a field: when, where and the how-manieth in a row
+    POINT crewClickPlace_ = {0, 0};
+    int crewClicks_ = 0;
+    char32_t crewHalf_ = 0;        // the first half of a character Windows sends in two
+    // Where the form's pieces were drawn, in the page's pixels
+    Gdiplus::RectF crewNameRect_, crewTextRect_, crewPostRect_, crewCancelRect_;
+    // The text's lines as last laid out, and what for
+    std::vector<TextLine> crewLines_;
+    unsigned long long crewLinesOf_ = ~0ull;
+    float crewLinesRoom_ = -1.0f, crewLinesSize_ = -1.0f;
+    bool crewFormUp() const { return communityPageUp() && communityTab_ == 0 && crewForm_; }
+    // The form is up and nothing lies over the page: every key is its own
+    bool crewTyping() const {
+        return crewFormUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || whatsNewOpen_ || uexWelcome_.step);
+    }
+    void openCrewForm();
+    void closeCrewForm();
+    void drawCrewForm(Gdiplus::Graphics& g, int cw, int ch);
+    // A click in the form: true where it was the form's (a field, Post, Cancel)
+    bool pressCrewForm(HWND hwnd, float px, float py, bool shift);
+    void dragCrewForm(HWND hwnd, float px, float py);
+    // A key and a character for the field with the caret: Tab to the other
+    // field, Enter posts, Esc closes the form
+    bool crewKey(HWND hwnd, WPARAM key);
+    void crewChar(HWND hwnd, WPARAM c);
+    void postCrewForm();
+    TextField& crewField() { return crewTyping_ == 2 ? crewText_ : crewName_; }
+    const std::vector<TextLine>& crewLines(Gdiplus::Graphics& g, const Gdiplus::Font& font, float room);
+    Gdiplus::RectF crewInside(int field) const;
+    float crewPitch() const;
+    size_t crewPlaceAt(Gdiplus::Graphics& g, int field, float px, float py, bool& atEnd);
+    void crewTouched(HWND hwnd, bool edited);
     int fbGame_ = 0;               // the game's version as a message carries it; 0 not known
     bool fbInstallSent_ = false;   // the installation number goes along
     FeedbackCallback onFeedback_;

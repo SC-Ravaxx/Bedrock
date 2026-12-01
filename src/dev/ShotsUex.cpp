@@ -499,6 +499,39 @@ void ShotRun::shootDatarunner() {
             gui.communityForShot(0, {}, now);
             pump();
             shoot(gui.windowHandle(), "main_page_community_empty.png");
+            // The post form as Post your crew opens it: empty, typed in, with
+            // a link in the text, turned down by the service, and without a
+            // handle off the game yet
+            {
+                const std::wstring text =
+                    L"MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
+                gui.setCrewHandle("Ravaxx");
+                gui.setCrewAlong(C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE"));
+                gui.communityForShot(0, crews, now);
+                gui.crewFormForShot(true, L"", L"", 1);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form.png");
+                gui.crewFormForShot(true, L".ravaxx", text, 2);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_filled.png");
+                gui.crewFormForShot(true, L".ravaxx", L"MOLE run in the Keeger Belt, need 2 turret operators. Join on "
+                                                      L"discord.gg/keeger", 2);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_fault.png");
+                C::Answer limited;
+                limited.what = "post";
+                limited.status = 429;
+                limited.code = "limited";
+                limited.outcome = C::outcome(limited.status, limited.code);
+                gui.crewFormForShot(true, L".ravaxx", text, 2, 2, limited);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_refused.png");
+                gui.setCrewHandle("");
+                gui.crewFormForShot(true, L".ravaxx", text, 2);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_nohandle.png");
+                gui.crewFormForShot(false, L"", L"", 1);
+            }
             gui.communityForShot(1, crews, now);
             gui.feedbackForShot(L"", L"", 1, 0, 0);
             pump();

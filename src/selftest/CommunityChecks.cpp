@@ -42,6 +42,45 @@ void checkCommunity(bool& allPassed) {
                                C::body("Ravaxx", "ravaxx", "see crew.gg", "", "", 0, "LIVE", "3.1.0").empty(),
                            "Crews: nothing goes without a handle, nor with a link in the text");
     }
+    // ---- what goes along with a post, as the form shows it ----
+    {
+        const C::Crew with = C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE");
+        const C::Crew odd = C::along(std::string(41, 'S'), "Pyro\n- Monox", 900, "live");
+        const C::Crew most = C::along(std::string(40, 'S'), std::string(60, 'P'), -720, "TECH-PREVIEW");
+        allPassed &= check(C::metaLine(with) == "Argo MOLE" + dot + "Nyx - Keeger Belt" + dot + "UTC+1" &&
+                               odd.ship.empty() && odd.place == "Pyro - Monox" && odd.tz == 0 && odd.channel.empty() &&
+                               C::metaLine(odd) == "Pyro - Monox" + dot + "UTC" &&
+                               most.ship == std::string(40, 'S') && most.place == std::string(60, 'P') &&
+                               most.tz == -720 && most.channel == "TECH-PREVIEW",
+                           "Crews: what goes along is shown as it goes - a ship past 40 characters left out, a place "
+                           "of two lines made one, a time zone past +14 h as UTC, a channel out of form as none");
+        C::Posted answer;
+        answer.read = true;
+        answer.id = "3f9c0a7d21b84e65";
+        answer.token = "0123456789abcdef0123456789abcdef";
+        answer.ends = 1796110800;
+        const C::Crew mine = C::listedAs("Ravaxx", " @.RaVaxx ", "  MOLE run\tin the\nKeeger Belt ", with, answer);
+        allPassed &= check(mine.id == "3f9c0a7d21b84e65" && mine.handle == "Ravaxx" && mine.discord == ".ravaxx" &&
+                               mine.text == "MOLE run in the Keeger Belt" && mine.ship == "Argo MOLE" &&
+                               mine.place == "Nyx - Keeger Belt" && mine.tz == 60 && mine.channel == "LIVE" &&
+                               mine.ends == 1796110800 && mine.posted == 1796110800 - 3 * 3600,
+                           "Crews: the player's crew once its post went is listed as it went - the Discord name and "
+                           "the text as sent, what went along, the answer's id and end, posted 3 hours before it");
+        using O = C::Outcome;
+        using R = C::PostRefusal;
+        allPassed &= check(C::postRefusal(O::NoConnection, "") == R::NoConnection &&
+                               C::postRefusal(O::Limited, "limited") == R::Limited &&
+                               C::postRefusal(O::Refused, "link") == R::Link &&
+                               C::postRefusal(O::Refused, "words") == R::Words &&
+                               C::postRefusal(O::Refused, "discord") == R::Discord &&
+                               C::postRefusal(O::Refused, "text") == R::Text &&
+                               C::postRefusal(O::Refused, "json") == R::Other &&
+                               C::postRefusal(O::Refused, "") == R::Other &&
+                               C::postRefusal(C::outcome(413, "size"), "size") == R::Other &&
+                               C::postRefusal(C::outcome(400, "link"), "link") == R::Link,
+                           "Crews: a post turned down says why by its code - no connection, too many, a link, a "
+                           "blocked word, the Discord name, the text - and anything else as turned down");
+    }
     // ---- what is typed ----
     {
         allPassed &= check(C::discordName(" @Ravaxx ") == "ravaxx" && C::discordName("@.Ra_Vaxx") == ".ra_vaxx" &&
