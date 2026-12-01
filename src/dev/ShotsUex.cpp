@@ -531,6 +531,23 @@ void ShotRun::shootDatarunner() {
                 pump();
                 shoot(gui.windowHandle(), "main_page_community_form_nohandle.png");
                 gui.crewFormForShot(false, L"", L"", 1);
+                gui.setCrewHandle("Ravaxx");
+            }
+            // The player's crew listed: on top with LISTED, how long it is
+            // shown still, Extend and Remove; three crews under it
+            {
+                C::Crew mine = C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE");
+                mine.id = "3f9c0a7d21b84e60";
+                mine.handle = "Ravaxx";
+                mine.discord = ".ravaxx";
+                mine.text = "MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
+                mine.ends = now + 2 * 3600 + 52 * 60;
+                mine.posted = mine.ends - 3 * 3600;
+                gui.communityForShot(0, {mine, crews[0], crews[1], crews[2]}, now);
+                gui.ownCrewForShot(mine);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_own.png");
+                gui.ownCrewForShot(C::Crew{});
             }
             gui.communityForShot(1, crews, now);
             gui.feedbackForShot(L"", L"", 1, 0, 0);

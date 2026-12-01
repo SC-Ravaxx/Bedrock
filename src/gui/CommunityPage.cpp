@@ -65,10 +65,12 @@ void MinerGUI::setCrewHandle(const std::string& handle) {
 void MinerGUI::crewsAnswered(const Crews::List& list, Crews::Outcome outcome) {
     crewsOutcome_ = outcome;
     if (outcome == Crews::Outcome::Done && list.read) {
-        crews_.clear();
-        // a crew reported this session stays off the list
+        // as it came: what is shown of it is Crews::others'
+        crews_ = list.crews;
+        // the player's own crew as the service lists it now (its end after
+        // an extend)
         for (const Crews::Crew& crew : list.crews) {
-            if (!crewsReported_.count(crew.id)) crews_.push_back(crew);
+            if (!ownCrew_.id.empty() && crew.id == ownCrew_.id) ownCrew_ = crew;
         }
         crewsRead_ = true;
         crewsClock_ = list.generated;
@@ -114,6 +116,9 @@ void MinerGUI::crewAnswered(const Crews::Answer& answer) {
             ownCrewEnded_ = answer.what != "remove";
             ownCrewFailed_.clear();
             ownCrew_ = Crews::Crew{};
+        } else if (answer.what == "extend" && answer.outcome == O::AtMost) {
+            // at its 12 hours already: Extend goes off (Crews::extendable)
+            ownCrew_.posted = ownCrew_.ends - Crews::MOST_HOURS * 3600LL;
         } else if (answer.what != "alive") {
             ownCrewFailed_ = answer.what;
             ownCrewOutcome_ = answer.outcome;
@@ -129,6 +134,12 @@ void MinerGUI::setCrewAlong(const Crews::Crew& along) {
     }
     crewAlong_ = along;
     if (hwnd_ && crewFormUp()) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+long long MinerGUI::crewsNow() const {
+    if (!crewsRead_) return (long long)std::time(nullptr);
+    return crewsClock_ +
+           (long long)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - crewsAt_).count();
 }
 
 void MinerGUI::askCrews() {
@@ -213,6 +224,13 @@ void MinerGUI::communityForShot(int tab, const std::vector<Crews::Crew>& crews, 
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void MinerGUI::ownCrewForShot(const Crews::Crew& crew) {
+    ownCrew_ = crew;
+    ownCrewEnded_ = false;
+    ownCrewFailed_.clear();
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
     // the post form, where it is up, before anything beside it
     if (crewFormUp() && pressCrewForm(hwnd, px, py, shift)) return true;
@@ -228,6 +246,16 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
     }
     if (postCrewRect_.Width > 0 && postCrewRect_.Contains(px, py)) {
         openCrewForm();
+        return true;
+    }
+    // the crews' own buttons - the player's Extend and Remove - where the
+    // list shows
+    if (communityTab_ != 0 || crewForm_) return false;
+    for (const CrewHit& hit : crewHits_) {
+        if (!hit.rect.Contains(px, py)) continue;
+        const CrewHit picked = hit;   // (the page is drawn anew under it)
+        if (picked.kind == 4 && Crews::extendable(ownCrew_) && crewCalls_.own) crewCalls_.own("extend");
+        if (picked.kind == 5 && crewCalls_.own) crewCalls_.own("remove");
         return true;
     }
     return false;
@@ -268,13 +296,15 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- the tabs, the crews with their count; Post your crew beside them
     const float tabsY = top + scaleF(72);
     std::vector<Segment> segs(2);
-    segs[0].text = crews_.empty() ? std::wstring(L"Crews") : L"Crews " + std::to_wstring(crews_.size());
+    // (the player's own among them, as the service lists it)
+    const size_t listed = Crews::others(crews_, crewsReported_, ownCrew_.id).size() + (ownCrew_.id.empty() ? 0 : 1);
+    segs[0].text = listed == 0 ? std::wstring(L"Crews") : L"Crews " + std::to_wstring(listed);
     segs[1].text = L"Feedback";
     segs[(size_t)communityTab_].on = true;
     communityTabRects_ =
         drawSegmented(g, left - scaleF(2), tabsY, scaleF(28), segs, buttonFont, figureFont, scaleF(10), px, hoverMain_);
     postCrewRect_ = Gdiplus::RectF();
-    if (communityTab_ == 0 && !crewForm_) {
+    if (communityTab_ == 0 && !crewForm_ && ownCrew_.id.empty()) {
         const float w = std::round(lineWidth(g, L"Post your crew", buttonFont)) + scaleF(28);
         postCrewRect_ = Gdiplus::RectF(card.GetRight() - w, tabsY, w, scaleF(28));
         drawButton(g, postCrewRect_, L"Post your crew", buttonFont, ButtonKind::Primary, isHot(hoverMain_, postCrewRect_),
@@ -282,7 +312,8 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     }
 
     // ---- under them the tab's own: the feedback, or the crews - or the
-    // post form in their place
+    // post form in their place (the crews' buttons only where they show)
+    crewHits_.clear();
     if (communityTab_ == 1) drawFeedbackPage(g, cw, ch);
     else if (crewForm_) drawCrewForm(g, cw, ch);
     else drawCrews(g, cw, ch);
@@ -293,14 +324,16 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font pillFont(&markFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::StringFormat oneLine;
     oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    Gdiplus::StringFormat rightLine;
-    rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
-    rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    Gdiplus::StringFormat centred;
+    centred.SetAlignment(Gdiplus::StringAlignmentCenter);
+    centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     const float px = scaleF(1.0f);
     const float M = (float)scale(MARGIN);
@@ -309,36 +342,31 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
     // the ink inside a card: a little in from where its controls start
     const float inkL = left + scaleF(2), inkR = right - scaleF(3), room = inkR - inkL;
     const float radius = scaleF(R_CONTROL);
-    const float listTop = (float)scale(LY_COMMUNITY), listBottom = (float)ch - scaleF(12);
+    const float listBottom = (float)ch - scaleF(12);
     const float smallStep = scaleF(15), textStep = std::round(scaleF(16));
-    const auto say = [&](const std::wstring& words, const Gdiplus::Font& font, const Gdiplus::Brush& brush, float x,
-                         float base) {
-        g.DrawString(words.c_str(), -1, &font, Gdiplus::PointF(x - lineLead(font), std::round(base - fontAscent(font))),
-                     &oneLine, &brush);
-    };
-    // ...ending at `x` (GDI+ keeps as much clear after a line as before it)
-    const auto sayRight = [&](const std::wstring& words, const Gdiplus::Font& font, const Gdiplus::Brush& brush, float x,
-                              float base) {
-        const float lead = lineLead(font);
-        g.DrawString(words.c_str(), -1, &font,
-                     Gdiplus::RectF(inkL - lead, std::round(base - fontAscent(font)), x - inkL + 2 * lead,
-                                    std::ceil(font.GetSize() * 1.4f)),
-                     &rightLine, &brush);
-    };
-    // a text fitLines broke, a line at a time
-    const auto rowsOf = [](const Fitted& fit) {
-        std::vector<std::wstring> rows;
-        size_t from = 0;
-        for (size_t at = fit.text.find(L'\n'); at != std::wstring::npos; at = fit.text.find(L'\n', from)) {
-            rows.push_back(fit.text.substr(from, at - from));
-            from = at + 1;
-        }
-        rows.push_back(fit.text.substr(from));
-        return rows;
-    };
+    crewHits_.clear();
+
+    // the service's clock now; the player's crew gone once its time is up
+    const long long now = crewsNow();
+    if (!ownCrew_.id.empty() && ownCrew_.ends > 0 && now >= ownCrew_.ends) {
+        ownCrew_ = Crews::Crew{};
+        ownCrewEnded_ = true;
+        ownCrewFailed_.clear();
+    }
+    const bool own = !ownCrew_.id.empty();
+    const std::vector<Crews::Crew> shown = Crews::others(crews_, crewsReported_, ownCrew_.id);
+
+    // ---- quiet lines over the list: the player's crew ended
+    std::vector<std::wstring> notes;
+    if (ownCrewEnded_) notes.push_back(L"Your crew ended");
+    float listTop = (float)scale(LY_COMMUNITY);
+    for (size_t k = 0; k < notes.size(); k++) {
+        drawOnBaseline(g, notes[k], smallFont, dimBrush, inkL, listTop + scaleF(11) + smallStep * (float)k);
+    }
+    if (!notes.empty()) listTop += scaleF(22) + smallStep * (float)(notes.size() - 1);
 
     // ---- nothing to list: a card saying so, and why where it is not known
-    if (crews_.empty()) {
+    if (shown.empty() && !own) {
         std::wstring head;
         std::vector<std::wstring> lines;
         if (crewsRead_) {
@@ -353,54 +381,104 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         }
         std::vector<std::wstring> rows;
         for (const std::wstring& line : lines) {
-            for (const std::wstring& row : rowsOf(fitLines(g, line, smallFont, room))) rows.push_back(row);
+            for (const std::wstring& row : fittedRows(fitLines(g, line, smallFont, room))) rows.push_back(row);
         }
         const float h = rows.empty() ? scaleF(40) : scaleF(43 + 20) + smallStep * (float)(rows.size() - 1);
         mainscanCard(g, Gdiplus::RectF(cardX, listTop, cardW, h), px);
-        say(head, nameFont, textBrush, inkL, listTop + scaleF(25));
-        for (size_t k = 0; k < rows.size(); k++) say(rows[k], smallFont, dimBrush, inkL, listTop + scaleF(43) + smallStep * (float)k);
+        drawOnBaseline(g, head, nameFont, textBrush, inkL, listTop + scaleF(25));
+        for (size_t k = 0; k < rows.size(); k++) {
+            drawOnBaseline(g, rows[k], smallFont, dimBrush, inkL, listTop + scaleF(43) + smallStep * (float)k);
+        }
         crewScroll_ = 0.0f;
         return;
     }
 
-    // ---- the crews, newest first: each its card, as tall as its lines
+    // ---- the cards: the player's own on top, the others newest first,
+    // each as tall as its lines
     struct Laid {
-        std::vector<std::wstring> meta, text;
+        const Crews::Crew* crew = nullptr;
+        bool own = false;
+        std::vector<std::wstring> meta, text, status;
         float height = 0;
     };
     std::vector<Laid> laid;
     float all = 0;
-    for (const Crews::Crew& crew : crews_) {
+    const auto lay = [&](const Crews::Crew& crew, bool mine) {
         Laid l;
-        l.meta = rowsOf(fitLines(g, toW(Crews::metaLine(crew)), smallFont, room));
+        l.crew = &crew;
+        l.own = mine;
+        l.meta = fittedRows(fitLines(g, toW(Crews::metaLine(crew)), smallFont, room));
         // (the text is one line of words: broken between them alone)
-        l.text = rowsOf(fitLines(g, toW(crew.text), textFont, room, L"\n"));
+        l.text = fittedRows(fitLines(g, toW(crew.text), textFont, room, L"\n"));
         const float lastBase = scaleF(66) + smallStep * (float)(l.meta.size() - 1) + textStep * (float)(l.text.size() - 1);
-        l.height = lastBase + scaleF(12 + 26 + 14);
+        if (mine) {
+            // where it is shown and how long still - or what did not go
+            std::wstring status;
+            if (ownCrewFailed_ == "extend") {
+                status = ownCrewOutcome_ == Crews::Outcome::NoConnection ? L"Not extended - no connection. Try again."
+                                                                         : L"Not extended - try again.";
+            } else if (ownCrewFailed_ == "remove") {
+                status = ownCrewOutcome_ == Crews::Outcome::NoConnection ? L"Not removed - no connection. Try again."
+                                                                         : L"Not removed - try again.";
+            } else {
+                status = L"In Bedrock and #crew-finder  \u00B7  " + toW(Crews::endsWords(crew.ends - now));
+            }
+            l.status = fittedRows(fitLines(g, status, smallFont, room));
+            l.height = lastBase + scaleF(21) + smallStep * (float)(l.status.size() - 1) + scaleF(13 + 30 + 14);
+        } else {
+            l.height = lastBase + scaleF(12 + 26 + 14);
+        }
         all += l.height + (laid.empty() ? 0.0f : scaleF(CREW_GAP));
         laid.push_back(std::move(l));
-    }
+    };
+    if (own) lay(ownCrew_, true);
+    for (const Crews::Crew& crew : shown) lay(crew, false);
     const float scrollMost = (std::max)(0.0f, all - (listBottom - listTop));
     crewScroll_ = std::clamp(crewScroll_, 0.0f, scrollMost);
 
-    // their ages by the service's clock, counted on since it answered
-    const long long now =
-        crewsClock_ + (long long)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - crewsAt_).count();
     const Gdiplus::RectF view(0.0f, std::round(listTop), (float)cw, std::round(listBottom) - std::round(listTop));
+    const auto hot = [&](const Gdiplus::RectF& r) {
+        return isHot(hoverMain_, r) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
+    };
+    // a crew's button, kept for its click where it shows
+    const auto hit = [&](int kind, const std::string& id, const Gdiplus::RectF& r) {
+        Gdiplus::RectF seen;
+        if (Gdiplus::RectF::Intersect(seen, r, view)) crewHits_.push_back(CrewHit{kind, id, seen});
+    };
     const Gdiplus::GraphicsState unclipped = g.Save();
     g.SetClip(view);
     float y = listTop - crewScroll_;
-    for (size_t i = 0; i < crews_.size(); i++) {
-        const Crews::Crew& crew = crews_[i];
-        const Laid& l = laid[i];
+    for (const Laid& l : laid) {
+        const Crews::Crew& crew = *l.crew;
         const float cardTop = y;
         y += l.height + scaleF(CREW_GAP);
         if (cardTop + l.height < view.Y || cardTop > view.GetBottom()) continue;
-        mainscanCard(g, Gdiplus::RectF(cardX, cardTop, cardW, l.height), px);
-        // the handle, and how long ago at the right
-        const std::wstring ago = toW(Crews::agoWords(now - crew.posted));
-        const float agoW = lineWidth(g, ago, smallFont);
-        sayRight(ago, smallFont, faintBrush, inkR, cardTop + scaleF(25));
+        const Gdiplus::RectF card(cardX, cardTop, cardW, l.height);
+        mainscanCard(g, card, px);
+        float headRoom = room;
+        if (l.own) {
+            // the player's own: a breath of amber and its bar, LISTED where
+            // the others say how long ago
+            fillRoundRect(g, card, scaleF(R_CARD), tint(COL_ACCENT, 9));
+            edgeBar(g, card, scaleF(R_CARD), scaleF(3), COL_ACCENT);
+            const std::wstring listedWord = L"LISTED";
+            const float pillW = std::round(lineWidth(g, listedWord, pillFont) - pillFont.GetSize() / 3.0f) + scaleF(18);
+            const Gdiplus::RectF pill(inkR + px - pillW, cardTop + scaleF(12), pillW, scaleF(18));
+            fillRoundRect(g, pill, pill.Height / 2.0f, tint(COL_GREEN, 28));
+            Gdiplus::SolidBrush pillBrush(COL_GREEN);
+            const float lead = lineLead(pillFont);
+            g.DrawString(listedWord.c_str(), -1, &pillFont,
+                         Gdiplus::RectF(pill.X - lead, std::round(cardTop + scaleF(25) - fontAscent(pillFont)),
+                                        pill.Width + 2 * lead, std::ceil(pillFont.GetSize() * 1.4f)),
+                         &centred, &pillBrush);
+            headRoom = room - pillW - scaleF(12);
+        } else {
+            // how long ago, at the right
+            const std::wstring ago = toW(Crews::agoWords(now - crew.posted));
+            drawOnBaselineRight(g, ago, smallFont, faintBrush, inkL, inkR, cardTop + scaleF(25));
+            headRoom = room - lineWidth(g, ago, smallFont) - scaleF(12);
+        }
+        // the handle, cut short where it meets what stands at the right
         {
             const float lead = lineLead(nameFont);
             Gdiplus::StringFormat cut;
@@ -408,27 +486,52 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             cut.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             g.DrawString(toW(crew.handle).c_str(), -1, &nameFont,
                          Gdiplus::RectF(inkL - lead, std::round(cardTop + scaleF(25) - fontAscent(nameFont)),
-                                        (std::max)(scaleF(40), room - agoW - scaleF(12)) + 2 * lead,
-                                        std::ceil(nameFont.GetSize() * 1.4f)),
+                                        (std::max)(scaleF(40), headRoom) + 2 * lead, std::ceil(nameFont.GetSize() * 1.4f)),
                          &cut, &textBrush);
         }
         // ship, place, time zone; the text
         float base = cardTop + scaleF(43);
         for (const std::wstring& row : l.meta) {
-            say(row, smallFont, dimBrush, inkL, base);
+            drawOnBaseline(g, row, smallFont, dimBrush, inkL, base);
             base += smallStep;
         }
         base += scaleF(66 - 43) - smallStep;
         for (const std::wstring& row : l.text) {
-            say(row, textFont, textBrush, inkL, base);
+            drawOnBaseline(g, row, textFont, textBrush, inkL, base);
             base += textStep;
         }
+        base -= textStep;   // (the text's last line)
+        if (l.own) {
+            // where it is shown and how long still; Extend - off at its 12
+            // hours -, Remove
+            base += scaleF(21);
+            const bool failed = !ownCrewFailed_.empty();
+            Gdiplus::SolidBrush statusBrush(failed ? COL_YELLOW : COL_TEXT_DIM);
+            for (const std::wstring& row : l.status) {
+                drawOnBaseline(g, row, smallFont, statusBrush, inkL, base);
+                base += smallStep;
+            }
+            base -= smallStep;
+            const float buttonsY = base + scaleF(13), buttonH = scaleF(30);
+            const Gdiplus::RectF extend(left, buttonsY, scaleF(100), buttonH);
+            const Gdiplus::RectF remove(left + scaleF(108), buttonsY, scaleF(100), buttonH);
+            if (Crews::extendable(crew)) {
+                drawButton(g, extend, L"Extend", buttonFont, ButtonKind::Secondary, hot(extend), radius);
+            } else {
+                strokeRoundRect(g, extend, radius, COL_BORDER);
+                g.DrawString(L"Extend", -1, &buttonFont, extend, &centred, &faintBrush);
+            }
+            drawButton(g, remove, L"Remove", buttonFont, ButtonKind::Danger, hot(remove), radius);
+            hit(4, crew.id, extend);
+            hit(5, crew.id, remove);
+            continue;
+        }
         // the Discord name - with Discord's mark -, Copy handle, Report
-        const float buttonsY = base - textStep + scaleF(12), buttonH = scaleF(26);
+        const float buttonsY = base + scaleF(12), buttonH = scaleF(26);
         const std::wstring discord = toW(crew.discord);
         const float nameW = lineWidth(g, discord, buttonFont);
         const Gdiplus::RectF nameButton(left, buttonsY, std::round(nameW) + scaleF(28 + 18), buttonH);
-        const bool nameHot = isHot(hoverMain_, nameButton) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
+        const bool nameHot = hot(nameButton);
         drawButton(g, nameButton, L"", buttonFont, ButtonKind::Secondary, nameHot, radius);
         {
             const Gdiplus::Color ink = nameHot ? COL_TEXT : tint(COL_TEXT, 215);
@@ -444,9 +547,10 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         }
         const float copyW = std::round(lineWidth(g, L"Copy handle", buttonFont)) + scaleF(28);
         const Gdiplus::RectF copyButton(nameButton.GetRight() + scaleF(8), buttonsY, copyW, buttonH);
-        drawButton(g, copyButton, L"Copy handle", buttonFont, ButtonKind::Secondary,
-                   isHot(hoverMain_, copyButton) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y), radius);
-        sayRight(L"Report", smallFont, faintBrush, inkR, buttonsY + scaleF(17));
+        drawButton(g, copyButton, L"Copy handle", buttonFont, ButtonKind::Secondary, hot(copyButton), radius);
+        drawOnBaselineRight(g, L"Report", smallFont, faintBrush, inkL, inkR, buttonsY + scaleF(17));
+        hit(1, crew.id, nameButton);
+        hit(2, crew.id, copyButton);
     }
     g.Restore(unclipped);
     // more above: the cards come in under the tabs out of the page's own

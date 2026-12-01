@@ -25,6 +25,7 @@
 // and the code, never by the error's words.
 #include <cstddef>
 #include <ctime>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -177,13 +178,21 @@ bool idFits(const std::string& id);
 std::string path(const std::string& id, const char* what);
 std::string tokenHeader(const std::string& token);
 
-// ---- the player's own crew ------------------------------------------------
+// ---- the player's own crew, and the list as the page shows it -------------
 
 // The player's crew as the service lists it once its post went: the handle,
 // what was typed as it went, what went along (along()), and the answer's id
 // and end - posted HOURS before its end
 Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
               const Crew& along, const Posted& answer);
+// Whether Extend can still move a crew's end: it ends before MOST_HOURS
+// after its post (the service answers 409 most there)
+bool extendable(const Crew& own);
+// The crews the page lists under the player's own: the list as it came,
+// newest first, without the crews reported this session and without the
+// player's own (`ownId`), which stands on top as LISTED
+std::vector<Crew> others(const std::vector<Crew>& listed, const std::set<std::string>& reported,
+                         const std::string& ownId);
 
 // ---- the words a crew is shown with ---------------------------------------
 

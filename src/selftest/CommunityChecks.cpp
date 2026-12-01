@@ -66,6 +66,24 @@ void checkCommunity(bool& allPassed) {
                                mine.ends == 1796110800 && mine.posted == 1796110800 - 3 * 3600,
                            "Crews: the player's crew once its post went is listed as it went - the Discord name and "
                            "the text as sent, what went along, the answer's id and end, posted 3 hours before it");
+        // the 12 hours an extend reaches at most from its post
+        C::Crew young = mine, old = mine;
+        old.ends = old.posted + 12 * 3600;
+        young.ends = young.posted + 12 * 3600 - 1;
+        allPassed &= check(C::extendable(mine) && C::extendable(young) && !C::extendable(old),
+                           "Crews: Extend moves a crew's end until it ends 12 hours after its post");
+        // the player's own on top, not twice; the reported ones off the list
+        std::vector<C::Crew> listed(4, mine);
+        listed[0].id = "3f9c0a7d21b84e60";
+        listed[1].id = "3f9c0a7d21b84e65";   // the player's own
+        listed[2].id = "3f9c0a7d21b84e61";
+        listed[3].id = "3f9c0a7d21b84e62";
+        const std::vector<C::Crew> rest = C::others(listed, {"3f9c0a7d21b84e61"}, "3f9c0a7d21b84e65");
+        const std::vector<C::Crew> all = C::others(listed, {}, "");
+        allPassed &= check(rest.size() == 2 && rest[0].id == "3f9c0a7d21b84e60" && rest[1].id == "3f9c0a7d21b84e62" &&
+                               all.size() == 4 && all[1].id == "3f9c0a7d21b84e65",
+                           "Crews: under the player's own crew the list goes on in its order, without it and "
+                           "without the crews reported this session");
         using O = C::Outcome;
         using R = C::PostRefusal;
         allPassed &= check(C::postRefusal(O::NoConnection, "") == R::NoConnection &&

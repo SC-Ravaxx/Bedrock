@@ -2,7 +2,8 @@
 // text as they go, what goes along with them, the answers of the service
 // read strictly, what came of a request, the player's own crew as listed,
 // the words a crew is shown with, the PC's time zone and the handle off a
-// line of Game.log. Nothing here sends anything.
+// line of Game.log, and the list as the page shows it. Nothing here sends
+// anything.
 #include "Crews.h"
 
 #include "GameLogLine.h"
@@ -331,7 +332,7 @@ std::string tokenHeader(const std::string& token) {
     return "X-Bedrock-Crew: " + token;
 }
 
-// ---- the player's own crew ------------------------------------------------------
+// ---- the player's own crew, and the list as the page shows it -------------------
 
 Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
               const Crew& along, const Posted& answer) {
@@ -342,6 +343,20 @@ Crew listedAs(const std::string& handle, const std::string& typedDiscord, const 
     out.text = crewText(typedText);
     out.ends = answer.ends;
     out.posted = answer.ends - HOURS * 3600LL;
+    return out;
+}
+
+bool extendable(const Crew& own) {
+    return own.ends < own.posted + MOST_HOURS * 3600LL;
+}
+
+std::vector<Crew> others(const std::vector<Crew>& listed, const std::set<std::string>& reported,
+                         const std::string& ownId) {
+    std::vector<Crew> out;
+    for (const Crew& crew : listed) {
+        if (reported.count(crew.id) || (!ownId.empty() && crew.id == ownId)) continue;
+        out.push_back(crew);
+    }
     return out;
 }
 

@@ -363,6 +363,8 @@ public:
     // stands: 0 not sent, 1 on its way, 2 refused as `answer` says
     void crewFormForShot(bool open, const std::wstring& discord, const std::wstring& text, int typing, int state = 0,
                          const Crews::Answer& answer = {});
+    // ...the player's own crew listed (an empty id: none listed)
+    void ownCrewForShot(const Crews::Crew& crew);
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
@@ -1994,11 +1996,22 @@ private:
     // Where Join, Post your crew and the tabs were drawn, in the page's pixels
     Gdiplus::RectF joinRect_, postCrewRect_;
     std::vector<Gdiplus::RectF> communityTabRects_;
+    // ...and the crews' own: a Discord name (1), Copy handle (2), Report (3),
+    // and the player's Extend (4) and Remove (5)
+    struct CrewHit {
+        int kind = 0;
+        std::string id;
+        Gdiplus::RectF rect;
+    };
+    std::vector<CrewHit> crewHits_;
     void showCommunityPage();
     void leaveCommunityPage();
     void pickCommunityTab(int tab);
     void askCrews();
     void crewsTick();   // TIMER_CREWS: the list again while the Crews tab shows
+    // The service's clock now: its clock at the last list, counted on since
+    // (the PC's where no list came yet)
+    long long crewsNow() const;
     void drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch);
     void drawCrews(Gdiplus::Graphics& g, int cw, int ch);
     // A click on the page's own - Join, a tab, Post your crew, the form, a
