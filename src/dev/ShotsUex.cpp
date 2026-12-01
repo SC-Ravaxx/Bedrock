@@ -462,6 +462,51 @@ void ShotRun::shootDatarunner() {
         shoot(gui.windowHandle(), "main_page_datarunner_empty.png");
         gui.railPickForShot(SCMiner::MinerGUI::RailItem::Scan);
         pump();
+        // The Community page as the rail opens it, with crews made up for
+        // the pictures - nothing is asked of the service: four crews, none
+        // at all, and its Feedback tab
+        {
+            namespace C = SCMiner::Crews;
+            const long long now = 1796100000;
+            const auto crew = [&](const char* id, const char* handle, int minutes, const char* ship, const char* place,
+                                  int tz, const char* text, const char* discord) {
+                C::Crew c;
+                c.id = id;
+                c.handle = handle;
+                c.discord = discord;
+                c.text = text;
+                c.ship = ship;
+                c.place = place;
+                c.tz = tz;
+                c.channel = "LIVE";
+                c.posted = now - minutes * 60;
+                c.ends = c.posted + 3 * 3600;
+                return c;
+            };
+            const std::vector<C::Crew> crews = {
+                crew("3f9c0a7d21b84e65", "NovaDrift", 4, "Argo MOLE", "Stanton - Aaron Halo", 60,
+                     "Quantainium run, need 2 turret operators. Voice on Discord, EU evening.", "novadrift"),
+                crew("3f9c0a7d21b84e66", "Halvorsen", 18, "Drake Golem", "Pyro - Monox", -300,
+                     "Two Golems on Monox, bring yours. We sell together at the end.", "halvorsen.sc"),
+                crew("3f9c0a7d21b84e67", "IronLark", 31, "Greycat ROC", "Stanton - Daymar", 600,
+                     "Gems on Daymar, new players welcome. I show you how the ROC works.", "ironlark"),
+                crew("3f9c0a7d21b84e68", "Tessaly", 52, "MISC Prospector", "Nyx - Keeger Belt", 120,
+                     "Two Prospectors, looking for a third.", "tessaly_")};
+            gui.railPickForShot(SCMiner::MinerGUI::RailItem::Community);
+            gui.communityForShot(0, crews, now);
+            pump();
+            shoot(gui.windowHandle(), "main_page_community.png");
+            gui.communityForShot(0, {}, now);
+            pump();
+            shoot(gui.windowHandle(), "main_page_community_empty.png");
+            gui.communityForShot(1, crews, now);
+            gui.feedbackForShot(L"", L"", 1, 0, 0);
+            pump();
+            shoot(gui.windowHandle(), "main_page_community_feedback.png");
+            gui.communityForShot(0, {}, now);
+            gui.railPickForShot(SCMiner::MinerGUI::RailItem::Scan);
+            pump();
+        }
         // The Feedback page, as the rail opens it: empty, the debug folder
         // ticked as at every start; a message of three lines and a name
         // typed; the same with the tick off; the debug folder going up; sent,
