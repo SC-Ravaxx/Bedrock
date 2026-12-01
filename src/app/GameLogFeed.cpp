@@ -23,6 +23,7 @@ std::filesystem::path Application::locateGameLog() const {
     // Linux: the game runs in a Wine prefix, and the prefix is wherever
     // Steam, Lutris or Bottles put it. The usual places, and of the logs
     // found the one written to last - the one the running game writes.
+    std::error_code ec;
     const char* home = std::getenv("HOME");
     if (home && *home) {
         const std::filesystem::path h(home);
