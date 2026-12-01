@@ -1,7 +1,8 @@
 // The self-test of the Community page's core: Crews (Crews.h) - a crew's post
-// and what was typed for it, the service's answers read strictly, what came
-// of a request, the words a crew is shown with, the PC's time zone and the
-// handle off a line of Game.log. Nothing here talks to the service.
+// and what was typed for it, the service's answers read strictly (its own
+// among them, as it gave them run on this PC), what came of a request, the
+// words a crew is shown with, the PC's time zone and the handle off a line
+// of Game.log. Nothing here talks to the service.
 #include "SelfTestSupport.h"
 
 #include "Crews.h"
@@ -234,6 +235,62 @@ void checkCommunity(bool& allPassed) {
                                C::tokenHeader("0123456789abcdef0123456789abcdef") ==
                                    "X-Bedrock-Crew: 0123456789abcdef0123456789abcdef",
                            "Crews: a crew's requests go to its own path, and only an id of the service's form makes one");
+    }
+    // ---- the service's own answers ----
+    // What the crews service (branch crews-service at 4b58726) answered, run
+    // on this PC as its tests run it, to the app's own requests: the first
+    // post above, its list, its sign of life and extend, and each refusal
+    // the page tells of. The crew the app lists as its own once the post
+    // went is the crew the service lists.
+    {
+        const std::string posted =
+            "{\"ok\":true,\"id\":\"61ad6d3d30057a64\",\"token\":\"1ee5416971b63e1e8f4e76606644abd9\","
+            "\"ends\":1796125831}";
+        const std::string listed =
+            "{\"ok\":true,\"generated\":1796115031,\"crews\":[{\"id\":\"61ad6d3d30057a64\","
+            "\"handle\":\"Ravaxx\",\"discord\":\".ravaxx\","
+            "\"text\":\"MOLE \\\"run\\\" \\\\ in the Keeger Belt \xC3\xA9 \xF0\x9F\x98\x80\","
+            "\"ship\":\"Argo MOLE\",\"place\":\"Nyx - Keeger Belt\",\"tz\":60,\"channel\":\"LIVE\","
+            "\"posted\":1796115031,\"ends\":1796125831}]}";
+        const std::string empty = "{\"ok\":true,\"generated\":1796115031,\"crews\":[]}";
+        const std::string alive = "{\"ok\":true,\"ends\":1796125831}";
+        const std::string extend = "{\"ok\":true,\"ends\":1796125831}";
+        const std::string typed = " MOLE \"run\" \\ in\tthe\r\nKeeger Belt \xC3\xA9 \xF0\x9F\x98\x80 ";
+        const C::Posted answer = C::posted(posted);
+        const C::List list = C::list(listed);
+        const C::Crew mine =
+            C::listedAs("Ravaxx", "  @.RaVaxx ", typed, C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE"), answer);
+        const bool same = list.read && list.crews.size() == 1 && list.crews[0].id == mine.id &&
+                          list.crews[0].handle == mine.handle && list.crews[0].discord == mine.discord &&
+                          list.crews[0].text == mine.text && list.crews[0].ship == mine.ship &&
+                          list.crews[0].place == mine.place && list.crews[0].tz == mine.tz &&
+                          list.crews[0].channel == mine.channel && list.crews[0].posted == mine.posted &&
+                          list.crews[0].ends == mine.ends;
+        allPassed &= check(answer.read && answer.id == "61ad6d3d30057a64" && answer.ends == 1796125831 && same &&
+                               C::list(empty).read && C::list(empty).crews.empty() &&
+                               C::endsOf(alive) == answer.ends && C::endsOf(extend) == answer.ends,
+                           "Crews: the service's own answers are read - a post's id, token and end, its list with "
+                           "the crew as the app lists its own, a sign of life's and an extend's end");
+        const std::string token = "{\"ok\":false,\"error\":\"no token, or not this crew's\",\"code\":\"token\"}";
+        const std::string own = "{\"ok\":false,\"error\":\"the sender's own crew\",\"code\":\"own\"}";
+        const std::string most = "{\"ok\":false,\"error\":\"at its 12 hours already\",\"code\":\"most\"}";
+        const std::string gone = "{\"ok\":false,\"error\":\"no such live crew\",\"code\":\"gone\"}";
+        const std::string ok = "{\"ok\":true}";
+        const std::string link = "{\"ok\":false,\"error\":\"text holds a link\",\"code\":\"link\"}";
+        const std::string discord =
+            "{\"ok\":false,\"error\":\"discord is 2 to 32 characters of a-z, 0-9, _ and ., without ..\","
+            "\"code\":\"discord\"}";
+        const std::string limited = "{\"ok\":false,\"error\":\"too many crews, try again later\",\"code\":\"limited\"}";
+        using O = C::Outcome;
+        using R = C::PostRefusal;
+        const auto as = [](int status, const std::string& json) { return C::outcome(status, C::codeOf(json)); };
+        allPassed &= check(as(403, token) == O::NotYours && as(409, own) == O::Own && as(409, most) == O::AtMost &&
+                               as(404, gone) == O::Gone && as(200, ok) == O::Done && as(201, posted) == O::Done &&
+                               C::postRefusal(as(400, link), C::codeOf(link)) == R::Link &&
+                               C::postRefusal(as(400, discord), C::codeOf(discord)) == R::Discord &&
+                               C::postRefusal(as(429, limited), C::codeOf(limited)) == R::Limited,
+                           "Crews: the service's own refusals are told by their codes - another token, the "
+                           "sender's own, at its 12 hours, gone, a link, the Discord name, too many posts");
     }
     // ---- the words a crew is shown with ----
     {
