@@ -54,6 +54,7 @@ void discordMark(Gdiplus::Graphics& g, float x, float y, float size, const Gdipl
 }
 
 constexpr float CREW_GAP = 10.0f;   // between two crews' cards
+constexpr UINT COPIED_MS = 2000;    // how long a copied name says "Copied"
 
 }  // namespace
 
@@ -82,13 +83,7 @@ void MinerGUI::crewsAnswered(const Crews::List& list, Crews::Outcome outcome) {
 void MinerGUI::crewAnswered(const Crews::Answer& answer) {
     using O = Crews::Outcome;
     if (answer.what == "report") {
-        // taken off the list at once - gone or not, it is not shown again
-        if (answer.outcome == O::Done || answer.outcome == O::Gone) {
-            crewsReported_.insert(answer.id);
-            crews_.erase(std::remove_if(crews_.begin(), crews_.end(),
-                                        [&](const Crews::Crew& c) { return c.id == answer.id; }),
-                         crews_.end());
-        }
+        // (off the list since the click, whatever came of it)
     } else if (answer.what == "post") {
         if (answer.outcome == O::Done) {
             // listed - in place of one listed before, which the service
@@ -224,6 +219,27 @@ void MinerGUI::communityForShot(int tab, const std::vector<Crews::Crew>& crews, 
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void MinerGUI::crewCopiedForShot(const std::string& id, int what) {
+    crewCopiedId_ = id;
+    crewCopied_ = what;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MinerGUI::copyCrew(const std::string& id, int what) {
+    for (const Crews::Crew& crew : crews_) {
+        if (crew.id != id) continue;
+        const std::string& words = what == 1 ? crew.discord : crew.handle;
+        if (words.empty() || !putOnClipboard(hwnd_, toW(words))) return;
+        crewCopiedId_ = id;
+        crewCopied_ = what;
+        if (hwnd_) {
+            if (!headless_) SetTimer(hwnd_, TIMER_CREW_COPIED, COPIED_MS, nullptr);
+            InvalidateRect(hwnd_, nullptr, FALSE);
+        }
+        return;
+    }
+}
+
 void MinerGUI::ownCrewForShot(const Crews::Crew& crew) {
     ownCrew_ = crew;
     ownCrewEnded_ = false;
@@ -248,12 +264,19 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
         openCrewForm();
         return true;
     }
-    // the crews' own buttons - the player's Extend and Remove - where the
-    // list shows
+    // the crews' own buttons - a Discord name and Copy handle copy, Report
+    // takes the crew off the list at once and for the session; the
+    // player's Extend and Remove - where the list shows
     if (communityTab_ != 0 || crewForm_) return false;
     for (const CrewHit& hit : crewHits_) {
         if (!hit.rect.Contains(px, py)) continue;
         const CrewHit picked = hit;   // (the page is drawn anew under it)
+        if (picked.kind == 1 || picked.kind == 2) copyCrew(picked.id, picked.kind);
+        if (picked.kind == 3) {
+            crewsReported_.insert(picked.id);
+            if (crewCalls_.report) crewCalls_.report(picked.id);
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
         if (picked.kind == 4 && Crews::extendable(ownCrew_) && crewCalls_.own) crewCalls_.own("extend");
         if (picked.kind == 5 && crewCalls_.own) crewCalls_.own("remove");
         return true;
@@ -533,8 +556,9 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         const float nameW = lineWidth(g, discord, buttonFont);
         const Gdiplus::RectF nameButton(left, buttonsY, std::round(nameW) + scaleF(28 + 18), buttonH);
         const bool nameHot = hot(nameButton);
-        drawButton(g, nameButton, L"", buttonFont, ButtonKind::Secondary, nameHot, radius);
-        {
+        drawButton(g, nameButton, crewCopied_ == 1 && crewCopiedId_ == crew.id ? L"Copied" : L"", buttonFont,
+                   ButtonKind::Secondary, nameHot, radius);
+        if (crewCopied_ != 1 || crewCopiedId_ != crew.id) {
             const Gdiplus::Color ink = nameHot ? COL_TEXT : tint(COL_TEXT, 215);
             const float markS = scaleF(12);
             const float markX = nameButton.X + (nameButton.Width - (markS + scaleF(6) + nameW)) / 2.0f;
@@ -548,10 +572,16 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         }
         const float copyW = std::round(lineWidth(g, L"Copy handle", buttonFont)) + scaleF(28);
         const Gdiplus::RectF copyButton(nameButton.GetRight() + scaleF(8), buttonsY, copyW, buttonH);
-        drawButton(g, copyButton, L"Copy handle", buttonFont, ButtonKind::Secondary, hot(copyButton), radius);
-        drawOnBaselineRight(g, L"Report", smallFont, faintBrush, inkL, inkR, buttonsY + scaleF(17));
+        drawButton(g, copyButton, crewCopied_ == 2 && crewCopiedId_ == crew.id ? L"Copied" : L"Copy handle", buttonFont,
+                   ButtonKind::Secondary, hot(copyButton), radius);
+        // Report: its words, a little brighter under the pointer
+        const float reportW = lineWidth(g, L"Report", smallFont) - 2 * lineLead(smallFont);
+        const Gdiplus::RectF report(inkR - reportW - scaleF(6), buttonsY, reportW + scaleF(9), buttonH);
+        Gdiplus::SolidBrush reportBrush(hot(report) ? COL_TEXT_DIM : COL_TEXT_FAINT);
+        drawOnBaselineRight(g, L"Report", smallFont, reportBrush, inkL, inkR, buttonsY + scaleF(17));
         hit(1, crew.id, nameButton);
         hit(2, crew.id, copyButton);
+        hit(3, crew.id, report);
     }
     g.Restore(unclipped);
     // more above: the cards come in under the tabs out of the page's own

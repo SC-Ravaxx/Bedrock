@@ -1808,6 +1808,14 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 crewsTick();
                 return 0;
             }
+            if (wParam == TIMER_CREW_COPIED) {
+                // "Copied" was said long enough: the button's words again
+                KillTimer(hwnd, TIMER_CREW_COPIED);
+                crewCopied_ = 0;
+                crewCopiedId_.clear();
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
             if (wParam == TIMER_CREW_CARET) {
                 // the post form's caret, as the Feedback page's below
                 if (!crewFormUp()) {

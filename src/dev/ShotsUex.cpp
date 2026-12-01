@@ -549,6 +549,12 @@ void ShotRun::shootDatarunner() {
                 shoot(gui.windowHandle(), "main_page_community_own.png");
                 gui.ownCrewForShot(C::Crew{});
             }
+            // A crew's Discord name just copied
+            gui.communityForShot(0, crews, now);
+            gui.crewCopiedForShot(crews[0].id, 1);
+            pump();
+            shoot(gui.windowHandle(), "main_page_community_copied.png");
+            gui.crewCopiedForShot("", 0);
             gui.communityForShot(1, crews, now);
             gui.feedbackForShot(L"", L"", 1, 0, 0);
             pump();

@@ -365,6 +365,8 @@ public:
                          const Crews::Answer& answer = {});
     // ...the player's own crew listed (an empty id: none listed)
     void ownCrewForShot(const Crews::Crew& crew);
+    // ...a crew's Discord name (1) or handle (2) just copied; 0 nothing
+    void crewCopiedForShot(const std::string& id, int what);
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
@@ -1988,6 +1990,10 @@ private:
     // came of it; "" none
     std::string ownCrewFailed_;
     Crews::Outcome ownCrewOutcome_ = Crews::Outcome::Done;
+    // A crew's Discord name (1) or handle (2) just copied, for a moment
+    // (TIMER_CREW_COPIED); 0 nothing
+    std::string crewCopiedId_;
+    int crewCopied_ = 0;
     // The Community page (communityPage_): Bedrock's Discord over two tabs,
     // the crews and the feedback
     int communityTab_ = 0;         // 0 the crews, 1 the feedback: the one shown last
@@ -2019,6 +2025,8 @@ private:
     // the wheel on the crews
     bool pressCommunity(HWND hwnd, float px, float py, bool shift);
     void wheelCommunity(HWND hwnd, int notches);
+    // A crew's Discord name (1) or handle (2) onto the clipboard, "Copied" a moment
+    void copyCrew(const std::string& id, int what);
 
     // The post form on the Crews tab (CrewForm.cpp), in place of the list:
     // the handle off the game, the Discord name and the text typed into two
