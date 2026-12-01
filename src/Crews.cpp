@@ -142,11 +142,26 @@ bool handleFits(const std::string& handle) {
 }
 
 std::string handleIn(std::string_view line) {
-    static constexpr std::string_view MARK = "User Login Success - Handle[";
-    const size_t at = line.find(MARK);
+    // 4.x's login line
+    static constexpr std::string_view LOGIN = "User Login Success - Handle[";
+    if (const size_t at = line.find(LOGIN); at != std::string_view::npos) {
+        const size_t from = at + LOGIN.size();
+        const size_t to = line.find(']', from);
+        if (to == std::string_view::npos) return "";
+        const std::string handle(line.substr(from, to - from));
+        return handleFits(handle) ? handle : std::string();
+    }
+    // the account's character at login, which 4.x writes too and 5.0 alone;
+    // its state left aside (STATE_UNSPECIFIED on the first login after a wipe)
+    static constexpr std::string_view CHARACTER = "<AccountLoginCharacterStatus_Character> Character: ";
+    static constexpr std::string_view NAME = " - name ";
+    static constexpr std::string_view STATE = " - state ";
+    const size_t at = line.find(CHARACTER);
     if (at == std::string_view::npos) return "";
-    const size_t from = at + MARK.size();
-    const size_t to = line.find(']', from);
+    const size_t name = line.find(NAME, at + CHARACTER.size());
+    if (name == std::string_view::npos) return "";
+    const size_t from = name + NAME.size();
+    const size_t to = line.find(STATE, from);
     if (to == std::string_view::npos) return "";
     const std::string handle(line.substr(from, to - from));
     return handleFits(handle) ? handle : std::string();

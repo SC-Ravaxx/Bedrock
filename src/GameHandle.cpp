@@ -4,6 +4,7 @@
 
 #include "Crews.h"
 
+#include <algorithm>
 #include <fstream>
 #include <string_view>
 
@@ -54,13 +55,12 @@ bool GameHandle::poll() {
     std::string data;
     if (!linesFrom(log_, offset_, STEP_BYTES, data) || data.empty()) return changed;
     offset_ += data.size();
-    // each login line of the step, the last one standing
-    static constexpr std::string_view MARK = "User Login Success - Handle[";
-    for (size_t at = data.find(MARK); at != std::string::npos; at = data.find(MARK, at + MARK.size())) {
-        const size_t begin = data.rfind('\n', at);
-        const size_t from = begin == std::string::npos ? 0 : begin + 1;
-        const size_t end = data.find('\n', at);
+    // each line of the step that names the handle at login (Crews::handleIn),
+    // the last one standing
+    for (size_t from = 0; from < data.size();) {
+        const size_t end = (std::min)(data.find('\n', from), data.size());
         const std::string handle = Crews::handleIn(std::string_view(data).substr(from, end - from));
+        from = end + 1;
         if (handle.empty() || handle == handle_) continue;
         handle_ = handle;
         changed = true;

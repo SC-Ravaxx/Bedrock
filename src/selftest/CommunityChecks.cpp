@@ -383,6 +383,25 @@ void checkCommunity(bool& allPassed) {
                                C::handleIn("User Login Success - Handle[" + std::string(61, 'x') + "]").empty() &&
                                C::handleIn("<2026-10-21T15:12:15.242Z> [Notice] <Join PU> address[1.2.3.4]").empty(),
                            "Crews: the handle is read off Game.log's login line, and only one of the game's form");
+        // 5.0 writes no such line; the character line at login, which 4.x
+        // writes too, names the handle
+        const std::string character = "<2026-12-01T09:42:49.305Z> [Notice] <AccountLoginCharacterStatus_Character> "
+                                      "Character: createdAt 1796106309935 - updatedAt 1796106310270 - geid "
+                                      "880586513180 - accountId 6143419 - name Ravaxx - state STATE_CURRENT "
+                                      "[Team_GameServices][Login]";
+        const std::string pre = "<AccountLoginCharacterStatus_Character> Character: createdAt 1 - name ";
+        allPassed &= check(C::handleIn(character) == "Ravaxx" &&
+                               C::handleIn(pre + "Iron_Lark-7 - state STATE_UNSPECIFIED") == "Iron_Lark-7" &&
+                               C::handleIn(pre + "Rav axx - state STATE_CURRENT").empty() &&
+                               C::handleIn(pre + " - state STATE_CURRENT").empty() &&
+                               C::handleIn(pre + std::string(61, 'x') + " - state STATE_CURRENT").empty() &&
+                               C::handleIn(pre + "Ravaxx").empty() &&
+                               C::handleIn("<2026-12-01T09:42:49.305Z> [Notice] <AccountLoginCharacterStatus> Received a "
+                                           "character status update message with the following characters: "
+                                           "[Team_GameServices][Login]").empty() &&
+                               C::handleIn("<Expect Incoming Connection> session=5e5a1d nickname=\"Ravaxx\"").empty(),
+                           "Crews: the handle is read off the character line at login too, whatever its state, and "
+                           "only one of the game's form");
     }
     // ---- the handle off the log the app follows ----
     {
@@ -428,6 +447,21 @@ void checkCommunity(bool& allPassed) {
         allPassed &= check(again && anew,
                            "Crews: a later login's handle is taken, and a log the game began anew has none until "
                            "its own login");
+        // 5.0's log: the character line at login and no login line; 4.x's
+        // has both, and the handle is told once
+        const std::string character = "<2026-12-01T09:42:49.305Z> [Notice] <AccountLoginCharacterStatus_Character> "
+                                      "Character: createdAt 1796106309935 - updatedAt 1796106310270 - geid "
+                                      "880586513180 - accountId 6143419 - name Ravaxx - state STATE_CURRENT "
+                                      "[Team_GameServices][Login]\n";
+        writeFile(log, before + character + filler);
+        handle.follow(log);
+        const bool fifty = handle.poll() && handle.handle() == "Ravaxx" && !handle.poll() && handle.caughtUp();
+        writeFile(log, before + character + login + filler);
+        handle.follow(log);
+        const bool both = handle.poll() && handle.handle() == "Ravaxx" && !handle.poll();
+        allPassed &= check(fifty && both,
+                           "Crews: 5.0's log, with the character line at login and no login line, gives the handle "
+                           "too - and 4.x's, with both, tells it once");
     }
 }
 

@@ -65,8 +65,10 @@ struct Crew {
 // Whether a handle has the game's form: 3 to 60 of A-Z a-z 0-9 _ -
 bool handleFits(const std::string& handle);
 // The handle a line of Game.log gives at login - "<Legacy login response>
-// [CIG-net] User Login Success - Handle[Ravaxx] - Time[...]" - or "" on any
-// other line, and where what stands in the brackets has not the form
+// [CIG-net] User Login Success - Handle[Ravaxx] - Time[...]", or the
+// character line 5.0 writes without that one: "<AccountLoginCharacterStatus_
+// Character> Character: createdAt ... - name Ravaxx - state STATE_CURRENT" -
+// or "" on any other line, and where what it names has not the form
 std::string handleIn(std::string_view line);
 
 // ---- what is typed --------------------------------------------------------
