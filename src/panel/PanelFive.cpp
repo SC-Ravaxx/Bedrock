@@ -52,6 +52,15 @@ std::string g_listWords; // the list's lines as cut, for the bench (SCMINER_FIVE
 namespace {
 
 FiveLook g_lastLook;     // the last look's figures, sure or not (lastFiveLook)
+// Where the last look found the label column sure, on a frame of that size
+// (inkAtLastColumn); not known after a look that did not
+struct LastColumn {
+    bool known = false;
+    cv::Size frame;
+    cv::Point labels{-1, -1};
+    double scale = 0;
+};
+LastColumn g_lastColumn;
 
 }  // namespace
 
@@ -64,6 +73,56 @@ double envOr(const char* name, double fallback) {
 
 }  // namespace five_detail
 
+namespace {
+
+// A panel that stood sure on the last look is looked for there first: the
+// ink of only the part of the frame its panel can stand in - its cut with
+// eighty units of room for the HUD's sway each way, inside the band - and
+// its column in that room at the sizes of the whole search. The search over
+// the whole band at nine sizes is most of a look without a panel (0.16 s on
+// the recording of 1 December 2026); a waiting rock needs it only when the
+// panel has moved. Each pixel the reading takes lies twice the ink's
+// opening inside that part, and the part starts on the band's even pixels
+// (the coarse search halves it), so the ink, the column and every figure
+// read are the whole search's. Empty, and the column unknown, where the last
+// look found none or the column does not stand there sure.
+cv::Mat inkAtLastColumn(const cv::Mat& bgr, double screen, const cv::Rect& band, const std::vector<double>& scales,
+                        double sure, Column& column) {
+    const LastColumn last = g_lastColumn;
+    g_lastColumn = LastColumn();
+    column = Column();
+    if (!last.known || last.frame != bgr.size() || turretRow(last.labels, bgr.size())) return cv::Mat();
+    const double s = last.scale;
+    constexpr double ROOM = 80;
+    const int reach = 2 * (std::max)(9, (int)std::lround(15 * screen) | 1);
+    auto onBand = [&](cv::Rect r) {
+        // from the band's even pixels, inside the band
+        const int x = band.x + ((r.x - band.x) & ~1), y = band.y + ((r.y - band.y) & ~1);
+        r = cv::Rect(x, y, r.width + (r.x - x), r.height + (r.y - y));
+        return r & band;
+    };
+    ScanPanel at;
+    at.labels = last.labels;
+    at.labelScale = s;
+    const int room = (int)std::lround(ROOM * s);
+    const cv::Rect cut = fivePanelCut(at, bgr.size());
+    const cv::Rect part = onBand(cv::Rect(cut.x - room - reach, cut.y - room - reach, cut.width + 2 * (room + reach),
+                                          cut.height + 2 * (room + reach)));
+    const cv::Rect where = onBand(cv::Rect((int)std::lround(last.labels.x - (COLUMN_INSET + ROOM) * s),
+                                           (int)std::lround(last.labels.y - (COLUMN_INSET + ROOM) * s),
+                                           (int)std::lround((COLUMN_W + 2 * ROOM) * s),
+                                           (int)std::lround((COLUMN_H + 2 * ROOM) * s)));
+    if (part.area() <= 0 || where.area() <= 0) return cv::Mat();
+    cv::Mat ink = cv::Mat::zeros(bgr.size(), CV_32F);
+    inkOf(bgr(part), screen).copyTo(ink(part));
+    const Column found = findColumn(ink, where, scales);
+    if (found.score < sure) return cv::Mat();
+    column = found;
+    return ink;
+}
+
+}  // namespace
+
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
     g_lastLook = FiveLook();
     if (look) *look = FiveLook();
@@ -72,21 +131,26 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     const double screen = frame.rows / 1440.0;
     const cv::Rect band = bandOf(frame.size());
     const cv::Rect turretBand = turretBandOf(frame.size());
-    const cv::Mat ink = [&] {
+    std::vector<double> scales;
+    for (double f = 0.78; f <= 1.27; f += 0.06) scales.push_back(screen * f);
+    // where the last look's panel stood sure, first (inkAtLastColumn)
+    static const double sureColumn = envOr("SCMINER_FIVE_SURE_COLUMN", 0.85);
+    Column atLast;
+    const cv::Mat inkThere = inkAtLastColumn(bgr, screen, band, scales, sureColumn, atLast);
+    const bool there = !inkThere.empty();
+    const cv::Mat ink = there ? inkThere : [&] {
         cv::Mat all = cv::Mat::zeros(bgr.size(), CV_32F);
         if (turretBand.area() > 0) inkOf(bgr(turretBand), screen).copyTo(all(turretBand));
         inkOf(bgr(band), screen).copyTo(all(band));
         return all;
     }();
-    std::vector<double> scales;
-    for (double f = 0.78; f <= 1.27; f += 0.06) scales.push_back(screen * f);
     // the panel beside the reticle, or the MOLE turret's row under it. The
     // turret's labels must match well: on the 3,600 frames of 15 November
     // 2026 (a Prospector, no turret) the row under the reticle matched them
     // at 0.30 to 0.67, the turret's own at 0.82 and 0.85 (17 November 2026)
     static const double turretBar = envOr("SCMINER_FIVE_TURRET_BAR", 0.75);
-    const Column beside = findColumn(ink, band, scales);
-    const Column underneath = findColumn(ink, turretBand, scales);
+    const Column beside = there ? atLast : findColumn(ink, band, scales);
+    const Column underneath = there ? Column() : findColumn(ink, turretBand, scales);
     // where the labels stand says the layout (layoutOf): a column in the
     // turret's row is one only at the turret's bar, whichever part found it
     auto fits = [&](const Column& c) { return !turretRow(c.labels, frame.size()) || c.score >= turretBar; };
@@ -96,7 +160,10 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     std::snprintf(note, sizeof(note), "five: column %.2f at %d,%d x%.3f%s", column.score, column.labels.x, column.labels.y,
                   column.scale, turretRow(column.labels, frame.size()) ? " turret" : "");
     panel.note = note;
+    if (there) panel.note += " where it stood";
     if (column.score < bar || !fits(column)) return false;
+    // ...and kept for the next look where it stands sure
+    if (column.score >= sureColumn) g_lastColumn = LastColumn{true, frame.size(), column.labels, column.scale};
     const double s = column.scale;
     const int L = column.labels.x, T = column.labels.y;
     const Layout& lay = layoutOf(column.labels, frame.size());
@@ -117,7 +184,6 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // (textRight), 599 of the 694 with a panel passed and 81 of the 2,906
     // without one; by the word's own end 592 and 70 (the reader before 17
     // November 2026: 592 and 73).
-    static const double sureColumn = envOr("SCMINER_FIVE_SURE_COLUMN", 0.85);
     const Line massLine = lineOf(0, 60, lay.figuresEnd + 8);
     if (wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 && column.score < sureColumn) {
         panel.note += "; nothing at the right edge";

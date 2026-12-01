@@ -1348,6 +1348,34 @@ void checkFivePanel(bool& allPassed) {
                            "5.0 glance at the panel's last place: the Torite picture's column " + std::to_string(there) +
                                " (look " + std::to_string(seen.confidence) + "), a black screen " + std::to_string(none));
     }();
+    // A panel that stood sure on the last look is looked for there first
+    // (inkAtLastColumn): the Torite picture read twice gives the same
+    // column and figures, the second time from the part of the frame its
+    // panel stands in
+    [&] {
+        const cv::Mat cut = testPicture("scanpanel/panel5_torite.png", L"SELFTEST_FIVE_TORITE");
+        if (cut.empty()) {
+            allPassed &= check(false, "5.0 panel looked for where it stood: the Torite picture is there");
+            return;
+        }
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(true);
+        const cv::Mat frame = onBlackScreen(cut, 3001, 596);
+        SCMiner::ScanPanel none, first, second;
+        SCMiner::FiveLook firstLook, secondLook;
+        SCMiner::readPanelFive(cv::Mat::zeros(frame.size(), frame.type()), none, nullptr);
+        SCMiner::readPanelFive(frame, first, nullptr, &firstLook);
+        SCMiner::readPanelFive(frame, second, nullptr, &secondLook);
+        const std::string firstNote = first.note, secondNote = second.note;
+        const std::string marker = " where it stood";
+        const size_t at = secondNote.find(marker);
+        const bool same = at != std::string::npos && firstNote.find(marker) == std::string::npos &&
+                          secondNote.substr(0, at) + secondNote.substr(at + marker.size()) == firstNote &&
+                          SCMiner::fiveLookJson(firstLook) == SCMiner::fiveLookJson(secondLook);
+        allPassed &= check(first.labels.x >= 0 && same,
+                           "5.0 panel looked for where it stood on the last look: the same column and figures (got " +
+                               firstNote.substr(0, 60) + " | " + secondNote.substr(0, 75) + ")");
+    }();
 }
 
 }  // namespace selftest_detail
