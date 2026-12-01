@@ -876,6 +876,10 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     const bool modifierFlagged = flagged[RES_DELTA] || flagged[INST_DELTA];
     const bool glyphsSay = disputed >= MASS && !modifierFlagged;
     const bool unclearOnly = why.empty() && unclear && !modifierFlagged;
+    // (an unclear look's rows by label as the second reading of a tally, or
+    // its mass by label another rock's: see unclearByLabel)
+    static const bool unclearByLabel = steadyEnv("SCMINER_FIVE_UNCLEAR_LABEL", 1) > 0;
+    std::string anotherByLabel;
     if (doubtOn && byLabel_ && (glyphsSay || unclearOnly)) {
         static const double labelSure = steadyEnv("SCMINER_FIVE_LABEL_SURE", 0.85);
         static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
@@ -913,9 +917,26 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
                 all += l.weight;
                 if (!best || l.weight > best->weight) best = &l;
             }
-            if (!best) return no(v + " no tally");
-            if (best->text != v) return no(v + " for " + best->text);
-            if (best->looks < least) return no(v + " one look");
+            // An unclear look alone (unclearByLabel): a sure mass by label
+            // that the tally has not, or more than a numeral off its best,
+            // is another rock's - the sums start again from this look rather
+            // than leave it out (anotherByLabel) - and a row read as the
+            // tally's best of one look is its second reading, so the look
+            // counts by label. Left out, no such look ever added to the
+            // tally: on his live test of 1 December 2026 (Gatac Hyun, 222229)
+            // the scan's stand-in ('21' for 211 kg) held the rock's 530 kg
+            // that way until a modifier came.
+            const bool unclearHere = unclearOnly && unclearByLabel;
+            if (!best) {
+                if (unclearHere && k == MASS) anotherByLabel = v;
+                return no(v + " no tally");
+            }
+            if (best->text != v) {
+                if (unclearHere && k == MASS && (best->text.size() != v.size() || numeralsOff(best->text, v) > 1))
+                    anotherByLabel = v;
+                return no(v + " for " + best->text);
+            }
+            if (best->looks < least && !(unclearHere && best->looks + 1 >= least)) return no(v + " one look");
             if (best->certainty / best->looks < labelSure) return no(v + " tally unsure");
             const double rest = all - best->weight;
             if (rest > 0 && best->weight < lineOver * rest) return no(v + " tally split");
@@ -934,6 +955,8 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
             doubtNote_ = glyphsSay ? "glyphs misread" : "by label only";
             labelOnly_ = true;
             why.clear();
+        } else if (unclearOnly && !anotherByLabel.empty()) {
+            why = "mass by label " + anotherByLabel;
         }
     }
     if (why.empty() && unclear && !byLabelOnly) return false;

@@ -309,6 +309,29 @@ void checkFivePanel(bool& allPassed) {
                                        outside.note().substr(0, 120) + "; in it at look " + std::to_string(insideAt) +
                                        ", " + inside.note().substr(0, 120) + ")");
             }();
+            // ...and before sunlit pale rock (his live test of 1 December
+            // 2026, 222229, the panel stood 30 s and no look read it): its
+            // label column matches under the sure bar and the ink finds no
+            // word at the panel's right edge, where the MASS row read by
+            // line is 455 - the look reads the panel, the row kept for the
+            // steadier's reading by label (massByLine)
+            [&] {
+                const cv::Mat brightCut = testPicture("scanpanel/panel5_hyun_bright.png", L"SELFTEST_FIVE_HYUN_BRIGHT");
+                const PanelSwitches keep;
+                SCMiner::setPanelToneMapped(true);
+                SCMiner::ScanPanel p;
+                SCMiner::FiveLook l;
+                const bool read = rowReaderReady && !brightCut.empty() &&
+                                  SCMiner::readPanelFive(onBlackScreen(brightCut, 2950, 510), p, &rowReader, &l);
+                std::string mass = l.mass.labelText;
+                mass.erase(0, (std::min)(mass.size(), mass.find_first_not_of(' ')));
+                while (!mass.empty() && mass.back() == ' ') mass.pop_back();
+                allPassed &= check(read && l.seen && p.note.find("the mass by line at the right edge") != std::string::npos &&
+                                       mass == "455" && l.mass.labelMean >= 0.90f,
+                                   "5.0 panel of the Gatac Hyun before sunlit rock: a column under the sure bar with no "
+                                   "word at its right edge by ink reads the panel where the MASS row by line reads 455 "
+                                   "(got '" + mass + "', " + p.note.substr(0, 140) + ")");
+            }();
             // The line reader's two models as their owners load them:
             // the shipped one for 4.10's panels, the HUD and the
             // terminals, the one fine-tuned on 5.0's lettering
@@ -489,6 +512,47 @@ void checkFivePanel(bool& allPassed) {
             allPassed &= check(!onSpurious && afterSpurious && rock.mass == 68.0f,
                                "5.0 panel over several looks: a leading glyph matching at 0.60 does not start "
                                "the sums again (got " + lead.note() + ")");
+            // ...and where such unclear looks' rows by label read another
+            // mass (unclearByLabel; his live test of 1 December 2026, the
+            // Gatac Hyun: the stand-in's tally held the rock's 530 kg). A
+            // look whose glyphs read 530 unclearly starts the sums again
+            // where its row by label reads 530 sure and the tally 68, and
+            // the next look gives it; and in the Hyun's lettering
+            // (setPanelHyun) such a look whose row reads the tally's text of
+            // one look is its second reading and gives it by label - left
+            // out, neither look counted and no rock came
+            [&] {
+                const PanelSwitches keep;
+                auto unclear530 = [&](SCMiner::FiveLook l) {
+                    l.mass = figure("530", {place("56", {0.70f, 0.40f}, 0.5f), place("38", {0.75f, 0.30f}, 0.5f),
+                                            place("06", {0.72f, 0.20f}, 0.5f)});
+                    return labelled(l, "530");
+                };
+                SCMiner::FiveSteadier stale, second;
+                stale.readByLabel(true);
+                second.readByLabel(true);
+                SCMiner::RockStats r;
+                SCMiner::setPanelHyun(false);
+                for (int i = 0; i < 2; i++) stale.add(labelled(sure, "68"), r);
+                r = SCMiner::RockStats();
+                const bool onRestart = stale.add(unclear530(sure), r);
+                const std::string restartNote = stale.note();
+                const bool afterRestart = stale.add(unclear530(sure), r);
+                const float restartMass = r.mass;
+                SCMiner::setPanelHyun(true);
+                second.add(labelled(look(0.90f, 0.86f, 0.80f, 0.92f), "68"), r);
+                SCMiner::FiveLook noMass = labelled(sure, "530");
+                noMass.mass.seen = false;
+                r = SCMiner::RockStats();
+                const bool onNoMass = second.add(noMass, r);
+                const bool onSecondReading = second.add(unclear530(sure), r);
+                allPassed &= check(!onRestart && restartNote.find("mass by label 530") != std::string::npos &&
+                                       afterRestart && restartMass == 530.0f && !onNoMass && onSecondReading &&
+                                       r.mass == 530.0f && r.resistance == 22.0f,
+                                   "5.0 panel over several looks: unclear looks whose rows by label read another mass "
+                                   "start the sums again, and in the Hyun's lettering count as the tally's second "
+                                   "reading (got " + restartNote + "; " + stale.note() + "; " + second.note() + ")");
+            }();
             // two words before the resistance say nothing of its
             // modifier: the rock is given on that look too
             SCMiner::FiveSteadier words;

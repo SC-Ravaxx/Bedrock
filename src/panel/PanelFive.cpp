@@ -126,6 +126,22 @@ cv::Mat inkAtLastColumn(const cv::Mat& bgr, double screen, const cv::Rect& band,
     return ink;
 }
 
+// The MASS row read by line where its label stands - the cut the steadier
+// reads it by label on (FiveFigure::labelRow) - for a column the ink leaves
+// in doubt: its whole text a whole number, the mass at the panel's right
+// edge, and the line sure of itself. On his live test of 1 December 2026
+// (Gatac Hyun, Nyx I) a rock stood 30 s before sunlit pale rock and grass,
+// its label column matched at 0.66 to 0.82 and the mass line's ink ran into
+// the rock's, so no word ended at the right edge and the panel was no panel
+// on any look; read by line its rows were whole.
+bool massByLine(const cv::Mat& bgr, const cv::Rect& box, TextLineReader& lines, TextLineReader::Line& read) {
+    if (box.width < 8 || box.height < 6) return false;
+    read = lines.read(bgr(box).clone());
+    static const std::regex whole("^ *[0-9]{1,7} *$");
+    static const double sure = envOr("SCMINER_FIVE_EDGE_LINE_SURE", 0.90);
+    return read.mean >= sure && std::regex_match(read.text, whole);
+}
+
 }  // namespace
 
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
@@ -190,9 +206,26 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // without one; by the word's own end 592 and 70 (the reader before 17
     // November 2026: 592 and 73).
     const Line massLine = lineOf(0, 60, lay.figuresEnd + 8);
+    // ...or, from a column of 0.60, the MASS row by line reads a mass there
+    // (massByLine), kept for the steadier's row by label
+    TextLineReader::Line edge;
+    bool edgeByLine = false;
     if (wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 && column.score < sureColumn) {
-        panel.note += "; nothing at the right edge";
-        return false;
+        static const double edgeBar = envOr("SCMINER_FIVE_EDGE_LINE_BAR", 0.60);
+        const cv::Rect massBox =
+            cv::Rect(cv::Point(X(102), Y(-5)), cv::Point(X(244), Y(CAP + 5))) & cv::Rect(0, 0, bgr.cols, bgr.rows);
+        edgeByLine = column.score >= edgeBar && lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES") &&
+                     massByLine(bgr, massBox, *lines, edge);
+        if (!edgeByLine) {
+            panel.note += "; nothing at the right edge";
+            if (!edge.text.empty()) {
+                char by[64];
+                std::snprintf(by, sizeof(by), " (by line '%.16s' %.2f)", edge.text.c_str(), edge.mean);
+                panel.note += by;
+            }
+            return false;
+        }
+        panel.note += "; the mass by line at the right edge";
     }
     startDrawing(bgr, cv::Rect(cv::Point(X(-10), Y((std::min)(-55.0, lay.volumeTop - 10))),
                                cv::Point(X(lay.listLeft + lay.scuEnd + 15), Y(lay.listTop + 6 * lay.listPitch))));
@@ -484,6 +517,11 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                 into.labelLeast = (float)read.least;
             };
             byLabel(seen.mass, 0, 102, 244);
+            if (edgeByLine && seen.mass.labelMean < 0) {
+                seen.mass.labelText = edge.text;
+                seen.mass.labelMean = (float)edge.mean;
+                seen.mass.labelLeast = (float)edge.least;
+            }
             byLabel(seen.res, ROW_PITCH, 102, 244);
             byLabel(seen.inst, 2 * ROW_PITCH, 102, 244);
             // ...and those three rows cut three units tighter above and below
