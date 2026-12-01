@@ -1108,6 +1108,34 @@ void checkFivePanel(bool& allPassed) {
                                    "before (got " +
                                        once.note() + "; " + two.note() + "; " + doubt.note() + "; " + bee.note() + ")");
             }();
+            // The composition read stays over a new start of the sums: the
+            // rock above on a look whose list fits it, then - the laser's
+            // modifier gone, the sums start again - on two looks whose list
+            // reads a share wrong (68 per cent iron): the third look gives
+            // the rock with the list read first, where read again it would
+            // be held for the mass against the composition (in a lambda of
+            // its own: its steadier's frame is freed after it)
+            [&] {
+                const SCMiner::FiveLook first = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                SCMiner::FiveLook gone =
+                    listed(first, {"23.28% IRON (ORE) 521", "44.92% IRON (ORE) 325", "31.78% INERT MATERIALS 0"});
+                gone.inst.labelText = "28.80";
+                gone.inst.lineText = "28.80";
+                gone.instWords = 0;
+                gone.instDelta = SCMiner::FiveFigure();
+                SCMiner::FiveSteadier kept;
+                kept.readByLabel(true);
+                kept.twoVoices(true);
+                SCMiner::RockStats r;
+                kept.add(first, r);
+                kept.add(gone, r);
+                const bool given = kept.add(gone, r);
+                allPassed &= check(given && r.mass == 18782.0f && std::abs(r.instability - 28.80f) < 1e-3f &&
+                                       kept.note().find("inst modifier") != std::string::npos,
+                                   "5.0 panel: the composition read stays over a new start of the sums (the modifier "
+                                   "gone), the rock given with the list read before it (got " +
+                                       kept.note() + ")");
+            }();
             // The mass of a rock of ice and inert (density one, exactly)
             // against its volume to the rounding, not to 0.3 per cent: the
             // Golem's 5646 kg at 39.52 SCU read 5648 on one look by both

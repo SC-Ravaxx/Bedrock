@@ -927,9 +927,20 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         if (byLabel_) {
             for (int k = 0; k < 4; k++) kept[k].swap(labels_[k]);
         }
+        // ...and so does the composition read: a modifier come or gone or
+        // a glyph misread starts the sums again on the same panel, and the
+        // next look that would give the rock read its two to six lines again
+        // (four rocks of fourteen on 1 December 2026, 105752, on the app's
+        // looks or on every picture). Another rock's list does not fit its
+        // mass and is read again there (massFits); the scan's stand-in's
+        // (the inert rest alone) is not kept: a rock of ice weighs as much
+        std::vector<std::pair<float, std::string>> list;
+        list.swap(list_);
+        if (std::all_of(list.begin(), list.end(), [](const auto& l) { return l.second == "Inert"; })) list.clear();
         const bool doubted = doubted_;
         clear();
         doubted_ = doubted;
+        list_.swap(list);
         if (byLabel_) {
             for (int k = 0; k < 4; k++) labels_[k].swap(kept[k]);
         }
