@@ -5,6 +5,7 @@
 #include "SelfTestSupport.h"
 
 #include "Crews.h"
+#include "GameHandle.h"
 
 namespace selftest_detail {
 
@@ -268,6 +269,51 @@ void checkCommunity(bool& allPassed) {
                                C::handleIn("User Login Success - Handle[" + std::string(61, 'x') + "]").empty() &&
                                C::handleIn("<2026-10-21T15:12:15.242Z> [Notice] <Join PU> address[1.2.3.4]").empty(),
                            "Crews: the handle is read off Game.log's login line, and only one of the game's form");
+    }
+    // ---- the handle off the log the app follows ----
+    {
+        const TempFolder folder("bedrock_selftest_gamehandle");
+        const std::filesystem::path log = folder.path() / "Game.log";
+        const std::string before = "<2026-10-21T15:11:58.010Z> Log started on Wed Oct 21 15:11:58 2026\n"
+                                   "<2026-10-21T15:12:01.433Z> [Notice] <Something before> not a login yet\n";
+        const std::string login = "<2026-10-21T15:12:15.242Z> [Notice] <Legacy login response> [CIG-net] User Login "
+                                  "Success - Handle[Ravaxx] - Time[180249479] [Team_GameServices][Login]\n";
+        // the login early, and more of the log than one step reads behind it
+        std::string bulk;
+        const std::string filler = "<2026-10-21T15:12:16.000Z> [Notice] <Something else> nothing of a login\n";
+        while (bulk.size() <= SCMiner::GameHandle::STEP_BYTES) bulk += filler;
+        writeFile(log, before + login + bulk);
+        SCMiner::GameHandle handle;
+        const bool none = !handle.poll() && handle.handle().empty();
+        handle.follow(log);
+        const bool first = handle.poll() && handle.handle() == "Ravaxx" && !handle.caughtUp();
+        const bool rest = !handle.poll() && handle.caughtUp() && !handle.poll() && handle.handle() == "Ravaxx";
+        allPassed &= check(none && first && rest,
+                           "Crews: the handle is read off the log's login with the first step, the rest of a long "
+                           "log after it, and nothing told twice");
+        // a login line the game is still writing waits for its end
+        writeFile(log, before + "<2026-10-21T15:12:15.242Z> [Notice] <Legacy login response> [CIG-net] User Login "
+                                "Success - Handle[Rav");
+        handle.follow(log);
+        const bool half = !handle.poll() && handle.handle().empty();
+        {
+            std::ofstream more(log, std::ios::binary | std::ios::app);
+            more << "axx] - Time[180249479] [Team_GameServices][Login]\n";
+        }
+        const bool whole = handle.poll() && handle.handle() == "Ravaxx";
+        allPassed &= check(half && whole, "Crews: a login line half written is read once the game has ended it");
+        // a reconnect under another name, then the game started again
+        {
+            std::ofstream more(log, std::ios::binary | std::ios::app);
+            more << "<2026-10-21T16:40:02.118Z> [Notice] <Legacy login response> [CIG-net] User Login Success - "
+                    "Handle[Iron_Lark-7] - Time[180254751] [Team_GameServices][Login]\n";
+        }
+        const bool again = handle.poll() && handle.handle() == "Iron_Lark-7";
+        writeFile(log, before);
+        const bool anew = handle.poll() && handle.handle().empty() && !handle.poll();
+        allPassed &= check(again && anew,
+                           "Crews: a later login's handle is taken, and a log the game began anew has none until "
+                           "its own login");
     }
 }
 

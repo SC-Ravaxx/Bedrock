@@ -31,6 +31,7 @@
 #include "RockContents.h"
 #include "RockScans.h"
 #include "Feedback.h"
+#include "GameHandle.h"
 #include "RefineryOrders.h"
 #include "FabricatorWatch.h"
 #include "FrameRecorder.h"
@@ -262,6 +263,12 @@ private:
     std::future<Feedback::Result> feedbackJob_;   // one going: what came of it
     int feedbackGameTold_ = -1;                   // what the page was last told
     bool feedbackInstallTold_ = false;
+    // The player's in-game handle off the same Game.log (GameHandle), for a
+    // crew of their own on the Community page: the log's last login, read
+    // from its start a step every two seconds, handed to the window
+    void followHandle(std::chrono::steady_clock::time_point now);
+    GameHandle gameHandle_;
+    std::chrono::steady_clock::time_point handlePolled_{};
     // The laser's range to the rock: the middle of the gauge's last five
     // readings, none older than RANGE_KEPT; 0 when there is none, which the
     // rock view reads as full power. A look that reads no gauge leaves the

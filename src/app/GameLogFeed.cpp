@@ -358,6 +358,8 @@ void Application::pollLibrary() {
         reshowSignature();
     }
     if (gameState_.gadgetChanges() != gadgetChangesSeen_) applyGadget();
+    // ...and the player's handle off its login
+    followHandle(now);
     // Ask again once an hour. Only from UpToDate: a check in flight must
     // not be started twice, a version already found must not be forgotten
     // before it is fetched, and a check that failed is the player's to
@@ -581,6 +583,19 @@ void Application::applyGadget() {
     if (stale) std::cout << " - " << age / 60 << " min ago, left alone";
     std::cout << std::endl;
     if (gui_) gui_->setGadgetPlaced(stale ? nullptr : gadget, gameState_.gadgetRock(), age);
+}
+
+// The handle the log's last login gave (GameHandle): the game writes it once
+// early in the log, so a log is read from its start - not from the tail the
+// game state takes up -, a step a round, and the window told when it changes
+void Application::followHandle(std::chrono::steady_clock::time_point now) {
+    if (gameHandle_.log() != library_.gameLog()) {
+        gameHandle_.follow(library_.gameLog());
+        handlePolled_ = {};
+    }
+    if (now - handlePolled_ < std::chrono::seconds(2)) return;
+    handlePolled_ = now;
+    if (gameHandle_.poll() && gui_) gui_->setCrewHandle(gameHandle_.handle());
 }
 
 void Application::pushRanks() {

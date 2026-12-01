@@ -265,6 +265,7 @@ set(CORE_SOURCES
     src/MissionBook.cpp
     src/Feedback.cpp
     src/Crews.cpp
+    src/GameHandle.cpp
     src/DebugZip.cpp
     src/TextField.cpp
     src/TextTools.cpp
@@ -384,6 +385,7 @@ set(SOURCES
     src/gui/PhonePages.cpp
     src/gui/RailDrag.cpp
     src/gui/FeedbackPage.cpp
+    src/gui/CommunityPage.cpp
     src/gui/WalletPage.cpp
     src/gui/PluginsPage.cpp
     src/Https.cpp
@@ -469,6 +471,7 @@ set(HEADERS
     include/MissionBook.h
     include/Feedback.h
     include/Crews.h
+    include/GameHandle.h
     include/DebugZip.h
     include/TextField.h
     include/TypedLine.h
@@ -689,6 +692,7 @@ else()
             src/gui/PhonePages.cpp
             src/gui/RailDrag.cpp
             src/gui/FeedbackPage.cpp
+            src/gui/CommunityPage.cpp
             src/gui/WalletPage.cpp
             src/gui/PluginsPage.cpp
             src/Https.cpp

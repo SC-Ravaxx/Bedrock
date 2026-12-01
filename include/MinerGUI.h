@@ -323,6 +323,11 @@ public:
     // `drop` lets it go there
     void railDragForShot(const std::string& key, const std::string& onto, bool drop);
 
+    // ---- the Community page: crews, Bedrock's Discord and the feedback ----
+    // The player's in-game handle off the game's log (GameHandle.h): a crew
+    // of their own goes with it; "" while none is known
+    void setCrewHandle(const std::string& handle);
+
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
     // page's entry only then -, the game's version as a message carries it
@@ -1921,6 +1926,7 @@ private:
     // tick, Send, and what came of it. What is typed and the tick stay for
     // the session, in memory only.
     bool fbAvailable_ = false;     // the build carries the service's address: the rail has the entry
+    std::string crewHandle_;       // the player's in-game handle off the game's log; "" none known
     int fbGame_ = 0;               // the game's version as a message carries it; 0 not known
     bool fbInstallSent_ = false;   // the installation number goes along
     FeedbackCallback onFeedback_;
