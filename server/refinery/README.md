@@ -226,6 +226,40 @@ The operator sees the hidden crews in `/v1/stats` and can end any crew,
 hidden or not (`POST /v1/crews/<id>/drop`), from inside the containers'
 network only.
 
+### Discord's #crew-finder
+
+Where the service has a bot's token and a channel, it posts each live crew
+to that channel as well, and deletes the post once the crew ends, is
+removed, replaced, hidden or dropped. It is set up by:
+
+- `BEDROCK_DISCORD_TOKEN_FILE`: the file with the bot's token, the token
+  alone in it, readable by the service alone (mode 600);
+  `/data/discord_bot_token` if not set
+- `BEDROCK_CREW_CHANNEL`: the id of the #crew-finder channel
+- `BEDROCK_CREW_PING_ROLE`: the id of the role a new crew pings ("Crew
+  ping"); none where it is empty
+
+Without the token or the channel there is no mirror, and the crews work in
+Bedrock alone; the service says which at start-up. The bot needs to see the
+channel, send messages and embed links in it, and to mention the role
+(Discord's "Mention @everyone, @here and All Roles", or a role anyone may
+mention). Its own posts it deletes without more.
+
+A post is one embed: the handle as its title ("Ravaxx is looking for
+crew"), the text, and the ship, the place, the time zone (`UTC+1`), the
+game's channel where it is not LIVE, and the Discord user name. What the
+player typed is escaped for Discord's markdown, so it shows as typed and
+pings nobody; the post pings the role alone.
+
+A thread of its own does this, one request at a time, so no answer to
+Bedrock waits for Discord. It goes by what the database holds: whatever
+was left undone when the service stopped is done when it starts again.
+Where Discord answers 429 it waits the `retry_after` given; any other
+failure, an error status or no answer, waits 1, 2, 4 ... 300 seconds as
+they come in a row. A post that fails for a day, or its deletion, is given
+up and logged. A deletion answered 404 is done. The token goes to Discord
+alone, never into a log line or an answer.
+
 ## API
 
 All paths start with `/bedrock/api`. Answers are JSON unless noted.
@@ -596,7 +630,8 @@ The environment variables `BEDROCK_API_DB`, `BEDROCK_API_PORT`,
 `BEDROCK_API_CREW_POSTS_PER_DAY`, `BEDROCK_API_CREW_POSTS_PER_DAY_ALL`,
 `BEDROCK_API_CREW_LIVE_MOST` and `BEDROCK_API_CREW_REPORTS_PER_DAY` change
 the defaults, and `BEDROCK_CREW_WORDS` names the operator's list of words a
-crew may not hold.
+crew may not hold. `BEDROCK_DISCORD_TOKEN_FILE`, `BEDROCK_CREW_CHANNEL` and
+`BEDROCK_CREW_PING_ROLE` set up Discord's #crew-finder (see Crews).
 
 ## Deploying it behind nginx with Docker Compose
 

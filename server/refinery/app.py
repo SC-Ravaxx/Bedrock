@@ -55,7 +55,9 @@ a short note - the in-game handle, the Discord name, a line of text, the
 ship, the place and the time zone - that lives three hours, longer where it
 is extended, while its Bedrock runs. One per sender, no address kept with
 it, a few an hour from one address; reports from three players hide one,
-and the operator can take any down.
+and the operator can take any down. Where the service has a Discord bot's
+token, each crew is posted to Discord's #crew-finder too, and its post is
+deleted once the crew ends.
 
 Standard library only, SQLite beside it. See README.md.
 """
@@ -77,6 +79,8 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -328,6 +332,27 @@ CREW_WORDS_FILE = os.environ.get("BEDROCK_CREW_WORDS", "/data/crew_words.txt")
 # removed, replaced or dropped - is not hidden, and its Bedrock gave a sign of
 # life within CREW_ALIVE_GRACE. SQL, for now and now less the grace.
 CREW_LIVE = "ended IS NULL AND hidden IS NULL AND ends > ? AND alive >= ?"
+# Discord's #crew-finder (CrewMirror): each live crew posted there, and its
+# post deleted once the crew is no longer live. Set up by the bot's token,
+# in a file of its own (mode 600), the channel's id and the id of the role a
+# new crew pings; no token or no channel, no mirror - the crews work in
+# Bedrock alone
+DISCORD_TOKEN_FILE = os.environ.get("BEDROCK_DISCORD_TOKEN_FILE", "/data/discord_bot_token")
+CREW_DISCORD_CHANNEL = os.environ.get("BEDROCK_CREW_CHANNEL", "")
+CREW_PING_ROLE = os.environ.get("BEDROCK_CREW_PING_ROLE", "")
+DISCORD_API = "https://discord.com/api/v10"
+DISCORD_AGENT = "DiscordBot (https://the-forsaken.org/bedrock, %d)" % API_VERSION
+DISCORD_TOKEN = re.compile(r"[A-Za-z0-9._-]{20,200}")    # a bot token: what a header can carry, nothing else
+SNOWFLAKE = re.compile(r"[0-9]{1,20}")                    # Discord's ids: a channel's, a role's, a message's
+# ...its markdown, and what pings: each of these in a player's words is
+# escaped, so it shows as typed
+DISCORD_MARKDOWN = re.compile(r"([\\*_~`|>#\-+\[\]()<@:])")
+CREW_COLOUR = 15643206        # the post's, 0xEEB246
+CREW_MIRROR_BACKOFF = 300     # seconds: after a failed request, again after 1, 2, 4 ... this, as they fail in a row
+CREW_MIRROR_GIVE_UP = 86400   # a post, or its deletion, that failed this long is given up
+CREW_MIRROR_WAIT_MOST = 3600  # ...and a 429's retry_after, waited an hour at most
+CREW_MIRROR_IDLE = 300        # with nothing to do, the mirror looks again after this long at most
+CREW_MIRROR_TIMEOUT = 15      # seconds one request to Discord may take
 
 
 def load_stations(path):
@@ -746,6 +771,239 @@ def crew_listed(row):
     return {"id": row["id"], "handle": row["handle"], "discord": row["discord"], "text": row["text"],
             "ship": row["ship"], "place": row["place"], "tz": row["tz"], "channel": row["channel"],
             "posted": row["posted"], "ends": row["ends"]}
+
+
+def discord_escape(value):
+    """A player's words for a post in Discord: its markdown escaped, so they
+    show as typed and nothing in them pings"""
+    return DISCORD_MARKDOWN.sub(r"\\\1", value)
+
+
+def utc_offset(minutes):
+    """A time zone as a crew's post names it: UTC, UTC+1, UTC-5 with a minus
+    sign (U+2212), UTC+5:30"""
+    if minutes == 0:
+        return "UTC"
+    hours, rest = divmod(abs(minutes), 60)
+    return "UTC%s%d%s" % ("+" if minutes > 0 else "\u2212", hours, ":%02d" % rest if rest else "")
+
+
+def crew_message(crew, role=""):
+    """A crew's post in #crew-finder (Discord API v10): one embed, its Ship
+    and Where where they are known, Game for a channel other than LIVE; it
+    pings the role where there is one, and nothing else"""
+    fields = []
+    if crew["ship"]:
+        fields.append({"name": "Ship", "value": discord_escape(crew["ship"]), "inline": True})
+    if crew["place"]:
+        fields.append({"name": "Where", "value": discord_escape(crew["place"]), "inline": True})
+    fields.append({"name": "Time zone", "value": utc_offset(crew["tz"]), "inline": True})
+    if crew["channel"] not in ("", "LIVE"):
+        fields.append({"name": "Game", "value": discord_escape(crew["channel"]), "inline": True})
+    fields.append({"name": "Discord", "value": discord_escape(crew["discord"]), "inline": False})
+    embed = {"title": "%s is looking for crew" % discord_escape(crew["handle"]),
+             "description": discord_escape(crew["text"]), "color": CREW_COLOUR, "fields": fields,
+             "footer": {"text": "From Bedrock"}}
+    if role:
+        return {"content": "<@&%s>" % role, "allowed_mentions": {"parse": [], "roles": [role]}, "embeds": [embed]}
+    return {"allowed_mentions": {"parse": [], "roles": []}, "embeds": [embed]}
+
+
+def discord_token(path):
+    """The bot's token from its file (DISCORD_TOKEN_FILE), the token alone
+    in it: None where there is no file, or no token in it. What the file
+    holds is never logged."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            token = f.read(4096).strip()
+    except (OSError, ValueError):
+        return None
+    if not DISCORD_TOKEN.fullmatch(token):
+        sys.stderr.write("crew mirror: %s holds no bot token\n" % path)
+        return None
+    if os.name == "posix" and os.stat(path).st_mode & 0o077:
+        sys.stderr.write("crew mirror: others may read %s, chmod 600 it\n" % path)
+    return token
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Discord's API does not redirect: a redirect is a failed request, and
+    the token goes to discord.com alone"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class CrewMirror:
+    """Discord's #crew-finder kept as the crews are: each live crew posted
+    there, and its post deleted once the crew ended, was removed, replaced,
+    hidden or dropped - one request at a time, in a thread of its own
+    (start), so no answer to Bedrock waits for Discord. What there is to do
+    it takes from the database (Store.crew_mirror_next), so what was left
+    when the service stopped is done when it runs again.
+
+    A 429 waits the retry_after Discord gives. Any other failure - an error
+    status, no answer - waits 1, 2, 4 ... CREW_MIRROR_BACKOFF seconds as
+    they come in a row, and so does that crew's next try; a post, or its
+    deletion, that failed for CREW_MIRROR_GIVE_UP is given up, and logged. A
+    deletion answered 404 is done: the post is gone. The token goes to
+    Discord alone, never into a log line. `opener` opens a urllib Request
+    as urllib's opener does: the tests' is a fake Discord."""
+
+    def __init__(self, store, token, channel, role="", opener=None):
+        self.store = store
+        self._token = token
+        self.channel = channel
+        self.role = role
+        self.open = opener or urllib.request.build_opener(NoRedirect).open
+        self.failures = 0           # requests that failed in a row, any crew's
+        self.resume = 0.0           # no request before this: a 429's wait, or the backoff's
+        self.stopped = threading.Event()
+        self.thread = None
+
+    def log(self, words):
+        """A line for the operator, on stderr: one line, never with the token"""
+        words = CONTROL_OR_BREAK.sub(" ", words.replace(self._token, "***"))
+        sys.stderr.write("crew mirror: %s\n" % words[:500])
+
+    def call(self, method, path, body=None):
+        """One request to Discord: its status, its JSON (None where there is
+        none), its headers and, where it went wrong, what for the log; status
+        0 where no answer came"""
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        request = urllib.request.Request(DISCORD_API + path, data=data, method=method)
+        request.add_header("Authorization", "Bot " + self._token)
+        request.add_header("User-Agent", DISCORD_AGENT)
+        request.add_header("Content-Type", "application/json")
+        trouble = ""
+        try:
+            with self.open(request, timeout=CREW_MIRROR_TIMEOUT) as reply:
+                status, headers, raw = reply.status, reply.headers, reply.read(64 * 1024)
+        except urllib.error.HTTPError as e:
+            status, headers, trouble = e.code, e.headers, "HTTP %d" % e.code
+            try:
+                raw = e.read(64 * 1024)
+            except Exception:       # an error answer cut short: its status is what counts
+                raw = b""
+            finally:
+                e.close()
+        except Exception as e:      # no connection, a timeout, an answer that is no HTTP: no answer at all
+            return 0, None, {}, "no answer (%s: %s)" % (type(e).__name__, e)
+        try:
+            answer = json.loads(raw.decode("utf-8")) if raw else None
+        except ValueError:
+            answer = None
+        if trouble and isinstance(answer, dict):     # Discord says what went wrong: {"code": 50013, "message": ...}
+            trouble += " (%s %s)" % (answer.get("code", ""), str(answer.get("message", ""))[:100])
+        return status, answer, headers or {}, trouble
+
+    def step(self, now=None):
+        """One request at most - the next there is to do - and how many
+        seconds until the next step is due, 0 for at once"""
+        now = time.time() if now is None else now
+        if now < self.resume:
+            return self.resume - now
+        what, crew = self.store.crew_mirror_next(int(now))
+        if what is None:            # nothing to do now: crew is when there may be, None where nothing waits
+            return CREW_MIRROR_IDLE if crew is None else max(1, min(CREW_MIRROR_IDLE, crew - now))
+        if what == "post":
+            status, answer, headers, trouble = self.call("POST", "/channels/%s/messages" % self.channel,
+                                                         crew_message(crew, self.role))
+            done = 200 <= status < 300
+        else:
+            status, answer, headers, trouble = self.call("DELETE", "/channels/%s/messages/%s" % (self.channel,
+                                                                                                crew["message"]))
+            done = 200 <= status < 300 or status == 404
+        if status == 429:
+            wait = self.retry_after(answer, headers)
+            if wait is not None:
+                self.resume = now + wait
+                return wait
+            trouble = "HTTP 429 without a retry_after"
+        if done:
+            self.failures = 0
+        if done and what == "post":
+            message = str(answer.get("id", "")) if isinstance(answer, dict) else ""
+            if not SNOWFLAKE.fullmatch(message):
+                # posted, but with no id to delete it by: given up, rather than posted again and again
+                self.store.crew_mirror_failed(crew["id"], int(now), give_up=True)
+                self.log("crew %s was posted, but Discord gave no message id: its post stays" % crew["id"])
+                return 0
+            self.store.crew_mirror_done(crew["id"], message)
+            return 0
+        if done:
+            self.store.crew_mirror_done(crew["id"], None)
+            return 0
+        self.failures += 1
+        wait = min(2 ** min(self.failures - 1, 16), CREW_MIRROR_BACKOFF)
+        self.resume = now + wait
+        task = ("the post of crew %s" % crew["id"] if what == "post"
+                else "deleting crew %s's post, message %s," % (crew["id"], crew["message"]))
+        if self.store.crew_mirror_failed(crew["id"], int(now)) is None:
+            self.log("gave up %s after failing for a day: %s" % (task, trouble))
+        else:
+            self.log("%s failed: %s; again in %d s" % (task, trouble, wait))
+        return wait
+
+    @staticmethod
+    def retry_after(answer, headers):
+        """How long a 429 asks to wait, in seconds: its JSON's retry_after,
+        else its Retry-After header; CREW_MIRROR_WAIT_MOST at most, None
+        where it says nothing that is a number of seconds"""
+        for value in ((answer.get("retry_after") if isinstance(answer, dict) else None),
+                      headers.get("Retry-After")):
+            if not isinstance(value, (int, float, str)) or isinstance(value, bool):
+                continue
+            try:
+                seconds = float(value)
+            except ValueError:
+                continue
+            if seconds >= 0:        # not NaN, not below 0
+                return min(seconds, CREW_MIRROR_WAIT_MOST)
+        return None
+
+    def run(self):
+        """Steps until stopped: between them it waits as long as the step
+        said, or until a crew comes, ends or is hidden (Store.crew_news)"""
+        while not self.stopped.is_set():
+            self.store.crew_news.clear()
+            try:
+                wait = self.step()
+            except Exception as e:      # the database, or a fault: the next step tries again
+                self.log("%s: %s" % (type(e).__name__, e))
+                wait = 60
+            if wait > 0:
+                self.store.crew_news.wait(wait)
+
+    def start(self):
+        self.thread = threading.Thread(target=self.run, name="crew mirror", daemon=True)
+        self.thread.start()
+        return self
+
+    def stop(self):
+        """Ends the thread once its step is done"""
+        self.stopped.set()
+        self.store.crew_news.set()
+
+
+def crew_mirror(store, opener=None):
+    """The crews' mirror in Discord (CrewMirror), started; None where there
+    is no bot token (DISCORD_TOKEN_FILE) or no channel (CREW_DISCORD_CHANNEL):
+    the crews work in Bedrock alone then"""
+    token = discord_token(DISCORD_TOKEN_FILE)
+    channel, role = CREW_DISCORD_CHANNEL.strip(), CREW_PING_ROLE.strip()
+    why = ("no bot token in %s" % DISCORD_TOKEN_FILE if token is None
+           else "no channel (BEDROCK_CREW_CHANNEL)" if not channel
+           else "BEDROCK_CREW_CHANNEL is no channel id" if not SNOWFLAKE.fullmatch(channel) else "")
+    if why:
+        print("bedrock-api: crews not mirrored to Discord, %s" % why, flush=True)
+        return None
+    if role and not SNOWFLAKE.fullmatch(role):
+        print("bedrock-api: BEDROCK_CREW_PING_ROLE is no role id, so a crew pings nobody", flush=True)
+        role = ""
+    print("bedrock-api: crews mirrored to Discord, channel %s, %s" % (
+        channel, "pinging role %s" % role if role else "pinging nobody"), flush=True)
+    return CrewMirror(store, token, channel, role, opener).start()
 
 
 # ---------------------------------------------------------------- a batch of rocks
@@ -1582,6 +1840,72 @@ class Store:
                     return db.execute("DELETE FROM crews WHERE " + gone, args).rowcount
             finally:
                 db.close()
+
+    def crew_mirror_next(self, now):
+        """What the Discord mirror (CrewMirror) has to do next: ("delete",
+        crew) where a crew that is no longer live has its post still, else
+        ("post", crew) where a live crew has none yet - the oldest first, and
+        none that waits for its next try or was given up. (None, when) where
+        there is nothing to do now: when there may be - a try comes due, or a
+        posted crew's time runs out - None where nothing waits."""
+        self.end_crews(now)
+        due = " AND mirror_gave_up IS NULL AND (mirror_next IS NULL OR mirror_next <= ?) ORDER BY rowid LIMIT 1"
+        db = self._db()
+        try:
+            row = db.execute("SELECT * FROM crews WHERE message IS NOT NULL AND (ended IS NOT NULL OR hidden IS NOT"
+                             " NULL)" + due, (now,)).fetchone()
+            if row is not None:
+                return "delete", row
+            row = db.execute("SELECT * FROM crews WHERE message IS NULL AND " + CREW_LIVE + due,
+                             (now, now - CREW_ALIVE_GRACE, now)).fetchone()
+            if row is not None:
+                return "post", row
+            # a crew is live to alive + CREW_ALIVE_GRACE, and ends a second after
+            later = [db.execute("SELECT MIN(mirror_next) FROM crews WHERE mirror_gave_up IS NULL AND mirror_next > ?",
+                                (now,)).fetchone()[0],
+                     db.execute("SELECT MIN(MIN(ends, alive + ? + 1)) FROM crews WHERE message IS NOT NULL AND "
+                                + CREW_LIVE, (CREW_ALIVE_GRACE, now, now - CREW_ALIVE_GRACE)).fetchone()[0]]
+        finally:
+            db.close()
+        later = [t for t in later if t is not None]
+        return None, min(later) if later else None
+
+    def crew_mirror_done(self, number, message):
+        """The Discord mirror posted crew `number` - Discord's id of the post,
+        `message` - or deleted its post (None): the tries start over"""
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    db.execute("UPDATE crews SET message = ?, mirror_failing = NULL, mirror_tries = 0,"
+                               " mirror_next = NULL WHERE id = ?", (message, number))
+            finally:
+                db.close()
+
+    def crew_mirror_failed(self, number, now, give_up=False):
+        """The Discord mirror's try at crew `number`'s post, or at deleting
+        it, failed: the next comes 1, 2, 4 ... CREW_MIRROR_BACKOFF seconds
+        on, as they fail in a row, and none once it failed for
+        CREW_MIRROR_GIVE_UP, or with give_up - given up. Seconds to the next
+        try, None where it was given up."""
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    row = db.execute("SELECT mirror_failing, mirror_tries FROM crews WHERE id = ?",
+                                     (number,)).fetchone()
+                    if row is None:
+                        return None
+                    since = now if row["mirror_failing"] is None else row["mirror_failing"]
+                    tries = row["mirror_tries"] + 1
+                    wait = min(2 ** min(tries - 1, 16), CREW_MIRROR_BACKOFF)
+                    give_up = give_up or now - since >= CREW_MIRROR_GIVE_UP
+                    db.execute("UPDATE crews SET mirror_failing = ?, mirror_tries = ?, mirror_next = ?,"
+                               " mirror_gave_up = ? WHERE id = ?",
+                               (since, tries, now + wait, now if give_up else None, number))
+            finally:
+                db.close()
+        return None if give_up else wait
 
     def tally(self, now, *names):
         """One more of each, today - and this hour, for the requests (req:)"""
@@ -2688,6 +3012,7 @@ def main(argv=None):
                    debug_limiter=debug_limit())
     print("bedrock-api: %s on port %d, %d stations known, %s" % (
         DB_PATH, PORT, len(STATIONS), "refining model loaded" if TABLES else "no refining model"), flush=True)
+    crew_mirror(store)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

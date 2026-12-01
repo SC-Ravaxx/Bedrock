@@ -2084,6 +2084,403 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.post_crew()[0], 201)
         self.assertEqual((self.store.count(), self.store.crews_live(int(time.time()))), (1, 1))
 
+    # ---------------------------------------------------------------- Discord's #crew-finder
+
+    BOT = "fake.bot-token_0123456789abcdefXYZ"     # a bot token as far as its form goes, and nobody's
+    CHANNEL, ROLE = "1300000000000000077", "1300000000000000099"
+    POSTS = "https://discord.invalid/api/v10/channels/1300000000000000077/messages"
+
+    def discord(self, *answers):
+        # never Discord itself: the opener is a fake, and Discord's address made one that resolves nowhere
+        if app.DISCORD_API == "https://discord.com/api/v10":
+            app.DISCORD_API = "https://discord.invalid/api/v10"
+            self.addCleanup(setattr, app, "DISCORD_API", "https://discord.com/api/v10")
+        return FakeDiscord(*answers)
+
+    def mirror(self, fake, role=None):
+        return app.CrewMirror(self.store, self.BOT, self.CHANNEL, self.ROLE if role is None else role, fake)
+
+    def run_mirror(self, mirror, now=None):
+        # steps until there is nothing to do now
+        now = time.time() if now is None else now
+        for _ in range(50):
+            if mirror.step(now) > 0:
+                return
+        self.fail("the mirror never rests")
+
+    def until(self, check, seconds=10):
+        end = time.time() + seconds
+        while not check():
+            if time.time() > end:
+                self.fail("not within %d s" % seconds)
+            time.sleep(0.02)
+
+    def test_the_mirror_posts_a_crew_as_the_contract_has_it(self):
+        self.assertEqual((app.DISCORD_API, app.DISCORD_AGENT),
+                         ("https://discord.com/api/v10", "DiscordBot (https://the-forsaken.org/bedrock, 1)"))
+        fake = self.discord()
+        text = "Need *2* gunners_ ~now~ `x` | > # - + [a](b) <@123> @everyone: ok \\"
+        crew = self.post_crew(handle="Rav_axx-2", text=text, channel="PTU")[1]
+        self.run_mirror(self.mirror(fake))
+        self.assertEqual(len(fake.requests), 1)
+        method, url, headers, body, timeout = fake.requests[0]
+        self.assertEqual((method, url, timeout), ("POST", self.POSTS, 15))
+        self.assertEqual(headers, {"Authorization": "Bot " + self.BOT, "Content-type": "application/json",
+                                   "User-agent": "DiscordBot (https://the-forsaken.org/bedrock, 1)"})
+        self.assertEqual(body, {
+            "content": "<@&1300000000000000099>",
+            "allowed_mentions": {"parse": [], "roles": ["1300000000000000099"]},
+            "embeds": [{"title": "Rav\\_axx\\-2 is looking for crew",
+                        "description": "Need \\*2\\* gunners\\_ \\~now\\~ \\`x\\` \\| \\> \\# \\- \\+ \\[a\\]\\(b\\)"
+                                       " \\<\\@123\\> \\@everyone\\: ok \\\\",
+                        "color": 15643206,
+                        "fields": [{"name": "Ship", "value": "Argo MOLE", "inline": True},
+                                   {"name": "Where", "value": "Nyx \\- Keeger Belt", "inline": True},
+                                   {"name": "Time zone", "value": "UTC+1", "inline": True},
+                                   {"name": "Game", "value": "PTU", "inline": True},
+                                   {"name": "Discord", "value": ".ravaxx", "inline": False}],
+                        "footer": {"text": "From Bedrock"}}]})
+        self.assertEqual(self.crew_rows()[crew["id"]]["message"], fake.made[0])
+        # without a role, ship or place, in LIVE, west of UTC
+        self.post_crew(address="198.51.100.2", ship="", place="", tz=-300, channel="LIVE", discord="rav_axx")
+        self.run_mirror(self.mirror(fake, role=""))
+        self.assertEqual(fake.requests[1][3], {
+            "allowed_mentions": {"parse": [], "roles": []},
+            "embeds": [{"title": "Ravaxx is looking for crew",
+                        "description": "MOLE run in the Keeger Belt, need 2 turret operators.",
+                        "color": 15643206,
+                        "fields": [{"name": "Time zone", "value": "UTC\u22125", "inline": True},
+                                   {"name": "Discord", "value": "rav\\_axx", "inline": False}],
+                        "footer": {"text": "From Bedrock"}}]})
+        self.assertEqual(len(fake.requests), 2)
+        # Game for a channel other than "" and LIVE
+        row = dict(self.crew_rows()[crew["id"]])
+        for channel, game in (("", []), ("LIVE", []), ("PTU", ["PTU"]), ("TECH-PREVIEW", ["TECH\\-PREVIEW"])):
+            fields = app.crew_message(dict(row, channel=channel))["embeds"][0]["fields"]
+            self.assertEqual([f["value"] for f in fields if f["name"] == "Game"], game)
+
+    def test_a_post_writes_the_time_zone_so_and_escapes_what_the_player_typed(self):
+        for minutes, written in ((0, "UTC"), (60, "UTC+1"), (-300, "UTC\u22125"), (330, "UTC+5:30"),
+                                 (345, "UTC+5:45"), (-570, "UTC\u22129:30"), (-30, "UTC\u22120:30"), (840, "UTC+14"),
+                                 (-720, "UTC\u221212")):
+            self.assertEqual(app.utc_offset(minutes), written)
+        self.assertEqual(app.discord_escape("\\*_~`|>#-+[]()<@:"),
+                         "\\\\\\*\\_\\~\\`\\|\\>\\#\\-\\+\\[\\]\\(\\)\\<\\@\\:")
+        for kept in ("a.b, c! 2.5 SCU? & \"q\" 'x' = % $ ^ {} / \u00e9 \u2013 \U0001f680", ".ravaxx", "LIVE"):
+            self.assertEqual(app.discord_escape(kept), kept)
+
+    def test_the_mirror_deletes_a_crews_post_however_it_ends(self):
+        fake = self.discord()
+        mirror = self.mirror(fake)
+        hows = ("removed", "replaced", "hidden", "dropped", "time", "quiet", "live")
+        crews = {how: self.post_crew(address="198.51.100.%d" % i)[1] for i, how in enumerate(hows)}
+        self.run_mirror(mirror)
+        self.assertEqual([r[0] for r in fake.requests], ["POST"] * 7)
+        message = {how: self.crew_rows()[crews[how]["id"]]["message"] for how in hows}
+        self.assertEqual([message[how] for how in hows], fake.made)
+        self.crew_do(crews["removed"]["id"], "remove", crews["removed"]["token"])
+        new = self.post_crew(address="198.51.100.1", text="The same sender, a new crew.")[1]
+        for i in range(3):
+            self.crew_do(crews["hidden"]["id"], "report", address="192.0.2.%d" % i)
+        self.crew_do(crews["dropped"]["id"], "drop", address=None)
+        t = int(time.time())
+        self.crew_set(crews["time"]["id"], ends=t - 1)
+        self.crew_set(crews["quiet"]["id"], alive=t - app.CREW_ALIVE_GRACE - 1)
+        del fake.requests[:]
+        self.run_mirror(mirror)
+        # the posts that went first, then the new crew's
+        self.assertEqual([(r[0], r[1]) for r in fake.requests],
+                         [("DELETE", self.POSTS + "/" + message[how]) for how in hows[:6]] + [("POST", self.POSTS)])
+        self.assertEqual([r[3] for r in fake.requests[:6]], [None] * 6)
+        rows = self.crew_rows()
+        self.assertEqual([rows[crews[how]["id"]]["message"] for how in hows], [None] * 6 + [message["live"]])
+        self.assertEqual(rows[new["id"]]["message"], fake.made[-1])
+        self.assertEqual(self.listed(), [new["id"], crews["live"]["id"]])
+        self.assertIsNotNone(rows[crews["hidden"]["id"]]["hidden"])        # kept, for the operator
+
+    def test_the_mirror_waits_as_long_as_a_429_asks(self):
+        fake = self.discord((429, {"message": "You are being rate limited.", "retry_after": 2.5, "global": False}),
+                            (429, None, {"Retry-After": "7"}))
+        mirror = self.mirror(fake)
+        crew = self.post_crew()[1]
+        t = time.time()
+        self.assertEqual(mirror.step(t), 2.5)
+        self.assertEqual(mirror.step(t + 1), 1.5)              # no request meanwhile
+        self.assertEqual(len(fake.requests), 1)
+        self.assertEqual(mirror.step(t + 2.5), 7)              # its Retry-After, where it has no JSON
+        self.assertEqual(mirror.step(t + 9.5), 0)
+        row = self.crew_rows()[crew["id"]]
+        self.assertEqual((row["message"], row["mirror_tries"], row["mirror_failing"]), (fake.made[0], 0, None))
+        self.assertEqual(len(fake.requests), 3)
+        wait = app.CrewMirror.retry_after
+        self.assertEqual([wait({"retry_after": 1e12}, {}), wait({"retry_after": 0}, {}),
+                          wait({"retry_after": "soon"}, {"Retry-After": "3"}), wait([], {"Retry-After": "1.5"})],
+                         [3600, 0, 3, 1.5])
+        for answer in ({"retry_after": float("nan")}, {"retry_after": -1}, {"retry_after": True},
+                       {"retry_after": None}, None):
+            self.assertIsNone(wait(answer, {}), answer)
+        # ...and one that gives no time is a failure as any other
+        other = self.post_crew(address="198.51.100.9")[1]
+        fake.answers.append((429, {"message": "slow down"}))
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(mirror.step(t + 10), 1)
+        self.assertIn("crew mirror: the post of crew %s failed: HTTP 429 without a retry_after; again in 1 s"
+                      % other["id"], log.getvalue())
+        self.assertEqual(self.crew_rows()[other["id"]]["mirror_tries"], 1)
+
+    def test_the_mirror_backs_off_while_discord_fails(self):
+        fake = self.discord((503, {"message": "upstream connect error", "code": 0}), (502, None),
+                            urllib.error.URLError(ConnectionRefusedError(10061, "refused")), TimeoutError("timed out"),
+                            http.client.RemoteDisconnected("closed"), ConnectionResetError(10054, "reset"),
+                            (500, b"<html>Internal Server Error</html>"), (504, None), (520, None), (503, None))
+        mirror = self.mirror(fake)
+        crew = self.post_crew()[1]
+        first = t = time.time()
+        waits = []
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            for _ in range(10):
+                waits.append(mirror.step(t))
+                t += waits[-1]
+        self.assertEqual(waits, [1, 2, 4, 8, 16, 32, 64, 128, 256, 300])
+        row = self.crew_rows()[crew["id"]]
+        self.assertEqual((row["message"], row["mirror_tries"], row["mirror_failing"], row["mirror_next"]),
+                         (None, 10, int(first), int(t)))
+        lines = [line for line in log.getvalue().splitlines() if line.startswith("crew mirror:")]
+        self.assertEqual(len(lines), 10)
+        self.assertEqual(lines[0], "crew mirror: the post of crew %s failed: HTTP 503 (0 upstream connect error);"
+                                   " again in 1 s" % crew["id"])
+        self.assertTrue(lines[2].startswith("crew mirror: the post of crew %s failed: no answer (URLError:"
+                                            % crew["id"]), lines[2])
+        self.assertTrue(lines[6].endswith("failed: HTTP 500; again in 64 s"), lines[6])
+        # Discord is back
+        self.assertEqual(mirror.step(t), 0)
+        row = self.crew_rows()[crew["id"]]
+        self.assertEqual((row["message"], row["mirror_tries"], row["mirror_failing"], row["mirror_next"]),
+                         (fake.made[0], 0, None, None))
+        self.assertEqual((mirror.failures, len(fake.requests)), (0, 11))
+
+    def test_a_deletion_answered_404_is_done(self):
+        fake = self.discord()
+        mirror = self.mirror(fake)
+        crew = self.post_crew()[1]
+        self.run_mirror(mirror)
+        self.crew_do(crew["id"], "remove", crew["token"])
+        fake.answers.append((404, {"message": "Unknown Message", "code": 10008}))
+        self.run_mirror(mirror)
+        self.assertEqual([r[0] for r in fake.requests], ["POST", "DELETE"])
+        row = self.crew_rows()[crew["id"]]
+        self.assertEqual((row["message"], row["mirror_tries"], row["mirror_gave_up"]), (None, 0, None))
+        # a post answered 404 - no such channel - is a failure
+        other = self.post_crew(address="198.51.100.9")[1]
+        fake.answers.append((404, {"message": "Unknown Channel", "code": 10003}))
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(mirror.step(time.time()), 1)
+        self.assertIn("failed: HTTP 404 (10003 Unknown Channel); again in 1 s", log.getvalue())
+        self.assertEqual(self.crew_rows()[other["id"]]["mirror_tries"], 1)
+
+    def test_a_post_or_its_deletion_that_fails_for_a_day_is_given_up(self):
+        fake = self.discord()
+        mirror = self.mirror(fake)
+        crew = self.post_crew()[1]
+        self.run_mirror(mirror)
+        message = self.crew_rows()[crew["id"]]["message"]
+        self.crew_do(crew["id"], "remove", crew["token"])
+        fake.answers += [(503, None)] * 3
+        t = time.time()
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(mirror.step(t), 1)
+            self.assertEqual(mirror.step(t + 86399), 2)        # a day less a second: once more
+            self.assertEqual(mirror.step(t + 86401), 4)
+            self.assertEqual(mirror.step(t + 86405), app.CREW_MIRROR_IDLE)
+        self.assertEqual(log.getvalue().splitlines()[-1],
+                         "crew mirror: gave up deleting crew %s's post, message %s, after failing for a day: HTTP 503"
+                         % (crew["id"], message))
+        self.assertEqual(len(fake.requests), 4)
+        row = self.crew_rows()[crew["id"]]
+        self.assertEqual((row["message"], row["mirror_gave_up"]), (message, int(t + 86401)))
+        # nobody deletes that post now: its row goes as one without a post
+        self.store.prune(row["ended"] + 11 * 60)
+        self.assertNotIn(crew["id"], self.crew_rows())
+        # a post: given up after a day, and the crew is listed in Bedrock all the same
+        live = self.post_crew(address="198.51.100.9")[1]
+        self.crew_set(live["id"], mirror_failing=int(time.time()) - 86400)
+        fake.answers.append((500, None))
+        again = self.mirror(fake)
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(again.step(time.time()), 1)
+            self.assertEqual(again.step(time.time() + 1), app.CREW_MIRROR_IDLE)
+        self.assertIn("crew mirror: gave up the post of crew %s after failing for a day: HTTP 500" % live["id"],
+                      log.getvalue())
+        self.assertEqual((len(fake.requests), self.listed()), (5, [live["id"]]))
+        # posted, but Discord gave no id to delete it by: given up, rather than posted again
+        third = self.post_crew(address="198.51.100.10")[1]
+        fake.answers.append((200, {"type": 0}))
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.run_mirror(again, time.time() + 1)
+        self.assertIn("crew %s was posted, but Discord gave no message id" % third["id"], log.getvalue())
+        self.assertEqual(len(fake.requests), 6)
+        self.assertIsNotNone(self.crew_rows()[third["id"]]["mirror_gave_up"])
+
+    def test_the_mirror_does_at_start_up_what_was_left_undone(self):
+        crews = [self.post_crew(address="198.51.100.%d" % i)[1] for i in range(6)]
+        numbers = [crew["id"] for crew in crews]
+        # the database as the service left it: 0 not posted yet; 1 posted, then removed, and 2 posted, then
+        # hidden, their posts not deleted yet; 3 posted and live; 4 removed, its deletion given up; 5 removed
+        # before it was posted
+        for i in (1, 2, 3, 4):
+            self.crew_set(numbers[i], message=str(1300000000000000100 + i))
+        for i in (1, 4, 5):
+            self.crew_do(numbers[i], "remove", crews[i]["token"])
+        for j in range(3):
+            self.crew_do(numbers[2], "report", address="192.0.2.%d" % j)
+        self.crew_set(numbers[4], mirror_gave_up=int(time.time()))
+        fake = self.discord()
+        self.run_mirror(self.mirror(fake))
+        self.assertEqual([(r[0], r[1]) for r in fake.requests],
+                         [("DELETE", self.POSTS + "/1300000000000000101"),
+                          ("DELETE", self.POSTS + "/1300000000000000102"), ("POST", self.POSTS)])
+        rows = self.crew_rows()
+        self.assertEqual([rows[n]["message"] for n in numbers],
+                         [fake.made[0], None, None, "1300000000000000103", "1300000000000000104", None])
+
+    def test_the_bot_token_comes_from_its_file_and_goes_into_no_log_line(self):
+        path = os.path.join(self.folder.name, "discord_bot_token")
+        self.assertIsNone(app.discord_token(path))                     # no file
+        for content in ("", "short", "two words, more than twenty", self.BOT + "\nsecond line", "\x00" * 30):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            with contextlib.redirect_stderr(io.StringIO()) as log:
+                self.assertIsNone(app.discord_token(path), content)
+            self.assertEqual(log.getvalue(), "crew mirror: %s holds no bot token\n" % path)
+        with open(path, "w", encoding="utf-8-sig", newline="") as f:  # as Notepad writes it
+            f.write(self.BOT + "\r\n")
+        self.assertEqual(app.discord_token(path), self.BOT)
+        # what Discord or urllib says, with the token in it, is logged without it
+        fake = self.discord((401, {"message": "401: Unauthorized Bot " + self.BOT, "code": 0}),
+                            ValueError("Invalid header value b'Bot %s\\r\\n'" % self.BOT),
+                            (503, {"message": "Bot " + self.BOT}),
+                            urllib.error.URLError("no route for Bot " + self.BOT))
+        mirror = self.mirror(fake)
+        crew = self.post_crew()[1]
+        t = time.time()
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            for wait in (1, 2, 4, 8):
+                self.assertEqual(mirror.step(t), wait)
+                t += wait
+        self.assertEqual(log.getvalue().count("crew mirror: the post of crew %s failed" % crew["id"]), 4)
+        self.assertEqual(log.getvalue().count("Bot ***"), 4)
+        self.assertNotIn(self.BOT, log.getvalue())
+        # ...and what breaks the thread's step
+        def broken(now):
+            raise sqlite3.OperationalError("disk I/O error, Bot " + self.BOT)
+        self.store.crew_mirror_next = broken
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            mirror.resume = 0
+            mirror.start()
+            try:
+                self.until(lambda: "OperationalError" in log.getvalue())
+            finally:
+                mirror.stop()
+                mirror.thread.join(5)
+        self.assertFalse(mirror.thread.is_alive())
+        self.assertIn("crew mirror: OperationalError: disk I/O error, Bot ***\n", log.getvalue())
+        self.assertNotIn(self.BOT, log.getvalue())
+        del self.store.crew_mirror_next
+        # nor into an answer, nor the database
+        for route in ("/v1/crews", "/v1/health", "/v1/stats"):
+            request = urllib.request.Request(self.base + route)
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                self.assertNotIn(self.BOT.encode(), answer.read())
+        self.assertNotIn(self.BOT.encode(), self.kept_bytes())
+
+    def test_the_mirror_runs_beside_the_service_with_a_token_and_a_channel(self):
+        fake = self.discord()
+        path = os.path.join(self.folder.name, "discord_bot_token")
+        was = (app.DISCORD_TOKEN_FILE, app.CREW_DISCORD_CHANNEL, app.CREW_PING_ROLE)
+        for name, value in zip(("DISCORD_TOKEN_FILE", "CREW_DISCORD_CHANNEL", "CREW_PING_ROLE"), was):
+            self.addCleanup(setattr, app, name, value)
+        self.assertEqual(was, ("/data/discord_bot_token", "", ""))
+        app.DISCORD_TOKEN_FILE, app.CREW_DISCORD_CHANNEL, app.CREW_PING_ROLE = path, self.CHANNEL, ""
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertIsNone(app.crew_mirror(self.store, fake))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.BOT)
+            app.CREW_DISCORD_CHANNEL = " "
+            self.assertIsNone(app.crew_mirror(self.store, fake))
+            app.CREW_DISCORD_CHANNEL = "#crew-finder"
+            self.assertIsNone(app.crew_mirror(self.store, fake))
+            app.CREW_DISCORD_CHANNEL, app.CREW_PING_ROLE = self.CHANNEL, "@Crew ping"
+            fake.gate.clear()                                           # Discord says nothing till the test lets it
+            mirror = app.crew_mirror(self.store, fake)
+        try:
+            self.assertEqual(said.getvalue().splitlines(), [
+                "bedrock-api: crews not mirrored to Discord, no bot token in " + path,
+                "bedrock-api: crews not mirrored to Discord, no channel (BEDROCK_CREW_CHANNEL)",
+                "bedrock-api: crews not mirrored to Discord, BEDROCK_CREW_CHANNEL is no channel id",
+                "bedrock-api: BEDROCK_CREW_PING_ROLE is no role id, so a crew pings nobody",
+                "bedrock-api: crews mirrored to Discord, channel 1300000000000000077, pinging nobody"])
+            self.assertTrue(mirror.thread.is_alive())
+            # Bedrock's answer does not wait for Discord
+            crew = self.post_crew()[1]
+            self.until(lambda: len(fake.requests) == 1)
+            self.assertIsNone(self.crew_rows()[crew["id"]]["message"])
+            fake.gate.set()
+            self.until(lambda: self.crew_rows()[crew["id"]]["message"] == fake.made[0])
+            self.assertEqual(fake.requests[0][3]["allowed_mentions"], {"parse": [], "roles": []})
+            self.assertEqual(self.crew_do(crew["id"], "remove", crew["token"])[0], 200)
+            self.until(lambda: self.crew_rows()[crew["id"]]["message"] is None)
+            self.assertEqual([r[0] for r in fake.requests], ["POST", "DELETE"])
+        finally:
+            fake.gate.set()
+            mirror.stop()
+            mirror.thread.join(5)
+        self.assertFalse(mirror.thread.is_alive())
+
+
+class FakeAnswer(io.BytesIO):
+    """An answer as urllib's opener gives it"""
+
+    def __init__(self, status, headers, data):
+        super().__init__(data)
+        self.status, self.headers = status, headers
+
+
+class FakeDiscord:
+    """Discord's API as the crew mirror meets it, and never the real one:
+    each request kept as (method, url, headers, JSON body, timeout), and
+    answered in turn by what `answers` holds - (status, JSON or bytes or
+    None[, headers]), or an exception to raise - and past them, a post with
+    a new message id, a deletion with 204. While `gate` is clear, an answer
+    waits for it."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.requests = []
+        self.made = []                  # the ids of the posts made
+        self.gate = threading.Event()
+        self.gate.set()
+
+    def __call__(self, request, timeout=None):
+        body = json.loads(request.data.decode("utf-8")) if request.data else None
+        self.requests.append((request.get_method(), request.full_url, dict(request.header_items()), body, timeout))
+        self.gate.wait(10)
+        answer = self.answers.pop(0) if self.answers else None
+        if isinstance(answer, BaseException):
+            raise answer
+        if answer is None and request.get_method() == "POST":
+            self.made.append(str(1300000000000001000 + len(self.made)))
+            answer = (200, {"id": self.made[-1], "channel_id": "1300000000000000077", "type": 0})
+        elif answer is None:
+            answer = (204, None)
+        status, payload = answer[:2]
+        headers = http.client.HTTPMessage()
+        for name, value in (answer[2] if len(answer) > 2 else {}).items():
+            headers[name] = value
+        data = payload if isinstance(payload, bytes) else b"" if payload is None else json.dumps(payload).encode()
+        if status >= 300:
+            raise urllib.error.HTTPError(request.full_url, status, "fake", headers, io.BytesIO(data))
+        return FakeAnswer(status, headers, data)
+
 
 if __name__ == "__main__":
     unittest.main()
