@@ -1570,6 +1570,520 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.get("/v1/feedback/1/debug", "198.51.100.7")[0], 404)
         self.assertEqual(self.get("/v1/feedback/1.zip")[0], 404)
 
+    # ---------------------------------------------------------------- the crew finder
+
+    GONE = (404, {"ok": False, "error": "no such live crew", "code": "gone"})
+    NOT_ITS = (403, {"ok": False, "error": "no token, or not this crew's", "code": "token"})
+
+    def crew_body(self, **changes):
+        # as Bedrock's Community page posts it
+        c = {"handle": "Ravaxx", "discord": ".ravaxx", "text": "MOLE run in the Keeger Belt, need 2 turret operators.",
+             "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE", "version": "3.1.0"}
+        c.update(changes)
+        return c
+
+    def crew_call(self, path, body=None, token=None, address="203.0.113.1", install=None, raw=None,
+                  kind="application/json"):
+        # as Bedrock sends it, through nginx where there is an address: the status, the answer and its bytes
+        if raw is None and body is not None:
+            try:
+                raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            except UnicodeEncodeError:      # half an emoji is no UTF-8: escaped, as JSON may have it
+                raw = json.dumps(body).encode("ascii")
+        request = urllib.request.Request(self.base + path, data=raw, method="POST" if raw is not None else "GET")
+        request.add_header("User-Agent", "Bedrock/3.1.0 (Windows)")
+        if raw is not None:
+            request.add_header("Content-Type", kind)
+        for name, value in (("X-Real-IP", address), ("X-Bedrock-Install", install), ("X-Bedrock-Crew", token)):
+            if value:
+                request.add_header(name, value)
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                status, text = answer.status, answer.read()
+        except urllib.error.HTTPError as e:
+            status, text = e.code, e.read()
+        return status, json.loads(text.decode("utf-8")), text
+
+    def post_crew(self, address="203.0.113.1", install=None, **changes):
+        return self.crew_call("/v1/crews", self.crew_body(**changes), address=address, install=install)[:2]
+
+    def crew_do(self, number, what, token=None, address="203.0.113.1", install=None):
+        return self.crew_call("/v1/crews/%s/%s" % (number, what), {}, token, address, install)[:2]
+
+    def listed(self):
+        return [c["id"] for c in self.crew_call("/v1/crews")[1]["crews"]]
+
+    def crew_rows(self):
+        db = sqlite3.connect(self.store.path)
+        db.row_factory = sqlite3.Row
+        try:
+            return {row["id"]: row for row in db.execute("SELECT * FROM crews ORDER BY rowid")}
+        finally:
+            db.close()
+
+    def crew_set(self, number, **columns):
+        # as if time had gone by: a crew's times moved back
+        db = sqlite3.connect(self.store.path)
+        try:
+            with db:
+                db.execute("UPDATE crews SET %s WHERE id = ?" % ", ".join("%s = ?" % name for name in columns),
+                           list(columns.values()) + [number])
+        finally:
+            db.close()
+
+    def kept_bytes(self):
+        kept = b""
+        for path in (self.store.path, self.store.path + "-wal"):
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    kept += f.read()
+        return kept
+
+    def test_a_crew_is_posted_and_listed_as_it_was_sent(self):
+        # an en dash and an emoji, as UTF-8 the way Bedrock sends them; trimmed, and the Discord name lowercase
+        text = "MOLE run in the Keeger Belt \u2013 need 2 turret operators \U0001f44d"
+        status, answer, _ = self.crew_call("/v1/crews", self.crew_body(text="  " + text + " ", discord=".Ravaxx"),
+                                           install=self.ONE)
+        self.assertEqual((status, sorted(answer), answer["ok"]), (201, ["ends", "id", "ok", "token"], True))
+        self.assertRegex(answer["id"], r"^[0-9a-f]{16}\Z")
+        self.assertRegex(answer["token"], r"^[0-9a-f]{32}\Z")
+        row = self.crew_rows()[answer["id"]]
+        self.assertTrue(self.now <= row["posted"] <= time.time() + 1)
+        self.assertEqual((answer["ends"], row["alive"]), (row["posted"] + 3 * 3600, row["posted"]))
+        status, listed, raw = self.crew_call("/v1/crews")
+        self.assertEqual((status, listed["ok"], listed["crews"]), (200, True, [
+            {"id": answer["id"], "handle": "Ravaxx", "discord": ".ravaxx", "text": text, "ship": "Argo MOLE",
+             "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE", "posted": row["posted"],
+             "ends": answer["ends"]}]))
+        self.assertTrue(self.now <= listed["generated"] <= time.time() + 1)
+        # what is not ASCII goes out as UTF-8, not as \u escapes
+        self.assertIn(text.encode("utf-8"), raw)
+        self.assertNotIn(b"\\u", raw)
+        # of the token only its sha256 is kept, and neither the address nor the install's number
+        self.assertEqual(row["token_hash"], hashlib.sha256(answer["token"].encode()).hexdigest())
+        for told in (answer["token"].encode(), b"203.0.113.1", self.ONE.encode()):
+            self.assertNotIn(told, self.kept_bytes())
+        today = self.today()
+        self.assertEqual((today["crews:posted"], today["req:crew-post"], today["req:crews"]), (1, 1, 1))
+
+    def test_the_newest_crews_come_first_and_no_more_than_so_many(self):
+        numbers = [self.post_crew(address="198.51.100.%d" % i)[1]["id"] for i in range(3)]
+        self.assertEqual(self.listed(), numbers[::-1])
+        was, app.CREW_LIST_MOST = app.CREW_LIST_MOST, 2
+        try:
+            self.assertEqual(self.listed(), numbers[:0:-1])
+        finally:
+            app.CREW_LIST_MOST = was
+
+    def test_a_crew_that_does_not_fit_is_turned_down_with_its_code(self):
+        words = os.path.join(self.folder.name, "crew_words.txt")
+        with open(words, "w", encoding="utf-8") as f:
+            f.write("# the operator's list\nscam\n")
+        bad = {
+            "handle": [{"handle": "Ra"}, {"handle": "R" * 61}, {"handle": "Rav axx"}, {"handle": "Rav.axx"},
+                       {"handle": "Ravaxx\n"}, {"handle": None}, {"handle": 7}],
+            "discord": [{"discord": "@ravaxx"}, {"discord": "r"}, {"discord": "r" * 33}, {"discord": "rav..axx"},
+                        {"discord": "rav axx"}, {"discord": "rav-axx"}, {"discord": None}],
+            "text": [{"text": ""}, {"text": " \t "}, {"text": "x" * 141}, {"text": "two\nlines"}, {"text": "a\tb"},
+                     {"text": "bell \x07"}, {"text": "a\u2028b"}, {"text": "half \ud83d"}, {"text": None},
+                     {"text": ["x"]}],
+            "link": [{"text": "see https://example"}, {"text": "WWW.example"}, {"text": "join discord.gg/abc"},
+                     {"text": "discordapp.com/invite"}, {"text": "crew at rocks.io"}],
+            "words": [{"text": "no SCAM here"}],
+            "ship": [{"ship": "x" * 41}, {"ship": "Argo\nMOLE"}, {"ship": 7}],
+            "place": [{"place": "x" * 61}, {"place": "Nyx\x00"}],
+            "tz": [{"tz": -721}, {"tz": 841}, {"tz": 60.5}, {"tz": "60"}, {"tz": True}, {"tz": None}],
+            "channel": [{"channel": "live"}, {"channel": "LIVE1"}, {"channel": "X" * 21}, {"channel": "LIVE PTU"},
+                        {"channel": 1}],
+            "version": [{"version": "latest"}, {"version": "3.1.0\n"}, {"version": "3.1.0.1.2"}, {"version": None}],
+        }
+        was, app.CREW_WORDS_FILE = app.CREW_WORDS_FILE, words
+        try:
+            for code, changes in bad.items():
+                for change in changes:
+                    status, answer = self.post_crew(install=self.ONE, **change)
+                    self.assertEqual((status, answer["ok"], answer["code"]), (400, False, code), change)
+                    self.assertIsInstance(answer["error"], str)
+            self.assertEqual(self.post_crew(text="no scams here", install=self.ONE)[0], 201)   # whole words only
+        finally:
+            app.CREW_WORDS_FILE = was
+        self.assertEqual(self.crew_call("/v1/crews", {"handle": "Ravaxx"})[1]["code"], "discord")
+        for raw in (b"{not json", b"", b"[1, 2]", b'"crew"', b"[" * 4000, b'{"text": "no list \xff"}'):
+            status, answer, _ = self.crew_call("/v1/crews", raw=raw, install=self.ONE)
+            self.assertEqual((status, answer["code"]), (400, "json"), raw[:40])
+        today = self.today()
+        expected = {code: len(changes) for code, changes in bad.items()}
+        expected["discord"] += 1
+        expected["json"] = 6
+        self.assertEqual({code: today.get("crews:rejected:" + code) for code in expected}, expected)
+        self.assertEqual(today["crews:rejected"], sum(expected.values()))
+        # it counts against nobody: the address has the hour's six posts still
+        for _ in range(app.CREW_POSTS_PER_HOUR - 1):
+            self.assertEqual(self.post_crew(install=self.ONE)[0], 201)
+        self.assertEqual(self.post_crew(install=self.ONE)[1]["code"], "limited")
+        self.assertNotIn("held", today)
+
+    def test_a_crew_at_the_edges_of_its_fields_fits(self):
+        edges = [{"handle": "Abc"}, {"handle": "a" * 60}, {"handle": "Rav_axx-2"}, {"discord": "ab"},
+                 {"discord": "a" * 32}, {"discord": "Rav.Axx_9"}, {"text": "x" * 140}, {"text": "\U0001f680" * 140},
+                 {"text": "\n  padded \t"}, {"ship": ""}, {"ship": "x" * 40}, {"place": ""}, {"place": "x" * 60},
+                 {"tz": -720}, {"tz": 840}, {"tz": 0}, {"tz": 330.0}, {"channel": ""}, {"channel": "TECH-PREVIEW"},
+                 {"channel": "X" * 20},
+                 {"ship": None, "place": None, "channel": None},    # left out
+                 {"shots": [1, 2], "v": 2}]                         # what a newer Bedrock may add
+        for i, change in enumerate(edges):
+            self.assertEqual(self.post_crew(address="192.0.2.%d" % i, **change)[0], 201, change)
+        listed = self.crew_call("/v1/crews")[1]["crews"]
+        self.assertEqual(len(listed), len(edges))
+        self.assertIn("rav.axx_9", [c["discord"] for c in listed])
+        self.assertEqual([(c["text"], c["tz"]) for c in listed if c["text"] == "padded" or c["tz"] == 330],
+                         [("MOLE run in the Keeger Belt, need 2 turret operators.", 330), ("padded", 60)])
+        self.assertEqual([(c["ship"], c["place"], c["channel"]) for c in listed if not c["ship"] and not c["place"]],
+                         [("", "", "")])
+
+    def test_links_and_the_operators_words_are_turned_down_where_the_contract_has_them(self):
+        def code(text):
+            try:
+                app.validate_crew(self.crew_body(text=text))
+                return ""
+            except app.Invalid as e:
+                return e.code
+
+        links = ["https://rsi.com", "http://x", "HTTPS://X", "www.x", "WWW.rsi", "discord.gg/abc", "Discord.GG/abc",
+                 "discordapp.com/x", "discord.io/x", "discord.me/x", "rsi.com", "my-org.NET", "x.org", "a.gg", "b.io",
+                 "c.me", "d.tv", "e.xyz", "f.ru", "g.de", "h.co", "i.uk", "j.ly", "k.app", "l.link", "m.site",
+                 "n.shop", "o.store"]
+        for text in links:
+            self.assertEqual(code("crew at " + text + " now"), "link", text)
+        for text in ("MOLE run, 2.5 SCU each", "Nyx - Keeger Belt", "4.10.3 or 5.0", "e.g. a Prospector",
+                     "No. 5 turret", "come.to the belt", "orgs welcome", "a.comet", "dot.common", "x.coms", "www"):
+            self.assertEqual(code(text), "", text)
+        path = os.path.join(self.folder.name, "words.txt")
+        was, app.CREW_WORDS_FILE = app.CREW_WORDS_FILE, path
+        try:
+            self.assertEqual(code("scam"), "")                              # no file: no list
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:     # as Notepad writes it, with a BOM
+                f.write("# blocked\r\nscam\r\n\r\ngold seller\r\nf*ck\r\n")
+            for text in ("SCAM crew", "a scam.", "Gold   Seller here", "what the f*ck"):
+                self.assertEqual(code(text), "words", text)
+            for text in ("scams and scammers", "gold sellers", "blocked", "fck"):   # whole words, no comment
+                self.assertEqual(code(text), "", text)
+            # a word added holds without a restart
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("griefer\n")
+            self.assertEqual(code("no griefer please"), "words")
+        finally:
+            app.CREW_WORDS_FILE = was
+
+    def test_a_crew_too_large_of_the_wrong_kind_or_without_a_length(self):
+        self.assertEqual(self.crew_call("/v1/crews", raw=b"x" * (app.MAX_CREW_BODY + 1))[:2],
+                         (413, {"ok": False, "error": "too large", "code": "size"}))
+        self.assertEqual(self.crew_call("/v1/crews", self.crew_body(), kind="text/plain")[:2],
+                         (415, {"ok": False, "error": "send application/json", "code": "type"}))
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+        try:
+            connection.putrequest("POST", app.PREFIX + "/v1/crews")
+            connection.putheader("Content-Type", "application/json")
+            connection.endheaders()
+            answer = connection.getresponse()
+            self.assertEqual((answer.status, json.loads(answer.read())),
+                             (411, {"ok": False, "error": "length required", "code": "length"}))
+        finally:
+            connection.close()
+        crew = self.post_crew()[1]
+        self.assertEqual(self.crew_call("/v1/crews/%s/alive" % crew["id"], {}, crew["token"], kind="text/plain")[0],
+                         415)
+        # the largest crew there is fits: every field at its most, of four bytes each
+        body = self.crew_body(handle="h" * 60, discord="d" * 32, text="\U0001f44d" * 140, ship="\U0001f680" * 40,
+                              place="\U0001f680" * 60, tz=-720, channel="X" * 20, version="999.9999.9999.9999")
+        raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.assertLessEqual(len(raw), app.MAX_CREW_BODY)
+        self.assertEqual(self.crew_call("/v1/crews", raw=raw, address="198.51.100.9")[0], 201)
+        self.assertEqual(self.today()["crews:posted"], 2)
+
+    def test_one_crew_per_install_else_per_address(self):
+        first = self.post_crew(install=self.ONE)[1]
+        # the install is the sender, wherever it sends from
+        second = self.post_crew(address="198.51.100.9", install=self.ONE, text="Second try.")[1]
+        self.assertEqual(self.listed(), [second["id"]])
+        self.assertEqual(self.crew_do(first["id"], "alive", first["token"]), self.GONE)
+        # without a number, the address is
+        third = self.post_crew(address="198.51.100.7")[1]
+        fourth = self.post_crew(address="198.51.100.7")[1]
+        other = self.post_crew(address="198.51.100.7", install=self.OTHER)[1]     # another install there: its own
+        self.assertEqual(self.listed(), [other["id"], fourth["id"], second["id"]])
+        rows = self.crew_rows()
+        self.assertEqual([(rows[c["id"]]["ending"], rows[c["id"]]["sender"]) for c in (first, third)],
+                         [("replaced", None)] * 2)                                # its sender's token goes with it
+        self.assertEqual(len({rows[c["id"]]["sender"] for c in (second, fourth, other)}), 3)
+        today = self.today()
+        self.assertEqual((today["crews:posted"], today["crews:removed"]), (5, 2))
+        self.assertNotIn("crews:ended", today)
+
+    def test_crews_have_limits_of_their_own(self):
+        limiter = self.server.RequestHandlerClass.crew_limiter
+        self.assertEqual((limiter.per_hour, limiter.per_day, limiter.overall), (6, 20, 1000))
+        self.assertEqual((app.CREW_POSTS_PER_HOUR, app.CREW_POSTS_PER_DAY, app.CREW_POSTS_PER_DAY_ALL,
+                          app.CREW_LIVE_MOST, app.CREW_REPORTS_PER_DAY), (6, 20, 1000, 300, 20))
+        for _ in range(6):
+            self.assertEqual(self.post_crew(address="192.0.2.1")[0], 201)    # each ends the one before
+        self.assertEqual(self.post_crew(address="192.0.2.1"),
+                         (429, {"ok": False, "error": "too many crews, try again later", "code": "limited"}))
+        self.assertEqual(self.post_crew(address="192.0.2.1", install=self.ONE)[0], 429)   # by the address
+        self.assertEqual(self.post_crew(address="192.0.2.2")[0], 201)
+        # the day's two, and everyone's nine
+        limiter.per_hour, limiter.per_day, limiter.overall = 100, 2, 9
+        self.assertEqual(self.post_crew(address="192.0.2.3")[0], 201)
+        self.assertEqual(self.post_crew(address="192.0.2.3")[0], 201)
+        self.assertEqual(self.post_crew(address="192.0.2.3")[0], 429)
+        self.assertEqual(self.post_crew(address="192.0.2.4")[0], 429)
+        # the other routes' limits are others
+        self.assertEqual(self.send(address="192.0.2.1")[0], 201)
+        self.assertEqual(self.send_feedback(address="192.0.2.1")[0], 201)
+        today = self.today()
+        self.assertEqual((today["crews:limited"], today["crews:posted"]), (4, 9))
+        self.assertNotIn("limited", today)
+        self.assertNotIn("feedback:limited", today)
+
+    def test_no_crew_comes_beyond_the_most_live_at_once(self):
+        was, app.CREW_LIVE_MOST = app.CREW_LIVE_MOST, 2
+        try:
+            first = self.post_crew(address="192.0.2.1")[1]
+            self.assertEqual(self.post_crew(address="192.0.2.2")[0], 201)
+            self.assertEqual(self.post_crew(address="192.0.2.3")[1]["code"], "limited")
+            # a sender with a crew live may put another in its place
+            self.assertEqual(self.post_crew(address="192.0.2.2")[0], 201)
+            # ...and once one has gone, there is room again
+            self.assertEqual(self.crew_do(first["id"], "remove", first["token"])[0], 200)
+            self.assertEqual(self.post_crew(address="192.0.2.3")[0], 201)
+        finally:
+            app.CREW_LIVE_MOST = was
+        self.assertEqual((self.today()["crews:limited"], len(self.listed())), (1, 2))
+
+    def test_a_crew_lives_while_its_bedrock_gives_a_sign_of_life(self):
+        crew = self.post_crew(install=self.ONE)[1]
+        number, token = crew["id"], crew["token"]
+        self.assertEqual(self.crew_do(number, "alive", token), (200, {"ok": True, "ends": crew["ends"]}))
+        other = self.post_crew(address="198.51.100.9")[1]
+        for wrong in (None, "0" * 32, "not a token", other["token"]):
+            self.assertEqual(self.crew_do(number, "alive", wrong), self.NOT_ITS, wrong)
+        for unknown in ("0123456789abcdef", "0123456789ABCDEF", "x", "0123456789abcdef0"):
+            self.assertEqual(self.crew_do(unknown, "alive", token), self.GONE, unknown)
+        # 14 minutes without a sign: live; past the grace: ended, wherever a request finds it
+        self.crew_set(number, alive=int(time.time()) - 14 * 60)
+        self.assertEqual(self.listed(), [other["id"], number])
+        self.crew_set(number, alive=int(time.time()) - app.CREW_ALIVE_GRACE - 2)
+        self.assertEqual(self.listed(), [other["id"]])
+        self.assertEqual(self.crew_do(number, "alive", token), self.GONE)
+        row = self.crew_rows()[number]
+        self.assertEqual((row["ending"], row["sender"], row["ended"]), ("quiet", None,
+                                                                        row["alive"] + app.CREW_ALIVE_GRACE))
+        today = self.today()
+        self.assertEqual((today["crews:ended"], today["req:crew-alive"]), (1, 10))
+
+    def test_extend_moves_the_end_on_up_to_twelve_hours_after_the_post(self):
+        crew = self.post_crew()[1]
+        number, token = crew["id"], crew["token"]
+        # an hour on: three hours from now
+        t = int(time.time())
+        self.crew_set(number, posted=t - 3600, ends=t + 2 * 3600, alive=t - 60)
+        status, answer = self.crew_do(number, "extend", token)
+        row = self.crew_rows()[number]
+        self.assertEqual((status, answer["ends"], row["ends"]), (200, row["alive"] + 3 * 3600, answer["ends"]))
+        self.assertGreaterEqual(row["alive"], t)                    # a sign of life
+        # ten hours after the post, no further than twelve
+        t = int(time.time())
+        self.crew_set(number, posted=t - 10 * 3600, ends=t + 3600, alive=t)
+        self.assertEqual(self.crew_do(number, "extend", token), (200, {"ok": True, "ends": t + 2 * 3600}))
+        # at its twelve hours, it would not move
+        self.assertEqual(self.crew_do(number, "extend", token),
+                         (409, {"ok": False, "error": "at its 12 hours already", "code": "most"}))
+        self.assertEqual(self.crew_rows()[number]["ends"], t + 2 * 3600)
+        # ...which is a sign of life all the same
+        self.crew_set(number, alive=t - 600)
+        self.assertEqual(self.crew_do(number, "extend", token)[0], 409)
+        self.assertGreaterEqual(self.crew_rows()[number]["alive"], t)
+        self.assertEqual(self.crew_do(number, "extend"), self.NOT_ITS)
+        self.assertEqual(self.crew_do("0123456789abcdef", "extend", token), self.GONE)
+        # its end holds: past it, the crew is gone
+        self.crew_set(number, ends=int(time.time()) - 1)
+        self.assertEqual(self.listed(), [])
+        self.assertEqual(self.crew_do(number, "extend", token), self.GONE)
+        today = self.today()
+        self.assertEqual((self.crew_rows()[number]["ending"], today["crews:ended"], today["req:crew-extend"]),
+                         ("time", 1, 7))
+
+    def test_remove_ends_a_crew_at_once(self):
+        crew = self.post_crew()[1]
+        self.assertEqual(self.crew_do(crew["id"], "remove", "f" * 32), self.NOT_ITS)
+        self.assertEqual(self.crew_do(crew["id"], "remove", crew["token"]), (200, {"ok": True}))
+        self.assertEqual(self.listed(), [])
+        self.assertEqual(self.crew_do(crew["id"], "remove", crew["token"]), self.GONE)
+        self.assertEqual(self.crew_do(crew["id"], "alive", crew["token"]), self.GONE)
+        row = self.crew_rows()[crew["id"]]
+        self.assertEqual((row["ending"], row["sender"]), ("removed", None))
+        today = self.today()
+        self.assertEqual((today["crews:removed"], today["req:crew-remove"]), (1, 3))
+        self.assertNotIn("crews:ended", today)
+
+    def test_three_reports_from_different_senders_hide_a_crew(self):
+        crew = self.post_crew(address="198.51.100.1", install=self.ONE)[1]
+        number = crew["id"]
+        # its own install, from wherever
+        self.assertEqual(self.crew_do(number, "report", install=self.ONE, address="192.0.2.50"),
+                         (409, {"ok": False, "error": "the sender's own crew", "code": "own"}))
+        self.assertEqual(self.crew_do(number, "report", install=self.OTHER), (200, {"ok": True}))
+        self.assertEqual(self.crew_do(number, "report", install=self.OTHER, address="192.0.2.9"),
+                         (200, {"ok": True}))                       # counted once
+        self.assertEqual(self.crew_do(number, "report", address="192.0.2.7"), (200, {"ok": True}))
+        self.assertEqual(self.listed(), [number])
+        self.assertEqual(self.crew_do(number, "report", address="192.0.2.8"), (200, {"ok": True}))
+        self.assertEqual(self.listed(), [])
+        self.assertEqual(self.crew_do(number, "report", address="192.0.2.10"), self.GONE)
+        self.assertEqual(self.crew_do(number, "alive", crew["token"]), self.GONE)   # its Bedrock: it ended
+        row = self.crew_rows()[number]
+        self.assertEqual((row["ended"], row["sender"]), (None, None))
+        self.assertTrue(self.now <= row["hidden"] <= time.time() + 1)
+        today = self.today()
+        self.assertEqual((today["crews:reported"], today["crews:hidden"], today["req:crew-report"]), (3, 1, 6))
+        self.assertNotIn("crews:ended", today)
+
+    def test_a_crew_sent_without_a_number_is_its_addresses_own(self):
+        crew = self.post_crew(address="198.51.100.7")[1]
+        self.assertEqual(self.crew_do(crew["id"], "report", address="198.51.100.7")[1]["code"], "own")
+        # an install behind the same address is another sender
+        self.assertEqual(self.crew_do(crew["id"], "report", address="198.51.100.7", install=self.ONE)[0], 200)
+
+    def test_an_address_reports_so_many_crews_a_day(self):
+        limiter = self.server.RequestHandlerClass.crew_report_limiter
+        self.assertEqual((limiter.per_hour, limiter.per_day), (20, 20))
+        limiter.per_hour = limiter.per_day = 2
+        numbers = [self.post_crew(address="198.51.100.%d" % i)[1]["id"] for i in range(3)]
+        self.assertEqual(self.crew_do(numbers[0], "report", address="192.0.2.1")[0], 200)
+        self.assertEqual(self.crew_do(numbers[1], "report", address="192.0.2.1")[0], 200)
+        self.assertEqual(self.crew_do(numbers[0], "report", address="192.0.2.1")[0], 200)   # again: not counted
+        self.assertEqual(self.crew_do(numbers[2], "report", address="192.0.2.1"),
+                         (429, {"ok": False, "error": "too many reports, try again later", "code": "limited"}))
+        self.assertEqual(self.crew_do(numbers[2], "report", address="192.0.2.1", install=self.ONE)[0], 429)
+        self.assertEqual(self.crew_do(numbers[2], "report", address="192.0.2.2")[0], 200)
+        today = self.today()
+        self.assertEqual((today["crews:reported"], today["crews:limited"]), (3, 2))
+        self.assertTrue(all(len(k) == 32 for k in limiter.seen))         # no address in it
+
+    def test_the_operator_drops_a_crew_hidden_or_not(self):
+        live = self.post_crew(address="198.51.100.1")[1]["id"]
+        hidden = self.post_crew(address="198.51.100.2")[1]["id"]
+        for i in range(3):
+            self.crew_do(hidden, "report", address="192.0.2.%d" % i)
+        # through nginx it is not there, and that is all it says
+        self.assertEqual(self.crew_do(live, "drop", address="198.51.100.9"), (404, {"ok": False, "error": "not found"}))
+        self.assertEqual(self.listed(), [live])
+        for number in (live, hidden):
+            self.assertEqual(self.crew_do(number, "drop", address=None), (200, {"ok": True}))
+        for number in (live, "0123456789abcdef"):
+            self.assertEqual(self.crew_do(number, "drop", address=None),
+                             (404, {"ok": False, "error": "no such crew, or it ended", "code": "gone"}))
+        self.assertEqual(self.listed(), [])
+        rows = self.crew_rows()
+        self.assertEqual([rows[number]["ending"] for number in (live, hidden)], ["dropped", "dropped"])
+        self.assertEqual(self.get("/v1/stats")[1]["crews"]["hidden"], [])     # dropped, it is done with
+        today = self.today()
+        self.assertEqual((today["crews:dropped"], today["req:crew-drop"]), (2, 1))   # the one through nginx
+
+    def test_the_admin_view_gets_the_crews_by_day_the_live_ones_and_the_hidden(self):
+        self.assertEqual(self.get("/v1/stats")[1]["crews"], {"days": [], "live": 0, "hidden": []})
+        self.post_crew(address="198.51.100.1")
+        gone = self.post_crew(address="198.51.100.2")[1]
+        hidden = self.post_crew(address="198.51.100.3", handle="Griefer", text="Hidden by reports.")[1]
+        quiet = self.post_crew(address="198.51.100.4")[1]
+        self.crew_do(gone["id"], "remove", gone["token"])
+        for i in range(3):
+            self.crew_do(hidden["id"], "report", address="192.0.2.%d" % i)
+        self.crew_set(quiet["id"], alive=int(time.time()) - app.CREW_ALIVE_GRACE - 5)
+        self.assertEqual(self.get("/v1/stats", "198.51.100.7")[0], 404)       # through nginx it is not there
+        code, stats = self.get("/v1/stats?days=7")
+        row = self.crew_rows()[hidden["id"]]
+        self.assertEqual((code, stats["crews"]), (200, {
+            "days": [{"day": app.utc_day(time.time()), "posted": 4, "reported": 3, "hidden": 1, "removed": 1,
+                      "ended": 1}],
+            "live": 1,
+            "hidden": [{"id": hidden["id"], "handle": "Griefer", "discord": ".ravaxx", "text": "Hidden by reports.",
+                        "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE",
+                        "posted": row["posted"], "ends": row["ends"], "reports": 3}]}))
+        # never a sender's token
+        db = sqlite3.connect(self.store.path)
+        try:
+            senders = [r[0] for r in db.execute("SELECT sender FROM crew_reports UNION SELECT sender FROM crews"
+                                                " WHERE sender IS NOT NULL")]
+        finally:
+            db.close()
+        self.assertEqual(len(senders), 4)
+        for sender in senders:
+            self.assertNotIn(sender, json.dumps(stats))
+
+    def test_health_counts_the_live_crews(self):
+        self.assertEqual(self.call("/v1/health")[1]["crews"], 0)
+        first = self.post_crew(address="198.51.100.1")[1]
+        self.post_crew(address="198.51.100.2")
+        self.post_crew(address="198.51.100.3")
+        self.crew_do(first["id"], "remove", first["token"])
+        self.assertEqual(self.call("/v1/health")[1]["crews"], 2)
+
+    def test_crews_go_minutes_after_they_ended_and_a_hidden_one_after_two_days(self):
+        t = int(time.time())
+        crews = {name: self.post_crew(address="198.51.100.%d" % i)[1]
+                 for i, name in enumerate(("removed", "posted", "given up", "hidden", "quiet", "live", "left"))}
+        number = {name: crew["id"] for name, crew in crews.items()}
+        for name in ("removed", "posted", "given up", "left"):
+            self.crew_do(number[name], "remove", crews[name]["token"])
+        for i in range(3):
+            self.crew_do(number["hidden"], "report", address="192.0.2.%d" % i)
+        # a post in Discord that is not deleted yet, one given up, one nobody deletes
+        self.crew_set(number["posted"], message="1300000000000000001", ended=t)
+        self.crew_set(number["given up"], message="1300000000000000002", mirror_gave_up=t, ended=t)
+        self.crew_set(number["left"], message="1300000000000000003", ended=t)
+        self.crew_set(number["removed"], ended=t)
+        self.crew_set(number["quiet"], alive=t - app.CREW_ALIVE_GRACE - 60)
+        self.crew_set(number["live"], alive=t + 60 * 3600, ends=t + 60 * 3600)
+
+        def left(at):
+            self.store.prune(at)
+            return sorted(name for name, n in number.items() if n in self.crew_rows())
+
+        everything = sorted(number)
+        self.assertEqual(left(t + 5 * 60), everything)                      # the quiet one ended, all kept
+        self.assertEqual(self.crew_rows()[number["quiet"]]["ending"], "quiet")
+        self.assertEqual(left(t + 11 * 60), ["hidden", "left", "live", "posted"])
+        self.crew_set(number["posted"], message=None)                       # its post deleted
+        self.assertEqual(left(t + 12 * 60), ["hidden", "left", "live"])
+        self.assertEqual(left(t + 47 * 3600), ["hidden", "left", "live"])
+        db = sqlite3.connect(self.store.path)
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM crew_reports").fetchone()[0], 3)
+        finally:
+            db.close()
+        # two days on, a hidden crew goes, its reports with it - and so does a row nobody deleted the post of
+        self.assertEqual(left(t + 48 * 3600 + 60), ["live"])
+        db = sqlite3.connect(self.store.path)
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM crew_reports").fetchone()[0], 0)
+        finally:
+            db.close()
+        self.assertEqual(self.today()["crews:ended"], 1)
+
+    def test_a_database_from_before_the_crews_gets_their_table(self):
+        self.send()
+        db = sqlite3.connect(self.store.path)
+        try:
+            with db:
+                db.execute("DROP TABLE crews")
+                db.execute("DROP TABLE crew_reports")
+        finally:
+            db.close()
+        app.Store(self.store.path)
+        self.assertEqual(self.post_crew()[0], 201)
+        self.assertEqual((self.store.count(), self.store.crews_live(int(time.time()))), (1, 1))
+
 
 if __name__ == "__main__":
     unittest.main()

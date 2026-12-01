@@ -177,6 +177,55 @@ only goes to the operator as well, from inside the containers' network
 (`/v1/feedback/<id>/debug.zip`) or with `python app.py --feedback-debug ID
 FILE`.
 
+## Crews
+
+Bedrock's Community page lets a player look for crew. A crew is a short
+note: the in-game handle, the Discord user name, a line of text, the ship,
+the place, the PC's time zone and the game's channel. Every Bedrock lists
+the crews that are live, newest first.
+
+A crew is live for 3 hours. Its Bedrock can extend it to 3 hours from then,
+but no later than 12 hours after it was posted. While the crew is listed,
+its Bedrock tells the service every 5 minutes that it still runs; after 15
+minutes without that, the crew ends. The player can remove it, and Bedrock
+removes it when it closes.
+
+Each sender has one live crew: a new one ends the one before. The sender is
+the install, by its number (`X-Bedrock-Install`), or the address where
+Bedrock sent none.
+
+The text is one line of up to 140 characters. It may not hold a link -
+`http://`, `www.`, a Discord invite or a word like a domain, such as
+`example.com` - or a word of the operator's list: the file
+`BEDROCK_CREW_WORDS` (`/data/crew_words.txt` if not set), one word or phrase
+a line, whole words, case aside; lines that begin with `#` are left aside.
+The service reads the file again when it changes. Without the file there is
+no list.
+
+Players can report a crew. Reports from 3 different senders hide it: it is
+no longer listed. Nobody can report their own crew.
+
+An address can post 6 crews an hour and 20 a day, and everyone together
+1000 a day, and no crew is taken while 300 are live; an address can send 20
+reports a day. More is turned down with `429`. A crew that does not fit the
+format is turned down with `400`; it is typed by a person, so it does not
+count towards any limit or towards holding an install back.
+
+For each crew the service keeps what is listed, when it last gave a sign of
+life, Bedrock's version, and the sha256 of its token, never the token. No
+account, IP address or install number is kept. To find the sender's live
+crew again, the crew keeps the sender's token of the day (the install number
+or the address with the daily salt, as for readings); it goes when the crew
+ends. A report keeps the reporter's token the same way, and goes with the
+crew. A crew is deleted 10 minutes after it ended and its post in Discord is
+gone; a hidden crew is kept 48 hours for the operator, then deleted. No crew
+is kept longer than 48 hours after it ended or was hidden. What came of the
+crews is counted by day, without names.
+
+The operator sees the hidden crews in `/v1/stats` and can end any crew,
+hidden or not (`POST /v1/crews/<id>/drop`), from inside the containers'
+network only.
+
 ## API
 
 All paths start with `/bedrock/api`. Answers are JSON unless noted.
@@ -390,13 +439,106 @@ export: the zip that came with message `<id>`, as it was kept
 folder" where the message has none or there is no such message, 404 "not
 found" through nginx. The same as `python app.py --feedback-debug ID FILE`.
 
+### `GET /v1/crews`
+
+The live crews, newest first, at most 100:
+
+```json
+{"ok": true, "generated": 1796100060, "crews": [
+  {"id": "3f9c0a7d21b84e65", "handle": "Ravaxx", "discord": ".ravaxx",
+   "text": "MOLE run in the Keeger Belt, need 2 turret operators.",
+   "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60,
+   "channel": "LIVE", "posted": 1796100000, "ends": 1796110800}
+]}
+```
+
+`tz` is the time zone in minutes east of UTC, and `posted` and `ends` are
+UTC seconds. What is not ASCII comes as UTF-8, in the answers of every crew
+route. Bedrock asks when its Community page opens, and every 60 seconds
+while the Crews tab shows.
+
+### `POST /v1/crews`
+
+A crew, `Content-Type: application/json`, at most 4 KB, with the install
+number in the `X-Bedrock-Install` header where Bedrock sends one:
+
+```json
+{
+  "handle": "Ravaxx",
+  "discord": ".ravaxx",
+  "text": "MOLE run in the Keeger Belt, need 2 turret operators.",
+  "ship": "Argo MOLE",
+  "place": "Nyx - Keeger Belt",
+  "tz": 60,
+  "channel": "LIVE",
+  "version": "3.1.0"
+}
+```
+
+- `handle` is 3 to 60 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, as
+  the game's log names the player.
+- `discord` is the Discord user name, 2 to 32 characters of `a-z`, `0-9`,
+  `_` and `.` without `..`. It is lowercased before it is checked.
+- `text` is 1 to 140 characters after trimming, on one line: any control
+  character in it is a format error. No links, and no word of the
+  operator's list (see Crews above).
+- `ship` is up to 40 characters and `place` up to 60, each on one line, and
+  `""` when not known.
+- `tz` is whole minutes east of UTC, -720 to 840 (UTC+1 is 60).
+- `channel` is `""` or 1 to 20 characters of `A-Z` and `-`.
+- `version` is Bedrock's version.
+- Keys the service does not know are ignored.
+
+The answer is `201 {"ok": true, "id": "3f9c0a7d21b84e65", "token":
+"0123...cdef", "ends": 1796110800}`. The token, 32 hex characters, is the
+crew's key for the routes below; Bedrock keeps it in memory only.
+
+Every refusal on the crew routes is `{"ok": false, "error": "...", "code":
+"..."}`. Bedrock goes by the status and the code, never by `error`:
+
+- `400` with the code of the field that does not fit: `json`, `handle`,
+  `discord`, `text`, `link`, `words`, `ship`, `place`, `tz`, `channel` or
+  `version`
+- `411` (`length`) without a `Content-Length`, `413` (`size`) when it is
+  over 4 KB, and `415` (`type`) when the content type is not JSON
+- `429` (`limited`) when a limit is reached
+
+### `POST /v1/crews/<id>/alive`, `/extend` and `/remove`
+
+From the crew's own Bedrock, with the crew's token in the `X-Bedrock-Crew`
+header and the body `{}`:
+
+- `alive`, every 5 minutes while the crew is listed and Bedrock runs:
+  `200 {"ok": true, "ends": 1796110800}`
+- `extend`: the crew now ends 3 hours from now, but no later than 12 hours
+  after it was posted, `200 {"ok": true, "ends": 1796114400}`; `409`
+  (`most`) when it is at its 12 hours already. It is a sign of life, as
+  `alive` is.
+- `remove`: the crew ends now, `200 {"ok": true}`
+
+Each answers `403` (`token`) without the crew's token, and `404` (`gone`)
+when there is no such live crew: it ended, was removed or was hidden.
+
+### `POST /v1/crews/<id>/report`
+
+Body `{}`. `200 {"ok": true}`, also when the sender reported the crew
+before: each sender counts once. `409` (`own`) for the sender's own crew,
+`404` (`gone`) when there is no such live crew, and `429` (`limited`).
+
+### `POST /v1/crews/<id>/drop`
+
+For the operator, from inside the containers' network only, like
+`/v1/stats`; through nginx it is not there (404 "not found"). Body `{}`:
+ends a crew, hidden or not. `200 {"ok": true}`, or `404` (`gone`) when there
+is no such crew or it ended already.
+
 ### `GET /v1/health`
 
 The number of readings, of rocks, of feedback messages and of their zips
-stored, and today's counts for the readings: `{"ok": true, "version": 1,
-"observations": N, "rocks": N, "feedback": N, "feedback_debug": N,
-"today": {"accepted": …, "duplicate": …, "implausible": …, "limited": …,
-"held": …, "rejected": …}}`
+stored, how many crews are live, and today's counts for the readings:
+`{"ok": true, "version": 1, "observations": N, "rocks": N, "feedback": N,
+"feedback_debug": N, "crews": N, "today": {"accepted": …, "duplicate": …,
+"implausible": …, "limited": …, "held": …, "rejected": …}}`
 
 ### `GET /v1/stats?days=90`
 
@@ -416,6 +558,15 @@ And the feedback (`feedback`): the newest 100 messages, newest first
 (`messages`, each with `id`, `received`, `install`, `name`, `text`,
 `version`, `game`, `channel`, `os` and `debug_size`), how many came in by
 day (`came_in`), and how many are stored (`totals`).
+
+And the crews (`crews`): what came of them by day (`days`, the days with
+any, oldest first, each with `day`, `posted`, `reported`, `hidden`,
+`removed` - by their senders, or replaced by a new post - and `ended` -
+their time was up, or no sign of life), how many are `live`, and the
+`hidden` ones, newest first, each as `GET /v1/crews` lists a crew and with
+its `reports`. The counters have them as `crews:posted` and so on, and
+`crews:dropped` (by the operator), `crews:limited`, `crews:rejected` and
+`crews:rejected:<code>`.
 
 ## Running it
 
@@ -440,8 +591,12 @@ The environment variables `BEDROCK_API_DB`, `BEDROCK_API_PORT`,
 `BEDROCK_API_FEEDBACK_PER_HOUR`, `BEDROCK_API_FEEDBACK_PER_DAY`,
 `BEDROCK_API_FEEDBACK_PER_DAY_ALL`, `BEDROCK_API_FEEDBACK_DEBUG_MAX` and
 `BEDROCK_API_FEEDBACK_DEBUG_TOTAL` (both in bytes),
-`BEDROCK_API_FEEDBACK_DEBUG_PER_DAY`, `BEDROCK_API_FEEDBACK_DEBUG_DAYS` and
-`BEDROCK_API_FEEDBACK_UPLOAD_MINUTES` change the defaults.
+`BEDROCK_API_FEEDBACK_DEBUG_PER_DAY`, `BEDROCK_API_FEEDBACK_DEBUG_DAYS`,
+`BEDROCK_API_FEEDBACK_UPLOAD_MINUTES`, `BEDROCK_API_CREW_POSTS_PER_HOUR`,
+`BEDROCK_API_CREW_POSTS_PER_DAY`, `BEDROCK_API_CREW_POSTS_PER_DAY_ALL`,
+`BEDROCK_API_CREW_LIVE_MOST` and `BEDROCK_API_CREW_REPORTS_PER_DAY` change
+the defaults, and `BEDROCK_CREW_WORDS` names the operator's list of words a
+crew may not hold.
 
 ## Deploying it behind nginx with Docker Compose
 

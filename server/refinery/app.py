@@ -50,6 +50,13 @@ an hour from one address, and only the operator gets them out. A bug report
 may send the player's debug folder after it, as a zip: kept beside the
 database, looked at without unpacking, and gone after 90 days.
 
+Bedrock's Community page lists the players looking for crew: each puts up
+a short note - the in-game handle, the Discord name, a line of text, the
+ship, the place and the time zone - that lives three hours, longer where it
+is extended, while its Bedrock runs. One per sender, no address kept with
+it, a few an hour from one address; reports from three players hide one,
+and the operator can take any down.
+
 Standard library only, SQLite beside it. See README.md.
 """
 
@@ -152,6 +159,13 @@ ROUTE_NAMES = {
     ("GET", "/v1/feedback/export.csv"): "feedback-export",
     ("POST", "/v1/feedback/<id>/debug"): "feedback-debug",
     ("GET", "/v1/feedback/<id>/debug.zip"): "feedback-debug-zip",
+    ("GET", "/v1/crews"): "crews",
+    ("POST", "/v1/crews"): "crew-post",
+    ("POST", "/v1/crews/<id>/alive"): "crew-alive",
+    ("POST", "/v1/crews/<id>/extend"): "crew-extend",
+    ("POST", "/v1/crews/<id>/remove"): "crew-remove",
+    ("POST", "/v1/crews/<id>/report"): "crew-report",
+    ("POST", "/v1/crews/<id>/drop"): "crew-drop",
 }
 # Bedrock's own User-Agent: "Bedrock/2.6.6 (Windows)", "(Linux)" - the
 # version and the platform, which is all it says
@@ -272,6 +286,48 @@ DEBUG_ANSWERS = {"none": (404, "no such message"), "kept": (409, "it has its deb
 # write them with backslashes, and may name a drive
 ZIP_PARTS = re.compile(r"[/\\]")
 DRIVE = re.compile(r"^[A-Za-z]:")
+
+# The crew finder (/v1/crews): a player looking for crew puts a note up from
+# Bedrock's Community page - the in-game handle, the Discord name, a line of
+# text, the ship, the place, the time zone - and every Bedrock lists the live
+# ones. A crew lives CREW_HOURS, extended up to CREW_MOST_HOURS after it was
+# posted, and ends sooner where its Bedrock gave no sign of life for
+# CREW_ALIVE_GRACE: it sends one every 5 minutes while it runs
+CREW_HOURS = 3
+CREW_MOST_HOURS = 12
+CREW_ALIVE_GRACE = 15 * 60
+CREW_LIST_MOST = 100          # GET /v1/crews: the newest so many
+MAX_CREW_BODY = 4 * 1024      # a crew: 140 characters of text and a few short lines, of up to four bytes each
+# A post is typed by a person, a few an hour at most; a report too, and
+# CREW_REPORTS_HIDE from different senders hide a crew
+CREW_POSTS_PER_HOUR = int(os.environ.get("BEDROCK_API_CREW_POSTS_PER_HOUR", "6"))       # from one address
+CREW_POSTS_PER_DAY = int(os.environ.get("BEDROCK_API_CREW_POSTS_PER_DAY", "20"))
+CREW_POSTS_PER_DAY_ALL = int(os.environ.get("BEDROCK_API_CREW_POSTS_PER_DAY_ALL", "1000"))  # ...from everyone
+CREW_LIVE_MOST = int(os.environ.get("BEDROCK_API_CREW_LIVE_MOST", "300"))     # live at once: no new one beyond
+CREW_REPORTS_PER_DAY = int(os.environ.get("BEDROCK_API_CREW_REPORTS_PER_DAY", "20"))   # from one address
+CREW_REPORTS_HIDE = 3
+CREW_KEEP_MINUTES = 10        # an ended crew's row goes this long after it ended, once its post in Discord is gone
+CREW_HIDDEN_HOURS = 48        # ...a hidden one is kept this long for the operator; no row stays longer
+CREW_TEXT_MAX = 140           # characters, trimmed
+CREW_SHIP_MAX = 40
+CREW_PLACE_MAX = 60
+CREW_HANDLE = re.compile(r"[A-Za-z0-9_-]{3,60}")     # as Game.log gives it: Handle[Ravaxx]
+CREW_DISCORD = re.compile(r"[a-z0-9_.]{2,32}")       # a Discord user name, lowercase, without ".." in it
+GAME_CHANNEL = re.compile(r"[A-Z-]{1,20}")           # LIVE, PTU ... as Bedrock's RockScans::channelKind names it
+CREW_ID = re.compile(r"[0-9a-f]{16}")
+CREW_TOKEN = re.compile(r"[0-9a-f]{32}")             # the crew's key (X-Bedrock-Crew), its Bedrock's alone
+# POST /v1/crews/<id>/alive, extend, remove and report - and drop, the operator's
+CREW_ROUTE = re.compile(r"^/v1/crews/([^/]{1,64})/(alive|extend|remove|report|drop)\Z")
+# What a crew's text may not hold: a link, or a word that looks like a domain
+CREW_LINK = re.compile(r"https?://|www\.|discord(app)?\.(gg|com|io|me)"
+                       r"|\b[a-z0-9-]+\.(com|net|org|gg|io|me|tv|xyz|ru|de|co|uk|ly|app|link|site|shop|store)\b",
+                       re.IGNORECASE)
+# ...nor a word of the operator's list: one a line, case aside, whole words (crew_words); no file, no list
+CREW_WORDS_FILE = os.environ.get("BEDROCK_CREW_WORDS", "/data/crew_words.txt")
+# A crew is live while it has not ended - its time is not up, and it was not
+# removed, replaced or dropped - is not hidden, and its Bedrock gave a sign of
+# life within CREW_ALIVE_GRACE. SQL, for now and now less the grace.
+CREW_LIVE = "ended IS NULL AND hidden IS NULL AND ends > ? AND alive >= ?"
 
 
 def load_stations(path):
@@ -589,6 +645,109 @@ def check_zip(path):
         raise Invalid("size", "the zip unpacks to more than %d bytes" % FEEDBACK_DEBUG_UNPACKED)
 
 
+# ---------------------------------------------------------------- a crew
+
+_crew_words = {}              # file -> (its time and size, the pattern made of it): read again once it changes
+
+
+def crew_words(path=None):
+    """The operator's blocked words (CREW_WORDS_FILE: one a line, a line
+    that begins with # aside) as one pattern that finds any of them as a
+    whole word, case aside - a word of several parts with any white space
+    between them; None where there is no file or no word in it. Read again
+    once the file changes: a word added holds without a restart."""
+    path = CREW_WORDS_FILE if path is None else path
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    stamp = (info.st_mtime_ns, info.st_size)
+    kept = _crew_words.get(path)
+    if kept and kept[0] == stamp:
+        return kept[1]
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            words = {line.strip() for line in f}
+    except (OSError, UnicodeError) as e:
+        sys.stderr.write("crew words: %s\n" % e)
+        return None
+    words = sorted((w for w in words if w and not w.startswith("#")), key=len, reverse=True)
+    pattern = None
+    if words:
+        pattern = re.compile(r"(?<!\w)(?:%s)(?!\w)" % "|".join(r"\s+".join(map(re.escape, w.split())) for w in words),
+                             re.IGNORECASE)
+    _crew_words[path] = (stamp, pattern)
+    return pattern
+
+
+def _crew_line(value, most, what):
+    """A crew's ship or place: one line of `most` characters at most, trimmed;
+    '' where it is left out"""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise Invalid(what, what + " is not a text")
+    value = value.strip()
+    if len(value) > most or CONTROL_OR_BREAK.search(value):
+        raise Invalid(what, "%s is up to %d characters on one line" % (what, most))
+    return value
+
+
+def validate_crew(body):
+    """A crew as Bedrock's Community page posts it (README.md, POST
+    /v1/crews), checked and trimmed; Invalid where it does not fit, with the
+    code Bedrock tells the player by. The Discord name is kept lowercase, as
+    Discord keeps it. Keys it has no use for are left aside: a newer Bedrock
+    may send more."""
+    if not isinstance(body, dict):
+        raise Invalid("json", "the crew is not a JSON object")
+    handle = body.get("handle")
+    if not isinstance(handle, str) or not CREW_HANDLE.fullmatch(handle):
+        raise Invalid("handle", "handle is 3 to 60 characters of A-Z, a-z, 0-9, _ and -")
+    discord = body.get("discord")
+    discord = discord.lower() if isinstance(discord, str) else ""
+    if not CREW_DISCORD.fullmatch(discord) or ".." in discord:
+        raise Invalid("discord", "discord is 2 to 32 characters of a-z, 0-9, _ and ., without ..")
+    text = body.get("text")
+    if not isinstance(text, str):
+        raise Invalid("text", "the crew has no text")
+    # one line: Bedrock makes line breaks and tabs spaces, and any control
+    # character left is no text it sent
+    text = text.strip()
+    if not 1 <= len(text) <= CREW_TEXT_MAX or CONTROL_OR_BREAK.search(text):
+        raise Invalid("text", "text is 1 to %d characters on one line" % CREW_TEXT_MAX)
+    if CREW_LINK.search(text):
+        raise Invalid("link", "text holds a link")
+    words = crew_words()
+    if words is not None and words.search(text):
+        raise Invalid("words", "text holds a word that is not taken")
+    ship = _crew_line(body.get("ship"), CREW_SHIP_MAX, "ship")
+    place = _crew_line(body.get("place"), CREW_PLACE_MAX, "place")
+    # whole minutes east of UTC, as the PC has it: UTC-12 to UTC+14
+    tz = _number(body.get("tz"), -720, 840, "tz")
+    if tz != body["tz"]:
+        raise Invalid("tz", "tz is not a whole number")
+    channel = body.get("channel")
+    if channel is None:
+        channel = ""
+    if not isinstance(channel, str) or channel and not GAME_CHANNEL.fullmatch(channel):
+        raise Invalid("channel", "channel is up to 20 characters of A-Z and -")
+    # Bedrock's version as the other routes take it; fullmatch, as "$" alone
+    # lets a line break at the end through
+    version = body.get("version")
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
+        raise Invalid("version", "version is not in the expected form")
+    return {"handle": handle, "discord": discord, "text": text, "ship": ship, "place": place, "tz": tz,
+            "channel": channel, "version": version}
+
+
+def crew_listed(row):
+    """A crew as GET /v1/crews lists it"""
+    return {"id": row["id"], "handle": row["handle"], "discord": row["discord"], "text": row["text"],
+            "ship": row["ship"], "place": row["place"], "tz": row["tz"], "channel": row["channel"],
+            "posted": row["posted"], "ends": row["ends"]}
+
+
 # ---------------------------------------------------------------- a batch of rocks
 
 def _real(value, low, high, what):
@@ -771,7 +930,11 @@ CREATE TABLE IF NOT EXISTS counters (
                                       -- feedback:rejected:<field>, feedback-senders;
                                       -- debug:offered, debug:refused, debug:stored (each message that asked to send
                                       -- its debug folder), debug:accepted, debug:rejected, debug:rejected:<why>,
-                                      -- debug:denied, debug:full (each zip sent)
+                                      -- debug:denied, debug:full (each zip sent);
+                                      -- crews:posted, crews:removed (by its sender, or replaced by a new post),
+                                      -- crews:ended (its time was up, or no sign of life), crews:reported,
+                                      -- crews:hidden, crews:dropped, crews:limited, crews:rejected,
+                                      -- crews:rejected:<field>
     count INTEGER NOT NULL,
     PRIMARY KEY (day, name)
 );
@@ -802,6 +965,41 @@ CREATE TABLE IF NOT EXISTS feedback (
 CREATE INDEX IF NOT EXISTS feedback_token ON feedback (received) WHERE source IS NOT NULL;
 -- ...and add_feedback's and the admin view's, by when they came in
 CREATE INDEX IF NOT EXISTS feedback_received ON feedback (received);
+-- The crew finder's crews (POST /v1/crews). No address is kept with one: the
+-- sender's token finds its live crew again, and goes when the crew ends
+CREATE TABLE IF NOT EXISTS crews (
+    id TEXT PRIMARY KEY,              -- 16 hex characters, made here
+    token_hash TEXT NOT NULL,         -- sha256 of the token its Bedrock holds (X-Bedrock-Crew), never the token
+    sender TEXT,                      -- the sender's token (Store.tokens: its install's number, else its address):
+                                      -- a new post from it ends this one; NULL once the crew is not live
+    posted INTEGER NOT NULL,          -- server time, UTC seconds
+    ends INTEGER NOT NULL,            -- when it ends: CREW_HOURS on, at most CREW_MOST_HOURS after it was posted
+    alive INTEGER NOT NULL,           -- its last sign of life: posted, alive or extend
+    handle TEXT NOT NULL,             -- the in-game handle
+    discord TEXT NOT NULL,            -- the Discord user name, lowercase
+    text TEXT NOT NULL,
+    ship TEXT NOT NULL,               -- '' where not known
+    place TEXT NOT NULL,              -- '' where not known
+    tz INTEGER NOT NULL,              -- minutes east of UTC
+    channel TEXT NOT NULL,            -- the game's, LIVE, PTU ...; '' where not known
+    version TEXT NOT NULL,            -- Bedrock's
+    ended INTEGER,                    -- when it ended; NULL while it is live or hidden
+    ending TEXT,                      -- ...how: time (its time was up), quiet (no sign of life), removed, replaced
+                                      -- (a new post from its sender) or dropped (by the operator)
+    hidden INTEGER,                   -- when CREW_REPORTS_HIDE reports hid it; NULL where they did not
+    message TEXT,                     -- its post in #crew-finder, Discord's id; NULL where it has none
+    mirror_failing INTEGER,           -- when the Discord mirror's try at the post, or at deleting it, first failed
+    mirror_tries INTEGER NOT NULL DEFAULT 0,  -- ...how often in a row it failed for this post alone
+    mirror_next INTEGER,              -- ...and when it tries again; NULL: as soon as it can
+    mirror_gave_up INTEGER            -- when the mirror gave up on it, after failing for a day
+);
+-- each sender's report of a crew, once: they go with the crew
+CREATE TABLE IF NOT EXISTS crew_reports (
+    crew TEXT NOT NULL,               -- crews.id
+    sender TEXT NOT NULL,             -- the reporter's token, as crews.sender
+    received INTEGER NOT NULL,
+    PRIMARY KEY (crew, sender)
+);
 CREATE TABLE IF NOT EXISTS rocks (
     id INTEGER PRIMARY KEY,
     received INTEGER NOT NULL,        -- server time, UTC seconds
@@ -848,6 +1046,8 @@ class Store:
         # the debug folders that come with bug reports are kept beside the database, each a zip
         self.debug_folder = os.path.join(os.path.dirname(os.path.abspath(path)), "feedback")
         self.debug_columns()
+        # set where a crew came, ended or was hidden: the Discord mirror's cue to post or delete
+        self.crew_news = threading.Event()
 
     def _db(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -1159,6 +1359,230 @@ class Store:
                 size += len(piece)
         return size
 
+    # -- the crew finder's crews
+
+    def end_crews(self, now):
+        """Ends each live crew whose time is up, or whose Bedrock gave no sign
+        of life for CREW_ALIVE_GRACE - wherever a request or the prune round
+        finds one - counted (crews:ended), and cues the Discord mirror to
+        delete its post; how many"""
+        due = "ended IS NULL AND hidden IS NULL AND (ends <= ? OR alive < ?)"
+        args = (now, now - CREW_ALIVE_GRACE)
+        db = self._db()
+        try:
+            if db.execute("SELECT 1 FROM crews WHERE " + due + " LIMIT 1", args).fetchone() is None:
+                return 0
+        finally:
+            db.close()
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    ended = db.execute(
+                        "UPDATE crews SET ended = MIN(ends, alive + ?), sender = NULL,"
+                        " ending = CASE WHEN ends <= alive + ? THEN 'time' ELSE 'quiet' END WHERE " + due,
+                        (CREW_ALIVE_GRACE, CREW_ALIVE_GRACE) + args).rowcount
+            finally:
+                db.close()
+        if ended:
+            self.tally_many(now, [("crews:ended", ended)])
+            self.crew_news.set()
+        return ended
+
+    def crews_live(self, now):
+        """How many crews are live"""
+        db = self._db()
+        try:
+            return db.execute("SELECT COUNT(*) FROM crews WHERE " + CREW_LIVE,
+                              (now, now - CREW_ALIVE_GRACE)).fetchone()[0]
+        finally:
+            db.close()
+
+    def crews(self, now):
+        """The live crews as GET /v1/crews lists them, the newest first,
+        CREW_LIST_MOST at most"""
+        self.end_crews(now)
+        db = self._db()
+        try:
+            rows = db.execute("SELECT * FROM crews WHERE " + CREW_LIVE + " ORDER BY posted DESC, rowid DESC LIMIT ?",
+                              (now, now - CREW_ALIVE_GRACE, CREW_LIST_MOST)).fetchall()
+        finally:
+            db.close()
+        return [crew_listed(row) for row in rows]
+
+    def add_crew(self, crew, now, tokens, allow):
+        """Keeps a checked crew from the sender with these tokens (tokens: of
+        its install's number, else its address), and ends the sender's live
+        crew where it has one. None where CREW_LIVE_MOST others are live, or
+        `allow` - the sender's posts - has no room: only a crew that is kept
+        counts against the limits. Else its id, its token, when it ends and
+        how many it replaced; of the token only its sha256 is kept."""
+        self.end_crews(now)
+        token = secrets.token_hex(16)
+        live = (now, now - CREW_ALIVE_GRACE)
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    own = [row["id"] for row in db.execute(
+                        "SELECT id FROM crews WHERE sender IN (%s) AND %s" % (",".join("?" * len(tokens)), CREW_LIVE),
+                        list(tokens) + list(live))]
+                    others = db.execute("SELECT COUNT(*) FROM crews WHERE " + CREW_LIVE, live).fetchone()[0] - len(own)
+                    if others >= CREW_LIVE_MOST or not allow():
+                        return None
+                    db.executemany("UPDATE crews SET ended = ?, ending = 'replaced', sender = NULL WHERE id = ?",
+                                   [(now, number) for number in own])
+                    number = secrets.token_hex(8)
+                    while db.execute("SELECT 1 FROM crews WHERE id = ?", (number,)).fetchone():
+                        number = secrets.token_hex(8)
+                    db.execute(
+                        "INSERT INTO crews (id, token_hash, sender, posted, ends, alive, handle, discord, text, ship,"
+                        " place, tz, channel, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (number, hashlib.sha256(token.encode("ascii")).hexdigest(), tokens[0], now,
+                         now + CREW_HOURS * 3600, now, crew["handle"], crew["discord"], crew["text"], crew["ship"],
+                         crew["place"], crew["tz"], crew["channel"], crew["version"]))
+            finally:
+                db.close()
+        self.crew_news.set()
+        return {"id": number, "token": token, "ends": now + CREW_HOURS * 3600, "replaced": len(own)}
+
+    def crew_by_owner(self, number, token, now, what):
+        """POST /v1/crews/<id>/alive, extend or remove from the crew's own
+        Bedrock, with its token: ("gone", None) where the crew is not live,
+        ("token", None) where the token is not its. Else a sign of life, and
+        when the crew ends: extend moves that to CREW_HOURS from now, up to
+        CREW_MOST_HOURS after it was posted - ("most", ends) where it is there
+        already - and remove ends the crew now: (None, ends)."""
+        self.end_crews(now)
+        why, ends = None, None
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    row = db.execute("SELECT token_hash, posted, ends FROM crews WHERE id = ? AND " + CREW_LIVE,
+                                     (number, now, now - CREW_ALIVE_GRACE)).fetchone()
+                    given = hashlib.sha256((token or "").encode("ascii", "replace")).hexdigest()
+                    if row is None:
+                        why = "gone"
+                    elif not token or not hmac.compare_digest(given, row["token_hash"]):
+                        why = "token"
+                    elif what == "remove":
+                        db.execute("UPDATE crews SET ended = ?, ending = 'removed', sender = NULL WHERE id = ?",
+                                   (now, number))
+                        ends = now
+                    else:
+                        ends, most = row["ends"], row["posted"] + CREW_MOST_HOURS * 3600
+                        if what == "extend" and ends >= most:
+                            why = "most"
+                        elif what == "extend":
+                            ends = max(ends, min(now + CREW_HOURS * 3600, most))
+                        db.execute("UPDATE crews SET alive = MAX(alive, ?), ends = ? WHERE id = ?", (now, ends, number))
+            finally:
+                db.close()
+        if what == "remove" and why is None:
+            self.crew_news.set()
+        return why, ends
+
+    def report_crew(self, number, now, tokens, allow):
+        """A report of a live crew from the sender with these tokens (tokens):
+        "gone" where the crew is not live, "own" where it is the sender's,
+        "again" where the sender reported it before - each sender counts once
+        - and "limited" where `allow`, the sender's reports of the day, has no
+        room; else "counted", or "hidden" where it was the CREW_REPORTS_HIDE-th
+        and hid the crew"""
+        self.end_crews(now)
+        marks = ",".join("?" * len(tokens))
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    row = db.execute("SELECT sender FROM crews WHERE id = ? AND " + CREW_LIVE,
+                                     (number, now, now - CREW_ALIVE_GRACE)).fetchone()
+                    if row is None:
+                        what = "gone"
+                    elif row["sender"] in tokens:
+                        what = "own"
+                    elif db.execute("SELECT 1 FROM crew_reports WHERE crew = ? AND sender IN (%s)" % marks,
+                                    [number] + list(tokens)).fetchone():
+                        what = "again"
+                    elif not allow():
+                        what = "limited"
+                    else:
+                        db.execute("INSERT INTO crew_reports (crew, sender, received) VALUES (?, ?, ?)",
+                                   (number, tokens[0], now))
+                        what = "counted"
+                        if db.execute("SELECT COUNT(*) FROM crew_reports WHERE crew = ?",
+                                      (number,)).fetchone()[0] >= CREW_REPORTS_HIDE:
+                            db.execute("UPDATE crews SET hidden = ?, sender = NULL WHERE id = ?", (now, number))
+                            what = "hidden"
+            finally:
+                db.close()
+        if what == "hidden":
+            self.crew_news.set()
+        return what
+
+    def drop_crew(self, number, now):
+        """The operator ends a crew, live or hidden (POST /v1/crews/<id>/drop);
+        whether there was one to end"""
+        self.end_crews(now)
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    dropped = db.execute("UPDATE crews SET ended = ?, ending = 'dropped', sender = NULL"
+                                         " WHERE id = ? AND ended IS NULL", (now, number)).rowcount
+            finally:
+                db.close()
+        if dropped:
+            self.crew_news.set()
+        return dropped == 1
+
+    def crew_stats(self, now, days):
+        """The crews for the admin view, which go out with the stats (GET
+        /v1/stats): what came of them by day over the last `days` days - the
+        days with any, from the counters - how many are live, and the hidden
+        ones, the newest first, each as GET /v1/crews lists a crew and with
+        its reports: for the operator to drop, or to leave to go after
+        CREW_HIDDEN_HOURS. Never a sender's token."""
+        self.end_crews(now)
+        by_day = []
+        for day, names in sorted(self.counters(utc_day(now - days * 86400)).items()):
+            counts = {what: names.get("crews:" + what, 0) for what in ("posted", "reported", "hidden", "removed",
+                                                                        "ended")}
+            if any(counts.values()):
+                by_day.append(dict(day=day, **counts))
+        db = self._db()
+        try:
+            live = db.execute("SELECT COUNT(*) FROM crews WHERE " + CREW_LIVE,
+                              (now, now - CREW_ALIVE_GRACE)).fetchone()[0]
+            hidden = [dict(crew_listed(row), reports=row["reports"]) for row in db.execute(
+                "SELECT *, (SELECT COUNT(*) FROM crew_reports WHERE crew = crews.id) AS reports FROM crews"
+                " WHERE hidden IS NOT NULL AND ended IS NULL ORDER BY hidden DESC, rowid DESC")]
+        finally:
+            db.close()
+        return {"days": by_day, "live": live, "hidden": hidden}
+
+    def prune_crews(self, now):
+        """Crews whose time is up end (end_crews), and rows go: a crew's
+        CREW_KEEP_MINUTES after it ended, once its post in #crew-finder is
+        gone - deleted, never made, or given up - and a hidden one's
+        CREW_HIDDEN_HOURS after it was hidden; its reports with it. None
+        stays longer than CREW_HIDDEN_HOURS after its crew stopped being live:
+        without a mirror running, nobody deletes a post left behind. How many
+        went."""
+        self.end_crews(now)
+        gone = ("(ended <= ? AND (message IS NULL OR mirror_gave_up IS NOT NULL OR ended <= ?))"
+                " OR (ended IS NULL AND hidden <= ?)")
+        args = (now - CREW_KEEP_MINUTES * 60, now - CREW_HIDDEN_HOURS * 3600, now - CREW_HIDDEN_HOURS * 3600)
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    db.execute("DELETE FROM crew_reports WHERE crew IN (SELECT id FROM crews WHERE %s)" % gone, args)
+                    return db.execute("DELETE FROM crews WHERE " + gone, args).rowcount
+            finally:
+                db.close()
+
     def tally(self, now, *names):
         """One more of each, today - and this hour, for the requests (req:)"""
         self.tally_many(now, [(name, 1) for name in names])
@@ -1263,7 +1687,9 @@ class Store:
         """Readings, rocks and messages lose their sender's token after
         SOURCE_HOURS, a debug folder's zip goes after FEEDBACK_DEBUG_DAYS,
         counters go after COUNTER_DAYS and the hourly ones after HOURLY_DAYS,
-        only today's and yesterday's salt stay, and only today's tokens seen"""
+        only today's and yesterday's salt stay, and only today's tokens seen;
+        crews end and go as prune_crews has it"""
+        self.prune_crews(now)
         with self.lock:
             db = self._db()
             try:
@@ -1680,6 +2106,8 @@ class Handler(BaseHTTPRequestHandler):
     feedback_limiter = None
     debug_limiter = None
     misfits = None
+    crew_limiter = None          # posts: an hour and a day from one address, a day from everyone
+    crew_report_limiter = None   # reports: a day from one address
 
     def log_message(self, fmt, *args):
         # the request and the answer, never the address or the agent
@@ -1753,8 +2181,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._fail(400, "days is not a number")
             days = max(1, min(COUNTER_DAYS, days))
-            # ...and the feedback goes out with them
-            return self._send(200, dict(self.store.stats(now, days), feedback=self.store.feedback_stats(now, days)))
+            # ...and the feedback and the crews go out with them
+            return self._send(200, dict(self.store.stats(now, days), feedback=self.store.feedback_stats(now, days),
+                                        crews=self.store.crew_stats(now, days)))
         zipped = DEBUG_FILE_ROUTE.match(route or "")
         self._count(now, "/v1/feedback/<id>/debug.zip" if zipped else route)
         if zipped:
@@ -1765,9 +2194,13 @@ class Handler(BaseHTTPRequestHandler):
                                     "rocks": self.store.rock_count(),
                                     "feedback": self.store.feedback_count(),
                                     "feedback_debug": self.store.debug_count(),
+                                    "crews": self.store.crews_live(now),
                                     "today": {name: today.get(name, 0) for name in
                                               ("accepted", "duplicate", "implausible", "limited", "held",
                                                "rejected")}})
+        if route == "/v1/crews":
+            # the live crews, for every Bedrock's Community page
+            return self._crew_send(200, {"ok": True, "generated": now, "crews": self.store.crews(now)})
         if route == "/v1/refinery/stations":
             return self._send(200, {"generated": now, "days": STATION_DAYS, "window": CONSENSUS_SECONDS,
                                     "stations": self.store.stations(now)})
@@ -1829,6 +2262,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         now = int(time.time())
         route = self._route()
+        crew = CREW_ROUTE.match(route or "")
+        if crew or route == "/v1/crews":
+            self._count(now, "/v1/crews/<id>/" + crew.group(2) if crew else route)
+            return self._crew_post(now, crew)
         upload = DEBUG_ROUTE.match(route or "")
         self._count(now, "/v1/feedback/<id>/debug" if upload else route)
         # a refinery reading comes alone, the rocks in batches, a message with its 4000 characters,
@@ -2046,6 +2483,97 @@ class Handler(BaseHTTPRequestHandler):
         self.store.tally(now, "debug:accepted")
         return self._send(201, {"ok": True, "stored": True})
 
+    def _crew_send(self, code, payload):
+        """An answer of the crews' routes: JSON with what is not ASCII as
+        UTF-8, as Bedrock sends its own"""
+        return self._send(code, json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+    def _refuse(self, code, why, words):
+        """A refusal of the crews' routes: the words for a log, and the code
+        Bedrock goes by"""
+        return self._crew_send(code, {"ok": False, "error": words, "code": why})
+
+    def _crew_post(self, now, crew):
+        """POST /v1/crews, and /v1/crews/<id>/alive, extend, remove, report
+        and drop (README.md, Crews): a body of JSON, {} but for a new crew"""
+        what = crew.group(2) if crew else None
+        if what == "drop" and self.headers.get("X-Real-IP"):
+            # the operator's, like /v1/stats: through nginx it is not there
+            return self._fail(404, "not found")
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            return self._refuse(411, "length", "length required")
+        if length < 0 or length > MAX_CREW_BODY:
+            return self._refuse(413, "size", "too large")
+        if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+            return self._refuse(415, "type", "send application/json")
+        raw = self.rfile.read(length)
+        address = self.headers.get("X-Real-IP") or self.client_address[0]
+        if what is None:
+            return self._crew_new(now, address, raw)
+        number = crew.group(1)
+        if not CREW_ID.fullmatch(number):
+            return self._refuse(404, "gone", "no such live crew")
+        if what == "drop":
+            if not self.store.drop_crew(number, now):
+                return self._refuse(404, "gone", "no such crew, or it ended")
+            self.store.tally(now, "crews:dropped")
+            return self._crew_send(200, {"ok": True})
+        if what == "report":
+            return self._crew_report(now, address, number)
+        token = (self.headers.get("X-Bedrock-Crew") or "").strip().lower()
+        why, ends = self.store.crew_by_owner(number, token if CREW_TOKEN.fullmatch(token) else None, now, what)
+        if why == "gone":
+            return self._refuse(404, "gone", "no such live crew")
+        if why == "token":
+            return self._refuse(403, "token", "no token, or not this crew's")
+        if why == "most":
+            return self._refuse(409, "most", "at its %d hours already" % CREW_MOST_HOURS)
+        if what == "remove":
+            self.store.tally(now, "crews:removed")
+            return self._crew_send(200, {"ok": True})
+        return self._crew_send(200, {"ok": True, "ends": ends})
+
+    def _crew_new(self, now, address, raw):
+        """A crew from Bedrock's Community page (POST /v1/crews). It is typed
+        by a person and no reading: one that does not fit is turned down and
+        counts against nobody (misfits), and only one that is kept counts
+        against the limits. One crew is live per sender - its install, else
+        its address: a new one ends the one before."""
+        try:
+            crew = validate_crew(json.loads(raw.decode("utf-8")))
+        except Invalid as e:
+            self.store.tally(now, "crews:rejected", "crews:rejected:" + e.code)
+            return self._refuse(400, e.code, str(e))
+        except (ValueError, RecursionError):   # not UTF-8, not JSON, nested too deep, a number too long to read
+            self.store.tally(now, "crews:rejected", "crews:rejected:json")
+            return self._refuse(400, "json", "not JSON")
+        made = self.store.add_crew(crew, now, self.store.tokens(self._who(address), now),
+                                   lambda: self.crew_limiter.allow(address, now))
+        if made is None:
+            self.store.tally(now, "crews:limited")
+            return self._refuse(429, "limited", "too many crews, try again later")
+        self.store.tally_many(now, [("crews:posted", 1), ("crews:removed", made["replaced"])])
+        return self._crew_send(201, {"ok": True, "id": made["id"], "token": made["token"], "ends": made["ends"]})
+
+    def _crew_report(self, now, address, number):
+        """A player reports a crew (POST /v1/crews/<id>/report): counted once
+        per sender - its install, else its address - and CREW_REPORTS_HIDE
+        from different senders hide it"""
+        what = self.store.report_crew(number, now, self.store.tokens(self._who(address), now),
+                                      lambda: self.crew_report_limiter.allow(address, now))
+        if what == "gone":
+            return self._refuse(404, "gone", "no such live crew")
+        if what == "own":
+            return self._refuse(409, "own", "the sender's own crew")
+        if what == "limited":
+            self.store.tally(now, "crews:limited")
+            return self._refuse(429, "limited", "too many reports, try again later")
+        if what != "again":
+            self.store.tally(now, *(["crews:reported"] + (["crews:hidden"] if what == "hidden" else [])))
+        return self._crew_send(200, {"ok": True})
+
 
 def serve(store, limiter, host="0.0.0.0", port=PORT, misfits=None, rock_limiter=None, rock_count_limiter=None,
           feedback_limiter=None, debug_limiter=None):
@@ -2054,9 +2582,14 @@ def serve(store, limiter, host="0.0.0.0", port=PORT, misfits=None, rock_limiter=
     of their own: batches (ROCK_POSTS_PER_HOUR) and rocks (ROCKS_PER_HOUR).
     So has the feedback: messages an hour and a day (FEEDBACK_PER_HOUR,
     FEEDBACK_PER_DAY), and the zips that come after them a day
-    (FEEDBACK_DEBUG_PER_DAY)."""
+    (FEEDBACK_DEBUG_PER_DAY). So have the crews: posts an hour and a day
+    (CREW_POSTS_PER_HOUR, CREW_POSTS_PER_DAY), and reports a day
+    (CREW_REPORTS_PER_DAY)."""
     handler = type("BoundHandler", (Handler,), {
         "store": store, "limiter": limiter, "misfits": misfits or Misfits(),
+        # the crews': posts from one address an hour and a day and from everyone a day, reports a day
+        "crew_limiter": FeedbackLimiter(CREW_POSTS_PER_HOUR, CREW_POSTS_PER_DAY, CREW_POSTS_PER_DAY_ALL),
+        "crew_report_limiter": FeedbackLimiter(CREW_REPORTS_PER_DAY, CREW_REPORTS_PER_DAY, sys.maxsize),
         "rock_limiter": rock_limiter or Limiter(ROCK_POSTS_PER_HOUR, ROCK_POSTS_PER_HOUR_ALL),
         "rock_count_limiter": rock_count_limiter or Limiter(ROCKS_PER_HOUR, ROCKS_PER_HOUR_ALL),
         "feedback_limiter": feedback_limiter or FeedbackLimiter(FEEDBACK_PER_HOUR, FEEDBACK_PER_DAY,
