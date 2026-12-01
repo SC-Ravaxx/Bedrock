@@ -2,6 +2,7 @@
 // the panel pictures, rock_readings.csv and when a rock is gone.
 #include "AppInternal.h"
 #include "CsvText.h"
+#include "ProcessCpu.h"
 #include "RockLookPace.h"
 
 namespace SCMiner {
@@ -207,12 +208,12 @@ static double glanceAtFivePlace(ScreenCapture& capture, const FiveSpot& spot) {
 // when it came. rock_readings.csv holds only the looks that read something,
 // and what makes a rock come in late is the looks in between.
 static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool panelUp, bool quick, int misses,
-                        double glance, const ScanPanel& panel, const LaserRangeLook& range) {
+                        double glance, const ScanPanel& panel, const LaserRangeLook& range, double cpuMs) {
 #ifndef BEDROCK_DEV_TOOLS
     // The notes in this log say in words how the reader works. A release
     // keeps the figures of a scan (scan_log.csv) and not this.
     (void)lookMs; (void)sinceLastMs; (void)waitMs; (void)panelUp; (void)quick; (void)misses; (void)glance; (void)panel;
-    (void)range;
+    (void)range; (void)cpuMs;
     return;
 #endif
     static std::ofstream out;
@@ -224,7 +225,7 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
         static constexpr DebugCsv LOG{
             "rock_looks",
             "time,look_ms,since_last_ms,wait_ms,panel_up,quick,misses,found,figures,labels_x,labels_y,scale,ink,glance,"
-            "range_m,note,range_note",
+            "range_m,note,range_note,cpu_ms",
             ROCK_LOG_MAX_BYTES};
         openDebugCsv(out, LOG);
     }
@@ -235,7 +236,8 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
     std::snprintf(line, sizeof(line), "%s,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%d,%.2f,%d,", clockMillis().c_str(), lookMs,
                   (std::min)(sinceLastMs, 99999.0), waitMs, panelUp ? 1 : 0, quick ? 1 : 0, misses, panel.found ? 1 : 0,
                   panel.figuresRead, panel.labels.x, panel.labels.y, panel.labelScale, panel.ink, glance, range.metres);
-    out << line << '"' << note << "\",\"" << rangeNote << '"' << std::endl;
+    // (the process's CPU over the look, every thread: what the machine paid)
+    out << line << '"' << note << "\",\"" << rangeNote << "\"," << (long)std::lround(cpuMs) << std::endl;
 }
 
 // The ship the log names mines - or no ship is named yet, which says nothing
@@ -262,6 +264,7 @@ void Application::lookForRock() {
     rockLookAgain_ = false;
     if (!gui_) return;
     const auto now = std::chrono::steady_clock::now();
+    const double cpuAtStart = processCpuMs();
     // A list reading come back is taken before the look; where it was the
     // first of two for the rock on view, the look comes now and the second
     // reading starts off it
@@ -470,7 +473,7 @@ void Application::lookForRock() {
         while (rangeReadings_.size() > 5) rangeReadings_.pop_front();
     }
     logRockLook(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), sinceLastMs,
-                waitMs, panelUp, quick, rockHold_.misses(), glance, panel, range);
+                waitMs, panelUp, quick, rockHold_.misses(), glance, panel, range, processCpuMs() - cpuAtStart);
 
     // The shape reader's looks go to the steadier, which says when the
     // figures are settled; until then the view keeps what it had

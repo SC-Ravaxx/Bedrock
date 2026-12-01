@@ -312,6 +312,7 @@ set(CORE_SOURCES
     src/WalletLogDetail.h
     src/ShipBook.cpp
     src/RefineryWorth.cpp
+    src/ProcessCpu.cpp
     ${PLUGIN_RUNTIME_SOURCES}
 )
 
@@ -442,6 +443,7 @@ set(HEADERS
     include/OCREngine.h
     include/GlyphReader.h
     include/TextLineReader.h
+    include/ProcessCpu.h
     include/FrameRecorder.h
     include/SessionRecorder.h
     include/SignatureAnalyzer.h

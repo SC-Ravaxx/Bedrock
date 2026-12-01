@@ -11,6 +11,7 @@
 #include "OCREngine.h"
 #include "PanelFive.h"
 #include "PanelKeep.h"
+#include "ProcessCpu.h"
 #include "RockContents.h"
 #include "ScanPanel.h"
 #include "ScreenCapture.h"
@@ -180,6 +181,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         if (frame.empty()) continue;
         SCMiner::fiveHarvestFile(std::filesystem::path(files[i]).filename().string());
         const auto started = std::chrono::steady_clock::now();
+        const double cpuAtStart = SCMiner::processCpuMs();
         const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive());
         // in sequence mode the look goes to the steadier, which reads the
         // rows it still needs by line: part of the look's time
@@ -204,6 +206,13 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         }
         const double ms = std::chrono::duration<double, std::milli>(
                               std::chrono::steady_clock::now() - started).count();
+        // SCMINER_LOOK_CPU: the look's process CPU beside its time, every
+        // thread ("look_cpu,<file>,<ms>,<cpu ms>" on stdout)
+        static const bool lookCpu = DEV_ENV("SCMINER_LOOK_CPU") != nullptr;
+        if (lookCpu) {
+            std::cout << "look_cpu," << std::filesystem::path(files[i]).filename().string() << "," << ms << ","
+                      << SCMiner::processCpuMs() - cpuAtStart << std::endl;
+        }
         if (keepDir) {
             using SCMiner::PanelKeep;
             const PanelKeep::Kept kept = keep.look(p, frame.size(), (double)i * 0.7);
