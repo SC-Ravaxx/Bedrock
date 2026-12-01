@@ -1392,6 +1392,9 @@ void checkFivePanel(bool& allPassed) {
         SCMiner::ScanPanel none, first, second;
         SCMiner::FiveLook firstLook, secondLook;
         SCMiner::readPanelFive(cv::Mat::zeros(frame.size(), frame.type()), none, nullptr);
+        // (the last sure place moved off first, by the picture 500 pixels
+        // to the right: it is kept over looks that find none)
+        SCMiner::readPanelFive(onBlackScreen(cut, 3501, 596), none, nullptr);
         SCMiner::readPanelFive(frame, first, nullptr, &firstLook);
         SCMiner::readPanelFive(frame, second, nullptr, &secondLook);
         const std::string firstNote = first.note, secondNote = second.note;
@@ -1403,6 +1406,44 @@ void checkFivePanel(bool& allPassed) {
         allPassed &= check(first.labels.x >= 0 && same,
                            "5.0 panel looked for where it stood on the last look: the same column and figures (got " +
                                firstNote.substr(0, 60) + " | " + secondNote.substr(0, 75) + ")");
+    }();
+    // ...and where it last stood sure, after looks that found no panel or
+    // none sure: the Torite picture, a black screen, the picture blurred
+    // (its column under 0.85), the picture again - read where it stood, the
+    // same column and figures as on its own
+    [&] {
+        const cv::Mat cut = testPicture("scanpanel/panel5_torite.png", L"SELFTEST_FIVE_TORITE");
+        if (cut.empty()) {
+            allPassed &= check(false, "5.0 panel looked for where it last stood sure: the Torite picture is there");
+            return;
+        }
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(true);
+        const cv::Mat frame = onBlackScreen(cut, 3001, 596);
+        const cv::Mat black = cv::Mat::zeros(frame.size(), frame.type());
+        cv::Mat soft;
+        cv::GaussianBlur(cut, soft, cv::Size(0, 0), 2.0);
+        const cv::Mat blurred = onBlackScreen(soft, 3001, 596);
+        SCMiner::ScanPanel none, alone, unsure, after;
+        SCMiner::FiveLook aloneLook, afterLook;
+        SCMiner::readPanelFive(black, none, nullptr);
+        // (the last sure place moved off first, as above)
+        SCMiner::readPanelFive(onBlackScreen(cut, 3501, 596), none, nullptr);
+        SCMiner::readPanelFive(frame, alone, nullptr, &aloneLook);
+        SCMiner::readPanelFive(black, none, nullptr);
+        SCMiner::readPanelFive(blurred, unsure, nullptr);
+        SCMiner::readPanelFive(frame, after, nullptr, &afterLook);
+        const std::string marker = " where it stood";
+        const size_t at = after.note.find(marker);
+        const bool same = at != std::string::npos && alone.note.find(marker) == std::string::npos &&
+                          after.note.substr(0, at) + after.note.substr(at + marker.size()) == alone.note &&
+                          SCMiner::fiveLookJson(aloneLook) == SCMiner::fiveLookJson(afterLook);
+        double unsureColumn = -1;
+        std::sscanf(unsure.note.c_str(), "five: column %lf", &unsureColumn);
+        allPassed &= check(unsureColumn >= 0.5 && unsureColumn < 0.85 && same,
+                           "5.0 panel looked for where it last stood sure, after a look with no panel and one not "
+                           "sure (" + std::to_string(unsureColumn) + "): the same column and figures (got " +
+                               alone.note.substr(0, 60) + " | " + after.note.substr(0, 75) + ")");
     }();
 }
 

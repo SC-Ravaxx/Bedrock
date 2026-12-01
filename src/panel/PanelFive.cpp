@@ -52,8 +52,9 @@ std::string g_listWords; // the list's lines as cut, for the bench (SCMINER_FIVE
 namespace {
 
 FiveLook g_lastLook;     // the last look's figures, sure or not (lastFiveLook)
-// Where the last look found the label column sure, on a frame of that size
-// (inkAtLastColumn); not known after a look that did not
+// Where a look last found the label column sure, on a frame of that size
+// (inkAtLastColumn) - kept over the looks after it that found none or none
+// sure, until one finds it sure elsewhere
 struct LastColumn {
     bool known = false;
     cv::Size frame;
@@ -84,12 +85,16 @@ namespace {
 // panel has moved. Each pixel the reading takes lies twice the ink's
 // opening inside that part, and the part starts on the band's even pixels
 // (the coarse search halves it), so the ink, the column and every figure
-// read are the whole search's. Empty, and the column unknown, where the last
-// look found none or the column does not stand there sure.
+// read are the whole search's. Empty, and the column unknown, where no look
+// found the column sure yet or it does not stand there sure.
+// Also after looks with no panel, or none sure: most rocks of 1 December 2026
+// (105752) showed their figures on the panel's first picture, the look
+// before it had found nothing there (or a column of 0.50 to 0.60 elsewhere
+// on the HUD), and that first look of the figures searched the whole band -
+// in 9 of 14 rocks the look that began the rock's time to the view.
 cv::Mat inkAtLastColumn(const cv::Mat& bgr, double screen, const cv::Rect& band, const std::vector<double>& scales,
                         double sure, Column& column) {
     const LastColumn last = g_lastColumn;
-    g_lastColumn = LastColumn();
     column = Column();
     if (!last.known || last.frame != bgr.size() || turretRow(last.labels, bgr.size())) return cv::Mat();
     const double s = last.scale;
