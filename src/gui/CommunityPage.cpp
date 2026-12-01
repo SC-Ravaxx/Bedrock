@@ -104,13 +104,13 @@ void MinerGUI::crewAnswered(const Crews::Answer& answer) {
         // the player's own: alive, extended, removed
         if (answer.outcome == O::Done) {
             ownCrewFailed_.clear();
-            if (answer.what == "remove") ownCrew_ = Crews::Crew{};
+            if (answer.what == "remove") Crews::went(ownCrew_, crewsOff_);
             else if (answer.ends > 0) ownCrew_.ends = answer.ends;
         } else if (answer.outcome == O::Gone || answer.outcome == O::NotYours) {
             // gone on the service's side - or, removed, as good as removed
             ownCrewEnded_ = answer.what != "remove";
             ownCrewFailed_.clear();
-            ownCrew_ = Crews::Crew{};
+            Crews::went(ownCrew_, crewsOff_);
         } else if (answer.what == "extend" && answer.outcome == O::AtMost) {
             // at its 12 hours already: Extend goes off (Crews::extendable)
             ownCrew_.posted = ownCrew_.ends - Crews::MOST_HOURS * 3600LL;
@@ -212,7 +212,7 @@ void MinerGUI::communityForShot(int tab, const std::vector<Crews::Crew>& crews, 
     list.read = true;
     list.generated = now;
     list.crews = crews;
-    crewsReported_.clear();
+    crewsOff_.clear();
     crewsAnswered(list, Crews::Outcome::Done);
     crewScroll_ = 0.0f;
     pickCommunityTab(tab);
@@ -278,7 +278,7 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
         const CrewHit picked = hit;   // (the page is drawn anew under it)
         if (picked.kind == 1 || picked.kind == 2) copyCrew(picked.id, picked.kind);
         if (picked.kind == 3) {
-            crewsReported_.insert(picked.id);
+            crewsOff_.insert(picked.id);
             if (crewCalls_.report) crewCalls_.report(picked.id);
             InvalidateRect(hwnd, nullptr, FALSE);
         }
@@ -325,7 +325,7 @@ void MinerGUI::drawCommunityPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float tabsY = top + scaleF(72);
     std::vector<Segment> segs(2);
     // (the player's own among them, as the service lists it)
-    const size_t listed = Crews::others(crews_, crewsReported_, ownCrew_.id).size() + (ownCrew_.id.empty() ? 0 : 1);
+    const size_t listed = Crews::others(crews_, crewsOff_, ownCrew_.id).size() + (ownCrew_.id.empty() ? 0 : 1);
     segs[0].text = listed == 0 ? std::wstring(L"Crews") : L"Crews " + std::to_wstring(listed);
     segs[1].text = L"Feedback";
     segs[(size_t)communityTab_].on = true;
@@ -377,12 +377,12 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
     // the service's clock now; the player's crew gone once its time is up
     const long long now = crewsNow();
     if (!ownCrew_.id.empty() && ownCrew_.ends > 0 && now >= ownCrew_.ends) {
-        ownCrew_ = Crews::Crew{};
+        Crews::went(ownCrew_, crewsOff_);
         ownCrewEnded_ = true;
         ownCrewFailed_.clear();
     }
     const bool own = !ownCrew_.id.empty();
-    const std::vector<Crews::Crew> shown = Crews::others(crews_, crewsReported_, ownCrew_.id);
+    const std::vector<Crews::Crew> shown = Crews::others(crews_, crewsOff_, ownCrew_.id);
 
     // ---- quiet lines over the list: the player's crew ended; the list not
     // updated this time - the one before stays

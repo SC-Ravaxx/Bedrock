@@ -191,10 +191,16 @@ Crew listedAs(const std::string& handle, const std::string& typedDiscord, const 
 // after its post (the service answers 409 most there)
 bool extendable(const Crew& own);
 // The crews the page lists under the player's own: the list as it came,
-// newest first, without the crews reported this session and without the
+// newest first, without the crews kept off it this session (`off`: the ones
+// reported, and the player's own once it went - see went) and without the
 // player's own (`ownId`), which stands on top as LISTED
-std::vector<Crew> others(const std::vector<Crew>& listed, const std::set<std::string>& reported,
+std::vector<Crew> others(const std::vector<Crew>& listed, const std::set<std::string>& off,
                          const std::string& ownId);
+// The player's own crew gone - removed, ended, or no longer theirs: no more
+// on top, and kept off the list with the reported ones. The list as it last
+// came still holds it, and so may one asked for before the Remove; without
+// this it stood there as another's, with Report, until the next list.
+void went(Crew& own, std::set<std::string>& off);
 
 // ---- the words a crew is shown with ---------------------------------------
 

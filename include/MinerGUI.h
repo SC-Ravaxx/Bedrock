@@ -1982,7 +1982,9 @@ private:
     Crews::Outcome crewsOutcome_ = Crews::Outcome::Done;   // ...what came of the last ask
     long long crewsClock_ = 0;
     std::chrono::steady_clock::time_point crewsAt_{};
-    std::set<std::string> crewsReported_;
+    // The crews kept off the list this session: the ones reported, and the
+    // player's own once it went (Crews::went)
+    std::set<std::string> crewsOff_;
     // The player's own crew while it is listed (an empty id: none), drawn
     // on top as LISTED with Extend and Remove: as it was posted
     // (Crews::listedAs), then as the list has it

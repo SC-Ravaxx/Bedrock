@@ -85,6 +85,20 @@ void checkCommunity(bool& allPassed) {
                                all.size() == 4 && all[1].id == "3f9c0a7d21b84e65",
                            "Crews: under the player's own crew the list goes on in its order, without it and "
                            "without the crews reported this session");
+        // the player's own gone: neither on top nor back as another's, from
+        // the list as it last came or one asked for before the Remove
+        C::Crew gone = mine;
+        gone.id = "3f9c0a7d21b84e65";
+        std::set<std::string> off = {"3f9c0a7d21b84e61"};
+        C::went(gone, off);
+        const std::vector<C::Crew> after = C::others(listed, off, gone.id);
+        C::Crew none;
+        std::set<std::string> still = off;
+        C::went(none, still);
+        allPassed &= check(gone.id.empty() && after.size() == 2 && after[0].id == "3f9c0a7d21b84e60" &&
+                               after[1].id == "3f9c0a7d21b84e62" && still == off && !still.count(""),
+                           "Crews: the player's crew, once removed or ended, is no more on top and does not come "
+                           "back in the list as another's");
         using O = C::Outcome;
         using R = C::PostRefusal;
         allPassed &= check(C::postRefusal(O::NoConnection, "") == R::NoConnection &&

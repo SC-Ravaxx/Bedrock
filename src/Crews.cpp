@@ -365,14 +365,19 @@ bool extendable(const Crew& own) {
     return own.ends < own.posted + MOST_HOURS * 3600LL;
 }
 
-std::vector<Crew> others(const std::vector<Crew>& listed, const std::set<std::string>& reported,
+std::vector<Crew> others(const std::vector<Crew>& listed, const std::set<std::string>& off,
                          const std::string& ownId) {
     std::vector<Crew> out;
     for (const Crew& crew : listed) {
-        if (reported.count(crew.id) || (!ownId.empty() && crew.id == ownId)) continue;
+        if (off.count(crew.id) || (!ownId.empty() && crew.id == ownId)) continue;
         out.push_back(crew);
     }
     return out;
+}
+
+void went(Crew& own, std::set<std::string>& off) {
+    if (!own.id.empty()) off.insert(own.id);
+    own = Crew{};
 }
 
 // ---- the words a crew is shown with ---------------------------------------------
