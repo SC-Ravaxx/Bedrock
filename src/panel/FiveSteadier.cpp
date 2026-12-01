@@ -1416,8 +1416,9 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         // rock's SCU alone. On his session of 1 December 2026 (113146) the
         // glyphs read a rock's 18.36 SCU as 10.30 on ten looks running, the
         // line 18.36 from the first, and its list came ten looks after its
-        // figures; on the eleven bench sets 42 given looks carry a volume so,
-        // every one the truth's or the one the sums settle on later
+        // figures. On the eleven bench sets 50 given looks carry a volume so
+        // that carried none, each the truth's or the one the sums settle on,
+        // and no figure, panel note or line read changed (light round 3)
         if (r.scu <= 0 && !inertOnly) r.scu = volumeByLine(last_.volume, scu, fit);
     }
     rock = r;
