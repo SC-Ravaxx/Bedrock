@@ -249,7 +249,8 @@ A post is one embed: the handle as its title ("Ravaxx is looking for
 crew"), the text, and the ship, the place, the time zone (`UTC+1`), the
 game's channel where it is not LIVE, and the Discord user name. What the
 player typed is escaped for Discord's markdown, so it shows as typed and
-pings nobody; the post pings the role alone.
+pings nobody; the post pings the role alone. The crew's id goes along as an
+enforced nonce, so a post sent again after its answer was lost is made once.
 
 A thread of its own does this, one request at a time, so no answer to
 Bedrock waits for Discord. It goes by what the database holds: whatever

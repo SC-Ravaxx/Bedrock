@@ -2130,6 +2130,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(body, {
             "content": "<@&1300000000000000099>",
             "allowed_mentions": {"parse": [], "roles": ["1300000000000000099"]},
+            "nonce": crew["id"], "enforce_nonce": True,
             "embeds": [{"title": "Rav\\_axx\\-2 is looking for crew",
                         "description": "Need \\*2\\* gunners\\_ \\~now\\~ \\`x\\` \\| \\> \\# \\- \\+ \\[a\\]\\(b\\)"
                                        " \\<\\@123\\> \\@everyone\\: ok \\\\",
@@ -2142,10 +2143,12 @@ class ServiceTest(unittest.TestCase):
                         "footer": {"text": "From Bedrock"}}]})
         self.assertEqual(self.crew_rows()[crew["id"]]["message"], fake.made[0])
         # without a role, ship or place, in LIVE, west of UTC
-        self.post_crew(address="198.51.100.2", ship="", place="", tz=-300, channel="LIVE", discord="rav_axx")
+        second = self.post_crew(address="198.51.100.2", ship="", place="", tz=-300, channel="LIVE",
+                                discord="rav_axx")[1]
         self.run_mirror(self.mirror(fake, role=""))
         self.assertEqual(fake.requests[1][3], {
             "allowed_mentions": {"parse": [], "roles": []},
+            "nonce": second["id"], "enforce_nonce": True,
             "embeds": [{"title": "Ravaxx is looking for crew",
                         "description": "MOLE run in the Keeger Belt, need 2 turret operators.",
                         "color": 15643206,

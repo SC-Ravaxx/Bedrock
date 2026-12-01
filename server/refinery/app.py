@@ -791,7 +791,10 @@ def utc_offset(minutes):
 def crew_message(crew, role=""):
     """A crew's post in #crew-finder (Discord API v10): one embed, its Ship
     and Where where they are known, Game for a channel other than LIVE; it
-    pings the role where there is one, and nothing else"""
+    pings the role where there is one, and nothing else. The crew's id goes
+    along as an enforced nonce: a post sent again after its answer was lost
+    gets back the message Discord made the first time instead of a second
+    one, which nothing would ever delete"""
     fields = []
     if crew["ship"]:
         fields.append({"name": "Ship", "value": discord_escape(crew["ship"]), "inline": True})
@@ -804,9 +807,11 @@ def crew_message(crew, role=""):
     embed = {"title": "%s is looking for crew" % discord_escape(crew["handle"]),
              "description": discord_escape(crew["text"]), "color": CREW_COLOUR, "fields": fields,
              "footer": {"text": "From Bedrock"}}
+    once = {"nonce": crew["id"], "enforce_nonce": True}
     if role:
-        return {"content": "<@&%s>" % role, "allowed_mentions": {"parse": [], "roles": [role]}, "embeds": [embed]}
-    return {"allowed_mentions": {"parse": [], "roles": []}, "embeds": [embed]}
+        return dict({"content": "<@&%s>" % role, "allowed_mentions": {"parse": [], "roles": [role]},
+                     "embeds": [embed]}, **once)
+    return dict({"allowed_mentions": {"parse": [], "roles": []}, "embeds": [embed]}, **once)
 
 
 def discord_token(path):
