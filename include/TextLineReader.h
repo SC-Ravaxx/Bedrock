@@ -53,7 +53,7 @@ public:
     // says which it runs. Shipped (resources/textline.onnx) reads every line
     // as it has since 2.6.5. Five (resources/textline_five.onnx) has its
     // weights fine-tuned on 5.0's HUD lettering: on five 5.0 bench sets it
-    // reads 77 rocks right where Shipped reads 70, but on LIVE 4.10 the
+    // reads 85 rocks right where Shipped reads 74, but on LIVE 4.10 the
     // first such model read nothing by line on the MOLE pilot seat's HDR
     // panel and a 5022 kg as 522. So the 5.0 panel and its composition list
     // are read with Five, everything else - 4.10's panels, the signatures,
