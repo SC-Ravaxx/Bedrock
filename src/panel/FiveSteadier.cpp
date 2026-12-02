@@ -917,16 +917,18 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
                 all += l.weight;
                 if (!best || l.weight > best->weight) best = &l;
             }
-            // An unclear look alone (unclearByLabel): a sure mass by label
-            // that the tally has not, or more than a numeral off its best,
-            // is another rock's - the sums start again from this look rather
-            // than leave it out (anotherByLabel) - and a row read as the
-            // tally's best of one look is its second reading, so the look
-            // counts by label. Left out, no such look ever added to the
+            // An unclear look alone (unclearByLabel), its mass row: a sure
+            // mass by label that the tally has not, or more than a numeral off
+            // its best, is another rock's - the sums start again from this
+            // look rather than leave it out (anotherByLabel) - and a mass read
+            // as the tally's best of one look is its second reading, so the
+            // look counts by label. Left out, no such look ever added to the
             // tally: on his live test of 1 December 2026 (Gatac Hyun, 222229)
             // the scan's stand-in ('21' for 211 kg) held the rock's 530 kg
-            // that way until a modifier came.
-            const bool unclearHere = unclearOnly && unclearByLabel;
+            // that way until a modifier came. (Not the other rows: on the
+            // Golem's looks of the same evening an instability by label read
+            // 861.92 for 161.92 on two looks.)
+            const bool unclearHere = unclearOnly && unclearByLabel && k == MASS;
             if (!best) {
                 if (unclearHere && k == MASS) anotherByLabel = v;
                 return no(v + " no tally");

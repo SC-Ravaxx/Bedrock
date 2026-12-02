@@ -553,6 +553,38 @@ void checkFivePanel(bool& allPassed) {
                                    "start the sums again, and in the Hyun's lettering count as the tally's second "
                                    "reading (got " + restartNote + "; " + stale.note() + "; " + second.note() + ")");
             }();
+            // ...the mass row only: an unclear look whose instability by
+            // label reads the tally's text of one look is no second reading
+            // of it - on his live test of 1 December 2026 the Golem's
+            // instability by label read 861.92 for 161.92 on two looks.
+            // Counted, the look would give the rock by label with the
+            // instability its rows misread (7.25 for 1.25 here)
+            [&] {
+                const PanelSwitches keep;
+                SCMiner::setPanelHyun(true);
+                auto speck = [&](SCMiner::FiveLook l) {
+                    l = labelled(l, "68");
+                    l.inst.labelText = "7.25";
+                    return l;
+                };
+                SCMiner::FiveSteadier oneInst;
+                oneInst.readByLabel(true);
+                SCMiner::RockStats r;
+                oneInst.add(speck(look(0.90f, 0.86f, 0.80f, 0.92f)), r);
+                SCMiner::FiveLook unclearInst = speck(look(0.90f, 0.86f, 0.80f, 0.92f));
+                unclearInst.inst = figure("11.25", {place("17", {0.70f, 0.60f}, 0.5f), place("17", {0.72f, 0.50f}, 0.5f),
+                                                    place(".", {0.75f}, 0.0f), place("27", {0.70f, 0.50f}, 0.5f),
+                                                    place("5", {0.72f}, 0.0f)});
+                unclearInst.inst.labelText = "7.25";
+                unclearInst.inst.labelMean = 0.95f;
+                r = SCMiner::RockStats();
+                const bool onUnclear = oneInst.add(unclearInst, r);
+                allPassed &= check(!onUnclear && r.instability == 0.0f &&
+                                       oneInst.note().find("i 7.25 one look") != std::string::npos,
+                                   "5.0 panel over several looks: an unclear look whose instability by label reads the "
+                                   "tally's text of one look is not its second reading, only the mass's is (got " +
+                                       oneInst.note() + ")");
+            }();
             // two words before the resistance say nothing of its
             // modifier: the rock is given on that look too
             SCMiner::FiveSteadier words;
