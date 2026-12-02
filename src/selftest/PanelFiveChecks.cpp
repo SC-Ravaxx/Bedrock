@@ -1649,6 +1649,115 @@ void checkFivePanel(bool& allPassed) {
                            "sure (" + std::to_string(unsureColumn) + "): the same column and figures (got " +
                                alone.note.substr(0, 60) + " | " + after.note.substr(0, 75) + ")");
     }();
+    // The label column found in the labels' own colour where the brightness
+    // ink finds none sure (columnByColour): the Hyun's panel (blue-violet
+    // labels) over made-up sunlit orange pebbles as bright as its strokes and
+    // as large, by the lettering's share of the light. Where no column stood
+    // sure nearby the ink's column stays under 0.85; where the dark panel
+    // stood sure the look before, the colour finds it there. The same
+    // pictures hue-turned by 120 degrees (a HUD of another colour on ground
+    // of another colour); and over pebbles of the labels' own colour no
+    // column by colour, nothing taken elsewhere.
+    [&] {
+        const cv::Mat cut = testPicture("scanpanel/panel5_hyun_ground.png", L"SELFTEST_FIVE_HYUN");
+        if (cut.empty()) {
+            allPassed &= check(false, "5.0 panel found by the labels' colour: the Hyun picture is there");
+            return;
+        }
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(true);
+        auto percentile = [](std::vector<uchar> v, double q) {
+            const size_t i = (std::min)(v.size() - 1, (size_t)std::floor(q * (double)(v.size() - 1)));
+            std::nth_element(v.begin(), v.begin() + (std::ptrdiff_t)i, v.end());
+            return (double)v[i];
+        };
+        // the cut's lettering over pebbles (one at a time from one seed, each
+        // draw in its own statement so every compiler draws the same)
+        auto overPebbles = [&](const cv::Mat& c, const cv::Scalar& pebble) {
+            cv::Mat ground(c.size(), CV_8UC3, pebble * 0.6);
+            cv::RNG rng(9);
+            for (int i = 0; i < 2200; i++) {
+                const int x = rng.uniform(0, c.cols);
+                const int y = rng.uniform(0, c.rows);
+                const int w = rng.uniform(1, 5);
+                const int h = rng.uniform(1, 4);
+                const double angle = rng.uniform(0.0, 180.0);
+                const double k = rng.uniform(0.5, 1.0);
+                cv::ellipse(ground, cv::Point(x, y), cv::Size(w, h), angle, 0, 360, pebble * k, cv::FILLED, cv::LINE_AA);
+            }
+            std::vector<cv::Mat> planes;
+            cv::split(c, planes);
+            const cv::Mat high = cv::max(cv::max(planes[0], planes[1]), planes[2]);
+            const std::vector<uchar> all(high.begin<uchar>(), high.end<uchar>());
+            const double from = percentile(all, 0.5), to = percentile(all, 0.995);
+            cv::Mat out(c.size(), CV_8UC3);
+            for (int y = 0; y < c.rows; y++) {
+                for (int x = 0; x < c.cols; x++) {
+                    const double a =
+                        (std::min)(1.0, (std::max)(0.0, (high.at<uchar>(y, x) - from) / (std::max)(1.0, to - from)));
+                    const cv::Vec3b p = c.at<cv::Vec3b>(y, x), q = ground.at<cv::Vec3b>(y, x);
+                    for (int j = 0; j < 3; j++) out.at<cv::Vec3b>(y, x)[j] = cv::saturate_cast<uchar>(a * p[j] + (1 - a) * q[j]);
+                }
+            }
+            return out;
+        };
+        auto hueTurned = [](const cv::Mat& c) {
+            cv::Mat hsv, out;
+            cv::cvtColor(c, hsv, cv::COLOR_BGR2HSV_FULL);
+            for (int y = 0; y < hsv.rows; y++)
+                for (int x = 0; x < hsv.cols; x++) hsv.at<cv::Vec3b>(y, x)[0] = (uchar)((hsv.at<cv::Vec3b>(y, x)[0] + 85) % 256);
+            cv::cvtColor(hsv, out, cv::COLOR_HSV2BGR_FULL);
+            return out;
+        };
+        const cv::Mat black = cv::Mat::zeros(cv::Size(5120, 1440), CV_8UC3);
+        const cv::Scalar orange(130, 196, 246), labelsOwn(244, 176, 133);
+        // dark: the panel as it is; bright: over pebbles. The last sure place
+        // moved off first (the picture 500 pixels to the right), then the
+        // bright picture where no column stood, the dark one, the bright one
+        struct Seen {
+            SCMiner::ScanPanel alone, dark, bright;
+        };
+        auto sequence = [&](const cv::Mat& dark, const cv::Mat& bright) {
+            Seen seen;
+            SCMiner::ScanPanel none;
+            SCMiner::readPanelFive(black, none, nullptr);
+            SCMiner::readPanelFive(onBlackScreen(dark, 3501, 596), none, nullptr);
+            SCMiner::readPanelFive(onBlackScreen(bright, 2601, 596), seen.alone, nullptr);
+            SCMiner::readPanelFive(onBlackScreen(dark, 3001, 596), seen.dark, nullptr);
+            SCMiner::readPanelFive(onBlackScreen(bright, 3001, 596), seen.bright, nullptr);
+            return seen;
+        };
+        auto columnOf = [](const SCMiner::ScanPanel& p) {
+            double c = -1;
+            std::sscanf(p.note.c_str(), "five: column %lf", &c);
+            return c;
+        };
+        auto byColour = [](const SCMiner::ScanPanel& p) { return p.note.find(" by colour") != std::string::npos; };
+        auto foundByColour = [&](const Seen& s) {
+            return columnOf(s.alone) < 0.85 && !byColour(s.alone) && s.dark.confidence >= 0.85 && !byColour(s.dark) &&
+                   byColour(s.bright) && s.bright.confidence >= 0.85 && std::abs(s.bright.labels.x - s.dark.labels.x) <= 2 &&
+                   std::abs(s.bright.labels.y - s.dark.labels.y) <= 2;
+        };
+        auto told = [&](const Seen& s) {
+            return "(alone " + std::to_string(columnOf(s.alone)) + (byColour(s.alone) ? " by colour" : "") + ", dark " +
+                   s.dark.note.substr(0, 40) + ", bright " + s.bright.note.substr(0, 50) + ")";
+        };
+        const Seen orangeSeen = sequence(cut, overPebbles(cut, orange));
+        allPassed &= check(foundByColour(orangeSeen),
+                           "5.0 panel on bright orange pebbles: no sure column in the ink, found by the labels' colour "
+                           "where the dark panel stood " + told(orangeSeen));
+        const Seen turnedSeen = sequence(hueTurned(cut), hueTurned(overPebbles(cut, orange)));
+        allPassed &= check(foundByColour(turnedSeen),
+                           "5.0 panel on bright pebbles, both hue-turned by 120 degrees (a HUD of another colour): found "
+                           "by its own colour " + told(turnedSeen));
+        const Seen ownSeen = sequence(cut, overPebbles(cut, labelsOwn));
+        const bool nothingElse = ownSeen.bright.confidence < 0.85 ||
+                                 (std::abs(ownSeen.bright.labels.x - ownSeen.dark.labels.x) <= 2 &&
+                                  std::abs(ownSeen.bright.labels.y - ownSeen.dark.labels.y) <= 2);
+        allPassed &= check(ownSeen.dark.confidence >= 0.85 && !byColour(ownSeen.bright) && nothingElse,
+                           "5.0 panel over pebbles of the labels' own colour: no column by colour, nothing taken "
+                           "elsewhere " + told(ownSeen));
+    }();
 }
 
 }  // namespace selftest_detail

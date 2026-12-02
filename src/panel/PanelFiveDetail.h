@@ -60,6 +60,10 @@ struct Column {
 cv::Rect bandOf(const cv::Size& frame);
 cv::Rect turretBandOf(const cv::Size& frame);
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
+// ...and the labels' own colour where a column stands sure, and the ink of
+// that colour (columnByColour in PanelFive.cpp)
+bool labelColourAt(const cv::Mat& bgr, const cv::Mat& ink, const Column& column, cv::Vec3f& colour);
+cv::Mat colourInkOf(const cv::Mat& bgr, const cv::Mat& ink, const cv::Vec3f& colour);
 
 // One line of the panel brought to size 1: its ink, the lettering's top and
 // bottom, and its pieces of ink in words, left to right. A piece is what is

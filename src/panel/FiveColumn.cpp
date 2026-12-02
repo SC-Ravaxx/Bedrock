@@ -233,6 +233,82 @@ Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<do
     return best;
 }
 
+// The labels' own colour where a column stands sure: the median of each
+// channel over the labels' stroke cores - where the label column's shape,
+// at the column's size and place, is 180 or more and the ink at least half
+// its 99th percentile in the column's box. False under 30 such pixels. On
+// the live sessions of 1 December 2026 (RGB, dark ground): the Prospector's
+// 222/232/78, the Hyun's 129/178/244, the Golem's 243/216/100, the MOLE's
+// 244/170/84; on bright ground the same hues, paler.
+bool labelColourAt(const cv::Mat& bgr, const cv::Mat& ink, const Column& column, cv::Vec3f& colour) {
+    const double s = column.scale;
+    const cv::Rect box((int)std::lround(column.labels.x - COLUMN_INSET * s),
+                       (int)std::lround(column.labels.y - COLUMN_INSET * s), (int)std::lround(COLUMN_W * s),
+                       (int)std::lround(COLUMN_H * s));
+    if (s <= 0 || box.area() < 100 || (box & cv::Rect(0, 0, bgr.cols, bgr.rows)) != box ||
+        (box & cv::Rect(0, 0, ink.cols, ink.rows)) != box || bgr.type() != CV_8UC3 || ink.type() != CV_32F)
+        return false;
+    cv::Mat shape;
+    cv::resize(columnShape(), shape, box.size(), 0, 0, s < 1.0 ? cv::INTER_AREA : cv::INTER_LINEAR);
+    std::vector<float> inks;
+    for (int y = 0; y < box.height; y++) {
+        const float* row = ink.ptr<float>(box.y + y) + box.x;
+        inks.insert(inks.end(), row, row + box.width);
+    }
+    auto percentile = [](std::vector<float>& v, double q) {
+        const size_t i = (std::min)(v.size() - 1, (size_t)std::floor(q * (double)(v.size() - 1)));
+        std::nth_element(v.begin(), v.begin() + (std::ptrdiff_t)i, v.end());
+        return (double)v[i];
+    };
+    const double half = 0.5 * percentile(inks, 0.99);
+    std::vector<float> channels[3];
+    for (int y = 0; y < box.height; y++) {
+        for (int x = 0; x < box.width; x++) {
+            if (shape.at<float>(y, x) < 180 || ink.at<float>(box.y + y, box.x + x) < half) continue;
+            const cv::Vec3b p = bgr.at<cv::Vec3b>(box.y + y, box.x + x);
+            for (int c = 0; c < 3; c++) channels[c].push_back(p[c]);
+        }
+    }
+    if (channels[0].size() < 30) return false;
+    for (int c = 0; c < 3; c++) colour[c] = (float)percentile(channels[c], 0.5);
+    return true;
+}
+
+// The ink above where a pixel, or one beside it, has the labels' colour:
+// each pixel's ink weighed by how near its chroma - its colour over its
+// brightest channel - stands to the labels' (1 at the same, 0 from 0.35
+// away), the weight widened by a pixel each way (the Hyun's lettering has
+// red and blue fringes). A pixel darker than 16 keeps its ink. Sunlit ground
+// of another colour loses its ink, the labels keep theirs; ground of the
+// labels' own colour keeps its ink, as in the ink above. 0.35 of the
+// replica's 0.25 / 0.35 / 0.50 (reader round 9): as many columns found on
+// bright ground as the others, none at a wrong place on any set or
+// hue-turned copy, and it leaves the Prospector's yellow-green labels their
+// ink while orange and beige sand (0.33 and more away) lose theirs.
+cv::Mat colourInkOf(const cv::Mat& bgr, const cv::Mat& ink, const cv::Vec3f& colour) {
+    constexpr float FAR = 0.35f;
+    const float most = (std::max)({colour[0], colour[1], colour[2], 1.0f});
+    const cv::Vec3f labels(colour[0] / most, colour[1] / most, colour[2] / most);
+    cv::Mat weight(bgr.size(), CV_32F);
+    for (int y = 0; y < bgr.rows; y++) {
+        const cv::Vec3b* p = bgr.ptr<cv::Vec3b>(y);
+        float* w = weight.ptr<float>(y);
+        for (int x = 0; x < bgr.cols; x++) {
+            const float b = p[x][0], g = p[x][1], r = p[x][2];
+            const float m = (std::max)({b, g, r});
+            if (m < 16) {
+                w[x] = 1;
+                continue;
+            }
+            const float db = b / m - labels[0], dg = g / m - labels[1], dr = r / m - labels[2];
+            w[x] = (std::max)(0.0f, 1.0f - std::sqrt(db * db + dg * dg + dr * dr) / FAR);
+        }
+    }
+    cv::Mat wide;
+    cv::dilate(weight, wide, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3)));
+    return ink.mul(wide);
+}
+
 }  // namespace five_detail
 
 cv::Rect fiveContentsRegion(const ScanPanel& panel, const cv::Size& frame) {

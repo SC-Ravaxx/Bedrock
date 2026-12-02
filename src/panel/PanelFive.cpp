@@ -62,6 +62,13 @@ struct LastColumn {
     double scale = 0;
 };
 LastColumn g_lastColumn;
+// The labels' own colour as the last column the ink found sure beside the
+// reticle showed it (labelColourAt), for columnByColour
+struct LabelColour {
+    bool known = false;
+    cv::Vec3f bgr;
+};
+LabelColour g_labelColour;
 
 }  // namespace
 
@@ -126,6 +133,55 @@ cv::Mat inkAtLastColumn(const cv::Mat& bgr, double screen, const cv::Rect& band,
     return ink;
 }
 
+// Sunlit ground is as bright as the labels and its pebbles as large as their
+// strokes, so the ink above finds no sure column on much of it: of his
+// Prospector session of 2 December 2026, 6 of the 8 rocks the view never
+// took had no look with a sure column. The labels' colour stays theirs
+// (paler on bright ground): where a look finds no sure column, the column
+// is looked for again where the last sure one stood (the room of
+// inkAtLastColumn) in the ink of the labels' own colour (colourInkOf) - the
+// colour of the last column the ink found sure, so a HUD of any colour is
+// its own measure and no ship needs a table. Only the place comes from it:
+// every figure and list line is read on the picture as before. Reader round
+// 9's replica over every look of every set and their hue-turned copies:
+// no column at a wrong place. A column the ink found sure keeps the colour.
+// SCMINER_FIVE_NO_COLOUR=1: never (the bench, for comparing).
+Column columnByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& found, double screen, const cv::Rect& band,
+                      const std::vector<double>& scales, double sure, bool& byColour) {
+    byColour = false;
+    if (found.score >= sure) {
+        cv::Vec3f colour;
+        if (!turretRow(found.labels, bgr.size()) && labelColourAt(bgr, ink, found, colour))
+            g_labelColour = LabelColour{true, colour};
+        return found;
+    }
+    const LastColumn last = g_lastColumn;
+    if (DEV_ENV("SCMINER_FIVE_NO_COLOUR") || !g_labelColour.known || !last.known || last.frame != bgr.size() ||
+        turretRow(last.labels, bgr.size()))
+        return found;
+    const double s = last.scale;
+    constexpr double ROOM = 80;
+    const int reach = 2 * (std::max)(9, (int)std::lround(15 * screen) | 1);
+    auto onBand = [&](cv::Rect r) {
+        const int x = band.x + ((r.x - band.x) & ~1), y = band.y + ((r.y - band.y) & ~1);
+        r = cv::Rect(x, y, r.width + (r.x - x), r.height + (r.y - y));
+        return r & band;
+    };
+    const cv::Rect where = onBand(cv::Rect((int)std::lround(last.labels.x - (COLUMN_INSET + ROOM) * s),
+                                           (int)std::lround(last.labels.y - (COLUMN_INSET + ROOM) * s),
+                                           (int)std::lround((COLUMN_W + 2 * ROOM) * s),
+                                           (int)std::lround((COLUMN_H + 2 * ROOM) * s)));
+    const cv::Rect part =
+        onBand(cv::Rect(where.x - reach, where.y - reach, where.width + 2 * reach, where.height + 2 * reach));
+    if (where.area() <= 0 || part.area() <= 0 || (part & cv::Rect(0, 0, ink.cols, ink.rows)) != part) return found;
+    cv::Mat coloured = cv::Mat::zeros(bgr.size(), CV_32F);
+    colourInkOf(bgr(part), ink(part), g_labelColour.bgr).copyTo(coloured(part));
+    const Column there = findColumn(coloured, where, scales);
+    if (there.score < sure) return found;
+    byColour = true;
+    return there;
+}
+
 // The MASS row read by line where its label stands - the cut the steadier
 // reads it by label on (FiveFigure::labelRow) - for a column the ink leaves
 // in doubt: its whole text a whole number, the mass at the panel's right
@@ -175,13 +231,17 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // where the labels stand says the layout (layoutOf): a column in the
     // turret's row is one only at the turret's bar, whichever part found it
     auto fits = [&](const Column& c) { return !turretRow(c.labels, frame.size()) || c.score >= turretBar; };
-    const Column column = fits(underneath) && (!fits(beside) || underneath.score > beside.score) ? underneath : beside;
+    const Column found = fits(underneath) && (!fits(beside) || underneath.score > beside.score) ? underneath : beside;
+    // ...or, where neither stands sure, in the labels' own colour
+    bool byColour = false;
+    const Column column = columnByColour(bgr, ink, found, screen, band, scales, sureColumn, byColour);
     static const double bar = envOr("SCMINER_FIVE_BAR", 0.5);
     char note[320];
     std::snprintf(note, sizeof(note), "five: column %.2f at %d,%d x%.3f%s", column.score, column.labels.x, column.labels.y,
                   column.scale, turretRow(column.labels, frame.size()) ? " turret" : "");
     panel.note = note;
     if (there) panel.note += " where it stood";
+    if (byColour) panel.note += " by colour";
     if (column.score < bar || !fits(column)) return false;
     // ...and kept for the next look where it stands sure
     if (column.score >= sureColumn) g_lastColumn = LastColumn{true, frame.size(), column.labels, column.scale};
