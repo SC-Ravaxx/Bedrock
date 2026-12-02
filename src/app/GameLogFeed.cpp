@@ -359,6 +359,8 @@ void Application::pollLibrary() {
                   << (generation > 0 && generation < 5 ? ": no place has rocks of its own" : "") << std::endl;
         reshowSignature();
     }
+    // ...and so do the ships' hardpoints (MiningAdvice.h, setFitsGeneration)
+    setFitsGeneration(analyzer_.gameGeneration());
     if (gameState_.gadgetChanges() != gadgetChangesSeen_) applyGadget();
     // ...and the player's handle off its login
     followHandle(now);

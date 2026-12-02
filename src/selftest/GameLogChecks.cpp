@@ -515,6 +515,35 @@ void checkShipOffLog(bool& allPassed) {
                                "goes on no other ship and is suggested to a Golem only");
         }
 
+        // ...from Star Citizen 5.0 on (PTU 13329268) the Golem's gimbal asks
+        // for DRAK_Golem too: it takes the Pitman alone, from its HUD as
+        // well, and no other head is suggested to it. The Prospector stays
+        // as it was, and in 4.10 the Golem takes every S1 head again.
+        {
+            const int before = SCMiner::fitsGeneration();
+            SCMiner::setFitsGeneration(5);
+            bool pitmanAlone = SCMiner::laserFits(*pitman, *golem);
+            for (int i = 0; i < SCMiner::MINING_LASER_COUNT; i++) {
+                const SCMiner::MiningLaser& l = SCMiner::MINING_LASERS[i];
+                if (l.size == 1 && &l != pitman) pitmanAlone = pitmanAlone && !SCMiner::laserFits(l, *golem);
+            }
+            MinerGUI::ShipFit golemFit = fits[2];
+            const bool keeps = !MinerGUI::fitTakes(golemFit, *helix, {focus3}) && golemFit.heads[0].laser == pitman;
+            SCMiner::RockStats rock;
+            rock.mass = 9000.0f;
+            rock.resistance = 20.0f;
+            const std::vector<SCMiner::LaserSuggestion> toGolem = SCMiner::suggestLasers(rock, 1, golem);
+            const bool pitmanSuggested = toGolem.size() == 1 && toGolem[0].laser == pitman;
+            const bool prospectorSame =
+                SCMiner::laserFits(*helix, *prospector) && !SCMiner::laserFits(*pitman, *prospector);
+            SCMiner::setFitsGeneration(4);
+            const bool every410 = SCMiner::laserFits(*helix, *golem) && SCMiner::suggestLasers(rock, 1, golem).size() > 1;
+            SCMiner::setFitsGeneration(before);
+            allPassed &= check(pitmanAlone && keeps && pitmanSuggested && prospectorSame && every410,
+                               "from Star Citizen 5.0 the Golem takes the Pitman alone, from its HUD too, and is "
+                               "suggested no other head; the Prospector as before, and in 4.10 every S1 head again");
+        }
+
         // ...and no mount takes a head of another size: each one's record gives
         // the same MinSize as MaxSize - S2 on the MOLE's turrets, S1 on the
         // Prospector's and the Golem's gimbals - so the MOLE's list holds no S1

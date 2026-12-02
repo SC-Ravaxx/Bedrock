@@ -742,7 +742,8 @@ inline std::vector<const MiningGadget*> rankFor(MiningGoal goal) {
 //   Prospector  one S1 head, swappable
 //   MOLE        three S2 heads, swappable, each with its own modules
 //   Golem       one S1 head, swappable; it comes with the Pitman, which no
-//               other ship takes
+//               other ship takes. From Star Citizen 5.0 its gimbal takes the
+//               Pitman alone (takesOwnLaserOnly)
 //   Hyun        one S1 head on its mining arm, swappable; it comes with the
 //               Arbor MH1. The game's files have a head of its own (Gama
 //               Hyun S1) that no hardpoint takes, the Hyun's included
@@ -758,20 +759,38 @@ struct MiningShip {
     // ...or the head it comes with, for a new fit of a ship whose HUD
     // nothing reads the head off (the Hyun's); null: the strongest that fits
     const char* stockLaser = nullptr;
+    // ...and from which game on its hardpoints take its own head alone (the
+    // game log's header, setFitsGeneration); 0: never
+    int8_t ownLaserOnlyFrom = 0;
 };
 
 inline const MiningShip MINING_SHIPS[] = {
     {"prospector", "MISC Prospector", 1, 1, nullptr},
     {"mole",       "Argo MOLE",       3, 2, nullptr},
-    {"golem",      "Drake Golem",     1, 1, "drak_golem_s1"},
+    {"golem",      "Drake Golem",     1, 1, "drak_golem_s1", nullptr, 5},
     {"hyun",       "Gatac Hyun",      1, 1, nullptr, "grin_arbor_s1"},
 };
 inline constexpr int MINING_SHIP_COUNT = 4;
 
+// Which game the hardpoints follow: the game log's header, 4 for 4.10, 5 for
+// 5.0, 0 while it is not read. The app sets it as it reads the log
+// (GameLogFeed), the self-test as it needs.
+inline int fitsGenerationNow = 0;
+inline void setFitsGeneration(int generation) { fitsGenerationNow = generation; }
+inline int fitsGeneration() { return fitsGenerationNow; }
+
+// Whether a ship's hardpoints take its own head and no other in this game:
+// the Golem's from 5.0 on, where its gimbal's head port asks for DRAK_Golem
+// as well (PTU 13329268, 1 Dec 2026). In 4.10 and the 5.0 PTU before it, the
+// gimbal took every S1 head.
+inline bool takesOwnLaserOnly(const MiningShip& ship) {
+    return ship.ownLaser && ship.ownLaserOnlyFrom > 0 && fitsGeneration() >= ship.ownLaserOnlyFrom;
+}
+
 // The one ship a laser goes on, where it goes on one only. The Golem's
 // Pitman is the only such head: it asks for a hardpoint tagged DRAK_Golem,
-// which only the Golem's gimbal has, and it has no shop entry. The Golem's
-// gimbal takes every other S1 head as well.
+// which only the Golem's gimbal has, and it has no shop entry. In 4.10 the
+// Golem's gimbal takes every other S1 head as well, from 5.0 it does not.
 inline const MiningShip* onlyShipFor(const MiningLaser& laser) {
     for (int i = 0; i < MINING_SHIP_COUNT; i++) {
         const MiningShip& ship = MINING_SHIPS[i];
@@ -784,11 +803,12 @@ inline const MiningShip* onlyShipFor(const MiningLaser& laser) {
 // record gives the same MinSize as MaxSize - 1 on the Prospector's and the
 // Golem's gimbals, 2 on each of the MOLE's three turrets - so an S1 head does
 // not go on a MOLE, nor an S2 head on a Prospector. Nor does a head made for
-// another hull.
+// another hull, nor any other head on a ship that takes its own alone.
 inline bool laserFits(const MiningLaser& laser, const MiningShip& ship) {
     if (laser.size != ship.size) return false;
     const MiningShip* only = onlyShipFor(laser);
-    return only == nullptr || only == &ship;
+    if (only != nullptr) return only == &ship;
+    return !takesOwnLaserOnly(ship);
 }
 
 // One way to fit a ship, and what it gets you against a particular rock.
@@ -966,7 +986,8 @@ inline LaserSuggestion suggestionFor(const MiningLaser& l, const RockStats& rock
 // The rock's resistance goes in as its OWN figure, and each head takes it
 // through its own factor: a Klein at -45 % gets more of its power through a
 // hard rock than a Helix at -30 %. A head made for one ship only - the
-// Golem's Pitman - is named only when that ship is the one asking.
+// Golem's Pitman - is named only when that ship is the one asking, and from
+// 5.0 on that ship is told of no other.
 inline std::vector<LaserSuggestion> suggestLasers(const RockStats& rock,
                                                   int8_t hardpointSize,
                                                   const MiningShip* ship = nullptr,
@@ -979,6 +1000,8 @@ inline std::vector<LaserSuggestion> suggestLasers(const RockStats& rock,
         // ...but never a head made for another ship
         const MiningShip* only = onlyShipFor(l);
         if (only && only != ship) continue;
+        // ...nor another one to a ship that takes its own alone
+        if (ship && only != ship && takesOwnLaserOnly(*ship)) continue;
         out.push_back(suggestionFor(l, rock));
     }
     for (const MiningLoadout& head : aboard) {
