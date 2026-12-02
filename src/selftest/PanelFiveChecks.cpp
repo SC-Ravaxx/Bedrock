@@ -1012,6 +1012,54 @@ void checkFivePanel(bool& allPassed) {
                                        oneOn.note() + "; " + oneOff.note() + "; " + oneLast.note() + "; " +
                                        oneOther.note() + "; " + oneUnsigned.note() + "; " + oneSpeck.note() + ")");
             }();
+            // Two looks by label (byTwoLooks, light round 6): bright ground,
+            // the glyphs find no figure and no own row reads, the rows by
+            // label read unsure (0.70) 1919, +24% 51%, -35% 48.65 and 16.09
+            // SCU on two looks, the list as on 06_1919 (222823) with its
+            // inert rest's share unread - the rock on the second look; not on
+            // one look, not where both looks read the mass 1219 (it does not
+            // fit 16.09 SCU and the list)
+            [&] {
+                const std::vector<std::string> goldLines = {"2.23% BEXALITE (RAW) 597", "10.54% GOLD (ORE) 553",
+                                                            "32.31% GOLD (ORE) 7", "2.49% BORASE (ORE) 584",
+                                                            "5240 INERTMATERIALS0"};
+                auto bright = [&](const std::string& mass) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.70f;
+                        f.labelLeast = 0.40f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, "+24% 51%");
+                    row(l.inst, "-35% 48.65");
+                    row(l.volume, "16.09 SCU");
+                    return listed(l, goldLines);
+                };
+                SCMiner::FiveSteadier twice, once, misfit;
+                for (SCMiner::FiveSteadier* s : {&twice, &once, &misfit}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats twiceR, onceR, misfitR;
+                const bool twiceFirst = twice.add(bright("1919"), twiceR);
+                const bool twiceGiven = twice.add(bright("1919"), twiceR);
+                const bool onceGiven = once.add(bright("1919"), onceR);
+                const bool misfitFirst = misfit.add(bright("1219"), misfitR);
+                const bool misfitGiven = misfit.add(bright("1219"), misfitR);
+                allPassed &= check(!twiceFirst && twiceGiven && twiceR.mass == 1919.0f && twiceR.resistance == 51.0f &&
+                                       std::abs(twiceR.instability - 48.65f) < 1e-4f && twiceR.resistanceDelta == 24.0f &&
+                                       twiceR.instabilityDelta == -35.0f && std::abs(twiceR.scu - 16.09f) < 1e-4f &&
+                                       twice.note().find("by label two looks") != std::string::npos && !onceGiven &&
+                                       !misfitFirst && !misfitGiven,
+                                   "5.0 panel, read by label on two looks (bright ground): the four rows by label read "
+                                   "alike on two looks, the mass fitting the SCU and the list (its inert rest the rest "
+                                   "to 100), give the rock; not on one look, nor where both read the mass 1219 for 1919 "
+                                   "(got " + twice.note() + "; " + once.note() + "; " + misfit.note() + ")");
+            }();
             // Two readings of each figure on one look (byTwoReadings),
             // where the rule above gives nothing: the mass's row by
             // label with a speck after it ("18782."), its own row

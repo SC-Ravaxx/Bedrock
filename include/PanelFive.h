@@ -285,6 +285,35 @@ private:
     // ...or where it gives nothing, of two readings of each figure that
     // agree (see add)
     bool byTwoReadings(const FiveLook& look, RockStats& rock);
+    // ...or where those give nothing, of the last look's four rows by label
+    // read as on an earlier look (see byTwoLooks in FiveSteadier.cpp)
+    bool byTwoLooks(const FiveLook& look, RockStats& rock);
+    // A look's four rows by label as byTwoLooks takes them, each read
+    // already: the figures' texts and the modifiers as the rows tell them
+    struct LabelLook {
+        std::string mass, res, resDelta, inst, instDelta, volume;
+        bool operator==(const LabelLook& o) const {
+            return mass == o.mass && res == o.res && resDelta == o.resDelta && inst == o.inst &&
+                   instDelta == o.instDelta && volume == o.volume;
+        }
+    };
+    bool labelLook(const FiveLook& look, LabelLook& out) const;
+    // What byTwoLooks keeps of the looks since clear(), over the sums'
+    // restarts: their LabelLooks, a tally of every row by label read (faded
+    // as the sums), the rock last given at a mass and modifiers, and the
+    // last list whose inert rest's share stood unread
+    struct TwoLooks {
+        std::vector<LabelLook> looks;
+        std::vector<std::pair<std::string, double>> votes[4];
+        struct Given {
+            float mass = 0, resDelta = 0, instDelta = 0, res = 0, inst = 0;
+        };
+        std::vector<Given> given;
+        std::vector<std::pair<float, std::string>> inertList;
+    };
+    TwoLooks twoLooks_;
+    // after each look (add): its rows by label into twoLooks_, its rock where given
+    void keepTwoLooks(const FiveLook& look, bool given, const RockStats& rock);
     // add without the evidence (twoVoices): the rules as they were
     bool addLook(const FiveLook& look, RockStats& rock);
     // A figure's value one reader read on one look: the mass (0), the

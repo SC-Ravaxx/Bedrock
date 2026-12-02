@@ -81,6 +81,7 @@ void FiveSteadier::clear() {
     ore_.clear();
     list_.clear();
     for (std::vector<LineText>& l : labels_) l.clear();
+    twoLooks_ = TwoLooks();
     looks_ = 0;
 }
 
@@ -421,6 +422,206 @@ bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
     return true;
 }
 
+// Two looks by label (light round 6, 2 December 2026). Before bright ground
+// the glyphs read nothing or noise, and the rules above want a figure's own
+// row by line, a tighter cut or a stretched cut beside its row by label -
+// none of which a look whose glyphs found no figure has. The line reader
+// still reads the resistance, the instability and the volume by label right
+// on nearly every such look, and the mass where its row reads at all. So the
+// line reader is the voice there and the game data the check: this look's
+// four rows by label, each read already (labelLook: the mass whole, the
+// resistance and the instability with the modifiers their rows tell - a
+// signed one, or none and nothing before the figure that could be part of
+// one; where the glyphs see one word or none, the same -, the volume; no B
+// that reads another figure as a 6 than as an 8), read the same on an
+// earlier look since clear() - another picture, over the sums' restarts;
+// each of the four the best of its tally over every row by label read since,
+// three times as heavy as the rest (faded as the sums: a narrow 1 the line
+// drops on two looks, '11.05' for 111.05, is outvoted by the looks that read
+// it); no rock given at that mass and those modifiers with another
+// resistance or instability ('T9%' for 19% on two looks after a restart);
+// and the mass the volume times the composition's densities (fiveMassFits)
+// by the list kept (list_), else this look's lines as read already - where
+// the last line read names the inert rest but its share does not read
+// ('5240 INERTMATERIALS0'; the Golem's LOCK / TARGET / AUTO row runs through
+// it), its share the rest to 100 of the lines above it (inertRest) -, else
+// the last such list; the list not the inert rest alone. No line is read
+// here. The scan's stand-in, a panel too small, the mass against the
+// composition and the evidence (add) hold its rock as any other.
+// Replica over the bench outputs (ptu1201_light round6\rep6.py, rule R4i):
+// the rule without the tally and the given rock gave those two values wrong;
+// with them none on the live sets, the eleven older sets, 130134 and the
+// gate's variants, and 06_1919 (222823) given for the first time (NOTES.md,
+// round 6).
+namespace {
+std::vector<std::pair<float, std::string>> inertRest(const std::vector<FiveFigure>& lines) {
+    std::vector<std::pair<float, std::string>> out;
+    double sum = 0;
+    for (const FiveFigure& line : lines) {
+        if (line.labelMean < 0) break;
+        float share = 0;
+        std::string ore;
+        if (fiveListByLine(line.labelText, share, ore)) {
+            out.emplace_back(share, ore);
+            sum += share;
+            if (sum > 100.0 - 0.01 * (double)out.size() - 0.006 && sum < 100.006) return out;
+            if (sum >= 100.006) break;
+            continue;
+        }
+        std::string letters;
+        for (char c : line.labelText) {
+            const char up = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
+            if (up >= 'A' && up <= 'Z') letters += up;
+        }
+        if ((letters.find("NERT") != std::string::npos || letters.find("MATER") != std::string::npos) && !out.empty() &&
+            sum > 0 && sum < 100.0) {
+            out.emplace_back((float)(std::round((100.0 - sum) * 100.0) / 100.0), "Inert");
+            return out;
+        }
+        break;
+    }
+    return {};
+}
+}  // namespace
+
+bool FiveSteadier::labelLook(const FiveLook& look, LabelLook& out) const {
+    const FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+    const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+    for (int k : {MASS, RES, INST, VOLUME}) {
+        const FiveFigure& row = *rows[k];
+        if (row.labelMean < 0) return false;
+        if (row.labelText.find('B') != std::string::npos) {
+            std::string six = row.labelText, value, other, modifier;
+            std::replace(six.begin(), six.end(), 'B', '6');
+            if (!lineFigure(row.labelText, kinds[k], value, modifier, nullptr) ||
+                !lineFigure(six, kinds[k], other, modifier, nullptr) || other != value)
+                return false;
+        }
+    }
+    std::string value, modifier, before;
+    float x = 0;
+    if (!lineFigure(last_.mass.labelText, FiveRow::MASS, value, modifier, &before) || !fiveWhole(value, x)) return false;
+    out.mass = value;
+    for (int row = 0; row < 2; row++) {
+        const int k = row == 0 ? RES : INST;
+        if (!lineFigure(rows[k]->labelText, kinds[k], value, modifier, &before)) return false;
+        if (!(k == RES ? fivePercent(value, x) : fiveTwoPlaces(value, x))) return false;
+        float delta = 0;
+        if (!modifier.empty() ? !fiveDelta(modifier, delta) : before.find_first_of("0123456789%+-") != std::string::npos)
+            return false;
+        const int words = row == 0 ? look.resWords : look.instWords;
+        const FiveFigure& glyphs = row == 0 ? look.resDelta : look.instDelta;
+        if ((words == 0 && !modifier.empty()) || (words == 1 && modifier != glyphs.text)) return false;
+        (row == 0 ? out.res : out.inst) = value;
+        (row == 0 ? out.resDelta : out.instDelta) = modifier;
+    }
+    if (!lineVolumeLoose(last_.volume.labelText, value) || !fiveVolume(value, x)) return false;
+    out.volume = value;
+    return true;
+}
+
+bool FiveSteadier::byTwoLooks(const FiveLook& look, RockStats& rock) {
+    LabelLook now;
+    if (!labelLook(look, now)) return false;
+    if (std::find(twoLooks_.looks.begin(), twoLooks_.looks.end(), now) == twoLooks_.looks.end()) return false;
+    static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
+    static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
+    const std::string* texts[4] = {&now.mass, &now.res, &now.inst, &now.volume};
+    for (int k = 0; k < 4; k++) {
+        // the tally with this look's row in
+        double mine = 1.0, rest = 0;
+        for (const auto& [text, weight] : twoLooks_.votes[k]) (text == *texts[k] ? mine : rest) += weight * fade;
+        if (rest > 0 && mine < lineOver * rest) {
+            held_ = "two looks, the rows' tally";
+            return false;
+        }
+    }
+    float x[4] = {}, deltas[2] = {0, 0};
+    fiveWhole(now.mass, x[MASS]);
+    fivePercent(now.res, x[RES]);
+    fiveTwoPlaces(now.inst, x[INST]);
+    fiveVolume(now.volume, x[VOLUME]);
+    if (!now.resDelta.empty()) fiveDelta(now.resDelta, deltas[0]);
+    if (!now.instDelta.empty()) fiveDelta(now.instDelta, deltas[1]);
+    for (const TwoLooks::Given& g : twoLooks_.given) {
+        if (std::fabs(g.mass - x[MASS]) < 0.5f && std::fabs(g.resDelta - deltas[0]) < 0.5f &&
+            std::fabs(g.instDelta - deltas[1]) < 0.5f &&
+            (std::fabs(g.res - x[RES]) >= 0.5f || std::fabs(g.inst - x[INST]) >= 0.005f)) {
+            held_ = "two looks, the rock given at that mass";
+            return false;
+        }
+    }
+    if (x[MASS] <= 0 || x[VOLUME] <= 0) return false;
+    // the list kept, else this look's lines as read already (no line read
+    // here), else the last list kept here
+    auto fitOf = [&](const std::vector<std::pair<float, std::string>>& l) {
+        return l.empty() ? -1 : fiveMassFits(x[MASS], x[VOLUME], l);
+    };
+    std::vector<std::pair<float, std::string>> list = list_;
+    int fit = fitOf(list);
+    if (fit != 1) {
+        list = inertRest(last_.list);
+        if (!list.empty()) twoLooks_.inertList = list;
+        else list = twoLooks_.inertList;
+        fit = fitOf(list);
+    }
+    if (fit != 1) {
+        if (fit == 0) held_ = "two looks, the mass against the composition";
+        return false;
+    }
+    if (std::all_of(list.begin(), list.end(), [](const auto& l) { return l.second == "Inert"; })) return false;
+    RockStats r;
+    r.deltasRead = true;
+    r.mass = x[MASS];
+    r.resistance = x[RES];
+    r.instability = x[INST];
+    r.resistanceDelta = deltas[0];
+    r.instabilityDelta = deltas[1];
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    r.scu = x[VOLUME];
+    rock = r;
+    return true;
+}
+
+void FiveSteadier::keepTwoLooks(const FiveLook& look, bool given, const RockStats& rock) {
+    static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
+    const FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
+    const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
+    for (int k = 0; k < 4; k++) {
+        const FiveFigure& row = *rows[k];
+        std::string value, modifier;
+        if (row.labelMean < 0) continue;
+        if (k == VOLUME ? !lineVolumeLoose(row.labelText, value) : !lineFigure(row.labelText, kinds[k], value, modifier, nullptr))
+            continue;
+        if (value.empty()) continue;
+        auto& votes = twoLooks_.votes[k];
+        for (auto& v : votes) v.second *= fade;
+        auto it = std::find_if(votes.begin(), votes.end(), [&](const auto& v) { return v.first == value; });
+        if (it == votes.end()) votes.emplace_back(value, 1.0);
+        else it->second += 1.0;
+    }
+    // (a look the sums left out before any look counted starts the looks over)
+    if (looks_ == 0) twoLooks_.looks.clear();
+    LabelLook now;
+    if (labelLook(look, now)) twoLooks_.looks.push_back(now);
+    std::vector<std::pair<float, std::string>> list = inertRest(last_.list);
+    if (!list.empty()) twoLooks_.inertList = list;
+    if (given) {
+        TwoLooks::Given g;
+        g.mass = std::round(rock.mass);
+        g.resDelta = rock.resistanceDelta;
+        g.instDelta = rock.instabilityDelta;
+        g.res = rock.resistance;
+        g.inst = rock.instability;
+        auto it = std::find_if(twoLooks_.given.begin(), twoLooks_.given.end(), [&](const TwoLooks::Given& o) {
+            return std::fabs(o.mass - g.mass) < 0.5f && std::fabs(o.resDelta - g.resDelta) < 0.5f &&
+                   std::fabs(o.instDelta - g.instDelta) < 0.5f;
+        });
+        if (it == twoLooks_.given.end()) twoLooks_.given.push_back(g);
+        else *it = g;
+    }
+}
+
 int FiveSteadier::wordsOf(int row, std::string& lineModifier) const {
     lineModifier.clear();
     const int glyphs = row == 0 ? resWords_ : instWords_;
@@ -610,6 +811,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         heard_.push_back(h);
     }
     heardLooks_++;
+    if (byLabel_) keepTwoLooks(look, ok, r);
     if (ok) {
         rock = r;
         given_ = true;
@@ -981,8 +1183,10 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         list.swap(list_);
         if (std::all_of(list.begin(), list.end(), [](const auto& l) { return l.second == "Inert"; })) list.clear();
         const bool doubted = doubted_;
+        TwoLooks twoLooks = std::move(twoLooks_);
         clear();
         doubted_ = doubted;
+        twoLooks_ = std::move(twoLooks);
         list_.swap(list);
         if (byLabel_) {
             for (int k = 0; k < 4; k++) labels_[k].swap(kept[k]);
@@ -1319,6 +1523,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         oneLook = byOneLook(look, r);
         if (oneLook) labelled_ = "one look";
         else if ((oneLook = byTwoReadings(look, r))) labelled_ = "two readings";
+        else if ((oneLook = byTwoLooks(look, r))) labelled_ = "two looks";
     }
     if (!built && !viaLabel && !oneLook) return false;
     // ...and only where the panel stands as large as the readers read it
