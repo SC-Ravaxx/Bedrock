@@ -228,8 +228,16 @@ bool fiveListByLine(const std::string& line, float& share, std::string& ore) {
         for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::strlen(wide), 1, plain);
     }
     // the share at the line's start - a speck or two may stand before it -
-    // with its two places and its per cent sign, then the name and the quality
-    static const std::regex row("^ *[^0-9]{0,3}?([0-9]{1,3})[.,]([0-9]{2}) *% *(.*?) *$");
+    // with its two places and its per cent sign, then the name and the quality.
+    // The point may not read: a share has two places always, so its last two
+    // numerals are they. On his live test of 1 December 2026 (Gatac Hyun, Nyx
+    // I) 72 of the 92 list lines the reader could not take read so - "4134%"
+    // for 41.34%, "356%" for 3.56%: the Hyun's fringed lettering loses the
+    // dot - and each stopped its list there: lists late or never, and the
+    // rocks before sunlit ground, whose figures only the list could vouch for
+    // (byOneLook, byTwoReadings), never given. The lines must still add up to
+    // the rock and fit its mass (readFiveContents).
+    static const std::regex row("^ *[^0-9]{0,3}?([0-9]{1,3})[.,]?([0-9]{2}) *% *(.*?) *$");
     std::smatch m;
     if (!std::regex_search(t, m, row)) return false;
     const std::string rest = m[3].str();

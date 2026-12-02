@@ -763,6 +763,27 @@ void checkFivePanel(bool& allPassed) {
                                    "5.0 composition by line: an iron rock's lines are given with their shares, "
                                    "ores and qualities, the line past the list left out (got " + iron.note + ")");
             }();
+            // ...and where a share's point did not read (his live test of 1
+            // December 2026, the Gatac Hyun: a Torite rock's second line read
+            // "4134%" on every look after its first): its two places are its
+            // last two numerals
+            [&] {
+                SCMiner::TextLineReader unread;
+                SCMiner::RockContents torite;
+                const bool shown = SCMiner::readFiveContents(
+                    fiveRows({"12.92% TORITE(ORE)785", "4134% TORITE(ORE)262", "45.73% INERTMATERIALS0"}), "Torite",
+                    477, 18.36f, unread, torite);
+                float share = 0;
+                std::string ore;
+                const bool noPlaces = SCMiner::fiveListByLine("4134 TORITE(ORE)262", share, ore) ||
+                                      SCMiner::fiveListByLine("34% TORITE(ORE)262", share, ore);
+                allPassed &= check(shown && torite.parts.size() == 3 &&
+                                       std::abs(torite.parts[1].percent - 41.34f) < 1e-4f &&
+                                       torite.parts[1].quality == 262 && !noPlaces,
+                                   "5.0 composition by line: a share whose point did not read (4134% for 41.34%) "
+                                   "is read by its two places, one with no per cent sign or two numerals is not "
+                                   "(got " + torite.note + ")");
+            }();
             [&] {
                 SCMiner::TextLineReader unread;
                 SCMiner::RockContents sum, broken, mended, standIn, heavier, noScu;
