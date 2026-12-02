@@ -1039,26 +1039,35 @@ void checkFivePanel(bool& allPassed) {
                     row(l.volume, "16.09 SCU");
                     return listed(l, goldLines);
                 };
-                SCMiner::FiveSteadier twice, once, misfit;
-                for (SCMiner::FiveSteadier* s : {&twice, &once, &misfit}) {
+                SCMiner::FiveSteadier twice, once, misfit, offOut, offIn;
+                for (SCMiner::FiveSteadier* s : {&twice, &once, &misfit, &offOut, &offIn}) {
                     s->readByLabel(true);
                     s->twoVoices(true);
                 }
-                SCMiner::RockStats twiceR, onceR, misfitR;
+                SCMiner::RockStats twiceR, onceR, misfitR, offOutR, offInR;
                 const bool twiceFirst = twice.add(bright("1919"), twiceR);
                 const bool twiceGiven = twice.add(bright("1919"), twiceR);
                 const bool onceGiven = once.add(bright("1919"), onceR);
                 const bool misfitFirst = misfit.add(bright("1219"), misfitR);
                 const bool misfitGiven = misfit.add(bright("1219"), misfitR);
+                // ...a look before them reading 1219 (one numeral off, which
+                // the composition rules out) holds nothing; 1918 (which it
+                // cannot tell from 1919) holds the rock (evidence)
+                bool offOutGiven = false, offInGiven = false;
+                for (const char* mass : {"1219", "1919", "1919"}) offOutGiven = offOut.add(bright(mass), offOutR);
+                for (const char* mass : {"1918", "1919", "1919"}) offInGiven = offIn.add(bright(mass), offInR);
                 allPassed &= check(!twiceFirst && twiceGiven && twiceR.mass == 1919.0f && twiceR.resistance == 51.0f &&
                                        std::abs(twiceR.instability - 48.65f) < 1e-4f && twiceR.resistanceDelta == 24.0f &&
                                        twiceR.instabilityDelta == -35.0f && std::abs(twiceR.scu - 16.09f) < 1e-4f &&
                                        twice.note().find("by label two looks") != std::string::npos && !onceGiven &&
-                                       !misfitFirst && !misfitGiven,
+                                       !misfitFirst && !misfitGiven && offOutGiven && offOutR.mass == 1919.0f &&
+                                       !offInGiven,
                                    "5.0 panel, read by label on two looks (bright ground): the four rows by label read "
                                    "alike on two looks, the mass fitting the SCU and the list (its inert rest the rest "
-                                   "to 100), give the rock; not on one look, nor where both read the mass 1219 for 1919 "
-                                   "(got " + twice.note() + "; " + once.note() + "; " + misfit.note() + ")");
+                                   "to 100), give the rock - after a look reading 1219 too; not on one look, nor where "
+                                   "both read the mass 1219 for 1919, nor after a look reading 1918 (got " +
+                                       twice.note() + "; " + once.note() + "; " + misfit.note() + "; " + offOut.note() +
+                                       "; " + offIn.note() + ")");
             }();
             // Two readings of each figure on one look (byTwoReadings),
             // where the rule above gives nothing: the mass's row by

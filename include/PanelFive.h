@@ -310,10 +310,13 @@ private:
         };
         std::vector<Given> given;
         std::vector<std::pair<float, std::string>> inertList;
+        std::vector<std::pair<float, std::string>> fit;   // the list the last look's rock fit
     };
     TwoLooks twoLooks_;
     // after each look (add): its rows by label into twoLooks_, its rock where given
     void keepTwoLooks(const FiveLook& look, bool given, const RockStats& rock);
+    // whether the list a rock by two looks fit rules out another mass (evidence)
+    bool twoLooksRuleOut(float mass, float scu) const;
     // add without the evidence (twoVoices): the rules as they were
     bool addLook(const FiveLook& look, RockStats& rock);
     // A figure's value one reader read on one look: the mass (0), the

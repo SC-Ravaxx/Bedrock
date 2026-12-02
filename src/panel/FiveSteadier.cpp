@@ -570,6 +570,7 @@ bool FiveSteadier::byTwoLooks(const FiveLook& look, RockStats& rock) {
         return false;
     }
     if (std::all_of(list.begin(), list.end(), [](const auto& l) { return l.second == "Inert"; })) return false;
+    twoLooks_.fit = list;
     RockStats r;
     r.deltasRead = true;
     r.mass = x[MASS];
@@ -581,6 +582,10 @@ bool FiveSteadier::byTwoLooks(const FiveLook& look, RockStats& rock) {
     r.scu = x[VOLUME];
     rock = r;
     return true;
+}
+
+bool FiveSteadier::twoLooksRuleOut(float mass, float scu) const {
+    return labelled_ == "two looks" && scu > 0 && !twoLooks_.fit.empty() && fiveMassFits(mass, scu, twoLooks_.fit) == 0;
 }
 
 void FiveSteadier::keepTwoLooks(const FiveLook& look, bool given, const RockStats& rock) {
@@ -914,7 +919,10 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now
                 if (o.size() != t.size()) continue;
                 int off = 0;
                 for (size_t i = 0; i < t.size(); i++) off += o[i] != t[i];
-                if (off == 1) {
+                // (a rock by two looks: not a mass the composition its own
+                // mass fits rules out, 1219 beside 1919 at 16.09 SCU -
+                // twoLooksRuleOut)
+                if (off == 1 && !(k == 0 && twoLooksRuleOut(h.value, rock.scu))) {
                     why = std::string("the line read the ") + names[k] + " " + o + " too";
                     return false;
                 }
