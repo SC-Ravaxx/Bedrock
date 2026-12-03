@@ -319,10 +319,23 @@ private:
         }
     };
     bool labelLook(const FiveLook& look, LabelLook& out) const;
+    // A look's rock read by two cuts of each row or more, every cut alike and
+    // the modifiers as the cuts that cover them read them (dataLook), at the
+    // look's number since clear() and whether it was a look found by colour
+    // under the sure bar (byGameData)
+    struct DataLook {
+        int look = 0;
+        bool weak = false;
+        std::string mass, res, resDelta, inst, instDelta;
+        bool sameRock(const DataLook& o) const {
+            return mass == o.mass && res == o.res && resDelta == o.resDelta && inst == o.inst && instDelta == o.instDelta;
+        }
+    };
     // What byTwoLooks keeps of the looks since clear(), over the sums'
     // restarts: their LabelLooks, a tally of every row by label read (faded
     // as the sums), the rock last given at a mass and modifiers, and the
-    // last list whose inert rest's share stood unread
+    // last list whose inert rest's share stood unread; and byGameData's
+    // DataLooks of the last few looks, with the looks counted
     struct TwoLooks {
         std::vector<LabelLook> looks;
         std::vector<std::pair<std::string, double>> votes[4];
@@ -332,6 +345,8 @@ private:
         std::vector<Given> given;
         std::vector<std::pair<float, std::string>> inertList;
         std::vector<std::pair<float, std::string>> fit;   // the list the last look's rock fit
+        std::vector<DataLook> data;
+        int counted = 0;
     };
     TwoLooks twoLooks_;
     // after each look (add): its rows by label into twoLooks_, its rock where given
@@ -381,6 +396,17 @@ private:
     // the rock where the line read it on two looks
     static bool zeroEightTwice(const Heard& reading, const std::string& text, const std::string& valueText,
                                const std::vector<Heard>& before, const std::vector<Heard>& now);
+    // Reader round 13: a figure (MASS, RES, INST) read alike by two cuts of
+    // its row or more (dataLook), the cuts read here where `readMore`
+    bool cutsAgree(int k, bool readMore, std::string& value, std::string& modifier);
+    // ...the last look's rock so (false where a figure is not), into dataNow_
+    bool dataLook(bool readMore);
+    DataLook dataNow_;
+    // ...and a look found by colour under the sure bar given by it where the
+    // game's data vouch for it (see FiveSteadier.cpp); `now` its readings
+    bool byGameData(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock);
+    // ...and the look kept for the looks after it
+    void keepDataLook(const FiveLook& look, bool read, bool given);
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note

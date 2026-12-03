@@ -1298,6 +1298,98 @@ void checkFivePanel(bool& allPassed) {
                                    "them (by the texts, by the rows' tally of two looks), and one reading 1919 is no "
                                    "look of the two (got " + texts.note() + "; " + tally.note() + "; " + pair.note() + ")");
             }();
+            // ...and such a look gives the rock alone where the game's data vouch
+            // for it (light round 13, FiveSteadier::byGameData): each figure read
+            // alike by two cuts of its row, an earlier look of the rock read so,
+            // the mass the volume times the composition by line. Two looks of the
+            // iron rock 18782 / 0% / -35% 28.80, found by colour under the bar,
+            // their rows by label and on the tighter cut alike, no glyphs: the
+            // second gives; one alone gives nothing, nor two whose mass the
+            // composition does not fit (18982), nor two whose resistance's cuts
+            // disagree (8% on the tighter cut). A cut that drops the modifier's
+            // sign takes it from another ('35%28.80' beside '-35%  28.80'); where
+            // no cut reads the sign, nothing. And not the rock given last at that
+            // mass with another resistance (two clean looks gave 18782 / 0%, two
+            // such looks read 25%) (in a lambda of its own: its steadiers' frame
+            // is freed after it)
+            [&] {
+                auto weak = [&](const std::string& mass, const std::string& res, const std::string& inst,
+                                const std::string& tightMass, const std::string& tightRes, const std::string& tightInst) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    l.byColourOnly = true;
+                    l.colourBelowBar = true;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.93f;
+                        f.labelLeast = 0.80f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, res);
+                    row(l.inst, inst);
+                    row(l.volume, "26.28 SCU");
+                    l.tight.assign(3, SCMiner::FiveLook::Tight());
+                    const std::string tightTexts[3] = {tightMass, tightRes, tightInst};
+                    for (size_t k = 0; k < 3; k++) {
+                        l.tight[k].text = tightTexts[k];
+                        l.tight[k].mean = 0.95f;
+                    }
+                    return listed(l, ironLines);
+                };
+                const SCMiner::FiveLook alike = weak("18782", "0%", "-35%  28.80", "18782", "0%", "-35%28.80");
+                const SCMiner::FiveLook heavy = weak("18982", "0%", "-35%  28.80", "18982", "0%", "-35%28.80");
+                const SCMiner::FiveLook apart = weak("18782", "0%", "-35%  28.80", "18782", "8%", "-35%28.80");
+                const SCMiner::FiveLook dropped = weak("18782", "0%", "-35%  28.80", "18782", "0%", "35%28.80");
+                const SCMiner::FiveLook unsignedBoth = weak("18782", "0%", "35%  28.80", "18782", "0%", "35%28.80");
+                const SCMiner::FiveLook other = weak("18782", "25%", "+35%  28.80", "18782", "25%", "+35%28.80");
+                SCMiner::FiveSteadier pair, single, unfit, disagree, signFrom, noSign, last;
+                for (SCMiner::FiveSteadier* s : {&pair, &single, &unfit, &disagree, &signFrom, &noSign, &last}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats pairR, singleR, r, signR, lastR;
+                const bool pairFirst = pair.add(alike, r);
+                const bool pairGiven = pair.add(alike, pairR);
+                const bool singleGiven = single.add(alike, singleR);
+                unfit.add(heavy, r);
+                const bool unfitGiven = unfit.add(heavy, r);
+                disagree.add(apart, r);
+                const bool disagreeGiven = disagree.add(apart, r);
+                signFrom.add(dropped, r);
+                const bool signGiven = signFrom.add(dropped, signR);
+                noSign.add(unsignedBoth, r);
+                const bool noSignGiven = noSign.add(unsignedBoth, r);
+                // (the clean looks: the iron rock with +35 % before its instability)
+                const SCMiner::FiveLook clean = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                last.add(clean, r);
+                const bool lastClean = last.add(clean, lastR);
+                last.add(other, r);
+                const bool lastGiven = last.add(other, r);
+                allPassed &= check(!pairFirst && pairGiven && pairR.mass == 18782.0f && pairR.resistance == 0.0f &&
+                                       std::abs(pairR.instability - 28.80f) < 1e-3f && pairR.instabilityDelta == -35.0f &&
+                                       pair.note().find("by label game data") != std::string::npos && !singleGiven &&
+                                       !unfitGiven && !disagreeGiven,
+                                   "5.0 panel, a look found by colour under the sure bar gives where the game's data "
+                                   "vouch: of two such looks reading 18782 / 0% / -35% 28.80 alike on two cuts each, "
+                                   "the mass fitting the composition by line, the second gives; one alone nothing, "
+                                   "nor two of 18982 (the composition does not fit), nor two whose resistance reads 8% "
+                                   "on the tighter cut (got " +
+                                       pair.note() + "; " + single.note() + "; " + unfit.note() + "; " + disagree.note() +
+                                       ")");
+                allPassed &= check(signGiven && signR.instabilityDelta == -35.0f && !noSignGiven,
+                                   "5.0 panel, a look found by colour under the sure bar given by the game's data: a "
+                                   "cut that drops the modifier's sign ('35%28.80') takes it from another cut "
+                                   "('-35%  28.80'); where no cut reads the sign, nothing (got " +
+                                       signFrom.note() + "; " + noSign.note() + ")");
+                allPassed &= check(lastClean && lastR.resistance == 0.0f && !lastGiven &&
+                                       last.note().find("given last") != std::string::npos,
+                                   "5.0 panel, looks found by colour under the sure bar never give the rock given last "
+                                   "(18782 / 0% by two clean looks) at that mass with another resistance (25%) by the "
+                                   "game's data (got " +
+                                       last.note() + ")");
+            }();
             // Two readings of each figure on one look (byTwoReadings),
             // where the rule above gives nothing: the mass's row by
             // label with a speck after it ("18782."), its own row

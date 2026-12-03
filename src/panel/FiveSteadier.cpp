@@ -809,6 +809,10 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     RockStats r;
     const bool given = addLook(look, r);
     if (!look.seen) return false;
+    // the look's rock by two cuts of each row, for byGameData - on a look
+    // found by colour under the sure bar the cuts read here where not yet
+    static const bool dataOn = steadyEnv("SCMINER_FIVE_DATA_VOUCH", 1) > 0;
+    const bool dataRead = dataOn && byLabel_ && dataLook(look.colourBelowBar && twoVoices_ && !given);
     std::vector<Heard> now;
     hear(now);
     for (Heard& h : now) h.byColour = look.byColourOnly;
@@ -818,11 +822,13 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         ok = byColourAgrees(r, why) && evidence(r, agreeing(heard_, now, r), agreeing(now, now, r), why);
         if (!ok) held_ = why;
     }
+    if (!ok && dataRead && look.colourBelowBar && twoVoices_) ok = byGameData(look, now, r);
     for (Heard& h : now) {
         h.look = heardLooks_;
         heard_.push_back(h);
     }
     heardLooks_++;
+    if (byLabel_) keepDataLook(look, dataRead, ok);
     if (byLabel_) keepTwoLooks(look, ok, r);
     if (ok) {
         rock = r;
@@ -943,6 +949,215 @@ bool FiveSteadier::byColourAgrees(const RockStats& rock, std::string& why) const
         }
     }
     return true;
+}
+
+// Reader round 13 of light-1201 (experiment g): a look found by the labels'
+// colour under the sure bar (FiveLook::colourBelowBar) gives no rock where no
+// clean look read each figure (byColourAgrees) - on bright ground, where the
+// ink finds no column, often no clean look of the rock at all (his session of
+// 2 December 2026, 145519: 11_450, 20_1656; the Golem's 14_574 on 1 December).
+// Such a look gives the rock alone where the game's data vouch for it:
+//  - each of the mass, the resistance and the instability read alike by two
+//    cuts of its row or more (its row by label, the tighter cut, the stretched
+//    ones; read here where not yet), no cut reading another figure, no B that
+//    reads another figure as a 6 than as an 8, and the modifier in front of
+//    the resistance and the instability as the cuts that cover it read it -
+//    none on each, or one signed modifier, a cut that read its numerals without
+//    the sign taking the sign another cut read ('35%0.95' beside '-35%0.95');
+//  - an earlier look, at most six looks before, read the same rock so - another
+//    picture -, a look found so or a clean one, no clean look given between;
+//  - the volume by label read, and the mass the volume times the composition's
+//    shares and densities as read by line (fiveMassFits: 0.3 per cent, 3 with
+//    an ore whose density the sources disagree on) - the list kept, this look's
+//    lines, or the inert rest to 100 where the Golem's LOCK row runs through
+//    the last line -, not the inert rest alone, not the scan's stand-in, the
+//    panel not too small;
+//  - and as add() holds any rock: no line reading one numeral off since the
+//    sums started, no glyph of this look sure of another numeral (evidence,
+//    every look's readings heard), not the rock given last at that mass with
+//    another resistance or instability (byColourAgrees' guard).
+// Replica over 22e8303's benches (ptu1201_light round13\rep13g.py): see
+// NOTES.md, round 13.
+namespace {
+// the numerals of a signed modifier, "35%" of "-35%"
+std::string numeralsOf(const std::string& modifier) {
+    return modifier.size() > 1 && (modifier[0] == '+' || modifier[0] == '-') ? modifier.substr(1) : modifier;
+}
+}  // namespace
+
+bool FiveSteadier::cutsAgree(int k, bool readMore, std::string& value, std::string& modifier) {
+    static const char* labelTags[3] = {"bm", "br", "bi"};
+    static const char* tightTags[3] = {"tm", "tr", "ti"};
+    static const char* thirdTags[3] = {"fm", "fr", "fi"};
+    FiveFigure& row = k == MASS ? last_.mass : k == RES ? last_.res : last_.inst;
+    const FiveRow kind = k == MASS ? FiveRow::MASS : k == RES ? FiveRow::RES : FiveRow::INST;
+    auto note = [&](const char* tag, const std::string& text) {
+        size_t cut = (std::min)(text.size(), (size_t)24);
+        while (cut > 0 && cut < text.size() && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) cut--;
+        lastRows_ += std::string(" ") + tag + "'" + text.substr(0, cut) + "'";
+    };
+    const bool canRead = readMore && lines_ && lines_->ready();
+    if (canRead && row.labelMean < 0 && !row.labelRow.empty()) {
+        const TextLineReader::Line read = lines_->read(row.labelRow);
+        row.labelText = read.text;
+        row.labelMean = (float)read.mean;
+        row.labelLeast = (float)read.least;
+        note(labelTags[k], row.labelText);
+    }
+    FiveLook::Tight* tight = (size_t)k < last_.tight.size() ? &last_.tight[(size_t)k] : nullptr;
+    if (canRead && tight && tight->mean < 0 && !tight->row.empty()) {
+        const TextLineReader::Line read = lines_->read(tight->row);
+        tight->text = read.text;
+        tight->mean = (float)read.mean;
+        note(tightTags[k], tight->text);
+    }
+    // ...the stretched cut where no tighter one could be cut
+    FiveLook::Tight* third = (size_t)k * 2 + 1 < last_.third.size() ? &last_.third[(size_t)k * 2 + 1] : nullptr;
+    if (canRead && (!tight || tight->row.empty()) && third && third->mean < 0 && !third->row.empty()) {
+        const TextLineReader::Line read = lines_->read(third->row);
+        third->text = read.text;
+        third->mean = (float)read.mean;
+        note(thirdTags[k], third->text);
+    }
+    // every cut read, and whether it covers the modifier (the own row starts
+    // where the glyphs found the figure, the stretched cuts right of it)
+    std::vector<std::pair<const std::string*, bool>> texts;
+    if (row.lineMean >= 0) texts.emplace_back(&row.lineText, false);
+    if (row.labelMean >= 0) texts.emplace_back(&row.labelText, true);
+    if (tight && tight->mean >= 0) texts.emplace_back(&tight->text, true);
+    for (size_t v = 0; v < 2; v++) {
+        const size_t at = (size_t)k * 2 + v;
+        if (at < last_.third.size() && last_.third[at].mean >= 0) texts.emplace_back(&last_.third[at].text, false);
+    }
+    value.clear();
+    modifier.clear();
+    int read = 0;
+    bool none = false;
+    std::string signedOne, unsignedOne;
+    for (const auto& [text, covers] : texts) {
+        std::string v, mod, before;
+        if (!lineFigure(*text, kind, v, mod, &before)) continue;
+        if (text->find('B') != std::string::npos) {
+            std::string six = *text, other, sixMod;
+            std::replace(six.begin(), six.end(), 'B', '6');
+            if (!lineFigure(six, kind, other, sixMod, nullptr) || other != v) return false;
+        }
+        if (read > 0 && v != value) return false;
+        value = v;
+        read++;
+        if (k == MASS || !covers) continue;
+        float d = 0;
+        if (!mod.empty()) {
+            if (!fiveDelta(mod, d) || (!signedOne.empty() && mod != signedOne)) return false;
+            signedOne = mod;
+        } else if (const std::string u = unsignedModifier(*text, kind); !u.empty()) {
+            if (!unsignedOne.empty() && u != unsignedOne) return false;
+            unsignedOne = u;
+        } else if (before.find_first_of("0123456789%+-") != std::string::npos) {
+            return false;
+        } else {
+            none = true;
+        }
+    }
+    if (read < 2) return false;
+    if (k == MASS) return true;
+    if (none) return signedOne.empty() && unsignedOne.empty();
+    if (signedOne.empty() || (!unsignedOne.empty() && unsignedOne != numeralsOf(signedOne))) return false;
+    modifier = signedOne;
+    return true;
+}
+
+bool FiveSteadier::dataLook(bool readMore) {
+    DataLook d;
+    float x = 0;
+    std::string none;
+    if (!cutsAgree(MASS, readMore, d.mass, none) || !fiveWhole(d.mass, x) || x <= 0) return false;
+    if (!cutsAgree(RES, readMore, d.res, d.resDelta) || !fivePercent(d.res, x)) return false;
+    if (!cutsAgree(INST, readMore, d.inst, d.instDelta) || !fiveTwoPlaces(d.inst, x)) return false;
+    d.look = twoLooks_.counted;
+    d.weak = last_.colourBelowBar;
+    dataNow_ = d;
+    return true;
+}
+
+bool FiveSteadier::byGameData(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock) {
+    const DataLook& d = dataNow_;
+    static const int within = (int)steadyEnv("SCMINER_FIVE_DATA_LOOKS", 6);
+    if (std::none_of(twoLooks_.data.begin(), twoLooks_.data.end(), [&](const DataLook& o) {
+            return o.look < d.look && d.look - o.look <= within && o.sameRock(d);
+        }))
+        return false;
+    static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.74);
+    if (look.scale > 0 && look.scale < smallest) return false;
+    RockStats r;
+    r.deltasRead = true;
+    if (!fiveWhole(d.mass, r.mass) || !fivePercent(d.res, r.resistance) || !fiveTwoPlaces(d.inst, r.instability)) return false;
+    if ((!d.resDelta.empty() && !fiveDelta(d.resDelta, r.resistanceDelta)) ||
+        (!d.instDelta.empty() && !fiveDelta(d.instDelta, r.instabilityDelta)))
+        return false;
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    // the volume by label, read here where not yet
+    FiveFigure& volume = last_.volume;
+    if (volume.labelMean < 0 && lines_ && lines_->ready() && !volume.labelRow.empty()) {
+        const TextLineReader::Line read = lines_->read(volume.labelRow);
+        volume.labelText = read.text;
+        volume.labelMean = (float)read.mean;
+        volume.labelLeast = (float)read.least;
+        size_t cut = (std::min)(volume.labelText.size(), (size_t)24);
+        while (cut > 0 && cut < volume.labelText.size() && (static_cast<unsigned char>(volume.labelText[cut]) & 0xC0) == 0x80) cut--;
+        lastRows_ += " bv'" + volume.labelText.substr(0, cut) + "'";
+    }
+    std::string value;
+    float scu = 0;
+    if (volume.labelMean < 0 || !lineVolumeLoose(volume.labelText, value) || !fiveVolume(value, scu) || scu <= 0) return false;
+    // not the scan's stand-in: the volume as the mass, 0 % and 0.00
+    if (r.resistance < 0.5f && r.instability < 0.005f && r.resistanceDelta == 0 && r.instabilityDelta == 0) {
+        for (const RockModel* model : {&ROCKS_USUAL, &ROCKS_V5}) {
+            if (std::fabs(r.mass - scu * model->kgPerScuAtDensityOne) <= (std::max)(1.5f, 0.006f * r.mass)) return false;
+        }
+    }
+    // the mass against the composition by line
+    int fit = massFits(r.mass, scu);
+    std::vector<std::pair<float, std::string>> list = list_;
+    if (fit != 1) {
+        list = inertRest(last_.list);
+        if (list.empty()) list = twoLooks_.inertList;
+        fit = list.empty() ? -1 : fiveMassFits(r.mass, scu, list);
+    }
+    if (fit != 1 || std::all_of(list.begin(), list.end(), [](const auto& l) { return l.second == "Inert"; })) {
+        if (fit == 0) held_ = "game data, the mass against the composition";
+        return false;
+    }
+    r.scu = scu;
+    // ...and held as add() holds any rock, every look's readings heard
+    std::string why;
+    auto other = [](float a, float b) { return std::fabs(a - b) >= 0.001f; };
+    if (lastGiven_[0] > 0 && !other(lastGiven_[0], r.mass) &&
+        (other(lastGiven_[1], r.resistance) || other(lastGiven_[2], r.instability))) {
+        held_ = "game data, the rock given last read otherwise";
+        return false;
+    }
+    if (!evidence(r, heard_, now, why)) {
+        held_ = "game data, " + why;
+        return false;
+    }
+    held_.clear();
+    labelled_ = "game data";
+    rock = r;
+    return true;
+}
+
+void FiveSteadier::keepDataLook(const FiveLook& look, bool read, bool given) {
+    static const int within = (int)steadyEnv("SCMINER_FIVE_DATA_LOOKS", 6);
+    std::vector<DataLook>& data = twoLooks_.data;
+    // (a clean look given ends the run of the looks found by colour)
+    if (given && !look.colourBelowBar) {
+        data.erase(std::remove_if(data.begin(), data.end(), [](const DataLook& o) { return o.weak; }), data.end());
+    }
+    if (read) data.push_back(dataNow_);
+    twoLooks_.counted++;
+    data.erase(std::remove_if(data.begin(), data.end(), [&](const DataLook& o) { return twoLooks_.counted - o.look > within; }),
+               data.end());
 }
 
 // Reader round 11 of light-1201: on the recording 145519 (2 December 2026)
