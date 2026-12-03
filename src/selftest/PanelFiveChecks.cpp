@@ -2,6 +2,7 @@
 // writing, its looks summed and steadied. Called from the break model's checks,
 // where these checks stood among rocks of one loadout.
 #include "SelfTestSupport.h"
+#include "PanelFiveModel.h"
 #include "RockLookPace.h"
 
 namespace selftest_detail {
@@ -2481,6 +2482,119 @@ void checkFivePanel(bool& allPassed) {
         allPassed &= check(ownSeen.dark.confidence >= 0.85 && !byColour(ownSeen.bright) && nothingElse,
                            "5.0 panel over pebbles of the labels' own colour: no column by colour, nothing taken "
                            "elsewhere " + told(ownSeen));
+    }();
+    // The 5.0 panel's learned finder (resources/panel_finder.onnx, panel
+    // model rounds 1-2): his Prospector's panel over sunlit sand (2 December
+    // 2026, 145519, 07_377: 377 kg, +24% 1%, -35% 0.53), cut to the panel
+    // alone and set on a screen of its own mean colour, where neither the ink
+    // nor the labels' colour stands sure
+    [&] {
+        const cv::Mat cut = testPicture("scanpanel/panel5_prospector_sand.png", L"SELFTEST_FIVE_PROSPECTOR_SAND");
+        SCMiner::TextLineReader lines;
+        const bool linesReady = lines.loadEmbedded(SCMiner::TextLineReader::Model::Five);
+        if (cut.empty() || !linesReady) {
+            allPassed &= check(false, "5.0 panel's learned finder: the picture on sand and the line reader are there");
+            return;
+        }
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(true);
+        const cv::Scalar sand = cv::mean(cut);
+        auto onSand = [&](const cv::Mat& c) {
+            cv::Mat screen(cv::Size(5120, 1440), CV_8UC3, sand);
+            c.copyTo(screen(cv::Rect(3084, 596, c.cols, c.rows)));
+            return screen;
+        };
+        // the model the program carries, by its size and its bytes' FNV-1a
+        // hash, and its find on the picture as the app's OpenCV gave it when
+        // the model was taken in: the loader, the picture's preparation and
+        // OpenCV's dnn as they were
+        SCMiner::FiveModelFind find;
+        const bool found = SCMiner::fiveModelFind(onSand(cut), find);
+        char got[200];
+        std::snprintf(got, sizeof(got), "%zu bytes, hash %016llx, %.4f at %.1f,%.1f x%.4f", SCMiner::fiveModelBytes(),
+                      (unsigned long long)SCMiner::fiveModelHash(), find.confidence, find.labels.x, find.labels.y,
+                      find.scale);
+        allPassed &= check(SCMiner::fiveModelReady() && SCMiner::fiveModelBytes() == 1428534 &&
+                               SCMiner::fiveModelHash() == 0x2d561f6c3730a2bfull && found &&
+                               std::abs(find.confidence - 0.699f) <= 0.02f && std::abs(find.labels.x - 3118.7) <= 2 &&
+                               std::abs(find.labels.y - 694.1) <= 2 && std::abs(find.scale - 1.018) <= 0.01,
+                           "5.0 panel's learned finder loads (resources/panel_finder.onnx) and finds his Prospector's "
+                           "panel on sunlit sand as when it was taken in: 0.70 at 3118.7,694.1 x1.018 (got " +
+                               std::string(got) + ")");
+        // ...the look: the ink's and the colour's column under the sure bar,
+        // the panel found by the model at its labels
+        SCMiner::ScanPanel seen;
+        SCMiner::FiveLook look;
+        const bool read = SCMiner::readPanelFive(onSand(cut), seen, &lines, &look);
+        double column = -1;
+        std::sscanf(seen.note.c_str(), "five: column %lf", &column);
+        allPassed &= check(read && look.byModel && column < 0.85 && seen.note.find(" by colour") == std::string::npos &&
+                               std::abs(seen.labels.x - 3118) <= 6 && std::abs(seen.labels.y - 694) <= 6,
+                           "5.0 panel on sunlit sand, no column sure in the ink or the labels' colour: found by the "
+                           "learned finder at its labels, its label words read there (got " +
+                               seen.note.substr(0, 170) + ")");
+        // ...the same sand without the panel (the ground under its list over
+        // the panel's place): the finder says nothing
+        cv::Mat ground = cut.clone();
+        {
+            const cv::Mat below = cut(cv::Rect(0, 395, cut.cols, cut.rows - 395)).clone();
+            for (int y = 0; y < ground.rows; y += below.rows) {
+                const int h = (std::min)(below.rows, ground.rows - y);
+                below(cv::Rect(0, 0, below.cols, h)).copyTo(ground(cv::Rect(0, y, ground.cols, h)));
+            }
+        }
+        SCMiner::FiveModelFind none;
+        SCMiner::fiveModelFind(onSand(ground), none);
+        SCMiner::ScanPanel groundSeen;
+        SCMiner::FiveLook groundLook;
+        const bool groundRead = SCMiner::readPanelFive(onSand(ground), groundSeen, &lines, &groundLook);
+        allPassed &= check(none.confidence < 0.5f && !groundRead && !groundLook.byModel,
+                           "5.0 panel's learned finder on the same sand without the panel: nothing (got " +
+                               std::to_string(none.confidence) + ", " + groundSeen.note.substr(0, 120) + ")");
+        // ...and the panel with its label column in blocks of six pixels: the
+        // finder still sees the panel, the line reader reads no label word
+        // there - no panel
+        cv::Mat blocked = cut.clone();
+        {
+            const cv::Rect labels(26, 88, 114, 82);
+            cv::Mat small, part = blocked(labels);
+            cv::resize(part, small, cv::Size(labels.width / 6, labels.height / 6), 0, 0, cv::INTER_AREA);
+            cv::resize(small, part, labels.size(), 0, 0, cv::INTER_NEAREST);
+        }
+        SCMiner::FiveModelFind blockedFind;
+        SCMiner::fiveModelFind(onSand(blocked), blockedFind);
+        SCMiner::ScanPanel blockedSeen;
+        SCMiner::FiveLook blockedLook;
+        const bool blockedRead = SCMiner::readPanelFive(onSand(blocked), blockedSeen, &lines, &blockedLook);
+        allPassed &= check(blockedFind.confidence >= 0.5f && !blockedRead && !blockedLook.byModel,
+                           "5.0 panel with its label column in blocks: the learned finder sees a panel (" +
+                               std::to_string(blockedFind.confidence) + ") but no label word reads there - no panel (got " +
+                               blockedSeen.note.substr(0, 150) + ")");
+        // ...and a look so found is weak: three of them start nothing and
+        // give nothing alone; the same looks taken as clean ones start the
+        // rock ("first")
+        SCMiner::FiveSteadier weak, clean;
+        for (SCMiner::FiveSteadier* s : {&weak, &clean}) {
+            s->readRowsWith(&lines);
+            s->readByLabel(true);
+            s->twoVoices(true);
+        }
+        SCMiner::FiveLook asClean = look;
+        asClean.byModel = false;
+        asClean.colourBelowBar = false;
+        asClean.byColourOnly = false;
+        asClean.inkElsewhere = false;
+        bool weakGiven = false;
+        SCMiner::RockStats weakR, cleanR;
+        for (int i = 1; i <= 3; i++) {
+            weakGiven = weak.add(look, weakR) || weakGiven;
+            clean.add(asClean, cleanR);
+        }
+        allPassed &= check(look.byModel && !weakGiven && weak.note().find("(first") == std::string::npos &&
+                               clean.note().find("(first") != std::string::npos,
+                           "5.0 panel found by the learned finder: a weak look - three start nothing and give nothing "
+                           "alone, the same looks taken as clean ones start the rock (got " +
+                               weak.note().substr(0, 60) + "; clean " + clean.note().substr(0, 60) + ")");
     }();
 }
 

@@ -10,6 +10,9 @@ TEXTLINE_KEYS RCDATA "textline_keys.txt"
 // ...and the recogniser the 5.0 panel and its list are read with: the same
 // net, its weights fine-tuned on 5.0's HUD lettering (TextLineReader::Model)
 TEXTLINE_MODEL_FIVE RCDATA "textline_five.onnx"
+// The 5.0 panel's learned finder: where the label column stands in the band
+// beside the reticle (PanelFiveModel.h)
+PANEL_FINDER_MODEL RCDATA "panel_finder.onnx"
 // The two scan panels the self-test reads - inside the exe, so that it
 // reads them in a hand-out's folder too, where no tests/ lies beside it.
 // Read only from the build tree, the checks would skip a fresh install,
@@ -35,6 +38,7 @@ SELFTEST_FIVE_MOLE_811 RCDATA "../tests/scanpanel/panel5_mole_075811.png"
 SELFTEST_FIVE_MOLE_812 RCDATA "../tests/scanpanel/panel5_mole_075812.png"
 SELFTEST_FIVE_HYUN RCDATA "../tests/scanpanel/panel5_hyun_ground.png"
 SELFTEST_FIVE_HYUN_BRIGHT RCDATA "../tests/scanpanel/panel5_hyun_bright.png"
+SELFTEST_FIVE_PROSPECTOR_SAND RCDATA "../tests/scanpanel/panel5_prospector_sand.png"
 SELFTEST_GOLEM RCDATA "../tests/scanpanel/panel_golem_long_1440.png"
 SELFTEST_LOADOUT RCDATA "../tests/scanpanel/loadout_prospector_1440.jpg"
 SELFTEST_LOADOUT_4103 RCDATA "../tests/scanpanel/loadout_prospector_4103.png"

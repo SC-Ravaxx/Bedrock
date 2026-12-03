@@ -10,6 +10,8 @@ src/main.cpp -text
 # byte (resources/bedrock.rc): no line-ending conversion, ever
 resources/textline.onnx binary
 resources/textline_five.onnx binary
+# ...and the 5.0 panel's learned finder
+resources/panel_finder.onnx binary
 resources/textline_keys.txt -text
 
 # Scripts and desktop files that run on Linux keep LF on every checkout

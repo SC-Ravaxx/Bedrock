@@ -8,6 +8,7 @@
 #include "DevSwitch.h"
 #include "MiningHardware.h"
 #include "MiningLocations.h"
+#include "PanelFiveModel.h"
 #include "RockContents.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
@@ -253,6 +254,79 @@ bool inkEdgeShows(const cv::Mat& bgr, const cv::Mat& ink, const Column& found, T
            massByLine(bgr, massBox, *lines, edge);
 }
 
+// The learned finder (PanelFiveModel.h) on a look whose column neither the
+// ink nor the labels' colour found sure: its place refined by the column's
+// fine search (refineColumnAt) and taken where the model stands at 0.5 or
+// more (SCMINER_FIVE_MODEL_BAR) and the line reader reads two of MASS,
+// RESISTANCE and INSTABILITY beside it (labelWordsAt) - on his sessions of
+// 2 December 2026 (145519, Prospector) and 1 December (232327, MOLE), held
+// out of its training, and their JPEG and hue-turned copies: no find off a
+// panel, none at a wrong place. Where the look's own column showed the panel
+// (the right-edge test) it is kept if it stands at the model's place or
+// reads the words itself. A look so found is weak, as one by colour below
+// the sure bar (FiveLook::colourBelowBar): it agrees only. SCMINER_FIVE_MODEL=0:
+// never (the bench, for comparing). SCMINER_FIVE_MODEL_FULL=1 (the bench, a
+// measurement): a strong find - from 0.75 (SCMINER_FIVE_MODEL_FULL_BAR), the
+// fine search's column at the model's own place - is a clean look.
+struct ModelLook {
+    bool taken = false;         // its column is the look's
+    bool clean = false;         // ...as a clean look (SCMINER_FIVE_MODEL_FULL)
+    bool shownBefore = false;   // the look's own column showed the panel (the right-edge test)
+    Column column;
+    std::string note;
+};
+
+ModelLook modelLook(const cv::Mat& bgr, const cv::Mat& ink, const Column& own, bool ownFits, double screen, double bar,
+                    TextLineReader& lines) {
+    ModelLook look;
+    static const bool on = [] {
+        const char* set = DEV_ENV("SCMINER_FIVE_MODEL");
+        return !set || std::atoi(set) != 0;
+    }();
+    FiveModelFind find;
+    if (!on || !fiveModelFind(bgr, find)) return look;
+    char note[200];
+    static const double modelBar = envOr("SCMINER_FIVE_MODEL_BAR", 0.5);
+    if (find.confidence < modelBar) {
+        std::snprintf(note, sizeof(note), "; model %.2f", find.confidence);
+        look.note = note;
+        return look;
+    }
+    const Column refined = refineColumnAt(ink, find.labels, find.scale, screen);
+    std::snprintf(note, sizeof(note), "; model %.2f at %d,%d x%.3f (ink %.2f)", find.confidence, refined.labels.x,
+                  refined.labels.y, refined.scale, refined.score);
+    look.note = note;
+    if (refined.score < -0.5 || turretRow(refined.labels, bgr.size())) return look;
+    const bool near = std::abs(own.labels.x - refined.labels.x) <= 6 * screen &&
+                      std::abs(own.labels.y - refined.labels.y) <= 6 * screen;
+    look.shownBefore = own.score >= bar && ownFits && inkEdgeShows(bgr, ink, own, &lines);
+    if (look.shownBefore && near) {
+        look.note += " the look's own";
+        return look;
+    }
+    if (look.shownBefore && labelWordsAt(bgr, own.labels, own.scale, lines) >= 2) {
+        look.note += " the look's own reads the words";
+        return look;
+    }
+    const int words = labelWordsAt(bgr, refined.labels, refined.scale, lines);
+    if (words < 2) {
+        look.note += " words " + std::to_string(words);
+        return look;
+    }
+    look.taken = true;
+    look.column = refined;
+    static const bool full = [] {
+        const char* set = DEV_ENV("SCMINER_FIVE_MODEL_FULL");
+        return set && std::atoi(set) != 0;
+    }();
+    static const double fullBar = envOr("SCMINER_FIVE_MODEL_FULL_BAR", 0.75);
+    look.clean = full && find.confidence >= fullBar && std::abs(refined.labels.x - find.labels.x) <= 6 * screen &&
+                 std::abs(refined.labels.y - find.labels.y) <= 6 * screen;
+    std::snprintf(note, sizeof(note), " by model %.2f words %d%s", find.confidence, words, look.clean ? " clean" : "");
+    look.note = note;
+    return look;
+}
+
 }  // namespace
 
 bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double screen) {
@@ -323,19 +397,38 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         column = found;
         byColour = false;
     }
+    // ...or, where neither stands sure, by the learned finder (modelLook): a
+    // look the panel was seen on before - its own column passed the
+    // right-edge test, and not by colour below the bar where the ink saw none
+    // (see inkElsewhere below) - stays one for the hold
+    ModelLook model;
+    if (column.score < sureColumn && lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
+        model = modelLook(bgr, ink, column, fits(column), screen, bar, *lines);
+        if (model.taken) {
+            const bool ownWeak = byColour && !inkShowsPanel(bgr, ink, found, column, screen, bar, fits(found), lines);
+            model.shownBefore = model.shownBefore && (!ownWeak || (inkAtBar && inkEdgeShows(bgr, ink, found, lines)));
+            column = model.column;
+            byColour = false;
+        }
+    }
     char note[320];
     std::snprintf(note, sizeof(note), "five: column %.2f at %d,%d x%.3f%s", column.score, column.labels.x, column.labels.y,
                   column.scale, turretRow(column.labels, frame.size()) ? " turret" : "");
     panel.note = note;
     if (there) panel.note += " where it stood";
     if (byColour) panel.note += " by colour";
-    if (column.score < bar || !fits(column)) return false;
-    // ...seen only so where the ink alone would not have shown the panel there
-    const bool byColourOnly = byColour && !inkShowsPanel(bgr, ink, found, column, screen, bar, fits(found), lines);
+    panel.note += model.note;
+    if (!model.taken && (column.score < bar || !fits(column))) return false;
+    // ...seen only so where the ink alone would not have shown the panel
+    // there, or by the model (weak unless SCMINER_FIVE_MODEL_FULL takes it clean)
+    const bool weakModel = model.taken && !model.clean;
+    const bool byColourOnly =
+        weakModel || (byColour && !inkShowsPanel(bgr, ink, found, column, screen, bar, fits(found), lines));
     // ...from a column under the sure bar: taken by label only
-    const bool colourBelowBar = byColourOnly && column.score < sureColumn;
-    // ...and kept for the next look where it stands sure
-    if (column.score >= sureColumn) g_lastColumn = LastColumn{true, frame.size(), column.labels, column.scale};
+    const bool colourBelowBar = weakModel || (byColourOnly && column.score < sureColumn);
+    // ...and kept for the next look where it stands sure (never the model's)
+    if (column.score >= sureColumn && !model.taken)
+        g_lastColumn = LastColumn{true, frame.size(), column.labels, column.scale};
     const double s = column.scale;
     const int L = column.labels.x, T = column.labels.y;
     const Layout& lay = layoutOf(column.labels, frame.size());
@@ -361,7 +454,8 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // (massByLine), kept for the steadier's row by label
     TextLineReader::Line edge;
     bool edgeByLine = false, agreed = false;
-    if (wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 && column.score < sureColumn) {
+    if (!model.taken && wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 &&
+        column.score < sureColumn) {
         static const double edgeBar = envOr("SCMINER_FIVE_EDGE_LINE_BAR", 0.60);
         const cv::Rect massBox =
             cv::Rect(cv::Point(X(102), Y(-5)), cv::Point(X(244), Y(CAP + 5))) & cv::Rect(0, 0, bgr.cols, bgr.rows);
@@ -658,7 +752,9 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             const size_t a = edge.text.find_first_not_of(' '), b = edge.text.find_last_not_of(' ');
             if (a != std::string::npos) seen.edgeMass = edge.text.substr(a, b - a + 1);
         }
-        seen.inkElsewhere = colourBelowBar && inkAtBar && inkEdgeShows(bgr, ink, found, lines);
+        seen.inkElsewhere = model.taken ? weakModel && model.shownBefore
+                                        : colourBelowBar && inkAtBar && inkEdgeShows(bgr, ink, found, lines);
+        seen.byModel = model.taken;
         seen.toneMapped = panelToneMapped();
         seen.scale = s;
         seen.mass = taken(mass, WHOLE);

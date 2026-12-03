@@ -89,6 +89,10 @@ struct FiveLook {
     // and lends its rows as a second voice only (FiveSteadier::add, keptVoice)
     bool edgeAgreed = false;
     std::string edgeMass;
+    // ...by the learned finder (PanelFiveModel.h) where neither the ink nor
+    // the colour stood sure: weak as colourBelowBar, which is set with it
+    // (inkElsewhere where the look before the finder showed the panel)
+    bool byModel = false;
     double scale = 0;
     FiveFigure mass, res, inst, volume;
     // Words left of the resistance and the instability: 0 none, 1 the

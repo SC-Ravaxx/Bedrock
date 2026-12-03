@@ -270,6 +270,7 @@ set(CORE_SOURCES
     src/panel/FiveList.cpp
     src/panel/FiveSteadier.cpp
     src/panel/FiveBench.cpp
+    src/panel/FiveModel.cpp
     src/PanelKeep.cpp
     src/LoadoutReader.cpp
     src/LaserRange.cpp
@@ -492,6 +493,7 @@ set(HEADERS
     include/GaugeDigits.h
     include/RockContents.h
     include/PanelFive.h
+    include/PanelFiveModel.h
     include/PanelFiveShapes.h
     include/PanelKeep.h
     include/RockScans.h

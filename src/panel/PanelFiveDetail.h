@@ -65,6 +65,14 @@ Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<do
 bool labelColourAt(const cv::Mat& bgr, const cv::Mat& ink, const Column& column, cv::Vec3f& colour);
 cv::Mat colourInkOf(const cv::Mat& bgr, const cv::Mat& ink, const cv::Vec3f& colour);
 
+// FiveModel.cpp: the learned finder's place (PanelFiveModel.h) refined by
+// findColumn's fine stage, and the label words the line reader reads beside
+// a column (modelLook in PanelFive.cpp)
+Column refineColumnAt(const cv::Mat& ink, const cv::Point2d& at, double scale, double screen);
+bool labelWordLike(const std::string& text, const std::string& word);
+int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines,
+                 std::string* texts = nullptr);
+
 // One line of the panel brought to size 1: its ink, the lettering's top and
 // bottom, and its pieces of ink in words, left to right. A piece is what is
 // lit and joined; pieces over one another are one (a per cent sign is
