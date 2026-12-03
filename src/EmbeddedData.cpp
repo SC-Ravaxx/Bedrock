@@ -111,6 +111,7 @@ BEDROCK_BLOB(bedrock_blob_selftest_fabricator_lists, BEDROCK_TESTS_DIR "/fabrica
 BEDROCK_BLOB(bedrock_blob_selftest_fabricator_transplants, BEDROCK_TESTS_DIR "/fabricator/transplants.png")
 BEDROCK_BLOB(bedrock_blob_selftest_fabricator_dark, BEDROCK_TESTS_DIR "/fabricator/dark_room.png")
 BEDROCK_BLOB(bedrock_blob_selftest_fabricator_tiles, BEDROCK_TESTS_DIR "/fabricator/ptu_tiles.png")
+BEDROCK_BLOB(bedrock_blob_selftest_fabricator_ships, BEDROCK_TESTS_DIR "/fabricator/ships.png")
 // ...and the one thing bedrock.rc carries as an ICON rather than RCDATA:
 // the window's icon, which Windows loads through LoadImage and the Linux
 // window asks for by this name
@@ -258,6 +259,8 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_fabricator_dark_end},
         {"SELFTEST_FABRICATOR_TILES", bedrock_blob_selftest_fabricator_tiles_start,
          bedrock_blob_selftest_fabricator_tiles_end},
+        {"SELFTEST_FABRICATOR_SHIPS", bedrock_blob_selftest_fabricator_ships_start,
+         bedrock_blob_selftest_fabricator_ships_end},
         {"NEWS_2_5", bedrock_blob_news_2_5_start, bedrock_blob_news_2_5_end},
         {"UEX_POWERED", bedrock_blob_uex_powered_start, bedrock_blob_uex_powered_end},
         {"TOUR_TELEMETRY", bedrock_blob_tour_telemetry_start, bedrock_blob_tour_telemetry_end},

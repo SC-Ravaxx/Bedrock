@@ -1090,6 +1090,12 @@ int runFabricator(const std::string& file, int x, int y) {
                   << r.list.bar.height << ", owned " << owned << " (fill " << r.list.ownedFill << ", '"
                   << r.list.filterText << "'), page " << r.list.page << "/" << r.list.pages << " ('" << r.list.pageText
                   << "'), light x" << r.list.gain << std::endl;
+        if (!r.list.view.empty()) {
+            char turned[64];
+            std::snprintf(turned, sizeof turned, "%.2f", r.list.tilt);
+            std::cout << "  view: the kiosk turned straight by " << turned << " degrees, in the station's colours"
+                      << std::endl;
+        }
     } else {
         std::cout << "  list: none" << std::endl;
     }

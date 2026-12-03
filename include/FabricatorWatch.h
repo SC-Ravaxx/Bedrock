@@ -36,6 +36,12 @@ public:
     // Owned filter on
     bool lookNow(Clock::time_point now, bool busy) const;
     void looked(Clock::time_point now) { lastLook_ = now; }
+    // Whether the screen may be looked at for the kiosk: the game on it, no
+    // scan and no rock's panel in the last 30 s (the scan has the screen to
+    // itself). A seat is no bar: the game counts the player in his ship's
+    // seat while he is in its crew channel, and aboard the Ironclad
+    // Assault, the Carrack and the Clipper the kiosk stands in the ship.
+    static bool mayLook(bool gameOnScreen, bool seated, bool scanning, bool rockPanelLately);
     // Where the list's bar stood while it is up, to look there first; empty
     // for anywhere
     cv::Rect lastBar(Clock::time_point now) const;

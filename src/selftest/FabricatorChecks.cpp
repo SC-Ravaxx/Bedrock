@@ -555,6 +555,79 @@ void checkKioskLight(bool& allPassed, const cv::Mat& ptu, const cv::Mat& lists, 
     }
 }
 
+// The kiosk aboard a ship (PTU 5.0, 3 December 2026): the Drake Ironclad
+// Assault's olive-grey and dark (its bar 19,28,25 on a ground of 16,18,15,
+// the screen's pixel grid over it), the Anvil Carrack's in a console, turned
+// 7.8 degrees - each found by its bar's own colour against its ground,
+// turned straight and read in the station's colours; and the seat, which
+// the game keeps while the player is in his ship's crew channel, no bar to
+// the look
+void checkKioskAboard(bool& allPassed, SCMiner::TextLineReader& lines) {
+    const cv::Mat ships = testPicture("fabricator/ships.png", L"SELFTEST_FABRICATOR_SHIPS");
+    if (ships.cols != 700 || ships.rows != 680) {
+        allPassed &= check(false, "the kiosks aboard ships' picture (tests/fabricator/ships.png)");
+        return;
+    }
+    struct Ship {
+        Cut cut;
+        int px, py;
+        double turnLeast, turnMost;
+        const char* what;
+    };
+    const Ship ships2[] = {{{0, 700, 340, 1500, 420}, 1659, 643, -3.5, -1.5, "Ironclad"},
+                           {{340, 640, 340, 1620, 420}, 1772, 648, -9.0, -6.5, "Carrack"}};
+    const int demeco = blueprintNamed("Demeco LMG Battery (100 cap)");
+    {
+        bool ok = true;
+        std::string seen;
+        for (const Ship& s : ships2) {
+            // at 0.75 of the size neither is read yet: the Ironclad's bar is
+            // not found, the Carrack's only from its lettered end on
+            for (const double f : {1.0, 1.25}) {
+                const cv::Mat screen = screenWith(ships, {s.cut}, f);
+                const cv::Point p(static_cast<int>(std::lround(s.px * f)), static_cast<int>(std::lround(s.py * f)));
+                const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(screen, p, lines);
+                const bool right = r.list.found && !r.list.view.empty() && r.list.tilt >= s.turnLeast &&
+                                   r.list.tilt <= s.turnMost && r.list.owned == KioskFilter::On &&
+                                   r.tooltip.blueprint == demeco && r.tooltip.certainty == KioskCertainty::Sure;
+                ok &= right;
+                if (!right) {
+                    seen += std::string(" ") + s.what + " " + std::to_string(f).substr(0, 4) + ": list " +
+                            (r.list.found ? "found" : "none") + " turned " + std::to_string(r.list.tilt).substr(0, 5) +
+                            ", " + (r.tooltip.name.empty() ? "-" : r.tooltip.name) + " " + sureName(r.tooltip.certainty) +
+                            " (" + r.tooltip.why + ")";
+                }
+            }
+            // ...and the app's look marks it, the tooltip found beside the
+            // list where the pointer is not known
+            const cv::Mat screen = screenWith(ships, {s.cut}, 1.0);
+            const SCMiner::KioskReading look =
+                SCMiner::FabricatorWatch::look(screen, cv::Point(s.px, s.py), lines, cv::Rect());
+            const SCMiner::KioskReading blind = SCMiner::FabricatorWatch::look(screen, cv::Point(-1, -1), lines, cv::Rect());
+            const bool marks = SCMiner::FabricatorWatch::toMark(look) == demeco && SCMiner::FabricatorWatch::toMark(blind) == demeco;
+            ok &= marks;
+            if (!marks) seen += std::string(" ") + s.what + ": the app's look marks nothing (" + look.tooltip.why + " / " + blind.tooltip.why + ")";
+        }
+        allPassed &= check(ok, "Fabricator aboard a ship (PTU 5.0, 3 Dec): the Ironclad Assault's olive-grey kiosk (its "
+                               "bar 19,28,25 on 16,18,15, turned 2.5 degrees) and the Carrack's turned 7.8 degrees - the "
+                               "list found by its bar's own colour against its ground, turned straight and brought to the "
+                               "station's colours, Owned on, Demeco LMG Battery (100 cap) sure at 1 and 1.25 times the "
+                               "size; the app's look marks it, with the pointer and without" + seen);
+    }
+    {
+        using SCMiner::FabricatorWatch;
+        const bool gate = FabricatorWatch::mayLook(true, true, false, false) &&
+                          FabricatorWatch::mayLook(true, false, false, false) &&
+                          !FabricatorWatch::mayLook(true, true, true, false) &&
+                          !FabricatorWatch::mayLook(true, false, true, false) &&
+                          !FabricatorWatch::mayLook(true, true, false, true) &&
+                          !FabricatorWatch::mayLook(false, true, false, false);
+        allPassed &= check(gate, "...the kiosk looked for with the player in his ship's seat - the game keeps him seated "
+                                 "while he is in its crew channel, standing at its kiosk - but not while he scans, a "
+                                 "rock's panel was up in the last 30 s or the game is off the screen");
+    }
+}
+
 }  // namespace
 
 namespace selftest_detail {
@@ -922,6 +995,7 @@ void checkFabricatorKiosk(bool& allPassed) {
         allPassed &= check(nothing, "...no list and no tooltip on a scan panel's picture, and no tooltip where the "
                                     "pointer stands a box away from it");
         checkKioskLight(allPassed, ptu, lists, *lines);
+        checkKioskAboard(allPassed, *lines);
     }();
     checkFabricatorWatch(allPassed);
     checkKioskSource(allPassed);

@@ -893,7 +893,8 @@ cv::Rect findKioskTooltip(const cv::Mat& bgr, const cv::Point& p) {
     return cv::Rect();
 }
 
-KioskTooltip readKioskTooltip(const cv::Mat& input, const cv::Point& pointer, TextLineReader& reader) {
+KioskTooltip readKioskTooltip(const cv::Mat& input, const cv::Point& pointer, TextLineReader& reader,
+                              const cv::Mat& shapes) {
     KioskTooltip tip;
     if (input.empty() || !reader.ready()) return tip;
     cv::Mat bgr;
@@ -902,7 +903,8 @@ KioskTooltip readKioskTooltip(const cv::Mat& input, const cv::Point& pointer, Te
     } else {
         bgr = input;
     }
-    tip.box = findKioskTooltip(bgr, pointer);
+    const bool own = shapes.size() == bgr.size() && shapes.type() == bgr.type();
+    tip.box = findKioskTooltip(own ? shapes : bgr, pointer);
     if (tip.box.empty()) {
         tip.why = "no tooltip at the pointer";
         return tip;
@@ -1261,7 +1263,7 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
         }
         if (list.bar.area() > 0) break;
     }
-    if (list.bar.area() <= 0) return list;
+    if (list.bar.area() <= 0) return readKioskListAnyColour(bgr, reader, lastBar);
     const cv::Rect pagePart = partOf(list.bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size);
     cv::Rect counter = counterInk(inLight(bgr, pagePart, list.gain), cv::Rect(cv::Point(0, 0), pagePart.size()),
                                   list.bar.width);
@@ -1284,6 +1286,7 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
 }
 
 cv::Mat kioskInLight(const cv::Mat& input, const KioskList& list) {
+    if (list.found && !list.view.empty()) return list.view;
     if (!list.found || list.gain == 1.0 || list.bar.width <= 0 || input.empty()) return input;
     cv::Mat out;
     if (input.channels() == 4) {
@@ -1303,6 +1306,531 @@ void fitTooltipToList(KioskTooltip& tip, const KioskList& list) {
         tip.certainty = KioskCertainty::Likely;
         tip.why += ", a box not the list's size";
     }
+}
+
+// --------------------------------------------------------------------------
+// A kiosk in a colour of its own, seen at an angle
+// --------------------------------------------------------------------------
+
+namespace {
+
+// Aboard a ship the kiosk is a screen of its own colour - olive-grey on the
+// Drake Ironclad Assault (its bar 19,28,25 on a ground of 16,18,15), a
+// darker teal on the Anvil Carrack (14,44,46 on 11,26,26) - with the
+// screen's pixel grid over it (stripes 5 to 9 pixels apart), and it can
+// stand in a console seen from aside (turned 7.8 degrees on the Carrack).
+// Its bar is found by how much more colourful it is than its ground,
+// whatever the colour, along whatever line it runs; the kiosk's part of the
+// picture is then turned straight and brought to the station kiosk's
+// colours, and read there as the station's kiosk is.
+constexpr double MOST_TILT = 12.0;     // degrees a bar may be turned
+constexpr double LEAST_TILT = 0.4;     // ...less is straight
+// The screen's pixel grid smoothed away first: a box this share of the
+// picture's height wide (10 pixels at 1440 lines; the Ironclad's stripes
+// stand 9 apart)
+constexpr double GRID_SMOOTH = 0.007;
+// The station kiosk's bar and ground (PTU, 17:22), BGR: the colours the
+// reader's levels were measured in
+const cv::Vec3d STATION_BAR(46, 49, 0), STATION_GROUND(32, 34, 10);
+// ...where a kiosk's own ground is: right of the filter row, as high as the
+// Owned chip
+constexpr double GROUND_X0 = 0.62, GROUND_X1 = 0.95;
+// A bar this little apart from its ground in colour has none of its own
+constexpr double LEAST_OWN_COLOUR = 3.0;
+// A ship's screen draws its lettering softer and wider than the station's
+// (on the Carrack a fifth of a tooltip's box is its lettering's soft edge,
+// neither teal nor pale, at the station hardly any): on the view a pixel
+// whose least channel stands this far over the teal is lettering's edge,
+// brought towards white the more the higher it stands, all of it from the
+// second level on
+constexpr int LIFT_FROM = 40, LIFT_FULL = 110, LIFT_WHITE = 230;
+
+// How colourful a pixel is - its largest channel over its least - standing
+// out of what lies above and below as a bar does: half as much again as the
+// ground a vertical opening `tallest` high leaves there, 4 at least. The
+// bars: 49 over 24 at the station, 9 over 3 on the Ironclad, 32 over 15 on
+// the Carrack.
+cv::Mat colourOverGround(const cv::Mat& bgr, int tallest) {
+    std::vector<cv::Mat> ch;
+    cv::split(bgr, ch);
+    const cv::Mat colour = cv::max(cv::max(ch[0], ch[1]), ch[2]) - cv::min(cv::min(ch[0], ch[1]), ch[2]);
+    cv::Mat quarter, ground;
+    cv::resize(colour, quarter, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+    cv::morphologyEx(quarter, quarter, cv::MORPH_OPEN,
+                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size(1, (tallest / 2) | 1)));
+    cv::resize(quarter, ground, colour.size(), 0, 0, cv::INTER_LINEAR);
+    cv::Mat twice, ground3;
+    colour.convertTo(twice, CV_16S, 2.0);
+    ground.convertTo(ground3, CV_16S, 3.0, 2.0);
+    return (twice >= ground3) & (colour >= TEAL_OVER_GROUND_LEAST);
+}
+
+// A part turned by `degrees` (counter-clockwise on the screen) round its
+// middle onto a canvas that holds all of it; `M` maps the part onto it
+cv::Mat turnedPart(const cv::Mat& part, double degrees, int interpolation, cv::Mat& M) {
+    const double a = std::abs(degrees) * CV_PI / 180.0;
+    const cv::Size size(static_cast<int>(std::ceil(part.cols * std::cos(a) + part.rows * std::sin(a))) + 2,
+                        static_cast<int>(std::ceil(part.cols * std::sin(a) + part.rows * std::cos(a))) + 2);
+    M = cv::getRotationMatrix2D(cv::Point2f((part.cols - 1) / 2.0f, (part.rows - 1) / 2.0f), degrees, 1.0);
+    M.at<double>(0, 2) += (size.width - part.cols) / 2.0;
+    M.at<double>(1, 2) += (size.height - part.rows) / 2.0;
+    cv::Mat out;
+    cv::warpAffine(part, out, M, size, interpolation, cv::BORDER_CONSTANT, cv::Scalar::all(0));
+    return out;
+}
+
+// A bar's share that is its colour or its lettering, as barShare: the
+// lettering lighter in every channel than the bar's own brightest
+double colourShare(const cv::Mat& part, const cv::Mat& colour) {
+    std::vector<uchar> brightest;
+    for (int y = 0; y < part.rows; y++) {
+        const cv::Vec3b* px = part.ptr<cv::Vec3b>(y);
+        const uchar* c = colour.ptr<uchar>(y);
+        for (int x = 0; x < part.cols; x++) {
+            if (c[x]) brightest.push_back((std::max)({px[x][0], px[x][1], px[x][2]}));
+        }
+    }
+    if (brightest.empty() || part.empty()) return 0;
+    std::nth_element(brightest.begin(), brightest.begin() + brightest.size() / 2, brightest.end());
+    const cv::Mat counted = colour | (leastChannel(part) > brightest[brightest.size() / 2]) | paleOf(part);
+    return cv::countNonZero(counted) / static_cast<double>(part.total());
+}
+
+struct TiltedSolid {
+    cv::RotatedRect rect;   // in the part's pixels; angle in degrees, + for the right end lower
+    double fill = 0;
+};
+
+// The solid shapes of a mask, each as the largest rectangle it holds along
+// the line it runs - the line by the shape's own moments, the shape turned
+// straight on it first. `bgr`: the part of the picture the mask is of.
+std::vector<TiltedSolid> tiltedSolids(const cv::Mat& bgr, const cv::Mat& colour, int minLong, int minHigh) {
+    std::vector<TiltedSolid> found;
+    cv::Mat mask = colour | paleOf(bgr);
+    cv::morphologyEx(mask, mask, cv::MORPH_OPEN, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3)));
+    cv::Mat labels, stats, centroids;
+    const int n = cv::connectedComponentsWithStats(mask, labels, stats, centroids, 8, CV_32S);
+    const double leastAcross = minLong * std::cos(MOST_TILT * CV_PI / 180.0);
+    for (int i = 1; i < n; i++) {
+        const cv::Rect bbox(stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP),
+                            stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT));
+        if (bbox.width < leastAcross || bbox.height < minHigh || bbox.height > bbox.width) continue;
+        const cv::Mat own = labels(bbox) == i;
+        std::vector<std::vector<cv::Point>> outline;
+        cv::findContours(own.clone(), outline, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+        cv::Mat whole = cv::Mat::zeros(own.size(), CV_8U);
+        cv::drawContours(whole, outline, -1, cv::Scalar(255), cv::FILLED);
+        cv::morphologyEx(whole, whole, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3)));
+        const cv::Moments m = cv::moments(whole, true);
+        if (m.m00 <= 0) continue;
+        const double moments = 0.5 * std::atan2(2.0 * m.mu11, m.mu20 - m.mu02) * 180.0 / CV_PI;
+        // ...and of the turns round it the one that leaves the largest
+        // rectangle: what hangs on to a bar - the filter row's chips, a
+        // tile's frame - pulls the moments' line off by a degree (the
+        // Carrack's bar 6.8 for 7.8)
+        double degrees = moments;
+        long most = -1;
+        for (int step = -4; step <= 4; step++) {
+            const double a = moments + 0.5 * step;
+            if (std::abs(a) > MOST_TILT) continue;
+            cv::Mat Mt;
+            const cv::Mat t = std::abs(a) < LEAST_TILT ? whole : turnedPart(whole, a, cv::INTER_NEAREST, Mt);
+            const long area = static_cast<long>(grown(largestRectangle(t), t, true).area());
+            if (area > most) {
+                most = area;
+                degrees = a;
+            }
+        }
+        if (most < 0) continue;
+        // ...and that turn set to a tenth of a degree by the slope the
+        // rectangle's own top and bottom edges still have on it: turned on
+        // the moments' line or on half degrees, a kiosk seen from aside reads
+        // a letter off (the Carrack's bar 8.34 or 8.11 degrees for 7.9)
+        for (int pass = 0; pass < 2 && std::abs(degrees) >= LEAST_TILT; pass++) {
+            cv::Mat Mr;
+            const cv::Mat t = turnedPart(whole, degrees, cv::INTER_NEAREST, Mr);
+            const cv::Rect c = grown(largestRectangle(t), t, true);
+            if (c.width < minLong || c.height < minHigh) break;
+            double sx = 0, sy = 0, sxx = 0, sxy = 0;
+            int n = 0;
+            for (int x = c.x; x < c.x + c.width; x++) {
+                // the edges where the rectangle meets them, a few pixels on
+                int top = -1, bottom = -1;
+                for (int y = (std::max)(0, c.y - 4); y <= c.y + 1 && y < t.rows; y++) {
+                    if (t.at<uchar>(y, x)) {
+                        top = y;
+                        break;
+                    }
+                }
+                for (int y = (std::min)(t.rows - 1, c.y + c.height + 3); y >= c.y + c.height - 2 && y >= 0; y--) {
+                    if (t.at<uchar>(y, x)) {
+                        bottom = y;
+                        break;
+                    }
+                }
+                if (top < 0 || bottom < 0) continue;
+                const double mid = (top + bottom) / 2.0;
+                sx += x;
+                sy += mid;
+                sxx += static_cast<double>(x) * x;
+                sxy += x * mid;
+                n++;
+            }
+            const double spread = n * sxx - sx * sx;
+            if (n < c.width / 2 || spread <= 0) break;
+            const double slope = (n * sxy - sx * sy) / spread;
+            const double more = std::atan(slope) * 180.0 / CV_PI;
+            if (std::abs(more) > 1.0 || std::abs(degrees + more) > MOST_TILT) break;
+            degrees += more;
+            if (std::abs(more) < 0.05) break;
+        }
+        const bool straight = std::abs(degrees) < LEAST_TILT;
+        cv::Mat M = (cv::Mat_<double>(2, 3) << 1, 0, 0, 0, 1, 0);
+        const cv::Mat wholeT = straight ? whole : turnedPart(whole, degrees, cv::INTER_NEAREST, M);
+        const cv::Mat ownT = straight ? own : turnedPart(own, degrees, cv::INTER_NEAREST, M);
+        const cv::Rect core = grown(largestRectangle(wholeT), wholeT, true);
+        if (core.width < minLong || core.height < minHigh) continue;
+        TiltedSolid s;
+        s.fill = cv::countNonZero(ownT(core)) / static_cast<double>(core.area());
+        const double aspect = core.width / static_cast<double>(core.height);
+        if (s.fill < BAR_FILL && aspect >= 12 && aspect <= 26) {
+            const cv::Mat bgrT = straight ? bgr(bbox) : turnedPart(bgr(bbox), degrees, cv::INTER_LINEAR, M);
+            s.fill = (std::max)(s.fill, colourShare(bgrT(core), ownT(core)));
+        }
+        // the core's middle back on the part
+        cv::Mat back;
+        cv::invertAffineTransform(M, back);
+        const double cx = core.x + (core.width - 1) / 2.0, cy = core.y + (core.height - 1) / 2.0;
+        const cv::Point2f middle(
+            static_cast<float>(bbox.x + back.at<double>(0, 0) * cx + back.at<double>(0, 1) * cy + back.at<double>(0, 2)),
+            static_cast<float>(bbox.y + back.at<double>(1, 0) * cx + back.at<double>(1, 1) * cy + back.at<double>(1, 2)));
+        s.rect = cv::RotatedRect(middle, cv::Size2f(static_cast<float>(core.width), static_cast<float>(core.height)),
+                                 straight ? 0.0f : static_cast<float>(degrees));
+        found.push_back(s);
+    }
+    return found;
+}
+
+// The middle colour (BGR) of what is not lettering in a part of the picture
+cv::Vec3d middleColour(const cv::Mat& bgr, const cv::Rect& r) {
+    std::vector<uchar> ch[3];
+    for (int y = r.y; y < r.y + r.height; y++) {
+        const cv::Vec3b* row = bgr.ptr<cv::Vec3b>(y);
+        for (int x = r.x; x < r.x + r.width; x++) {
+            const cv::Vec3b& c = row[x];
+            if ((std::min)({c[0], c[1], c[2]}) >= 120) continue;
+            for (int k = 0; k < 3; k++) ch[k].push_back(c[k]);
+        }
+    }
+    cv::Vec3d out(-1, -1, -1);
+    for (int k = 0; k < 3; k++) {
+        if (ch[k].empty()) return cv::Vec3d(-1, -1, -1);
+        std::nth_element(ch[k].begin(), ch[k].begin() + ch[k].size() / 2, ch[k].end());
+        out[k] = ch[k][ch[k].size() / 2];
+    }
+    return out;
+}
+
+// A part of the picture turned straight by `toView`, `r` on the view
+cv::Mat turnedOnView(const cv::Mat& bgr, const cv::Mat& toView, const cv::Rect& r) {
+    cv::Mat shifted = toView.clone(), out;
+    shifted.at<double>(0, 2) -= r.x;
+    shifted.at<double>(1, 2) -= r.y;
+    cv::warpAffine(bgr, out, shifted, r.size(), cv::INTER_LINEAR, cv::BORDER_CONSTANT, cv::Scalar::all(0));
+    return out;
+}
+
+// The picture as a list's kiosk would show at the station: turned straight
+// round its bar's middle (`toView` maps the picture's points onto it), the
+// kiosk's part (as kioskInLight's) brought from its own bar and ground to
+// the station's - each channel less the kiosk's ground, times the station's
+// bar-to-ground contrast over the kiosk's own, plus the station's ground: a
+// kiosk of any colour keeps its colour, its contrast and level become the
+// station's, its lettering stays the lightest. Black outside that part;
+// empty where the bar has no colour of its own or no lettering over it where
+// the filter row stands - a look in a cockpit meets many a colourful bar of
+// its HUD, and only the few pieces measured are turned for those.
+// `straight`: the bar on it.
+cv::Mat kioskViewOf(const cv::Mat& bgr, const cv::RotatedRect& bar, cv::Mat& toView, cv::Rect& straight) {
+    const cv::Size size = bgr.size();
+    straight = cv::Rect(cvRound(bar.center.x - (bar.size.width - 1) / 2.0), cvRound(bar.center.y - (bar.size.height - 1) / 2.0),
+                        cvRound(bar.size.width), cvRound(bar.size.height));
+    toView = cv::getRotationMatrix2D(bar.center, bar.angle, 1.0);
+    const cv::Rect part = partOf(straight, LIGHT_X0, LIGHT_X1, LIGHT_Y0, LIGHT_Y1, size);
+    if (part.width < 8 || part.height < 8) return cv::Mat();
+    const cv::Rect fill = barFill(straight, size), groundPart = partOf(straight, GROUND_X0, GROUND_X1, OWNED_Y0, OWNED_Y1, size);
+    const cv::Rect filter = partOf(straight, FILTER_X0, FILTER_X1, FILTER_Y0, FILTER_Y1, size);
+    if (fill.area() <= 0 || groundPart.area() <= 0 || filter.width < 8 || filter.height < 6) return cv::Mat();
+    const cv::Mat fillSeen = turnedOnView(bgr, toView, fill), groundSeen = turnedOnView(bgr, toView, groundPart);
+    const cv::Vec3d own = middleColour(fillSeen, cv::Rect(cv::Point(), fill.size())),
+                    ground = middleColour(groundSeen, cv::Rect(cv::Point(), groundPart.size()));
+    if (own[0] < 0 || ground[0] < 0) return cv::Mat();
+    const double contrast = cv::norm(own - ground);
+    if (contrast < LEAST_OWN_COLOUR) return cv::Mat();
+    const double k = std::clamp(cv::norm(STATION_BAR - STATION_GROUND) / contrast, 1.0 / LIGHT_MOST, LIGHT_MOST);
+    const cv::Matx34d colours(k, 0, 0, STATION_GROUND[0] - k * ground[0], 0, k, 0, STATION_GROUND[1] - k * ground[1], 0,
+                              0, k, STATION_GROUND[2] - k * ground[2]);
+    cv::Mat row;
+    cv::transform(turnedOnView(bgr, toView, filter), row, colours);
+    const bool lettered = letterLevel(leastChannel(row)) <= 255;
+    if (tracing()) {
+        std::printf("    view: turned %.2f degrees, bar %d,%d %dx%d, its colour %.0f,%.0f,%.0f on %.0f,%.0f,%.0f (RGB), x%.2f%s\n",
+                    bar.angle, straight.x, straight.y, straight.width, straight.height, own[2], own[1], own[0], ground[2],
+                    ground[1], ground[0], k, lettered ? "" : ", no lettering over it");
+    }
+    if (!lettered) return cv::Mat();
+    cv::Mat view(size, CV_8UC3, cv::Scalar::all(0));
+    cv::Mat inPart = view(part);
+    cv::transform(turnedOnView(bgr, toView, part), inPart, colours);
+    return view;
+}
+
+// The view a tooltip is read on: the screen's pixel grid evened out - its
+// stripes (pink and green on the Carrack's lettering) cut notches in a
+// tooltip's box; a box of 3 for a bar of 600. `lift`: the view its box is
+// looked for on, the lettering's soft edges brought towards white as the
+// station's lettering is (read so, the lettering grows bolder and reads
+// worse)
+cv::Mat evenedView(const cv::Mat& sharp, const cv::Rect& bar, bool lift) {
+    cv::Mat view = sharp.clone();
+    const cv::Rect part = partOf(bar, LIGHT_X0, LIGHT_X1, LIGHT_Y0, LIGHT_Y1, view.size());
+    if (part.area() <= 0) return view;
+    const int grid = (std::max)(3, static_cast<int>(std::lround(bar.width / 200.0)) | 1);
+    cv::Mat inPart = view(part);
+    cv::blur(sharp(part), inPart, cv::Size(grid, grid));
+    if (!lift) return view;
+    int from = LIFT_FROM, full = LIFT_FULL;
+    if (const char* lift = DEV_ENV("SCMINER_FABRICATOR_LIFT")) std::sscanf(lift, "%d,%d", &from, &full);
+    if (full <= from) return view;
+    for (int y = 0; y < inPart.rows; y++) {
+        cv::Vec3b* row = inPart.ptr<cv::Vec3b>(y);
+        for (int x = 0; x < inPart.cols; x++) {
+            cv::Vec3b& c = row[x];
+            const int least = (std::min)({c[0], c[1], c[2]});
+            if (least <= from) continue;
+            const double w = (std::min)(1.0, (least - from) / static_cast<double>(full - from));
+            for (int k = 0; k < 3; k++) {
+                c[k] = cv::saturate_cast<uchar>((1.0 - w) * c[k] + w * (std::max)(static_cast<int>(c[k]), LIFT_WHITE));
+            }
+        }
+    }
+    return view;
+}
+
+// The filter row over a bar on a view, read in the least of the three
+// channels: the screen's pixel grid stripes a ship's kiosk in colours (green
+// and violet on the Ironclad's, where the row read whole as 'showA' only),
+// its lettering is light in all three
+TextLineReader::Line filterRowOn(const cv::Mat& view, const cv::Rect& filter, TextLineReader& reader, const char* which) {
+    cv::Mat least;
+    cv::cvtColor(leastChannel(view(filter)), least, cv::COLOR_GRAY2BGR);
+    const TextLineReader::Line read = reader.read(least);
+    if (tracing()) {
+        std::printf("    filter row on the %s view at %d,%d %dx%d: '%s' mean %.2f\n", which, filter.x, filter.y, filter.width,
+                    filter.height, read.text.c_str(), read.mean);
+    }
+    return read;
+}
+
+// The list's filter row, Owned chip and page counter over a bar standing
+// straight on a view in the station's colours - as readKioskList reads them
+// over a bar it found; the filter row read sharp, and evened where that
+// misses. False where the filter row is not over it.
+bool readListOnBar(const cv::Mat& view, const cv::Rect& bar, TextLineReader& reader, KioskList& list) {
+    const cv::Size size = view.size();
+    const cv::Rect filter = partOf(bar, FILTER_X0, FILTER_X1, FILTER_Y0, FILTER_Y1, size);
+    if (filter.width < 8 || filter.height < 6) return false;
+    TextLineReader::Line read = filterRowOn(view, filter, reader, "sharp");
+    std::string letters = lowLetters(read.text);
+    bool owned = hasWord(letters, "owned");
+    if (!owned && !hasWord(letters, "affordable")) {
+        read = filterRowOn(evenedView(view, bar, false), filter, reader, "evened");
+        letters = lowLetters(read.text);
+        owned = hasWord(letters, "owned");
+    }
+    if (!owned && !hasWord(letters, "affordable")) return false;
+    // ...read from its start, 'Show:' first: a bar found in part only has
+    // the row read from its middle on
+    const size_t show = letters.find("show");
+    if (letters.rfind("sho", 0) != 0 && (show == std::string::npos || show > 2)) return false;
+    list.bar = bar;
+    list.filterText = read.text;
+    list.gain = 1.0;
+    if (owned) {
+        const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
+        const double barGreen = groundGreen(view, barFill(bar, size));
+        const double chipGreen = groundGreen(view, chip);
+        list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
+        if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
+        else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
+        if (tracing()) std::printf("    owned chip green %.0f, bar %.0f\n", chipGreen, barGreen);
+    }
+    const cv::Rect pagePart = partOf(bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size);
+    cv::Rect counter = counterInk(view, pagePart, bar.width);
+    if (counter.area() > 0) {
+        const int h = counter.height;
+        const cv::Rect where =
+            cv::Rect(counter.x - h, counter.y - h / 3, counter.width + 2 * h, counter.height + 2 * (h / 3)) &
+            cv::Rect(0, 0, size.width, size.height);
+        const TextLineReader::Line page = reader.read(view(where));
+        list.pageText = page.text;
+        if (tracing()) std::printf("    page counter at %d,%d %dx%d: '%s'\n", where.x, where.y, where.width, where.height, page.text.c_str());
+        parseKioskPage(page.text, list.page, list.pages);
+    }
+    list.found = true;
+    return true;
+}
+
+}  // namespace
+
+namespace {
+
+// Where bars of any colour may stand, looked for at a quarter of the
+// picture's size: the whole picture at half its size cost a look without a
+// kiosk 35 ms on top of today's 15 to 25; each place found is looked at
+// closer, at half its size, with what lies above and below it
+std::vector<cv::Rect> placesForBars(const cv::Mat& bgr) {
+    std::vector<cv::Rect> places;
+    cv::Mat quarter, smooth;
+    cv::resize(bgr, quarter, cv::Size(), 0.25, 0.25, cv::INTER_AREA);
+    cv::blur(quarter, smooth, cv::Size(3, 1));
+    const double rows = quarter.rows;
+    cv::Mat mask = colourOverGround(smooth, static_cast<int>(rows * 0.045) | 1) | paleOf(smooth);
+    cv::morphologyEx(mask, mask, cv::MORPH_OPEN, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3)));
+    cv::Mat labels, stats, centroids;
+    const int n = cv::connectedComponentsWithStats(mask, labels, stats, centroids, 8, CV_32S);
+    const double leastAcross = rows * BAR_LONG_LEAST * std::cos(MOST_TILT * CV_PI / 180.0) * 0.9;
+    const int margin = static_cast<int>(bgr.rows * 0.05);
+    const cv::Rect whole(0, 0, bgr.cols, bgr.rows);
+    for (int i = 1; i < n; i++) {
+        const int w = stats.at<int>(i, cv::CC_STAT_WIDTH), h = stats.at<int>(i, cv::CC_STAT_HEIGHT);
+        if (w < leastAcross || h < 2) continue;
+        const cv::Rect place(stats.at<int>(i, cv::CC_STAT_LEFT) * 4 - margin, stats.at<int>(i, cv::CC_STAT_TOP) * 4 - margin,
+                             w * 4 + 2 * margin, h * 4 + 2 * margin);
+        places.push_back(place & whole);
+    }
+    // ...places that meet made one: a bar's lettered end can stand apart
+    // from the rest of it at a quarter of the size, and a place holding a
+    // part of a bar only found that part (the Ironclad's 344 of 498 pixels,
+    // its filter row read from 'Owned' on)
+    for (bool merged = true; merged;) {
+        merged = false;
+        for (size_t a = 0; a < places.size() && !merged; a++) {
+            for (size_t b = a + 1; b < places.size(); b++) {
+                if ((places[a] & places[b]).area() <= 0) continue;
+                places[a] |= places[b];
+                places.erase(places.begin() + static_cast<long>(b));
+                merged = true;
+                break;
+            }
+        }
+    }
+    return places;
+}
+
+}  // namespace
+
+std::vector<cv::RotatedRect> findKioskBarsAnyColour(const cv::Mat& bgr, const cv::Rect& within) {
+    std::vector<cv::RotatedRect> bars;
+    const cv::Rect whole(0, 0, bgr.cols, bgr.rows);
+    const cv::Rect area = within.area() > 0 ? (within & whole) : whole;
+    if (bgr.empty() || bgr.channels() != 3 || area.area() <= 0) return bars;
+    if (within.area() <= 0 && bgr.rows > 900) {
+        for (const cv::Rect& place : placesForBars(bgr)) {
+            for (const cv::RotatedRect& bar : findKioskBarsAnyColour(bgr, place)) bars.push_back(bar);
+        }
+        std::sort(bars.begin(), bars.end(), [](const cv::RotatedRect& a, const cv::RotatedRect& b) { return a.center.y < b.center.y; });
+        return bars;
+    }
+    cv::Mat half = bgr(area);
+    double s = 1.0;
+    if (bgr.rows > 900) {
+        cv::resize(bgr(area), half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+        s = 0.5;
+    }
+    const double rows = bgr.rows * s;
+    const int grid = (std::max)(3, static_cast<int>(std::lround(rows * GRID_SMOOTH)) | 1);
+    cv::Mat smooth;
+    cv::blur(half, smooth, cv::Size(grid, 3));
+    // the sizes findKioskBars asks of a bar
+    const int minLong = static_cast<int>(rows * BAR_LONG_LEAST);
+    const int minHigh = (std::max)(5, static_cast<int>(std::lround(rows * BAR_HIGH_LEAST)));
+    const int tallest = static_cast<int>(rows * 0.045) | 1;
+    const cv::Mat over = colourOverGround(smooth, tallest);
+    for (const TiltedSolid& t : tiltedSolids(smooth, over, minLong, minHigh)) {
+        const double aspect = t.rect.size.width / static_cast<double>(t.rect.size.height);
+        if (tracing() && aspect > 8) {
+            std::printf("    bar in any colour? %.0f,%.0f %.0fx%.0f turned %.2f fill %.2f aspect %.1f\n",
+                        area.x + t.rect.center.x / s, area.y + t.rect.center.y / s, t.rect.size.width / s,
+                        t.rect.size.height / s, t.rect.angle, t.fill, aspect);
+        }
+        if (t.fill < BAR_FILL || aspect < 12 || aspect > 26 || t.rect.size.width > rows * 1.6) continue;
+        bars.push_back(cv::RotatedRect(
+            cv::Point2f(static_cast<float>(area.x + t.rect.center.x / s), static_cast<float>(area.y + t.rect.center.y / s)),
+            cv::Size2f(static_cast<float>(t.rect.size.width / s), static_cast<float>(t.rect.size.height / s)), t.rect.angle));
+    }
+    std::sort(bars.begin(), bars.end(), [](const cv::RotatedRect& a, const cv::RotatedRect& b) { return a.center.y < b.center.y; });
+    return bars;
+}
+
+KioskList readKioskListAnyColour(const cv::Mat& input, TextLineReader& reader, const cv::Rect& lastBar) {
+    KioskList list;
+    if (input.empty() || !reader.ready() || DEV_ENV("SCMINER_FABRICATOR_STATION_ONLY")) return list;
+    cv::Mat bgr;
+    if (input.channels() == 4) {
+        cv::cvtColor(input, bgr, cv::COLOR_BGRA2BGR);
+    } else {
+        bgr = input;
+    }
+    const cv::Size size = bgr.size();
+    // near where the bar stood first, as readKioskList
+    std::vector<cv::Rect> areas;
+    if (lastBar.area() > 0) {
+        const int b = lastBar.width;
+        const cv::Rect around = cv::Rect(lastBar.x - b / 2, lastBar.y - b / 4, 2 * b, lastBar.height + b / 2) &
+                                cv::Rect(0, 0, size.width, size.height);
+        if (around.area() > 0) areas.push_back(around);
+    }
+    areas.push_back(cv::Rect());
+    std::vector<cv::Point2f> tried;
+    for (const cv::Rect& area : areas) {
+        std::vector<cv::RotatedRect> bars = findKioskBarsAnyColour(bgr, area);
+        if (area.area() > 0) {
+            const cv::Point2f last(lastBar.x + lastBar.width / 2.0f, lastBar.y + lastBar.height / 2.0f);
+            auto unlike = [&](const cv::RotatedRect& r) {
+                return std::abs(r.center.x - last.x) + std::abs(r.center.y - last.y) + std::abs(r.size.width - lastBar.width);
+            };
+            std::stable_sort(bars.begin(), bars.end(),
+                             [&](const cv::RotatedRect& a, const cv::RotatedRect& b) { return unlike(a) < unlike(b); });
+        }
+        int tries = 0;
+        for (const cv::RotatedRect& bar : bars) {
+            if (++tries > MOST_TRIES) break;
+            const bool again = std::any_of(tried.begin(), tried.end(), [&](const cv::Point2f& t) {
+                return std::abs(t.x - bar.center.x) + std::abs(t.y - bar.center.y) < 0.05 * bar.size.width;
+            });
+            if (again) continue;
+            tried.push_back(bar.center);
+            cv::Mat toView;
+            cv::Rect straight;
+            const cv::Mat view = kioskViewOf(bgr, bar, toView, straight);
+            if (view.empty()) continue;
+            if (!readListOnBar(view, straight, reader, list)) continue;
+            list.view = evenedView(view, straight, false);
+            list.shapes = evenedView(view, straight, true);
+            list.toView = toView;
+            list.tilt = bar.angle;
+            return list;
+        }
+    }
+    return list;
+}
+
+cv::Point kioskPointOnView(const KioskList& list, const cv::Point& p) {
+    if (list.toView.empty() || p.x < 0 || p.y < 0) return p;
+    const cv::Mat& m = list.toView;
+    return cv::Point(cvRound(m.at<double>(0, 0) * p.x + m.at<double>(0, 1) * p.y + m.at<double>(0, 2)),
+                     cvRound(m.at<double>(1, 0) * p.x + m.at<double>(1, 1) * p.y + m.at<double>(1, 2)));
 }
 
 // --------------------------------------------------------------------------
@@ -1448,7 +1976,9 @@ void readTooltipBesideList(const cv::Mat& input, const cv::Point& pointer, Kiosk
     } else {
         bgr = input;
     }
-    const std::vector<cv::Rect> boxes = kioskTooltipsBesideList(bgr, reading.list.bar);
+    const cv::Mat& shapes = reading.list.shapes;
+    const bool own = shapes.size() == bgr.size() && shapes.type() == bgr.type();
+    const std::vector<cv::Rect> boxes = kioskTooltipsBesideList(own ? shapes : bgr, reading.list.bar);
     reading.boxesBesideList = static_cast<int>(boxes.size());
     // the one box only: of two, either could be the tooltip
     if (boxes.size() != 1) {
@@ -1464,7 +1994,7 @@ void readTooltipBesideList(const cv::Mat& input, const cv::Point& pointer, Kiosk
     // read as the game shows it: the arrow's tip 0.05 of the box's width up
     // and left of its corner (18 pixels at 358 wide)
     const int arrow = static_cast<int>(std::lround(box.width * 0.05));
-    KioskTooltip beside = readKioskTooltip(bgr, box.tl() - cv::Point(arrow, arrow), reader);
+    KioskTooltip beside = readKioskTooltip(bgr, box.tl() - cv::Point(arrow, arrow), reader, own ? shapes : cv::Mat());
     if (!beside.found || !sameBox(beside.box, box)) {
         if (!tip.found) tip.why = "the box beside the list read as another";
         return;
@@ -1479,8 +2009,9 @@ KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, T
     reading.list = readKioskList(bgr, reader);
     // the tooltip in the light the list's bar says the kiosk is in
     const cv::Mat seen = kioskInLight(bgr, reading.list);
-    reading.tooltip = readKioskTooltip(seen, pointer, reader);
-    readTooltipBesideList(seen, pointer, reading, reader);
+    const cv::Point at = kioskPointOnView(reading.list, pointer);
+    reading.tooltip = readKioskTooltip(seen, at, reader, reading.list.shapes);
+    readTooltipBesideList(seen, at, reading, reader);
     fitTooltipToList(reading.tooltip, reading.list);
     reading.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     return reading;

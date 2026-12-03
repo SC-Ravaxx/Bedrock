@@ -101,6 +101,9 @@ SELFTEST_FABRICATOR_DARK RCDATA "../tests/fabricator/dark_room.png"
 // The PTU's kiosk of 17:22 without a tooltip: the filter row, the first bar
 // and the tiles below it
 SELFTEST_FABRICATOR_TILES RCDATA "../tests/fabricator/ptu_tiles.png"
+// The kiosks aboard ships (PTU 5.0, 3 Dec): the Ironclad Assault's olive-grey
+// one and the Carrack's turned 7.8 degrees, each with Demeco's tooltip
+SELFTEST_FABRICATOR_SHIPS RCDATA "../tests/fabricator/ships.png"
 // The 2.5 news page's picture: a contract in the mobiGlas, from the game
 NEWS_2_5 RCDATA "news_2_5.jpg"
 // UEX's "Powered by UEX" badge, in the Ore Finder beside the prices that are theirs

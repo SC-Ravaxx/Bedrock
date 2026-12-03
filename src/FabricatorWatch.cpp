@@ -27,6 +27,13 @@ cv::Rect FabricatorWatch::lastBar(Clock::time_point now) const {
     return bar_;
 }
 
+bool FabricatorWatch::mayLook(bool gameOnScreen, bool seated, bool scanning, bool rockPanelLately) {
+    // the seat asks nothing: a player in his ship's crew channel stands at
+    // its kiosk as often as he sits
+    static_cast<void>(seated);
+    return gameOnScreen && !scanning && !rockPanelLately;
+}
+
 bool FabricatorWatch::readsTooltip(const KioskList& list) {
     return list.found && list.owned == KioskFilter::On;
 }
@@ -48,9 +55,10 @@ KioskReading FabricatorWatch::look(const cv::Mat& bgr, const cv::Point& pointer,
     if (readsTooltip(reading.list)) {
         // in the light the list's bar says the kiosk is in
         const cv::Mat seen = kioskInLight(bgr, reading.list);
-        if (onPicture) reading.tooltip = readKioskTooltip(seen, pointer, reader);
+        const cv::Point at = kioskPointOnView(reading.list, pointer);
+        if (onPicture) reading.tooltip = readKioskTooltip(seen, at, reader, reading.list.shapes);
         // none at the pointer, or the pointer not known: the one beside the list
-        readTooltipBesideList(seen, onPicture ? pointer : cv::Point(-1, -1), reading, reader);
+        readTooltipBesideList(seen, onPicture ? at : cv::Point(-1, -1), reading, reader);
         fitTooltipToList(reading.tooltip, reading.list);
     } else {
         reading.tooltip.why = !reading.list.found ? "no list" : "the Owned filter is not on";

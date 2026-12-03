@@ -48,7 +48,7 @@ void Application::lookForFabricator() {
     }
     if (!fabricator_.lookNow(now, fabricatorJob_.valid())) return;
     fabricator_.looked(now);
-    if (!gameOnScreen() || seated() || inScan_ || now - lastRockPanel_ < std::chrono::seconds(30)) return;
+    if (!FabricatorWatch::mayLook(gameOnScreen(), seated(), inScan_, now - lastRockPanel_ < std::chrono::seconds(30))) return;
     const auto viewport = ScreenCapture::gameViewport();
     if (!viewport) return;
     const HWND game = ScreenCapture::gameWindow();
