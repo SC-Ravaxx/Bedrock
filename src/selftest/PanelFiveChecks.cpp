@@ -2595,9 +2595,9 @@ void checkFivePanel(bool& allPassed) {
                            "5.0 panel found by the learned finder: a weak look - three start nothing and give nothing "
                            "alone, the same looks taken as clean ones start the rock (got " +
                                weak.note().substr(0, 60) + "; clean " + clean.note().substr(0, 60) + ")");
-        // ...and one is read only while it may give the rock: three alone are
-        // no looks at all, after the clean look that read the rock's mass,
-        // resistance and instability one is read (and may agree)
+        // ...and one is read only where the rock waits for a second voice:
+        // three alone are no looks at all, nor is one after a clean look of
+        // the rock that was not held for want of one
         SCMiner::FiveLook weakOne = look;
         weakOne.byModel = true;
         weakOne.colourBelowBar = true;
@@ -2612,11 +2612,19 @@ void checkFivePanel(bool& allPassed) {
         for (int i = 1; i <= 3; i++) alone.add(weakOne, aloneR);
         after.add(asClean, afterR);
         after.add(weakOne, afterR);
-        allPassed &= check(alone.note().rfind("steady 0 looks", 0) == 0 && after.note().rfind("steady 2 looks", 0) == 0 &&
-                               after.note().find("by colour below the bar") != std::string::npos,
-                           "5.0 panel found by the learned finder: a weak look is read only while it may give the rock - "
-                           "three alone are no looks, one after the clean look that read the rock is (got " +
-                               alone.note().substr(0, 40) + "; after " + after.note().substr(0, 90) + ")");
+        SCMiner::FiveSteadier one;
+        one.readRowsWith(&lines);
+        one.readByLabel(true);
+        one.twoVoices(true);
+        SCMiner::RockStats oneR;
+        one.add(asClean, oneR);
+        allPassed &= check(alone.note().rfind("steady 0 looks", 0) == 0 && one.note().find("held:") == std::string::npos &&
+                               after.note().rfind("steady 1 looks", 0) == 0 &&
+                               after.note().find("by colour below the bar") == std::string::npos,
+                           "5.0 panel found by the learned finder: a weak look is read only where the rock waits for a "
+                           "second voice - three alone are no looks, nor is one after a clean look not held (got " +
+                               alone.note().substr(0, 40) + "; the clean look " + one.note().substr(0, 70) + "; after " +
+                               after.note().substr(0, 70) + ")");
     }();
 }
 

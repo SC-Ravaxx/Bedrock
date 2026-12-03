@@ -442,6 +442,7 @@ private:
     // false where they differ or neither is signed
     static bool modifiersMeet(const std::string& a, const std::string& b, std::string& out);
     std::string held_;                   // why the last look's rock was not given, for the note
+    bool heldForVoice_ = false;          // ...a clean look's, for want of a second voice (add)
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note
     int looks_ = 0;

@@ -808,19 +808,22 @@ void FiveSteadier::judge(Figure& f) const {
 //    neither (NOTES_five_glyph, round 10).
 bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     // A look found by the learned finder and weak (FiveLook::byModel) is read
-    // only while it may give the rock or be a second voice for it: the rock
-    // not given yet, and its mass, resistance and instability each read on a
+    // only where it may be the second voice the rock waits for: right after
+    // a clean look whose rock was held for want of one (twoVoices), the rock
+    // not given yet and its mass, resistance and instability each read on a
     // clean look of it before (byColourAgrees asks it of the values).
     // Elsewhere it is no look, as before the finder - nothing read, nothing
     // counted: on the dense frames of 222229, 224632 and 232327 such looks
-    // before a rock's first clean look and after it was given read four to
-    // eleven rows each, and the time those rows take had five rocks later
-    // (panel model round 2)
+    // read four to eleven rows each before a rock's first clean look, after
+    // it was given and between clean looks that could not give it, and the
+    // time those rows take had five rocks later (panel model round 2)
+    const bool waits = heldForVoice_;
+    heldForVoice_ = false;
     auto heardClean = [&](int k) {
         return std::any_of(heard_.begin(), heard_.end(), [&](const Heard& h) { return !h.byColour && h.figure == k; });
     };
     if (look.seen && look.byModel && look.colourBelowBar &&
-        (given_ || !heardClean(0) || !heardClean(1) || !heardClean(2))) {
+        (!waits || given_ || !heardClean(0) || !heardClean(1) || !heardClean(2))) {
         RockStats none;
         addLook(FiveLook(), none);
         return false;
@@ -870,6 +873,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         if (!ok) held_ = why;
     }
     if (!ok && dataRead && look.colourBelowBar && twoVoices_) ok = byGameData(look, now, r);
+    heldForVoice_ = given && !ok && !look.byColourOnly;
     for (Heard& h : now) {
         h.look = heardLooks_;
         heard_.push_back(h);
