@@ -135,6 +135,17 @@ cv::Rect fiveGlanceWindow(const FiveSpot& spot, const cv::Size& frame);
 // How well the panel's label column stands in that part (cut from a frame
 // `frameRows` tall) at the spot's size: the column's score, -1 for none
 double glanceAtFiveSpot(const FiveSpot& spot, const cv::Mat& window, int frameRows);
+// Whether the ink's own label column stands at the place where the labels'
+// colour found the panel's: within 6 pixels of a 1440-line screen (`screen`
+// = rows / 1440) across and down, whatever the two sizes. Where it stands at
+// the bar there and the colour's under the sure bar, a look keeps the ink's
+// column (readPanelFive). Reader round 13: on the gate's snapshot 134221_14
+// (JPEG at 95) the ink's stood 1 pixel from the colour's at 0.887 against
+// 0.914 - more than round 12's 0.02 apart -, the look became one by colour
+// below the bar and the next snapshot's rock (13116 kg) was lost; the columns
+// elsewhere of round 12 stood 10 pixels away and more (234 looks on the
+// benches, all but 2 over 120), those within 6 pixels 0.020-0.035 apart
+bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double screen);
 // For the bench: a look as one line of JSON
 std::string fiveLookJson(const FiveLook& look);
 

@@ -2027,6 +2027,27 @@ void checkFivePanel(bool& allPassed) {
                                "ink's own column stands at the bar elsewhere, the colour's under the sure bar is taken "
                                "where the dark panel stood (got " + elsewhere.note.substr(0, 90) + ")");
         }
+        // ...and the ink's column stands at the colour's place whatever the two
+        // sizes (light round 13, the gate's snapshot 134221_14 in JPEG at 95:
+        // the ink's 1 px from the colour's, 0.887 against 0.914 - the look keeps
+        // the ink's column, clean, where round 12's 0.02 made it one by colour);
+        // 10 px away (the gate's bold 151815_43) or 90 / 200 px (145519's list
+        // rows) it stands elsewhere; on 1080 lines 4 px is at the place, 6 not
+        {
+            const SCMiner::FiveSpot ink{true, {3079, 697}, 0.887}, colour{true, {3078, 696}, 0.914};
+            const SCMiner::FiveSpot tenAway{true, {3012, 668}, 0.887}, tenColour{true, {3022, 668}, 0.873};
+            const SCMiner::FiveSpot listRows{true, {3168, 896}, 0.78};
+            const SCMiner::FiveSpot small{true, {2309, 523}, 0.665}, fourOff{true, {2313, 527}, 0.686},
+                sixOff{true, {2315, 523}, 0.665};
+            allPassed &= check(SCMiner::fiveInkAtColourPlace(ink, colour, 1.0) &&
+                                   !SCMiner::fiveInkAtColourPlace(tenAway, tenColour, 1.0) &&
+                                   !SCMiner::fiveInkAtColourPlace(listRows, colour, 1.0) &&
+                                   SCMiner::fiveInkAtColourPlace(fourOff, small, 0.75) &&
+                                   !SCMiner::fiveInkAtColourPlace(sixOff, small, 0.75),
+                               "5.0 panel, the ink's own column at the colour's place whatever the sizes: 1 px from "
+                               "it at 0.887 against 0.914 the look keeps the ink's (clean); 10 px or 90 / 200 px away "
+                               "it stands elsewhere; on 1080 lines 4 px at the place, 6 px not");
+        }
         const Seen ownSeen = sequence(cut, overPebbles(cut, labelsOwn));
         const bool nothingElse = ownSeen.bright.confidence < 0.85 ||
                                  (std::abs(ownSeen.bright.labels.x - ownSeen.dark.labels.x) <= 2 &&

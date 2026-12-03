@@ -247,6 +247,10 @@ bool inkEdgeShows(const cv::Mat& bgr, const cv::Mat& ink, const Column& found, T
 
 }  // namespace
 
+bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double screen) {
+    return std::abs(ink.labels.x - colour.labels.x) <= 6 * screen && std::abs(ink.labels.y - colour.labels.y) <= 6 * screen;
+}
+
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
     g_lastLook = FiveLook();
     if (look) *look = FiveLook();
@@ -284,16 +288,16 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     Column column = columnByColour(bgr, ink, found, screen, band, scales, sureColumn, byColour);
     static const double bar = envOr("SCMINER_FIVE_BAR", 0.5);
     // ...under the sure bar only where the ink's own column does not stand at
-    // the bar at the colour's place (within 6 pixels of a 1440-line screen
-    // and 0.02 of the size, as inkShowsPanel): where it does, the ink's
+    // the bar at the colour's place (within 6 pixels of a 1440-line screen,
+    // whatever the size: fiveInkAtColourPlace): where it does, the ink's
     // column as before (reader round 12: there the colour's column read the
     // looks otherwise - on 224632 the Golem's laser-off values of 07_1200
     // once more, on 222229 and 222823 the rock later); where it stood
     // elsewhere - on 145519 the list's rows, the HUD's top, 20_1656's rows -
     // the colour's
     const bool inkAtBar = found.score >= bar && fits(found);
-    if (byColour && column.score < sureColumn && inkAtBar && std::abs(found.labels.x - column.labels.x) <= 6 * screen &&
-        std::abs(found.labels.y - column.labels.y) <= 6 * screen && std::fabs(found.scale - column.scale) <= 0.02 * screen) {
+    if (byColour && column.score < sureColumn && inkAtBar &&
+        fiveInkAtColourPlace(FiveSpot{true, found.labels, found.scale}, FiveSpot{true, column.labels, column.scale}, screen)) {
         column = found;
         byColour = false;
     }
