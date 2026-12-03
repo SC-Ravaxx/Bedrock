@@ -177,7 +177,16 @@ Column columnByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& foun
     cv::Mat coloured = cv::Mat::zeros(bgr.size(), CV_32F);
     colourInkOf(bgr(part), ink(part), g_labelColour.bgr).copyTo(coloured(part));
     const Column there = findColumn(coloured, where, scales);
-    if (there.score < sure) return found;
+    // From 0.65 on (reader round 12): on his session of 2 December 2026
+    // (145519) the colour's column stood at the panel's own place at 0.69 to
+    // 0.84 on the rows the view never showed, and of every look of every set
+    // (and their hue-turned copies) whose column so found stood more than 20
+    // pixels from a sure look nearby, each of the 35 was at the panel (the
+    // HUD's sway); where the ink stood sure, none was elsewhere. A look seen
+    // so, by colour only, only agrees (FiveLook::colourBelowBar,
+    // FiveSteadier::add). SCMINER_FIVE_COLOUR_BAR: another bar (the bench).
+    static const double colourBar = envOr("SCMINER_FIVE_COLOUR_BAR", 0.65);
+    if (there.score < (std::min)(sure, colourBar)) return found;
     byColour = true;
     return there;
 }
@@ -263,8 +272,16 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     const Column found = fits(underneath) && (!fits(beside) || underneath.score > beside.score) ? underneath : beside;
     // ...or, where neither stands sure, in the labels' own colour
     bool byColour = false;
-    const Column column = columnByColour(bgr, ink, found, screen, band, scales, sureColumn, byColour);
+    Column column = columnByColour(bgr, ink, found, screen, band, scales, sureColumn, byColour);
     static const double bar = envOr("SCMINER_FIVE_BAR", 0.5);
+    // ...under the sure bar only where the ink's own column is not at the
+    // bar: where it is, the ink's column as before (reader round 12: on the
+    // Golem's 224632 the colour's column replaced the ink's on looks read
+    // before, and gave the panel's own values of 07_1200 once more)
+    if (byColour && column.score < sureColumn && found.score >= bar && fits(found)) {
+        column = found;
+        byColour = false;
+    }
     char note[320];
     std::snprintf(note, sizeof(note), "five: column %.2f at %d,%d x%.3f%s", column.score, column.labels.x, column.labels.y,
                   column.scale, turretRow(column.labels, frame.size()) ? " turret" : "");
@@ -274,6 +291,8 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     if (column.score < bar || !fits(column)) return false;
     // ...seen only so where the ink alone would not have shown the panel there
     const bool byColourOnly = byColour && !inkShowsPanel(bgr, ink, found, column, screen, bar, fits(found), lines);
+    // ...from a column under the sure bar: taken by label only
+    const bool colourBelowBar = byColourOnly && column.score < sureColumn;
     // ...and kept for the next look where it stands sure
     if (column.score >= sureColumn) g_lastColumn = LastColumn{true, frame.size(), column.labels, column.scale};
     const double s = column.scale;
@@ -573,6 +592,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         FiveLook& seen = g_lastLook;
         seen.seen = true;
         seen.byColourOnly = byColourOnly;
+        seen.colourBelowBar = colourBelowBar;
         seen.toneMapped = panelToneMapped();
         seen.scale = s;
         seen.mass = taken(mass, WHOLE);

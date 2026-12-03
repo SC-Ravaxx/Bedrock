@@ -191,12 +191,16 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             // the app lets a rock go after 8 looks without the panel
             // (RockViewHold) and clears the steadier with it
             const SCMiner::FiveLook& look = SCMiner::lastFiveLook();
-            unseen = look.seen ? 0 : unseen + 1;
+            // (a look seen by colour only below the sure bar and not given is
+            // a look without the panel, as in the app: see RockFeed.cpp)
+            if (!look.seen || look.colourBelowBar) unseen++;
+            else unseen = 0;
             if (unseen == 8) {
                 steadier.clear();
                 onView = SCMiner::RockStats();
             }
             settled = steadier.add(look, rock);
+            if (settled && look.colourBelowBar) unseen = 0;
             if (settled) {
                 onView = rock;
                 if (panelLinesFive() && p.oreRow.area() > 0) {

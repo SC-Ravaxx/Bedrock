@@ -77,6 +77,9 @@ struct FiveLook {
     // the panel there (readPanelFive). Such a look may agree with clean
     // looks, never hold or give a value alone (FiveSteadier::add)
     bool byColourOnly = false;
+    // ...from a column under the sure bar (columnByColour takes it from 0.65
+    // on): such a look is taken by label only (FiveSteadier::add)
+    bool colourBelowBar = false;
     double scale = 0;
     FiveFigure mass, res, inst, volume;
     // Words left of the resistance and the instability: 0 none, 1 the

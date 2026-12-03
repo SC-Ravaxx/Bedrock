@@ -590,9 +590,12 @@ bool FiveSteadier::twoLooksRuleOut(float mass, float scu) const {
 
 void FiveSteadier::keepTwoLooks(const FiveLook& look, bool given, const RockStats& rock) {
     static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
+    // (a look seen by colour only below the sure bar votes in no tally and is
+    // no look of the two: see addLook)
+    const bool weakLook = last_.colourBelowBar;
     const FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
     const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 4 && !weakLook; k++) {
         const FiveFigure& row = *rows[k];
         std::string value, modifier;
         if (row.labelMean < 0) continue;
@@ -608,7 +611,7 @@ void FiveSteadier::keepTwoLooks(const FiveLook& look, bool given, const RockStat
     // (a look the sums left out before any look counted starts the looks over)
     if (looks_ == 0) twoLooks_.looks.clear();
     LabelLook now;
-    if (labelLook(look, now)) twoLooks_.looks.push_back(now);
+    if (!weakLook && labelLook(look, now)) twoLooks_.looks.push_back(now);
     std::vector<std::pair<float, std::string>> list = inertRest(last_.list);
     if (!list.empty()) twoLooks_.inertList = list;
     if (given) {
@@ -1126,6 +1129,16 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     // glyph that far from halfway to the one the sums read there, and the
     // sums as far the other way
     static const double change = steadyEnv("SCMINER_FIVE_CHANGE", 0.3);
+    // A look seen by colour only from a column under the sure bar
+    // (FiveLook::colourBelowBar, reader round 12) is taken by label only: it
+    // starts no rock - no restart of the sums, no modifier words -, puts
+    // nothing into the glyphs' sums or the tallies by label, its glyphs are
+    // not heard, and it gives the rock only by its own rows where clean looks
+    // read each figure before (byColourAgrees). On his session of 2 December
+    // 2026 (145519) the game's zeros before 23_707's values, found so,
+    // restarted the sums and 23_707 came a look later; the looks of 22_727
+    // filled the tallies with 727 and held 23_707 (707) all along.
+    const bool weakLook = look.colourBelowBar;
     const FiveFigure* in[FIGURES] = {&look.mass, &look.res, &look.inst, &look.volume, &look.resDelta, &look.instDelta};
     auto best = [](const std::vector<float>& v) {
         size_t b = 0;
@@ -1149,18 +1162,19 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         return !f.places.empty();
     };
     bool unclear = false;
-    std::string why = looks_ == 0 ? "first" : "";
+    std::string why = looks_ == 0 && !weakLook ? "first" : "";
     int disputed = -1;   // the figure whose glyphs call it another rock
     // the laser's modifier come or gone: the figures carry it, so they change
-    if (look.resWords >= 0 && look.resWords <= 1 && resWords_ >= 0 && resWords_ <= 1 && look.resWords != resWords_)
+    if (!weakLook && look.resWords >= 0 && look.resWords <= 1 && resWords_ >= 0 && resWords_ <= 1 &&
+        look.resWords != resWords_)
         why = "res modifier";
-    if (look.instWords >= 0 && look.instWords <= 1 && instWords_ >= 0 && instWords_ <= 1 &&
+    if (!weakLook && look.instWords >= 0 && look.instWords <= 1 && instWords_ >= 0 && instWords_ <= 1 &&
         look.instWords != instWords_)
         why = "inst modifier";
     // (every figure looked at: the first that calls it another rock named,
     // each such figure and each read unclearly flagged for the rows below)
     bool flagged[FIGURES] = {};
-    const bool asked = why.empty();
+    const bool asked = why.empty() && !weakLook;
     for (int k = 0; k < FIGURES && asked; k++) {
         const FiveFigure& f = *in[k];
         const Figure& was = figures_[k];
@@ -1304,6 +1318,11 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
             why = "mass by label " + anotherByLabel;
         }
     }
+    if (weakLook) {
+        byLabelOnly = true;
+        labelOnly_ = true;
+        doubtNote_ = "by colour below the bar";
+    }
     if (why.empty() && unclear && !byLabelOnly) return false;
     if (!why.empty()) {
         // the rows' texts by label keep their own say on another rock, and
@@ -1342,8 +1361,8 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     // two words before its figure on 17 of its 27 looks, and each such look
     // kept the rock from being given - unless the row's text by line tells
     // (wordsOf).
-    if (look.resWords >= 0 && look.resWords <= 1) resWords_ = look.resWords;
-    if (look.instWords >= 0 && look.instWords <= 1) instWords_ = look.instWords;
+    if (!weakLook && look.resWords >= 0 && look.resWords <= 1) resWords_ = look.resWords;
+    if (!weakLook && look.instWords >= 0 && look.instWords <= 1) instWords_ = look.instWords;
     // which figures this look went into: the rock is given only on a look
     // that went into all three, so a rock settled earlier is not given again
     // on a look of something else
@@ -1551,7 +1570,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
             rest = best ? all - best->weight : 0;
             return best;
         };
-        if (sure[MASS] >= labelSure) {
+        if (sure[MASS] >= labelSure && !weakLook) {
             double rest = 0;
             const LineText* best = bestOf(labels_[MASS], rest);
             if (best && best->text != value[MASS] &&
@@ -1559,7 +1578,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
                 for (std::vector<LineText>& l : labels_) l.clear();
             }
         }
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 4 && !weakLook; k++) {
             if (sure[k] < 0) continue;
             for (LineText& l : labels_[k]) l.weight *= fade;
             auto it = std::find_if(labels_[k].begin(), labels_[k].end(), [&](const LineText& l) { return l.text == value[k]; });

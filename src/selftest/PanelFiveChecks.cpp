@@ -468,6 +468,28 @@ void checkFivePanel(bool& allPassed) {
             allPassed &= check(aGiven && aMass == 68.0f && !bGiven && rock.mass == 0.0f,
                                "5.0 panel over several looks: a look clearly of another glyph starts the sums "
                                "again, the rock before is not given on it (got " + other.note() + ")");
+            // ...but not where it is seen by colour only from a column under
+            // the sure bar (light round 12: the game's zeros before 145519
+            // 23_707's values, found so, started the sums again): it starts
+            // nothing, gives nothing, and the next look gives the rock
+            [&] {
+                SCMiner::FiveSteadier weak;
+                SCMiner::RockStats weakR;
+                for (int i = 0; i < 4; i++) weak.add(sure, weakR);
+                SCMiner::FiveLook eightByColour = look(0.84f, 0.95f, 0.80f, 0.95f);
+                eightByColour.byColourOnly = true;
+                eightByColour.colourBelowBar = true;
+                weakR = SCMiner::RockStats();
+                const bool eightGiven = weak.add(eightByColour, weakR);
+                const std::string afterEight = weak.note();
+                weakR = SCMiner::RockStats();
+                const bool nextGiven = weak.add(sure, weakR);
+                allPassed &= check(!eightGiven && afterEight.find(", 0 again") != std::string::npos && nextGiven &&
+                                       weakR.mass == 68.0f && weak.note().find(", 0 again") != std::string::npos,
+                                   "5.0 panel over several looks: a look clearly of another glyph seen by colour only "
+                                   "below the sure bar starts nothing - the sums go on and the next look gives the "
+                                   "rock (got " + afterEight + "; " + weak.note() + ")");
+            }();
             // ...unless its rows by label read the rock as before: then the
             // glyphs misread (before Nyx I's ground, 23 November 2026), and
             // the look keeps the rock by label, the glyphs in doubt; where
@@ -1218,6 +1240,64 @@ void checkFivePanel(bool& allPassed) {
                                    "two places); read once, it does not (got " +
                                        zeroEight.note() + "; " + zeroEightOnce.note() + ")");
             }();
+            // A look seen by colour only from a column under the sure bar (light
+            // round 12) adds nothing to the tallies by label: on 145519 the
+            // looks of 22_727 found so filled them with 727 and held 23_707
+            // (707) all along. Three such looks reading the mass 1918 before
+            // two clean looks of 1919 hold nothing - by the texts by label
+            // (no volume: no other rule gives) nor by the rows' tally of the
+            // two looks -, and such a look is no look of the two either: one
+            // reading 1919 before a clean look of 1919 gives nothing yet
+            [&] {
+                const std::vector<std::string> goldLines = {"2.23% BEXALITE (RAW) 597", "10.54% GOLD (ORE) 553",
+                                                            "32.31% GOLD (ORE) 7", "2.49% BORASE (ORE) 584",
+                                                            "5240 INERTMATERIALS0"};
+                auto rows = [&](const std::string& mass, bool weak, float mean, bool volume) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    l.byColourOnly = weak;
+                    l.colourBelowBar = weak;
+                    // (no modifiers by the texts: the glyphs saw no words;
+                    // with the volume the rows tell the modifiers)
+                    if (!volume) {
+                        l.resWords = 0;
+                        l.instWords = 0;
+                    }
+                    auto row = [&](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = mean;
+                        f.labelLeast = mean - 0.3f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, volume ? "+24% 51%" : "51%");
+                    row(l.inst, volume ? "-35% 48.65" : "48.65");
+                    if (volume) row(l.volume, "16.09 SCU");
+                    return listed(l, goldLines);
+                };
+                SCMiner::FiveSteadier texts, tally, pair;
+                for (SCMiner::FiveSteadier* s : {&texts, &tally, &pair}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats textsR, tallyR, pairR;
+                bool textsGiven = false, tallyGiven = false;
+                for (int i = 0; i < 5; i++) {
+                    textsGiven = texts.add(rows(i < 3 ? "1918" : "1919", i < 3, 0.95f, false), textsR);
+                    tallyGiven = tally.add(rows(i < 3 ? "1918" : "1919", i < 3, 0.70f, true), tallyR);
+                }
+                const bool pairWeak = pair.add(rows("1919", true, 0.70f, true), pairR);
+                const bool pairFirst = pair.add(rows("1919", false, 0.70f, true), pairR);
+                const bool pairSecond = pair.add(rows("1919", false, 0.70f, true), pairR);
+                allPassed &= check(textsGiven && textsR.mass == 1919.0f && textsR.resistance == 51.0f && tallyGiven &&
+                                       tallyR.mass == 1919.0f && !pairWeak && !pairFirst && pairSecond &&
+                                       pairR.mass == 1919.0f,
+                                   "5.0 panel, looks seen by colour only below the sure bar add nothing to the tallies "
+                                   "by label: three reading 1918 hold no rock of 1919 read on two clean looks after "
+                                   "them (by the texts, by the rows' tally of two looks), and one reading 1919 is no "
+                                   "look of the two (got " + texts.note() + "; " + tally.note() + "; " + pair.note() + ")");
+            }();
             // Two readings of each figure on one look (byTwoReadings),
             // where the rule above gives nothing: the mass's row by
             // label with a speck after it ("18782."), its own row
@@ -1822,10 +1902,10 @@ void checkFivePanel(bool& allPassed) {
         };
         // the cut's lettering over pebbles (one at a time from one seed, each
         // draw in its own statement so every compiler draws the same)
-        auto overPebbles = [&](const cv::Mat& c, const cv::Scalar& pebble) {
+        auto overPebbles = [&](const cv::Mat& c, const cv::Scalar& pebble, int count = 2200, double strength = 1.0) {
             cv::Mat ground(c.size(), CV_8UC3, pebble * 0.6);
             cv::RNG rng(9);
-            for (int i = 0; i < 2200; i++) {
+            for (int i = 0; i < count; i++) {
                 const int x = rng.uniform(0, c.cols);
                 const int y = rng.uniform(0, c.rows);
                 const int w = rng.uniform(1, 5);
@@ -1842,7 +1922,7 @@ void checkFivePanel(bool& allPassed) {
             cv::Mat out(c.size(), CV_8UC3);
             for (int y = 0; y < c.rows; y++) {
                 for (int x = 0; x < c.cols; x++) {
-                    const double a =
+                    const double a = strength *
                         (std::min)(1.0, (std::max)(0.0, (high.at<uchar>(y, x) - from) / (std::max)(1.0, to - from)));
                     const cv::Vec3b p = c.at<cv::Vec3b>(y, x), q = ground.at<cv::Vec3b>(y, x);
                     for (int j = 0; j < 3; j++) out.at<cv::Vec3b>(y, x)[j] = cv::saturate_cast<uchar>(a * p[j] + (1 - a) * q[j]);
@@ -1899,6 +1979,33 @@ void checkFivePanel(bool& allPassed) {
         allPassed &= check(foundByColour(turnedSeen),
                            "5.0 panel on bright pebbles, both hue-turned by 120 degrees (a HUD of another colour): found "
                            "by its own colour " + told(turnedSeen));
+        // ...and from 0.65 on (light round 12): the lettering at 65 % of its
+        // light over the pebbles, the colour's column under the sure bar
+        // (0.80) - found there by colour all the same, where the dark panel
+        // stood
+        const Seen denseSeen = sequence(cut, overPebbles(cut, orange, 2200, 0.65));
+        const double denseColumn = columnOf(denseSeen.bright);
+        int denseX = -1, denseY = -1;
+        {
+            double score = 0;
+            std::sscanf(denseSeen.bright.note.c_str(), "five: column %lf at %d,%d", &score, &denseX, &denseY);
+        }
+        allPassed &= check(!byColour(denseSeen.alone) && denseSeen.dark.confidence >= 0.85 &&
+                               byColour(denseSeen.bright) && denseColumn >= 0.65 && denseColumn < 0.85 &&
+                               std::abs(denseX - denseSeen.dark.labels.x) <= 2 &&
+                               std::abs(denseY - denseSeen.dark.labels.y) <= 2,
+                           "5.0 panel, fainter lettering on bright pebbles: the colour's column under the sure bar, "
+                           "from 0.65 on, found by the labels' colour where the dark panel stood " + told(denseSeen));
+        // ...but not over the ink's own column where that stands at the bar
+        // (light round 12: on the Golem's 224632 the colour's column replaced
+        // the ink's on looks read before): the lettering at 70 % of its light,
+        // the ink's column at the bar, the colour's under the sure bar - the
+        // ink's is kept
+        const Seen inkSeen = sequence(cut, overPebbles(cut, orange, 2200, 0.70));
+        allPassed &= check(columnOf(inkSeen.alone) >= 0.5 && columnOf(inkSeen.alone) < 0.85 && !byColour(inkSeen.bright) &&
+                               columnOf(inkSeen.bright) >= 0.5 && columnOf(inkSeen.bright) < 0.85,
+                           "5.0 panel, lettering at 70 % on bright pebbles: where the ink's own column stands at the "
+                           "bar, the colour's under the sure bar is not taken over it " + told(inkSeen));
         const Seen ownSeen = sequence(cut, overPebbles(cut, labelsOwn));
         const bool nothingElse = ownSeen.bright.confidence < 0.85 ||
                                  (std::abs(ownSeen.bright.labels.x - ownSeen.dark.labels.x) <= 2 &&

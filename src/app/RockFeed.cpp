@@ -424,7 +424,10 @@ void Application::lookForRock() {
         fiveSteadier_.twoVoices(true);
         const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
         panel.note += "; " + fiveSteadier_.note();
-        if (!panel.found && steady) {
+        // A look seen by colour only below the sure bar (FiveLook::colourBelowBar)
+        // is taken only as the steadier gives it, never on its own reading
+        const bool byColourBelowBar = lastFiveLook().colourBelowBar;
+        if ((!panel.found || byColourBelowBar) && steady) {
             if (TextLineReader* const five = fiveReader(); five && panel.oreRow.area() > 0) {
                 settled.ore = oreByLine(frame, panel.oreRow, *five);
             }
@@ -432,6 +435,12 @@ void Application::lookForRock() {
             panel.found = true;
             panel.figuresRead = 3 + (settled.ore.empty() ? 0 : 1);
             panel.note += "; taken settled";
+        }
+        // ...and not given it is no panel for the rest of the look: it keeps no
+        // rock on view, is taken for nothing and counts as a miss, as before
+        if (byColourBelowBar && !steady) {
+            panel.found = false;
+            panel.labels = cv::Point(-1, -1);
         }
     }
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
