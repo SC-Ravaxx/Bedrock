@@ -20,13 +20,18 @@ number while the table holds [yield, time, cost] - so the station's yield
 bonus falls back to 1 and is silently lost. getRefiningCost and
 getRefiningTime index [2] and [1], which is the consistent reading, and index
 [0] for yield is confirmed independently: it matches the scmdb extract's yield
-percentages on 82 of the 84 values the two sources share.
+percentages on 82 of the 84 values the two sources share. The other two are
+Regolith's age, not the game's: HUR-L2 refines Corundum at +1 % and MIC-L2
+Quartz at -5 % in the extract, at UEX and on the players' sites, and at
+neither in Regolith. So every yield is the extract's percentage now, read out
+of RefineryData.h, and Regolith gives the time and the cost.
 
 STATIONS. Regolith covers twelve, with all three factors. The scmdb extract
 covers twenty, with the yield percentage only - it has the Pyro and Nyx
-refineries Regolith does not. Both are used: Regolith where it reaches, the
-extract elsewhere with time and cost left at 1.0 and marked as such, so the
-window can say which figures are complete and which are yield-only.
+refineries Regolith does not. Both are used: the extract for every yield,
+Regolith's time and cost where it reaches, 1.0 for those elsewhere and marked
+as such, so the window can say which figures are complete and which are
+yield-only.
 """
 import io, json, os, re, sys, datetime
 
@@ -175,11 +180,13 @@ lines = [
     "// that share the same neutral yield and DO carry numbers sit",
     "// between 0.89 and 1.18.",
     "//",
-    "// Sources: the equations and factor tables from Regolith Co.'s common",
-    "// library (MIT), cross-checked against the scmdb game-data extract - 82 of",
-    "// the 84 station values the two share are identical. The extract reaches",
-    "// eight refineries Regolith does not, and for those only the yield is",
-    "// known; `full` says which is which.",
+    "// Sources: the equations and the time and cost tables from Regolith Co.'s",
+    "// common library (MIT); every station's yield from the scmdb game-data",
+    "// extract's percentages (RefineryData.h). Regolith has 82 of the 84",
+    "// station yields the two share; the other two (HUR-L2 Corundum +1 %,",
+    "// MIC-L2 Quartz -5 %) it has at neither. The extract reaches eight",
+    "// refineries Regolith does not, and for those only the yield is known;",
+    "// `full` says which is which.",
     "#include <cstdint>",
     "",
     'namespace SCMiner {',
@@ -265,6 +272,10 @@ for r, isfull in zip(refs, full_flags):
             # wrong by a factor of two.
             if [y, t, c] == [1, 2, 2]:
                 t = c = 1.0
+            # ...and the yield is the extract's, as everywhere else: Regolith
+            # has two of these from before the game changed them
+            pct = yield_rows[profile_of[r["name"]]][mats.index(m)] or 0
+            y = 1.0 + pct / 100.0
             cells.append("{%s,%s,%s}" % (flt(y), flt(t), flt(c)))
         else:
             # the extract's percentage where there is one, and 1.0 for the two
