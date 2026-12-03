@@ -96,6 +96,29 @@ bool cheaperFirst(const PriceRank& a, const PriceRank& b, bool cargo) {
     return cents(a.perScu) < cents(b.perScu);
 }
 
+std::optional<int> holdPercent(int station, const std::vector<std::pair<int, float>>& hold, int method) {
+    if (station < 0 || station >= REFINERY_COUNT) return std::nullopt;
+    // refined here, and refined at the plain rate: the station's factor
+    // taken back out of each material's yield
+    double made = 0.0, plain = 0.0;
+    for (const auto& [material, scu] : hold) {
+        if (material < 0 || material >= REFINERY_MATERIAL_COUNT || !(scu > 0.0f)) continue;
+        const float factor = STATION_REFINING[station][material].yield;
+        const float out = refine(scu * CSCU_PER_SCU, station, material, method).yield;
+        if (!(factor > 0.0f) || !(out > 0.0f)) continue;
+        made += out;
+        plain += out / factor;
+    }
+    if (!(plain > 0.0)) return std::nullopt;
+    return (int)std::lround((made / plain - 1.0) * 100.0);
+}
+
+int yieldStep(int percent, int best, int worst) {
+    if (best <= worst) return -1;
+    const double t = std::clamp((double)(best - percent) / (double)(best - worst), 0.0, 1.0);
+    return t < 0.25 ? 0 : t < 0.5 ? 1 : t < 0.75 ? 2 : 3;
+}
+
 Reading readingOf(const RefineryPanel& panel, const std::string& station, long long observed, int capacity,
                   int workload) {
     Reading r;

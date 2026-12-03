@@ -179,6 +179,48 @@ void checkRefineryTerminal(bool& allPassed) {
                                          "ticked), a capacity alone by its step of 100 %, and never read last");
         }
 
+        // The percent under a station's yield: one material alone comes to
+        // the station's own modifier at every station, several to what the
+        // station makes of them; coloured from the best of the twenty for the
+        // hold to the worst - a player's Corundum (3 December 2026), +8 at
+        // Levski green, +2 and 0 yellow, -3 orange, -5 and -9 red
+        {
+            auto material = [](const char* name) {
+                for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
+                    if (std::string(SCMiner::REFINERY_MATERIALS[m]) == name) return m;
+                }
+                return -1;
+            };
+            int levski = -1;
+            for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
+                if (std::string(SCMiner::REFINERIES[s].name) == "Levski") levski = s;
+            }
+            bool alone = true;
+            for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
+                for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
+                    const int v = SCMiner::refineryYield(s, m);
+                    const std::optional<int> p = S::holdPercent(s, {{m, 1.0f}}, 0);
+                    if (!p || *p != (v == SCMiner::REFINERY_NONE ? 0 : v)) alone = false;
+                }
+            }
+            const int corundum = material("Corundum (Raw)"), gold = material("Gold (Ore)"),
+                      agricium = material("Agricium (Ore)"), aluminum = material("Aluminum (Ore)");
+            const std::optional<int> same = S::holdPercent(levski, {{agricium, 5.0f}, {aluminum, 3.0f}}, 0);
+            const std::optional<int> mixed = S::holdPercent(levski, {{corundum, 1.0f}, {gold, 1.0f}}, 0);
+            const bool percent =
+                levski >= 0 && corundum >= 0 && gold >= 0 && agricium >= 0 && aluminum >= 0 && alone &&
+                SCMiner::refineryYield(levski, corundum) == 8 && SCMiner::refineryYield(levski, gold) == 5 &&
+                same && *same == 8 && mixed && *mixed > 5 && *mixed < 8 && !S::holdPercent(levski, {}, 0) &&
+                !S::holdPercent(levski, {{corundum, 0.0f}}, 0) && S::yieldStep(8, 8, -9) == 0 &&
+                S::yieldStep(6, 8, -9) == 0 && S::yieldStep(2, 8, -9) == 1 && S::yieldStep(0, 8, -9) == 1 &&
+                S::yieldStep(-3, 8, -9) == 2 && S::yieldStep(-4, 8, -9) == 2 && S::yieldStep(-5, 8, -9) == 3 &&
+                S::yieldStep(-9, 8, -9) == 3 && S::yieldStep(-5, -5, -5) == -1;
+            allPassed &= check(percent, "the percent under a refinery's yield: one material alone its modifier at "
+                                        "every station, several what the station makes of them, coloured from the "
+                                        "best of the twenty to the worst - Corundum's +8 at Levski green, +2 and 0 "
+                                        "yellow, -3 orange, -5 and -9 red; all alike, no colour");
+        }
+
         // The bars over the panels, drawn the size and colour they have at
         // 5120x1440: a SETUP's red band under one, a PROCESSING's amber, the
         // station's own panel with its orange heading under it and no band,

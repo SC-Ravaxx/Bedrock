@@ -289,6 +289,13 @@ void ShotRun::shootRefinery() {
         gui.showRefineryOrdersForShot(false);
         pump();
     }
+    // ...and one ore alone, each station's percent under its yield, green at
+    // the best to red at the worst: a player's Corundum (3 December 2026),
+    // +8 % at Levski down to -9 % at ARC-L4
+    gui.pickOreForShot("Corundum (Raw)", 1.0f);
+    pump();
+    if (gui.refineryHandle()) shoot(gui.refineryHandle(), "refinery_percent.png", true);
+    gui.pickForShot();
     gui.toggleRefinery();
     pump();
 }

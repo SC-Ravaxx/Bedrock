@@ -184,6 +184,11 @@ int runScreenshots(const std::string& dir) {
             run.shootNews();
             return 0;
         }
+        // =refinery the Refinery window's
+        if (std::string(only) == "refinery") {
+            run.shootRefinery();
+            return 0;
+        }
     }
     run.shootMainWindow();
     run.shootSettings();

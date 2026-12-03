@@ -8,7 +8,9 @@
 // nothing of the player goes along.
 
 #include <map>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SCMiner {
@@ -88,6 +90,19 @@ struct PriceRank {
 // with cargo the fewer aUEC per SCU refined (so the yield counts), without
 // cargo the newer reading
 bool cheaperFirst(const PriceRank& a, const PriceRank& b, bool cargo);
+
+// The percent under a station's yield in the Refinery window, the figure
+// players know from the refinery's table and the sites that list it: what
+// the station does to a hold, against the same hold at a station that
+// changes nothing - for one material its modifier, for several what it makes
+// of them together. `hold` pairs a material (REFINERY_MATERIALS) with its
+// SCU. Nothing where nothing in the hold comes out.
+std::optional<int> holdPercent(int station, const std::vector<std::pair<int, float>>& hold, int method);
+
+// Its colour: the span from the best of all stations for the hold to the
+// worst in four equal steps, 0 green for the best, 1 yellow, 2 orange, 3 red
+// for the worst. -1 where every station comes to the same.
+int yieldStep(int percent, int best, int worst);
 
 }  // namespace RefineryShare
 }  // namespace SCMiner

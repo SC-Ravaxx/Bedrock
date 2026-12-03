@@ -1173,6 +1173,7 @@ public:
     void openBackupForShot();    // ...and the backup card, with a line in it
     void paintRefineryTo(HDC hdc);
     void pickForShot(bool withHold = true);   // ...a hold in it, or (false) nothing ticked
+    void pickOreForShot(const char* ore, float scu, const char* method = nullptr);   // ...or one ore alone
     void setRefineryCheapestForShot(bool on);   // ...its stations by price
     void showRefineryOrdersForShot(bool on);   // ...and its work orders' view
     // ...and the calendar code of the order at `index` unfolded, by a click

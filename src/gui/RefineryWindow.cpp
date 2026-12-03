@@ -525,6 +525,21 @@ void MinerGUI::pickForShot(bool withHold) {
     if (refinery_) InvalidateRect(refinery_, nullptr, TRUE);
 }
 
+void MinerGUI::pickOreForShot(const char* ore, float scu, const char* method) {
+    refineryPicked_.clear();
+    refineryAmount_.assign(REFINERY_MATERIAL_COUNT, 0.0f);
+    for (int m = 0; m < REFINERY_MATERIAL_COUNT; m++) {
+        if (ore && std::string(REFINERY_MATERIALS[m]) == ore) {
+            refineryPicked_.push_back(m);
+            refineryAmount_[m] = scu;
+        }
+    }
+    for (int k = 0; k < REFINING_METHOD_COUNT && method; k++) {
+        if (std::string(REFINING_METHODS[k].name) == method) refineryMethod_ = k;
+    }
+    if (refinery_) InvalidateRect(refinery_, nullptr, TRUE);
+}
+
 LRESULT MinerGUI::handleRefineryMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     static const char* const SYSTEM_KEYS[4] = {"ALL", "STANTON", "PYRO", "NYX"};
     switch (uMsg) {
@@ -1176,6 +1191,39 @@ void MinerGUI::paintRefinery(HDC hdc) {
         Gdiplus::RectF scopeRect(rx, listTop + scaleF(1), (std::max)(0.0f, scopeRight - rx), scaleF(14));
         g.DrawString(scope.c_str(), -1, &subFont, scopeRect, &rightAlign, &faintBrush);
 
+        // Under each station's yield, what the station does to the hold in per
+        // cent - the figure players know from the refinery's table and the
+        // sites that list it; the yield above it has it in already. For one
+        // material its modifier, and a dash where the station lists none (it
+        // refines at the plain rate); for several, what the station makes of
+        // them together. Coloured from the best of all twenty stations for the
+        // hold to the worst - green, yellow, orange, red - alike in every
+        // system's tab.
+        std::vector<std::pair<int, float>> hold;
+        for (int m : refineryPicked_) hold.push_back({m, refineryAmountOf(m)});
+        auto percentAt = [&](int s) -> std::optional<int> {
+            if (refineryPicked_.size() == 1) {
+                const int v = refineryYield(s, refineryPicked_[0]);
+                return v == REFINERY_NONE ? 0 : v;
+            }
+            return RefineryShare::holdPercent(s, hold, refineryMethod_);
+        };
+        std::optional<int> bestPercent, worstPercent;
+        for (int s = 0; s < REFINERY_COUNT && !refineryPicked_.empty(); s++) {
+            if (const std::optional<int> p = percentAt(s)) {
+                bestPercent = bestPercent ? (std::max)(*bestPercent, *p) : *p;
+                worstPercent = worstPercent ? (std::min)(*worstPercent, *p) : *p;
+            }
+        }
+        // A step's colour, light to extreme as the workloads have it
+        auto stepColour = [](int step) -> Gdiplus::Color {
+            return step == 0   ? COL_GREEN
+                   : step == 1 ? COL_YELLOW
+                   : step == 2 ? COL_ORANGE
+                   : step == 3 ? COL_RED
+                               : COL_TEXT_DIM;
+        };
+
         for (int i = first; i < first + shown; i++) {
             const Row& row = rows[i];
             const Refinery& st = REFINERIES[row.station];
@@ -1209,11 +1257,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
                 // extreme red; a capacity alone by the step it stands for,
                 // as the order by price takes it. The age beside it grey,
                 // fainter after two hours.
-                const Gdiplus::Color tone = row.level == 0   ? COL_GREEN
-                                            : row.level == 1 ? COL_YELLOW
-                                            : row.level == 2 ? COL_ORANGE
-                                            : row.level == 3 ? COL_RED
-                                                             : COL_TEXT_DIM;
+                const Gdiplus::Color tone = stepColour(row.level);
                 Gdiplus::SolidBrush toneBrush(tone), agoBrush(age > 2 * 3600 ? COL_TEXT_FAINT : COL_TEXT_DIM);
                 Gdiplus::RectF nameW;
                 g.MeasureString(toW(st.name).c_str(), -1, &stationFont, Gdiplus::PointF(0, 0), &nameW);
@@ -1273,9 +1317,20 @@ void MinerGUI::paintRefinery(HDC hdc) {
                 }
             }
             g.DrawString(sub.c_str(), -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(17)), &dimBrush);
+            // ...and the percent under the yield, the system before it
+            const std::optional<int> pct = refineryPicked_.empty() ? std::nullopt : percentAt(row.station);
+            const float pctRoom = pct ? scaleF(48) : 0.0f;
             if (refinerySystem_ == "ALL") {
-                Gdiplus::RectF sys(rx, ry + scaleF(17), rw - scaleF(2), scaleF(16));
+                Gdiplus::RectF sys(rx, ry + scaleF(17), rw - scaleF(2) - pctRoom, scaleF(16));
                 g.DrawString(toW(st.system).c_str(), -1, &subFont, sys, &rightAlign, &faintBrush);
+            }
+            if (pct) {
+                const bool listed = refineryPicked_.size() != 1 ||
+                                    refineryYield(row.station, refineryPicked_[0]) != REFINERY_NONE;
+                const std::wstring text = listed ? withSign(*pct) + L" %" : std::wstring(L"\u2014");
+                Gdiplus::SolidBrush tone(stepColour(RefineryShare::yieldStep(*pct, *bestPercent, *worstPercent)));
+                g.DrawString(text.c_str(), -1, &subFont,
+                             Gdiplus::RectF(rx, ry + scaleF(17), rw - scaleF(2), scaleF(16)), &rightAlign, &tone);
             }
 
             if (!refineryPicked_.empty()) {
