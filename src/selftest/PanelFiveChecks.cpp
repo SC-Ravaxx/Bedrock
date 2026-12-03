@@ -1140,6 +1140,75 @@ void checkFivePanel(bool& allPassed) {
                                    "clean look and one by colour only give it on the second (got " +
                                        alone.note() + "; " + massUnread.note() + "; " + confirmed.note() + ")");
             }();
+            // A reading one numeral off that does not come back (light round
+            // 11; 145519 15_251: the instability 0.08 read once for 0.00, then
+            // 0.00 on every look, held the rock 45 s): the looks of the checks
+            // above, one reading the mass 1918 and three reading 1919, give
+            // the rock on the fourth (the line read 1919 on two looks after
+            // the 1918, before this one) - round 6's hold stays on the third
+            // (the check above); never where the 1918 comes back, nor where a
+            // line reading of the rock is longer than its value and ends in
+            // it (148.65 beside 48.65: a first numeral a rock in front may
+            // hide). The instability read 0.88 on two looks holds 0.00 (0 and
+            // 8 in two places, 145519 05_615), read once it does not
+            [&] {
+                const std::vector<std::string> goldLines = {"2.23% BEXALITE (RAW) 597", "10.54% GOLD (ORE) 553",
+                                                            "32.31% GOLD (ORE) 7", "2.49% BORASE (ORE) 584",
+                                                            "5240 INERTMATERIALS0"};
+                auto bright = [&](const std::string& mass, const std::string& inst) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.70f;
+                        f.labelLeast = 0.40f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, "+24% 51%");
+                    row(l.inst, inst);
+                    row(l.volume, "16.09 SCU");
+                    return listed(l, goldLines);
+                };
+                SCMiner::FiveSteadier gone, back, hidden, zeroEight, zeroEightOnce;
+                for (SCMiner::FiveSteadier* s : {&gone, &back, &hidden, &zeroEight, &zeroEightOnce}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats goneR, backR, hiddenR, zeroEightR, zeroEightOnceR;
+                bool goneThird = false, goneFourth = false;
+                const char* goneMasses[4] = {"1918", "1919", "1919", "1919"};
+                for (int i = 0; i < 4; i++) {
+                    const bool given = gone.add(bright(goneMasses[i], "-35% 48.65"), goneR);
+                    if (i == 2) goneThird = given;
+                    if (i == 3) goneFourth = given;
+                }
+                bool backGiven = false, hiddenGiven = false, zeroEightGiven = false, zeroEightOnceGiven = false;
+                for (const char* mass : {"1918", "1919", "1918", "1919", "1919", "1919"})
+                    backGiven = back.add(bright(mass, "-35% 48.65"), backR) || backGiven;
+                for (int i = 0; i < 4; i++)
+                    hiddenGiven = hidden.add(bright(i == 0 ? "1918" : "1919", i == 0 ? "-35% 148.65" : "-35% 48.65"),
+                                             hiddenR) || hiddenGiven;
+                for (int i = 0; i < 7; i++) {
+                    // (the looks reading 0.88 read no mass: by label they give no rock themselves)
+                    zeroEightGiven = zeroEight.add(bright(i < 2 ? "" : "1919", i < 2 ? "-35% 0.88" : "-35% 0.00"),
+                                                   zeroEightR) || zeroEightGiven;
+                    if (i < 6)
+                        zeroEightOnceGiven = zeroEightOnce.add(bright(i < 1 ? "" : "1919", i < 1 ? "-35% 0.88" : "-35% 0.00"),
+                                                               zeroEightOnceR) || zeroEightOnceGiven;
+                }
+                allPassed &= check(!goneThird && goneFourth && goneR.mass == 1919.0f && goneR.resistance == 51.0f &&
+                                       std::abs(goneR.instability - 48.65f) < 1e-4f && !backGiven && !hiddenGiven,
+                                   "5.0 panel, a line reading one numeral off holds the rock only while it may come "
+                                   "back: 1918 once, then 1919 on three looks gives 1919 on the fourth; not where "
+                                   "1918 comes back, nor where a line read 148.65 beside 48.65 (got " +
+                                       gone.note() + "; " + back.note() + "; " + hidden.note() + ")");
+                allPassed &= check(!zeroEightGiven && zeroEightOnceGiven && zeroEightOnceR.instability == 0.0f,
+                                   "5.0 panel, the instability read 0.88 by line on two looks holds 0.00 (0 and 8 in "
+                                   "two places); read once, it does not (got " +
+                                       zeroEight.note() + "; " + zeroEightOnce.note() + ")");
+            }();
             // Two readings of each figure on one look (byTwoReadings),
             // where the rule above gives nothing: the mass's row by
             // label with a speck after it ("18782."), its own row

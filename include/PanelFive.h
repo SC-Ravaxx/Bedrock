@@ -351,6 +351,16 @@ private:
     // ...nor give a rock alone: on such a look each figure must have been
     // read on a clean look of the rock before; why not, for the note
     bool byColourAgrees(const RockStats& rock, std::string& why) const;
+    // A line reading one numeral off holds the rock only while it may come
+    // back (light round 11): not where the line read the value itself on two
+    // looks after it, before this one, and never the reading again - unless a
+    // line reading of the rock is longer than one of its values and ends in it
+    static bool contraryGone(const Heard& contrary, const std::vector<Heard>& before, const std::vector<Heard>& now,
+                             const float value[3]);
+    // ...and a line reading off only in 0 and 8, in two places or more, holds
+    // the rock where the line read it on two looks
+    static bool zeroEightTwice(const Heard& reading, const std::string& text, const std::string& valueText,
+                               const std::vector<Heard>& before, const std::vector<Heard>& now);
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note

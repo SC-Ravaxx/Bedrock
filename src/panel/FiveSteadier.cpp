@@ -918,6 +918,74 @@ bool FiveSteadier::byColourAgrees(const RockStats& rock, std::string& why) const
     return true;
 }
 
+// Reader round 11 of light-1201: on the recording 145519 (2 December 2026)
+// the label line read the instability 0.08 once on the first look of a
+// 251 kg rock (0.00), then 0.00 on the next two looks, and the glyphs read
+// 0.00 on the 125 looks after - the one reading held the rock for 45 s. A
+// line reading one numeral off now holds only while it may come back: the
+// line read the value itself on two looks after it (before this one) and
+// never the contrary again release it. Not where a line reading of any
+// figure of the rock is longer than its value and ends in it: there the
+// value may be a figure whose first numeral a rock in front hides (bank
+// n1b_125721, 15 November 2026: 1.10 for 11.10, both readers alike), and
+// the hold is all that keeps it
+bool FiveSteadier::contraryGone(const Heard& contrary, const std::vector<Heard>& before, const std::vector<Heard>& now,
+                                const float value[3]) {
+    auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    auto textOf = [](int k, float v) {
+        char t[32];
+        std::snprintf(t, sizeof(t), k == 0 ? "%.0f" : k == 1 ? "%.0f%%" : "%.2f", (double)v);
+        return std::string(t);
+    };
+    for (const std::vector<Heard>* from : {&before, &now}) {
+        for (const Heard& h : *from) {
+            if (h.glyph || h.figure < 0 || h.figure > 2) continue;
+            const std::string t = textOf(h.figure, value[h.figure]), o = textOf(h.figure, h.value);
+            if (o.size() > t.size() && o.compare(o.size() - t.size(), t.size(), t) == 0) return false;
+        }
+    }
+    const int k = contrary.figure;
+    std::vector<int> confirmed;
+    for (const Heard& h : before) {
+        if (h.glyph || h.figure != k || h.look <= contrary.look) continue;
+        if (same(h.value, contrary.value)) return false;
+        if (same(h.value, value[k]) && std::find(confirmed.begin(), confirmed.end(), h.look) == confirmed.end())
+            confirmed.push_back(h.look);
+    }
+    for (const Heard& h : now) {
+        if (!h.glyph && h.figure == k && same(h.value, contrary.value)) return false;
+    }
+    return confirmed.size() >= 2;
+}
+
+// ...while a glyph reading the other way may hide behind a hold that is
+// not there: on 145519 the glyphs read 0.00 for the instability 0.88 of a
+// 615 kg rock where the line read 0.88 on two looks (two numerals off, no
+// hold) - the view showed 0.00 for a look. A line reading off only in 0
+// and 8, in two places or more, holds the rock where the line read it on
+// two looks
+bool FiveSteadier::zeroEightTwice(const Heard& reading, const std::string& text, const std::string& valueText,
+                                  const std::vector<Heard>& before, const std::vector<Heard>& now) {
+    if (reading.glyph || text.size() != valueText.size()) return false;
+    int off = 0;
+    for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] == valueText[i]) continue;
+        if (!((text[i] == '0' && valueText[i] == '8') || (text[i] == '8' && valueText[i] == '0'))) return false;
+        off++;
+    }
+    if (off < 2) return false;
+    auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    std::vector<int> looks;
+    for (const Heard& h : before) {
+        if (h.glyph || h.figure != reading.figure || !same(h.value, reading.value)) continue;
+        if (std::find(looks.begin(), looks.end(), h.look) == looks.end()) looks.push_back(h.look);
+    }
+    const bool nowToo = std::any_of(now.begin(), now.end(), [&](const Heard& h) {
+        return !h.glyph && h.figure == reading.figure && same(h.value, reading.value);
+    });
+    return looks.size() + (nowToo ? 1 : 0) >= 2;
+}
+
 bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& before, const std::vector<Heard>& now,
                             std::string& why) const {
     static const char* names[3] = {"mass", "resistance", "instability"};
@@ -969,7 +1037,12 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& bef
                 // mass fits rules out, 1219 beside 1919 at 16.09 SCU -
                 // twoLooksRuleOut)
                 if (off == 1 && !(k == 0 && twoLooksRuleOut(h.value, rock.scu))) {
+                    if (from == &before && contraryGone(h, before, now, value)) continue;
                     why = std::string("the line read the ") + names[k] + " " + o + " too";
+                    return false;
+                }
+                if (zeroEightTwice(h, o, t, before, now)) {
+                    why = std::string("the lines read the ") + names[k] + " " + o + " on two looks";
                     return false;
                 }
             }
