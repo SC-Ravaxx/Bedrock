@@ -840,10 +840,13 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
             const size_t at = (size_t)k * 2 + v;
             if (at < last_.third.size() && last_.third[at].mean >= 0) texts.push_back(&last_.third[at].text);
         }
-        std::vector<float> values;
+        std::vector<float> values, modifiers;
+        std::vector<char> modified;
         for (const std::string* t : texts) {
             std::string value, modifier;
             if (!lineFigure(*t, kinds[k], value, modifier, nullptr)) continue;
+            float d = 0;
+            const bool withModifier = !modifier.empty() && fiveDelta(modifier, d);
             // a B read as a 6 must give the same figure as read as an 8
             if (t->find('B') != std::string::npos) {
                 std::string six = *t, other;
@@ -851,6 +854,8 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
                 if (!lineFigure(six, kinds[k], other, modifier, nullptr) || other != value) continue;
             }
             values.push_back((float)std::atof(value.c_str()));
+            modified.push_back(withModifier ? 1 : 0);
+            modifiers.push_back(d);
         }
         // ...in the Gatac Hyun's lettering only where they agree: on the
         // recording of 22 November 2026 two cuts of its resistance's row read
@@ -858,8 +863,11 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
         const bool split = panelHyun() && std::any_of(values.begin(), values.end(), [&](float v) {
                                return std::fabs(v - values[0]) >= 0.001f;
                            });
-        for (float v : values) {
-            if (!split) into.push_back(Heard{0, k, v, false});
+        for (size_t i = 0; i < values.size() && !split; i++) {
+            Heard h{0, k, values[i], false};
+            h.modified = modified[i] != 0;
+            h.modifier = modifiers[i];
+            into.push_back(h);
         }
         // the glyphs' text, where they read the figure whole - not on a
         // look kept by label only (addLook): the glyphs misread there
@@ -928,9 +936,14 @@ bool FiveSteadier::byColourAgrees(const RockStats& rock, std::string& why) const
 // figure of the rock is longer than its value and ends in it: there the
 // value may be a figure whose first numeral a rock in front hides (bank
 // n1b_125721, 15 November 2026: 1.10 for 11.10, both readers alike), and
-// the hold is all that keeps it
+// the hold is all that keeps it - nor where a line read a modifier in
+// front of the resistance or the instability other than the rock's: the
+// rock would show it wrong (bank n1b_125944, the panel 5 % smaller: the
+// instability's modifier word not counted, -35% shown as none)
 bool FiveSteadier::contraryGone(const Heard& contrary, const std::vector<Heard>& before, const std::vector<Heard>& now,
-                                const float value[3]) {
+                                const RockStats& rock) {
+    const float value[3] = {rock.mass, rock.resistance, rock.instability};
+    const float delta[3] = {0.0f, rock.resistanceDelta, rock.instabilityDelta};
     auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
     auto textOf = [](int k, float v) {
         char t[32];
@@ -942,6 +955,7 @@ bool FiveSteadier::contraryGone(const Heard& contrary, const std::vector<Heard>&
             if (h.glyph || h.figure < 0 || h.figure > 2) continue;
             const std::string t = textOf(h.figure, value[h.figure]), o = textOf(h.figure, h.value);
             if (o.size() > t.size() && o.compare(o.size() - t.size(), t.size(), t) == 0) return false;
+            if (h.modified && std::fabs(h.modifier - delta[h.figure]) > 0.5f) return false;
         }
     }
     const int k = contrary.figure;
@@ -1037,7 +1051,7 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& bef
                 // mass fits rules out, 1219 beside 1919 at 16.09 SCU -
                 // twoLooksRuleOut)
                 if (off == 1 && !(k == 0 && twoLooksRuleOut(h.value, rock.scu))) {
-                    if (from == &before && contraryGone(h, before, now, value)) continue;
+                    if (from == &before && contraryGone(h, before, now, rock)) continue;
                     why = std::string("the line read the ") + names[k] + " " + o + " too";
                     return false;
                 }

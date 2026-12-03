@@ -332,6 +332,8 @@ private:
         float value = 0;
         bool glyph = false;
         bool byColour = false;       // on a look seen by colour only (FiveLook::byColourOnly)
+        bool modified = false;       // a line reading with a modifier in front (the resistance, the instability)
+        float modifier = 0;
     };
     std::vector<Heard> heard_;
     int heardLooks_ = 0;
@@ -354,9 +356,10 @@ private:
     // A line reading one numeral off holds the rock only while it may come
     // back (light round 11): not where the line read the value itself on two
     // looks after it, before this one, and never the reading again - unless a
-    // line reading of the rock is longer than one of its values and ends in it
+    // line reading of the rock is longer than one of its values and ends in
+    // it, or a line read a modifier other than the rock's
     static bool contraryGone(const Heard& contrary, const std::vector<Heard>& before, const std::vector<Heard>& now,
-                             const float value[3]);
+                             const RockStats& rock);
     // ...and a line reading off only in 0 and 8, in two places or more, holds
     // the rock where the line read it on two looks
     static bool zeroEightTwice(const Heard& reading, const std::string& text, const std::string& valueText,

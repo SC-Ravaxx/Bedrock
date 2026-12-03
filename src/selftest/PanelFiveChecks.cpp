@@ -1149,8 +1149,10 @@ void checkFivePanel(bool& allPassed) {
             // (the check above); never where the 1918 comes back, nor where a
             // line reading of the rock is longer than its value and ends in
             // it (148.65 beside 48.65: a first numeral a rock in front may
-            // hide). The instability read 0.88 on two looks holds 0.00 (0 and
-            // 8 in two places, 145519 05_615), read once it does not
+            // hide), nor where a line read a modifier other than the rock's
+            // (-45% beside -35%; bank n1b_125944 at 95 %: -35% shown as none).
+            // The instability read 0.88 on two looks holds 0.00 (0 and 8 in
+            // two places, 145519 05_615), read once it does not
             [&] {
                 const std::vector<std::string> goldLines = {"2.23% BEXALITE (RAW) 597", "10.54% GOLD (ORE) 553",
                                                             "32.31% GOLD (ORE) 7", "2.49% BORASE (ORE) 584",
@@ -1171,12 +1173,12 @@ void checkFivePanel(bool& allPassed) {
                     row(l.volume, "16.09 SCU");
                     return listed(l, goldLines);
                 };
-                SCMiner::FiveSteadier gone, back, hidden, zeroEight, zeroEightOnce;
-                for (SCMiner::FiveSteadier* s : {&gone, &back, &hidden, &zeroEight, &zeroEightOnce}) {
+                SCMiner::FiveSteadier gone, back, hidden, otherModifier, zeroEight, zeroEightOnce;
+                for (SCMiner::FiveSteadier* s : {&gone, &back, &hidden, &otherModifier, &zeroEight, &zeroEightOnce}) {
                     s->readByLabel(true);
                     s->twoVoices(true);
                 }
-                SCMiner::RockStats goneR, backR, hiddenR, zeroEightR, zeroEightOnceR;
+                SCMiner::RockStats goneR, backR, hiddenR, otherModifierR, zeroEightR, zeroEightOnceR;
                 bool goneThird = false, goneFourth = false;
                 const char* goneMasses[4] = {"1918", "1919", "1919", "1919"};
                 for (int i = 0; i < 4; i++) {
@@ -1184,12 +1186,16 @@ void checkFivePanel(bool& allPassed) {
                     if (i == 2) goneThird = given;
                     if (i == 3) goneFourth = given;
                 }
-                bool backGiven = false, hiddenGiven = false, zeroEightGiven = false, zeroEightOnceGiven = false;
+                bool backGiven = false, hiddenGiven = false, otherModifierGiven = false, zeroEightGiven = false,
+                     zeroEightOnceGiven = false;
                 for (const char* mass : {"1918", "1919", "1918", "1919", "1919", "1919"})
                     backGiven = back.add(bright(mass, "-35% 48.65"), backR) || backGiven;
                 for (int i = 0; i < 4; i++)
                     hiddenGiven = hidden.add(bright(i == 0 ? "1918" : "1919", i == 0 ? "-35% 148.65" : "-35% 48.65"),
                                              hiddenR) || hiddenGiven;
+                for (int i = 0; i < 6; i++)
+                    otherModifierGiven = otherModifier.add(bright(i == 0 ? "1918" : "1919", i == 0 ? "-45% 48.65" : "-35% 48.65"),
+                                                           otherModifierR) || otherModifierGiven;
                 for (int i = 0; i < 7; i++) {
                     // (the looks reading 0.88 read no mass: by label they give no rock themselves)
                     zeroEightGiven = zeroEight.add(bright(i < 2 ? "" : "1919", i < 2 ? "-35% 0.88" : "-35% 0.00"),
@@ -1199,11 +1205,14 @@ void checkFivePanel(bool& allPassed) {
                                                                zeroEightOnceR) || zeroEightOnceGiven;
                 }
                 allPassed &= check(!goneThird && goneFourth && goneR.mass == 1919.0f && goneR.resistance == 51.0f &&
-                                       std::abs(goneR.instability - 48.65f) < 1e-4f && !backGiven && !hiddenGiven,
+                                       std::abs(goneR.instability - 48.65f) < 1e-4f && !backGiven && !hiddenGiven &&
+                                       !otherModifierGiven,
                                    "5.0 panel, a line reading one numeral off holds the rock only while it may come "
                                    "back: 1918 once, then 1919 on three looks gives 1919 on the fourth; not where "
-                                   "1918 comes back, nor where a line read 148.65 beside 48.65 (got " +
-                                       gone.note() + "; " + back.note() + "; " + hidden.note() + ")");
+                                   "1918 comes back, nor where a line read 148.65 beside 48.65, nor where it read the "
+                                   "modifier -45% beside -35% (got " +
+                                       gone.note() + "; " + back.note() + "; " + hidden.note() + "; " +
+                                       otherModifier.note() + ")");
                 allPassed &= check(!zeroEightGiven && zeroEightOnceGiven && zeroEightOnceR.instability == 0.0f,
                                    "5.0 panel, the instability read 0.88 by line on two looks holds 0.00 (0 and 8 in "
                                    "two places); read once, it does not (got " +
