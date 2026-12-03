@@ -2595,6 +2595,28 @@ void checkFivePanel(bool& allPassed) {
                            "5.0 panel found by the learned finder: a weak look - three start nothing and give nothing "
                            "alone, the same looks taken as clean ones start the rock (got " +
                                weak.note().substr(0, 60) + "; clean " + clean.note().substr(0, 60) + ")");
+        // ...and one is read only while it may give the rock: three alone are
+        // no looks at all, after the clean look that read the rock's mass,
+        // resistance and instability one is read (and may agree)
+        SCMiner::FiveLook weakOne = look;
+        weakOne.byModel = true;
+        weakOne.colourBelowBar = true;
+        weakOne.byColourOnly = true;
+        SCMiner::FiveSteadier alone, after;
+        for (SCMiner::FiveSteadier* s : {&alone, &after}) {
+            s->readRowsWith(&lines);
+            s->readByLabel(true);
+            s->twoVoices(true);
+        }
+        SCMiner::RockStats aloneR, afterR;
+        for (int i = 1; i <= 3; i++) alone.add(weakOne, aloneR);
+        after.add(asClean, afterR);
+        after.add(weakOne, afterR);
+        allPassed &= check(alone.note().rfind("steady 0 looks", 0) == 0 && after.note().rfind("steady 2 looks", 0) == 0 &&
+                               after.note().find("by colour below the bar") != std::string::npos,
+                           "5.0 panel found by the learned finder: a weak look is read only while it may give the rock - "
+                           "three alone are no looks, one after the clean look that read the rock is (got " +
+                               alone.note().substr(0, 40) + "; after " + after.note().substr(0, 90) + ")");
     }();
 }
 

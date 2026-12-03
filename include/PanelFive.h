@@ -91,7 +91,8 @@ struct FiveLook {
     std::string edgeMass;
     // ...by the learned finder (PanelFiveModel.h) where neither the ink nor
     // the colour stood sure: weak as colourBelowBar, which is set with it
-    // (inkElsewhere where the look before the finder showed the panel)
+    // (inkElsewhere where the look before the finder showed the panel), and
+    // read by FiveSteadier::add only while it may give the rock
     bool byModel = false;
     double scale = 0;
     FiveFigure mass, res, inst, volume;
