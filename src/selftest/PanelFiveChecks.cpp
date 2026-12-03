@@ -2006,6 +2006,27 @@ void checkFivePanel(bool& allPassed) {
                                columnOf(inkSeen.bright) >= 0.5 && columnOf(inkSeen.bright) < 0.85,
                            "5.0 panel, lettering at 70 % on bright pebbles: where the ink's own column stands at the "
                            "bar, the colour's under the sure bar is not taken over it " + told(inkSeen));
+        // ...where it stands at the bar elsewhere (light round 12, 145519: the
+        // list's rows, the HUD's top), the colour's is taken at the panel's
+        // place: the lettering at 65 % where the dark panel stood, a copy at
+        // 75 % (its ink's column at the bar) elsewhere on the screen
+        {
+            SCMiner::ScanPanel none, dark, elsewhere;
+            SCMiner::readPanelFive(onBlackScreen(cut, 3501, 596), none, nullptr);
+            SCMiner::readPanelFive(onBlackScreen(cut, 3001, 596), dark, nullptr);
+            cv::Mat both;
+            cv::max(onBlackScreen(overPebbles(cut, orange, 2200, 0.65), 3001, 596),
+                    onBlackScreen(overPebbles(cut, orange, 2200, 0.75), 2601, 596), both);
+            SCMiner::readPanelFive(both, elsewhere, nullptr);
+            double score = 0;
+            int x = -1, y = -1;
+            std::sscanf(elsewhere.note.c_str(), "five: column %lf at %d,%d", &score, &x, &y);
+            allPassed &= check(dark.confidence >= 0.85 && byColour(elsewhere) && score >= 0.65 && score < 0.85 &&
+                                   std::abs(x - dark.labels.x) <= 2 && std::abs(y - dark.labels.y) <= 2,
+                               "5.0 panel, lettering at 65 % on bright pebbles and a copy at 75 % elsewhere: where the "
+                               "ink's own column stands at the bar elsewhere, the colour's under the sure bar is taken "
+                               "where the dark panel stood (got " + elsewhere.note.substr(0, 90) + ")");
+        }
         const Seen ownSeen = sequence(cut, overPebbles(cut, labelsOwn));
         const bool nothingElse = ownSeen.bright.confidence < 0.85 ||
                                  (std::abs(ownSeen.bright.labels.x - ownSeen.dark.labels.x) <= 2 &&

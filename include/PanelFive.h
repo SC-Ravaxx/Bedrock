@@ -80,6 +80,9 @@ struct FiveLook {
     // ...from a column under the sure bar (columnByColour takes it from 0.65
     // on): such a look is taken by label only (FiveSteadier::add)
     bool colourBelowBar = false;
+    // ...where the ink's own column stood at the bar elsewhere: a look seen
+    // before, which the app holds the panel on (RockViewHold::seen)
+    bool inkElsewhere = false;
     double scale = 0;
     FiveFigure mass, res, inst, volume;
     // Words left of the resistance and the instability: 0 none, 1 the
@@ -382,6 +385,7 @@ private:
     int doubts_ = 0;                     // looks so kept, for the note
     bool labelOnly_ = false;             // the last look so kept: its glyphs are heard as nothing
     bool given_ = false;                 // the rock was given on a look since clear()
+    float lastGiven_[3] = {0, -1, -1};   // the rock given last (mass, resistance, instability), kept where the sums start again
     std::string doubtNote_;              // the last look's check against the rows, for the note
     bool toneMapped_ = false;
     std::string why_;                // why the sums last started again, for the note

@@ -436,11 +436,12 @@ void Application::lookForRock() {
             panel.figuresRead = 3 + (settled.ore.empty() ? 0 : 1);
             panel.note += "; taken settled";
         }
-        // ...and not given it is no panel for the rest of the look: it keeps no
-        // rock on view, is taken for nothing and counts as a miss, as before
+        // ...and not given it is taken for nothing; where the ink saw no
+        // column either it is no panel for the rest of the look (a miss, as
+        // before), where the ink's stood elsewhere the panel is seen, as before
         if (byColourBelowBar && !steady) {
             panel.found = false;
-            panel.labels = cv::Point(-1, -1);
+            if (!lastFiveLook().inkElsewhere) panel.labels = cv::Point(-1, -1);
         }
     }
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)

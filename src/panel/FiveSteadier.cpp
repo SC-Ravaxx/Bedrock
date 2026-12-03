@@ -78,6 +78,9 @@ void FiveSteadier::clear() {
     heardLooks_ = 0;
     doubted_ = false;
     given_ = false;
+    lastGiven_[0] = 0;
+    lastGiven_[1] = -1;
+    lastGiven_[2] = -1;
     ore_.clear();
     list_.clear();
     for (std::vector<LineText>& l : labels_) l.clear();
@@ -824,6 +827,9 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     if (ok) {
         rock = r;
         given_ = true;
+        lastGiven_[0] = r.mass;
+        lastGiven_[1] = r.resistance;
+        lastGiven_[2] = r.instability;
     }
     return ok;
 }
@@ -915,6 +921,16 @@ std::vector<FiveSteadier::Heard> FiveSteadier::agreeing(const std::vector<Heard>
 // (on the bench the rock of such looks waits for the next clean look)
 bool FiveSteadier::byColourAgrees(const RockStats& rock, std::string& why) const {
     if (!last_.byColourOnly) return true;
+    // ...and one under the sure bar never gives the rock given last with other
+    // values (reader round 12: on the dense frames of 224632 such looks gave
+    // the Golem's 07_1200 with its laser's modifiers after its values without
+    // them - a flip)
+    auto other = [](float a, float b) { return std::fabs(a - b) >= 0.001f; };
+    if (last_.colourBelowBar && lastGiven_[0] > 0 && !other(lastGiven_[0], rock.mass) &&
+        (other(lastGiven_[1], rock.resistance) || other(lastGiven_[2], rock.instability))) {
+        why = "a look by colour below the bar, the rock given last read otherwise";
+        return false;
+    }
     static const char* names[3] = {"mass", "resistance", "instability"};
     const float value[3] = {rock.mass, rock.resistance, rock.instability};
     for (int k = 0; k < 3; k++) {
@@ -1343,9 +1359,11 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         list.swap(list_);
         if (std::all_of(list.begin(), list.end(), [](const auto& l) { return l.second == "Inert"; })) list.clear();
         const bool doubted = doubted_;
+        const float lastGiven[3] = {lastGiven_[0], lastGiven_[1], lastGiven_[2]};
         TwoLooks twoLooks = std::move(twoLooks_);
         clear();
         doubted_ = doubted;
+        std::copy(lastGiven, lastGiven + 3, lastGiven_);
         twoLooks_ = std::move(twoLooks);
         list_.swap(list);
         if (byLabel_) {
