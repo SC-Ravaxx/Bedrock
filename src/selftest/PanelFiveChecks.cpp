@@ -1069,6 +1069,77 @@ void checkFivePanel(bool& allPassed) {
                                        twice.note() + "; " + once.note() + "; " + misfit.note() + "; " + offOut.note() +
                                        "; " + offIn.note() + ")");
             }();
+            // Looks seen by colour only (light round 10): the label column
+            // found by the labels' own colour shows the panel where the ink
+            // did not - covered by sunlit leaves of the labels' colour (bank
+            // 1151: 1451 read), or still showing the game's zeros (145519
+            // 23_707: 0% read before 1%). Such a look may agree with clean
+            // looks, never hold or give a value alone: the looks of the check
+            // above, one by colour only reading 1918, or the resistance 0%,
+            // before two clean looks of 1919 / 1% holds nothing (read on a
+            // clean look, each holds the rock); two looks by colour only give
+            // nothing, a clean look and one by colour only give the rock
+            [&] {
+                const std::vector<std::string> goldLines = {"2.23% BEXALITE (RAW) 597", "10.54% GOLD (ORE) 553",
+                                                            "32.31% GOLD (ORE) 7", "2.49% BORASE (ORE) 584",
+                                                            "5240 INERTMATERIALS0"};
+                auto bright = [&](const std::string& mass, const std::string& res, bool byColour) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    l.byColourOnly = byColour;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.70f;
+                        f.labelLeast = 0.40f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, res);
+                    row(l.inst, "-35% 48.65");
+                    row(l.volume, "16.09 SCU");
+                    return listed(l, goldLines);
+                };
+                SCMiner::FiveSteadier covered, zeros, coveredClean, zerosClean, alone, confirmed;
+                for (SCMiner::FiveSteadier* s : {&covered, &zeros, &coveredClean, &zerosClean, &alone, &confirmed}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats coveredR, zerosR, coveredCleanR, zerosCleanR, aloneR, confirmedR;
+                bool coveredGiven = false, zerosGiven = false, coveredCleanGiven = false, zerosCleanGiven = false;
+                for (int i = 0; i < 3; i++) {
+                    coveredGiven = covered.add(bright(i == 0 ? "1918" : "1919", "+24% 51%", i == 0), coveredR);
+                    zerosGiven = zeros.add(bright("1919", i == 0 ? "0%" : "+24% 1%", i == 0), zerosR);
+                    coveredCleanGiven = coveredClean.add(bright(i == 0 ? "1918" : "1919", "+24% 51%", false), coveredCleanR);
+                    zerosCleanGiven = zerosClean.add(bright("1919", i == 0 ? "0%" : "+24% 1%", false), zerosCleanR);
+                }
+                allPassed &= check(coveredGiven && coveredR.mass == 1919.0f && zerosGiven && zerosR.mass == 1919.0f &&
+                                       zerosR.resistance == 1.0f && !coveredCleanGiven && !zerosCleanGiven,
+                                   "5.0 panel, a look seen by colour only holds nothing: one reading the mass 1918 (a "
+                                   "covered panel) or the resistance 0% (the game's zeros) before two clean looks of "
+                                   "1919 / 1% leaves the rock to them; read on a clean look, each holds it (got " +
+                                       covered.note() + "; " + zeros.note() + "; " + coveredClean.note() + "; " +
+                                       zerosClean.note() + ")");
+                const bool aloneFirst = alone.add(bright("1919", "+24% 51%", true), aloneR);
+                const bool aloneGiven = alone.add(bright("1919", "+24% 51%", true), aloneR);
+                const bool confirmedFirst = confirmed.add(bright("1919", "+24% 51%", false), confirmedR);
+                const bool confirmedGiven = confirmed.add(bright("1919", "+24% 51%", true), confirmedR);
+                // ...nor where a clean look read the resistance and the
+                // instability but not the mass (no second voice asked of it)
+                SCMiner::FiveSteadier massUnread;
+                massUnread.readByLabel(true);
+                massUnread.twoVoices(true);
+                SCMiner::RockStats massUnreadR;
+                bool massUnreadGiven = massUnread.add(bright("", "+24% 51%", false), massUnreadR);
+                for (int i = 0; i < 2; i++) massUnreadGiven = massUnread.add(bright("1919", "+24% 51%", true), massUnreadR);
+                allPassed &= check(!aloneFirst && !aloneGiven && !confirmedFirst && confirmedGiven &&
+                                       confirmedR.mass == 1919.0f && confirmedR.resistance == 51.0f &&
+                                       std::abs(confirmedR.instability - 48.65f) < 1e-4f && !massUnreadGiven,
+                                   "5.0 panel, looks seen by colour only give nothing alone: two of them reading the "
+                                   "rock alike give nothing, nor after a clean look that read all but the mass; a "
+                                   "clean look and one by colour only give it on the second (got " +
+                                       alone.note() + "; " + massUnread.note() + "; " + confirmed.note() + ")");
+            }();
             // Two readings of each figure on one look (byTwoReadings),
             // where the rule above gives nothing: the mass's row by
             // label with a speck after it ("18782."), its own row

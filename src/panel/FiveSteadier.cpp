@@ -805,10 +805,11 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     if (!look.seen) return false;
     std::vector<Heard> now;
     hear(now);
+    for (Heard& h : now) h.byColour = look.byColourOnly;
     bool ok = given;
     if (ok && twoVoices_) {
         std::string why;
-        ok = evidence(r, now, why);
+        ok = byColourAgrees(r, why) && evidence(r, agreeing(heard_, now, r), agreeing(now, now, r), why);
         if (!ok) held_ = why;
     }
     for (Heard& h : now) {
@@ -873,7 +874,52 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
     }
 }
 
-bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now, std::string& why) const {
+// Reader round 10: the label column found by the labels' own colour (round
+// 9) shows the panel on looks the ink did not - a panel covered by sunlit
+// leaves of the labels' colour (bank 1151, 15 November 2026: the mass read
+// 1451), or the game's zeros before the values (145519 23_707, 2 December
+// 2026: 0% read before 1%) - and their readings, one numeral off, held the
+// right value on the clean looks after. A look seen by colour only
+// (FiveLook::byColourOnly) may agree with clean looks, never hold or give a
+// value alone: its reading of a figure stays for the evidence only where it
+// is the rock's value and a clean look read that value too.
+std::vector<FiveSteadier::Heard> FiveSteadier::agreeing(const std::vector<Heard>& readings,
+                                                        const std::vector<Heard>& now, const RockStats& rock) const {
+    const float value[3] = {rock.mass, rock.resistance, rock.instability};
+    auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    std::vector<Heard> kept;
+    for (const Heard& h : readings) {
+        if (h.byColour) {
+            if (h.figure < 0 || h.figure > 2 || !same(h.value, value[h.figure])) continue;
+            auto clean = [&](const Heard& o) { return !o.byColour && o.figure == h.figure && same(o.value, h.value); };
+            if (std::none_of(heard_.begin(), heard_.end(), clean) && std::none_of(now.begin(), now.end(), clean))
+                continue;
+        }
+        kept.push_back(h);
+    }
+    return kept;
+}
+
+// ...and gives a rock only where a clean look of it read each figure before
+// (on the bench the rock of such looks waits for the next clean look)
+bool FiveSteadier::byColourAgrees(const RockStats& rock, std::string& why) const {
+    if (!last_.byColourOnly) return true;
+    static const char* names[3] = {"mass", "resistance", "instability"};
+    const float value[3] = {rock.mass, rock.resistance, rock.instability};
+    for (int k = 0; k < 3; k++) {
+        const bool read = std::any_of(heard_.begin(), heard_.end(), [&](const Heard& h) {
+            return !h.byColour && h.figure == k && std::fabs(h.value - value[k]) < 0.001f;
+        });
+        if (!read) {
+            why = std::string("a look by colour only, the ") + names[k] + " read on no clean look";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& before, const std::vector<Heard>& now,
+                            std::string& why) const {
     static const char* names[3] = {"mass", "resistance", "instability"};
     const float value[3] = {rock.mass, rock.resistance, rock.instability};
     auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
@@ -899,7 +945,7 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now
         }
         int voices = (line ? 1 : 0) + (glyph ? 1 : 0);
         int last = -1;
-        for (const Heard& h : heard_) {
+        for (const Heard& h : before) {
             if (h.figure != k || !same(h.value, value[k]) || h.look == last) continue;
             last = h.look;
             voices++;
@@ -912,7 +958,7 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now
     // a line reading one numeral off at the figure's length, on any look
     for (int k = 0; k < 3; k++) {
         const std::string t = textOf(k, value[k]);
-        for (const std::vector<Heard>* from : {&heard_, &now}) {
+        for (const std::vector<Heard>* from : {&before, &now}) {
             for (const Heard& h : *from) {
                 if (h.figure != k || h.glyph || same(h.value, value[k])) continue;
                 const std::string o = textOf(k, h.value);
@@ -952,7 +998,7 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& now
                 if (c != '%') digits += c;
             }
             const float claim = (float)std::atof(digits.c_str());
-            const bool again = std::any_of(heard_.begin(), heard_.end(), [&](const Heard& h) {
+            const bool again = std::any_of(before.begin(), before.end(), [&](const Heard& h) {
                 return h.glyph && h.figure == k && same(h.value, claim);
             });
             if (!again) continue;

@@ -198,6 +198,35 @@ bool massByLine(const cv::Mat& bgr, const cv::Rect& box, TextLineReader& lines, 
     return read.mean >= sure && std::regex_match(read.text, whole);
 }
 
+// Whether the ink alone would have shown the panel where the colour found
+// its column (readPanelFive): its own column there - within 6 pixels of a
+// 1440-line screen and 0.02 of the size - at the bar, and the right-edge
+// test a column not sure must pass (a word ends at the panel's right edge
+// on the MASS line, or from 0.60 its row reads a mass by line). A look the
+// ink would not have shown is seen by colour only (FiveLook::byColourOnly):
+// on the bank of 15 November 2026 the ink stood on the list's rows where the
+// colour found a panel covered by sunlit leaves (1451 read for 1151), on his
+// session of 2 December 2026 (145519) the ink left the game's zeros unseen.
+bool inkShowsPanel(const cv::Mat& bgr, const cv::Mat& ink, const Column& found, const Column& column, double screen,
+                   double bar, bool fits, TextLineReader* lines) {
+    if (found.score < bar || !fits) return false;
+    if (std::abs(found.labels.x - column.labels.x) > 6 * screen || std::abs(found.labels.y - column.labels.y) > 6 * screen ||
+        std::fabs(found.scale - column.scale) > 0.02 * screen)
+        return false;
+    const double s = found.scale;
+    const int L = found.labels.x, T = found.labels.y;
+    const Layout& lay = layoutOf(found.labels, bgr.size());
+    auto X = [&](double u) { return (int)std::lround(L + u * s); };
+    auto Y = [&](double u) { return (int)std::lround(T + u * s); };
+    const Line massLine = lineAt(ink, cv::Rect(cv::Point(X(60), Y(-4)), cv::Point(X(lay.figuresEnd + 8), Y(CAP + 4))), s, 12.0);
+    if (wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) >= 0) return true;
+    static const double edgeBar = envOr("SCMINER_FIVE_EDGE_LINE_BAR", 0.60);
+    const cv::Rect massBox = cv::Rect(cv::Point(X(102), Y(-5)), cv::Point(X(244), Y(CAP + 5))) & cv::Rect(0, 0, bgr.cols, bgr.rows);
+    TextLineReader::Line edge;
+    return found.score >= edgeBar && lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES") &&
+           massByLine(bgr, massBox, *lines, edge);
+}
+
 }  // namespace
 
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
@@ -243,6 +272,8 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     if (there) panel.note += " where it stood";
     if (byColour) panel.note += " by colour";
     if (column.score < bar || !fits(column)) return false;
+    // ...seen only so where the ink alone would not have shown the panel there
+    const bool byColourOnly = byColour && !inkShowsPanel(bgr, ink, found, column, screen, bar, fits(found), lines);
     // ...and kept for the next look where it stands sure
     if (column.score >= sureColumn) g_lastColumn = LastColumn{true, frame.size(), column.labels, column.scale};
     const double s = column.scale;
@@ -541,6 +572,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         };
         FiveLook& seen = g_lastLook;
         seen.seen = true;
+        seen.byColourOnly = byColourOnly;
         seen.toneMapped = panelToneMapped();
         seen.scale = s;
         seen.mass = taken(mass, WHOLE);

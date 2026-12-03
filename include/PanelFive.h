@@ -73,6 +73,10 @@ struct FiveFigure {
 struct FiveLook {
     bool seen = false;           // the panel's labels were found
     bool toneMapped = false;     // ...on a tone-mapped frame (the zero's counter limit)
+    // ...by the labels' own colour only: the ink alone would not have shown
+    // the panel there (readPanelFive). Such a look may agree with clean
+    // looks, never hold or give a value alone (FiveSteadier::add)
+    bool byColourOnly = false;
     double scale = 0;
     FiveFigure mass, res, inst, volume;
     // Words left of the resistance and the instability: 0 none, 1 the
@@ -327,14 +331,26 @@ private:
         int figure = 0;
         float value = 0;
         bool glyph = false;
+        bool byColour = false;       // on a look seen by colour only (FiveLook::byColourOnly)
     };
     std::vector<Heard> heard_;
     int heardLooks_ = 0;
     bool twoVoices_ = false;
     // the last look's readings (last_, with the rows read for it)
     void hear(std::vector<Heard>& into) const;
-    // whether the rock rests on independent evidence; why not, for the note
-    bool evidence(const RockStats& rock, const std::vector<Heard>& now, std::string& why) const;
+    // whether the rock rests on independent evidence, of the readings of the
+    // looks before (heard_, or as agreeing leaves them) and this one; why
+    // not, for the note
+    bool evidence(const RockStats& rock, const std::vector<Heard>& before, const std::vector<Heard>& now,
+                  std::string& why) const;
+    // The readings the evidence weighs: a look seen by colour only may agree,
+    // never hold - its reading of a figure stays only where it is the rock's
+    // value and a clean look (before, or this one) read that value too
+    std::vector<Heard> agreeing(const std::vector<Heard>& readings, const std::vector<Heard>& now,
+                                const RockStats& rock) const;
+    // ...nor give a rock alone: on such a look each figure must have been
+    // read on a clean look of the rock before; why not, for the note
+    bool byColourAgrees(const RockStats& rock, std::string& why) const;
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note

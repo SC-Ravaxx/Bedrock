@@ -250,6 +250,7 @@ std::string fiveLookJson(const FiveLook& look) {
     };
     out << "{\"seen\":" << look.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
         << ",\"rw\":" << look.resWords << ",\"iw\":" << look.instWords;
+    if (look.byColourOnly) out << ",\"bc\":1";
     figure("mass", look.mass);
     figure("res", look.res);
     figure("inst", look.inst);
