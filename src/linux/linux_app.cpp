@@ -75,6 +75,11 @@ int main(int argc, char** argv) {
     if (!shots.empty()) return runScreenshots(shots);
     if (selfTest) return runSelfTest();
 
+    // A game on the Wayland desktop itself is read through the desktop's
+    // screen-cast portal; the desktop's restore token stays with the
+    // player's data
+    SCMiner::ScreenCapture::allowPortal(SCMiner::AppPaths::data() / "portal_token.txt");
+
     SCMiner::Application bedrock;
     if (!bedrock.initialize()) {
         std::cerr << "Initialization failed." << std::endl;

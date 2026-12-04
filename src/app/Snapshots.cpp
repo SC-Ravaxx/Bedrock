@@ -10,6 +10,7 @@ static const char* sourceName(ScreenCapture::Source source) {
         case ScreenCapture::Source::Dxgi: return "Desktop Duplication, SDR";
         case ScreenCapture::Source::Gdi: return "GDI BitBlt (duplication unavailable)";
         case ScreenCapture::Source::Composite: return "the game's X11 window (Composite)";
+        case ScreenCapture::Source::Portal: return "the window the desktop shares (screen-cast portal, PipeWire)";
         default: return "nothing captured yet";
     }
 }

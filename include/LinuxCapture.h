@@ -54,6 +54,11 @@ public:
         std::string wmClass;
         std::string process;     // from _NET_WM_PID, via /proc
         bool viable = false;     // big enough to be a game window
+        // found by its process, title or class (or set by setWindow), not
+        // only because it was the one window big enough: a native Wayland
+        // game leaves XWayland with a single big window that is not it -
+        // Steam's, for one - and only a named window rules the portal out
+        bool named = false;
     };
 
     // Every mapped window of a usable size, outermost first.

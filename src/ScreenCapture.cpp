@@ -2,7 +2,11 @@
 #include <cstring>
 #include "DevSwitch.h"
 #ifndef _WIN32
+#include "GameFiles.h"
 #include "LinuxCapture.h"
+#include "PortalCapture.h"
+#include <atomic>
+#include <mutex>
 #endif
 #ifdef _WIN32
 #include <dwmapi.h>   // DWMWA_CLOAKED, for ownWindows
@@ -367,7 +371,7 @@ int ScreenCapture::replayFrame() {
 }
 #endif
 
-#else  // the Linux side: the same four doors, LinuxCapture behind them
+#else  // the Linux side: the same four doors, LinuxCapture or the portal behind them
 
 namespace {
 // One connection to the display for the process: gameViewport() is static,
@@ -375,6 +379,68 @@ namespace {
 LinuxCapture& linuxCapture() {
     static LinuxCapture capture;
     return capture;
+}
+
+// The desktop's screen-cast portal, for a game X11 cannot see
+PortalCapture& portalCapture() {
+    static PortalCapture capture;
+    return capture;
+}
+// Set by allowPortal: only the app itself may make the desktop ask
+std::atomic<bool> g_portalAllowed{false};
+// The portal is the way to the game (asking or streaming), as gameViewport
+// last found: the doors then take its picture or none
+std::atomic<bool> g_portalWay{false};
+
+// Whether the game has run long enough to have a window to pick - the
+// desktop's dialog lists the windows that are up when it opens. The process
+// list is gone through every two seconds at the most.
+bool gameUpLongEnough() {
+    static std::mutex m;
+    static std::chrono::steady_clock::time_point checked{}, since{};
+    static bool up = false;
+    std::lock_guard<std::mutex> g(m);
+    const auto now = std::chrono::steady_clock::now();
+    if (now - checked >= std::chrono::seconds(2)) {
+        checked = now;
+        const bool runs = GameFiles::gameRunning();
+        if (runs && !up) since = now;
+        up = runs;
+    }
+    return up && now - since >= std::chrono::seconds(10);
+}
+
+// Starts the portal's session when it is the way to the game and ends it
+// when it is not, so it follows the game coming and going. A session the
+// player refused or that failed leaves the way to X11 until the game
+// starts again.
+bool throughPortal(bool x11GameNamed) {
+    bool way = false;
+    if (g_portalAllowed) {
+        if (PortalCapture::wanted(PortalCapture::waylandSession(), x11GameNamed, gameUpLongEnough())) {
+            portalCapture().start();
+            const PortalCapture::State state = portalCapture().state();
+            way = state == PortalCapture::State::Asking || state == PortalCapture::State::Streaming;
+        } else {
+            portalCapture().stop();
+        }
+    }
+    g_portalWay = way;
+    return way;
+}
+
+// The portal's picture of `area`, or of all of it without one
+cv::Mat portalPicture(const cv::Rect* area, std::string& note) {
+    const auto size = portalCapture().frameSize();
+    if (!size) {
+        note = portalCapture().state() == PortalCapture::State::Asking
+                   ? "waiting for the game's window to be shared"
+                   : "no new picture from the screen-cast portal";
+        return {};
+    }
+    cv::Mat picture = portalCapture().captureRegion(area ? *area : cv::Rect(0, 0, size->width, size->height));
+    if (picture.empty()) note = "the requested region is outside the shared window";
+    return picture;
 }
 
 #ifdef BEDROCK_DEV_TOOLS
@@ -448,6 +514,11 @@ cv::Mat ScreenCapture::captureScreen() {
         return r->current().clone();
     }
 #endif
+    if (g_portalWay) {
+        cv::Mat picture = portalPicture(nullptr, captureNote_);
+        lastSource_ = picture.empty() ? Source::None : Source::Portal;
+        return picture;
+    }
     cv::Mat picture = linuxCapture().captureWindow();
     lastSource_ = picture.empty() ? Source::None : Source::Composite;
     if (picture.empty()) captureNote_ = linuxCapture().lastError();
@@ -464,7 +535,13 @@ cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
         return want.area() > 0 ? whole(want).clone() : cv::Mat();
     }
 #endif
-    cv::Mat picture = linuxCapture().captureRegion(cv::Rect(region.x, region.y, region.width, region.height));
+    const cv::Rect area(region.x, region.y, region.width, region.height);
+    if (g_portalWay) {
+        cv::Mat picture = portalPicture(&area, captureNote_);
+        lastSource_ = picture.empty() ? Source::None : Source::Portal;
+        return picture;
+    }
+    cv::Mat picture = linuxCapture().captureRegion(area);
     lastSource_ = picture.empty() ? Source::None : Source::Composite;
     if (picture.empty()) captureNote_ = linuxCapture().lastError();
     return picture;
@@ -485,7 +562,19 @@ std::optional<cv::Rect> ScreenCapture::gameViewport() {
         return cv::Rect(0, 0, s.width, s.height);
     }
 #endif
-    return linuxCapture().gameViewport();
+    // The window's own coordinates either way: the picture IS the window
+    const auto window = linuxCapture().gameWindow();
+    if (throughPortal(window && window->named)) {
+        if (const auto size = portalCapture().frameSize()) return cv::Rect(0, 0, size->width, size->height);
+        return std::nullopt;
+    }
+    if (!window) return std::nullopt;
+    return cv::Rect(0, 0, window->width, window->height);
+}
+
+void ScreenCapture::allowPortal(const std::filesystem::path& tokenFile) {
+    portalCapture().setTokenFile(tokenFile);
+    g_portalAllowed = true;
 }
 
 #endif  // _WIN32

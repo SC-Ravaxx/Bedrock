@@ -42,6 +42,7 @@ apt-get update -q
 apt-get install -y -q --no-install-recommends \
     build-essential cmake ninja-build pkg-config git python3 file curl ca-certificates \
     libx11-dev libxcomposite-dev libxext-dev libxfixes-dev libxcb1-dev \
+    libdbus-1-dev libpipewire-0.3-dev \
     qt6-base-dev qt6-base-dev-tools qt6-wayland libqt6svg6 \
     libgl-dev libglx-dev libegl-dev libxkbcommon-dev libfontconfig1-dev \
     libleptonica-dev libtesseract-dev libzstd-dev \

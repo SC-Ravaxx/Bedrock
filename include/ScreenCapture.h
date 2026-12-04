@@ -9,6 +9,9 @@
 #include "Win32Shim.h"   // HWND, for gameWindow(): a name Application.cpp calls
 #endif
 #include <optional>
+#ifndef _WIN32
+#include <filesystem>
+#endif
 #include "MiningData.h"
 #include "GlyphReader.h"
 #ifdef _WIN32
@@ -23,7 +26,9 @@ public:
     ~ScreenCapture();
 
     // Captures the entire (virtual) screen. On Linux: the game's window, in
-    // its own coordinates - see LinuxCapture.h for why that is the picture
+    // its own coordinates - see LinuxCapture.h for why that is the picture -
+    // or, for a game X11 cannot see, the window the desktop's screen-cast
+    // portal shares (PortalCapture.h)
     cv::Mat captureScreen();
 
     // Captures a specific region (in the same coordinates captureScreen uses)
@@ -86,11 +91,18 @@ public:
     // (Linux only for now) - the index of the frame on show, -1 when none is
     static int replayFrame();
 #endif
+#ifndef _WIN32
+    // Lets a game outside X11's sight be read through the desktop's
+    // screen-cast portal, the desktop's restore token kept in `tokenFile`.
+    // Only the app itself turns it on: the self-test, the shot run and the
+    // tools never make the desktop ask the player anything.
+    static void allowPortal(const std::filesystem::path& tokenFile);
+#endif
 
     // Which path the last capture actually used, for diagnostics: callers
     // need to be able to say whether they are looking at an HDR desktop
     // through duplication or at GDI's clipped 8-bit version of it.
-    enum class Source { None, Dxgi, DxgiHdr, Gdi, Composite };
+    enum class Source { None, Dxgi, DxgiHdr, Gdi, Composite, Portal };
     Source lastSource() const { return lastSource_; }
 #ifdef _WIN32
     // What the last HDR capture measured, in scRGB units; empty for SDR

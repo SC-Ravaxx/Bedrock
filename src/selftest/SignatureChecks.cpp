@@ -2,6 +2,9 @@
 // other monitors, places and Nyx I, the screen capture's masks and aim box, OCR, the
 // label locator, the report and where-to-find table, the HDR tone curve.
 #include "SelfTestSupport.h"
+#ifndef _WIN32
+#include "PortalCapture.h"
+#endif
 
 namespace {
 
@@ -540,6 +543,69 @@ void checkCaptureMasking(bool& allPassed) {
         const bool closed = !ScreenCapture::gameMinimised("BedrockSelfTestGame");
         allPassed &= check(stand && hidden && minimised && shown && closed,
                            "a game minimised is a game not on screen, and one hidden, shown or closed is not minimised");
+    }
+#endif
+
+#ifndef _WIN32
+    // The screen-cast portal's part without a desktop (a game on the Wayland
+    // desktop itself, out of X11's sight)
+    {
+        using SCMiner::PortalCapture;
+        using Pixels = PortalCapture::Pixels;
+        // 3x2 pixels with rows padded to 16 bytes: blue 10 + x, green
+        // 100 + y, red 200, in the byte order of each layout
+        auto frame = [](Pixels pixels) {
+            std::vector<unsigned char> bytes(16 * 2, 0xEE);
+            for (int y = 0; y < 2; y++) {
+                for (int x = 0; x < 3; x++) {
+                    unsigned char* p = &bytes[(size_t)(y * 16 + x * 4)];
+                    const unsigned char b = (unsigned char)(10 + x), g = (unsigned char)(100 + y), r = 200, a = 255;
+                    switch (pixels) {
+                        case Pixels::BGRx: case Pixels::BGRA: p[0] = b; p[1] = g; p[2] = r; p[3] = a; break;
+                        case Pixels::RGBx: case Pixels::RGBA: p[0] = r; p[1] = g; p[2] = b; p[3] = a; break;
+                        case Pixels::xRGB: case Pixels::ARGB: p[0] = a; p[1] = r; p[2] = g; p[3] = b; break;
+                        case Pixels::xBGR: case Pixels::ABGR: p[0] = a; p[1] = b; p[2] = g; p[3] = r; break;
+                    }
+                }
+            }
+            return bytes;
+        };
+        bool same = true;
+        for (Pixels pixels : {Pixels::BGRx, Pixels::BGRA, Pixels::RGBx, Pixels::RGBA, Pixels::xRGB, Pixels::ARGB,
+                              Pixels::xBGR, Pixels::ABGR}) {
+            const auto bytes = frame(pixels);
+            const cv::Mat bgr = PortalCapture::toBgr(bytes.data(), 3, 2, 16, pixels, cv::Rect());
+            same &= bgr.size() == cv::Size(3, 2) && bgr.type() == CV_8UC3;
+            for (int y = 0; same && y < 2; y++)
+                for (int x = 0; x < 3; x++)
+                    same &= bgr.at<cv::Vec3b>(y, x) == cv::Vec3b((uchar)(10 + x), (uchar)(100 + y), 200);
+        }
+        const auto bytes = frame(Pixels::BGRx);
+        const cv::Mat cropped = PortalCapture::toBgr(bytes.data(), 3, 2, 16, Pixels::BGRx, cv::Rect(1, 1, 5, 5));
+        const bool crop = cropped.size() == cv::Size(2, 1) && cropped.at<cv::Vec3b>(0, 0) == cv::Vec3b(11, 101, 200);
+        const bool narrow = PortalCapture::toBgr(bytes.data(), 3, 2, 8, Pixels::BGRx, cv::Rect()).empty();
+        allPassed &= check(same && crop && narrow,
+                           "a frame off the screen-cast portal is the same picture in each of PipeWire's 32-bit "
+                           "layouts, its padded rows and the desktop's crop taken into account");
+        allPassed &= check(PortalCapture::requestPath(":1.42", "bedrock7") ==
+                               "/org/freedesktop/portal/desktop/request/1_42/bedrock7",
+                           "the portal's answer to a request is waited for on the path the request's token and "
+                           "the caller's bus name make");
+        allPassed &= check(PortalCapture::wanted(true, false, true) && !PortalCapture::wanted(false, false, true) &&
+                               !PortalCapture::wanted(true, true, true) && !PortalCapture::wanted(true, false, false),
+                           "the desktop is asked for the game's window only on a Wayland desktop, with no X11 "
+                           "window that names itself the game's, once the game has been up a while");
+        const auto kept = std::filesystem::temp_directory_path() / "bedrock_selftest_portal_token.txt";
+        const bool wrote = PortalCapture::writeToken(kept, "5f0c-restore");
+        const bool readBack = PortalCapture::readToken(kept) == "5f0c-restore";
+        const bool oneLine = !PortalCapture::writeToken(kept, "two\nlines") &&
+                             PortalCapture::readToken(kept) == "5f0c-restore";
+        std::error_code ec;
+        std::filesystem::remove(kept, ec);
+        const bool none = PortalCapture::readToken(kept).empty();
+        allPassed &= check(wrote && readBack && oneLine && none,
+                           "the desktop's restore token for the shared window is kept in its file and read back, "
+                           "one line or none");
     }
 #endif
 

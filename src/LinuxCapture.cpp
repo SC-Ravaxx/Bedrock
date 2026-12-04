@@ -191,18 +191,22 @@ std::optional<LinuxCapture::WindowInfo> LinuxCapture::gameWindow() {
     const std::vector<WindowInfo> all = windows();
     if (all.empty()) return std::nullopt;
 
+    auto named = [](WindowInfo w) {
+        w.named = true;
+        return w;
+    };
     if (chosen_) {
         for (const auto& w : all)
-            if (w.id == chosen_) return w;
+            if (w.id == chosen_) return named(w);
         // the window the caller picked is gone; fall through and search again
     }
 
     // The process is the strongest claim: a title can be localised and a
     // class is whatever Wine felt like, but the binary is the binary.
     for (const auto& w : all)
-        if (w.viable && looksLikeGame(w.process)) return w;
+        if (w.viable && looksLikeGame(w.process)) return named(w);
     for (const auto& w : all)
-        if (w.viable && (looksLikeGame(w.title) || looksLikeGame(w.wmClass))) return w;
+        if (w.viable && (looksLikeGame(w.title) || looksLikeGame(w.wmClass))) return named(w);
 
     // Nothing named itself. If exactly one window is large enough to be a
     // game, it is a fair guess - and a wrong guess here is visible at once,

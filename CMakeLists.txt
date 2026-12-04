@@ -119,6 +119,12 @@ else()
     endif()
     pkg_check_modules(ZSTD REQUIRED libzstd)
     pkg_check_modules(X11 REQUIRED x11 xcomposite xext xfixes)
+    # The desktop's screen-cast portal, for a game outside X11's sight
+    # (PortalCapture.h): libdbus for the portal, PipeWire's headers for the
+    # frames - PipeWire itself is opened at run time, never linked. Without
+    # the headers the build reads the game through X11 alone.
+    pkg_check_modules(DBUS QUIET dbus-1)
+    pkg_check_modules(PIPEWIRE QUIET libpipewire-0.3)
 endif()
 
 # Include directories
@@ -627,7 +633,8 @@ else()
     # capture and sit in an #ifdef, the remaining 1,200 are the locator - the
     # plate search, the channel splitting, the probe. Shared rather than
     # copied, so a fix to the locator reaches both platforms at once.
-    add_library(bedrock_capture STATIC src/LinuxCapture.cpp src/ScreenCapture.cpp src/DevTools.cpp)
+    add_library(bedrock_capture STATIC src/LinuxCapture.cpp src/PortalCapture.cpp src/ScreenCapture.cpp
+                src/DevTools.cpp)
     target_include_directories(bedrock_capture PUBLIC
         ${CMAKE_SOURCE_DIR}/include
         ${OpenCV_INCLUDE_DIRS}
@@ -635,6 +642,14 @@ else()
     )
     target_link_libraries(bedrock_capture PUBLIC bedrock_core ${X11_LIBRARIES})
     target_link_directories(bedrock_capture PUBLIC ${X11_LIBRARY_DIRS})
+    if(DBUS_FOUND AND PIPEWIRE_FOUND)
+        target_compile_definitions(bedrock_capture PRIVATE BEDROCK_WITH_PORTAL)
+        target_include_directories(bedrock_capture PRIVATE ${DBUS_INCLUDE_DIRS} ${PIPEWIRE_INCLUDE_DIRS})
+        target_link_libraries(bedrock_capture PUBLIC ${DBUS_LIBRARIES} ${CMAKE_DL_LIBS})
+        target_link_directories(bedrock_capture PUBLIC ${DBUS_LIBRARY_DIRS})
+    else()
+        message(STATUS "dbus-1 or libpipewire-0.3 headers not found - no screen-cast portal")
+    endif()
 
     add_executable(bedrock-read src/linux_cli.cpp)
     target_link_libraries(bedrock-read PRIVATE bedrock_capture)
