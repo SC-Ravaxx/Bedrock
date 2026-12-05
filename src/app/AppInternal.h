@@ -235,6 +235,10 @@ void logRockList(const char* event, float jobMass, float rockMass, const RockCon
 // the rock on view at `viewMass`: only for its own mass, or that mass with
 // one figure misread (Application::readContentsOnHud)
 bool listStaysOn(float listMass, float viewMass);
+// Whether a look reads the list of a rock that has none on view: eight
+// readings running, then one every five seconds - and the second of two
+// readings (`secondOfTwo`: the last came back whole and new) at once
+bool listReadNow(int tries, double secondsSinceLast, bool secondOfTwo);
 
 // SignatureCapture.cpp
 cv::Rect pictureFor(const CaptureRegion& aim);

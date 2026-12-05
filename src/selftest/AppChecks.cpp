@@ -93,6 +93,16 @@ void checkAppServices(bool& allPassed) {
                            "App: a rock mined down from 1959 to 1700 kg has its list back on the first reading that "
                            "reads it whole, and keeps it with no more readings");
     }
+    // ---- the list's readings: eight running, then every five seconds; the second of two at once ----
+    {
+        allPassed &= check(App::listReadNow(0, 0.1, false) && App::listReadNow(7, 0.1, false) &&
+                               !App::listReadNow(8, 1.0, false) && !App::listReadNow(12, 4.9, false) &&
+                               App::listReadNow(8, 5.0, false),
+                           "App: a rock's list is read on every look for eight readings, then every five seconds");
+        allPassed &= check(App::listReadNow(8, 1.0, true) && App::listReadNow(30, 0.1, true),
+                           "App: the second of two readings of a list is read at once, past the eight and within the "
+                           "five seconds (707 kg read whole on the eighth reading after 727 kg's seven)");
+    }
     // ---- the debug CSV logs: a new file with its header, an old one put aside ----
     {
         namespace fs = std::filesystem;

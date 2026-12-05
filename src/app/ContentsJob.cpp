@@ -78,6 +78,19 @@ bool app_detail::listStaysOn(float listMass, float viewMass) {
     return sameMassRead(listMass, viewMass);
 }
 
+// When a look reads the list of a rock that has none on view: on every look
+// for eight readings running, then every five seconds - a list over ground
+// too busy to read it against keeps several cores busy for nothing. Read at
+// once all the same is the second of two: a reading that came back whole and
+// new waits for the next look to say whether it stands, outside the count.
+// In session 145519, once its 727 kg rock was read, that rock's list spent
+// seven readings without one whole, and the 707 kg rock after it - one
+// figure off, of its ore - read its list whole on the eighth and waited five
+// seconds for the second, by which time it was gone.
+bool app_detail::listReadNow(int tries, double secondsSinceLast, bool secondOfTwo) {
+    return secondOfTwo || tries < LIST_TRIES_RUNNING || secondsSinceLast >= 5.0;
+}
+
 bool Application::collectRockContents() {
     if (!contentsJob_.valid() || contentsJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
         return false;
@@ -154,11 +167,16 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // keeps several cores busy for nothing. (A list shown asks no more
     // readings, so the first look after it came off reads at once.)
     const auto now = std::chrono::steady_clock::now();
-    if (contentsTries_ >= LIST_TRIES_RUNNING && now - lastContentsRead_ < std::chrono::seconds(5)) return;
-    lastContentsRead_ = now;
-    contentsTries_++;
+    const bool second = contentsSecond_;
+    if (!app_detail::listReadNow(contentsTries_, std::chrono::duration<double>(now - lastContentsRead_).count(), second))
+        return;
+    contentsSecond_ = false;
+    if (!second) {
+        lastContentsRead_ = now;
+        contentsTries_++;
+    }
     contentsJobMass_ = rock.mass;
-    logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, "");
+    logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, second ? "the second of two" : "");
     rockScans_.tried(rock.mass);
     ScanPanel moved = panel;
     moved.labels -= part.tl();
@@ -204,6 +222,7 @@ void Application::takeRockContents(const RockContents& read, const RockStats& ro
         // Once: the next look says whether it stands. And a whole list that
         // is not the one on view says that one is another rock's.
         contentsSeen_ = key;
+        contentsSecond_ = true;
         logRockList("first", rock.mass, rock.mass, &read, contentsTries_, "waits for a second that agrees");
         if (contentsFor_ > 0 && key != contentsShown_) {
             logRockList("off", contentsFor_, rock.mass, nullptr, contentsTries_, "a whole list of another rock read");

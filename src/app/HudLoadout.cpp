@@ -267,6 +267,7 @@ void Application::clearRockView() {
     contentsFor_ = 0;
     contentsWanted_ = 0;
     contentsTries_ = 0;
+    contentsSecond_ = false;
 }
 
 }  // namespace SCMiner
