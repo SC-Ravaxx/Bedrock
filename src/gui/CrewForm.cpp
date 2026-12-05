@@ -546,7 +546,7 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
 
     // ---- under the card: where it is shown, and how long
     const std::vector<std::wstring> note = fittedRows(
-        fitLines(g, L"Shown in Bedrock and #crew-finder until you close Bedrock, 3 hours at most.", smallFont,
+        fitLines(g, L"Shown in Bedrock and #crew-finder until you close Bedrock.", smallFont,
                  inkR - inkL - scaleF(4)));
     for (size_t k = 0; k < note.size(); k++) {
         drawOnBaseline(g, note[k], smallFont, dimBrush, inkL, card.GetBottom() + scaleF(23) + smallStep * (float)k);

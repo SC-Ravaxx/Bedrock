@@ -480,7 +480,7 @@ void ShotRun::shootDatarunner() {
                 c.tz = tz;
                 c.channel = "LIVE";
                 c.posted = now - minutes * 60;
-                c.ends = c.posted + 3 * 3600;
+                c.ends = now + 13 * 60;   // (a sign of life two minutes ago)
                 return c;
             };
             const std::vector<C::Crew> crews = {
@@ -534,16 +534,16 @@ void ShotRun::shootDatarunner() {
                 gui.crewFormForShot(false, L"", L"", 1);
                 gui.setCrewHandle("Ravaxx");
             }
-            // The player's crew listed: on top with LISTED, how long it is
-            // shown still, Extend and Remove; three crews under it
+            // The player's crew listed: on top with LISTED, where it is shown
+            // and Remove; three crews under it
             {
                 C::Crew mine = C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE");
                 mine.id = "3f9c0a7d21b84e60";
                 mine.handle = "Ravaxx";
                 mine.discord = ".ravaxx";
                 mine.text = "MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
-                mine.ends = now + 2 * 3600 + 52 * 60;
-                mine.posted = mine.ends - 3 * 3600;
+                mine.posted = now - 47 * 60;
+                mine.ends = now + 13 * 60;
                 gui.communityForShot(0, {mine, crews[0], crews[1], crews[2]}, now);
                 gui.ownCrewForShot(mine);
                 pump();
@@ -624,8 +624,8 @@ void ShotRun::shootDatarunner() {
                     own.handle = "Ravaxx";
                     own.discord = ".ravaxx";
                     own.text = "MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
-                    own.ends = now + 2 * 3600 + 52 * 60;
-                    own.posted = own.ends - 3 * 3600;
+                    own.posted = now - 47 * 60;
+                    own.ends = now + 13 * 60;
                     own.linked = true;
                     own.rep = L::Rep{4, 0};
                     gui.communityForShot(0, {own, linked[0], linked[1], linked[2]}, now);
@@ -703,8 +703,8 @@ void ShotRun::shootDatarunner() {
                 own.discord = ".ravaxx";
                 own.name = "Keeger Belt run";
                 own.text = "MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
-                own.ends = now + 2 * 3600 + 52 * 60;
-                own.posted = own.ends - 3 * 3600;
+                own.posted = now - 47 * 60;
+                own.ends = now + 13 * 60;
                 own.linked = true;
                 own.rep = L::Rep{4, 0};
                 own.voice = "https://discord.gg/Rx4vNt9K";

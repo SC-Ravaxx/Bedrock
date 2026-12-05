@@ -14,9 +14,12 @@
 //          "tz": 60, "channel": "LIVE", "version": "3.1.0"}
 //       answered 201 {"ok": true, "id": <16 hex>, "token": <32 hex>, "ends": <unix>}
 //     POST /v1/crews/<id>/alive      every 5 minutes while it is listed
-//     POST /v1/crews/<id>/extend     3 hours again, 12 at most from its post
 //     POST /v1/crews/<id>/remove     on Remove, and when Bedrock closes
-//       (these three with the header X-Bedrock-Crew: <token>)
+//       (these two with the header X-Bedrock-Crew: <token>)
+//
+// A crew has no end in time: it lives while its Bedrock gives signs of life
+// (CONTRACT.md `ends`) - the app ends its own only on Remove, at the close,
+// or when the service says it is gone.
 //     POST /v1/crews/<id>/report     someone else's crew
 //
 // Every request carries the installation number's header as the others do
@@ -47,8 +50,7 @@ inline constexpr int ZONE_EAST_MOST = 840;
 inline constexpr int LIST_SECONDS = 60;         // the list asked for again while the Crews tab shows
 inline constexpr int ALIVE_SECONDS = 5 * 60;    // a sign of life while the player's own crew is listed
 inline constexpr int CLOSE_MS = 3000;           // the crew removed as Bedrock closes: this long at most
-inline constexpr int HOURS = 3;                 // a crew's time from its post, and from an extend
-inline constexpr int MOST_HOURS = 12;           // ...extended up to this long after its post at most
+inline constexpr int ALIVE_GRACE_SECONDS = 15 * 60;   // a crew ends this long after its last sign of life
 
 // One crew as the list gives it
 struct Crew {
@@ -61,7 +63,7 @@ struct Crew {
     int tz = 0;            // minutes east of UTC: 60 for UTC+1
     std::string channel;   // "LIVE", "PTU" ... or ""
     long long posted = 0;  // Unix seconds
-    long long ends = 0;
+    long long ends = 0;    // its last sign of life and ALIVE_GRACE_SECONDS - the service's, never the app's to end it by
     // Its handle linked to a Discord account by a code (DiscordLink.h) -
     // `discord` is then that account's name - and the handle's rep; a test
     // crew, which the service lists to test builds alone
@@ -157,7 +159,7 @@ struct List {
 List list(const std::string& json);
 
 // The answer to a post (201): the crew's id, its token - the key to alive,
-// extend and remove, kept in memory only - and when it ends; `read` only
+// and remove, kept in memory only - and when it ends; `read` only
 // where all three have their form
 struct Posted {
     bool read = false;
@@ -166,7 +168,7 @@ struct Posted {
     long long ends = 0;
 };
 Posted posted(const std::string& json);
-// The end an answer to alive or extend gives ({"ok": true, "ends": <unix>});
+// The end an answer to alive gives ({"ok": true, "ends": <unix>});
 // 0 where it gives none
 long long endsOf(const std::string& json);
 // The code of a refusal ({"ok": false, ..., "code": "text"}); "" where the
@@ -180,16 +182,15 @@ std::string codeOf(const std::string& json);
 //   Limited       429: too many for now
 //   Gone          404 gone: no such live crew (ended, removed, hidden)
 //   NotYours      403 token: the token is not this crew's
-//   AtMost        409 most: extended to its 12 hours already
 //   Own           409 own: a report of the sender's own crew
 //   Refused       anything else: what was sent does not fit (400 and its
 //                 code, 411, 413, 415)
-enum class Outcome { Done, NoConnection, Limited, Gone, NotYours, AtMost, Own, Refused };
+enum class Outcome { Done, NoConnection, Limited, Gone, NotYours, Own, Refused };
 Outcome outcome(int status, const std::string& code);
 
 // What came of a request about one crew, as the app hands it to the window
 struct Answer {
-    std::string what;                        // "post", "alive", "extend", "remove" or "report"
+    std::string what;                        // "post", "alive", "remove" or "report"
     Outcome outcome = Outcome::NoConnection;
     int status = 0;                          // the service's status; 0 where no answer came
     std::string code;                        // a refusal's code: "link", "limited" ...
@@ -216,12 +217,9 @@ std::string tokenHeader(const std::string& token);
 
 // The player's crew as the service lists it once its post went: the handle,
 // what was typed as it went, what went along (along()), and the answer's id
-// and end - posted HOURS before its end
+// and end - posted ALIVE_GRACE_SECONDS before that end (a post is a sign of life)
 Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedName,
               const std::string& typedText, const Crew& along, const Posted& answer);
-// Whether Extend can still move a crew's end: it ends before MOST_HOURS
-// after its post (the service answers 409 most there)
-bool extendable(const Crew& own);
 // The crews the page lists under the player's own: the list as it came,
 // newest first, without the crews kept off it this session (`off`: the ones
 // reported, and the player's own once it went - see went) and without the
@@ -241,9 +239,6 @@ void went(Crew& own, std::set<std::string>& off);
 std::string zoneWords(int minutesEast);
 // How long ago it was posted: "just now", "4 min ago", "1 h 12 min ago", "2 h ago"
 std::string agoWords(long long seconds);
-// ...and how long it has to go: "ends in 2 h 52 min", "ends in 3 h", "ends
-// in 1 min" (minutes rounded up); "ended" where it is over
-std::string endsWords(long long seconds);
 // The line under a crew's handle: "Argo MOLE  \u00B7  Nyx - Keeger Belt  \u00B7  UTC+1",
 // the game's channel last where it is not LIVE's; empty parts left out
 std::string metaLine(const Crew& crew);

@@ -69,16 +69,10 @@ void checkCommunity(bool& allPassed) {
         allPassed &= check(mine.id == "3f9c0a7d21b84e65" && mine.handle == "Ravaxx" && mine.discord == ".ravaxx" &&
                                mine.name == "Keeger run" && mine.text == "MOLE run in the Keeger Belt" && mine.ship == "Argo MOLE" &&
                                mine.place == "Nyx - Keeger Belt" && mine.tz == 60 && mine.channel == "LIVE" &&
-                               mine.ends == 1796110800 && mine.posted == 1796110800 - 3 * 3600,
+                               mine.ends == 1796110800 && mine.posted == 1796110800 - 15 * 60,
                            "Crews: the player's crew once its post went is listed as it went - the Discord name, "
-                           "the name and the text as sent, what went along, the answer's id and end, posted 3 hours "
-                           "before it");
-        // the 12 hours an extend reaches at most from its post
-        C::Crew young = mine, old = mine;
-        old.ends = old.posted + 12 * 3600;
-        young.ends = young.posted + 12 * 3600 - 1;
-        allPassed &= check(C::extendable(mine) && C::extendable(young) && !C::extendable(old),
-                           "Crews: Extend moves a crew's end until it ends 12 hours after its post");
+                           "the name and the text as sent, what went along, the answer's id and end, posted a "
+                           "quarter of an hour before that end (a post is a sign of life)");
         // the player's own on top, not twice; the reported ones off the list
         std::vector<C::Crew> listed(4, mine);
         listed[0].id = "3f9c0a7d21b84e60";
@@ -332,17 +326,17 @@ void checkCommunity(bool& allPassed) {
                                C::endsOf("{\"ok\":true}") == 0 && C::endsOf("{\"ok\":false,\"ends\":1}") == 0 &&
                                C::codeOf("{\"ok\":false,\"error\":\"a link\",\"code\":\"link\"}") == "link" &&
                                C::codeOf("{\"ok\":false,\"error\":\"gone\"}").empty() && C::codeOf("gone").empty(),
-                           "Crews: an end read off alive and extend, a refusal's code off its answer - never its words");
+                           "Crews: an end read off alive, a refusal's code off its answer - never its words");
         using O = C::Outcome;
         allPassed &= check(C::outcome(201, "") == O::Done && C::outcome(200, "") == O::Done &&
                                C::outcome(0, "") == O::NoConnection && C::outcome(503, "") == O::NoConnection &&
                                C::outcome(429, "limited") == O::Limited && C::outcome(404, "gone") == O::Gone &&
                                C::outcome(404, "") == O::Refused && C::outcome(403, "token") == O::NotYours &&
-                               C::outcome(409, "most") == O::AtMost && C::outcome(409, "own") == O::Own &&
+                               C::outcome(409, "most") == O::Refused && C::outcome(409, "own") == O::Own &&
                                C::outcome(400, "link") == O::Refused && C::outcome(413, "") == O::Refused &&
                                C::outcome(415, "") == O::Refused,
                            "Crews: what came of a request goes by its status and code - a 404 is gone only with "
-                           "the code gone, a 409 at most or own by its code");
+                           "the code gone, a 409 own by its code - no other 409 of its own (no extend)");
         allPassed &= check(C::path("3f9c0a7d21b84e65", "alive") == "/v1/crews/3f9c0a7d21b84e65/alive" &&
                                C::path("3F9C0A7D21B84E65", "alive").empty() && C::path("../stats", "alive").empty() &&
                                C::tokenHeader("0123456789abcdef0123456789abcdef") ==
@@ -352,9 +346,11 @@ void checkCommunity(bool& allPassed) {
     // ---- the service's own answers ----
     // What the crews service (branch crews-service at 4b58726) answered, run
     // on this PC as its tests run it, to the app's own requests: the first
-    // post above, its list, its sign of life and extend, and each refusal
-    // the page tells of. The crew the app lists as its own once the post
-    // went is the crew the service lists.
+    // post above, its list, its sign of life, and each refusal the page
+    // tells of. The crew the app lists as its own once the post went is the
+    // crew the service lists - but for when it was posted: that service
+    // still ended a crew 3 hours after its post, and the app now takes a
+    // post's end for a sign of life's (CONTRACT.md `ends`).
     {
         const std::string posted =
             "{\"ok\":true,\"id\":\"61ad6d3d30057a64\",\"token\":\"1ee5416971b63e1e8f4e76606644abd9\","
@@ -367,7 +363,6 @@ void checkCommunity(bool& allPassed) {
             "\"posted\":1796115031,\"ends\":1796125831}]}";
         const std::string empty = "{\"ok\":true,\"generated\":1796115031,\"crews\":[]}";
         const std::string alive = "{\"ok\":true,\"ends\":1796125831}";
-        const std::string extend = "{\"ok\":true,\"ends\":1796125831}";
         const std::string typed = " MOLE \"run\" \\ in\tthe\r\nKeeger Belt \xC3\xA9 \xF0\x9F\x98\x80 ";
         const C::Posted answer = C::posted(posted);
         const C::List list = C::list(listed);
@@ -377,16 +372,14 @@ void checkCommunity(bool& allPassed) {
                           list.crews[0].handle == mine.handle && list.crews[0].discord == mine.discord &&
                           list.crews[0].text == mine.text && list.crews[0].ship == mine.ship &&
                           list.crews[0].place == mine.place && list.crews[0].tz == mine.tz &&
-                          list.crews[0].channel == mine.channel && list.crews[0].posted == mine.posted &&
-                          list.crews[0].ends == mine.ends;
+                          list.crews[0].channel == mine.channel && list.crews[0].ends == mine.ends;
         allPassed &= check(answer.read && answer.id == "61ad6d3d30057a64" && answer.ends == 1796125831 && same &&
                                C::list(empty).read && C::list(empty).crews.empty() &&
-                               C::endsOf(alive) == answer.ends && C::endsOf(extend) == answer.ends,
+                               C::endsOf(alive) == answer.ends,
                            "Crews: the service's own answers are read - a post's id, token and end, its list with "
-                           "the crew as the app lists its own, a sign of life's and an extend's end");
+                           "the crew as the app lists its own, a sign of life's end");
         const std::string token = "{\"ok\":false,\"error\":\"no token, or not this crew's\",\"code\":\"token\"}";
         const std::string own = "{\"ok\":false,\"error\":\"the sender's own crew\",\"code\":\"own\"}";
-        const std::string most = "{\"ok\":false,\"error\":\"at its 12 hours already\",\"code\":\"most\"}";
         const std::string gone = "{\"ok\":false,\"error\":\"no such live crew\",\"code\":\"gone\"}";
         const std::string ok = "{\"ok\":true}";
         const std::string link = "{\"ok\":false,\"error\":\"text holds a link\",\"code\":\"link\"}";
@@ -397,13 +390,13 @@ void checkCommunity(bool& allPassed) {
         using O = C::Outcome;
         using R = C::PostRefusal;
         const auto as = [](int status, const std::string& json) { return C::outcome(status, C::codeOf(json)); };
-        allPassed &= check(as(403, token) == O::NotYours && as(409, own) == O::Own && as(409, most) == O::AtMost &&
+        allPassed &= check(as(403, token) == O::NotYours && as(409, own) == O::Own &&
                                as(404, gone) == O::Gone && as(200, ok) == O::Done && as(201, posted) == O::Done &&
                                C::postRefusal(as(400, link), C::codeOf(link)) == R::Link &&
                                C::postRefusal(as(400, discord), C::codeOf(discord)) == R::Discord &&
                                C::postRefusal(as(429, limited), C::codeOf(limited)) == R::Limited,
                            "Crews: the service's own refusals are told by their codes - another token, the "
-                           "sender's own, at its 12 hours, gone, a link, the Discord name, too many posts");
+                           "sender's own, gone, a link, the Discord name, too many posts");
     }
     // ---- the words a crew is shown with ----
     {
@@ -416,11 +409,6 @@ void checkCommunity(bool& allPassed) {
                                C::agoWords(120 * 60 + 59) == "2 h ago" && C::agoWords(59) == "just now" &&
                                C::agoWords(-30) == "just now" && C::agoWords(60) == "1 min ago",
                            "Crews: a crew's age reads 4 min ago, 1 h 12 min ago, 2 h ago - whole minutes down");
-        allPassed &= check(C::endsWords(2 * 3600 + 52 * 60) == "ends in 2 h 52 min" &&
-                               C::endsWords(2 * 3600 + 51 * 60 + 1) == "ends in 2 h 52 min" &&
-                               C::endsWords(3 * 3600) == "ends in 3 h" && C::endsWords(1) == "ends in 1 min" &&
-                               C::endsWords(0) == "ended" && C::endsWords(59 * 60) == "ends in 59 min",
-                           "Crews: the time left reads ends in 2 h 52 min, ends in 3 h - minutes rounded up - and ended");
         C::Crew crew;
         crew.ship = "Argo MOLE";
         crew.place = "Nyx - Keeger Belt";

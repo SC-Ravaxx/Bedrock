@@ -282,7 +282,7 @@ private:
         std::string body;
     };
     struct CrewRequest {
-        std::string what;   // "post", "alive", "extend", "remove", "report"
+        std::string what;   // "post", "alive", "remove", "report"
         std::string id;     // the crew's, but for a post
         std::string body;   // a post's
         Crews::Crew crew;   // ...and what it lists, but for the id and the end the answer gives

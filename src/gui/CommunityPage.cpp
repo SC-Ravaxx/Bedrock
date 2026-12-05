@@ -86,7 +86,7 @@ void MinerGUI::crewsAnswered(const Crews::List& list, Crews::Outcome outcome) {
         // as it came: what is shown of it is Crews::others'
         crews_ = list.crews;
         // the player's own crew as the service lists it now (its end after
-        // an extend)
+        // a sign of life)
         for (const Crews::Crew& crew : list.crews) {
             if (!ownCrew_.id.empty() && crew.id == ownCrew_.id) ownCrew_ = crew;
         }
@@ -119,7 +119,7 @@ void MinerGUI::crewAnswered(const Crews::Answer& answer) {
             crewRefusal_ = answer;
         }
     } else if (!ownCrew_.id.empty() && answer.id == ownCrew_.id) {
-        // the player's own: alive, extended, removed
+        // the player's own: alive, removed
         if (answer.outcome == O::Done) {
             ownCrewFailed_.clear();
             if (answer.what == "remove") Crews::went(ownCrew_, crewsOff_);
@@ -129,9 +129,6 @@ void MinerGUI::crewAnswered(const Crews::Answer& answer) {
             ownCrewEnded_ = answer.what != "remove";
             ownCrewFailed_.clear();
             Crews::went(ownCrew_, crewsOff_);
-        } else if (answer.what == "extend" && answer.outcome == O::AtMost) {
-            // at its 12 hours already: Extend goes off (Crews::extendable)
-            ownCrew_.posted = ownCrew_.ends - Crews::MOST_HOURS * 3600LL;
         } else if (answer.what != "alive") {
             ownCrewFailed_ = answer.what;
             ownCrewOutcome_ = answer.outcome;
@@ -296,7 +293,7 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
     }
     // the crews' own buttons - a Discord name and Copy handle copy, Report
     // takes the crew off the list at once and for the session; the
-    // player's Extend and Remove; a rep unfolds its reasons - where the
+    // player's Remove; a rep unfolds its reasons - where the
     // list shows
     if (communityTab_ != 0 || crewForm_ || linkForm_) return false;
     for (const CrewHit& hit : crewHits_) {
@@ -308,7 +305,6 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
             if (crewCalls_.report) crewCalls_.report(picked.id);
             InvalidateRect(hwnd, nullptr, FALSE);
         }
-        if (picked.kind == 4 && Crews::extendable(ownCrew_) && crewCalls_.own) crewCalls_.own("extend");
         if (picked.kind == 5 && crewCalls_.own) crewCalls_.own("remove");
         if (picked.kind == 7) joinVoice(picked.id);
         if (picked.kind == 8) openLinkForm();
@@ -419,13 +415,9 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
     const float smallStep = scaleF(15), textStep = std::round(scaleF(16));
     crewHits_.clear();
 
-    // the service's clock now; the player's crew gone once its time is up
+    // the service's clock now - the player's crew is not ended by it, only by
+    // Remove, at the close, or when the service says it is gone
     const long long now = crewsNow();
-    if (!ownCrew_.id.empty() && ownCrew_.ends > 0 && now >= ownCrew_.ends) {
-        Crews::went(ownCrew_, crewsOff_);
-        ownCrewEnded_ = true;
-        ownCrewFailed_.clear();
-    }
     const bool own = !ownCrew_.id.empty();
     const std::vector<Crews::Crew> shown = Crews::others(crews_, crewsOff_, ownCrew_.id);
 
@@ -525,16 +517,13 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         const float lastBase = titleRow(crew) + scaleF(66) + smallStep * (float)(l.meta.size() - 1) +
                                textStep * (float)(l.text.size() - 1);
         if (mine) {
-            // where it is shown and how long still - or what did not go
+            // where it is shown - or what did not go
             std::wstring status;
-            if (ownCrewFailed_ == "extend") {
-                status = ownCrewOutcome_ == Crews::Outcome::NoConnection ? L"Not extended - no connection. Try again."
-                                                                         : L"Not extended - try again.";
-            } else if (ownCrewFailed_ == "remove") {
+            if (ownCrewFailed_ == "remove") {
                 status = ownCrewOutcome_ == Crews::Outcome::NoConnection ? L"Not removed - no connection. Try again."
                                                                          : L"Not removed - try again.";
             } else {
-                status = L"In Bedrock and #crew-finder  \u00B7  " + toW(Crews::endsWords(crew.ends - now));
+                status = L"In Bedrock and #crew-finder";
             }
             l.status = fittedRows(fitLines(g, status, smallFont, room));
             // no voice channel for it while its handle is not linked
@@ -688,8 +677,7 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         }
         base -= textStep;   // (the text's last line)
         if (l.own) {
-            // where it is shown and how long still; Extend - off at its 12
-            // hours -, Remove
+            // where it is shown; Remove
             base += scaleF(21);
             const bool failed = !ownCrewFailed_.empty();
             Gdiplus::SolidBrush statusBrush(failed ? COL_YELLOW : COL_TEXT_DIM);
@@ -704,10 +692,9 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             }
             base -= smallStep;
             const float buttonsY = base + scaleF(13), buttonH = scaleF(30);
-            const Gdiplus::RectF extend(left, buttonsY, scaleF(100), buttonH);
-            const Gdiplus::RectF remove(left + scaleF(108), buttonsY, scaleF(100), buttonH);
+            const Gdiplus::RectF remove(left, buttonsY, scaleF(100), buttonH);
             // its voice channel's Join voice - or Link account, which gets it
-            // one - as wide as Extend and Remove at least
+            // one - as wide as Remove at least
             const wchar_t* const third = !crew.voice.empty() ? L"Join voice" : !l.hint.empty() ? L"Link account" : nullptr;
             if (third) {
                 const float thirdW = (std::max)(scaleF(100), std::round(lineWidth(g, third, buttonFont)) + scaleF(28));
@@ -715,14 +702,7 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
                 drawButton(g, button, third, buttonFont, ButtonKind::Secondary, hot(button), radius);
                 hit(crew.voice.empty() ? 8 : 7, crew.id, button);
             }
-            if (Crews::extendable(crew)) {
-                drawButton(g, extend, L"Extend", buttonFont, ButtonKind::Secondary, hot(extend), radius);
-            } else {
-                strokeRoundRect(g, extend, radius, COL_BORDER);
-                g.DrawString(L"Extend", -1, &buttonFont, extend, &centred, &faintBrush);
-            }
             drawButton(g, remove, L"Remove", buttonFont, ButtonKind::Danger, hot(remove), radius);
-            hit(4, crew.id, extend);
             hit(5, crew.id, remove);
             drawReasons(l, buttonsY + buttonH + scaleF(10));
             continue;

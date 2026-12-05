@@ -78,9 +78,10 @@ void Application::postCrew(const std::string& discord, const std::string& title,
     crewQueue_.push_back(std::move(post));
 }
 
-// Extend or Remove on the player's own crew
+// Remove on the player's own crew - the app sends no extend: a crew has no
+// end in time (CONTRACT.md `ends`)
 void Application::ownCrew(const std::string& what) {
-    if (crewId_.empty() || (what != "extend" && what != "remove")) return;
+    if (crewId_.empty() || what != "remove") return;
     crewQueue_.push_back(CrewRequest{what, crewId_, ""});
 }
 
@@ -98,7 +99,7 @@ void Application::startCrewRequest(const CrewRequest& request) {
     if (path.empty()) return;
     std::vector<std::string> headers = communityHeaders();
     // the player's own crew: its key along
-    if (request.what == "alive" || request.what == "extend" || request.what == "remove") {
+    if (request.what == "alive" || request.what == "remove") {
         if (request.id != crewId_ || crewToken_.empty()) return;
         headers.push_back(Crews::tokenHeader(crewToken_));
     }
@@ -154,7 +155,7 @@ void Application::serviceCommunity() {
             } else if (answer.outcome == Crews::Outcome::Done) {
                 answer.outcome = Crews::Outcome::NoConnection;   // an answer not of the service's form
             }
-        } else if (request.what == "alive" || request.what == "extend") {
+        } else if (request.what == "alive") {
             if (answer.outcome == Crews::Outcome::Done) answer.ends = Crews::endsOf(reply.body);
             else if (answer.outcome == Crews::Outcome::Gone || answer.outcome == Crews::Outcome::NotYours) drop();
         } else if (request.what == "remove") {

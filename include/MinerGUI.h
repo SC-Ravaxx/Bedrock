@@ -332,7 +332,7 @@ public:
     // What the page asks of Bedrock's service (Crews.h), off the UI thread:
     // the list - when the page opens and every minute while its Crews tab
     // shows -, the player's crew posted with the Discord name, the crew's
-    // name and the text as typed, extended or removed ("extend", "remove"),
+    // name and the text as typed, removed ("remove"),
     // and someone else's reported. What came of it comes back through
     // crewsAnswered and crewAnswered.
     struct CrewCalls {
@@ -345,7 +345,7 @@ public:
     // The list as the service gave it, or why there is none this time
     // (`outcome` not Done: the last one stays)
     void crewsAnswered(const Crews::List& list, Crews::Outcome outcome);
-    // What came of a request about one crew - "post", "alive", "extend",
+    // What came of a request about one crew - "post", "alive",
     // "remove" or "report" (Crews::Answer)
     void crewAnswered(const Crews::Answer& answer);
     // What goes along with a post as the application has it now - the
@@ -2012,11 +2012,11 @@ private:
     // player's own once it went (Crews::went)
     std::set<std::string> crewsOff_;
     // The player's own crew while it is listed (an empty id: none), drawn
-    // on top as LISTED with Extend and Remove: as it was posted
+    // on top as LISTED with Remove: as it was posted
     // (Crews::listedAs), then as the list has it
     Crews::Crew ownCrew_;
     bool ownCrewEnded_ = false;    // it went on the service's side (gone, its time up): a line says so
-    // A request about it that did not go - "extend" or "remove" - and what
+    // A request about it that did not go - "remove" - and what
     // came of it; "" none
     std::string ownCrewFailed_;
     Crews::Outcome ownCrewOutcome_ = Crews::Outcome::Done;
@@ -2078,7 +2078,7 @@ private:
     Gdiplus::RectF joinRect_, postCrewRect_;
     std::vector<Gdiplus::RectF> communityTabRects_;
     // ...and the crews' own: a Discord name (1), Copy handle (2), Report (3),
-    // the player's Extend (4) and Remove (5), a linked handle's rep (6), Join
+    // the player's Remove (5), a linked handle's rep (6), Join
     // voice (7), and Link account in the player's own crew (8)
     struct CrewHit {
         int kind = 0;

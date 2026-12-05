@@ -378,7 +378,6 @@ Outcome outcome(int status, const std::string& code) {
     if (status == 429) return Outcome::Limited;
     if (status == 404 && code == "gone") return Outcome::Gone;
     if (status == 403 && code == "token") return Outcome::NotYours;
-    if (status == 409 && code == "most") return Outcome::AtMost;
     if (status == 409 && code == "own") return Outcome::Own;
     return Outcome::Refused;
 }
@@ -420,12 +419,8 @@ Crew listedAs(const std::string& handle, const std::string& typedDiscord, const 
     out.name = crewName(typedName);
     out.text = crewText(typedText);
     out.ends = answer.ends;
-    out.posted = answer.ends - HOURS * 3600LL;
+    out.posted = answer.ends - ALIVE_GRACE_SECONDS;
     return out;
-}
-
-bool extendable(const Crew& own) {
-    return own.ends < own.posted + MOST_HOURS * 3600LL;
 }
 
 std::vector<Crew> others(const std::vector<Crew>& listed, const std::set<std::string>& off,
@@ -473,11 +468,6 @@ std::string hoursAndMinutes(long long minutes) {
 std::string agoWords(long long seconds) {
     if (seconds < 60) return "just now";
     return hoursAndMinutes(seconds / 60) + " ago";
-}
-
-std::string endsWords(long long seconds) {
-    if (seconds <= 0) return "ended";
-    return "ends in " + hoursAndMinutes((seconds + 59) / 60);
 }
 
 std::string metaLine(const Crew& crew) {
