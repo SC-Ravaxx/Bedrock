@@ -22,7 +22,9 @@ executable and start it. The app tells you when a newer version is out.
 ## What it does
 
 - **Signature scan:** reads the number off the scanner marker and says which
-  ore and how many rocks are behind it, the most likely match first.
+  ore and how many rocks are behind it, the most likely match first. ROC
+  deposits and hand minables are listed too, with how many there are and the
+  gems they can hold.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
   would help. The overlay shows the same over the game.
