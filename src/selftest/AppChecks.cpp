@@ -46,6 +46,53 @@ void checkAppServices(bool& allPassed) {
                            "App: a mass more than a quarter off the held one is another rock, a quarter "
                            "exactly is not - measured from the held mass, either way");
     }
+    // ---- the list on view: beside its own rock only (light round 15) ----
+    {
+        allPassed &= check(!App::listStaysOn(1959, 1656) && !App::listStaysOn(575, 600),
+                           "App: the list on view comes off for another rock of its ore within a quarter of its "
+                           "mass (1959 -> 1656 kg, 575 -> 600 kg)");
+        allPassed &= check(App::listStaysOn(1959, 1958) && App::listStaysOn(21460, 21464) &&
+                               App::listStaysOn(1959, 1959) && !App::listStaysOn(0, 0),
+                           "App: the list on view stays for its own mass and for that mass with one figure misread "
+                           "(1959 -> 1958 kg), and no reading is asked for it");
+        // ...and made-up looks through it, each reading taken as the app
+        // takes it (takeRockContents: a whole reading shows its list where it
+        // equals the last whole one; on view, no reading)
+        struct View {
+            float listFor = 0;
+            std::string shown, seen;
+            int readings = 0;
+        };
+        auto look = [](View& v, float mass, const std::string& reading) {
+            if (App::listStaysOn(v.listFor, mass)) return;
+            v.listFor = 0;
+            v.readings++;
+            if (reading.empty()) return;
+            if (reading != v.seen) {
+                v.seen = reading;
+                return;
+            }
+            v.listFor = mass;
+            v.shown = reading;
+        };
+        View next{1959, "A", "A", 0};
+        look(next, 1656, "");   // the next rock, its list not read whole
+        const bool offAtOnce = next.listFor == 0 && next.readings == 1;
+        look(next, 1656, "B");
+        const bool oneNotEnough = next.listFor == 0;
+        look(next, 1656, "B");
+        allPassed &= check(offAtOnce && oneNotEnough && next.listFor == 1656 && next.shown == "B" && next.readings == 3,
+                           "App: 1959 kg's list comes off on the first look at the 1656 kg rock of its ore, which "
+                           "reads its own list there and then; that list shows after two whole readings alike");
+        View minedDown{1959, "A", "A", 0};
+        look(minedDown, 1700, "A");   // the rock mined down, its list read as before
+        const bool backAtOnce = minedDown.listFor == 1700 && minedDown.shown == "A" && minedDown.readings == 1;
+        look(minedDown, 1700, "");
+        look(minedDown, 1701, "");
+        allPassed &= check(backAtOnce && minedDown.listFor == 1700 && minedDown.readings == 1,
+                           "App: a rock mined down from 1959 to 1700 kg has its list back on the first reading that "
+                           "reads it whole, and keeps it with no more readings");
+    }
     // ---- the debug CSV logs: a new file with its header, an old one put aside ----
     {
         namespace fs = std::filesystem;

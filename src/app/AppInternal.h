@@ -231,6 +231,10 @@ extern const DebugCsv ROCK_READINGS_LOG;
 // ContentsJob.cpp
 void logRockList(const char* event, float jobMass, float rockMass, const RockContents* read, int tries,
                  const std::string& why);
+// Whether the list on view, read for the rock of `listMass`, stays beside
+// the rock on view at `viewMass`: only for its own mass, or that mass with
+// one figure misread (Application::readContentsOnHud)
+bool listStaysOn(float listMass, float viewMass);
 
 // SignatureCapture.cpp
 cv::Rect pictureFor(const CaptureRegion& aim);

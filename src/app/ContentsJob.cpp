@@ -65,6 +65,19 @@ static bool sameMassRead(float a, float b) {
     return differ == 1;
 }
 
+// A list stays on view only beside the mass it was read at, or that mass
+// with one figure misread - not beside a rock of its ore within a quarter
+// of it, which the view took for the same rock read another way: in every
+// replay of the recorded sessions such a list was another rock's (575 kg's
+// beside 600 kg's for up to 4.7 s in session 113146; 1,959 kg's beside
+// 1,656 kg's for 11.8 s in 145519 once that rock was read). On any other
+// mass the list comes off and that look reads it again; a rock mined down
+// whose list reads as before has it back on that reading, which equals the
+// last whole one (takeRockContents).
+bool app_detail::listStaysOn(float listMass, float viewMass) {
+    return sameMassRead(listMass, viewMass);
+}
+
 bool Application::collectRockContents() {
     if (!contentsJob_.valid() || contentsJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
         return false;
@@ -113,22 +126,21 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // than a wrong one.
     if (frame.rows < 900) return;
     if (contentsJob_.valid()) return;   // a reading under way: collectRockContents takes it
-    if (sameMassRead(rock.mass, contentsFor_)) return;   // read, and on view
-    // Another mass than the list on view was read at. It may be that rock
-    // still - with less of it left, or its mass read another way: the same
-    // ore, where both looks named one, and the mass no more than a quarter
-    // off - and then its list stays while it is read again. Of any other
-    // rock it says nothing.
-    const auto alike = [&](float mass, const std::string& ore) {
-        return mass > 0 && (ore.empty() || rock.ore.empty() || ore == rock.ore) &&
-               !RockScans::massFarOff(mass, rock.mass);
-    };
-    bool shown = alike(contentsFor_, contentsOre_);
-    if (!shown && contentsFor_ > 0) {
+    if (app_detail::listStaysOn(contentsFor_, rock.mass)) return;   // read, and on view
+    // Another mass than the list on view was read at: the list comes off,
+    // and this look reads it again (listStaysOn)
+    if (contentsFor_ > 0) {
         logRockList("off", contentsFor_, rock.mass, nullptr, contentsTries_, "the rock on view is another");
         contentsFor_ = 0;
         gui_->setRockContents(RockContents());
     }
+    // The readings asked so far count on for a rock that may be the one
+    // they were asked for - the same ore, where both looks named one, and
+    // the mass no more than a quarter off
+    const auto alike = [&](float mass, const std::string& ore) {
+        return mass > 0 && (ore.empty() || rock.ore.empty() || ore == rock.ore) &&
+               !RockScans::massFarOff(mass, rock.mass);
+    };
     if (!alike(contentsWanted_, contentsWantedOre_)) {
         contentsTries_ = 0;
         lastContentsRead_ = {};
@@ -139,26 +151,14 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     if (part.area() <= 0) return;   // this look found no label column to place the list by
     // How often. A rock without a list: on every look, eight running, then
     // every five seconds - a list over ground too busy to read it against
-    // keeps several cores busy for nothing. A rock that may be the one whose
-    // list is on view: at once, and then every five seconds for as long as
-    // the readings say it is - a mass that goes down or flickers would have
-    // the list read on every look for good. Three readings running that do
-    // not say so, and the list comes off.
+    // keeps several cores busy for nothing. (A list shown asks no more
+    // readings, so the first look after it came off reads at once.)
     const auto now = std::chrono::steady_clock::now();
-    if (shown && contentsTries_ >= 3) {
-        logRockList("off", contentsFor_, rock.mass, nullptr, contentsTries_, "three readings did not say it again");
-        contentsFor_ = 0;
-        gui_->setRockContents(RockContents());
-        shown = false;
-    }
-    if (shown ? contentsSeen_ == contentsShown_ && now - lastContentsRead_ < std::chrono::seconds(5)
-              : contentsTries_ >= LIST_TRIES_RUNNING && now - lastContentsRead_ < std::chrono::seconds(5)) {
-        return;
-    }
+    if (contentsTries_ >= LIST_TRIES_RUNNING && now - lastContentsRead_ < std::chrono::seconds(5)) return;
     lastContentsRead_ = now;
     contentsTries_++;
     contentsJobMass_ = rock.mass;
-    logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, shown ? "again, its list on view" : "");
+    logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, "");
     rockScans_.tried(rock.mass);
     ScanPanel moved = panel;
     moved.labels -= part.tl();
@@ -215,7 +215,6 @@ void Application::takeRockContents(const RockContents& read, const RockStats& ro
     const bool said = contentsFor_ > 0 && key == contentsShown_;
     if (!said) logRockList("shown", rock.mass, rock.mass, &read, contentsTries_, "");
     contentsFor_ = rock.mass;
-    contentsOre_ = rock.ore;
     contentsShown_ = key;
     contentsTries_ = 0;
     gui_->setRockContents(read);

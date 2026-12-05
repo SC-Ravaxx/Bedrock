@@ -439,7 +439,6 @@ private:
     float contentsJobMass_ = 0;              // ...and the rock it was asked for
     RockScans::ListReadings listReadings_;   // the lists read whole, a few rocks back (rock_scans.csv)
     float contentsFor_ = 0;                  // the mass of the rock the view's list is of; 0: it has none
-    std::string contentsOre_;                // ...and its ore
     std::string contentsShown_;              // ...and the list itself, as one line
     float contentsWanted_ = 0;               // the rock a list is being read for
     std::string contentsWantedOre_;
