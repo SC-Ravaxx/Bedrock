@@ -18,10 +18,25 @@ import unittest
 import urllib.error
 import urllib.request
 import zipfile
+from unittest import mock
 
 import app
 
 HUR = "HUR-L1 Green Glade Station"
+
+
+class Clock:
+    """The service's clock (app.time) standing at the second a test sets;
+    the rest of the time module as it is"""
+
+    def __init__(self, at):
+        self.at = at
+
+    def time(self):
+        return float(self.at)
+
+    def __getattr__(self, name):
+        return getattr(time, name)
 
 
 class ServiceTest(unittest.TestCase):
@@ -1651,7 +1666,8 @@ class ServiceTest(unittest.TestCase):
         self.assertRegex(answer["token"], r"^[0-9a-f]{32}\Z")
         row = self.crew_rows()[answer["id"]]
         self.assertTrue(self.now <= row["posted"] <= time.time() + 1)
-        self.assertEqual((answer["ends"], row["alive"]), (row["posted"] + 3 * 3600, row["posted"]))
+        self.assertEqual((answer["ends"], row["alive"], row["ends"]),
+                         (row["posted"] + app.CREW_ALIVE_GRACE, row["posted"], answer["ends"]))
         status, listed, raw = self.crew_call("/v1/crews")
         self.assertEqual((status, listed["ok"], listed["crews"]), (200, True, [
             {"id": answer["id"], "handle": "Ravaxx", "discord": ".ravaxx", "text": text, "ship": "Argo MOLE",
@@ -1865,7 +1881,10 @@ class ServiceTest(unittest.TestCase):
     def test_a_crew_lives_while_its_bedrock_gives_a_sign_of_life(self):
         crew = self.post_crew(install=self.ONE)[1]
         number, token = crew["id"], crew["token"]
-        self.assertEqual(self.crew_do(number, "alive", token), (200, {"ok": True, "ends": crew["ends"]}))
+        status, answer = self.crew_do(number, "alive", token)
+        self.assertEqual((status, answer), (200, {"ok": True, "ends": self.crew_rows()[number]["alive"]
+                                                  + app.CREW_ALIVE_GRACE}))
+        self.assertGreaterEqual(answer["ends"], crew["ends"])
         other = self.post_crew(address="198.51.100.9")[1]
         for wrong in (None, "0" * 32, "not a token", other["token"]):
             self.assertEqual(self.crew_do(number, "alive", wrong), self.NOT_ITS, wrong)
@@ -1883,37 +1902,96 @@ class ServiceTest(unittest.TestCase):
         today = self.today()
         self.assertEqual((today["crews:ended"], today["req:crew-alive"]), (1, 10))
 
-    def test_extend_moves_the_end_on_up_to_twelve_hours_after_the_post(self):
+    def test_extend_of_an_older_test_build_is_a_sign_of_life_as_alive_and_never_409(self):
         crew = self.post_crew()[1]
         number, token = crew["id"], crew["token"]
-        # an hour on: three hours from now
+        # twelve hours and more after the post, its old end long past (a row from before 05.12.2026)
         t = int(time.time())
-        self.crew_set(number, posted=t - 3600, ends=t + 2 * 3600, alive=t - 60)
-        status, answer = self.crew_do(number, "extend", token)
-        row = self.crew_rows()[number]
-        self.assertEqual((status, answer["ends"], row["ends"]), (200, row["alive"] + 3 * 3600, answer["ends"]))
-        self.assertGreaterEqual(row["alive"], t)                    # a sign of life
-        # ten hours after the post, no further than twelve
-        t = int(time.time())
-        self.crew_set(number, posted=t - 10 * 3600, ends=t + 3600, alive=t)
-        self.assertEqual(self.crew_do(number, "extend", token), (200, {"ok": True, "ends": t + 2 * 3600}))
-        # at its twelve hours, it would not move
-        self.assertEqual(self.crew_do(number, "extend", token),
-                         (409, {"ok": False, "error": "at its 12 hours already", "code": "most"}))
-        self.assertEqual(self.crew_rows()[number]["ends"], t + 2 * 3600)
-        # ...which is a sign of life all the same
-        self.crew_set(number, alive=t - 600)
-        self.assertEqual(self.crew_do(number, "extend", token)[0], 409)
-        self.assertGreaterEqual(self.crew_rows()[number]["alive"], t)
+        self.crew_set(number, posted=t - 12 * 3600 - 60, ends=t - 9 * 3600, alive=t - 600)
+        for what in ("extend", "extend", "alive", "extend"):
+            status, answer = self.crew_do(number, what, token)
+            row = self.crew_rows()[number]
+            self.assertEqual((status, answer), (200, {"ok": True, "ends": row["alive"] + app.CREW_ALIVE_GRACE}), what)
+            self.assertGreaterEqual(row["alive"], t)                    # a sign of life
+            self.assertEqual(row["ends"], answer["ends"])
+        self.assertEqual(self.listed(), [number])
         self.assertEqual(self.crew_do(number, "extend"), self.NOT_ITS)
         self.assertEqual(self.crew_do("0123456789abcdef", "extend", token), self.GONE)
-        # its end holds: past it, the crew is gone
-        self.crew_set(number, ends=int(time.time()) - 1)
-        self.assertEqual(self.listed(), [])
+        # past the grace without a sign, extend finds it gone as alive does
+        self.crew_set(number, alive=int(time.time()) - app.CREW_ALIVE_GRACE - 2)
         self.assertEqual(self.crew_do(number, "extend", token), self.GONE)
         today = self.today()
         self.assertEqual((self.crew_rows()[number]["ending"], today["crews:ended"], today["req:crew-extend"]),
-                         ("time", 1, 7))
+                         ("quiet", 1, 6))
+
+    def test_a_crew_alive_every_five_minutes_stays_live_past_three_hours_and_past_twelve(self):
+        crew = self.post_crew()[1]
+        number, token = crew["id"], crew["token"]
+        posted = self.crew_rows()[number]["posted"]
+        clock = Clock(posted)
+        with mock.patch.object(app, "time", clock):
+            # the service's clock five minutes on at a time, and a sign of life at each, as Bedrock sends it
+            for step in range(1, 12 * 12 + 2):
+                clock.at = posted + step * 300
+                self.assertEqual(self.crew_do(number, "alive", token),
+                                 (200, {"ok": True, "ends": clock.at + app.CREW_ALIVE_GRACE}), step)
+                if step in (37, 145):                                   # 3 h 5 min and 12 h 5 min after the post
+                    listed = self.crew_call("/v1/crews")[1]["crews"]
+                    self.assertEqual([(c["id"], c["posted"], c["ends"]) for c in listed],
+                                     [(number, posted, clock.at + app.CREW_ALIVE_GRACE)], step)
+            # ...and once its Bedrock is gone, the grace on from its last sign of life
+            last = clock.at
+            clock.at = last + app.CREW_ALIVE_GRACE
+            self.assertEqual(self.listed(), [number])
+            clock.at += 1
+            self.assertEqual(self.listed(), [])
+        row = self.crew_rows()[number]
+        self.assertEqual((row["ending"], row["ended"], row["alive"]), ("quiet", last + app.CREW_ALIVE_GRACE, last))
+
+    def test_a_crew_without_a_sign_of_life_ends_after_the_grace_and_not_before(self):
+        crew = self.post_crew()[1]
+        number, token = crew["id"], crew["token"]
+        posted = self.crew_rows()[number]["posted"]
+        self.assertEqual(crew["ends"], posted + app.CREW_ALIVE_GRACE)
+        clock = Clock(posted + app.CREW_ALIVE_GRACE)                  # the last second of its grace
+        with mock.patch.object(app, "time", clock):
+            self.assertEqual([(c["id"], c["ends"]) for c in self.crew_call("/v1/crews")[1]["crews"]],
+                             [(number, posted + app.CREW_ALIVE_GRACE)])
+            clock.at += 1
+            self.assertEqual(self.listed(), [])
+            self.assertEqual(self.crew_do(number, "alive", token), self.GONE)
+            self.assertEqual(self.crew_do(number, "extend", token), self.GONE)
+        row = self.crew_rows()[number]
+        self.assertEqual((row["ending"], row["ended"], row["sender"]), ("quiet", posted + app.CREW_ALIVE_GRACE, None))
+
+    def test_crews_from_before_the_change_live_by_their_sign_of_life_alone(self):
+        # rows as the live database holds them from before 05.12.2026: ends = posted + 3 h
+        t = int(time.time())
+        old, quiet, late = (self.post_crew(address="198.51.100.%d" % i)[1] for i in (1, 2, 3))
+        self.crew_set(old["id"], posted=t - 4 * 3600, ends=t - 3600, alive=t - 120)        # its 3 h are up
+        self.crew_set(quiet["id"], posted=t - 3600, ends=t + 2 * 3600, alive=t - app.CREW_ALIVE_GRACE - 60)
+        self.crew_set(late["id"], posted=t - 3 * 3600 + 60, ends=t + 60, alive=t - 60)    # a minute of its 3 h left
+        # nothing goes by the column: the sign of life alone
+        listed = self.crew_call("/v1/crews")[1]["crews"]
+        self.assertEqual([(c["id"], c["ends"]) for c in listed], [(late["id"], t - 60 + app.CREW_ALIVE_GRACE),
+                                                                   (old["id"], t - 120 + app.CREW_ALIVE_GRACE)])
+        row = self.crew_rows()[quiet["id"]]
+        self.assertEqual((row["ending"], row["ended"]), ("quiet", t - 60))
+        # a service started on them puts the column right, the ended crew's aside
+        app.Store(self.store.path)
+        rows = self.crew_rows()
+        self.assertEqual([rows[c["id"]]["ends"] for c in (old, quiet, late)],
+                         [t - 120 + app.CREW_ALIVE_GRACE, t + 2 * 3600, t - 60 + app.CREW_ALIVE_GRACE])
+        # past their old three hours, both live on by their signs of life
+        clock = Clock(t + 600)
+        with mock.patch.object(app, "time", clock):
+            for crew in (old, late):
+                self.assertEqual(self.crew_do(crew["id"], "alive", crew["token"]),
+                                 (200, {"ok": True, "ends": t + 600 + app.CREW_ALIVE_GRACE}))
+            clock.at = t + 600 + app.CREW_ALIVE_GRACE
+            self.assertEqual(self.listed(), [late["id"], old["id"]])
+            clock.at += 1
+            self.assertEqual(self.listed(), [])
 
     def test_remove_ends_a_crew_at_once(self):
         crew = self.post_crew()[1]
@@ -2178,7 +2256,7 @@ class ServiceTest(unittest.TestCase):
     def test_the_mirror_deletes_a_crews_post_however_it_ends(self):
         fake = self.discord()
         mirror = self.mirror(fake)
-        hows = ("removed", "replaced", "hidden", "dropped", "time", "quiet", "live")
+        hows = ("removed", "replaced", "hidden", "dropped", "quiet", "hours", "live")
         crews = {how: self.post_crew(address="198.51.100.%d" % i)[1] for i, how in enumerate(hows)}
         self.run_mirror(mirror)
         self.assertEqual([r[0] for r in fake.requests], ["POST"] * 7)
@@ -2190,18 +2268,19 @@ class ServiceTest(unittest.TestCase):
             self.crew_do(crews["hidden"]["id"], "report", address="192.0.2.%d" % i)
         self.crew_do(crews["dropped"]["id"], "drop", address=None)
         t = int(time.time())
-        self.crew_set(crews["time"]["id"], ends=t - 1)
         self.crew_set(crews["quiet"]["id"], alive=t - app.CREW_ALIVE_GRACE - 1)
+        self.crew_set(crews["hours"]["id"], ends=t - 1)                  # its 3 h up, as a row from before 05.12.
         del fake.requests[:]
         self.run_mirror(mirror)
         # the posts that went first, then the new crew's
         self.assertEqual([(r[0], r[1]) for r in fake.requests],
-                         [("DELETE", self.POSTS + "/" + message[how]) for how in hows[:6]] + [("POST", self.POSTS)])
-        self.assertEqual([r[3] for r in fake.requests[:6]], [None] * 6)
+                         [("DELETE", self.POSTS + "/" + message[how]) for how in hows[:5]] + [("POST", self.POSTS)])
+        self.assertEqual([r[3] for r in fake.requests[:5]], [None] * 5)
         rows = self.crew_rows()
-        self.assertEqual([rows[crews[how]["id"]]["message"] for how in hows], [None] * 6 + [message["live"]])
+        self.assertEqual([rows[crews[how]["id"]]["message"] for how in hows],
+                         [None] * 5 + [message["hours"], message["live"]])
         self.assertEqual(rows[new["id"]]["message"], fake.made[-1])
-        self.assertEqual(self.listed(), [new["id"], crews["live"]["id"]])
+        self.assertEqual(self.listed(), [new["id"], crews["live"]["id"], crews["hours"]["id"]])
         self.assertIsNotNone(rows[crews["hidden"]["id"]]["hidden"])        # kept, for the operator
 
     def test_the_mirror_waits_as_long_as_a_429_asks(self):
@@ -3264,7 +3343,7 @@ class ServiceTest(unittest.TestCase):
     def test_a_crews_channel_is_an_end_job_once_the_crew_is_not_live_until_the_bot_says_it_is_gone(self):
         self.secret_file()
         self.link(self.code_for(self.A), "Ravaxx")
-        hows = ("removed", "replaced", "hidden", "dropped", "time", "quiet", "live")
+        hows = ("removed", "replaced", "hidden", "dropped", "quiet", "hours", "live")
         crews = {}
         for i, how in enumerate(hows):
             crews[how] = self.post_crew(address="198.51.100.%d" % i, name="Run %d" % i)[1]
@@ -3276,15 +3355,16 @@ class ServiceTest(unittest.TestCase):
             self.crew_do(crews["hidden"]["id"], "report", address="192.0.2.%d" % i)
         self.crew_do(crews["dropped"]["id"], "drop", address=None)
         t = int(time.time())
-        self.crew_set(crews["time"]["id"], ends=t - 1)
         self.crew_set(crews["quiet"]["id"], alive=t - app.CREW_ALIVE_GRACE - 1)
+        self.crew_set(crews["hours"]["id"], ends=t - 1)                  # its 3 h up, as a row from before 05.12.
         jobs = self.jobs()
         self.assertEqual(jobs["end"], [{"crew": crews[how]["id"], "channel": "13000000000000008%02d" % i}
-                                       for i, how in enumerate(hows[:6])])
+                                       for i, how in enumerate(hows[:5])])
         self.assertEqual([j["crew"] for j in jobs["make"]], [new["id"]])
-        # the list shows none of them; the live one keeps its invite
+        # the list shows none of them; the live ones keep their invites
         self.assertEqual({c["id"]: c["voice"] for c in self.crew_call("/v1/crews")[1]["crews"]},
-                         {new["id"]: "", crews["live"]["id"]: "https://discord.gg/inv6"})
+                         {new["id"]: "", crews["hours"]["id"]: "https://discord.gg/inv5",
+                          crews["live"]["id"]: "https://discord.gg/inv6"})
         # a crew's row may go before its channel: the end job stays until the bot says it is gone
         self.crew_set(crews["removed"]["id"], ended=t - app.CREW_KEEP_MINUTES * 60 - 1)
         self.store.prune(t)
@@ -3293,12 +3373,12 @@ class ServiceTest(unittest.TestCase):
         none = (404, {"ok": False, "error": "no such channel known", "code": "none"})
         self.assertEqual(self.voice(crews["removed"]["id"], "gone", {"channel": "1300000000000000800"}), (200, {"ok": True}))
         self.assertEqual(self.voice(crews["removed"]["id"], "gone", {"channel": "1300000000000000800"}), none)
-        self.assertEqual(self.voice(crews["time"]["id"], "gone", {"channel": "1300000000000000800"}), none)
+        self.assertEqual(self.voice(crews["hours"]["id"], "gone", {"channel": "1300000000000000800"}), none)
         self.assertEqual(self.voice("x" * 16, "gone", {"channel": "1300000000000000804"}), none)
-        self.assertEqual(self.voice(crews["time"]["id"], "gone", {})[1]["code"], "channel")
-        self.assertEqual(self.voice(crews["time"]["id"], "gone", [])[1]["code"], "json")
-        self.assertEqual(self.voice(crews["time"]["id"], "gone", raw=b"{}", kind="text/plain")[0], 415)
-        for i, how in enumerate(hows[1:6], 1):
+        self.assertEqual(self.voice(crews["hours"]["id"], "gone", {})[1]["code"], "channel")
+        self.assertEqual(self.voice(crews["hours"]["id"], "gone", [])[1]["code"], "json")
+        self.assertEqual(self.voice(crews["hours"]["id"], "gone", raw=b"{}", kind="text/plain")[0], 415)
+        for i, how in enumerate(hows[1:5], 1):
             self.assertEqual(self.voice(crews[how]["id"], "gone", {"channel": "13000000000000008%02d" % i}),
                              (200, {"ok": True}), how)
         self.assertEqual(self.jobs()["end"], [])
@@ -3306,7 +3386,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.voice(crews["live"]["id"], "gone", {"channel": "1300000000000000806"}), (200, {"ok": True}))
         self.assertEqual([j["crew"] for j in self.jobs()["make"]], [crews["live"]["id"], new["id"]])
         today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
-        self.assertEqual((today["voice:made"], today["voice:gone"]), (7, 7))
+        self.assertEqual((today["voice:made"], today["voice:gone"]), (7, 6))
 
     def test_channels_have_caps_and_a_crew_beyond_gets_one_when_a_place_frees_up(self):
         self.secret_file()
@@ -3327,7 +3407,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual([j["crew"] for j in jobs if not j["test"]], ids[:40])
         self.assertEqual([j["crew"] for j in jobs if j["test"]], ids[41:51])
         self.assertEqual(jobs[0], {"crew": ids[0], "name": "Run 00", "owner": "1300000000000000900", "test": False,
-                                   "ends": now + 3 * 3600})
+                                   "ends": now + app.CREW_ALIVE_GRACE})
         for i in list(range(40)) + list(range(41, 51)):
             self.assertEqual(self.made(ids[i], "13000000000000010%02d" % i, "inv%02d" % i), (200, {"ok": True}), i)
         self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": []})

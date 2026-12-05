@@ -184,11 +184,13 @@ note: the in-game handle, the Discord user name, a line of text, the ship,
 the place, the PC's time zone and the game's channel. Every Bedrock lists
 the crews that are live, newest first.
 
-A crew is live for 3 hours. Its Bedrock can extend it to 3 hours from then,
-but no later than 12 hours after it was posted. While the crew is listed,
-its Bedrock tells the service every 5 minutes that it still runs; after 15
-minutes without that, the crew ends. The player can remove it, and Bedrock
-removes it when it closes.
+A crew is live as long as its Bedrock runs, however long ago it was posted.
+While the crew is listed, its Bedrock tells the service every 5 minutes
+that it still runs; after 15 minutes without that, the crew ends. Each
+answer says when that would be: `ends`, the last sign of life and 15
+minutes. The player can remove the crew, and Bedrock removes it when it
+closes. (Until 5 December 2026 a crew lived 3 hours and could be extended
+up to 12; the rows from then go by their sign of life alone as well.)
 
 Each sender has one live crew: a new one ends the one before. The sender is
 the install, by its number (`X-Bedrock-Install`), or the address where
@@ -638,8 +640,9 @@ number in the `X-Bedrock-Install` header where Bedrock sends one:
 - Keys the service does not know are ignored.
 
 The answer is `201 {"ok": true, "id": "3f9c0a7d21b84e65", "token":
-"0123...cdef", "ends": 1796110800}`. The token, 32 hex characters, is the
-crew's key for the routes below; Bedrock keeps it in memory only.
+"0123...cdef", "ends": 1796100900}`: `ends` is 15 minutes on, unless a sign
+of life comes. The token, 32 hex characters, is the crew's key for the
+routes below; Bedrock keeps it in memory only.
 
 Every refusal on the crew routes is `{"ok": false, "error": "...", "code":
 "..."}`. Bedrock goes by the status and the code, never by `error`:
@@ -659,11 +662,9 @@ From the crew's own Bedrock, with the crew's token in the `X-Bedrock-Crew`
 header and the body `{}`:
 
 - `alive`, every 5 minutes while the crew is listed and Bedrock runs:
-  `200 {"ok": true, "ends": 1796110800}`
-- `extend`: the crew now ends 3 hours from now, but no later than 12 hours
-  after it was posted, `200 {"ok": true, "ends": 1796114400}`; `409`
-  (`most`) when it is at its 12 hours already. It is a sign of life, as
-  `alive` is.
+  `200 {"ok": true, "ends": 1796101800}` - its sign of life and 15 minutes
+- `extend`, which only older test builds send: a sign of life, as `alive`,
+  with the same answers; never `409`
 - `remove`: the crew ends now, `200 {"ok": true}`
 
 Each answers `403` (`token`) without the crew's token, and `404` (`gone`)

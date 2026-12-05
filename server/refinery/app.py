@@ -52,9 +52,9 @@ database, looked at without unpacking, and gone after 90 days.
 
 Bedrock's Community page lists the players looking for crew: each puts up
 a short note - the in-game handle, the Discord name, a line of text, the
-ship, the place and the time zone - that lives three hours, longer where it
-is extended, while its Bedrock runs. One per sender, no address kept with
-it, a few an hour from one address; reports from three players hide one,
+ship, the place and the time zone - that lives as long as its Bedrock
+runs. One per sender, no address kept with it, a few an hour from one
+address; reports from three players hide one,
 and the operator can take any down. Where the service has a Discord bot's
 token, each crew is posted to Discord's #crew-finder too, and its post is
 deleted once the crew ends.
@@ -309,11 +309,10 @@ DRIVE = re.compile(r"^[A-Za-z]:")
 # The crew finder (/v1/crews): a player looking for crew puts a note up from
 # Bedrock's Community page - the in-game handle, the Discord name, a line of
 # text, the ship, the place, the time zone - and every Bedrock lists the live
-# ones. A crew lives CREW_HOURS, extended up to CREW_MOST_HOURS after it was
-# posted, and ends sooner where its Bedrock gave no sign of life for
-# CREW_ALIVE_GRACE: it sends one every 5 minutes while it runs
-CREW_HOURS = 3
-CREW_MOST_HOURS = 12
+# ones. A crew lives as long as its Bedrock runs: that sends a sign of life
+# every 5 minutes, and a crew without one for CREW_ALIVE_GRACE ends - however
+# long ago it was posted (his word 05.12.2026; until then a crew lived 3
+# hours, extended up to 12 after it was posted)
 CREW_ALIVE_GRACE = 15 * 60
 CREW_LIST_MOST = 100          # GET /v1/crews: the newest so many
 MAX_CREW_BODY = 4 * 1024      # a crew: 140 characters of text and a few short lines, of up to four bytes each
@@ -343,10 +342,11 @@ CREW_LINK = re.compile(r"https?://|www\.|discord(app)?\.(gg|com|io|me)"
                        re.IGNORECASE)
 # ...nor a word of the operator's list: one a line, case aside, whole words (crew_words); no file, no list
 CREW_WORDS_FILE = os.environ.get("BEDROCK_CREW_WORDS", "/data/crew_words.txt")
-# A crew is live while it has not ended - its time is not up, and it was not
-# removed, replaced or dropped - is not hidden, and its Bedrock gave a sign of
-# life within CREW_ALIVE_GRACE. SQL, for now and now less the grace.
-CREW_LIVE = "ended IS NULL AND hidden IS NULL AND ends > ? AND alive >= ?"
+# A crew is live while it has not ended - it was not removed, replaced or
+# dropped - is not hidden, and its Bedrock gave a sign of life within
+# CREW_ALIVE_GRACE, however long ago it was posted; the column ends decides
+# nothing. SQL, for now less the grace.
+CREW_LIVE = "ended IS NULL AND hidden IS NULL AND alive >= ?"
 # Discord's #crew-finder (CrewMirror): each live crew posted there, and its
 # post deleted once the crew is no longer live. Set up by the bot's token,
 # in a file of its own (mode 600), the channel's id and the id of the role a
@@ -864,7 +864,7 @@ def crew_listed(row):
     invite = row["voice_invite"] if "voice_invite" in columns else None
     crew = {"id": row["id"], "handle": row["handle"], "discord": row["discord"], "text": row["text"],
             "ship": row["ship"], "place": row["place"], "tz": row["tz"], "channel": row["channel"],
-            "posted": row["posted"], "ends": row["ends"], "linked": False, "name": row["name"],
+            "posted": row["posted"], "ends": row["alive"] + CREW_ALIVE_GRACE, "linked": False, "name": row["name"],
             "voice": VOICE_LINK + invite if invite else ""}
     if "link_name" in columns and row["link_name"] is not None:
         crew.update(discord=row["link_name"], linked=True, rep={"plus": row["rep_plus"], "minus": row["rep_minus"]})
@@ -1567,7 +1567,8 @@ CREATE TABLE IF NOT EXISTS crews (
     sender TEXT,                      -- the sender's token (Store.tokens: its install's number, else its address):
                                       -- a new post from it ends this one; NULL once the crew is not live
     posted INTEGER NOT NULL,          -- server time, UTC seconds
-    ends INTEGER NOT NULL,            -- when it ends: CREW_HOURS on, at most CREW_MOST_HOURS after it was posted
+    ends INTEGER NOT NULL,            -- alive + CREW_ALIVE_GRACE, as the answers say; nothing goes by it (until
+                                      -- 05.12.2026 its hours from the post: crew_columns puts those right)
     alive INTEGER NOT NULL,           -- its last sign of life: posted, alive or extend
     handle TEXT NOT NULL,             -- the in-game handle
     discord TEXT NOT NULL,            -- the Discord user name, lowercase
@@ -1578,8 +1579,8 @@ CREATE TABLE IF NOT EXISTS crews (
     channel TEXT NOT NULL,            -- the game's, LIVE, PTU ...; '' where not known
     version TEXT NOT NULL,            -- Bedrock's
     ended INTEGER,                    -- when it ended; NULL while it is live or hidden
-    ending TEXT,                      -- ...how: time (its time was up), quiet (no sign of life), removed, replaced
-                                      -- (a new post from its sender) or dropped (by the operator)
+    ending TEXT,                      -- ...how: quiet (no sign of life), removed, replaced (a new post from its
+                                      -- sender) or dropped (by the operator); time (its hours were up) until 05.12.2026
     hidden INTEGER,                   -- when CREW_REPORTS_HIDE reports hid it; NULL where they did not
     message TEXT,                     -- its post in #crew-finder, Discord's id; NULL where it has none
     mirror_failing INTEGER,           -- when the Discord mirror's try at the post, or at deleting it, first failed
@@ -2017,7 +2018,9 @@ class Store:
 
     def crew_columns(self):
         """A crews table from before the test crews, or the crews' names,
-        gets their columns"""
+        gets their columns; and a crew that has not ended gets the end its
+        sign of life gives it (alive + CREW_ALIVE_GRACE) where its row is
+        from before 05.12.2026 and says its hours"""
         db = self._db()
         try:
             have = {row["name"] for row in db.execute("PRAGMA table_info(crews)")}
@@ -2026,16 +2029,18 @@ class Store:
                                      ("post_embed", "TEXT")):
                     if column not in have:
                         db.execute("ALTER TABLE crews ADD COLUMN %s %s" % (column, kind))
+                db.execute("UPDATE crews SET ends = alive + ? WHERE ended IS NULL AND ends != alive + ?",
+                           (CREW_ALIVE_GRACE, CREW_ALIVE_GRACE))
         finally:
             db.close()
 
     def end_crews(self, now):
-        """Ends each live crew whose time is up, or whose Bedrock gave no sign
-        of life for CREW_ALIVE_GRACE - wherever a request or the prune round
-        finds one - counted (crews:ended; a test crew is not), and cues the
-        Discord mirror to delete its post; how many"""
-        due = "ended IS NULL AND hidden IS NULL AND (ends <= ? OR alive < ?)"
-        args = (now, now - CREW_ALIVE_GRACE)
+        """Ends each live crew whose Bedrock gave no sign of life for
+        CREW_ALIVE_GRACE, however long ago it was posted - wherever a request
+        or the prune round finds one - counted (crews:ended; a test crew is
+        not), and cues the Discord mirror to delete its post; how many"""
+        due = "ended IS NULL AND hidden IS NULL AND alive < ?"
+        args = (now - CREW_ALIVE_GRACE,)
         db = self._db()
         try:
             if db.execute("SELECT 1 FROM crews WHERE " + due + " LIMIT 1", args).fetchone() is None:
@@ -2048,9 +2053,8 @@ class Store:
                 with db:
                     counted = db.execute("SELECT COUNT(*) FROM crews WHERE test = 0 AND " + due, args).fetchone()[0]
                     ended = db.execute(
-                        "UPDATE crews SET ended = MIN(ends, alive + ?), sender = NULL,"
-                        " ending = CASE WHEN ends <= alive + ? THEN 'time' ELSE 'quiet' END WHERE " + due,
-                        (CREW_ALIVE_GRACE, CREW_ALIVE_GRACE) + args).rowcount
+                        "UPDATE crews SET ended = alive + ?, sender = NULL, ending = 'quiet' WHERE " + due,
+                        (CREW_ALIVE_GRACE,) + args).rowcount
             finally:
                 db.close()
         if counted:
@@ -2064,7 +2068,7 @@ class Store:
         db = self._db()
         try:
             return db.execute("SELECT COUNT(*) FROM crews WHERE " + CREW_LIVE,
-                              (now, now - CREW_ALIVE_GRACE)).fetchone()[0]
+                              (now - CREW_ALIVE_GRACE,)).fetchone()[0]
         finally:
             db.close()
 
@@ -2083,7 +2087,7 @@ class Store:
                 " LEFT JOIN crew_voice v ON v.crew = crews.id"
                 " WHERE " + CREW_LIVE + ("" if test else " AND crews.test = 0") +
                 " ORDER BY posted DESC, crews.rowid DESC LIMIT ?",
-                (now, now - CREW_ALIVE_GRACE, CREW_LIST_MOST)).fetchall()
+                (now - CREW_ALIVE_GRACE, CREW_LIST_MOST)).fetchall()
         finally:
             db.close()
         return [crew_listed(row) for row in rows]
@@ -2098,7 +2102,7 @@ class Store:
         test crews; of the token only its sha256 is kept."""
         self.end_crews(now)
         token = secrets.token_hex(16)
-        live = (now, now - CREW_ALIVE_GRACE)
+        live = (now - CREW_ALIVE_GRACE,)
         with self.lock:
             db = self._db()
             try:
@@ -2120,31 +2124,31 @@ class Store:
                         " place, tz, channel, version, test, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
                         " ?, ?)",
                         (number, hashlib.sha256(token.encode("ascii")).hexdigest(), tokens[0], now,
-                         now + CREW_HOURS * 3600, now, crew["handle"], crew["discord"], crew["text"], crew["ship"],
+                         now + CREW_ALIVE_GRACE, now, crew["handle"], crew["discord"], crew["text"], crew["ship"],
                          crew["place"], crew["tz"], crew["channel"], crew["version"], 1 if test else 0,
                          crew.get("name", "")))
             finally:
                 db.close()
         self.crew_news.set()
-        return {"id": number, "token": token, "ends": now + CREW_HOURS * 3600,
+        return {"id": number, "token": token, "ends": now + CREW_ALIVE_GRACE,
                 "replaced": sum(1 for _, was_test in own if not was_test)}
 
     def crew_by_owner(self, number, token, now, what, found=None):
         """POST /v1/crews/<id>/alive, extend or remove from the crew's own
         Bedrock, with its token: ("gone", None) where the crew is not live,
-        ("token", None) where the token is not its. Else a sign of life, and
-        when the crew ends: extend moves that to CREW_HOURS from now, up to
-        CREW_MOST_HOURS after it was posted - ("most", ends) where it is there
-        already - and remove ends the crew now: (None, ends). `found`, where
-        given, learns whether the crew is a test crew."""
+        ("token", None) where the token is not its. Else alive - and extend,
+        which only older test builds send - is a sign of life: (None, when
+        the crew ends unless another comes, its sign of life + CREW_ALIVE_GRACE);
+        remove ends the crew now: (None, now). `found`, where given, learns
+        whether the crew is a test crew."""
         self.end_crews(now)
         why, ends = None, None
         with self.lock:
             db = self._db()
             try:
                 with db:
-                    row = db.execute("SELECT token_hash, posted, ends, test FROM crews WHERE id = ? AND " + CREW_LIVE,
-                                     (number, now, now - CREW_ALIVE_GRACE)).fetchone()
+                    row = db.execute("SELECT token_hash, alive, test FROM crews WHERE id = ? AND " + CREW_LIVE,
+                                     (number, now - CREW_ALIVE_GRACE)).fetchone()
                     given = hashlib.sha256((token or "").encode("ascii", "replace")).hexdigest()
                     if row is not None and found is not None:
                         found["test"] = bool(row["test"])
@@ -2157,12 +2161,9 @@ class Store:
                                    (now, number))
                         ends = now
                     else:
-                        ends, most = row["ends"], row["posted"] + CREW_MOST_HOURS * 3600
-                        if what == "extend" and ends >= most:
-                            why = "most"
-                        elif what == "extend":
-                            ends = max(ends, min(now + CREW_HOURS * 3600, most))
-                        db.execute("UPDATE crews SET alive = MAX(alive, ?), ends = ? WHERE id = ?", (now, ends, number))
+                        alive = max(row["alive"], now)
+                        ends = alive + CREW_ALIVE_GRACE
+                        db.execute("UPDATE crews SET alive = ?, ends = ? WHERE id = ?", (alive, ends, number))
             finally:
                 db.close()
         if what == "remove" and why is None:
@@ -2184,7 +2185,7 @@ class Store:
             try:
                 with db:
                     row = db.execute("SELECT sender, test FROM crews WHERE id = ? AND " + CREW_LIVE,
-                                     (number, now, now - CREW_ALIVE_GRACE)).fetchone()
+                                     (number, now - CREW_ALIVE_GRACE)).fetchone()
                     if row is not None and found is not None:
                         found["test"] = bool(row["test"])
                     if row is None:
@@ -2243,7 +2244,7 @@ class Store:
         db = self._db()
         try:
             live = db.execute("SELECT COUNT(*) FROM crews WHERE " + CREW_LIVE,
-                              (now, now - CREW_ALIVE_GRACE)).fetchone()[0]
+                              (now - CREW_ALIVE_GRACE,)).fetchone()[0]
             hidden = [dict(crew_listed(row), reports=row["reports"]) for row in db.execute(
                 "SELECT *, (SELECT COUNT(*) FROM crew_reports WHERE crew = crews.id) AS reports FROM crews"
                 " WHERE hidden IS NOT NULL AND ended IS NULL ORDER BY hidden DESC, rowid DESC")]
@@ -2290,21 +2291,21 @@ class Store:
             if row is not None:
                 return "delete", row
             row = db.execute("SELECT * FROM crews WHERE message IS NULL AND " + CREW_LIVE + due,
-                             (now, now - CREW_ALIVE_GRACE, now)).fetchone()
+                             (now - CREW_ALIVE_GRACE, now)).fetchone()
             if row is not None:
                 return "post", row
             # the edit that names a live crew's voice channel in its post, once both are there
             row = db.execute("SELECT crews.*, v.channel AS voice_channel FROM crews JOIN crew_voice v ON v.crew = crews.id"
                              " WHERE v.edited IS NULL AND crews.message IS NOT NULL AND " + CREW_LIVE +
                              " AND (v.edit_next IS NULL OR v.edit_next <= ?) ORDER BY v.made, v.rowid LIMIT 1",
-                             (now, now - CREW_ALIVE_GRACE, now)).fetchone()
+                             (now - CREW_ALIVE_GRACE, now)).fetchone()
             if row is not None:
                 return "edit", row
             # a crew is live to alive + CREW_ALIVE_GRACE, and ends a second after
             later = [db.execute("SELECT MIN(mirror_next) FROM crews WHERE mirror_gave_up IS NULL AND mirror_next > ?",
                                 (now,)).fetchone()[0],
-                     db.execute("SELECT MIN(MIN(ends, alive + ? + 1)) FROM crews WHERE message IS NOT NULL AND "
-                                + CREW_LIVE, (CREW_ALIVE_GRACE, now, now - CREW_ALIVE_GRACE)).fetchone()[0],
+                     db.execute("SELECT MIN(alive + ? + 1) FROM crews WHERE message IS NOT NULL AND "
+                                + CREW_LIVE, (CREW_ALIVE_GRACE, now - CREW_ALIVE_GRACE)).fetchone()[0],
                      db.execute("SELECT MIN(edit_next) FROM crew_voice WHERE edited IS NULL AND edit_next > ?",
                                 (now,)).fetchone()[0]]
         finally:
@@ -2513,7 +2514,7 @@ class Store:
         account linked to its handle (the channel's owner); "end": each
         channel whose crew is no longer live, until the bot says it is gone"""
         self.end_crews(now)
-        live = (now, now - CREW_ALIVE_GRACE)
+        live = (now - CREW_ALIVE_GRACE,)
         db = self._db()
         try:
             have = {row[0]: row[1] for row in db.execute("SELECT test, COUNT(*) FROM crew_voice GROUP BY test")}
@@ -2522,7 +2523,7 @@ class Store:
                 room = most - have.get(test, 0)
                 if room > 0:
                     make += db.execute(
-                        "SELECT crews.id, crews.name, crews.ends, crews.test, crews.posted, crews.rowid AS n,"
+                        "SELECT crews.id, crews.name, crews.alive, crews.test, crews.posted, crews.rowid AS n,"
                         " l.discord_id FROM crews JOIN links l ON l.handle_key = lower(crews.handle) AND l.until IS NULL"
                         " WHERE " + CREW_LIVE + " AND crews.test = ? AND crews.name != ''"
                         " AND crews.id NOT IN (SELECT crew FROM crew_voice)"
@@ -2533,7 +2534,7 @@ class Store:
             db.close()
         make.sort(key=lambda row: (row["posted"], row["n"]))
         return {"make": [{"crew": row["id"], "name": row["name"], "owner": row["discord_id"], "test": bool(row["test"]),
-                          "ends": row["ends"]} for row in make],
+                          "ends": row["alive"] + CREW_ALIVE_GRACE} for row in make],
                 "end": [{"crew": row["crew"], "channel": row["channel"]} for row in end]}
 
     def voice_made(self, number, channel, invite, now):
@@ -2550,7 +2551,7 @@ class Store:
                 with db:
                     crew = db.execute("SELECT crews.test, l.discord_id FROM crews LEFT JOIN links l ON l.handle_key ="
                                       " lower(crews.handle) AND l.until IS NULL WHERE crews.id = ? AND " + CREW_LIVE,
-                                      (number, now, now - CREW_ALIVE_GRACE)).fetchone()
+                                      (number, now - CREW_ALIVE_GRACE)).fetchone()
                     if crew is None:
                         return "gone"
                     kept = db.execute("SELECT channel FROM crew_voice WHERE crew = ?", (number,)).fetchone()
@@ -3613,8 +3614,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(404, "gone", "no such live crew")
         if why == "token":
             return self._refuse(403, "token", "no token, or not this crew's")
-        if why == "most":
-            return self._refuse(409, "most", "at its %d hours already" % CREW_MOST_HOURS)
         if what == "remove":
             if not found.get("test"):       # a test crew stays out of the day counts
                 self.store.tally(now, "crews:removed")
