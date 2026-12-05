@@ -508,8 +508,9 @@ void checkGearShops(bool& allPassed) {
                            "Bedrock names its 48 heads, modules and gadgets as UEX does - all but the four UEX "
                            "lists no shop for (" + std::to_string(named) + " named; not UEX's: " + notSoldText + ")");
         // ...and all four have a blueprint: made, not bought - their line
-        // says so (the Golem's Pitman as well, 4.10.3). An item with neither
-        // a shop nor a blueprint still says that no shop is known
+        // says so (the Golem's Pitman as well, 4.10.3). An item without a
+        // blueprint still says that no shop is known: the Brandt Module (the
+        // gadgets have blueprints from 5.0 build 13359551 on)
         {
             std::string craftable;
             for (const std::string& name : notSold) {
@@ -518,7 +519,7 @@ void checkGearShops(bool& allPassed) {
                 }
             }
             allPassed &= check(craftable == "Clearcut Module, Deluge Module, Overrun Module, Pitman Mining Laser" &&
-                                   std::wstring(SCMiner::noShopWords("BoreMax")) == L"No shop known to UEX",
+                                   std::wstring(SCMiner::noShopWords("Brandt Module")) == L"No shop known to UEX",
                                "the Gear page says the four items no shop sells are craftable only (" + craftable +
                                    "), and of one without a blueprint that no shop is known");
         }
