@@ -250,6 +250,13 @@ bool listIsTheViewsToo(const std::string& key, const std::string& seen, float se
 // for that mass: whole, and another list than the last whole reading `seen`
 // (Application::collectRockContents)
 bool listFirstForItsMass(bool whole, float jobMass, float askedAt, const std::string& key, const std::string& seen);
+// Whether a look asks for a reading of the list at all, before the schedule
+// (listReadNow): not while the list on view stands beside the rock on view's
+// mass (listStaysOn, `listMass` against `viewMass`) - unless the look reads
+// a mass of its own that is another rock's (`lookMass`, fiveListWeighedBy;
+// 0 where it reads none): that reading is the next rock's, and the list on
+// view stays (Application::readContentsOnHud)
+bool listAsked(float listMass, float viewMass, float lookMass);
 // A list as one line, ore:share:quality per line, the inert rest '-'
 // (Application::takeRockContents' key)
 std::string listKeyOf(const RockContents& read);

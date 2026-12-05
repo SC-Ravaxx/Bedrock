@@ -122,6 +122,37 @@ void checkAppServices(bool& allPassed) {
         allPassed &= check(App::listKeyOf(read) == other, "App: a list as one line, as the view keeps it (got " +
                                                               App::listKeyOf(read) + ")");
     }
+    // ---- the next rock's list read beside the list on view (light round 17) ----
+    {
+        allPassed &= check(App::listAsked(81, 81, 508) && !App::listAsked(81, 81, 0) && !App::listAsked(81, 81, 82) &&
+                               App::listAsked(0, 508, 0) && App::listAsked(81, 508, 0),
+                           "App: while 81 kg's list is on view a look reads the list where its own mass is another "
+                           "rock's (508 kg) - not where it reads none, nor 81 kg with one figure off; with no list on "
+                           "view or another rock on view, as before");
+        // ...and the run of looks of session 145519: 508 kg's list read beside
+        // 81 kg's on view, then the view takes 508 kg
+        const std::string l81 = "Corundum:7.75:665;Aluminium:6.65:511;Aluminium:45.26:318;-:40.33:0;",
+                          l508 = "Corundum:6.92:665;Aluminium:5.67:511;Aluminium:46.10:318;-:41.30:0;";
+        float listFor = 81;
+        std::string seen = l81, shown = l81;
+        bool second = false;
+        const bool asked = App::listAsked(listFor, 81, 508);
+        if (asked && App::listFirstForItsMass(true, 508, 81, l508, seen)) {
+            seen = l508;
+            second = true;
+        }
+        const bool keptOn = listFor == 81 && shown == l81;
+        const bool askedThen = App::listAsked(listFor, 508, 0) && App::listReadNow(8, 1.0, second);
+        if (askedThen && !App::listStaysOn(listFor, 508)) listFor = 0;
+        if (askedThen && l508 == seen) {
+            listFor = 508;
+            shown = l508;
+        }
+        allPassed &= check(asked && keptOn && askedThen && listFor == 508 && shown == l508,
+                           "App: 508 kg's list read beside 81 kg's on view is the first of two for 508 kg - 81 kg's "
+                           "list stays on view; once the view takes 508 kg its first whole reading shows the list, "
+                           "past the eight readings and the five seconds");
+    }
     // ---- the list's readings: eight running, then every five seconds; the second of two at once ----
     {
         allPassed &= check(App::listReadNow(0, 0.1, false) && App::listReadNow(7, 0.1, false) &&

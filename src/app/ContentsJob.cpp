@@ -107,6 +107,24 @@ bool app_detail::listFirstForItsMass(bool whole, float jobMass, float askedAt, c
     return whole && !key.empty() && key != seen && jobMass > 0 && !sameMassRead(jobMass, askedAt);
 }
 
+// The panel moves on to the next rock a look or several before the view
+// does: the steadier gives the next rock only on its second agreeing look,
+// and until then the view shows the last rock with its list, so no reading
+// is asked (listStaysOn). A look that reads a mass of its own, alike on two
+// of its readings, that is another rock's (fiveListWeighedBy) reads the list
+// all the same, on the list schedule: the reading is that rock's - the view
+// drops it as the first of two for its mass (listFirstForItsMass) and keeps
+// the list it shows. In session 145519 the 508 kg rock's list was read
+// whole on the look the panel first showed it, beside the 81 kg rock's list
+// on view, and never asked for; once the view took 508 kg its one whole
+// reading came on the rock's last look. Replayed over the 58 sets and
+// variants: right lists in the view 219 -> 221 (145519's 508 kg, session
+// 105752's 3 kg), none lost, later or another rock's; a fifth more readings.
+bool app_detail::listAsked(float listMass, float viewMass, float lookMass) {
+    if (!listStaysOn(listMass, viewMass)) return true;
+    return lookMass > 0 && !sameMassRead(lookMass, viewMass);
+}
+
 std::string app_detail::listKeyOf(const RockContents& read) {
     std::string key;
     char text[96];
@@ -186,10 +204,13 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // than a wrong one.
     if (frame.rows < 900) return;
     if (contentsJob_.valid()) return;   // a reading under way: collectRockContents takes it
-    if (app_detail::listStaysOn(contentsFor_, rock.mass)) return;   // read, and on view
+    // read, and on view - unless the panel shows the next rock (listAsked)
+    float lookMass = rock.mass, lookScu = rock.scu;
+    if (panel.labelGlyph != FIVE_PANEL || !fiveListWeighedBy(fiveSteadier_.lastLook(), lookMass, lookScu)) lookMass = 0;
+    if (!app_detail::listAsked(contentsFor_, rock.mass, lookMass)) return;
     // Another mass than the list on view was read at: the list comes off,
     // and this look reads it again (listStaysOn)
-    if (contentsFor_ > 0) {
+    if (contentsFor_ > 0 && !app_detail::listStaysOn(contentsFor_, rock.mass)) {
         logRockList("off", contentsFor_, rock.mass, nullptr, contentsTries_, "the rock on view is another");
         contentsFor_ = 0;
         gui_->setRockContents(RockContents());
