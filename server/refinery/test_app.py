@@ -1656,7 +1656,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual((status, listed["ok"], listed["crews"]), (200, True, [
             {"id": answer["id"], "handle": "Ravaxx", "discord": ".ravaxx", "text": text, "ship": "Argo MOLE",
              "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE", "posted": row["posted"],
-             "ends": answer["ends"], "linked": False}]))
+             "ends": answer["ends"], "linked": False, "name": "", "voice": ""}]))
         self.assertTrue(self.now <= listed["generated"] <= time.time() + 1)
         # what is not ASCII goes out as UTF-8, not as \u escapes
         self.assertIn(text.encode("utf-8"), raw)
@@ -2011,7 +2011,8 @@ class ServiceTest(unittest.TestCase):
             "live": 1,
             "hidden": [{"id": hidden["id"], "handle": "Griefer", "discord": ".ravaxx", "text": "Hidden by reports.",
                         "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE",
-                        "posted": row["posted"], "ends": row["ends"], "linked": False, "reports": 3}]}))
+                        "posted": row["posted"], "ends": row["ends"], "linked": False, "name": "", "voice": "",
+                        "reports": 3}]}))
         # never a sender's token
         db = sqlite3.connect(self.store.path)
         try:
@@ -2867,7 +2868,7 @@ class ServiceTest(unittest.TestCase):
                                    "text": "MOLE run in the Keeger Belt, need 2 turret operators.", "ship": "Argo MOLE",
                                    "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE",
                                    "posted": listed[0]["posted"], "ends": crew["ends"], "linked": True,
-                                   "rep": {"plus": 12, "minus": 1}}])
+                                   "rep": {"plus": 12, "minus": 1}, "name": "", "voice": ""}])
         # the linked name as sent is taken, and the list shows the linked one either way
         self.post_crew(address="198.51.100.5", handle="Other_One", discord="real_name")
         self.bot("/v1/link/unlink", {"discord_id": self.A})
@@ -3055,6 +3056,474 @@ class ServiceTest(unittest.TestCase):
                          (self.TESTS, [{"name": "Rep", "value": "+13 \u22121", "inline": True},
                                        {"name": "Discord", "value": "<@1300000000000000501> \u2713", "inline": False}],
                           {"text": "From Bedrock \u00b7 test"}))
+
+    # ---------------------------------------------------------------- the crew's name and its voice channel
+
+    VOICE = "1300000000000000701"      # a voice channel's id, nobody's
+    INVITE = "aB3dE5fG"                # ...and its invite's code
+
+    def jobs(self):
+        status, answer = self.bot("/v1/voice/jobs")
+        self.assertEqual(status, 200, answer)
+        return answer
+
+    def voice(self, number, what, body=None, raw=None, kind="application/json"):
+        return self.bot("/v1/voice/%s/%s" % (number, what), body, raw=raw, kind=kind)
+
+    def made(self, number, channel=None, invite=None):
+        return self.voice(number, "made", {"channel": channel or self.VOICE, "invite": invite or self.INVITE})
+
+    def voice_rows(self):
+        db = sqlite3.connect(self.store.path)
+        db.row_factory = sqlite3.Row
+        try:
+            return {row["crew"]: row for row in db.execute("SELECT * FROM crew_voice ORDER BY rowid")}
+        finally:
+            db.close()
+
+    def test_a_crew_has_a_name_checked_as_its_text_and_listed(self):
+        crew = self.post_crew(name="  Keeger Belt \u2013 MOLE run \U0001f680 ")[1]
+        self.assertEqual([(c["id"], c["name"], c["voice"]) for c in self.crew_call("/v1/crews")[1]["crews"]],
+                         [(crew["id"], "Keeger Belt \u2013 MOLE run \U0001f680", "")])
+        self.assertEqual(self.crew_rows()[crew["id"]]["name"], "Keeger Belt \u2013 MOLE run \U0001f680")
+        # none, "" or null: no name - an older Bedrock sends none
+        for i, name in enumerate((None, "", "missing")):
+            body = self.crew_body(name=name)
+            if name == "missing":
+                del body["name"]
+            status, answer, _ = self.crew_call("/v1/crews", body, address="198.51.100.%d" % (i + 1))
+            self.assertEqual((status, self.crew_rows()[answer["id"]]["name"]), (201, ""), name)
+        # 3 to 32 code points once trimmed, an emoji one of them
+        def code(name):
+            try:
+                return app.validate_crew(self.crew_body(name=name))["name"]
+            except app.Invalid as e:
+                return "refused: " + e.code
+        for name in ("abc", "x" * 32, "\U0001f680" * 32, "a b", " \tKeeger\n", "MOLE run, 2.5 SCU - Nyx"):
+            self.assertEqual(code(name), name.strip(), name)
+        for name, why in (("ab", "name"), ("x" * 33, "name"), ("   ", "name"), ("  ab  ", "name"), (5, "name"),
+                          (["Keeger"], "name"), (True, "name"), ("Keeger\nBelt", "name"), ("Keeger\tBelt", "name"),
+                          ("Kee\x00ger", "name"), ("Kee\x7fger", "name"), ("Kee\u2028ger", "name"),
+                          ("join discord.gg/abc", "link"), ("see www.x", "link"), ("http://x", "link"),
+                          ("mole.com run", "link")):
+            self.assertEqual(code(name), "refused: " + why, name)
+        # the operator's words, as in the text
+        path = os.path.join(self.folder.name, "words.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("scam\ngold seller\n")
+        was, app.CREW_WORDS_FILE = app.CREW_WORDS_FILE, path
+        try:
+            self.assertEqual(code("Gold  Seller run"), "refused: words")
+            self.assertEqual(code("SCAM"), "refused: words")
+            self.assertEqual(code("scammers run"), "scammers run")
+            # the name is checked before the text: the form has it above
+            status, answer = self.post_crew(name="scam run", text="Also a scam.")
+            self.assertEqual((status, answer), (400, {"ok": False, "error": "name holds a word that is not taken",
+                                                      "code": "words"}))
+        finally:
+            app.CREW_WORDS_FILE = was
+        status, answer = self.post_crew(name="ab")
+        self.assertEqual((status, answer), (400, {"ok": False, "error": "name is 3 to 32 characters on one line",
+                                                  "code": "name"}))
+        today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
+        self.assertEqual((today["crews:rejected:name"], today["crews:rejected:words"]), (1, 1))
+
+    def test_a_named_crews_post_has_the_name_as_its_title_and_who_looks_for_crew_above_it(self):
+        fake = self.discord()
+        self.post_crew(handle="Rav_axx-2", name="*Keeger* run: [2] <@1> @everyone")
+        self.run_mirror(self.mirror(fake))
+        embed = fake.requests[0][3]["embeds"][0]
+        self.assertEqual((embed["author"], embed["title"]), ({"name": "Rav\\_axx\\-2 is looking for crew"},
+                                                              "\\*Keeger\\* run\\: \\[2\\] \\<\\@1\\> \\@everyone"))
+        self.assertEqual(sorted(embed), ["author", "color", "description", "fields", "footer", "title"])
+        self.assertEqual(fake.requests[0][3]["allowed_mentions"], {"parse": [], "roles": [self.ROLE]})
+        # without a name, as before: the title says who is looking for crew, and there is no author
+        self.post_crew(address="198.51.100.2")
+        self.run_mirror(self.mirror(fake))
+        embed = fake.requests[1][3]["embeds"][0]
+        self.assertEqual((embed["title"], "author" in embed), ("Ravaxx is looking for crew", False))
+
+    def test_the_voice_routes_without_the_bots_secret_answer_as_routes_that_are_not_there(self):
+        crew = self.post_crew(name="Keeger Belt run")[1]
+        tries = [("/v1/voice/jobs", None), ("/v1/voice/%s/made" % crew["id"], {"channel": self.VOICE,
+                                                                               "invite": self.INVITE}),
+                 ("/v1/voice/%s/gone" % crew["id"], {"channel": self.VOICE})]
+        was = app.LINK_SECRET_FILE
+        app.LINK_SECRET_FILE = os.path.join(self.folder.name, "none")
+        self.addCleanup(setattr, app, "LINK_SECRET_FILE", was)
+        for path, body in tries:          # no file on the service
+            self.assertEqual(self.bot(path, body), self.NOT_THERE, path)
+        self.secret_file()
+        for secret in ("x", self.SECRET.upper(), self.SECRET[:-1] + "0", self.SECRET + "0"):
+            for path, body in tries:
+                self.assertEqual(self.bot(path, body, secret=secret), self.NOT_THERE, (secret, path))
+        for path, body in tries:          # none sent
+            self.assertEqual(self.crew_call(path, body)[:2], self.NOT_THERE, path)
+        self.assertEqual(self.voice_rows(), {})
+        # with it they are there, and counted as what they are only then
+        self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": []})
+        self.assertEqual(self.made(crew["id"]), (200, {"ok": True}))
+        today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
+        self.assertEqual((today["req:voice-jobs"], today["req:voice-made"], today.get("req:voice-gone")), (1, 1, None))
+        self.assertGreaterEqual(today["req:other"], 18)
+        # the poll's 200s stay out of the log; a refusal does not
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.jobs()
+            self.bot("/v1/voice/jobs", secret="x")
+        self.assertEqual(log.getvalue().count("/v1/voice/jobs"), 1)
+        self.assertIn('"GET /bedrock/api/v1/voice/jobs HTTP/1.1" 404', log.getvalue())
+
+    def test_the_bot_makes_a_channel_for_a_live_named_crew_of_a_linked_handle(self):
+        self.secret_file()
+        self.assertEqual((app.VOICE_LIVE_MOST, app.VOICE_TEST_MOST), (40, 10))
+        # no name, or a handle not linked: no channel, and the crew works as before
+        plain = self.post_crew(address="198.51.100.1")[1]
+        self.link(self.code_for(self.A, "real_name"), "Ravaxx")
+        unlinked = self.post_crew(address="198.51.100.2", handle="Nobody_Here", name="Unlinked run")[1]
+        self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": []})
+        crew = self.post_crew(address="198.51.100.3", name=" Keeger Belt run ")[1]
+        self.assertEqual(self.jobs(), {"ok": True, "make": [{"crew": crew["id"], "name": "Keeger Belt run",
+                                                             "owner": self.A, "test": False, "ends": crew["ends"]}],
+                                       "end": []})
+        t = int(time.time())
+        self.assertEqual(self.made(crew["id"]), (200, {"ok": True}))
+        self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": []})
+        row = self.voice_rows()[crew["id"]]
+        self.assertEqual((row["channel"], row["invite"], row["owner"], row["test"], row["edited"]),
+                         (self.VOICE, self.INVITE, self.A, 0, None))
+        self.assertTrue(t <= row["made"] <= time.time() + 1)
+        listed = {c["id"]: c for c in self.crew_call("/v1/crews")[1]["crews"]}
+        self.assertEqual({number: c["voice"] for number, c in listed.items()},
+                         {crew["id"]: "https://discord.gg/aB3dE5fG", plain["id"]: "", unlinked["id"]: ""})
+        self.assertEqual((listed[crew["id"]]["name"], listed[crew["id"]]["linked"]), ("Keeger Belt run", True))
+        # the same channel again - an answer that was lost - is kept as it is; another one is not
+        self.assertEqual(self.made(crew["id"], invite="other99"), (200, {"ok": True}))
+        self.assertEqual(self.voice_rows()[crew["id"]]["invite"], self.INVITE)
+        self.assertEqual(self.made(crew["id"], "1300000000000000702"),
+                         (409, {"ok": False, "error": "the crew has a channel already", "code": "made"}))
+        # its channel for another crew: not that crew's
+        other = self.post_crew(address="198.51.100.4", name="Other run")[1]
+        self.assertEqual(self.made(other["id"]),
+                         (400, {"ok": False, "error": "the channel is another crew's", "code": "channel"}))
+        # a crew that is not live, or no crew: 404 gone
+        gone = (404, {"ok": False, "error": "no such live crew", "code": "gone"})
+        self.crew_do(unlinked["id"], "remove", unlinked["token"], address="198.51.100.2")
+        for number in (unlinked["id"], "0123456789abcdef", "x" * 16, "0123456789ABCDEF"):
+            self.assertEqual(self.made(number, "1300000000000000703"), gone, number)
+        # bodies that do not fit
+        for body, why in (([], "json"), ("x", "json"), (None, "json"), ({}, "channel"),
+                          ({"channel": "0130", "invite": "abc"}, "channel"),
+                          ({"channel": 1300000000000000703, "invite": "abc"}, "channel"),
+                          ({"channel": "1" * 21, "invite": "abc"}, "channel"),
+                          ({"channel": "1300000000000000703"}, "invite"),
+                          ({"channel": "1300000000000000703", "invite": "a"}, "invite"),
+                          ({"channel": "1300000000000000703", "invite": "ab/cd"}, "invite"),
+                          ({"channel": "1300000000000000703", "invite": "x" * 33}, "invite"),
+                          ({"channel": "1300000000000000703", "invite": 12345}, "invite")):
+            status, answer = self.voice(other["id"], "made", raw=json.dumps(body).encode())
+            self.assertEqual((status, answer["code"]), (400, why), body)
+        self.assertEqual(self.voice(other["id"], "made", raw=b"{")[1]["code"], "json")
+        self.assertEqual(self.voice(other["id"], "made", raw=b"{}", kind="text/plain")[:2],
+                         (415, {"ok": False, "error": "send application/json", "code": "type"}))
+        self.assertEqual(self.voice(other["id"], "made", raw=b" " * 4097)[:2],
+                         (413, {"ok": False, "error": "too large", "code": "size"}))
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+        try:
+            connection.putrequest("POST", app.PREFIX + "/v1/voice/%s/made" % other["id"])
+            connection.putheader("Content-Type", "application/json")
+            connection.putheader("X-Bedrock-Bot", self.SECRET)
+            connection.endheaders(b"{}")
+            answer = connection.getresponse()
+            self.assertEqual((answer.status, json.loads(answer.read().decode("utf-8"))),
+                             (411, {"ok": False, "error": "length required", "code": "length"}))
+        finally:
+            connection.close()
+        self.assertEqual(self.made(other["id"], "1300000000000000703", "Inv-1"), (200, {"ok": True}))
+        self.assertEqual([j["crew"] for j in self.jobs()["make"]], [])
+
+    def test_a_crew_whose_handle_is_linked_after_its_post_gets_its_channel(self):
+        self.secret_file()
+        crew = self.post_crew(name="Keeger Belt run")[1]
+        self.assertEqual(self.jobs()["make"], [])
+        self.link(self.code_for(self.B, "late_one"), "Ravaxx")
+        self.assertEqual(self.jobs()["make"], [{"crew": crew["id"], "name": "Keeger Belt run", "owner": self.B,
+                                                "test": False, "ends": crew["ends"]}])
+        # unlinked before it was made: none
+        self.assertEqual(self.bot("/v1/link/unlink", {"discord_id": self.B})[0], 200)
+        self.assertEqual(self.jobs()["make"], [])
+        # linked to another account (the handle in another case): that one owns it
+        self.link(self.code_for(self.A, "other_one"), "RAVAXX")
+        self.assertEqual([(j["crew"], j["owner"]) for j in self.jobs()["make"]], [(crew["id"], self.A)])
+        self.assertEqual(self.made(crew["id"]), (200, {"ok": True}))
+        self.assertEqual(self.voice_rows()[crew["id"]]["owner"], self.A)
+        # unlinked once it is made: the channel stays with its crew
+        self.assertEqual(self.bot("/v1/link/unlink", {"discord_id": self.A})[0], 200)
+        self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": []})
+        self.assertEqual(self.crew_call("/v1/crews")[1]["crews"][0]["voice"], "https://discord.gg/" + self.INVITE)
+
+    def test_a_crews_channel_is_an_end_job_once_the_crew_is_not_live_until_the_bot_says_it_is_gone(self):
+        self.secret_file()
+        self.link(self.code_for(self.A), "Ravaxx")
+        hows = ("removed", "replaced", "hidden", "dropped", "time", "quiet", "live")
+        crews = {}
+        for i, how in enumerate(hows):
+            crews[how] = self.post_crew(address="198.51.100.%d" % i, name="Run %d" % i)[1]
+            self.assertEqual(self.made(crews[how]["id"], "13000000000000008%02d" % i, "inv%d" % i), (200, {"ok": True}))
+        self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": []})
+        self.crew_do(crews["removed"]["id"], "remove", crews["removed"]["token"], address="198.51.100.0")
+        new = self.post_crew(address="198.51.100.1", name="The same sender, again")[1]
+        for i in range(3):
+            self.crew_do(crews["hidden"]["id"], "report", address="192.0.2.%d" % i)
+        self.crew_do(crews["dropped"]["id"], "drop", address=None)
+        t = int(time.time())
+        self.crew_set(crews["time"]["id"], ends=t - 1)
+        self.crew_set(crews["quiet"]["id"], alive=t - app.CREW_ALIVE_GRACE - 1)
+        jobs = self.jobs()
+        self.assertEqual(jobs["end"], [{"crew": crews[how]["id"], "channel": "13000000000000008%02d" % i}
+                                       for i, how in enumerate(hows[:6])])
+        self.assertEqual([j["crew"] for j in jobs["make"]], [new["id"]])
+        # the list shows none of them; the live one keeps its invite
+        self.assertEqual({c["id"]: c["voice"] for c in self.crew_call("/v1/crews")[1]["crews"]},
+                         {new["id"]: "", crews["live"]["id"]: "https://discord.gg/inv6"})
+        # a crew's row may go before its channel: the end job stays until the bot says it is gone
+        self.crew_set(crews["removed"]["id"], ended=t - app.CREW_KEEP_MINUTES * 60 - 1)
+        self.store.prune(t)
+        self.assertNotIn(crews["removed"]["id"], self.crew_rows())
+        self.assertEqual(self.jobs()["end"], jobs["end"])
+        none = (404, {"ok": False, "error": "no such channel known", "code": "none"})
+        self.assertEqual(self.voice(crews["removed"]["id"], "gone", {"channel": "1300000000000000800"}), (200, {"ok": True}))
+        self.assertEqual(self.voice(crews["removed"]["id"], "gone", {"channel": "1300000000000000800"}), none)
+        self.assertEqual(self.voice(crews["time"]["id"], "gone", {"channel": "1300000000000000800"}), none)
+        self.assertEqual(self.voice("x" * 16, "gone", {"channel": "1300000000000000804"}), none)
+        self.assertEqual(self.voice(crews["time"]["id"], "gone", {})[1]["code"], "channel")
+        self.assertEqual(self.voice(crews["time"]["id"], "gone", [])[1]["code"], "json")
+        self.assertEqual(self.voice(crews["time"]["id"], "gone", raw=b"{}", kind="text/plain")[0], 415)
+        for i, how in enumerate(hows[1:6], 1):
+            self.assertEqual(self.voice(crews[how]["id"], "gone", {"channel": "13000000000000008%02d" % i}),
+                             (200, {"ok": True}), how)
+        self.assertEqual(self.jobs()["end"], [])
+        # a live crew's channel the bot found gone (deleted by hand): forgotten, and the crew gets another
+        self.assertEqual(self.voice(crews["live"]["id"], "gone", {"channel": "1300000000000000806"}), (200, {"ok": True}))
+        self.assertEqual([j["crew"] for j in self.jobs()["make"]], [crews["live"]["id"], new["id"]])
+        today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
+        self.assertEqual((today["voice:made"], today["voice:gone"]), (7, 7))
+
+    def test_channels_have_caps_and_a_crew_beyond_gets_one_when_a_place_frees_up(self):
+        self.secret_file()
+        now = int(time.time())
+        db = sqlite3.connect(self.store.path)
+        try:
+            with db:
+                for i in range(52):
+                    db.execute("INSERT INTO links (handle_key, handle, discord_id, discord_name, since)"
+                               " VALUES (?, ?, ?, ?, ?)", ("pilot_%02d" % i, "Pilot_%02d" % i,
+                                                           "13000000000000009%02d" % i, "pilot%02d" % i, now))
+        finally:
+            db.close()
+        # 41 real crews and 11 test crews, each with a name and its handle linked
+        ids = [self.store.add_crew(app.validate_crew(self.crew_body(handle="Pilot_%02d" % i, name="Run %02d" % i)),
+                                   now, ["sender-%d" % i], lambda: True, test=i >= 41)["id"] for i in range(52)]
+        jobs = self.jobs()["make"]
+        self.assertEqual([j["crew"] for j in jobs if not j["test"]], ids[:40])
+        self.assertEqual([j["crew"] for j in jobs if j["test"]], ids[41:51])
+        self.assertEqual(jobs[0], {"crew": ids[0], "name": "Run 00", "owner": "1300000000000000900", "test": False,
+                                   "ends": now + 3 * 3600})
+        for i in list(range(40)) + list(range(41, 51)):
+            self.assertEqual(self.made(ids[i], "13000000000000010%02d" % i, "inv%02d" % i), (200, {"ok": True}), i)
+        self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": []})
+        # a crew ends: while its channel is there, the place is not free
+        self.assertTrue(self.store.drop_crew(ids[0], now))
+        self.assertEqual(self.jobs(), {"ok": True, "make": [], "end": [{"crew": ids[0],
+                                                                        "channel": "1300000000000001000"}]})
+        self.assertEqual(self.voice(ids[0], "gone", {"channel": "1300000000000001000"})[0], 200)
+        self.assertEqual([j["crew"] for j in self.jobs()["make"]], [ids[40]])
+        # the test crews' places are their own
+        self.assertTrue(self.store.drop_crew(ids[41], now))
+        self.assertEqual(self.voice(ids[41], "gone", {"channel": "1300000000000001041"})[0], 200)
+        self.assertEqual([(j["crew"], j["test"]) for j in self.jobs()["make"]], [(ids[40], False), (ids[51], True)])
+
+    def test_a_test_crews_channel_is_a_test_one_and_listed_to_test_requests_alone(self):
+        self.secret_file()
+        self.link(self.code_for(self.A), "Ravaxx")
+        test = self.crew_call("/v1/crews", self.crew_body(name="Test run"), headers=[("X-Bedrock-Test", "1")])[1]
+        real = self.post_crew(address="198.51.100.9", name="Real run")[1]
+        self.assertEqual([(j["crew"], j["name"], j["test"]) for j in self.jobs()["make"]],
+                         [(test["id"], "Test run", True), (real["id"], "Real run", False)])
+        self.assertEqual(self.made(test["id"], "1300000000000000711", "testinv"), (200, {"ok": True}))
+        self.assertEqual(self.made(real["id"], "1300000000000000712", "realinv"), (200, {"ok": True}))
+        self.assertEqual([(r["test"], r["channel"]) for r in self.voice_rows().values()],
+                         [(1, "1300000000000000711"), (0, "1300000000000000712")])
+        self.assertEqual([c["voice"] for c in self.crew_call("/v1/crews")[1]["crews"]],
+                         ["https://discord.gg/realinv"])
+        self.assertEqual([(c["voice"], c.get("test", False)) for c in self.crew_call(
+            "/v1/crews", headers=[("X-Bedrock-Test", "1")])[1]["crews"]],
+                         [("https://discord.gg/realinv", False), ("https://discord.gg/testinv", True)])
+
+    def test_the_mirror_names_a_crews_channel_in_its_post_once_and_changes_nothing_else(self):
+        self.secret_file()
+        fake = self.discord()
+        mirror = self.mirror(fake)
+        self.link(self.code_for(self.A, "real_name"), "Ravaxx")
+        self.rep(self.A, 12, 1)
+        crew = self.post_crew(name="Keeger Belt run", channel="PTU", discord="real_name")[1]
+        self.run_mirror(mirror)
+        posted = fake.requests[0][3]["embeds"][0]
+        message = self.crew_rows()[crew["id"]]["message"]
+        self.assertEqual(json.loads(self.crew_rows()[crew["id"]]["post_embed"]), posted)
+        # the rep moves on before the channel is made: the post keeps the rep it was made with
+        self.rep(self.A, 20, 0)
+        self.run_mirror(mirror)
+        self.assertEqual(len(fake.requests), 1)
+        self.assertEqual(self.made(crew["id"]), (200, {"ok": True}))
+        self.run_mirror(mirror)
+        self.assertEqual(len(fake.requests), 2)
+        method, url, headers, body, timeout = fake.requests[1]
+        self.assertEqual((method, url, timeout), ("PATCH", self.POSTS + "/" + message, 15))
+        self.assertEqual(headers, {"Authorization": "Bot " + self.BOT, "Content-type": "application/json",
+                                   "User-agent": "DiscordBot (https://the-forsaken.org/bedrock, 1)"})
+        self.assertEqual([f["name"] for f in posted["fields"]], ["Ship", "Where", "Time zone", "Game", "Rep", "Discord"])
+        self.assertEqual(body, {"embeds": [dict(posted, fields=posted["fields"] + [
+            {"name": "Voice", "value": "<#1300000000000000701>", "inline": False}])]})
+        self.assertEqual(body["embeds"][0]["fields"][4]["value"], "+12 \u22121")
+        self.assertIsNotNone(self.voice_rows()[crew["id"]]["edited"])
+        # once
+        self.run_mirror(mirror)
+        self.assertEqual(len(fake.requests), 2)
+        # the field goes after Discord, wherever that stands; one already there is not doubled
+        embed = {"title": "t", "fields": [{"name": "Discord", "value": "x", "inline": False},
+                                          {"name": "Other", "value": "y", "inline": True},
+                                          {"name": "Voice", "value": "<#1>", "inline": False}]}
+        self.assertEqual([(f["name"], f["value"]) for f in app.crew_voice_embed(embed, "42")["fields"]],
+                         [("Discord", "x"), ("Voice", "<#42>"), ("Other", "y")])
+        self.assertEqual(len(embed["fields"]), 3)
+        # a post from before the service kept its embed: made again, with the field
+        self.crew_set(crew["id"], post_embed=None)
+        db = sqlite3.connect(self.store.path)
+        try:
+            with db:
+                db.execute("UPDATE crew_voice SET edited = NULL")
+        finally:
+            db.close()
+        self.run_mirror(mirror)
+        again = fake.requests[2][3]["embeds"][0]
+        self.assertEqual([f["name"] for f in again["fields"]][-2:], ["Discord", "Voice"])
+        self.assertEqual(again["fields"][4]["value"], "+20 \u22120")
+        # the crew ends: its post goes as ever
+        self.crew_do(crew["id"], "remove", crew["token"])
+        self.run_mirror(mirror)
+        self.assertEqual([r[0] for r in fake.requests], ["POST", "PATCH", "PATCH", "DELETE"])
+
+    def test_the_edit_leaves_a_post_that_is_gone_alone_and_waits_for_a_post_to_come(self):
+        self.secret_file()
+        self.link(self.code_for(self.A), "Ravaxx")
+        fake = self.discord()
+        mirror = self.mirror(fake)
+        first = self.post_crew(address="198.51.100.1", name="First run")[1]
+        self.run_mirror(mirror)
+        # the post is gone (deleted by hand): 404, and left alone
+        fake.answers.append((404, {"message": "Unknown Message", "code": 10008}))
+        self.made(first["id"])
+        self.run_mirror(mirror)
+        self.run_mirror(mirror)
+        self.assertEqual([r[0] for r in fake.requests], ["POST", "PATCH"])
+        self.assertIsNotNone(self.voice_rows()[first["id"]]["edited"])
+        # made before its post was there: the post first, then the edit
+        t = time.time()
+        second = self.post_crew(address="198.51.100.2", name="Second run")[1]
+        fake.answers.append((500, {"message": "oops"}))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(mirror.step(t), 1)
+        self.made(second["id"], "1300000000000000702")
+        self.run_mirror(mirror, t + 5)
+        self.assertEqual([(r[0], r[1]) for r in fake.requests[2:]],
+                         [("POST", self.POSTS), ("POST", self.POSTS),
+                          ("PATCH", self.POSTS + "/" + self.crew_rows()[second["id"]]["message"])])
+        # a crew that ends before its edit: its post goes, and nothing is edited
+        third = self.post_crew(address="198.51.100.3", name="Third run")[1]
+        self.run_mirror(mirror, t + 10)
+        self.made(third["id"], "1300000000000000703")
+        self.crew_do(third["id"], "remove", third["token"], address="198.51.100.3")
+        self.run_mirror(mirror, t + 20)
+        self.assertEqual([r[0] for r in fake.requests[5:]], ["POST", "DELETE"])
+        self.assertIsNone(self.voice_rows()[third["id"]]["edited"])
+        # a test crew's edit goes to the test channel; with no channel for it now, it is left alone
+        test_mirror = app.CrewMirror(self.store, self.BOT, self.CHANNEL, self.ROLE, fake, test_channel=self.TEST_CHANNEL)
+        test = self.crew_call("/v1/crews", self.crew_body(name="Test run"), address="198.51.100.4",
+                              headers=[("X-Bedrock-Test", "1")])[1]
+        self.run_mirror(test_mirror, t + 30)
+        self.made(test["id"], "1300000000000000704")
+        self.run_mirror(test_mirror, t + 31)
+        self.assertEqual([(r[0], r[1].rsplit("/", 1)[0]) for r in fake.requests[7:]],
+                         [("POST", self.TESTS.rsplit("/", 1)[0]), ("PATCH", self.TESTS)])
+        fourth = self.crew_call("/v1/crews", self.crew_body(name="Fourth run"), address="198.51.100.5",
+                                headers=[("X-Bedrock-Test", "1")])[1]
+        self.run_mirror(test_mirror, t + 40)
+        self.made(fourth["id"], "1300000000000000705")
+        self.run_mirror(self.mirror(fake), t + 41)     # a mirror with no test channel
+        self.assertEqual(len(fake.requests), 10)
+        self.assertIsNotNone(self.voice_rows()[fourth["id"]]["edited"])
+
+    def test_the_edit_waits_and_backs_off_as_the_post_does_and_is_given_up_after_a_day(self):
+        self.secret_file()
+        self.link(self.code_for(self.A), "Ravaxx")
+        fake = self.discord()
+        mirror = self.mirror(fake)
+        crew = self.post_crew(name="Keeger Belt run")[1]
+        t = time.time()
+        self.run_mirror(mirror, t)
+        self.made(crew["id"])
+        fake.answers += [(429, {"message": "You are being rate limited.", "retry_after": 2.5, "global": False}),
+                         (502, b"<html>bad gateway</html>"), urllib.error.URLError("no route")]
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(mirror.step(t), 2.5)
+            self.assertEqual(mirror.step(t + 1), 1.5)
+            self.assertEqual(mirror.step(t + 2.5), 1)
+            self.assertEqual(mirror.step(t + 3.5), 2)
+            self.assertEqual(mirror.step(t + 5.5), 0)
+        self.assertEqual([r[0] for r in fake.requests], ["POST", "PATCH", "PATCH", "PATCH", "PATCH"])
+        message = self.crew_rows()[crew["id"]]["message"]
+        self.assertIn("crew mirror: the edit of crew %s's post, message %s, for its voice channel, failed: HTTP 502;"
+                      " again in 1 s\n" % (crew["id"], message), log.getvalue())
+        self.assertNotIn(self.BOT, log.getvalue())
+        self.assertIsNotNone(self.voice_rows()[crew["id"]]["edited"])
+        # failing for a day: given up, and done
+        second = self.post_crew(address="198.51.100.2", name="Second run")[1]
+        self.made(second["id"], "1300000000000000702")
+        now = int(t)
+        self.assertEqual([self.store.voice_edit_failed(second["id"], now + s) for s in (0, 1, 3)], [1, 2, 4])
+        self.assertIsNone(self.voice_rows()[second["id"]]["edited"])
+        self.assertIsNone(self.store.voice_edit_failed(second["id"], now + app.CREW_MIRROR_GIVE_UP))
+        self.assertEqual(self.voice_rows()[second["id"]]["edited"], now + app.CREW_MIRROR_GIVE_UP)
+        self.assertIsNone(self.store.voice_edit_failed("0123456789abcdef", now))
+
+    def test_a_crews_table_from_before_the_names_gets_its_columns(self):
+        path = os.path.join(self.folder.name, "old.db")
+        db = sqlite3.connect(path)
+        try:
+            # the crews table as 0c357e6 made it, and no voice table
+            db.executescript(app.SCHEMA)
+            db.execute("DROP TABLE crews")
+            db.execute("DROP TABLE crew_voice")
+            db.execute("CREATE TABLE crews (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, sender TEXT, posted INTEGER"
+                       " NOT NULL, ends INTEGER NOT NULL, alive INTEGER NOT NULL, handle TEXT NOT NULL, discord TEXT NOT"
+                       " NULL, text TEXT NOT NULL, ship TEXT NOT NULL, place TEXT NOT NULL, tz INTEGER NOT NULL, channel"
+                       " TEXT NOT NULL, version TEXT NOT NULL, ended INTEGER, ending TEXT, hidden INTEGER, message TEXT,"
+                       " mirror_failing INTEGER, mirror_tries INTEGER NOT NULL DEFAULT 0, mirror_next INTEGER,"
+                       " mirror_gave_up INTEGER, test INTEGER NOT NULL DEFAULT 0)")
+            db.execute("INSERT INTO crews (id, token_hash, posted, ends, alive, handle, discord, text, ship, place, tz,"
+                       " channel, version, message) VALUES ('0123456789abcdef', 'x', 1, 2, 1, 'Ravaxx', 'r', 't', '', '',"
+                       " 0, '', '3.1.0', '1300000000000001234')")
+            db.commit()
+        finally:
+            db.close()
+        old = app.Store(path)
+        self.assertEqual(old.voice_jobs(10), {"make": [], "end": []})
+        db = sqlite3.connect(path)
+        try:
+            self.assertEqual(db.execute("SELECT name, post_embed, test FROM crews").fetchall(), [("", None, 0)])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM crew_voice").fetchone(), (0,))
+        finally:
+            db.close()
 
 
 class FakeAnswer(io.BytesIO):

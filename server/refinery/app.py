@@ -182,6 +182,9 @@ ROUTE_NAMES = {
     ("POST", "/v1/link/unlink"): "link-unlink",
     ("POST", "/v1/link/rep"): "link-rep",
     ("GET", "/v1/link/discords"): "link-discords",
+    ("GET", "/v1/voice/jobs"): "voice-jobs",
+    ("POST", "/v1/voice/<crew>/made"): "voice-made",
+    ("POST", "/v1/voice/<crew>/gone"): "voice-gone",
 }
 # Bedrock's own User-Agent: "Bedrock/2.6.6 (Windows)", "(Linux)" - the
 # version and the platform, which is all it says
@@ -402,6 +405,21 @@ LINK_REP_SQL = ("(SELECT COALESCE(SUM(r.plus), 0) FROM link_rep r WHERE r.discor
                 " (SELECT h.discord_id FROM links h WHERE h.handle_key = l.handle_key)) AS rep_plus,"
                 " (SELECT COALESCE(SUM(r.minus), 0) FROM link_rep r WHERE r.discord_id IN"
                 " (SELECT h.discord_id FROM links h WHERE h.handle_key = l.handle_key)) AS rep_minus")
+# The crew's name and its voice channel (CONTRACT_voice.md). The name is the
+# post's title and the channel's: 3 to 32 characters on one line, trimmed,
+# checked as the text is; a crew sent without one (older test builds) has ""
+CREW_NAME = (3, 32)
+# The bot makes a voice channel in Bedrock's Discord for each live crew with
+# a name whose handle is linked, and deletes it once the crew is no longer
+# live and nobody is in it. The service says what to make and what to end
+# (GET /v1/voice/jobs), and keeps each channel the bot made - its invite is
+# listed with the crew - until the bot says it is gone
+VOICE_LIVE_MOST = 40          # channels of real crews at a time; a crew beyond gets none until one goes
+VOICE_TEST_MOST = 10          # ...and of test crews
+MAX_VOICE_BODY = 4 * 1024     # POST /v1/voice/<crew>/made and gone: a channel's id and an invite's code
+VOICE_ROUTE = re.compile(r"^/v1/voice/([^/]{1,64})/(made|gone)\Z")
+VOICE_INVITE = re.compile(r"[A-Za-z0-9-]{2,32}")     # an invite's code, as https://discord.gg/<code> takes it
+VOICE_LINK = "https://discord.gg/"
 
 
 def load_stations(path):
@@ -782,6 +800,8 @@ def validate_crew(body):
     discord = discord.lower() if isinstance(discord, str) else ""
     if not CREW_DISCORD.fullmatch(discord) or ".." in discord:
         raise Invalid("discord", "discord is 2 to 32 characters of a-z, 0-9, _ and ., without ..")
+    words = crew_words()
+    name = crew_name(body.get("name"), words)
     text = body.get("text")
     if not isinstance(text, str):
         raise Invalid("text", "the crew has no text")
@@ -792,7 +812,6 @@ def validate_crew(body):
         raise Invalid("text", "text is 1 to %d characters on one line" % CREW_TEXT_MAX)
     if CREW_LINK.search(text):
         raise Invalid("link", "text holds a link")
-    words = crew_words()
     if words is not None and words.search(text):
         raise Invalid("words", "text holds a word that is not taken")
     ship = _crew_line(body.get("ship"), CREW_SHIP_MAX, "ship")
@@ -812,17 +831,41 @@ def validate_crew(body):
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Invalid("version", "version is not in the expected form")
     return {"handle": handle, "discord": discord, "text": text, "ship": ship, "place": place, "tz": tz,
-            "channel": channel, "version": version}
+            "channel": channel, "version": version, "name": name}
+
+
+def crew_name(value, words):
+    """A crew's name (CONTRACT_voice.md): 3 to 32 characters on one line once
+    the white space is off both ends, checked as the text is - a control
+    character or a line break is code name, a link code link, a word of the
+    operator's list (`words`, crew_words) code words. None or "" is no name:
+    an older Bedrock sends none."""
+    if value is None or value == "":
+        return ""
+    if not isinstance(value, str):
+        raise Invalid("name", "name is not a text")
+    value = value.strip()
+    if not CREW_NAME[0] <= len(value) <= CREW_NAME[1] or CONTROL_OR_BREAK.search(value):
+        raise Invalid("name", "name is %d to %d characters on one line" % CREW_NAME)
+    if CREW_LINK.search(value):
+        raise Invalid("link", "name holds a link")
+    if words is not None and words.search(value):
+        raise Invalid("words", "name holds a word that is not taken")
+    return value
 
 
 def crew_listed(row):
     """A crew as GET /v1/crews lists it: whether its handle is linked to a
     Discord account (Store.crews joins the link in), and where it is, that
-    account's name and the handle's rep; a test crew says so"""
+    account's name and the handle's rep; its name, and its voice channel's
+    invite where the bot made one (Store.crews joins it in as voice_invite);
+    a test crew says so"""
+    columns = row.keys()
+    invite = row["voice_invite"] if "voice_invite" in columns else None
     crew = {"id": row["id"], "handle": row["handle"], "discord": row["discord"], "text": row["text"],
             "ship": row["ship"], "place": row["place"], "tz": row["tz"], "channel": row["channel"],
-            "posted": row["posted"], "ends": row["ends"], "linked": False}
-    columns = row.keys()
+            "posted": row["posted"], "ends": row["ends"], "linked": False, "name": row["name"],
+            "voice": VOICE_LINK + invite if invite else ""}
     if "link_name" in columns and row["link_name"] is not None:
         crew.update(discord=row["link_name"], linked=True, rep={"plus": row["rep_plus"], "minus": row["rep_minus"]})
     if "test" in columns and row["test"]:
@@ -854,7 +897,8 @@ def crew_message(crew, role="", link=None):
     one, which nothing would ever delete. A crew of a linked handle - `link`,
     {"discord_id", "plus", "minus"} as Store.crew_link has it - names the
     account by a mention with a check, and its rep where it has any; a test
-    crew's footer says so."""
+    crew's footer says so. A crew with a name has it as the title, and who
+    is looking for crew above it as the author."""
     columns = crew.keys()
     fields = []
     if crew["ship"]:
@@ -870,14 +914,29 @@ def crew_message(crew, role="", link=None):
     fields.append({"name": "Discord", "value": "<@%s> %s" % (link["discord_id"], LINK_CHECK) if link
                    else discord_escape(crew["discord"]), "inline": False})
     test = "test" in columns and crew["test"]
-    embed = {"title": "%s is looking for crew" % discord_escape(crew["handle"]),
+    looking = "%s is looking for crew" % discord_escape(crew["handle"])
+    name = crew["name"] if "name" in columns else ""
+    embed = {"title": discord_escape(name) if name else looking,
              "description": discord_escape(crew["text"]), "color": CREW_COLOUR, "fields": fields,
              "footer": {"text": "From Bedrock \u00b7 test" if test else "From Bedrock"}}
+    if name:
+        embed["author"] = {"name": looking}
     once = {"nonce": crew["id"], "enforce_nonce": True}
     if role:
         return dict({"content": "<@&%s>" % role, "allowed_mentions": {"parse": [], "roles": [role]},
                      "embeds": [embed]}, **once)
     return dict({"allowed_mentions": {"parse": [], "roles": []}, "embeds": [embed]}, **once)
+
+
+def crew_voice_embed(embed, channel):
+    """The embed of a crew's post with its voice channel (CONTRACT_voice.md):
+    the field "Voice", a mention of the channel, not inline, after "Discord";
+    nothing else changes. `embed` is the post's as it was sent."""
+    embed = dict(embed)
+    fields = [field for field in embed.get("fields", []) if field.get("name") != "Voice"]
+    after = next((i + 1 for i, field in enumerate(fields) if field.get("name") == "Discord"), len(fields))
+    embed["fields"] = fields[:after] + [{"name": "Voice", "value": "<#%s>" % channel, "inline": False}] + fields[after:]
+    return embed
 
 
 def discord_token(path):
@@ -917,9 +976,12 @@ class CrewMirror:
     status, no answer - waits 1, 2, 4 ... CREW_MIRROR_BACKOFF seconds as
     they come in a row, and so does that crew's next try; a post, or its
     deletion, that failed for CREW_MIRROR_GIVE_UP is given up, and logged. A
-    deletion answered 404 is done: the post is gone. The token goes to
-    Discord alone, never into a log line. `opener` opens a urllib Request
-    as urllib's opener does: the tests' is a fake Discord."""
+    deletion answered 404 is done: the post is gone. Once the bot made a
+    crew's voice channel, the post is edited once to name it (field Voice),
+    with the same waits; an edit answered 404 is done too - a post that is
+    gone is left alone. The token goes to Discord alone, never into a log
+    line. `opener` opens a urllib Request as urllib's opener does: the
+    tests' is a fake Discord."""
 
     def __init__(self, store, token, channel, role="", opener=None, test_channel=""):
         self.store = store
@@ -981,15 +1043,16 @@ class CrewMirror:
         # a test crew goes to the test channel, pinging nobody; where there is no channel for it, it is not posted
         test = bool(crew["test"])
         channel = self.test_channel if test else self.channel
+        if what == "edit":
+            return self.edit(crew, channel, now)
         if not channel:
             self.store.crew_mirror_failed(crew["id"], int(now), give_up=True)
             if what != "post":
                 self.log("crew %s's post, message %s, stays: no channel for it now" % (crew["id"], crew["message"]))
             return 0
         if what == "post":
-            status, answer, headers, trouble = self.call("POST", "/channels/%s/messages" % channel,
-                                                         crew_message(crew, "" if test else self.role,
-                                                                      self.store.crew_link(crew["handle"])))
+            body = crew_message(crew, "" if test else self.role, self.store.crew_link(crew["handle"]))
+            status, answer, headers, trouble = self.call("POST", "/channels/%s/messages" % channel, body)
             done = 200 <= status < 300
         else:
             status, answer, headers, trouble = self.call("DELETE", "/channels/%s/messages/%s" % (channel,
@@ -1010,7 +1073,8 @@ class CrewMirror:
                 self.store.crew_mirror_failed(crew["id"], int(now), give_up=True)
                 self.log("crew %s was posted, but Discord gave no message id: its post stays" % crew["id"])
                 return 0
-            self.store.crew_mirror_done(crew["id"], message)
+            # the embed as posted: the edit that names the voice channel changes nothing else
+            self.store.crew_mirror_done(crew["id"], message, body["embeds"][0])
             return 0
         if done:
             self.store.crew_mirror_done(crew["id"], None)
@@ -1021,6 +1085,40 @@ class CrewMirror:
         task = ("the post of crew %s" % crew["id"] if what == "post"
                 else "deleting crew %s's post, message %s," % (crew["id"], crew["message"]))
         if self.store.crew_mirror_failed(crew["id"], int(now)) is None:
+            self.log("gave up %s after failing for a day: %s" % (task, trouble))
+        else:
+            self.log("%s failed: %s; again in %d s" % (task, trouble, wait))
+        return wait
+
+    def edit(self, crew, channel, now):
+        """The edit of a live crew's post that names its voice channel (field
+        Voice): PATCH, its embed as it was posted - a post from before the
+        service kept it is made again - with the field; as step, the seconds
+        to the next step"""
+        if not channel:           # no channel for its post now: left alone
+            self.store.voice_edit_done(crew["id"], int(now))
+            return 0
+        kept = crew["post_embed"]
+        embed = json.loads(kept) if kept else crew_message(crew, "", self.store.crew_link(crew["handle"]))["embeds"][0]
+        status, answer, headers, trouble = self.call(
+            "PATCH", "/channels/%s/messages/%s" % (channel, crew["message"]),
+            {"embeds": [crew_voice_embed(embed, crew["voice_channel"])]})
+        if status == 429:
+            wait = self.retry_after(answer, headers)
+            if wait is not None:
+                self.resume = now + wait
+                return wait
+            trouble = "HTTP 429 without a retry_after"
+        # edited - or a post that is gone, left alone
+        if 200 <= status < 300 or status == 404:
+            self.failures = 0
+            self.store.voice_edit_done(crew["id"], int(now))
+            return 0
+        self.failures += 1
+        wait = min(2 ** min(self.failures - 1, 16), CREW_MIRROR_BACKOFF)
+        self.resume = now + wait
+        task = "the edit of crew %s's post, message %s, for its voice channel," % (crew["id"], crew["message"])
+        if self.store.voice_edit_failed(crew["id"], int(now)) is None:
             self.log("gave up %s after failing for a day: %s" % (task, trouble))
         else:
             self.log("%s failed: %s; again in %d s" % (task, trouble, wait))
@@ -1225,6 +1323,23 @@ def validate_link(body):
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Invalid("version", "version is not in the expected form")
     return code, handle
+
+
+def validate_voice(body, made):
+    """POST /v1/voice/<crew>/made ({"channel", "invite"}) and gone
+    ({"channel"}): the channel's Discord id, and for made its invite's
+    code; (channel, invite or None)"""
+    if not isinstance(body, dict):
+        raise Invalid("json", "the body is not a JSON object")
+    channel = body.get("channel")
+    if not isinstance(channel, str) or not DISCORD_ID.fullmatch(channel):
+        raise Invalid("channel", "channel is a Discord channel id, 1 to 20 digits")
+    if not made:
+        return channel, None
+    invite = body.get("invite")
+    if not isinstance(invite, str) or not VOICE_INVITE.fullmatch(invite):
+        raise Invalid("invite", "invite is an invite's code, 2 to 32 of A-Z, a-z, 0-9 and -")
+    return channel, invite
 
 
 # ---------------------------------------------------------------- a batch of rocks
@@ -1472,7 +1587,11 @@ CREATE TABLE IF NOT EXISTS crews (
     mirror_next INTEGER,              -- ...and when it tries again; NULL: as soon as it can
     mirror_gave_up INTEGER,           -- when the mirror gave up on it, after failing for a day - or at once, where
                                       -- there is no channel for it (a test crew without BEDROCK_CREW_TEST_CHANNEL)
-    test INTEGER NOT NULL DEFAULT 0   -- 1: a test crew (X-Bedrock-Test: 1), listed and posted to test requests alone
+    test INTEGER NOT NULL DEFAULT 0,  -- 1: a test crew (X-Bedrock-Test: 1), listed and posted to test requests alone
+    name TEXT NOT NULL DEFAULT '',    -- its name (CONTRACT_voice.md): the post's title and its voice channel's; ''
+                                      -- where it was sent without one
+    post_embed TEXT                   -- the embed of its post as it went to Discord, JSON: the edit that names its
+                                      -- voice channel changes nothing else; NULL where it has no post
 );
 -- each sender's report of a crew, once: they go with the crew
 CREATE TABLE IF NOT EXISTS crew_reports (
@@ -1516,6 +1635,22 @@ CREATE TABLE IF NOT EXISTS link_rep (
     minus INTEGER NOT NULL,
     recent TEXT NOT NULL,             -- its newest LINK_RECENT votes, JSON as POST /v1/link/rep sends them
     updated INTEGER NOT NULL
+);
+-- Crew voice channels (CONTRACT_voice.md): each channel the bot made for a
+-- crew, kept until the bot says it is gone - once the crew is no longer live
+-- and nobody is in it. The crew's row may go before it
+CREATE TABLE IF NOT EXISTS crew_voice (
+    crew TEXT PRIMARY KEY,            -- crews.id
+    channel TEXT NOT NULL UNIQUE,     -- the voice channel's Discord id
+    invite TEXT NOT NULL,             -- its invite's code: https://discord.gg/<code>
+    owner TEXT NOT NULL,              -- the Discord account linked to the crew's handle when it was made; '' for none
+    test INTEGER NOT NULL,            -- 1: a test crew's
+    made INTEGER NOT NULL,            -- server time, UTC seconds
+    edited INTEGER,                   -- when the crew's post was edited to name it (field Voice), or found gone, or
+                                      -- the edit given up after failing for a day; NULL while it is to do
+    edit_failing INTEGER,             -- ...when the edit first failed
+    edit_tries INTEGER NOT NULL DEFAULT 0,  -- ...how often in a row
+    edit_next INTEGER                 -- ...and when it tries again
 );
 CREATE TABLE IF NOT EXISTS rocks (
     id INTEGER PRIMARY KEY,
@@ -1881,12 +2016,16 @@ class Store:
     # -- the crew finder's crews
 
     def crew_columns(self):
-        """A crews table from before the test crews gets their column"""
+        """A crews table from before the test crews, or the crews' names,
+        gets their columns"""
         db = self._db()
         try:
-            if "test" not in {row["name"] for row in db.execute("PRAGMA table_info(crews)")}:
-                with db:
-                    db.execute("ALTER TABLE crews ADD COLUMN test INTEGER NOT NULL DEFAULT 0")
+            have = {row["name"] for row in db.execute("PRAGMA table_info(crews)")}
+            with db:
+                for column, kind in (("test", "INTEGER NOT NULL DEFAULT 0"), ("name", "TEXT NOT NULL DEFAULT ''"),
+                                     ("post_embed", "TEXT")):
+                    if column not in have:
+                        db.execute("ALTER TABLE crews ADD COLUMN %s %s" % (column, kind))
         finally:
             db.close()
 
@@ -1932,15 +2071,17 @@ class Store:
     def crews(self, now, test=False):
         """The live crews as GET /v1/crews lists them, the newest first,
         CREW_LIST_MOST at most, each with its handle's link where it has one
-        and the handle's rep; the test crews only where `test` - a request
-        with X-Bedrock-Test: 1"""
+        and the handle's rep, and its voice channel's invite where it has
+        one; the test crews only where `test` - a request with
+        X-Bedrock-Test: 1"""
         self.end_crews(now)
         db = self._db()
         try:
             rows = db.execute(
-                "SELECT crews.*, l.discord_name AS link_name, " + LINK_REP_SQL + " FROM crews"
+                "SELECT crews.*, l.discord_name AS link_name, " + LINK_REP_SQL + ", v.invite AS voice_invite FROM crews"
                 " LEFT JOIN links l ON l.handle_key = lower(crews.handle) AND l.until IS NULL"
-                " WHERE " + CREW_LIVE + ("" if test else " AND test = 0") +
+                " LEFT JOIN crew_voice v ON v.crew = crews.id"
+                " WHERE " + CREW_LIVE + ("" if test else " AND crews.test = 0") +
                 " ORDER BY posted DESC, crews.rowid DESC LIMIT ?",
                 (now, now - CREW_ALIVE_GRACE, CREW_LIST_MOST)).fetchall()
         finally:
@@ -1976,10 +2117,12 @@ class Store:
                         number = secrets.token_hex(8)
                     db.execute(
                         "INSERT INTO crews (id, token_hash, sender, posted, ends, alive, handle, discord, text, ship,"
-                        " place, tz, channel, version, test) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        " place, tz, channel, version, test, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                        " ?, ?)",
                         (number, hashlib.sha256(token.encode("ascii")).hexdigest(), tokens[0], now,
                          now + CREW_HOURS * 3600, now, crew["handle"], crew["discord"], crew["text"], crew["ship"],
-                         crew["place"], crew["tz"], crew["channel"], crew["version"], 1 if test else 0))
+                         crew["place"], crew["tz"], crew["channel"], crew["version"], 1 if test else 0,
+                         crew.get("name", "")))
             finally:
                 db.close()
         self.crew_news.set()
@@ -2133,7 +2276,9 @@ class Store:
         """What the Discord mirror (CrewMirror) has to do next: ("delete",
         crew) where a crew that is no longer live has its post still, else
         ("post", crew) where a live crew has none yet - the oldest first, and
-        none that waits for its next try or was given up. (None, when) where
+        none that waits for its next try or was given up - else ("edit",
+        crew with its voice_channel) where a live crew's post is to name the
+        voice channel the bot made for it. (None, when) where
         there is nothing to do now: when there may be - a try comes due, or a
         posted crew's time runs out - None where nothing waits."""
         self.end_crews(now)
@@ -2148,25 +2293,36 @@ class Store:
                              (now, now - CREW_ALIVE_GRACE, now)).fetchone()
             if row is not None:
                 return "post", row
+            # the edit that names a live crew's voice channel in its post, once both are there
+            row = db.execute("SELECT crews.*, v.channel AS voice_channel FROM crews JOIN crew_voice v ON v.crew = crews.id"
+                             " WHERE v.edited IS NULL AND crews.message IS NOT NULL AND " + CREW_LIVE +
+                             " AND (v.edit_next IS NULL OR v.edit_next <= ?) ORDER BY v.made, v.rowid LIMIT 1",
+                             (now, now - CREW_ALIVE_GRACE, now)).fetchone()
+            if row is not None:
+                return "edit", row
             # a crew is live to alive + CREW_ALIVE_GRACE, and ends a second after
             later = [db.execute("SELECT MIN(mirror_next) FROM crews WHERE mirror_gave_up IS NULL AND mirror_next > ?",
                                 (now,)).fetchone()[0],
                      db.execute("SELECT MIN(MIN(ends, alive + ? + 1)) FROM crews WHERE message IS NOT NULL AND "
-                                + CREW_LIVE, (CREW_ALIVE_GRACE, now, now - CREW_ALIVE_GRACE)).fetchone()[0]]
+                                + CREW_LIVE, (CREW_ALIVE_GRACE, now, now - CREW_ALIVE_GRACE)).fetchone()[0],
+                     db.execute("SELECT MIN(edit_next) FROM crew_voice WHERE edited IS NULL AND edit_next > ?",
+                                (now,)).fetchone()[0]]
         finally:
             db.close()
         later = [t for t in later if t is not None]
         return None, min(later) if later else None
 
-    def crew_mirror_done(self, number, message):
+    def crew_mirror_done(self, number, message, embed=None):
         """The Discord mirror posted crew `number` - Discord's id of the post,
-        `message` - or deleted its post (None): the tries start over"""
+        `message`, and its embed as sent - or deleted its post (None): the
+        tries start over"""
         with self.lock:
             db = self._db()
             try:
                 with db:
-                    db.execute("UPDATE crews SET message = ?, mirror_failing = NULL, mirror_tries = 0,"
-                               " mirror_next = NULL WHERE id = ?", (message, number))
+                    db.execute("UPDATE crews SET message = ?, post_embed = ?, mirror_failing = NULL, mirror_tries = 0,"
+                               " mirror_next = NULL WHERE id = ?",
+                               (message, None if embed is None else json.dumps(embed, ensure_ascii=False), number))
             finally:
                 db.close()
 
@@ -2346,6 +2502,114 @@ class Store:
             return [row[0] for row in db.execute("SELECT discord_id FROM links GROUP BY discord_id ORDER BY MIN(id)")]
         finally:
             db.close()
+
+    # -- crew voice channels (CONTRACT_voice.md)
+
+    def voice_jobs(self, now):
+        """GET /v1/voice/jobs: what the bot is to do. "make": each live crew
+        with a name whose handle is linked and that has no channel, the
+        oldest first, as many as VOICE_LIVE_MOST - VOICE_TEST_MOST for test
+        crews - leaves room for beside the channels there are, each with the
+        account linked to its handle (the channel's owner); "end": each
+        channel whose crew is no longer live, until the bot says it is gone"""
+        self.end_crews(now)
+        live = (now, now - CREW_ALIVE_GRACE)
+        db = self._db()
+        try:
+            have = {row[0]: row[1] for row in db.execute("SELECT test, COUNT(*) FROM crew_voice GROUP BY test")}
+            make = []
+            for test, most in ((0, VOICE_LIVE_MOST), (1, VOICE_TEST_MOST)):
+                room = most - have.get(test, 0)
+                if room > 0:
+                    make += db.execute(
+                        "SELECT crews.id, crews.name, crews.ends, crews.test, crews.posted, crews.rowid AS n,"
+                        " l.discord_id FROM crews JOIN links l ON l.handle_key = lower(crews.handle) AND l.until IS NULL"
+                        " WHERE " + CREW_LIVE + " AND crews.test = ? AND crews.name != ''"
+                        " AND crews.id NOT IN (SELECT crew FROM crew_voice)"
+                        " ORDER BY crews.posted, crews.rowid LIMIT ?", live + (test, room)).fetchall()
+            end = db.execute("SELECT crew, channel FROM crew_voice WHERE crew NOT IN (SELECT id FROM crews WHERE "
+                             + CREW_LIVE + ") ORDER BY made, rowid", live).fetchall()
+        finally:
+            db.close()
+        make.sort(key=lambda row: (row["posted"], row["n"]))
+        return {"make": [{"crew": row["id"], "name": row["name"], "owner": row["discord_id"], "test": bool(row["test"]),
+                          "ends": row["ends"]} for row in make],
+                "end": [{"crew": row["crew"], "channel": row["channel"]} for row in end]}
+
+    def voice_made(self, number, channel, invite, now):
+        """POST /v1/voice/<crew>/made: the bot made crew `number`'s channel
+        and its invite. "gone" where the crew is not live, "made" where it
+        has another channel, "taken" where the channel is another crew's;
+        else None: kept - the same channel sent again too - owned by the
+        account linked to the crew's handle now, and the crew's post is to
+        name it (CrewMirror)"""
+        self.end_crews(now)
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    crew = db.execute("SELECT crews.test, l.discord_id FROM crews LEFT JOIN links l ON l.handle_key ="
+                                      " lower(crews.handle) AND l.until IS NULL WHERE crews.id = ? AND " + CREW_LIVE,
+                                      (number, now, now - CREW_ALIVE_GRACE)).fetchone()
+                    if crew is None:
+                        return "gone"
+                    kept = db.execute("SELECT channel FROM crew_voice WHERE crew = ?", (number,)).fetchone()
+                    if kept is not None:
+                        return None if kept["channel"] == channel else "made"
+                    if db.execute("SELECT 1 FROM crew_voice WHERE channel = ?", (channel,)).fetchone():
+                        return "taken"
+                    db.execute("INSERT INTO crew_voice (crew, channel, invite, owner, test, made) VALUES (?, ?, ?, ?, ?, ?)",
+                               (number, channel, invite, crew["discord_id"] or "", crew["test"], now))
+            finally:
+                db.close()
+        self.crew_news.set()
+        return None
+
+    def voice_gone(self, number, channel):
+        """POST /v1/voice/<crew>/gone: crew `number`'s channel is deleted, or
+        was gone already - forgotten; whether it was known"""
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    return db.execute("DELETE FROM crew_voice WHERE crew = ? AND channel = ?",
+                                      (number, channel)).rowcount == 1
+            finally:
+                db.close()
+
+    def voice_edit_done(self, number, now):
+        """The crew's post names its voice channel now - or was gone, or had
+        no channel to go to: the edit is not tried again"""
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    db.execute("UPDATE crew_voice SET edited = ?, edit_failing = NULL, edit_tries = 0, edit_next = NULL"
+                               " WHERE crew = ?", (now, number))
+            finally:
+                db.close()
+
+    def voice_edit_failed(self, number, now):
+        """As crew_mirror_failed, for the edit of the crew's post that names
+        its voice channel: seconds to the next try, None where it was given
+        up after failing for CREW_MIRROR_GIVE_UP"""
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    row = db.execute("SELECT edit_failing, edit_tries FROM crew_voice WHERE crew = ?",
+                                     (number,)).fetchone()
+                    if row is None:
+                        return None
+                    since = now if row["edit_failing"] is None else row["edit_failing"]
+                    tries = row["edit_tries"] + 1
+                    wait = min(2 ** min(tries - 1, 16), CREW_MIRROR_BACKOFF)
+                    give_up = now - since >= CREW_MIRROR_GIVE_UP
+                    db.execute("UPDATE crew_voice SET edit_failing = ?, edit_tries = ?, edit_next = ?, edited = ?"
+                               " WHERE crew = ?", (since, tries, now + wait, now if give_up else None, number))
+            finally:
+                db.close()
+        return None if give_up else wait
 
     def prune_links(self, now):
         """Codes that stopped holding go, and the rep of an account that was
@@ -2891,6 +3155,12 @@ class Handler(BaseHTTPRequestHandler):
     link_limiter = None          # POST /v1/link: an hour from one address, before the code is looked at
     link_code_limiter = None     # codes: an hour for one Discord account
 
+    def log_request(self, code="-", size="-"):
+        # the bot asks for its voice jobs every VOICE_POLL_SECONDS: a 200 to that is no news for the log
+        if code == 200 and self.command in ("GET", "HEAD") and self._route() == "/v1/voice/jobs":
+            return
+        super().log_request(code, size)
+
     def log_message(self, fmt, *args):
         # the request and the answer, never the address or the agent - nor the handle a link is asked for
         line = LINK_LOGGED.sub(r"\1<handle>", fmt % args)
@@ -2969,12 +3239,16 @@ class Handler(BaseHTTPRequestHandler):
                                         crews=self.store.crew_stats(now, days)))
         zipped = DEBUG_FILE_ROUTE.match(route or "")
         # GET /v1/link/discords is the bot's, with its secret (X-Bedrock-Bot); without it, it is the link of a
-        # handle "discords", as any other name there
-        bot = route == "/v1/link/discords" and self._bot()
+        # handle "discords", as any other name there. GET /v1/voice/jobs is the bot's too; without the secret it
+        # is not there
+        bot = route in ("/v1/link/discords", "/v1/voice/jobs") and self._bot()
         linked = None if bot else LINK_ROUTE.match(route or "")
-        self._count(now, "/v1/feedback/<id>/debug.zip" if zipped else "/v1/link/<handle>" if linked else route)
+        self._count(now, "/v1/feedback/<id>/debug.zip" if zipped else "/v1/link/<handle>" if linked
+                    else None if route == "/v1/voice/jobs" and not bot else route)
         if zipped:
             return self._debug_zip(int(zipped.group(1)))
+        if bot and route == "/v1/voice/jobs":
+            return self._crew_send(200, dict({"ok": True}, **self.store.voice_jobs(now)))
         if bot:
             return self._crew_send(200, {"ok": True, "discords": self.store.link_discords()})
         if linked:
@@ -3067,6 +3341,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._fail(404, "not found")
             self._count(now, route)
             return self._link_bot(now, route)
+        voice = VOICE_ROUTE.match(route or "")
+        if voice:
+            # the bot's as well
+            if not self._bot():
+                self._count(now, None)
+                return self._fail(404, "not found")
+            self._count(now, "/v1/voice/<crew>/" + voice.group(2))
+            return self._voice(now, voice.group(1), voice.group(2))
         upload = DEBUG_ROUTE.match(route or "")
         self._count(now, "/v1/feedback/<id>/debug" if upload else route)
         # a refinery reading comes alone, the rocks in batches, a message with its 4000 characters,
@@ -3483,6 +3765,32 @@ class Handler(BaseHTTPRequestHandler):
         except Invalid as e:
             return self._refuse(400, e.code, str(e))
 
+    # -- crew voice channels (CONTRACT_voice.md)
+
+    def _voice(self, now, number, what):
+        """POST /v1/voice/<crew>/made and gone: the bot's, with its secret"""
+        body, refused = self._json_body(MAX_VOICE_BODY)
+        if refused:
+            return None
+        try:
+            channel, invite = validate_voice(body, what == "made")
+        except Invalid as e:
+            return self._refuse(400, e.code, str(e))
+        if what == "gone":
+            if not CREW_ID.fullmatch(number) or not self.store.voice_gone(number, channel):
+                return self._refuse(404, "none", "no such channel known")
+            self.store.tally(now, "voice:gone")
+            return self._crew_send(200, {"ok": True})
+        why = self.store.voice_made(number, channel, invite, now) if CREW_ID.fullmatch(number) else "gone"
+        if why == "gone":
+            return self._refuse(404, "gone", "no such live crew")
+        if why == "made":
+            return self._refuse(409, "made", "the crew has a channel already")
+        if why == "taken":
+            return self._refuse(400, "channel", "the channel is another crew's")
+        self.store.tally(now, "voice:made")
+        return self._crew_send(200, {"ok": True})
+
 
 def serve(store, limiter, host="0.0.0.0", port=PORT, misfits=None, rock_limiter=None, rock_count_limiter=None,
           feedback_limiter=None, debug_limiter=None):
@@ -3600,9 +3908,9 @@ def main(argv=None):
                    debug_limiter=debug_limit())
     print("bedrock-api: %s on port %d, %d stations known, %s" % (
         DB_PATH, PORT, len(STATIONS), "refining model loaded" if TABLES else "no refining model"), flush=True)
-    print("bedrock-api: %s" % ("the bot's link routes are open to its secret" if link_secret()
-                               else "no link secret in %s, so the bot's link routes are not there" % LINK_SECRET_FILE),
-          flush=True)
+    print("bedrock-api: %s" % ("the bot's link and voice routes are open to its secret" if link_secret()
+                               else "no link secret in %s, so the bot's link and voice routes are not there"
+                               % LINK_SECRET_FILE), flush=True)
     crew_mirror(store)
     try:
         server.serve_forever()

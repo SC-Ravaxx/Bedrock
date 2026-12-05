@@ -13,8 +13,9 @@
       - "8080"
     volumes:
       - bedrock-api-data:/data
-    # Discord (README.md: "Discord's #crew-finder", "Discord link and rep"). The
-    # bot's token and the link secret are files in the data volume, mode 600 -
+    # Discord (README.md: "Discord's #crew-finder", "Discord link and rep",
+    # "Crew voice channels"). The bot's token and the link secret - which the
+    # bot's voice routes take as well - are files in the data volume, mode 600 -
     # /data/discord_bot_token and /data/link_secret - never values here.
     environment:
       BEDROCK_CREW_CHANNEL: "<channel id of #crew-finder>"

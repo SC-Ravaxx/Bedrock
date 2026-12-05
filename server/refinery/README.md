@@ -238,6 +238,11 @@ A crew whose handle is linked to a Discord account (Discord link and rep,
 below) is listed with `"linked": true`, the linked account's name as
 `discord` and the handle's rep; its post in Discord names the account.
 
+A crew has a name: 3 to 32 characters on one line, checked as the text is
+(no link, no word of the operator's list). It is the title of the crew's
+post in Discord and the name of its voice channel (Crew voice channels,
+below). A crew sent without one - older builds - has `""`.
+
 ### Discord's #crew-finder
 
 Where the service has a bot's token and a channel, it posts each live crew
@@ -261,15 +266,19 @@ channel, send messages and embed links in it, and to mention the role
 mention). Its own posts it deletes without more.
 
 A post is one embed: the handle as its title ("Ravaxx is looking for
-crew"), the text, and the ship, the place, the time zone (`UTC+1`), the
-game's channel where it is not LIVE, and the Discord user name. What the
+crew") - or, for a crew with a name, the name as the title and "Ravaxx is
+looking for crew" above it as the author -, the text, and the ship, the
+place, the time zone (`UTC+1`), the game's channel where it is not LIVE, and
+the Discord user name. What the
 player typed is escaped for Discord's markdown, so it shows as typed and
 pings nobody; the post pings the role alone. The crew's id goes along as an
 enforced nonce, so a post sent again after its answer was lost is made once.
 The post of a linked handle names the account by a mention with a check
 (`<@id> ✓`; a mention in an embed pings nobody) and, after the game's
 channel or the time zone, the handle's rep (`+12 −1`) where it has any - as
-it stands when the post is made; the post is not edited later. A test
+it stands when the post is made; the post is not edited later, but for its
+voice channel: once the bot made it, the post gets the field "Voice" with
+the channel (`<#id>`) after "Discord", and nothing else changes. A test
 crew's footer reads "From Bedrock · test".
 
 A thread of its own does this, one request at a time, so no answer to
@@ -278,8 +287,10 @@ was left undone when the service stopped is done when it starts again.
 Where Discord answers 429 it waits the `retry_after` given; any other
 failure, an error status or no answer, waits 1, 2, 4 ... 300 seconds as
 they come in a row. A post that fails for a day, or its deletion, is given
-up and logged. A deletion answered 404 is done. The token goes to Discord
-alone, never into a log line or an answer.
+up and logged. A deletion answered 404 is done. The edit that names the
+voice channel waits and backs off the same way; answered 404 - the post is
+gone - it is done, and a post that is gone is left alone. The token goes to
+Discord alone, never into a log line or an answer.
 
 ## Discord link and rep
 
@@ -327,6 +338,30 @@ in constant time and never goes into a log line or an answer. Without the
 right secret - or without the file - a bot route answers as a route that
 does not exist. The service says at start-up whether it has the secret, and
 reads the file again when it changes.
+
+## Crew voice channels
+
+Players join a crew's voice channel in Bedrock's Discord straight from
+Bedrock. The bot makes the channel for each live crew that has a name and
+whose handle is linked - also when the link comes after the post - named as
+the crew, with an invite; the service lists the invite with the crew, and
+the crew's post names the channel. The account linked to the handle when the
+channel is made owns it: it may keep members out of it (the bot's "Kick from
+crew"). The bot asks the service what to make and what to end every 10
+seconds (`GET /v1/voice/jobs`); a channel goes once its crew is no longer
+live (ended, removed, replaced, hidden or dropped) and nobody is in it, so a
+crew that ends does not throw anyone out of their talk.
+
+At most 40 channels of crews, and 10 of test crews, are there at a time; a
+crew beyond that gets none until a place frees up while it lives. Test
+crews' channels go to the bot's test category.
+
+What is kept, and how long: for each channel the crew's id, the channel's
+Discord id, the invite's code, the owner's Discord id, whether it is a test
+crew's, when it was made and whether the crew's post was edited for it -
+until the bot says the channel is gone. The voice routes are the bot's, with
+the secret of the link (`X-Bedrock-Bot`); the poll's answers stay out of the
+log.
 
 ## API
 
@@ -550,7 +585,8 @@ The live crews, newest first, at most 100:
   {"id": "3f9c0a7d21b84e65", "handle": "Ravaxx", "discord": ".ravaxx",
    "text": "MOLE run in the Keeger Belt, need 2 turret operators.",
    "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60,
-   "channel": "LIVE", "posted": 1796100000, "ends": 1796110800}
+   "channel": "LIVE", "posted": 1796100000, "ends": 1796110800,
+   "linked": false, "name": "Keeger Belt run", "voice": ""}
 ]}
 ```
 
@@ -562,7 +598,9 @@ while the Crews tab shows.
 Each crew has `"linked": true` or `false`. A linked crew's `discord` is the
 linked account's user name, not the one typed, and it has `"rep": {"plus":
 12, "minus": 1}`, the handle's sum. Test crews are listed only with the
-header `X-Bedrock-Test: 1`, each with `"test": true`.
+header `X-Bedrock-Test: 1`, each with `"test": true`. Each crew has its
+`name` (`""` where it has none) and `voice`: `"https://discord.gg/<code>"`,
+the invite to its voice channel, once the bot made one, else `""`.
 
 ### `POST /v1/crews`
 
@@ -578,7 +616,8 @@ number in the `X-Bedrock-Install` header where Bedrock sends one:
   "place": "Nyx - Keeger Belt",
   "tz": 60,
   "channel": "LIVE",
-  "version": "3.1.0"
+  "version": "3.1.0",
+  "name": "Keeger Belt run"
 }
 ```
 
@@ -594,6 +633,8 @@ number in the `X-Bedrock-Install` header where Bedrock sends one:
 - `tz` is whole minutes east of UTC, -720 to 840 (UTC+1 is 60).
 - `channel` is `""` or 1 to 20 characters of `A-Z` and `-`.
 - `version` is Bedrock's version.
+- `name` is 3 to 32 characters after trimming, on one line, checked as the
+  text is (code `name`, or `link` and `words`); it may be left out or `""`.
 - Keys the service does not know are ignored.
 
 The answer is `201 {"ok": true, "id": "3f9c0a7d21b84e65", "token":
@@ -604,8 +645,8 @@ Every refusal on the crew routes is `{"ok": false, "error": "...", "code":
 "..."}`. Bedrock goes by the status and the code, never by `error`:
 
 - `400` with the code of the field that does not fit: `json`, `handle`,
-  `discord`, `text`, `link`, `words`, `ship`, `place`, `tz`, `channel` or
-  `version`
+  `discord`, `name`, `text`, `link`, `words`, `ship`, `place`, `tz`,
+  `channel` or `version`
 - `411` (`length`) without a `Content-Length`, `413` (`size`) when it is
   over 4 KB, and `415` (`type`) when the content type is not JSON
 - `429` (`limited`) when a limit is reached
@@ -692,6 +733,21 @@ as JSON of at most 16 KB:
   `400` (`json`, `discord_id`, `plus`, `minus` or `recent`)
 - `GET /v1/link/discords`: `200 {"ok": true, "discords": ["<id>", ...]}`,
   every account linked now or before, for the bot's hourly push
+- `GET /v1/voice/jobs`: `200 {"ok": true, "make": [{"crew": "<id>", "name":
+  "Keeger Belt run", "owner": "<discord id>", "test": false, "ends":
+  1796110800}, ...], "end": [{"crew": "<id>", "channel": "<channel id>"},
+  ...]}` - `make` the crews that should have a voice channel and have none,
+  within the caps, the oldest first; `end` the channels whose crew is no
+  longer live
+- `POST /v1/voice/<crew>/made`, `{"channel": "<channel id>", "invite":
+  "<invite code>"}` (bodies here at most 4 KB): `200 {"ok": true}` - kept,
+  also when the same channel comes again; `404` (`gone`) where the crew is
+  no longer live; `409` (`made`) where it has another channel; `400`
+  (`json`, `channel` - also one that is another crew's - or `invite`, 2 to
+  32 of `A-Z`, `a-z`, `0-9` and `-`)
+- `POST /v1/voice/<crew>/gone`, `{"channel": "<channel id>"}`: the channel
+  is deleted, or was gone already - `200 {"ok": true}`; `404` (`none`)
+  where it is not known; `400` (`json` or `channel`)
 
 `411`, `413` and `415` as on the crew routes.
 
