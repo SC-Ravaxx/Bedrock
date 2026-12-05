@@ -1,0 +1,372 @@
+// The language of the app's own texts (Lang.h): a language file read into a
+// table that is never freed, tr()'s lookup in it, and the pseudo language of
+// developer builds. Nothing here draws or knows a window.
+#include "Lang.h"
+
+#include "AppPaths.h"
+#include "DevSwitch.h"
+#include "TextField.h"
+
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cwchar>
+#include <fstream>
+#include <mutex>
+#include <sstream>
+#include <unordered_map>
+
+namespace SCMiner {
+
+namespace {
+
+// The marks the pseudo language puts around a text
+constexpr wchar_t PSEUDO_OPEN = L'\u00AB';
+constexpr wchar_t PSEUDO_CLOSE = L'\u00BB';
+
+uint32_t hashOf(const wchar_t* text) {
+    uint32_t h = 2166136261u;
+    for (; *text; ++text) {
+        h ^= static_cast<uint32_t>(*text);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+struct Slot {
+    uint32_t hash = 0;
+    const wchar_t* key = nullptr;
+    const wchar_t* value = nullptr;
+};
+
+// One language as tr() reads it. Made once, never changed after it is put in
+// use, never freed: a pointer into it outlives every change of language.
+struct Table {
+    std::string code;
+    Slot* slots = nullptr;   // open addressing, a power of two long
+    uint32_t mask = 0;
+    bool pseudo = false;
+    // the pseudo language's texts, made as they are asked for
+    std::mutex making;
+    std::unordered_map<std::wstring, std::wstring> made;
+};
+
+std::atomic<Table*> g_table{nullptr};
+std::string g_configured;
+std::mutex g_choosing;
+#ifdef BEDROCK_DEV_TOOLS
+std::atomic<unsigned long long> g_lookups{0};
+#endif
+
+const wchar_t* pseudoOf(Table& table, const wchar_t* english) {
+    std::lock_guard<std::mutex> lock(table.making);
+    auto found = table.made.find(english);
+    if (found == table.made.end()) {
+        std::wstring marked;
+        marked += PSEUDO_OPEN;
+        marked += english;
+        marked += PSEUDO_CLOSE;
+        found = table.made.emplace(english, std::move(marked)).first;
+    }
+    return found->second.c_str();
+}
+
+bool fileName(const std::string& code) {
+    if (code.empty() || code.size() > 24) return false;
+    for (char c : code) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+bool wholeFile(const std::filesystem::path& file, std::string& bytes) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in.is_open()) return false;
+    std::ostringstream all;
+    all << in.rdbuf();
+    bytes = all.str();
+    return true;
+}
+
+}  // namespace
+
+const wchar_t* tr(const wchar_t* english) {
+#ifdef BEDROCK_DEV_TOOLS
+    g_lookups.fetch_add(1, std::memory_order_relaxed);
+#endif
+    Table* table = g_table.load(std::memory_order_acquire);
+    if (table == nullptr || english == nullptr) return english;
+    if (table->pseudo) return *english ? pseudoOf(*table, english) : english;
+    const uint32_t hash = hashOf(english);
+    for (uint32_t at = hash & table->mask;; at = (at + 1) & table->mask) {
+        const Slot& slot = table->slots[at];
+        if (slot.key == nullptr) return english;
+        if (slot.hash == hash && std::wcscmp(slot.key, english) == 0) return slot.value;
+    }
+}
+
+namespace Lang {
+
+std::wstring unescaped(const std::wstring& written) {
+    std::wstring text;
+    text.reserve(written.size());
+    for (size_t i = 0; i < written.size(); i++) {
+        const wchar_t c = written[i];
+        if (c != L'\\' || i + 1 >= written.size()) {
+            text += c;
+            continue;
+        }
+        const wchar_t next = written[i + 1];
+        if (next == L'n') { text += L'\n'; i++; }
+        else if (next == L't') { text += L'\t'; i++; }
+        else if (next == L's') { text += L' '; i++; }
+        else if (next == L'\\') { text += L'\\'; i++; }
+        else if (next == L'u' && i + 5 < written.size()) {
+            unsigned value = 0;
+            bool hex = true;
+            for (size_t k = i + 2; k < i + 6; k++) {
+                const wchar_t h = written[k];
+                if (h >= L'0' && h <= L'9') value = value * 16 + (h - L'0');
+                else if (h >= L'a' && h <= L'f') value = value * 16 + (h - L'a' + 10);
+                else if (h >= L'A' && h <= L'F') value = value * 16 + (h - L'A' + 10);
+                else hex = false;
+            }
+            if (hex && value != 0) {
+                text += static_cast<wchar_t>(value);
+                i += 5;
+            } else {
+                text += c;
+            }
+        } else {
+            text += c;
+        }
+    }
+    return text;
+}
+
+std::vector<std::string> placeholders(const std::wstring& text) {
+    std::vector<std::string> found;
+    const size_t n = text.size();
+    for (size_t i = 0; i < n; i++) {
+        if (text[i] != L'%') continue;
+        if (i + 1 < n && text[i + 1] == L'%') {
+            found.push_back("%%");
+            i++;
+            continue;
+        }
+        size_t k = i + 1;
+        std::string kind;
+        while (k < n && (text[k] == L'-' || text[k] == L'+' || text[k] == L'#' || text[k] == L'0')) k++;
+        if (k < n && text[k] == L'*') { kind += '*'; k++; }
+        while (k < n && text[k] >= L'0' && text[k] <= L'9') k++;
+        if (k < n && text[k] == L'.') {
+            kind += '.';
+            k++;
+            if (k < n && text[k] == L'*') { kind += '*'; k++; }
+            while (k < n && text[k] >= L'0' && text[k] <= L'9') k++;
+        }
+        while (k < n && (text[k] == L'h' || text[k] == L'l' || text[k] == L'L' || text[k] == L'z' || text[k] == L'j' ||
+                         text[k] == L't')) {
+            kind += static_cast<char>(text[k]);
+            k++;
+        }
+        const wchar_t conversion = k < n ? text[k] : L'\0';
+        if (conversion != L'\0' && std::wcschr(L"diouxXeEfgGcsp", conversion) != nullptr) {
+            // a precision only tells a number's digits: "%.1f" and "%.0f" take the same argument
+            std::string argument;
+            for (char part : kind) {
+                if (part != '.') argument += part;
+            }
+            argument += static_cast<char>(conversion);
+            found.push_back(argument);
+            i = k;
+        } else {
+            found.push_back("%");
+        }
+    }
+    return found;
+}
+
+Read use(const std::string& fileBytes, const std::string& code) {
+    Read read;
+    std::string bytes = fileBytes;
+    if (bytes.size() >= 3 && bytes.compare(0, 3, "\xEF\xBB\xBF") == 0) bytes.erase(0, 3);
+    const std::wstring all = Chars::toWide(Chars::fromUtf8(bytes));
+
+    std::vector<std::pair<std::wstring, std::wstring>> texts;
+    std::unordered_map<std::wstring, size_t> seen;
+    size_t start = 0;
+    while (start <= all.size()) {
+        size_t end = all.find(L'\n', start);
+        if (end == std::wstring::npos) end = all.size();
+        std::wstring line = all.substr(start, end - start);
+        start = end + 1;
+        if (!line.empty() && line.back() == L'\r') line.pop_back();
+        if (line.empty() || line[0] == L'#') continue;
+        // english<TAB>translation; with three columns the first is a note on
+        // where the text belongs and is not read
+        std::vector<std::wstring> columns;
+        size_t from = 0;
+        for (;;) {
+            const size_t tab = line.find(L'\t', from);
+            if (tab == std::wstring::npos) {
+                columns.push_back(line.substr(from));
+                break;
+            }
+            columns.push_back(line.substr(from, tab - from));
+            from = tab + 1;
+        }
+        if (columns.size() < 2) {
+            read.withoutTab++;
+            continue;
+        }
+        const size_t first = columns.size() >= 3 ? 1 : 0;
+        const std::wstring english = unescaped(columns[first]);
+        const std::wstring translation = unescaped(columns[first + 1]);
+        if (english.empty()) continue;
+        if (seen.count(english) != 0) {
+            read.twice++;
+            continue;
+        }
+        seen.emplace(english, texts.size());
+        if (translation.empty()) {
+            read.untranslated++;
+            continue;
+        }
+        if (placeholders(english) != placeholders(translation)) {
+            read.refused++;
+            continue;
+        }
+        texts.emplace_back(english, translation);
+    }
+    read.texts = static_cast<int>(texts.size());
+
+    Table* table = new Table;
+    table->code = code;
+    uint32_t length = 16;
+    while (length < texts.size() * 2 + 1) length *= 2;
+    table->slots = new Slot[length];
+    table->mask = length - 1;
+    size_t letters = 0;
+    for (const auto& text : texts) letters += text.first.size() + text.second.size() + 2;
+    wchar_t* store = new wchar_t[letters + 1];
+    for (const auto& text : texts) {
+        const wchar_t* key = store;
+        std::wmemcpy(store, text.first.c_str(), text.first.size() + 1);
+        store += text.first.size() + 1;
+        const wchar_t* value = store;
+        std::wmemcpy(store, text.second.c_str(), text.second.size() + 1);
+        store += text.second.size() + 1;
+        const uint32_t hash = hashOf(key);
+        uint32_t at = hash & table->mask;
+        while (table->slots[at].key != nullptr) at = (at + 1) & table->mask;
+        table->slots[at] = Slot{hash, key, value};
+    }
+    g_table.store(table, std::memory_order_release);
+    return read;
+}
+
+bool choose(const std::string& code, const std::filesystem::path& dataFolder,
+            const std::filesystem::path& programFolder, Read* read) {
+    if (read != nullptr) *read = Read{};
+#ifdef BEDROCK_DEV_TOOLS
+    if (code == "pseudo") {
+        usePseudo();
+        return true;
+    }
+#endif
+    if (!fileName(code)) {
+        none();
+        return false;
+    }
+    const std::string name = code + ".tsv";
+    std::string bytes;
+    if (!wholeFile(dataFolder / "lang" / name, bytes) && !wholeFile(programFolder / "lang" / name, bytes)) {
+        none();
+        return false;
+    }
+    const Read got = use(bytes, code);
+    if (read != nullptr) *read = got;
+    return true;
+}
+
+bool choose(const std::string& code) {
+    return choose(code, AppPaths::data(), AppPaths::program());
+}
+
+void none() {
+    g_table.store(nullptr, std::memory_order_release);
+}
+
+std::string code() {
+    const Table* table = g_table.load(std::memory_order_acquire);
+    return table != nullptr ? table->code : std::string();
+}
+
+void configure(const std::string& asked) {
+    // as the line of region_config.txt has it: blanks and a line end may hang on it
+    std::string code = asked;
+    while (!code.empty() && (code.back() == ' ' || code.back() == '\t' || code.back() == '\r')) code.pop_back();
+    while (!code.empty() && (code.front() == ' ' || code.front() == '\t')) code.erase(0, 1);
+    {
+        std::lock_guard<std::mutex> lock(g_choosing);
+        g_configured = fileName(code) ? code : std::string();
+    }
+    if (fileName(code)) choose(code);
+    else none();
+}
+
+std::string configured() {
+    std::lock_guard<std::mutex> lock(g_choosing);
+    return g_configured;
+}
+
+void fromEnvironment() {
+    const char* asked = DEV_ENV("BEDROCK_LANG");
+    if (asked != nullptr && *asked != '\0') choose(asked);
+#ifdef BEDROCK_DEV_TOOLS
+    static bool statsAsked = false;
+    const char* stats = DEV_ENV("BEDROCK_LANG_STATS");
+    if (stats != nullptr && *stats != '\0' && !statsAsked) {
+        statsAsked = true;
+        std::atexit([] { std::printf("lang: %llu lookups\n", lookups()); std::fflush(stdout); });
+    }
+#endif
+}
+
+bool pseudo() {
+    const Table* table = g_table.load(std::memory_order_acquire);
+    return table != nullptr && table->pseudo;
+}
+
+void usePseudo() {
+#ifdef BEDROCK_DEV_TOOLS
+    Table* table = new Table;
+    table->code = "pseudo";
+    table->pseudo = true;
+    g_table.store(table, std::memory_order_release);
+#else
+    none();
+#endif
+}
+
+const void* mark() {
+    return g_table.load(std::memory_order_acquire);
+}
+
+void back(const void* mark) {
+    g_table.store(const_cast<Table*>(static_cast<const Table*>(mark)), std::memory_order_release);
+}
+
+unsigned long long lookups() {
+#ifdef BEDROCK_DEV_TOOLS
+    return g_lookups.load(std::memory_order_relaxed);
+#else
+    return 0;
+#endif
+}
+
+}  // namespace Lang
+}  // namespace SCMiner

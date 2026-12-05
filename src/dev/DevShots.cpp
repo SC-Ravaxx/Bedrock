@@ -10,6 +10,7 @@
 
 #include "DevSwitch.h"
 #include "AppPaths.h"
+#include "Lang.h"
 #include "MinerGUI.h"
 #include "SignatureAnalyzer.h"
 #include "MiningHardware.h"
@@ -119,6 +120,8 @@ int runScreenshots(const std::string& dir) {
         "The [[Quantanium]] there is 2 % like everywhere else, skip it.\n"
         "Bring water.\n");
     std::cout << "data folder: " << data.string() << std::endl;
+    // BEDROCK_LANG=<code>: the pictures in a language (lang/<code>.tsv beside the program), or "pseudo"
+    SCMiner::Lang::fromEnvironment();
 
     SCMiner::MinerGUI gui;
     gui.setHeadless(true);

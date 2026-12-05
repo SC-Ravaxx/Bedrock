@@ -11,6 +11,8 @@
 
 #include "SelfTestSupport.h"
 
+#include "Lang.h"
+
 namespace selftest_detail {
 
 void checkDecimalPoint(bool& allPassed) {
@@ -33,6 +35,8 @@ void checkDecimalPoint(bool& allPassed) {
 int runSelfTest() {
     std::cout << "\n=== Bedrock self-test ===\n" << std::endl;
     bool allPassed = true;
+    // (developer builds: BEDROCK_LANG=pseudo runs every check with the texts marked)
+    SCMiner::Lang::fromEnvironment();
 
     checkDecimalPoint(allPassed);
     checkBlueprintLog(allPassed);
@@ -108,6 +112,7 @@ int runSelfTest() {
     checkCommunity(allPassed);
     checkDiscordLink(allPassed);
     checkTargetPing(allPassed);
+    checkLanguage(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;

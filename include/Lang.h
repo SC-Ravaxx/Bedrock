@@ -1,0 +1,82 @@
+#pragma once
+// The app's own texts in another language. English is the key: a text is looked
+// up where it is drawn, and a language that has no line for it shows the English.
+// One file per language, lang/<code>.tsv; its form is in the head of the
+// catalogue that scripts/i18n/catalogue.py writes.
+// Not here: which font draws a language, and where its lines break.
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+// A literal that sits in a table. It stays English there (a table is filled
+// before any language is read, and may be compared); the lookup is tr() where
+// the table's text is drawn. The catalogue lists it like a tr() literal.
+#define TR_NOOP(text) text
+
+namespace SCMiner {
+
+// `english` in the chosen language, or `english` itself: no language chosen, no
+// line for it, or a line that could not be used. What comes back is never freed
+// and never changes, so a pointer taken before a change of language stays good.
+// Safe from any thread.
+const wchar_t* tr(const wchar_t* english);
+
+namespace Lang {
+
+// What reading a language file found
+struct Read {
+    int texts = 0;       // lines taken
+    int untranslated = 0;   // an empty translation: the English stays
+    int withoutTab = 0;  // not a comment and no tab: skipped
+    int twice = 0;       // a key that was there already: the first one stays
+    int refused = 0;     // the translation's placeholders are not the key's: the English stays
+};
+
+// The language of a file's bytes (UTF-8, with or without a BOM) from now on
+Read use(const std::string& fileBytes, const std::string& code);
+
+// lang/<code>.tsv from the data folder (a translator's own file: read alone when
+// it is there), else from beside the program. False, and English, when there is
+// neither or the code is not a file name ("zh-CN", "de": letters, digits, - and _).
+bool choose(const std::string& code);
+bool choose(const std::string& code, const std::filesystem::path& dataFolder,
+            const std::filesystem::path& programFolder, Read* read = nullptr);
+
+// English from now on
+void none();
+
+// The code in use, empty for English
+std::string code();
+
+// region_config.txt's language= line: remembered for the next save, and chosen
+void configure(const std::string& asked);
+std::string configured();
+
+// Developer builds: BEDROCK_LANG=<code> chooses a language whatever
+// region_config.txt says (shot runs, the self-test); "pseudo" gives every text
+// looked up back between \u00AB and \u00BB, with no file. BEDROCK_LANG_STATS=1 prints the
+// number of lookups when the program ends.
+void fromEnvironment();
+bool pseudo();
+void usePseudo();
+
+// The language in use, to put back later (the self-test)
+const void* mark();
+void back(const void* mark);
+
+// A text as a language file writes it, read back: \n \t \\ \s (a space, for the
+// start and the end of a text) and \uXXXX; a backslash before anything else
+// stands for itself
+std::wstring unescaped(const std::wstring& written);
+
+// The printf placeholders of a text, in their order: "d", "ls", ".f" ..., "%%"
+// for a percent sign written twice and "%" for one that stands alone. A
+// translation is only taken when this is the same as its key's.
+std::vector<std::string> placeholders(const std::wstring& text);
+
+// Lookups since the start (developer builds; 0 otherwise)
+unsigned long long lookups();
+
+}  // namespace Lang
+}  // namespace SCMiner

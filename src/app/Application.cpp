@@ -3,6 +3,7 @@
 // services the loop calls are in the other files of src/app/.
 #include "AppInternal.h"
 #include "Crews.h"
+#include "Lang.h"
 #include "LauncherStart.h"
 #include "RailOrder.h"
 
@@ -105,6 +106,8 @@ Application::~Application() {
 bool Application::initialize() {
     // Load the saved capture region first
     loadRegionConfig();
+    // (developer builds: BEDROCK_LANG goes before region_config.txt's language)
+    Lang::fromEnvironment();
     g_debugImages = recordScans_;
 
     // How much of the machine one scan may take at once. Left alone,
@@ -1061,6 +1064,8 @@ void Application::saveRegionConfig() {
         // The Discord name typed for a crew on the Community page, for the
         // next one: as it went (Crews::discordName)
         if (!crewDiscord_.empty()) file << "crew_discord=" << crewDiscord_ << std::endl;
+        // The language of Bedrock's own texts, lang/<code>.tsv (Lang.h); no line = English
+        if (!Lang::configured().empty()) file << "language=" << Lang::configured() << std::endl;
         // The plugins whose Show box is unticked: not on the rail
         {
             std::string hidden;
@@ -1145,6 +1150,10 @@ void Application::loadRegionConfig() {
                 if (key == "crew_discord") {
                     crewDiscord_ = Crews::discordName(line.substr(pos + 1));
                     if (!Crews::discordFits(crewDiscord_)) crewDiscord_.clear();
+                    continue;
+                }
+                if (key == "language") {
+                    Lang::configure(line.substr(pos + 1));
                     continue;
                 }
                 // the plugins kept off the rail, by id: "wikelo,blackbox"

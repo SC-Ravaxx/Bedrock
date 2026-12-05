@@ -283,6 +283,7 @@ set(CORE_SOURCES
     src/TargetPing.cpp
     src/TargetPingSound.cpp
     src/SoundMp3.cpp
+    src/Lang.cpp
     src/GameHandle.cpp
     src/DebugZip.cpp
     src/TextField.cpp
@@ -458,6 +459,7 @@ set(SOURCES
     src/selftest/CommunityChecks.cpp
     src/selftest/DiscordLinkChecks.cpp
     src/selftest/TargetPingChecks.cpp
+    src/selftest/LangChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -502,6 +504,7 @@ set(HEADERS
     include/Crews.h
     include/DiscordLink.h
     include/TargetPing.h
+    include/Lang.h
     include/GameHandle.h
     include/DebugZip.h
     include/TextField.h
@@ -789,6 +792,7 @@ else()
             src/selftest/CommunityChecks.cpp
             src/selftest/DiscordLinkChecks.cpp
             src/selftest/TargetPingChecks.cpp
+            src/selftest/LangChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

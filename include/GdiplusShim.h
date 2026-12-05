@@ -1037,7 +1037,13 @@ inline void textLocked(Target& t, QPainter* p, const Font& font, const QString& 
 inline void reportLocked(const Target& t) {
     const QString size = QStringLiteral("%1x%2").arg(std::lround(t.frame.width())).arg(std::lround(t.frame.height()));
     QString out = QStringLiteral("TEXTCHECK PASS %1 texts=%2\n").arg(size).arg(t.texts.size());
+    // BEDROCK_TEXT_LIST=1: every text of the picture as it was asked for, for the language proofs
+    static const bool listing = [] {
+        const char* v = std::getenv("BEDROCK_TEXT_LIST");
+        return v != nullptr && *v != '\0' && std::strcmp(v, "0") != 0;
+    }();
     for (const Text& x : t.texts) {
+        if (listing) out += QStringLiteral("TEXTCHECK TEXT %1 %2 %3\n").arg(size, xywh(x.where), quoted(x.text));
         if (flat(x.shown) != flat(x.text)) {
             out += QStringLiteral("TEXTCHECK CUT %1 %2 %3 -> %4%5\n")
                        .arg(size, xywh(x.where), quoted(x.text), quoted(x.shown),
