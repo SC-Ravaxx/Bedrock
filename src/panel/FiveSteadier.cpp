@@ -1062,7 +1062,15 @@ bool FiveSteadier::cutsAgree(int k, bool readMore, std::string& value, std::stri
     if (read < 2) return false;
     if (k == MASS) return true;
     if (none) return signedOne.empty() && unsignedOne.empty();
-    if (signedOne.empty() || (!unsignedOne.empty() && unsignedOne != numeralsOf(signedOne))) return false;
+    if (signedOne.empty()) {
+        // every covering cut read the modifier's numerals without its sign:
+        // kept so ("u35%"), byGameData takes the sign from another look of
+        // the rock whose cuts read it (modifiersMeet)
+        if (unsignedOne.empty()) return false;
+        modifier = "u" + unsignedOne;
+        return true;
+    }
+    if (!unsignedOne.empty() && unsignedOne != numeralsOf(signedOne)) return false;
     modifier = signedOne;
     return true;
 }
@@ -1083,17 +1091,28 @@ bool FiveSteadier::dataLook(bool readMore) {
 bool FiveSteadier::byGameData(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock) {
     const DataLook& d = dataNow_;
     static const int within = (int)steadyEnv("SCMINER_FIVE_DATA_LOOKS", 6);
-    if (std::none_of(twoLooks_.data.begin(), twoLooks_.data.end(), [&](const DataLook& o) {
-            return o.look < d.look && d.look - o.look <= within && o.sameRock(d);
-        }))
-        return false;
+    // (the modifiers as the two looks read them together - a sign one look's
+    // cuts left out taken from the other's, never two signs)
+    std::string resDelta, instDelta;
+    bool earlier = false;
+    for (const DataLook& o : twoLooks_.data) {
+        if (o.look >= d.look || d.look - o.look > within || o.mass != d.mass || o.res != d.res || o.inst != d.inst)
+            continue;
+        std::string rd, id;
+        if (!modifiersMeet(o.resDelta, d.resDelta, rd) || !modifiersMeet(o.instDelta, d.instDelta, id)) continue;
+        if (earlier && (rd != resDelta || id != instDelta)) return false;
+        resDelta = rd;
+        instDelta = id;
+        earlier = true;
+    }
+    if (!earlier) return false;
     static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.74);
     if (look.scale > 0 && look.scale < smallest) return false;
     RockStats r;
     r.deltasRead = true;
     if (!fiveWhole(d.mass, r.mass) || !fivePercent(d.res, r.resistance) || !fiveTwoPlaces(d.inst, r.instability)) return false;
-    if ((!d.resDelta.empty() && !fiveDelta(d.resDelta, r.resistanceDelta)) ||
-        (!d.instDelta.empty() && !fiveDelta(d.instDelta, r.instabilityDelta)))
+    if ((!resDelta.empty() && !fiveDelta(resDelta, r.resistanceDelta)) ||
+        (!instDelta.empty() && !fiveDelta(instDelta, r.instabilityDelta)))
         return false;
     r.resistanceAdjusted = r.resistanceDelta != 0;
     // the volume by label, read here where not yet
@@ -1158,6 +1177,31 @@ void FiveSteadier::keepDataLook(const FiveLook& look, bool read, bool given) {
     twoLooks_.counted++;
     data.erase(std::remove_if(data.begin(), data.end(), [&](const DataLook& o) { return twoLooks_.counted - o.look > within; }),
                data.end());
+}
+
+// Reader round 14 of light-1201: on his session of 2 December 2026 (145519)
+// the line reader read the instability's modifier of 20_1656 as '35%' -
+// without its minus, a short stroke on sunlit orange gravel - on every cut of
+// ten looks found by colour under the bar, and as '-35%' on one cut of the
+// eleventh: no look alone read the rock with its modifier (cutsAgree), and
+// it was never shown. Two looks of the rock whose figures read alike may
+// share the modifier's sign: the one look's cuts read its numerals without a
+// sign ("u35%", none signed otherwise), the other's read them signed. The
+// sign is read on the panel; the 5.0 panel draws a modifier in the figures'
+// colour whatever its sign (+24 % and -35 % alike, 145519), so no colour
+// tells it.
+bool FiveSteadier::modifiersMeet(const std::string& a, const std::string& b, std::string& out) {
+    const bool ua = !a.empty() && a[0] == 'u', ub = !b.empty() && b[0] == 'u';
+    if (!ua && !ub) {
+        out = a;
+        return a == b;
+    }
+    if (ua && ub) return false;
+    const std::string& bare = ua ? a : b;
+    const std::string& sign = ua ? b : a;
+    if (sign.size() < 2 || (sign[0] != '+' && sign[0] != '-') || sign.compare(1, std::string::npos, bare, 1) != 0) return false;
+    out = sign;
+    return true;
 }
 
 // Reader round 11 of light-1201: on the recording 145519 (2 December 2026)

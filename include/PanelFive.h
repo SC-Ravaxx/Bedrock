@@ -407,6 +407,10 @@ private:
     bool byGameData(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock);
     // ...and the look kept for the looks after it
     void keepDataLook(const FiveLook& look, bool read, bool given);
+    // Two looks' modifiers in front of one row as one, the signed one where
+    // the other look's cuts read its numerals unsigned ("u35%", cutsAgree);
+    // false where they differ or neither is signed
+    static bool modifiersMeet(const std::string& a, const std::string& b, std::string& out);
     std::string held_;                   // why the last look's rock was not given, for the note
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note

@@ -1383,6 +1383,26 @@ void checkFivePanel(bool& allPassed) {
                                    "cut that drops the modifier's sign ('35%28.80') takes it from another cut "
                                    "('-35%  28.80'); where no cut reads the sign, nothing (got " +
                                        signFrom.note() + "; " + noSign.note() + ")");
+                // ...and from another look of the rock: every cut of one look
+                // read '35%' unsigned, a cut of the other '-35%' - the second
+                // gives with -35 %, whichever came first; two looks that read
+                // no sign at all still give nothing (above)
+                SCMiner::FiveSteadier fromLater, fromEarlier;
+                for (SCMiner::FiveSteadier* s : {&fromLater, &fromEarlier}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats laterR, earlierR;
+                fromLater.add(unsignedBoth, r);
+                const bool laterGiven = fromLater.add(dropped, laterR);
+                fromEarlier.add(dropped, r);
+                const bool earlierGiven = fromEarlier.add(unsignedBoth, earlierR);
+                allPassed &= check(laterGiven && laterR.instabilityDelta == -35.0f && earlierGiven &&
+                                       earlierR.instabilityDelta == -35.0f && laterR.mass == 18782.0f && !noSignGiven,
+                                   "5.0 panel, a look found by colour under the sure bar whose cuts all read the "
+                                   "modifier unsigned ('35%  28.80', '35%28.80') takes its sign from another look of the "
+                                   "rock whose cut read it ('-35%  28.80'), before or after it (got " +
+                                       fromLater.note() + "; " + fromEarlier.note() + ")");
                 allPassed &= check(lastClean && lastR.resistance == 0.0f && !lastGiven &&
                                        last.note().find("given last") != std::string::npos,
                                    "5.0 panel, looks found by colour under the sure bar never give the rock given last "
