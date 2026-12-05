@@ -273,6 +273,8 @@ set(CORE_SOURCES
     src/Feedback.cpp
     src/Crews.cpp
     src/DiscordLink.cpp
+    src/TargetPing.cpp
+    src/TargetPingSound.cpp
     src/GameHandle.cpp
     src/DebugZip.cpp
     src/TextField.cpp
@@ -334,6 +336,7 @@ set(SOURCES
     src/dev/GameDataTools.cpp
     src/dev/CaptureChecks.cpp
     src/dev/FabricatorMargins.cpp
+    src/dev/PingTools.cpp
     src/ScreenCapture.cpp
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp
@@ -356,6 +359,7 @@ set(SOURCES
     src/app/DatarunnerService.cpp
     src/app/Snapshots.cpp
     src/app/SettingsService.cpp
+    src/app/TargetPingService.cpp
     src/app/WalletService.cpp
     src/app/TelemetrySeatService.cpp
     src/gui/MinerGUI.cpp
@@ -444,6 +448,7 @@ set(SOURCES
     src/selftest/AppChecks.cpp
     src/selftest/CommunityChecks.cpp
     src/selftest/DiscordLinkChecks.cpp
+    src/selftest/TargetPingChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -486,6 +491,7 @@ set(HEADERS
     include/Feedback.h
     include/Crews.h
     include/DiscordLink.h
+    include/TargetPing.h
     include/GameHandle.h
     include/DebugZip.h
     include/TextField.h
@@ -565,6 +571,7 @@ if(WIN32)
         comdlg32
         shell32
         ole32
+        winmm
     )
     if(BEDROCK_WITH_TESSERACT)
         target_link_libraries(${PROJECT_NAME} PRIVATE Tesseract::libtesseract)
@@ -669,6 +676,7 @@ else()
             src/app/DatarunnerService.cpp
             src/app/Snapshots.cpp
             src/app/SettingsService.cpp
+            src/app/TargetPingService.cpp
             src/app/WalletService.cpp
             src/app/TelemetrySeatService.cpp
             src/gui/MinerGUI.cpp
@@ -757,6 +765,7 @@ else()
             src/selftest/AppChecks.cpp
             src/selftest/CommunityChecks.cpp
             src/selftest/DiscordLinkChecks.cpp
+            src/selftest/TargetPingChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

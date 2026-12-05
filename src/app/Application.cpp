@@ -401,6 +401,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     gui_->setRockShareCallback([this](bool on) { setRockShare(on); });
     // ...the Settings' Start box and Star Citizen page
     setupSettings();
+    // ...and its box for a sound when the scan finds a target ore
+    setupTargetPing();
     // ...and the Feedback page, in the rail under the same condition: what
     // Send does, and what the page says goes along
     gui_->setFeedbackCallback([this](const std::string& text, const std::string& name, bool debugFolder) {
@@ -1050,6 +1052,8 @@ void Application::saveRegionConfig() {
         file << "sharerefinery=" << (refineryShare_ ? 1 : 0) << std::endl;
         // sharerocks=0: the box in Settings unticked - see RockScans
         file << "sharerocks=" << (rockShare_ ? 1 : 0) << std::endl;
+        // targetping=1: the Settings' box for a sound on a target ore ticked
+        file << TargetPing::configLine(targetPing_) << std::endl;
         // uex=0: the Ore Finder never asks uexcorp.space for prices
         file << "uex=" << (uexWanted_ ? 1 : 0) << std::endl;
         // The Discord name typed for a crew on the Community page, for the
@@ -1115,6 +1119,9 @@ void Application::loadRegionConfig() {
                 // sending without a click: on only where the file says 1, off
                 // where it has no such line (Datarunner::readAutoSendLine)
                 if (Datarunner::readAutoSendLine(line, datarunnerAuto_.on)) continue;
+                // a sound for target ores: on only where the file says 1
+                // (TargetPing::readConfigLine)
+                if (TargetPing::readConfigLine(line, targetPing_)) continue;
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
                 // recorddir=Z:\Resources\Videos\...: where Ctrl+Alt+R's
                 // sessions go; quotes and blanks around it are let go

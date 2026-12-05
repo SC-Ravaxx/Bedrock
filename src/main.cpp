@@ -561,6 +561,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             setupConsole(true);
             return runGameNames(__argv[i + 1], __argv[i + 2]);
         }
+        else if (arg == "--pingwav") {
+            // --pingwav <file.wav>: the bytes of the ping for a target ore
+            // written to a file to be measured, never played. With no file
+            // named it says so and ends: the app does not start.
+            setupConsole(true);
+            return runPingWav(i + 1 < __argc ? __argv[i + 1] : "");
+        }
         else if (arg == "--payouts" && i + 1 < __argc) {
             setupConsole(true);
             return runPayouts(__argv[i + 1]);

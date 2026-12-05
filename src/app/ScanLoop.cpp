@@ -771,6 +771,7 @@ void Application::processScanWithGUI() {
 
     // Only update on change
     if (scannedValue == lastRecognizedSignature_) {
+        targetRead(scannedValue);
         return;
     }
 
@@ -784,6 +785,7 @@ void Application::processScanWithGUI() {
     }
 
     displayResultsCompact(results, scannedValue);
+    targetRead(scannedValue);
 }
 
 }  // namespace SCMiner

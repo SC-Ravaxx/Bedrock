@@ -248,6 +248,8 @@ void checkAppServices(bool& allPassed);
 void checkCommunity(bool& allPassed);
 // DiscordLinkChecks.cpp: the Discord link's core (DiscordLink.h)
 void checkDiscordLink(bool& allPassed);
+// TargetPingChecks.cpp: the ping for a target ore (TargetPing.h)
+void checkTargetPing(bool& allPassed);
 
 }  // namespace selftest_detail
 

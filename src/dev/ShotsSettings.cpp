@@ -120,6 +120,11 @@ void ShotRun::shootSettings() {
         pump();
         shoot(gui.settingsHandle(), "settings_rocks_off.png", true);
         gui.setRockShare(true, true);
+        // ...and the box for a sound on a target ore ticked: set, never played
+        gui.setTargetPing(true);
+        pump();
+        shoot(gui.settingsHandle(), "settings_ping_on.png", true);
+        gui.setTargetPing(false);
         // ...and the overlay let see more of the game, in the preview at its
         // real size; put back after
         gui.settingsForShot((int)Colours::Set::Bedrock, Colours::Legendary, 0);

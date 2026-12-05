@@ -1096,6 +1096,14 @@ void MinerGUI::paintSettings(HDC hdc) {
                     settingsHits_.push_back({back, 13, 0});
                 }
             }
+            // the scan, under it: a sound when a match is a target ore
+            {
+                const float y3 = top + scaleF(84) + colGap;
+                card(Gdiplus::RectF(col2X, y3, colW, scaleF(38) + scaleF(40) + scaleF(8)));
+                cardHead(col2X, y3, colW, L"SCAN", nullptr);
+                tickRow(Gdiplus::RectF(col2X + scaleF(12), y3 + scaleF(38), colW - scaleF(24), scaleF(34)), targetPingOn_,
+                        L"Play a sound for target ores", std::wstring(), 18, true);
+            }
         }
 
         // ---- Star Citizen: what Bedrock may change in the game's files ----
@@ -1613,6 +1621,10 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         break;
                     case 17:
                         setOverlayInCaptures(!overlayInCaptures_);
+                        break;
+                    case 18:
+                        // (the app plays it once as it goes on: setTargetPing)
+                        if (onTargetPing_) onTargetPing_(!targetPingOn_);
                         break;
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);

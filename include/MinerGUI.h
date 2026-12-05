@@ -736,6 +736,16 @@ public:
     using LauncherStartCallback = std::function<void(bool on)>;
     void setLauncherStartCallback(LauncherStartCallback callback) { onLauncherStart_ = std::move(callback); }
     void setLauncherStart(bool on, bool available, const std::string& note);
+    // ...its box that plays a sound for target ores (TargetPing): ticked or
+    // not as the app says, and the app told of a click on it
+    using TargetPingCallback = std::function<void(bool on)>;
+    void setTargetPingCallback(TargetPingCallback callback) { onTargetPing_ = std::move(callback); }
+    void setTargetPing(bool on) {
+        targetPingOn_ = on;
+        if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    }
+    // Whether a match the Scan page shows is a target: a row that blinks
+    bool targetOnScanPage() const { return anyWantedResult(); }
     // ...and its Star Citizen page: Game Telemetry in each channel
     // (GameTelemetry) once a look has been made, what was asked for and
     // waits to be written (-1 nothing, 0 off, 1 on), whether the game
@@ -2952,6 +2962,9 @@ private:
     bool launcherStartAvailable_ = false;
     std::string launcherStartNote_;
     LauncherStartCallback onLauncherStart_;
+    // ...and its box for a sound on a target ore (setTargetPing)
+    bool targetPingOn_ = false;
+    TargetPingCallback onTargetPing_;
     // The Star Citizen page's Game Telemetry (setGameTelemetry)
     std::vector<GameTelemetry::Channel> telemetryChannels_;
     int telemetryWanted_ = -1;

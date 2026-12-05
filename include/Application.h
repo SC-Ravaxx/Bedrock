@@ -32,6 +32,7 @@
 #include "RockScans.h"
 #include "Feedback.h"
 #include "Crews.h"
+#include "TargetPing.h"
 #include "GameHandle.h"
 #include "RefineryOrders.h"
 #include "FabricatorWatch.h"
@@ -684,6 +685,15 @@ private:
     // (LauncherStart) - nothing kept of it but Windows' own list
     void setLauncherStart(bool on);
     void setupSettings();            // the GUI told of both, and their boxes wired up
+    // The ping for a target ore (TargetPing.h, TargetPingService.cpp): the
+    // Settings' box, off until ticked (targetping=1), and every signature the
+    // scan reads handed to the rule that says when a ping is due
+    void setupTargetPing();
+    void setTargetPing(bool on);
+    void targetRead(int signature);
+    void soundTargetPing();
+    bool targetPing_ = false;
+    TargetPing::Heard targetHeard_;
     // The Ore Finder's prices from UEX (uexcorp.space, see UexPrices). Asked
     // for only while the Ore Finder is open: the price list once the one
     // kept is half an hour old, the terminal list once a week; both kept in

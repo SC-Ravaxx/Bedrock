@@ -76,6 +76,9 @@ int runRanks(const std::string& channel);                                       
 int runRankCheck(const std::string& dataFolder, const std::string& channel);     // --rankcheck
 int runCraftTest();                                                              // --crafttest
 
+// PingTools.cpp
+int runPingWav(const std::string& file);                                         // --pingwav
+
 // CaptureChecks.cpp
 #ifdef _WIN32
 int runHideCheck();                                                              // --hidecheck
