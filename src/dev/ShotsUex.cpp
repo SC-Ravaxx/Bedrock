@@ -559,6 +559,121 @@ void ShotRun::shootDatarunner() {
             gui.crewsRefreshFailedForShot();
             pump();
             shoot(gui.windowHandle(), "main_page_community_refresh_failed.png");
+            // The Discord link: crews linked, with a check and their rep (one
+            // linked without any); the player's own handle linked; a rep
+            // unfolded with its newest reasons, and one whose ask got no
+            // answer; the link form - empty, a code typed, on its way, each
+            // refusal, without a handle off the game -; the post form with
+            // the linked name; the page without the Feedback tab, as a build
+            // with a community address alone has it. Made-up names and
+            // reasons; nothing is asked of the service.
+            {
+                namespace L = SCMiner::DiscordLink;
+                std::vector<C::Crew> linked = crews;
+                linked[0].linked = true;
+                linked[0].rep = L::Rep{12, 1};
+                linked[1].linked = true;
+                linked[1].rep = L::Rep{3, 0};
+                linked[3].linked = true;
+                gui.communityForShot(0, linked, now);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_link_crews.png");
+                L::State mine;
+                mine.read = true;
+                mine.linked = true;
+                mine.handle = "Ravaxx";
+                mine.discord = ".ravaxx";
+                mine.since = now - 3 * 86400;
+                mine.rep = L::Rep{4, 0};
+                gui.ownLinkForShot(mine);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_linked.png");
+                L::State nova;
+                nova.read = true;
+                nova.linked = true;
+                nova.handle = "NovaDrift";
+                nova.discord = "novadrift";
+                nova.since = now - 40 * 86400;
+                nova.rep = L::Rep{12, 1};
+                const auto reason = [&](int value, const char* giver, long long ago, const char* why) {
+                    L::Reason r;
+                    r.value = value;
+                    r.giver = giver;
+                    r.at = now - ago;
+                    r.reason = why;
+                    return r;
+                };
+                nova.recent = {reason(1, "Keeger Kid", 25 * 60, "Steady turret work, stayed until the hold was full."),
+                               reason(1, "Orin Vale", 5 * 3600 + 12 * 60, "Knew the belt and shared the haul fairly."),
+                               reason(-1, "dustwalker", 3 * 86400, "Left halfway through the run without a word."),
+                               reason(1, "Mara Quell", 9 * 86400,
+                                      "Patient with a new player, explained the MOLE's turrets and the break window "
+                                      "step by step. Would fly with again.")};
+                gui.repOpenForShot(linked[0].id, nova);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_rep_open.png");
+                gui.repOpenForShot(linked[0].id, L::State{});
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_rep_failed.png");
+                gui.repOpenForShot("", L::State{});
+                // the player's own crew listed, linked, with its rep
+                {
+                    C::Crew own = C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE");
+                    own.id = "3f9c0a7d21b84e60";
+                    own.handle = "Ravaxx";
+                    own.discord = ".ravaxx";
+                    own.text = "MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
+                    own.ends = now + 2 * 3600 + 52 * 60;
+                    own.posted = own.ends - 3 * 3600;
+                    own.linked = true;
+                    own.rep = L::Rep{4, 0};
+                    gui.communityForShot(0, {own, linked[0], linked[1], linked[2]}, now);
+                    gui.ownCrewForShot(own);
+                    pump();
+                    shoot(gui.windowHandle(), "main_page_community_own_linked.png");
+                    gui.ownCrewForShot(C::Crew{});
+                }
+                // the post form with the linked name
+                gui.communityForShot(0, linked, now);
+                gui.crewFormForShot(true, L"", L"MOLE run in the Keeger Belt, need 2 turret operators.", 2);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_linked.png");
+                gui.crewFormForShot(false, L"", L"", 1);
+                gui.ownLinkForShot(L::State{});
+                // the link form
+                gui.communityForShot(0, linked, now);
+                gui.linkFormForShot(true, L"");
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_link_form.png");
+                gui.linkFormForShot(true, L"k7qm-4p");
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_link_typed.png");
+                gui.linkFormForShot(true, L"K7QM4P", 1);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_link_sending.png");
+                const auto refused = [&](int status, const char* code, const char* name) {
+                    gui.linkFormForShot(true, L"K7QM4P", 2, L::sent(status, std::string("{\"ok\": false, \"code\": \"") + code + "\"}"));
+                    pump();
+                    shoot(gui.windowHandle(), name);
+                };
+                refused(404, "code", "main_page_community_link_code.png");
+                refused(409, "taken", "main_page_community_link_taken.png");
+                refused(429, "limited", "main_page_community_link_limited.png");
+                refused(0, "", "main_page_community_link_noconnection.png");
+                refused(400, "code", "main_page_community_link_refused.png");
+                gui.setCrewHandle("");
+                gui.linkFormForShot(true, L"K7QM4P");
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_link_nohandle.png");
+                gui.setCrewHandle("Ravaxx");
+                gui.linkFormForShot(false, L"");
+                // the page without the Feedback tab
+                gui.setFeedback(false, 41003, true);
+                gui.communityForShot(0, linked, now);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_dev.png");
+                gui.setFeedback(true, 41003, true);
+            }
             gui.communityForShot(1, crews, now);
             gui.feedbackForShot(L"", L"", 1, 0, 0);
             pump();

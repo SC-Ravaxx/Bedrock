@@ -138,6 +138,8 @@ int runScreenshots(const std::string& dir) {
     // The rail's Feedback entry, which only a build with the service's address
     // has: here as there, with a game version read and an installation number
     gui.setFeedback(true, 41003, true);
+    // ...and the Community page's, which a community address gives
+    gui.setCommunity(true);
 
     // Where the pictures are taken: on Monox in Pyro, in a MOLE.
     SCMiner::SignatureAnalyzer analyzer;

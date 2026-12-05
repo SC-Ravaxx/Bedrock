@@ -369,6 +369,29 @@ public:
     void crewCopiedForShot(const std::string& id, int what);
     // ...the last ask for the list unanswered, the list before it shown
     void crewsRefreshFailedForShot();
+    // Whether the build has a community address (Crews::shownWith): the
+    // rail has the Community page's entry only then - its Feedback tab is
+    // setFeedback's
+    void setCommunity(bool available);
+    // The Discord link (DiscordLink.h): a code sent for the player's handle,
+    // and a handle's link and rep asked - the player's own when the page
+    // opens and right after a link, a crew's when its rep is clicked. What
+    // came of them comes back through linkAnswered and linkStateAnswered.
+    struct LinkCalls {
+        std::function<void(const std::string& code)> link;
+        std::function<void(const std::string& handle)> ask;
+    };
+    void setLinkCalls(LinkCalls calls) { linkCalls_ = std::move(calls); }
+    void linkAnswered(const DiscordLink::Sent& sent);
+    // A handle's link as the service has it; `state` not read: no answer came
+    void linkStateAnswered(const std::string& handle, const DiscordLink::State& state);
+    // --screenshot only: the link form up (`open`) with the code typed and
+    // the link as it stands: 0 not sent, 1 on its way, 2 refused as `answer` says
+    void linkFormForShot(bool open, const std::wstring& code, int state = 0, const DiscordLink::Sent& answer = {});
+    // ...the player's own handle's link as the service has it (not read: none known)
+    void ownLinkForShot(const DiscordLink::State& state);
+    // ...a crew's rep unfolded (an empty id: none) with its handle's link
+    void repOpenForShot(const std::string& crewId, const DiscordLink::State& state);
 
     // ---- the Feedback page: a message for the developer (Feedback.h) ----
     // Whether the build carries the service's address - the rail has the
@@ -1970,7 +1993,7 @@ private:
     // fields the window paints itself (TextField.h), the debug folder's
     // tick, Send, and what came of it. What is typed and the tick stay for
     // the session, in memory only.
-    bool fbAvailable_ = false;     // the build carries the service's address: the rail has the entry
+    bool fbAvailable_ = false;     // the build carries the service's address: the Community page has the tab
     std::string crewHandle_;       // the player's in-game handle off the game's log; "" none known
     CrewCalls crewCalls_;
     std::string crewDiscord_;      // the Discord name typed last
@@ -1999,6 +2022,46 @@ private:
     // (TIMER_CREW_COPIED); 0 nothing
     std::string crewCopiedId_;
     int crewCopied_ = 0;
+    // The Discord link (DiscordLink.h): whether the build has a community
+    // address (the rail's entry), what asks the service, and the player's
+    // own handle's link as last asked (for crewHandle_; not read: none known)
+    bool communityAvailable_ = false;
+    LinkCalls linkCalls_;
+    DiscordLink::State ownLink_;
+    // The player's handle is linked: the Discord card says LINKED, the post
+    // form goes with the linked name
+    bool ownLinked() const;
+    // The Discord name a post goes with: the linked one, else the one typed
+    std::string crewDiscordSent() const;
+    void askOwnLink();
+    // A crew's rep unfolded under it (its id; "" none), and the links asked
+    // for crews' handles - by handle in lower case -, the ones that came
+    // back without an answer apart
+    std::string repOpen_;
+    std::map<std::string, DiscordLink::State> repStates_;
+    std::set<std::string> repFailed_;
+    void toggleRep(const Crews::Crew& crew);
+    // The link form (LinkForm.cpp), in the crews' place on the Crews tab:
+    // the handle off the game, the code typed into a field of one line,
+    // Link and Cancel, and what came of a code sent. The code stays for the
+    // session, in memory only.
+    bool linkForm_ = false;
+    TextField linkCode_{false, DiscordLink::CODE_TYPED_MOST};
+    enum class LinkSendState { Idle, Linking, Refused };
+    LinkSendState linkState_ = LinkSendState::Idle;
+    DiscordLink::Sent linkRefusal_;   // Refused: what came of the code
+    // Where Link account and the form's pieces were drawn, in the page's pixels
+    Gdiplus::RectF linkAccountRect_, linkCodeRect_, linkSendRect_, linkCancelRect_;
+    void openLinkForm();
+    void closeLinkForm();
+    // Beside Join on the Discord card: Link account, or the link's state in
+    // its place, from `least` on at most
+    void drawLinkPlace(Gdiplus::Graphics& g, float least);
+    void drawLinkForm(Gdiplus::Graphics& g, int cw, int ch);
+    bool pressLinkForm(HWND hwnd, float px, float py);
+    bool linkKey(HWND hwnd, WPARAM key);
+    void linkChar(HWND hwnd, WPARAM c);
+    void sendLinkForm();
     // The Community page (communityPage_): Bedrock's Discord over two tabs,
     // the crews and the feedback
     int communityTab_ = 0;         // 0 the crews, 1 the feedback: the one shown last
@@ -2008,7 +2071,7 @@ private:
     Gdiplus::RectF joinRect_, postCrewRect_;
     std::vector<Gdiplus::RectF> communityTabRects_;
     // ...and the crews' own: a Discord name (1), Copy handle (2), Report (3),
-    // and the player's Extend (4) and Remove (5)
+    // the player's Extend (4) and Remove (5), and a linked handle's rep (6)
     struct CrewHit {
         int kind = 0;
         std::string id;
@@ -2062,7 +2125,7 @@ private:
     std::vector<TextLine> crewLines_;
     unsigned long long crewLinesOf_ = ~0ull;
     float crewLinesRoom_ = -1.0f, crewLinesSize_ = -1.0f;
-    bool crewFormUp() const { return communityPageUp() && communityTab_ == 0 && crewForm_; }
+    bool crewFormUp() const { return communityPageUp() && communityTab_ == 0 && (crewForm_ || linkForm_); }
     // The form is up and nothing lies over the page: every key is its own
     bool crewTyping() const {
         return crewFormUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || whatsNewOpen_ || uexWelcome_.step);

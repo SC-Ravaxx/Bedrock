@@ -417,6 +417,15 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         gui_->setCrewCalls(std::move(calls));
         gui_->setCrewDiscord(crewDiscord_);
     }
+    // ...the Discord link on it; the page itself where the build has a
+    // community address - its own, or the refinery service's
+    {
+        MinerGUI::LinkCalls calls;
+        calls.link = [this](const std::string& code) { sendLinkCode(code); };
+        calls.ask = [this](const std::string& handle) { askLink(handle); };
+        gui_->setLinkCalls(std::move(calls));
+        gui_->setCommunity(Crews::shownWith(communityServiceUrl(), refineryServiceUrl()).page);
+    }
     loadPlaceOverride();
     gui_->setLiveModeCallback([this](bool active) { applyLiveMode(active); });
     // The update strip: one click fetches, the next installs. Nothing

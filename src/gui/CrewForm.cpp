@@ -110,9 +110,11 @@ void MinerGUI::crewTouched(HWND hwnd, bool edited) {
 
 void MinerGUI::openCrewForm() {
     crewForm_ = true;
+    linkForm_ = false;   // (one form at a time)
     // the Discord name the last post went with, where none is typed
     if (crewName_.empty() && !crewDiscord_.empty()) crewName_.set(Chars::fromUtf8(crewDiscord_));
-    crewTyping_ = crewName_.empty() ? 1 : 2;
+    // (a linked handle's name is not typed: the text has the caret)
+    crewTyping_ = crewName_.empty() && !ownLinked() ? 1 : 2;
     // what came of an earlier post gone; one on its way still says so
     if (crewPostState_ == CrewPostState::Refused) crewPostState_ = CrewPostState::Idle;
     crewCaretAtEnd_ = false;
@@ -134,7 +136,7 @@ void MinerGUI::closeCrewForm() {
 
 void MinerGUI::postCrewForm() {
     if (crewPostState_ == CrewPostState::Posting || !crewCalls_.post) return;
-    const std::string name = Chars::toUtf8(crewName_.text()), text = Chars::toUtf8(crewText_.text());
+    const std::string name = crewDiscordSent(), text = Chars::toUtf8(crewText_.text());
     if (Crews::fault(crewHandle_, name, text) != Crews::Fault::None) return;
     crewPostState_ = CrewPostState::Posting;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
@@ -142,6 +144,7 @@ void MinerGUI::postCrewForm() {
 }
 
 bool MinerGUI::pressCrewForm(HWND hwnd, float px, float py, bool shift) {
+    if (linkForm_) return pressLinkForm(hwnd, px, py);   // (the link form, in its place)
     const int field = crewNameRect_.Contains(px, py) ? 1 : crewTextRect_.Contains(px, py) ? 2 : 0;
     if (field == 0) {
         // Post and Cancel; beside everything the caret stays where it is
@@ -200,6 +203,10 @@ void MinerGUI::dragCrewForm(HWND hwnd, float px, float py) {
 }
 
 void MinerGUI::crewChar(HWND hwnd, WPARAM typedChar) {
+    if (linkForm_) {
+        linkChar(hwnd, typedChar);
+        return;
+    }
     // on its way, a post stays as it went
     if (!fieldChar(crewField(), typedChar, crewHalf_, crewPostState_ == CrewPostState::Posting)) return;
     crewCaretAtEnd_ = false;
@@ -208,6 +215,7 @@ void MinerGUI::crewChar(HWND hwnd, WPARAM typedChar) {
 }
 
 bool MinerGUI::crewKey(HWND hwnd, WPARAM key) {
+    if (linkForm_) return linkKey(hwnd, key);
     const bool text = crewTyping_ == 2;
     TextField& typed = crewField();
     const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
@@ -263,8 +271,9 @@ bool MinerGUI::crewKey(HWND hwnd, WPARAM key) {
             postCrewForm();
             return true;
         case VK_TAB:
-            // from one field to the other, each caret where it was
-            crewTyping_ = text ? 1 : 2;
+            // from one field to the other, each caret where it was (a
+            // linked handle's name is no field)
+            crewTyping_ = text && !ownLinked() ? 1 : 2;
             crewCaretAtEnd_ = false;
             moved = true;
             break;
@@ -377,10 +386,17 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     };
 
     // ---- the Discord name: one line, moved to the left under its field
-    // where it is longer than the field
-    drawOnBaseline(g, L"DISCORD NAME", labelFont, faintBrush, inkL, top + scaleF(69));
-    surface(1, crewNameRect_);
-    {
+    // where it is longer than the field - or, the player's handle linked,
+    // the linked account's name, which the post goes with
+    if (ownLinked()) {
+        crewNameRect_ = Gdiplus::RectF();
+        drawOnBaseline(g, L"DISCORD NAME  \u00B7  LINKED", labelFont, faintBrush, inkL, top + scaleF(69));
+        drawOnBaseline(g, toW(ownLink_.discord), nameFont, textBrush, inkL, top + scaleF(91));
+    } else {
+        drawOnBaseline(g, L"DISCORD NAME", labelFont, faintBrush, inkL, top + scaleF(69));
+        surface(1, crewNameRect_);
+    }
+    if (!ownLinked()) {
         const Gdiplus::RectF inside = crewInside(1);
         const std::u32string& text = crewName_.text();
         const TextLine whole{0, text.size(), true};
@@ -460,7 +476,7 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- Post - off until what was typed can go -, Cancel, and beside them
     // what stands in the way or what came of the post
     const bool posting = crewPostState_ == CrewPostState::Posting;
-    const std::string name = Chars::toUtf8(crewName_.text()), said = Chars::toUtf8(crewText_.text());
+    const std::string name = crewDiscordSent(), said = Chars::toUtf8(crewText_.text());
     const bool ready = !posting && Crews::fault(crewHandle_, name, said) == Crews::Fault::None;
     if (ready) {
         drawButton(g, crewPostRect_, L"Post", buttonFont, ButtonKind::Primary, isHot(hoverMain_, crewPostRect_), radius);

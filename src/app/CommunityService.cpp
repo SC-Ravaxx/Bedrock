@@ -1,10 +1,13 @@
 // The Community page's crews and Bedrock's service (Crews.h): the list, the
 // player's own crew - posted, kept alive, extended, removed - and a report
-// of someone else's. Each request off the UI thread; what came of it is
-// handed to the window by serviceCommunity, on the loop's round.
+// of someone else's; the Discord link (DiscordLink.h): a code sent, a
+// handle's link and rep asked. Each request off the UI thread, to the
+// community address; what came of it is handed to the window by
+// serviceCommunity, on the loop's round.
 #include "AppInternal.h"
 
 #include "Crews.h"
+#include "DiscordLink.h"
 #include "Https.h"
 
 namespace SCMiner {
@@ -26,10 +29,10 @@ std::pair<int, std::string> crewPost(const std::string& url, std::vector<std::st
 // The list, when the page opens and every minute while its Crews tab shows
 // (the page asks): one ask at a time, none without the service's address
 void Application::askCrews() {
-    const std::string base = refineryServiceUrl();
+    const std::string base = communityServiceUrl();
     if (base.empty() || crewListJob_.valid()) return;
     try {
-        crewListJob_ = std::async(std::launch::async, [url = base + "/v1/crews", headers = installHeader()]() {
+        crewListJob_ = std::async(std::launch::async, [url = base + "/v1/crews", headers = communityHeaders()]() {
             CrewReply reply;
             std::string why;
             // (a list of 100 crews is some 60 KB)
@@ -61,7 +64,7 @@ void Application::postCrew(const std::string& discord, const std::string& text) 
     const std::string handle = gameHandle_.handle();
     const std::string body =
         Crews::body(handle, discord, text, along.ship, along.place, along.tz, along.channel, BEDROCK_VERSION);
-    if (body.empty() || refineryServiceUrl().empty()) {
+    if (body.empty() || communityServiceUrl().empty()) {
         // (the page sends nothing that does not fit; were it to, this is
         // what the service would say)
         Crews::Answer refused;
@@ -88,12 +91,12 @@ void Application::reportCrew(const std::string& id) {
 }
 
 void Application::startCrewRequest(const CrewRequest& request) {
-    const std::string base = refineryServiceUrl();
+    const std::string base = communityServiceUrl();
     if (base.empty()) return;
     const bool post = request.what == "post";
     const std::string path = post ? std::string("/v1/crews") : Crews::path(request.id, request.what.c_str());
     if (path.empty()) return;
-    std::vector<std::string> headers = installHeader();
+    std::vector<std::string> headers = communityHeaders();
     // the player's own crew: its key along
     if (request.what == "alive" || request.what == "extend" || request.what == "remove") {
         if (request.id != crewId_ || crewToken_.empty()) return;
@@ -175,6 +178,7 @@ void Application::serviceCommunity() {
         crewQueue_.pop_front();
         startCrewRequest(next);
     }
+    serviceLink();
 }
 
 // Bedrock closing: the player's crew taken off the list and out of
@@ -182,10 +186,10 @@ void Application::serviceCommunity() {
 // by then, its sign of life stops and it ends on its own within a quarter
 // of an hour
 void Application::removeCrewAtClose() {
-    const std::string base = refineryServiceUrl();
+    const std::string base = communityServiceUrl();
     const std::string path = Crews::path(crewId_, "remove");
     if (base.empty() || path.empty() || crewToken_.empty()) return;
-    std::vector<std::string> headers = installHeader();
+    std::vector<std::string> headers = communityHeaders();
     headers.push_back(Crews::tokenHeader(crewToken_));
     crewId_.clear();
     crewToken_.clear();
@@ -202,6 +206,94 @@ void Application::removeCrewAtClose() {
         return;
     }
     finished.wait_for(std::chrono::milliseconds(Crews::CLOSE_MS));
+}
+
+// ---- the community address --------------------------------------------------
+
+std::string Application::communityServiceUrl() {
+    const char* dev = DEV_ENV("SCMINER_COMMUNITY_URL");
+#ifdef BEDROCK_COMMUNITY_URL
+    const std::string built = BEDROCK_COMMUNITY_URL;
+#else
+    const std::string built;
+#endif
+    return Crews::communityAddress(dev, built, refineryServiceUrl());
+}
+
+std::vector<std::string> Application::communityHeaders() const {
+    return Crews::headers(installHeader(), Crews::TEST_BUILD);
+}
+
+// ---- the Discord link (DiscordLink.h) -----------------------------------------
+
+// Link clicked: the code typed, with the handle off the game - never one
+// typed. One at a time: the form sends none while one is on its way.
+void Application::sendLinkCode(const std::string& typedCode) {
+    if (!gui_ || linkJob_.valid()) return;
+    const std::string base = communityServiceUrl();
+    const std::string body = DiscordLink::body(typedCode, gameHandle_.handle(), BEDROCK_VERSION);
+    if (base.empty() || body.empty()) {
+        // (the form sends nothing that cannot go; were it to, this is what
+        // the service would say)
+        DiscordLink::Sent refused;
+        refused.outcome = DiscordLink::Outcome::Refused;
+        gui_->linkAnswered(refused);
+        return;
+    }
+    try {
+        linkJob_ = std::async(std::launch::async,
+                              [url = base + DiscordLink::LINK_PATH, headers = communityHeaders(), body]() {
+                                  auto [status, answer] = crewPost(url, headers, body);
+                                  return CrewReply{status, std::move(answer)};
+                              });
+    } catch (const std::system_error&) {
+        gui_->linkAnswered(DiscordLink::Sent{});   // no thread to be had: it did not go
+    }
+}
+
+// A handle's link and rep - the player's own when the page opens and right
+// after a link, a crew's when its rep is clicked: queued, asked one at a
+// time, a handle waiting already not twice
+void Application::askLink(const std::string& handle) {
+    if (communityServiceUrl().empty() || DiscordLink::statePath(handle).empty()) return;
+    for (const std::string& waiting : linkAsks_) {
+        if (DiscordLink::sameHandle(waiting, handle)) return;
+    }
+    linkAsks_.push_back(handle);
+}
+
+void Application::serviceLink() {
+    if (!gui_) return;
+    if (linkJob_.valid() && linkJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        const CrewReply reply = linkJob_.get();
+        const DiscordLink::Sent sent = DiscordLink::sent(reply.status, reply.body);
+        gui_->linkAnswered(sent);
+        // linked: the player's link and rep as the service has them now
+        if (sent.outcome == DiscordLink::Outcome::Linked) askLink(gameHandle_.handle());
+    }
+    if (linkAskJob_.valid() && linkAskJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        const CrewReply reply = linkAskJob_.get();
+        const DiscordLink::State state = reply.status == 200 ? DiscordLink::state(reply.body) : DiscordLink::State{};
+        const std::string handle = linkAsking_;
+        linkAsking_.clear();
+        gui_->linkStateAnswered(handle, state);
+    }
+    if (linkAskJob_.valid() || linkAsks_.empty()) return;
+    const std::string handle = linkAsks_.front();
+    linkAsks_.pop_front();
+    const std::string base = communityServiceUrl();
+    try {
+        linkAskJob_ = std::async(std::launch::async,
+                                 [url = base + DiscordLink::statePath(handle), headers = communityHeaders()]() {
+                                     CrewReply reply;
+                                     std::string why;
+                                     if (httpsGet(url, headers, reply.body, why, 64 * 1024)) reply.status = 200;
+                                     return reply;
+                                 });
+        linkAsking_ = handle;
+    } catch (const std::system_error&) {
+        gui_->linkStateAnswered(handle, DiscordLink::State{});   // no thread to be had: no answer
+    }
 }
 
 }  // namespace SCMiner

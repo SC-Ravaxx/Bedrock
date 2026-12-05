@@ -30,6 +30,10 @@ endif()
 # build without it never checks for updates.
 set(BEDROCK_UPDATE_URL "" CACHE STRING "Update manifest address (official builds only; empty = no update check)")
 set(BEDROCK_REFINERY_URL "" CACHE STRING "Refinery observations service, server/refinery (official builds only; empty = none)")
+# The Community page's crews and Discord link go to this address; empty =
+# the refinery service's. A build with only this one shows the Community
+# page without its Feedback tab.
+set(BEDROCK_COMMUNITY_URL "" CACHE STRING "Community service for crews and the Discord link (empty = BEDROCK_REFINERY_URL)")
 
 # The commit the build is made from, so a binary names the exact source it
 # came from (shown in the ? window and session.txt, checked by
@@ -94,6 +98,9 @@ if(BEDROCK_UPDATE_URL)
 endif()
 if(BEDROCK_REFINERY_URL)
     add_compile_definitions("$<$<COMPILE_LANGUAGE:CXX>:BEDROCK_REFINERY_URL=\"${BEDROCK_REFINERY_URL}\">")
+endif()
+if(BEDROCK_COMMUNITY_URL)
+    add_compile_definitions("$<$<COMPILE_LANGUAGE:CXX>:BEDROCK_COMMUNITY_URL=\"${BEDROCK_COMMUNITY_URL}\">")
 endif()
 
 # Find required packages
@@ -390,6 +397,7 @@ set(SOURCES
     src/gui/FeedbackPage.cpp
     src/gui/CommunityPage.cpp
     src/gui/CrewForm.cpp
+    src/gui/LinkForm.cpp
     src/gui/WalletPage.cpp
     src/gui/PluginsPage.cpp
     src/Https.cpp
@@ -702,6 +710,7 @@ else()
             src/gui/FeedbackPage.cpp
             src/gui/CommunityPage.cpp
             src/gui/CrewForm.cpp
+            src/gui/LinkForm.cpp
             src/gui/WalletPage.cpp
             src/gui/PluginsPage.cpp
             src/Https.cpp

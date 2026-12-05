@@ -303,6 +303,22 @@ private:
     std::chrono::steady_clock::time_point crewAliveAt_{};
     std::string crewDiscord_;                    // the Discord name typed last (crew_discord=)
     std::string crewPlace_;                      // where the player is, as the header writes it
+    // A crews or link request's headers: the installation number's and, in
+    // a build with the developer tools, the test header (Crews::headers)
+    std::vector<std::string> communityHeaders() const;
+    // The Discord link (DiscordLink.h), in CommunityService.cpp: a code sent
+    // for the player's handle (POST /v1/link), and a handle's link and rep
+    // asked (GET /v1/link/<handle>) - the player's own when the page opens
+    // and right after a link, a crew's when its rep is clicked. One of each
+    // at a time off the UI thread, the asks queued; serviceLink hands what
+    // came of them to the window.
+    void sendLinkCode(const std::string& typedCode);
+    void askLink(const std::string& handle);
+    void serviceLink();
+    std::future<CrewReply> linkJob_;             // a code on its way
+    std::future<CrewReply> linkAskJob_;          // a handle's link asked
+    std::string linkAsking_;                     // ...whose
+    std::deque<std::string> linkAsks_;           // handles waiting to be asked
     // The laser's range to the rock: the middle of the gauge's last five
     // readings, none older than RANGE_KEPT; 0 when there is none, which the
     // rock view reads as full power. A look that reads no gauge leaves the
@@ -519,6 +535,10 @@ public:
     // The service's address in this build ("" for none) - a workshop build
     // can be pointed elsewhere with SCMINER_REFINERY_URL
     static std::string refineryServiceUrl();
+    // ...and the Community page's, where its crews and the Discord link go
+    // (Crews::communityAddress): SCMINER_COMMUNITY_URL in a workshop build,
+    // else the build's BEDROCK_COMMUNITY_URL, else the refinery service's
+    static std::string communityServiceUrl();
 private:
     // When a rock's scan panel was last on screen: the player is mining, and
     // no terminal is in reach - in a MOLE's turret the log has nobody in a

@@ -536,7 +536,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     const float x = ((float)rw - itemW) / 2.0f;
     // the foot: the plugins' list, the feedback - where the build can send
     // it -, the settings under it and the Datarunner last
-    const int footItems = fbAvailable_ ? 4 : 3;
+    const int footItems = communityAvailable_ ? 4 : 3;
     const float footY = (float)ch - 12 * s - footItems * itemH - (footItems - 1) * gap;
     // Bedrock's amber square at the head, over the pages
     const float mark = 14 * s;
@@ -656,7 +656,7 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     // over the community
     y = (std::max)(y, footY);
     item(R::Plugins, L"Plugins", "", pluginPage_ && pluginShown_.empty(), pluginUpdates(), COL_ACCENT);
-    if (fbAvailable_) item(R::Community, L"Community", "", communityPage_, 0, COL_ACCENT);
+    if (communityAvailable_) item(R::Community, L"Community", "", communityPage_, 0, COL_ACCENT);
     item(R::Settings, L"Settings", "", settingsVisible_, 0, COL_ACCENT);
     item(R::Datarunner, L"Datarunner", "", page && datarunnerOpen_, datarunnerWaiting(), COL_ACCENT);
 }

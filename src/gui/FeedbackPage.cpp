@@ -24,8 +24,12 @@ void MinerGUI::setFeedback(bool available, int gameVersion, bool installSent) {
     fbAvailable_ = available;
     fbGame_ = gameVersion;
     fbInstallSent_ = installSent;
-    if (!available && communityPage_) toScanPage();
-    railRepaint();   // the rail has its entry, or has it no more
+    // (the Community page stays without it - its crews: setCommunity)
+    if (!available && communityTab_ == 1) {
+        if (communityPage_) pickCommunityTab(0);
+        else communityTab_ = 0;
+    }
+    railRepaint();
 }
 
 void MinerGUI::showFeedbackPage() {
