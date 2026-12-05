@@ -945,6 +945,150 @@ void checkFivePanel(bool& allPassed) {
                                    "look reads its own mass once or one figure off the view's (1158 for 1159); another "
                                    "mass read alike twice without its volume leaves no SCU to weigh by");
             }();
+            // A second voice for a list its own lines break (light round 16,
+            // line bright round 4): what the rock's other looks read of each
+            // line - each made-up look read with what the looks before it
+            // read, then added to it, as the app does
+            [&] {
+                SCMiner::TextLineReader unread;
+                const std::string tin = "7.74% TIN (ORE) 537", cu1 = "10.48% COPPER (ORE) 652",
+                                  cu2 = "32.64% COPPER (ORE) 359", inert = "49.12% INERT MATERIALS 0";
+                auto look = [&](SCMiner::FiveListMemory& memory, const std::vector<std::string>& texts,
+                                SCMiner::RockContents& out, float mass) {
+                    const bool given = SCMiner::readFiveContents(fiveRows(texts), "Copper", mass, 18.36f, unread, out,
+                                                                 &memory);
+                    memory.add(out);
+                    return given;
+                };
+                // (c) every line read alike on two looks: a quality unread, a
+                // share off the sum, a share without its sign - none whole
+                SCMiner::FiveListMemory memory;
+                memory.forRock(1159, 0);
+                SCMiner::RockContents a, b, c;
+                const bool ga = look(memory, {tin, "10.48% COPPER (ORE)", cu2, inert, ""}, a, 1159);
+                const bool gb = look(memory, {tin, cu1, cu2, "49.17% INERT MATERIALS 0", ""}, b, 1159);
+                const bool gc = look(memory, {"7.74 TIN (ORE) 537", cu1, cu2, inert, ""}, c, 1159);
+                allPassed &= check(!ga && !gb && !a.whole && !b.whole,
+                                   "5.0 composition, a second voice: no list where a line was read once only - the "
+                                   "first two looks of a rock, each with a line broken (got " + a.note + "; " +
+                                       b.note + ")");
+                allPassed &= check(gc && c.whole && c.note == "5.0: by two looks" && c.parts.size() == 4 &&
+                                       std::abs(c.parts[0].percent - 7.74f) < 1e-4f && c.parts[1].quality == 652 &&
+                                       std::abs(c.parts[3].percent - 49.12f) < 1e-4f && c.parts[3].inert,
+                                   "5.0 composition, a second voice: a list whose every line two looks of the rock "
+                                   "read alike is given on the third, none of whose own lines gave it (got " +
+                                       c.note + ")");
+                // two lists of two readings each: none, unless a check drops one
+                SCMiner::FiveListMemory two, dropped;
+                two.forRock(1159, 0);
+                dropped.forRock(1159, 0);
+                SCMiner::RockContents t;
+                for (int i = 0; i < 2; i++) {
+                    look(two, {tin, cu1, cu2, inert, ""}, t, 1159);
+                    look(two, {tin, "10.43% COPPER (ORE) 652", cu2, "49.17% INERT MATERIALS 0", ""}, t, 1159);
+                    look(dropped, {tin, cu1, cu2, inert, ""}, t, 1159);
+                    look(dropped, {tin, cu1, cu2, "49.17% INERT MATERIALS 0", ""}, t, 1159);
+                }
+                SCMiner::RockContents both, one;
+                const bool gBoth = look(two, {"7.74 TIN", "", cu2, "", ""}, both, 1159);
+                const bool gOne = look(dropped, {"7.74 TIN", "", cu2, "", ""}, one, 1159);
+                allPassed &= check(!gBoth && !both.whole && gOne && one.whole &&
+                                       std::abs(one.parts[3].percent - 49.12f) < 1e-4f,
+                                   "5.0 composition, a second voice: lines read two ways twice each give no list "
+                                   "(10.48 / 49.12 and 10.43 / 49.17 both add up), and one list where the sum drops the "
+                                   "other (49.17 with 10.48 is over 100) (got " + both.note + "; " + one.note + ")");
+                // a share read once (7.73 for 7.74), the rest confirmed: no
+                // list, and none by the sum, whose window holds both shares
+                SCMiner::FiveListMemory trap;
+                trap.forRock(1159, 0);
+                SCMiner::RockContents m1, m2, onceRead;
+                look(trap, {tin, "10.48% COPPER (ORE)", cu2, inert, ""}, m1, 1159);
+                look(trap, {"7.74 TIN (ORE) 537", cu1, cu2, inert, ""}, m2, 1159);
+                const bool gTrap = look(trap, {"7.73% TIN (ORE) 537", cu1, "32.64% COPPER (ORE)", inert, ""}, onceRead, 1159);
+                allPassed &= check(!gTrap && !onceRead.whole,
+                                   "5.0 composition, a second voice: a share one look read (7.73 for 7.74) is no voice "
+                                   "where the others' lines would complete it, and the sum's window holds both (got " +
+                                       onceRead.note + ")");
+                // (d) a share by the sum: the inert rest read 49.17% (over 100)
+                // twice and its numerals 4912 without a sign - on two readings,
+                // on one, and two shares of the window read
+                auto sumLooks = [&](SCMiner::FiveListMemory& m, int signless) {
+                    m.forRock(1159, 0);
+                    SCMiner::RockContents r;
+                    look(m, {tin, cu1, cu2, "49.17% INERT MATERIALS 0", ""}, r, 1159);
+                    look(m, {tin, cu1, cu2, "49.17% INERT MATERIALS 0", ""}, r, 1159);
+                    for (int i = 0; i < signless; i++) look(m, {tin, cu1, cu2, "49.12 INERT MATERIALS 0", ""}, r, 1159);
+                };
+                SCMiner::FiveListMemory sum2, sum1, sumTwo, sumHeavy;
+                sumLooks(sum2, 1);
+                sumLooks(sum1, 0);
+                sumLooks(sumTwo, 1);
+                sumLooks(sumHeavy, 0);
+                SCMiner::RockContents d2, d1, dTwo, dHeavy;
+                const bool g2 = look(sum2, {tin, cu1, cu2, "49.12 INERT MATERIALS 0", ""}, d2, 1159);
+                const bool g1 = look(sum1, {tin, cu1, cu2, "49.12 INERT MATERIALS 0", ""}, d1, 1159);
+                const bool gTwo = look(sumTwo, {tin, cu1, cu2, "49.13 INERT MATERIALS 0", ""}, dTwo, 1159);
+                const bool gHeavy = look(sumHeavy, {tin, cu1, cu2, "49.12 INERT MATERIALS 0", ""}, dHeavy, 1300);
+                allPassed &= check(g2 && d2.note == "5.0: a share by the sum, read twice" &&
+                                       std::abs(d2.parts[3].percent - 49.12f) < 1e-4f && g1 &&
+                                       d1.note == "5.0: a share by the sum" && std::abs(d1.parts[3].percent - 49.12f) < 1e-4f,
+                                   "5.0 composition, a second voice: the inert rest's share as 100 less the rest, "
+                                   "where its numerals stand on two readings (4912 twice, 49.17% over 100 twice) and on "
+                                   "one (got " + d2.note + "; " + d1.note + ")");
+                allPassed &= check(!gTwo && !dTwo.whole && !gHeavy && !dHeavy.whole,
+                                   "5.0 composition, a second voice: no share by the sum where two of its window stand "
+                                   "on readings (4912, 4913), nor where the list it makes does not fit the mass (got " +
+                                       dTwo.note + "; " + dHeavy.note + ")");
+                // a list the look's own lines give stays as they give it
+                SCMiner::FiveListMemory other;
+                other.forRock(1159, 0);
+                SCMiner::RockContents o, ownList;
+                for (int i = 0; i < 2; i++)
+                    look(other, {tin, "10.43% COPPER (ORE) 652", cu2, "49.17% INERT MATERIALS 0", ""}, o, 1159);
+                const bool gOwn = look(other, {tin, cu1, cu2, inert, ""}, ownList, 1159);
+                allPassed &= check(gOwn && ownList.note == "5.0: by line" &&
+                                       std::abs(ownList.parts[1].percent - 10.48f) < 1e-4f,
+                                   "5.0 composition, a second voice: a list the look's own lines give is never changed "
+                                   "by what other looks read (got " + ownList.note + ")");
+            }();
+            [&] {
+                // ...fed and used only on looks whose own mass read is the
+                // rock on view's (450 kg read where 502 kg is on view: not),
+                // and forgotten for another rock on view or a new start of the
+                // steadier's sums
+                auto massLook = [](const std::string& text, int readings) {
+                    SCMiner::FiveLook l;
+                    if (readings >= 1) {
+                        l.mass.labelText = text;
+                        l.mass.labelMean = 0.99f;
+                    }
+                    if (readings >= 2) {
+                        l.mass.lineText = text;
+                        l.mass.lineMean = 0.99f;
+                    }
+                    return l;
+                };
+                const bool gate = !SCMiner::fiveOwnMassIs(massLook("450", 2), 502) &&
+                                  SCMiner::fiveOwnMassIs(massLook("502", 2), 502) &&
+                                  SCMiner::fiveOwnMassIs(massLook("503", 1), 502) &&
+                                  !SCMiner::fiveOwnMassIs(massLook("502", 0), 502);
+                SCMiner::RockContents read;
+                read.lines.resize(4);
+                SCMiner::FiveListMemory m;
+                m.forRock(1959, 3);
+                m.add(read);
+                m.forRock(1958, 3);
+                const bool kept = m.slots.size() == 4 && m.slots[0].size() == 1;
+                m.forRock(1656, 3);
+                const bool otherRock = m.slots.empty();
+                m.add(read);
+                m.forRock(1656, 4);
+                const bool restarted = m.slots.empty();
+                allPassed &= check(gate && kept && otherRock && restarted,
+                                   "5.0 composition, a second voice: the rock's memory goes only with looks whose own "
+                                   "mass read is the rock on view's (not 450 kg for 502), stays for the mass one figure "
+                                   "off (1959 -> 1958) and is forgotten for another rock (1656) or a new start");
+            }();
             // ...and the steadier holds a rock whose mass its list by
             // line does not fit (the shares of another rock: 80.70%
             // iron), gives it where the list fits, and holds the

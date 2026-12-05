@@ -128,6 +128,10 @@ bool Application::collectRockContents() {
     } catch (const std::exception& e) {
         std::cerr << "[rock] list reading failed: " << e.what() << std::endl;
     }
+    // ...what it read of each line, for the next readings of the rock it was
+    // asked for while that rock is on view (fiveListVoices)
+    if (contentsJobFeeds_ && sameMassRead(contentsKept_.mass, contentsJobMass_)) contentsKept_.add(read);
+    contentsJobFeeds_ = false;
     if (DEV_ENV("SCMINER_CONTENTS_LOG")) {
         std::cout << "\n[rock] list for " << (int)contentsJobMass_ << " kg at " << (int)shownRock_.mass << " kg: "
                   << (read.whole ? "whole" : "not whole") << ", " << read.parts.size() << " lines, sum " << read.sum
@@ -237,10 +241,19 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
             // (fiveListWeighedBy, collectRockContents)
             float mass = rock.mass, scu = rock.scu;
             if (fiveListWeighedBy(fiveSteadier_.lastLook(), mass, scu)) contentsJobMass_ = mass;
+            // ...and with what the rock's other looks read of each line, as a
+            // second voice where this look's lines give no list: kept for the
+            // rock on view alone, a copy of it to the job, and only on a look
+            // whose own mass read is that rock's (fiveListVoices)
+            const bool voices = fiveListVoices() && contentsJobMass_ == rock.mass &&
+                                fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass);
+            if (fiveListVoices()) contentsKept_.forRock(rock.mass, fiveSteadier_.restarts());
+            contentsJobFeeds_ = voices;
             contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list, ore = rock.ore,
-                                                           mass, scu]() {
+                                                           mass, scu, voices,
+                                                           kept = voices ? contentsKept_ : FiveListMemory()]() {
                 RockContents read;
-                readFiveContents(list, ore, mass, scu, *lines, read);
+                readFiveContents(list, ore, mass, scu, *lines, read, voices ? &kept : nullptr);
                 return read;
             });
         } else {

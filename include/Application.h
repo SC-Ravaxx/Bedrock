@@ -462,6 +462,8 @@ private:
     std::string contentsWantedOre_;
     std::string contentsSeen_;               // the last reading that held together, of whichever rock
     bool contentsSecond_ = false;            // ...read once so far: the next look reads it again at once
+    FiveListMemory contentsKept_;            // 5.0: what the rock on view's looks read of each line (fiveListVoices)
+    bool contentsJobFeeds_ = false;          // ...and whether the reading under way goes into it
     int contentsTries_ = 0;                  // readings asked for it so far
     std::chrono::steady_clock::time_point lastContentsRead_{};
     int tradesSeen_ = -1;                    // the trade book's changes the window has been told of

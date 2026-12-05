@@ -175,6 +175,11 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // 8 looks. The column `contents` holds a whole list as ore:share:quality
     // per line, the inert rest as '-' (Application::takeRockContents' key).
     SCMiner::RockStats onView;
+    // ...and what the looks of the rock on view read of each line of its list,
+    // a second voice where a look's own lines give none, as the app's
+    // (Application::contentsKept_; SCMINER_FIVE_LIST_VOICES): fed and used on
+    // looks whose own mass read is that rock's, the voice in contents_note
+    SCMiner::FiveListMemory kept;
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
@@ -255,8 +260,12 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             SCMiner::RockContents contents;
             std::string key;
             if (onView.mass > 0 && p.labels.x >= 0 && frame.rows >= 900 && panelLines() && panelLinesFive()) {
+                const bool voices = SCMiner::fiveListVoices() && p.labelGlyph == SCMiner::FIVE_PANEL;
+                if (voices) kept.forRock(onView.mass, steadier.restarts());
+                const bool own = voices && SCMiner::fiveOwnMassIs(steadier.lastLook(), onView.mass);
                 SCMiner::readContentsOnLook(frame, p, steadier.lastLook(), onView, *panelLines(), *panelLinesFive(),
-                                            contents);
+                                            contents, own ? &kept : nullptr);
+                if (own) kept.add(contents);
                 char part[96];
                 for (const SCMiner::RockPartRead& line : contents.parts) {
                     std::snprintf(part, sizeof(part), "%s:%.2f:%d;", line.inert ? "-" : line.ore.c_str(), line.percent,

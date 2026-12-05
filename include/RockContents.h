@@ -42,12 +42,38 @@ struct RockPartRead {
     std::string shareText, nameText, qualityText;   // as the reader gave them, for the tools
 };
 
+// One line of a 5.0 list as one look read it, whole list or not: its share,
+// ore and quality where the line reads all three (the inert rest none), and
+// the share's numerals before its per cent sign whatever else read - for the
+// rock's other looks to vouch for it (FiveListMemory)
+struct FiveListSlot {
+    bool parsed = false;
+    bool empty = false;      // neither a share nor a name: no line of the list stands there
+    float percent = 0;
+    std::string ore;         // "Inert" for the inert rest
+    int quality = 0;
+    std::string numerals;    // "4117" for 41.17%
+};
+
 struct RockContents {
     std::vector<RockPartRead> parts;   // in the panel's order
     bool whole = false;      // every line made sense, and the shares add up to the rock
     float sum = 0;           // of the shares read
     std::string note;        // for the tools: why not, or how it was read
     double ms = 0;
+    std::vector<FiveListSlot> lines;   // 5.0: each line read on the look, from the top
+};
+
+// What the looks of the rock on view read on each line of its list: kept for
+// that rock alone, and handed to a reading as a copy (readFiveContents).
+// Another mass on view, or the steadier starting its sums again, and it is
+// another rock's: forRock forgets it.
+struct FiveListMemory {
+    std::vector<std::vector<FiveListSlot>> slots;   // per line, every reading of it
+    float mass = 0;          // the rock on view it was read for
+    int restarts = -1;       // ...and the steadier's count of new starts then
+    void forRock(float viewMass, int steadierRestarts);
+    void add(const RockContents& read);
 };
 
 // Two masses read for one rock: the same, or the same with one figure
@@ -118,8 +144,21 @@ struct FiveFigure;
 // its volume (fiveMassFits; no list without a mass and an SCU). A share read
 // one numeral off can still add up (11.56 for 11.58 on one look of the app's
 // pictures): the app shows a list once two readings agree (takeRockContents).
+// With `kept`, the rock's other looks are a second voice where the look's own
+// lines give no list - never where they give one: every line a value read
+// alike on two looks of the rock, this one counting ("5.0: by two looks"),
+// else one share as 100 less the rest where every other line is so, the
+// line's ore and quality too, its numerals read before its per cent sign and
+// the line under the list reading no line ("5.0: a share by the sum"); every
+// check above all the same. Every line read goes into `out.lines`.
 bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,
-                      TextLineReader& lines, RockContents& out);
+                      TextLineReader& lines, RockContents& out, const FiveListMemory* kept = nullptr);
+// The rock's other looks as a second voice for its list: SCMINER_FIVE_LIST_VOICES=1
+bool fiveListVoices();
+// Whether a 5.0 look's own mass read - the value its readings of the mass
+// give most often - is that mass, or that mass with one figure misread: the
+// look shows the rock on view, and its list may go with that rock's
+bool fiveOwnMassIs(const FiveLook& look, float mass);
 // The mass and SCU a 5.0 look's list is weighed by: the rock on view's
 // (`mass`, `scu` as given), but the look's own where it reads its mass alike
 // twice and that is another rock's mass - then its own volume, read alike
@@ -132,6 +171,7 @@ bool fiveListWeighedBy(const FiveLook& look, float& mass, float& scu);
 // panel was read in, and `fiveLines` the reader of a 5.0 panel's list (the
 // 5.0 model), `lines` of a 4.10 one's. For the bench.
 bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
-                        TextLineReader& lines, TextLineReader& fiveLines, RockContents& out);
+                        TextLineReader& lines, TextLineReader& fiveLines, RockContents& out,
+                        const FiveListMemory* kept = nullptr);
 
 }  // namespace SCMiner

@@ -224,6 +224,8 @@ public:
     void twoVoices(bool on) { twoVoices_ = on; }
     // The last look as added, with the rows read for it
     const FiveLook& lastLook() const { return last_; }
+    // How often the sums started again on another rock's look (the note's "N again")
+    int restarts() const { return restarts_; }
     // For the bench and the log: each figure as the sums read it, '?' after
     // one not settled
     std::string note() const;

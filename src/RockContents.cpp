@@ -16,12 +16,15 @@
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <iostream>
 #include <map>
+#include <regex>
 
 namespace SCMiner {
 
@@ -903,8 +906,244 @@ bool fiveListWeighedBy(const FiveLook& look, float& mass, float& scu) {
     return true;
 }
 
+namespace {
+
+// A line of the list as one look read it (FiveListSlot): its share, ore and
+// quality as readFiveContents takes them, the share's numerals before its
+// per cent sign (before the first letter where it has none), and whether it
+// reads no line of a list at all - neither a share nor an ore's name
+FiveListSlot listSlotOf(const std::string& read) {
+    FiveListSlot slot;
+    std::string t = read;
+    for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x85", '%'}, {"\xEF\xBC\x8E", '.'},
+                                      {"\xEF\xBC\x8C", ','}, {"\xE3\x80\x82", '.'}}) {
+        for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::strlen(wide), 1, plain);
+    }
+    size_t cut = t.find('%');
+    if (cut == std::string::npos) {
+        cut = 0;
+        while (cut < t.size() && !std::isalpha((unsigned char)t[cut])) cut++;
+    }
+    for (size_t i = 0; i < cut; i++) {
+        if (t[i] >= '0' && t[i] <= '9') slot.numerals += t[i];
+    }
+    float share = 0;
+    std::string ore;
+    if (fiveListByLine(read, share, ore)) {
+        slot.percent = share;
+        slot.ore = ore;
+        if (ore == "Inert") {
+            slot.parsed = true;
+        } else {
+            const size_t end = read.find_last_not_of(" ");
+            size_t from = end == std::string::npos ? std::string::npos : read.find_last_not_of("0123456789", end);
+            from = from == std::string::npos ? 0 : from + 1;
+            const std::string quality = end == std::string::npos ? std::string() : read.substr(from, end + 1 - from);
+            slot.parsed = quality.size() >= 3 && quality.size() <= 4;
+            if (slot.parsed) slot.quality = std::atoi(quality.c_str());
+        }
+    }
+    static const std::regex shareAhead("^ *[^0-9]{0,3}?[0-9]{1,3}[.,]?[0-9]{2} *%");
+    std::string letters;
+    for (char c : t) {
+        if (std::isalpha((unsigned char)c)) letters += (char)std::toupper((unsigned char)c);
+    }
+    slot.empty = !std::regex_search(t, shareAhead) && letters.find("NERT") == std::string::npos &&
+                 letters.find("MATER") == std::string::npos && snapOreName(t).empty();
+    return slot;
+}
+
+// Two readings of a line that say the same: share, ore and quality
+bool sameValue(const FiveListSlot& a, const FiveListSlot& b) {
+    return std::lround(a.percent * 100) == std::lround(b.percent * 100) && a.ore == b.ore &&
+           (a.ore == "Inert" || a.quality == b.quality);
+}
+
+// The values of a line read alike on two readings or more
+std::vector<FiveListSlot> readTwice(const std::vector<FiveListSlot>& readings) {
+    std::vector<FiveListSlot> twice;
+    for (size_t i = 0; i < readings.size(); i++) {
+        if (!readings[i].parsed) continue;
+        if (std::any_of(twice.begin(), twice.end(), [&](const FiveListSlot& v) { return sameValue(v, readings[i]); }))
+            continue;
+        int n = 0;
+        for (const FiveListSlot& r : readings) n += r.parsed && sameValue(r, readings[i]) ? 1 : 0;
+        if (n >= 2) twice.push_back(readings[i]);
+    }
+    return twice;
+}
+
+// A list of such values, as readFiveContents gives one
+RockContents listOfValues(const std::vector<FiveListSlot>& values) {
+    RockContents out;
+    for (const FiveListSlot& v : values) {
+        RockPartRead part;
+        part.percent = v.percent;
+        part.shareText = v.numerals;
+        if (v.ore == "Inert") {
+            part.inert = true;
+        } else {
+            part.ore = v.ore;
+            part.quality = v.quality;
+        }
+        out.parts.push_back(part);
+    }
+    return out;
+}
+
+std::string keyOfList(const RockContents& list) {
+    std::string key;
+    char text[96];
+    for (const RockPartRead& part : list.parts) {
+        std::snprintf(text, sizeof(text), "%s:%.2f:%d;", part.inert ? "-" : part.ore.c_str(), part.percent, part.quality);
+        key += text;
+    }
+    return key;
+}
+
+// readFiveContents' checks of a list whose lines add up: none where it
+// passes, else why not
+const char* fiveListFails(RockContents& out, const std::string& rockOre, float mass, float scu) {
+    if (std::all_of(out.parts.begin(), out.parts.end(), [](const RockPartRead& p) { return p.inert; }))
+        return "5.0: the scan's stand-in";
+    if (!contentsHold(out)) return "5.0: a quality none of its ore's";
+    if (!rockOre.empty() && !contentsFitRock(rockOre, out)) return "5.0: not a rock of its kind";
+    std::vector<std::pair<float, std::string>> shares;
+    for (const RockPartRead& part : out.parts) shares.emplace_back(part.percent, part.inert ? "Inert" : part.ore);
+    if (mass <= 0 || scu <= 0) return "5.0: no mass and SCU to weigh it by";
+    if (fiveMassFits(mass, scu, shares) != 1) return "5.0: the mass against the list";
+    return nullptr;
+}
+
+// (c) Every line a value read alike on two readings of the rock's looks,
+// this one counting: the lists of the fewest lines that add up and pass
+// every check - one, or none where two do. A value read once is no voice:
+// one look's 6.28 for 6.29, completed by the others' inert rest, added up
+// as well (line bright round 4, 145519's 1,959 kg rock).
+bool byTwoLooks(const std::vector<std::vector<FiveListSlot>>& readings, const std::string& rockOre, float mass,
+                float scu, RockContents& out) {
+    std::vector<std::vector<FiveListSlot>> twice;
+    for (const std::vector<FiveListSlot>& r : readings) twice.push_back(readTwice(r));
+    std::map<size_t, std::map<std::string, RockContents>> passing;   // by lines, each list once
+    std::vector<FiveListSlot> chosen;
+    int tries = 0;
+    std::function<void(size_t, double)> walk = [&](size_t k, double sum) {
+        if (k >= twice.size()) return;
+        for (const FiveListSlot& v : twice[k]) {
+            if (++tries > 6000) return;
+            chosen.push_back(v);
+            const double s = sum + v.percent;
+            if (sumIsTheRock(s, chosen.size())) {
+                RockContents list = listOfValues(chosen);
+                if (!fiveListFails(list, rockOre, mass, scu)) passing[chosen.size()][keyOfList(list)] = list;
+            } else if (s < 100.006) {
+                walk(k + 1, s);
+            }
+            chosen.pop_back();
+        }
+    };
+    walk(0, 0);
+    if (tries > 6000 || passing.empty() || passing.begin()->second.size() != 1) return false;
+    out = passing.begin()->second.begin()->second;
+    return true;
+}
+
+// (d) One share as 100 less the rest, in the window the panel's cut-off
+// shares leave (sumIsTheRock): every other line one value read alike on two
+// readings, the line's ore and quality read alike on two, and the share the
+// one of the window whose numerals stand before the line's per cent sign on
+// `reads` readings of it - none where another of the window stands on any.
+// The list is the `lines` above the first line that reads no line.
+bool byTheSum(const std::vector<std::vector<FiveListSlot>>& readings, size_t lines, int reads,
+              const std::string& rockOre, float mass, float scu, RockContents& out) {
+    std::map<std::string, RockContents> found;
+    for (size_t j = 0; j < lines; j++) {
+        std::vector<FiveListSlot> values(lines);
+        double rest = 0;
+        bool others = true;
+        for (size_t k = 0; k < lines && others; k++) {
+            if (k == j) continue;
+            const std::vector<FiveListSlot> twice = readTwice(readings[k]);
+            others = twice.size() == 1;
+            if (others) {
+                values[k] = twice[0];
+                rest += twice[0].percent;
+            }
+        }
+        if (!others) continue;
+        // the line's ore and quality, whatever its share read
+        std::vector<FiveListSlot> named;
+        for (const FiveListSlot& r : readings[j]) {
+            if (!r.parsed) continue;
+            int n = 0;
+            for (const FiveListSlot& o : readings[j]) n += o.parsed && o.ore == r.ore && (r.ore == "Inert" || o.quality == r.quality) ? 1 : 0;
+            if (n >= 2 && std::none_of(named.begin(), named.end(), [&](const FiveListSlot& v) {
+                    return v.ore == r.ore && (r.ore == "Inert" || v.quality == r.quality);
+                }))
+                named.push_back(r);
+        }
+        if (named.size() != 1) continue;
+        const double low = 100.0 - 0.01 * (double)lines - 0.006 - rest, high = 100.006 - rest;
+        std::vector<long> seen, sure;
+        for (long c = std::max(1L, (long)std::floor(low * 100) - 1); c <= (long)std::ceil(high * 100) + 1; c++) {
+            if (!(c / 100.0 > low && c / 100.0 < high)) continue;
+            const std::string numerals = std::to_string(c / 100) + (c % 100 < 10 ? "0" : "") + std::to_string(c % 100);
+            int n = 0;
+            for (const FiveListSlot& r : readings[j]) n += r.numerals == numerals ? 1 : 0;
+            if (n >= 1) seen.push_back(c);
+            if (n >= reads) sure.push_back(c);
+        }
+        if (seen.size() != 1 || sure.size() != 1) continue;
+        values[j] = named[0];
+        values[j].percent = (float)(sure[0] / 100.0);
+        double sum = 0;
+        size_t upTo = 0;
+        for (size_t k = 0; k < lines; k++) {
+            sum += values[k].percent;
+            if (sumIsTheRock(sum, k + 1) || sum >= 100.006) {
+                upTo = k + 1;
+                break;
+            }
+        }
+        if (upTo != lines || !sumIsTheRock(sum, lines)) continue;
+        RockContents list = listOfValues(values);
+        if (!fiveListFails(list, rockOre, mass, scu)) found[keyOfList(list)] = list;
+    }
+    if (found.size() != 1) return false;
+    out = found.begin()->second;
+    return true;
+}
+
+}  // namespace
+
+void FiveListMemory::forRock(float viewMass, int steadierRestarts) {
+    if (sameMassRead(mass, viewMass) && restarts == steadierRestarts) return;
+    slots.clear();
+    mass = viewMass;
+    restarts = steadierRestarts;
+}
+
+void FiveListMemory::add(const RockContents& read) {
+    if (slots.size() < read.lines.size()) slots.resize(read.lines.size());
+    for (size_t k = 0; k < read.lines.size(); k++) slots[k].push_back(read.lines[k]);
+}
+
+bool fiveListVoices() {
+    static const bool on = [] {
+        const char* set = DEV_ENV("SCMINER_FIVE_LIST_VOICES");
+        return set != nullptr && *set == '1';
+    }();
+    return on;
+}
+
+bool fiveOwnMassIs(const FiveLook& look, float mass) {
+    int said = 0;
+    const float own = ownFigure(look.mass, false, said);
+    return said >= 1 && sameMassRead(own, mass);
+}
+
 bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,
-                      TextLineReader& lines, RockContents& out) {
+                      TextLineReader& lines, RockContents& out, const FiveListMemory* kept) {
     out = RockContents();
     const auto started = std::chrono::steady_clock::now();
     auto done = [&](bool ok, const char* note) {
@@ -913,53 +1152,83 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
         out.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         return ok;
     };
-    double sum = 0;
-    for (const FiveFigure& row : list) {
-        std::string text = row.labelText;
+    // each line as read goes into out.lines, for the rock's next looks
+    auto readLine = [&](const FiveFigure& row, std::string& text) {
+        text = row.labelText;
         if (row.labelMean < 0) {
-            if (row.labelRow.empty() || !lines.ready()) break;
+            if (row.labelRow.empty() || !lines.ready()) return false;
             text = lines.read(row.labelRow).text;
         }
-        float share = 0;
-        std::string ore;
-        if (!fiveListByLine(text, share, ore)) {
-            return done(false, out.parts.empty() ? "5.0: no share read" : "5.0: a line did not read");
+        out.lines.push_back(listSlotOf(text));
+        return true;
+    };
+    auto byLine = [&]() {
+        double sum = 0;
+        for (const FiveFigure& row : list) {
+            std::string text;
+            if (!readLine(row, text)) break;
+            float share = 0;
+            std::string ore;
+            if (!fiveListByLine(text, share, ore)) {
+                return done(false, out.parts.empty() ? "5.0: no share read" : "5.0: a line did not read");
+            }
+            RockPartRead part;
+            part.shareText = text;
+            part.percent = share;
+            if (ore == "Inert") {
+                part.inert = true;
+                part.quality = 0;
+            } else {
+                // the quality: the line's last word, three or four numerals
+                size_t end = text.find_last_not_of(" ");
+                size_t from = end == std::string::npos ? std::string::npos : text.find_last_not_of("0123456789", end);
+                from = from == std::string::npos ? 0 : from + 1;
+                part.ore = ore;
+                part.qualityText = end == std::string::npos ? std::string() : text.substr(from, end + 1 - from);
+                if (part.qualityText.size() < 3 || part.qualityText.size() > 4) return done(false, "5.0: a quality did not read");
+                part.quality = std::atoi(part.qualityText.c_str());
+            }
+            out.parts.push_back(part);
+            sum += share;
+            if (sumIsTheRock(sum, out.parts.size()) || sum > 100.006) break;
         }
-        RockPartRead part;
-        part.shareText = text;
-        part.percent = share;
-        if (ore == "Inert") {
-            part.inert = true;
-            part.quality = 0;
-        } else {
-            // the quality: the line's last word, three or four numerals
-            size_t end = text.find_last_not_of(" ");
-            size_t from = end == std::string::npos ? std::string::npos : text.find_last_not_of("0123456789", end);
-            from = from == std::string::npos ? 0 : from + 1;
-            part.ore = ore;
-            part.qualityText = end == std::string::npos ? std::string() : text.substr(from, end + 1 - from);
-            if (part.qualityText.size() < 3 || part.qualityText.size() > 4) return done(false, "5.0: a quality did not read");
-            part.quality = std::atoi(part.qualityText.c_str());
-        }
-        out.parts.push_back(part);
-        sum += share;
-        if (sumIsTheRock(sum, out.parts.size()) || sum > 100.006) break;
+        if (out.parts.empty()) return done(false, "5.0: no lines under the bar");
+        if (!sumIsTheRock(sum, out.parts.size())) return done(false, "5.0: the shares do not add up");
+        if (const char* fails = fiveListFails(out, rockOre, mass, scu)) return done(false, fails);
+        return done(true, "5.0: by line");
+    };
+    if (byLine() || !kept) return out.whole;
+    // The rock's other looks as a second voice, where the look's own lines
+    // give no list (line bright round 4): on the bright looks of 145519 and
+    // 232327, of 249 that gave no list 80 had every line parse and the list
+    // break all the same - a share off the sum, a quality none of its ore's.
+    // Every line the look cut is read, for the rock's next looks as well.
+    for (size_t k = out.lines.size(); k < list.size(); k++) {
+        std::string text;
+        if (!readLine(list[k], text)) break;
     }
-    if (out.parts.empty()) return done(false, "5.0: no lines under the bar");
-    if (!sumIsTheRock(sum, out.parts.size())) return done(false, "5.0: the shares do not add up");
-    if (std::all_of(out.parts.begin(), out.parts.end(), [](const RockPartRead& p) { return p.inert; }))
-        return done(false, "5.0: the scan's stand-in");
-    if (!contentsHold(out)) return done(false, "5.0: a quality none of its ore's");
-    if (!rockOre.empty() && !contentsFitRock(rockOre, out)) return done(false, "5.0: not a rock of its kind");
-    std::vector<std::pair<float, std::string>> shares;
-    for (const RockPartRead& part : out.parts) shares.emplace_back(part.percent, part.inert ? "Inert" : part.ore);
-    if (mass <= 0 || scu <= 0) return done(false, "5.0: no mass and SCU to weigh it by");
-    if (fiveMassFits(mass, scu, shares) != 1) return done(false, "5.0: the mass against the list");
-    return done(true, "5.0: by line");
+    std::vector<std::vector<FiveListSlot>> readings((std::max)(kept->slots.size(), out.lines.size()));
+    for (size_t k = 0; k < readings.size(); k++) {
+        if (k < kept->slots.size()) readings[k] = kept->slots[k];
+        if (k < out.lines.size()) readings[k].push_back(out.lines[k]);
+    }
+    size_t listLines = 0;
+    while (listLines < out.lines.size() && !out.lines[listLines].empty) listLines++;
+    const bool endSeen = listLines < out.lines.size() && listLines > 0;
+    RockContents voiced;
+    const char* how = nullptr;
+    if (byTwoLooks(readings, rockOre, mass, scu, voiced)) how = "5.0: by two looks";
+    else if (endSeen && byTheSum(readings, listLines, 2, rockOre, mass, scu, voiced)) how = "5.0: a share by the sum, read twice";
+    else if (endSeen && byTheSum(readings, listLines, 1, rockOre, mass, scu, voiced)) how = "5.0: a share by the sum";
+    if (!how) return false;
+    voiced.lines = out.lines;
+    out = voiced;
+    return done(true, how);
 }
 
 bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
-                        TextLineReader& lines, TextLineReader& fiveLines, RockContents& out) {
+                        TextLineReader& lines, TextLineReader& fiveLines, RockContents& out,
+                        const FiveListMemory* kept) {
     out = RockContents();
     const cv::Rect part = rockContentsRegion(panel, frame.size());
     if (part.area() <= 0) {
@@ -970,7 +1239,7 @@ bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const Five
         // (weighed by the look's own mass where it is another rock's: fiveListWeighedBy)
         float mass = rock.mass, scu = rock.scu;
         const bool own = fiveListWeighedBy(five, mass, scu);
-        const bool whole = readFiveContents(five.list, rock.ore, mass, scu, fiveLines, out);
+        const bool whole = readFiveContents(five.list, rock.ore, mass, scu, fiveLines, out, kept);
         if (own) out.note += "; for " + std::to_string(std::lround(mass)) + " kg, the look's own";
         return whole;
     }
