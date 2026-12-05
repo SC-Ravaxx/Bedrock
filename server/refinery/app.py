@@ -59,6 +59,12 @@ and the operator can take any down. Where the service has a Discord bot's
 token, each crew is posted to Discord's #crew-finder too, and its post is
 deleted once the crew ends.
 
+A player can link their Discord account to their in-game handle with a code
+from Bedrock's Discord bot (/link), entered on the Community page; the bot
+pushes each linked account's rep here, and a crew of a linked handle shows
+the account and the handle's rep. Kept: the links made, each account's
+counts and newest votes, and of a code only its sha256 - no address.
+
 Standard library only, SQLite beside it. See README.md.
 """
 
@@ -170,6 +176,12 @@ ROUTE_NAMES = {
     ("POST", "/v1/crews/<id>/remove"): "crew-remove",
     ("POST", "/v1/crews/<id>/report"): "crew-report",
     ("POST", "/v1/crews/<id>/drop"): "crew-drop",
+    ("POST", "/v1/link"): "link",
+    ("GET", "/v1/link/<handle>"): "link-state",
+    ("POST", "/v1/link/codes"): "link-codes",
+    ("POST", "/v1/link/unlink"): "link-unlink",
+    ("POST", "/v1/link/rep"): "link-rep",
+    ("GET", "/v1/link/discords"): "link-discords",
 }
 # Bedrock's own User-Agent: "Bedrock/2.6.6 (Windows)", "(Linux)" - the
 # version and the platform, which is all it says
@@ -340,6 +352,9 @@ CREW_LIVE = "ended IS NULL AND hidden IS NULL AND ends > ? AND alive >= ?"
 DISCORD_TOKEN_FILE = os.environ.get("BEDROCK_DISCORD_TOKEN_FILE", "/data/discord_bot_token")
 CREW_DISCORD_CHANNEL = os.environ.get("BEDROCK_CREW_CHANNEL", "")
 CREW_PING_ROLE = os.environ.get("BEDROCK_CREW_PING_ROLE", "")
+# ...and the channel a test crew (X-Bedrock-Test: 1) goes to instead, pinging
+# nobody; none set, no test crew is posted
+CREW_TEST_CHANNEL = os.environ.get("BEDROCK_CREW_TEST_CHANNEL", "")
 DISCORD_API = "https://discord.com/api/v10"
 DISCORD_AGENT = "DiscordBot (https://the-forsaken.org/bedrock, %d)" % API_VERSION
 DISCORD_TOKEN = re.compile(r"[A-Za-z0-9._-]{20,200}")    # a bot token: what a header can carry, nothing else
@@ -353,6 +368,40 @@ CREW_MIRROR_GIVE_UP = 86400   # a post, or its deletion, that failed this long i
 CREW_MIRROR_WAIT_MOST = 3600  # ...and a 429's retry_after, waited an hour at most
 CREW_MIRROR_IDLE = 300        # with nothing to do, the mirror looks again after this long at most
 CREW_MIRROR_TIMEOUT = 15      # seconds one request to Discord may take
+# Discord link and rep (CONTRACT_link.md): /link in Bedrock's Discord has the
+# bot ask here for a code the member alone sees; Bedrock sends it with the
+# handle it read off Game.log (POST /v1/link), and the account is bound to
+# that handle. The bot pushes each account's rep in its server here; a crew
+# of a linked handle shows the check and the handle's rep - the sum over
+# every account ever linked to it. The bot's routes take the secret both
+# containers share (X-Bedrock-Bot, the content of LINK_SECRET_FILE: 64
+# lowercase hex, mode 600); without it, or without the file, they are not there
+LINK_SECRET_FILE = os.environ.get("BEDROCK_LINK_SECRET_FILE", "/data/link_secret")
+LINK_SECRET = re.compile(r"[0-9a-f]{64}")
+LINK_CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # no 0 O 1 I L
+LINK_CODE = re.compile(r"[%s]{6}" % LINK_CODE_LETTERS)
+LINK_CODE_MINUTES = 10        # a code holds this long, once
+LINK_CODES_PER_HOUR = 6       # codes for one Discord account
+LINK_TRIES_PER_HOUR = 10      # POST /v1/link from one address, counted before the code is looked at
+LINK_RECENT = 5               # an account's newest votes the bot sends, and a handle's newest shown
+LINK_REASON = (8, 200)        # a vote's reason, characters
+LINK_GIVER_MAX = 32           # ...and its giver's display name
+LINK_COUNT_MOST = 10 ** 9     # a count of votes the bot sends, at most
+MAX_LINK_BODY = 4 * 1024      # POST /v1/link: a code, a handle and a version
+MAX_LINK_BOT_BODY = 16 * 1024  # ...and the bot's: five reasons of 200 characters, of up to four bytes each
+DISCORD_ID = re.compile(r"[1-9][0-9]{0,19}")         # a Discord user id, decimal
+LINK_ROUTE = re.compile(r"^/v1/link/([^/]+)\Z")      # GET /v1/link/<handle>
+LINK_BOT_ROUTES = ("/v1/link/codes", "/v1/link/unlink", "/v1/link/rep")
+# ...and a handle asked for, as the log line has it: /v1/link/<handle>
+LINK_LOGGED = re.compile(r"(/v1/link/)(?!(?:codes|unlink|rep|discords)(?=[\s?#]|\Z))[^\s?#]+")
+LINK_CHECK = "\u2713"         # a linked crew's post: <@id> ✓
+LINK_MINUS = "\u2212"         # ...and its rep, +12 −1
+# A linked handle's rep in SQL, for the row `l` of its live link: the sums over
+# every account the handle ever had (rep_plus, rep_minus)
+LINK_REP_SQL = ("(SELECT COALESCE(SUM(r.plus), 0) FROM link_rep r WHERE r.discord_id IN"
+                " (SELECT h.discord_id FROM links h WHERE h.handle_key = l.handle_key)) AS rep_plus,"
+                " (SELECT COALESCE(SUM(r.minus), 0) FROM link_rep r WHERE r.discord_id IN"
+                " (SELECT h.discord_id FROM links h WHERE h.handle_key = l.handle_key)) AS rep_minus")
 
 
 def load_stations(path):
@@ -767,10 +816,18 @@ def validate_crew(body):
 
 
 def crew_listed(row):
-    """A crew as GET /v1/crews lists it"""
-    return {"id": row["id"], "handle": row["handle"], "discord": row["discord"], "text": row["text"],
+    """A crew as GET /v1/crews lists it: whether its handle is linked to a
+    Discord account (Store.crews joins the link in), and where it is, that
+    account's name and the handle's rep; a test crew says so"""
+    crew = {"id": row["id"], "handle": row["handle"], "discord": row["discord"], "text": row["text"],
             "ship": row["ship"], "place": row["place"], "tz": row["tz"], "channel": row["channel"],
-            "posted": row["posted"], "ends": row["ends"]}
+            "posted": row["posted"], "ends": row["ends"], "linked": False}
+    columns = row.keys()
+    if "link_name" in columns and row["link_name"] is not None:
+        crew.update(discord=row["link_name"], linked=True, rep={"plus": row["rep_plus"], "minus": row["rep_minus"]})
+    if "test" in columns and row["test"]:
+        crew["test"] = True
+    return crew
 
 
 def discord_escape(value):
@@ -788,13 +845,17 @@ def utc_offset(minutes):
     return "UTC%s%d%s" % ("+" if minutes > 0 else "\u2212", hours, ":%02d" % rest if rest else "")
 
 
-def crew_message(crew, role=""):
+def crew_message(crew, role="", link=None):
     """A crew's post in #crew-finder (Discord API v10): one embed, its Ship
     and Where where they are known, Game for a channel other than LIVE; it
     pings the role where there is one, and nothing else. The crew's id goes
     along as an enforced nonce: a post sent again after its answer was lost
     gets back the message Discord made the first time instead of a second
-    one, which nothing would ever delete"""
+    one, which nothing would ever delete. A crew of a linked handle - `link`,
+    {"discord_id", "plus", "minus"} as Store.crew_link has it - names the
+    account by a mention with a check, and its rep where it has any; a test
+    crew's footer says so."""
+    columns = crew.keys()
     fields = []
     if crew["ship"]:
         fields.append({"name": "Ship", "value": discord_escape(crew["ship"]), "inline": True})
@@ -803,10 +864,15 @@ def crew_message(crew, role=""):
     fields.append({"name": "Time zone", "value": utc_offset(crew["tz"]), "inline": True})
     if crew["channel"] not in ("", "LIVE"):
         fields.append({"name": "Game", "value": discord_escape(crew["channel"]), "inline": True})
-    fields.append({"name": "Discord", "value": discord_escape(crew["discord"]), "inline": False})
+    if link and (link["plus"] or link["minus"]):
+        fields.append({"name": "Rep", "value": "+%d %s%d" % (link["plus"], LINK_MINUS, link["minus"]), "inline": True})
+    # a user mention shows the account's name and opens its profile; in an embed it never pings
+    fields.append({"name": "Discord", "value": "<@%s> %s" % (link["discord_id"], LINK_CHECK) if link
+                   else discord_escape(crew["discord"]), "inline": False})
+    test = "test" in columns and crew["test"]
     embed = {"title": "%s is looking for crew" % discord_escape(crew["handle"]),
              "description": discord_escape(crew["text"]), "color": CREW_COLOUR, "fields": fields,
-             "footer": {"text": "From Bedrock"}}
+             "footer": {"text": "From Bedrock \u00b7 test" if test else "From Bedrock"}}
     once = {"nonce": crew["id"], "enforce_nonce": True}
     if role:
         return dict({"content": "<@&%s>" % role, "allowed_mentions": {"parse": [], "roles": [role]},
@@ -855,11 +921,12 @@ class CrewMirror:
     Discord alone, never into a log line. `opener` opens a urllib Request
     as urllib's opener does: the tests' is a fake Discord."""
 
-    def __init__(self, store, token, channel, role="", opener=None):
+    def __init__(self, store, token, channel, role="", opener=None, test_channel=""):
         self.store = store
         self._token = token
         self.channel = channel
         self.role = role
+        self.test_channel = test_channel    # a test crew's (X-Bedrock-Test), pinging nobody; "": none posted
         self.open = opener or urllib.request.build_opener(NoRedirect).open
         self.failures = 0           # requests that failed in a row, any crew's
         self.resume = 0.0           # no request before this: a 429's wait, or the backoff's
@@ -911,12 +978,21 @@ class CrewMirror:
         what, crew = self.store.crew_mirror_next(int(now))
         if what is None:            # nothing to do now: crew is when there may be, None where nothing waits
             return CREW_MIRROR_IDLE if crew is None else max(1, min(CREW_MIRROR_IDLE, crew - now))
+        # a test crew goes to the test channel, pinging nobody; where there is no channel for it, it is not posted
+        test = bool(crew["test"])
+        channel = self.test_channel if test else self.channel
+        if not channel:
+            self.store.crew_mirror_failed(crew["id"], int(now), give_up=True)
+            if what != "post":
+                self.log("crew %s's post, message %s, stays: no channel for it now" % (crew["id"], crew["message"]))
+            return 0
         if what == "post":
-            status, answer, headers, trouble = self.call("POST", "/channels/%s/messages" % self.channel,
-                                                         crew_message(crew, self.role))
+            status, answer, headers, trouble = self.call("POST", "/channels/%s/messages" % channel,
+                                                         crew_message(crew, "" if test else self.role,
+                                                                      self.store.crew_link(crew["handle"])))
             done = 200 <= status < 300
         else:
-            status, answer, headers, trouble = self.call("DELETE", "/channels/%s/messages/%s" % (self.channel,
+            status, answer, headers, trouble = self.call("DELETE", "/channels/%s/messages/%s" % (channel,
                                                                                                 crew["message"]))
             done = 200 <= status < 300 or status == 404
         if status == 429:
@@ -993,22 +1069,162 @@ class CrewMirror:
 
 def crew_mirror(store, opener=None):
     """The crews' mirror in Discord (CrewMirror), started; None where there
-    is no bot token (DISCORD_TOKEN_FILE) or no channel (CREW_DISCORD_CHANNEL):
-    the crews work in Bedrock alone then"""
+    is no bot token (DISCORD_TOKEN_FILE) or no channel (CREW_DISCORD_CHANNEL,
+    and for the test crews CREW_TEST_CHANNEL): the crews work in Bedrock
+    alone then. With the test channel alone, the test crews are posted and
+    no other."""
     token = discord_token(DISCORD_TOKEN_FILE)
-    channel, role = CREW_DISCORD_CHANNEL.strip(), CREW_PING_ROLE.strip()
+    channel, role, test = CREW_DISCORD_CHANNEL.strip(), CREW_PING_ROLE.strip(), CREW_TEST_CHANNEL.strip()
+    if token is not None and test and not SNOWFLAKE.fullmatch(test):
+        print("bedrock-api: BEDROCK_CREW_TEST_CHANNEL is no channel id, so no test crew is posted", flush=True)
+        test = ""
     why = ("no bot token in %s" % DISCORD_TOKEN_FILE if token is None
            else "no channel (BEDROCK_CREW_CHANNEL)" if not channel
            else "BEDROCK_CREW_CHANNEL is no channel id" if not SNOWFLAKE.fullmatch(channel) else "")
-    if why:
+    if why and (token is None or not test):
         print("bedrock-api: crews not mirrored to Discord, %s" % why, flush=True)
         return None
+    if why:
+        print("bedrock-api: crews not mirrored to Discord, %s; test crews to channel %s, pinging nobody" % (
+            why, test), flush=True)
+        return CrewMirror(store, token, "", "", opener, test_channel=test).start()
     if role and not SNOWFLAKE.fullmatch(role):
         print("bedrock-api: BEDROCK_CREW_PING_ROLE is no role id, so a crew pings nobody", flush=True)
         role = ""
-    print("bedrock-api: crews mirrored to Discord, channel %s, %s" % (
-        channel, "pinging role %s" % role if role else "pinging nobody"), flush=True)
-    return CrewMirror(store, token, channel, role, opener).start()
+    print("bedrock-api: crews mirrored to Discord, channel %s, %s%s" % (
+        channel, "pinging role %s" % role if role else "pinging nobody",
+        "; test crews to channel %s, pinging nobody" % test if test else ""), flush=True)
+    return CrewMirror(store, token, channel, role, opener, test_channel=test).start()
+
+
+# -- the Discord link and rep
+
+_link_secret = {}             # file -> (its time, size and mode, the secret in it or None): read again once it changes
+
+
+def link_secret(path=None):
+    """The secret the bot sends on its routes (X-Bedrock-Bot): what
+    LINK_SECRET_FILE holds, 64 lowercase hex with white space around it
+    aside. None where there is no file, or no such secret in it: the bot's
+    routes are not there then. Read again once the file changes; what it
+    holds never goes into a log line."""
+    path = LINK_SECRET_FILE if path is None else path
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    stamp = (info.st_mtime_ns, info.st_size, info.st_mode)
+    kept = _link_secret.get(path)
+    if kept and kept[0] == stamp:
+        return kept[1]
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            secret = f.read(4096).strip()
+    except (OSError, ValueError):
+        secret = ""
+    if not LINK_SECRET.fullmatch(secret):
+        sys.stderr.write("link: %s holds no secret (64 lowercase hex)\n" % path)
+        secret = None
+    elif os.name == "posix" and info.st_mode & 0o077:
+        sys.stderr.write("link: others may read %s, chmod 600 it\n" % path)
+    _link_secret[path] = (stamp, secret)
+    return secret
+
+
+def _discord_id(value):
+    """A Discord user id as the bot sends it: a decimal string, 1 to 20
+    digits, no leading 0"""
+    if not isinstance(value, str) or not DISCORD_ID.fullmatch(value):
+        raise Invalid("discord_id", "discord_id is 1 to 20 digits, no leading 0")
+    return value
+
+
+def validate_link_account(body):
+    """POST /v1/link/codes: the account a code is for - its id and its user
+    name, lowercase as CONTRACT.md's discord"""
+    if not isinstance(body, dict):
+        raise Invalid("json", "the body is not a JSON object")
+    discord_id = _discord_id(body.get("discord_id"))
+    name = body.get("discord_name")
+    name = name.lower() if isinstance(name, str) else ""
+    if not CREW_DISCORD.fullmatch(name) or ".." in name:
+        raise Invalid("discord_name", "discord_name is 2 to 32 characters of a-z, 0-9, _ and ., without ..")
+    return discord_id, name
+
+
+def validate_unlink(body):
+    """POST /v1/link/unlink: a member's own link ({"discord_id"}) or a
+    handle a moderator frees ({"handle"}); ("discord_id", id) or ("handle",
+    handle)"""
+    if not isinstance(body, dict) or ("discord_id" in body) == ("handle" in body):
+        raise Invalid("json", "the body is {\"discord_id\": ...} or {\"handle\": ...}")
+    if "discord_id" in body:
+        return "discord_id", _discord_id(body["discord_id"])
+    handle = body["handle"]
+    if not isinstance(handle, str) or not CREW_HANDLE.fullmatch(handle):
+        raise Invalid("handle", "handle is 3 to 60 characters of A-Z, a-z, 0-9, _ and -")
+    return "handle", handle
+
+
+def _vote_line(value, low, high):
+    """A vote's reason or its giver's name: one line of low to high
+    characters, trimmed; None where it is not"""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value if low <= len(value) <= high and not CONTROL_OR_BREAK.search(value) else None
+
+
+def validate_link_rep(body):
+    """POST /v1/link/rep: an account's counts in Bedrock's Discord and its
+    newest votes (LINK_RECENT at most), checked; Invalid where they do not
+    fit, with the code the contract names"""
+    if not isinstance(body, dict):
+        raise Invalid("json", "the body is not a JSON object")
+    discord_id = _discord_id(body.get("discord_id"))
+    counts = []
+    for what in ("plus", "minus"):
+        n = body.get(what)
+        if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= LINK_COUNT_MOST:
+            raise Invalid(what, "%s is a whole number from 0" % what)
+        counts.append(n)
+    recent = body.get("recent")
+    if not isinstance(recent, list) or len(recent) > LINK_RECENT:
+        raise Invalid("recent", "recent is a list of %d votes at most" % LINK_RECENT)
+    votes = []
+    for vote in recent:
+        if not isinstance(vote, dict):
+            raise Invalid("recent", "a vote is a JSON object")
+        value, at = vote.get("value"), vote.get("at")
+        reason = _vote_line(vote.get("reason"), *LINK_REASON)
+        giver = _vote_line(vote.get("giver"), 1, LINK_GIVER_MAX)
+        if not isinstance(value, int) or isinstance(value, bool) or value not in (1, -1):
+            raise Invalid("recent", "a vote's value is 1 or -1")
+        if reason is None:
+            raise Invalid("recent", "a vote's reason is %d to %d characters on one line" % LINK_REASON)
+        if giver is None:
+            raise Invalid("recent", "a vote's giver is 1 to %d characters on one line" % LINK_GIVER_MAX)
+        if not isinstance(at, int) or isinstance(at, bool) or not 0 <= at < 2 ** 40:
+            raise Invalid("recent", "a vote's at is Unix seconds")
+        votes.append({"value": value, "reason": reason, "giver": giver, "at": at})
+    return discord_id, counts[0], counts[1], votes
+
+
+def validate_link(body):
+    """POST /v1/link: the code from /link in Bedrock's Discord, the handle
+    Bedrock read off Game.log and Bedrock's version"""
+    if not isinstance(body, dict):
+        raise Invalid("json", "the body is not a JSON object")
+    code = body.get("code")
+    if not isinstance(code, str) or not LINK_CODE.fullmatch(code):
+        raise Invalid("code", "code is 6 characters of %s" % LINK_CODE_LETTERS)
+    handle = body.get("handle")
+    if not isinstance(handle, str) or not CREW_HANDLE.fullmatch(handle):
+        raise Invalid("handle", "handle is 3 to 60 characters of A-Z, a-z, 0-9, _ and -")
+    version = body.get("version")
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
+        raise Invalid("version", "version is not in the expected form")
+    return code, handle
 
 
 # ---------------------------------------------------------------- a batch of rocks
@@ -1254,7 +1470,9 @@ CREATE TABLE IF NOT EXISTS crews (
     mirror_failing INTEGER,           -- when the Discord mirror's try at the post, or at deleting it, first failed
     mirror_tries INTEGER NOT NULL DEFAULT 0,  -- ...how often in a row it failed for this post alone
     mirror_next INTEGER,              -- ...and when it tries again; NULL: as soon as it can
-    mirror_gave_up INTEGER            -- when the mirror gave up on it, after failing for a day
+    mirror_gave_up INTEGER,           -- when the mirror gave up on it, after failing for a day - or at once, where
+                                      -- there is no channel for it (a test crew without BEDROCK_CREW_TEST_CHANNEL)
+    test INTEGER NOT NULL DEFAULT 0   -- 1: a test crew (X-Bedrock-Test: 1), listed and posted to test requests alone
 );
 -- each sender's report of a crew, once: they go with the crew
 CREATE TABLE IF NOT EXISTS crew_reports (
@@ -1262,6 +1480,42 @@ CREATE TABLE IF NOT EXISTS crew_reports (
     sender TEXT NOT NULL,             -- the reporter's token, as crews.sender
     received INTEGER NOT NULL,
     PRIMARY KEY (crew, sender)
+);
+-- Discord link (CONTRACT_link.md). A code the bot asked for, one live per
+-- Discord account: of the code only its sha256 is kept, with the account
+-- and when it stops holding; it goes once it is used or over
+CREATE TABLE IF NOT EXISTS link_codes (
+    discord_id TEXT PRIMARY KEY,      -- the account's Discord id, decimal
+    discord_name TEXT NOT NULL,       -- ...its user name, as the bot sent it
+    code_hash TEXT NOT NULL,          -- sha256 of the code, never the code
+    until INTEGER NOT NULL            -- LINK_CODE_MINUTES after it was made
+);
+CREATE INDEX IF NOT EXISTS link_codes_hash ON link_codes (code_hash);
+-- Every link made, kept as long as the rep is: an account bound to a handle
+-- from `since` to `until`, NULL while it holds - one live link per handle and
+-- per account. A handle's rep sums the rep of every account it ever had. No
+-- address is kept
+CREATE TABLE IF NOT EXISTS links (
+    id INTEGER PRIMARY KEY,
+    handle_key TEXT NOT NULL,         -- the handle, lowercase: handles are compared without case
+    handle TEXT NOT NULL,             -- ...as Bedrock sent it when the link was made
+    discord_id TEXT NOT NULL,
+    discord_name TEXT NOT NULL,       -- the account's user name, as its newest code had it
+    since INTEGER NOT NULL,           -- server time, UTC seconds
+    until INTEGER                     -- unlinked, freed by a moderator, or moved to another handle; NULL: it holds
+);
+CREATE UNIQUE INDEX IF NOT EXISTS links_handle ON links (handle_key) WHERE until IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS links_discord ON links (discord_id) WHERE until IS NULL;
+CREATE INDEX IF NOT EXISTS links_history ON links (handle_key, discord_id);
+CREATE INDEX IF NOT EXISTS links_account ON links (discord_id);
+-- Each account's rep in Bedrock's Discord as the bot pushed it last: kept for
+-- an account linked now or before, or one that holds a live code
+CREATE TABLE IF NOT EXISTS link_rep (
+    discord_id TEXT PRIMARY KEY,
+    plus INTEGER NOT NULL,
+    minus INTEGER NOT NULL,
+    recent TEXT NOT NULL,             -- its newest LINK_RECENT votes, JSON as POST /v1/link/rep sends them
+    updated INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS rocks (
     id INTEGER PRIMARY KEY,
@@ -1309,6 +1563,8 @@ class Store:
         # the debug folders that come with bug reports are kept beside the database, each a zip
         self.debug_folder = os.path.join(os.path.dirname(os.path.abspath(path)), "feedback")
         self.debug_columns()
+        # a crews table from before the test crews gets their column
+        self.crew_columns()
         # set where a crew came, ended or was hidden: the Discord mirror's cue to post or delete
         self.crew_news = threading.Event()
 
@@ -1624,11 +1880,21 @@ class Store:
 
     # -- the crew finder's crews
 
+    def crew_columns(self):
+        """A crews table from before the test crews gets their column"""
+        db = self._db()
+        try:
+            if "test" not in {row["name"] for row in db.execute("PRAGMA table_info(crews)")}:
+                with db:
+                    db.execute("ALTER TABLE crews ADD COLUMN test INTEGER NOT NULL DEFAULT 0")
+        finally:
+            db.close()
+
     def end_crews(self, now):
         """Ends each live crew whose time is up, or whose Bedrock gave no sign
         of life for CREW_ALIVE_GRACE - wherever a request or the prune round
-        finds one - counted (crews:ended), and cues the Discord mirror to
-        delete its post; how many"""
+        finds one - counted (crews:ended; a test crew is not), and cues the
+        Discord mirror to delete its post; how many"""
         due = "ended IS NULL AND hidden IS NULL AND (ends <= ? OR alive < ?)"
         args = (now, now - CREW_ALIVE_GRACE)
         db = self._db()
@@ -1641,14 +1907,16 @@ class Store:
             db = self._db()
             try:
                 with db:
+                    counted = db.execute("SELECT COUNT(*) FROM crews WHERE test = 0 AND " + due, args).fetchone()[0]
                     ended = db.execute(
                         "UPDATE crews SET ended = MIN(ends, alive + ?), sender = NULL,"
                         " ending = CASE WHEN ends <= alive + ? THEN 'time' ELSE 'quiet' END WHERE " + due,
                         (CREW_ALIVE_GRACE, CREW_ALIVE_GRACE) + args).rowcount
             finally:
                 db.close()
+        if counted:
+            self.tally_many(now, [("crews:ended", counted)])
         if ended:
-            self.tally_many(now, [("crews:ended", ended)])
             self.crew_news.set()
         return ended
 
@@ -1661,25 +1929,32 @@ class Store:
         finally:
             db.close()
 
-    def crews(self, now):
+    def crews(self, now, test=False):
         """The live crews as GET /v1/crews lists them, the newest first,
-        CREW_LIST_MOST at most"""
+        CREW_LIST_MOST at most, each with its handle's link where it has one
+        and the handle's rep; the test crews only where `test` - a request
+        with X-Bedrock-Test: 1"""
         self.end_crews(now)
         db = self._db()
         try:
-            rows = db.execute("SELECT * FROM crews WHERE " + CREW_LIVE + " ORDER BY posted DESC, rowid DESC LIMIT ?",
-                              (now, now - CREW_ALIVE_GRACE, CREW_LIST_MOST)).fetchall()
+            rows = db.execute(
+                "SELECT crews.*, l.discord_name AS link_name, " + LINK_REP_SQL + " FROM crews"
+                " LEFT JOIN links l ON l.handle_key = lower(crews.handle) AND l.until IS NULL"
+                " WHERE " + CREW_LIVE + ("" if test else " AND test = 0") +
+                " ORDER BY posted DESC, crews.rowid DESC LIMIT ?",
+                (now, now - CREW_ALIVE_GRACE, CREW_LIST_MOST)).fetchall()
         finally:
             db.close()
         return [crew_listed(row) for row in rows]
 
-    def add_crew(self, crew, now, tokens, allow):
+    def add_crew(self, crew, now, tokens, allow, test=False):
         """Keeps a checked crew from the sender with these tokens (tokens: of
         its install's number, else its address), and ends the sender's live
-        crew where it has one. None where CREW_LIVE_MOST others are live, or
-        `allow` - the sender's posts - has no room: only a crew that is kept
-        counts against the limits. Else its id, its token, when it ends and
-        how many it replaced; of the token only its sha256 is kept."""
+        crew where it has one - a test crew (`test`) as any other. None where
+        CREW_LIVE_MOST others are live, or `allow` - the sender's posts - has
+        no room: only a crew that is kept counts against the limits. Else its
+        id, its token, when it ends and how many it replaced that were no
+        test crews; of the token only its sha256 is kept."""
         self.end_crews(now)
         token = secrets.token_hex(16)
         live = (now, now - CREW_ALIVE_GRACE)
@@ -1687,44 +1962,49 @@ class Store:
             db = self._db()
             try:
                 with db:
-                    own = [row["id"] for row in db.execute(
-                        "SELECT id FROM crews WHERE sender IN (%s) AND %s" % (",".join("?" * len(tokens)), CREW_LIVE),
+                    own = [(row["id"], row["test"]) for row in db.execute(
+                        "SELECT id, test FROM crews WHERE sender IN (%s) AND %s" % (",".join("?" * len(tokens)),
+                                                                                    CREW_LIVE),
                         list(tokens) + list(live))]
                     others = db.execute("SELECT COUNT(*) FROM crews WHERE " + CREW_LIVE, live).fetchone()[0] - len(own)
                     if others >= CREW_LIVE_MOST or not allow():
                         return None
                     db.executemany("UPDATE crews SET ended = ?, ending = 'replaced', sender = NULL WHERE id = ?",
-                                   [(now, number) for number in own])
+                                   [(now, number) for number, _ in own])
                     number = secrets.token_hex(8)
                     while db.execute("SELECT 1 FROM crews WHERE id = ?", (number,)).fetchone():
                         number = secrets.token_hex(8)
                     db.execute(
                         "INSERT INTO crews (id, token_hash, sender, posted, ends, alive, handle, discord, text, ship,"
-                        " place, tz, channel, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        " place, tz, channel, version, test) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (number, hashlib.sha256(token.encode("ascii")).hexdigest(), tokens[0], now,
                          now + CREW_HOURS * 3600, now, crew["handle"], crew["discord"], crew["text"], crew["ship"],
-                         crew["place"], crew["tz"], crew["channel"], crew["version"]))
+                         crew["place"], crew["tz"], crew["channel"], crew["version"], 1 if test else 0))
             finally:
                 db.close()
         self.crew_news.set()
-        return {"id": number, "token": token, "ends": now + CREW_HOURS * 3600, "replaced": len(own)}
+        return {"id": number, "token": token, "ends": now + CREW_HOURS * 3600,
+                "replaced": sum(1 for _, was_test in own if not was_test)}
 
-    def crew_by_owner(self, number, token, now, what):
+    def crew_by_owner(self, number, token, now, what, found=None):
         """POST /v1/crews/<id>/alive, extend or remove from the crew's own
         Bedrock, with its token: ("gone", None) where the crew is not live,
         ("token", None) where the token is not its. Else a sign of life, and
         when the crew ends: extend moves that to CREW_HOURS from now, up to
         CREW_MOST_HOURS after it was posted - ("most", ends) where it is there
-        already - and remove ends the crew now: (None, ends)."""
+        already - and remove ends the crew now: (None, ends). `found`, where
+        given, learns whether the crew is a test crew."""
         self.end_crews(now)
         why, ends = None, None
         with self.lock:
             db = self._db()
             try:
                 with db:
-                    row = db.execute("SELECT token_hash, posted, ends FROM crews WHERE id = ? AND " + CREW_LIVE,
+                    row = db.execute("SELECT token_hash, posted, ends, test FROM crews WHERE id = ? AND " + CREW_LIVE,
                                      (number, now, now - CREW_ALIVE_GRACE)).fetchone()
                     given = hashlib.sha256((token or "").encode("ascii", "replace")).hexdigest()
+                    if row is not None and found is not None:
+                        found["test"] = bool(row["test"])
                     if row is None:
                         why = "gone"
                     elif not token or not hmac.compare_digest(given, row["token_hash"]):
@@ -1746,21 +2026,24 @@ class Store:
             self.crew_news.set()
         return why, ends
 
-    def report_crew(self, number, now, tokens, allow):
+    def report_crew(self, number, now, tokens, allow, found=None):
         """A report of a live crew from the sender with these tokens (tokens):
         "gone" where the crew is not live, "own" where it is the sender's,
         "again" where the sender reported it before - each sender counts once
         - and "limited" where `allow`, the sender's reports of the day, has no
         room; else "counted", or "hidden" where it was the CREW_REPORTS_HIDE-th
-        and hid the crew"""
+        and hid the crew. `found`, where given, learns whether the crew is a
+        test crew."""
         self.end_crews(now)
         marks = ",".join("?" * len(tokens))
         with self.lock:
             db = self._db()
             try:
                 with db:
-                    row = db.execute("SELECT sender FROM crews WHERE id = ? AND " + CREW_LIVE,
+                    row = db.execute("SELECT sender, test FROM crews WHERE id = ? AND " + CREW_LIVE,
                                      (number, now, now - CREW_ALIVE_GRACE)).fetchone()
+                    if row is not None and found is not None:
+                        found["test"] = bool(row["test"])
                     if row is None:
                         what = "gone"
                     elif row["sender"] in tokens:
@@ -1912,6 +2195,173 @@ class Store:
                 db.close()
         return None if give_up else wait
 
+    # -- the Discord link and rep
+
+    def crew_link(self, handle):
+        """A handle's live link as a crew's post shows it: the account's id
+        and the handle's rep, {"discord_id", "plus", "minus"}; None where the
+        handle is not linked"""
+        db = self._db()
+        try:
+            row = db.execute("SELECT l.discord_id, " + LINK_REP_SQL + " FROM links l WHERE l.handle_key = ?"
+                             " AND l.until IS NULL", (handle.lower(),)).fetchone()
+        finally:
+            db.close()
+        return None if row is None else {"discord_id": row["discord_id"], "plus": row["rep_plus"],
+                                         "minus": row["rep_minus"]}
+
+    def link_code(self, discord_id, discord_name, now, allow):
+        """A new code for a Discord account (POST /v1/link/codes), made with
+        `secrets`; it ends the account's older one. Of the code only its
+        sha256 is kept, with the account and when it stops holding. The name
+        of a link the account holds is brought up to date. None where `allow`
+        - the account's codes of the hour - has no room; else the code, when
+        it stops holding and the handle the account holds now ("" for
+        none)."""
+        if not allow():
+            return None
+        until = now + LINK_CODE_MINUTES * 60
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    while True:
+                        code = "".join(secrets.choice(LINK_CODE_LETTERS) for _ in range(6))
+                        digest = hashlib.sha256(code.encode("ascii")).hexdigest()
+                        if not db.execute("SELECT 1 FROM link_codes WHERE code_hash = ? AND until > ?",
+                                          (digest, now)).fetchone():
+                            break
+                    db.execute("INSERT OR REPLACE INTO link_codes (discord_id, discord_name, code_hash, until)"
+                               " VALUES (?, ?, ?, ?)", (discord_id, discord_name, digest, until))
+                    db.execute("UPDATE links SET discord_name = ? WHERE discord_id = ? AND until IS NULL",
+                               (discord_name, discord_id))
+                    row = db.execute("SELECT handle FROM links WHERE discord_id = ? AND until IS NULL",
+                                     (discord_id,)).fetchone()
+            finally:
+                db.close()
+        return {"code": code, "expires": until, "handle": row["handle"] if row else ""}
+
+    def link(self, code, handle, now):
+        """POST /v1/link: binds the account whose live code `code` is to
+        `handle`, and uses the code up. ("code", None) where no live code is
+        so - wrong, used or over - and ("taken", None) where the handle is
+        linked to another account. Else (how, the link as link_state has it):
+        "linked", "moved" where the account held another handle - that link
+        ends - or "again" where it held this one already."""
+        digest = hashlib.sha256(code.encode("ascii")).hexdigest()
+        key = handle.lower()
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    owner = db.execute("SELECT discord_id, discord_name FROM link_codes WHERE code_hash = ?"
+                                       " AND until > ?", (digest, now)).fetchone()
+                    if owner is None:
+                        return "code", None
+                    holder = db.execute("SELECT id, discord_id FROM links WHERE handle_key = ? AND until IS NULL",
+                                        (key,)).fetchone()
+                    if holder is not None and holder["discord_id"] != owner["discord_id"]:
+                        return "taken", None
+                    db.execute("DELETE FROM link_codes WHERE discord_id = ?", (owner["discord_id"],))
+                    if holder is not None:
+                        how = "again"
+                        db.execute("UPDATE links SET discord_name = ? WHERE id = ?", (owner["discord_name"],
+                                                                                     holder["id"]))
+                    else:
+                        how = "moved" if db.execute("UPDATE links SET until = ? WHERE discord_id = ? AND until IS NULL",
+                                                    (now, owner["discord_id"])).rowcount else "linked"
+                        db.execute("INSERT INTO links (handle_key, handle, discord_id, discord_name, since)"
+                                   " VALUES (?, ?, ?, ?, ?)", (key, handle, owner["discord_id"],
+                                                               owner["discord_name"], now))
+            finally:
+                db.close()
+        return how, self.link_state(handle)
+
+    def link_state(self, handle):
+        """GET /v1/link/<handle>: the handle's live link - the handle as
+        Bedrock sent it when the link was made, the account's name, since
+        when, and the handle's rep: the sums over every account it ever had,
+        and their newest LINK_RECENT votes, newest first. None where the
+        handle is not linked."""
+        db = self._db()
+        try:
+            row = db.execute("SELECT l.*, " + LINK_REP_SQL + " FROM links l WHERE l.handle_key = ?"
+                             " AND l.until IS NULL", (handle.lower(),)).fetchone()
+            if row is None:
+                return None
+            votes = [vote for kept in db.execute(
+                "SELECT recent FROM link_rep WHERE discord_id IN (SELECT discord_id FROM links WHERE handle_key = ?)",
+                (row["handle_key"],)) for vote in json.loads(kept["recent"])]
+        finally:
+            db.close()
+        votes.sort(key=lambda vote: vote["at"], reverse=True)
+        return {"handle": row["handle"], "discord": row["discord_name"], "since": row["since"],
+                "rep": {"plus": row["rep_plus"], "minus": row["rep_minus"]}, "recent": votes[:LINK_RECENT]}
+
+    def unlink(self, by, value, now):
+        """POST /v1/link/unlink: ends the live link of an account (by
+        "discord_id") or of a handle (by "handle", a moderator frees it) - its
+        history row is closed. The link that ended, {"handle", "discord_id"};
+        None where there was none."""
+        column, value = ("discord_id", value) if by == "discord_id" else ("handle_key", value.lower())
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    row = db.execute("SELECT id, handle, discord_id FROM links WHERE %s = ? AND until IS NULL" % column,
+                                     (value,)).fetchone()
+                    if row is None:
+                        return None
+                    db.execute("UPDATE links SET until = ? WHERE id = ?", (now, row["id"]))
+            finally:
+                db.close()
+        return {"handle": row["handle"], "discord_id": row["discord_id"]}
+
+    def link_rep(self, discord_id, plus, minus, recent, now):
+        """POST /v1/link/rep: an account's counts and newest votes as the bot
+        has them, kept where the account is linked now, was linked before or
+        holds a live code - whether it was kept. Else nothing is stored."""
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    known = db.execute("SELECT 1 FROM links WHERE discord_id = ? UNION ALL SELECT 1 FROM link_codes"
+                                       " WHERE discord_id = ? AND until > ? LIMIT 1",
+                                       (discord_id, discord_id, now)).fetchone()
+                    if known is None:
+                        db.execute("DELETE FROM link_rep WHERE discord_id = ?", (discord_id,))
+                        return False
+                    db.execute("INSERT OR REPLACE INTO link_rep (discord_id, plus, minus, recent, updated)"
+                               " VALUES (?, ?, ?, ?, ?)", (discord_id, plus, minus,
+                                                           json.dumps(recent, ensure_ascii=False), now))
+            finally:
+                db.close()
+        return True
+
+    def link_discords(self):
+        """GET /v1/link/discords: every account linked now or before, in the
+        order they were first linked"""
+        db = self._db()
+        try:
+            return [row[0] for row in db.execute("SELECT discord_id FROM links GROUP BY discord_id ORDER BY MIN(id)")]
+        finally:
+            db.close()
+
+    def prune_links(self, now):
+        """Codes that stopped holding go, and the rep of an account that was
+        never linked and holds no live code - it came with a code that went
+        unused; how many codes went"""
+        with self.lock:
+            db = self._db()
+            try:
+                with db:
+                    gone = db.execute("DELETE FROM link_codes WHERE until <= ?", (now,)).rowcount
+                    db.execute("DELETE FROM link_rep WHERE discord_id NOT IN (SELECT discord_id FROM links)"
+                               " AND discord_id NOT IN (SELECT discord_id FROM link_codes)")
+                    return gone
+            finally:
+                db.close()
+
     def tally(self, now, *names):
         """One more of each, today - and this hour, for the requests (req:)"""
         self.tally_many(now, [(name, 1) for name in names])
@@ -2017,8 +2467,9 @@ class Store:
         SOURCE_HOURS, a debug folder's zip goes after FEEDBACK_DEBUG_DAYS,
         counters go after COUNTER_DAYS and the hourly ones after HOURLY_DAYS,
         only today's and yesterday's salt stay, and only today's tokens seen;
-        crews end and go as prune_crews has it"""
+        crews end and go as prune_crews has it, link codes as prune_links"""
         self.prune_crews(now)
+        self.prune_links(now)
         with self.lock:
             db = self._db()
             try:
@@ -2437,10 +2888,13 @@ class Handler(BaseHTTPRequestHandler):
     misfits = None
     crew_limiter = None          # posts: an hour and a day from one address, a day from everyone
     crew_report_limiter = None   # reports: a day from one address
+    link_limiter = None          # POST /v1/link: an hour from one address, before the code is looked at
+    link_code_limiter = None     # codes: an hour for one Discord account
 
     def log_message(self, fmt, *args):
-        # the request and the answer, never the address or the agent
-        sys.stderr.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), fmt % args))
+        # the request and the answer, never the address or the agent - nor the handle a link is asked for
+        line = LINK_LOGGED.sub(r"\1<handle>", fmt % args)
+        sys.stderr.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), line))
 
     def _route(self):
         path = urlsplit(self.path).path
@@ -2514,9 +2968,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, dict(self.store.stats(now, days), feedback=self.store.feedback_stats(now, days),
                                         crews=self.store.crew_stats(now, days)))
         zipped = DEBUG_FILE_ROUTE.match(route or "")
-        self._count(now, "/v1/feedback/<id>/debug.zip" if zipped else route)
+        # GET /v1/link/discords is the bot's, with its secret (X-Bedrock-Bot); without it, it is the link of a
+        # handle "discords", as any other name there
+        bot = route == "/v1/link/discords" and self._bot()
+        linked = None if bot else LINK_ROUTE.match(route or "")
+        self._count(now, "/v1/feedback/<id>/debug.zip" if zipped else "/v1/link/<handle>" if linked else route)
         if zipped:
             return self._debug_zip(int(zipped.group(1)))
+        if bot:
+            return self._crew_send(200, {"ok": True, "discords": self.store.link_discords()})
+        if linked:
+            return self._link_state(linked.group(1))
         if route == "/v1/health":
             today = self.store.counters(utc_day(now)).get(utc_day(now), {})
             return self._send(200, {"ok": True, "version": API_VERSION, "observations": self.store.count(),
@@ -2528,8 +2990,8 @@ class Handler(BaseHTTPRequestHandler):
                                               ("accepted", "duplicate", "implausible", "limited", "held",
                                                "rejected")}})
         if route == "/v1/crews":
-            # the live crews, for every Bedrock's Community page
-            return self._crew_send(200, {"ok": True, "generated": now, "crews": self.store.crews(now)})
+            # the live crews, for every Bedrock's Community page; the test crews to test requests alone
+            return self._crew_send(200, {"ok": True, "generated": now, "crews": self.store.crews(now, self._test())})
         if route == "/v1/refinery/stations":
             return self._send(200, {"generated": now, "days": STATION_DAYS, "window": CONSENSUS_SECONDS,
                                     "stations": self.store.stations(now)})
@@ -2595,6 +3057,16 @@ class Handler(BaseHTTPRequestHandler):
         if crew or route == "/v1/crews":
             self._count(now, "/v1/crews/<id>/" + crew.group(2) if crew else route)
             return self._crew_post(now, crew)
+        if route == "/v1/link":
+            self._count(now, route)
+            return self._link_post(now)
+        if route in LINK_BOT_ROUTES:
+            # the bot's, with its secret; without it - or without the file - as a route that is not there
+            if not self._bot():
+                self._count(now, None)
+                return self._fail(404, "not found")
+            self._count(now, route)
+            return self._link_bot(now, route)
         upload = DEBUG_ROUTE.match(route or "")
         self._count(now, "/v1/feedback/<id>/debug" if upload else route)
         # a refinery reading comes alone, the rocks in batches, a message with its 4000 characters,
@@ -2852,7 +3324,9 @@ class Handler(BaseHTTPRequestHandler):
         if what == "report":
             return self._crew_report(now, address, number)
         token = (self.headers.get("X-Bedrock-Crew") or "").strip().lower()
-        why, ends = self.store.crew_by_owner(number, token if CREW_TOKEN.fullmatch(token) else None, now, what)
+        found = {}
+        why, ends = self.store.crew_by_owner(number, token if CREW_TOKEN.fullmatch(token) else None, now, what,
+                                             found)
         if why == "gone":
             return self._refuse(404, "gone", "no such live crew")
         if why == "token":
@@ -2860,7 +3334,8 @@ class Handler(BaseHTTPRequestHandler):
         if why == "most":
             return self._refuse(409, "most", "at its %d hours already" % CREW_MOST_HOURS)
         if what == "remove":
-            self.store.tally(now, "crews:removed")
+            if not found.get("test"):       # a test crew stays out of the day counts
+                self.store.tally(now, "crews:removed")
             return self._crew_send(200, {"ok": True})
         return self._crew_send(200, {"ok": True, "ends": ends})
 
@@ -2869,7 +3344,9 @@ class Handler(BaseHTTPRequestHandler):
         by a person and no reading: one that does not fit is turned down and
         counts against nobody (misfits), and only one that is kept counts
         against the limits. One crew is live per sender - its install, else
-        its address: a new one ends the one before."""
+        its address: a new one ends the one before. With X-Bedrock-Test: 1 it
+        is a test crew: listed to test requests alone, posted to the test
+        channel, and out of the day counts."""
         try:
             crew = validate_crew(json.loads(raw.decode("utf-8")))
         except Invalid as e:
@@ -2878,20 +3355,22 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):   # not UTF-8, not JSON, nested too deep, a number too long to read
             self.store.tally(now, "crews:rejected", "crews:rejected:json")
             return self._refuse(400, "json", "not JSON")
+        test = self._test()
         made = self.store.add_crew(crew, now, self.store.tokens(self._who(address), now),
-                                   lambda: self.crew_limiter.allow(address, now))
+                                   lambda: self.crew_limiter.allow(address, now), test)
         if made is None:
             self.store.tally(now, "crews:limited")
             return self._refuse(429, "limited", "too many crews, try again later")
-        self.store.tally_many(now, [("crews:posted", 1), ("crews:removed", made["replaced"])])
+        self.store.tally_many(now, [("crews:posted", 0 if test else 1), ("crews:removed", made["replaced"])])
         return self._crew_send(201, {"ok": True, "id": made["id"], "token": made["token"], "ends": made["ends"]})
 
     def _crew_report(self, now, address, number):
         """A player reports a crew (POST /v1/crews/<id>/report): counted once
         per sender - its install, else its address - and CREW_REPORTS_HIDE
         from different senders hide it"""
+        found = {}
         what = self.store.report_crew(number, now, self.store.tokens(self._who(address), now),
-                                      lambda: self.crew_report_limiter.allow(address, now))
+                                      lambda: self.crew_report_limiter.allow(address, now), found)
         if what == "gone":
             return self._refuse(404, "gone", "no such live crew")
         if what == "own":
@@ -2899,9 +3378,107 @@ class Handler(BaseHTTPRequestHandler):
         if what == "limited":
             self.store.tally(now, "crews:limited")
             return self._refuse(429, "limited", "too many reports, try again later")
-        if what != "again":
+        if what != "again" and not found.get("test"):
             self.store.tally(now, *(["crews:reported"] + (["crews:hidden"] if what == "hidden" else [])))
         return self._crew_send(200, {"ok": True})
+
+    # -- the Discord link and rep (CONTRACT_link.md)
+
+    def _test(self):
+        """Whether the request is a test one (X-Bedrock-Test: 1, as builds
+        with Bedrock's dev tools send): it changes the crews alone"""
+        return (self.headers.get("X-Bedrock-Test") or "").strip() == "1"
+
+    def _bot(self):
+        """Whether the request carries the bot's secret (X-Bedrock-Bot) and
+        the service has one (LINK_SECRET_FILE); compared in constant time"""
+        secret, given = link_secret(), self.headers.get("X-Bedrock-Bot")
+        return bool(secret and given) and hmac.compare_digest(given.strip().encode("utf-8", "replace"),
+                                                              secret.encode("ascii"))
+
+    def _json_body(self, most):
+        """A body of JSON for the link's routes: (the JSON, None), or (None,
+        the refusal already sent) - 411, 413 over `most` bytes, 415 - and
+        (None, None) where it is no JSON"""
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            return None, self._refuse(411, "length", "length required")
+        if length < 0 or length > most:
+            return None, self._refuse(413, "size", "too large")
+        if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+            return None, self._refuse(415, "type", "send application/json")
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw.decode("utf-8")), None
+        except (ValueError, RecursionError):   # not UTF-8, not JSON, nested too deep, a number too long to read
+            return None, None
+
+    def _link_post(self, now):
+        """POST /v1/link: Bedrock sends the code from /link in Bedrock's
+        Discord and the handle it read off Game.log. Every POST from an
+        address counts against LINK_TRIES_PER_HOUR before the code is looked
+        at, so guessing stays slow."""
+        address = self.headers.get("X-Real-IP") or self.client_address[0]
+        body, refused = self._json_body(MAX_LINK_BODY)
+        if refused is not None:
+            return refused
+        if not self.link_limiter.allow(address, now):
+            self.store.tally(now, "link:limited")
+            return self._refuse(429, "limited", "too many tries, try again later")
+        try:
+            code, handle = validate_link(body)      # a body that is no JSON comes as None: code json
+        except Invalid as e:
+            self.store.tally(now, "link:rejected:" + e.code)
+            return self._refuse(400, e.code, str(e))
+        how, state = self.store.link(code, handle, now)
+        if how == "code":
+            self.store.tally(now, "link:code")
+            return self._refuse(404, "code", "no such live code")
+        if how == "taken":
+            self.store.tally(now, "link:taken")
+            return self._refuse(409, "taken", "the handle is linked to another Discord account")
+        self.store.tally(now, "link:" + how)
+        return self._crew_send(200, {"ok": True, "handle": state["handle"], "discord": state["discord"],
+                                     "rep": state["rep"]})
+
+    def _link_state(self, handle):
+        """GET /v1/link/<handle>: whether the handle is linked, and where it
+        is, to whom, since when and its rep with the newest reasons"""
+        if not CREW_HANDLE.fullmatch(handle):
+            return self._refuse(400, "handle", "handle is 3 to 60 characters of A-Z, a-z, 0-9, _ and -")
+        state = self.store.link_state(handle)
+        if state is None:
+            return self._crew_send(200, {"ok": True, "linked": False})
+        return self._crew_send(200, dict({"ok": True, "linked": True}, **state))
+
+    def _link_bot(self, now, route):
+        """POST /v1/link/codes, /unlink and /rep: the bot's, with its secret"""
+        body, refused = self._json_body(MAX_LINK_BOT_BODY)
+        if refused is not None:
+            return refused
+        try:
+            if route == "/v1/link/codes":
+                discord_id, name = validate_link_account(body)
+                made = self.store.link_code(discord_id, name, now,
+                                            lambda: self.link_code_limiter.allow(discord_id, now))
+                if made is None:
+                    self.store.tally(now, "link:codes-limited")
+                    return self._refuse(429, "limited", "too many codes for this account, try again in an hour")
+                self.store.tally(now, "link:codes")
+                return self._crew_send(201, dict({"ok": True}, **made))
+            if route == "/v1/link/unlink":
+                by, value = validate_unlink(body)
+                ended = self.store.unlink(by, value, now)
+                if ended is None:
+                    return self._refuse(404, "none", "nothing is linked there")
+                self.store.tally(now, "link:unlinked" if by == "discord_id" else "link:freed")
+                return self._crew_send(200, dict({"ok": True}, **ended))
+            discord_id, plus, minus, recent = validate_link_rep(body)
+            return self._crew_send(200, {"ok": True, "kept": self.store.link_rep(discord_id, plus, minus, recent,
+                                                                                 now)})
+        except Invalid as e:
+            return self._refuse(400, e.code, str(e))
 
 
 def serve(store, limiter, host="0.0.0.0", port=PORT, misfits=None, rock_limiter=None, rock_count_limiter=None,
@@ -2919,6 +3496,9 @@ def serve(store, limiter, host="0.0.0.0", port=PORT, misfits=None, rock_limiter=
         # the crews': posts from one address an hour and a day and from everyone a day, reports a day
         "crew_limiter": FeedbackLimiter(CREW_POSTS_PER_HOUR, CREW_POSTS_PER_DAY, CREW_POSTS_PER_DAY_ALL),
         "crew_report_limiter": FeedbackLimiter(CREW_REPORTS_PER_DAY, CREW_REPORTS_PER_DAY, sys.maxsize),
+        # the link's: POSTs of a code from one address an hour, and codes for one Discord account an hour
+        "link_limiter": Limiter(LINK_TRIES_PER_HOUR, sys.maxsize),
+        "link_code_limiter": Limiter(LINK_CODES_PER_HOUR, sys.maxsize),
         "rock_limiter": rock_limiter or Limiter(ROCK_POSTS_PER_HOUR, ROCK_POSTS_PER_HOUR_ALL),
         "rock_count_limiter": rock_count_limiter or Limiter(ROCKS_PER_HOUR, ROCKS_PER_HOUR_ALL),
         "feedback_limiter": feedback_limiter or FeedbackLimiter(FEEDBACK_PER_HOUR, FEEDBACK_PER_DAY,
@@ -3017,6 +3597,9 @@ def main(argv=None):
                    debug_limiter=debug_limit())
     print("bedrock-api: %s on port %d, %d stations known, %s" % (
         DB_PATH, PORT, len(STATIONS), "refining model loaded" if TABLES else "no refining model"), flush=True)
+    print("bedrock-api: %s" % ("the bot's link routes are open to its secret" if link_secret()
+                               else "no link secret in %s, so the bot's link routes are not there" % LINK_SECRET_FILE),
+          flush=True)
     crew_mirror(store)
     try:
         server.serve_forever()

@@ -1583,7 +1583,7 @@ class ServiceTest(unittest.TestCase):
         return c
 
     def crew_call(self, path, body=None, token=None, address="203.0.113.1", install=None, raw=None,
-                  kind="application/json"):
+                  kind="application/json", headers=()):
         # as Bedrock sends it, through nginx where there is an address: the status, the answer and its bytes
         if raw is None and body is not None:
             try:
@@ -1594,7 +1594,8 @@ class ServiceTest(unittest.TestCase):
         request.add_header("User-Agent", "Bedrock/3.1.0 (Windows)")
         if raw is not None:
             request.add_header("Content-Type", kind)
-        for name, value in (("X-Real-IP", address), ("X-Bedrock-Install", install), ("X-Bedrock-Crew", token)):
+        for name, value in (("X-Real-IP", address), ("X-Bedrock-Install", install), ("X-Bedrock-Crew", token)) + tuple(
+                headers):
             if value:
                 request.add_header(name, value)
         try:
@@ -1654,7 +1655,7 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual((status, listed["ok"], listed["crews"]), (200, True, [
             {"id": answer["id"], "handle": "Ravaxx", "discord": ".ravaxx", "text": text, "ship": "Argo MOLE",
              "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE", "posted": row["posted"],
-             "ends": answer["ends"]}]))
+             "ends": answer["ends"], "linked": False}]))
         self.assertTrue(self.now <= listed["generated"] <= time.time() + 1)
         # what is not ASCII goes out as UTF-8, not as \u escapes
         self.assertIn(text.encode("utf-8"), raw)
@@ -2009,7 +2010,7 @@ class ServiceTest(unittest.TestCase):
             "live": 1,
             "hidden": [{"id": hidden["id"], "handle": "Griefer", "discord": ".ravaxx", "text": "Hidden by reports.",
                         "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE",
-                        "posted": row["posted"], "ends": row["ends"], "reports": 3}]}))
+                        "posted": row["posted"], "ends": row["ends"], "linked": False, "reports": 3}]}))
         # never a sender's token
         db = sqlite3.connect(self.store.path)
         try:
@@ -2438,6 +2439,591 @@ class ServiceTest(unittest.TestCase):
             mirror.stop()
             mirror.thread.join(5)
         self.assertFalse(mirror.thread.is_alive())
+
+
+    # ---------------------------------------------------------------- the Discord link and rep (CONTRACT_link.md)
+
+    SECRET = "5ec7e7" + "0123456789abcdef" * 3 + "a1b2c3d4e5"    # 64 lowercase hex, nobody's
+    A, B, C = "1300000000000000501", "1300000000000000502", "1300000000000000503"
+    TEST_CHANNEL = "1578715522554404864"
+    TESTS = "https://discord.invalid/api/v10/channels/1578715522554404864/messages"
+    NOT_THERE = (404, {"ok": False, "error": "not found"})
+
+    def secret_file(self, content=None):
+        # the bot's secret in a file of the test's own, as BEDROCK_LINK_SECRET_FILE names it
+        path = os.path.join(self.folder.name, "link_secret")
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(self.SECRET + "\n" if content is None else content)
+        if app.LINK_SECRET_FILE != path:
+            self.addCleanup(setattr, app, "LINK_SECRET_FILE", app.LINK_SECRET_FILE)
+            app.LINK_SECRET_FILE = path
+        return path
+
+    def bot(self, path, body=None, secret=None, raw=None, kind="application/json"):
+        # as the bot sends it: through nginx, with the secret
+        status, answer, _ = self.crew_call(path, body, raw=raw, kind=kind, address="198.51.100.250",
+                                           headers=[("X-Bedrock-Bot", self.SECRET if secret is None else secret)])
+        return status, answer
+
+    def code_for(self, account=None, name="ravaxx"):
+        status, answer = self.bot("/v1/link/codes", {"discord_id": account or self.A, "discord_name": name})
+        self.assertEqual(status, 201, answer)
+        return answer["code"]
+
+    def link(self, code, handle="Ravaxx", address="203.0.113.1", **changes):
+        # as Bedrock sends it: X-Bedrock-Install, its User-Agent, the handle off Game.log
+        body = dict({"code": code, "handle": handle, "version": "5.0.0"}, **changes)
+        return self.crew_call("/v1/link", body, address=address, install=self.ONE)[:2]
+
+    def state(self, handle):
+        return self.crew_call("/v1/link/" + handle)[:2]
+
+    def rep(self, account, plus, minus, recent=()):
+        return self.bot("/v1/link/rep", {"discord_id": account, "plus": plus, "minus": minus, "recent": list(recent)})
+
+    @staticmethod
+    def vote(value, at, reason="Good miner, shared the haul fairly.", giver="Some Giver"):
+        return {"value": value, "reason": reason, "giver": giver, "at": at}
+
+    def links(self):
+        db = sqlite3.connect(self.store.path)
+        try:
+            return [tuple(row) for row in db.execute(
+                "SELECT handle_key, handle, discord_id, discord_name, until IS NULL FROM links ORDER BY id")]
+        finally:
+            db.close()
+
+    def test_a_code_is_made_for_an_account_as_the_contract_has_it(self):
+        self.secret_file()
+        t = int(time.time())
+        status, answer = self.bot("/v1/link/codes", {"discord_id": self.A, "discord_name": "Ravaxx"})
+        self.assertEqual((status, sorted(answer), answer["ok"], answer["handle"]),
+                         (201, ["code", "expires", "handle", "ok"], True, ""))
+        self.assertRegex(answer["code"], r"^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}\Z")
+        self.assertTrue(t + 600 <= answer["expires"] <= time.time() + 600)
+        # of the code only its sha256 is kept, with the account - its name lowercase - and the end
+        db = sqlite3.connect(self.store.path)
+        try:
+            self.assertEqual(db.execute("SELECT discord_id, discord_name, code_hash, until FROM link_codes").fetchall(),
+                             [(self.A, "ravaxx", hashlib.sha256(answer["code"].encode()).hexdigest(), answer["expires"])])
+        finally:
+            db.close()
+        self.assertNotIn(answer["code"].encode(), self.kept_bytes())
+        # the codes are made with secrets, of the 31 letters and digits that cannot be mistaken
+        self.assertEqual(app.LINK_CODE_LETTERS, "ABCDEFGHJKMNPQRSTUVWXYZ23456789")
+        made = {self.code_for(account="13000000000000006%02d" % i) for i in range(40)}
+        self.assertEqual(len(made), 40)
+        self.assertFalse(set("".join(made)) & set("0O1IL"))
+        # a new code for the same account ends its older one
+        newer = self.code_for()
+        self.assertEqual(self.link(answer["code"])[0], 404)
+        self.assertEqual(self.link(newer)[0], 200)
+        # ...and says which handle the account holds now
+        self.assertEqual(self.bot("/v1/link/codes", {"discord_id": self.A, "discord_name": "ravaxx"})[1]["handle"],
+                         "Ravaxx")
+        # what does not fit
+        for body, code in (([self.A], "json"), ({"discord_name": "ravaxx"}, "discord_id"),
+                           ({"discord_id": "0130", "discord_name": "ravaxx"}, "discord_id"),
+                           ({"discord_id": "1" * 21, "discord_name": "ravaxx"}, "discord_id"),
+                           ({"discord_id": 1300000000000000501, "discord_name": "ravaxx"}, "discord_id"),
+                           ({"discord_id": "13a", "discord_name": "ravaxx"}, "discord_id"),
+                           ({"discord_id": self.B}, "discord_name"),
+                           ({"discord_id": self.B, "discord_name": "r"}, "discord_name"),
+                           ({"discord_id": self.B, "discord_name": "rav..axx"}, "discord_name"),
+                           ({"discord_id": self.B, "discord_name": "rav axx"}, "discord_name"),
+                           ({"discord_id": self.B, "discord_name": "x" * 33}, "discord_name")):
+            status, answer = self.bot("/v1/link/codes", body)
+            self.assertEqual((status, answer["ok"], answer["code"]), (400, False, code), body)
+        self.assertEqual(self.bot("/v1/link/codes", raw=b"{\"discord_id\": ")[1]["code"], "json")
+        self.assertEqual(self.bot("/v1/link/codes", {"discord_id": "9", "discord_name": "ab"})[0], 201)
+
+    def test_more_than_six_codes_an_hour_for_one_account_are_limited(self):
+        self.secret_file()
+        for _ in range(app.LINK_CODES_PER_HOUR - 1):
+            self.code_for()
+        last = self.code_for()
+        self.assertEqual(self.bot("/v1/link/codes", {"discord_id": self.A, "discord_name": "ravaxx"}),
+                         (429, {"ok": False, "error": "too many codes for this account, try again in an hour",
+                                "code": "limited"}))
+        # the code made last still holds, and another account is not held back
+        self.assertEqual(self.link(last)[0], 200)
+        self.assertEqual(self.bot("/v1/link/codes", {"discord_id": self.B, "discord_name": "other"})[0], 201)
+        self.assertEqual(app.LINK_CODES_PER_HOUR, 6)
+
+    def test_the_bots_routes_without_its_secret_answer_as_routes_that_are_not_there(self):
+        nothing = self.crew_call("/v1/nothing", {})[:2]
+        self.assertEqual(nothing, self.NOT_THERE)
+        account = {"discord_id": self.A, "discord_name": "ravaxx"}
+        rep = {"discord_id": self.A, "plus": 1, "minus": 0, "recent": []}
+        tries = [("/v1/link/codes", account), ("/v1/link/unlink", {"discord_id": self.A}), ("/v1/link/rep", rep)]
+        # no file on the service, with or without a secret sent
+        self.assertEqual(app.link_secret(os.path.join(self.folder.name, "none")), None)
+        was = app.LINK_SECRET_FILE
+        app.LINK_SECRET_FILE = os.path.join(self.folder.name, "none")
+        self.addCleanup(setattr, app, "LINK_SECRET_FILE", was)
+        for path, body in tries:
+            self.assertEqual(self.bot(path, body), self.NOT_THERE, path)
+        self.assertEqual(self.bot("/v1/link/discords"), (200, {"ok": True, "linked": False}))
+        # a file without a secret in it: logged once, for each content
+        path = self.secret_file()
+        for content in ("", "short", self.SECRET[:-1], self.SECRET.upper(), self.SECRET + "0", "\x00" * 64,
+                        self.SECRET + "\n" + self.SECRET):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            os.utime(path, ns=(time.time_ns(), time.time_ns() + len(content)))
+            with contextlib.redirect_stderr(io.StringIO()) as log:
+                for route, body in tries:
+                    self.assertEqual(self.bot(route, body), self.NOT_THERE, (content, route))
+                self.assertEqual(app.link_secret(), None)
+            self.assertEqual(log.getvalue().count("link: %s holds no secret (64 lowercase hex)\n" % path), 1, content)
+        # the right file: a wrong secret, none, or one in another case are not it
+        with open(path, "w", encoding="utf-8-sig", newline="") as f:     # as Notepad writes it, white space around
+            f.write("  " + self.SECRET + "\r\n")
+        for secret in ("", "x", self.SECRET[:-1] + "0", self.SECRET.upper(), self.SECRET + "0", "\u00e9" * 64):
+            for route, body in tries:
+                status, answer, _ = self.crew_call(route, body, headers=[("X-Bedrock-Bot", secret)] if secret else [])
+                self.assertEqual((status, answer), self.NOT_THERE, (secret, route))
+        self.assertEqual(self.crew_call("/v1/link/discords", headers=[("X-Bedrock-Bot", "x")])[:2],
+                         (200, {"ok": True, "linked": False}))
+        self.assertEqual(self.bot("/v1/link/codes", account)[0], 201)
+        self.assertEqual(self.bot("/v1/link/discords"), (200, {"ok": True, "discords": []}))
+        # the secret goes into no answer, the database or a log line
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            for route in ("/v1/link/discords", "/v1/health", "/v1/crews"):
+                self.assertNotIn(self.SECRET.encode(), self.crew_call(route)[2])
+            self.bot("/v1/link/rep", rep)
+        self.assertNotIn(self.SECRET, log.getvalue())
+        self.assertNotIn(self.SECRET.encode(), self.kept_bytes())
+        # counted as what they are only with the secret
+        today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
+        self.assertEqual((today["req:link-codes"], today["req:link-rep"], today["req:link-discords"]), (1, 1, 1))
+
+    def test_bedrock_links_a_handle_with_a_code_once(self):
+        self.secret_file()
+        code = self.code_for(name="ravaxx")
+        before = int(time.time())
+        status, answer = self.link(code, "Ravaxx")
+        self.assertEqual((status, answer), (200, {"ok": True, "handle": "Ravaxx", "discord": "ravaxx",
+                                                  "rep": {"plus": 0, "minus": 0}}))
+        # used once
+        self.assertEqual(self.link(code), (404, {"ok": False, "error": "no such live code", "code": "code"}))
+        # the state, asked by the handle in any case; the handle as Bedrock sent it
+        for asked in ("Ravaxx", "ravaxx", "RAVAXX"):
+            status, state = self.state(asked)
+            self.assertEqual((status, sorted(state)), (200, ["discord", "handle", "linked", "ok", "recent", "rep",
+                                                             "since"]))
+            self.assertEqual((state["handle"], state["discord"], state["rep"], state["recent"], state["linked"]),
+                             ("Ravaxx", "ravaxx", {"plus": 0, "minus": 0}, [], True))
+            self.assertTrue(before <= state["since"] <= time.time())
+        self.assertEqual(self.state("Nobody_here"), (200, {"ok": True, "linked": False}))
+        for bad in ("ab", "Rav%20axx", "x" * 61, "Rav.axx", "%C3%A9t%C3%A9"):
+            self.assertEqual(self.state(bad), (400, {"ok": False, "error": "handle is 3 to 60 characters of A-Z, a-z,"
+                                                     " 0-9, _ and -", "code": "handle"}), bad)
+        # the same account and handle again: 200 as well, and nothing new in the history
+        again = self.code_for(name="ravaxx_new")
+        self.assertEqual(self.link(again, "RAVAXX"), (200, {"ok": True, "handle": "Ravaxx", "discord": "ravaxx_new",
+                                                            "rep": {"plus": 0, "minus": 0}}))
+        self.assertEqual(self.links(), [("ravaxx", "Ravaxx", self.A, "ravaxx_new", 1)])
+        # a code over its ten minutes
+        late = self.code_for(account=self.B)
+        db = sqlite3.connect(self.store.path)
+        with db:
+            db.execute("UPDATE link_codes SET until = ? WHERE discord_id = ?", (int(time.time()), self.B))
+        db.close()
+        self.assertEqual(self.link(late, "Someone")[0], 404)
+        self.assertEqual(app.LINK_CODE_MINUTES, 10)
+        # what does not fit, in the contract's order
+        fresh = self.code_for(account=self.C)
+        for i, (body, code) in enumerate((([fresh], "json"), ({"handle": "Third", "version": "5.0.0"}, "code"),
+                           ({"code": fresh.lower(), "handle": "Third", "version": "5.0.0"}, "code"),
+                           ({"code": fresh[:5], "handle": "Third", "version": "5.0.0"}, "code"),
+                           ({"code": "K7QM40", "handle": "Third", "version": "5.0.0"}, "code"),
+                           ({"code": fresh[:3] + "-" + fresh[3:], "handle": "Third", "version": "5.0.0"}, "code"),
+                           ({"code": fresh, "version": "5.0.0"}, "handle"),
+                           ({"code": fresh, "handle": "ab", "version": "5.0.0"}, "handle"),
+                           ({"code": fresh, "handle": "Th ird", "version": "5.0.0"}, "handle"),
+                           ({"code": fresh, "handle": "Third"}, "version"),
+                           ({"code": fresh, "handle": "Third", "version": "five"}, "version"))):
+            status, answer, _ = self.crew_call("/v1/link", body, address="198.51.100.%d" % (100 + i))
+            self.assertEqual((status, answer["code"]), (400, code), body)
+        self.assertEqual(self.crew_call("/v1/link", raw=b"{\"code\": ", address="198.51.100.200")[1]["code"], "json")
+        self.assertEqual(self.crew_call("/v1/link", raw=b"{}", kind="text/plain")[:2],
+                         (415, {"ok": False, "error": "send application/json", "code": "type"}))
+        self.assertEqual(self.crew_call("/v1/link", raw=b" " * (4 * 1024 + 1))[:2],
+                         (413, {"ok": False, "error": "too large", "code": "size"}))
+        self.assertEqual(self.crew_call("/v1/link", raw=b" " * (4 * 1024 - 2) + b"{}", address="198.51.100.201")[1][
+            "code"], "code")
+        status, answer = self.raw_post("/v1/link", b"{}", length=None)
+        self.assertEqual((status, answer), (411, {"ok": False, "error": "length required", "code": "length"}))
+        # the code the refusals left alone still holds
+        self.assertEqual(self.link(fresh, "Third", address="198.51.100.202")[0], 200)
+        today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
+        self.assertEqual((today["req:link"] > 10, today["req:link-state"]), (True, 9))
+
+    def raw_post(self, path, data, length):
+        # a request as http.client sends it, with or without a Content-Length
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+        try:
+            connection.putrequest("POST", app.PREFIX + path)
+            connection.putheader("Content-Type", "application/json")
+            if length is not None:
+                connection.putheader("Content-Length", str(length))
+            connection.endheaders(data)
+            answer = connection.getresponse()
+            return answer.status, json.loads(answer.read().decode("utf-8"))
+        finally:
+            connection.close()
+
+    def test_an_account_moves_to_a_new_handle_and_a_taken_handle_is_refused(self):
+        self.secret_file()
+        self.assertEqual(self.link(self.code_for(self.A, "first"), "Ravaxx")[0], 200)
+        # A links another handle: it moves, and Ravaxx is free
+        self.assertEqual(self.link(self.code_for(self.A, "first"), "Ravaxx_Alt")[1]["handle"], "Ravaxx_Alt")
+        self.assertEqual(self.state("Ravaxx"), (200, {"ok": True, "linked": False}))
+        self.assertEqual(self.state("ravaxx_alt")[1]["discord"], "first")
+        # B is refused the handle A holds, in any case - and keeps its code for another
+        code = self.code_for(self.B, "second")
+        self.assertEqual(self.link(code, "RAVAXX_ALT"), (409, {"ok": False, "error": "the handle is linked to another"
+                                                               " Discord account", "code": "taken"}))
+        self.assertEqual(self.link(code, "Ravaxx")[1], {"ok": True, "handle": "Ravaxx", "discord": "second",
+                                                        "rep": {"plus": 0, "minus": 0}})
+        self.assertEqual(self.links(), [("ravaxx", "Ravaxx", self.A, "first", 0),
+                                        ("ravaxx_alt", "Ravaxx_Alt", self.A, "first", 1),
+                                        ("ravaxx", "Ravaxx", self.B, "second", 1)])
+        # A unlinks itself; a moderator frees Ravaxx
+        self.assertEqual(self.bot("/v1/link/unlink", {"discord_id": self.A}),
+                         (200, {"ok": True, "handle": "Ravaxx_Alt", "discord_id": self.A}))
+        self.assertEqual(self.bot("/v1/link/unlink", {"discord_id": self.A}),
+                         (404, {"ok": False, "error": "nothing is linked there", "code": "none"}))
+        self.assertEqual(self.bot("/v1/link/unlink", {"handle": "RAVAXX"}),
+                         (200, {"ok": True, "handle": "Ravaxx", "discord_id": self.B}))
+        self.assertEqual(self.bot("/v1/link/unlink", {"handle": "Ravaxx"})[1]["code"], "none")
+        self.assertEqual(self.bot("/v1/link/unlink", {"handle": "Never_Linked"})[0], 404)
+        self.assertEqual([row[4] for row in self.links()], [0, 0, 0])
+        for body, code in (([], "json"), ({}, "json"), ({"discord_id": self.A, "handle": "Ravaxx"}, "json"),
+                           ({"discord_id": "01"}, "discord_id"), ({"discord_id": 5}, "discord_id"),
+                           ({"handle": "ab"}, "handle"), ({"handle": None}, "handle")):
+            self.assertEqual(self.bot("/v1/link/unlink", body)[1]["code"], code, body)
+        # every account linked now or ever, for the bot's hourly sync
+        self.assertEqual(self.bot("/v1/link/discords"), (200, {"ok": True, "discords": [self.A, self.B]}))
+        self.link(self.code_for(self.C, "third"), "Third")
+        self.assertEqual(self.bot("/v1/link/discords")[1]["discords"], [self.A, self.B, self.C])
+
+    def test_rep_is_kept_by_account_and_summed_over_a_handles_history(self):
+        self.secret_file()
+        t = int(time.time()) - 1000
+        # an account Bedrock never saw: dropped, nothing stored
+        self.assertEqual(self.rep(self.A, 3, 1, [self.vote(1, t)]), (200, {"ok": True, "kept": False}))
+        self.assertNotIn(self.A.encode(), self.kept_bytes())
+        # one with a live code: kept
+        code = self.code_for(self.A, "first")
+        self.assertEqual(self.rep(self.A, 3, 1, [self.vote(1, t + 3), self.vote(-1, t + 2, "Left us in the belt.",
+                                                                                 "Grumpy"),
+                                                 self.vote(1, t + 1)]), (200, {"ok": True, "kept": True}))
+        self.assertEqual(self.link(code, "Ravaxx")[1]["rep"], {"plus": 3, "minus": 1})
+        # Ravaxx goes to another account: the handle keeps the rep of both
+        self.bot("/v1/link/unlink", {"discord_id": self.A})
+        self.link(self.code_for(self.B, "second"), "Ravaxx")
+        self.assertEqual(self.rep(self.B, 2, 0, [self.vote(1, t + 10, giver="Newest"), self.vote(1, t)]),
+                         (200, {"ok": True, "kept": True}))
+        state = self.state("Ravaxx")[1]
+        self.assertEqual((state["discord"], state["rep"]), ("second", {"plus": 5, "minus": 1}))
+        # the newest five over the whole history, newest first
+        self.assertEqual([(v["at"], v["giver"]) for v in state["recent"]],
+                         [(t + 10, "Newest"), (t + 3, "Some Giver"), (t + 2, "Grumpy"), (t + 1, "Some Giver"),
+                          (t, "Some Giver")])
+        self.assertEqual(state["recent"][2], {"value": -1, "reason": "Left us in the belt.", "giver": "Grumpy",
+                                              "at": t + 2})
+        self.rep(self.A, 3, 1, [self.vote(1, t + 3 + i) for i in range(5)])
+        self.assertEqual([v["at"] for v in self.state("Ravaxx")[1]["recent"]], [t + 10, t + 7, t + 6, t + 5, t + 4])
+        # an account pushed again replaces what it had; A still counts after it left
+        self.rep(self.A, 4, 2, [])
+        self.assertEqual(self.state("Ravaxx")[1]["rep"], {"plus": 6, "minus": 2})
+        # a crew of the handle shows the sum, as the app's answer does
+        self.post_crew(handle="RAVAXX")
+        self.assertEqual(self.crew_call("/v1/crews")[1]["crews"][0]["rep"], {"plus": 6, "minus": 2})
+        # the counts and votes the bot sends, checked
+        good = self.vote(1, t)
+        for body, code in (("x", "json"), ({"plus": 1, "minus": 0, "recent": []}, "discord_id"),
+                           ({"discord_id": "1.5", "plus": 1, "minus": 0, "recent": []}, "discord_id"),
+                           ({"discord_id": self.A, "plus": -1, "minus": 0, "recent": []}, "plus"),
+                           ({"discord_id": self.A, "plus": "1", "minus": 0, "recent": []}, "plus"),
+                           ({"discord_id": self.A, "plus": True, "minus": 0, "recent": []}, "plus"),
+                           ({"discord_id": self.A, "plus": 1.5, "minus": 0, "recent": []}, "plus"),
+                           ({"discord_id": self.A, "plus": 1, "recent": []}, "minus"),
+                           ({"discord_id": self.A, "plus": 1, "minus": -2, "recent": []}, "minus"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0}, "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": {}}, "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [good] * 6}, "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": ["x"]}, "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, value=2)]}, "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, value=True)]},
+                            "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, value=1.0)]},
+                            "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, reason="Too few")]},
+                            "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, reason="x" * 201)]},
+                            "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0,
+                             "recent": [dict(good, reason="Two\nlines of it")]}, "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, giver="")]}, "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, giver="g" * 33)]},
+                            "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, at="today")]},
+                            "recent"),
+                           ({"discord_id": self.A, "plus": 1, "minus": 0, "recent": [dict(good, at=-1)]}, "recent")):
+            status, answer = self.bot("/v1/link/rep", body)
+            self.assertEqual((status, answer["code"]), (400, code), body)
+        # at the edges: 8 and 200 characters, a giver of 1 and 32, non-ASCII as UTF-8
+        edge = [dict(good, reason="x" * 8, giver="\u00e9"), dict(good, reason="\u00e9" * 200, giver="g" * 32)]
+        self.assertEqual(self.rep(self.C, 0, 0, edge), (200, {"ok": True, "kept": False}))
+        self.assertEqual(self.rep(self.A, 1, 0, edge)[1]["kept"], True)
+        self.assertEqual(app.LINK_RECENT, 5)
+
+    def test_a_code_that_went_unused_takes_its_rep_with_it(self):
+        self.secret_file()
+        self.code_for(self.A)
+        self.rep(self.A, 2, 0, [self.vote(1, int(time.time()))])
+        self.store.prune(int(time.time()) + 601)
+        db = sqlite3.connect(self.store.path)
+        try:
+            self.assertEqual([db.execute("SELECT COUNT(*) FROM %s" % table).fetchone()[0]
+                              for table in ("link_codes", "link_rep", "links")], [0, 0, 0])
+        finally:
+            db.close()
+        # ...while a linked account's rep stays, and the history with it
+        self.link(self.code_for(self.B), "Ravaxx")
+        self.rep(self.B, 2, 0)
+        self.bot("/v1/link/unlink", {"discord_id": self.B})
+        self.store.prune(int(time.time()) + 10 * 86400)
+        self.link(self.code_for(self.C), "Ravaxx")
+        self.assertEqual(self.state("Ravaxx")[1]["rep"], {"plus": 2, "minus": 0})
+
+    def test_more_than_ten_link_tries_an_hour_from_one_address_are_limited(self):
+        self.secret_file()
+        code = self.code_for()
+        for i in range(app.LINK_TRIES_PER_HOUR):
+            body = {"code": "K7QM4P", "handle": "Ravaxx", "version": "5.0.0"} if i % 2 else [i]
+            self.assertIn(self.crew_call("/v1/link", body, address="198.51.100.9")[0], (400, 404))
+        # counted before the code is looked at: the right code is refused too
+        self.assertEqual(self.link(code, address="198.51.100.9"),
+                         (429, {"ok": False, "error": "too many tries, try again later", "code": "limited"}))
+        self.assertEqual(self.link(code, address="198.51.100.10")[0], 200)
+        self.assertEqual(app.LINK_TRIES_PER_HOUR, 10)
+        today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
+        self.assertEqual((today["link:limited"], today["link:linked"]), (1, 1))
+
+    def test_the_log_names_no_handle_a_link_is_asked_for(self):
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.state("Secret_Handle")
+            self.state("discords")
+            self.state("x")
+            self.until(lambda: log.getvalue().count("/v1/link/") >= 3)
+        self.assertNotIn("Secret_Handle", log.getvalue())
+        self.assertEqual(log.getvalue().count("GET /bedrock/api/v1/link/<handle> HTTP/1.1"), 2)
+        self.assertIn("GET /bedrock/api/v1/link/discords HTTP/1.1", log.getvalue())
+
+    def test_a_linked_crew_is_listed_with_the_linked_name_and_the_handles_rep(self):
+        self.secret_file()
+        crew = self.post_crew(handle="Ravaxx", discord="typed.name")[1]
+        listed = self.crew_call("/v1/crews")[1]["crews"]
+        self.assertEqual((listed[0]["linked"], listed[0]["discord"], "rep" in listed[0]), (False, "typed.name", False))
+        self.link(self.code_for(self.A, "real_name"), "ravaxx")
+        self.rep(self.A, 12, 1)
+        listed = self.crew_call("/v1/crews")[1]["crews"]
+        self.assertEqual(listed, [{"id": crew["id"], "handle": "Ravaxx", "discord": "real_name",
+                                   "text": "MOLE run in the Keeger Belt, need 2 turret operators.", "ship": "Argo MOLE",
+                                   "place": "Nyx - Keeger Belt", "tz": 60, "channel": "LIVE",
+                                   "posted": listed[0]["posted"], "ends": crew["ends"], "linked": True,
+                                   "rep": {"plus": 12, "minus": 1}}])
+        # the linked name as sent is taken, and the list shows the linked one either way
+        self.post_crew(address="198.51.100.5", handle="Other_One", discord="real_name")
+        self.bot("/v1/link/unlink", {"discord_id": self.A})
+        self.assertEqual([(c["handle"], c["linked"], c["discord"]) for c in self.crew_call("/v1/crews")[1]["crews"]],
+                         [("Other_One", False, "real_name"), ("Ravaxx", False, "typed.name")])
+
+    def test_test_crews_are_listed_to_test_requests_alone_and_out_of_the_day_counts(self):
+        test = [("X-Bedrock-Test", "1")]
+        real = self.post_crew(address="198.51.100.1")[1]
+        status, made, _ = self.crew_call("/v1/crews", self.crew_body(handle="Tester"), address="198.51.100.2",
+                                         headers=test)
+        self.assertEqual((status, sorted(made)), (201, ["ends", "id", "ok", "token"]))
+        self.assertEqual([c["id"] for c in self.crew_call("/v1/crews")[1]["crews"]], [real["id"]])
+        for header in (("X-Bedrock-Test", "0"), ("X-Bedrock-Test", "yes")):
+            self.assertEqual(len(self.crew_call("/v1/crews", headers=[header])[1]["crews"]), 1)
+        listed = self.crew_call("/v1/crews", headers=test)[1]["crews"]
+        self.assertEqual([(c["id"], c.get("test")) for c in listed], [(made["id"], True), (real["id"], None)])
+        self.assertTrue(self.crew_rows()[made["id"]]["test"])
+        # as any crew: alive, extend, report, remove - and one per install
+        self.assertEqual(self.crew_do(made["id"], "alive", made["token"])[0], 200)
+        self.assertEqual(self.crew_do(made["id"], "extend", made["token"])[0], 200)
+        self.assertEqual(self.crew_do(made["id"], "report", address="192.0.2.1")[0], 200)
+        self.assertEqual(self.crew_do(made["id"], "report", address="198.51.100.2")[0], 409)
+        self.assertEqual(self.crew_do(made["id"], "remove", made["token"])[0], 200)
+        second = self.crew_call("/v1/crews", self.crew_body(), address="198.51.100.1", headers=test)[1]
+        self.assertEqual(self.crew_rows()[real["id"]]["ending"], "replaced")
+        quiet = self.crew_call("/v1/crews", self.crew_body(), address="198.51.100.3", headers=test)[1]
+        self.crew_set(quiet["id"], alive=int(time.time()) - app.CREW_ALIVE_GRACE - 5)
+        for i in range(3):
+            self.crew_do(second["id"], "report", address="192.0.2.%d" % (10 + i))
+        self.assertEqual(self.crew_call("/v1/crews", headers=test)[1]["crews"], [])
+        # the day counts have the one real crew, posted and replaced, and none of the test crews
+        days = self.get("/v1/stats")[1]["crews"]["days"]
+        self.assertEqual([(d["posted"], d["reported"], d["hidden"], d["removed"], d["ended"]) for d in days],
+                         [(1, 0, 0, 1, 0)])
+        hidden = self.get("/v1/stats")[1]["crews"]["hidden"]
+        self.assertEqual([(c["id"], c["test"]) for c in hidden], [(second["id"], True)])
+
+    def test_a_crews_table_from_before_the_test_crews_gets_its_column(self):
+        path = os.path.join(self.folder.name, "old.db")
+        db = sqlite3.connect(path)
+        try:
+            # the crews table as 4b58726 made it
+            db.executescript(app.SCHEMA)
+            db.execute("DROP TABLE crews")
+            db.execute("CREATE TABLE crews (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, sender TEXT, posted INTEGER"
+                       " NOT NULL, ends INTEGER NOT NULL, alive INTEGER NOT NULL, handle TEXT NOT NULL, discord TEXT NOT"
+                       " NULL, text TEXT NOT NULL, ship TEXT NOT NULL, place TEXT NOT NULL, tz INTEGER NOT NULL, channel"
+                       " TEXT NOT NULL, version TEXT NOT NULL, ended INTEGER, ending TEXT, hidden INTEGER, message TEXT,"
+                       " mirror_failing INTEGER, mirror_tries INTEGER NOT NULL DEFAULT 0, mirror_next INTEGER,"
+                       " mirror_gave_up INTEGER)")
+            self.assertNotIn("test", [row[1] for row in db.execute("PRAGMA table_info(crews)")])
+            db.execute("INSERT INTO crews (id, token_hash, posted, ends, alive, handle, discord, text, ship, place, tz,"
+                       " channel, version) VALUES ('0123456789abcdef', 'x', 1, 2, 1, 'Ravaxx', 'r', 't', '', '', 0, '',"
+                       " '3.1.0')")
+            db.commit()
+        finally:
+            db.close()
+        old = app.Store(path)
+        self.assertEqual(old.crew_link("Ravaxx"), None)
+        db = sqlite3.connect(path)
+        try:
+            self.assertEqual(db.execute("SELECT test FROM crews").fetchall(), [(0,)])
+        finally:
+            db.close()
+
+    def test_the_mirror_posts_a_test_crew_to_the_test_channel_without_a_ping(self):
+        fake = self.discord()
+        mirror = app.CrewMirror(self.store, self.BOT, self.CHANNEL, self.ROLE, fake, test_channel=self.TEST_CHANNEL)
+        crew = self.crew_call("/v1/crews", self.crew_body(channel="PTU"), headers=[("X-Bedrock-Test", "1")])[1]
+        self.run_mirror(mirror)
+        self.assertEqual([(r[0], r[1]) for r in fake.requests], [("POST", self.TESTS)])
+        self.assertEqual(fake.requests[0][3], {
+            "allowed_mentions": {"parse": [], "roles": []}, "nonce": crew["id"], "enforce_nonce": True,
+            "embeds": [{"title": "Ravaxx is looking for crew",
+                        "description": "MOLE run in the Keeger Belt, need 2 turret operators.", "color": 15643206,
+                        "fields": [{"name": "Ship", "value": "Argo MOLE", "inline": True},
+                                   {"name": "Where", "value": "Nyx \\- Keeger Belt", "inline": True},
+                                   {"name": "Time zone", "value": "UTC+1", "inline": True},
+                                   {"name": "Game", "value": "PTU", "inline": True},
+                                   {"name": "Discord", "value": ".ravaxx", "inline": False}],
+                        "footer": {"text": "From Bedrock \u00b7 test"}}]})
+        # a real crew beside it pings and goes to #crew-finder
+        real = self.post_crew(address="198.51.100.2")[1]
+        self.run_mirror(mirror)
+        self.assertEqual((fake.requests[1][1], fake.requests[1][3]["content"]), (self.POSTS, "<@&%s>" % self.ROLE))
+        self.assertEqual(fake.requests[1][3]["embeds"][0]["footer"], {"text": "From Bedrock"})
+        # removed: its post goes from the test channel
+        self.crew_do(crew["id"], "remove", crew["token"])
+        self.run_mirror(mirror)
+        self.assertEqual((fake.requests[2][0], fake.requests[2][1]), ("DELETE", self.TESTS + "/" + fake.made[0]))
+        # no test channel: a test crew is not posted, and its row goes as one without a post
+        other = self.crew_call("/v1/crews", self.crew_body(), address="198.51.100.3",
+                               headers=[("X-Bedrock-Test", "1")])[1]
+        plain = self.mirror(fake)
+        self.run_mirror(plain)
+        self.assertEqual(len(fake.requests), 3)
+        row = self.crew_rows()[other["id"]]
+        self.assertEqual((row["message"], row["mirror_gave_up"] is not None), (None, True))
+        self.assertEqual(self.crew_call("/v1/crews", headers=[("X-Bedrock-Test", "1")])[1]["crews"][0]["id"],
+                         other["id"])
+        self.crew_do(other["id"], "remove", other["token"])
+        self.store.prune(int(time.time()) + 11 * 60)
+        self.assertNotIn(other["id"], self.crew_rows())
+        self.assertIn(real["id"], self.crew_rows())
+
+    def test_the_mirror_runs_for_the_test_channel_alone_where_it_has_no_other(self):
+        fake = self.discord()
+        path = os.path.join(self.folder.name, "discord_bot_token")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(self.BOT)
+        was = (app.DISCORD_TOKEN_FILE, app.CREW_DISCORD_CHANNEL, app.CREW_PING_ROLE, app.CREW_TEST_CHANNEL)
+        for name, value in zip(("DISCORD_TOKEN_FILE", "CREW_DISCORD_CHANNEL", "CREW_PING_ROLE", "CREW_TEST_CHANNEL"),
+                               was):
+            self.addCleanup(setattr, app, name, value)
+        self.assertEqual(was[3], "")
+        app.DISCORD_TOKEN_FILE, app.CREW_DISCORD_CHANNEL, app.CREW_PING_ROLE = path, "", ""
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            app.CREW_TEST_CHANNEL = "#test"
+            self.assertIsNone(app.crew_mirror(self.store, fake))
+            app.CREW_TEST_CHANNEL = self.TEST_CHANNEL
+            mirror = app.crew_mirror(self.store, fake)
+        try:
+            self.assertEqual(said.getvalue().splitlines(), [
+                "bedrock-api: BEDROCK_CREW_TEST_CHANNEL is no channel id, so no test crew is posted",
+                "bedrock-api: crews not mirrored to Discord, no channel (BEDROCK_CREW_CHANNEL)",
+                "bedrock-api: crews not mirrored to Discord, no channel (BEDROCK_CREW_CHANNEL); test crews to channel"
+                " 1578715522554404864, pinging nobody"])
+            real = self.post_crew(address="198.51.100.1")[1]
+            test = self.crew_call("/v1/crews", self.crew_body(), address="198.51.100.2",
+                                  headers=[("X-Bedrock-Test", "1")])[1]
+            self.until(lambda: self.crew_rows()[test["id"]]["message"] is not None)
+            self.until(lambda: self.crew_rows()[real["id"]]["mirror_gave_up"] is not None)
+            self.assertEqual([(r[0], r[1]) for r in fake.requests], [("POST", self.TESTS)])
+        finally:
+            mirror.stop()
+            mirror.thread.join(5)
+        # both channels: said in one line
+        app.CREW_DISCORD_CHANNEL, app.CREW_PING_ROLE = self.CHANNEL, self.ROLE
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            both = app.crew_mirror(self.store, fake)
+        both.stop()
+        both.thread.join(5)
+        self.assertEqual(said.getvalue(), "bedrock-api: crews mirrored to Discord, channel 1300000000000000077, pinging"
+                                          " role 1300000000000000099; test crews to channel 1578715522554404864,"
+                                          " pinging nobody\n")
+
+    def test_a_linked_crews_post_names_the_account_with_a_check_and_its_rep(self):
+        self.secret_file()
+        fake = self.discord()
+        mirror = self.mirror(fake)
+        self.link(self.code_for(self.A, "real_name"), "Ravaxx")
+        self.rep(self.A, 12, 1)
+        crew = self.post_crew(channel="PTU", discord="real_name")[1]
+        self.run_mirror(mirror)
+        body = fake.requests[0][3]
+        self.assertEqual((body["content"], body["allowed_mentions"]),
+                         ("<@&%s>" % self.ROLE, {"parse": [], "roles": [self.ROLE]}))
+        self.assertEqual(body["embeds"][0]["fields"], [
+            {"name": "Ship", "value": "Argo MOLE", "inline": True},
+            {"name": "Where", "value": "Nyx \\- Keeger Belt", "inline": True},
+            {"name": "Time zone", "value": "UTC+1", "inline": True},
+            {"name": "Game", "value": "PTU", "inline": True},
+            {"name": "Rep", "value": "+12 \u22121", "inline": True},
+            {"name": "Discord", "value": "<@1300000000000000501> \u2713", "inline": False}])
+        # the post shows the rep of the moment it was made: it is not edited later
+        self.rep(self.A, 13, 1)
+        self.run_mirror(mirror)
+        self.assertEqual(len(fake.requests), 1)
+        # without a Game field, Rep comes after Time zone; with no rep at all, there is no Rep field
+        row = dict(self.crew_rows()[crew["id"]], channel="LIVE")
+        fields = app.crew_message(row, "", {"discord_id": self.A, "plus": 0, "minus": 3})["embeds"][0]["fields"]
+        self.assertEqual([f["name"] for f in fields], ["Ship", "Where", "Time zone", "Rep", "Discord"])
+        self.assertEqual(fields[3]["value"], "+0 \u22123")
+        fields = app.crew_message(row, "", {"discord_id": self.A, "plus": 0, "minus": 0})["embeds"][0]["fields"]
+        self.assertEqual([(f["name"], f["value"]) for f in fields][2:],
+                         [("Time zone", "UTC+1"), ("Discord", "<@1300000000000000501> \u2713")])
+        # a crew of a test request, linked, in the test channel: the check and the rep as well
+        test_mirror = app.CrewMirror(self.store, self.BOT, self.CHANNEL, self.ROLE, fake,
+                                     test_channel=self.TEST_CHANNEL)
+        self.crew_call("/v1/crews", self.crew_body(), headers=[("X-Bedrock-Test", "1")])
+        self.run_mirror(test_mirror)
+        posted = [r for r in fake.requests if r[0] == "POST"][-1]
+        self.assertEqual((posted[1], posted[3]["embeds"][0]["fields"][-2:], posted[3]["embeds"][0]["footer"]),
+                         (self.TESTS, [{"name": "Rep", "value": "+13 \u22121", "inline": True},
+                                       {"name": "Discord", "value": "<@1300000000000000501> \u2713", "inline": False}],
+                          {"text": "From Bedrock \u00b7 test"}))
 
 
 class FakeAnswer(io.BytesIO):

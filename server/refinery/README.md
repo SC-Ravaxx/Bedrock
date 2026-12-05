@@ -226,6 +226,18 @@ The operator sees the hidden crews in `/v1/stats` and can end any crew,
 hidden or not (`POST /v1/crews/<id>/drop`), from inside the containers'
 network only.
 
+A crew posted with the header `X-Bedrock-Test: 1` (Bedrock's builds with
+its dev tools send it) is a test crew: it is listed only to requests that
+send the header too - they get every crew, the test ones marked
+`"test": true` - and posted to the test channel instead of #crew-finder,
+without the role ping (below). Limits, one crew per sender, alive, extend,
+remove and reports are as for any crew; test crews stay out of the day
+counts.
+
+A crew whose handle is linked to a Discord account (Discord link and rep,
+below) is listed with `"linked": true`, the linked account's name as
+`discord` and the handle's rep; its post in Discord names the account.
+
 ### Discord's #crew-finder
 
 Where the service has a bot's token and a channel, it posts each live crew
@@ -238,6 +250,9 @@ removed, replaced, hidden or dropped. It is set up by:
 - `BEDROCK_CREW_CHANNEL`: the id of the #crew-finder channel
 - `BEDROCK_CREW_PING_ROLE`: the id of the role a new crew pings ("Crew
   ping"); none where it is empty
+- `BEDROCK_CREW_TEST_CHANNEL`: the id of the channel the test crews go to,
+  pinging nobody; where it is empty, no test crew is posted. With it and
+  without `BEDROCK_CREW_CHANNEL`, the test crews alone are posted.
 
 Without the token or the channel there is no mirror, and the crews work in
 Bedrock alone; the service says which at start-up. The bot needs to see the
@@ -251,6 +266,11 @@ game's channel where it is not LIVE, and the Discord user name. What the
 player typed is escaped for Discord's markdown, so it shows as typed and
 pings nobody; the post pings the role alone. The crew's id goes along as an
 enforced nonce, so a post sent again after its answer was lost is made once.
+The post of a linked handle names the account by a mention with a check
+(`<@id> ✓`; a mention in an embed pings nobody) and, after the game's
+channel or the time zone, the handle's rep (`+12 −1`) where it has any - as
+it stands when the post is made; the post is not edited later. A test
+crew's footer reads "From Bedrock · test".
 
 A thread of its own does this, one request at a time, so no answer to
 Bedrock waits for Discord. It goes by what the database holds: whatever
@@ -260,6 +280,53 @@ failure, an error status or no answer, waits 1, 2, 4 ... 300 seconds as
 they come in a row. A post that fails for a day, or its deletion, is given
 up and logged. A deletion answered 404 is done. The token goes to Discord
 alone, never into a log line or an answer.
+
+## Discord link and rep
+
+A player links their Discord account to their in-game handle: `/link` in
+Bedrock's Discord has the bot ask the service for a code that only the
+player sees; the player enters it on Bedrock's Community page, and Bedrock
+sends it with the handle it read off the game's log (`POST /v1/link`). A
+crew of a linked handle then shows a check and the handle's rep, in Bedrock
+and in #crew-finder. Rep is given in Discord alone (the bot's `/rep`); the
+bot pushes each account's counts and newest votes here. The rep of a handle
+sums the rep of every Discord account ever linked to it, so a new account
+does not start anew.
+
+One handle has one linked account at most, and one account one handle:
+linking an account that holds another handle moves it, and a handle held
+by another account is refused (`taken`) until that account unlinks
+(`/unlink`) or a moderator frees it. Handles are compared without case.
+
+A code is 6 characters of `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, holds 10
+minutes and is used once; a new code for the same account ends the one
+before. An account gets 6 codes an hour, and an address may send 10 codes
+an hour to `POST /v1/link` - counted before the code is looked at, so
+guessing stays slow.
+
+What is kept, and how long:
+
+- a code: only its sha256, with the account's Discord id and user name and
+  when it stops holding; it goes when it is used, replaced or over
+- every link made (a history): the handle (lowercase, and as Bedrock sent
+  it), the Discord id and user name, from when and until when it held; kept
+  as long as the rep is, so a handle keeps the rep of its accounts
+- each account's rep as the bot pushed it last: the counts and its newest 5
+  votes (+1 or −1, the reason, the giver's display name and when), kept for
+  an account linked now or before, or one that holds a live code; the rep of
+  an account whose code went unused goes with the code
+
+No address or install number is kept with any of it, and the log line names
+no handle a link is asked for (`/v1/link/<handle>`).
+
+The bot's routes need the secret both containers share, sent as the header
+`X-Bedrock-Bot`: the content of the file `BEDROCK_LINK_SECRET_FILE`
+(`/data/link_secret` if not set), 64 lowercase hex characters, white space
+around them aside, readable by the service alone (mode 600). It is compared
+in constant time and never goes into a log line or an answer. Without the
+right secret - or without the file - a bot route answers as a route that
+does not exist. The service says at start-up whether it has the secret, and
+reads the file again when it changes.
 
 ## API
 
@@ -492,6 +559,11 @@ UTC seconds. What is not ASCII comes as UTF-8, in the answers of every crew
 route. Bedrock asks when its Community page opens, and every 60 seconds
 while the Crews tab shows.
 
+Each crew has `"linked": true` or `false`. A linked crew's `discord` is the
+linked account's user name, not the one typed, and it has `"rep": {"plus":
+12, "minus": 1}`, the handle's sum. Test crews are listed only with the
+header `X-Bedrock-Test: 1`, each with `"test": true`.
+
 ### `POST /v1/crews`
 
 A crew, `Content-Type: application/json`, at most 4 KB, with the install
@@ -538,6 +610,8 @@ Every refusal on the crew routes is `{"ok": false, "error": "...", "code":
   over 4 KB, and `415` (`type`) when the content type is not JSON
 - `429` (`limited`) when a limit is reached
 
+With the header `X-Bedrock-Test: 1` the crew is a test crew (see Crews).
+
 ### `POST /v1/crews/<id>/alive`, `/extend` and `/remove`
 
 From the crew's own Bedrock, with the crew's token in the `X-Bedrock-Crew`
@@ -566,6 +640,60 @@ For the operator, from inside the containers' network only, like
 `/v1/stats`; through nginx it is not there (404 "not found"). Body `{}`:
 ends a crew, hidden or not. `200 {"ok": true}`, or `404` (`gone`) when there
 is no such crew or it ended already.
+
+### `POST /v1/link`
+
+From Bedrock's Community page, with `X-Bedrock-Install` where Bedrock sends
+it, `Content-Type: application/json`, at most 4 KB: `{"code": "K7QM4P",
+"handle": "Ravaxx", "version": "5.0.0"}` - the code from `/link`, uppercase
+without white space or `-`, and the handle Bedrock read off the game's log.
+
+- `200 {"ok": true, "handle": "Ravaxx", "discord": "ravaxx", "rep":
+  {"plus": 12, "minus": 1}}`: linked now; also when the handle was linked to
+  this account already
+- `404` (`code`): no such live code - wrong, used or over its 10 minutes
+- `409` (`taken`): the handle is linked to another Discord account
+- `400` (`json`, `code`, `handle` or `version`)
+- `429` (`limited`): more than 10 tries from this address in an hour
+- `411`, `413` and `415` as on the crew routes
+
+Every refusal of the link routes is `{"ok": false, "error": "...", "code":
+"..."}`, as on the crew routes.
+
+### `GET /v1/link/<handle>`
+
+`200 {"ok": true, "linked": false}`, or for a linked handle `{"ok": true,
+"linked": true, "handle": "Ravaxx", "discord": "ravaxx", "since":
+1796100000, "rep": {"plus": 12, "minus": 1}, "recent": [{"value": 1,
+"reason": "...", "giver": "...", "at": 1796090000}, ...]}` - `recent` the
+newest 5 votes over every account the handle had, newest first. `400`
+(`handle`) for a handle that is not one.
+
+### The bot's routes
+
+With the header `X-Bedrock-Bot: <secret>` (see Discord link and rep), bodies
+as JSON of at most 16 KB:
+
+- `POST /v1/link/codes`, `{"discord_id": "<id>", "discord_name": "<user
+  name>"}`: `201 {"ok": true, "code": "K7QM4P", "expires": 1796100600,
+  "handle": "<the handle the account holds now, or empty>"}`; `400`
+  (`json`, `discord_id` - 1 to 20 digits, no leading 0 - or `discord_name`,
+  checked as a crew's `discord`); `429` (`limited`) past 6 codes an hour for
+  the account
+- `POST /v1/link/unlink`, `{"discord_id": "<id>"}` (a member's own link) or
+  `{"handle": "<handle>"}` (a moderator frees a handle): `200 {"ok": true,
+  "handle": "Ravaxx", "discord_id": "<id>"}`; `404` (`none`) where nothing is
+  linked; `400` (`json` - neither or both -, `discord_id` or `handle`)
+- `POST /v1/link/rep`, `{"discord_id": "<id>", "plus": 12, "minus": 1,
+  "recent": [{"value": 1, "reason": "<8 to 200 characters, one line>",
+  "giver": "<1 to 32 characters>", "at": <unix>}, ...]}` - at most 5 votes,
+  newest first: `200 {"ok": true, "kept": true}`, or `"kept": false` for an
+  account that was never linked and holds no live code (nothing is stored);
+  `400` (`json`, `discord_id`, `plus`, `minus` or `recent`)
+- `GET /v1/link/discords`: `200 {"ok": true, "discords": ["<id>", ...]}`,
+  every account linked now or before, for the bot's hourly push
+
+`411`, `413` and `415` as on the crew routes.
 
 ### `GET /v1/health`
 
@@ -645,6 +773,16 @@ crew may not hold. `BEDROCK_DISCORD_TOKEN_FILE`, `BEDROCK_CREW_CHANNEL` and
 4. Check it from outside:
    `https://the-forsaken.org/bedrock/api/v1/health`.
 5. Add `deploy/backup.sh` to the daily backup.
+
+The Discord parts are set up by the environment lines in
+`deploy/compose-service.yml` and two files in the data volume, each
+readable by the container's user alone (mode 600): the bot's token
+(`/data/discord_bot_token`) and the link secret (`/data/link_secret`, 64
+lowercase hex, made once, for example with `python3 -c "import secrets;
+print(secrets.token_hex(32))"`). The same secret goes into the bot's data
+volume (its `BEDROCK_LINK_SECRET_FILE`); without it on both sides the bot
+registers no link commands and the service has no bot routes. The links
+and the rep are in the database, so `deploy/backup.sh` takes them.
 
 The container runs as a user without privileges, with a read-only file
 system apart from its data volume, and is reached only through nginx on the
