@@ -1,0 +1,97 @@
+# A language file held against the texts the code looks up.
+#   python scripts/i18n/check.py <source root> <lang.tsv> [--list <report.txt>]
+# Faults (exit 1): a translation whose placeholders differ from its key's in kind or order (Bedrock does
+# not use it), one whose spaces at the start or end differ from the key's (pieces run together), a line
+# without a tab. Counted, no fault: keys the code does not have, texts without a translation, keys twice.
+import collections
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from texts import read_back, placeholders, written  # noqa: E402
+from catalogue import collect  # noqa: E402
+
+
+def read_language(path):
+    """The file as Lang::use reads it: [(line number, area, english, translation)], lines without a tab."""
+    rows, no_tab = [], []
+    with open(path, 'r', encoding='utf-8-sig', newline='') as f:
+        for no, line in enumerate(f.read().split('\n'), 1):
+            line = line.rstrip('\r')
+            if not line or line.startswith('#'):
+                continue
+            cols = line.split('\t')
+            if len(cols) < 2:
+                no_tab.append(no)
+                continue
+            first = 1 if len(cols) >= 3 else 0
+            rows.append((no, cols[0] if first else '', read_back(cols[first]), read_back(cols[first + 1])))
+    return rows, no_tab
+
+
+def edge(text):
+    lead = len(text) - len(text.lstrip(' '))
+    trail = len(text) - len(text.rstrip(' '))
+    return lead, trail
+
+
+def main(argv):
+    if len(argv) < 3:
+        print('usage: check.py <source root> <lang.tsv> [--list <report.txt>]')
+        return 2
+    report = argv[argv.index('--list') + 1] if '--list' in argv else None
+    catalogue = collect(argv[1])
+    rows, no_tab = read_language(argv[2])
+    seen = {}
+    twice, unknown, empty, holders, spaces = [], [], [], [], []
+    areas = collections.Counter()
+    for no, area, english, translation in rows:
+        if not english:
+            continue
+        if english in seen:
+            twice.append((no, english))
+            continue
+        seen[english] = translation
+        areas[area] += 1
+        if english not in catalogue:
+            unknown.append((no, area, english))
+        if not translation:
+            empty.append((no, english))
+            continue
+        if placeholders(english) != placeholders(translation):
+            holders.append((no, english, translation))
+        elif edge(english) != edge(translation):
+            spaces.append((no, english, translation))
+    missing = [k for k in catalogue if not seen.get(k)]
+    used = [k for k in catalogue if seen.get(k) and placeholders(k) == placeholders(seen[k])]
+    print(f'{os.path.basename(argv[2])}: {len(rows)} lines with a tab ({dict(areas) if any(areas) else "two columns"}), '
+          f'{len(no_tab)} without')
+    print(f'the code looks up {len(catalogue)} texts: {len(used)} have a translation Bedrock uses, '
+          f'{len(missing)} stay English')
+    print(f'keys the code does not have: {len(unknown)}'
+          + (' (' + ', '.join(f'{a or "-"} {n}' for a, n in collections.Counter(u[1] for u in unknown).items()) + ')'
+             if unknown else ''))
+    print(f'empty translations: {len(empty)}; keys twice: {len(twice)}')
+    print(f'FAULT placeholders not the same: {len(holders)}')
+    print(f'FAULT spaces at the start or end not the same: {len(spaces)}')
+    print(f'FAULT lines without a tab: {len(no_tab)}')
+    if report:
+        with open(report, 'w', encoding='utf-8', newline='\n') as f:
+            for title, items in (('PLACEHOLDERS', holders), ('SPACES', spaces)):
+                f.write(f'== {title} ({len(items)})\n')
+                for no, english, translation in items:
+                    f.write(f'{no}\t{written(english)}\t{written(translation)}\n')
+            f.write(f'== UNKNOWN KEYS ({len(unknown)})\n')
+            for no, area, english in unknown:
+                f.write(f'{no}\t{area}\t{written(english)}\n')
+            f.write(f'== STAY ENGLISH ({len(missing)})\n')
+            for k in missing:
+                f.write(written(k) + '\t' + '; '.join(list(catalogue[k])[:2]) + '\n')
+            f.write(f'== TWICE ({len(twice)})\n')
+            for no, english in twice:
+                f.write(f'{no}\t{written(english)}\n')
+    return 1 if holders or spaces or no_tab else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

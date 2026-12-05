@@ -1,0 +1,13 @@
+# Literals wrap.py never wraps, each with its reason. Columns, tab separated:
+#   file (a glob, * = any)   the text as a language file writes it, or re:<pattern for the whole text>   reason
+# A key that a rule of texts.py already sees (compared, a window class, a path ...) needs no line here.
+*	Stanton	a system's name from the game (round 2: the game's own language files)
+*	Pyro	a system's name from the game (round 2: the game's own language files)
+*	Nyx	a system's name from the game (round 2: the game's own language files)
+*	re:Segoe UI.*|Bahnschrift.*|Consolas|DejaVu Sans.*|Liberation Sans.*	a font's name
+src/gui/GuiInternal.cpp	re:\[[A-Z|]+\]	the game's placeholder in a contract title, searched for by fillSlots
+src/gui/OreFinderPaint.cpp	aeiou	English grammar: picks "a" or "an" by the next word's first letter
+src/gui/GuiInternal.cpp	\sModule	the end of a game item's name, cut off by comparison
+src/Updater.cpp	re:.*/d /s /c.*	a command line for cmd.exe
+src/gui/SettingsWindow.cpp	re:QUANTAINIUM|LARANITE|COPPER|(Taranite|Beryl|Borase)  ×2	a sample of the game's ore names in the Settings preview
+src/gui/SettingsWindow.cpp	re:[\d,]+  ·  Δ\d+	a sample figure in the Settings preview

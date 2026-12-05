@@ -1,0 +1,20 @@
+# Static and namespace-scope tables whose texts are drawn: wrap.py puts TR_NOOP() around their literals and
+# tr() around each read. Columns, tab separated:
+#   file of the table (a glob)   the table's name   its reads, " | " between them, as the code has them with
+#   * for an index (MONTHS[*], INTRO_STEPS[*].heading, s.suit)   the files the reads are in (a glob; left out:
+#   the table's own file)
+# A read that is compared or handed to a search stays as it is (the table is a key there).
+src/gui/*.cpp	MONTHS	MONTHS[*]
+src/gui/DatarunnerPage.cpp	INTRO_STEPS	INTRO_STEPS[*].heading | INTRO_STEPS[*].automatic | INTRO_STEPS[*].text
+src/gui/OreFinderWindow.cpp	SURFACE_SUITS	s.suit
+src/gui/SettingsWindow.cpp	COLOUR_NAMES	COLOUR_NAMES[*]
+src/gui/SettingsWindow.cpp	COLOUR_USES	COLOUR_USES[*]
+src/gui/SettingsWindow.cpp	SET_NAMES	SET_NAMES[*]
+src/gui/SettingsWindow.cpp	SET_USES	SET_USES[*]
+src/gui/SettingsWindow.cpp	VISION_NAMES	VISION_NAMES[*]
+src/gui/SettingsWindow.cpp	VISION_WORDS	VISION_WORDS[*]
+src/gui/SettingsWindow.cpp	PAGE_NAMES	PAGE_NAMES[*]
+src/gui/SettingsWindow.cpp	MODES	MODES[*]
+src/gui/LoadoutCard.cpp	names	names[*]
+src/gui/GuiInternal.cpp	SLOTS	s.shown
+src/gui/BlueprintsWindow.cpp	groups	group.title	src/gui/BlueprintsList.cpp
