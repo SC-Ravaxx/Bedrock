@@ -76,6 +76,7 @@ void FiveSteadier::clear() {
     flips_[1].clear();
     heard_.clear();
     heardLooks_ = 0;
+    kept_.clear();
     doubted_ = false;
     given_ = false;
     lastGiven_[0] = 0;
@@ -807,6 +808,23 @@ void FiveSteadier::judge(Figure& f) const {
 //    neither (NOTES_five_glyph, round 10).
 bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     RockStats r;
+    // A look seen only because a look before read its mass at the panel's
+    // right edge (FiveLook::edgeAgreed, reader round 18) is kept unread, the
+    // steadier otherwise as after a look without the panel: one of its rows is
+    // read only where a clean look of the rock has one voice for its
+    // resistance or instability (keptVoice, below). Read at once as a look by
+    // colour under the sure bar, such looks cost five lines each, and on the
+    // dense frames of the MOLE session of 1 December 2026 (232327) the 1051 kg
+    // rock's second sighting came 0.18 s later
+    if (look.seen && look.edgeAgreed) {
+        addLook(FiveLook(), r);
+        held_ = "a look seen by a look before's mass only, kept";
+        if (byLabel_ && twoVoices_) {
+            kept_.push_back(look);
+            if (kept_.size() > 3) kept_.erase(kept_.begin());
+        }
+        return false;
+    }
     const bool given = addLook(look, r);
     if (!look.seen) return false;
     // the look's rock by two cuts of each row, for byGameData - on a look
@@ -819,7 +837,18 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     bool ok = given;
     if (ok && twoVoices_) {
         std::string why;
-        ok = byColourAgrees(r, why) && evidence(r, agreeing(heard_, now, r), agreeing(now, now, r), why);
+        std::vector<Heard> before = agreeing(heard_, now, r);
+        ok = byColourAgrees(r, why) && evidence(r, before, agreeing(now, now, r), why);
+        // ...one voice for the resistance or the instability: a look kept
+        // unread that reads it lends the second (keptVoice; light round 18,
+        // 232327's 1051 kg rock: its instability 70.47 by line only, read so
+        // by a look kept three looks before)
+        for (int tries = 0; tries < 2 && !ok && !kept_.empty(); tries++) {
+            const int k = why == "one voice for the resistance" ? 1 : why == "one voice for the instability" ? 2 : 0;
+            if (k == 0 || !keptVoice(r, k, before)) break;
+            why.clear();
+            ok = evidence(r, before, agreeing(now, now, r), why);
+        }
         if (!ok) held_ = why;
     }
     if (!ok && dataRead && look.colourBelowBar && twoVoices_) ok = byGameData(look, now, r);
@@ -833,11 +862,60 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     if (ok) {
         rock = r;
         given_ = true;
+        kept_.clear();
         lastGiven_[0] = r.mass;
         lastGiven_[1] = r.resistance;
         lastGiven_[2] = r.instability;
     }
     return ok;
+}
+
+// Reader round 18: the second voice a look kept unread (add) lends the
+// resistance or the instability of the rock: a kept look of the rock's mass
+// whose row - its own row by line, its row by label (read now, noted with
+// the look's rows) - reads the figure, every reading of that row the same;
+// the newest kept look first. A kept look never holds a rock.
+bool FiveSteadier::keptVoice(const RockStats& rock, int k, std::vector<Heard>& into) {
+    if (k < 1 || k > 2) return false;
+    const float value = k == 1 ? rock.resistance : rock.instability;
+    char mass[32];
+    std::snprintf(mass, sizeof(mass), "%.0f", (double)rock.mass);
+    const FiveRow kind = k == 1 ? FiveRow::RES : FiveRow::INST;
+    for (size_t i = kept_.size(); i-- > 0;) {
+        FiveLook& look = kept_[i];
+        if (look.edgeMass != mass) continue;
+        FiveFigure& row = k == 1 ? look.res : look.inst;
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+            while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += std::string(k == 1 ? " kr'" : " ki'") + row.labelText.substr(0, cut) + "'";
+        }
+        bool match = false, other = false;
+        for (int s = 0; s < 2; s++) {
+            const std::string& t = s == 0 ? row.lineText : row.labelText;
+            if ((s == 0 ? row.lineMean : row.labelMean) < 0) continue;
+            std::string v, modifier;
+            if (!lineFigure(t, kind, v, modifier, nullptr) || v.empty()) continue;
+            if (t.find('B') != std::string::npos) {
+                other = true;   // (a B: the line reader's 6 or 8, no voice)
+                continue;
+            }
+            (std::fabs((float)std::atof(v.c_str()) - value) < 0.001f ? match : other) = true;
+        }
+        if (match && !other) {
+            Heard h;
+            h.look = -2 - (int)i;
+            h.figure = k;
+            h.value = value;
+            into.push_back(h);
+            return true;
+        }
+    }
+    return false;
 }
 
 void FiveSteadier::hear(std::vector<Heard>& into) const {
@@ -1620,10 +1698,15 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         const bool doubted = doubted_;
         const float lastGiven[3] = {lastGiven_[0], lastGiven_[1], lastGiven_[2]};
         TwoLooks twoLooks = std::move(twoLooks_);
+        // (the looks kept unread stay too: each lends a voice only to a rock
+        // of the mass it was kept for - keptVoice)
+        std::vector<FiveLook> keptLooks;
+        keptLooks.swap(kept_);
         clear();
         doubted_ = doubted;
         std::copy(lastGiven, lastGiven + 3, lastGiven_);
         twoLooks_ = std::move(twoLooks);
+        kept_.swap(keptLooks);
         list_.swap(list);
         if (byLabel_) {
             for (int k = 0; k < 4; k++) labels_[k].swap(kept[k]);

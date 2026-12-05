@@ -1371,6 +1371,53 @@ void checkFivePanel(bool& allPassed) {
                                    "clean look and one by colour only give it on the second (got " +
                                        alone.note() + "; " + massUnread.note() + "; " + confirmed.note() + ")");
             }();
+            // A look seen only because a look before read the same mass at the
+            // panel's right edge (light round 18, FiveLook::edgeAgreed -
+            // readPanelFive sees it as one by colour under the sure bar) lends
+            // its readings to clean looks and gives no rock itself: after a
+            // clean look of 1919 it gives nothing, the clean look after it
+            // does; its 1918 before two clean looks of 1919 holds nothing
+            [&] {
+                const std::vector<std::string> goldLines = {"2.23% BEXALITE (RAW) 597", "10.54% GOLD (ORE) 553",
+                                                            "32.31% GOLD (ORE) 7", "2.49% BORASE (ORE) 584",
+                                                            "5240 INERTMATERIALS0"};
+                auto look = [&](const std::string& mass, bool agreed) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    l.byColourOnly = agreed;
+                    l.colourBelowBar = agreed;
+                    l.edgeAgreed = agreed;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.70f;
+                        f.labelLeast = 0.40f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, "+24% 51%");
+                    row(l.inst, "-35% 48.65");
+                    row(l.volume, "16.09 SCU");
+                    return listed(l, goldLines);
+                };
+                SCMiner::FiveSteadier after, before;
+                for (SCMiner::FiveSteadier* s : {&after, &before}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats afterR, beforeR;
+                const bool afterFirst = after.add(look("1919", false), afterR);
+                const bool afterAgreed = after.add(look("1919", true), afterR);
+                const bool afterClean = after.add(look("1919", false), afterR);
+                bool beforeGiven = false;
+                for (int i = 0; i < 3; i++) beforeGiven = before.add(look(i == 0 ? "1918" : "1919", i == 0), beforeR);
+                allPassed &= check(!afterFirst && !afterAgreed && afterClean && afterR.mass == 1919.0f &&
+                                       afterR.resistance == 51.0f && beforeGiven && beforeR.mass == 1919.0f,
+                                   "5.0 panel, a look seen only by a look before's mass at the right edge gives no "
+                                   "rock: after a clean look of 1919 nothing, the clean look after it gives it; its "
+                                   "1918 before two clean looks of 1919 holds nothing (got " +
+                                       after.note() + "; " + before.note() + ")");
+            }();
             // A reading one numeral off that does not come back (light round
             // 11; 145519 15_251: the instability 0.08 read once for 0.00, then
             // 0.00 on every look, held the rock 45 s): the looks of the checks
@@ -1861,6 +1908,42 @@ void checkFivePanel(bool& allPassed) {
                                    "second look's instability is a B (2B.80), and with the switch off on one look as "
                                    "before (got " +
                                        once.note() + "; " + two.note() + "; " + doubt.note() + "; " + bee.note() + ")");
+            }();
+            // ...and a look kept unread (seen only by a look before's mass at
+            // the right edge, FiveLook::edgeAgreed - light round 18) lends
+            // the next clean look its second voice where its row reads the
+            // same figure: given on that look; not where the kept look's
+            // instability reads 20.80, nor where its mass was another
+            [&] {
+                SCMiner::FiveSteadier kept, other, otherMass;
+                for (SCMiner::FiveSteadier* s : {&kept, &other, &otherMass}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                const SCMiner::FiveLook first = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                SCMiner::FiveLook off = byLabelOnly("18782", "18782", "+35%  20.80", ironLines);
+                off.inst.lineText = "+35% 20.80";
+                auto agreedOf = [](SCMiner::FiveLook l, const std::string& mass) {
+                    l.byColourOnly = l.colourBelowBar = l.edgeAgreed = true;
+                    l.edgeMass = mass;
+                    return l;
+                };
+                SCMiner::RockStats keptR, r;
+                const bool keptFirst = kept.add(agreedOf(first, "18782"), keptR);
+                const bool keptGiven = kept.add(first, keptR);
+                other.add(agreedOf(off, "18782"), r);
+                const bool otherGiven = other.add(first, r);
+                otherMass.add(agreedOf(first, "18783"), r);
+                const bool otherMassGiven = otherMass.add(first, r);
+                allPassed &= check(!keptFirst && keptGiven && keptR.mass == 18782.0f && keptR.instability > 28.79f &&
+                                       keptR.instability < 28.81f && !otherGiven &&
+                                       other.note().find("one voice for the instability") != std::string::npos &&
+                                       !otherMassGiven && otherMass.note().find("one voice for the") != std::string::npos,
+                                   "5.0 panel, a look kept unread (seen only by a look before's mass at the right "
+                                   "edge) lends the next clean look its second voice: 18782 / 28.80 given on that "
+                                   "look; not where the kept look's instability reads 20.80, nor where its mass was "
+                                   "18783 (got " +
+                                       kept.note() + "; " + other.note() + "; " + otherMass.note() + ")");
             }();
             // The composition read stays over a new start of the sums: the
             // rock above on a look whose list fits it, then - the laser's
@@ -2368,6 +2451,28 @@ void checkFivePanel(bool& allPassed) {
                                "5.0 panel, the ink's own column at the colour's place whatever the sizes: 1 px from "
                                "it at 0.887 against 0.914 the look keeps the ink's (clean); 10 px or 90 / 200 px away "
                                "it stands elsewhere; on 1080 lines 4 px at the place, 6 px not");
+        }
+        // ...and the MASS row read by line at the right edge, the line not sure
+        // of it, is the panel where a look before read the same mass there
+        // sure (light round 18, 145519's 688 kg rock: '688' at 0.89 one look
+        // after '688' sure, the column 29 px and 0.031 of the size apart)
+        {
+            const SCMiner::FiveSpot before{true, {3147, 732}, 1.020}, now{true, {3118, 706}, 0.989};
+            const SCMiner::FiveSpot below{true, {3147, 832}, 1.020}, smaller{true, {3147, 732}, 0.900};
+            allPassed &= check(SCMiner::fiveEdgeAgreed("688", now, "688", before, 1, 1.0) &&
+                                   SCMiner::fiveEdgeAgreed(" 688 ", now, "688", before, 3, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("588", now, "688", before, 1, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("0.00", now, "0.00", before, 1, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("688", now, "688", before, 4, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("688", now, "688", before, 0, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("688", now, "688", below, 1, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("688", now, "688", smaller, 1, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("688", now, "688", SCMiner::FiveSpot(), 1, 1.0) &&
+                                   !SCMiner::fiveEdgeAgreed("688", now, "", before, 1, 1.0),
+                               "5.0 panel, the MASS row by line at the right edge, the line not sure of it (688 at "
+                               "0.89): the panel where a look before (3 at most, its column within 40 px and 0.08 of "
+                               "the size) read the same mass there sure; not for 588, no whole mass, a 4th look, "
+                               "another place or size, or no look before");
         }
         const Seen ownSeen = sequence(cut, overPebbles(cut, labelsOwn));
         const bool nothingElse = ownSeen.bright.confidence < 0.85 ||

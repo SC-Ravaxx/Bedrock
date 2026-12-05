@@ -83,6 +83,12 @@ struct FiveLook {
     // ...where the ink's own column stood at the bar elsewhere: a look seen
     // before, which the app holds the panel on (RockViewHold::seen)
     bool inkElsewhere = false;
+    // ...only because a look before read the same mass at the panel's right
+    // edge (fiveEdgeAgreed; readPanelFive sets byColourOnly and colourBelowBar
+    // with it), that mass in edgeMass: the steadier keeps such a look unread
+    // and lends its rows as a second voice only (FiveSteadier::add, keptVoice)
+    bool edgeAgreed = false;
+    std::string edgeMass;
     double scale = 0;
     FiveFigure mass, res, inst, volume;
     // Words left of the resistance and the instability: 0 none, 1 the
@@ -146,6 +152,17 @@ double glanceAtFiveSpot(const FiveSpot& spot, const cv::Mat& window, int frameRo
 // elsewhere of round 12 stood 10 pixels away and more (234 looks on the
 // benches, all but 2 over 120), those within 6 pixels 0.020-0.035 apart
 bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double screen);
+// Whether the MASS row read by line at the panel's right edge, the line not
+// sure of it (massByLine wants 0.90), is the mass the line read there sure on
+// a look before: the same whole number, 1 to 3 looks before, that look's label
+// column within 40 pixels of a 1440-line screen (`screen` = rows / 1440) and
+// 0.08 of the size of this one's (the HUD's sway between looks). Reader round
+// 18 of light-1201: on his session of 2 December 2026 (145519) the 688 kg
+// rock's second look read '688' at 0.89 one look after '688' sure, its column
+// 29 pixels and 0.031 of the size from that look's, and was no panel
+// (readPanelFive: a look under the sure bar with no word at its right edge)
+bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::string& before, const FiveSpot& there,
+                    int looksSince, double screen);
 // For the bench: a look as one line of JSON
 std::string fiveLookJson(const FiveLook& look);
 
@@ -409,6 +426,12 @@ private:
     bool byGameData(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock);
     // ...and the look kept for the looks after it
     void keepDataLook(const FiveLook& look, bool read, bool given);
+    // The looks seen only by a look before's mass at the right edge
+    // (FiveLook::edgeAgreed), kept unread - the newest three (add) - and the
+    // second voice one of them lends the resistance (k 1) or the instability
+    // (k 2) of `rock`, into `into` (keptVoice; reader round 18)
+    std::vector<FiveLook> kept_;
+    bool keptVoice(const RockStats& rock, int k, std::vector<Heard>& into);
     // Two looks' modifiers in front of one row as one, the signed one where
     // the other look's cuts read its numerals unsigned ("u35%", cutsAgree);
     // false where they differ or neither is signed

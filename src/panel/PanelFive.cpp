@@ -69,6 +69,14 @@ struct LabelColour {
     cv::Vec3f bgr;
 };
 LabelColour g_labelColour;
+// The MASS row the line read sure at the right edge of a look whose ink found
+// no word there (massByLine), where, and how many looks ago (fiveEdgeAgreed)
+struct LastEdge {
+    std::string text;
+    FiveSpot spot;
+    int looks = 0;
+};
+LastEdge g_lastEdge;
 
 }  // namespace
 
@@ -251,10 +259,24 @@ bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double sc
     return std::abs(ink.labels.x - colour.labels.x) <= 6 * screen && std::abs(ink.labels.y - colour.labels.y) <= 6 * screen;
 }
 
+bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::string& before, const FiveSpot& there,
+                    int looksSince, double screen) {
+    static const std::regex whole("^ *[0-9]{1,7} *$");
+    auto bare = [](const std::string& t) {
+        const size_t a = t.find_first_not_of(' '), b = t.find_last_not_of(' ');
+        return a == std::string::npos ? std::string() : t.substr(a, b - a + 1);
+    };
+    if (!here.known || !there.known || looksSince < 1 || looksSince > 3) return false;
+    if (!std::regex_match(text, whole) || bare(text) != bare(before)) return false;
+    return std::abs(here.labels.x - there.labels.x) <= 40 * screen && std::abs(here.labels.y - there.labels.y) <= 40 * screen &&
+           std::fabs(here.scale - there.scale) <= 0.08 * screen;
+}
+
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look) {
     g_lastLook = FiveLook();
     if (look) *look = FiveLook();
     if (frame.empty() || columnShape().empty()) return false;
+    g_lastEdge.looks++;
     const cv::Mat bgr = bgrOf(frame);
     const double screen = frame.rows / 1440.0;
     const cv::Rect band = bandOf(frame.size());
@@ -338,13 +360,24 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // ...or, from a column of 0.60, the MASS row by line reads a mass there
     // (massByLine), kept for the steadier's row by label
     TextLineReader::Line edge;
-    bool edgeByLine = false;
+    bool edgeByLine = false, agreed = false;
     if (wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 && column.score < sureColumn) {
         static const double edgeBar = envOr("SCMINER_FIVE_EDGE_LINE_BAR", 0.60);
         const cv::Rect massBox =
             cv::Rect(cv::Point(X(102), Y(-5)), cv::Point(X(244), Y(CAP + 5))) & cv::Rect(0, 0, bgr.cols, bgr.rows);
         edgeByLine = column.score >= edgeBar && lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES") &&
                      massByLine(bgr, massBox, *lines, edge);
+        // ...or, the line not sure of it, the mass a look before read there
+        // sure (fiveEdgeAgreed; SCMINER_FIVE_NO_EDGE_AGREE: not so, the bench)
+        // - a look seen only so is one seen by colour under the sure bar: it
+        // only agrees (below)
+        const FiveSpot here{true, column.labels, column.scale};
+        if (edgeByLine) {
+            g_lastEdge = LastEdge{edge.text, here, 0};
+        } else if (column.score >= edgeBar && !edge.text.empty() && !DEV_ENV("SCMINER_FIVE_NO_EDGE_AGREE") &&
+                   fiveEdgeAgreed(edge.text, here, g_lastEdge.text, g_lastEdge.spot, g_lastEdge.looks, screen)) {
+            edgeByLine = agreed = true;
+        }
         if (!edgeByLine) {
             panel.note += "; nothing at the right edge";
             if (!edge.text.empty()) {
@@ -354,7 +387,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             }
             return false;
         }
-        panel.note += "; the mass by line at the right edge";
+        panel.note += agreed ? "; the mass by line at the right edge, as a look before read it" : "; the mass by line at the right edge";
     }
     startDrawing(bgr, cv::Rect(cv::Point(X(-10), Y((std::min)(-55.0, lay.volumeTop - 10))),
                                cv::Point(X(lay.listLeft + lay.scuEnd + 15), Y(lay.listTop + 6 * lay.listPitch))));
@@ -610,8 +643,21 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         };
         FiveLook& seen = g_lastLook;
         seen.seen = true;
-        seen.byColourOnly = byColourOnly;
-        seen.colourBelowBar = colourBelowBar;
+        // (a look seen only by a look before's mass at the right edge,
+        // fiveEdgeAgreed, as one seen by colour under the sure bar - the app
+        // holds no panel on it - and kept unread by the steadier, a second
+        // voice only (FiveSteadier::add) - reader round 18: taken as clean
+        // looks, such looks of the 1051 kg rock of the MOLE session of 1
+        // December 2026 (232327) read '1851' by line and held the rock's next
+        // sighting: 'the line read the mass 1851 too')
+        seen.byColourOnly = byColourOnly || agreed;
+        seen.colourBelowBar = colourBelowBar || agreed;
+        seen.edgeAgreed = agreed;
+        seen.edgeMass.clear();
+        if (agreed) {
+            const size_t a = edge.text.find_first_not_of(' '), b = edge.text.find_last_not_of(' ');
+            if (a != std::string::npos) seen.edgeMass = edge.text.substr(a, b - a + 1);
+        }
         seen.inkElsewhere = colourBelowBar && inkAtBar && inkEdgeShows(bgr, ink, found, lines);
         seen.toneMapped = panelToneMapped();
         seen.scale = s;
