@@ -102,6 +102,7 @@ int runSelfTest() {
     checkSessionRecording(allPassed);
     checkTypedCaret(allPassed);
     checkHalfPixelType(allPassed);
+    checkSystemWideKeys(allPassed);
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);
     checkCommunity(allPassed);

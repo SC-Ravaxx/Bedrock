@@ -1085,4 +1085,8 @@ void setApplicationIcon(const QImage& icon);
 // makes them answer to the names the window asks for - Segoe UI,
 // Bahnschrift, Consolas. Before the first window; returns how many loaded.
 int registerFonts();
+// From now on the system-wide keys go through the desktop's portal as well
+// (PortalHotkeys.h): for a game on the Wayland desktop itself, which no X11
+// grab reaches. From any thread.
+void startHotkeyPortal();
 }  // namespace bedrock_shim

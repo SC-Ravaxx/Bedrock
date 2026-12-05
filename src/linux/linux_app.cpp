@@ -12,6 +12,7 @@
 #include "AppPaths.h"
 #include "Application.h"
 #include "DevShots.h"
+#include "DevSwitch.h"
 #include "EmbeddedData.h"
 #include "SelfTest.h"
 #include "Win32Shim.h"
@@ -77,8 +78,13 @@ int main(int argc, char** argv) {
 
     // A game on the Wayland desktop itself is read through the desktop's
     // screen-cast portal; the desktop's restore token stays with the
-    // player's data
-    SCMiner::ScreenCapture::allowPortal(SCMiner::AppPaths::data() / "portal_token.txt");
+    // player's data. Once the desktop shares the game, the system-wide keys
+    // go through it too: no X11 grab reaches a Wayland window.
+    SCMiner::ScreenCapture::allowPortal(SCMiner::AppPaths::data() / "portal_token.txt",
+                                        [] { bedrock_shim::startHotkeyPortal(); });
+    // BEDROCK_HOTKEY_PORTAL=1: the keys through the portal at once, for a
+    // test without a shared window (dev builds)
+    if (const char* now = DEV_ENV("BEDROCK_HOTKEY_PORTAL"); now && *now == '1') bedrock_shim::startHotkeyPortal();
 
     SCMiner::Application bedrock;
     if (!bedrock.initialize()) {

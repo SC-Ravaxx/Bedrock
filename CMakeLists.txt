@@ -633,8 +633,8 @@ else()
     # capture and sit in an #ifdef, the remaining 1,200 are the locator - the
     # plate search, the channel splitting, the probe. Shared rather than
     # copied, so a fix to the locator reaches both platforms at once.
-    add_library(bedrock_capture STATIC src/LinuxCapture.cpp src/PortalCapture.cpp src/ScreenCapture.cpp
-                src/DevTools.cpp)
+    add_library(bedrock_capture STATIC src/LinuxCapture.cpp src/PortalBus.cpp src/PortalCapture.cpp
+                src/ScreenCapture.cpp src/DevTools.cpp)
     target_include_directories(bedrock_capture PUBLIC
         ${CMAKE_SOURCE_DIR}/include
         ${OpenCV_INCLUDE_DIRS}
@@ -643,8 +643,11 @@ else()
     target_link_libraries(bedrock_capture PUBLIC bedrock_core ${X11_LIBRARIES})
     target_link_directories(bedrock_capture PUBLIC ${X11_LIBRARY_DIRS})
     if(DBUS_FOUND AND PIPEWIRE_FOUND)
-        target_compile_definitions(bedrock_capture PRIVATE BEDROCK_WITH_PORTAL)
-        target_include_directories(bedrock_capture PRIVATE ${DBUS_INCLUDE_DIRS} ${PIPEWIRE_INCLUDE_DIRS})
+        # public: the window's system-wide keys talk to the portal through
+        # the same PortalBus (src/linux/PortalHotkeys.cpp)
+        target_compile_definitions(bedrock_capture PUBLIC BEDROCK_WITH_PORTAL)
+        target_include_directories(bedrock_capture PUBLIC ${DBUS_INCLUDE_DIRS})
+        target_include_directories(bedrock_capture PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
         target_link_libraries(bedrock_capture PUBLIC ${DBUS_LIBRARIES} ${CMAKE_DL_LIBS})
         target_link_directories(bedrock_capture PUBLIC ${DBUS_LIBRARY_DIRS})
     else()
@@ -787,6 +790,7 @@ else()
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp
+            src/linux/PortalHotkeys.cpp
         )
         target_include_directories(bedrock BEFORE PRIVATE
             ${CMAKE_SOURCE_DIR}/include/win32

@@ -11,6 +11,7 @@
 #include <optional>
 #ifndef _WIN32
 #include <filesystem>
+#include <functional>
 #endif
 #include "MiningData.h"
 #include "GlyphReader.h"
@@ -95,8 +96,9 @@ public:
     // Lets a game outside X11's sight be read through the desktop's
     // screen-cast portal, the desktop's restore token kept in `tokenFile`.
     // Only the app itself turns it on: the self-test, the shot run and the
-    // tools never make the desktop ask the player anything.
-    static void allowPortal(const std::filesystem::path& tokenFile);
+    // tools never make the desktop ask the player anything. `shared` is
+    // called once, the first time the desktop shares the game.
+    static void allowPortal(const std::filesystem::path& tokenFile, std::function<void()> shared = {});
 #endif
 
     // Which path the last capture actually used, for diagnostics: callers

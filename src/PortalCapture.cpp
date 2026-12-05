@@ -21,7 +21,8 @@
 #include <thread>
 
 #ifdef BEDROCK_WITH_PORTAL
-#include <dbus/dbus.h>
+#include "PortalBus.h"
+
 #include <dlfcn.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -143,8 +144,6 @@ constexpr auto kAnswerWithin = std::chrono::minutes(10);
 const char* const kDesktop = "org.freedesktop.portal.Desktop";
 const char* const kDesktopPath = "/org/freedesktop/portal/desktop";
 const char* const kScreenCast = "org.freedesktop.portal.ScreenCast";
-const char* const kRequest = "org.freedesktop.portal.Request";
-const char* const kSession = "org.freedesktop.portal.Session";
 
 // ScreenCast's source types, cursor modes and persist modes
 constexpr uint32_t kMonitor = 1;
@@ -275,77 +274,13 @@ private:
     size_t size_ = 0;
 };
 
-// ---- D-Bus ----
+// ---- D-Bus (PortalBus.h) ----
 
-std::string takeError(DBusError& e) {
-    std::string text = e.message ? e.message : "unknown D-Bus error";
-    dbus_error_free(&e);
-    return text;
-}
-
-// The a{sv} of options every portal call takes. Named adders, not
-// overloads: a string literal would pick the bool one.
-class Options {
-public:
-    explicit Options(DBusMessageIter* args) : args_(args) {
-        dbus_message_iter_open_container(args_, DBUS_TYPE_ARRAY, "{sv}", &dict_);
-    }
-    void addString(const char* key, const std::string& value) {
-        const char* s = value.c_str();
-        entry(key, DBUS_TYPE_STRING, DBUS_TYPE_STRING_AS_STRING, &s);
-    }
-    void addUint(const char* key, uint32_t value) {
-        entry(key, DBUS_TYPE_UINT32, DBUS_TYPE_UINT32_AS_STRING, &value);
-    }
-    void addBool(const char* key, bool value) {
-        const dbus_bool_t b = value ? TRUE : FALSE;
-        entry(key, DBUS_TYPE_BOOLEAN, DBUS_TYPE_BOOLEAN_AS_STRING, &b);
-    }
-    void close() { dbus_message_iter_close_container(args_, &dict_); }
-
-private:
-    void entry(const char* key, int type, const char* signature, const void* value) {
-        DBusMessageIter entry, variant;
-        dbus_message_iter_open_container(&dict_, DBUS_TYPE_DICT_ENTRY, nullptr, &entry);
-        dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
-        dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, signature, &variant);
-        dbus_message_iter_append_basic(&variant, type, value);
-        dbus_message_iter_close_container(&entry, &variant);
-        dbus_message_iter_close_container(&dict_, &entry);
-    }
-    DBusMessageIter* args_;
-    DBusMessageIter dict_;
-};
-
-// Steps into the variant under `key` in the a{sv} `dict` stands on
-bool lookup(DBusMessageIter dict, const char* key, DBusMessageIter* value) {
-    if (dbus_message_iter_get_arg_type(&dict) != DBUS_TYPE_ARRAY) return false;
-    DBusMessageIter entries;
-    dbus_message_iter_recurse(&dict, &entries);
-    for (; dbus_message_iter_get_arg_type(&entries) == DBUS_TYPE_DICT_ENTRY; dbus_message_iter_next(&entries)) {
-        DBusMessageIter entry;
-        dbus_message_iter_recurse(&entries, &entry);
-        if (dbus_message_iter_get_arg_type(&entry) != DBUS_TYPE_STRING) continue;
-        const char* name = nullptr;
-        dbus_message_iter_get_basic(&entry, &name);
-        if (!name || std::strcmp(name, key) != 0) continue;
-        dbus_message_iter_next(&entry);
-        if (dbus_message_iter_get_arg_type(&entry) != DBUS_TYPE_VARIANT) return false;
-        dbus_message_iter_recurse(&entry, value);
-        return true;
-    }
-    return false;
-}
-
-std::string stringIn(DBusMessageIter dict, const char* key) {
-    DBusMessageIter v;
-    if (!lookup(dict, key, &v)) return {};
-    const int type = dbus_message_iter_get_arg_type(&v);
-    if (type != DBUS_TYPE_STRING && type != DBUS_TYPE_OBJECT_PATH) return {};
-    const char* s = nullptr;
-    dbus_message_iter_get_basic(&v, &s);
-    return s ? s : "";
-}
+using portal_bus::lookup;
+using portal_bus::Options;
+using portal_bus::resultsOf;
+using portal_bus::stringIn;
+using portal_bus::takeError;
 
 // What the player shared: the first stream of Start's answer
 struct Shared {
@@ -388,159 +323,29 @@ std::optional<Shared> firstStream(DBusMessageIter results) {
     return shared;
 }
 
-// One conversation with the portal: the bus, who we are on it, the session
-struct Portal {
-    DBusConnection* bus = nullptr;
-    std::string sender;
-    std::string session;
-    uint32_t version = 0;
-    int requests = 0;
-
-    ~Portal() {
-        if (!bus) return;
-        dbus_connection_close(bus);
-        dbus_connection_unref(bus);
+// The fd of the PipeWire connection the portal opened for the session
+int pipeWireRemote(portal_bus::Portal& p, std::string& error) {
+    DBusMessage* call = dbus_message_new_method_call(kDesktop, kDesktopPath, kScreenCast, "OpenPipeWireRemote");
+    DBusMessageIter args;
+    dbus_message_iter_init_append(call, &args);
+    const char* handle = p.session().c_str();
+    dbus_message_iter_append_basic(&args, DBUS_TYPE_OBJECT_PATH, &handle);
+    Options(&args).close();
+    DBusError e;
+    dbus_error_init(&e);
+    DBusMessage* reply = dbus_connection_send_with_reply_and_block(p.bus(), call, 10000, &e);
+    dbus_message_unref(call);
+    if (!reply) {
+        error = "OpenPipeWireRemote: " + takeError(e);
+        return -1;
     }
-
-    // A ScreenCast property, 0 when there is none - then `error` says why
-    uint32_t property(const char* name, std::string& error) {
-        DBusMessage* call = dbus_message_new_method_call(kDesktop, kDesktopPath,
-                                                         "org.freedesktop.DBus.Properties", "Get");
-        const char* iface = kScreenCast;
-        dbus_message_append_args(call, DBUS_TYPE_STRING, &iface, DBUS_TYPE_STRING, &name, DBUS_TYPE_INVALID);
-        DBusError e;
-        dbus_error_init(&e);
-        DBusMessage* reply = dbus_connection_send_with_reply_and_block(bus, call, 5000, &e);
-        dbus_message_unref(call);
-        if (!reply) {
-            error = takeError(e);
-            return 0;
-        }
-        uint32_t value = 0;
-        DBusMessageIter it, v;
-        if (dbus_message_iter_init(reply, &it) && dbus_message_iter_get_arg_type(&it) == DBUS_TYPE_VARIANT) {
-            dbus_message_iter_recurse(&it, &v);
-            if (dbus_message_iter_get_arg_type(&v) == DBUS_TYPE_UINT32) dbus_message_iter_get_basic(&v, &value);
-        }
-        dbus_message_unref(reply);
-        return value;
+    int fd = -1;
+    if (!dbus_message_get_args(reply, &e, DBUS_TYPE_UNIX_FD, &fd, DBUS_TYPE_INVALID)) {
+        error = "OpenPipeWireRemote: " + takeError(e);
+        fd = -1;
     }
-
-    // One request: the call, then the Response signal on the request's
-    // path. `fill` appends the call's arguments, handed the request's
-    // handle_token. Returns the response - 0 done, 1 cancelled by the
-    // player, 2 failed - with the signal in `answer` (the caller unrefs
-    // it); -1 when no answer came, `error` saying why.
-    int request(const char* method, const std::function<void(DBusMessageIter*, const std::string&)>& fill,
-                const std::atomic<bool>& stopping, Clock::duration within, DBusMessage** answer,
-                std::string& error) {
-        const std::string token = "bedrock" + std::to_string(getpid()) + "_" + std::to_string(++requests);
-        std::string path = PortalCapture::requestPath(sender, token);
-        // watched before the call: the answer may come before the reply
-        auto ruleFor = [](const std::string& p) {
-            return "type='signal',interface='" + std::string(kRequest) + "',member='Response',path='" + p + "'";
-        };
-        std::string rule = ruleFor(path);
-        DBusError e;
-        dbus_error_init(&e);
-        dbus_bus_add_match(bus, rule.c_str(), &e);
-        if (dbus_error_is_set(&e)) {
-            error = std::string(method) + ": " + takeError(e);
-            return -1;
-        }
-
-        DBusMessage* call = dbus_message_new_method_call(kDesktop, kDesktopPath, kScreenCast, method);
-        DBusMessageIter args;
-        dbus_message_iter_init_append(call, &args);
-        fill(&args, token);
-        DBusMessage* reply = dbus_connection_send_with_reply_and_block(bus, call, 30000, &e);
-        dbus_message_unref(call);
-        if (!reply) {
-            error = std::string(method) + ": " + takeError(e);
-            dbus_bus_remove_match(bus, rule.c_str(), nullptr);
-            return -1;
-        }
-        // A portal older than handle_token answers on a path of its own
-        const char* handle = nullptr;
-        if (dbus_message_get_args(reply, nullptr, DBUS_TYPE_OBJECT_PATH, &handle, DBUS_TYPE_INVALID) && handle &&
-            path != handle) {
-            dbus_bus_remove_match(bus, rule.c_str(), nullptr);
-            path = handle;
-            rule = ruleFor(path);
-            dbus_bus_add_match(bus, rule.c_str(), nullptr);
-        }
-        dbus_message_unref(reply);
-
-        int code = -1;
-        const auto until = Clock::now() + within;
-        while (code < 0 && !stopping) {
-            while (DBusMessage* m = dbus_connection_pop_message(bus)) {
-                const char* at = dbus_message_get_path(m);
-                if (code < 0 && dbus_message_is_signal(m, kRequest, "Response") && at && path == at) {
-                    DBusMessageIter it;
-                    uint32_t response = 2;
-                    if (dbus_message_iter_init(m, &it) && dbus_message_iter_get_arg_type(&it) == DBUS_TYPE_UINT32) {
-                        dbus_message_iter_get_basic(&it, &response);
-                    }
-                    code = (int)response;
-                    *answer = m;
-                    continue;
-                }
-                dbus_message_unref(m);
-            }
-            if (code >= 0) break;
-            if (Clock::now() > until) {
-                error = std::string(method) + ": no answer from the desktop";
-                break;
-            }
-            if (!dbus_connection_read_write(bus, 100)) {
-                error = "the D-Bus session bus went away";
-                break;
-            }
-        }
-        dbus_bus_remove_match(bus, rule.c_str(), nullptr);
-        return code;
-    }
-
-    // The fd of the PipeWire connection the portal opened for the session
-    int pipeWireRemote(std::string& error) {
-        DBusMessage* call = dbus_message_new_method_call(kDesktop, kDesktopPath, kScreenCast, "OpenPipeWireRemote");
-        DBusMessageIter args;
-        dbus_message_iter_init_append(call, &args);
-        const char* handle = session.c_str();
-        dbus_message_iter_append_basic(&args, DBUS_TYPE_OBJECT_PATH, &handle);
-        Options(&args).close();
-        DBusError e;
-        dbus_error_init(&e);
-        DBusMessage* reply = dbus_connection_send_with_reply_and_block(bus, call, 10000, &e);
-        dbus_message_unref(call);
-        if (!reply) {
-            error = "OpenPipeWireRemote: " + takeError(e);
-            return -1;
-        }
-        int fd = -1;
-        if (!dbus_message_get_args(reply, &e, DBUS_TYPE_UNIX_FD, &fd, DBUS_TYPE_INVALID)) {
-            error = "OpenPipeWireRemote: " + takeError(e);
-            fd = -1;
-        }
-        dbus_message_unref(reply);
-        return fd;
-    }
-
-    void closeSession() {
-        if (session.empty() || !bus) return;
-        DBusMessage* call = dbus_message_new_method_call(kDesktop, session.c_str(), kSession, "Close");
-        dbus_connection_send(bus, call, nullptr);
-        dbus_connection_flush(bus);
-        dbus_message_unref(call);
-        session.clear();
-    }
-};
-
-// The results a{sv} of a Response signal (u response, a{sv} results)
-bool resultsOf(DBusMessage* answer, DBusMessageIter* results) {
-    if (!dbus_message_iter_init(answer, results)) return false;
-    return dbus_message_iter_next(results) && dbus_message_iter_get_arg_type(results) == DBUS_TYPE_ARRAY;
+    dbus_message_unref(reply);
+    return fd;
 }
 
 }  // namespace
@@ -724,19 +529,11 @@ void PortalCapture::Impl::run() {
         keptIn = tokenFile;
     }
 
-    dbus_threads_init_default();
-    Portal p;
-    DBusError e;
-    dbus_error_init(&e);
-    p.bus = dbus_bus_get_private(DBUS_BUS_SESSION, &e);
-    if (!p.bus) return set(State::Failed, "no D-Bus session bus: " + takeError(e));
-    // libdbus ends the whole program when the bus goes, unless told not to
-    dbus_connection_set_exit_on_disconnect(p.bus, FALSE);
-    p.sender = dbus_bus_get_unique_name(p.bus);
-
+    portal_bus::Portal p(kScreenCast);
     std::string why;
-    p.version = p.property("version", why);
-    if (!p.version) return set(State::Failed, "the desktop has no screen-cast portal (" + why + ")");
+    if (!p.connect(why)) return set(State::Failed, why);
+    const uint32_t version = p.property("version", why);
+    if (!version) return set(State::Failed, "the desktop has no screen-cast portal (" + why + ")");
     const uint32_t sources = p.property("AvailableSourceTypes", why);
     const uint32_t cursors = p.property("AvailableCursorModes", why);   // not before version 2
     why.clear();
@@ -749,26 +546,10 @@ void PortalCapture::Impl::run() {
         set(State::Failed, why.empty() ? step + " failed" : why);
     };
 
+    int code = p.createSession(stopping, why);
+    if (code != 0) return give(code, "CreateSession");
     DBusMessage* answer = nullptr;
     DBusMessageIter results;
-    const std::string sessionToken = "bedrock" + std::to_string(getpid());
-    int code = p.request("CreateSession", [&](DBusMessageIter* args, const std::string& token) {
-        Options o(args);
-        o.addString("handle_token", token);
-        o.addString("session_handle_token", sessionToken);
-        o.close();
-    }, stopping, std::chrono::seconds(30), &answer, why);
-    if (code != 0) {
-        if (answer) dbus_message_unref(answer);
-        return give(code, "CreateSession");
-    }
-    if (resultsOf(answer, &results)) p.session = stringIn(results, "session_handle");
-    dbus_message_unref(answer);
-    answer = nullptr;
-    if (p.session.empty()) return give(2, "CreateSession");
-    const std::string closedRule = "type='signal',interface='" + std::string(kSession) +
-                                   "',member='Closed',path='" + p.session + "'";
-    dbus_bus_add_match(p.bus, closedRule.c_str(), nullptr);
 
     // A window, or a whole screen where the desktop shares no windows. Both
     // where it can: a game in full screen is as well read off its monitor.
@@ -776,14 +557,14 @@ void PortalCapture::Impl::run() {
     if (!types) types = kMonitor;
     const std::string restore = PortalCapture::readToken(keptIn);
     code = p.request("SelectSources", [&](DBusMessageIter* args, const std::string& token) {
-        const char* session = p.session.c_str();
+        const char* session = p.session().c_str();
         dbus_message_iter_append_basic(args, DBUS_TYPE_OBJECT_PATH, &session);
         Options o(args);
         o.addString("handle_token", token);
         o.addUint("types", types);
         o.addBool("multiple", false);
         if (cursors & kCursorHidden) o.addUint("cursor_mode", kCursorHidden);
-        if (p.version >= 4) {
+        if (version >= 4) {
             o.addUint("persist_mode", kPersistUntilRevoked);
             if (!restore.empty()) o.addString("restore_token", restore);
         }
@@ -795,7 +576,7 @@ void PortalCapture::Impl::run() {
 
     // The desktop's dialog: as long as the player takes
     code = p.request("Start", [&](DBusMessageIter* args, const std::string& token) {
-        const char* session = p.session.c_str();
+        const char* session = p.session().c_str();
         dbus_message_iter_append_basic(args, DBUS_TYPE_OBJECT_PATH, &session);
         const char* parent = "";
         dbus_message_iter_append_basic(args, DBUS_TYPE_STRING, &parent);
@@ -820,7 +601,7 @@ void PortalCapture::Impl::run() {
         return give(2, "Start");
     }
 
-    const int fd = p.pipeWireRemote(why);
+    const int fd = pipeWireRemote(p, why);
     if (fd < 0) return give(2, "OpenPipeWireRemote");
 
     // PipeWire's loop runs on its own thread; everything set up on it
@@ -858,15 +639,13 @@ void PortalCapture::Impl::run() {
         // stop sharing from the desktop's own controls
         bool closed = false;
         while (!stopping && !streamEnded && !closed) {
-            while (DBusMessage* m = dbus_connection_pop_message(p.bus)) {
-                const char* at = dbus_message_get_path(m);
-                if (dbus_message_is_signal(m, kSession, "Closed") && at && p.session == at) closed = true;
+            while (DBusMessage* m = dbus_connection_pop_message(p.bus())) {
+                if (p.closes(m)) closed = true;
                 dbus_message_unref(m);
             }
             if (closed) break;
-            if (!dbus_connection_read_write(p.bus, 200)) break;
+            if (!dbus_connection_read_write(p.bus(), 200)) break;
         }
-        if (closed) p.session.clear();   // nothing left to close
     }
 
     if (loop) pw.thread_loop_lock(loop);

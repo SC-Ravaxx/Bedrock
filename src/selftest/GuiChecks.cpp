@@ -1,8 +1,13 @@
 // The self-test of the GUI's words and rules: notebook names, the colour sets, notes
 // (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour,
 // the rail's order, where a typed field's caret stands, a font's size off the
-// half pixel, and the overlay in screen captures.
+// half pixel, the overlay in screen captures, and the system-wide keys handed to the
+// desktop's portal on Linux.
 #include "SelfTestSupport.h"
+#ifndef _WIN32
+#include "PortalHotkeys.h"
+#include "Win32Shim.h"   // MOD_ and VK_
+#endif
 #include "RailOrder.h"
 #include "TypeSetting.h"
 #include "TypedLine.h"
@@ -775,6 +780,52 @@ void checkHalfPixelType(bool& allPassed) {
     }
     allPassed &= check(sizes && even, "Labels: a font's size never half a pixel past a whole one, and the letter after an M "
                                       "of a label at 125 % where it belongs -" + seen);
+#else
+    (void)allPassed;
+#endif
+}
+
+void checkSystemWideKeys(bool& allPassed) {
+    // --- The system-wide keys through the desktop's portal on Linux, for a
+    //     game on the Wayland desktop itself (PortalHotkeys.h): what the
+    //     desktop is handed, and the desktop entry it knows Bedrock by. ---
+#ifndef _WIN32
+    using SCMiner::PortalHotkeys;
+    const PortalHotkeys::Key snapshot{2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'S'};
+    const PortalHotkeys::Key keep{1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'K'};
+    allPassed &= check(PortalHotkeys::trigger(snapshot.modifiers, snapshot.vk) == "CTRL+ALT+s" &&
+                           PortalHotkeys::trigger(MOD_SHIFT | MOD_WIN, VK_F1 + 4) == "SHIFT+LOGO+F5" &&
+                           PortalHotkeys::trigger(MOD_CONTROL, VK_SNAPSHOT) == "CTRL+Print" &&
+                           PortalHotkeys::trigger(MOD_CONTROL, 0xBA).empty() &&
+                           PortalHotkeys::shortcutId(snapshot) == "snapshot" &&
+                           PortalHotkeys::shortcutId(keep) == "keep-recording" &&
+                           PortalHotkeys::shortcutId({7, MOD_CONTROL, 'X'}) == "key-ctrl-x" &&
+                           PortalHotkeys::shortcutId({8, MOD_CONTROL, 0xBA}) == "key-8" &&
+                           PortalHotkeys::description(snapshot) == "Bug report snapshot",
+                       "a system-wide key goes to the desktop's portal as the shortcuts spec writes it, under an "
+                       "id and words of its own; a key it has no name for goes by its number");
+    const std::string entry = PortalHotkeys::desktopEntry("/home/miner/Games/Bedrock-3.1.0-x86_64.AppImage");
+    allPassed &= check(PortalHotkeys::ownEntry(entry) && entry.find("\n[Desktop Entry]\n") != std::string::npos &&
+                           entry.find("\nName=Bedrock\n") != std::string::npos &&
+                           entry.find("\nExec=/home/miner/Games/Bedrock-3.1.0-x86_64.AppImage\n") !=
+                               std::string::npos &&
+                           entry.find("\nNoDisplay=true\n") != std::string::npos,
+                       "the desktop entry the portal knows Bedrock by starts the AppImage and stays out of the menus");
+    allPassed &= check(PortalHotkeys::execArgument("/home/a b/Bedrock") == "\"/home/a b/Bedrock\"" &&
+                           PortalHotkeys::execArgument("/opt/100%/bedrock") == "/opt/100%%/bedrock" &&
+                           PortalHotkeys::execArgument("/x/$y\"z\\w") == "\"/x/\\\\$y\\\\\"z\\\\\\\\w\"" &&
+                           PortalHotkeys::desktopEntry("/a\nb").empty(),
+                       "a path with a space, a quote, a backslash or a per cent sign stays one argument of the "
+                       "entry's Exec line; one with a line break gets no entry");
+    allPassed &= check(!PortalHotkeys::ownEntry("[Desktop Entry]\nName=Bedrock\nExec=/usr/bin/bedrock\n"),
+                       "an entry of the player's own under Bedrock's ID is never written over");
+    allPassed &= check(PortalHotkeys::desktopEntryFile("/home/m/.data", "/home/m") ==
+                               "/home/m/.data/applications/io.github.sc_ravaxx.Bedrock.desktop" &&
+                           PortalHotkeys::desktopEntryFile("relative", "/home/m") ==
+                               "/home/m/.local/share/applications/io.github.sc_ravaxx.Bedrock.desktop" &&
+                           PortalHotkeys::desktopEntryFile(nullptr, nullptr).empty(),
+                       "the entry goes where the desktop looks for applications: XDG_DATA_HOME, else "
+                       "~/.local/share");
 #else
     (void)allPassed;
 #endif

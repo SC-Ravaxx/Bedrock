@@ -1600,11 +1600,12 @@ BOOL KillTimer(HWND hwnd, UINT_PTR id) {
 }
 
 BOOL RegisterHotKey(HWND hwnd, int id, UINT modifiers, UINT vk) {
-    // System-wide where X11 allows it (X11Hotkeys.cpp), and as a shortcut
-    // inside the app's own windows everywhere - so a key pressed over
-    // Bedrock itself works on Wayland too, where only the portal reaches
-    // further (docs/linux-port.md).
+    // System-wide where X11 allows it (X11Hotkeys.cpp), through the
+    // desktop's portal once a game on the Wayland desktop itself is shared
+    // (PortalHotkeys.cpp), and as a shortcut inside the app's own windows
+    // everywhere - so a key pressed over Bedrock itself always works.
     const bool grabbed = grabGlobalHotkey(id, modifiers, vk);
+    wantPortalHotkey(id, modifiers, vk);
     QWidget* owner = hwnd && hwnd->alive() ? hwnd->w() : QApplication::activeWindow();
     if (!owner) {
         const auto tops = QApplication::topLevelWidgets();
@@ -1640,6 +1641,7 @@ BOOL RegisterHotKey(HWND hwnd, int id, UINT modifiers, UINT vk) {
 
 BOOL UnregisterHotKey(HWND hwnd, int id) {
     ungrabGlobalHotkey(id);
+    dropPortalHotkey(id);
     if (!hwnd) return FALSE;
     auto it = hwnd->hotkeyById.find(id);
     if (it == hwnd->hotkeyById.end()) return FALSE;

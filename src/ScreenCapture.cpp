@@ -388,6 +388,9 @@ PortalCapture& portalCapture() {
 }
 // Set by allowPortal: only the app itself may make the desktop ask
 std::atomic<bool> g_portalAllowed{false};
+// allowPortal's word for the first time the desktop shares the game
+std::function<void()> g_shared;
+std::atomic<bool> g_sharedOnce{false};
 // The portal is the way to the game (asking or streaming), as gameViewport
 // last found: the doors then take its picture or none
 std::atomic<bool> g_portalWay{false};
@@ -421,6 +424,7 @@ bool throughPortal(bool x11GameNamed) {
             portalCapture().start();
             const PortalCapture::State state = portalCapture().state();
             way = state == PortalCapture::State::Asking || state == PortalCapture::State::Streaming;
+            if (state == PortalCapture::State::Streaming && g_shared && !g_sharedOnce.exchange(true)) g_shared();
         } else {
             portalCapture().stop();
         }
@@ -572,8 +576,9 @@ std::optional<cv::Rect> ScreenCapture::gameViewport() {
     return cv::Rect(0, 0, window->width, window->height);
 }
 
-void ScreenCapture::allowPortal(const std::filesystem::path& tokenFile) {
+void ScreenCapture::allowPortal(const std::filesystem::path& tokenFile, std::function<void()> shared) {
     portalCapture().setTokenFile(tokenFile);
+    g_shared = std::move(shared);
     g_portalAllowed = true;
 }
 

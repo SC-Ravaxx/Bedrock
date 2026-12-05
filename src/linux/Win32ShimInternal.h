@@ -161,9 +161,14 @@ std::wstring toW(const QString& s);
 UINT currentDpi();
 
 // System-wide hotkeys on X11, in X11Hotkeys.cpp: false where there is no
-// X display to grab on (Wayland, offscreen)
+// X display to grab on (Wayland without XWayland, offscreen) or another
+// program holds the combination
 bool grabGlobalHotkey(int id, UINT modifiers, UINT vk);
 void ungrabGlobalHotkey(int id);
+// ...and the same keys for the desktop's portal (PortalHotkeys.cpp), asked
+// for once startHotkeyPortal() has been called
+void wantPortalHotkey(int id, UINT modifiers, UINT vk);
+void dropPortalHotkey(int id);
 
 // The controls' factories, in Win32Controls.cpp
 HWND makeButton(HWND parent, const std::wstring& text, DWORD style, int id, const QRect& at);

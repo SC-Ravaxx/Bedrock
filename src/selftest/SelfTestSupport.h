@@ -241,6 +241,7 @@ void checkCargoPack(bool& allPassed);
 void checkSessionRecording(bool& allPassed);
 void checkTypedCaret(bool& allPassed);
 void checkHalfPixelType(bool& allPassed);
+void checkSystemWideKeys(bool& allPassed);
 void checkCoreHelpers(bool& allPassed);
 // AppChecks.cpp: the app's shared helpers (src/app)
 void checkAppServices(bool& allPassed);
