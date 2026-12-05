@@ -1832,6 +1832,19 @@ static BOOL fileDialog(OPENFILENAMEW* ofn, bool saving) {
 BOOL GetOpenFileNameW(OPENFILENAMEW* ofn) { return fileDialog(ofn, false); }
 BOOL GetSaveFileNameW(OPENFILENAMEW* ofn) { return fileDialog(ofn, true); }
 
+void OpenFileNameLater(HWND owner, const wchar_t* title, const wchar_t* filter,
+                       std::function<void(const std::wstring&)> chosen) {
+    QWidget* parent = owner && owner->alive() ? owner->w() : nullptr;
+    QFileDialog* dialog = new QFileDialog(parent, fromW(title), QString(), qtFilter(filter));
+    dialog->setFileMode(QFileDialog::ExistingFile);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    QObject::connect(dialog, &QDialog::finished, dialog, [dialog, chosen](int result) {
+        const QStringList files = result == QDialog::Accepted ? dialog->selectedFiles() : QStringList();
+        chosen(files.isEmpty() ? std::wstring() : toW(files.first()));
+    });
+    dialog->open();
+}
+
 HRESULT SHGetKnownFolderPath(REFKNOWNFOLDERID id, DWORD, HANDLE, PWSTR* out) {
     if (!out) return E_FAIL;
     QStandardPaths::StandardLocation where = QStandardPaths::DocumentsLocation;

@@ -144,6 +144,9 @@ EMBEDDED = [
 # ...its licence as it lies beside its source, so the two cannot differ
 EMBEDDED += ["    " + line if line else "" for line in io.open(
     os.path.join(ROOT, "third_party", "qrcodegen", "LICENSE.txt"), encoding="utf-8").read().strip().splitlines()]
+EMBEDDED += ["", "BUILT INTO Bedrock.exe: THE MP3 DECODER", ""]
+EMBEDDED += ["    " + line if line else "" for line in io.open(
+    os.path.join(ROOT, "third_party", "dr_mp3", "LICENSE.txt"), encoding="utf-8").read().strip().splitlines()]
 
 MICROSOFT = ["concrt140.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
 

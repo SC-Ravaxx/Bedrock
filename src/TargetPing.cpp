@@ -4,7 +4,11 @@
 // TargetPingSound.cpp.
 #include "TargetPing.h"
 
+#include "GameLogPlaces.h"   // toUtf8
+
 #include <cmath>
+#include <cstring>
+#include <fstream>
 
 namespace SCMiner::TargetPing {
 
@@ -65,6 +69,201 @@ std::vector<unsigned char> makeWav() {
         u16((unsigned)(sample & 0xFFFF));
     }
     return out;
+}
+
+void wavHeader(std::vector<unsigned char>& out, unsigned channels, unsigned rate, unsigned bits, unsigned dataBytes) {
+    const auto text = [&](const char* four) { out.insert(out.end(), four, four + 4); };
+    const auto u16 = [&](unsigned v) {
+        out.push_back((unsigned char)(v & 0xFF));
+        out.push_back((unsigned char)((v >> 8) & 0xFF));
+    };
+    const auto u32 = [&](unsigned v) {
+        u16(v & 0xFFFF);
+        u16(v >> 16);
+    };
+    const unsigned frame = channels * bits / 8;
+    text("RIFF");
+    u32(WAV_HEADER_BYTES - 8 + dataBytes);
+    text("WAVE");
+    text("fmt ");
+    u32(16);
+    u16(1);   // PCM
+    u16(channels);
+    u32(rate);
+    u32(rate * frame);
+    u16(frame);
+    u16(bits);
+    text("data");
+    u32(dataBytes);
+}
+
+Sound checkSound(const std::vector<unsigned char>& bytes) {
+    Sound out;   // a fault until it is whole: not a sound file
+    const std::size_t size = bytes.size();
+    const auto u16 = [&](std::size_t at) { return (unsigned)bytes[at] | ((unsigned)bytes[at + 1] << 8); };
+    const auto u32 = [&](std::size_t at) { return (unsigned long long)u16(at) | ((unsigned long long)u16(at + 2) << 16); };
+    const auto word = [&](std::size_t at, const char* four) { return std::memcmp(bytes.data() + at, four, 4) == 0; };
+    // no WAV: an MP3, or nothing Bedrock plays
+    if (size < 12 || !word(0, "RIFF") || !word(8, "WAVE")) return mp3Sound(bytes);
+    unsigned channels = 0, bits = 0, rate = 0;
+    bool form = false, sound = false;
+    std::size_t samplesAt = 0;
+    unsigned long long frames = 0;
+    // chunk by chunk, each one's 8 bytes there before they are read
+    unsigned long long at = 12;
+    while (at + 8 <= size) {
+        const std::size_t head = (std::size_t)at, body = head + 8;
+        const unsigned long long length = u32(head + 4);
+        if (word(head, "fmt ")) {
+            // (one form, said once: a second one after the samples were
+            // measured by the first would have them read by another measure)
+            if (form || length < 16 || body + 16 > size) return out;
+            unsigned kind = u16(body);
+            channels = u16(body + 2);
+            rate = (unsigned)u32(body + 4);
+            bits = u16(body + 14);
+            // the long form names the samples' kind further in
+            if (kind == 0xFFFE) {
+                if (length < 40 || body + 26 > size) return out;
+                kind = u16(body + 24);
+            }
+            // plain samples alone: nothing compressed, no floats
+            if (kind != 1 || channels < 1 || channels > 2 || rate < 8000 || rate > 48000 ||
+                (bits != 8 && bits != 16 && bits != 24 && bits != 32)) {
+                return out;
+            }
+            form = true;
+        } else if (word(head, "data") && !sound) {
+            if (!form) return out;
+            const unsigned frame = channels * bits / 8;
+            frames = length / frame;
+            if (frames == 0) return out;
+            out.seconds = (double)frames / rate;
+            // (said of a file read only to the limit too: its header is there)
+            if (out.seconds > SOUND_SECONDS_MOST) {
+                out.fault = SoundFault::TooLong;
+                return out;
+            }
+            if (body + frames * frame > size) return out;   // cut off
+            samplesAt = body;
+            sound = true;
+        } else if (word(head, "LIST") && length >= 4 && body + length <= size && word(body, "INFO")) {
+            // the name Bedrock keeps with the sound (soundToKeep)
+            unsigned long long in = body + 4;
+            while (in + 8 <= body + length) {
+                const unsigned long long piece = u32((std::size_t)in + 4);
+                if (in + 8 + piece > body + length) break;
+                if (word((std::size_t)in, "INAM")) {
+                    std::string name(bytes.begin() + (std::ptrdiff_t)(in + 8), bytes.begin() + (std::ptrdiff_t)(in + 8 + piece));
+                    while (!name.empty() && name.back() == '\0') name.pop_back();
+                    out.name = soundName(name);
+                }
+                in += 8 + piece + (piece & 1);
+            }
+        }
+        at = body + length + (length & 1);
+    }
+    if (!sound) return out;
+    // the samples under a header of Bedrock's own; 24 and 32 bits to their top 16
+    const unsigned each = bits / 8, kept = bits == 8 ? 1 : 2;
+    const unsigned long long count = frames * channels;
+    out.wav.reserve((std::size_t)(WAV_HEADER_BYTES + count * kept));
+    wavHeader(out.wav, channels, rate, kept * 8, (unsigned)(count * kept));
+    for (unsigned long long i = 0; i < count; i++) {
+        const std::size_t sample = samplesAt + (std::size_t)(i * each);
+        if (kept == 2) out.wav.push_back(bytes[sample + each - 2]);
+        out.wav.push_back(bytes[sample + each - 1]);
+    }
+    out.fault = SoundFault::None;
+    return out;
+}
+
+std::string soundName(const std::string& fileName) {
+    const std::size_t slash = fileName.find_last_of("/\\");
+    std::string name;
+    for (std::size_t i = slash == std::string::npos ? 0 : slash + 1; i < fileName.size(); i++) {
+        const unsigned char c = (unsigned char)fileName[i];
+        if (c >= 32 && c != 127) name += (char)c;
+    }
+    while (!name.empty() && name.back() == ' ') name.pop_back();
+    while (!name.empty() && name.front() == ' ') name.erase(name.begin());
+    if (name.size() > 80) {
+        // not through the middle of a letter of several bytes
+        std::size_t cut = 80;
+        while (cut > 0 && ((unsigned char)name[cut] & 0xC0) == 0x80) cut--;
+        name.resize(cut);
+    }
+    return name;
+}
+
+std::vector<unsigned char> soundToKeep(const Sound& sound) {
+    std::vector<unsigned char> out = sound.wav;
+    if (out.size() < (std::size_t)WAV_HEADER_BYTES) return out;
+    const std::string name = soundName(sound.name);
+    if (name.empty()) return out;
+    const auto text = [&](const char* four) { out.insert(out.end(), four, four + 4); };
+    const auto u32 = [&](unsigned v) {
+        for (int k = 0; k < 4; k++) out.push_back((unsigned char)((v >> (8 * k)) & 0xFF));
+    };
+    if (out.size() & 1) out.push_back(0);
+    const unsigned padded = (unsigned)(name.size() + (name.size() & 1));
+    text("LIST");
+    u32(4 + 8 + padded);
+    text("INFO");
+    text("INAM");
+    u32((unsigned)name.size());
+    out.insert(out.end(), name.begin(), name.end());
+    if (name.size() & 1) out.push_back(0);
+    const unsigned whole = (unsigned)out.size() - 8;
+    for (int k = 0; k < 4; k++) out[4 + (std::size_t)k] = (unsigned char)((whole >> (8 * k)) & 0xFF);
+    return out;
+}
+
+// A file's first bytes, SOUND_BYTES_MOST + 1 of them at most
+static std::vector<unsigned char> soundBytes(const std::filesystem::path& file) {
+    std::vector<unsigned char> bytes;
+    // a plain file and nothing else: no folder, no device, no pipe that never ends
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(file, ec)) return bytes;
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return bytes;
+    // an MP3's tag in front - a cover picture of any size - is not its sound
+    unsigned char start[10] = {};
+    in.read(reinterpret_cast<char*>(start), 10);
+    const std::size_t tag = id3Bytes(start, (std::size_t)in.gcount());
+    in.clear();
+    in.seekg((std::streamoff)tag, std::ios::beg);
+    if (!in) return bytes;
+    bytes.resize(SOUND_BYTES_MOST + 1);
+    in.read(reinterpret_cast<char*>(bytes.data()), (std::streamsize)bytes.size());
+    bytes.resize((std::size_t)in.gcount());
+    return bytes;
+}
+
+Sound takeSound(const std::filesystem::path& file, const std::filesystem::path& keep) {
+    Sound sound = checkSound(soundBytes(file));
+    if (sound.fault != SoundFault::None) return sound;
+    sound.name = soundName(GameLogPlaces::toUtf8(file.filename()));
+    const std::vector<unsigned char> bytes = soundToKeep(sound);
+    std::filesystem::path part = keep;
+    part += ".part";
+    std::error_code ec;
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(bytes.data()), (std::streamsize)bytes.size());
+        out.close();
+        if (!out) {
+            std::filesystem::remove(part, ec);
+            return sound;   // played from memory this once; nothing is kept
+        }
+    }
+    std::filesystem::rename(part, keep, ec);
+    if (ec) std::filesystem::remove(part, ec);
+    return sound;
+}
+
+Sound keptSound(const std::filesystem::path& keep) {
+    return checkSound(soundBytes(keep));
 }
 
 const std::vector<unsigned char>& wav() {

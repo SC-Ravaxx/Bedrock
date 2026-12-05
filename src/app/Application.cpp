@@ -717,6 +717,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         serviceCommunity();
         // ...and what the Settings' Star Citizen page asked of the game's files
         serviceGameTelemetry();
+        // ...and a sound file chosen there for target ores
+        serviceTargetSound();
         // ...and the aUEC balance from the game's own stream, for the Wallet page
         serviceWallet();
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)

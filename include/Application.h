@@ -694,6 +694,11 @@ private:
     void soundTargetPing();
     bool targetPing_ = false;
     TargetPing::Heard targetHeard_;
+    // ...and an own sound in the ping's place: a file chosen in Settings,
+    // checked and copied into the data folder off the UI thread
+    void serviceTargetSound();
+    void defaultTargetSound();
+    std::future<TargetPing::Sound> targetSoundJob_;
     // The Ore Finder's prices from UEX (uexcorp.space, see UexPrices). Asked
     // for only while the Ore Finder is open: the price list once the one
     // kept is half an hour old, the terminal list once a week; both kept in

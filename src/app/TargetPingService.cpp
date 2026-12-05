@@ -1,15 +1,60 @@
 // The ping for a target ore in the app: the Settings' box with its line in
-// region_config.txt, and the signatures the scan reads handed to TargetPing's
-// rule. The rule, the ping and playing it are TargetPing's.
+// region_config.txt, the signatures the scan reads handed to TargetPing's
+// rule, and an own sound in the ping's place - a file chosen in Settings,
+// kept in the data folder. The rule, the ping, the check of a sound file and
+// playing are TargetPing's.
 #include "AppInternal.h"
 #include "TargetPing.h"
 
 namespace SCMiner {
 
+// The own sound's place in the data folder
+static std::filesystem::path targetSoundFile() {
+    return std::filesystem::path(dataPath(TargetPing::SOUND_FILE));
+}
+
 void Application::setupTargetPing() {
     if (!gui_) return;
     gui_->setTargetPing(targetPing_);
     gui_->setTargetPingCallback([this](bool on) { setTargetPing(on); });
+    // an own sound kept from before: checked again as it is read
+    const TargetPing::Sound kept = TargetPing::keptSound(targetSoundFile());
+    if (kept.fault == TargetPing::SoundFault::None) {
+        TargetPing::setSound(kept.wav);
+        gui_->setTargetSound(kept.name.empty() ? TargetPing::SOUND_FILE : kept.name);
+    }
+    gui_->setTargetSoundDefaultCallback([this]() { defaultTargetSound(); });
+}
+
+// Once a round: a file chosen in Settings is read, checked and copied off
+// this thread; taken, it is the sound from here on and plays once - what was
+// chosen. Refused, the Settings say why and the sound in use stays.
+void Application::serviceTargetSound() {
+    if (!gui_) return;
+    std::wstring chosen;
+    if (!targetSoundJob_.valid() && gui_->takeTargetSoundPick(chosen)) {
+        targetSoundJob_ = std::async(std::launch::async, [file = std::filesystem::path(chosen), keep = targetSoundFile()] {
+            return TargetPing::takeSound(file, keep);
+        });
+    }
+    if (!targetSoundJob_.valid() || targetSoundJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    const TargetPing::Sound sound = targetSoundJob_.get();
+    if (sound.fault != TargetPing::SoundFault::None) {
+        gui_->setTargetSoundRefused((int)sound.fault);
+        return;
+    }
+    TargetPing::setSound(sound.wav);
+    gui_->setTargetSound(sound.name.empty() ? TargetPing::SOUND_FILE : sound.name);
+    soundTargetPing();
+}
+
+// Use default: the ping again, the own sound's file gone; the ping plays once
+void Application::defaultTargetSound() {
+    TargetPing::setSound({});
+    std::error_code ec;
+    std::filesystem::remove(targetSoundFile(), ec);
+    if (gui_) gui_->setTargetSound(std::string());
+    soundTargetPing();
 }
 
 // The box ticked or not. Ticked, the ping plays once: what was switched on.

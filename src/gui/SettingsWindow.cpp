@@ -369,6 +369,8 @@ void MinerGUI::toggleSettings() {
         // the PC's address afresh: a laptop may be on another network now
         if (phone_ && phone_->running()) phoneLan_ = PhoneServer::lanAddress();
         phoneCopied_ = false;
+        // ...and no word left of a sound file refused the last time they were open
+        targetSoundFault_ = 0;
         placeSettings();
         ShowWindow(settings_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
         if (!headless_) {
@@ -1096,13 +1098,16 @@ void MinerGUI::paintSettings(HDC hdc) {
                     settingsHits_.push_back({back, 13, 0});
                 }
             }
-            // the scan, under it: a sound when a match is a target ore
+            // the scan, under it: a sound when a match is a target ore, and
+            // under the box the sound itself - the ping, or a file of one's own
             {
                 const float y3 = top + scaleF(84) + colGap;
-                card(Gdiplus::RectF(col2X, y3, colW, scaleF(38) + scaleF(40) + scaleF(8)));
+                card(Gdiplus::RectF(col2X, y3, colW, scaleF(38) + scaleF(40) + scaleF(34) + scaleF(8)));
                 cardHead(col2X, y3, colW, L"SCAN", nullptr);
                 tickRow(Gdiplus::RectF(col2X + scaleF(12), y3 + scaleF(38), colW - scaleF(24), scaleF(34)), targetPingOn_,
                         L"Play a sound for target ores", std::wstring(), 18, true);
+                drawTargetSoundRow(g, Gdiplus::RectF(col2X + scaleF(12), y3 + scaleF(80), colW - scaleF(24), scaleF(26)),
+                                   chipFont, labelFont);
             }
         }
 
@@ -1625,6 +1630,12 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     case 18:
                         // (the app plays it once as it goes on: setTargetPing)
                         if (onTargetPing_) onTargetPing_(!targetPingOn_);
+                        break;
+                    case 19:
+                        pickTargetSound();
+                        break;
+                    case 20:
+                        if (onTargetSoundDefault_) onTargetSoundDefault_();
                         break;
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);

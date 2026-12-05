@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cwchar>
+#include <functional>
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1026,6 +1027,11 @@ int MessageBoxW(HWND hwnd, LPCWSTR text, LPCWSTR title, UINT type);
 int MessageBoxA(HWND hwnd, LPCSTR text, LPCSTR title, UINT type);
 BOOL GetOpenFileNameW(OPENFILENAMEW* ofn);
 BOOL GetSaveFileNameW(OPENFILENAMEW* ofn);
+// Not Win32's: the open dialog without waiting for it. It stays up while the
+// caller goes on; `chosen` is called once it is shut - with the file picked,
+// or "" for none. `filter` as OPENFILENAMEW takes it.
+void OpenFileNameLater(HWND owner, const wchar_t* title, const wchar_t* filter,
+                       std::function<void(const std::wstring&)> chosen);
 HRESULT SHGetKnownFolderPath(REFKNOWNFOLDERID id, DWORD flags, HANDLE token, PWSTR* out);
 void CoTaskMemFree(void* p);
 void* CoTaskMemAlloc(size_t bytes);

@@ -1,10 +1,13 @@
-// Playing the ping for a target ore (TargetPing.h), never waited for by the
-// caller. Windows: PlaySound from memory, on a thread of its own. Linux: the
-// system's own player - paplay, pw-play or aplay, whichever is there and
-// plays - given the ping as a file in memory; nothing is linked for it.
+// Playing the ping for a target ore (TargetPing.h) or the own sound set in
+// its place, never waited for by the caller. Windows: PlaySound from memory,
+// on a thread of its own. Linux: the system's own player - paplay, pw-play
+// or aplay, whichever is there and plays - given the sound as a file in
+// memory; nothing is linked for it.
 #include "TargetPing.h"
 
 #include <atomic>
+#include <memory>
+#include <mutex>
 #include <thread>
 
 #ifdef _WIN32
@@ -28,13 +31,30 @@ namespace SCMiner::TargetPing {
 // One ping at a time: while this is set, another asked for is dropped
 static std::atomic<bool> g_sounding{false};
 
+// The own sound; none, and it is the ping. Held by whoever plays it, so one
+// taken away while it sounds stays whole until it has ended.
+using Bytes = std::shared_ptr<const std::vector<unsigned char>>;
+static std::mutex g_ownLock;
+static Bytes g_own;
+
+void setSound(const std::vector<unsigned char>& wav) {
+    Bytes own = wav.empty() ? nullptr : std::make_shared<const std::vector<unsigned char>>(wav);
+    const std::lock_guard<std::mutex> lock(g_ownLock);
+    g_own = std::move(own);
+}
+
+static Bytes soundNow() {
+    const std::lock_guard<std::mutex> lock(g_ownLock);
+    if (g_own) return g_own;
+    return Bytes(Bytes(), &wav());   // the ping: kept for good, owned by no one
+}
+
 #ifdef _WIN32
 
 bool play() {
     if (g_sounding.exchange(true)) return true;
-    std::thread([] {
-        const std::vector<unsigned char>& bytes = wav();
-        PlaySoundW(reinterpret_cast<LPCWSTR>(bytes.data()), nullptr,
+    std::thread([sound = soundNow()] {
+        PlaySoundW(reinterpret_cast<LPCWSTR>(sound->data()), nullptr,
                    SND_MEMORY | SND_SYNC | SND_NODEFAULT | SND_NOSTOP);
         g_sounding = false;
     }).detach();
@@ -63,30 +83,32 @@ std::vector<std::string> findPlayers(const std::string& path) {
     return found;
 }
 
-// The ping as a file in memory, made once and kept open: a player started by
-// this program finds it under /proc/self/fd
-static int pingFile() {
-    static const int kept = [] {
-        const int file = memfd_create("bedrock-ping", 0);
-        if (file < 0) return -1;
-        const std::vector<unsigned char>& bytes = wav();
-        size_t done = 0;
-        while (done < bytes.size()) {
-            const ssize_t wrote = write(file, bytes.data() + done, bytes.size() - done);
-            if (wrote <= 0) {
-                close(file);
-                return -1;
-            }
-            done += (size_t)wrote;
+// The sound as a file in memory: a player started by this program finds it
+// under /proc/self/fd. -1 where it could not be made.
+static int soundFile(const std::vector<unsigned char>& bytes) {
+    const int file = memfd_create("bedrock-ping", 0);
+    if (file < 0) return -1;
+    size_t done = 0;
+    while (done < bytes.size()) {
+        const ssize_t wrote = write(file, bytes.data() + done, bytes.size() - done);
+        if (wrote <= 0) {
+            close(file);
+            return -1;
         }
-        return file;
-    }();
-    return kept;
+        done += (size_t)wrote;
+    }
+    return file;
 }
 
-int runPlayer(const std::string& program, const std::vector<std::string>& environment) {
-    const int file = pingFile();
+int runPlayer(const std::string& program, const std::vector<std::string>& environment,
+              const std::vector<unsigned char>& sound) {
+    const int file = soundFile(sound);
     if (file < 0) return -1;
+    // (shut again on every way out: the player has its own hold on it)
+    struct Shut {
+        int file;
+        ~Shut() { close(file); }
+    } shut{file};
     const std::string name = "/proc/self/fd/" + std::to_string(file);
     std::vector<char*> args{const_cast<char*>(program.c_str()), const_cast<char*>(name.c_str()), nullptr};
     std::vector<char*> surroundings;
@@ -116,10 +138,10 @@ bool play() {
     if (g_sounding.exchange(true)) return true;
     std::vector<std::string> own;
     for (char** entry = environ; entry && *entry; entry++) own.push_back(*entry);
-    std::thread([environment = playerEnvironment(own)] {
+    std::thread([environment = playerEnvironment(own), sound = soundNow()] {
         // the first that plays it: one that cannot reach its sound server ends at once
         for (const std::string& program : players) {
-            if (runPlayer(program, environment) == 0) break;
+            if (runPlayer(program, environment, *sound) == 0) break;
         }
         g_sounding = false;
     }).detach();

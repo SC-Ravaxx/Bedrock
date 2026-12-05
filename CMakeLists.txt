@@ -275,6 +275,7 @@ set(CORE_SOURCES
     src/DiscordLink.cpp
     src/TargetPing.cpp
     src/TargetPingSound.cpp
+    src/SoundMp3.cpp
     src/GameHandle.cpp
     src/DebugZip.cpp
     src/TextField.cpp
@@ -395,6 +396,7 @@ set(SOURCES
     src/gui/RefineryWindow.cpp
     src/gui/NewsWindow.cpp
     src/gui/SettingsWindow.cpp
+    src/gui/TargetSound.cpp
     src/gui/PhoneView.cpp
     src/gui/PhonePages.cpp
     src/gui/RailDrag.cpp
@@ -712,6 +714,7 @@ else()
             src/gui/RefineryWindow.cpp
             src/gui/NewsWindow.cpp
             src/gui/SettingsWindow.cpp
+            src/gui/TargetSound.cpp
             src/gui/PhoneView.cpp
             src/gui/PhonePages.cpp
             src/gui/RailDrag.cpp

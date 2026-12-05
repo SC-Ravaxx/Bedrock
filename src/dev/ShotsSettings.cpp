@@ -124,6 +124,19 @@ void ShotRun::shootSettings() {
         gui.setTargetPing(true);
         pump();
         shoot(gui.settingsHandle(), "settings_ping_on.png", true);
+        // ...with a sound of one's own in the ping's place, and a file refused
+        // for each of the two reasons (made-up name; nothing is read or played)
+        gui.setTargetSound("sonar_ping.wav");
+        pump();
+        shoot(gui.settingsHandle(), "settings_sound_own.png", true);
+        gui.setTargetSound(std::string());
+        gui.setTargetSoundRefused(1);
+        pump();
+        shoot(gui.settingsHandle(), "settings_sound_refused.png", true);
+        gui.setTargetSoundRefused(2);
+        pump();
+        shoot(gui.settingsHandle(), "settings_sound_too_long.png", true);
+        gui.setTargetSoundRefused(0);
         gui.setTargetPing(false);
         // ...and the overlay let see more of the game, in the preview at its
         // real size; put back after

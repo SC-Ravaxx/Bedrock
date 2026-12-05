@@ -746,6 +746,17 @@ public:
     }
     // Whether a match the Scan page shows is a target: a row that blinks
     bool targetOnScanPage() const { return anyWantedResult(); }
+    // ...and under the box an own sound in the ping's place (TargetSound.cpp):
+    // "Choose sound" opens the file dialog without holding the app up, and
+    // the app takes the file chosen (takeTargetSoundPick, once a round); it
+    // says what is in use - the file's name, "" for the ping - or why a file
+    // was refused (TargetPing::SoundFault as a number). "Use default" goes to
+    // the app.
+    using TargetSoundCallback = std::function<void()>;
+    void setTargetSoundDefaultCallback(TargetSoundCallback callback) { onTargetSoundDefault_ = std::move(callback); }
+    void setTargetSound(const std::string& name);
+    void setTargetSoundRefused(int fault);
+    bool takeTargetSoundPick(std::wstring& file);
     // ...and its Star Citizen page: Game Telemetry in each channel
     // (GameTelemetry) once a look has been made, what was asked for and
     // waits to be written (-1 nothing, 0 off, 1 on), whether the game
@@ -2965,6 +2976,16 @@ private:
     // ...and its box for a sound on a target ore (setTargetPing)
     bool targetPingOn_ = false;
     TargetPingCallback onTargetPing_;
+    // ...with the own sound under it: its name, a refusal, and the file
+    // dialog on its way (TargetSound.cpp)
+    struct TargetSoundPick;
+    std::wstring targetSoundName_;
+    int targetSoundFault_ = 0;
+    std::shared_ptr<TargetSoundPick> targetSoundPick_;
+    TargetSoundCallback onTargetSoundDefault_;
+    void pickTargetSound();
+    void drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const Gdiplus::Font& buttonFont,
+                            const Gdiplus::Font& wordFont);
     // The Star Citizen page's Game Telemetry (setGameTelemetry)
     std::vector<GameTelemetry::Channel> telemetryChannels_;
     int telemetryWanted_ = -1;
