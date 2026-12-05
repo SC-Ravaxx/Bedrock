@@ -385,6 +385,35 @@ void checkCommunity(bool& allPassed) {
                                offset == system,
                            "Crews: the PC's offset from UTC is what the system says, whole quarter hours (" + said + ")");
     }
+    // ---- where the requests go ----
+    {
+        const std::string his = "https://the-forsaken.org/bedrock/api";
+        allPassed &= check(C::communityAddress("https://127.0.0.1:1/api", his, "https://r/api") == "https://127.0.0.1:1/api" &&
+                               C::communityAddress("", his, "https://r/api").empty() &&
+                               C::communityAddress(nullptr, his, "https://r/api") == his &&
+                               C::communityAddress(nullptr, "", "https://r/api") == "https://r/api" &&
+                               C::communityAddress(nullptr, "", "").empty(),
+                           "Crews: the community address is the dev switch's where it is set (an empty one: none), "
+                           "else the build's own, else the refinery service's");
+        const C::Shown dev = C::shownWith(C::communityAddress(nullptr, his, ""), "");
+        const C::Shown official = C::shownWith(C::communityAddress(nullptr, "", his), his);
+        const C::Shown none = C::shownWith(C::communityAddress(nullptr, "", ""), "");
+        allPassed &= check(dev.page && !dev.feedback && official.page && official.feedback && !none.page && !none.feedback,
+                           "Crews: a build with a community address alone has the Community page without its Feedback "
+                           "tab, one with the refinery service's both, one with neither none");
+        const std::vector<std::string> install = {"X-Bedrock-Install: 0123456789abcdef0123456789abcdef"};
+        const std::vector<std::string> test = C::headers(install, true), plain = C::headers(install, false);
+        const std::vector<std::string> noInstall = C::headers({}, true);
+#ifdef BEDROCK_DEV_TOOLS
+        const bool testBuild = true;
+#else
+        const bool testBuild = false;
+#endif
+        allPassed &= check(test.size() == 2 && test[0] == install[0] && test[1] == "X-Bedrock-Test: 1" && plain == install &&
+                               noInstall.size() == 1 && noInstall[0] == "X-Bedrock-Test: 1" && C::TEST_BUILD == testBuild,
+                           "Crews: a build with the developer tools sends X-Bedrock-Test: 1 with every crews and link "
+                           "request, beside the installation's number - other builds never");
+    }
     // ---- the handle off the game ----
     {
         const std::string line = "<2026-10-21T15:12:15.242Z> [Notice] <Legacy login response> [CIG-net] User Login "

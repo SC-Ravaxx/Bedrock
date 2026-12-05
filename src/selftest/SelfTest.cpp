@@ -105,6 +105,7 @@ int runSelfTest() {
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);
     checkCommunity(allPassed);
+    checkDiscordLink(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;

@@ -4,8 +4,8 @@
 // its answers mean and the words a crew is shown with. Nothing here sends or
 // draws: src/app/CommunityService.cpp sends, src/gui/CommunityPage.cpp shows.
 //
-// The service's routes, all under the build's service address and only
-// where the build carries one:
+// The service's routes, all under the build's community address
+// (communityAddress) and only where the build has one:
 //
 //     GET  /v1/crews                 the crews live now, newest first
 //     POST /v1/crews                 a crew of the player's own:
@@ -29,6 +29,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "DiscordLink.h"
 
 namespace SCMiner {
 namespace Crews {
@@ -58,6 +60,12 @@ struct Crew {
     std::string channel;   // "LIVE", "PTU" ... or ""
     long long posted = 0;  // Unix seconds
     long long ends = 0;
+    // Its handle linked to a Discord account by a code (DiscordLink.h) -
+    // `discord` is then that account's name - and the handle's rep; a test
+    // crew, which the service lists to test builds alone
+    bool linked = false;
+    DiscordLink::Rep rep;
+    bool test = false;
 };
 
 // ---- the handle off the game ----------------------------------------------
@@ -224,6 +232,34 @@ int utcOffsetMinutes(std::time_t at);
 // ...the arithmetic of it, for two readings of one moment: rounded to the
 // whole minute
 int minutesBetween(const std::tm& local, const std::tm& utc);
+
+// ---- where the requests go --------------------------------------------------
+
+// The community address, where the crews and the Discord link go: the dev
+// switch's (SCMINER_COMMUNITY_URL) where it is set - an empty one leaves the
+// page off, as SCMINER_REFINERY_URL does the refinery service -, else the
+// build's own (BEDROCK_COMMUNITY_URL), else the refinery service's
+std::string communityAddress(const char* devSwitch, const std::string& built, const std::string& refinery);
+// What a build shows of the Community page by its two addresses: the page -
+// its entry in the rail - where the community address is not empty, its
+// Feedback tab where the refinery service's is not
+struct Shown {
+    bool page = false;
+    bool feedback = false;
+};
+Shown shownWith(const std::string& community, const std::string& refinery);
+// The header of a test request: the service lists test crews to it, and a
+// crew posted with it goes to the test channel instead of #crew-finder
+inline constexpr const char* TEST_HEADER = "X-Bedrock-Test: 1";
+// ...which a build with the developer tools sends on every crews and link request
+#ifdef BEDROCK_DEV_TOOLS
+inline constexpr bool TEST_BUILD = true;
+#else
+inline constexpr bool TEST_BUILD = false;
+#endif
+// A crews or link request's headers: the installation number's (none with
+// stats=0), and TEST_HEADER where `test`
+std::vector<std::string> headers(std::vector<std::string> install, bool test);
 
 }  // namespace Crews
 }  // namespace SCMiner

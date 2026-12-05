@@ -246,6 +246,8 @@ void checkCoreHelpers(bool& allPassed);
 void checkAppServices(bool& allPassed);
 // CommunityChecks.cpp: the Community page's core (Crews.h)
 void checkCommunity(bool& allPassed);
+// DiscordLinkChecks.cpp: the Discord link's core (DiscordLink.h)
+void checkDiscordLink(bool& allPassed);
 
 }  // namespace selftest_detail
 

@@ -100,6 +100,8 @@ bool crewOf(const JsonValue& v, Crew& out) {
     if (!textMember(v, "channel", out.channel) || !channelFits(out.channel)) return false;
     if (!wholeNumber(v.find("posted"), 1, LATEST, out.posted)) return false;
     if (!wholeNumber(v.find("ends"), out.posted, LATEST, out.ends)) return false;
+    // its link and rep, where the service lists them (CONTRACT_link.md)
+    if (!DiscordLink::crewLink(v, out.linked, out.rep, out.test)) return false;
     return true;
 }
 
@@ -450,6 +452,25 @@ int utcOffsetMinutes(std::time_t at) {
     if (!localtime_r(&at, &local) || !gmtime_r(&at, &utc)) return 0;
 #endif
     return minutesBetween(local, utc);
+}
+
+// ---- where the requests go -----------------------------------------------------
+
+std::string communityAddress(const char* devSwitch, const std::string& built, const std::string& refinery) {
+    if (devSwitch) return devSwitch;
+    return built.empty() ? refinery : built;
+}
+
+Shown shownWith(const std::string& community, const std::string& refinery) {
+    Shown out;
+    out.page = !community.empty();
+    out.feedback = !refinery.empty();
+    return out;
+}
+
+std::vector<std::string> headers(std::vector<std::string> install, bool test) {
+    if (test) install.push_back(TEST_HEADER);
+    return install;
 }
 
 }  // namespace Crews

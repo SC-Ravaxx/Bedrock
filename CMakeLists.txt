@@ -265,6 +265,7 @@ set(CORE_SOURCES
     src/MissionBook.cpp
     src/Feedback.cpp
     src/Crews.cpp
+    src/DiscordLink.cpp
     src/GameHandle.cpp
     src/DebugZip.cpp
     src/TextField.cpp
@@ -434,6 +435,7 @@ set(SOURCES
     src/selftest/CoreHelperChecks.cpp
     src/selftest/AppChecks.cpp
     src/selftest/CommunityChecks.cpp
+    src/selftest/DiscordLinkChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -475,6 +477,7 @@ set(HEADERS
     include/MissionBook.h
     include/Feedback.h
     include/Crews.h
+    include/DiscordLink.h
     include/GameHandle.h
     include/DebugZip.h
     include/TextField.h
@@ -744,6 +747,7 @@ else()
             src/selftest/CoreHelperChecks.cpp
             src/selftest/AppChecks.cpp
             src/selftest/CommunityChecks.cpp
+            src/selftest/DiscordLinkChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp
