@@ -273,7 +273,8 @@ looking for crew" above it as the author -, the text, and the ship, the
 place, the time zone (`UTC+1`), the game's channel where it is not LIVE, and
 the Discord user name. What the
 player typed is escaped for Discord's markdown, so it shows as typed and
-pings nobody; the post pings the role alone. The crew's id goes along as an
+pings nobody (the author line shows no markdown: the handle goes there as
+it is); the post pings the role alone. The crew's id goes along as an
 enforced nonce, so a post sent again after its answer was lost is made once.
 The post of a linked handle names the account by a mention with a check
 (`<@id> ✓`; a mention in an embed pings nobody) and, after the game's

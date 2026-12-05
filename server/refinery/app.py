@@ -914,13 +914,15 @@ def crew_message(crew, role="", link=None):
     fields.append({"name": "Discord", "value": "<@%s> %s" % (link["discord_id"], LINK_CHECK) if link
                    else discord_escape(crew["discord"]), "inline": False})
     test = "test" in columns and crew["test"]
-    looking = "%s is looking for crew" % discord_escape(crew["handle"])
+    looking = "%s is looking for crew"
     name = crew["name"] if "name" in columns else ""
-    embed = {"title": discord_escape(name) if name else looking,
+    embed = {"title": discord_escape(name) if name else looking % discord_escape(crew["handle"]),
              "description": discord_escape(crew["text"]), "color": CREW_COLOUR, "fields": fields,
              "footer": {"text": "From Bedrock \u00b7 test" if test else "From Bedrock"}}
     if name:
-        embed["author"] = {"name": looking}
+        # an author line shows no markdown, so an escape would show: the handle
+        # as it is - A-Z a-z 0-9 _ - alone, nothing in it can ping or format
+        embed["author"] = {"name": looking % crew["handle"]}
     once = {"nonce": crew["id"], "enforce_nonce": True}
     if role:
         return dict({"content": "<@&%s>" % role, "allowed_mentions": {"parse": [], "roles": [role]},

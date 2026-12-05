@@ -3212,7 +3212,7 @@ class ServiceTest(unittest.TestCase):
         self.post_crew(handle="Rav_axx-2", name="*Keeger* run: [2] <@1> @everyone")
         self.run_mirror(self.mirror(fake))
         embed = fake.requests[0][3]["embeds"][0]
-        self.assertEqual((embed["author"], embed["title"]), ({"name": "Rav\\_axx\\-2 is looking for crew"},
+        self.assertEqual((embed["author"], embed["title"]), ({"name": "Rav_axx-2 is looking for crew"},
                                                               "\\*Keeger\\* run\\: \\[2\\] \\<\\@1\\> \\@everyone"))
         self.assertEqual(sorted(embed), ["author", "color", "description", "fields", "footer", "title"])
         self.assertEqual(fake.requests[0][3]["allowed_mentions"], {"parse": [], "roles": [self.ROLE]})
