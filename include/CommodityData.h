@@ -56,6 +56,7 @@ inline const CommodityName COMMODITY_NAMES[] = {
     {"9890f3ac-8b41-4821-a1bd-2d64ab507c2b", "DCSR2"},
     {"469a34fe-2e37-4269-82eb-490eaed361a1", "Decari Pod"},
     {"a0046f6f-ce84-4ca2-b5d1-d6598a9aad39", "Degnous Root"},
+    {"d8676266-51a0-47f6-badf-99afc69ea29a", "Degnous Root"},
     {"935255d1-2eda-414b-bdd7-207e57c26e36", "Diamond"},
     {"9491a4b4-7887-49fc-af04-e7f132078d0f", "Diamond (Raw)"},
     {"e25b7a4c-e642-44bb-8941-552ad9b9a875", "Diamond Laminate"},
