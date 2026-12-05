@@ -22,25 +22,29 @@ void checkCommunity(bool& allPassed) {
         // made one, the rest goes as UTF-8, not \u
         const std::string text = " MOLE \"run\" \\ in\tthe\r\nKeeger Belt \xC3\xA9 \xF0\x9F\x98\x80 ";
         const std::string want =
-            "{\"handle\":\"Ravaxx\",\"discord\":\".ravaxx\",\"text\":\"MOLE \\\"run\\\" \\\\ in the Keeger Belt "
+            "{\"handle\":\"Ravaxx\",\"discord\":\".ravaxx\",\"name\":\"Keeger \\\"Belt\\\" run\","
+            "\"text\":\"MOLE \\\"run\\\" \\\\ in the Keeger Belt "
             "\xC3\xA9 \xF0\x9F\x98\x80\",\"ship\":\"Argo MOLE\",\"place\":\"Nyx - Keeger Belt\",\"tz\":60,"
             "\"channel\":\"LIVE\",\"version\":\"3.1.0\"}";
-        const std::string got = C::body("Ravaxx", "  @.RaVaxx ", text, "Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE", "3.1.0");
+        const std::string got = C::body("Ravaxx", "  @.RaVaxx ", " Keeger \"Belt\"\trun ", text, "Argo MOLE",
+                                        "Nyx - Keeger Belt", 60, "LIVE", "3.1.0");
         allPassed &= check(got == want,
                            "Crews: a post goes as the contract has it - its keys in order, quotes and backslashes "
                            "escaped, line breaks and tabs spaces, the ends trimmed, UTF-8 as it stands (got " + got + ")");
         // what has no room or no form goes as unknown, not refused
         const std::string longShip(41, 'S'), forty(40, 'S');
-        const std::string got2 = C::body("Ravaxx", "ravaxx", "Two Golems", longShip, "Pyro\n- Monox", 900, "live", "3.1.0");
-        const std::string got3 = C::body("Ravaxx", "ravaxx", "Two Golems", forty, "", -720, "TECH-PREVIEW", "3.1.0");
-        allPassed &= check(got2 == "{\"handle\":\"Ravaxx\",\"discord\":\"ravaxx\",\"text\":\"Two Golems\",\"ship\":\"\","
+        const std::string got2 =
+            C::body("Ravaxx", "ravaxx", "Monox", "Two Golems", longShip, "Pyro\n- Monox", 900, "live", "3.1.0");
+        const std::string got3 = C::body("Ravaxx", "ravaxx", "Monox", "Two Golems", forty, "", -720, "TECH-PREVIEW", "3.1.0");
+        allPassed &= check(got2 == "{\"handle\":\"Ravaxx\",\"discord\":\"ravaxx\",\"name\":\"Monox\",\"text\":\"Two Golems\","
+                                   "\"ship\":\"\","
                                    "\"place\":\"Pyro - Monox\",\"tz\":0,\"channel\":\"\",\"version\":\"3.1.0\"}" &&
                                got3.find("\"ship\":\"" + forty + "\"") != std::string::npos &&
                                got3.find("\"tz\":-720,\"channel\":\"TECH-PREVIEW\"") != std::string::npos,
                            "Crews: a ship past 40 characters goes as none, a place of two lines as one, a time zone "
                            "past +14 h as UTC, a channel out of form as none - and 40 characters of ship go");
-        allPassed &= check(C::body("", "ravaxx", "Two Golems", "", "", 0, "LIVE", "3.1.0").empty() &&
-                               C::body("Ravaxx", "ravaxx", "see crew.gg", "", "", 0, "LIVE", "3.1.0").empty(),
+        allPassed &= check(C::body("", "ravaxx", "Monox", "Two Golems", "", "", 0, "LIVE", "3.1.0").empty() &&
+                               C::body("Ravaxx", "ravaxx", "Monox", "see crew.gg", "", "", 0, "LIVE", "3.1.0").empty(),
                            "Crews: nothing goes without a handle, nor with a link in the text");
     }
     // ---- what goes along with a post, as the form shows it ----
@@ -60,13 +64,15 @@ void checkCommunity(bool& allPassed) {
         answer.id = "3f9c0a7d21b84e65";
         answer.token = "0123456789abcdef0123456789abcdef";
         answer.ends = 1796110800;
-        const C::Crew mine = C::listedAs("Ravaxx", " @.RaVaxx ", "  MOLE run\tin the\nKeeger Belt ", with, answer);
+        const C::Crew mine =
+            C::listedAs("Ravaxx", " @.RaVaxx ", " Keeger\nrun ", "  MOLE run\tin the\nKeeger Belt ", with, answer);
         allPassed &= check(mine.id == "3f9c0a7d21b84e65" && mine.handle == "Ravaxx" && mine.discord == ".ravaxx" &&
-                               mine.text == "MOLE run in the Keeger Belt" && mine.ship == "Argo MOLE" &&
+                               mine.name == "Keeger run" && mine.text == "MOLE run in the Keeger Belt" && mine.ship == "Argo MOLE" &&
                                mine.place == "Nyx - Keeger Belt" && mine.tz == 60 && mine.channel == "LIVE" &&
                                mine.ends == 1796110800 && mine.posted == 1796110800 - 3 * 3600,
-                           "Crews: the player's crew once its post went is listed as it went - the Discord name and "
-                           "the text as sent, what went along, the answer's id and end, posted 3 hours before it");
+                           "Crews: the player's crew once its post went is listed as it went - the Discord name, "
+                           "the name and the text as sent, what went along, the answer's id and end, posted 3 hours "
+                           "before it");
         // the 12 hours an extend reaches at most from its post
         C::Crew young = mine, old = mine;
         old.ends = old.posted + 12 * 3600;
@@ -136,17 +142,17 @@ void checkCommunity(bool& allPassed) {
         std::string wide;   // 140 letters of two bytes each: characters, not bytes, count
         for (int k = 0; k < 140; k++) wide += "\xC3\xA9";
         using F = C::Fault;
-        allPassed &= check(C::fault("", "ravaxx", "Two Golems") == F::NoHandle &&
-                               C::fault("Ra", "ravaxx", "Two Golems") == F::NoHandle &&
-                               C::fault("Ravaxx", " @ ", "Two Golems") == F::NoDiscord &&
-                               C::fault("Ravaxx", "ravaxx#1234", "Two Golems") == F::DiscordForm &&
-                               C::fault("Ravaxx", "ravaxx", " \t\r\n ") == F::TextEmpty &&
-                               C::fault("Ravaxx", "ravaxx", most + "a") == F::TextTooLong &&
-                               C::fault("Ravaxx", "ravaxx", " " + most + " ") == F::None &&
-                               C::fault("Ravaxx", "ravaxx", wide) == F::None &&
-                               C::fault("Ravaxx", "ravaxx", wide + "\xC3\xA9") == F::TextTooLong &&
-                               C::fault("Ravaxx", "ravaxx", "join www.example.net") == F::Link &&
-                               C::fault("Ravaxx", "@RAVAXX", "Two Golems on Monox, bring yours.") == F::None,
+        allPassed &= check(C::fault("", "ravaxx", "Monox", "Two Golems") == F::NoHandle &&
+                               C::fault("Ra", "ravaxx", "Monox", "Two Golems") == F::NoHandle &&
+                               C::fault("Ravaxx", " @ ", "Monox", "Two Golems") == F::NoDiscord &&
+                               C::fault("Ravaxx", "ravaxx#1234", "Monox", "Two Golems") == F::DiscordForm &&
+                               C::fault("Ravaxx", "ravaxx", "Monox", " \t\r\n ") == F::TextEmpty &&
+                               C::fault("Ravaxx", "ravaxx", "Monox", most + "a") == F::TextTooLong &&
+                               C::fault("Ravaxx", "ravaxx", "Monox", " " + most + " ") == F::None &&
+                               C::fault("Ravaxx", "ravaxx", "Monox", wide) == F::None &&
+                               C::fault("Ravaxx", "ravaxx", "Monox", wide + "\xC3\xA9") == F::TextTooLong &&
+                               C::fault("Ravaxx", "ravaxx", "Monox", "join www.example.net") == F::Link &&
+                               C::fault("Ravaxx", "@RAVAXX", "Monox", "Two Golems on Monox, bring yours.") == F::None,
                            "Crews: what was typed is told before it goes - no handle, no Discord name or one out of "
                            "form, no text, more than 140 characters of it, a link");
         allPassed &= check(C::hasLink("http://x") && C::hasLink("see HTTPS://X") && C::hasLink("www.x") &&
@@ -162,6 +168,99 @@ void checkCommunity(bool& allPassed) {
                                !C::hasLink("Pyro.IV") && !C::hasLink("\xC3\xA9mail.com") && !C::hasLink(".com"),
                            "Crews: no link in figures, abbreviations, a word only like an ending, an ending glued to "
                            "more letters, nor next to a letter beyond ASCII");
+    }
+    // ---- the crew's name and its voice channel (CONTRACT_voice.md) ----
+    {
+        using F = C::Fault;
+        const std::string text = "Two Golems on Monox, bring yours.";
+        std::string wide;   // 32 letters of two bytes each: characters, not bytes, count
+        for (int k = 0; k < 32; k++) wide += "\xC3\xA9";
+        allPassed &= check(C::crewName("  Keeger\tBelt\r\nrun  ") == "Keeger Belt run" &&
+                               C::fault("Ravaxx", "ravaxx", "", text) == F::NoName &&
+                               C::fault("Ravaxx", "ravaxx", " \t ", text) == F::NoName &&
+                               C::fault("Ravaxx", "ravaxx", " Ke ", text) == F::NameLength &&
+                               C::fault("Ravaxx", "ravaxx", "Kee", text) == F::None &&
+                               C::fault("Ravaxx", "ravaxx", std::string(32, 'k'), text) == F::None &&
+                               C::fault("Ravaxx", "ravaxx", std::string(33, 'k'), text) == F::NameLength &&
+                               C::fault("Ravaxx", "ravaxx", wide, text) == F::None &&
+                               C::fault("Ravaxx", "ravaxx", wide + "\xC3\xA9", text) == F::NameLength &&
+                               C::fault("Ravaxx", "ravaxx", "crew.gg run", text) == F::NameLink &&
+                               C::fault("Ravaxx", "ravaxx", "Join discord.gg/keeger", text) == F::NameLink &&
+                               C::fault("Ravaxx", "ravaxx", "Ke", "") == F::NameLength &&
+                               C::fault("Ravaxx", "", "Ke", "") == F::NoDiscord,
+                           "Crews: a crew's name goes as one line, its ends trimmed - 3 to 32 characters, no link in "
+                           "it, told before the text's faults and after the Discord name's");
+        allPassed &= check(C::body("Ravaxx", "ravaxx", "", text, "", "", 0, "LIVE", "3.1.0").empty() &&
+                               C::body("Ravaxx", "ravaxx", "Ke", text, "", "", 0, "LIVE", "3.1.0").empty() &&
+                               C::body("Ravaxx", "ravaxx", "crew.gg run", text, "", "", 0, "LIVE", "3.1.0").empty() &&
+                               C::body("Ravaxx", "ravaxx", "Kee", text, "", "", 0, "LIVE", "3.1.0")
+                                       .find("\"name\":\"Kee\",") != std::string::npos,
+                           "Crews: a post always carries a name - none goes without one of 3 characters or more, nor "
+                           "with a link in it");
+        using O = C::Outcome;
+        using R = C::PostRefusal;
+        allPassed &= check(C::postRefusal(O::Refused, "name") == R::Name &&
+                               C::postRefusal(C::outcome(400, "name"), "name") == R::Name &&
+                               C::postRefusal(C::outcome(400, "link"), "link") == R::Link &&
+                               C::postRefusal(C::outcome(400, "words"), "words") == R::Words,
+                           "Crews: a post turned down for its name says so by the code name - a link or a word in it "
+                           "by the text's codes");
+        // a link the service sees and the app's own check does not: put
+        // down to the name where the name may hold one
+        const std::string middot = "\xC2\xB7";   // U+00B7: beyond ASCII, no letter
+        allPassed &= check(!C::hasLink(middot + "crew.gg run") && C::mayHoldLink(middot + "crew.gg run") &&
+                               C::mayHoldLink("crew.gg run") && C::mayHoldLink("www.x") &&
+                               !C::mayHoldLink("Keeger Belt run") && !C::mayHoldLink("3.5 SCU at Monox.") &&
+                               !C::mayHoldLink("talk on discord"),
+                           "Crews: a name may hold a link where a character beyond ASCII stands next to a word like a "
+                           "domain - the app's own check takes it for a letter, the service may not");
+        allPassed &= check(C::voiceFits("https://discord.gg/abc123") && C::voiceFits("https://discord.gg/kV3x-Qm8Z") &&
+                               C::voiceFits("https://discord.gg/" + std::string(32, 'a')) &&
+                               C::voiceFits("https://discord.gg/ab") && !C::voiceFits("https://discord.gg/a") &&
+                               !C::voiceFits("https://discord.gg/" + std::string(33, 'a')) &&
+                               !C::voiceFits("https://discord.gg/") && !C::voiceFits("http://discord.gg/abc123") &&
+                               !C::voiceFits("HTTPS://discord.gg/abc123") && !C::voiceFits(" https://discord.gg/abc123") &&
+                               !C::voiceFits("https://discord.gg/abc/def") &&
+                               !C::voiceFits("https://discord.gg/abc?x=1") &&
+                               !C::voiceFits("https://discord.gg/abc123\n") &&
+                               !C::voiceFits("https://discord.com/invite/abc123") &&
+                               !C::voiceFits("https://evil.example/discord.gg/abc123") &&
+                               !C::voiceFits("https://discord.gg.evil.example/abc123") && !C::voiceFits(""),
+                           "Crews: a voice link is opened only as https://discord.gg/ and an invite's code of 2 to 32 "
+                           "of A-Z a-z 0-9 -");
+        // the list: a crew as the contract has it, with its name and voice
+        // link; one of a service from before them; one without a channel yet
+        const std::string crew = "{\"id\": \"3f9c0a7d21b84e65\", \"handle\": \"Ravaxx\", \"discord\": \".ravaxx\", "
+                                 "\"text\": \"MOLE run in the Keeger Belt, need 2 turret operators.\", \"ship\": \"Argo MOLE\", "
+                                 "\"place\": \"Nyx - Keeger Belt\", \"tz\": 60, \"channel\": \"LIVE\", \"posted\": 1796100000, "
+                                 "\"ends\": 1796110800, \"linked\": true, \"rep\": {\"plus\": 12, \"minus\": 1}";
+        const auto listOf = [&](const std::string& more) {
+            return C::list("{\"ok\": true, \"generated\": 1796100100, \"crews\": [" + crew + more + "}]}");
+        };
+        const C::List voiced = listOf(", \"name\": \"Keeger Belt run\", \"voice\": \"https://discord.gg/kV3xQm8Z\"");
+        const C::List before = listOf("");
+        const C::List waiting = listOf(", \"name\": \"Keeger Belt run\", \"voice\": \"\"");
+        const C::List nameless = listOf(", \"name\": \"\", \"voice\": \"\"");
+        allPassed &= check(voiced.crews.size() == 1 && voiced.crews[0].name == "Keeger Belt run" &&
+                               voiced.crews[0].voice == "https://discord.gg/kV3xQm8Z" && voiced.crews[0].linked &&
+                               before.crews.size() == 1 && before.crews[0].name.empty() && before.crews[0].voice.empty() &&
+                               waiting.crews.size() == 1 && waiting.crews[0].name == "Keeger Belt run" &&
+                               waiting.crews[0].voice.empty() && nameless.crews.size() == 1 &&
+                               nameless.crews[0].name.empty(),
+                           "Crews: a crew in the list carries its name and its voice link - none where a service from "
+                           "before them lists none, or the crew has none yet");
+        const C::List shortName = listOf(", \"name\": \"Ke\"");
+        const C::List longName = listOf(", \"name\": \"" + std::string(33, 'k') + "\"");
+        const C::List twoLines = listOf(", \"name\": \"Keeger\\nrun\"");
+        const C::List nameFigure = listOf(", \"name\": 7");
+        const C::List otherLink = listOf(", \"name\": \"Keeger Belt run\", \"voice\": \"https://example.com/abc123\"");
+        const C::List plainLink = listOf(", \"name\": \"Keeger Belt run\", \"voice\": \"http://discord.gg/abc123\"");
+        const C::List voiceFigure = listOf(", \"name\": \"Keeger Belt run\", \"voice\": false");
+        allPassed &= check(shortName.read && shortName.crews.empty() && shortName.skipped == 1 && longName.crews.empty() &&
+                               twoLines.crews.empty() && nameFigure.crews.empty() && otherLink.crews.empty() &&
+                               plainLink.crews.empty() && voiceFigure.crews.empty(),
+                           "Crews: a crew whose name or voice link is out of form is skipped - no link but Discord's "
+                           "invite is ever opened");
     }
     // ---- the service's answers ----
     {
@@ -273,7 +372,7 @@ void checkCommunity(bool& allPassed) {
         const C::Posted answer = C::posted(posted);
         const C::List list = C::list(listed);
         const C::Crew mine =
-            C::listedAs("Ravaxx", "  @.RaVaxx ", typed, C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE"), answer);
+            C::listedAs("Ravaxx", "  @.RaVaxx ", "", typed, C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE"), answer);
         const bool same = list.read && list.crews.size() == 1 && list.crews[0].id == mine.id &&
                           list.crews[0].handle == mine.handle && list.crews[0].discord == mine.discord &&
                           list.crews[0].text == mine.text && list.crews[0].ship == mine.ship &&

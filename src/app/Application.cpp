@@ -411,7 +411,9 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     {
         MinerGUI::CrewCalls calls;
         calls.list = [this] { askCrews(); };
-        calls.post = [this](const std::string& discord, const std::string& text) { postCrew(discord, text); };
+        calls.post = [this](const std::string& discord, const std::string& name, const std::string& text) {
+            postCrew(discord, name, text);
+        };
         calls.own = [this](const std::string& what) { ownCrew(what); };
         calls.report = [this](const std::string& id) { reportCrew(id); };
         gui_->setCrewCalls(std::move(calls));

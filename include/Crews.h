@@ -9,9 +9,9 @@
 //
 //     GET  /v1/crews                 the crews live now, newest first
 //     POST /v1/crews                 a crew of the player's own:
-//         {"handle": "Ravaxx", "discord": ".ravaxx", "text": "...",
-//          "ship": "Argo MOLE", "place": "Nyx - Keeger Belt", "tz": 60,
-//          "channel": "LIVE", "version": "3.1.0"}
+//         {"handle": "Ravaxx", "discord": ".ravaxx", "name": "Keeger Belt run",
+//          "text": "...", "ship": "Argo MOLE", "place": "Nyx - Keeger Belt",
+//          "tz": 60, "channel": "LIVE", "version": "3.1.0"}
 //       answered 201 {"ok": true, "id": <16 hex>, "token": <32 hex>, "ends": <unix>}
 //     POST /v1/crews/<id>/alive      every 5 minutes while it is listed
 //     POST /v1/crews/<id>/extend     3 hours again, 12 at most from its post
@@ -36,6 +36,8 @@ namespace SCMiner {
 namespace Crews {
 
 inline constexpr size_t TEXT_MOST = 140;        // characters of a crew's text
+inline constexpr size_t NAME_LEAST = 3;         // ...of its name (CONTRACT_voice.md)
+inline constexpr size_t NAME_MOST = 32;
 inline constexpr size_t SHIP_MOST = 40;         // ...of its ship
 inline constexpr size_t PLACE_MOST = 60;        // ...of its place
 inline constexpr size_t BODY_MOST = 4 * 1024;   // bytes of a post
@@ -66,6 +68,11 @@ struct Crew {
     bool linked = false;
     DiscordLink::Rep rep;
     bool test = false;
+    // Its name, the crew's title and its voice channel's ("" where a post
+    // from before the name has none), and the channel's invite once the bot
+    // made it: "https://discord.gg/<code>", "" while it has none
+    std::string name;
+    std::string voice;
 };
 
 // ---- the handle off the game ----------------------------------------------
@@ -97,12 +104,27 @@ size_t characters(const std::string& text);
 // word counts as one of the word's - where the service might not, the
 // service says so after the post.
 bool hasLink(const std::string& text);
+// ...and whether it may hold one where the service saw one and hasLink did
+// not: a character beyond ASCII next to such a word as no letter of it. A
+// post the service turned down for a link (code "link", for the name and the
+// text alike) is told by it which of the two had the link.
+bool mayHoldLink(const std::string& text);
+// The crew's name as it goes, of what was typed: one line, the white space
+// off both ends (as the text)
+std::string crewName(const std::string& typed);
+// Whether a crew's voice link is one Bedrock opens: "https://discord.gg/" and
+// an invite's code of 2 to 32 of A-Z a-z 0-9 -
+bool voiceFits(const std::string& link);
 
 // Why what was typed cannot go, if it cannot: no handle off the game yet,
-// no Discord name or one without its form, no text or more than 140
+// no Discord name or one without its form, no name, one of fewer than 3 or
+// more than 32 characters or with a link in it, no text or more than 140
 // characters of it, a link in it
-enum class Fault { None, NoHandle, NoDiscord, DiscordForm, TextEmpty, TextTooLong, Link };
-Fault fault(const std::string& handle, const std::string& typedDiscord, const std::string& typedText);
+enum class Fault {
+    None, NoHandle, NoDiscord, DiscordForm, NoName, NameLength, NameLink, TextEmpty, TextTooLong, Link
+};
+Fault fault(const std::string& handle, const std::string& typedDiscord, const std::string& typedName,
+            const std::string& typedText);
 
 // What goes along with a post - the ship, the place, the time zone and the
 // game's channel, in a Crew with these four alone - as the post carries
@@ -114,9 +136,9 @@ Crew along(const std::string& ship, const std::string& place, int tz, const std:
 
 // A crew's post (POST /v1/crews), UTF-8, with along()'s ship, place, time
 // zone and channel; "" where fault() says it cannot go
-std::string body(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
-                 const std::string& ship, const std::string& place, int tz, const std::string& channel,
-                 const std::string& bedrockVersion);
+std::string body(const std::string& handle, const std::string& typedDiscord, const std::string& typedName,
+                 const std::string& typedText, const std::string& ship, const std::string& place, int tz,
+                 const std::string& channel, const std::string& bedrockVersion);
 
 // ---- what the service answers ---------------------------------------------
 
@@ -124,7 +146,8 @@ std::string body(const std::string& handle, const std::string& typedDiscord, con
 // {"ok": true, "generated": <unix>, "crews": [...]}. Each crew keeps to the
 // contract or is left out (`skipped`) - a member missing, of a wrong type
 // or outside its bounds -, members it does not know are passed over, and
-// no more than LIST_MOST are taken.
+// no more than LIST_MOST are taken. A crew's name and voice link may be
+// missing (a service from before them): "" then.
 struct List {
     bool read = false;
     long long generated = 0;   // the service's clock when it answered
@@ -177,9 +200,10 @@ struct Answer {
 
 // What the form says of a post that did not go, by what came of it and the
 // refusal's code: the service not reached, too many posts, a link or a word
-// of the operator's list in the text, a Discord name or a text the service
-// does not take, or turned down for anything else (its status shown)
-enum class PostRefusal { NoConnection, Limited, Link, Words, Discord, Text, Other };
+// of the operator's list in the name or the text, a Discord name, a name or
+// a text the service does not take, or turned down for anything else (its
+// status shown)
+enum class PostRefusal { NoConnection, Limited, Link, Words, Discord, Text, Name, Other };
 PostRefusal postRefusal(Outcome outcome, const std::string& code);
 
 // Where a crew's requests go - "/v1/crews/<id>/alive" for "alive"; "" for
@@ -193,8 +217,8 @@ std::string tokenHeader(const std::string& token);
 // The player's crew as the service lists it once its post went: the handle,
 // what was typed as it went, what went along (along()), and the answer's id
 // and end - posted HOURS before its end
-Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
-              const Crew& along, const Posted& answer);
+Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedName,
+              const std::string& typedText, const Crew& along, const Posted& answer);
 // Whether Extend can still move a crew's end: it ends before MOST_HOURS
 // after its post (the service answers 409 most there)
 bool extendable(const Crew& own);

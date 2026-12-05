@@ -130,7 +130,7 @@ void checkDiscordLink(bool& allPassed) {
         allPassed &= check(wrong.read && wrong.crews.empty() && wrong.skipped == 1 && minusRep.crews.empty() &&
                                halfRep.crews.empty() && testWord.crews.empty(),
                            "Discord link: a crew whose link, rep or test mark is out of form is skipped");
-        const C::List later = listOf(", \"name\": \"Keeger Belt run\", \"voice\": \"https://discord.gg/abc123\", \"linked\": true");
+        const C::List later = listOf(", \"party\": \"Keeger Belt run\", \"seats\": [1, 2], \"linked\": true");
         allPassed &= check(later.crews.size() == 1 && later.crews[0].linked,
                            "Discord link: a crew with keys the app does not know yet is read all the same");
     }

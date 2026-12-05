@@ -10,6 +10,7 @@
 #include "MiniJson.h"
 #include "TextField.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -74,6 +75,25 @@ bool textMember(const JsonValue& object, const char* key, std::string& out) {
     return true;
 }
 
+// A crew's name and voice link as the list gives them: "" where a service
+// from before them lists none; false where one is not a text or out of form
+// (a name of 3 to 32 characters on one line, a voice link voiceFits takes)
+bool nameAndVoice(const JsonValue& v, std::string& name, std::string& voice) {
+    name.clear();
+    voice.clear();
+    if (const JsonValue* given = v.find("name")) {
+        if (given->kind != JsonValue::Kind::String) return false;
+        name = given->text;
+        if (!name.empty() && (!oneLine(name, NAME_MOST) || characters(name) < NAME_LEAST)) return false;
+    }
+    if (const JsonValue* given = v.find("voice")) {
+        if (given->kind != JsonValue::Kind::String) return false;
+        voice = given->text;
+        if (!voice.empty() && !voiceFits(voice)) return false;
+    }
+    return true;
+}
+
 bool parsed(const std::string& json, JsonValue& out) {
     std::string why;
     return parseJson(json, out, why) && out.kind == JsonValue::Kind::Object;
@@ -102,14 +122,17 @@ bool crewOf(const JsonValue& v, Crew& out) {
     if (!wholeNumber(v.find("ends"), out.posted, LATEST, out.ends)) return false;
     // its link and rep, where the service lists them (CONTRACT_link.md)
     if (!DiscordLink::crewLink(v, out.linked, out.rep, out.test)) return false;
+    // its name and voice link, where it lists them (CONTRACT_voice.md)
+    if (!nameAndVoice(v, out.name, out.voice)) return false;
     return true;
 }
 
 // Whether `c` counts towards a word for the link check's word boundaries:
-// a letter, a figure or the underscore - and any character beyond ASCII,
-// which errs on the side of no link (see hasLink)
-bool wordish(char32_t c) {
-    return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z') || (c >= U'0' && c <= U'9') || c == U'_' || c >= 0x80;
+// a letter, a figure or the underscore - and, `beyondAscii`, any character
+// beyond ASCII, which errs on the side of no link (see hasLink)
+bool wordish(char32_t c, bool beyondAscii = true) {
+    return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z') || (c >= U'0' && c <= U'9') || c == U'_' ||
+           (beyondAscii && c >= 0x80);
 }
 
 bool domainish(char32_t c) {
@@ -196,7 +219,11 @@ size_t characters(const std::string& text) {
     return Chars::fromUtf8(text).size();
 }
 
-bool hasLink(const std::string& text) {
+namespace {
+
+// hasLink and mayHoldLink: a character beyond ASCII next to a word like a
+// domain one of the word's letters (`beyondAsciiInWords`), or not
+bool linkIn(const std::string& text, bool beyondAsciiInWords) {
     // in lower case: the service looks case aside
     std::u32string s = Chars::fromUtf8(text);
     for (char32_t& c : s) {
@@ -213,8 +240,8 @@ bool hasLink(const std::string& text) {
     static const char* const ENDINGS[] = {"com", "net", "org", "gg", "io", "me", "tv", "xyz", "ru", "de", "co", "uk",
                                           "ly", "app", "link", "site", "shop", "store"};
     const auto edgeAt = [&](size_t at) {   // \b before s[at]
-        const bool before = at > 0 && wordish(s[at - 1]);
-        const bool after = at < s.size() && wordish(s[at]);
+        const bool before = at > 0 && wordish(s[at - 1], beyondAsciiInWords);
+        const bool after = at < s.size() && wordish(s[at], beyondAsciiInWords);
         return before != after;
     };
     for (size_t dot = 1; dot + 1 < s.size(); dot++) {
@@ -231,11 +258,42 @@ bool hasLink(const std::string& text) {
     return false;
 }
 
-Fault fault(const std::string& handle, const std::string& typedDiscord, const std::string& typedText) {
+}  // namespace
+
+bool hasLink(const std::string& text) {
+    return linkIn(text, true);
+}
+
+bool mayHoldLink(const std::string& text) {
+    return linkIn(text, false);
+}
+
+std::string crewName(const std::string& typed) {
+    return crewText(typed);
+}
+
+bool voiceFits(const std::string& link) {
+    static constexpr std::string_view INVITE = "https://discord.gg/";
+    const size_t code = link.size() - (std::min)(link.size(), INVITE.size());
+    if (link.compare(0, INVITE.size(), INVITE) != 0 || code < 2 || code > 32) return false;
+    for (size_t k = INVITE.size(); k < link.size(); k++) {
+        const char c = link[k];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+    }
+    return true;
+}
+
+Fault fault(const std::string& handle, const std::string& typedDiscord, const std::string& typedName,
+            const std::string& typedText) {
     if (!handleFits(handle)) return Fault::NoHandle;
     const std::string discord = discordName(typedDiscord);
     if (discord.empty()) return Fault::NoDiscord;
     if (!discordFits(discord)) return Fault::DiscordForm;
+    const std::string name = crewName(typedName);
+    const size_t named = characters(name);
+    if (named == 0) return Fault::NoName;
+    if (named < NAME_LEAST || named > NAME_MOST) return Fault::NameLength;
+    if (hasLink(name)) return Fault::NameLink;
     const std::string text = crewText(typedText);
     const size_t length = characters(text);
     if (length == 0) return Fault::TextEmpty;
@@ -253,13 +311,14 @@ Crew along(const std::string& ship, const std::string& place, int tz, const std:
     return out;
 }
 
-std::string body(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
-                 const std::string& ship, const std::string& place, int tz, const std::string& channel,
-                 const std::string& bedrockVersion) {
-    if (fault(handle, typedDiscord, typedText) != Fault::None) return "";
+std::string body(const std::string& handle, const std::string& typedDiscord, const std::string& typedName,
+                 const std::string& typedText, const std::string& ship, const std::string& place, int tz,
+                 const std::string& channel, const std::string& bedrockVersion) {
+    if (fault(handle, typedDiscord, typedName, typedText) != Fault::None) return "";
     const Crew with = along(ship, place, tz, channel);
     std::string out = "{\"handle\":" + jsonText(handle);
     out += ",\"discord\":" + jsonText(discordName(typedDiscord));
+    out += ",\"name\":" + jsonText(crewName(typedName));
     out += ",\"text\":" + jsonText(crewText(typedText));
     out += ",\"ship\":" + jsonText(with.ship);
     out += ",\"place\":" + jsonText(with.place);
@@ -333,6 +392,7 @@ PostRefusal postRefusal(Outcome outcome, const std::string& code) {
     if (code == "words") return PostRefusal::Words;
     if (code == "discord") return PostRefusal::Discord;
     if (code == "text") return PostRefusal::Text;
+    if (code == "name") return PostRefusal::Name;
     return PostRefusal::Other;
 }
 
@@ -351,12 +411,13 @@ std::string tokenHeader(const std::string& token) {
 
 // ---- the player's own crew, and the list as the page shows it -------------------
 
-Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedText,
-              const Crew& along, const Posted& answer) {
+Crew listedAs(const std::string& handle, const std::string& typedDiscord, const std::string& typedName,
+              const std::string& typedText, const Crew& along, const Posted& answer) {
     Crew out = along;
     out.id = answer.id;
     out.handle = handle;
     out.discord = discordName(typedDiscord);
+    out.name = crewName(typedName);
     out.text = crewText(typedText);
     out.ends = answer.ends;
     out.posted = answer.ends - HOURS * 3600LL;

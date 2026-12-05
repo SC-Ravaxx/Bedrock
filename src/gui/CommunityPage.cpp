@@ -57,6 +57,7 @@ void discordMark(Gdiplus::Graphics& g, float x, float y, float size, const Gdipl
 
 constexpr float CREW_GAP = 10.0f;   // between two crews' cards
 constexpr UINT COPIED_MS = 2000;    // how long a copied name says "Copied"
+constexpr float TITLE_ROW = 20.0f;  // a named crew's title over its handle's row
 
 // A check mark `size` pixels square from (x, y), in `ink`: a linked
 // Discord account's
@@ -109,6 +110,7 @@ void MinerGUI::crewAnswered(const Crews::Answer& answer) {
             ownCrewFailed_.clear();
             crewDiscord_ = answer.crew.discord;
             crewText_.set(U"");
+            crewTitle_.set(U"");
             crewPostState_ = CrewPostState::Idle;
             closeCrewForm();
             crewScroll_ = 0.0f;
@@ -308,6 +310,8 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
         }
         if (picked.kind == 4 && Crews::extendable(ownCrew_) && crewCalls_.own) crewCalls_.own("extend");
         if (picked.kind == 5 && crewCalls_.own) crewCalls_.own("remove");
+        if (picked.kind == 7) joinVoice(picked.id);
+        if (picked.kind == 8) openLinkForm();
         if (picked.kind == 6) {
             if (!ownCrew_.id.empty() && picked.id == ownCrew_.id) {
                 toggleRep(ownCrew_);
@@ -474,7 +478,7 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
     struct Laid {
         const Crews::Crew* crew = nullptr;
         bool own = false;
-        std::vector<std::wstring> meta, text, status;
+        std::vector<std::wstring> meta, text, status, hint;
         float height = 0;
         // its rep unfolded under it: the handle's link as asked and each
         // reason's lines - or no answer came; how tall that is (0: folded)
@@ -507,6 +511,8 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         }
         if (l.panel > 0) l.height += l.panel + scaleF(10);
     };
+    // a named crew's title row, over its handle's
+    const auto titleRow = [&](const Crews::Crew& crew) { return crew.name.empty() ? 0.0f : scaleF(TITLE_ROW); };
     std::vector<Laid> laid;
     float all = 0;
     const auto lay = [&](const Crews::Crew& crew, bool mine) {
@@ -516,7 +522,8 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
         l.meta = fittedRows(fitLines(g, toW(Crews::metaLine(crew)), smallFont, room));
         // (the text is one line of words: broken between them alone)
         l.text = fittedRows(fitLines(g, toW(crew.text), textFont, room, L"\n"));
-        const float lastBase = scaleF(66) + smallStep * (float)(l.meta.size() - 1) + textStep * (float)(l.text.size() - 1);
+        const float lastBase = titleRow(crew) + scaleF(66) + smallStep * (float)(l.meta.size() - 1) +
+                               textStep * (float)(l.text.size() - 1);
         if (mine) {
             // where it is shown and how long still - or what did not go
             std::wstring status;
@@ -530,7 +537,10 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
                 status = L"In Bedrock and #crew-finder  \u00B7  " + toW(Crews::endsWords(crew.ends - now));
             }
             l.status = fittedRows(fitLines(g, status, smallFont, room));
-            l.height = lastBase + scaleF(21) + smallStep * (float)(l.status.size() - 1) + scaleF(13 + 30 + 14);
+            // no voice channel for it while its handle is not linked
+            if (ownWantsLink()) l.hint = fittedRows(fitLines(g, L"Link your account to get a voice channel", smallFont, room));
+            l.height = lastBase + scaleF(21) + smallStep * (float)(l.status.size() + l.hint.size() - 1) +
+                       scaleF(13 + 30 + 14);
         } else {
             l.height = lastBase + scaleF(12 + 26 + 14);
         }
@@ -611,6 +621,21 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             drawOnBaselineRight(g, ago, smallFont, faintBrush, inkL, inkR, cardTop + scaleF(25));
             headRoom = room - lineWidth(g, ago, smallFont) - scaleF(12);
         }
+        // a named crew: its name the card's title in that row, cut short
+        // where it meets what stands at the right - its handle's row under
+        // it, the row's whole width the handle's
+        const float rowTop = cardTop + titleRow(crew);
+        if (!crew.name.empty()) {
+            const float lead = lineLead(nameFont);
+            Gdiplus::StringFormat cut;
+            cut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+            cut.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+            g.DrawString(toW(crew.name).c_str(), -1, &nameFont,
+                         Gdiplus::RectF(inkL - lead, std::round(cardTop + scaleF(25) - fontAscent(nameFont)),
+                                        (std::max)(scaleF(40), headRoom) + 2 * lead, std::ceil(nameFont.GetSize() * 1.4f)),
+                         &cut, &textBrush);
+            headRoom = room;
+        }
         // a linked handle's rep, where it has any: after the handle, which
         // gives it room; a click unfolds the newest reasons under the card
         if (crew.linked && DiscordLink::repShown(crew.rep)) {
@@ -623,10 +648,10 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             headRoom -= pillW + scaleF(8);
             const float handleW = lineWidth(g, toW(crew.handle), nameFont) - 2 * lineLead(nameFont);
             const Gdiplus::RectF pill(std::round(inkL + (std::min)(handleW, (std::max)(scaleF(40), headRoom)) + scaleF(8)),
-                                      cardTop + scaleF(12), pillW, scaleF(18));
+                                      rowTop + scaleF(12), pillW, scaleF(18));
             fillRoundRect(g, pill, pill.Height / 2.0f, hot(pill) ? COL_HOVER : COL_CARD_HI);
             if (repOpen_ == crew.id) strokeRoundRect(g, pill, pill.Height / 2.0f, tint(COL_ACCENT, 220));
-            const float figureTop = std::round(cardTop + scaleF(25) - fontAscent(repFont));
+            const float figureTop = std::round(rowTop + scaleF(25) - fontAscent(repFont));
             float figureX = pill.X + scaleF(8);
             if (!plus.empty()) {
                 Gdiplus::SolidBrush plusBrush(COL_GREEN);
@@ -646,12 +671,12 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             cut.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
             cut.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             g.DrawString(toW(crew.handle).c_str(), -1, &nameFont,
-                         Gdiplus::RectF(inkL - lead, std::round(cardTop + scaleF(25) - fontAscent(nameFont)),
+                         Gdiplus::RectF(inkL - lead, std::round(rowTop + scaleF(25) - fontAscent(nameFont)),
                                         (std::max)(scaleF(40), headRoom) + 2 * lead, std::ceil(nameFont.GetSize() * 1.4f)),
                          &cut, &textBrush);
         }
         // ship, place, time zone; the text
-        float base = cardTop + scaleF(43);
+        float base = rowTop + scaleF(43);
         for (const std::wstring& row : l.meta) {
             drawOnBaseline(g, row, smallFont, dimBrush, inkL, base);
             base += smallStep;
@@ -672,10 +697,24 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
                 drawOnBaseline(g, row, smallFont, statusBrush, inkL, base);
                 base += smallStep;
             }
+            // (no voice channel for it while its handle is not linked)
+            for (const std::wstring& row : l.hint) {
+                drawOnBaseline(g, row, smallFont, dimBrush, inkL, base);
+                base += smallStep;
+            }
             base -= smallStep;
             const float buttonsY = base + scaleF(13), buttonH = scaleF(30);
             const Gdiplus::RectF extend(left, buttonsY, scaleF(100), buttonH);
             const Gdiplus::RectF remove(left + scaleF(108), buttonsY, scaleF(100), buttonH);
+            // its voice channel's Join voice - or Link account, which gets it
+            // one - as wide as Extend and Remove at least
+            const wchar_t* const third = !crew.voice.empty() ? L"Join voice" : !l.hint.empty() ? L"Link account" : nullptr;
+            if (third) {
+                const float thirdW = (std::max)(scaleF(100), std::round(lineWidth(g, third, buttonFont)) + scaleF(28));
+                const Gdiplus::RectF button(remove.GetRight() + scaleF(8), buttonsY, thirdW, buttonH);
+                drawButton(g, button, third, buttonFont, ButtonKind::Secondary, hot(button), radius);
+                hit(crew.voice.empty() ? 8 : 7, crew.id, button);
+            }
             if (Crews::extendable(crew)) {
                 drawButton(g, extend, L"Extend", buttonFont, ButtonKind::Secondary, hot(extend), radius);
             } else {
@@ -688,12 +727,22 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             drawReasons(l, buttonsY + buttonH + scaleF(10));
             continue;
         }
-        // the Discord name - with Discord's mark -, Copy handle, Report
+        // the Discord name - with Discord's mark -, Copy handle, Join voice
+        // where the crew has a voice channel, Report
         const float buttonsY = base + scaleF(12), buttonH = scaleF(26);
         const std::wstring discord = toW(crew.discord);
-        const float nameW = lineWidth(g, discord, buttonFont);
+        const float reportW = lineWidth(g, L"Report", smallFont) - 2 * lineLead(smallFont);
+        const Gdiplus::RectF report(inkR - reportW - scaleF(6), buttonsY, reportW + scaleF(9), buttonH);
+        const float copyW = std::round(lineWidth(g, L"Copy handle", buttonFont)) + scaleF(28);
+        const float voiceW = crew.voice.empty() ? 0.0f : std::round(lineWidth(g, L"Join voice", buttonFont)) + scaleF(28);
         // (a linked account's name with a check after it)
         const float checkS = crew.linked ? scaleF(10) : 0.0f, checkGap = crew.linked ? scaleF(4) : 0.0f;
+        // the name cut short where the row would run into Report
+        const float nameRoom = report.X - scaleF(8) - left - (copyW + scaleF(8)) - (voiceW > 0 ? voiceW + scaleF(8) : 0.0f) -
+                               (checkGap + checkS + scaleF(28 + 18));
+        const float fullW = lineWidth(g, discord, buttonFont);
+        const bool nameCut = fullW > nameRoom;
+        const float nameW = nameCut ? (std::max)(scaleF(24), std::floor(nameRoom)) : fullW;
         const Gdiplus::RectF nameButton(left, buttonsY, std::round(nameW + checkGap + checkS) + scaleF(28 + 18), buttonH);
         const bool nameHot = hot(nameButton);
         drawButton(g, nameButton, crewCopied_ == 1 && crewCopiedId_ == crew.id ? L"Copied" : L"", buttonFont,
@@ -705,22 +754,35 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             discordMark(g, markX, nameButton.Y + (buttonH - markS) / 2.0f, markS, COL_TEXT_DIM);
             const float capMiddle = inkMiddle(L"H", markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
             Gdiplus::SolidBrush inkBrush(ink);
-            g.DrawString(discord.c_str(), -1, &buttonFont,
-                         Gdiplus::PointF(markX + markS + scaleF(6) - lineLead(buttonFont),
-                                         std::round(nameButton.Y + buttonH / 2.0f - capMiddle)),
-                         &oneLine, &inkBrush);
+            if (!nameCut) {
+                g.DrawString(discord.c_str(), -1, &buttonFont,
+                             Gdiplus::PointF(markX + markS + scaleF(6) - lineLead(buttonFont),
+                                             std::round(nameButton.Y + buttonH / 2.0f - capMiddle)),
+                             &oneLine, &inkBrush);
+            } else {
+                Gdiplus::StringFormat shortened;
+                shortened.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+                shortened.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+                g.DrawString(discord.c_str(), -1, &buttonFont,
+                             Gdiplus::RectF(markX + markS + scaleF(6) - lineLead(buttonFont),
+                                            std::round(nameButton.Y + buttonH / 2.0f - capMiddle), nameW,
+                                            std::ceil(buttonFont.GetSize() * 1.4f)),
+                             &shortened, &inkBrush);
+            }
             if (crew.linked) {
                 checkMark(g, markX + markS + scaleF(6) + nameW - 2 * lineLead(buttonFont) + checkGap,
                           nameButton.Y + (buttonH - checkS) / 2.0f, checkS, COL_GREEN);
             }
         }
-        const float copyW = std::round(lineWidth(g, L"Copy handle", buttonFont)) + scaleF(28);
         const Gdiplus::RectF copyButton(nameButton.GetRight() + scaleF(8), buttonsY, copyW, buttonH);
         drawButton(g, copyButton, crewCopied_ == 2 && crewCopiedId_ == crew.id ? L"Copied" : L"Copy handle", buttonFont,
                    ButtonKind::Secondary, hot(copyButton), radius);
+        if (voiceW > 0) {
+            const Gdiplus::RectF voiceButton(copyButton.GetRight() + scaleF(8), buttonsY, voiceW, buttonH);
+            drawButton(g, voiceButton, L"Join voice", buttonFont, ButtonKind::Secondary, hot(voiceButton), radius);
+            hit(7, crew.id, voiceButton);
+        }
         // Report: its words, a little brighter under the pointer
-        const float reportW = lineWidth(g, L"Report", smallFont) - 2 * lineLead(smallFont);
-        const Gdiplus::RectF report(inkR - reportW - scaleF(6), buttonsY, reportW + scaleF(9), buttonH);
         Gdiplus::SolidBrush reportBrush(hot(report) ? COL_TEXT_DIM : COL_TEXT_FAINT);
         drawOnBaselineRight(g, L"Report", smallFont, reportBrush, inkL, inkR, buttonsY + scaleF(17));
         hit(1, crew.id, nameButton);
@@ -763,6 +825,21 @@ void MinerGUI::setCommunity(bool available) {
 bool MinerGUI::ownLinked() const {
     return ownLink_.read && ownLink_.linked && Crews::handleFits(crewHandle_) &&
            DiscordLink::sameHandle(ownLink_.handle, crewHandle_);
+}
+
+bool MinerGUI::ownWantsLink() const {
+    return !ownCrew_.id.empty() && !ownCrew_.name.empty() && ownCrew_.voice.empty() && !ownCrew_.linked && !ownLinked();
+}
+
+void MinerGUI::joinVoice(const std::string& id) {
+    // the crew's voice link as the list gave it: Discord's invite alone
+    // (Crews::voiceFits), opened in the browser as Join opens the server's
+    const Crews::Crew* crew = !ownCrew_.id.empty() && ownCrew_.id == id ? &ownCrew_ : nullptr;
+    for (const Crews::Crew& listed : crews_) {
+        if (!crew && listed.id == id) crew = &listed;
+    }
+    if (!crew || !Crews::voiceFits(crew->voice)) return;
+    if (!headless_) ShellExecuteW(hwnd_, L"open", toW(crew->voice).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 std::string MinerGUI::crewDiscordSent() const {

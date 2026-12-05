@@ -51,9 +51,9 @@ Crews::Crew Application::crewAlong() const {
                         RockScans::channelKind(library_.channel()));
 }
 
-// Post clicked: the player's crew with the handle off the game and what goes
-// along. The Discord name is kept for the next time.
-void Application::postCrew(const std::string& discord, const std::string& text) {
+// Post clicked: the player's crew - its name `title` - with the handle off the
+// game and what goes along. The Discord name is kept for the next time.
+void Application::postCrew(const std::string& discord, const std::string& title, const std::string& text) {
     if (!gui_) return;
     const std::string name = Crews::discordName(discord);
     if (Crews::discordFits(name) && name != crewDiscord_) {
@@ -63,7 +63,7 @@ void Application::postCrew(const std::string& discord, const std::string& text) 
     const Crews::Crew along = crewAlong();
     const std::string handle = gameHandle_.handle();
     const std::string body =
-        Crews::body(handle, discord, text, along.ship, along.place, along.tz, along.channel, BEDROCK_VERSION);
+        Crews::body(handle, discord, title, text, along.ship, along.place, along.tz, along.channel, BEDROCK_VERSION);
     if (body.empty() || communityServiceUrl().empty()) {
         // (the page sends nothing that does not fit; were it to, this is
         // what the service would say)
@@ -74,7 +74,7 @@ void Application::postCrew(const std::string& discord, const std::string& text) 
         return;
     }
     // what it lists once it went: the answer adds its id and end
-    CrewRequest post{"post", "", body, Crews::listedAs(handle, discord, text, along, Crews::Posted{})};
+    CrewRequest post{"post", "", body, Crews::listedAs(handle, discord, title, text, along, Crews::Posted{})};
     crewQueue_.push_back(std::move(post));
 }
 
@@ -148,8 +148,8 @@ void Application::serviceCommunity() {
                 crewId_ = answer.id = posted.id;
                 crewToken_ = posted.token;
                 answer.ends = posted.ends;
-                answer.crew = Crews::listedAs(request.crew.handle, request.crew.discord, request.crew.text, request.crew,
-                                              posted);
+                answer.crew = Crews::listedAs(request.crew.handle, request.crew.discord, request.crew.name,
+                                              request.crew.text, request.crew, posted);
                 crewAliveAt_ = now + std::chrono::seconds(Crews::ALIVE_SECONDS);
             } else if (answer.outcome == Crews::Outcome::Done) {
                 answer.outcome = Crews::Outcome::NoConnection;   // an answer not of the service's form

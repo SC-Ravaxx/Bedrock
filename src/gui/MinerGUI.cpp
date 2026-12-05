@@ -922,7 +922,8 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 const float px = (float)(at.x - railWidth()), py = (float)at.y;
                 // (the link form's code, where the link form is up)
                 if (linkForm_ ? linkCodeRect_.Contains(px, py)
-                              : crewDragging_ || crewNameRect_.Contains(px, py) || crewTextRect_.Contains(px, py)) {
+                              : crewDragging_ || crewNameRect_.Contains(px, py) || crewTextRect_.Contains(px, py) ||
+                                    crewTitleRect_.Contains(px, py)) {
                     SetCursor(LoadCursor(nullptr, IDC_IBEAM));
                     return TRUE;
                 }

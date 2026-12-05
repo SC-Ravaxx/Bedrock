@@ -331,13 +331,13 @@ public:
     void setCrewHandle(const std::string& handle);
     // What the page asks of Bedrock's service (Crews.h), off the UI thread:
     // the list - when the page opens and every minute while its Crews tab
-    // shows -, the player's crew posted with the Discord name and the text
-    // as typed, extended or removed ("extend", "remove"), and someone
-    // else's reported. What came of it comes back through crewsAnswered and
-    // crewAnswered.
+    // shows -, the player's crew posted with the Discord name, the crew's
+    // name and the text as typed, extended or removed ("extend", "remove"),
+    // and someone else's reported. What came of it comes back through
+    // crewsAnswered and crewAnswered.
     struct CrewCalls {
         std::function<void()> list;
-        std::function<void(const std::string& discord, const std::string& text)> post;
+        std::function<void(const std::string& discord, const std::string& name, const std::string& text)> post;
         std::function<void(const std::string& what)> own;
         std::function<void(const std::string& id)> report;
     };
@@ -359,10 +359,12 @@ public:
     // nothing asked of the service
     void communityForShot(int tab, const std::vector<Crews::Crew>& crews, long long now);
     // ...the post form up (`open`) with the Discord name and the text typed,
-    // the caret in `typing` (1 the name, 2 the text) and the post as it
-    // stands: 0 not sent, 1 on its way, 2 refused as `answer` says
+    // the caret in `typing` (1 the name, 2 the text, 3 the crew's name) and
+    // the post as it stands: 0 not sent, 1 on its way, 2 refused as `answer` says
     void crewFormForShot(bool open, const std::wstring& discord, const std::wstring& text, int typing, int state = 0,
                          const Crews::Answer& answer = {});
+    // ...the crew's name typed into the form
+    void crewNameForShot(const std::wstring& name);
     // ...the player's own crew listed (an empty id: none listed)
     void ownCrewForShot(const Crews::Crew& crew);
     // ...a crew's Discord name (1) or handle (2) just copied; 0 nothing
@@ -2033,6 +2035,11 @@ private:
     bool ownLinked() const;
     // The Discord name a post goes with: the linked one, else the one typed
     std::string crewDiscordSent() const;
+    // The player's own crew is listed with a name and has no voice channel
+    // because its handle is not linked: a line says so, Link account by it
+    bool ownWantsLink() const;
+    // Join voice: the crew's voice channel (its invite) in the browser
+    void joinVoice(const std::string& id);
     void askOwnLink();
     // A crew's rep unfolded under it (its id; "" none), and the links asked
     // for crews' handles - by handle in lower case -, the ones that came
@@ -2071,7 +2078,8 @@ private:
     Gdiplus::RectF joinRect_, postCrewRect_;
     std::vector<Gdiplus::RectF> communityTabRects_;
     // ...and the crews' own: a Discord name (1), Copy handle (2), Report (3),
-    // the player's Extend (4) and Remove (5), and a linked handle's rep (6)
+    // the player's Extend (4) and Remove (5), a linked handle's rep (6), Join
+    // voice (7), and Link account in the player's own crew (8)
     struct CrewHit {
         int kind = 0;
         std::string id;
@@ -2097,15 +2105,19 @@ private:
     void copyCrew(const std::string& id, int what);
 
     // The post form on the Crews tab (CrewForm.cpp), in place of the list:
-    // the handle off the game, the Discord name and the text typed into two
-    // fields the window paints itself (TextField.h), what goes along, Post
-    // and Cancel, and what came of a post. What is typed stays for the
-    // session, in memory only; the Discord name of a post that went is kept
-    // (crew_discord=).
+    // the handle off the game, the Discord name, the crew's name and the text
+    // typed into three fields the window paints itself (TextField.h), what
+    // goes along, Post and Cancel, and what came of a post. What is typed
+    // stays for the session, in memory only; the Discord name of a post that
+    // went is kept (crew_discord=).
     bool crewForm_ = false;        // the form is up, on the Crews tab
     TextField crewName_{false, 40};
     TextField crewText_{false, Crews::TEXT_MOST};
-    int crewTyping_ = 1;           // the field with the caret: 1 the Discord name, 2 the text
+    // The crew's name (Crews::crewName): its title in the list, and its voice
+    // channel's name
+    TextField crewTitle_{false, Crews::NAME_MOST};
+    float crewTitleScroll_ = 0.0f;   // how far it is moved to the left under its field
+    int crewTyping_ = 1;           // the field with the caret: 1 the Discord name, 2 the text, 3 the crew's name
     enum class CrewPostState { Idle, Posting, Refused };
     CrewPostState crewPostState_ = CrewPostState::Idle;
     Crews::Answer crewRefusal_;    // Refused: what came of the post
@@ -2121,6 +2133,7 @@ private:
     char32_t crewHalf_ = 0;        // the first half of a character Windows sends in two
     // Where the form's pieces were drawn, in the page's pixels
     Gdiplus::RectF crewNameRect_, crewTextRect_, crewPostRect_, crewCancelRect_;
+    Gdiplus::RectF crewTitleRect_;
     // The text's lines as last laid out, and what for
     std::vector<TextLine> crewLines_;
     unsigned long long crewLinesOf_ = ~0ull;
@@ -2141,7 +2154,11 @@ private:
     bool crewKey(HWND hwnd, WPARAM key);
     void crewChar(HWND hwnd, WPARAM c);
     void postCrewForm();
-    TextField& crewField() { return crewTyping_ == 2 ? crewText_ : crewName_; }
+    TextField& crewField() { return crewTyping_ == 2 ? crewText_ : crewTyping_ == 3 ? crewTitle_ : crewName_; }
+    // The field Tab goes to from `from` (Shift+Tab: `back`): the Discord
+    // name, the crew's name, the text and round again - the Discord name
+    // left out where the player's handle is linked (no field then)
+    int nextCrewField(int from, bool back) const;
     const std::vector<TextLine>& crewLines(Gdiplus::Graphics& g, const Gdiplus::Font& font, float room);
     Gdiplus::RectF crewInside(int field) const;
     float crewPitch() const;

@@ -511,6 +511,7 @@ void ShotRun::shootDatarunner() {
                 gui.crewFormForShot(true, L"", L"", 1);
                 pump();
                 shoot(gui.windowHandle(), "main_page_community_form.png");
+                gui.crewNameForShot(L"Keeger Belt run");
                 gui.crewFormForShot(true, L".ravaxx", text, 2);
                 pump();
                 shoot(gui.windowHandle(), "main_page_community_form_filled.png");
@@ -673,6 +674,101 @@ void ShotRun::shootDatarunner() {
                 pump();
                 shoot(gui.windowHandle(), "main_page_community_dev.png");
                 gui.setFeedback(true, 41003, true);
+            }
+            // The crew's name and its voice channel: named crews, Join voice
+            // where the bot made a channel (the last one of an older build,
+            // without a name); the player's own with its channel, and without
+            // one while its handle is not linked; a long Discord name beside
+            // Join voice; the post form's crew name typed, too short, with a
+            // link, and turned down for it. Made-up names; nothing is asked
+            // of the service.
+            {
+                namespace L = SCMiner::DiscordLink;
+                std::vector<C::Crew> named = crews;
+                named[0].linked = true;
+                named[0].rep = L::Rep{12, 1};
+                named[0].name = "Aaron Halo quanta run";
+                named[0].voice = "https://discord.gg/kV3xQm8Z";
+                named[1].linked = true;
+                named[1].rep = L::Rep{3, 0};
+                named[1].name = "Two Golems on Monox";
+                named[1].voice = "https://discord.gg/Hq7Lp2Wd";
+                named[2].name = "Daymar gems, new players welcome";
+                gui.communityForShot(0, named, now);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_voice.png");
+                C::Crew own = C::along("Argo MOLE", "Nyx - Keeger Belt", 60, "LIVE");
+                own.id = "3f9c0a7d21b84e60";
+                own.handle = "Ravaxx";
+                own.discord = ".ravaxx";
+                own.name = "Keeger Belt run";
+                own.text = "MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
+                own.ends = now + 2 * 3600 + 52 * 60;
+                own.posted = own.ends - 3 * 3600;
+                own.linked = true;
+                own.rep = L::Rep{4, 0};
+                own.voice = "https://discord.gg/Rx4vNt9K";
+                L::State mine;
+                mine.read = true;
+                mine.linked = true;
+                mine.handle = "Ravaxx";
+                mine.discord = ".ravaxx";
+                mine.since = now - 3 * 86400;
+                mine.rep = L::Rep{4, 0};
+                gui.ownLinkForShot(mine);
+                gui.communityForShot(0, {own, named[0], named[1], named[2]}, now);
+                gui.ownCrewForShot(own);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_voice_own.png");
+                own.linked = false;
+                own.rep = L::Rep{};
+                own.voice.clear();
+                gui.ownLinkForShot(L::State{});
+                gui.communityForShot(0, {own, named[0], named[1], named[2]}, now);
+                gui.ownCrewForShot(own);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_voice_unlinked.png");
+                gui.ownCrewForShot(C::Crew{});
+                std::vector<C::Crew> longer = named;
+                longer[0].discord = "quantainium.hauler_keeger.belt01";
+                longer[0].name = "Quantainium haul, two turrets go";
+                gui.communityForShot(0, longer, now);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_voice_long.png");
+                const std::wstring said =
+                    L"MOLE run in the Keeger Belt, need 2 turret operators. EU evening, voice on Discord.";
+                const auto turnedDown = [&](const char* code) {
+                    C::Answer answer;
+                    answer.what = "post";
+                    answer.status = 400;
+                    answer.code = code;
+                    answer.outcome = C::outcome(answer.status, answer.code);
+                    return answer;
+                };
+                gui.communityForShot(0, named, now);
+                gui.crewNameForShot(L"Keeger Belt run");
+                gui.crewFormForShot(true, L".ravaxx", said, 3);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_name.png");
+                gui.crewNameForShot(L"Ke");
+                gui.crewFormForShot(true, L".ravaxx", said, 2);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_name_short.png");
+                gui.crewNameForShot(L"Keeger.gg run");
+                gui.crewFormForShot(true, L".ravaxx", said, 2);
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_name_link.png");
+                gui.crewNameForShot(L"Keeger Belt run");
+                gui.crewFormForShot(true, L".ravaxx", said, 2, 2, turnedDown("name"));
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_name_refused.png");
+                // (a link the service saw beside a character beyond ASCII)
+                gui.crewNameForShot(L"\u00B7keeger.gg run");
+                gui.crewFormForShot(true, L".ravaxx", said, 2, 2, turnedDown("link"));
+                pump();
+                shoot(gui.windowHandle(), "main_page_community_form_name_link_refused.png");
+                gui.crewFormForShot(false, L"", L"", 1);
+                gui.crewNameForShot(L"");
             }
             gui.communityForShot(1, crews, now);
             gui.feedbackForShot(L"", L"", 1, 0, 0);

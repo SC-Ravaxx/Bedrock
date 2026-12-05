@@ -289,7 +289,7 @@ private:
     };
     void askCrews();
     Crews::Crew crewAlong() const;
-    void postCrew(const std::string& discord, const std::string& text);
+    void postCrew(const std::string& discord, const std::string& title, const std::string& text);
     void ownCrew(const std::string& what);
     void reportCrew(const std::string& id);
     void serviceCommunity();

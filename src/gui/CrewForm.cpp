@@ -1,7 +1,7 @@
 // The post form on the Community page's Crews tab: the handle off the game,
-// the Discord name and the text typed into two fields the window paints
-// itself (TextField.h), what goes along with a post, Post and Cancel, and
-// what came of a post. The list, the player's own crew and the page around
+// the Discord name, the crew's name and the text typed into three fields the
+// window paints itself (TextField.h), what goes along with a post, Post and
+// Cancel, and what came of a post. The list, the player's own crew and the page around
 // them are CommunityPage.cpp's.
 #include "GuiInternal.h"
 
@@ -12,8 +12,10 @@ namespace {
 // The text's field shows three lines, more where the text needs them
 constexpr size_t TEXT_ROWS = 3;
 
-// What the form says of a post the service did not take
-std::wstring refusalWords(const Crews::Answer& answer) {
+// What the form says of a post the service did not take - a link put down
+// to the crew's name where the name may hold one (the code is the same for
+// the name and the text)
+std::wstring refusalWords(const Crews::Answer& answer, const std::string& name) {
     using R = Crews::PostRefusal;
     std::wstring why;
     switch (Crews::postRefusal(answer.outcome, answer.code)) {
@@ -24,7 +26,7 @@ std::wstring refusalWords(const Crews::Answer& answer) {
             why = L"Too many posts. Try again later.";
             break;
         case R::Link:
-            why = L"No links in the text";
+            why = Crews::mayHoldLink(Crews::crewName(name)) ? L"No links in the name" : L"No links in the text";
             break;
         case R::Words:
             why = L"A word in it is not allowed";
@@ -34,6 +36,9 @@ std::wstring refusalWords(const Crews::Answer& answer) {
             break;
         case R::Text:
             why = L"Check the text";
+            break;
+        case R::Name:
+            why = L"Check the name";
             break;
         case R::Other:
             // (the Feedback page's words for it)
@@ -53,9 +58,9 @@ float MinerGUI::crewPitch() const {
 // Where a field's text stands: in from its edges - the text's as far in
 // as the Feedback page's message, so its lines break where the mockup's do
 Gdiplus::RectF MinerGUI::crewInside(int field) const {
-    if (field == 1) {
-        return Gdiplus::RectF(crewNameRect_.X + scaleF(10), crewNameRect_.Y, crewNameRect_.Width - scaleF(20),
-                              crewNameRect_.Height);
+    if (field == 1 || field == 3) {
+        const Gdiplus::RectF& r = field == 1 ? crewNameRect_ : crewTitleRect_;
+        return Gdiplus::RectF(r.X + scaleF(10), r.Y, r.Width - scaleF(20), r.Height);
     }
     return Gdiplus::RectF(crewTextRect_.X + scaleF(10), crewTextRect_.Y + scaleF(8), crewTextRect_.Width - scaleF(24),
                           crewTextRect_.Height - scaleF(10));
@@ -76,10 +81,10 @@ size_t MinerGUI::crewPlaceAt(Gdiplus::Graphics& g, int field, float px, float py
     atEnd = false;
     Gdiplus::Font font(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     const Gdiplus::RectF inside = crewInside(field);
-    if (field == 1) {
-        const std::u32string& text = crewName_.text();
+    if (field == 1 || field == 3) {
+        const std::u32string& text = (field == 1 ? crewName_ : crewTitle_).text();
         const TextLine all{0, text.size(), true};
-        return placeAt(all, px - inside.X + crewNameScroll_,
+        return placeAt(all, px - inside.X + (field == 1 ? crewNameScroll_ : crewTitleScroll_),
                        [&](size_t at) { return typedAcross(g, font, text, all, at, inside.X); });
     }
     const std::u32string& text = crewText_.text();
@@ -113,8 +118,9 @@ void MinerGUI::openCrewForm() {
     linkForm_ = false;   // (one form at a time)
     // the Discord name the last post went with, where none is typed
     if (crewName_.empty() && !crewDiscord_.empty()) crewName_.set(Chars::fromUtf8(crewDiscord_));
-    // (a linked handle's name is not typed: the text has the caret)
-    crewTyping_ = crewName_.empty() && !ownLinked() ? 1 : 2;
+    // the caret in the first field still empty - a linked handle's name is
+    // not typed -, else in the text
+    crewTyping_ = crewName_.empty() && !ownLinked() ? 1 : crewTitle_.empty() ? 3 : 2;
     // what came of an earlier post gone; one on its way still says so
     if (crewPostState_ == CrewPostState::Refused) crewPostState_ = CrewPostState::Idle;
     crewCaretAtEnd_ = false;
@@ -136,16 +142,20 @@ void MinerGUI::closeCrewForm() {
 
 void MinerGUI::postCrewForm() {
     if (crewPostState_ == CrewPostState::Posting || !crewCalls_.post) return;
-    const std::string name = crewDiscordSent(), text = Chars::toUtf8(crewText_.text());
-    if (Crews::fault(crewHandle_, name, text) != Crews::Fault::None) return;
+    const std::string name = crewDiscordSent(), title = Chars::toUtf8(crewTitle_.text()),
+                      text = Chars::toUtf8(crewText_.text());
+    if (Crews::fault(crewHandle_, name, title, text) != Crews::Fault::None) return;
     crewPostState_ = CrewPostState::Posting;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
-    crewCalls_.post(name, text);   // (the answer may come at once)
+    crewCalls_.post(name, title, text);   // (the answer may come at once)
 }
 
 bool MinerGUI::pressCrewForm(HWND hwnd, float px, float py, bool shift) {
     if (linkForm_) return pressLinkForm(hwnd, px, py);   // (the link form, in its place)
-    const int field = crewNameRect_.Contains(px, py) ? 1 : crewTextRect_.Contains(px, py) ? 2 : 0;
+    const int field = crewNameRect_.Contains(px, py)    ? 1
+                      : crewTitleRect_.Contains(px, py) ? 3
+                      : crewTextRect_.Contains(px, py)  ? 2
+                                                        : 0;
     if (field == 0) {
         // Post and Cancel; beside everything the caret stays where it is
         if (crewPostRect_.Contains(px, py)) {
@@ -271,9 +281,9 @@ bool MinerGUI::crewKey(HWND hwnd, WPARAM key) {
             postCrewForm();
             return true;
         case VK_TAB:
-            // from one field to the other, each caret where it was (a
-            // linked handle's name is no field)
-            crewTyping_ = text && !ownLinked() ? 1 : 2;
+            // from one field to the next - with Shift the one before -, each
+            // caret where it was
+            crewTyping_ = nextCrewField(crewTyping_, shift);
             crewCaretAtEnd_ = false;
             moved = true;
             break;
@@ -351,7 +361,8 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- where everything goes: the text's field as tall as its lines,
     // three at least; what goes along under it; the card ends under Post
     crewNameRect_ = Gdiplus::RectF(left, top + scaleF(78), wide, scaleF(28));
-    crewTextRect_ = Gdiplus::RectF(left, top + scaleF(138), wide, 0.0f);
+    crewTitleRect_ = Gdiplus::RectF(left, top + scaleF(138), wide, scaleF(28));
+    crewTextRect_ = Gdiplus::RectF(left, top + scaleF(198), wide, 0.0f);
     const std::vector<TextLine>& rows = crewLines(g, textFont, crewTextRect_.Width - scaleF(24));
     crewTextRect_.Height = scaleF(10) + pitch * (float)(std::max)(TEXT_ROWS, rows.size());
     const std::vector<std::wstring> along =
@@ -385,37 +396,28 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
         if (has) strokeRoundRect(g, r, radius, tint(COL_ACCENT, 220));
     };
 
-    // ---- the Discord name: one line, moved to the left under its field
-    // where it is longer than the field - or, the player's handle linked,
-    // the linked account's name, which the post goes with
-    if (ownLinked()) {
-        crewNameRect_ = Gdiplus::RectF();
-        drawOnBaseline(g, L"DISCORD NAME  \u00B7  LINKED", labelFont, faintBrush, inkL, top + scaleF(69));
-        drawOnBaseline(g, toW(ownLink_.discord), nameFont, textBrush, inkL, top + scaleF(91));
-    } else {
-        drawOnBaseline(g, L"DISCORD NAME", labelFont, faintBrush, inkL, top + scaleF(69));
-        surface(1, crewNameRect_);
-    }
-    if (!ownLinked()) {
-        const Gdiplus::RectF inside = crewInside(1);
-        const std::u32string& text = crewName_.text();
+    // A field of one line - the Discord name, the crew's name -, moved to
+    // the left under its field where it is longer than the field
+    const auto lineField = [&](int which, const TextField& field, const Gdiplus::RectF& rect, float& scroll) {
+        const Gdiplus::RectF inside = crewInside(which);
+        const std::u32string& text = field.text();
         const TextLine whole{0, text.size(), true};
         const auto across = [&](size_t at) { return typedAcross(g, textFont, text, whole, at, inside.X); };
-        const float middle = crewNameRect_.Y + crewNameRect_.Height / 2;
+        const float middle = rect.Y + rect.Height / 2;
         const float textTop = std::round(middle - inkAt);
         const float all = across(text.size());
-        const float caretX = crewName_.caret() == text.size() ? all : across(crewName_.caret());
-        if (crewToCaret_ && crewTyping_ == 1) {
-            if (caretX < crewNameScroll_) crewNameScroll_ = caretX;
-            if (caretX > crewNameScroll_ + inside.Width) crewNameScroll_ = caretX - inside.Width;
+        const float caretX = field.caret() == text.size() ? all : across(field.caret());
+        if (crewToCaret_ && crewTyping_ == which) {
+            if (caretX < scroll) scroll = caretX;
+            if (caretX > scroll + inside.Width) scroll = caretX - inside.Width;
         }
-        crewNameScroll_ = std::clamp(crewNameScroll_, 0.0f, (std::max)(0.0f, all - inside.Width));
-        const float x0 = inside.X - std::round(crewNameScroll_);
+        scroll = std::clamp(scroll, 0.0f, (std::max)(0.0f, all - inside.Width));
+        const float x0 = inside.X - std::round(scroll);
 
         const Gdiplus::GraphicsState unclipped = g.Save();
-        g.SetClip(Gdiplus::RectF(inside.X - scaleF(2), crewNameRect_.Y, inside.Width + scaleF(4), crewNameRect_.Height));
-        if (crewName_.marked()) {
-            const float x1 = std::round(x0 + across(crewName_.markFrom())), x2 = std::round(x0 + across(crewName_.markTo()));
+        g.SetClip(Gdiplus::RectF(inside.X - scaleF(2), rect.Y, inside.Width + scaleF(4), rect.Height));
+        if (field.marked()) {
+            const float x1 = std::round(x0 + across(field.markFrom())), x2 = std::round(x0 + across(field.markTo()));
             g.FillRectangle(&markBrush, Gdiplus::RectF(x1, std::round(middle - pitch / 2), x2 - x1, pitch));
         }
         if (!text.empty()) {
@@ -423,21 +425,43 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(shown.c_str(), (INT)shown.size(), &textFont, Gdiplus::PointF(x0 - pad, textTop), &typedLine,
                          &textBrush);
         }
-        if (typing && crewTyping_ == 1 && crewCaretOn_) {
+        if (typing && crewTyping_ == which && crewCaretOn_) {
             g.FillRectangle(&textBrush,
                             Gdiplus::RectF(std::round(x0 + caretX), std::round(middle - caretH / 2), caretW, caretH));
         }
         g.Restore(unclipped);
+    };
+    // How much of its room a field takes, at the right of its label: in
+    // yellow where it is full - and the crew's name while it is too short
+    const auto taken = [&](size_t count, size_t most, bool short_, float baseline) {
+        const std::wstring words = std::to_wstring(count) + L" / " + std::to_wstring(most);
+        Gdiplus::SolidBrush countBrush(count >= most || short_ ? COL_YELLOW : COL_TEXT_FAINT);
+        drawOnBaselineRight(g, words, countFont, countBrush, inkL, inkR, baseline);
+    };
+
+    // ---- the Discord name - or, the player's handle linked, the linked
+    // account's name, which the post goes with
+    if (ownLinked()) {
+        crewNameRect_ = Gdiplus::RectF();
+        drawOnBaseline(g, L"DISCORD NAME  \u00B7  LINKED", labelFont, faintBrush, inkL, top + scaleF(69));
+        drawOnBaseline(g, toW(ownLink_.discord), nameFont, textBrush, inkL, top + scaleF(91));
+    } else {
+        drawOnBaseline(g, L"DISCORD NAME", labelFont, faintBrush, inkL, top + scaleF(69));
+        surface(1, crewNameRect_);
+        lineField(1, crewName_, crewNameRect_, crewNameScroll_);
     }
 
+    // ---- the crew's name: its title in the list, and its voice channel's
+    const std::string titleSaid = Chars::toUtf8(crewTitle_.text());
+    const size_t named = Crews::characters(Crews::crewName(titleSaid));
+    drawOnBaseline(g, L"CREW NAME", labelFont, faintBrush, inkL, top + scaleF(129));
+    taken(crewTitle_.text().size(), Crews::NAME_MOST, named > 0 && named < Crews::NAME_LEAST, top + scaleF(129));
+    surface(3, crewTitleRect_);
+    lineField(3, crewTitle_, crewTitleRect_, crewTitleScroll_);
+
     // ---- the text, with how much of its room it takes
-    drawOnBaseline(g, L"ABOUT YOUR CREW", labelFont, faintBrush, inkL, top + scaleF(129));
-    {
-        const size_t count = crewText_.text().size();
-        const std::wstring taken = std::to_wstring(count) + L" / " + std::to_wstring(Crews::TEXT_MOST);
-        Gdiplus::SolidBrush countBrush(count >= Crews::TEXT_MOST ? COL_YELLOW : COL_TEXT_FAINT);
-        drawOnBaselineRight(g, taken, countFont, countBrush, inkL, inkR, top + scaleF(129));
-    }
+    drawOnBaseline(g, L"ABOUT YOUR CREW", labelFont, faintBrush, inkL, top + scaleF(189));
+    taken(crewText_.text().size(), Crews::TEXT_MOST, false, top + scaleF(189));
     surface(2, crewTextRect_);
     {
         const Gdiplus::RectF inside = crewInside(2);
@@ -477,7 +501,7 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     // what stands in the way or what came of the post
     const bool posting = crewPostState_ == CrewPostState::Posting;
     const std::string name = crewDiscordSent(), said = Chars::toUtf8(crewText_.text());
-    const bool ready = !posting && Crews::fault(crewHandle_, name, said) == Crews::Fault::None;
+    const bool ready = !posting && Crews::fault(crewHandle_, name, titleSaid, said) == Crews::Fault::None;
     if (ready) {
         drawButton(g, crewPostRect_, L"Post", buttonFont, ButtonKind::Primary, isHot(hoverMain_, crewPostRect_), radius);
     } else {
@@ -493,13 +517,17 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     if (posting) {
         state = L"POSTING";
     } else if (crewPostState_ == CrewPostState::Refused) {
-        state = refusalWords(crewRefusal_);
+        state = refusalWords(crewRefusal_, titleSaid);
         stateInk = COL_RED;
     } else {
         // what was typed and cannot go, told before it is sent - the
-        // Discord name once the caret has left it, not at its first letter
+        // Discord name once the caret has left it, not at its first letter,
+        // and a crew's name too short once the caret has left it
         const std::string asSent = Crews::discordName(name), textAsSent = Crews::crewText(said);
         if (crewTyping_ != 1 && !asSent.empty() && !Crews::discordFits(asSent)) state = L"Not a Discord user name";
+        else if (Crews::hasLink(Crews::crewName(titleSaid))) state = L"No links in the name";
+        else if (named > Crews::NAME_MOST || (crewTyping_ != 3 && named > 0 && named < Crews::NAME_LEAST))
+            state = L"3 to 32 characters";
         else if (Crews::hasLink(textAsSent)) state = L"No links in the text";
         else if (Crews::characters(textAsSent) > Crews::TEXT_MOST) state = L"140 characters at most";
         stateInk = COL_YELLOW;
@@ -533,11 +561,12 @@ void MinerGUI::crewFormForShot(bool open, const std::wstring& discord, const std
     crewRefusal_ = answer;
     if (open) {
         crewForm_ = true;
-        crewTyping_ = std::clamp(typing, 1, 2);
+        crewTyping_ = std::clamp(typing, 1, 3);
         crewCaretOn_ = true;
         crewCaretAtEnd_ = false;
         crewGoalX_ = -1.0f;
         crewNameScroll_ = 0.0f;
+        crewTitleScroll_ = 0.0f;
         crewToCaret_ = true;
         crewDragging_ = false;
         crewClicks_ = 0;
@@ -545,6 +574,24 @@ void MinerGUI::crewFormForShot(bool open, const std::wstring& discord, const std
         crewForm_ = false;
     }
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MinerGUI::crewNameForShot(const std::wstring& name) {
+    crewTitle_.set(Chars::fromWide(name));
+    crewTitleScroll_ = 0.0f;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+int MinerGUI::nextCrewField(int from, bool back) const {
+    // the order on the form: the Discord name, the crew's name, the text
+    const int order[] = {1, 3, 2};
+    int at = 0;
+    while (at < 3 && order[at] != from) at++;
+    for (int step = 1; step <= 3; step++) {
+        const int next = order[((at + (back ? -step : step)) % 3 + 3) % 3];
+        if (next != 1 || !ownLinked()) return next;
+    }
+    return 2;
 }
 
 }  // namespace SCMiner
