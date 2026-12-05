@@ -153,6 +153,39 @@ void checkAppServices(bool& allPassed) {
                            "list stays on view; once the view takes 508 kg its first whole reading shows the list, "
                            "past the eight readings and the five seconds");
     }
+    // ---- the second of two by the reading kept for its mass (list round 1) ----
+    {
+        using SCMiner::RockScans::ScanPart;
+        allPassed &= check(App::listSecondByItsMass(true, 25612, 25612) && App::listSecondByItsMass(true, 21460, 21464) &&
+                               !App::listSecondByItsMass(false, 25612, 25612) &&
+                               !App::listSecondByItsMass(true, 508, 81) && !App::listSecondByItsMass(true, 0, 0),
+                           "App: a whole reading of a list is the second of two where the reading kept for its mass "
+                           "says the same - for the mass on view or that mass one figure off, not without a kept "
+                           "reading that says it, nor read for another rock's mass (508 kg beside 81 kg on view)");
+        // ...and the pictures of the recording pm: two Iron rocks looked at
+        // in turn, one whole reading each time
+        const std::vector<ScanPart> g = {{"Iron", false, 14.42f, 521}, {"Iron", false, 60.74f, 325}, {"", true, 24.82f, 0}},
+                                    h = {{"Iron", false, 13.81f, 521}, {"Iron", false, 46.61f, 325}, {"", true, 39.57f, 0}},
+                                    gMisread = {{"Iron", false, 14.42f, 521}, {"Iron", false, 60.74f, 325},
+                                                {"", true, 24.83f, 0}};
+        SCMiner::RockScans::ListReadings kept;
+        const std::vector<ScanPart>* last = nullptr;   // the last whole reading, of whichever rock (contentsSeen_)
+        // a whole reading of `list` for the rock of `mass` on view: whether the view shows it
+        auto shows = [&](float mass, const std::vector<ScanPart>& list) {
+            const bool keptSaysIt = kept.confirms(mass, list);
+            const bool second = last == &list || App::listSecondByItsMass(keptSaysIt, mass, mass);
+            last = &list;
+            return second;
+        };
+        const bool firstG = !shows(25612, g), firstH = !shows(19554, h);
+        const bool secondG = shows(25612, g), secondH = shows(19554, h);
+        // a misread of the 25,612 kg rock's list in between starts it again
+        const bool misread = !shows(25612, gMisread) && !shows(25612, g) && shows(25612, g);
+        allPassed &= check(firstG && firstH && secondG && secondH && misread,
+                           "App: two Iron rocks looked at in turn, 25,612 and 19,554 kg, a whole reading each time - "
+                           "each list shows on its rock's second reading though the other rock's list was read in "
+                           "between; another reading of 25,612 kg's list in between starts that rock again");
+    }
     // ---- the list's readings: eight running, then every five seconds; the second of two at once ----
     {
         allPassed &= check(App::listReadNow(0, 0.1, false) && App::listReadNow(7, 0.1, false) &&

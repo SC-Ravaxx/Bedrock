@@ -257,6 +257,12 @@ bool listFirstForItsMass(bool whole, float jobMass, float askedAt, const std::st
 // 0 where it reads none): that reading is the next rock's, and the list on
 // view stays (Application::readContentsOnHud)
 bool listAsked(float listMass, float viewMass, float lookMass);
+// Whether a whole reading is the second of two although another rock's list
+// was read in between: the reading kept for its mass a few rocks back says
+// the same (`keptSaysIt`, RockScans::ListReadings), and it was read for the
+// mass on view (`jobMass` against `viewMass`) - never one weighed by the
+// look's own mass of another rock (Application::collectRockContents)
+bool listSecondByItsMass(bool keptSaysIt, float jobMass, float viewMass);
 // A list as one line, ore:share:quality per line, the inert rest '-'
 // (Application::takeRockContents' key)
 std::string listKeyOf(const RockContents& read);

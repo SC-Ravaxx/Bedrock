@@ -125,6 +125,23 @@ bool app_detail::listAsked(float listMass, float viewMass, float lookMass) {
     return lookMass > 0 && !sameMassRead(lookMass, viewMass);
 }
 
+// Two readings that say the same for one mass are that rock's list,
+// whichever rock was read between them. The view asked the LAST whole
+// reading to say it again, so a rock looked at, left for another and looked
+// at again started over each time: its list came a look late, and on a
+// single look not at all. The rock scans keep each mass's last whole
+// reading a few rocks back (RockScans::ListReadings, for rock_scans.csv);
+// where that one says what this reading says, read for the mass on view,
+// it is the second of two. In the recording pm a pilot looks at two Iron
+// rocks in turn, 25,612 and 19,554 kg, a picture each time, and the list
+// of 25,612 kg never showed. Replayed over the 58 sets and variants: right
+// lists in the view 221 -> 226 (session 232327's 1,515 kg on its second
+// sighting, session 105752's 189 kg and 3 kg), none lost, later or another
+// rock's; 3 % fewer readings.
+bool app_detail::listSecondByItsMass(bool keptSaysIt, float jobMass, float viewMass) {
+    return keptSaysIt && sameMassRead(jobMass, viewMass);
+}
+
 std::string app_detail::listKeyOf(const RockContents& read) {
     std::string key;
     char text[96];
@@ -159,10 +176,12 @@ bool Application::collectRockContents() {
     // view had when each picture was taken, whichever rock is on view now -
     // a pilot who scans the next rock within a second or two would leave
     // every list behind otherwise
+    bool keptSaysIt = false;   // ...and the view's second of two (listSecondByItsMass)
     if (read.whole) {
         std::vector<RockScans::ScanPart> parts;
         for (const RockPartRead& part : read.parts) parts.push_back({part.ore, part.inert, part.percent, part.quality});
-        if (listReadings_.confirms(contentsJobMass_, parts)) rockScans_.listed(contentsJobMass_, parts);
+        keptSaysIt = listReadings_.confirms(contentsJobMass_, parts);
+        if (keptSaysIt) rockScans_.listed(contentsJobMass_, parts);
     }
     // (or weighed by the look's own mass and the rock on view's list again:
     // listIsTheViewsToo)
@@ -184,6 +203,17 @@ bool Application::collectRockContents() {
                         "for the look's own mass: waits for that rock on view");
         }
         return false;
+    }
+    // The reading kept for this mass says the same: the second of two,
+    // whichever rock's list was read last (listSecondByItsMass)
+    if (app_detail::listSecondByItsMass(keptSaysIt, contentsJobMass_, shownRock_.mass)) {
+        const std::string key = app_detail::listKeyOf(read);
+        if (key != contentsSeen_) {
+            logRockList("second", contentsJobMass_, shownRock_.mass, &read, contentsTries_,
+                        "the reading kept for its mass says the same");
+            contentsSeen_ = key;
+            contentsSeenFor_ = shownRock_.mass;
+        }
     }
     RockStats rock;
     rock.mass = shownRock_.mass;
