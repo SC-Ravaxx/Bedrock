@@ -880,6 +880,71 @@ void checkFivePanel(bool& allPassed) {
                                    "5.0 composition by line: held where a quality is none of its ore's values (got " +
                                        off.note + ")");
             }();
+            // The list weighed by the mass of the rock it is of (light round
+            // 16): the panel shows the next rock (1,159 kg, its list right)
+            // while the view still holds the last (502 kg) - the look reads
+            // its own mass alike twice, by line on the glyph's box and where
+            // the label stands, and its volume so
+            [&] {
+                SCMiner::TextLineReader unread;
+                auto row = [](const std::string& text) {
+                    SCMiner::FiveFigure f;
+                    f.lineText = text;
+                    f.lineMean = 0.99f;
+                    f.labelText = text;
+                    f.labelMean = 0.99f;
+                    return f;
+                };
+                const std::vector<std::string> copper = {"7.74% TIN (ORE) 537", "10.48% COPPER (ORE) 652",
+                                                         "32.64% COPPER (ORE) 359", "49.12% INERT MATERIALS 0"};
+                const std::vector<std::string> aluminium = {"8.47% CORUNDUM (RAW) 665", "3.19% ALUMINUM (ORE) 511",
+                                                            "62.72% ALUMINUM (ORE) 318", "25.60% INERT MATERIALS 0"};
+                SCMiner::FiveLook next;
+                next.mass = row("1159");
+                next.volume = row("18.36 SCU");
+                float mass = 502, scu = 16.09f;
+                const bool own = SCMiner::fiveListWeighedBy(next, mass, scu);
+                SCMiner::RockContents byOwn, byView;
+                const bool taken = SCMiner::readFiveContents(fiveRows(copper), "Copper", mass, scu, unread, byOwn);
+                const bool viewTaken =
+                    SCMiner::readFiveContents(fiveRows(copper), "Copper", 502, 16.09f, unread, byView);
+                allPassed &= check(own && std::abs(mass - 1159) < 0.5f && std::abs(scu - 18.36f) < 1e-4f && taken &&
+                                       byOwn.whole && !viewTaken,
+                                   "5.0 composition by line: a list right for its look's own 1,159 kg (read alike twice, "
+                                   "and 18.36 SCU) is weighed by them and taken while the view still holds 502 kg, "
+                                   "which refuses it (got " + byOwn.note + "; " + byView.note + ")");
+                // ...a list that fits neither the look's own figures nor the view's
+                float mass2 = 450, scu2 = 16.09f;
+                const bool own2 = SCMiner::fiveListWeighedBy(next, mass2, scu2);
+                SCMiner::RockContents neither, neitherView;
+                const bool n1 =
+                    SCMiner::readFiveContents(fiveRows(aluminium), "Aluminium", mass2, scu2, unread, neither);
+                const bool n2 =
+                    SCMiner::readFiveContents(fiveRows(aluminium), "Aluminium", 450, 16.09f, unread, neitherView);
+                allPassed &= check(own2 && !n1 && !neither.whole && !n2 && !neitherView.whole,
+                                   "5.0 composition by line: a list that fits neither the look's own mass and volume "
+                                   "nor the rock on view's is refused (got " + neither.note + "; " +
+                                       neitherView.note + ")");
+                // ...and the view's figures stay where the look reads its mass
+                // once, reads the view's mass with one figure misread, or reads
+                // another mass alike twice and no volume: no SCU then
+                SCMiner::FiveLook once, misread, noVolume;
+                once.mass.labelText = "1159";
+                once.mass.labelMean = 0.99f;
+                once.volume = row("18.36 SCU");
+                misread.mass = row("1158");
+                misread.volume = row("18.36 SCU");
+                noVolume.mass = row("1159");
+                float m1 = 502, s1 = 16.09f, m2 = 1159, s2 = 18.36f, m3 = 502, s3 = 16.09f;
+                const bool o1 = SCMiner::fiveListWeighedBy(once, m1, s1);
+                const bool o2 = SCMiner::fiveListWeighedBy(misread, m2, s2);
+                const bool o3 = SCMiner::fiveListWeighedBy(noVolume, m3, s3);
+                allPassed &= check(!o1 && m1 == 502 && std::abs(s1 - 16.09f) < 1e-4f && !o2 && m2 == 1159 && o3 &&
+                                       std::abs(m3 - 1159) < 0.5f && s3 == 0,
+                                   "5.0 composition by line: the rock on view's mass and SCU weigh the list where the "
+                                   "look reads its own mass once or one figure off the view's (1158 for 1159); another "
+                                   "mass read alike twice without its volume leaves no SCU to weigh by");
+            }();
             // ...and the steadier holds a rock whose mass its list by
             // line does not fit (the shares of another rock: 80.70%
             // iron), gives it where the list fits, and holds the

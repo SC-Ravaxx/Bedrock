@@ -93,6 +93,35 @@ void checkAppServices(bool& allPassed) {
                            "App: a rock mined down from 1959 to 1700 kg has its list back on the first reading that "
                            "reads it whole, and keeps it with no more readings");
     }
+    // ---- a list weighed by the look's own mass that says the rock on view's (light round 16) ----
+    {
+        const std::string tin = "Tin:100.00:340;", other = "Tin:44.13:537;-:55.86:0;";
+        allPassed &= check(App::listIsTheViewsToo(tin, tin, 13, 13, 13) && !App::listIsTheViewsToo(other, tin, 13, 13, 13) &&
+                               !App::listIsTheViewsToo(tin, tin, 429, 13, 13) && !App::listIsTheViewsToo(tin, tin, 13, 13, 88) &&
+                               !App::listIsTheViewsToo(tin, tin, 13, 88, 13) && !App::listIsTheViewsToo("", "", 13, 13, 13),
+                           "App: a list read for the look's own mass (5 kg) that says what the last whole reading of "
+                           "the rock on view (13 kg) said is that rock's second reading - not another list, not where "
+                           "that reading was of another rock on view, nor once the view moved on");
+        const std::string l10 = "Hephaestanite:5.31:692;Hephaestanite:94.68:330;",
+                          l189 = "Hephaestanite:11.45:692;Hephaestanite:88.54:330;";
+        allPassed &= check(App::listFirstForItsMass(true, 10, 189, l10, l189) &&
+                               !App::listFirstForItsMass(false, 10, 189, l10, l189) &&
+                               !App::listFirstForItsMass(true, 189, 189, l10, l189) &&
+                               !App::listFirstForItsMass(true, 10, 189, l10, l10) &&
+                               !App::listFirstForItsMass(true, 10, 189, "", l189),
+                           "App: a whole list read for the look's own mass (10 kg) while the view holds 189 kg is the "
+                           "first of two for 10 kg - not where it is not whole, was asked for the rock on view, or says "
+                           "the last whole reading again");
+        SCMiner::RockContents read;
+        read.parts.resize(2);
+        read.parts[0].ore = "Tin";
+        read.parts[0].percent = 44.13f;
+        read.parts[0].quality = 537;
+        read.parts[1].inert = true;
+        read.parts[1].percent = 55.86f;
+        allPassed &= check(App::listKeyOf(read) == other, "App: a list as one line, as the view keeps it (got " +
+                                                              App::listKeyOf(read) + ")");
+    }
     // ---- the list's readings: eight running, then every five seconds; the second of two at once ----
     {
         allPassed &= check(App::listReadNow(0, 0.1, false) && App::listReadNow(7, 0.1, false) &&

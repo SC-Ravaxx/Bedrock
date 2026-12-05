@@ -836,6 +836,73 @@ bool readRockContents(const cv::Mat& frame, const ScanPanel& panel, const std::s
     return done(false);
 }
 
+bool sameMassRead(float a, float b) {
+    if (a <= 0 || b <= 0) return false;
+    const std::string x = std::to_string(std::lround(a)), y = std::to_string(std::lround(b));
+    if (x == y) return true;
+    if (x.size() != y.size()) return false;
+    int differ = 0;
+    for (size_t i = 0; i < x.size(); i++) differ += x[i] != y[i] ? 1 : 0;
+    return differ == 1;
+}
+
+namespace {
+
+// A 5.0 look's own reading of its mass or its volume: the value its readings
+// of the row give most often - the glyph reader's where its text is whole,
+// the second reader's on the glyph's box and where the row's label stands -
+// and how many gave it; 0 where none reads, or two give others once each
+float ownFigure(const FiveFigure& row, bool volume, int& said) {
+    std::vector<float> values;
+    auto take = [&](const std::string& text, bool byLine) {
+        std::string value = text, modifier;
+        if (byLine && !fiveLineFigure(text, volume ? FiveRow::VOLUME : FiveRow::MASS, value, modifier)) return;
+        float v = 0;
+        if ((volume ? fiveVolume(value, v) : fiveWhole(value, v)) && v > 0) values.push_back(v);
+    };
+    if (row.whole) take(row.text, false);
+    if (row.lineMean >= 0) take(row.lineText, true);
+    if (row.labelMean >= 0) take(row.labelText, true);
+    const float apart = volume ? 0.0005f : 0.5f;
+    float best = 0;
+    bool tie = false;
+    said = 0;
+    for (float v : values) {
+        const int n = (int)std::count_if(values.begin(), values.end(), [&](float w) { return std::fabs(w - v) < apart; });
+        if (n > said) {
+            best = v;
+            said = n;
+            tie = false;
+        } else if (n == said && std::fabs(best - v) >= apart) {
+            tie = true;
+        }
+    }
+    if (tie) said = 0;
+    return tie ? 0.0f : best;
+}
+
+}  // namespace
+
+// The panel shows the rock the look is of, its list with it: where the look
+// reads its own mass on two of its readings alike and that mass is not the
+// rock on view's - the panel moved on to the next rock, and the view still
+// shows the last one until the steadier gives the new one -, the list is
+// that rock's and is weighed by its mass and its volume (none where the look
+// did not read its volume alike twice), never by the rock on view's. On the
+// app's looks of session 145519 every line of 1,159 kg's list read right on
+// 27 looks, each weighed by the 502 kg rock on view before it and refused
+// (line bright round 4); and a list that fitted the rock on view would have
+// been taken for that rock.
+bool fiveListWeighedBy(const FiveLook& look, float& mass, float& scu) {
+    int said = 0, scuSaid = 0;
+    const float own = ownFigure(look.mass, false, said);
+    if (own <= 0 || said < 2 || sameMassRead(own, mass)) return false;
+    const float ownScu = ownFigure(look.volume, true, scuSaid);
+    mass = own;
+    scu = scuSaid >= 2 ? ownScu : 0.0f;
+    return true;
+}
+
 bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,
                       TextLineReader& lines, RockContents& out) {
     out = RockContents();
@@ -900,7 +967,12 @@ bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const Five
         return false;
     }
     if (panel.labelGlyph == FIVE_PANEL) {
-        return readFiveContents(five.list, rock.ore, rock.mass, rock.scu, fiveLines, out);
+        // (weighed by the look's own mass where it is another rock's: fiveListWeighedBy)
+        float mass = rock.mass, scu = rock.scu;
+        const bool own = fiveListWeighedBy(five, mass, scu);
+        const bool whole = readFiveContents(five.list, rock.ore, mass, scu, fiveLines, out);
+        if (own) out.note += "; for " + std::to_string(std::lround(mass)) + " kg, the look's own";
+        return whole;
     }
     ScanPanel moved = panel;
     moved.labels -= part.tl();

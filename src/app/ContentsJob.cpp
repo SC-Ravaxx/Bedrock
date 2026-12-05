@@ -54,16 +54,7 @@ void logRockList(const char* event, float jobMass, float rockMass, const RockCon
 // 21,464 on one Copper rock, look by look), counts as one: otherwise a list
 // read at the one is thrown away at the other, and the second reading that
 // would agree with the first never comes. Two rocks a pilot looks at one
-// after the other do not differ in a single figure.
-static bool sameMassRead(float a, float b) {
-    if (a <= 0 || b <= 0) return false;
-    const std::string x = std::to_string(std::lround(a)), y = std::to_string(std::lround(b));
-    if (x == y) return true;
-    if (x.size() != y.size()) return false;
-    int differ = 0;
-    for (size_t i = 0; i < x.size(); i++) differ += x[i] != y[i] ? 1 : 0;
-    return differ == 1;
-}
+// after the other do not differ in a single figure (sameMassRead).
 
 // A list stays on view only beside the mass it was read at, or that mass
 // with one figure misread - not beside a rock of its ore within a quarter
@@ -91,6 +82,41 @@ bool app_detail::listReadNow(int tries, double secondsSinceLast, bool secondOfTw
     return secondOfTwo || tries < LIST_TRIES_RUNNING || secondsSinceLast >= 5.0;
 }
 
+// Two readings that say the same are one rock's whatever the mass did in
+// between - also where the second was weighed by the look's own mass: the
+// panel showed a mass other than the view's (fiveListWeighedBy), and the
+// list read there is the one the rock on view read last. In the bank
+// recording a 13 kg rock of tin read its list once, and the next looks read
+// the same list beside 5 kg: dropped as another rock's, the 13 kg rock's list
+// never came. Only while the view shows the rock it showed when that list
+// was read and when this reading was asked: never another rock's list.
+bool app_detail::listIsTheViewsToo(const std::string& key, const std::string& seen, float seenFor, float askedAt,
+                                   float viewMass) {
+    return !key.empty() && key == seen && sameMassRead(seenFor, viewMass) && sameMassRead(askedAt, viewMass);
+}
+
+// A rock's first look on the panel often comes one look before the steadier
+// gives it: the look reads the new rock's mass and its list (weighed by that
+// mass, fiveListWeighedBy) while the view still holds the rock before. The
+// view drops that reading, but it is the first of two for its mass: the
+// next reading, once the view shows that rock, shows the list at once. In
+// session 105752 (a 10 kg rock after a 189 kg one) and in the recording rec
+// (2,642 kg) the list was lost without it.
+bool app_detail::listFirstForItsMass(bool whole, float jobMass, float askedAt, const std::string& key,
+                                     const std::string& seen) {
+    return whole && !key.empty() && key != seen && jobMass > 0 && !sameMassRead(jobMass, askedAt);
+}
+
+std::string app_detail::listKeyOf(const RockContents& read) {
+    std::string key;
+    char text[96];
+    for (const RockPartRead& part : read.parts) {
+        std::snprintf(text, sizeof(text), "%s:%.2f:%d;", part.inert ? "-" : part.ore.c_str(), part.percent, part.quality);
+        key += text;
+    }
+    return key;
+}
+
 bool Application::collectRockContents() {
     if (!contentsJob_.valid() || contentsJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
         return false;
@@ -116,10 +142,27 @@ bool Application::collectRockContents() {
         for (const RockPartRead& part : read.parts) parts.push_back({part.ore, part.inert, part.percent, part.quality});
         if (listReadings_.confirms(contentsJobMass_, parts)) rockScans_.listed(contentsJobMass_, parts);
     }
-    const bool thisRock = rockSeen_ && sameMassRead(contentsJobMass_, shownRock_.mass);
+    // (or weighed by the look's own mass and the rock on view's list again:
+    // listIsTheViewsToo)
+    const bool thisRock = rockSeen_ && (sameMassRead(contentsJobMass_, shownRock_.mass) ||
+                                        (read.whole && app_detail::listIsTheViewsToo(
+                                                           app_detail::listKeyOf(read), contentsSeen_, contentsSeenFor_,
+                                                           contentsJobView_, shownRock_.mass)));
     logRockList("result", contentsJobMass_, shownRock_.mass, &read, contentsTries_,
                 thisRock ? "for this rock" : "for another mass than on view: dropped");
-    if (!thisRock) return false;
+    if (!thisRock) {
+        // ...the first of two for the look's own mass all the same
+        // (listFirstForItsMass)
+        const std::string key = app_detail::listKeyOf(read);
+        if (app_detail::listFirstForItsMass(read.whole, contentsJobMass_, contentsJobView_, key, contentsSeen_)) {
+            contentsSeen_ = key;
+            contentsSeenFor_ = contentsJobMass_;
+            contentsSecond_ = true;
+            logRockList("first", contentsJobMass_, shownRock_.mass, &read, contentsTries_,
+                        "for the look's own mass: waits for that rock on view");
+        }
+        return false;
+    }
     RockStats rock;
     rock.mass = shownRock_.mass;
     rock.ore = shownRock_.ore;
@@ -176,6 +219,7 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
         contentsTries_++;
     }
     contentsJobMass_ = rock.mass;
+    contentsJobView_ = rock.mass;
     logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, second ? "the second of two" : "");
     rockScans_.tried(rock.mass);
     ScanPanel moved = panel;
@@ -187,9 +231,14 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
         if (panel.labelGlyph == FIVE_PANEL) {
             // a 5.0 panel's list by line, off the lines the look cut (the
             // steadier's copy holds those it read already), for the rock on
-            // view's mass and SCU - see readFiveContents
+            // view's mass and SCU - see readFiveContents -, or the look's own
+            // where they are another rock's: the list is then that rock's,
+            // and taken for the view only once it shows that rock
+            // (fiveListWeighedBy, collectRockContents)
+            float mass = rock.mass, scu = rock.scu;
+            if (fiveListWeighedBy(fiveSteadier_.lastLook(), mass, scu)) contentsJobMass_ = mass;
             contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list, ore = rock.ore,
-                                                           mass = rock.mass, scu = rock.scu]() {
+                                                           mass, scu]() {
                 RockContents read;
                 readFiveContents(list, ore, mass, scu, *lines, read);
                 return read;
@@ -222,6 +271,7 @@ void Application::takeRockContents(const RockContents& read, const RockStats& ro
         // Once: the next look says whether it stands. And a whole list that
         // is not the one on view says that one is another rock's.
         contentsSeen_ = key;
+        contentsSeenFor_ = rock.mass;
         contentsSecond_ = true;
         logRockList("first", rock.mass, rock.mass, &read, contentsTries_, "waits for a second that agrees");
         if (contentsFor_ > 0 && key != contentsShown_) {

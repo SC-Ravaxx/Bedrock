@@ -453,6 +453,8 @@ private:
     void rockGone(const char* why);          // ...and what was read of it: the view is the signatures'
     std::future<RockContents> contentsJob_;  // a reading under way
     float contentsJobMass_ = 0;              // ...and the rock it was asked for
+    float contentsJobView_ = 0;              // ...and the rock on view then (another where the look's own mass weighs it)
+    float contentsSeenFor_ = 0;              // the rock on view when contentsSeen_ was read
     RockScans::ListReadings listReadings_;   // the lists read whole, a few rocks back (rock_scans.csv)
     float contentsFor_ = 0;                  // the mass of the rock the view's list is of; 0: it has none
     std::string contentsShown_;              // ...and the list itself, as one line

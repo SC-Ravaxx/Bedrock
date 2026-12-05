@@ -239,6 +239,20 @@ bool listStaysOn(float listMass, float viewMass);
 // readings running, then one every five seconds - and the second of two
 // readings (`secondOfTwo`: the last came back whole and new) at once
 bool listReadNow(int tries, double secondsSinceLast, bool secondOfTwo);
+// Whether a reading weighed by the look's own mass, another than the rock
+// on view's (fiveListWeighedBy), is the rock on view's second reading all
+// the same: its list `key` is the last whole reading `seen`, read while the
+// rock of `seenFor` was on view, and the view shows that rock still, as it
+// did when the reading was asked (`askedAt`) (Application::collectRockContents)
+bool listIsTheViewsToo(const std::string& key, const std::string& seen, float seenFor, float askedAt, float viewMass);
+// Whether a reading the view drops - weighed by the look's own mass, another
+// than the rock on view's (`jobMass` against `askedAt`) - is the first of two
+// for that mass: whole, and another list than the last whole reading `seen`
+// (Application::collectRockContents)
+bool listFirstForItsMass(bool whole, float jobMass, float askedAt, const std::string& key, const std::string& seen);
+// A list as one line, ore:share:quality per line, the inert rest '-'
+// (Application::takeRockContents' key)
+std::string listKeyOf(const RockContents& read);
 
 // SignatureCapture.cpp
 cv::Rect pictureFor(const CaptureRegion& aim);

@@ -50,6 +50,11 @@ struct RockContents {
     double ms = 0;
 };
 
+// Two masses read for one rock: the same, or the same with one figure
+// misread (21,460 and 21,464 on one Copper rock, look by look). Two rocks a
+// pilot looks at one after the other do not differ in a single figure.
+bool sameMassRead(float a, float b);
+
 // "10.55%" -> 10.55; also "1055%" and "10.55", which the reader writes when
 // it loses the full stop or the sign. False for anything that is no share.
 bool parseShare(const std::string& text, float& percent);
@@ -115,6 +120,12 @@ struct FiveFigure;
 // pictures): the app shows a list once two readings agree (takeRockContents).
 bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,
                       TextLineReader& lines, RockContents& out);
+// The mass and SCU a 5.0 look's list is weighed by: the rock on view's
+// (`mass`, `scu` as given), but the look's own where it reads its mass alike
+// twice and that is another rock's mass - then its own volume, read alike
+// twice, or 0 for none. True where the look's own were taken: the list is
+// then that rock's, not the rock on view's.
+bool fiveListWeighedBy(const FiveLook& look, float& mass, float& scu);
 // The list of the rock on view as the app reads it on a look
 // (Application::readContentsOnHud): under the panel's labels on the whole
 // frame, for a rock of `rock`'s ore, mass and SCU; `five` is the look a 5.0
