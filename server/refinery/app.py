@@ -3397,22 +3397,25 @@ class Handler(BaseHTTPRequestHandler):
                                                               secret.encode("ascii"))
 
     def _json_body(self, most):
-        """A body of JSON for the link's routes: (the JSON, None), or (None,
-        the refusal already sent) - 411, 413 over `most` bytes, 415 - and
-        (None, None) where it is no JSON"""
+        """A body of JSON for the link's routes: (the JSON - None where it is
+        no JSON -, False), or (None, True) where the refusal went out already:
+        411, 413 over `most` bytes, 415"""
         try:
             length = int(self.headers.get("Content-Length", ""))
         except ValueError:
-            return None, self._refuse(411, "length", "length required")
+            self._refuse(411, "length", "length required")
+            return None, True
         if length < 0 or length > most:
-            return None, self._refuse(413, "size", "too large")
+            self._refuse(413, "size", "too large")
+            return None, True
         if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
-            return None, self._refuse(415, "type", "send application/json")
+            self._refuse(415, "type", "send application/json")
+            return None, True
         raw = self.rfile.read(length)
         try:
-            return json.loads(raw.decode("utf-8")), None
+            return json.loads(raw.decode("utf-8")), False
         except (ValueError, RecursionError):   # not UTF-8, not JSON, nested too deep, a number too long to read
-            return None, None
+            return None, False
 
     def _link_post(self, now):
         """POST /v1/link: Bedrock sends the code from /link in Bedrock's
@@ -3421,8 +3424,8 @@ class Handler(BaseHTTPRequestHandler):
         at, so guessing stays slow."""
         address = self.headers.get("X-Real-IP") or self.client_address[0]
         body, refused = self._json_body(MAX_LINK_BODY)
-        if refused is not None:
-            return refused
+        if refused:
+            return None
         if not self.link_limiter.allow(address, now):
             self.store.tally(now, "link:limited")
             return self._refuse(429, "limited", "too many tries, try again later")
@@ -3455,8 +3458,8 @@ class Handler(BaseHTTPRequestHandler):
     def _link_bot(self, now, route):
         """POST /v1/link/codes, /unlink and /rep: the bot's, with its secret"""
         body, refused = self._json_body(MAX_LINK_BOT_BODY)
-        if refused is not None:
-            return refused
+        if refused:
+            return None
         try:
             if route == "/v1/link/codes":
                 discord_id, name = validate_link_account(body)

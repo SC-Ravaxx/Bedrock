@@ -8,6 +8,7 @@ import http.client
 import io
 import json
 import os
+import socket
 import sqlite3
 import stat
 import tempfile
@@ -2813,6 +2814,36 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(app.LINK_TRIES_PER_HOUR, 10)
         today = self.get("/v1/stats")[1]["counters"][app.utc_day(time.time())]
         self.assertEqual((today["link:limited"], today["link:linked"]), (1, 1))
+
+    def test_a_link_request_refused_for_its_form_is_answered_once_and_not_counted(self):
+        self.secret_file()
+
+        def raw(path, head, body):
+            # every byte the service sends back, until it closes: one answer, not two
+            with socket.create_connection(("127.0.0.1", self.server.server_address[1]), timeout=10) as s:
+                s.sendall(("POST %s%s HTTP/1.1\r\nHost: x\r\n%s\r\n" % (app.PREFIX, path, head)).encode() + body)
+                got = b""
+                while True:
+                    try:
+                        piece = s.recv(65536)
+                    except OSError:
+                        break
+                    if not piece:
+                        break
+                    got += piece
+            return got
+        for path, secret in (("/v1/link", ""), ("/v1/link/rep", "X-Bedrock-Bot: %s\r\n" % self.SECRET)):
+            # the headers alone: the service refuses before it reads a body, and nothing is left unread
+            for head, status in (("Content-Type: application/json\r\nContent-Length: 70000\r\n", b"413"),
+                                 ("Content-Type: text/plain\r\nContent-Length: 2\r\n", b"415"),
+                                 ("Content-Type: application/json\r\n", b"411")):
+                got = raw(path, secret + head, b"")
+                self.assertTrue(got.startswith(b"HTTP/1.0 " + status), (path, got[:60]))
+                self.assertEqual(got.count(b"HTTP/1."), 1, (path, status, got))
+        # ...and none of them counted against the tries of the hour
+        for _ in range(app.LINK_TRIES_PER_HOUR + 1):
+            self.assertEqual(self.crew_call("/v1/link", raw=b"{}", kind="text/plain")[0], 415)
+        self.assertEqual(self.link(self.code_for())[0], 200)
 
     def test_the_log_names_no_handle_a_link_is_asked_for(self):
         with contextlib.redirect_stderr(io.StringIO()) as log:
