@@ -171,6 +171,14 @@ void checkLanguage(bool& allPassed) {
         hostile += "%d files\t%n\n%d of %ls\t%ls %d %ls\n%.0f %% power\t%.0f %% %s\nMin %d\t%999999999d\n"
                    "HEAD %d\t%*d\n%s at %.0f %%\t%1$s at %.0f %%\n%.1f m\t%.0f m\n%d slot%s\t%d slot%\n"
                    "%.0f %%\t%.0f %\n100 % sure\t100 %n sure\n";
+        // a NUL in the key or in the translation: a text ends there for tr(), so nothing behind it may
+        // count for the rule; a key that starts with one is no key
+        hostile += std::string("%.2f SCU") + '\0' + "%ls\t%.2f SCU %ls\n";
+        hostile += std::string("%d of %d\t%d von") + '\0' + " %d\n";
+        hostile += std::string("{0} h ago\tvor") + '\0' + " {0} h\n";
+        hostile += std::string(1, '\0') + "Close\tNo key\n";
+        // line ends converted twice (CR CR LF): an empty translation stays empty, no CR hangs on a text
+        hostile += "Cancel\t\r\r\nSave\tS\r\r\n";
         uint32_t seed = 12345;
         for (int i = 0; i < 200000; i++) {
             seed = seed * 1103515245u + 12345u;
@@ -186,15 +194,17 @@ void checkLanguage(bool& allPassed) {
             readable &= got != nullptr && std::wcslen(got) <= (1u << 20);
         }
         const wchar_t* formats[] = {L"%d files", L"%d of %ls", L"%.0f %% power", L"Min %d", L"HEAD %d",
-                                    L"%s at %.0f %%", L"%.1f m", L"%d slot%s", L"%.0f %%"};
+                                    L"%s at %.0f %%", L"%.1f m", L"%d slot%s", L"%.0f %%",
+                                    L"%.2f SCU", L"%d of %d", L"{0} h ago", L"Cancel", L""};
         bool kept = true;
         for (const wchar_t* format : formats) kept &= tr(format) == format;
-        const bool whole = std::wcslen(tr(L"done in ")) == (1u << 20) && std::wstring(tr(L"Settings")) == L"A";
+        const bool whole = std::wcslen(tr(L"done in ")) == (1u << 20) && std::wstring(tr(L"Settings")) == L"A" &&
+                           std::wstring(tr(L"Save")) == L"S";
         Lang::none();
         allPassed &= check(readable && kept && whole && took < 10.0,
-                           "Language: a file of broken UTF-8, NULs, lone CRs, a line of a megabyte and 200,000 bytes "
-                           "as they come is read, every text it gives ends, and no translation is taken that "
-                           "would read another argument or show a number otherwise (" +
+                           "Language: a file of broken UTF-8, NULs, lone and doubled CRs, a line of a megabyte and "
+                           "200,000 bytes as they come is read, every text it gives ends, and no translation is "
+                           "taken that would read another argument or print one in another form (" +
                                std::to_string(read.texts) + " taken, " + std::to_string(read.refused) + " refused)");
     }
     {

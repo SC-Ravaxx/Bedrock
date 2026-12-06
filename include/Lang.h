@@ -96,7 +96,8 @@ std::wstring unescaped(const std::wstring& written);
 // twice, "%n" (and the like) for a percent sign before a letter, digit, $ or *
 // that is no placeholder, "%" for one that stands alone. A translation is only
 // taken when this is the same as its key's, so it can neither read another
-// argument nor show a number with other digits.
+// argument nor print one in another form. (What a translator writes beside a
+// placeholder - a digit, a sign, a unit - no rule can tell from a translation.)
 std::vector<std::string> placeholders(const std::wstring& text);
 
 // The {0} ... {9} of a text, sorted: a translation is only taken when they are

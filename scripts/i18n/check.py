@@ -31,7 +31,9 @@ def read_language(path):
                 no_tab.append(no)
                 continue
             first = 1 if len(cols) >= 3 else 0
-            rows.append((no, cols[0] if first else '', read_back(cols[first]), read_back(cols[first + 1])))
+            # a text ends at its first NUL, as Lang::use cuts it
+            rows.append((no, cols[0] if first else '', read_back(cols[first]).split('\0')[0],
+                         read_back(cols[first + 1]).split('\0')[0]))
     return rows, no_tab
 
 

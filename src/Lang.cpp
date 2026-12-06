@@ -230,7 +230,8 @@ Read use(const std::string& fileBytes, const std::string& code) {
         if (end == std::wstring::npos) end = all.size();
         std::wstring line = all.substr(start, end - start);
         start = end + 1;
-        if (!line.empty() && line.back() == L'\r') line.pop_back();
+        // CR LF, and a file whose line ends were converted twice (CR CR LF): no CR stays on a text
+        while (!line.empty() && line.back() == L'\r') line.pop_back();
         if (line.empty() || line[0] == L'#') continue;
         // english<TAB>translation; with three columns the first is a note on
         // where the text belongs and is not read
@@ -250,8 +251,11 @@ Read use(const std::string& fileBytes, const std::string& code) {
             continue;
         }
         const size_t first = columns.size() >= 3 ? 1 : 0;
-        const std::wstring english = unescaped(columns[first]);
-        const std::wstring translation = unescaped(columns[first + 1]);
+        // A text ends at its first NUL: that is how tr() and the table read it. Cut here, so the
+        // rule below is held on the very texts tr() compares and gives back, and nothing behind
+        // a NUL can stand for a placeholder that is not there
+        const std::wstring english = unescaped(columns[first]).c_str();
+        const std::wstring translation = unescaped(columns[first + 1]).c_str();
         if (english.empty()) continue;
         if (seen.count(english) != 0) {
             read.twice++;
