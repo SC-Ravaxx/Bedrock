@@ -389,11 +389,11 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         y += scaleF(24);
         // FINAL counts an active module as running, as the rock view does,
         // and says for how long in its words, under its figures
-        std::string runs = whileRuns(countedModules(loadout_));   // " while Surge runs, 15 s"
+        std::wstring runs = shownW(whileRuns(countedModules(loadout_)));   // " while Surge runs, 15 s"
+        while (!runs.empty() && runs[0] == L' ') runs.erase(0, 1);
         if (!runs.empty()) {
-            runs.erase(0, 1);
-            runs[0] = (char)std::toupper((unsigned char)runs[0]);
-            g.DrawString(toW(runs).c_str(), -1, &noteFont, Gdiplus::PointF(left + tagW, y - scaleF(4)), &faintBrush);
+            runs[0] = (wchar_t)::towupper(runs[0]);
+            g.DrawString(runs.c_str(), -1, &noteFont, Gdiplus::PointF(left + tagW, y - scaleF(4)), &faintBrush);
             y += scaleF(16);
         }
         y += scaleF(6);

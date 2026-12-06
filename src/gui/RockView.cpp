@@ -1105,7 +1105,7 @@ MinerGUI::Suggestion MinerGUI::headSuggestion() const {
         fit.modules = best->modules;
         fit.craftedPower = best->crafted;
         s.line = fitWords(fit, true);
-        const std::wstring lasts = toW(whileRuns(best->modules));
+        const std::wstring lasts = shownW(whileRuns(best->modules));
         if (!lasts.empty()) {
             printInto(text, 192, L"%.0f %% laser power will hold charge steady%ls", best->throttle, lasts.c_str());
         } else {
@@ -1139,7 +1139,7 @@ MinerGUI::Suggestion MinerGUI::headSuggestion() const {
     } else if (strongest && arms > 1 && needs / (strongest->power * arms) <= 1.0f) {
         s.line = std::to_wstring(arms) + L" × " + laserShortName(*strongest->laser) + moduleWords(strongest->modules);
         printInto(text, 192, L"Required working together, at approximately %.0f %% each%ls",
-                      needs / (strongest->power * arms) * 100.0f, toW(whileRuns(strongest->modules)).c_str());
+                      needs / (strongest->power * arms) * 100.0f, shownW(whileRuns(strongest->modules)).c_str());
         s.note = text;
         s.together = true;
     } else if (arms > 1) {

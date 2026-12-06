@@ -847,10 +847,12 @@ inline std::string whileRuns(const std::vector<const MiningModule*>& modules) {
         if (m->seconds > 0 && (seconds == 0 || m->seconds < seconds)) seconds = m->seconds;
     }
     if (names.empty()) return "";
-    std::string out = " while " + names[0];
-    for (size_t i = 1; i < names.size(); i++) out += (i + 1 == names.size() ? " and " : ", ") + names[i];
-    out += names.size() > 1 ? " run" : " runs";
-    if (seconds > 0) out += ", " + std::to_string(seconds) + " s";
+    std::string list = names[0];
+    for (size_t i = 1; i < names.size(); i++) {
+        list = i + 1 == names.size() ? englishNote(TR_NOOP("{0} and {1}"), {list, names[i]}) : list + ", " + names[i];
+    }
+    std::string out = englishNote(names.size() > 1 ? TR_NOOP(" while {0} run") : TR_NOOP(" while {0} runs"), {list});
+    if (seconds > 0) out = englishNote(TR_NOOP("{0}, {1} s"), {out, std::to_string(seconds)});
     return out;
 }
 

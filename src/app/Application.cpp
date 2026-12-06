@@ -347,7 +347,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     gui_ = std::make_unique<MinerGUI>();
     if (!gui_->initialize(hInstance)) {
         std::cerr << "Failed to create the GUI!" << std::endl;
-        MessageBoxA(nullptr, "Failed to create the GUI!", "Bedrock", MB_ICONERROR);
+        MessageBoxW(nullptr, L"Failed to create the GUI!", L"Bedrock", MB_ICONERROR);
         return;
     }
 

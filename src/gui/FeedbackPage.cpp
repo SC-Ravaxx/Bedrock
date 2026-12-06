@@ -459,9 +459,9 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     // what goes along with a message, broken where its parts meet (a few
     // pixels short of the room: fitLines' note on 110 %) - its room the
     // line's with the debug folder, for Send to stay put when the tick changes
-    const Fitted along = fitLines(g, toW(Feedback::sentWith(BEDROCK_VERSION, fbGame_, fbInstallSent_, fbAttach_)),
+    const Fitted along = fitLines(g, shownW(Feedback::sentWith(BEDROCK_VERSION, fbGame_, fbInstallSent_, fbAttach_)),
                                   smallFont, wide - scaleF(4));
-    const Fitted alongMost = fitLines(g, toW(Feedback::sentWith(BEDROCK_VERSION, fbGame_, fbInstallSent_, true)),
+    const Fitted alongMost = fitLines(g, shownW(Feedback::sentWith(BEDROCK_VERSION, fbGame_, fbInstallSent_, true)),
                                       smallFont, wide - scaleF(4));
     const float alongY = fbTickRect_.GetBottom() + scaleF(12), alongH = heightOf(alongMost, smallFont);
     fbSendRect_ = Gdiplus::RectF(left, alongY + alongH + scaleF(12), scaleF(100), scaleF(30));

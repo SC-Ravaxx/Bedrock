@@ -205,11 +205,11 @@ void Application::applyGameState() {
             // starting from the system itself means. The system is all the
             // log says, and saying it beats the line vanishing; when the log
             // has actually said "open space", the line says so too.
-            line = gameState_.inSpace() ? pretty + " - Open space" : pretty;
+            line = gameState_.inSpace() ? englishNote(TR_NOOP("{0} - Open space"), {pretty}) : pretty;
         }
         // (a crew of the player's on the Community page says where, so)
         crewPlace_ = line;
-        if (byHand && !line.empty()) line += " (set manually)";
+        if (byHand && !line.empty()) line = englishNote(TR_NOOP("{0} (set manually)"), {line});
         const std::string ore = place.known() ? place.oreLocation : std::string();
         if (line != placeLine_ || ore != placeOre_) {
             placeLine_ = line;

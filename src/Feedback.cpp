@@ -1,4 +1,5 @@
 #include "Feedback.h"
+#include "Lang.h"
 
 #include "GameLogLine.h"
 #include "MiniJson.h"
@@ -210,11 +211,11 @@ std::string gameName(int gameVersion) {
 
 std::string sentWith(const std::string& bedrockVersion, int gameVersion, bool installSent, bool debugFolder) {
     const std::string dot = "  \xC2\xB7  ";
-    std::string out = "Sent with it: Bedrock " + bedrockVersion;
+    std::string out = englishNote(TR_NOOP("Sent with it: Bedrock {0}"), {bedrockVersion});
     const std::string game = gameName(gameVersion);
-    if (!game.empty()) out += dot + "Star Citizen " + game;
-    if (installSent) out += dot + "Installation number";
-    if (debugFolder) out += dot + "Debug folder";
+    if (!game.empty()) out += dot + englishNote(TR_NOOP("Star Citizen {0}"), {game});
+    if (installSent) out += dot + TR_NOOP("Installation number");
+    if (debugFolder) out += dot + TR_NOOP("Debug folder");
     return out;
 }
 

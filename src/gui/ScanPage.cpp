@@ -79,7 +79,7 @@ void MinerGUI::drawContextCard(Gdiplus::Graphics& g, int cw) {
     mainscanField(g, placeField_, px, isHot(hoverMain_, placeField_), placePickerOpen_, !placeOverride_.empty());
     {
         const std::wstring placeText = placeOverride_.empty()
-            ? (placeLine_.empty() ? std::wstring(L"From game log") : placeLine_)
+            ? (placeLine_.empty() ? std::wstring(L"From game log") : shownW(fromW(placeLine_)))
             : toW(placeOverride_);
         g.DrawString(placeText.c_str(), -1, &fieldFont, Gdiplus::RectF(left + scaleF(11), fieldY, placeW - scaleF(35), h),
                      &oneLine, !placeOverride_.empty() ? &handBrush : (placeLine_.empty() ? &faintBrush : &textBrush));

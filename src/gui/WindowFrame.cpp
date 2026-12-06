@@ -816,12 +816,12 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         const bool community = communityPageUp();
         const bool wallet = walletPageUp();
         const std::wstring title =
-            plugin ? toW(pluginCurrent_.title)
+            plugin ? shownW(pluginCurrent_.title)
                    : std::wstring(gear ? L"Gear" : community ? L"Community" : wallet ? L"Wallet" : L"Scan");
         g.DrawString(title.c_str(), -1, &titleFont, Gdiplus::RectF(x, scaleF(5), subRight - x, scaleF(31)), &oneLine,
                      &textBrush);
         if (plugin) {
-            g.DrawString(toW(pluginCurrent_.subtitle).c_str(), -1, &metaFont,
+            g.DrawString(shownW(pluginCurrent_.subtitle).c_str(), -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
         } else if (community) {
             g.DrawString(L"Crews, Discord and feedback", -1, &metaFont,

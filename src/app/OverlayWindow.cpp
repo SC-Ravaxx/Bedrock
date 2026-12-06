@@ -35,7 +35,12 @@ LRESULT CALLBACK Application::OverlayProc(HWND hwnd, UINT uMsg, WPARAM wParam, L
                                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                          CLEARTYPE_QUALITY, DEFAULT_PITCH, "Segoe UI");
                 HFONT oldFont = (HFONT)SelectObject(hdc, font);
-                TextOutA(hdc, 6, 4, "SCAN REGION", 11);
+#ifdef _WIN32
+                const std::wstring region = L"SCAN REGION";
+                TextOutW(hdc, 6, 4, region.c_str(), (int)region.size());
+#else
+                TextOutA(hdc, 6, 4, "SCAN REGION", 11);   // (the Linux shim draws narrow text only)
+#endif
                 SelectObject(hdc, oldFont);
                 DeleteObject(font);
             }

@@ -5,6 +5,7 @@
 // line of Game.log, and the list as the page shows it. Nothing here sends
 // anything.
 #include "Crews.h"
+#include "Lang.h"
 
 #include "GameLogLine.h"
 #include "MiniJson.h"
@@ -459,15 +460,16 @@ namespace {
 // "2 h 52 min", "3 h", "4 min" of whole minutes
 std::string hoursAndMinutes(long long minutes) {
     const long long h = minutes / 60, m = minutes % 60;
-    if (h == 0) return std::to_string(m) + " min";
-    return std::to_string(h) + " h" + (m ? " " + std::to_string(m) + " min" : std::string());
+    if (h == 0) return englishNote(TR_NOOP("{0} min"), {std::to_string(m)});
+    return m ? englishNote(TR_NOOP("{0} h {1} min"), {std::to_string(h), std::to_string(m)})
+             : englishNote(TR_NOOP("{0} h"), {std::to_string(h)});
 }
 
 }  // namespace
 
 std::string agoWords(long long seconds) {
-    if (seconds < 60) return "just now";
-    return hoursAndMinutes(seconds / 60) + " ago";
+    if (seconds < 60) return TR_NOOP("just now");
+    return englishNote(TR_NOOP("{0} ago"), {hoursAndMinutes(seconds / 60)});
 }
 
 std::string metaLine(const Crew& crew) {

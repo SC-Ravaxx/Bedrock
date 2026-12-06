@@ -282,7 +282,7 @@ std::string shopLine(const std::vector<ShopInOrder>& shops, const std::function<
     for (size_t take = shops.size(); take >= 1; take--) {
         std::string line;
         for (size_t i = 0; i < take; i++) line += (i ? SEP : std::string()) + words(shops[i]);
-        if (take < shops.size()) line += SEP + std::to_string(shops.size() - take) + " more";
+        if (take < shops.size()) line += SEP + englishNote(TR_NOOP("{0} more"), {std::to_string(shops.size() - take)});
         if (take == 1 || !fits || fits(line)) {
             if (named) *named = take;
             return line;

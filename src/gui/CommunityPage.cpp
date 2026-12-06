@@ -606,7 +606,7 @@ void MinerGUI::drawCrews(Gdiplus::Graphics& g, int cw, int ch) {
             headRoom = room - pillW - scaleF(12);
         } else {
             // how long ago, at the right
-            const std::wstring ago = toW(Crews::agoWords(now - crew.posted));
+            const std::wstring ago = shownW(Crews::agoWords(now - crew.posted));
             drawOnBaselineRight(g, ago, smallFont, faintBrush, inkL, inkR, cardTop + scaleF(25));
             headRoom = room - lineWidth(g, ago, smallFont) - scaleF(12);
         }

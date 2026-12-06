@@ -170,14 +170,15 @@ void MinerGUI::pluginStateForShot(const std::string& id, const std::vector<std::
 // draws a second time, and that is what shows.
 void MinerGUI::refreshPluginView(bool twice) {
     if (pluginShown_.empty()) {
-        pluginCurrent_.title = "Plugins";
+        pluginCurrent_.title = TR_NOOP("Plugins");
         int installed = 0, offered = 0;
         for (const auto& e : pluginList_) {
             if (e.installed) installed++;
             else if (!e.offered.empty()) offered++;
         }
-        pluginCurrent_.subtitle = (installed ? std::to_string(installed) + " installed" : std::string("None installed")) +
-                                  (offered ? "  \u00B7  " + std::to_string(offered) + " available" : std::string());
+        pluginCurrent_.subtitle = (installed ? englishNote(TR_NOOP("{0} installed"), {std::to_string(installed)})
+                                             : std::string(TR_NOOP("None installed"))) +
+                                  (offered ? "  \u00B7  " + englishNote(TR_NOOP("{0} available"), {std::to_string(offered)}) : std::string());
         pluginCurrent_.items = pluginListPieces();
         return;
     }
@@ -207,7 +208,7 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
     };
     const bool armedFresh = std::chrono::steady_clock::now() - pluginRemoveAt_ < std::chrono::seconds(5);
 
-    heading("INSTALLED");
+    heading(TR_NOOP("INSTALLED"));
     bool any = false;
     for (const auto& e : pluginList_) {
         if (!e.installed) continue;
@@ -224,16 +225,16 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
             card.chip = e.problem.substr(0, e.problem.find(" - "));
             card.tone = UiItem::Tone::Bad;
         } else if (!e.error.empty()) {
-            card.chip = "STOPPED";
+            card.chip = TR_NOOP("STOPPED");
             card.tone = UiItem::Tone::Bad;
         } else if (e.historyAll > 0) {
-            card.chip = "READING LOGS";
+            card.chip = TR_NOOP("READING LOGS");
             card.tone = UiItem::Tone::Warn;
         } else if (update) {
-            card.chip = "UPDATE " + e.offered;
+            card.chip = englishNote(TR_NOOP("UPDATE {0}"), {e.offered});
             card.tone = UiItem::Tone::Warn;
         } else {
-            card.chip = "RUNNING";
+            card.chip = TR_NOOP("RUNNING");
             card.tone = UiItem::Tone::Good;
         }
         out.push_back(card);
@@ -241,13 +242,13 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
             const size_t dash = e.problem.find(" - ");
             text(dash == std::string::npos ? e.problem : e.problem.substr(dash + 3), UiItem::Tone::Bad);
         } else if (!e.error.empty()) {
-            text("Stopped by an error - " + e.error, UiItem::Tone::Bad);
+            text(englishNote(TR_NOOP("Stopped by an error - {0}"), {e.error}), UiItem::Tone::Bad);
         } else if (e.historyAll > 0) {
             UiItem bar;
             bar.kind = UiItem::Kind::Progress;
             bar.fraction = (double)e.historyDone / (double)e.historyAll;
-            bar.text = "Reading older game logs  \u00B7  " + std::to_string(e.historyDone) + " of " +
-                       std::to_string(e.historyAll);
+            bar.text = std::string(TR_NOOP("Reading older game logs")) + "  \u00B7  " +
+                       englishNote(TR_NOOP("{0} of {1}"), {std::to_string(e.historyDone), std::to_string(e.historyAll)});
             out.push_back(bar);
         }
         UiItem buttons;
@@ -259,22 +260,22 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
         };
         // an update offered comes first and lit, Open behind it
         const bool updateFirst = update && !e.busy;
-        if (updateFirst) button("install:" + e.id, "Update to " + e.offered, "primary");
-        if (e.running) button("open:" + e.id, "Open", updateFirst ? "plain" : "primary");
-        if (e.busy) button("", "Installing...", "plain");
-        if (!e.running && e.problem.empty()) button("restart:" + e.id, "Start again", "plain");
+        if (updateFirst) button("install:" + e.id, englishNote(TR_NOOP("Update to {0}"), {e.offered}), "primary");
+        if (e.running) button("open:" + e.id, TR_NOOP("Open"), updateFirst ? "plain" : "primary");
+        if (e.busy) button("", TR_NOOP("Installing..."), "plain");
+        if (!e.running && e.problem.empty()) button("restart:" + e.id, TR_NOOP("Start again"), "plain");
         // on the rail or not: the list kept tidy
-        if (e.problem.empty()) button((e.shown ? "hide:" : "show:") + e.id, "Show", e.shown ? "ticked" : "tick");
+        if (e.problem.empty()) button((e.shown ? "hide:" : "show:") + e.id, TR_NOOP("Show"), e.shown ? "ticked" : "tick");
         const bool armed = pluginRemoveArmed_ == e.id && armedFresh;
-        button("remove:" + e.id, armed ? "Click again to remove" : "Remove", "danger");
+        button("remove:" + e.id, armed ? TR_NOOP("Click again to remove") : TR_NOOP("Remove"), "danger");
         out.push_back(buttons);
         UiItem end;
         end.kind = UiItem::Kind::CardEnd;
         out.push_back(end);
     }
-    if (!any) text("No plugins installed", UiItem::Tone::Dim);
+    if (!any) text(TR_NOOP("No plugins installed"), UiItem::Tone::Dim);
 
-    heading("AVAILABLE");
+    heading(TR_NOOP("AVAILABLE"));
     bool offeredAny = false;
     for (const auto& e : pluginList_) {
         if (e.installed || e.offered.empty()) continue;
@@ -287,7 +288,7 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
         card.open = true;
         const bool tooNew = Plugins::needsNewerBedrock(e.offeredNeeds, BEDROCK_VERSION);
         if (tooNew) {
-            card.chip = "NEEDS BEDROCK " + e.offeredNeeds;
+            card.chip = englishNote(TR_NOOP("NEEDS BEDROCK {0}"), {e.offeredNeeds});
             card.tone = UiItem::Tone::Warn;
         }
         out.push_back(card);
@@ -295,14 +296,14 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
         buttons.kind = UiItem::Kind::Buttons;
         if (e.busy) {
             buttons.optionIds.push_back("");
-            buttons.options.push_back("Installing...");
+            buttons.options.push_back(TR_NOOP("Installing..."));
             buttons.kinds.push_back("plain");
         } else if (!tooNew) {
             buttons.optionIds.push_back("install:" + e.id);
-            buttons.options.push_back("Install");
+            buttons.options.push_back(TR_NOOP("Install"));
             buttons.kinds.push_back("primary");
         } else {
-            text("Update Bedrock to install it", UiItem::Tone::Dim);
+            text(TR_NOOP("Update Bedrock to install it"), UiItem::Tone::Dim);
         }
         if (!buttons.options.empty()) out.push_back(buttons);
         UiItem end;
@@ -312,12 +313,12 @@ std::vector<Plugins::UiItem> MinerGUI::pluginListPieces() {
     if (!pluginServerNote_.empty()) {
         text(pluginServerNote_, UiItem::Tone::Dim);
     } else if (!offeredAny) {
-        text("No other plugins available", UiItem::Tone::Dim);
+        text(TR_NOOP("No other plugins available"), UiItem::Tone::Dim);
     }
     UiItem again;
     again.kind = UiItem::Kind::Buttons;
     again.optionIds.push_back("refresh");
-    again.options.push_back("Check again");
+    again.options.push_back(TR_NOOP("Check again"));
     again.kinds.push_back("plain");
     out.push_back(again);
     return out;
@@ -429,7 +430,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 const float h = scaleF(tabs ? 28 : 22);
                 float x = left;
                 for (size_t k = 0; k < it.options.size(); k++) {
-                    const std::wstring label = toW(it.options[k]);
+                    const std::wstring label = shownW(it.options[k]);
                     const float w = width(label, font) + scaleF(tabs ? 28 : 20);
                     if (x > left && x + w > edge) {
                         x = left;
@@ -684,7 +685,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 y += scaleF(4);
                 float x = left;
                 for (size_t k = 0; k < it.options.size(); k++) {
-                    const std::wstring label = toW(it.options[k]);
+                    const std::wstring label = shownW(it.options[k]);
                     const float w = (std::max)(scaleF(96), width(label, buttonFont) + scaleF(32));
                     if (x > left && x + w > edge) {
                         x = left;
@@ -828,10 +829,10 @@ void MinerGUI::paintPluginView(Gdiplus::Graphics& g, int cw, int ch, bool page) 
         }
         if (!page) {
             g.FillRectangle(&accentBrush, M, (float)scale(18), scaleF(8), scaleF(8));
-            g.DrawString(toW(pluginCurrent_.title).c_str(), -1, &markFont,
+            g.DrawString(shownW(pluginCurrent_.title).c_str(), -1, &markFont,
                          Gdiplus::RectF(M + scaleF(14), (float)scale(6), titleRight - M - scaleF(14), scaleF(30)),
                          &oneLine, &textBrush);
-            g.DrawString(toW(pluginCurrent_.subtitle).c_str(), -1, &subFont,
+            g.DrawString(shownW(pluginCurrent_.subtitle).c_str(), -1, &subFont,
                          Gdiplus::RectF(M + scaleF(15), (float)scale(36), titleRight - M - scaleF(15), scaleF(16)),
                          &oneLine, &dimBrush);
         }
@@ -877,7 +878,7 @@ void MinerGUI::paintPluginView(Gdiplus::Graphics& g, int cw, int ch, bool page) 
                            std::to_wstring(e.historyAll);
                     footBrush = &dimBrush;
                 } else if (pluginNoteShowing() && pluginNoteId_ == e.id) {
-                    foot = toW(pluginNote_);
+                    foot = shownW(pluginNote_);
                     footBrush = &accentBrush;
                 } else {
                     foot = toW(e.name + " " + e.version);

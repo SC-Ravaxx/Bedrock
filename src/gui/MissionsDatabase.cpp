@@ -124,7 +124,7 @@ void MinerGUI::paintMissionsHead(Gdiplus::Graphics& g, int cw, const std::wstrin
     // is cut rather than running into the title.
     {
         std::wstring where = L"No system in log - Showing all";
-        if (!placeLine_.empty()) where = L"Location: " + placeLine_;
+        if (!placeLine_.empty()) where = L"Location: " + shownW(fromW(placeLine_));
         else if (systemIAmIn()) where = std::wstring(L"Location: ") + CRAFT_SYSTEM_NAMES[systemIAmIn()];
         const bool fixed = !placeLine_.empty() || systemIAmIn();
         Gdiplus::RectF w, title;

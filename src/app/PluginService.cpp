@@ -75,13 +75,13 @@ MinerGUI::PluginView Application::pluginView(const std::string& id, Plugins::UiS
         UiItem why;
         why.kind = UiItem::Kind::Text;
         why.tone = UiItem::Tone::Bad;
-        why.text = p->info().problem.empty() ? "STOPPED - " + p->error() : p->info().problem;
+        why.text = p->info().problem.empty() ? englishNote(TR_NOOP("STOPPED - {0}"), {p->error()}) : p->info().problem;
         view.items = {why};
         if (p->info().problem.empty()) {
             UiItem again;
             again.kind = UiItem::Kind::Buttons;
             again.optionIds = {"bedrock:restart"};
-            again.options = {"Start again"};
+            again.options = {TR_NOOP("Start again")};
             again.kinds = {"primary"};
             view.items.push_back(again);
         }

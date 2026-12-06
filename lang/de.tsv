@@ -45,6 +45,18 @@ OUT OF RANGE - Laser cannot reach deposit	AUSSER REICHWEITE - Laser erreicht das
 # include/MiningAdvice.h  advise
 NO GADGET CAN HELP BREAK DEPOSIT - More laser power is required	KEIN GADGET HILFT BEIM BRECHEN - Mehr Laserleistung nötig
 
+# include/MiningAdvice.h  whileRuns
+{0} and {1}	{0} und {1}
+
+# include/MiningAdvice.h  whileRuns
+\swhile {0} run	\swährend {0} laufen
+
+# include/MiningAdvice.h  whileRuns
+\swhile {0} runs	\swährend {0} läuft
+
+# include/MiningAdvice.h  whileRuns
+{0}, {1} s	{0}, {1} s
+
 # include/MiningAdvice.h  gadgetEffects; include/MiningAdvice.h  laserEffects; include/MiningAdvice.h  moduleEffects
 Instability	Instabilität
 
@@ -113,6 +125,27 @@ VERY HIGH INVENTORY
 
 # src/CommodityTerminal.cpp  commodityLevelWords
 MAX INVENTORY	
+
+# src/Crews.cpp  hoursAndMinutes
+{0} min	{0} min
+
+# src/Crews.cpp  hoursAndMinutes
+{0} h {1} min	{0} h {1} min
+
+# src/Crews.cpp  hoursAndMinutes
+{0} h	{0} h
+
+# src/Crews.cpp  agoWords
+just now	gerade eben
+
+# src/Crews.cpp  agoWords
+{0} ago	vor {0}
+
+# src/Crews.cpp  endsWords
+ended	beendet
+
+# src/Crews.cpp  endsWords
+ends in {0}	endet in {0}
 
 # src/DataBackup.cpp  read
 Not a Bedrock backup - First line should read {0}	Kein Bedrock-Backup - Die erste Zeile muss {0} lauten
@@ -209,6 +242,18 @@ Turn on the Owned filter	Owned-Filter einschalten
 
 # src/FabricatorWatch.cpp  fabricatorFootWords
 Point at each blueprint	Auf jeden Blueprint zeigen
+
+# src/Feedback.cpp  sentWith
+Sent with it: Bedrock {0}	Mitgesendet: Bedrock {0}
+
+# src/Feedback.cpp  sentWith
+Star Citizen {0}	Star Citizen {0}
+
+# src/Feedback.cpp  sentWith
+Installation number	Installationsnummer
+
+# src/Feedback.cpp  sentWith
+Debug folder	Debug-Ordner
 
 # src/GameFiles.cpp  write; src/GameFiles.cpp  writeBackup
 {0} is none of the game's settings files	{0} ist keine Einstellungsdatei des Spiels
@@ -489,6 +534,12 @@ Armor	Rüstung
 # src/WhereToBuy.cpp  UexShops::read
 Shop list unreadable: {0}	Shopliste nicht lesbar: {0}
 
+# src/WhereToBuy.cpp  shopLine
+{0} more	{0} weitere
+
+# src/app/Application.cpp  Application::runWithGUI
+Failed to create the GUI!	Die Oberfläche konnte nicht erstellt werden!
+
 # src/app/DatarunnerService.cpp  Application::watchScreenshots
 Screenshot {0}	Screenshot {0}
 
@@ -516,6 +567,12 @@ Sent to UEX	An UEX gesendet
 # src/app/DatarunnerService.cpp  Application::datarunnerAnswered
 Not sent	Nicht gesendet
 
+# src/app/GameLogFeed.cpp  Application::applyGameState
+{0} - Open space	{0} - Freier Raum
+
+# src/app/GameLogFeed.cpp  Application::applyGameState
+{0} (set manually)	{0} (von Hand gesetzt)
+
 # src/app/GameLogFeed.cpp  Application::gameTextsChosen
 Awaiting game folder	Warten auf den Spielordner
 
@@ -536,6 +593,15 @@ From game log ({0})	Aus dem Spiel-Log ({0})
 
 # src/app/GameLogFeed.cpp  Application::pushLibrary
 {0}  -  {1} from contracts without payout	{0}  -  {1} aus Aufträgen ohne Auszahlung
+
+# src/app/OverlayWindow.cpp  Application::OverlayProc
+SCAN REGION	SCANBEREICH
+
+# src/app/PluginService.cpp  Application::pluginView
+STOPPED - {0}	GESTOPPT - {0}
+
+# src/app/PluginService.cpp  Application::pluginView; src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Start again	Neu starten
 
 # src/app/PluginService.cpp  Application::pluginAction
 No plugin server in this build	Kein Plugin-Server in diesem Build
@@ -3459,6 +3525,66 @@ NO EXACT MATCH - NEAREST VALUES SHOWN	KEIN EXAKTER TREFFER - NÄCHSTE WERTE
 
 # src/gui/PluginsPage.cpp  MinerGUI::createPlugins
 Bedrock · Plugins	Bedrock · Plugins
+
+# src/gui/PluginsPage.cpp  MinerGUI::refreshPluginView
+{0} installed	{0} installiert
+
+# src/gui/PluginsPage.cpp  MinerGUI::refreshPluginView
+None installed	Keins installiert
+
+# src/gui/PluginsPage.cpp  MinerGUI::refreshPluginView
+{0} available	{0} verfügbar
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+INSTALLED	INSTALLIERT
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+STOPPED	GESTOPPT
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+READING LOGS	LIEST LOGS
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+UPDATE {0}	UPDATE {0}
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+RUNNING	LÄUFT
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Stopped by an error - {0}	Durch einen Fehler gestoppt - {0}
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Reading older game logs	Ältere Spiel-Logs werden gelesen
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+{0} of {1}	{0} von {1}
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Update to {0}	Update auf {0}
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Open	Öffnen
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Installing...	Wird installiert...
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Show	Anzeigen
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+No plugins installed	Keine Plugins installiert
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+AVAILABLE	VERFÜGBAR
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Update Bedrock to install it	Bedrock aktualisieren, um es zu installieren
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+No other plugins available	Keine weiteren Plugins verfügbar
+
+# src/gui/PluginsPage.cpp  MinerGUI::pluginListPieces
+Check again	Erneut prüfen
 
 # src/gui/PluginsPage.cpp  MinerGUI::paintPluginView
 All plugins	Alle Plugins
