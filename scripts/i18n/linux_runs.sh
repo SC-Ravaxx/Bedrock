@@ -56,7 +56,8 @@ for step in "$@"; do
         selftest)
             log=$OUT/selftest_${p[1]}.log
             (cd "$BUILD" && env ${extra[@]+"${extra[@]}"} QT_QPA_PLATFORM=offscreen "./${p[2]:-bedrock}" --selftest) > "$log" 2>&1
-            echo "$(date +%T) selftest ${p[1]}: exit $?, passed $(grep -c '\[PASS\]' "$log"), failed $(grep -c '\[FAIL\]' "$log"), $(grep -c '=== Self-test PASSED ===' "$log") PASSED line" ;;
+            rc=$?
+            echo "$(date +%T) selftest ${p[1]}: exit $rc, passed $(grep -c '\[PASS\]' "$log"), failed $(grep -c '\[FAIL\]' "$log"), $(grep -c '=== Self-test PASSED ===' "$log") PASSED line" ;;
         shots)
             dir=$SHOTS/${p[1]}_${p[2]}
             rm -rf "$dir"; mkdir -p "$dir"
@@ -65,7 +66,8 @@ for step in "$@"; do
             (cd "$BUILD" && env ${clock[@]+"${clock[@]}"} ${extra[@]+"${extra[@]}"} BEDROCK_TEXT_CHECK=1 \
                 BEDROCK_SHOT_SCALE="${p[2]}" QT_QPA_PLATFORM="$(platform)" \
                 timeout 1500 "./${p[3]:-bedrock}" --screenshot "$dir") > "$dir.log" 2>&1
-            echo "$(date +%T) shots ${p[1]} ${p[2]} % exit $?, pngs $(ls "$dir"/*.png 2>/dev/null | wc -l), text check lines not PASS: $(grep TEXTCHECK "$dir.log" | grep -vc 'TEXTCHECK PASS')" ;;
+            rc=$?
+            echo "$(date +%T) shots ${p[1]} ${p[2]} % exit $rc, pngs $(ls "$dir"/*.png 2>/dev/null | wc -l), text check findings: $(grep -E '^TEXTCHECK (CUT|CLIPPED|OVERLAP|SPLIT)' "$dir.log" | cut -d' ' -f2 | sort | uniq -c | tr -s ' \n' ' ')" ;;
         probe)
             if [ "${p[1]}" = on ]; then python3 "$HERE/frames_probe.py" "$SRC" || exit 1
             else python3 "$HERE/frames_probe.py" "$SRC" undo || exit 1; fi
