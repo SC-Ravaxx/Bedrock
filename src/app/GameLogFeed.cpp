@@ -291,6 +291,33 @@ void Application::watchLogLeftBehind() {
     applyShip();
 }
 
+void Application::followRunningGame(std::chrono::steady_clock::time_point now) {
+    if (now - runningGameChecked_ < std::chrono::seconds(30)) return;
+    runningGameChecked_ = now;
+    const std::filesystem::path followed = library_.gameLog();
+    if (followed.empty()) return;   // looked for every half minute in pollLibrary
+    if (!gameLogOverride_.empty() && followed == GameLogPlaces::fromUtf8(gameLogOverride_)) return;
+    const std::filesystem::path running =
+        GameLogPlaces::runningGameLog(followed, GameLogPlaces::gameExes(), std::chrono::seconds(30));
+    if (running.empty()) return;
+    std::cout << "\n[game log] the running game writes " << running.string() << ", not " << followed.string()
+              << " - following it" << std::endl;
+    // As at a start in that channel: its library, read from its start (the
+    // one left saves first); the game state, the seat and the game's
+    // generation follow from the log in pollLibrary, the window is told
+    // anew, and the channel's own game texts are written
+    library_.setGameLog(running);
+    gameLogFound_ = GameLogPlaces::toUtf8(running);
+    libraryPushed_ = false;
+    ranksPushed_ = false;
+    contractsPushed_ = false;
+    telemetryRefusedShown_ = -1;
+    logSinceChecked_ = {};
+    gameTextsDue_ = true;
+    gameTextsDueAt_ = now;
+    writeSessionInfo();
+}
+
 void Application::pollLibrary() {
     // A backup per 15 ms while the history is read, else the live log every
     // two seconds - quicker than anyone walks from a hand-in to the bench
@@ -302,6 +329,8 @@ void Application::pollLibrary() {
         // The game may have started since - look again every half minute
         followGameLog();
     }
+    // ...and a game started since in another channel than the one followed
+    followRunningGame(now);
     const bool changed = library_.poll();
     if (changed || !libraryPushed_) pushLibrary();
     // ...and what was traded at the terminals, out of the same logs

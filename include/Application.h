@@ -665,6 +665,12 @@ private:
     void watchLogLeftBehind();
     std::filesystem::path logWrittenSince_;
     std::chrono::steady_clock::time_point logSinceChecked_{};
+    // ...and where it is not, the running game's followed instead, as a start
+    // in that channel would: started before the game, Bedrock took the
+    // channel the launcher started last. Every half minute, unless gamelog=
+    // pins the log (GameLogPlaces::runningGameLog).
+    void followRunningGame(std::chrono::steady_clock::time_point now);
+    std::chrono::steady_clock::time_point runningGameChecked_{};
     std::string seatShip() const; // the ship's class sat in, else the log's last
     // The seat as the loadout's reading knows it: ship, hull, in or out and
     // the boardings - another key, the loadout read afresh

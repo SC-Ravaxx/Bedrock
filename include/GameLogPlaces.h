@@ -52,4 +52,12 @@ std::filesystem::path locate(const Clues& clues);
 // junction: HOTFIX to LIVE) is passed over.
 std::filesystem::path writtenSince(const std::filesystem::path& log, std::chrono::seconds slack);
 
+// The Game.log the running game writes where it is not `followed`, else empty.
+// The running game's exe decides (`exes`, gameExes()): the log beside the
+// first of them that has one, unless that is `followed` itself (in a folder
+// that is `followed`'s under another name too). With none, the newest log of
+// another channel beside `followed`'s written since (writtenSince).
+std::filesystem::path runningGameLog(const std::filesystem::path& followed,
+                                     const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack);
+
 }  // namespace SCMiner::GameLogPlaces

@@ -619,6 +619,10 @@ std::int64_t BlueprintLibrary::writeTime(const std::filesystem::path& path) {
 }
 
 void BlueprintLibrary::setGameLog(const std::filesystem::path& gameLog) {
+    // What the library holds and has not saved yet (a backup's watermark is
+    // saved every fiftieth) goes to its own file first: another channel's
+    // log reads another channel's file in its place
+    if (dirty_) save();
     gameLog_ = gameLog;
     offset_ = 0;
     liveEpoch_ = 0;

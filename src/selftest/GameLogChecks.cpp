@@ -3,6 +3,7 @@
 // Game.log is.
 #include "SelfTestSupport.h"
 #include "GameLogPlaces.h"
+#include "WholeFile.h"
 
 #include <cwctype>
 #ifdef _WIN32
@@ -110,6 +111,73 @@ void checkGameLogPlaces(bool& allPassed) {
                            "the PTU's, left ten hours before LIVE's, is not - LIVE's, the newest, is, and so is one "
                            "written within half a minute of the other; a channel's folder without a log counts for "
                            "nothing, and a log that is not there has no other written since");
+    }
+    {
+        // Started before the game, Bedrock follows the channel the launcher
+        // started last; every half minute the running game's log is followed
+        // instead (Application::followRunningGame). The game's exe decides,
+        // else the log another channel's was written after
+        const fs::path root = temp.path() / "Install" / "StarCitizen";
+        fs::create_directories(root / "LIVE" / "Bin64", ec);
+        fs::create_directories(root / "PTU" / "Bin64", ec);
+        const fs::path liveLog = root / "LIVE" / "Game.log", ptuLog = root / "PTU" / "Game.log";
+        writeFile(liveLog, "<LIVE>\n");
+        writeFile(ptuLog, "<PTU>\n");
+        const auto now = fs::file_time_type::clock::now();
+        fs::last_write_time(liveLog, now - std::chrono::hours(2), ec);
+        fs::last_write_time(ptuLog, now - std::chrono::hours(2), ec);
+        const std::chrono::seconds slack(30);
+        const fs::path equal = P::runningGameLog(liveLog, {}, slack);
+        fs::last_write_time(ptuLog, now, ec);
+        const fs::path newer = P::runningGameLog(liveLog, {}, slack);
+        const fs::path fromNewer = P::runningGameLog(ptuLog, {}, slack);
+        const fs::path liveExe = root / "LIVE" / "Bin64" / "StarCitizen.exe";
+        const fs::path byExe = P::runningGameLog(ptuLog, {liveExe}, slack);
+        const fs::path exeFollowed = P::runningGameLog(liveLog, {liveExe}, slack);
+        const fs::path exeNoLog = P::runningGameLog(liveLog, {temp.path() / "Other" / "Bin64" / "StarCitizen.exe"}, slack);
+        const fs::path none = P::runningGameLog({}, {liveExe}, slack);
+        allPassed &= check(equal.empty() && !newer.empty() && fs::equivalent(newer, ptuLog, ec) && fromNewer.empty() &&
+                               !byExe.empty() && fs::equivalent(byExe, liveLog, ec) && exeFollowed.empty() &&
+                               !exeNoLog.empty() && fs::equivalent(exeNoLog, ptuLog, ec) && none.empty(),
+                           "the channel followed gives way to the running game's: to the log beside the game's exe, "
+                           "else to another channel's log written since - LIVE's to the PTU's written two hours "
+                           "later, never while both were written alike, never back; the exe's own channel stays "
+                           "however new another log is");
+    }
+    {
+        // ...and a library switched to another channel's log keeps what it
+        // read in the one before: a backup read and not yet saved (saved
+        // every fiftieth) goes to that channel's file first
+        const fs::path root = temp.path() / "Switch";
+        const fs::path live = root / "LIVE", ptu = root / "PTU";
+        fs::create_directories(live / "logbackups", ec);
+        fs::create_directories(ptu, ec);
+        fs::create_directories(root / "data", ec);
+        const auto received = [](const char* name) {
+            return std::string("<2026-11-18T10:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "
+                               "\"Received Blueprint: ") + name + ": \" [3] to queue. New queue size: 1\n";
+        };
+        writeFile(live / "logbackups" / "Game Build(1) 01.log", received("FS-9 LMG"));
+        writeFile(live / "logbackups" / "Game Build(1) 02.log", "<nothing>\n");
+        writeFile(live / "Game.log", "<LIVE>\n");
+        writeFile(ptu / "Game.log", "<PTU>\n");
+        const auto now = fs::file_time_type::clock::now();
+        fs::last_write_time(live / "logbackups" / "Game Build(1) 01.log", now - std::chrono::hours(3), ec);
+        fs::last_write_time(live / "logbackups" / "Game Build(1) 02.log", now - std::chrono::hours(2), ec);
+        SCMiner::AppPaths::useDataFolder(root / "data");
+        {
+            SCMiner::BlueprintLibrary lib;
+            lib.load();
+            lib.setGameLog(live / "Game.log");
+            lib.poll();   // the older backup, unsaved: one more waits
+            lib.setGameLog(ptu / "Game.log");
+        }
+        SCMiner::AppPaths::useDataFolder({});
+        std::string kept;
+        SCMiner::WholeFile::read(root / "data" / SCMiner::BlueprintLibrary::FILE_NAME, kept);
+        allPassed &= check(kept.find("FS-9 LMG") != std::string::npos && kept.find("history_until") != std::string::npos,
+                           "a library switched from LIVE's log to the PTU's saves what it read of LIVE's backups "
+                           "and had not saved yet to LIVE's file first");
     }
 #ifdef _WIN32
     {
