@@ -814,7 +814,7 @@ struct Api {
         lua_createtable(L, (int)rows.size(), 0);
         for (size_t i = 0; i < rows.size(); i++) {
             const UexCommodityLine& r = rows[i];
-            lua_createtable(L, 0, 12);
+            lua_createtable(L, 0, 13);
             field(L, "commodity", r.commodity);
             field(L, "terminal", r.terminal);
             field(L, "system", r.system);
@@ -824,6 +824,7 @@ struct Api {
             field(L, "scuBuy", (double)r.scuBuy);
             field(L, "stockBuy", (double)r.stockBuy);
             field(L, "scuSellStock", (double)r.scuSellStock);
+            field(L, "scuSell", (double)r.scuSell);
             field(L, "stockSell", (double)r.stockSell);
             field(L, "reported", (double)r.reported * 1000);
             boxes(L, r.boxes);

@@ -68,15 +68,18 @@
 //   bedrock.uex.stamp()            when the prices were fetched, Unix ms; 0 none
 //   bedrock.uex.prices()           {updated = <ms>, rows = {{commodity, terminal,
 //                                  system, place, buy, sell, scuBuy, stockBuy,
-//                                  scuSellStock, stockSell, boxes = {..}, reported
-//                                  = <ms>}, ...}}; stock 1 empty ... 7 full
+//                                  scuSellStock, stockSell, scuSell, boxes = {..},
+//                                  reported = <ms>}, ...}}; stock 1 empty ... 7
+//                                  full; scuSell what it still buys, 0 not said
 //   bedrock.uex.vehicles()         {{name, fullName, scu, boxes = {..}}, ...}
 //
 // Every plugin has what a ship's hold takes, by the game's own cargo grids
 // (CargoPack.h): a ship by its class, its name or UEX's name for it, the box
-// sizes a terminal sells (nil: all), how much is wanted (nil: all it takes);
-// nil where the ship's grids are not known:
-//   bedrock.cargo(ship, sizes, want) {ship, scu, capacity, grids, boxes =
+// sizes a terminal sells (nil: all), how much is wanted (nil: all it takes),
+// the modules fitted where it takes others (nil: its default's); nil where
+// the ship's grids are not known. module and modules = {{name, capacity},
+// ...} only for a ship that takes other modules ("Cargo Module"):
+//   bedrock.cargo(ship, sizes, want, module) {ship, scu, capacity, grids, module, modules, boxes =
 //                                  {{size, count}, ...}, the biggest first,
 //                                  parts = {{place, size, scu, capacity, boxes},
 //                                  ...}, grid by grid: place "rear", size

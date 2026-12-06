@@ -136,6 +136,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
             line.scuBuy = (int)row.numberOr("scu_buy");
             line.stockBuy = (int)row.numberOr("status_buy");
             line.scuSellStock = (int)row.numberOr("scu_sell_stock");
+            line.scuSell = (int)row.numberOr("scu_sell");
             line.stockSell = (int)row.numberOr("status_sell");
             line.boxes = uexBoxSizes(row.textOr("container_sizes"));
             line.reported = reported;

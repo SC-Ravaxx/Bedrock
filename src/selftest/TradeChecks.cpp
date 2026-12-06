@@ -195,7 +195,8 @@ void checkUexPrices(bool& allPassed) {
         // the stock and the box sizes; month-old and priceless lines out ----
         std::string full = rows;
         full += ",{\"id_terminal\":507,\"terminal_name\":\"Ashland\",\"commodity_name\":\"Agricium\",\"price_buy\":2400,"
-                "\"price_sell\":2650,\"scu_buy\":312,\"status_buy\":4,\"scu_sell_stock\":20,\"status_sell\":2,"
+                "\"price_sell\":2650,\"scu_buy\":312,\"status_buy\":4,\"scu_sell_stock\":20,\"scu_sell\":140,"
+                "\"status_sell\":2,"
                 "\"container_sizes\":\"1,2,4,8,16\",\"date_modified\":" + std::to_string(now - 3600) + "}";
         UexPrices all;
         std::string allWhy;
@@ -208,6 +209,7 @@ void checkUexPrices(bool& allPassed) {
         }
         const bool rowsKept = allRead && all.rows().size() == 19 && agri && agri->buy == 2400 && agri->sell == 2650 &&
                               agri->scuBuy == 312 && agri->stockBuy == 4 && agri->scuSellStock == 20 &&
+                              agri->scuSell == 140 &&
                               agri->stockSell == 2 && agri->boxes == std::vector<int>{1, 2, 4, 8, 16} &&
                               agri->system == "Pyro" && agri->place == "Pyro" + dot + "Ignis" &&
                               agri->reported == now - 3600 && levski == 3;
@@ -225,7 +227,8 @@ void checkUexPrices(bool& allPassed) {
                                 vehicles[1].scu == 0 && vehicles[1].boxes.empty() &&
                                 !SCMiner::readUexVehicles("{\"status\":\"error\"}", none, vehiclesWhy) && !vehiclesWhy.empty();
         allPassed &= check(rowsKept && vehiclesOk, "UEX's whole price list kept for the plugins - each line both ways, "
-                                                   "its stock and box sizes, month-old and priceless lines out - and its "
+                                                   "its stock, what it still buys and box sizes, month-old and priceless "
+                                                   "lines out - and its "
                                                    "vehicles' holds and box sizes");
     }
 }

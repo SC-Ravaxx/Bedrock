@@ -33,6 +33,7 @@ struct UexCommodityLine {
     int scuBuy = 0;             // SCU it has to sell, as last reported; 0 not said
     int stockBuy = 0;           // its stock, 1 empty ... 7 full; 0 not said
     int scuSellStock = 0;       // SCU of it the terminal holds, bought from players
+    int scuSell = 0;            // SCU of it the terminal still buys (its demand), as last reported; 0 not said
     int stockSell = 0;          // ...as a state: 7 full, it takes nothing now
     std::vector<int> boxes;     // the box sizes it is sold in, SCU: {1, 2, 4, 8, 16, 24, 32}
     long long reported = 0;     // when, Unix seconds
