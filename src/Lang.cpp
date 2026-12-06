@@ -15,7 +15,6 @@
 #include <cwchar>
 #include <fstream>
 #include <mutex>
-#include <sstream>
 #include <unordered_map>
 
 namespace SCMiner {
@@ -82,12 +81,29 @@ bool fileName(const std::string& code) {
     return true;
 }
 
+// A language file is a plain file of a few hundred kilobytes with one line per
+// text. What stands under its name and is something else is no language file:
+// a folder, a pipe (to open one would wait for ever), a device, a file of many
+// megabytes. And more keys than any catalogue has are not read: a file made so
+// that every key falls on the same place of the table would hold the start for
+// minutes.
+constexpr std::uintmax_t FILE_LIMIT = 4u << 20;
+constexpr size_t KEY_LIMIT = 20000;
+
 bool wholeFile(const std::filesystem::path& file, std::string& bytes) {
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(file, error) || error) return false;
+    const std::uintmax_t size = std::filesystem::file_size(file, error);
+    if (error || size > FILE_LIMIT) return false;
     std::ifstream in(file, std::ios::binary);
     if (!in.is_open()) return false;
-    std::ostringstream all;
-    all << in.rdbuf();
-    bytes = all.str();
+    // one byte more than the limit at most, should the file grow while it is read
+    std::string all(static_cast<size_t>(FILE_LIMIT) + 1, '\0');
+    in.read(&all[0], static_cast<std::streamsize>(all.size()));
+    const size_t got = static_cast<size_t>(in.gcount());
+    if (got > FILE_LIMIT) return false;
+    all.resize(got);
+    bytes = std::move(all);
     return true;
 }
 
@@ -257,6 +273,7 @@ Read use(const std::string& fileBytes, const std::string& code) {
         const std::wstring english = unescaped(columns[first]).c_str();
         const std::wstring translation = unescaped(columns[first + 1]).c_str();
         if (english.empty()) continue;
+        if (seen.size() >= KEY_LIMIT) break;
         if (seen.count(english) != 0) {
             read.twice++;
             continue;
@@ -365,8 +382,20 @@ std::vector<std::string> available(const std::filesystem::path& dataFolder, cons
         std::error_code error;
         for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
             const std::filesystem::path file = it->path();
-            if (file.extension() != ".tsv" || !it->is_regular_file(error)) continue;
-            const std::string code = file.stem().string();
+            if (file.extension() != ".tsv" || !it->is_regular_file(error) || error) continue;
+            // what choose() would not read is not offered
+            if (it->file_size(error) > FILE_LIMIT || error) continue;
+            // The name sign by sign, never converted: path::string() throws on Windows for a
+            // name with a sign outside the system's code page, and that would end the start
+            const std::filesystem::path stem = file.stem();
+            std::string code;
+            for (const auto sign : stem.native()) {
+                if (sign < 0x20 || sign > 0x7E) {
+                    code.clear();
+                    break;
+                }
+                code += static_cast<char>(sign);
+            }
             if (fileName(code) && code != "pseudo") codes.push_back(code);
         }
     }

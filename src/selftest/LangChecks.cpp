@@ -15,6 +15,9 @@
 #include <chrono>
 #include <cstdint>
 #include <cwchar>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 namespace selftest_detail {
 
@@ -129,6 +132,73 @@ void checkLanguage(bool& allPassed) {
                                std::string(own ? "" : " (own)") + (shipped ? "" : " (shipped)") +
                                (missing ? "" : " (missing)") + (noPath ? "" : " (path)"));
         Lang::none();
+    }
+    // ---- what stands under a language file's name ----
+    {
+        TempFolder folder("bedrock_selftest_lang_kinds");
+        const std::filesystem::path data = folder.path() / "data";
+        const std::filesystem::path program = folder.path() / "program";
+        const wchar_t* english = L"Edit ship";
+        writeFile(program / "lang" / "xx.tsv", "Edit ship\tprogram's\n");
+        writeFile(data / "lang" / "de.tsv", "Edit ship\tdata's\n");
+        // a folder where the data folder's file would be: the file beside the program is read
+        std::error_code error;
+        std::filesystem::create_directories(data / "lang" / "xx.tsv", error);
+        const bool folderSkipped = Lang::choose("xx", data, program) && std::wstring(tr(english)) == L"program's";
+        // a file of more megabytes than a language file has is not read
+        writeFile(data / "lang" / "big.tsv", "Edit ship\tbig\n" + std::string(4u << 20, '#'));
+        const bool bigSkipped = !Lang::choose("big", data, program) && tr(english) == english;
+#ifndef _WIN32
+        // a pipe: asked what it is before it is opened, so the start does not wait on it
+        const bool piped = ::mkfifo((data / "lang" / "pipe.tsv").c_str(), 0600) == 0;
+        const bool pipeSkipped = !piped || (!Lang::choose("pipe", data, program) && tr(english) == english);
+#else
+        const bool pipeSkipped = true;
+#endif
+        // names that are no code: letters of other scripts (on Windows outside the system's code page,
+        // where converting the name would throw), a blank
+        writeFile(data / "lang" / std::filesystem::path(L"\u65E5\u672C\u8A9E.tsv"), "Edit ship\tx\n");
+        writeFile(data / "lang" / std::filesystem::path(L"\u0420\u0443\u0441\u0441\u043A\u0438\u0439.tsv"), "Edit ship\tx\n");
+        writeFile(data / "lang" / "my file.tsv", "Edit ship\tx\n");
+        std::vector<std::string> offered;
+        bool threw = false;
+        try {
+            offered = Lang::available(data, program);
+        } catch (...) {
+            threw = true;
+        }
+        const bool codes = !threw && offered == std::vector<std::string>{"de", "xx"};
+        Lang::none();
+        allPassed &= check(folderSkipped && bigSkipped && pipeSkipped && codes,
+                           "Language: a folder, a pipe or a file of many megabytes under a language file's name is "
+                           "not read, and a file whose name is no code - letters of another script, a blank - is "
+                           "not offered" +
+                               std::string(folderSkipped ? "" : " (folder)") + (bigSkipped ? "" : " (size)") +
+                               (pipeSkipped ? "" : " (pipe)") + (codes ? "" : threw ? " (names: thrown)" : " (names)"));
+    }
+    {
+        // 200,000 keys made to fall on one place of the table: only as many are read as a catalogue can
+        // have, so reading takes no longer than for any file
+        std::string colliding;
+        int lines = 0;
+        for (char32_t lead = U'a'; lead <= U'j'; lead++) {
+            for (char32_t middle = 0x4E00; middle <= 0x9FFF; middle++) {
+                uint32_t hash = 2166136261u;
+                hash = (hash ^ static_cast<uint32_t>(lead)) * 16777619u;
+                hash = (hash ^ static_cast<uint32_t>(middle)) * 16777619u;
+                const char32_t last = hash & 0xFFFFu;   // with it the hash's low 16 bits are zero
+                if (last < 0x20 || (last >= 0xD800 && last <= 0xDFFF) || last >= 0xFFFE) continue;
+                colliding += SCMiner::Chars::toUtf8(std::u32string{lead, middle, last}) + "\tx\n";
+                lines++;
+            }
+        }
+        const auto start = std::chrono::steady_clock::now();
+        const Lang::Read read = Lang::use(colliding, "colliding");
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        Lang::none();
+        allPassed &= check(lines > 150000 && read.texts > 0 && read.texts <= 20000 && took < 10.0,
+                           "Language: of a file whose keys all fall on one place of the table no more are read "
+                           "than a catalogue can have, and reading it does not hold the start");
     }
     {
         const std::string kept = Lang::configured();
