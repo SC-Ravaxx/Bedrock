@@ -338,6 +338,112 @@ Proofs (commit "Language layer: the language chosen in Settings, for the next st
   run, which puts the window up without the app: the card's list there is the made-up one. The click's way
   (remember + region_config.txt) is the self-test's.
 
+## R2.7 German, a draft (task 7)
+
+lang/de.tsv: the catalogue of the tree as it is after task 6 (1956 texts, `catalogue.py`) with a German
+column. Made with four helpers working on parts of the catalogue against a brief (plain German as an app
+dialog says it, short, game names and keys English, the user addressed as little as possible), then
+read through here: "Strg" put back to "Ctrl" (the key is written on the keyboard as the game names it),
+"du" taken out of 50 of 51 lines where German does without it (it stays in "Danke, dass du einer davon
+bist." - a thank-you to the player), and three buttons shortened after the first picture run ("Edit ship"
+Ändern, "Paste key" Einfügen, "Remove key" Entfernen - "Schiff bearbeiten" was clipped in 76 pictures).
+NOT read by a German native speaker: a draft for the owner.
+
+`python3 scripts/i18n/check.py <wrapped tree> lang/de.tsv`: 1956 lines, 1218 with a translation Bedrock
+uses, 738 empty (English); 0 placeholder faults, 0 spaces at the ends that differ, 0 lines without a tab,
+0 keys the code does not have. The 738: the What's New history (654, left English as allowed), names, units
+and keys (UEX, SCU, aUEC, Ctrl +, the module abbreviations, the slot names [location] ...), and a few words
+the game shows in English (BRIEFING, Hauling, Game Telemetry, Datarunner, Scan, Community).
+
+The text check, German against English, per window (`python3 scripts/i18n/window_report.py
+shots/t6w_<p>.log shots/de2_<p>.log`; the wrapped build of task 6, de.tsv as lang/de.tsv beside it,
+BEDROCK_LANG=de; a window is the pictures' name up to the first "_"; counts are findings in pictures, the
+language's minus English's, with both in brackets):
+
+At 100 %:
+
+| window | pictures | CUT new (lang / en) | CLIPPED new (lang / en) | OVERLAP new (lang / en) | SPLIT new (lang / en) |
+|---|---|---|---|---|---|
+| about | 1 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| blueprint | 11 | +0 (0 / 0) | +0 (0 / 0) | +0 (2 / 2) | +0 (0 / 0) |
+| blueprints | 7 | +0 (0 / 0) | +8 (8 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| datarunner | 19 | +2 (2 / 0) | +5 (5 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| first | 1 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| gear | 17 | +0 (0 / 0) | +0 (3 / 3) | +0 (0 / 0) | +0 (0 / 0) |
+| loadout | 7 | +0 (0 / 0) | +0 (0 / 0) | +3 (3 / 0) | +0 (0 / 0) |
+| missions | 2 | +0 (4 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| notes | 8 | +0 (12 / 12) | +7 (7 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| overlay | 33 | +1 (5 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| phone | 12 | +0 (0 / 0) | +1 (1 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| places | 1 | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| planner | 38 | +1 (1 / 0) | +1 (2 / 1) | +7 (7 / 0) | +0 (0 / 0) |
+| refinery | 14 | +0 (0 / 0) | +0 (0 / 0) | +17 (27 / 10) | +0 (0 / 0) |
+| rock | 25 | +2 (14 / 12) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| settings | 19 | +6 (6 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| uex | 11 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (2 / 2) |
+| whats | 3 | +0 (0 / 0) | +0 (2 / 2) | +0 (0 / 0) | +0 (0 / 0) |
+| all | | +13 | +25 | +29 | +0 |
+
+- about CLIPPED: `Entwicklung und den Server, von dem die Updates kommen, unterstützen m`
+- blueprints CLIPPED: `Nach Komponente`; `RAFFINIERT · SCU`
+- datarunner CUT: `PRO EINHEIT`; `UEX nimmt Meldungen nur von registrierten Datarunnern an`
+- datarunner CLIPPED: `Wiederherstellen`
+- datarunner OVERLAP: `UEX DATARUNNER`
+- first CLIPPED: `Einstellbar unter Options › Graphics › Window Mode - im Fullscreen ble`
+- loadout OVERLAP: `LASERKOPF`
+- notes CLIPPED: `Datei hinzufügen`; `Enter zum Verlinken  ·  Weitertippen zum Ignorieren`
+- overlay CUT: `Copper + Borase ×2 + Bexalite ×3`; `Corundum + Bexalite ×2 + Gold ×3`; `Hephaestanite + Harvestable/Salvage ×9`; `Quartz + Gold ×2 + Bexalite ×3`; `·  Helix II, Hofstede-S2, Helix II`
+- phone CLIPPED: `Entwicklung und den Server, von dem die Updates kommen, unterstützen m`
+- phone OVERLAP: `ENDWERT`
+- places CUT: `Genau, außer wenn das Log den Ort nicht erkennen kann`
+- planner CUT: `CRU-L1  ·  Vela_Mining  ·  eingestellt 2 Tage her`
+- planner CLIPPED: `Buying Quantainium, any
+quality`; `Eine Meldung enthält die geprüften Werte, das Bild und den eigenen UEX`
+- planner OVERLAP: `HAND MINABLES`; `HEPHAESTANITE`; `QUANTAINIUM`; `ROC DEPOSITS`
+- refinery OVERLAP: `103 %  ·  moderate`; `299 %  ·  heavy`; `304 %`; `62 %  ·  light`; `AUSBEUTE DER STATIONEN`; `FRACHTERGEBNIS`
+- rock CUT: `Helix II  ·  3× Rieger-C3  ·  hergestellt +28.84 %`; `Hofstede-S2  ·  FLTR-XL  ·  Rieger-C3  ·  hergestellt +21.72 %`; `Vorkommen bei 48.0 m - 76 % der Leistung von 30,989 wirksam, volle Lei`; `Vorkommen bei 57.0 m - 66 % der Leistung von 17,309 wirksam, volle Lei`
+- settings CUT: `Beim Windows-Start wartet Bedrock ohne Fenster und öffnet sich mit dem`
+- uex CLIPPED: `Im UEX-Markt-Tab des Erzsuchers öffnet ein Klick auf ein Angebot mit b`
+
+At 125 % (the lines under the table name the texts; at 125 % they are the same and more of them):
+
+| window | pictures | CUT new (lang / en) | CLIPPED new (lang / en) | OVERLAP new (lang / en) | SPLIT new (lang / en) |
+|---|---|---|---|---|---|
+| about | 1 | +0 (0 / 0) | +2 (2 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| blueprint | 11 | +0 (0 / 0) | +0 (0 / 0) | +0 (2 / 2) | +0 (0 / 0) |
+| blueprints | 7 | +0 (0 / 0) | +8 (10 / 2) | +0 (0 / 0) | +0 (0 / 0) |
+| datarunner | 19 | +2 (2 / 0) | +5 (5 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| first | 1 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| gear | 17 | +0 (0 / 0) | -1 (2 / 3) | +1 (1 / 0) | +0 (0 / 0) |
+| loadout | 7 | +0 (0 / 0) | -7 (0 / 7) | +10 (10 / 0) | +0 (0 / 0) |
+| missions | 2 | +0 (4 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| news | 3 | +0 (0 / 0) | -1 (0 / 1) | +0 (0 / 0) | +0 (0 / 0) |
+| notes | 8 | +0 (12 / 12) | +7 (14 / 7) | +0 (0 / 0) | +0 (0 / 0) |
+| overlay | 33 | +1 (5 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| phone | 12 | +0 (0 / 0) | +1 (1 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| places | 1 | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| planner | 38 | +1 (1 / 0) | -41 (39 / 80) | +36 (36 / 0) | +0 (0 / 0) |
+| refinery | 14 | +0 (0 / 0) | +0 (0 / 0) | +15 (30 / 15) | +0 (0 / 0) |
+| rock | 25 | +2 (14 / 12) | -27 (0 / 27) | +0 (0 / 0) | +0 (0 / 0) |
+| settings | 19 | +6 (6 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| site | 6 | +0 (0 / 0) | -2 (0 / 2) | +0 (0 / 0) | +0 (0 / 0) |
+| tour | 11 | +0 (0 / 0) | -1 (0 / 1) | +0 (0 / 0) | +0 (0 / 0) |
+| uex | 11 | +0 (0 / 0) | -1 (0 / 1) | +0 (0 / 0) | +0 (2 / 2) |
+| whats | 3 | +0 (0 / 0) | +0 (2 / 2) | +0 (0 / 0) | +0 (0 / 0) |
+| all | | +13 | -57 | +64 | +0 |
+
+What the numbers say: German adds 13 cut texts and 29 overlaps at 100 %, 64 overlaps at 125 %, no split
+line. CLIPPED falls at 125 % (-57): the rock cards (-27) and the planner (-41, while its OVERLAP
+rises by 36) - not looked into further; the planner's lines are laid out anew with German widths. The ones to shorten or give room, by the owner's eye on Windows: the Settings START line (6
+pictures), PRO EINHEIT, the Datarunner sign-up line, the refinery's AUSBEUTE DER STATIONEN and
+FRACHTERGEBNIS headings beside the percentages, LASERKOPF and ENDWERT in the loadout card, the planner's
+group headings (the game's names, English, overlap at 125 %), "Nach Komponente", "Datei hinzufügen",
+"Wiederherstellen". Several lines are cut in English too (the notes, the missions list).
+Composed word order shows: "eingestellt 2 Tage her" (posted + "2 days ago") - task 10.
+
+Not checked here: Windows (Segoe UI is narrower than DejaVu: the counts there will be lower), the plugin
+pictures, the phone page (its texts are not looked up - task 9).
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.
