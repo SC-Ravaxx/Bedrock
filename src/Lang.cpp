@@ -75,9 +75,21 @@ const wchar_t* pseudoOf(Table& table, const wchar_t* english) {
 
 bool fileName(const std::string& code) {
     if (code.empty() || code.size() > 24) return false;
+    std::string small;
     for (char c : code) {
         const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
         if (!ok) return false;
+        small += (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+    }
+    // Not a name Windows reads as a device whatever stands behind its dot (con.tsv is the console,
+    // com1.tsv a serial port that would be read to its end): told from the word, with no call to
+    // the system
+    for (const char* device : {"con", "prn", "aux", "nul"}) {
+        if (small == device) return false;
+    }
+    if (small.size() == 4 && (small.compare(0, 3, "com") == 0 || small.compare(0, 3, "lpt") == 0) && small[3] >= '0' &&
+        small[3] <= '9') {
+        return false;
     }
     return true;
 }

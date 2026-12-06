@@ -205,12 +205,19 @@ void checkLanguage(bool& allPassed) {
         Lang::configure("selftest-no-such-file");
         const bool remembered = Lang::configured() == "selftest-no-such-file" && Lang::code().empty();
         Lang::configure("..\\x");
-        const bool refused = Lang::configured().empty();
+        bool refused = Lang::configured().empty();
+        // nor a name Windows reads as a device, in any case
+        for (const char* device : {"con", "NUL", "aux", "Prn", "com1", "LPT9"}) {
+            Lang::configure(device);
+            refused &= Lang::configured().empty() && !Lang::choose(device);
+        }
+        Lang::configure("com");
+        const bool word = Lang::configured() == "com";
         Lang::configure(kept);
         Lang::none();
-        allPassed &= check(remembered && refused,
+        allPassed &= check(remembered && refused && word,
                            "Language: region_config.txt's language is kept for the next save even without its file, "
-                           "and not kept when it is no file name");
+                           "and not kept when it is no file name or the name of a device");
     }
 
 #ifdef BEDROCK_DEV_TOOLS
