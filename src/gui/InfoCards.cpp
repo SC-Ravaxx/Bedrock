@@ -134,7 +134,7 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
         y += scaleF(18);
     }
 
-    g.DrawString(L"Game data 4.10", -1, &subFont,
+    g.DrawString(L"Game data 5.0", -1, &subFont,
                  Gdiplus::RectF(left, card.GetBottom() - scaleF(22), right - left, scaleF(16)),
                  &rightAlign, &faintBrush);
 }

@@ -157,7 +157,7 @@ ui	Scan	扫描
 ui	Gear	装备
 ui	Feedback	反馈
 ui	Datarunner	数据上报
-ui	Mining companion  ·  Star Citizen 4.10	采矿助手  ·  Star Citizen 4.10
+ui	Mining companion  ·  Star Citizen 5.0	采矿助手  ·  Star Citizen 5.0
 ui	Bug reports and ideas	错误报告与想法
 ui	by Ravaxx	作者 Ravaxx
 ui	Star Citizen must run in Borderless Window mode	Star Citizen 必须以无边框窗口模式运行
@@ -634,7 +634,7 @@ ui	Type to start a note · Drag a note onto a folder to move it	输入即可记�
 ui	Ctrl+V pastes a picture from the clipboard into the note	Ctrl+V 把剪贴板里的图片放进笔记
 ui	Type an ore, location or recipe and press Enter to link it	输入矿石、地点或配方后按 Enter 即可链接
 ui	F, B, N and O also work here	F、B、N、O 在这里也能用
-ui	Game data 4.10	游戏数据 4.10
+ui	Game data 5.0	游戏数据 5.0
 ui	Version 3.0.5  ·  commit e5c96ac  ·  Mining companion for Star Citizen	版本 3.0.5  ·  提交 e5c96ac  ·  Star Citizen 采矿助手
 ui	Copied - Paste it into Discord	已复制 - 粘贴到 Discord
 ui	Discord · Click to copy	Discord · 点击复制

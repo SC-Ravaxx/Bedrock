@@ -787,11 +787,11 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         }
 #endif
         if (shipLabel_.empty()) {
-            g.DrawString(L"Mining companion  ·  Star Citizen 4.10", -1, &font, Gdiplus::RectF(x, y, subRight - x, h),
+            g.DrawString(L"Mining companion  ·  Star Citizen 5.0", -1, &font, Gdiplus::RectF(x, y, subRight - x, h),
                          &oneLine, &dimBrush);
             return;
         }
-        const wchar_t* lead = L"Star Citizen 4.10  ·";
+        const wchar_t* lead = L"Star Citizen 5.0  ·";
         g.DrawString(lead, -1, &font, Gdiplus::PointF(x, y), &dimBrush);
         Gdiplus::RectF used;
         g.MeasureString(lead, -1, &font, Gdiplus::PointF(0, 0), &used);
@@ -833,7 +833,7 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
             // the game, and where the shops' distances are from
             std::string where = whereSystem_;
             if (!wherePlace_.empty()) where += (where.empty() ? "" : " - ") + wherePlace_;
-            const std::wstring line = L"Star Citizen 4.10" + (where.empty() ? std::wstring() : L"  ·  " + toW(where));
+            const std::wstring line = L"Star Citizen 5.0" + (where.empty() ? std::wstring() : L"  ·  " + toW(where));
             g.DrawString(line.c_str(), -1, &metaFont, Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)),
                          &oneLine, &dimBrush);
         } else {

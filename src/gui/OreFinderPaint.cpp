@@ -1149,12 +1149,12 @@ void MinerGUI::paintPlanner(HDC hdc) {
         // and the card end the page on their own
         const float fy = (float)ch - scaleF(20);
         Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-        g.DrawString(L"Game data 4.10", -1, &subFont, fr, &rightAlign, &faintBrush);
+        g.DrawString(L"Game data 5.0", -1, &subFont, fr, &rightAlign, &faintBrush);
         // ...and before it the way to Report to UEX, a link as the main
         // window's tip jar is one
         if (uexEnabled_) {
             Gdiplus::RectF dataW, linkW;
-            g.MeasureString(L"game data 4.10", -1, &subFont, Gdiplus::PointF(0, 0), &dataW);
+            g.MeasureString(L"game data 5.0", -1, &subFont, Gdiplus::PointF(0, 0), &dataW);
             const std::wstring link = uexAccount_.on              ? L"UEX account \u00B7 Reporting on"
                                       : uexAccount_.keyEnd.empty() ? L"Connect UEX"
                                                                    : L"UEX account";

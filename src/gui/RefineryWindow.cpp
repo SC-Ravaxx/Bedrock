@@ -1362,7 +1362,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
                      L" ·  Cost and time measured for aluminium, other ores scaled",
                      -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-        g.DrawString(L"Game data 4.10", -1, &subFont, fr, &rightAlign, &faintBrush);
+        g.DrawString(L"Game data 5.0", -1, &subFont, fr, &rightAlign, &faintBrush);
 
         // The work orders' view takes everything under the tabs: the
         // calculator is drawn and then covered, its places to click with it

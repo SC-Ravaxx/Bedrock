@@ -2329,7 +2329,7 @@ Type an ore, location or recipe and press Enter to link it	Erz, Ort oder Rezept 
 F, B, N and O also work here	F, B, N und O funktionieren auch hier
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-Game data 4.10	Spieldaten 4.10
+Game data 5.0	Spieldaten 5.0
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen	Version {0}  ·  Commit {1}  ·  Bergbau-Begleiter für Star Citizen
@@ -2938,7 +2938,7 @@ By day, with what you made per hour played, a summary of where your money came f
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Needs Game Telemetry.	Benötigt Game Telemetry.
 
-# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 Star Citizen 5.0	
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
@@ -3392,7 +3392,7 @@ From game log	Aus dem Spiel-Log
 \searlier	\sfrühere
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-game data 4.10	Spieldaten 4.10
+game data 5.0	Spieldaten 5.0
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 UEX account · Reporting on	UEX-Konto · Meldungen aktiv
@@ -6773,19 +6773,16 @@ Scan
 Community	
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
-Mining companion  ·  Star Citizen 4.10	Bergbau-Begleiter  ·  Star Citizen 4.10
+Mining companion  ·  Star Citizen 5.0	Bergbau-Begleiter  ·  Star Citizen 5.0
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
-Star Citizen 4.10  ·	
+Star Citizen 5.0  ·	
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 Crews, Discord and feedback	Crews, Discord und Feedback
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 aUEC from Game Telemetry	aUEC aus Game Telemetry
-
-# src/gui/WindowFrame.cpp  MinerGUI::drawHeader
-Star Citizen 4.10	
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 by Ravaxx	von Ravaxx
