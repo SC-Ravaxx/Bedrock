@@ -240,6 +240,47 @@ To check on Windows (cannot be done here: no Windows, no Segoe UI, no Bahnschrif
    Segoe UI's); the text check (BEDROCK_TEXT_CHECK=1) reports CUT per window.
 4. English unchanged: a shot run of an English build against the last release's pictures.
 
+## R2.5 Packaging - a proposal only (task 5); no packaging or release script is changed
+
+What is there now (read, not run - every packaging run needs Windows or the owner's keys):
+- Bedrock reads lang/<code>.tsv from the data folder first, else from beside the program
+  (`Lang::choose`, src/Lang.cpp). Beside the program is `AppPaths::program()`, the exe's folder
+  (src/AppPaths.cpp `program()`): Bedrock_<ver>\ in the Windows zip, usr/bin/ inside the AppImage, the
+  build folder for a developer.
+- The repository has no lang/ folder before task 7 (`git ls-files lang` - empty on 8f1b8dc); task 7 adds
+  lang/de.tsv at the top of the repository.
+- tools/make_release.py copies Bedrock.exe, the DLLs, README.txt, LICENSE, the notices and debug/README.txt
+  into Bedrock_<ver>/ (`grep -n "copy2\|_copy_text" tools/make_release.py`); no lang/.
+- tools/make_appimage.sh copies bedrock, the token, .desktop, icon and licences (`grep -n "cp " tools/make_appimage.sh`); no lang/.
+- The Windows updater unpacks the new zip and copies it over the program folder with `xcopy /e /y`
+  (src/Updater.cpp `applyScript`): a file the new zip has replaces the old one, a file it no longer has
+  STAYS. The data folder is never touched. The Linux updater replaces the AppImage file whole.
+
+Proposed (for the owner; nothing of it is made):
+1. Windows zip: every lang/*.tsv of the repository into Bedrock_<ver>/lang/, byte for byte (not through
+   `_copy_text`: the reader takes LF and CRLF alike, and a byte copy keeps SHA256SUMS true to the
+   repository). In make_release.py after the notices:
+   `for f in sorted(glob.glob(os.path.join(ROOT, "lang", "*.tsv"))): shutil.copy2(f, os.path.join(out, "lang", os.path.basename(f)))`
+   (with `os.makedirs(os.path.join(out, "lang"), exist_ok=True)`), and lang/ listed in SHA256SUMS like
+   the other files (it is, when the listing walks `out`).
+2. AppImage: the same into `$APPDIR/usr/bin/lang/` in make_appimage.sh: `mkdir -p "$APPDIR/usr/bin/lang" && cp "$SRC"/lang/*.tsv "$APPDIR/usr/bin/lang/"`.
+3. A language taken out of a release stays in a Windows folder that was updated (xcopy only adds and
+   replaces). Harmless (an old file still loads; a key it lacks shows English), but Settings would still
+   offer it. Either the release keeps every file it once shipped (an empty file is English), or the
+   update script removes Bedrock_<ver>\lang\ before the copy (`rmdir /s /q "%PROG%\lang"`), which is a
+   change to the updater - for the owner, not done.
+4. Developer builds: CMake copies lang/ into the build folder after each build
+   (`add_custom_command(TARGET bedrock POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/lang $<TARGET_FILE_DIR:bedrock>/lang)`),
+   so a developer build offers what a release offers. Not made: CMakeLists.txt is build configuration
+   the shot runs depend on (a lang/ in the build folder would make Settings show its LANGUAGE card - task 6 - in
+   the English pictures of the General page), so it waits for the owner's word.
+5. A translator's own file goes into the data folder's lang/ (%LOCALAPPDATA%\Bedrock\lang\ on Windows,
+   ~/.local/share/bedrock/lang/ on Linux; beside the exe for a portable install, which has
+   portable.txt): it is read before the shipped one and survives every update. (TRANSLATING.md says so.)
+6. The trial self-test that make_release.py runs on a copy of the package folder would have the shipped
+   lang/ beside it. Not checked here (it runs on Windows): whether that run reads a region_config.txt
+   with a language= line; the self-test's own language checks set and put back the language they use.
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.
