@@ -400,7 +400,7 @@ Best:\s	Beste:\s
 TO MINE · SCU	ABBAUEN · SCU
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-REFINED · SCU	RAFFINIERT · SCU
+REFINED · SCU	RAFFINAT · SCU
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 COST · aUEC	KOSTEN · aUEC
@@ -961,7 +961,7 @@ Back up	Sichern
 Saves all data to a file of your choice. Nothing here is changed.	Speichert alle Daten in eine frei wählbare Datei. Hier wird nichts geändert.
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard; src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard; src/gui/NotesWindow.cpp  MinerGUI::drawNotes
-Restore	Wiederherstellen
+Restore	Zurückholen
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
 Loads a backup. Current data is set aside first, never deleted.	Lädt ein Backup. Aktuelle Daten werden vorher beiseitegelegt, nie gelöscht.
@@ -1234,7 +1234,7 @@ Type	Eingeben
 PER UNIT	JE STÜCK
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
-UEX takes reports from registered datarunners only	UEX nimmt Meldungen nur von registrierten Datarunnern an
+UEX takes reports from registered datarunners only	Nur registrierte Datarunner können an UEX melden
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
 Discard	Verwerfen
@@ -1840,13 +1840,13 @@ SUPPORT DEVELOPMENT	ENTWICKLUNG UNTERSTÜTZEN
 Bedrock is free and will stay free, with no features held back. If you would	Bedrock ist kostenlos und bleibt es, ohne zurückgehaltene Funktionen. Wer die
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
-like to support its development and the server it gets its updates from, a	Entwicklung und den Server, von dem die Updates kommen, unterstützen möchte,
+like to support its development and the server it gets its updates from, a	Entwicklung und den Update-Server unterstützen möchte, findet
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
-tip jar is available. Entirely optional.	findet eine Trinkgeldkasse. Ganz freiwillig.
+tip jar is available. Entirely optional.	eine Trinkgeldkasse. Ganz freiwillig.
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
-Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games.	Inoffiziell. Nicht von Cloud Imperium Games erstellt, unterstützt oder mit ihnen verbunden.
+Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games.	Inoffiziell. Nicht von Cloud Imperium Games erstellt, gebilligt oder mit ihnen verbunden.
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 It reads the game the way you do: from the screen.	Es liest das Spiel wie ein Spieler: vom Bildschirm.
@@ -1948,7 +1948,7 @@ INSTABILITY	INSTABILITÄT
 BASE	BASIS
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-FINAL	ENDWERT
+FINAL	GESAMT
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 MODULES	MODULE
@@ -2612,7 +2612,7 @@ Also secondary ore:\s	Auch Nebenerz:\s
 {0} of a {1} rock	{0} in einem {1}-Brocken
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-{0} of {1} rocks	{0} in Brocken vom Typ {1}
+{0} of {1} rocks	{0} in Brocken aus {1}
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \s ·  Nearly full	\s ·  Fast voll
@@ -2678,10 +2678,10 @@ Share of rock  ·  Quality	Anteil  ·  Qualität
 WHERE TO SELL  ·	WO VERKAUFEN  ·
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-Best terminal  ·  aUEC per SCU	Bestes Terminal  ·  aUEC pro SCU
+Best terminal  ·  aUEC per SCU	Bestes Terminal  ·  aUEC/SCU
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-Refined  ·  aUEC per SCU	Raffiniert  ·  aUEC pro SCU
+Refined  ·  aUEC per SCU	Raffiniert  ·  aUEC/SCU
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 Prices reported by players on uexcorp.space	Von Spielern auf uexcorp.space gemeldete Preise
