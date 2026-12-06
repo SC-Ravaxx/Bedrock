@@ -3,6 +3,7 @@
 // choices, fitting text, frosted glass and page helpers more than one file
 // uses. Each page's own helpers stay in its file.
 #include "GuiInternal.h"
+#include "LineBreak.h"
 
 namespace SCMiner {
 
@@ -467,20 +468,25 @@ Fitted fitLines(Gdiplus::Graphics& g, const std::wstring& t, const Gdiplus::Font
         out.text += done;
         out.width = (std::max)(out.width, (std::min)(room, measured(done)));
     };
-    // a part on lines of its own, broken between its words; the last of
-    // them stays open for what follows
+    // a part on lines of its own, broken between its words - and inside a
+    // word between CJK signs (LineBreak.h), with no space put in; the last
+    // of them stays open for what follows
     auto startWith = [&](const std::wstring& part) {
         line.clear();
         for (size_t from = 0;;) {
             const size_t space = part.find(L' ', from);
             const std::wstring word = part.substr(from, space == std::wstring::npos ? std::wstring::npos : space - from);
-            if (line.empty()) {
-                line = word;
-            } else if (lineWidth(g, line + L" " + word + mark, f) <= room) {
-                line += L" " + word;
-            } else {
-                keep(line);
-                line = word;
+            const wchar_t* glue = L" ";
+            for (const std::wstring& piece : LineBreak::pieces(word)) {
+                if (line.empty()) {
+                    line = piece;
+                } else if (lineWidth(g, line + glue + piece + mark, f) <= room) {
+                    line += glue + piece;
+                } else {
+                    keep(line);
+                    line = piece;
+                }
+                glue = L"";
             }
             if (space == std::wstring::npos) break;
             from = space + 1;

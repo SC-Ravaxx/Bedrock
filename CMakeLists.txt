@@ -505,6 +505,7 @@ set(HEADERS
     include/DiscordLink.h
     include/TargetPing.h
     include/Lang.h
+    include/LineBreak.h
     include/GameHandle.h
     include/DebugZip.h
     include/TextField.h

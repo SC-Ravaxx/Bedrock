@@ -157,6 +157,35 @@ To look at on Windows: the check "a translated format longer than its buffer is 
 still ends in it" - it is the one place where the UCRT's swprintf may behave otherwise than glibc's;
 should it fail there, the buffers need a guard at the 52 calls.
 
+## R2.3 Line breaks without spaces (task 3)
+
+include/LineBreak.h: a break between two signs where one is CJK (ideographs, kana, Hangul, full-width
+forms, CJK punctuation, the extensions beyond the BMP read whole from a surrogate pair), not before a
+closing mark (。、，」）ー small kana, and the Latin ! % ) , . : ; ? ] }) and not after an opening one
+(「（《 and ( [ {). A word without a CJK sign is never cut: `LineBreak::pieces(word)` gives it back whole.
+Used by fitLines (GuiInternal.cpp) and by the Linux shim's wrapping (GdiplusShim.h wrapAndTrim, which
+stands in for GDI+'s own wrapping; GDI+ on Windows breaks CJK by itself). A piece cut so joins the one
+before it with no space.
+
+Proofs (commit "Language layer: lines of Chinese, Japanese and Korean break between their signs"):
+- Self-test plain and wrapped: 1100 passed, 0 failed each, the same checks; two new: the break rule on
+  words with and without CJK signs, marks and a surrogate pair, and fitLines on a Chinese line with no
+  space (4 lines, each in its room, none starting with a closing mark, joined again it is the text) and
+  on an English one (between its words, as before).
+- Pseudo: 1088 passed, 12 failed, the 12 known.
+- English pictures against before_*: 100 % plain 307 the same, 5 noise, 7 elsewhere; 125 % 308 / 2 / 9;
+  wrapped 100 % 305 / 5 / 9; 125 % 308 / 2 / 9 - every "elsewhere" a note's date, the run's folder or a
+  caret (2x16 px in blueprints_components.png and blueprints_filters.png). Drawn texts: 317-319 of 319
+  the same, the rest the two Blueprints pictures that differ between two runs of one binary.
+- With Chinese (the offered table as lang/zh-CN.tsv in the build folder, outside the repository; CJK font
+  through FONTCONFIG_FILE): the old wrapped binary against the new, 100 %: CLIPPED 494 -> 403, CUT 198
+  and OVERLAP 22 and SPLIT 8 the same; most in the UEX Datarunner card (12 fewer), news 2.0 (8), backup
+  (8), the phone page (6). Many of the table's lines hold spaces around Latin words (UEX, Datarunner), so
+  the old wrapping found some breaks too.
+
+Not here: typed fields (TextField.h wrapLines - the player's own words) still break at spaces; Thai, Lao
+and Khmer, which also have no spaces, need a dictionary and are not handled.
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.

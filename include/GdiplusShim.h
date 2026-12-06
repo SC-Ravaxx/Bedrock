@@ -23,6 +23,7 @@
 // draws and nothing else, and it says so where it cuts a corner.
 
 #include "Win32Shim.h"
+#include "LineBreak.h"
 
 #include <QBrush>
 #include <QLinearGradient>
@@ -88,14 +89,25 @@ inline qreal pad(const QFont& f) {
 }
 // A text broken at its spaces into at most that many lines of that width,
 // as GDI+ wraps it, the last of them ending in "…" where the rest would
-// not fit on it
+// not fit on it. Inside a word GDI+ also breaks between CJK signs
+// (LineBreak.h): such a piece joins the one before it with no space.
 inline QString wrapAndTrim(const QString& s, const QFontMetricsF& fm, qreal width, int maxLines) {
-    const QStringList words = s.split(QLatin1Char(' '));
+    QStringList words;
+    QList<bool> spaced;   // a space before it
+    for (const QString& word : s.split(QLatin1Char(' '))) {
+        bool first = true;
+        for (const std::u16string& piece : SCMiner::LineBreak::pieces(word.toStdU16String())) {
+            words << QString::fromStdU16String(piece);
+            spaced << first;
+            first = false;
+        }
+    }
+    const auto glue = [&](int i) { return spaced[i] ? QString(QLatin1Char(' ')) : QString(); };
     QStringList lines;
     QString line;
     int i = 0;
     for (; i < words.size(); ++i) {
-        const QString longer = line.isEmpty() ? words[i] : line + QLatin1Char(' ') + words[i];
+        const QString longer = line.isEmpty() ? words[i] : line + glue(i) + words[i];
         if (line.isEmpty() || fm.horizontalAdvance(longer) <= width) {
             line = longer;
             continue;
@@ -106,7 +118,7 @@ inline QString wrapAndTrim(const QString& s, const QFontMetricsF& fm, qreal widt
     }
     if (i < words.size()) {
         QString rest = line;
-        for (; i < words.size(); ++i) rest += QLatin1Char(' ') + words[i];
+        for (; i < words.size(); ++i) rest += glue(i) + words[i];
         lines << fm.elidedText(rest, Qt::ElideRight, width);
     } else {
         lines << line;

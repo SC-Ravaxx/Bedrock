@@ -113,6 +113,7 @@ int runSelfTest() {
     checkDiscordLink(allPassed);
     checkTargetPing(allPassed);
     checkLanguage(allPassed);
+    checkLineBreaks(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;

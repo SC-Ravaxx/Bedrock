@@ -5,6 +5,8 @@
 #include "SelfTestSupport.h"
 
 #include "Lang.h"
+#include "LineBreak.h"
+#include "../gui/GuiInternal.h"
 
 #include <algorithm>
 #include <chrono>
@@ -237,6 +239,86 @@ void checkLanguage(bool& allPassed) {
     }
 
     Lang::back(before);
+}
+
+void checkLineBreaks(bool& allPassed) {
+    namespace LineBreak = SCMiner::LineBreak;
+    // ---- where a line breaks without a space (LineBreak.h) ----
+    {
+        // no CJK sign: a word stays whole, whatever its marks
+        bool whole = true;
+        for (const wchar_t* word : {L"Edit", L"(base", L"12 %)", L"«Settings»", L"a·b", L"–",
+                                    L"Kläranlage,", L"Шахта", L""}) {
+            const std::vector<std::wstring> got = LineBreak::pieces(std::wstring(word));
+            whole &= got.size() == 1 && got[0] == word;
+        }
+        // between ideographs and kana; not before a closing mark, not after an opening one
+        const auto cut = [](const std::wstring& word) {
+            std::wstring joined;
+            for (const std::wstring& piece : LineBreak::pieces(word)) joined += (joined.empty() ? L"" : L"|") + piece;
+            return joined;
+        };
+        const bool cjk = cut(L"开采矿石。") == L"开|采|矿|石。" &&
+                         cut(L"激光（工具），好") ==
+                             L"激|光|（工|具），|好" &&
+                         cut(L"データ「石」") == L"デー|タ|「石」" &&
+                         cut(L"使用Bedrock。") == L"使|用|Bedrock。" &&
+                         cut(L"25%的矿") == L"25%|的|矿";
+        // a sign beyond the BMP is never cut in two where wchar_t is 16 bits wide
+        const std::u16string pair = u"字\U00020000\U00020001";
+        const std::vector<std::u16string> pairs = LineBreak::pieces(pair);
+        const bool surrogates = pairs.size() == 3 && pairs[1] == u"\U00020000" && pairs[2] == u"\U00020001";
+        allPassed &= check(whole && cjk && surrogates,
+                           "Line breaks: a word without a CJK sign is never cut; one of ideographs or kana is cut "
+                           "between its signs, not before a closing mark nor after an opening one, and never "
+                           "inside a surrogate pair");
+    }
+    {
+#ifdef _WIN32
+        ULONG_PTR token = 0;
+        Gdiplus::GdiplusStartupInput input;
+        const bool started = Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
+#else
+        const bool started = true;
+#endif
+        bool fits = started, noSpace = started, noMark = started, english = started;
+        int lines = 0;
+        if (started) {
+            Gdiplus::Bitmap picture(400, 200, PixelFormat32bppPARGB);
+            Gdiplus::Graphics g(&picture);
+            Gdiplus::FontFamily family(L"Segoe UI");
+            Gdiplus::Font font(&family, 14.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            // a Chinese line with no space in it, in a room a third of its width
+            const std::wstring text = L"这块矿石太硬了，需要两把"
+                                      L"激光一起开采（大约一半功率"
+                                      L"）。";
+            const float room = SCMiner::gui_detail::lineWidth(g, text, font) / 3.0f;
+            const SCMiner::gui_detail::Fitted fit = SCMiner::gui_detail::fitLines(g, text, font, room);
+            std::wstring joined;
+            for (const std::wstring& row : SCMiner::gui_detail::fittedRows(fit)) {
+                lines++;
+                joined += row;
+                fits &= SCMiner::gui_detail::lineWidth(g, row, font) <= room;
+                noMark &= !row.empty() && !LineBreak::closes(static_cast<char32_t>(row[0])) &&
+                          !LineBreak::opens(static_cast<char32_t>(row.back()));
+            }
+            noSpace = joined == text;
+            // an English one breaks between its words as ever
+            const std::wstring words = L"Back away to near 12 meters, then set laser power near 40 %";
+            const SCMiner::gui_detail::Fitted plain =
+                SCMiner::gui_detail::fitLines(g, words, font, SCMiner::gui_detail::lineWidth(g, words, font) / 2.0f);
+            std::wstring again;
+            for (const std::wstring& row : SCMiner::gui_detail::fittedRows(plain)) again += (again.empty() ? L"" : L" ") + row;
+            english = again == words && plain.text.find(L'\n') != std::wstring::npos;
+        }
+#ifdef _WIN32
+        if (started) Gdiplus::GdiplusShutdown(token);
+#endif
+        allPassed &= check(fits && noSpace && noMark && english && lines >= 3,
+                           "Line breaks: fitLines breaks a Chinese line with no space between its signs, every line "
+                           "in its room, none starting with a closing mark, no space put in (" +
+                               std::to_string(lines) + " lines); an English one still between its words");
+    }
 }
 
 }  // namespace selftest_detail

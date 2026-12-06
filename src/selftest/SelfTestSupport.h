@@ -252,6 +252,7 @@ void checkDiscordLink(bool& allPassed);
 // TargetPingChecks.cpp: the ping for a target ore (TargetPing.h)
 void checkTargetPing(bool& allPassed);
 void checkLanguage(bool& allPassed);
+void checkLineBreaks(bool& allPassed);
 
 }  // namespace selftest_detail
 
