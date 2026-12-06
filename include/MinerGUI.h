@@ -721,6 +721,19 @@ public:
     using RockShareCallback = std::function<void(bool on)>;
     void setRockShareCallback(RockShareCallback callback) { onRockShare_ = std::move(callback); }
     void setRockShare(bool on, bool available);
+    // ...and its General page's languages: the codes there are files for
+    // (Lang::available) and the one chosen, "" for English. A click on one
+    // goes to the app, which keeps it for the next start; the card says so
+    // while the choice is not the language Bedrock started in. No card
+    // where there is no file.
+    using LanguageCallback = std::function<void(const std::string& code)>;
+    void setLanguageCallback(LanguageCallback callback) { onLanguage_ = std::move(callback); }
+    void setLanguages(const std::vector<std::string>& codes, const std::string& chosen);
+    // ...one clicked, as the shot run shows it (the app is not told)
+    void settingsLanguageForShot(const std::string& code) {
+        languageChosen_ = code;
+        if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    }
     void setGameTexts(bool on, const std::string& note) {
         gameTextsOn_ = on;
         gameTextsNote_ = note;
@@ -1831,6 +1844,11 @@ private:
     bool rockShareOn_ = false;
     bool rockShareAvailable_ = false;
     RockShareCallback onRockShare_;
+    // the languages offered (setLanguages), the one ticked, and the one
+    // Bedrock started in
+    std::vector<std::string> languagesOffered_;
+    std::string languageChosen_, languageAtStart_;
+    LanguageCallback onLanguage_;
 
     // The card that goes up by itself once, on the first start after an
     // update: what changed, and a word of thanks. Same shape as the ? card -

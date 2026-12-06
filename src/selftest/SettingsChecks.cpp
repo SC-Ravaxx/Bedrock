@@ -1,8 +1,9 @@
 // The self-test of the Settings' boxes that reach outside Bedrock: Game
-// Telemetry in the game's settings files, and Bedrock opened with the RSI
-// Launcher.
+// Telemetry in the game's settings files, Bedrock opened with the RSI
+// Launcher, and the language for the next start.
 #include "SelfTestSupport.h"
 #include "GameTelemetry.h"
+#include "Lang.h"
 #include "LauncherStart.h"
 
 #ifdef _WIN32
@@ -153,6 +154,38 @@ void checkLauncherStart(bool& allPassed) {
     allPassed &= check(written && taken && L::available(),
                        "RSI Launcher: the entry written into a startup list and read back, then taken away");
 #endif
+}
+
+void checkLanguageChoice(bool& allPassed) {
+    namespace L = SCMiner::Lang;
+    namespace fs = std::filesystem;
+    const TempFolder temp("bedrock_selftest_languages");
+    const fs::path data = temp.path() / "data", program = temp.path() / "program";
+    writeFile(data / "lang" / "fr.tsv", "");
+    writeFile(data / "lang" / "de.tsv", "");
+    writeFile(program / "lang" / "de.tsv", "");
+    writeFile(program / "lang" / "zh-CN.tsv", "");
+    writeFile(program / "lang" / "pseudo.tsv", "");
+    writeFile(program / "lang" / "x y.tsv", "");
+    writeFile(program / "lang" / "readme.txt", "");
+    fs::create_directories(program / "lang" / "ja.tsv");
+    allPassed &= check(L::available(data, program) == std::vector<std::string>{"de", "fr", "zh-CN"} &&
+                           L::available(temp.path() / "none", temp.path() / "none").empty(),
+                       "Languages offered in Settings: every lang/<code>.tsv of both folders, once each, sorted - no "
+                       "pseudo, no name that is not a code, no folder");
+    allPassed &= check(L::nameOf("de") == L"Deutsch" && L::nameOf("zh-CN") == L"\u7B80\u4F53\u4E2D\u6587" &&
+                           L::nameOf("en") == L"English" && L::nameOf("xx") == L"xx",
+                       "Languages offered in Settings: each in its own words, the code where the list has none");
+    // the choice is kept for the next start; the language in use stays
+    const std::string was = L::configured(), inUse = L::code();
+    L::remember("de");
+    const bool kept = L::configured() == "de" && L::code() == inUse;
+    L::remember("../de");
+    const bool refused = L::configured().empty() && L::code() == inUse;
+    L::remember(was);
+    allPassed &= check(kept && refused && L::configured() == was,
+                       "Language chosen in Settings: kept for region_config.txt, the language in use unchanged; a "
+                       "code that is no file name is English");
 }
 
 }  // namespace selftest_detail

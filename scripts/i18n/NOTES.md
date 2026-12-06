@@ -281,6 +281,63 @@ Proposed (for the owner; nothing of it is made):
    lang/ beside it. Not checked here (it runs on Windows): whether that run reads a region_config.txt
    with a language= line; the self-test's own language checks set and put back the language they use.
 
+## R2.6 The language in Settings (task 6)
+
+General page, left column, under SHARING: a card LANGUAGE with a chip per language - "English" first, then
+every lang/<code>.tsv of the data folder and of the program folder (`Lang::available`: sorted, each once,
+no "pseudo", no file whose name is not a code), each named in its own language (`Lang::nameOf`:
+Deutsch, Français, 简体中文 ...; the code itself for a language the table lacks). The chip of the chosen
+language is filled; a language chosen in region_config.txt whose file is gone shows English filled, as
+Bedrock then starts in English.
+
+A click keeps the choice for the NEXT start: `Lang::remember(code)` and region_config.txt written
+(`language=<code>`, no line for English); the language in use stays. While the chip clicked is not the
+language Bedrock started in, the card says "Takes effect the next time Bedrock starts".
+Why not at once (the way that can be proven safe): the four font families are made once, from the
+language chosen at the start (R2.4); the windows' titles are set as they are created; tr() hands out
+pointers that stay good but texts already copied (window titles, a status line made earlier) would stay
+in the old language until made again. Switching live would need every window repainted and re-titled and
+the families made again - a change that no shot run here can prove complete.
+
+No card at all where there is no language file (a build without lang/, every English shot run): nothing
+to choose. So every English picture is unchanged; the two new pictures are made with a made-up list
+(the run has no files): settings_languages.png (de, fr, ja, pt-BR, zh-CN; English chosen) and
+settings_language_next.png (Deutsch clicked: the note).
+
+Fits target-ping: its SCAN card goes into the right column under WINDOW SIZE, this one into the left under
+SHARING; its hits are kinds 18-20, this one 21; its MinerGUI.h, Application.cpp and ShotsSettings.cpp
+hunks are elsewhere (the callback is set up in SettingsService.cpp, which target-ping does not touch).
+`git merge-tree --write-tree origin/target-ping <this commit>`: SettingsWindow.cpp, MinerGUI.h,
+Application.cpp, ShotsSettings.cpp merge by themselves; the three conflicts (CMakeLists.txt, SelfTest.cpp,
+SelfTestSupport.h - both add a line at the end of the same list) are there between origin/i18n and
+origin/target-ping already (`git merge-tree --write-tree --name-only origin/target-ping origin/i18n`).
+
+Proofs (commit "Language layer: the language chosen in Settings, for the next start"):
+- Self-test plain and wrapped: 1104 passed, 0 failed each, the same checks (`selftest_labels.py
+  out/selftest_t6.log out/selftest_t6w.log`). Three new (SettingsChecks.cpp, checkLanguageChoice): the
+  languages of a data and a program folder made for the test (fr and de in one, de, zh-CN, pseudo, "x y",
+  readme.txt and a folder ja.tsv in the other) are de, fr, zh-CN; none from missing folders; the names
+  in their own words and the code for an unknown one; remember() keeps "de" for region_config.txt and
+  leaves the language in use, refuses "../de", and puts back what was there.
+- Pseudo: 1092 passed, 12 failed, the 12 known. wrap.py --check: 0 files would change; the two new texts
+  are wrapped (LANGUAGE, the note), the language names are left by never.tsv (src/Lang.cpp, all of it:
+  the file holds no drawn text but these names).
+- Pictures: 321 instead of 319 - the two new ones above. The 319 against before_* (`shots_proof.py`):
+  plain 100 % 308 the same / 3 noise / 8 elsewhere, 125 % 305 / 4 / 10; wrapped 100 % 305 / 5 / 9,
+  125 % 306 / 4 / 9 - every "elsewhere" a note's date, the run folder or the Blueprints caret, as in
+  R2.4. No other picture changed: with no language file, no card. Drawn texts plain against wrapped: 318
+  and 320 of 321 the same (the Blueprints pictures and the phone overlay, the known noise).
+- settings_languages.png / settings_language_next.png looked at (100 %): the card under SHARING, English,
+  Deutsch, Français, Português (Brasil) in their chips; 日本語 and 简体中文 are empty chips in these English
+  runs because this machine's English runs keep the CJK fonts out of fontconfig.
+  With FONTCONFIG_FILE=/opt/cjk/fonts-cjk.conf (`shots/t6cjk_100`, settings_languages.png) they read 日本語
+  and 简体中文, and the six chips go on in a second line. On Windows the names come from GDI+'s font
+  fallback (to check there). The Settings window's head says "Changes apply immediately" - true of every
+  other setting; this card says otherwise for itself.
+- A real run with a language file (the app's own setLanguages from Lang::available) is not in the shot
+  run, which puts the window up without the app: the card's list there is the made-up one. The click's way
+  (remember + region_config.txt) is the self-test's.
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.

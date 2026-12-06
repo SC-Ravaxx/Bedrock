@@ -52,6 +52,19 @@ std::string code();
 // region_config.txt's language= line: remembered for the next save, and chosen
 void configure(const std::string& asked);
 std::string configured();
+// ...or remembered only, for the next start (the choice in Settings): the
+// language in use stays as it is. Empty, or a code that is no file name, is
+// English.
+void remember(const std::string& code);
+
+// The languages there are files for: every lang/<code>.tsv in the data
+// folder and beside the program whose code is a file name, sorted, each once
+std::vector<std::string> available();
+std::vector<std::string> available(const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder);
+
+// A language's name in its own language, as Settings offers it ("Deutsch",
+// "\u7B80\u4F53\u4E2D\u6587"); the code itself for one this list lacks
+std::wstring nameOf(const std::string& code);
 
 // Developer builds: BEDROCK_LANG=<code> chooses a language whatever
 // region_config.txt says (shot runs, the self-test); "pseudo" gives every text

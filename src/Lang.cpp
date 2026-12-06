@@ -7,6 +7,7 @@
 #include "DevSwitch.h"
 #include "TextField.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -321,6 +322,57 @@ void configure(const std::string& asked) {
 std::string configured() {
     std::lock_guard<std::mutex> lock(g_choosing);
     return g_configured;
+}
+
+void remember(const std::string& code) {
+    std::lock_guard<std::mutex> lock(g_choosing);
+    g_configured = fileName(code) ? code : std::string();
+}
+
+std::vector<std::string> available(const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder) {
+    std::vector<std::string> codes;
+    for (const std::filesystem::path& folder : {dataFolder / "lang", programFolder / "lang"}) {
+        std::error_code error;
+        for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+            const std::filesystem::path file = it->path();
+            if (file.extension() != ".tsv" || !it->is_regular_file(error)) continue;
+            const std::string code = file.stem().string();
+            if (fileName(code) && code != "pseudo") codes.push_back(code);
+        }
+    }
+    std::sort(codes.begin(), codes.end());
+    codes.erase(std::unique(codes.begin(), codes.end()), codes.end());
+    return codes;
+}
+
+std::vector<std::string> available() {
+    return available(AppPaths::data(), AppPaths::program());
+}
+
+std::wstring nameOf(const std::string& code) {
+    static const std::pair<const char*, const wchar_t*> names[] = {
+        {"en", L"English"},
+        {"de", L"Deutsch"},
+        {"fr", L"Fran\u00E7ais"},
+        {"es", L"Espa\u00F1ol"},
+        {"it", L"Italiano"},
+        {"nl", L"Nederlands"},
+        {"pl", L"Polski"},
+        {"pt", L"Portugu\u00EAs"},
+        {"pt-BR", L"Portugu\u00EAs (Brasil)"},
+        {"cs", L"\u010Ce\u0161tina"},
+        {"tr", L"T\u00FCrk\u00E7e"},
+        {"ru", L"\u0420\u0443\u0441\u0441\u043A\u0438\u0439"},
+        {"uk", L"\u0423\u043A\u0440\u0430\u0457\u043D\u0441\u044C\u043A\u0430"},
+        {"zh-CN", L"\u7B80\u4F53\u4E2D\u6587"},
+        {"zh-TW", L"\u7E41\u9AD4\u4E2D\u6587"},
+        {"ja", L"\u65E5\u672C\u8A9E"},
+        {"ko", L"\uD55C\uAD6D\uC5B4"},
+    };
+    for (const auto& name : names) {
+        if (code == name.first) return name.second;
+    }
+    return std::wstring(code.begin(), code.end());
 }
 
 void fromEnvironment() {

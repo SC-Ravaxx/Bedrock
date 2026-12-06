@@ -96,6 +96,7 @@ int runSelfTest() {
     checkGameSettingsFiles(allPassed);
     checkGameTelemetry(allPassed);
     checkLauncherStart(allPassed);
+    checkLanguageChoice(allPassed);
     checkTelemetryFeed(allPassed);
     checkWallet(allPassed);
     checkWalletLog(allPassed);

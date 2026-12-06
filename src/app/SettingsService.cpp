@@ -1,7 +1,8 @@
 // The Settings window's boxes that reach outside Bedrock: Game Telemetry in
-// the game's own settings files (GameTelemetry), and Bedrock opened with the
-// RSI Launcher (LauncherStart).
+// the game's own settings files (GameTelemetry), Bedrock opened with the
+// RSI Launcher (LauncherStart), and the language for the next start.
 #include "AppInternal.h"
+#include "Lang.h"
 #include "LauncherStart.h"
 
 #include <algorithm>
@@ -17,6 +18,15 @@ void Application::setupSettings() {
     gui_->setLauncherStartCallback([this](bool on) { setLauncherStart(on); });
     gui_->setGameTelemetryCallback([this](bool on) { setGameTelemetryWanted(on); });
     pushGameTelemetry();
+    // the General page's languages: a choice is written to region_config.txt
+    // and read at the next start (the fonts and the windows' titles are set
+    // as Bedrock starts); the language in use stays until then
+    gui_->setLanguages(Lang::available(), Lang::configured());
+    gui_->setLanguageCallback([this](const std::string& code) {
+        Lang::remember(code);
+        saveRegionConfig();
+        std::cout << "\nLanguage for the next start: " << (code.empty() ? "English" : code) << std::endl;
+    });
 }
 
 void Application::setLauncherStart(bool on) {

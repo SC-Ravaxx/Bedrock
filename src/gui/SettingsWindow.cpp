@@ -1,6 +1,7 @@
 // The Settings window: the colour sets and their roles, the sliders, the
 // overlay and main window samples, and the window's messages.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -238,6 +239,14 @@ void MinerGUI::chooseColourSet(int set) {
     settingsHsl_ = Colours::toHsl(Colours::active(colours_)[settingsRole_]);
     applyColours();
     saveColours();
+}
+
+void MinerGUI::setLanguages(const std::vector<std::string>& codes, const std::string& chosen) {
+    languagesOffered_ = codes;
+    // (a language whose file is gone is English, as it is at the start)
+    const bool offered = std::find(codes.begin(), codes.end(), chosen) != codes.end();
+    languageChosen_ = languageAtStart_ = offered ? chosen : std::string();
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
 }
 
 void MinerGUI::settingsRoleChosen(int role) {
@@ -1070,6 +1079,40 @@ void MinerGUI::paintSettings(HDC hdc) {
                     tickRow(Gdiplus::RectF(leftX + scaleF(12), ry, colW - scaleF(24), scaleF(34)), refineryShareOn_,
                             L"Share refinery workloads", std::wstring(), 12, true);
                 }
+                y += h + colGap;
+            }
+            // the languages there are files for, English first, each in its own
+            // words; the chips go on in a new line where the card is full
+            if (!languagesOffered_.empty()) {
+                std::vector<std::string> codes{std::string()};
+                codes.insert(codes.end(), languagesOffered_.begin(), languagesOffered_.end());
+                std::vector<Gdiplus::RectF> chips;
+                float cx = leftX + scaleF(16), cy = y + scaleF(38);
+                for (const std::string& code : codes) {
+                    const float w = widthOf(Lang::nameOf(code.empty() ? "en" : code), chipFont) + scaleF(18);
+                    if (cx + w > leftX + colW - scaleF(16) && cx > leftX + scaleF(16)) {
+                        cx = leftX + scaleF(16);
+                        cy += scaleF(32);
+                    }
+                    chips.push_back(Gdiplus::RectF(cx, cy, w, scaleF(26)));
+                    cx += w + scaleF(6);
+                }
+                const bool later = languageChosen_ != languageAtStart_;
+                const float h = cy + scaleF(26) - y + scaleF(14) + (later ? scaleF(20) : 0.0f);
+                card(Gdiplus::RectF(leftX, y, colW, h));
+                cardHead(leftX, y, colW, L"LANGUAGE", nullptr);
+                for (size_t i = 0; i < codes.size(); i++) {
+                    const bool on = codes[i] == languageChosen_;
+                    const std::wstring name = Lang::nameOf(codes[i].empty() ? "en" : codes[i]);
+                    drawButton(g, chips[i], name.c_str(), chipFont, on ? ButtonKind::Selected : ButtonKind::Secondary,
+                               isHot(hoverSettings_, chips[i]), scaleF(R_CONTROL));
+                    settingsHits_.push_back({chips[i], 21, (int)i - 1});
+                }
+                if (later) {
+                    g.DrawString(L"Takes effect the next time Bedrock starts", -1, &noteFont,
+                                 Gdiplus::RectF(leftX + scaleF(16), cy + scaleF(34), colW - scaleF(32), scaleF(16)),
+                                 &oneLine, &faintBrush);
+                }
             }
             // the size of Bedrock's windows: what Ctrl + and Ctrl - set
             {
@@ -1610,6 +1653,13 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         // (the Settings measured again with the rest: resizeForScale)
                         if (hit.value == 0) setUiScale(defaultUiScale());
                         else stepUiScale(hit.value);
+                        break;
+                    case 21:
+                        // (-1 English; the app keeps it for the next start)
+                        languageChosen_ = hit.value >= 0 && hit.value < (int)languagesOffered_.size()
+                                              ? languagesOffered_[hit.value]
+                                              : std::string();
+                        if (onLanguage_) onLanguage_(languageChosen_);
                         break;
                     case 14:
                         if (onGameTelemetry_) onGameTelemetry_(!telemetryTicked(telemetryChannels_, telemetryWanted_));
