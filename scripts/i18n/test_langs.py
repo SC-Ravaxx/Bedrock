@@ -4,19 +4,26 @@
     python3 scripts/i18n/test_langs.py <catalogue.tsv> <out dir>
 
 <catalogue.tsv> is catalogue.py's list. Writes into <out dir>:
-  long.tsv     every text three times its length: the text, then its words twice more without the
-               placeholders, so that every printf format is still taken
+  long.tsv     every text three times its length: the text and its words twice more without the
+               placeholders and the {n}, so that every printf format and every sentence with slots is
+               still taken. For every second text the extra words stand in front, so that a format's
+               number is pushed past the end of a buffer that the English text fits.
   hostile.tsv  every text replaced by one of a set of hostile translations, in turn: placeholders that would
-               read another argument or show a number otherwise (the app must refuse them), words of 300
+               read another argument or print one in another form (the app must refuse them), words of 300
                letters with no space, line breaks and tabs, combining marks, right-to-left text, signs outside
-               the BMP, a lone surrogate, U+FFFF, the pseudo marks; and before them lines of bytes that are no UTF-8,
-               a NUL, lone CRs and a line of 100,000 letters
+               the BMP, a lone surrogate, U+FFFF, the pseudo marks, 4096 Chinese signs with no space (the
+               longest text that is taken: a break between any two), 2000 words of one letter. Every second
+               text with placeholders or {n} gets a hostile text that keeps them, so that it is taken and
+               reaches the print calls and the sentences. Before them lines of bytes that are no UTF-8, a NUL
+               in a translation and in a key, lone CRs, line ends written twice, a word of 4096 letters and
+               a line of 100,000 (not taken: longer than a text may be).
 Used as lang/long.tsv and lang/hostile.tsv beside the program, with BEDROCK_LANG=long or =hostile.
 """
 import os
 import re
 import sys
 
+sys.dont_write_bytecode = True   # no __pycache__ in the repository
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from texts import placeholders  # noqa: E402
 
@@ -62,13 +69,18 @@ def escape(text):
     return '\\s' * lead + core + '\\s' * trail if core else '\\s' * len(out)
 
 
-def longer(text):
+SLOT = re.compile(r'\{[0-9]\}')
+
+
+def longer(text, front):
     core = text.strip(' ')
     lead = text[:len(text) - len(text.lstrip(' '))]
     trail = text[len(text.rstrip(' ')):]
-    words = PLACEHOLDER.sub('', core).replace('%', '').strip()
+    words = SLOT.sub('', PLACEHOLDER.sub('', core)).replace('%', '').strip()
     if not words:
         words = 'Wwww'
+    if front:
+        return lead + words + ' ' + words + ' ' + core + trail
     return lead + core + ' ' + words + ' ' + words + trail
 
 
@@ -83,6 +95,16 @@ HOSTILE = [
     lambda t, h: '\uffff\ufffe\u00ab\u00bb\u200b' * 30,
     lambda t, h: ' '.join(['%%'] * 40) if not h else t,
     lambda t, h: '',
+    lambda t, h: '\u77ff' * 4096,
+    lambda t, h: ' '.join('w' * 2000),
+]
+
+# for a text with placeholders or {n}: hostile, and still taken (the key's own text is in it)
+KEEPING = [
+    lambda t: 'W' * 300 + ' ' + t,
+    lambda t: t + ' ' + 'W' * 300,
+    lambda t: '\u77ff' * 600 + t,
+    lambda t: '\u202e\u05e9\u05dc\u05d5\u05dd ' + t + ' \U0001F600\U00020000',
 ]
 
 
@@ -95,8 +117,8 @@ def main():
     head = '# a test language made by scripts/i18n/test_langs.py - never shipped\n'
     with open(os.path.join(sys.argv[2], 'long.tsv'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(head)
-        for key in keys:
-            f.write(key + '\t' + escape(longer(unescape(key))) + '\n')
+        for n, key in enumerate(keys):
+            f.write(key + '\t' + escape(longer(unescape(key), n % 2 == 1)) + '\n')
     with open(os.path.join(sys.argv[2], 'hostile.tsv'), 'wb') as f:
         f.write(head.encode())
         # the file's own faults first: the first line of a key is the one taken
@@ -104,10 +126,22 @@ def main():
         f.write(b'Edit ship\tA\x00B\n')
         f.write(b'Rows\tR\rLine\tL\r\n')
         f.write(b'\xef\xbb\xbfOre Finder\t\\u12\\\n\t\t\t\n\t\n')
-        f.write(b'Close\t' + b'W' * 100000 + b'\n')
+        f.write(b'Close\t' + b'W' * 4096 + b'\n')
+        f.write(b'Open\t' + b'W' * 100000 + b'\n')
+        # a NUL in a key and in a translation: nothing behind it counts (both lines must be refused)
+        f.write(b'%.2f SCU\x00%ls\t%.2f SCU %ls\n')
+        f.write(b'%d of %d\t%d von\x00 %d\n')
+        # line ends written twice: the first stays English, the second is "S" with no CR
+        f.write(b'Cancel\t\r\r\nSave\tS\r\r\n')
+        kept = 0
         for n, key in enumerate(keys):
             text = unescape(key)
-            hostile = HOSTILE[n % len(HOSTILE)](text, bool(placeholders(text)))
+            holds = bool(placeholders(text)) or bool(SLOT.search(text))
+            if holds and kept % 2 == 0:
+                hostile = KEEPING[kept // 2 % len(KEEPING)](text)
+            else:
+                hostile = HOSTILE[n % len(HOSTILE)](text, bool(placeholders(text)))
+            kept += holds
             f.write((key + '\t').encode('utf-8') + escape(hostile).replace('\\\\uD800', '\\uD800')
                     .replace('\\\\uDFFF', '\\uDFFF').encode('utf-8', 'surrogatepass') + b'\n')
     print(f'{len(keys)} texts: long.tsv, hostile.tsv in {sys.argv[2]}')
