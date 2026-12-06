@@ -10,8 +10,8 @@
 // Under X11 that route does not work at all on a Wayland session: the root
 // window has no readable contents there, and XGetImage on it comes back with
 // BadMatch - measured, not assumed. What does work is addressing the window
-// itself through the Composite extension, which hands back the off-screen
-// pixmap the compositor draws from.
+// itself through the Composite extension, which names the pixmap behind the
+// window at the moment of the request.
 //
 // That turns out to be the better source anyway:
 //   - nothing can be in front of it, so no overlay and no notification can
@@ -83,8 +83,7 @@ public:
     std::optional<cv::Rect> gameViewport();
 
     // The window's picture, as BGR. Empty when there is no window, or when
-    // the pixmap could not be read this time (it goes stale across a resize,
-    // and the next call picks the new one up).
+    // it could not be read this time.
     cv::Mat captureWindow();
 
     // A piece of it, in the same coordinates gameViewport() reports.
@@ -102,13 +101,10 @@ private:
     std::string error_;
 
     unsigned long chosen_ = 0;         // setWindow
-    unsigned long pixmapOf_ = 0;       // which window pixmap_ belongs to
-    unsigned long pixmap_ = 0;
-    int pixmapW_ = 0, pixmapH_ = 0;
+    // The window this connection asked the server to redirect. Asked once per
+    // window: each request leaves a record on the server until we disconnect.
+    unsigned long redirected_ = 0;
     Source lastSource_ = Source::None;
-
-    void releasePixmap();
-    bool ensurePixmap(const WindowInfo& win);
 };
 
 }  // namespace SCMiner

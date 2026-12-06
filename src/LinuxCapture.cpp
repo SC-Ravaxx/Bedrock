@@ -120,19 +120,11 @@ LinuxCapture::LinuxCapture() {
 }
 
 LinuxCapture::~LinuxCapture() {
-    releasePixmap();
+    // the server drops this connection's redirect with it
     if (display_) XCloseDisplay((Display*)display_);
 }
 
-void LinuxCapture::releasePixmap() {
-    if (pixmap_ && display_) XFreePixmap((Display*)display_, (Pixmap)pixmap_);
-    pixmap_ = 0;
-    pixmapOf_ = 0;
-    pixmapW_ = pixmapH_ = 0;
-}
-
 void LinuxCapture::setWindow(unsigned long id) {
-    if (chosen_ != id) releasePixmap();
     chosen_ = id;
 }
 
@@ -227,37 +219,25 @@ std::optional<cv::Rect> LinuxCapture::gameViewport() {
     return cv::Rect(0, 0, win->width, win->height);
 }
 
-bool LinuxCapture::ensurePixmap(const WindowInfo& win) {
-    Display* d = (Display*)display_;
+namespace {
 
-    // A pixmap is tied to the window's size at the moment it was named, so
-    // it goes stale the first time the window is resized. Cheaper to notice
-    // here than to read a torn frame.
-    if (pixmap_ && pixmapOf_ == win.id && pixmapW_ == win.width && pixmapH_ == win.height) {
-        return true;
-    }
-    releasePixmap();
-
-    // Asking for automatic redirection is harmless when a compositor already
-    // redirects the window - which, on any desktop that draws shadows, it
-    // does. Without one this is what puts the contents somewhere readable.
+// The pixmap behind the window NOW, named for one reading - 0 without one.
+// The server looks it up at the moment of the request, so this follows
+// whatever gave the window another pixmap since the last reading: a resize,
+// an unmap and map (KWin does that on minimise), Xwayland's own buffers (24.1
+// swaps them as it commits) and a game's page flips. A pixmap named once and
+// kept stays readable after the window has left it, without an error - the
+// picture just stops (measured 06.12.2026 on Xorg and Xwayland 24.1).
+Pixmap nameNow(Display* d, Window w) {
     g_errors = 0;
-    XCompositeRedirectWindow(d, (Window)win.id, CompositeRedirectAutomatic);
+    const Pixmap pm = XCompositeNameWindowPixmap(d, w);
     XSync(d, False);
-
-    const Pixmap pm = XCompositeNameWindowPixmap(d, (Window)win.id);
-    XSync(d, False);
-    if (!pm || g_errors) {
-        error_ = "the window has no Composite pixmap - it may have closed, or the "
-                 "server may not be redirecting it";
-        return false;
-    }
-    pixmap_ = pm;
-    pixmapOf_ = win.id;
-    pixmapW_ = win.width;
-    pixmapH_ = win.height;
-    return true;
+    // an id the server never bound must not be freed: BadPixmap would land
+    // in the middle of a later reading
+    return g_errors ? 0 : pm;
 }
+
+}  // namespace
 
 cv::Mat LinuxCapture::captureWindow() {
     lastSource_ = Source::None;
@@ -286,11 +266,31 @@ cv::Mat LinuxCapture::captureRegion(const cv::Rect& region) {
     }
 
     Display* d = (Display*)display_;
+    // Asking for automatic redirection is harmless when a compositor already
+    // redirects the window - which, on any desktop that draws shadows, it
+    // does. Without one this is what puts the contents somewhere readable.
+    // Once per window: the old one's redirect goes (BadWindow if it closed,
+    // counted here and not against the naming below).
+    if (redirected_ != win->id) {
+        if (redirected_) {
+            XCompositeUnredirectWindow(d, (Window)redirected_, CompositeRedirectAutomatic);
+            XSync(d, False);
+        }
+        g_errors = 0;
+        XCompositeRedirectWindow(d, (Window)win->id, CompositeRedirectAutomatic);
+        XSync(d, False);
+        // asked again next time if the server refused (the window went)
+        redirected_ = g_errors ? 0 : win->id;
+    }
+
+    const Pixmap pm = nameNow(d, (Window)win->id);
     Drawable source = 0;
-    if (ensurePixmap(*win)) {
-        source = (Drawable)pixmap_;
+    if (pm) {
+        source = (Drawable)pm;
         lastSource_ = Source::Composite;
     } else {
+        error_ = "the window has no Composite pixmap - it may have closed, or the "
+                 "server may not be redirecting it";
         // Without a pixmap the window itself is still worth a try: on a
         // server that is not compositing, its contents are on screen and
         // readable. Anything in front of it lands in the picture then, which
@@ -302,9 +302,10 @@ cv::Mat LinuxCapture::captureRegion(const cv::Rect& region) {
     g_errors = 0;
     XImage* img = XGetImage(d, source, want.x, want.y, want.width, want.height,
                             AllPlanes, ZPixmap);
-    if (!img || g_errors) {
+    const bool failed = !img || g_errors;
+    if (pm) XFreePixmap(d, pm);
+    if (failed) {
         if (img) XDestroyImage(img);
-        releasePixmap();   // stale across a resize; the next call names a fresh one
         error_ = "XGetImage failed on the window";
         lastSource_ = Source::None;
         return {};
