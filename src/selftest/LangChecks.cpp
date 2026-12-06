@@ -156,9 +156,10 @@ void checkLanguage(bool& allPassed) {
         const bool pipeSkipped = true;
 #endif
         // names that are no code: letters of other scripts (on Windows outside the system's code page,
-        // where converting the name would throw), a blank
-        writeFile(data / "lang" / std::filesystem::path(L"\u65E5\u672C\u8A9E.tsv"), "Edit ship\tx\n");
-        writeFile(data / "lang" / std::filesystem::path(L"\u0420\u0443\u0441\u0441\u043A\u0438\u0439.tsv"), "Edit ship\tx\n");
+        // where converting the name would throw), a blank. Written as UTF-8 (u8): a wide name is converted
+        // by the C locale's codecvt in GCC 11's libstdc++ (the Linux package's), which throws on them
+        writeFile(data / "lang" / std::filesystem::path(u8"\u65E5\u672C\u8A9E.tsv"), "Edit ship\tx\n");
+        writeFile(data / "lang" / std::filesystem::path(u8"\u0420\u0443\u0441\u0441\u043A\u0438\u0439.tsv"), "Edit ship\tx\n");
         writeFile(data / "lang" / "my file.tsv", "Edit ship\tx\n");
         std::vector<std::string> offered;
         bool threw = false;
@@ -293,7 +294,17 @@ void checkLanguage(bool& allPassed) {
         wchar_t buffer[16];
         std::fill(buffer, buffer + 16, L'#');
         const int written = std::swprintf(buffer, 16, tr(L"HEAD %d"), 2);
-        const bool ends = std::find(buffer, buffer + 16, L'\0') != buffer + 16;
+        bool ends = std::find(buffer, buffer + 16, L'\0') != buffer + 16;
+#ifndef _WIN32
+        // glibc 2.35 (Ubuntu 22.04, where the Linux package is built) leaves the buffer unended on a cut,
+        // newer ones end it: the app prints every translated format through printInto, which ends it itself
+        if (!ends) {
+            wchar_t own[16];
+            std::fill(own, own + 16, L'#');
+            SCMiner::printInto(own, 16, tr(L"HEAD %d"), 2);
+            ends = std::find(own, own + 16, L'\0') != own + 16;
+        }
+#endif
         // as the app prints it (printInto): the format once more in English, so the number is whole; what
         // fits is printed as translated; a value that is itself too long ends in an ellipsis
         Lang::use("HEAD %d\tLASERKOPF NUMMER %d\nMin %d\tMin. %d\nNovember\tELFTER MONAT DES JAHRES\n", "long");
