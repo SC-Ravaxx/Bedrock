@@ -450,6 +450,11 @@ int ShotRun::shootPluginsAlone(const char* from) {
         line("Gold", "Pyro Gateway", 9, 5900, 0, 96, 2, 0, all, 12);
         line("Gold", "Area18", 2, 0, 6630, 0, 0, 2, all, 4);
         line("Laranite", "Rod's Fuel 'N Supplies", 10, 2350, 0, 300, 3, 0, all, 6);
+        // ...and a good UEX marks illegal
+        line("Altruciatoxin", "Rod's Fuel 'N Supplies", 10, 880, 0, 1200, 4, 0, all, 5);
+        line("Altruciatoxin", "Ruin Station", 3, 0, 1260, 0, 0, 2, all, 8);
+        const std::string commodities =
+            "{\"status\":\"ok\",\"data\":[{\"id\":4,\"name\":\"Altruciatoxin\",\"is_illegal\":1}]}";
         const std::string terminals = "{\"status\":\"ok\",\"data\":["
             "{\"id\":1,\"star_system_name\":\"Stanton\",\"planet_name\":\"microTech\",\"moon_name\":\"Calliope\"},"
             "{\"id\":2,\"star_system_name\":\"Stanton\",\"planet_name\":\"ArcCorp\"},"
@@ -463,7 +468,7 @@ int ShotRun::shootPluginsAlone(const char* from) {
             "{\"id\":10,\"star_system_name\":\"Pyro\",\"planet_name\":\"Pyro I\"}]}";
         auto prices = std::make_shared<SCMiner::UexPrices>();
         std::string why;
-        prices->read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, at, why);
+        prices->read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, at, why, commodities);
         auto vehicles = std::make_shared<std::vector<SCMiner::UexVehicle>>();
         SCMiner::readUexVehicles(
             "{\"status\":\"ok\",\"data\":["
