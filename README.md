@@ -93,7 +93,8 @@ executable and start it. The app tells you when a newer version is out.
   blindness sees them. The overlay's opacity, text size and size are set
   there too.
 - **Languages:** Bedrock in German and Simplified Chinese: choose the
-  language in Settings, it applies from the next start.
+  language in Settings, it applies from the next start. Not in your
+  language yet? [Translate Bedrock](#translate-bedrock).
 - **Phone or tablet:** with one screen, the overlay or the whole window in
   the browser of a phone or tablet on your network, with nothing to install.
   Switch it on in the settings and scan the code: View is only to look at,
@@ -132,6 +133,25 @@ scans, the Community page, feedback and plugin downloads carry a random number
 made for the install
 (`install_id.txt`), so that installs are counted rather than addresses;
 `stats=0` in `region_config.txt` leaves it out.
+
+## Translate Bedrock
+
+Bedrock's own texts can be shown in any language: one text file per
+language, with the English text and its translation on each line. To add
+yours, start from [translations/template.tsv](translations/template.tsv):
+
+1. Save it as `<code>.tsv` (`fr.tsv`, `pt-BR.tsv`, `ja.tsv`) and write your
+   translation after the TAB on each line. A line you leave empty stays
+   English; the rules are at the top of the file.
+2. Close Bedrock and put the file into the `lang` folder of Bedrock's data
+   folder: `%LOCALAPPDATA%\Bedrock\lang\`, on Linux
+   `~/.local/share/bedrock/lang/`. Start Bedrock, choose the language under
+   Settings › General, and start Bedrock again.
+3. Send the file: attach it to a
+   [new issue](https://github.com/SC-Ravaxx/Bedrock/issues/new), or post it
+   on the [Bedrock Discord](https://the-forsaken.org/bedrock/discord).
+
+The steps in full: [translations/README.md](translations/README.md).
 
 ## Building
 
@@ -311,6 +331,8 @@ to the exe instead, for a USB stick. See `include/AppPaths.h`.
 | `resources/` | icons, fonts, the text-line recognition model, embedded pictures |
 | `tests/` | pictures the self-test reads |
 | `dist/README.txt` | the README that ships to players |
+| `lang/` | the languages Bedrock ships |
+| `translations/` | the file a new translation starts from, and how |
 | `server/refinery/` | the service that keeps the refinery workloads and rock scans players share, the crews, the Discord links and the feedback messages (Python and SQLite) |
 | `tools/` | release and packaging scripts |
 
