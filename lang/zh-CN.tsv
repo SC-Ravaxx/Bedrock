@@ -1,0 +1,1752 @@
+# Simplified Chinese (zh-CN) by Stiyl-Magnus (https://github.com/Stiyl-Magnus), who translated Bedrock for
+# himself from 2.7.0 to 3.0.5 and handed the table over in issue #3 (1 Dec 2026). Taken as he gave it; the
+# texts Bedrock has changed or added since 3.0.5 stay English until someone translates them.
+#
+# Bedrock 3.0.5 - Simplified Chinese (zh-CN) translation table
+# Columns: area<TAB>english<TAB>chinese   (area: ui = UI string literal, data = name in the game data tables)
+data	Civilian	民用
+data	Competition	竞速
+data	Industrial	工业
+data	Military	军用
+data	Stealth	隐形
+data	Backpack (Armor)	背包
+data	Container	容器
+data	Cooler	冷却器
+data	FPS Weapon	手持武器
+data	Helmet (Armor)	头盔
+data	Jacket	夹克
+data	Legs (Armor)	腿部
+data	Mining Modifier	采矿模块
+data	Power Plant	电源
+data	Quantum Drive	量子引擎
+data	Radar	雷达
+data	Salvage Modifier	打捞模块
+data	Shield	护盾
+data	Shirt	衬衫
+data	Shoes	鞋
+data	Torso (Armor)	躯干
+data	Tractor Beam	牵引光束
+data	Undersuit (Armor)	内衬服
+data	Weapon Attachment	武器配件
+data	Weapon Gun	枪械
+data	Weapon Mining	采矿武器
+data	Salvage Head	打捞头
+data	Docking Collar	对接环
+data	Cargo	货舱
+data	Legs	腿部
+data	Beam Force	光束强度
+data	Coolant Rating	冷却评级
+data	Damage Mitigation	伤害减免
+data	Efficiency	效率
+data	Fire Rate	射速
+data	Full Strength Dist.	满功率距离
+data	Impact Force	冲击力
+data	Integrity	完整性
+data	Max Temp	最高温度
+data	Max. Assist Distance	最大辅助距离
+data	Max. Distance	最大距离
+data	Max. Shield Strength	最大护盾强度
+data	Max. Volume	最大容积
+data	Min Temp	最低温度
+data	Min. Assist Distance	最小辅助距离
+data	Power Pips	电力格
+data	Quantum Fuel Burn	量子燃料消耗
+data	Quantum Speed	量子速度
+data	Radiation Dissipation	辐射消散
+data	Radius	半径
+data	Recoil Handling	后坐控制
+data	Recoil Kick	后坐力
+data	Recoil Smoothness	后坐平滑
+data	Acceleration Unit	加速单元
+data	Anchor Pins	锚固销
+data	Aperture Iris	光圈叶片
+data	Armored Carapace	装甲外壳
+data	Barrel	枪管
+data	Barrels	枪管
+data	Bus Bars	母排
+data	Cabling	线缆
+data	Case	外壳
+data	Casing	机壳
+data	Casing Weave	壳体编织
+data	Charge Chamber	充能腔
+data	Conduit	导管
+data	Conduit Channel	导管槽
+data	Containment Matrix	约束矩阵
+data	Coolant	冷却
+data	Core	核心
+data	Cycler	循环
+data	Distorter Unit	失真单元
+data	Drive Motor	驱动电机
+data	Electronics	电子件
+data	Emitter	发射
+data	Field Array	场阵列
+data	Filament Coating	灯丝涂层
+data	Filter	过滤器
+data	Focus Zone Plate	聚焦区板
+data	Frame	框架
+data	Frequency Controller	频率控制器
+data	Grip	握把
+data	Injector Nozzles	喷嘴
+data	Insulative Liner	隔热衬层
+data	Internal Array	内部阵列
+data	Lattice	晶格
+data	Lenses	镜片
+data	Magazine	弹匣
+data	Magnetizer	磁化器
+data	Main Valve	主阀门
+data	Ocular Enhancer	视觉增强
+data	Panel Covering	面板覆层
+data	Plating	装甲
+data	Plating Barrier	装甲屏障
+data	Power Regulator	功率调节
+data	Precision Parts	精密零件
+data	Protective Sheathing	防护护套
+data	Pump Impeller	泵叶轮
+data	Radiator	散热器
+data	Reinforced Frame	加固框架
+data	Segment Paneling	分段面板
+data	Sheathing Coating	护套涂层
+data	Shell	外壳
+data	Shot	弹丸
+data	Signal Provessor	信号处理器
+data	Stabilizer	稳定器
+data	Stator Cores	定子核心
+data	Stock	枪托
+data	Substrate	基板
+data	Suit Underlay	服装内衬
+data	Support Structure	支撑结构
+data	Tensive Fibre	张力纤维
+data	Thermal Sink	散热片
+data	Torque Junction	扭矩接头
+data	Transmitter	发射器
+data	Voltage Regulator	电压调节器
+data	Wiring	布线
+data	Instability	不稳定性
+data	Resistance	抗性
+data	Optimal charge window	最佳充能窗口
+data	Optimal charge rate	最佳充能速率
+data	Useful ore clustering	有用矿石聚团
+data	Low Speed // High Cost // High Yield	低速 // 高费用 // 高产出
+data	Low Speed // Low Cost // Moderate Yield	低速 // 低费用 // 中等产出
+data	Very Low Speed // Low Cost // High Yield	极低速 // 低费用 // 高产出
+data	High Speed // High Cost // Moderate Yield	高速 // 高费用 // 中等产出
+data	Moderate Speed // Low Cost // Low Yield	中速 // 低费用 // 低产出
+data	Low Speed // Moderate Cost // High Yield	低速 // 中等费用 // 高产出
+data	Moderate Speed // Moderate Cost // Moderate Yield	中速 // 中等费用 // 中等产出
+data	High Speed // Moderate Cost // Low Yield	高速 // 中等费用 // 低产出
+data	High Speed // High Cost // Low Yield	高速 // 高费用 // 低产出
+ui	No shop known to UEX	UEX 未收录该店
+ui	 contract	 合约
+ui	Live off	暂停
+ui	Overlay	悬浮窗
+ui	Keys	按键
+ui	Settings	设置
+ui	Plugins	插件
+ui	Refinery	精炼厂
+ui	Ore Finder	矿石查找
+ui	Blueprints	蓝图库
+ui	Notes	笔记
+ui	Rows	行
+ui	Full	完整
+ui	Line	单行
+ui	Edit	编辑
+ui	Live on	扫描
+ui	open	打开
+ui	Scan	扫描
+ui	Gear	装备
+ui	Feedback	反馈
+ui	Datarunner	数据上报
+ui	Mining companion  ·  Star Citizen 4.10	采矿助手  ·  Star Citizen 4.10
+ui	Bug reports and ideas	错误报告与想法
+ui	by Ravaxx	作者 Ravaxx
+ui	Star Citizen must run in Borderless Window mode	Star Citizen 必须以无边框窗口模式运行
+ui	Set in Options › Graphics › Window Mode - Capture stays black in Fullscreen	在选项 › 图像 › 窗口模式里设置 - 全屏时截取仍是黑的
+ui	LOCATION	地点
+ui	From game log	来自游戏日志
+ui	SHIP	飞船
+ui	Select ship	选择飞船
+ui	Edit ship	编辑飞船
+ui	TARGET ORES	目标矿石
+ui	Order: 	顺序: 
+ui	 more	 更多
+ui	No target ores - Select the ores to highlight	未选目标矿石 - 选择要高亮的矿石
+ui	Type to filter	输入以筛选
+ui	No matching ore	无匹配矿石
+ui	Click an ore to add it	点矿石即可添加
+ui	Click an ore to add it  ·  Esc to close	点击矿石添加  ·  Esc 关闭
+ui	Clear all	全部清除
+ui	SCANNED SIGNATURE	已扫描的信号值
+ui	READ  	已读  
+ui	TYPED	输入
+ui	AWAITING SCAN	等待扫描
+ui	Exit at	退出于
+ui	band %d  ·  window %.1f – %.1f	矿带 %d  ·  区间 %.1f – %.1f
+ui	LEFT	左舷
+ui	RIGHT	右舷
+ui	MIDDLE	中部
+ui	HEAD %d	采矿头 %d
+ui	Active	已激活
+ui	 active	 已激活
+ui	 passive	 被动
+ui	window	窗口
+ui	resistance	抗性
+ui	instability	不稳定性
+ui	%ls  ·  %.0f m  ·  %d slot%ls	%ls  ·  %.0f m  ·  %d 槽位%ls
+ui	Click again to remove	再点一次移除
+ui	Remove	移除
+ui	Click to rename	点击重命名
+ui	  ·  Click to rename	  ·  点击重命名
+ui	LASER HEAD	采矿头
+ui	Laser head and modules read from the mining HUD in flight	采矿头和模块飞行中从采矿 HUD 读取
+ui	Select a laser head	选择采矿头
+ui	CRAFTED BONUS  ·  	制作加成  ·  
+ui	CRAFTED BONUS	制作加成
+ui	Second value shown on the item:	物品上显示的第二个数值：
+ui	"Laser Power: +0.00 % → +28.84 %"	“激光功率：+0.00 % → +28.84 %”
+ui	Leave at 0 for a stock laser head	原装采矿头保持 0
+ui	LASER STATS  ·  	激光数据  ·  
+ui	LASER STATS	激光数据
+ui	BASE	基础
+ui	FINAL	最终
+ui	MODULES	模块
+ui	%d of %d	%d / %d
+ui	No module slots on this laser head	这个采矿头没有模块槽位
+ui	Right-click a slot to empty it	右键点槽位即可清空
+ui	 and 	 和 
+ui	 is counted. Surge is the exception and stacks.	 在此计数。Surge 例外，可叠加。
+ui	one	一个
+ui	 cannot run at the same time. Activating one cancels the other, so only 	 不能同时运行。启用一个会取消另一个，所以只有 
+ui	No match	无匹配
+ui	Follow game log	跟随游戏日志
+ui	Accurate unless the log cannot identify the location	准确，除非日志无法识别地点
+ui	MAXIMUM 12 SHIPS	最多 12 艘飞船
+ui	ADD SHIP	添加飞船
+ui	%.0f  ·  %.0f m  ·  %d slot%s	%.0f  ·  %.0f m  ·  %d 槽位
+ui	Laser heads	采矿头
+ui	Gadgets	装置
+ui	SIZE 	尺寸 
+ui	Loading from UEX	正在从 UEX 加载
+ui	UEX unreachable: 	UEX 连不上： 
+ui	Laser power	激光功率
+ui	Optimal range	最佳距离
+ui	Maximum range	最大距离
+ui	Module slots	模块槽位
+ui	Duration	时长
+ui	  ·  crafted %+.2f %%	  ·  制作 %+.2f %%
+ui	 laser power will hold charge steady	 激光功率能稳住充能
+ui	 using 	 使用 
+ui	 - Full laser power sufficient to raise charge	 - 满激光功率足以提升充能
+ui	 power on each laser will hold charge steady	 的激光功率能让充能稳住
+ui	Without %ls approximately %.0f %%	没有 %ls 约 %.0f %%
+ui	Without %ls charge cannot be held steady	没有 %ls，充能就稳不住
+ui	MIN LASER POWER AT OPTIMAL RANGE - HIGH	最佳距离下最低激光功率 - 高
+ui	Steadying the charge requires %.0f %%, below the laser's minimum of %.0f %%	稳住充能需要 %.0f %%，低于激光 %.0f %% 的下限
+ui	Back away to near %.0f meters, then set laser power near %.0f %% to steady the charge	后退到约 %.0f 米，再把激光功率调到约 %.0f %% 稳住充能
+ui	Charge will rise even at minimum power	即使最低功率，充能也会上升
+ui	NO LOADOUT SELECTED	未选择配装
+ui	Select your ship under SHIP, then its laser heads under EDIT SHIP	在“飞船”下选飞船，再在“编辑飞船”下选采矿头
+ui	Rock cannot be analyzed without them	没有它们就无法分析岩石
+ui	READING PANEL	读取面板
+ui	Awaiting stable mass reading	等待质量读数稳定
+ui	ALL LASER HEADS OFF	所有采矿头已关闭
+ui	Switch on at least one head below	在下方至少打开一个采矿头
+ui	Each head row is a switch	每行采矿头就是一个开关
+ui	OUT OF RANGE	超出范围
+ui	Maximum laser effective range %.0f meters - Rock currently at %.1f meters	激光最大有效射程 %.0f 米 - 岩石当前在 %.1f 米
+ui	CAPABLE SOLO	可单人
+ui	%s at %.0f %%	%s 在 %.0f %%
+ui	Also capable - 	也能 - 
+ui	All %d lasers together at approximately %s power each	所有 %d 个激光一起，每个约 %s 功率
+ui	ALL %d LASERS REQUIRED	需要全部 %d 道激光
+ui	%d LASERS REQUIRED	需要 %d 道激光
+ui	Not breakable solo, all available lasers must be manned to break deposit	单人破不开，所有激光都得有人操作才能破碎矿床
+ui	Not breakable solo	单人无法破碎
+ui	  ·  One operator per laser required	  ·  每束激光需一人操作
+ui	CAPABLE	可破
+ui	%.0f %% power remains above that to raise the charge	需高出该值 %.0f %% 才能继续提升充能
+ui	Laser's full power barely above deposit requirements - Charge will rise slowly	激光满功率仅略高于矿藏需求 - 充能会慢慢上升
+ui	LASERS CANNOT BREAK DEPOSIT	激光无法破碎矿藏
+ui	LASER CANNOT BREAK DEPOSIT	激光无法破碎矿藏
+ui	Required power: %s | Available power: %s	所需功率：%s | 可用功率：%s
+ui	%d of %d lasers active - Remaining lasers would add power	%d 个已激活，共 %d 个激光 - 其余会再加功率
+ui	Empty	空
+ui	Requires %.0f %%	需要 %.0f %%
+ui	%.0f %% - Below %.0f %% minimum	%.0f %% - 低于 %.0f %% 下限
+ui	%.0f %% - Slow charge	%.0f %% - 充能慢
+ui	  ·  %.0f %% without module	  ·  %.0f %% 不加模块
+ui	  ·  Module required	  ·  需要模块
+ui	SCANNED DEPOSIT	已扫描矿藏
+ui	MASS	质量
+ui	Min %d	最少 %d
+ui	BREAK ANALYSIS	破碎分析
+ui	Solo requirement per laser  ·  Click to switch a head on or off	每个激光头的单人需求  ·  点击可开关某个采矿头
+ui	Power required to hold charge steady	稳住充能所需的功率
+ui	SAFE CHOICE	稳妥选择
+ui	 - Empty	 - 空置
+ui	HEAD 	采矿头 
+ui	Effective power %s  ·  Required power %s	有效功率 %s  ·  所需功率 %s
+ui	  ·  Resistance %.0f %% reduces power by %.0f %%	  ·  抗性 %.0f %% 使功率降低 %.0f %%
+ui	Deposit at %.1f m - Full power out to %.0f m	矿藏在 %.1f m - 满功率可及 %.0f m
+ui	Deposit at %.1f m - Out of range, maximum %.0f m	矿藏在 %.1f m - 超出射程，最大 %.0f m
+ui	Deposit at %.1f m - %.0f %% of %s laser output effective, full power inside %.0f m	矿藏在 %.1f 米 - %.0f %% 的 %s 激光输出有效，%.0f 米内即满功率
+ui	  ·  No modules required	  ·  不需要模块
+ui	%.0f %% laser power will hold charge steady, more power will raise it%s	%.0f %% 激光功率能让充能稳住，再加功率它就会上升%s
+ui	NO COMPATIBLE LASER CAN BREAK DEPOSIT SOLO	没有兼容的激光能单独破碎矿藏
+ui	Required working together, at approximately %.0f %% each	需要一起工作，各自大约 %.0f %%
+ui	Required working together, at approximately %.0f %% each%ls	需要一起作业，各约 %.0f %% %ls
+ui	Combining the full power of all available lasers on the ship would not break deposit	把船上所有激光器的满功率合起来也破碎不了矿藏
+ui	Ship with more laser heads is required	需要采矿头更多的飞船
+ui	RECOMMENDED LOADOUT	推荐配置
+ui	ALTERNATIVE LOADOUT	备选配装
+ui	APPLIED	已应用
+ui	IF APPLIED	若已应用
+ui	Resistance %.0f → %.0f %%	抗性 %.0f → %.0f %%
+ui	Instability %.1f → %.1f	不稳定性 %.1f → %.1f
+ui	Charge window %+.0f %%	充能窗口 %+.0f %%
+ui	Useful ore clustering %+.0f %%	有用矿石聚集度 %+.0f %%
+ui	No effect on what this rock requires	不影响这块岩石的要求
+ui	Placed in game - Cleared when picked up again	游戏内放置 - 再次拾取时清除
+ui	One per deposit - Click it below to remove	每个矿藏一个 - 点下方即可移除
+ui	REQUIRED	必需
+ui	Without it charge cannot be held steady - With it %.0f %% laser power will hold charge steady	没有它充能就稳不住 - 有它，%.0f %% 激光功率就能稳住充能
+ui	RECOMMENDED	推荐
+ui	Not required - Laser power %.0f → %.0f %%, more reserve to raise charge	并非必需 - 激光功率 %.0f → %.0f %%，留更多余量来提升充能
+ui	OPTIONAL	可选
+ui	Deposit unstable - Largest instability reduction	矿藏不稳定 - 不稳定性降幅最大
+ui	Optimal charge window %+.0f %%	最佳充能窗口 %+.0f %%
+ui	Narrow charge window on this laser - Largest window increase	这个激光的充能窗口偏窄 - 这个加宽最多
+ui	Optimal charge rate %.0f %% faster	最佳充能速度快 %.0f %%
+ui	No deposit issues - Fastest charge rate	无矿藏问题 - 充能最快
+ui	Breakable as is - Best ore clustering on fracture	它本来就能碎 - 碎裂时矿石最集中
+ui	GADGET	装置
+ui	One per deposit  ·  Click to apply, click again to remove	每个矿藏一个  ·  点击应用，再点移除
+ui	PROBABLE MATCHES	可能匹配
+ui	NO MATCH FOR THIS LOCATION	此地点没有匹配项
+ui	NO MATCH LISTED AT 	该处未列出匹配项 
+ui	NO EXACT MATCH - NEAREST VALUES SHOWN	没有精确匹配 - 显示最接近的值
+ui	Signature not matching known values - Probable misread  ·  Check the scan region or scan again	信号值与已知数值不符 - 很可能是误读  ·  检查扫描区域或再扫描一次
+ui	No scan yet - Switch Live on and aim at a deposit	还没扫描 - 开启扫描并对准矿藏
+ui	 more, 	 更多， 
+ui	ON YOUR LIST	在你的清单中
+ui	YOUR ORDER	你的工单
+ui	TARGET	目标
+ui	  ·  exact	  ·  精确
+ui	CLUSTER CHART  ·  	矿群图表  ·  
+ui	Found in: 	发现于: 
+ui	Size only - Possible: 	仅有尺寸 - 可能是： 
+ui	Salvage panels, any system	打捞面板，任意星系
+ui	WHERE TO FIND  ·  ROC DEPOSITS, LIKELIEST MINERAL	去哪找  ·  ROC 矿藏，最可能矿物
+ui	WHERE TO FIND  ·  HAND MINABLES, LIKELIEST MINERAL	去哪找  ·  手采矿点，最可能矿物
+ui	WHERE TO FIND  ·  	去哪找  ·  
+ui	Click a match  ·  Share of deposits with it as main ore	点击匹配项  ·  以它为主矿的矿藏占比
+ui	No known location in game data	游戏数据中没有已知地点
+ui	Bedrock · Notes	Bedrock · 笔记
+ui	Clipboard unavailable	剪贴板不可用
+ui	No target note	无目标笔记
+ui	Pasted from clipboard	已从剪贴板粘贴
+ui	Picture could not be saved	图片无法保存
+ui	No picture on clipboard	剪贴板里没有图片
+ui	Pictures only	仅图片
+ui	File could not be copied	文件无法复制
+ui	Picture added	图片已添加
+ui	 pictures added	 张图片已添加
+ui	Add a picture to this note	给这条笔记加张图片
+ui	Pictures (*.png;*.jpg;*.jpeg)	图片 (*.png;*.jpg;*.jpeg)
+ui	All files	所有文件
+ui	MEDIA	媒体
+ui	MEDIA  ·  	媒体  ·  
+ui	Paste	粘贴
+ui	Add file	添加文件
+ui	Ctrl+V pastes from the Snipping Tool	Ctrl+V 可粘贴截图工具中的截图
+ui	No media yet. Media stays with the note when it is renamed, moved or deleted.	还没有媒体。笔记重命名、移动或删除时，媒体都会跟着它。
+ui	 more in the note's folder	 更多在笔记自己的文件夹里
+ui	Cannot be displayed	无法显示
+ui	Remove?	移除？
+ui	Bedrock · Picture	Bedrock · 图片
+ui	Picture	图片
+ui	Picture could not be read	图片无法读取
+ui	Close	关闭
+ui	Browse	浏览
+ui	 of 	 / 
+ui	New folder	新建文件夹
+ui	 note	 笔记
+ui	 notes	 笔记
+ui	 folder  ·  	 文件夹  ·  
+ui	 folders  ·  	 文件夹  ·  
+ui	Import	导入
+ui	Export all	全部导出
+ui	New note	新建笔记
+ui	New folder name - Enter to create, Esc to cancel	新文件夹名称 - Enter 创建，Esc 取消
+ui	New note name - Enter to create, Esc to cancel	新笔记名称 - Enter 创建，Esc 取消
+ui	New folder name - Enter to rename, Esc to cancel	新文件夹名称 - Enter 重命名，Esc 取消
+ui	New note name - Enter to rename, Esc to cancel	新笔记名称 - Enter 重命名，Esc 取消
+ui	No folders yet - Create one with New folder	还没有文件夹 - 点「新建文件夹」新建。
+ui	Trash	回收站
+ui	  ·  folder, 	  ·  文件夹, 
+ui	  ·  from 	  ·  来自 
+ui	Restore	恢复
+ui	Confirm delete	确认删除
+ui	Delete	删除
+ui	Rename	重命名
+ui	Export	导出
+ui	  ·  unsaved	  ·  未保存
+ui	 note in it	 篇笔记
+ui	 notes in it	 篇笔记
+ui	Confirm: delete folder and notes	确认：删除文件夹和笔记
+ui	Delete folder	删除文件夹
+ui	Rename folder	重命名文件夹
+ui	Select a note on the left, or create one with New note	在左侧选择笔记，或用「新建笔记」创建。
+ui	Select a folder on the left, or create one with New folder	在左侧选择文件夹，或用「新建文件夹」创建。
+ui	Into 	到 
+ui	Type to start a note  ·  Drag a note onto a folder to move it  ·  Type an ore, location or recipe and press Enter to link it	输入就能新建笔记  ·  把笔记拖到文件夹上即可移动  ·  输入矿石、地点或配方后按 Enter 链接
+ui	One .txt file per note	每篇笔记一个 .txt 文件
+ui	: unclosed [[	：未闭合的 [[
+ui	Line 	行 
+ui	]] is not a known ore, location or recipe	]] 不是已知的矿石、地点或配方
+ui	Nothing to export yet	还没有可导出的内容
+ui	Bedrock notes	Bedrock 笔记
+ui	Export notes	导出笔记
+ui	Bedrock notes (*.txt)	Bedrock 笔记 (*.txt)
+ui	Cannot write to 	无法写入 
+ui	 to 	 到 
+ui	Exported 	已导出 
+ui	 note has some)	 篇笔记有)
+ui	 notes have some)	 篇笔记有)
+ui	  ·  Pictures not included (	  ·  不含图片 (
+ui	, an import would reject the file	，导入会拒绝该文件
+ui	" has 	" 有 
+ui	  ·  Warning: "	  ·  警告："
+ui	Import notes	导入笔记
+ui	Cannot read 	无法读取 
+ui	 - Nothing was imported	 - 没有导入任何内容
+ui	Nothing could be written - 	无法写入任何内容 - 
+ui	 from 	 来自 
+ui	Imported 	已导入 
+ui	 could not be written	 无法写入
+ui	  ·  Nothing was overwritten	  ·  没有覆盖任何内容
+ui	Your data	你的数据
+ui	Click anywhere to close	点击任意位置关闭
+ui	Notes, ships, shopping list, target ores, blueprint library and the newest Blackbox backups, saved to one file in a location of your choice.	笔记、飞船、采购单、目标矿石、蓝图库和最新的 Blackbox 备份，全部保存到你自选位置的一个文件里。
+ui	Saves all data to a file of your choice. Nothing here is changed.	把所有数据存到你选的文件。这里什么都不会改。
+ui	Back up	备份
+ui	Loads a backup. Current data is set aside first, never deleted.	载入备份。当前数据会先搁置，绝不会删除。
+ui	No data to back up yet	目前没有可备份的数据
+ui	Bedrock data	Bedrock 数据
+ui	Back up Bedrock data	备份 Bedrock 数据
+ui	Bedrock backup (*.bedrock)	Bedrock 备份 (*.bedrock)
+ui	 Blackbox backup	 Blackbox 备份
+ui	 Blackbox backups	 Blackbox 备份
+ui	 file	 文件
+ui	 files	 个文件
+ui	Backed up 	已备份 
+ui	Restore Bedrock data	恢复 Bedrock 数据
+ui	Bedrock backup (*.bedrock, *.txt)	Bedrock 备份 (*.bedrock, *.txt)
+ui	 - Nothing was changed	 - 未做任何更改
+ui	 Blackbox backup added	 已添加 Blackbox 备份
+ui	 Blackbox backups added	 已添加 Blackbox 备份
+ui	  ·  Blackbox backups already there	  ·  Blackbox 备份已存在
+ui	  ·  Settings apply after restart	  ·  设置重启后生效
+ui	  ·  Previous data moved to 	  ·  之前的数据已移至 
+ui	Restored 	已恢复 
+ui	ore	矿石
+ui	recipe	配方
+ui	system	星系
+ui	Enter to link  ·  Keep typing to ignore	回车关联  ·  继续输入即忽略
+ui	  ·  Scroll for more	  ·  滚动查看更多
+ui	Enter to link  ·  	回车关联  ·  
+ui	Hot	热
+ui	Cold	冷
+ui	HOT SURFACE	高温表面
+ui	COLD SURFACE	低温表面
+ui	Moved to trash	已移到回收站
+ui	Could not be moved	无法移动
+ui	Bedrock · Blueprints	Bedrock · 蓝图
+ui	ARMOR & CLOTHING	护甲与服装
+ui	HANDHELD	手持
+ui	GROUND AND SALVAGE	地面与打捞
+ui	  Cost ×	  费用 ×
+ui	  Time ×	  时间 ×
+ui	Yield ×	产出 ×
+ui	Any	全部
+ui	Grind Planner	刷取规划
+ui	Show them in the game's contracts	在游戏合约中显示它们
+ui	Show class and grade in component names	在部件名称中显示类别和等级
+ui	 recipes  ·  Click one for slots and quality effects	 个配方  ·  点一个查看槽位和品质效果
+ui	 in library	 在蓝图库中
+ui	Type to search - Item, material, outfit or contract, e.g. helmet, aslarite, foxwell	输入以搜索 - 物品、材料、服装或合约，例如 helmet、aslarite、foxwell
+ui	Esc to clear	按 Esc 清除
+ui	By material	按材料
+ui	By component	按部件
+ui	All materials	所有材料
+ui	All components	所有部件
+ui	  ·  WITH 	  ·  搭配 
+ui	BUILT WITH  ·  	制作材料  ·  
+ui	EVERY BLUEPRINT	全部蓝图
+ui	  ·  grade 	  ·  等级 
+ui	  ·  size 	  ·  尺寸 
+ui	  ·  In library	  ·  在蓝图库中
+ui	  ·  Not in library	  ·  不在蓝图库中
+ui	  ·  Contract reward	  ·  合约奖励
+ui	  ·  in 	  ·  在 
+ui	  ·  Lowest first	  ·  从低到高
+ui	 owned	 已拥有
+ui	All	全部
+ui	Missing	缺少
+ui	Select faction	选择阵营
+ui	Select faction  ·  	选择阵营  ·  
+ui	Shopping list	采购单
+ui	Has contract	有合约
+ui	LIBRARY	蓝图库
+ui	SIZE	尺寸
+ui	CLASS	类别
+ui	GRADE	等级
+ui	FROM	来源
+ui	No results for these filters. Esc to clear.	没有符合筛选的结果。按 Esc 清除。
+ui	No results. Esc to clear the search.	没有结果。按 Esc 清除搜索。
+ui	Known from start	开局已知
+ui	 recipe	 配方
+ui	 recipes	 配方
+ui	 item from 	 个物品来自 
+ui	 items from 	 个物品来自 
+ui	List is empty. Add recipes with the + on the right of a recipe, or with Add to list inside an open recipe.	列表是空的。用配方右边的 + 添加，或在打开的配方里点“加入列表”。
+ui	 more on the list	 项在列表中
+ui	—  No data for this ore at this station	—  该空间站没有这种矿石的数据
+ui	      ~  Approximate: this station publishes no cost or time factors, the ore's defaults are used	      ~  近似值：该空间站不公布费用或时间系数，用矿石的默认值
+ui	MATERIALS TO MINE	要开采的材料
+ui	 min crafting	 分钟制作
+ui	Refined at	精炼于
+ui	by	由
+ui	Best refinery: 	最佳精炼厂： 
+ui	Best: 	最佳： 
+ui	TO MINE · SCU	待开采 · SCU
+ui	REFINED · SCU	精炼 · SCU
+ui	COST · aUEC	费用 · aUEC
+ui	TIME	时间
+ui	Quality 	品质 
+ui	 pcs	 件
+ui	(Window too short - Enlarge it to see the rest)	（窗口太矮 - 拉高一点看其余内容）
+ui	TOTAL	总计
+ui	Then crafting	然后制作
+ui	  ·  Scroll with mouse wheel	  ·  用鼠标滚轮滚动
+ui	Showing 	显示 
+ui	Game data  ·  	游戏数据  ·  
+ui	POOL 	池 
+ui	ILLEGAL	非法
+ui	DIFFICULTY	难度
+ui	of 7	共 7
+ui	 at a time	 个同时
+ui	Up to 	最多 
+ui	ENEMY SHIPS	敌方飞船
+ui	Computed in game from difficulty and distance	由难度和距离在游戏内计算
+ui	PAYOUT	报酬
+ui	 on completion	 完成后
+ui	REPUTATION	声望
+ui	 % on completion	 % 完成后
+ui	BLUEPRINT CHANCE	蓝图几率
+ui	Always, while not owned	一直如此，未拥有时
+ui	Blocked 	已锁定 
+ui	AFTER COMPLETION	完成后
+ui	 min after it ends	 分钟结束后
+ui	OFFERED AGAIN	再次出现
+ui	AFTER ABANDONING	放弃后
+ui	No - Once only	否 - 仅一次
+ui	REPEATABLE	可重复
+ui	 POOLS	 池
+ui	THIS CONTRACT PAYS OUT OF 	此合约的报酬来自 
+ui	THE SAME POOL ALSO HOLDS	同一池中还有
+ui	Show set in Grind Planner ›	在刷取规划器里显示这组 ›
+ui	·  Contains this blueprint	·  包含此蓝图
+ui	BRIEFING	简报
+ui	Click anywhere or press Esc to close	点击任意处或按 Esc 关闭
+ui	‹  Back	‹  返回
+ui	In your library	在蓝图库中
+ui	Mark as owned	标记为已有
+ui	On the list  ×	已在列表中  ×
+ui	Add to list	加入列表
+ui	by hand	手动
+ui	(assumed)	（推测）
+ui	  ·  Click to untick	  ·  点击取消勾选
+ui	Ticked manually 	手动勾选 
+ui	Assumed - Contract paid none on 	推测 - 其合约未支付任何 
+ui	Since 	自 
+ui	QUALITY	品质
+ui	 to craft	 用于制作
+ui	  ·  Known from start	  ·  开局即已知
+ui	  ·  Reward from 	  ·  奖励来自 
+ui	  ·  No known contract reward	  ·  没有已知合约奖励
+ui	Min	最小
+ui	Max	最大
+ui	Free	自由
+ui	Snap	吸附
+ui	Slot	槽位
+ui	   Min quality 	   最低品质 
+ui	No stat on this slot - Material and amount only	此槽位无属性 - 只有材料和数量
+ui	Quality effect not defined in game files	游戏文件里没定义品质作用
+ui	Game data out of range	游戏数据超出范围
+ui	Any quality accepted	不限品质
+ui	Stock	库存
+ui	  ·  base 	  ·  基础 
+ui	MINE IT AT	采集地点
+ui	No location data	无地点数据
+ui	DROPPED BY	掉落来源
+ui	 outfits	 装备
+ui	Find in Grind Planner ›	在刷取规划器里查找 ›
+ui	 % chance	 % 概率
+ui	1 of 	1/
+ui	RESULT	结果
+ui	  stock	  库存
+ui	Quality: Drag, click a comb tooth or use the arrow keys  ·  Material → Mining locations  ·  Contract → Contract card  ·  Esc: Back	品质：拖动、点梳齿或用方向键  ·  材料 → 采矿地点  ·  合约 → 合约卡  ·  Esc：返回
+ui	Slot 	槽位 
+ui	Moves nothing	没有影响
+ui	HOW THE QUALITY IS CALCULATED	品质如何计算
+ui	The values an item is made for weigh more than the others. On armor, damage mitigation weighs more than temperature insulation. On a weapon, damage and fire rate weigh more than recoil. On a ship component, what it is fitted for weighs more than its Integrity: strength on a shield, speed and fuel consumption on a quantum drive.	物品按用途定的数值权重更高：护甲看伤害减免，武器看伤害和射速，部件看它装上去的用途（护盾看强度，量子引擎看速度和油耗），都重于完整性。
+ui	Main values weigh 3, secondary values 2, all others 1. If several slots move the same value, they share its weight by how much each one moves it. The quality is the average of the slots' qualities, each slot counted by its weight.	主值权重 3，次值 2，其他 1。几个槽位影响同一个数值时，按各自影响多少分摊权重。品质是各槽位品质的平均值，每个槽位按权重计入。
+ui	MATERIAL	材料
+ui	WEIGHT	权重
+ui	VALUES	数值
+ui	S from 950	S 从 950
+ui	A from 900	A 从 900
+ui	B from 800	B 从 800
+ui	C from 700	C 从 700
+ui	D from 600	D 从 600
+ui	E from 400	E 从 400
+ui	F below 400	F 低于 400
+ui	– Locations and prices per ore	– 每种矿石的地点和价格
+ui	– Refining yield, cost and time per station	– 各空间站的精炼产出、费用和时间
+ui	– All recipes and owned blueprints	– 所有配方和已拥有的蓝图
+ui	– Missions that pay out missing blueprints	– 给缺失蓝图的任务
+ui	– Personal notebook	– 个人笔记本
+ui	– Compact view over the game	– 紧凑视图，悬浮在游戏上
+ui	Larger – Text only in the overlay	更大 – 悬浮窗里只放大文字
+ui	Smaller – Text only in the overlay	更小 – 悬浮窗里只缩小文字
+ui	Default size	默认尺寸
+ui	SCANNING	扫描中
+ui	Single scan	单次扫描
+ui	Scan rate	扫描速率
+ui	GLOBAL, ALSO IN GAME	全局，游戏内同样生效
+ui	CLOSING	关闭
+ui	Close current window	关闭当前窗口
+ui	Quit	退出
+ui	IN WINDOWS	窗口内
+ui	Type to search · Arrow keys move the quality sliders	输入即可搜索 · 方向键调整品质滑块
+ui	Type to start a note · Drag a note onto a folder to move it	输入即可记笔记 · 把笔记拖到文件夹即可移动
+ui	Ctrl+V pastes a picture from the clipboard into the note	Ctrl+V 把剪贴板里的图片放进笔记
+ui	Type an ore, location or recipe and press Enter to link it	输入矿石、地点或配方后按 Enter 即可链接
+ui	F, B, N and O also work here	F、B、N、O 在这里也能用
+ui	Game data 4.10	游戏数据 4.10
+ui	Version 3.0.5  ·  commit e5c96ac  ·  Mining companion for Star Citizen	版本 3.0.5  ·  提交 e5c96ac  ·  Star Citizen 采矿助手
+ui	Copied - Paste it into Discord	已复制 - 粘贴到 Discord
+ui	Discord · Click to copy	Discord · 点击复制
+ui	while the game runs, which makes the issue traceable.	时都在运行，这样问题就能追踪。
+ui	SUPPORT DEVELOPMENT	支持开发
+ui	Click to open	点击打开
+ui	Bedrock is free and will stay free, with no features held back. If you would	Bedrock 免费，而且会一直免费，不会藏着功能。如果你愿意
+ui	like to support its development and the server it gets its updates from, a	想支持它的开发，以及为它提供更新的服务器，可以
+ui	tip jar is available. Entirely optional.	有个打赏罐。完全自愿。
+ui	Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games.	非官方。与 Cloud Imperium Games 无隶属关系，未经其制作或认可。
+ui	It reads the game the way you do: from the screen.	它像你一样读游戏：从屏幕上读。
+ui	What’s new	新内容
+ui	Version 3.0.5  ·  Changes since your previous version	版本 3.0.5  ·  相比你上个版本的变化
+ui	22 November	11月22日
+ui	Thanks to philchuang for the reworked Edit ship card!	感谢 philchuang 重做了编辑飞船卡片！
+ui	UPCOMING	即将推出
+ui	The next build comes with 5.0. We have focused on its new interface, and	下个版本随 5.0 一起来。我们重点做了新界面，
+ui	the readers get better with it. The Golem is fixed there too.	读取器也随之变好。Golem 那边也修好了。
+ui	NEW	新建
+ui	Bedrock reads the Hyun’s rock panel. To add the ship, click your ship’s	Bedrock 会读 Hyun 的岩石面板。要加这艘船，点你飞船的
+ui	name and + Hyun at the foot of the list. A new Hyun starts with the Arbor	名字，再点列表底部的 + Hyun。新的 Hyun 默认带 Arbor
+ui	MH1 it comes with: Bedrock can’t read the head off the Hyun’s HUD, so	MH1 采矿头：Bedrock 读不出 Hyun 的 HUD 上的采矿头，所以
+ui	pick yours under Edit ship if you fly another.	飞别的飞船就在编辑飞船里选你的。
+ui	IMPROVED	改进
+ui	The laser head is a list to pick from, and the card shows its stats on their	采矿头是下拉列表，卡片上显示它的数值：单独时和
+ui	own and with your modules. The modules are lists you can filter, each	装模块后的。模块是可以筛选的列表，每个都标着
+ui	with its effects in the Gear page’s words.	效果用装备页里的说法。
+ui	Rock view	岩石视图
+ui	A mass read short, 34 kg for a rock of 3,413 kg, is held back when it	质量读少的，3,413 kg 的岩石只读出 34 kg，会被拦下，因为
+ui	doesn’t fit the volume the panel shows.	和面板显示的体积对不上。
+ui	FIXED	修复
+ui	Salvage work orders (CMAT) didn’t show up: the terminal leaves their	打捞工单（CMAT）不显示：终端把它们的
+ui	quality empty, and Bedrock took no row without one. They show now	品质留空，而 Bedrock 不会收没有品质的行。现在会显示
+ui	under the name you put in, Construction Pieces, Rubble or Salvage, with	在你填的名字下，建造部件、瓦砾或打捞物，以及
+ui	its amount.	它的数量。
+ui	Leaving quantum travel in the Aaron Halo, Bedrock took the end of your	在 Aaron Halo 退出量子航行时，Bedrock 把你航线的终点
+ui	route for your place. Still in open space 30 s after the drive stops, you’re	当成了你的地点。量子引擎停下 30 秒后还在开放空间，说明
+ui	in the Aaron Halo now.	现在就在 Aaron Halo。
+ui	Getting there	怎么去
+ui	CRU-L2 is no longer suggested as a way into the Aaron Halo: the game	CRU-L2 不再被推荐为进入 Aaron Halo 的路线：游戏
+ui	has no quantum target there.	在那里没有量子目标。
+ui	Ships	飞船
+ui	Bedrock now sees you board the Golem and the MOLE Teach’s Special.	Bedrock 现在能识别你登上了 Golem 和 MOLE Teach’s Special。
+ui	The apostrophe in their names cut them short, and Bedrock kept the ship	名字里的撇号把它们截断了，而 Bedrock 保留了
+ui	you flew before.	你之前开过的。
+ui	Main menu	主菜单
+ui	After the main menu, Bedrock no longer counts you as seated in your	回到主菜单后，Bedrock 不再认为你还坐在
+ui	ship.	飞船。
+ui	Rock places	岩石地点
+ui	After a long loading screen, the rocks you scan are sent with the place	经过漫长的加载画面后，扫描的岩石会带上所在地点发送，也就是
+ui	you spawned at.	你出生的地方。
+ui	Esc closes the card or one of its lists instead of Bedrock, and a module	Esc 现在关的是卡片或它的某个列表，不会关掉 Bedrock，而模块
+ui	slot you emptied stays empty after a restart.	你清空的槽位重启后还是空的。
+ui	17 November	11月17日
+ui	Thanks to andydsm for reporting the MOLE issue and testing the fix!	感谢 andydsm 报告 MOLE 的问题并测试修复！
+ui	Something wrong or missing? Feedback, at the bottom of the sidebar,	有问题或少了什么？侧边栏底部的反馈，
+ui	sends your message to Bedrock’s server. A name is optional. Bedrock’s	会把你的消息发到 Bedrock 的服务器。名字可以不填。Bedrock 的
+ui	version, the game’s version and your installation number go with it, and	版本、游戏版本和你的安装编号都会一起发过去；勾上“附加
+ui	with Attach debug folder ticked the logs, your settings, the newest	调试文件夹”后，还会带上日志、你的设置、最新的快照和
+ui	snapshots and the last ten pictures of the rock panel, your user name	最近十张岩石面板截图，你的用户名会被去掉。为此 Bedrock 会
+ui	taken out. Bedrock keeps a picture of each rock’s panel for this, so a	为每块岩石的面板留一张图，所以之后报告时，读错的读数
+ui	wrong reading can still be looked at when you report it later. A game	还能回看。一次游戏补丁就能让某个读取器一夜失效：
+ui	patch can break a reader overnight: the sooner someone says so, the	有人越早说，
+ui	sooner it is fixed.	就能早点修好。
+ui	Ore Finder by place	按地点查找矿石
+ui	The list has two tabs: By ore as before, and By place with each system’s	列表有两个标签页：和以前一样的“按矿石”，以及“按地点”，列出各星系的
+ui	planets, moons, asteroid fields, caves and events and how many ores each	行星、卫星、小行星带、洞穴和事件，以及每个地方有多少种矿石。
+ui	has. Click a place to see everything mined there.	有的。点一个地点就能看到那里采过的所有东西。
+ui	Laser heads and modules	采矿头与模块
+ui	On the Gear page, point at the i next to a laser head or module to see its	在装备页上，把鼠标停在采矿头或模块旁的 i 上，就能看到它的
+ui	power and range, what it helps with and what it costs, and the game’s	功率和射程、能帮上什么、要花多少代价，以及游戏自带的
+ui	description. Items no shop sells say Craftable only.	描述里。没有店卖的物品会标仅可制作。
+ui	FROM, between SYSTEM and YOUR RANK, narrows the list to the factions	“从”就在“星系”和“你的排名”之间，能把列表缩小到你选的势力。
+ui	you pick: click Select faction and pick one or more.	来选：点选择阵营，挑一个或多个。
+ui	Passive modules come first. Active ones only where nothing passive holds	被动模块排前面。只有当没有被动模块能稳住这块岩石时，才排主动模块，
+ui	the rock, and then the card says for how long: while Surge runs, 15 s. A	然后卡片会说能持续多久：Surge 运行时 15 秒。
+ui	crafted head on board is weighed with its bonus.	船上的制作采矿头会连同加成一起计入。
+ui	Rock lists	岩石清单
+ui	Lists of Hephaestanite and Quartz rocks come through without the ore	Hephaestanite 和 Quartz 的岩石清单读不到矿石名，得靠岩石成分区分。
+ui	names read: the rock’s parts tell the two apart.	读到的名字：岩石的部件能把两者区分开。
+ui	Rock densities	岩石密度
+ui	Aslarite, Gold, Quartz, Silicon and Tin now weigh what 501 shared rock	Aslarite、Gold、Quartz、Silicon 和 Tin 的重量现在按大家分享的 501 份
+ui	scans say they weigh. Thank you for sharing them.	扫描说是多重。谢谢你分享它们。
+ui	The shop lists load when Bedrock starts, so the page has its prices as soon	商店列表在 Bedrock 启动时就加载，所以页面一打开就有价格。
+ui	as you open it.	你打开它时。
+ui	CHANGED	已修改
+ui	Bedrock reads the screen only while Star Citizen runs and isn’t minimized.	Bedrock 只在 Star Citizen 运行、且没最小化时读屏幕。
+ui	Before, it went on reading whatever else was there.	以前它会一直读那里的其他东西。
+ui	Rock scans	岩石扫描
+ui	Each rock is sent once, with its list even when the list is read late, and with	每块岩石只发送一次，即使清单读得晚也会一起带上，地点则
+ui	a place the Ore Finder knows or none. A scan also says how Bedrock saw	带上矿石查找里认识的或空着。扫描还会说明 Bedrock 是怎么看到
+ui	the rock: the height of the game picture, the size of the panel and	这块岩石的：游戏画面高度、面板大小，以及
+ui	whether the list was read. Rocks still waiting when you close the game are	清单有没有读到。关游戏时还在等的岩石，
+ui	sent at once.	一次性发送。
+ui	MOLE in 4.10.3	MOLE 在 4.10.3
+ui	4.10.3 draws the rock panel smaller in the MOLE’s turrets and its labels	4.10.3 把 MOLE 炮塔里的岩石面板画得更小，标签则
+ui	larger in the pilot seat. Bedrock looks for the panel at the sizes it knows,	在驾驶座里画得更大。Bedrock 会按已知的尺寸去找面板，
+ui	so it found neither and read nothing in the MOLE. It reads both again,	结果两种都没找到，在 MOLE 里什么都没读到。现在两种都能读，
+ui	and in a turret it knows again which laser you’re on. After the MOLE, the	在炮塔里也能重新知道你用的是哪个激光器。MOLE 之后，
+ui	Prospector’s panel is read without restarting Bedrock.	Prospector 的面板读取不用重启 Bedrock。
+ui	MOLE pilot seat	MOLE 驾驶座
+ui	On an HDR desktop the pilot seat’s figures have colored edges. Bedrock	在 HDR 桌面上，驾驶座的数值有彩色描边。Bedrock
+ui	took one for a numeral now and then, a mass of 11294 read as 111294,	偶尔把边框当成数字，11294 的质量读成 111294，
+ui	and missed the SCU. It counts the mass’s numerals in the figure itself now	还漏了 SCU。现在它只在图形本身里数质量的数字，
+ui	and reads the SCU there too.	也会读取那里的 SCU。
+ui	A rock’s SCU stays on the card between looks. It went blank now and	岩石的 SCU 在卡片上会一直留着。它时不时会变空，
+ui	then, and the SCU of each part of the list with it.	那时候，还有清单里每一部分的 SCU。
+ui	Laser and modules	采矿头与模块
+ui	4.10.3 added a row to the laser’s table on the Prospector’s and the	4.10.3 在 Prospector 和
+ui	Golem’s HUD. Bedrock reads the laser and the modules off it again.	Golem 的 HUD 激光表里加了一行。Bedrock 又能读出激光器和模块。
+ui	On an HDR desktop, Bedrock reads the Golem’s rock panel too.	在 HDR 桌面上，Bedrock 也能读 Golem 的岩石面板。
+ui	When the game’s log misses which ship you boarded, Bedrock tells the	游戏日志没记下你登的是哪艘船时，Bedrock 会靠岩石面板把
+ui	Prospector, the MOLE and the Golem apart by their rock panels and picks	Prospector、MOLE 和 Golem 区分开，再挑出
+ui	that ship’s fit.	那艘飞船的配装。
+ui	A FLTR module’s row says -20% inert, as the game does. It said +20%.	FLTR 模块那一行现在像游戏一样写 -20% inert，之前写的是 +20%。
+ui	NEXT	下一个
+ui	5.0 replaces the mining HUD: the rock panel, the laser’s table and the	5.0 换掉了采矿 HUD：岩石面板、激光表和炮塔视图
+ui	turrets’ view look different in every ship, and Bedrock needs new readers	在每艘船里都长得不一样，Bedrock 需要给它们全都做新的读取器。
+ui	for all of them. That is where the work goes now, rather than into more	现在的工作重点就在这里，而不是继续修 4.10 的 HUD。
+ui	fixes for the 4.10 HUD. On the PTU, Bedrock finds the new rock panel and	在 PTU 上，Bedrock 能找到新的岩石面板，还能靠信号值认出
+ui	knows the rocks of Nyx I by their signatures. It does not read the panel’s	Nyx I 的岩石。但它读不准面板上的
+ui	figures reliably yet, so the rock view stays empty there for now.	数值，所以那里的岩石视图暂时是空的。
+ui	12 November	11月12日
+ui	Each rock you scan now goes to Bedrock’s server automatically: ore, mass,	你扫描的每块岩石现在会自动发到 Bedrock 的服务器：矿石、质量、
+ui	SCU, resistance, instability and what the rock is made of, with your	SCU、抗性、不稳定性以及岩石的组成，还有你的
+ui	distance to it, the place and the ship type. A scan is enough: you don’t	到它的距离、地点和飞船类型。扫一下就够：你不
+ui	need to mine the rock, and there is nothing to click. Nothing about you	不需要开采这块岩石，也没有东西要点。关于你的信息
+ui	goes along, and the server doesn’t keep your IP address.	随行，服务器也不会保存你的 IP 地址。
+ui	Why	为什么
+ui	Whether your laser breaks a rock depends on things the game files don’t	你的激光能否破碎一块岩石，取决于游戏文件不
+ui	show, such as how a rock’s resistance comes from its parts. Scans from	显示的东西，比如岩石的抗性如何来自它的各部件。来自
+ui	many players show it. Once there are enough real scans, Bedrock’s break	许多玩家的扫描能看出来。等真实扫描够多，Bedrock 的破碎
+ui	calculation is refined to match the game, and the Ore Finder can show	计算会按游戏实际校准，矿石查找也能显示
+ui	what is really found at each place instead of the theoretical percentages	每个地点实际能发现什么，而不是理论上的百分比
+ui	per planet. Thank you to everyone who shares their rock scans to help	按行星的理论值。感谢每位分享岩石扫描帮助
+ui	improve Bedrock.	改进 Bedrock。
+ui	To turn it off	如何关闭
+ui	Open Settings at the bottom of the sidebar and untick Share rock scans at	打开侧边栏底部的设置，取消右上角的共享岩石扫描
+ui	the top right. Bedrock keeps your own scans in rock_scans.csv in its	右上角。Bedrock 会把你自己的扫描存在 rock_scans.csv 里，就在
+ui	debug folder either way.	都会留在 debug 文件夹里。
+ui	11 November	11月11日
+ui	A new page in the sidebar shows where to buy laser heads, modules and	侧边栏新增一页，显示在哪买采矿头、模块和
+ui	gadgets for your ship, with prices from UEX. Shops are listed nearest first,	你飞船的装置，价格来自 UEX。店铺按距离由近到远排，
+ui	from where you are. Click a shop line to see every shop that sells it. Point	从你当前位置算。点一行商店能看到所有卖它的店。把
+ui	at the i next to a gadget to see what it does.	点装置旁的 i 就能看它的作用。
+ui	Click the Aaron Halo in the Ore Finder for a calculator: it lists each band	在矿石查找里点 Aaron Halo 打开计算器：它列出每个矿带
+ui	your quantum route reaches, with the distance left at which to leave	量子航线经过的地方，以及剩余多少距离该退出
+ui	quantum travel. It takes the route you plot in the star map, or pick From	量子航行。它会用你在星图上规划的航线，或者选“从”
+ui	and To. Until you get there, the scan page shows the distance for the	和“到”。在到达之前，扫描页会显示
+ui	densest band on the way.	路上最密集的矿带。
+ui	Contract titles	合约标题
+ui	With “Show them in the game’s contracts” ticked in Blueprints, contract	在蓝图库勾选“在游戏合约中显示”后，合约
+ui	titles in the game show how hard the contract is and what it brings: STD	游戏里的标题会显示合约有多难、能给什么：STD
+ui	for Standing, AFF for Affinity, SEC, BH and HAUL for the Security, Bounty	代表声望，AFF 代表亲和，SEC、BH 和 HAUL 代表安保、赏金
+ui	Hunting and Hauling careers, B&T for Wikelo’s Barter & Trade. Hauls and	狩猎和运输职业，B&T 指 Wikelo 的以物易物。运输和
+ui	deliveries show where they go. The description lists difficulty and	送货合约会显示目的地。描述里会列出难度和
+ui	reputation, and how many enemy ships come at once. You see it after the	声望，以及同时来多少敌舰。你在
+ui	next start of Star Citizen.	下次启动星际公民时。
+ui	16 new blueprints, among them the Raider Camo armor, flight suit,	16 个新蓝图，包括 Raider Camo 护甲、飞行服，
+ui	cannons and Skarnov rifle, from InterSec’s Vanduul Incursion contracts in	炮和 Skarnov 步枪，来自 InterSec 的 Vanduul 入侵合约
+ui	Suits	套装
+ui	The Ore Finder names the suit for the hot surfaces of Aberdeen, Arial and	矿石查找会给出 Aberdeen、Arial 和 Pyro I（Pembroke）
+ui	Pyro I (Pembroke) and the cold one of Pyro VI Terminus (Novikov).	Pyro I（Pembroke）和 Pyro VI Terminus 的低温款（Novikov）。
+ui	Backup	备份
+ui	Bedrock’s backup now also takes the newest Blackbox backups of your	Bedrock 的备份现在也会带上你最新的 Blackbox 备份
+ui	keybinds, settings and characters. Restoring it brings them back.	键位、设置和角色。恢复它就能把它们带回来。
+ui	A station’s workload keeps its colour however old the reading is: light	空间站负载无论数据多旧都保持颜色：轻负载
+ui	green, moderate yellow, heavy orange, extreme red.	绿色、中等黄色、繁忙橙色、极忙红色。
+ui	Refinery work orders	精炼厂工单
+ui	Each material has its own row with its quality and SCU, the best quality	每种材料单独一行，带品质和 SCU，最佳品质
+ui	first. Orders with many materials no longer run off the card.	在前。材料多的工单不会再冲出卡片。
+ui	A new ship’s name is selected, so typing replaces it.	新飞船的名字是选中状态，直接输入即可替换。
+ui	ENEMY SHIPS counts only hostile ships, no longer the cargo ship, the ship	敌舰只统计敌对飞船，不再算上货船、
+ui	to refuel or the wreck to salvage. PARTY is gone: the game files don’t say	去加油，或是去拆残骸。队伍取消了：游戏文件没说
+ui	how many players can take a contract.	多少玩家可以接一个合约。
+ui	Nyx gateways	Nyx 星门
+ui	The gateways between Stanton and Nyx no longer show as Castra	Stanton 和 Nyx 之间的星门不再显示成 Castra
+ui	Gateway and Magnus Gateway, and after a jump from Nyx, Bedrock	Gateway 和 Magnus Gateway；从 Nyx 跃迁之后，Bedrock
+ui	knows you’re in Stanton.	知道你在 Stanton。
+ui	The crafted bonus value no longer breaks in two at 110 % display scale.	制作加成数值在 110 % 显示缩放下不再折成两行。
+ui	Bedrock now also reads the older game logs in logbackups: blueprints	Bedrock 现在也会读 logbackups 里更旧的游戏日志：蓝图
+ui	from earlier sessions show as owned, and plugins see those sessions too.	也会算作已拥有，插件也能看到这些早先的记录。
+ui	8 November	11 月 8 日
+ui	Refinery: Work orders of an hour or more no longer show up twice, and	精炼厂：一小时以上的工单不再显示两次，
+ui	keep their method and cost.	保留各自的方法和费用。
+ui	Refinery: Calendar now shows the QR code of the work order you click,	精炼厂：日历现在会显示你点的那张工单的二维码，
+ui	also when two work orders at a station have the same number.	空间站里两张工单编号相同时也不会重复。
+ui	Thanks to Kander16x and PewPewAtYou for the feedback!	感谢 Kander16x 和 PewPewAtYou 的反馈！
+ui	Calendar reminder	日历提醒
+ui	For a running work order in the Refinery, Calendar shows a QR code. Scan	精炼厂里进行中的工单，日历会显示二维码。用手机摄像头
+ui	it with your phone’s camera to add the completion time to your calendar,	扫它，把完成时间加进你的日历，
+ui	with a reminder. No app needed, and the PC can be off.	并带提醒。不用装应用，电脑关了也行。
+ui	Everything mined at a place	某地能采到的一切
+ui	In the Ore Finder, click a place in an ore’s list to see everything mined	矿石查找里，点矿石列表中的地点，就能看到那儿采到的一切
+ui	there: ship ores, ROC gems and hand gems.	：飞船矿、ROC 宝石和手采宝石。
+ui	Find a gem	找宝石
+ui	In the Ore Finder, the arrow next to ROC deposits and Hand minables	在矿石查找里，ROC 矿藏和手采矿点旁的箭头
+ui	opens a list of their gems. Pick one to see every place it’s found.	会打开它们的宝石列表。选一个就能看到所有产地。
+ui	Quality grade	品质等级
+ui	In Blueprints, the name shows the quality your sliders add up to, from 0	蓝图里，名称会显示滑块加出来的品质，从 0
+ui	to 1000 and as a grade from S to F. The values an item is made for weigh	到 1000，并按 S 到 F 显示等级。物品按用途定的数值比其他数值
+ui	more than the others: damage mitigation more than temperature	权重更大：护甲上伤害减免比温度
+ui	insulation on armor, damage and fire rate more than recoil on a weapon,	隔绝更重，武器上伤害和射速比后坐力更重，
+ui	strength more than Integrity on a shield. The grades follow the game’s	盾牌上强度比完整性更重。等级沿用游戏的
+ui	quality bands: S from 950, A from 900, B from 800, C from 700, D from	品质区间：S 从 950、A 从 900、B 从 800、C 从 700、D 从
+ui	600, E from 400. Click the i beside the grade to see the calculation.	600、E 从 400。点等级旁的 i 查看计算方式。
+ui	Cheapest refinery	最便宜的精炼厂
+ui	In the Refinery window, Cheapest sorts the stations by price: lightest	精炼厂窗口里，最便宜会按价格排空间站：负载最轻
+ui	workload first, then the lowest cost per SCU refined.	的最先排，再看精炼后每 SCU 成本最低的。
+ui	Click your rank at the top to change it.	点顶部的等级就能改。
+ui	The box in front of a blueprint marks it as owned without opening it.	蓝图前面的勾选框，不用打开就能标为已拥有。
+ui	After a rock, the scan shows signatures again after about 4 seconds	扫完一块岩石后，大约 4 秒才会重新显示信号值
+ui	instead of 10.	而不是 10。
+ui	A part of quality 900 or more now also shows in the overlay what a player	品质 900 及以上的部件，悬浮窗现在也会显示玩家
+ui	on UEX is paying for it.	，但 UEX 上有人出价。
+ui	MOLE turrets	MOLE 炮塔
+ui	In a turret, Bedrock reads which laser you’re on and gives range, power	在炮塔里，Bedrock 会读出你在用哪门激光，给出射程、功率
+ui	and gadget advice for that laser.	以及该激光的装置建议。
+ui	Plugin downloads	插件下载
+ui	The random install number now also goes along with plugin downloads,	这个随机安装编号现在也会随插件下载一起发送，
+ui	so installs are counted instead of addresses. stats=0 leaves it out.	所以按安装数统计，而不是按 IP 地址。stats=0 就不带。
+ui	MIC-L5 was missing its bonus for Lindinium (+7 %), Savrilium (+6 %) and	MIC-L5 之前缺了 Lindinium (+7 %)、Savrilium (+6 %) 和
+ui	Torite (+8 %).	Torite (+8 %)。
+ui	Ranks	等级
+ui	A contract someone shared with you no longer counts toward your rank	别人分享给你的合约不再计入你的等级
+ui	after a game restart.	重启游戏之后。
+ui	Owned blueprints	已拥有蓝图
+ui	A contract that pays no blueprint when you complete it marks the rest of	完成合约时没给蓝图的，会把这个池剩下的
+ui	its pool as owned. This now also works when the pool depends on the	都标为已拥有。现在这个池取决于
+ui	region or rank.	区域或等级。
+ui	30 October	10 月 30 日
+ui	Main window	主窗口
+ui	Scan, Refinery, Ore Finder, Blueprints, Notes and your plugins are now in	扫描、精炼厂、矿石搜索、蓝图库、笔记和你的插件现在都在
+ui	the sidebar on the left. Settings and the Datarunner are at the bottom.	左侧边栏里。设置和 Datarunner 都在底部。
+ui	The scan page shows the best match first. Matches that can’t occur at	扫描页会先显示最佳匹配。不可能出现在
+ui	your location are folded into one line.	和你所在位置会并成一行。
+ui	Bedrock now has plugins. Install them under Plugins in the sidebar.	Bedrock 现在有插件了。在侧边栏的插件里安装。
+ui	Wikelo shows Wikelo’s trades, your inventory and your contracts.	Wikelo 显示 Wikelo 的交易、你的库存和你的合约。
+ui	Blackbox backs up your keybinds, settings and characters, so you can	Blackbox 会备份你的键位、设置和角色，所以你可以
+ui	restore them after a patch resets them.	在补丁重置它们后恢复。
+ui	UEX Datarunner	UEX 数据上报
+ui	Send commodity prices to UEX. At a terminal, Bedrock reads the price list	向 UEX 发送商品价格。在终端前，Bedrock 会读取价目表
+ui	when you hold it still or press Print Screen. You check every row before	当你稳住画面或按下 Print Screen。每行都先检查再
+ui	anything is sent.	只发送这些内容。
+ui	You need a datarunner account on UEX and your UEX key.	你需要 UEX 上的 Datarunner 账号和你的 UEX 密钥。
+ui	Phone or tablet	手机或平板
+ui	Playing on a single screen? Put the overlay or the whole Bedrock window	只玩一个屏幕？把悬浮窗或整个 Bedrock 窗口放到
+ui	on your phone or tablet, so nothing covers the game. There’s no app to	手机上或平板电脑上，这样就不会盖住游戏。不用装 App，
+ui	install. Turn it on in Settings, scan the QR code and it opens in the	安装。在设置里打开它，扫二维码，它就会在
+ui	browser. Phone and PC need to be on the same network. View only shows	浏览器里。手机和电脑要在同一个网络。仅查看只显示
+ui	it. With Control, a tap is a click and a long press is a right-click.	它。用 Control 时，轻点是单击，长按是右键。
+ui	Fonts	字体
+ui	One set of fonts and sizes in every window, easier to read.	所有窗口统一字体和字号，更好读。
+ui	Design	设计
+ui	Fewer lines and frames, rounder corners.	线条和边框更少，边角更圆。
+ui	The filters are tidied up into a clear grid.	筛选器整理成了清晰的网格。
+ui	Wording	措辞
+ui	Texts across the app were reworded, based on andydsm’s suggestions.	全应用的文案都改写了，参考 andydsm 的建议。
+ui	Thanks!	谢谢！
+ui	Long texts	长文本
+ui	Long texts wrap to a second line instead of being cut off.	长文本会折到第二行，不再被截断。
+ui	Refinery and Ore Finder	精炼厂和矿石搜索
+ui	The mouse wheel scrolls their lists.	滚轮可以滚动它们的列表。
+ui	Ice and silicon	Ice 和 silicon
+ui	Work orders are now read while they are being processed.	工单现在会在处理过程中被读取。
+ui	Ice has UEX prices.	冰也有 UEX 价格。
+ui	A turret without a laser is no longer counted.	没有激光的炮塔不再计入。
+ui	25 October	10 月 25 日
+ui	Colours	颜色
+ui	The gear beside the ? opens the new settings. The colours of every	? 旁边的齿轮打开新设置。每个
+ui	window and the overlay can be set there: Bedrock’s own, a set for	窗口和悬浮窗都能在那里设：Bedrock 自带的、一套给
+ui	protanopia, deuteranopia or tritanopia, or your own. Each of the three	红色盲、绿色盲或蓝色盲，或你自己的。这三套
+ui	sets keeps its colours distinguishable for that type of colour blindness.	套颜色在那类色盲下依然分得清。
+ui	Every colour has sliders for hue, saturation and lightness and accepts a	每种颜色都有色相、饱和度和明度的滑块，也能接受
+ui	hex code. The preview shows the main window and the overlay as seen	十六进制代码。预览会显示主窗口和悬浮窗
+ui	with each type of colour blindness.	以及它们在每种色盲下的样子。
+ui	Overlay opacity	悬浮窗不透明度
+ui	The overlay opacity is now adjustable from 40 to 100 %. Text size and	悬浮窗不透明度现在可在 40 到 100 % 之间调整。文字大小和
+ui	overlay size are in the settings as well.	悬浮窗大小也都在设置里。
+ui	Component names	部件名称
+ui	A second option in the Blueprints window, “Show class and grade in	蓝图库窗口里的第二个选项，“在部件名称中
+ui	component names”, adds class, size and grade in front of each ship	显示类别和等级”，会在每个飞船部件名前加上类别、尺寸和等级
+ui	size in front of each missile and torpedo ([CS1] Spark Missile), in the	尺寸放在每枚导弹和鱼雷前面（[CS1] Spark Missile），以
+ui	StarStrings format.	StarStrings 格式。
+ui	Overlay text size	悬浮窗文字大小
+ui	In the overlay, Ctrl+plus and Ctrl+minus now change only the text size,	在悬浮窗里，Ctrl+加号和 Ctrl+减号现在只改文字大小，
+ui	not the whole overlay. Ctrl+0 resets it.	而不是整个悬浮窗。Ctrl+0 可恢复。
+ui	The Golem’s laser head can now be swapped: select it on the ship card, as	Golem 的采矿头现在可以更换：在飞船卡片上选择，就像
+ui	on the Prospector. Bedrock uses the laser head shown in the Golem’s	Prospector 上。Bedrock 用 Golem 的
+ui	HUD.	HUD。
+ui	The MOLE’s turrets only accept size 2 laser heads, so only those are listed	MOLE 的炮塔只能装尺寸 2 的采矿头，所以只列出
+ui	and recommended. A size 1 laser head saved on a MOLE is removed;	并推荐。装在 MOLE 上的尺寸 1 采矿头会被移除；
+ui	select another one for that turret.	为该炮塔另选一个。
+ui	21 October	10 月 21 日
+ui	Thanks to andydsm for the screenshots from the MOLE turrets!	感谢 andydsm 提供 MOLE 炮塔的截图！
+ui	Deposits under 1 SCU now also show their size in SCU. The turret displays	小于 1 SCU 的矿床现在也用 SCU 显示大小。炮塔会显示
+ui	it in thousandths (“364.01m SCU”), which Bedrock now reads.	千分之一为单位（“364.01m SCU”），Bedrock 现在会读它。
+ui	What’s in a rock	岩石成分
+ui	The rock composition list now appears more reliably. Against a bright	岩石成分列表现在显示得更稳定。在明亮的
+ui	background it sometimes did not appear at all.	背景下它有时根本不会出现。
+ui	Install number	安装编号
+ui	Bedrock now generates a random number for your installation and sends	Bedrock 现在会为你的安装生成随机编号，并发送
+ui	it with update checks and shared refinery workloads. Bedrock’s statistics	它随更新检查和共享精炼厂负载一起发送。Bedrock 的统计
+ui	count installations by this number instead of by IP address. It contains no	按这个编号而不是 IP 地址统计安装数。它不含任何
+ui	information about you or your PC. An installation that sends many	关于你或你电脑的信息。如果某个安装发送大量
+ui	implausible refinery readings is excluded from sharing for ten minutes. To	明显不可能的精炼厂读数会暂停共享十分钟。要
+ui	omit the number, close Bedrock and set stats=0 in region_config.txt (in	省略这个编号，请关闭 Bedrock，把 stats=0 写进 region_config.txt（在
+ui	20 October	10 月 20 日
+ui	Thanks to andydsm for the feedback on the overlay and the MOLE turrets!	感谢 andydsm 对悬浮窗和 MOLE 炮塔的反馈！
+ui	Refinery workloads	精炼厂负载
+ui	Since 4.10.2, a busy refinery charges extra for new work orders, and only	从 4.10.2 起，繁忙的精炼厂对新工单会额外收费，而且只有
+ui	the refinery terminal shows its workload. Bedrock now reads it when you	精炼厂终端会显示它的负载。Bedrock 现在会在你
+ui	use a terminal and shows it next to the station in the Refinery window.	用终端时读取它，并在精炼厂窗口里显示在空间站旁边。
+ui	With “Share refinery workloads” ticked, Bedrock sends these readings,	勾选“共享精炼厂负载”后，Bedrock 会发送这些读数，
+ui	together with cost, time and yield of the work orders you set up, to	连同你设的工单的费用、时间和产出，一起
+ui	Bedrock’s server, and shows the workloads other players have seen. This	到 Bedrock 的服务器，并显示其他玩家看到的负载。这
+ui	lets you check a station before flying there. No personal data is sent.	让你在飞之前就能查看空间站。不会发送任何个人数据。
+ui	Sharing is on by default and can be turned off in the Refinery window.	共享默认开启，可以在精炼厂窗口里关掉。
+ui	Resizable overlay	悬浮窗可调整大小
+ui	Drag the bottom-right corner of the overlay to resize it.	拖动悬浮窗右下角即可调整它的大小。
+ui	On Windows, clicks on the overlay now pass through to the game, so the	在 Windows 上，点击悬浮窗现在会穿透到游戏，所以
+ui	game keeps focus. To use the overlay’s buttons, move it or resize it,	会让游戏失去焦点。要用悬浮窗的按钮，先移动或调整它，
+ui	Alt-Tab to Bedrock first. The overlay is also slightly narrower.	先 Alt-Tab 切到 Bedrock。悬浮窗也窄了一点。
+ui	In the MOLE’s turrets, the rock composition now shows in SCU instead of	在 MOLE 的炮塔里，岩石成分现在用 SCU 显示，而不是
+ui	per cent. Deposits under 1 SCU still show per cent.	百分比。不足 1 SCU 的矿藏仍显示百分比。
+ui	Updated for Star Citizen 4.10.2: the F55 “Shadowflux”, the Monolith	已适配 Star Citizen 4.10.2：F55“Shadowflux”、Monolith
+ui	armor, two new Wikelo contracts and four renamed blueprints, including	护甲、两个新的 Wikelo 合约和四个改名的蓝图，包括
+ui	DayBreak and Goliath. Pressurized Ice now shows where to mine it (it is	DayBreak 和 Goliath。Pressurized Ice 现在会显示开采地点（它
+ui	refined from ice), and its quality snaps to steps like the other materials.	（由冰精炼而成），品质也像其他材料一样按档跳。
+ui	Refinery jobs sent to UEX: with several work orders set up in a row, one of	精炼工单发到 UEX：连续设置多个工单时，其中
+ui	them could be missing.	有的可能缺失。
+ui	Work orders for construction salvage are now read at the refinery	建造回收的工单现在会在精炼厂
+ui	terminal.	终端读取。
+ui	Bedrock no longer reports prices to UEX, as reading them from the	Bedrock 不再向 UEX 上报价格，因为从
+ui	terminal was not reliable enough. Refinery jobs are still sent to your UEX	终端不够可靠。精炼工单仍会发到你的 UEX
+ui	account if enabled.	账号（如已启用）。
+ui	7 October	10 月 7 日
+ui	Reporting prices and refinery jobs to UEX works again: 2.6.5.1 was	向 UEX 上报价格和精炼工单又能用了：2.6.5.1 曾经
+ui	released without Bedrock’s UEX app token. Builds are now reproducible:	发布时漏了 Bedrock 的 UEX 应用令牌。现在构建
+ui	the same code built with the same tools produces the same Bedrock.exe.	同样的代码用同样的工具构建，产出同样的 Bedrock.exe。
+ui	The README on GitHub describes how to verify it.	GitHub 上的 README 说明了怎么验证。
+ui	Bedrock is now open source under the GNU GPL, at	Bedrock 现在以 GNU GPL 开源，地址：
+ui	github.com/SC-Ravaxx/Bedrock. This build is made from that code,	github.com/SC-Ravaxx/Bedrock。这个版本就是用那份代码构建的，
+ui	and the ? window shows the commit it was built from.	在 ? 窗口里能看到构建用的提交。
+ui	Thanks to andydsm for testing most of this!	感谢 andydsm 测试了大部分内容！
+ui	Prices from UEX	UEX 价格
+ui	The Ore Finder now shows where refined ore sells best: the five terminals	矿石搜索现在会显示精炼矿在哪卖得最好：五个终端
+ui	paying the most for each ore, from the prices players report on	每种矿石出价最高的地方，看玩家在 UEX 上报的价
+ui	uexcorp.space. The highest-selling ore blinks red. For ROC deposits and	uexcorp.space。卖价最高的矿石会闪红。对于 ROC 矿床和
+ui	hand minables, it shows the best buyer for each gem. Terminals that are	手工采集的矿石，它会显示每种宝石的最佳买家。终端
+ui	nearly full are marked, as they may not buy the whole load.	快满的会被标出，因为它们可能收不下整批。
+ui	UEX market	UEX 市场
+ui	A new tab in the Ore Finder shows the prices and qualities at which	矿石搜索新增标签页，显示什么价格、什么品质
+ui	players buy and sell an ore on UEX. Click a listing to open it on UEX. In the	玩家在 UEX 上买卖某种矿石。点一条挂单就能在 UEX 上打开。在
+ui	rock view, a part of quality 900 or more shows what a player is paying for	岩石视图里，900 或以上品质的部分会显示玩家付钱买的是什么
+ui	it.	它。
+ui	Report to UEX	上报到 UEX
+ui	Optionally connect your UEX account. Bedrock can then report the prices	如果愿意，可以连接你的 UEX 账号。之后 Bedrock 就能上报价格
+ui	you trade at and add your refinery jobs to your UEX account. It asks once	你交易的价位，并把你的精炼工单加到 UEX 账号。它只问一次
+ui	at the first start; the setting can be changed later in the Ore Finder. UEX	在首次启动时；之后可以在矿石搜索里改这个设置。UEX
+ui	only accepts reports from data runners, and Bedrock shows where to sign	只收数据跑者上报的数据，Bedrock 会告诉你在哪
+ui	up. The last screenshot sent to UEX can be opened from the UEX account	注册。发给 UEX 的最后一张截图可以在 UEX 账号
+ui	window.	窗口。
+ui	When you use a refinery terminal, Bedrock reads your work orders and	使用精炼厂终端时，Bedrock 会读取你的工单，并
+ui	lists them in the Refinery window under Work orders, with output and	列在精炼厂窗口的工单下，带产出和
+ui	completion time. The Refinery button shows how many are complete, and	完成时间。精炼厂按钮会显示有多少已完成，
+ui	collected orders are removed from the list. Tested at Levski, Checkmate	已取货的工单会从列表里移除。在 Levski、Checkmate
+ui	and Pyro Gateway.	和 Pyro Gateway。
+ui	What’s in the rock	岩石里有什么
+ui	After a scan, the overlay and the rock view list the rock’s composition:	扫描后，悬浮窗和岩石视图会列出岩石的成分：
+ui	each ore with quality and SCU, highest quality first. Target ores blink red.	每种矿石都带品质和 SCU，品质最高的排前面。目标矿石闪红光。
+ui	The Ore Finder also shows the typical composition and quality of each	矿石搜索还会显示每种矿石的典型成分和品质
+ui	ore’s rocks.	矿石的岩石。
+ui	Your trades	你的交易
+ui	The Ore Finder lists your purchases and sales at the terminals from the	矿石搜索会列出你在各终端的买卖，数据来自
+ui	game log, next to the current best price on UEX.	游戏日志，就在 UEX 上当前最高价旁边。
+ui	Loadout from the HUD	从 HUD 读取配置
+ui	In mining mode, Bedrock reads the loadout from the HUD before the first	采矿模式下，Bedrock 会在首次扫描前从 HUD 读配置
+ui	scan. Lasers with longer names, such as the Hofstede, and the FLTR, XTR,	扫描。名称较长的激光器，比如 Hofstede，以及 FLTR、XTR、
+ui	Vaux and Forel modules are now recognized. A swapped module is also	Vaux 和 Forel 模块现在能识别了。换上的模块也
+ui	updated in the saved loadout.	在已保存的配装里更新。
+ui	The overlay keeps its width and only grows in height. The laser power	悬浮窗宽度不变，只在高度上增长。激光功率
+ui	scale has been removed. A rock that cannot be broken now shows “LASER	功率刻度已经去掉。打不动的岩石现在会显示“LASER
+ui	UNABLE TO BREAK DEPOSIT” with the required power and what the laser	UNABLE TO BREAK DEPOSIT”，并给出所需功率和激光
+ui	provides. The hold value states its meaning: “52 % laser power holds it	能提供多少。保持值说明了它的意思：“52 % 激光功率能
+ui	steady, more makes it climb”.	能稳住，再高就会爬升”。
+ui	Contracts and gadgets	合约与小装置
+ui	Ores requested by an accepted gathering contract blink in the scan. The	你已接受的采集合约所需的矿石会在扫描中闪烁。
+ui	Grind Planner shows accepted contracts and when a completed one	刷取规划显示已接的合约，以及完成的合约
+ui	becomes available again. A gadget placed on a rock is included in the	重新可用了。岩石上放的小装置也会算进去。
+ui	rock view.	岩石视图。
+ui	Lighter on the game	更省游戏资源
+ui	Bedrock runs at a lower priority, so the game gets the CPU first.	Bedrock 以较低的优先级运行，游戏先拿到 CPU。
+ui	Picking a place	挑选地点
+ui	The list of locations for manual selection is sorted alphabetically within	手动选择的地点列表按字母排序，同一个
+ui	each system and now includes Stanton’s Lagrange points. Pyro’s asteroid	在每个星系内排序，现在还包含 Stanton 的拉格朗日点。Pyro 的小行星
+ui	clusters are listed as one entry.	小行星群只列成一条。
+ui	Phantom signatures	幽灵信号值
+ui	Numbers from the cockpit, like 10,110, no longer show up as	座舱里的数字，比如 10,110，不再被当成
+ui	signatures.	信号值了。
+ui	Bedrock reading itself	Bedrock 读到了自己
+ui	The overlay could be read as a signature when placed over the search	悬浮窗盖在搜索区域上时，会被当成信号值
+ui	area. While live mode is on, the overlay is now hidden from screen	范围。实时模式开着时，悬浮窗现在会从屏幕
+ui	captures, so it also does not appear in recordings or streams.	截图，所以也不会出现在录像或直播里。
+ui	Second screen	第二块屏幕
+ui	The scan no longer slows down when a window is in front on	当窗口挡在另一块屏幕上时，扫描
+ui	another screen.	不再变慢。
+ui	Lasers of the ship before	之前那艘船的激光器
+ui	The overlay could show the lasers of the previously flown ship. The	悬浮窗可能显示上一艘飞船的激光。这
+ui	loadout is now checked again for each new rock.	配置现在会针对每块新岩石重新核对。
+ui	Numbers with a decimal point are now read correctly when the	当系统设成其他语言时，带小数点的数字现在也能
+ui	system is set to another language.	正确读取。
+ui	4 October	10 月 4 日
+ui	Thanks to Fluffy for the Golem report and to andydsm for the	感谢 Fluffy 提供 Golem 的报告，也感谢 andydsm 提供
+ui	Prospector one!	Prospector 那条！
+ui	Loadout from the mining HUD	从采矿 HUD 读取配置
+ui	In a Prospector or Golem, Bedrock now reads the laser and modules from	在 Prospector 或 Golem 里，Bedrock 现在会从
+ui	the mining HUD when you scan a rock, and switches to the matching	扫描岩石时的采矿 HUD，并切换到对应的
+ui	saved ship. Previously it had to wait until the game log named the ship,	已保存的飞船。以前得等游戏日志写出船名，
+ui	which sometimes took until the second quantum jump. The MOLE is	有时要等到第二次量子跳跃。MOLE 这边
+ui	unchanged: the pilot cannot see how the laser heads are fitted, so the	没有变化：飞行员看不到采矿头怎么装，所以
+ui	selected loadout is kept.	所选配装会保留。
+ui	Your rank in the Grind Planner	你在 Grind Planner 里的等级
+ui	The Grind Planner now shows your rank with each outfit, calculated from	Grind Planner 现在会显示你在各组织的等级，它是
+ui	your game logs: the contracts you accepted and completed yourself since	你的游戏日志算出来的：自
+ui	the reputation reset in 4.8. Missions above your rank show a lock, along	4.8 的声望重置。高于你等级的任务会带锁，还有
+ui	with the approximate reputation still required. “Open to me” shows only	还差多少声望。“对我开放”只显示
+ui	sets with a mission available to you. If a rank is wrong, open a set and	有任务对你开放的套组。等级不对的话，打开一组，再
+ui	select the correct one under YOUR RANK. Bedrock continues counting	在“你的等级”下选对的那个。Bedrock 会接着算
+ui	from there.	从那里。
+ui	Ship name in the overlay	悬浮窗里显示船名
+ui	The overlay’s rock view shows the ship the figures apply to, in the bottom	悬浮窗的岩石视图会显示这些数字属于哪艘飞船，在底部
+ui	left corner.	左下角。
+ui	Rock view in the Golem	Golem 的岩石视图
+ui	The rock view now also appears in the Golem when the game shows its	现在游戏显示长标签时，Golem 里也会显示岩石视图
+ui	long labels (MASS, RESISTANCE, INSTABILITY), as it does without a	长标签（MASS、RESISTANCE、INSTABILITY），就像没有
+ui	language pack.	语言包。
+ui	Contracts in the game’s own words	合约使用游戏原文
+ui	Contract titles and descriptions now come from the game itself	合约标题和描述现在直接来自游戏本身，
+ui	instead of a language pack, and the reputation a contract gives	而不是语言包；合约给的声望
+ui	is read from the game files.	也从游戏文件中读取。
+ui	Destroyed ships	飞船被毁
+ui	If your ship is destroyed while you are in it, the claimed replacement	如果飞船在你乘坐时被摧毁，你索赔的替换飞船
+ui	inherits its loadout.	继承它的配装。
+ui	Golem rock view	Golem 岩石视图
+ui	While the laser was active, the rock view could keep showing the previous	激光开启时，岩石视图可能一直显示上一块
+ui	rock. It now clears until the new rock can be read.	岩石。现在会一直清空，直到能读取新岩石。
+ui	Blueprints from the PTU	来自 PTU 的蓝图
+ui	Blueprints received only on the PTU no longer count as owned on LIVE.	只在 PTU 上获得的蓝图不再算作在 LIVE 中拥有。
+ui	The launcher sometimes leaves PTU logs in the LIVE folder, and Bedrock	启动器有时会把 PTU 日志留在 LIVE 文件夹，Bedrock
+ui	read those as well. The first start after the update reads your old logs	也会读这些。更新后第一次启动会读取你的旧日志
+ui	once more, which can take a minute.	再读一遍，可能要花一分钟。
+ui	Contracts under the wrong outfit	合约挂在了错误的组织下
+ui	Some Headhunters and Citizens For Prosperity contracts were listed under	一些 Headhunters 和 Citizens For Prosperity 合约被列在
+ui	the outfit they work against. They are now listed under the outfit that	它们对立的组织。现在归到了提供它们的组织
+ui	offers them.	提供它们。
+ui	Power scale	功率刻度
+ui	The “min” label no longer covers the 0.	“min”标签不再遮挡 0。
+ui	30 September	9 月 30 日
+ui	Several ships	多艘飞船
+ui	Several ships can now be saved and named, including more than one of	现在可以保存并命名多艘飞船，包括不止一艘
+ui	the same type. Add one at the bottom of the ship list and change it with	同一类型。在飞船列表底部添加一个，然后用
+ui	“Edit ship”. Select a ship once while seated in it; after that Bedrock	“编辑飞船”。坐进飞船时选一次，之后 Bedrock
+ui	recognizes it automatically.	会自动识别它。
+ui	Blueprints marked automatically	自动标记蓝图
+ui	If a contract that always gives a blueprint gives you none, you	如果必定给蓝图的合约这次没给，说明你
+ui	already have all of its blueprints. Bedrock now marks them as owned.	已经有它的全部蓝图。Bedrock 现在会把它们标为已拥有。
+ui	Overlay position	悬浮窗位置
+ui	The overlay now opens at its last position.	悬浮窗现在开在上次的位置。
+ui	Less CPU while scanning	扫描更省 CPU
+ui	Fixed a bug that kept tracking a marker after you looked away.	修复了一个 bug：视线移开后仍继续追踪标记。
+ui	Long location names no longer overlap the percentage.	长地点名称不再遮挡百分比。
+ui	Backups	备份
+ui	Backups are now saved as .bedrock files instead of .txt, as editing one in a	备份现在保存为 .bedrock 文件，不再用 .txt，因为
+ui	text editor could damage it. Existing .txt backups still work. Backups are	用文本编辑器可能把它弄坏。现有的 .txt 备份仍然可用。备份会
+ui	also much smaller, and ships and blueprints are available immediately	也小多了，而且飞船和蓝图立刻就能用
+ui	after a restore.	还原之后。
+ui	Thanks to andydsm for the feedback!	感谢 andydsm 的反馈！
+ui	IN THE GAME	游戏内
+ui	Your blueprints in the game’s contracts (game restart required)	游戏合约里显示你的蓝图（需重启游戏）
+ui	Tick the box at the top of the Blueprints window: contracts that pay out	勾选蓝图库窗口顶部的方框：会发放奖励的合约
+ui	blueprints are marked [BP], and their description lists them, with the ones	蓝图会标上 [BP]，描述里也会列出，其中那些
+ui	you do not own yet in blue. Not compatible with another language pack -	你还没有的用蓝色标出。不能和其他语言包一起用 -
+ui	Bedrock leaves an existing one untouched.	Bedrock 会保留已有的那个。
+ui	LOOK	外观
+ui	A new look	全新外观
+ui	Every window has been redesigned with cards and frosted glass.	每个窗口都重新设计了，用卡片和磨砂玻璃。
+ui	28 September	9 月 28 日
+ui	Bedrock runs on Linux	Bedrock 可在 Linux 上运行
+ui	One file, no installation: Bedrock-2.0.3-x86_64.AppImage runs on	单文件免安装：Bedrock-2.0.3-x86_64.AppImage 运行于
+ui	SteamOS, Arch, Ubuntu, Fedora and any other distribution from 2022	SteamOS、Arch、Ubuntu、Fedora 以及 2022 年以来的其他发行版
+ui	onward, with the same readers and windows. The game is read from its	起，读取器和窗口都一样。游戏从
+ui	window under X11 or XWayland, where Proton and Wine place it.	窗口在 X11 或 XWayland 下，也就是 Proton 和 Wine 放的位置。
+ui	Where you are	你所在的位置
+ui	Log lines from other ships no longer change the location: an Idris parked	其他飞船的日志行不再改变地点：附近停一艘 Idris
+ui	nearby used to switch the header 200 times per session. The ground	附近的，以前每局要切换标题 200 次。地面
+ui	under the ship is also read from the game’s terrain statistics, and a	飞船下方的地面也会从游戏自带的地形统计读取，而
+ui	manually set location returns to the log as soon as it names another one.	手动设置的地点，一旦日志写出别处就交还给日志。
+ui	Thanks to Tatau for the report.	感谢 Tatau 的报告。
+ui	The × in match rows	匹配行里的 ×
+ui	“ROC Deposit ×7” showed a Korean character instead of the ×.	“ROC Deposit ×7”里的 × 显示成了韩文字母。
+ui	26 September	9 月 26 日
+ui	SCANNER	扫描器
+ui	Two readers on every signature	每个信号值两个读取器
+ui	Bedrock’s digit reader is now backed by a small neural text recogniser that	Bedrock 的数字读取器现在用一个小型神经文本识别器，它
+ui	runs locally and needs no connection. When the two disagree, the more	在本机运行，无需联网。两者不一致时，更
+ui	confident result wins, which corrects errors that used to repeat on every	更可信的结果胜出，这能纠正过去每次都会重复的错误
+ui	frame, such as a 6 read as an 8.	框，比如把 6 读成 8。
+ui	Fewer wrong numbers	错误数字更少
+ui	In four minutes of MOLE flight through a field, the old reader alone would	开着 MOLE 在矿区飞四分钟，光靠旧读取器就会
+ui	have shown 12 wrong values (18,000 for 16,000, 88,540 for 68,540 …). All	会显示 12 个错误数值（18,000 而非 16,000，88,540 而非 68,540 …）。所有
+ui	of them are now read correctly. On 230 test images, 88 of 100 markers are	的标记现在都能正确读取。在 230 张测试图上，100 个标记有 88 个
+ui	read correctly instead of 77.	读成正确值，而不是 77。
+ui	Further performance improvements	性能进一步优化
+ui	A value both readers agree on now appears on the first scan instead of	两个读取器都认同的数值，现在第一次扫描就显示，而
+ui	after several repeats, and reading a rock is slightly faster.	反复几次之后，读岩石也稍快了一点。
+ui	Rocks are read from the MOLE’s turrets	现在能从 MOLE 的炮塔读取岩石
+ui	The turret HUD shows its figures larger and in a different typeface, which	炮塔 HUD 显示的数字更大，字体也不同，这
+ui	the shape reader could not read. The new reader handles those lines.	形状读取器读不出来的。新读取器能处理这些行。
+ui	The ore’s name	矿石名称
+ui	The name above a rock is read by the new reader as well.	岩石上方的名称同样由新的读取器读取。
+ui	GRIND PLANNER & BLUEPRINTS	刷取规划器与蓝图
+ui	Contracts have their real names	合约有了真实名称
+ui	Bit Zeros, Dead Saints and Foxwell contracts now use their in-game	Bit Zeros、Dead Saints 和 Foxwell 的合约现在用游戏里
+ui	names (“Data Transfer”, “Pick Up, Put Down” …) instead of “Bit Zeros	叫法命名（“Data Transfer”“Pick Up, Put Down”…），而不是“Bit Zeros
+ui	contract”.	合约”。
+ui	Search box	搜索框
+ui	Type part of a mission, blueprint or outfit name (“pick”, “woodland”, “fox”,	输入任务、蓝图或套装名的一部分（“pick”，“woodland”，“fox，
+ui	“bitzeros”) in the planner or in the Blueprints window.	“bitzeros”）在规划器或蓝图窗口里。
+ui	Missions by rank	任务按等级排列
+ui	A set lists its missions in rank order, showing which one the mission	套装按等级顺序列出任务，这样就能看出
+ui	board offers at your standing.	任务板在你声望下提供的。
+ui	Contracts with several reward pools	含多个奖励池的合约
+ui	Foxwell’s Orange escort run pays out repeaters and coolers. The card	Foxwell 的 Orange 护航任务奖励连发炮和冷却器。卡片
+ui	shows both pools, and the planner shows which other sets the same runs	同时显示两个池，规划器还会标出同一批任务
+ui	contribute to.	所贡献的。
+ui	Straight from a blueprint to the planner	从蓝图直接跳进规划器
+ui	“Find in Grind Planner” on a blueprint, and “Show set in Grind Planner”	蓝图上的“在刷取规划器中查找”，以及“在刷取规划器中显示该组”
+ui	from a contract card to its set.	从合约卡片找到它那一组。
+ui	Module logic improved	模块逻辑改进
+ui	The counting of active modules has been reworked, and the rock view	活动模块的计数重做了，岩石视图
+ui	states which laser power a value refers to.	说明该数值指的是哪个激光功率。
+ui	Found in	发现于
+ui	The line was empty for combined readings such as Stileron + ROC	组合读数如 Stileron + ROC 时这行是空的，
+ui	Deposit ×7.	Deposit ×7。
+ui	Contract cards	合约卡片
+ui	A click on an open card no longer opens the contract behind it.	点击已展开的卡片不会再打开背后的合约。
+ui	GOOD TO KNOW	值得了解
+ui	The download is about 15 MB larger due to the second reader, and a scan	下载体积大约大了 15 MB，因为多了个读取器；扫描
+ui	takes slightly longer, about 0.12 s instead of 0.08 s.	会稍慢一点，约 0.12 s 而不是 0.08 s。
+ui	18 September	9 月 18 日
+ui	FASTER	更快
+ui	Faster rock detection	更快的岩石检测
+ui	Bedrock watches the position of the last scan panel and checks again as	Bedrock 会记住上次扫描面板的位置，并在之后再次核对。
+ui	soon as it reappears, instead of waiting for the next full scan. The position	一重新出现就读，不用等下一次完整扫描。位置
+ui	is kept across restarts.	重启后依然保留。
+ui	The MOLE's pilot seat in bright light	强光下 MOLE 的驾驶座
+ui	Under a bright sky the panel labels were barely recognised while the	强光下面板标签几乎认不出来，而
+ui	figures read fine; those scans now count. Switching from one rock to the	数字读得准；这些扫描现在也算数。从一块岩石切到
+ui	next no longer waits five scans for the panel size to settle.	下一次不再等五轮扫描让面板尺寸稳定。
+ui	I'M LOOKING FOR, by rarity	我要找的，按稀有度
+ui	The list in the main window now follows the Ore Finder's order:	主窗口的列表现在按矿石搜索的顺序排列：
+ui	Legendary first, each rarity under its own heading.	Legendary 最先，每种稀有度各有标题。
+ui	Closing Bedrock	关闭 Bedrock
+ui	After a note with a picture had been open, Bedrock could crash when	打开过带图片的笔记后，Bedrock 可能崩
+ui	closing.	关闭时。
+ui	An expanded row named a Pyro region twice and listed its own mission	展开的一行把某个 Pyro 区域写了两次，还列出它自己的任务
+ui	among the alternatives.	在备选之中。
+ui	KNOWN	已知
+ui	A sun behind the panel	面板背后有太阳
+ui	With a bright star directly behind the figures, they cannot be read at all -	如果亮星正好在数字背后，就完全读不出来 -
+ui	by Bedrock, and barely by eye.	Bedrock 勉强能读，肉眼更勉强。
+ui	17 September	9 月 17 日
+ui	Rock analysis: can it be broken?	岩石分析：能破碎吗？
+ui	While the game's scan panel is open, the window shows the rock instead	游戏扫描面板开着时，窗口显示的是岩石，而不是
+ui	of the signatures: whether the charge can be held, solo or with a crew,	而不是信号值：充能能不能稳住，单人还是带船员，
+ui	with which laser head and at what laser power, whether a gadget is	用哪个采矿头、激光功率多少、是否需要装置
+ui	required, and what would break it if nothing on board can. Set up your	需要小装置，船上都不行时用什么破碎。先设好你的
+ui	loadout first; the result depends on it.	先填好配置；结果全靠它。
+ui	The reader knows more seats	读取器认得更多座位
+ui	The MOLE's pilot seat and turrets, the Golem, and the Prospector under	MOLE 的驾驶座和炮塔、Golem、Prospector 在
+ui	LAMP by day, with both the game's own labels and the language pack's.	白天在 LAMP 下，用游戏自带的标签，也用语言包的。
+ui	Half the scan time	扫描时间减半
+ui	The search for signature markers does the same work in a fifth	信号标记的搜索做同样的工作，只花五分之一
+ui	of the time; a scan takes about half as long as before.	的时间；扫描耗时约为原来的一半。
+ui	Rock detection delay	岩石检测延迟
+ui	Sometimes longer. A fix without cost to scanning speed is in progress.	有时更长。正在找不牺牲扫描速度的修法。
+ui	15 September	9月15日
+ui	Location without a quantum jump	无需量子跳跃的地点
+ui	Thanks to Clear-Sky for the report: Bedrock kept showing the moon you	谢谢 Clear-Sky 的报告：Bedrock 一直显示你
+ui	had already left. It read the location from one log line only, written when	已经离开了。它只从一行日志里读地点，那行是在
+ui	a quantum route is set, and a ship can move in many ways that write no	设了量子航线，而飞船的很多移动方式写不出
+ui	such line.	这种日志行。
+ui	A second line, written on arrival, is now read as well. Travelling between	抵达时写的第二行现在也会读取。在两颗
+ui	two moons without a quantum jump now updates the header.	不跳跃往返两颗卫星，现在会更新标题。
+ui	When neither line applies, PLACE at the top left sets the location	两行都不适用时，用左上角的 PLACE 设置地点
+ui	manually. This is a fallback rather than a setting: it holds until “Follow the	手动。这是后备手段，不是设置：它一直有效，直到打开“跟随
+ui	game log” is selected.	游戏日志”已选中。
+ui	Update notification	更新通知
+ui	The update notice runs along the bottom of the window, which the	更新提示在窗口底部滚动，它会挡住
+ui	overlay does not have, so it never appeared while flying with the overlay.	悬浮窗没有的东西，所以开着悬浮窗飞行时它一直没出现。
+ui	The overlay now has a button in its top right corner, next to LIVE and	悬浮窗右上角现在有个按钮，就在实时扫描和
+ui	FULL.	完整。
+ui	SOON	即将推出
+ui	The LOADOUT button at the top is the first part of an upcoming feature. It	顶部的 LOADOUT 按钮只是即将推出的功能的第一部分。它
+ui	has no function yet, and nothing that worked before depends on it.	暂时没有功能，以前能用的东西也不依赖它。
+ui	14 September	9月14日
+ui	Pictures in your notes	笔记里的图片
+ui	Notes now accept screenshots: Ctrl+V pastes the Snipping Tool's	笔记现在能收截图：Ctrl+V 会贴入截图工具的
+ui	clipboard image, ADD FILE adds one from disk, and the rail on the right	剪贴板里的图，ADD FILE 从磁盘加一张，右侧的
+ui	can be collapsed for reading.	可以折叠起来读。
+ui	A picture opens in Bedrock’s own viewer, with arrow keys to step through	图片会在 Bedrock 自带的查看器里打开，可用方向键逐张翻看
+ui	the rest. The cross asks for confirmation before deleting.	其余内容。叉号在删除前会要求确认。
+ui	Bedrock does not capture screenshots itself; Windows provides keys for	Bedrock 自己不截图；Windows 提供按键来
+ui	that.	此事。
+ui	Pictures are stored beside the note, so they follow it when the note is	图片存在笔记旁边，所以笔记怎么处理它就怎么跟着。
+ui	renamed, moved or deleted.	重命名、移动或删除。
+ui	13 September	9月13日
+ui	The amber button in Blueprints opens the Grind Planner: what to earn	蓝图库里的琥珀色按钮打开刷取规划：该刷什么
+ui	next, and how long it takes. Missions do not pay out a chosen recipe but	接下来是什么、要多久。任务不会给你挑的配方，而是
+ui	draw from a pool, so each row is a pool, and any contract that feeds it fills	从池子里抽，所以每一行就是一个池，任何供给它的合约都会往里填
+ui	the same set. Pyro's four regions each have their own, and the planner	同一套。Pyro 的四个区域各有各的，规划器
+ui	shows which region to be in.	显示该待在哪个区域。
+ui	Nine missing means nine runs: a payout never repeats a blueprint you	缺九个就得跑九次：奖励绝不会重复给你
+ui	already own. Only Rayari pays out by chance, at 25 %.	已经拥有。只有 Rayari 按概率给，25 %。
+ui	Where a recipe comes from	配方从哪来
+ui	Two new rows in the filter bar: the system a contract runs in, and the	筛选栏多了两行：合约在哪个星系跑，以及
+ui	factions that offer it, several at once. 117 of the 1,606 come from a single	提供它的派系，一次能出好几个。1,606 个里有 117 个来自同一个
+ui	faction in Pyro.	Pyro 的阵营。
+ui	Blueprints and missions	蓝图与任务
+ui	The crafting data now comes directly from the game files instead of a	制作数据现在直接从游戏文件读取，不再靠
+ui	secondary source. 439 links pointed to missions that do not award the	二手来源。439 条链接指向了根本不给
+ui	item, 132 valid ones were missing, and reward pools were cut off at	的条目，132 条真的漏了，奖励池也被截断在
+ui	twelve. All corrected.	十二个。全改好了。
+ui	Ten contracts now show their real names, for example “Jorrit Dossier:	十个合约现在显示真实名称，例如“Jorrit Dossier:
+ui	Project Hyperion” instead of “Hockrow_FacilityDelve_P3MM_Repeat”.	Project Hyperion”，而不是“Hockrow_FacilityDelve_P3MM_Repeat”。
+ui	Standing at a jump point	站在跳跃点旁
+ui	Reaching the gateway is not the same as passing through it: Bedrock	到达星门不等于穿过它：Bedrock
+ui	switched systems as soon as the jump point was reached. It now waits	一到跳跃点就切星系。现在会等
+ui	until the jump is made.	直到完成跳跃。
+ui	12 September	9月12日
+ui	Faster scanning	更快的扫描
+ui	The scan used to slow down to one look per second when nothing had	以前没变化时，扫描会慢到每秒只看一次
+ui	been readable for a while. Since nothing is readable while breaking a rock,	已经能读一段时间了。因为破碎岩石时什么都读不到，
+ui	scanning was slow every time afterwards.	之后每次扫描都很慢。
+ui	It no longer slows down while the game is in front: one look every 0.3 s,	游戏在前台时它也不再变慢：每 0.3 秒看一次，
+ui	mostly around the crosshair, with every eighth look covering the full area.	大多在准星附近，每八次识别才覆盖整个区域。
+ui	This uses less CPU time than before, and a marker appears within a third	这比以前占用的 CPU 时间更少，标记在三分之一
+ui	of a second instead of a full second.	零点几秒，而不是整整一秒。
+ui	Misread compass rows	罗盘行误读
+ui	The search tells the reader which row to read, and over a compass ribbon	搜索会告诉读取器该读哪一行，并在罗盘条上
+ui	it pointed at two rows at once. Such a row is now read again without the	它会同时指向两行。这样的行现在会重新读一次，不再带
+ui	hint: 50 of 68 recorded frames read correctly, up from 47.	提示：68 帧中 50 帧读取正确，原来 47。
+ui	Location after a restart	重启后的位置
+ui	When started mid-session, Bedrock previously did not know the current	中途启动时，Bedrock 以前不知道当前的
+ui	location. It now reads the whole game log, 15 MB in a fifth of a second.	地点。现在它会读完整个游戏日志，15 MB 只要五分之一秒。
+ui	Scroll for more.  Report wrong readings via the ? button.	滚动查看更多。  读数错误请用 ? 按钮反馈。
+ui	Report wrong readings and find contact details via the ? button.	报告错误读数、找联系方式，都在 ? 按钮里。
+ui	Backup / restore data	备份 / 恢复数据
+ui	 available  ·  Click to download	 可用  ·  点击下载
+ui	Downloading 	正在下载 
+ui	 ready  ·  Click to install and restart	 已就绪  ·  点击安装并重启
+ui	Update: 	更新： 
+ui	Support development:	支持开发：
+ui	Update	更新
+ui	Install	安装
+ui	(base %.0f %%)	(基础 %.0f %%)
+ui	RECOMMENDED LOADOUT - 	推荐装备 - 
+ui	ALTERNATIVE LOADOUT - 	备选配装 - 
+ui	 APPLIED TO DEPOSIT	 作用于矿藏
+ui	 IF APPLIED TO DEPOSIT	 若用于矿藏
+ui	 REQUIRED ON DEPOSIT	 矿藏所需
+ui	 RECOMMENDED	 推荐
+ui	Optional: 	可选： 
+ui	Signature not matching known values - Probable misread	信号值与已知值不符 - 很可能是误读
+ui	Bedrock · Ore Finder	Bedrock · 矿石查找器
+ui	Jan	1月
+ui	Feb	2月
+ui	Mar	3月
+ui	Apr	4月
+ui	May	5月
+ui	Jun	6月
+ui	Jul	7月
+ui	Aug	8月
+ui	Sep	9月
+ui	Oct	10月
+ui	Nov	11月
+ui	Dec	12月
+ui	under an hour ago	不到一小时前
+ui	 h ago	 小时前
+ui	 day ago	 天前
+ui	 days ago	 天前
+ui	Send refinery jobs to UEX?	把工单发送到 UEX？
+ui	Bedrock can add the refinery jobs you start to the refinery list on your UEX account.	Bedrock 可以把你发起的精炼工单添加到 UEX 账号的精炼列表。
+ui	For each job it sends the refinery, the method, the cost, the processing time and the materials with their amounts. Nothing else is sent.	每个工单会发送精炼厂、方法、费用、处理时间和材料及其数量。其他内容一概不发。
+ui	Your account stays connected either way.	无论怎样，账号都会保持连接。
+ui	Connect your UEX account?	连接你的 UEX 账号？
+ui	UEX account	UEX 账号
+ui	Your UEX account is connected	你的 UEX 账号已连接
+ui	 as 	 为 
+ui	. Your refinery jobs have been added to it since 	。你的精炼工单已添加到其中，起始于 
+ui	Your UEX account is connected. Refinery jobs are not sent.	你的 UEX 账号已连接。精炼工单不会发送。
+ui	In the Ore Finder's UEX market tab, clicking a listing with an existing conversation opens that conversation.	在矿石搜索的 UEX 市场标签里，点一条有对话的挂单就会打开那段对话。
+ui	Bedrock can use your account on UEX (uexcorp.space):	Bedrock 可以使用你在 UEX（uexcorp.space）上的账号：
+ui	·  In the Ore Finder's UEX market tab, clicking a listing with an existing conversation opens that conversation.	·  在矿石搜索的 UEX 市场标签里，点一条有对话的挂单就会打开那段对话。
+ui	·  Optionally, Bedrock can also add your refinery jobs to your UEX account. This is asked next.	·  也可以让 Bedrock 把你的精炼工单加进你的 UEX 账号。下一步会问你。
+ui	This is optional. If skipped, the account can be connected later in the Ore Finder (Connect UEX, bottom right).	这是可选的。跳过的话，之后可在矿石搜索里连接账号（连接 UEX，右下角）。
+ui	This is optional. Prices and the UEX market tab work without an account.	这是可选的。价格和 UEX 市场标签页无需账号即可使用。
+ui	The key is stored only on this PC, encrypted for your Windows user.	密钥只保存在这台电脑上，并按你的 Windows 用户加密。
+ui	Your secret key is on your UEX account page under Secret Key. Click Get key to open that page (log in if prompted), copy the key, then click Paste key. 	你的密钥在 UEX 账号页面的“密钥”栏目中。点击“获取密钥”打开该页面（如被要求请登录），复制密钥，再点击“粘贴密钥”。 
+ui	Report commodity terminal prices to UEX from your own screenshots. Bedrock reads each new picture in the game's ScreenShots folder and shows every row with its part of the picture. Nothing is sent until you have checked the values and clicked Send.	用自己的截图把商品终端价格上报到 UEX。Bedrock 会读游戏 ScreenShots 文件夹里每张新图片，把每一行连同它在图片里的部分一起显示出来。在你核对数值并点“发送”之前，什么都不会发出去。
+ui	A report carries the values you checked, the picture and your UEX name, and other datarunners can see it. UEX takes reports from registered datarunners only.	上报会带上你核对过的数值、图片和你的 UEX 名字，其他 Datarunner 都能看到。UEX 只接受已注册 Datarunner 的上报。
+ui	At a commodity terminal, select the terminal's own inventory, nothing picked, first row fully visible, then press Print Screen.	在商品终端，选中终端自己的库存，不选任何条目，让第一行完整可见，再按 Print Screen。
+ui	This build has no UEX app token. Reporting is unavailable.	此版本没有 UEX 应用令牌。无法上报。
+ui	UEX did not accept this key. Copy it again from your UEX account page and paste it.	UEX 没接受这个密钥。请重新从 UEX 账号页面复制再粘贴。
+ui	UEX has blocked reports from this account.	UEX 已封禁此账号的上报。
+ui	UEX needs this account verified with RSI first. You can do that on your UEX account page.	UEX 需要先用 RSI 验证此账号。你可以在 UEX 账号页面完成。
+ui	UEX takes reports from registered datarunners only. Click Sign up on UEX, then send again.	UEX 只接受已注册 Datarunner 的上报。在 UEX 上点注册，再发送一次。
+ui	Key …	密钥 …
+ui	No key	无密钥
+ui	Esc or click outside to skip	按 Esc 或点击外部区域跳过
+ui	Esc or click outside to close	按 Esc 或点击外部区域关闭
+ui	Get key	获取密钥
+ui	Paste key	粘贴密钥
+ui	Remove key	移除密钥
+ui	  ·  ON	  ·  开
+ui	  ·  OFF	  ·  关
+ui	Turn off	关闭
+ui	Turn on	开启
+ui	Sign up on UEX	在 UEX 注册
+ui	Yes	是
+ui	No	否
+ui	Stop sending	停止发送
+ui	Refinery jobs…	精炼工单…
+ui	Done	完成
+ui	Skip	跳过
+ui	 row	 行
+ui	 rows	 行
+ui	Hold the list still for a moment	让列表停住一会儿
+ui	Reading the terminal	正在读取终端
+ui	Scroll down, then hold still	向下滚动，然后保持不动
+ui	 terminal screenshots to check	 张终端截图待检查
+ui	1 terminal screenshot to check	1 张终端截图待检查
+ui	READY - Click Send to report 3 rows to UEX	就绪 - 点发送向 UEX 上报 3 行
+ui	Esc to close	按 Esc 关闭
+ui	HOW IT WORKS	工作原理
+ui	Don’t show next time	下次不再显示
+ui	Connect UEX	连接 UEX
+ui	NO TERMINAL SCREENSHOTS TO CHECK	没有终端截图可查
+ui	PICTURE 	图片 
+ui	  ·  TAKEN 	  ·  已接取 
+ui	Open picture	打开图片
+ui	TERMINAL	终端
+ui	 at this place	 在此地点
+ui	Select terminal  ·  	选择终端  ·  
+ui	Select terminal	选择终端
+ui	BUY	买入
+ui	SELL	卖出
+ui	NOT KNOWN	未知
+ui	PLACE  	地点  
+ui	VERSION NOT KNOWN	版本未知
+ui	  ·  GAME 	  ·  游戏 
+ui	COMMODITY	商品
+ui	INVENTORY	库存
+ui	SENDING - Waiting for UEX	发送中 - 等待 UEX
+ui	SENT - The report is on UEX	已发送 - 报告已到 UEX
+ui	PARTLY SENT - 	部分发送 - 
+ui	NOT TAKEN - 	未接取 - 
+ui	NOT SENT - 	未发送 - 
+ui	 to UEX	 至 UEX
+ui	READY - Click Send to report 	就绪 - 点发送即可上报 
+ui	ALREADY SENT	已发送
+ui	Confirm	确认
+ui	Select commodity	选择商品
+ui	Select level	选择等级
+ui	 INVENTORY	 库存
+ui	Type	输入
+ui	PER UNIT	每单位
+ui	UEX takes reports from registered datarunners only	UEX 只接收已注册 Datarunner 的上报
+ui	Discard	放弃
+ui	Back	返回
+ui	 place	 地点
+ui	 places	 个地点
+ui	TO	到
+ui	BAND	矿带
+ui	densest	最密
+ui	sparse	稀疏
+ui	, then leave quantum travel at the distance left.	，然后在剩余距离处退出量子航行。
+ui	Plot 	规划 
+ui	unit	单位
+ui	 aUEC per 	 aUEC 每 
+ui	) at 	) 按 
+ui	 (quality 	 (品质 
+ui	UEX market: Player buying 	UEX 市场：有玩家收购 
+ui	 listing	 挂单
+ui	 listings	 挂单
+ui	  ·  sort:	  ·  排序：
+ui	Newest	最新
+ui	Price	价格
+ui	Loading listings from uexcorp.space…	正在从 uexcorp.space 加载挂单…
+ui	Listings could not be loaded from uexcorp.space (	无法从 uexcorp.space 加载挂单（
+ui	No open listings	暂无开放挂单
+ui	  ·  renewed 	  ·  已续期 
+ui	  ·  posted 	  ·  发布于 
+ui	Your conversation  ·  	你的对话  ·  
+ui	PLAYERS BUYING  ·	玩家收购  ·
+ui	PLAYERS SELLING  ·	玩家出售  ·
+ui	Click a listing to open it on uexcorp.space and message the player	点击挂单在 uexcorp.space 打开，并给玩家发消息
+ui	Sold	卖出
+ui	Bought	买入
+ui	Currently from 	目前来自 
+ui	Select a place before the trip · Ores mined there, highest chance first	出发前先选一个地点 · 那里开采的矿石，概率最高的在前
+ui	Select an ore before the trip · Locations where it is the main ore, highest chance first	出发前先选一种矿石 · 以它为主矿的地点，概率从高到低
+ui	By ore	按矿石
+ui	By place	按地点
+ui	4,000 / node	4,000 / 矿点
+ui	3,000 / node	3,000 / 矿点
+ui	MINED AT  ·	开采于  ·
+ui	WHERE TO FIND  ·	去哪找  ·
+ui	All systems	全部星系
+ui	 ore	 矿石
+ui	 ores	 种矿石
+ui	Also secondary ore: 	次要矿石还有： 
+ui	an 	一块
+ui	 rock	岩石
+ui	 rocks	岩石
+ui	  ·  Nearly full	  ·  快满了
+ui	Loading prices from uexcorp.space…	正在从 uexcorp.space 加载价格…
+ui	) - Retrying in a few minutes	) - 几分钟后重试
+ui	Prices could not be loaded from uexcorp.space (	无法从 uexcorp.space 加载价格（
+ui	No terminal reported buying any of these in the last 30 days	近 30 天没有终端报告收过其中任何一种
+ui	 in the last 30 days	 近 30 天内
+ui	No terminal reported buying 	没有终端报告收购 
+ui	No prices reported for 	近 30 天没有 
+ui	No terminal reported buying refined 	没有终端报告收购过精炼后的 
+ui	Best in your system  ·  	本星系最佳  ·  
+ui	No known locations for this ore	这种矿石没有已知地点
+ui	ROCK COMPOSITION  ·	岩石成分  ·
+ui	Share of rock  ·  Quality	岩石占比  ·  品质
+ui	WHERE TO SELL  ·	去哪出售  ·
+ui	Best terminal  ·  aUEC per SCU	最佳终端  ·  aUEC / SCU
+ui	Refined  ·  aUEC per SCU	精炼  ·  aUEC / SCU
+ui	Prices reported by players on uexcorp.space	由玩家在 uexcorp.space 上报的价格
+ui	  ·  As of 	  ·  截至 
+ui	 (update failed since)	 （此后更新失败）
+ui	YOUR TRADES  ·	你的交易  ·
+ui	 earlier	 之前
+ui	UEX account · Reporting on	UEX 账号 · 上报于
+ui	  ·  Scroll for more places	  ·  滚动查看更多地点
+ui	  ·  Blinking: highest price right now	  ·  闪烁：当前最高价
+ui	Any quality	任意品质
+ui	Lower qualities only	仅较低品质
+ui	, rarely 	，偶见 
+ui	Mostly 	多为 
+ui	 or 	 或 
+ui	 · Mostly 	 · 多为 
+ui	Accepted	已接受
+ui	Available in ~	在 ~ 有售
+ui	Available shortly	稍后可用
+ui	Before you start: your library	开始前：你的蓝图库
+ui	of 	 / 
+ui	OK	好
+ui	Bedrock · Grind Planner	Bedrock · 刷取规划
+ui	Reset to game logs	重置为游戏日志
+ui	 recipes not in library  ·  	 配方不在蓝图库  ·  
+ui	 reward sets have an available mission	 个奖励组有可接的任务
+ui	 reward sets still contain one	 个奖励组里还有一组
+ui	 at your location	 在你所在的地点
+ui	One set, from a contract card  ·  	一组，来自合约卡片  ·  
+ui	 sets match  ·  	 组匹配  ·  
+ui	No system in log - Showing all	日志里没有星系 - 显示全部
+ui	Location: 	地点： 
+ui	Current location	当前位置
+ui	All locations	全部地点
+ui	Open to me	对我开放
+ui	Search missions, outfits or blueprints	搜索任务、装备或蓝图
+ui	YOUR RANK	你的等级
+ui	From game logs - Not known yet	来自游戏日志 - 暂时未知
+ui	No listed mission requires a rank	列出的合约都不要求等级
+ui	MISSION TO RUN	待跑合约
+ui	STILL MISSING	仍然缺失
+ui	REPEATS	重复
+ui	WHERE	地点
+ui	All blueprints of this set are in your library	这套蓝图全都在你的蓝图库里
+ui	” - Already in library, or no mission, blueprint or outfit with that name	” - 已在库中，或者没有同名任务、蓝图或组织
+ui	No missing blueprint matches “	没有缺失蓝图符合 “
+ui	 is open to you	 对你开放
+ui	No mission from 	没有来自 
+ui	Nothing left to earn from 	已经没有可赚的了，从 
+ui	Nothing left to earn - Every reward set in the game files is in your library	再也没有可赚的 - 游戏文件里的每套奖励都已在你的蓝图库
+ui	 - Highest rank	 - 最高等级
+ui	Approx. 	约 
+ui	 each)	 每个)
+ui	 run of 	 一轮 
+ui	 runs of 	 几轮 
+ui	Next rank in approx. 	下一等级约 
+ui	 reset	 重置
+ui	since the 	自 
+ui	 logs	 日志
+ui	in the 	在 
+ui	 since	 起
+ui	 mission)	 个合约)
+ui	 (you took a 	 （你接了 
+ui	 since 	 自 
+ui	From your logs: 	来自你的日志： 
+ui	 on 	 于 
+ui	You set 	你设了 
+ui	 mission 	 个合约 
+ui	 missions 	 个合约 
+ui	From your logs: +	来自你的日志：+
+ui	Your logs show nothing of this outfit 	你的日志里没有这个套装的记录 
+ui	 Pick another rank above to change it.	 在上方另选一个等级即可更改。
+ui	 Not right? Pick your rank above.	 不对？在上方选择你的等级。
+ui	Not named in game files	游戏文件里没有名称
+ui	 missions	 个合约
+ui	 at 	 在 
+ui	 by rank, 	 按等级， 
+ui	Available	可接
+ui	Not available yet	暂不可用
+ui	No longer offered	不再提供
+ui	 available	 可用
+ui	All 	全部 
+ui	None available yet	暂无可用
+ui	None offered anymore	已不再提供
+ui	 % payout	 % 报酬
+ui	 more set	 套
+ui	 more sets	 套
+ui	Also pays into 	也计入 
+ui	 missing: 	 缺少： 
+ui	from 	来自 
+ui	runs	轮
+ui	Again after 	后再来 
+ui	in 	在 
+ui	BY RANK	按等级
+ui	  (intro)	  （入门）
+ui	 remaining	 剩余
+ui	Offered up to 	最高提供 
+ui	THE SAME RUNS ALSO PAY OUT OF	同样的轮次也产出
+ui	YOU HAVE TO BE IN ONE OF	你需要身处以下之一
+ui	Each payout awards a recipe not yet owned, so one run per blueprint. Only Rayari's three sets pay out by chance, at 25 %.	每次奖励给一个你还没拥有的配方，所以每个蓝图跑一次。只有 Rayari 的三套靠运气出，概率 25 %。
+ui	Bedrock · Refinery	Bedrock · 精炼厂
+ui	YOUR WORK ORDERS	你的工单
+ui	No work orders yet. Open a refinery's REFINEMENT CENTER while Bedrock is running: the work orders shown there are read from the screen and listed here with output and completion time.	暂无工单。在 Bedrock 运行时打开精炼厂的 REFINEMENT CENTER：那里显示的工单会从屏幕上读取，并在下面列出产出和完成时间。
+ui	 running	 运行中
+ui	 done	 完成
+ui	   ·  Work order 	   ·  工单 
+ui	Complete  ·  Since 	完成  ·  自 
+ui	Complete	完成
+ui	Complete in 	完成于 
+ui	placed 	下单 
+ui	Read at terminal, 	在终端读取， 
+ui	Collected	已收取
+ui	Calendar	日历
+ui	Scan with the phone's camera	用手机摄像头扫一下
+ui	Read at the REFINEMENT CENTER  ·  Collected orders are removed automatically  ·  "Collected" removes one manually	在 REFINEMENT CENTER 前读取  ·  收取的工单会自动移除  ·  点“Collected”手动移除一条
+ui	   Cost ×	   费用 ×
+ui	   Time ×	   时间 ×
+ui	Share refinery workloads	共享精炼厂负载
+ui	Work orders read at refinery terminals · Output and completion time	在精炼厂终端读取工单 · 产出和完成时间
+ui	Tick the cargo, set the amount, select a method · Stations sorted by price	勾选货物、设定数量、选择方法 · 空间站按价格排序
+ui	Tick the cargo, set the amount, select a method · Stations sorted by yield	勾选货物、设定数量、选择方法 · 空间站按产出排序
+ui	Work orders	工单
+ui	METHOD	方法
+ui	CARGO	货舱
+ui	Clear	清除
+ui	Best 	最佳 
+ui	STATION YIELDS	空间站产出
+ui	CARGO RESULT	货舱结果
+ui	Best yield	最佳产出
+ui	Cheapest	最便宜
+ui	 stations	 个空间站
+ui	Just now	刚刚
+ui	 min ago	 分钟前
+ui	 d ago	 天前
+ui	No station above base yield	没有高于基础产出的空间站
+ui	 + surcharge	 + 附加费
+ui	   ·   Yield only	   ·   仅按产出
+ui	NOT IN OPEN SPACE	不在开放空间中
+ui	NOT IN 	不在 
+ui	NOT AT 	不在 
+ui	See what’s new	看看新内容
+ui	Thank you!	谢谢你！
+ui	Bedrock 3.0.5  ·  A message before the release notes	Bedrock 3.0.5  ·  更新说明前的一段话
+ui	More and more of you are using Bedrock.	越来越多人在用 Bedrock。
+ui	In mid-September, about 50 of you used it in a week. Last week it was more than 100. That means a lot to me – thank you for giving Bedrock a place next to your game.	九月中旬，大约 50 人一周内用过它。上周超过 100 人。这对我意义重大——谢谢你让 Bedrock 在你的游戏旁边有一席之地。
+ui	Thank you for every bug report, screenshot and idea you’ve sent. A lot of what gets better in an update starts with one of them. This time it was andydsm’s screenshots from the MOLE’s turrets: small rocks there now show their SCU too.	谢谢你发来的每一份 bug 报告、截图和想法。更新里变好的很多东西，都始于其中一条。这次是 andydsm 从 MOLE 炮塔拍的截图：那里的小块岩石现在也会显示 SCU。
+ui	And to everyone who shares refinery workloads: thank you as well. Every reading you share helps another player find a refinery that isn’t busy.	也谢谢每一位分享精炼厂负载的人。你分享的每个读数，都能帮另一位玩家找到不忙的精炼厂。
+ui	Bedrock is free, and it stays free. If something reads wrong, please keep telling me – Ctrl+Alt+S in the game saves a snapshot of what Bedrock saw, and that’s what makes it fixable.	Bedrock 免费，而且一直免费。如果哪里读得不对，请继续告诉我——游戏里的 Ctrl+Alt+S 会保存一份 Bedrock 所见的快照，这正是让它能被修好的关键。
+ui	Good luck with the rocks, and see you out there!	祝你好运，愿岩石对你温柔，我们游戏里见！
+ui	One week, mid-September	一周，九月中旬
+ui	Last week	上周
+ui	Thank you for being one of them.	谢谢你成为其中之一。
+ui	Installations checking for updates per week	每周检查更新的安装数
+ui	Your blueprints in the game’s contracts.	游戏合约里显示你的蓝图。
+ui	Tick “Show them in the game’s contracts” at the top of the Blueprints window. From the next game start, contracts that pay out blueprints show [BP] in their title, and the description lists every blueprint they can award. Blueprints you do not own yet are shown in blue.	勾选蓝图库窗口顶部的“在游戏合约里显示它们”。从下次启动游戏起，奖励蓝图的合约标题里会带上 [BP]，描述里会列出它能给的每张蓝图。你还没有的那些是蓝色的。
+ui	How it works: Star Citizen reads its texts from a language file at startup. Bedrock writes that file - the game’s own English text from your game files, with only these lists added - and updates it whenever you receive a new blueprint.	原理：Star Citizen 启动时从一个语言文件读取文本。Bedrock 会写这个文件 - 用你游戏文件里游戏自带的英文文本，只加上这些列表 - 并在你拿到新蓝图时更新它。
+ui	Limitation: the game reads only one language file. If you use a translation or another language pack, Bedrock leaves it untouched and the lists are not shown.	限制：游戏只读一个语言文件。如果你用了翻译或其他语言包，Bedrock 不会动它，这些列表也不会显示。
+ui	Bedrock also has a new look: every window has been redesigned with cards and frosted glass.	Bedrock 也换了新样子：每个窗口都用卡片和毛玻璃重新设计过。
+ui	In game: blueprints in blue are not owned yet.	游戏内：蓝色蓝图表示你还没拥有。
+ui	A major update, so a larger window for the release notes.	大更新，所以发布说明的窗口更大。
+ui	Scanning is faster and more stable. The search for signature markers does the same work in a fifth of the time, so a scan takes about half as long as before. Readings are now verified: a signature must be read identically several times before it counts, and a rock's figures are read by two independent readers and only shown once they are stable over several scans.	扫描更快也更稳了。查找信号标记的搜索用五分之一的时间做同样的工作，所以一次扫描约需原来的一半时间。读数现在会校验：一个信号值必须多次读得一样才算数，岩石的数字由两个独立的读取器读取，只有在多次扫描中都稳定下来才显示。
+ui	The main addition: scan a rock, and Bedrock tells you whether it can be broken.	最主要的改动：扫描一块岩石，Bedrock 会告诉你它能不能破碎。
+ui	Solo or with a crew, with which laser head, at what laser power, whether a gadget is required or recommended, and what would break it if nothing on board can. The window switches to the rock automatically while the scan panel is open, and back to the signatures when it closes. The compact overlay shows the same result.	单人还是组队、用哪个采矿头、激光功率多少、是否要用某个装置还是只是推荐，以及如果船上没有任何东西能破碎它，什么可以做到。扫描面板开着时，窗口会自动切到那块岩石，关闭时又切回信号值。紧凑悬浮窗显示同样的结果。
+ui	Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted bonus shown on the item. The result is only as accurate as the loadout data.	先在编辑飞船里设置好飞船：它的采矿头、上面的模块，以及装备上显示的制作加成。结果准不准，全看配装数据。
+ui	The calculation is calibrated against real rocks and comes close to the game. It is not perfect yet: treat the laser power as a starting point, not a guarantee.	这个计算按真实岩石校准，和游戏很接近。还不完美：激光功率只当起点，别当保证。
+ui	Known issue: rock detection can take a moment, sometimes longer. A fix without cost to scanning speed is in progress.	已知问题：识别岩石有时要一会儿，甚至更久。正在修，不会牺牲扫描速度。
+ui	Example: MOLE, 12 m from a 22,593 kg tin deposit	例如：MOLE，距 22,593 kg 的 Tin 矿 12 m
+ui	A new main window.	全新的主窗口。
+ui	Scan, Refinery, Ore Finder, Blueprints, Notes and your plugins are now in the sidebar on the left. Settings and the Datarunner are at the bottom.	扫描、精炼厂、矿石搜索、蓝图库、笔记和插件现在都在左侧边栏。设置和 Datarunner 在底部。
+ui	The scan page shows the best match first. Matches that can’t occur at your location are folded into one line.	扫描页先显示最匹配的。你所在地点不可能出现的匹配会归成一行。
+ui	Blackbox backs up your keybinds, settings and characters, so you can restore them after a patch resets them.	Blackbox 会备份你的按键、设置和角色，补丁把它们重置后可以还原。
+ui	Send commodity prices to UEX. At a terminal, Bedrock reads the price list when you hold it still or press Print Screen.	把商品价格发给 UEX。在终端，你把画面停住或按 Print Screen，Bedrock 就会读价格表。
+ui	You check every row before anything is sent. You need a datarunner account on UEX and your UEX key.	发送之前每一行都由你核对。你需要 UEX 上的 Datarunner 账号和你的 UEX 密钥。
+ui	Playing on a single screen? Put the overlay or the whole Bedrock window on your phone or tablet, so nothing covers the game.	只有一块屏？把悬浮窗或整个 Bedrock 窗口放到手机或平板上，就不挡游戏了。
+ui	There’s no app to install. Turn it on in Settings, scan the QR code and it opens in the browser. Phone and PC need to be on the same network.	不用装 App。在设置里打开，扫二维码，它就在浏览器里打开。手机和电脑要在同一网络。
+ui	View only shows it. With Control, a tap is a click and a long press is a right-click.	仅查看只显示画面。配合 Control，轻点是左键，长按是右键。
+ui	Also in 3.0	3.0 也有
+ui	Texts across the app were reworded, based on andydsm’s suggestions. Thanks!	全应用的文字都根据 andydsm 的建议重新措辞。谢谢！
+ui	Work orders are now read while they are being processed. Ice has UEX prices.	工单在精炼过程中也会读取了。冰有了 UEX 价格。
+ui	See all changes	查看所有更改
+ui	Legendary	传说
+ui	Epic	史诗
+ui	Rare	稀有
+ui	Uncommon	罕见
+ui	Common	普通
+ui	Highlight	高亮
+ui	Good	良好
+ui	Caution	警告
+ui	Bad	差
+ui	Background	背景
+ui	Text	文本
+ui	Rarity, and rock part quality 900 and above	稀有度，以及岩石部件品质 900 以上
+ui	Rarity, and rock part quality 800 to 899	稀有度，以及岩石部件品质 800 到 899
+ui	Rarity, and rock part quality 700 to 799	稀有度，以及岩石部件品质 700 到 799
+ui	Rarity, and rock part quality 600 to 699	稀有度，以及岩石部件品质 600 到 699
+ui	Rarity, and rock part quality below 600	稀有度，以及岩石部件品质低于 600
+ui	Key figures, selections, main buttons	关键数字、选项和主按钮
+ui	Breakable, best match, complete	能破碎、最佳匹配、完成
+ui	Only with help, slow, nearly full.	需要协助、缓慢、快满了。
+ui	Cannot break, errors	无法破碎、报错
+ui	Target ores, blinking, and the live indicator	目标矿石、闪烁提示，以及实时指示
+ui	All windows and the overlay. Kept dark for readability	所有窗口和悬浮窗。保持深色以便阅读
+ui	Text and figures. Kept light enough to read on the background	文字和数字。保持够浅，在背景上也看得清
+ui	Protanopia	红色盲
+ui	Deuteranopia	绿色盲
+ui	Tritanopia	蓝色盲
+ui	Own	拥有
+ui	Bedrock's default colours.	Bedrock 的默认配色。
+ui	Red-weak vision: red appears darker and close to green. No colour pair relies on red against green, and reds are lighter.	红色弱：红色显得更暗，接近绿色。没有哪对配色靠红绿区分，红色也更亮。
+ui	Green-weak vision, the most common type: red and green look alike. No colour pair relies on telling them apart.	绿色弱，最常见的一种：红绿看着一样。没有哪对配色靠区分它们。
+ui	Blue-weak vision: blue looks like green, and yellow like pink. No colour pair relies on telling those apart.	蓝色弱：蓝色看着像绿色，黄色像粉色。没有哪对配色靠区分它们。
+ui	Your own colours. They are kept when another set is selected.	你自己的颜色。选别的配色时会保留下来。
+ui	Normal vision	正常视觉
+ui	Attach debug folder	附加调试文件夹
+ui	MESSAGE	消息
+ui	What went wrong, or what is missing?	哪里出错了，或者缺了什么？
+ui	NAME  ·  OPTIONAL	名字  ·  选填
+ui	Discord or Spectrum name	Discord 或 Spectrum 名称
+ui	SENDING	发送中
+ui	SENT - Debug folder not sent: 	已发送 - 调试文件夹未发送： 
+ui	SENT - Thank you	已发送 - 谢谢
+ui	no connection	无连接
+ui	too large	过大
+ui	the server is full	服务器已满
+ui	turned down (	被拒绝了（
+ui	refused	已拒绝
+ui	NOT SENT - No connection to Bedrock's server. Try again.	未发送 - 连不上 Bedrock 的服务器。请重试。
+ui	NOT SENT - Too many messages. Try again later.	未发送 - 消息太多，请稍后再试。
+ui	NOT SENT - The server turned it down (	未发送 - 服务器拒绝了它（
+ui	For a wrong reading, press Ctrl+Alt+S in the game first, then send with the debug folder attached.	读数不对时，先在游戏里按 Ctrl+Alt+S，然后再发送并附上调试文件夹。
+ui	Bedrock · Settings	Bedrock · 设置
+ui	CAPABLE SOLO  ·  RIGHT Helix II	可以，单人  ·  右侧 Helix II
+ui	57–65 % laser power will hold charge steady	57–65 % 激光功率能稳住充能
+ui	Without Surge approximately 92 %  ·  Also capable - LEFT at 98 %	不用 Surge 约 92 %  ·  98 % 时也能 LEFT
+ui	7,110  ·  exact	7,110  ·  精确
+ui	RARITY	稀有度
+ui	2 LASERS REQUIRED	需要 2 道激光
+ui	Off	关
+ui	View	视图
+ui	Control	控制
+ui	Colours of all windows and the overlay, overlay display, and Bedrock on a phone  ·  Changes apply immediately	所有窗口和悬浮窗的颜色、悬浮窗显示，以及手机上的 Bedrock  ·  改动立即生效
+ui	Share rock scans	共享岩石扫描
+ui	For colour blindness or personal preference	为色盲优化，或按个人喜好
+ui	MEANING	含义
+ui	Bedrock's colour	Bedrock 的颜色
+ui	Hue	色相
+ui	Saturation	饱和度
+ui	Lightness	亮度
+ui	On the overlay: drag its corner, or use Ctrl + and Ctrl -	在悬浮窗上：拖边角，或按 Ctrl + 与 Ctrl -
+ui	Opacity	不透明度
+ui	Text size	文字大小
+ui	The overlay or the full window in the browser of a phone or tablet on your network. No installation required.	在你网络中的手机或平板浏览器里看悬浮窗或整个窗口。无需安装。
+ui	The overlay or the full window in the browser of a phone or tablet on your network. No installation required, view only.	在你网络中的手机或平板浏览器里看悬浮窗或整个窗口。无需安装，仅可查看。
+ui	The overlay or the full window in the browser of a phone or tablet on your network. No installation required, a tap works like a click.	在你网络中的手机或平板浏览器里看悬浮窗或整个窗口。无需安装，轻点就等于点击。
+ui	Scan with the phone's camera. The phone must be on the same network as this PC.	用手机摄像头扫描。手机必须和这台电脑在同一网络。
+ui	Copied	已复制
+ui	Copy address	复制地址
+ui	New address	新地址
+ui	No devices connected	未连接设备
+ui	1 device connected	1 台设备已连接
+ui	 devices connected	 台设备已连接
+ui	Long press is a right click.	长按就是右键。
+ui	Could not start: 	无法启动： 
+ui	No network address reachable from a phone	手机无法访问任何网络地址
+ui	If Windows asks whether Bedrock may use the network, allow it for private networks.	如果 Windows 问 Bedrock 能否使用网络，请允许专用网络。
+ui	PREVIEW	预览
+ui	Seen with	搭配
+ui	With 	使用 
+ui	 look almost identical.	 几乎一模一样。
+ui	 looks almost like plain text.	 时几乎像普通文字一样。
+ui	 set is designed for this.	 套装就是为此设计的。
+ui	 The 	 
+ui	Bedrock · Plugins	Bedrock · 插件
+ui	All plugins	全部插件
+ui	STOPPED - 	已停止 - 
+ui	Reading older game logs  ·  	正在读取旧游戏日志  ·  
