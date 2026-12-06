@@ -206,7 +206,7 @@ std::wstring fitWords(const MiningLoadout& fit, bool withCraft) {
     std::wstring out = laserShortName(*fit.laser) + moduleWords(fit.modules);
     if (withCraft && fit.craftedPower != 0.0f) {
         wchar_t craft[40];
-        std::swprintf(craft, 40, L"  ·  crafted %+.2f %%", fit.craftedPower);
+        printInto(craft, 40, L"  ·  crafted %+.2f %%", fit.craftedPower);
         out += craft;
     }
     return out;
@@ -295,9 +295,9 @@ void MinerGUI::sayFired(RockVerdict& v, const std::vector<const MiningLoadout*>&
     v.holdAlone = holdWithoutActives(fits);
     wchar_t text[96];
     if (v.holdAlone > 0) {
-        std::swprintf(text, 96, L"Without %ls approximately %.0f %%", v.fired.c_str(), v.holdAlone);
+        printInto(text, 96, L"Without %ls approximately %.0f %%", v.fired.c_str(), v.holdAlone);
     } else {
-        std::swprintf(text, 96, L"Without %ls charge cannot be held steady", v.fired.c_str());
+        printInto(text, 96, L"Without %ls charge cannot be held steady", v.fired.c_str());
     }
     note = std::wstring(text) + (note.empty() ? L"" : L"  ·  " + note);
 }
@@ -341,7 +341,7 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
         if (zeroRange == 0) zeroRange = loadout_.laser->zeroRange;
         v.kind = RockVerdict::OutOfRange;
         v.headline = L"OUT OF RANGE";
-        std::swprintf(text, 256, L"Maximum laser effective range %.0f meters - Rock currently at %.1f meters", zeroRange, rock_.distance);
+        printInto(text, 256, L"Maximum laser effective range %.0f meters - Rock currently at %.1f meters", zeroRange, rock_.distance);
         v.instruction = text;
         return v;
     }
@@ -360,12 +360,12 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
         const LaserOutput one = outputOf(fit, rock_.distance);
         DistanceAdvice back;
         if (one.falloff > 0.0f && share > 0.0f) back = distanceFor(*fit.laser, share * one.falloff);
-        std::swprintf(text, 256, L"Steadying the charge requires %.0f %%, below the laser's minimum of %.0f %%",
+        printInto(text, 256, L"Steadying the charge requires %.0f %%, below the laser's minimum of %.0f %%",
                       v.hold, v.floor);
         v.instruction = text;
         std::wstring note;
         if (back.backOff && !back.tooLittle) {
-            std::swprintf(text, 256, L"Back away to near %.0f meters, then set laser power near %.0f %% to steady "
+            printInto(text, 256, L"Back away to near %.0f meters, then set laser power near %.0f %% to steady "
                           L"the charge", back.metres, back.throttle);
             note = text;
         } else {
@@ -391,7 +391,7 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
                 v.kind = RockVerdict::OutOfRange;
                 v.head = own;
                 v.headline = L"OUT OF RANGE";
-                std::swprintf(text, 256, L"Maximum laser effective range %.0f meters - Rock currently at %.1f meters",
+                printInto(text, 256, L"Maximum laser effective range %.0f meters - Rock currently at %.1f meters",
                               heads_[own].laser->zeroRange, rock_.distance);
                 v.instruction = text;
                 return v;
@@ -421,14 +421,14 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
             std::wstring note;
             for (size_t k = 1; k < alone.size(); k++) {
                 const float other = shareForHead(alone[k]);
-                std::swprintf(text, 256, L"%s at %.0f %%", headPlace(alone[k]).c_str(),
+                printInto(text, 256, L"%s at %.0f %%", headPlace(alone[k]).c_str(),
                               (std::min)(100.0f, other * 100.0f));
                 note += (note.empty() ? L"Also capable - " : L", ") + std::wstring(text);
             }
             if (heads > 1) {
                 const ThrottleAdvice all = throttleFor(rock_.mass, loadout_.laser, out.atRange,
                                                        modelOf(rock_).decayPerMass);
-                std::swprintf(text, 256, L"All %d lasers together at approximately %s power each", heads,
+                printInto(text, 256, L"All %d lasers together at approximately %s power each", heads,
                               powerWords(all.toHold, v.sway).c_str());
                 if (!note.empty()) note += L"  ·  ";
                 note += text;
@@ -460,7 +460,7 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
             v.crew = (int)together.size();
             // every head there is: no names to list, and nobody to leave out
             const bool everyHead = v.crew == heads;
-            std::swprintf(text, 256, everyHead ? L"ALL %d LASERS REQUIRED" : L"%d LASERS REQUIRED", v.crew);
+            printInto(text, 256, everyHead ? L"ALL %d LASERS REQUIRED" : L"%d LASERS REQUIRED", v.crew);
             v.headline = text;
             if (!everyHead) v.who = which;
             std::vector<const MiningLoadout*> fits;
@@ -477,7 +477,7 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
             v.hold = all.toHold;
             v.floor = loadout_.laser->throttleMin * 100.0f;
             v.crew = heads;
-            std::swprintf(text, 256, L"ALL %d LASERS REQUIRED", heads);
+            printInto(text, 256, L"ALL %d LASERS REQUIRED", heads);
             v.headline = text;
             std::vector<const MiningLoadout*> fits;
             for (size_t i = 0; i < heads_.size(); i++) {
@@ -504,7 +504,7 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
             v.headline = L"CAPABLE";
             std::wstring note;
             if (v.good) {
-                std::swprintf(text, 256, L"%.0f %% power remains above that to raise the charge", one.headroom);
+                printInto(text, 256, L"%.0f %% power remains above that to raise the charge", one.headroom);
                 note = text;
             } else {
                 note = L"Laser's full power barely above deposit requirements - Charge will rise slowly";
@@ -520,7 +520,7 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
     // give it
     v.kind = RockVerdict::WontHold;
     v.headline = heads > 1 ? L"LASERS CANNOT BREAK DEPOSIT" : L"LASER CANNOT BREAK DEPOSIT";
-    std::swprintf(text, 256, L"Required power: %s | Available power: %s", formatNumber((int)needs).c_str(),
+    printInto(text, 256, L"Required power: %s | Available power: %s", formatNumber((int)needs).c_str(),
                   formatNumber((int)out.atRange).c_str());
     v.instruction = text;
     // only heads with a laser in them could add to it: an empty turret is no
@@ -530,7 +530,7 @@ MinerGUI::RockVerdict MinerGUI::rockVerdict() const {
         if (h.laser) fitted++;
     }
     if (heads < fitted) {
-        std::swprintf(text, 256, L"%d of %d lasers active - Remaining lasers would add power", heads, fitted);
+        printInto(text, 256, L"%d of %d lasers active - Remaining lasers would add power", heads, fitted);
         v.note = text;
     }
     return v;
@@ -551,10 +551,10 @@ MinerGUI::HeadState MinerGUI::headState(int head) const {
     } else if (share < 0) {
         s.words = L"Out of range";
     } else if (share > BREAK_EDGE) {
-        std::swprintf(text, 64, L"Requires %.0f %%", share * 100.0f);
+        printInto(text, 64, L"Requires %.0f %%", share * 100.0f);
         s.words = text;
     } else if (share < heads_[head].laser->throttleMin) {
-        std::swprintf(text, 64, L"%.0f %% - Below %.0f %% minimum", share * 100.0f,
+        printInto(text, 64, L"%.0f %% - Below %.0f %% minimum", share * 100.0f,
                       heads_[head].laser->throttleMin * 100.0f);
         s.words = text;
         s.standing = 1;
@@ -563,7 +563,7 @@ MinerGUI::HeadState MinerGUI::headState(int head) const {
         s.words = text;
         s.standing = 2;
     } else {
-        std::swprintf(text, 64, L"%.0f %% - Slow charge", (std::min)(100.0f, share * 100.0f));
+        printInto(text, 64, L"%.0f %% - Slow charge", (std::min)(100.0f, share * 100.0f));
         s.words = text;
         s.standing = 1;
     }
@@ -572,9 +572,9 @@ MinerGUI::HeadState MinerGUI::headState(int head) const {
     if (rock_.mass > 0 && share >= 0 && !firedWords({&heads_[head]}).empty()) {
         const float alone = holdWithoutActives({&heads_[head]});
         if (alone > 0) {
-            std::swprintf(text, 64, L"  ·  %.0f %% without module", alone);
+            printInto(text, 64, L"  ·  %.0f %% without module", alone);
         } else {
-            std::swprintf(text, 64, L"  ·  Module required");
+            printInto(text, 64, L"  ·  Module required");
         }
         s.words += text;
     }
@@ -724,7 +724,7 @@ void MinerGUI::drawRockCard(Gdiplus::Graphics& g, int cw) {
             if (least > 0 && part->quality < least) {
                 Gdiplus::RectF nameW;
                 g.MeasureString(name.c_str(), -1, &pillFont, Gdiplus::PointF(0, 0), &nameW);
-                std::swprintf(text, 48, L"Min %d", least);
+                printInto(text, 48, L"Min %d", least);
                 g.DrawString(text, -1, &smallFont,
                              Gdiplus::RectF(px + nameW.Width, sy + scaleF(1), partW - nameW.Width, scaleF(14)), &noWrap,
                              &yellowBrush);
@@ -934,7 +934,7 @@ int MinerGUI::drawRockOutput(Gdiplus::Graphics& g, int cw, int yPos) {
             const ThrottleAdvice one = throttleFor(rock_.mass, loadout_.laser, firingOutput().atRange,
                                                    modelOf(rock_).decayPerMass);
             wchar_t needsText[48];
-            std::swprintf(needsText, 48, L"Requires %.0f %%", one.toHold);
+            printInto(needsText, 48, L"Requires %.0f %%", one.toHold);
             state.words = one.toHold > 0 ? needsText : L"—";
         } else {
             state.words = L"—";
@@ -1021,13 +1021,13 @@ int MinerGUI::drawRockOutput(Gdiplus::Graphics& g, int cw, int yPos) {
         const LaserOutput out = own >= 0 ? onRock(own) : firingOutput();
         const float needs = rock_.mass * modelOf(rock_).decayPerMass;
         wchar_t part[192];
-        std::swprintf(part, 192, L"Effective power %s  ·  Required power %s", formatNumber((int)out.atRange).c_str(),
+        printInto(part, 192, L"Effective power %s  ·  Required power %s", formatNumber((int)out.atRange).c_str(),
                       formatNumber((int)needs).c_str());
         std::wstring line = part;
         const float before = out.fracture * out.falloff;
         const float held = before > 0 ? 1.0f - out.atRange / before : 0.0f;
         if (held >= 0.01f) {
-            std::swprintf(part, 192, L"  ·  Resistance %.0f %% reduces power by %.0f %%", rockResistanceForBreak(),
+            printInto(part, 192, L"  ·  Resistance %.0f %% reduces power by %.0f %%", rockResistanceForBreak(),
                           held * 100.0f);
             line += part;
         }
@@ -1054,12 +1054,12 @@ int MinerGUI::drawRockOutput(Gdiplus::Graphics& g, int cw, int yPos) {
                 zeroRange = loadout_.laser->zeroRange;
             }
             if (out.falloff >= 0.999f) {
-                std::swprintf(part, 192, L"Deposit at %.1f m - Full power out to %.0f m", rock_.distance, fullRange);
+                printInto(part, 192, L"Deposit at %.1f m - Full power out to %.0f m", rock_.distance, fullRange);
             } else if (out.falloff <= 0.0f) {
-                std::swprintf(part, 192, L"Deposit at %.1f m - Out of range, maximum %.0f m", rock_.distance,
+                printInto(part, 192, L"Deposit at %.1f m - Out of range, maximum %.0f m", rock_.distance,
                               zeroRange);
             } else {
-                std::swprintf(part, 192, L"Deposit at %.1f m - %.0f %% of %s laser output effective, full power inside %.0f m",
+                printInto(part, 192, L"Deposit at %.1f m - %.0f %% of %s laser output effective, full power inside %.0f m",
                               rock_.distance, out.falloff * 100.0f, formatNumber((int)out.fracture).c_str(), fullRange);
             }
             g.DrawString(part, -1, &smallFont, Gdiplus::RectF(M, y + scaleF(2), w, scaleF(16)), &oneLine,
@@ -1107,9 +1107,9 @@ MinerGUI::Suggestion MinerGUI::headSuggestion() const {
         s.line = fitWords(fit, true);
         const std::wstring lasts = toW(whileRuns(best->modules));
         if (!lasts.empty()) {
-            std::swprintf(text, 192, L"%.0f %% laser power will hold charge steady%ls", best->throttle, lasts.c_str());
+            printInto(text, 192, L"%.0f %% laser power will hold charge steady%ls", best->throttle, lasts.c_str());
         } else {
-            std::swprintf(text, 192, L"%.0f %% laser power will hold charge steady, more power will raise it%s",
+            printInto(text, 192, L"%.0f %% laser power will hold charge steady, more power will raise it%s",
                           best->throttle, best->stock ? L"  ·  No modules required" : L"");
         }
         s.note = text;
@@ -1132,13 +1132,13 @@ MinerGUI::Suggestion MinerGUI::headSuggestion() const {
     const int arms = ship_ ? ship_->heads : 1;
     if (steadiest && arms > 1 && needs / (steadiest->passivePower * arms) <= 1.0f) {
         s.line = std::to_wstring(arms) + L" × " + laserShortName(*steadiest->laser) + moduleWords(steadiest->passive);
-        std::swprintf(text, 192, L"Required working together, at approximately %.0f %% each",
+        printInto(text, 192, L"Required working together, at approximately %.0f %% each",
                       needs / (steadiest->passivePower * arms) * 100.0f);
         s.note = text;
         s.together = true;
     } else if (strongest && arms > 1 && needs / (strongest->power * arms) <= 1.0f) {
         s.line = std::to_wstring(arms) + L" × " + laserShortName(*strongest->laser) + moduleWords(strongest->modules);
-        std::swprintf(text, 192, L"Required working together, at approximately %.0f %% each%ls",
+        printInto(text, 192, L"Required working together, at approximately %.0f %% each%ls",
                       needs / (strongest->power * arms) * 100.0f, toW(whileRuns(strongest->modules)).c_str());
         s.note = text;
         s.together = true;
@@ -1201,19 +1201,19 @@ MinerGUI::GadgetWords MinerGUI::gadgetWords() const {
         std::wstring did;
         const auto add = [&](const std::wstring& part) { did += (did.empty() ? L"" : L"  ·  ") + part; };
         if (fittedGadget_->resistance != 0 && rock_.resistance > 0) {
-            std::swprintf(text, 192, L"Resistance %.0f → %.0f %%", rock_.resistance, after.resistance);
+            printInto(text, 192, L"Resistance %.0f → %.0f %%", rock_.resistance, after.resistance);
             add(text);
         }
         if (fittedGadget_->instability != 0 && rock_.instability > 0) {
-            std::swprintf(text, 192, L"Instability %.1f → %.1f", rock_.instability, after.instability);
+            printInto(text, 192, L"Instability %.1f → %.1f", rock_.instability, after.instability);
             add(text);
         }
         if (fittedGadget_->window != 0) {
-            std::swprintf(text, 192, L"Charge window %+.0f %%", fittedGadget_->window);
+            printInto(text, 192, L"Charge window %+.0f %%", fittedGadget_->window);
             add(text);
         }
         if (fittedGadget_->cluster != 0) {
-            std::swprintf(text, 192, L"Useful ore clustering %+.0f %%", fittedGadget_->cluster);
+            printInto(text, 192, L"Useful ore clustering %+.0f %%", fittedGadget_->cluster);
             add(text);
         }
         out.line = did.empty() ? L"No effect on what this rock requires" : did;
@@ -1239,20 +1239,20 @@ MinerGUI::GadgetWords MinerGUI::gadgetWords() const {
     const RockStats after = withGadget(rock_, advice.gadget);
     if (advice.reason == MiningGoal::Breakable && advice.holdWith > 0) {
         const float own = rockOwnResistanceBare();
-        std::swprintf(text, 192, L"Resistance %.0f → %.0f %%", own,
+        printInto(text, 192, L"Resistance %.0f → %.0f %%", own,
                       (std::max)(0.0f, own * (1.0f + advice.gadget->resistance / 100.0f)));
         out.line = text;
         if (advice.needed) {
             out.advice = GadgetWords::Required;
             out.tag = L"REQUIRED";
             out.tone = COL_ACCENT;
-            std::swprintf(text, 192, L"Without it charge cannot be held steady - With it %.0f %% laser power will hold charge steady",
+            printInto(text, 192, L"Without it charge cannot be held steady - With it %.0f %% laser power will hold charge steady",
                           advice.holdWith);
         } else {
             out.advice = GadgetWords::Recommended;
             out.tag = L"RECOMMENDED";
             out.tone = COL_GREEN;
-            std::swprintf(text, 192, L"Not required - Laser power %.0f → %.0f %%, more reserve to raise charge",
+            printInto(text, 192, L"Not required - Laser power %.0f → %.0f %%, more reserve to raise charge",
                           advice.holdWithout, advice.holdWith);
         }
         out.note = text;
@@ -1263,22 +1263,22 @@ MinerGUI::GadgetWords MinerGUI::gadgetWords() const {
     out.tag = L"OPTIONAL";
     switch (advice.reason) {
         case MiningGoal::Safe:
-            std::swprintf(text, 192, L"Instability %.1f → %.1f", rock_.instability, after.instability);
+            printInto(text, 192, L"Instability %.1f → %.1f", rock_.instability, after.instability);
             out.line = text;
             out.note = L"Deposit unstable - Largest instability reduction";
             break;
         case MiningGoal::Easier:
-            std::swprintf(text, 192, L"Optimal charge window %+.0f %%", advice.gadget->window);
+            printInto(text, 192, L"Optimal charge window %+.0f %%", advice.gadget->window);
             out.line = text;
             out.note = L"Narrow charge window on this laser - Largest window increase";
             break;
         case MiningGoal::Faster:
-            std::swprintf(text, 192, L"Optimal charge rate %.0f %% faster", std::fabs(advice.gadget->rate));
+            printInto(text, 192, L"Optimal charge rate %.0f %% faster", std::fabs(advice.gadget->rate));
             out.line = text;
             out.note = L"No deposit issues - Fastest charge rate";
             break;
         default:
-            std::swprintf(text, 192, L"Useful ore clustering %+.0f %%", advice.gadget->cluster);
+            printInto(text, 192, L"Useful ore clustering %+.0f %%", advice.gadget->cluster);
             out.line = text;
             out.note = L"Breakable as is - Best ore clustering on fracture";
             break;

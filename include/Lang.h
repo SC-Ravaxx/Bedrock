@@ -5,6 +5,7 @@
 // catalogue that scripts/i18n/catalogue.py writes.
 // Not here: which font draws a language, and where its lines break.
 
+#include <cstddef>
 #include <filesystem>
 #include <initializer_list>
 #include <string>
@@ -29,6 +30,17 @@ const wchar_t* tr(const wchar_t* english);
 // A {n} without a value stays as it is; a value is put in as it is, never read
 // for braces itself.
 std::wstring fill(const wchar_t* text, std::initializer_list<std::wstring> values);
+
+// swprintf into a buffer of `count` signs, for a format or a value that may come
+// from a language file (wrap.py puts tr() round the format's literal). With no
+// language in use it is swprintf and nothing else. With one, a result that does
+// not fit is not left cut where a number could lose digits: a format that was
+// looked up is printed once more as its English key - the words English, every
+// number whole -, and where that does not fit either (a value is itself a long
+// text) the cut text ends in "\u2026", so that a cut reads as a cut. What
+// swprintf gave comes back: the number of signs, or less than 0 for a text
+// that was cut.
+int printInto(wchar_t* buffer, size_t count, const wchar_t* format, ...);
 
 namespace Lang {
 

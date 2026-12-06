@@ -519,7 +519,7 @@ void MinerGUI::drawHaloRouteCard(Gdiplus::Graphics& g, int cw) {
     g.DrawString(figure.c_str(), -1, &figureFont, Gdiplus::PointF(x, std::round(baseline - fontAscent(figureFont))), &accentBrush);
     x += widthOf(figure, figureFont) + scaleF(4);
     wchar_t tail[96];
-    std::swprintf(tail, 96, L"band %d  \u00B7  window %.1f \u2013 %.1f", pass->band, pass->enterKm / 1e6,
+    printInto(tail, 96, L"band %d  \u00B7  window %.1f \u2013 %.1f", pass->band, pass->enterKm / 1e6,
                   pass->leaveKm / 1e6);
     g.DrawString(tail, -1, &tailFont, Gdiplus::PointF(x, std::round(baseline - fontAscent(tailFont))), &dimBrush);
 }

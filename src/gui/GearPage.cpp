@@ -182,7 +182,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             r.item = l.name;
             r.index = i;
             wchar_t stats[96];
-            std::swprintf(stats, 96, l.slots == 1 ? L"%.0f  ·  %.0f m  ·  %d slot" : L"%.0f  ·  %.0f m  ·  %d slots",
+            printInto(stats, 96, l.slots == 1 ? L"%.0f  ·  %.0f m  ·  %d slot" : L"%.0f  ·  %.0f m  ·  %d slots",
                           l.fracture, l.fullRange, l.slots);
             r.stats = stats;
             for (const MiningLoadout* on : carried) r.fitted |= on->laser == &l;
@@ -479,9 +479,9 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
                                                    formatNumber((int)std::lround(l.fracture))});
             figures.push_back({L"Extraction power", formatNumber((int)std::lround(l.extraction))});
             wchar_t metres[32];
-            std::swprintf(metres, 32, L"%.0f m", l.fullRange);
+            printInto(metres, 32, L"%.0f m", l.fullRange);
             figures.push_back({L"Optimal range", metres});
-            std::swprintf(metres, 32, L"%.0f m", l.zeroRange);
+            printInto(metres, 32, L"%.0f m", l.zeroRange);
             figures.push_back({L"Maximum range", metres});
             figures.push_back({L"Module slots", std::to_wstring((int)l.slots)});
             listed = laserEffects(l);

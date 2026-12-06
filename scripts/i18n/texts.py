@@ -54,7 +54,7 @@ PRINTF = re.compile(r'%(?:%|[-+#0]*(?:\*|\d+)?(?:\.(?:\*|\d+))?(?:hh|h|ll|l|L|z|
 LETTER = re.compile(r'[^\W\d_]')
 MACRO = re.compile(r'[A-Z][A-Z0-9_]*$')
 DRAW_CALLS = {'DrawString', 'MeasureString', 'MeasureCharacterRanges', 'AddString', 'DrawDriverString'}
-PRINT_CALLS = {'swprintf', 'swprintf_s', '_snwprintf', '_snwprintf_s', 'wsprintfW', 'StringCchPrintfW'}
+PRINT_CALLS = {'swprintf', 'swprintf_s', '_snwprintf', '_snwprintf_s', 'wsprintfW', 'StringCchPrintfW', 'printInto'}
 WINDOW_CALLS = {'CreateWindowExW', 'CreateWindowW', 'SetWindowTextW', 'SetDlgItemTextW', 'MessageBoxW'}
 
 

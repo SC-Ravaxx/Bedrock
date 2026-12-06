@@ -53,7 +53,7 @@ std::wstring dayOf(long long t) {
                                               L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
     const std::tm at = localOf(t);
     wchar_t s[24];
-    std::swprintf(s, 24, L"%d %ls", at.tm_mday, MONTHS[std::clamp(at.tm_mon, 0, 11)]);
+    printInto(s, 24, L"%d %ls", at.tm_mday, MONTHS[std::clamp(at.tm_mon, 0, 11)]);
     return s;
 }
 
@@ -550,7 +550,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const std::wstring name = nameOf(summed, going);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         wchar_t lasted[48];
-        std::swprintf(lasted, 48, L"%lld h %02lld min played", seconds / 3600, seconds / 60 % 60);
+        printInto(lasted, 48, L"%lld h %02lld min played", seconds / 3600, seconds / 60 % 60);
         const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end)) +
                                   L"  \u00B7  " + lasted;
         g.DrawString(when.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(11), wide, scaleF(16)), &rightLine,

@@ -575,7 +575,7 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
             } else if (rock_.resistanceAdjusted && rock_.resistance > 0) {
                 std::swprintf(part, 64, L"%.0f %%", rock_.resistance);
                 wchar_t ownPart[64];
-                std::swprintf(ownPart, 64, L"(base %.0f %%)", own);
+                printInto(ownPart, 64, L"(base %.0f %%)", own);
                 figures.push_back({L"RES", part, ownPart});
             } else {
                 std::swprintf(part, 64, L"%.0f %%", rock_.resistance);

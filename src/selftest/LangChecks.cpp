@@ -284,10 +284,31 @@ void checkLanguage(bool& allPassed) {
         std::fill(buffer, buffer + 16, L'#');
         const int written = std::swprintf(buffer, 16, tr(L"HEAD %d"), 2);
         const bool ends = std::find(buffer, buffer + 16, L'\0') != buffer + 16;
+        // as the app prints it (printInto): the format once more in English, so the number is whole; what
+        // fits is printed as translated; a value that is itself too long ends in an ellipsis
+        Lang::use("HEAD %d\tLASERKOPF NUMMER %d\nMin %d\tMin. %d\nNovember\tELFTER MONAT DES JAHRES\n", "long");
+        wchar_t number[16], fits[16], date[16];
+        const bool whole = SCMiner::printInto(number, 16, tr(L"HEAD %d"), 12) == 7 && std::wstring(number) == L"HEAD 12";
+        const bool translated = SCMiner::printInto(fits, 16, tr(L"Min %d"), 3) == 6 && std::wstring(fits) == L"Min. 3";
+        const bool marked = SCMiner::printInto(date, 16, L"%d %ls, %02d:%02d", 4, tr(L"November"), 17, 42) < 0 &&
+                            std::wstring(date) == L"4 ELFTER MONAT\u2026";
         Lang::none();
+        // and with no language it is swprintf, a cut text too
+        wchar_t library[8], own[8];
+        std::fill(library, library + 8, L'#');
+        std::fill(own, own + 8, L'#');
+        const int byLibrary = std::swprintf(library, 8, L"HEAD %d", 123456);
+        const int byOwn = SCMiner::printInto(own, 8, L"HEAD %d", 123456);
+        const bool asBefore = byLibrary == byOwn && std::wmemcmp(library, own, 8) == 0;
         allPassed &= check(written < 0 && ends,
                            "Language: a translated format longer than its buffer is cut, and the buffer still ends "
                            "in it");
+        allPassed &= check(whole && translated && marked && asBefore,
+                           "Language: printed by the app, a translated format too long for its place comes in "
+                           "English with its number whole, a value too long ends in an ellipsis, and with no "
+                           "language the print is swprintf's" +
+                               std::string(whole ? "" : " (number)") + (translated ? "" : " (fits)") +
+                               (marked ? "" : " (ellipsis)") + (asBefore ? "" : " (plain)"));
     }
 
     // ---- what a lookup costs ----

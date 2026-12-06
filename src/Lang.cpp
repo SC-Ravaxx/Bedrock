@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -107,7 +108,57 @@ bool wholeFile(const std::filesystem::path& file, std::string& bytes) {
     return true;
 }
 
+// The English key a text of the table was looked up with, by the pointer tr()
+// gave; nullptr for any other text
+const wchar_t* keyOf(Table& table, const wchar_t* text) {
+    if (table.pseudo) {
+        std::lock_guard<std::mutex> lock(table.making);
+        for (const auto& one : table.made) {
+            if (one.second.c_str() == text) return one.first.c_str();
+        }
+        return nullptr;
+    }
+    for (uint32_t at = 0; at <= table.mask; at++) {
+        if (table.slots[at].key != nullptr && table.slots[at].value == text) return table.slots[at].key;
+    }
+    return nullptr;
+}
+
+int printArgs(wchar_t* buffer, size_t count, const wchar_t* format, std::va_list args) {
+#ifdef _WIN32
+    return std::vswprintf(buffer, count, format, args);
+#else
+    return bedrock_vswprintf_fixed(buffer, count, format, args);   // %s as MSVC reads it (Portability.h)
+#endif
+}
+
 }  // namespace
+
+int printInto(wchar_t* buffer, size_t count, const wchar_t* format, ...) {
+    if (buffer == nullptr || count == 0 || format == nullptr) return -1;
+    std::va_list args, again;
+    va_start(args, format);
+    va_copy(again, args);
+    int written = printArgs(buffer, count, format, args);
+    va_end(args);
+    Table* table = g_table.load(std::memory_order_acquire);
+    if (written < 0 && table != nullptr) {
+        const wchar_t* english = keyOf(*table, format);
+        if (english != nullptr) written = printArgs(buffer, count, english, again);
+        if (written < 0) {
+            buffer[count - 1] = L'\0';
+            size_t length = std::wcslen(buffer);
+            if (length + 1 >= count && length > 0) length--;   // full: the last sign makes room
+            if (length > 0 && buffer[length - 1] >= 0xD800 && buffer[length - 1] <= 0xDBFF) length--;   // no half pair
+            if (length + 1 < count) {
+                buffer[length] = L'\u2026';
+                buffer[length + 1] = L'\0';
+            }
+        }
+    }
+    va_end(again);
+    return written;
+}
 
 const wchar_t* tr(const wchar_t* english) {
 #ifdef BEDROCK_DEV_TOOLS

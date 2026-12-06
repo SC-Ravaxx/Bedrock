@@ -225,7 +225,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     // (power with its thousands mark, as the stats below and the rock view write it)
     auto laserStock = [](const MiningLaser& l) {
         wchar_t stats[96];
-        std::swprintf(stats, 96, l.slots == 1 ? L"%ls  ·  %.0f m  ·  %d slot" : L"%ls  ·  %.0f m  ·  %d slots",
+        printInto(stats, 96, l.slots == 1 ? L"%ls  ·  %.0f m  ·  %d slot" : L"%ls  ·  %.0f m  ·  %d slots",
                       formatNumber((int)std::lround(l.fracture)).c_str(), l.fullRange, l.slots);
         return std::wstring(stats);
     };
@@ -417,7 +417,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         g.MeasureString(L"MODULES", -1, &labelFont, Gdiplus::PointF(0, 0), &labelW);
         if (slots > 0) {
             wchar_t count[32];
-            std::swprintf(count, 32, L"%d of %d", fittedCount, slots);
+            printInto(count, 32, L"%d of %d", fittedCount, slots);
             g.DrawString(count, -1, &labelFont, Gdiplus::PointF(left + labelW.Width + scaleF(4), y), &dimBrush);
         }
     }

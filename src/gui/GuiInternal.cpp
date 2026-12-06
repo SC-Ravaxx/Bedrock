@@ -1346,7 +1346,7 @@ std::wstring moduleEffect(const MiningModule& m) {
     }
     if (!best) return std::wstring();
     wchar_t out[32];
-    std::swprintf(out, 32, L"%+.0f%% %s", best->by, best->what);
+    printInto(out, 32, L"%+.0f%% %s", best->by, best->what);
     return out;
 }
 
@@ -1496,7 +1496,7 @@ std::wstring clockOf(long long utc, long long now) {
     if (at.tm_year == day.tm_year && at.tm_yday == day.tm_yday) {
         std::swprintf(text, 48, L"%02d:%02d", at.tm_hour, at.tm_min);
     } else {
-        std::swprintf(text, 48, L"%d %ls, %02d:%02d", at.tm_mday,
+        printInto(text, 48, L"%d %ls, %02d:%02d", at.tm_mday,
                       MONTHS[(at.tm_mon < 0 || at.tm_mon > 11) ? 0 : at.tm_mon], at.tm_hour, at.tm_min);
     }
     return text;

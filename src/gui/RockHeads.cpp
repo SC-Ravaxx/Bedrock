@@ -186,7 +186,7 @@ std::wstring MinerGUI::headPlace(int head) const {
         return head == 0 ? L"LEFT" : (head == 1 ? L"FRONT" : L"RIGHT");
     }
     wchar_t numbered[16];
-    std::swprintf(numbered, 16, L"HEAD %d", head + 1);
+    printInto(numbered, 16, L"HEAD %d", head + 1);
     return numbered;
 }
 
@@ -194,7 +194,7 @@ std::wstring MinerGUI::headLabel(int head) const {
     if (head < 0 || head >= (int)heads_.size()) return L"";
     if (!heads_[head].laser) {
         wchar_t empty[24];
-        std::swprintf(empty, 24, L"HEAD %d", head + 1);
+        printInto(empty, 24, L"HEAD %d", head + 1);
         return empty;
     }
     // Every one of them ends in "Mining Laser"; the name is what comes before.

@@ -739,7 +739,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 }
                 // "50 SCU", "12.40 SCU": whole where it is whole
                 wchar_t amount[48];
-                std::swprintf(amount, 48, std::abs(deal.scu - std::round(deal.scu)) < 0.005 ? L"%.0f SCU" : L"%.2f SCU",
+                printInto(amount, 48, std::abs(deal.scu - std::round(deal.scu)) < 0.005 ? L"%.0f SCU" : L"%.2f SCU",
                               deal.scu);
                 std::wstring where = toW(deal.place);
                 if (where.empty()) {
