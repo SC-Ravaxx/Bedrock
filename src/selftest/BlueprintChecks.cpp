@@ -349,6 +349,42 @@ void checkBlueprintLog(bool& allPassed) {
         allPassed &= check(nightveil >= 0 && !live.owned(nightveil) && live.owned(marlin),
                            "a blueprint received in a PTU log that lay in LIVE's folder is not LIVE's");
     }
+    [&] {
+        // A blueprint received while the build had no row for it is saved as "log (no row in this
+        // build)"; once a data update brings the row, the library takes it as the log's - the source
+        // the rules about the log go by (finishLogCheck, assume) - and saves it so
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_no_row";
+        fs::remove_all(root, ec);
+        fs::create_directories(root, ec);
+        const int lmg = rowOf("FS-9 LMG");
+        {
+            std::ofstream out(root / SCMiner::BlueprintLibrary::FILE_NAME, std::ios::binary);
+            out << "payouts\t1\nranks\t1\nshares\t1\ntrades\t1\n"
+                << "owned\t2026-11-29T10:00:00\tFS-9 LMG\tlog (no row in this build)\n"
+                << "owned\t2026-11-29T10:05:00\tMade-Up Blueprint Of No Build\tlog (no row in this build)\n";
+        }
+        SCMiner::AppPaths::useDataFolder(root);
+        std::string source, saved;
+        bool unknownKept = false;
+        {
+            SCMiner::BlueprintLibrary lib;
+            lib.load();
+            source = lmg >= 0 ? lib.sourceOf(lmg) : std::string();
+            unknownKept = lib.unknownNames().count("Made-Up Blueprint Of No Build") == 1;
+            lib.save();
+        }
+        SCMiner::WholeFile::read(root / SCMiner::BlueprintLibrary::FILE_NAME, saved);
+        SCMiner::AppPaths::useDataFolder({});
+        fs::remove_all(root, ec);
+        allPassed &= check(lmg >= 0 && source == "log" && unknownKept &&
+                               saved.find("FS-9 LMG\tlog") != std::string::npos &&
+                               saved.find("FS-9 LMG\tlog (") == std::string::npos &&
+                               saved.find("Made-Up Blueprint Of No Build\tlog (no row in this build)") != std::string::npos,
+                           "Blueprint library: a blueprint saved while the build had no row for it is the log's once "
+                           "the build has the row (source \"" + source + "\"); one still without a row stays as it was");
+    }();
     // The blueprints every player has from the start, the game's own list:
     // owned in a library no log has named them in; ticked off by hand, one
     // stays off, and the file keeps that tick and nothing of the others

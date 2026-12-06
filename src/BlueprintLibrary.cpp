@@ -417,6 +417,10 @@ void BlueprintLibrary::buildIndex() {
     }
 }
 
+// The source a blueprint is saved with while this build has no row for it
+// (unknown_): the log said it was received
+static const char* const NO_ROW_SOURCE = "log (no row in this build)";
+
 void BlueprintLibrary::load() {
     buildIndex();
     owned_.clear();
@@ -475,8 +479,14 @@ void BlueprintLibrary::load() {
         const std::string key = normalise(f[2]);
         if (f[0] == "owned") {
             const auto it = byName_.find(key);
-            if (it == byName_.end()) unknown_[f[2]] = f[1];
-            else owned_[it->second] = Entry{f[1], f.size() > 3 ? f[3] : "log", f[2]};
+            if (it == byName_.end()) {
+                unknown_[f[2]] = f[1];
+            } else {
+                // a name saved before the build had its row (a data update
+                // since) is the log's, as any other the log gave
+                const std::string source = f.size() > 3 && f[3] != NO_ROW_SOURCE ? f[3] : "log";
+                owned_[it->second] = Entry{f[1], source, f[2]};
+            }
         } else if (f[0] == "not-owned") {
             denied_.insert(key);
         }
@@ -594,7 +604,7 @@ void BlueprintLibrary::save() {
         out << "owned\t" << e.stamp << "\t" << e.name << "\t" << e.source << "\n";
     }
     for (const auto& [name, stamp] : unknown_) {
-        out << "owned\t" << stamp << "\t" << name << "\tlog (no row in this build)\n";
+        out << "owned\t" << stamp << "\t" << name << "\t" << NO_ROW_SOURCE << "\n";
     }
     for (const auto& key : denied_) {
         out << "not-owned\t" << now() << "\t" << key << "\thand\n";
