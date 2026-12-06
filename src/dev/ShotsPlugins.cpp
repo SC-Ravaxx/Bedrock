@@ -470,7 +470,8 @@ int ShotRun::shootPluginsAlone(const char* from) {
             "{\"name\":\"Freelancer MAX\",\"name_full\":\"MISC Freelancer MAX\",\"scu\":120,\"container_sizes\":\"1,2,4,8,16,24,32\"},"
             "{\"name\":\"Freelancer\",\"name_full\":\"MISC Freelancer\",\"scu\":66,\"container_sizes\":\"1,2,4,8,16\"},"
             "{\"name\":\"Freelancer DUR\",\"name_full\":\"MISC Freelancer DUR\",\"scu\":36,\"container_sizes\":\"1,2,4,8,16\"},"
-            "{\"name\":\"Cutlass Black\",\"name_full\":\"Drake Cutlass Black\",\"scu\":46,\"container_sizes\":\"1,2,4,8,16\"}]}",
+            "{\"name\":\"Cutlass Black\",\"name_full\":\"Drake Cutlass Black\",\"scu\":46,\"container_sizes\":\"1,2,4,8,16\"},"
+            "{\"name\":\"Galaxy\",\"name_full\":\"RSI Galaxy\",\"scu\":468,\"container_sizes\":null}]}",
             *vehicles, why);
         host.setUex(prices, at - 20 * 60, vehicles);
         {
@@ -488,6 +489,16 @@ int ShotRun::shootPluginsAlone(const char* from) {
         gui.pluginStateForShot("hauling", {}, {}, {{"ship", "freelancer"}});
         pump();
         shoot(gui.windowHandle(), "main_page_hauling_ship.png");
+        // ...a ship that takes other modules: the Galaxy, its Cargo Module
+        // fitted - the one that carries most, none picked yet
+        {
+            std::ofstream out(data / "plugin_data" / "hauling.json", std::ios::binary);
+            out << "{\"scu\":792,\"money\":750000,\"ship\":\"RSI Galaxy\"}";
+        }
+        host.restart("hauling");
+        gui.pluginStateForShot("hauling", {"r1"}, {}, {});
+        pump();
+        shoot(gui.windowHandle(), "main_page_hauling_galaxy.png");
         // ...in the game: sitting in a Freelancer MAX, the wallet's money,
         // and what hauling brought this session
         {
