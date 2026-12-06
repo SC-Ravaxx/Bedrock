@@ -413,7 +413,7 @@ void checkLineBreaks(bool& allPassed) {
         // no CJK sign: a word stays whole, whatever its marks
         bool whole = true;
         for (const wchar_t* word : {L"Edit", L"(base", L"12 %)", L"«Settings»", L"a·b", L"–",
-                                    L"Kläranlage,", L"Шахта", L""}) {
+                                    L"Kläranlage,", L"Шахта", L"and/or", L"well-known…", L""}) {
             const std::vector<std::wstring> got = LineBreak::pieces(std::wstring(word));
             whole &= got.size() == 1 && got[0] == word;
         }
@@ -431,14 +431,16 @@ void checkLineBreaks(bool& allPassed) {
                          cut(L"25%的矿") == L"25%|的|矿";
         // the straight quotes open and close; a combining mark, a variation selector and the half-width
         // voiced mark stay with their sign; half-width kana breaks like kana; no break beside a no-break
-        // space, and the ideographic space starts no line
+        // space, and the ideographic space starts no line; neither does an ellipsis, a hyphen or a slash
         const bool marks = cut(L"点击\"设置\"按钮") == L"点|击\"设|置\"按|钮" &&
                            cut(L"用'矿'好") == L"用'矿'好" &&
                            cut(L"か\u3099か") == L"か\u3099|か" && cut(L"字\uFE0F字") == L"字\uFE0F|字" &&
                            cut(L"字\u200D字") == L"字\u200D字" &&
                            cut(L"ｶﾞｽｸﾗｳﾄﾞ") == L"ｶﾞ|ｽ|ｸ|ﾗ|ｳ|ﾄﾞ" &&
                            cut(L"功率\u00A050\u00A0%") == L"功|率\u00A050\u00A0%" &&
-                           cut(L"中文\u3000中文") == L"中|文\u3000|中|文";
+                           cut(L"中文\u3000中文") == L"中|文\u3000|中|文" &&
+                           cut(L"加载中…") == L"加|载|中…" && cut(L"等待……完成") == L"等|待……|完|成" &&
+                           cut(L"米/秒") == L"米/|秒" && cut(L"A-级") == L"A-|级" && cut(L"东京〜大阪") == L"东|京〜|大|阪";
         // a sign beyond the BMP is never cut in two where wchar_t is 16 bits wide
         const std::u16string pair = u"字\U00020000\U00020001";
         const std::vector<std::u16string> pairs = LineBreak::pieces(pair);

@@ -6,12 +6,13 @@
 // A break is allowed between two signs when one of them is CJK - an
 // ideograph, kana, a Hangul syllable, a full-width or half-width form - and
 // neither the second closes (。、，」） ... and the Latin ones, ー and the
-// small kana) nor the first opens (「（《 ... and the Latin ones). The
-// straight quotes " and ' do both. Never before a mark that belongs to the
-// sign before it (a combining mark, a variation selector, the joiner), and
-// never beside a no-break space. Signs beyond the Basic Multilingual Plane
-// (the ideographs of the extensions, emoji) are read whole from a surrogate
-// pair; a pair is never broken.
+// small kana; a hyphen, a slash and an ellipsis too) nor the first opens
+// (「（《 ... and the Latin ones). The straight quotes " and ' do both.
+// Never before a mark that belongs to the sign before it (a combining mark,
+// a variation selector, the joiner), and never beside a no-break space.
+// Signs beyond the Basic Multilingual Plane (the ideographs of the
+// extensions, emoji) are read whole from a surrogate pair; a pair is never
+// broken.
 //
 // Header only: the window code's fitLines and the Linux GDI+ shim's
 // wrapping both ask it, and the self-test checks it.
@@ -42,6 +43,7 @@ inline bool cjk(char32_t c) {
 // No line starts with it
 inline bool closes(char32_t c) {
     static const char32_t marks[] = U"!%),.:;?]}¢°»’”‰′″℃\"'\u3000"
+                                    U"-/‐–‥…‼⁇⁈⁉〜"
                                     U"、。々〉》」』】〕〗〙〛〞〟"
                                     U"ぁぃぅぇぉっゃゅょゎゕゖ"
                                     U"゛゜ゝゞ゠ァィゥェォッャュ"
