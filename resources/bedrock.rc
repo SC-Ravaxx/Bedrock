@@ -113,15 +113,20 @@ NEWS_2_5 RCDATA "news_2_5.jpg"
 // UEX's "Powered by UEX" badge, in the Ore Finder beside the prices that are theirs
 UEX_POWERED RCDATA "uex_powered.png"
 // 3.1's tour: the Wallet, the Settings' cards for the game's texts and the
-// launcher, the Wallet's summary, a contract in the Missions window, the
-// Hauling plugin, the sidebar dragged, the Datarunner's card of a visit
+// launcher, the Wallet's summary, the Community page's crews, a contract in
+// the Missions window, the main window's foot at a fabricator kiosk, the
+// Hauling plugin, the sidebar dragged, the Datarunner's card of a visit, the
+// Settings' languages
 TOUR_TELEMETRY RCDATA "tour_telemetry.png"
 TOUR_LAUNCHER RCDATA "tour_launcher.png"
 TOUR_WALLET RCDATA "tour_wallet.png"
+TOUR_COMMUNITY RCDATA "tour_community.png"
 TOUR_MISSIONS RCDATA "tour_missions.png"
+TOUR_FABRICATOR RCDATA "tour_fabricator.png"
 TOUR_HAULING RCDATA "tour_hauling.png"
 TOUR_SIDEBAR RCDATA "tour_sidebar.png"
 TOUR_UEX RCDATA "tour_uex.png"
+TOUR_LANGUAGES RCDATA "tour_languages.png"
 // The Datarunner's introduction: a commodity terminal in the game, and a
 // row of Bedrock's being checked
 INTRO_TERMINAL RCDATA "intro_terminal.jpg"

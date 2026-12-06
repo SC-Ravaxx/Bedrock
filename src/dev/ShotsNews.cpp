@@ -16,6 +16,7 @@
 #include "TextLineReader.h"
 #include "PluginHost.h"
 #include "GameFiles.h"
+#include "FabricatorWatch.h"
 #include "resource.h"
 #include <ctime>
 #include <memory>
@@ -41,6 +42,23 @@
 namespace SCMiner::dev_detail {
 
 void ShotRun::shootNews() {
+    // What two of the tour's pictures are cut from (resources/tour_*.png):
+    // the main window's foot at a fabricator kiosk, six new blueprints
+    // marked; Settings > General with the two languages Bedrock has, one
+    // chosen for the next start
+    gui.setFabricatorFoot(fabricatorFootWords(true, KioskFilter::On, 6, 6));
+    pump();
+    shoot(gui.windowHandle(), "tour_src_fabricator.png");
+    gui.setFabricatorFoot(std::wstring());
+    gui.openSettingsForShot();
+    gui.settingsPageForShot(MinerGUI::PAGE_GENERAL);
+    gui.setLanguages({"de", "zh-CN"}, std::string(), {L"", L"Stiyl-Magnus"});
+    gui.settingsLanguageForShot("de");
+    pump();
+    if (gui.settingsHandle()) shoot(gui.settingsHandle(), "tour_src_languages.png", true);
+    gui.setLanguages({}, std::string());
+    gui.hideSettingsForShot();
+    pump();
     // The news window, painted straight into the bitmap like the other
     // windows of its own: its 2.5 page, then the 2.0 page behind the tab
     gui.showNewsForShot();

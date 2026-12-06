@@ -439,6 +439,25 @@ void checkNotes(bool& allPassed) {
                                    Application::whatsNewAfter("2.6.7", "2.7.0", false) == W::Card,
                                "...and before 3.0 as before: news from before 2.5, 2.6.7's thanks, else the card");
         }
+        // 3.1's tour: each page's picture is in the program and reads as one
+        {
+            using G = SCMiner::MinerGUI;
+            int wanted = 0, carried = 0;
+            for (int page = 0; page < G::TOUR_PAGES; page++) {
+                if (!G::TOUR_PICTURES[page]) continue;
+                wanted++;
+                const unsigned char* bytes = nullptr;
+                size_t size = 0;
+                if (SCMiner::embeddedResource(G::TOUR_PICTURES[page], &bytes, &size) && bytes && size > 0 &&
+                    !cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(bytes)),
+                                  cv::IMREAD_UNCHANGED)
+                         .empty()) {
+                    carried++;
+                }
+            }
+            allPassed &= check(wanted == 10 && carried == wanted,
+                               "3.1's tour: each of its 10 pictures is in the program and reads as a picture");
+        }
         // The Datarunner's introduction moving on by itself: each step read
         // for its time, 0.8 s to move to the next, the last one staying
         {

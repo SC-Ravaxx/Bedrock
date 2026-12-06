@@ -971,13 +971,18 @@ public:
     // closed, it puts up the "what's new" card
     void showThanks();
     void showThanksForShot();
-    // ...and 3.1's tour: the same window, nine pages to turn with Back and
+    // ...and 3.1's tour: the same window, twelve pages to turn with Back and
     // Next; the first two offer Game Telemetry and the RSI Launcher's start,
     // the last one leads to the "what's new" card
     void showTour();
     void showTourForShot();
     void tourPageForShot(int page);   // --screenshot only: page 0..TOUR_PAGES-1
-    static constexpr int TOUR_PAGES = 9;
+    static constexpr int TOUR_PAGES = 12;
+    // each page's picture the program carries (bedrock.rc, EmbeddedData.cpp);
+    // none where the page draws its own or has nothing beside its words
+    static constexpr const char* TOUR_PICTURES[TOUR_PAGES] = {
+        "TOUR_TELEMETRY", "TOUR_LAUNCHER", "TOUR_WALLET",  nullptr,      "TOUR_COMMUNITY", "TOUR_MISSIONS",
+        "TOUR_FABRICATOR", "TOUR_HAULING", "TOUR_SIDEBAR", "TOUR_UEX",  "TOUR_LANGUAGES", nullptr};
     HWND newsHandle() const { return news_; }
     void paintNewsTo(HDC hdc);
     // The settings, a window of their own behind the gear in the header:

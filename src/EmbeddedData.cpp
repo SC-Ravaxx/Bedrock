@@ -127,6 +127,9 @@ BEDROCK_BLOB(bedrock_blob_tour_missions, BEDROCK_RES_DIR "/tour_missions.png")
 BEDROCK_BLOB(bedrock_blob_tour_hauling, BEDROCK_RES_DIR "/tour_hauling.png")
 BEDROCK_BLOB(bedrock_blob_tour_sidebar, BEDROCK_RES_DIR "/tour_sidebar.png")
 BEDROCK_BLOB(bedrock_blob_tour_uex, BEDROCK_RES_DIR "/tour_uex.png")
+BEDROCK_BLOB(bedrock_blob_tour_community, BEDROCK_RES_DIR "/tour_community.png")
+BEDROCK_BLOB(bedrock_blob_tour_fabricator, BEDROCK_RES_DIR "/tour_fabricator.png")
+BEDROCK_BLOB(bedrock_blob_tour_languages, BEDROCK_RES_DIR "/tour_languages.png")
 BEDROCK_BLOB(bedrock_blob_intro_terminal, BEDROCK_RES_DIR "/intro_terminal.jpg")
 BEDROCK_BLOB(bedrock_blob_intro_row, BEDROCK_RES_DIR "/intro_row.png")
 // ...and the faces the layout was measured in, or their metric twins: the
@@ -275,6 +278,9 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"TOUR_HAULING", bedrock_blob_tour_hauling_start, bedrock_blob_tour_hauling_end},
         {"TOUR_SIDEBAR", bedrock_blob_tour_sidebar_start, bedrock_blob_tour_sidebar_end},
         {"TOUR_UEX", bedrock_blob_tour_uex_start, bedrock_blob_tour_uex_end},
+        {"TOUR_COMMUNITY", bedrock_blob_tour_community_start, bedrock_blob_tour_community_end},
+        {"TOUR_FABRICATOR", bedrock_blob_tour_fabricator_start, bedrock_blob_tour_fabricator_end},
+        {"TOUR_LANGUAGES", bedrock_blob_tour_languages_start, bedrock_blob_tour_languages_end},
         {"INTRO_TERMINAL", bedrock_blob_intro_terminal_start, bedrock_blob_intro_terminal_end},
         {"INTRO_ROW", bedrock_blob_intro_row_start, bedrock_blob_intro_row_end},
         {"APPICON", bedrock_blob_appicon_start, bedrock_blob_appicon_end},

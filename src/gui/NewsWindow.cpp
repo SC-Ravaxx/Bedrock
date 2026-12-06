@@ -636,7 +636,7 @@ LRESULT MinerGUI::handleNewsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
 }
 
 // ---------------------------------------------------------------------------
-// 3.1's tour, in the news window: nine pages, each the words on the left and
+// 3.1's tour, in the news window: twelve pages, each the words on the left and
 // on the right what they are about - a picture of Bedrock's own, or the rock
 // view itself, drawn live - on a pane of glass that stays put from page to
 // page, saying what it shows along the bottom, level with the buttons. Back
@@ -769,8 +769,9 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                scaleF(R_CONTROL));
     tourHits_.push_back({next, 2, page + 1});
     // a dot for each page, the one shown in amber; a dot is a way to its page
+    // - closer together past nine pages, so "Esc to close" still fits
     float dx = next.GetRight() + scaleF(18);
-    const float dotW = scaleF(13), dotD = scaleF(7);
+    const float dotW = scaleF(TOUR_PAGES > 9 ? 10 : 13), dotD = scaleF(7);
     for (int i = 0; i < TOUR_PAGES; i++) {
         const Gdiplus::RectF spot(dx, by, dotW, bh);
         const bool on = i == page;
@@ -906,7 +907,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             if (!telemetryNote_.empty()) state(L"", shownW(telemetryNote_), COL_RED, L"", COL_TEXT);
             y += scaleF(8);
             para(L"Also under Settings \u203A Star Citizen.", statusFont, faintBrush, 0, textW);
-            picture("TOUR_TELEMETRY", tourShots_[0], L"The Wallet, with Game Telemetry on");
+            picture(TOUR_PICTURES[page], tourShots_[page], L"The Wallet, with Game Telemetry on");
             break;
         }
         case 1:
@@ -932,7 +933,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             para(L"Windows then starts Bedrock at sign-in, without a window, and it opens with the launcher. Off "
                  L"again under Settings \u203A General.",
                  statusFont, faintBrush, 0, textW);
-            picture("TOUR_LAUNCHER", tourShots_[1], L"Settings \u203A Star Citizen and General");
+            picture(TOUR_PICTURES[page], tourShots_[page], L"Settings \u203A Star Citizen and General");
             break;
         case 2:
             title(L"Wallet");
@@ -945,7 +946,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                  L"and what your refinery orders are worth. On your phone too.",
                  bodyFont, dimBrush, 14, textW);
             para(L"Needs Game Telemetry.", statusFont, faintBrush, 0, textW);
-            picture("TOUR_WALLET", tourShots_[2], L"");
+            picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
         case 3: {
             title(L"Star Citizen 5.0");
@@ -965,6 +966,23 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             break;
         }
         case 4:
+            title(L"Community");
+            para(L"Find a crew \u2013 in Bedrock and on the Bedrock Discord.", leadFont, textBrush, 14, textW);
+            para(L"Community at the foot of the sidebar lists the crews looking for players right now, with their "
+                 L"ship, place and time zone.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"Post your crew adds yours: your in-game name from the game\u2019s log, your Discord name, a crew "
+                 L"name and a line about your plans. It shows in Bedrock and in #crew-finder on the Discord until "
+                 L"you remove it or close Bedrock.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"Type /link in the Discord and enter its code under Link account: your crew then shows a check and "
+                 L"your rep, and a named crew gets a voice channel, Join voice.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"Join opens the Bedrock Discord. Feedback is the page\u2019s second tab.", statusFont, faintBrush, 0,
+                 textW);
+            picture(TOUR_PICTURES[page], tourShots_[page], L"Example crews");
+            break;
+        case 5:
             title(L"Missions");
             para(L"Every contract in the game \u2013 now the ones without blueprints too.", leadFont, textBrush, 14,
                  textW);
@@ -977,9 +995,20 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             para(L"An opened contract shows the ones before and after it, rank by rank. The Missions window opens "
                  L"under Blueprints in the sidebar, or with G; the Grind Planner is its second tab.",
                  bodyFont, dimBrush, 14, textW);
-            picture("TOUR_MISSIONS", tourShots_[4], L"A contract without blueprints, opened");
+            picture(TOUR_PICTURES[page], tourShots_[page], L"A contract without blueprints, opened");
             break;
-        case 5:
+        case 6:
+            title(L"Fabricator");
+            para(L"The blueprints you own, read at the fabricator.", leadFont, textBrush, 14, textW);
+            para(L"At a fabricator kiosk, turn on its Owned filter and point at each blueprint: Bedrock reads the name "
+                 L"and marks it owned in your library \u2013 at stations and aboard ships.",
+                 bodyFont, dimBrush, 14, textW);
+            para(L"The foot of the main window counts the new ones as you go, and in Blueprints each says Seen at the "
+                 L"fabricator with the date.",
+                 bodyFont, dimBrush, 14, textW);
+            picture(TOUR_PICTURES[page], tourShots_[page], L"");
+            break;
+        case 7:
             title(L"Hauling");
             para(L"A new plugin: what to carry where.", leadFont, textBrush, 14, textW);
             para(L"Pick your ship and the money you want to spend: Hauling shows the five routes that pay most at "
@@ -990,9 +1019,9 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                  L"120 SCU as 2 \u00D7 32, 8 \u00D7 4 and 12 \u00D7 2 SCU boxes.",
                  bodyFont, dimBrush, 14, textW);
             para(L"Install it under Plugins in the sidebar.", statusFont, faintBrush, 0, textW);
-            picture("TOUR_HAULING", tourShots_[5], L"Example prices");
+            picture(TOUR_PICTURES[page], tourShots_[page], L"Example prices");
             break;
-        case 6:
+        case 8:
             title(L"Your sidebar");
             para(L"Sort the sidebar yourself.", leadFont, textBrush, 14, textW);
             para(L"Drag the tools and plugins into the order you like \u2013 the ones you use most at the top. "
@@ -1001,9 +1030,9 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             para(L"Plugins have icons of their own, and each a Show box under Plugins, for the ones you\u2019d rather "
                  L"not see there.",
                  bodyFont, dimBrush, 14, textW);
-            picture("TOUR_SIDEBAR", tourShots_[6], L"");
+            picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
-        case 7:
+        case 9:
             title(L"Datarunner");
             para(L"UEX now gets the terminal as you saw it.", leadFont, textBrush, 14, textW);
             para(L"Each picture that goes to UEX is one look at the terminal, whole \u2013 no longer pieced together "
@@ -1012,11 +1041,19 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             para(L"A row goes only where the picture shows it whole, and no picture is made while a window lies over "
                  L"the terminal.",
                  bodyFont, dimBrush, 14, textW);
-            para(L"It reads 5.0\u2019s terminals. A visit to a terminal is one card with one Send for all its "
-                 L"pictures, and sure pictures can go to UEX without a click \u2013 a switch of its own, off by "
-                 L"default.",
+            para(L"It reads 5.0\u2019s terminals, at the People\u2019s Service Stations too. All pictures of a visit to "
+                 L"a terminal go with one Send. Sure pictures can go to UEX without a click: tick Send without a click "
+                 L"in the Ore Finder, under UEX Datarunner. It\u2019s off by default.",
                  bodyFont, dimBrush, 14, textW);
-            picture("TOUR_UEX", tourShots_[7], L"");
+            picture(TOUR_PICTURES[page], tourShots_[page], L"");
+            break;
+        case 10:
+            title(L"Languages");
+            para(L"Bedrock in German and Simplified Chinese.", leadFont, textBrush, 14, textW);
+            para(L"Choose the language in Settings \u203A General \u2013 it applies from the next start.", bodyFont,
+                 dimBrush, 14, textW);
+            para(L"The Chinese translation is by Stiyl-Magnus \u2013 thank you!", bodyFont, dimBrush, 14, textW);
+            picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
         default: {
             // The rest of 3.1, each a name and a line, across the window -
@@ -1033,6 +1070,15 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                                     L"which port is blocked.");
             item(L"Plugins", L"Plugins can now use UEX\u2019s prices, your wallet, your ship and its cargo grids "
                              L"\u2013 Hauling does.");
+            item(L"Sound for target ores",
+                 L"Settings \u203A General: Play a sound for target ores \u2013 a ping when the signature scan finds an "
+                 L"ore you are looking for. Choose sound takes a WAV or MP3 of your own, 5\u00A0seconds at most.");
+            item(L"LIVE and PTU", L"Switch between LIVE and the PTU while Bedrock runs: within half a minute it reads "
+                                  L"the game you\u2019re playing.");
+            item(L"Linux on Wayland",
+                 L"Star Citizen on the Wayland desktop itself is read through the desktop\u2019s screen sharing. Not "
+                 L"yet tried with the game: if you play on Wayland, tell us in #help on the Bedrock Discord whether it "
+                 L"works \u2013 with your desktop and GPU.");
             // ...and every change, on the card
             const wchar_t* all = L"See all changes";
             Gdiplus::RectF w;
