@@ -110,6 +110,7 @@ int runSelfTest() {
     checkTypedCaret(allPassed);
     checkHalfPixelType(allPassed);
     checkStateColumn(allPassed);
+    checkTourLinks(allPassed);
     checkSystemWideKeys(allPassed);
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);

@@ -16,9 +16,6 @@ namespace SCMiner {
 
 namespace {
 
-// Where Join goes: Bedrock's own address, which passes it on to the
-// server's invitation - so the invitation can change without a new Bedrock
-const wchar_t* const DISCORD_URL = L"https://the-forsaken.org/bedrock/discord";
 const Gdiplus::Color DISCORD_BLUE(255, 88, 101, 242);   // Discord's own, under its mark
 
 // Discord's mark (simple-icons, CC0) in its square of 24: the face's
@@ -263,6 +260,10 @@ void MinerGUI::copyCrew(const std::string& id, int what) {
     }
 }
 
+const wchar_t* MinerGUI::discordUrl() {
+    return L"https://the-forsaken.org/bedrock/discord";
+}
+
 void MinerGUI::ownCrewForShot(const Crews::Crew& crew) {
     ownCrew_ = crew;
     ownCrewEnded_ = false;
@@ -274,7 +275,7 @@ bool MinerGUI::pressCommunity(HWND hwnd, float px, float py, bool shift) {
     // the post form, where it is up, before anything beside it
     if (crewFormUp() && pressCrewForm(hwnd, px, py, shift)) return true;
     if (joinRect_.Contains(px, py)) {
-        if (!headless_) ShellExecuteW(hwnd, L"open", DISCORD_URL, nullptr, nullptr, SW_SHOWNORMAL);
+        if (!headless_) ShellExecuteW(hwnd, L"open", discordUrl(), nullptr, nullptr, SW_SHOWNORMAL);
         return true;
     }
     if (linkAccountRect_.Width > 0 && linkAccountRect_.Contains(px, py)) {

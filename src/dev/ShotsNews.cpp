@@ -91,6 +91,7 @@ void ShotRun::shootNews() {
         gui.tourPageForShot(page);
         pump();
         if (gui.newsHandle()) shoot(gui.newsHandle(), "tour_" + std::to_string(page + 1) + ".png", true);
+        if (page == 0) std::cout << "tour page 1: Discord links " << gui.tourHitsForShot(7) << std::endl;
     }
     // ...the first two pages once their buttons are pressed: Game Telemetry
     // waiting for the game to close, the launcher's start on

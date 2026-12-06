@@ -527,6 +527,13 @@ public:
     // when another is fitted, back when that one returns. False, and
     // nothing changed, when a ship of its kind cannot carry that.
     static bool fitTakes(ShipFit& fit, const MiningLaser& laser, const std::vector<const MiningModule*>& modules);
+    // Bedrock's Discord: the address Join on the Community page and the
+    // tour's link open - Bedrock's own, which passes it on to the server's
+    // invitation, so the invitation can change without a new Bedrock
+    static const wchar_t* discordUrl();
+    // The address a click of the tour's `kind` opens in the browser; none
+    // for a click that stays in Bedrock
+    static const wchar_t* tourLinkUrl(int kind);
     // A laser put on a head - by the HUD or picked on the card: the figure a
     // crafted one prints on itself goes aside with the laser that leaves,
     // into `kept`, and comes back with one that returns
@@ -1013,6 +1020,8 @@ public:
     void showTour();
     void showTourForShot();
     void tourPageForShot(int page);   // --screenshot only: page 0..TOUR_PAGES-1
+    // --screenshot only: how many places of the page shown take a click of `kind`
+    int tourHitsForShot(int kind) const;
     static constexpr int TOUR_PAGES = 12;
     // each page's picture the program carries (bedrock.rc, EmbeddedData.cpp);
     // none where the page draws its own or has nothing beside its words

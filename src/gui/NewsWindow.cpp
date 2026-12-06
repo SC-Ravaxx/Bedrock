@@ -658,6 +658,16 @@ void MinerGUI::turnTour(int page) {
     if (news_) InvalidateRect(news_, nullptr, FALSE);
 }
 
+const wchar_t* MinerGUI::tourLinkUrl(int kind) {
+    return kind == 7 ? discordUrl() : nullptr;
+}
+
+int MinerGUI::tourHitsForShot(int kind) const {
+    int n = 0;
+    for (const TourHit& hit : tourHits_) n += hit.kind == kind ? 1 : 0;
+    return n;
+}
+
 int MinerGUI::tourHitAt(POINT at) const {
     if (at.x < 0) return -1;
     for (size_t i = 0; i < tourHits_.size(); i++) {
@@ -667,6 +677,11 @@ int MinerGUI::tourHitAt(POINT at) const {
 }
 
 void MinerGUI::pressTour(const TourHit& hit) {
+    // a link out of Bedrock: in the browser
+    if (const wchar_t* url = tourLinkUrl(hit.kind)) {
+        if (!headless_) ShellExecuteW(news_, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
+        return;
+    }
     switch (hit.kind) {
         case 1:   // Back
         case 3:   // a page's dot
@@ -914,6 +929,23 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             if (!telemetryNote_.empty()) state(L"", shownW(telemetryNote_), COL_RED, L"", COL_TEXT);
             y += scaleF(8);
             para(L"Also under Settings \u203A Star Citizen.", statusFont, faintBrush, 0, textW);
+            // ...and under it Bedrock's Discord, with a link to it
+            y += scaleF(22);
+            para(L"Bedrock Discord", itemFont, textBrush, 4, textW);
+            para(L"#crew-finder shows the crews posted in Bedrock. Type /link there and enter the code under "
+                 L"Community \u203A Link account: your crew shows a check and your rep, and a named crew gets its "
+                 L"own voice channel under Crew Voice. Questions go to #help, ideas to #ideas.",
+                 bodyFont, dimBrush, 8, textW);
+            {
+                const wchar_t* join = L"Join the Bedrock Discord";
+                Gdiplus::RectF w;
+                g.MeasureString(join, -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
+                const Gdiplus::RectF link(M, y, lineWidth(g, join, bodyFont), w.Height);
+                Gdiplus::SolidBrush linkBrush(isHot(hover, link) ? COL_ACCENT_HI : COL_ACCENT);
+                g.DrawString(join, -1, &bodyFont, Gdiplus::PointF(link.X, link.Y), &linkBrush);
+                tourHits_.push_back({link, 7, page});
+                y = link.GetBottom();
+            }
             picture(TOUR_PICTURES[page], tourShots_[page], L"The Wallet, with Game Telemetry on");
             break;
         }

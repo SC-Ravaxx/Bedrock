@@ -245,6 +245,7 @@ void checkSessionRecording(bool& allPassed);
 void checkTypedCaret(bool& allPassed);
 void checkHalfPixelType(bool& allPassed);
 void checkStateColumn(bool& allPassed);
+void checkTourLinks(bool& allPassed);
 void checkSystemWideKeys(bool& allPassed);
 void checkCoreHelpers(bool& allPassed);
 // AppChecks.cpp: the app's shared helpers (src/app)

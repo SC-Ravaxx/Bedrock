@@ -852,6 +852,22 @@ void checkHalfPixelType(bool& allPassed) {
 #endif
 }
 
+void checkTourLinks(bool& allPassed) {
+    // --- The tour's links out of Bedrock (MinerGUI::tourLinkUrl): page 1's
+    //     "Join the Bedrock Discord" opens the address Join on the Community
+    //     page opens, Bedrock's own that passes it on to the invitation; no
+    //     other click of the tour leaves Bedrock. ---
+    using SCMiner::MinerGUI;
+    const std::wstring discord = MinerGUI::discordUrl() ? MinerGUI::discordUrl() : L"";
+    bool othersStay = true;
+    for (int kind = 0; kind <= 6; kind++) othersStay = othersStay && MinerGUI::tourLinkUrl(kind) == nullptr;
+    allPassed &= check(MinerGUI::tourLinkUrl(7) != nullptr && discord == MinerGUI::tourLinkUrl(7) &&
+                           discord == L"https://the-forsaken.org/bedrock/discord" && othersStay &&
+                           MinerGUI::tourLinkUrl(8) == nullptr,
+                       "Tour: page 1's Discord link opens the address Community's Join opens "
+                       "(the-forsaken.org/bedrock/discord); no other click of the tour leaves Bedrock");
+}
+
 void checkStateColumn(bool& allPassed) {
     // --- The channels' states of Game Telemetry (tour page 1, Settings >
     //     Star Citizen): the values begin after the widest name drawn
