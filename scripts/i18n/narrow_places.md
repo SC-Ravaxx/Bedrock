@@ -198,3 +198,15 @@ blueprint type names (include/CraftingData.h CRAFT_TYPES - drawn at BlueprintsLi
 A narrow text in `TR_NOOP` is written in plain ASCII, as one literal: since 7c8a769 wrap.py and catalogue.py
 end with the file and the line of one that holds an escape or is joined to a macro, because its key in the
 catalogue would not be the text tr() is asked for.
+
+## After the narrow round (branch i18n-narrow)
+
+Of the 324 places above that task 9 left English, 315 are looked up where they are drawn; 9 stay English.
+
+| kind | places | translatable now | how | left English, and why |
+|---|---|---|---|---|
+| (a) | 219 | 219 | `TR_NOOP` where made; a note glued round values as one sentence through `englishNote` (same bytes); `shownW` at 24 more drawing places | - |
+| (b) | 23 | 23 | `TR_NOOP` in the tables; rarity through `shownW` at its 8 drawing places; the ROC/FPS/Salvage words and the ground groups through `groupNameW` (an ore's name stays as it is) | - (the 7 stock words: a key each, but the game's own English words - lang/de.tsv leaves them empty) |
+| (c) | 33 | 32 | sentences with {0} through `englishNote` (Crews.cpp, whileRuns, Feedback.cpp, the place line's tails, "{0} more"); the Wallet's lines parsed at drawing (WalletPage.cpp `walletWhatW`), as they are read back from the wallet file | WhereToBuy.cpp `gigametres` "%.1f Gm": a unit |
+| (d) | 49 | 41 | the Plugins page's texts `TR_NOOP` / `englishNote`, drawn through `shownW`; `MessageBoxW`, `TextOutW` (Windows; the Linux shim keeps TextOutA); the phone page served with the language's texts put in, escaped (PhoneServer.cpp `pageInLanguage`) | the 8 default note and folder names: they become folder and file names on disk - the owner's decision |
+

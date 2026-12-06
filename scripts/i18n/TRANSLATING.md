@@ -87,9 +87,11 @@ Save a copy as `<code>.tsv`: `de.tsv`, `fr.tsv`, `pt-BR.tsv`, `zh-CN.tsv`, `ja.t
   missions - the game is English, and players match what Bedrock shows against it. Most of them are not
   in the list; the few that are (a ship's name such as "Argo MOLE") stay empty.
 - Bedrock, UEX, Discord, Game.log, file names, units (SCU, aUEC, m), keys like `Ctrl`.
-- Texts that are not in the list stay English for now, whatever your file says: the Wallet's lines, UEX's
-  status and refusal lines, most notes in the status line, the Plugins page, the page for the phone,
-  rarity names, the words "planet", "moon", "caves" in the Ore Finder's cards, blueprint type names.
+- Texts that are not in the list stay English for now, whatever your file says: the words "planet",
+  "moon", "caves" in the Ore Finder's cards, blueprint type names, the names Bedrock gives new note
+  folders ("Mining", "Crafting").
+- The commodity terminal's stock words (OUT OF STOCK ... MAX INVENTORY) are the game terminal's own, as
+  BUY and SELL: leave them empty while the game itself is English.
 - The What's New history may stay English.
 
 ## 5. Try your file, and check it

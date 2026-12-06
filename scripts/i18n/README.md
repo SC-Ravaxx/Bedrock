@@ -11,6 +11,13 @@ What IS written by hand, because wrap.py handles wide literals only (include/Lan
   it is drawn: whatever compares, writes or sends the text keeps the English, the screen gets the
   language. The literal is plain ASCII and one piece; wrap.py and catalogue.py end with its file and line
   when it is not. Which narrow texts are marked and which are not: narrow_places.md.
+- `englishNote(TR_NOOP("Cannot write to {0}"), {path})` for a narrow note put together round values: it
+  gives the bytes the pieces gave (whatever compares, writes or sends the note keeps them) and remembers
+  the note's sentence and values, so that `shownW` looks up the whole sentence and fills it in, a value
+  that is a note of its own too; notes in a row with "  ·  " between them are looked up one by one.
+  A narrow text read back from a file is not remembered: there the drawing place has to know its kinds
+  (WalletPage.cpp walletWhatW). `groupNameW` draws an ore's name as it is and looks up the app's own
+  words that stand among the ores.
 - `fill(L"{0} contracts from {1} outfits", {a, b})` for a sentence whose parts another language puts in
   another order, and two whole texts where a plural differs ("1 contract", "{0} contracts"). wrap.py makes
   it `fill(tr(L"..."), ...)`.
