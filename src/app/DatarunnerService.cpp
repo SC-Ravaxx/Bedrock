@@ -329,14 +329,15 @@ bool Application::watchTerminal() {
     // one look after the other while a terminal is in sight
     const auto gap = terminalLastLook_ ? std::chrono::milliseconds(300) : std::chrono::milliseconds(2000);
     if (terminalJob_.valid() || now - terminalLooked_ < gap) return reading();
-    // on foot, the game in view, not at a rock, no scan running
+    // on foot, the game in view, not at a rock, no scan running. In view by
+    // its viewport: Linux has no window handle (gameWindow() is null there),
+    // and on Windows the viewport is empty exactly when the handle is
+    const auto viewport = ScreenCapture::gameViewport();
     const HWND game = ScreenCapture::gameWindow();
-    if (!game || gameCovered(game) || seated() || inScan_ ||
+    if (!viewport || (game && gameCovered(game)) || seated() || inScan_ ||
         now - lastRockPanel_ < std::chrono::seconds(30)) {
         return reading();
     }
-    const auto viewport = ScreenCapture::gameViewport();
-    if (!viewport) return reading();
     // what lies over the game the moment the look is taken (the picture is
     // the screen as shown): judged against the look's cut once it is read
     std::vector<Datarunner::OverWindow> over;
