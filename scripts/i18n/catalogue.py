@@ -34,8 +34,8 @@ def collect(root):
     texts = collections.OrderedDict()
     for scan in scans:
         for lit in scan.lits:
-            if lit.wrapped not in ('tr', 'TR_NOOP'):
-                continue
+            if lit.wrapped not in ('tr', 'TR_NOOP') or lit.cls == 'd':
+                continue   # (the self-test calls tr() on texts of its own)
             place = lit.file + '  ' + (lit.func or lit.table or 'file scope')
             texts.setdefault(lit.value, collections.OrderedDict())[place] = True
     return texts

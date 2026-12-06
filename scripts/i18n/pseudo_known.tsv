@@ -1,0 +1,15 @@
+# Self-test checks that fail under BEDROCK_LANG=pseudo because they hold a text the app draws against its
+# English wording (pseudo_selftest.py). Columns, tab separated: the check's label (its start is enough), the
+# function whose words it checks. A check that fails under pseudo and is not here saw a key that was wrapped.
+Edit ship's module list words a module as the Gear page's i does	MinerGUI::moduleListWords - the module list's line in Edit ship
+a rock's little part of its ore is 501 and up, its bulk nearly always the lowest band	MinerGUI::rockPartQuality - the Ore Finder's quality line
+...the foot's words: at the kiosk what it reads and marks or the filter to turn on	fabricatorFootWords, FabricatorWatch::footWords - the status line while the fabricator is read
+...the recipe card's line for a blueprint seen at the fabricator	MinerGUI::ownedSinceWords - the recipe card's "owned since" line
+the Gear page says the four items no shop sells are craftable only	noShopWords - the Gear page's line for an item no shop sells
+the foot while a terminal is read: the rows of its list so far	MinerGUI::datarunnerFootWords - the status line while a terminal is read
+the foot once the terminal is left: the one visit to a terminal waiting	MinerGUI::datarunnerFootWords - the status line after the visit
+the card's READY line: the rows Send reports	MinerGUI::datarunnerReadyWords - the Datarunner card's READY line
+20 pictures waiting for the player stop the reading - pages still read or on their way to UEX	MinerGUI::datarunnerFootWords - the status line when the reading paused
+a misspelt ore is caught, with the line it is on	MinerGUI::brokenLink - the message of a note import that names the line
+Aberdeen, Arial and Pyro I ask for the Pembroke suit, Terminus for the Novikov	MinerGUI::suitWordsAt - the Ore Finder's row and card line for a hot or cold surface
+Wallet: the balance under the rail's icon - in full below a hundred thousand	shortAuec - the balance under the sidebar's icon ("100 k", "1.56 Mil")

@@ -117,7 +117,11 @@ def main(argv):
     if len(argv) < 2:
         print(__doc__ or 'usage: wrap.py <source root> [--check] [--list <file>]')
         return 2
-    root = argv[1]
+    plain = [a for i, a in enumerate(argv) if i > 0 and not a.startswith('--') and argv[i - 1] != '--list']
+    if not plain:
+        print('usage: wrap.py <source root> [--check] [--list <file>]')
+        return 2
+    root = plain[0]
     check = '--check' in argv
     listing = argv[argv.index('--list') + 1] if '--list' in argv else None
     scans, never, tables = scan_tree(root)
@@ -131,7 +135,9 @@ def main(argv):
             rows.append(lit)
             if lit.wrapped:
                 counts['already ' + lit.wrapped + '()'] += 1
-                if lit.action == 'leave':
+                if lit.action == 'leave' and lit.cls == 'd':
+                    counts["of them the developer's own (not in the catalogue)"] += 1
+                elif lit.action == 'leave':
                     counts['wrapped against the rules (' + lit.kind + ')'] += 1
                 continue
             if lit.action == 'tr':
@@ -151,11 +157,14 @@ def main(argv):
                 src = src[:pos] + opener + src[pos:end] + ')' + src[end:]
         if uses and not HAS_LANG.search(src):
             at = include_place(src)
+            eol = '\r\n' if '\r\n' in src else '\n'   # the file's own line end
             if at is None:
                 at = 0
-                src = '#include "Lang.h"\n' + src
+                src = '#include "Lang.h"' + eol + src
             else:
-                src = src[:at] + '\n#include "Lang.h"' + src[at:]
+                while at > 0 and src[at - 1] == '\r':
+                    at -= 1
+                src = src[:at] + eol + '#include "Lang.h"' + src[at:]
             counts['#include "Lang.h" added'] += 1
         if src != scan.src:
             changed.append(scan.rel)

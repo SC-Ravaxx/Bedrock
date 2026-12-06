@@ -1,8 +1,9 @@
 # A language file held against the texts the code looks up.
 #   python scripts/i18n/check.py <source root> <lang.tsv> [--list <report.txt>]
 # Faults (exit 1): a translation whose placeholders differ from its key's in kind or order (Bedrock does
-# not use it), one whose spaces at the start or end differ from the key's (pieces run together), a line
-# without a tab. Counted, no fault: keys the code does not have, texts without a translation, keys twice.
+# not use it), a line without a tab. To look at: spaces at the start or end that differ from the key's
+# (pieces run together - wanted in a language that writes without spaces). Counted: keys the code does
+# not have, texts without a translation, keys twice.
 import collections
 import os
 import sys
@@ -73,7 +74,7 @@ def main(argv):
              if unknown else ''))
     print(f'empty translations: {len(empty)}; keys twice: {len(twice)}')
     print(f'FAULT placeholders not the same: {len(holders)}')
-    print(f'FAULT spaces at the start or end not the same: {len(spaces)}')
+    print(f'LOOK  spaces at the start or end not the same: {len(spaces)}')
     print(f'FAULT lines without a tab: {len(no_tab)}')
     if report:
         with open(report, 'w', encoding='utf-8', newline='\n') as f:
@@ -90,7 +91,7 @@ def main(argv):
             f.write(f'== TWICE ({len(twice)})\n')
             for no, english in twice:
                 f.write(f'{no}\t{written(english)}\n')
-    return 1 if holders or spaces or no_tab else 0
+    return 1 if holders or no_tab else 0
 
 
 if __name__ == '__main__':

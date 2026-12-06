@@ -7,8 +7,9 @@
 #   c  never.tsv names it; it is compared (== !=); it is an argument of a call that takes a name (a window
 #      class, a file, a font, a search); it reads as an address, a path or a file name; it is a constant
 #      expression
-#   x  it cannot be wrapped as it stands: NULs inside (a file dialog's filter), an array's initialiser, a
-#      member's initialiser, a raw or suffixed literal, a static table tables.tsv has no line for
+#   x  it cannot be wrapped as it stands: NULs inside (a file dialog's filter), joined to a macro's literal
+#      by the compiler ("Version " BEDROCK_VERSION_W), an array's initialiser, a member's initialiser, a raw
+#      or suffixed literal, a static table tables.tsv has no line for
 #   a/b  everything else: tr() in a function, TR_NOOP() in a static or namespace-scope table
 import fnmatch
 import os
@@ -51,6 +52,7 @@ PATH = re.compile(r'^(?:\S*\\\S*|\*?\.[A-Za-z0-9]{1,8}|[\w .-]+\.(?:exe|dll|txt|
                   r'bedrock|zip|dat|lua))$')
 PRINTF = re.compile(r'%(?:%|[-+#0]*(?:\*|\d+)?(?:\.(?:\*|\d+))?(?:hh|h|ll|l|L|z|j|t)?[diouxXeEfgGcsp])')
 LETTER = re.compile(r'[^\W\d_]')
+MACRO = re.compile(r'[A-Z][A-Z0-9_]*$')
 DRAW_CALLS = {'DrawString', 'MeasureString', 'MeasureCharacterRanges', 'AddString', 'DrawDriverString'}
 PRINT_CALLS = {'swprintf', 'swprintf_s', '_snwprintf', '_snwprintf_s', 'wsprintfW', 'StringCchPrintfW'}
 WINDOW_CALLS = {'CreateWindowExW', 'CreateWindowW', 'SetWindowTextW', 'SetDlgItemTextW', 'MessageBoxW'}
@@ -382,6 +384,9 @@ class Scan:
             return out('d', 'leave', 'a log line')
         if '\0' in value:
             return out('', 'leave', 'x: NULs inside (a file dialog filter)')
+        if (ok_ > 0 and toks[ok_ - 1].kind == 'id' and MACRO.match(before)) or \
+                (oe + 1 < len(toks) and toks[oe + 1].kind == 'id'):
+            return out('', 'leave', "x: joined to a macro's literal by the compiler (the version)")
         if any(g.raw or g.suffix or not g.wide for g in group):
             return out('', 'leave', 'x: a raw, suffixed or mixed literal')
         if before == '=' and ok_ >= 2 and toks[ok_ - 2].text == ']':

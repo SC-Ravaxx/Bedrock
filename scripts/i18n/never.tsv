@@ -11,3 +11,4 @@ src/gui/GuiInternal.cpp	\sModule	the end of a game item's name, cut off by compa
 src/Updater.cpp	re:.*/d /s /c.*	a command line for cmd.exe
 src/gui/SettingsWindow.cpp	re:QUANTAINIUM|LARANITE|COPPER|(Taranite|Beryl|Borase)  ×2	a sample of the game's ore names in the Settings preview
 src/gui/SettingsWindow.cpp	re:[\d,]+  ·  Δ\d+	a sample figure in the Settings preview
+*	Bedrock	the program's name, and the main window's title that other programs find it by
