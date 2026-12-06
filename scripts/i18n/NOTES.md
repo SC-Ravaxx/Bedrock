@@ -1,0 +1,360 @@
+# The language layer, round 1: notes for whoever continues
+
+# i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
+
+Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.
+Tools and raw outputs: `i18n\tools\` (working copies; the repo's copies are scripts/i18n/), `i18n\work\`.
+These notes are put together from `i18n\notes\*.md`.
+
+## 1. Numbers (task 1; tokenizer only, no build)
+
+Measured with tools\numbers.py (lexer cpplex.py, rules texts.py, lists never.tsv / tables.tsv) on
+`git archive` trees: work\five1201 (d617b93) and work\test1205d (0a46134). Full outputs:
+work\numbers_five1201.txt, work\numbers_test1205d.txt; every key with its code place and the rule that
+proves it: work\keys_five1201.tsv (154 lines), work\keys_test1205d.tsv; every literal with class, action,
+reason and travel: work\list_five1201.tsv.
+
+Wide literals (L"..."), src + include:
+
+| | five-1201 | test-1205d |
+|---|---|---|
+| tokens | 3,735 | 3,880 |
+| joined (adjacent literals = one text) | 3,630 (77 joined groups) | 3,775 |
+| of them under src/gui | 3,316 tokens / 3,213 joined | 3,430 / 3,327 |
+| in macro lines (not counted above) | 1 (Win32Shim.h) | 1 |
+
+By class (joined literals):
+
+| class | five-1201 | test-1205d | what the script does |
+|---|---|---|---|
+| (a) reaches the screen as it stands | 1,984 | 2,089 | tr() 1,838 / 1,943; TR_NOOP() 141; left 5 (file dialog filters with NULs inside) |
+| (b) a piece of a composed text | 565 | 565 | tr() all (392 joined with + or <<, 53 printf formats, 472 start or end with a space; overlapping) |
+| (-) no letter in it: separators, number formats, 108 empty | 555 | 563 | left: nothing to translate |
+| (c) a key | 154 | 155 | left |
+| (d) developer, log, self-test, shim | 372 | 403 | left |
+
+(c) by the rule that proves it (five-1201): argument of a call that takes a name 72 (CreateWindowExW class
+names 22, ShellExecuteW 16, find / _wcsicmp / wcscmp 6, askForDataFile's extension 4, processId / runningExes 4,
+WinHttpOpen, openRequest, wcsftime, CryptProtectData, OpenMutexW, LoadLibraryW, GetEnvironmentVariableW,
+UnregisterClassW); never.tsv 53 (font names 19, system names Stanton / Pyro / Nyx 12, the game's title
+placeholders [LOCATION|NAME] 11, the Settings preview's sample ores and figures 8, " Module", "aeiou", a cmd
+line); an address, path or file name 14; WNDCLASS field 11; constant expression 2; compared with == or != 2.
+(d): self-test and developer tools 309, Linux shim 51, BEDROCK_DEV_TOOLS blocks 7, ...ForShot hooks 5.
+
+Per file (a / b / - / c / d), the 20 largest of 75 files with wide literals (rest in numbers_five1201.txt):
+
+    744   2  25   1   0  src/gui/WhatsNew.cpp        139  15  26   9   0  src/gui/SettingsWindow.cpp
+     63  49  47   4   0  src/gui/BlueprintsRecipe.cpp 45  67  43   0   0  src/gui/GrindList.cpp
+     58  53  39   0   0  src/gui/RockView.cpp        109   7  27   1   0  src/gui/NewsWindow.cpp
+     55  46  28   0   0  src/gui/BlueprintsList.cpp   50  35  38   4   0  src/gui/OreFinderPaint.cpp
+     71  28   7   3   0  src/gui/DatarunnerPage.cpp   50  25  26   1   0  src/gui/MissionsDatabase.cpp
+     26  37  27   5   0  src/gui/RefineryWindow.cpp   19  42  14   7   1  src/gui/DataFiles.cpp
+     49  10  22   0   0  src/gui/LoadoutCard.cpp      32   4  16  28   0  src/gui/GuiInternal.cpp
+     34  19  24   3   0  src/gui/ScanPage.cpp         69   3   1   2   2  src/gui/InfoCards.cpp
+     57   7   7   4   0  src/gui/UexCard.cpp          50  10  14   0   0  src/gui/WalletPage.cpp
+     33  19  13   3   0  src/gui/OreFinderWindow.cpp  38   7   5  13   1  src/gui/WindowFrame.cpp
+
+By folder (five-1201): src/gui a 1,981 b 554 - 536 c 134 d 8; src a 1 b 11 - 18 c 16 d 25; include a 2 c 3
+d 12; src/app c 1 d 4; src/selftest d 254; src/dev d 55; src/linux d 14. 38 files get a change.
+(a)+(b) is 1,964 distinct texts, about 12,400 words; 45 hold printf placeholders, 172 end and 219 start
+with a space, 3 hold a line break, none a tab.
+
+The table's 1,615 ui rows against (a)+(b), distinct texts:
+
+| | five-1201 | test-1205d |
+|---|---|---|
+| code (a)+(b) | 1,964 | 2,041 |
+| in both | 1,578 | 1,578 |
+| only in the table | 37 | 37 |
+| only in the code | 386 | 463 |
+
+Only in the table: 33 are no wide literal of the tree any more (reworded since 3.0.5: the 3.0 tour, file
+dialog filters as he split them, "Version 3.0.5 ...", Datarunner texts), 4 are keys in the code - "Edit" (a
+window class compared, MinerGUI.cpp:607), "open" (ShellExecuteW's verb), "by hand" and "(assumed)" (searched
+for in a blueprint's stamp, BlueprintsRecipe.cpp:325-326): translating those four breaks behaviour.
+All 1,578 in both are wrapped by the script. (The parent's 1,540 counted single tokens; joined literals
+give 1,578.) The 131 data rows are all narrow literals (CraftingData.h 88, CraftQuality.h 24, RefiningData.h 9,
+BlueprintsWindow.cpp 5, MiningAdvice.h 5): not looked up in this round.
+
+How an (a)/(b) text travels from its literal to the drawing call (five-1201 / test-1205d):
+
+| pattern | five-1201 | test-1205d | handled by |
+|---|---|---|---|
+| argument of a local lambda that draws or lists (note, item, row, para, group, button ...) | 1,076 | 1,155 | tr() at the literal |
+| into a std::wstring: joined, assigned, ternary | 698 | 704 | tr() at the literal |
+| straight into DrawString / MeasureString | 279 | 279 | tr() at the literal |
+| static or namespace-scope table (14 tables + 5 MONTHS) | 141 | 141 | TR_NOOP() + tr() at each read (tables.tsv) |
+| field of a local struct or braced list | 98 | 98 | tr() at the literal |
+| argument of a helper or member function (drawButton, fitLines, tickRow ...) | 91 | 105 | tr() at the literal |
+| returned from a function | 82 | 88 | tr() at the literal |
+| printf format | 57 | 57 | tr() at the literal; placeholders guarded when a file is read |
+| window text (CreateWindow title, SetWindowText) | 27 | 27 | tr() at the literal |
+
+The issue's claims against the code:
+- "literals concatenated at a fixed length" (point 2): not in the source. The joins are std::wstring + and <<
+  (698 literals); no DrawString call passes a literal with a length (0 of 872), no sizeof / wcslen on a
+  literal. It is a property of his binary patch. What stays true: word order (round 2, templates).
+- "ore names are keys" (point 3): ore names are narrow literals in the data headers, never wide; no wide
+  literal is written to looking_for.txt. The workload words are narrow too (RefineryTerminal.cpp:771,
+  `static const char* const NAMES[] = {"light", "moderate", "heavy", "extreme"}`) - the script cannot reach
+  them. Wide literals that ARE keys: the 154 above.
+- "CJK renders by per-glyph fallback" (point 1): the family lists are as he says (GuiInternal.cpp:129-155);
+  measured in section 5.
+
+(The first draft of the core's files was written while the classification tool was being built; nothing of
+it was committed or wrapped before these numbers stood.)
+
+## 2. The core (task 2) - commit 9e991cf "Language layer: tr() and a language file, English as the key"
+
+Hand-written. New: include/Lang.h, src/Lang.cpp, src/selftest/LangChecks.cpp. Existing files, smallest
+change: CMakeLists.txt (+4: Lang.cpp in CORE_SOURCES, Lang.h in HEADERS, LangChecks.cpp in both self-test
+lists), src/app/Application.cpp (+9: language= read and written with region_config.txt, BEDROCK_LANG after
+the load), src/dev/DevShots.cpp (+3), src/selftest/SelfTest.cpp (+5), SelfTestSupport.h (+1),
+include/GdiplusShim.h (+6: BEDROCK_TEXT_LIST=1). None of the files the briefing keeps off.
+
+- `SCMiner::tr(const wchar_t*)`: the translation, or the pointer it was given (no language, no line, or a line
+  refused). One atomic load when no language is chosen. A table is built once and never freed or changed;
+  a new language is a new table, so pointers stay good. Any thread.
+- `TR_NOOP(text)`: the literal itself; marks it for the catalogue.
+- File: lang/<code>.tsv, UTF-8 (BOM allowed), `english<TAB>translation`, `#` comments, blank lines.
+  Three columns = the table's own form: the first column (his "area") is a note and is not read, so his
+  table loads as it is. A key twice: the first stays. Empty translation = English.
+  Escapes: `\n` `\t` `\\` `\uXXXX`, and `\s` for a space at a text's start or end - the catalogue writes
+  every leading and trailing space as `\s`, so an editor that strips line ends cannot break the 172 texts
+  that end with one; a real space is read too (his table has them). A backslash before anything else stands
+  for itself.
+  Guard: a translation whose printf placeholders differ from its key's in kind or order (or that loses a
+  `%%`) is not taken - a wrong `%ls` would crash swprintf. Digits may differ (`%.1f` / `%.0f`).
+- Where: the data folder's lang\<code>.tsv is read ALONE when it is there (a translator's own file wins,
+  and what it lacks shows English, not the shipped translation); else the one beside the program.
+  Code = letters, digits, - and _ (it is a file name).
+- region_config.txt: `language=<code>`; absent = English; kept over a save even when the file is missing.
+- Developer builds: `BEDROCK_LANG=<code>` (app start, shot run, self-test), `BEDROCK_LANG=pseudo` gives every
+  looked-up text back between U+00AB and U+00BB, `BEDROCK_LANG_STATS=1` prints the lookups at exit,
+  `BEDROCK_TEXT_LIST=1` makes the Linux text check print every drawn text (`TEXTCHECK TEXT ...`).
+- The self-test never reads region_config.txt, so a player's language cannot fail it; only BEDROCK_LANG
+  reaches it.
+- No Settings entry. README.md / dist/README.txt untouched: the new key, the lang folder and the two
+  developer variables are not documented yet (the parent drafts).
+
+Self-test: Windows 1107 -> 1117 (10 new, labels diff: 10 inserts; one old label differs by the machine,
+"Star Citizen is running" in the plugin check). Linux 1087 -> 1097, with BEDROCK_LANG=pseudo 1097 / 0.
+Lookup cost from the check's own line (developer build, PC under load, 200,000 lookups each):
+Windows 8-16 ns with no language, 59-88 ns found, 35-50 ns not found in a table of 2,000; Linux 9-10 / 61-89 /
+34-70 ns.
+
+## 3. The scripts (task 3) - scripts/i18n/ (commits 57fb2bb and the later scripts commit)
+
+Place: scripts/ already holds text_check_report.py, a developer tool of the same kind; tools/ is the
+release's. Plain Python 3 (stdlib; shots_proof.py needs Pillow), LF. scripts/i18n/README.md has the order
+of the commands at an integration.
+
+- `cpplex.py` - a C++ lexer that keeps each token's place (a literal is rewritten where it stands);
+  comments skipped, a preprocessor line one token, BEDROCK_DEV_TOOLS / #if 0 blocks marked.
+- `texts.py` - the rules: what each wide literal is and what is done with it (class, action, reason).
+- `never.tsv` - what is never wrapped, each line with its reason (file glob, text or re:pattern, reason).
+- `tables.tsv` - static and namespace-scope tables whose texts are drawn, with their reads.
+- `wrap.py <root>` - wraps; `--check` changes nothing and exits 1 when a run would; `--list <tsv>` every
+  literal with class, action, reason and travel. Idempotent: a wrapped literal is judged as if bare and
+  left; a second run reports "0 files changed" (proved on a copy of five-1201 and in the worktree).
+- `catalogue.py <root> <out.tsv>` - the English list for a translator: every tr() / TR_NOOP() literal once,
+  the files and functions above it as a comment, in the language file's form with its rules as the head.
+  On the branch: 1,954 texts, 12,394 words; 45 with placeholders, 333 with a space at an end.
+- `check.py <root> <lang.tsv> [--list report]` - a language file against the catalogue.
+- `count.py <root> [table.tsv] [--keys out]` - section 1's numbers.
+- For the proofs: `pseudo_selftest.py` + `pseudo_known.tsv`, `shots_proof.py`, `drawn.py` (section 4).
+
+What the script does on the branch (five-1201 + the core; 3,681 joined wide literals, 3,630 of them
+five-1201's, the rest the core's own):
+
+| | literals |
+|---|---|
+| tr() put around a literal | 2,385 (1,828 of class a, 557 of class b) |
+| TR_NOOP() in 19 tables (tables.tsv: 14 lines), tr() around 33 reads of them | 140 |
+| #include "Lang.h" added (after a file's first #include outside any #if) | 38 files |
+| left: no letter in it | 555 |
+| left: a key - by rule 100 (72 arguments of a call that takes a name, 14 addresses/paths/file names, 11 window classes and file fields, 2 compared, 1 constant expression), never.tsv 65 | 165 |
+| left: developer, self-test, shim | 407 (five-1201: 372) |
+| left: cannot be wrapped as it stands | 13 |
+
+Exclusion kinds - where wrapping would not compile or would change behaviour - each by rule and counted:
+
+| kind | count | what happens |
+|---|---|---|
+| literals at namespace scope or in function-local static tables (filled before a language is read, kept beyond the frame) | 140 in 19 tables | TR_NOOP() in the table, tr() at each read; a table without a line in tables.tsv is left and listed (0 now) |
+| a table read that is a key (compared, handed to a search) | 0 found; CRAFT_SYSTEM_NAMES is compared in GrindPlanner.cpp:73 but holds system names (never.tsv) | the read stays bare |
+| adjacent literals ("a" "b") | 77 groups | wrapped as one text: tr(L"a" L"b") |
+| a literal joined to a macro's literal by the compiler ("Version " BEDROCK_VERSION_W " ...") | 8 in 4 statements (WhatsNew.cpp:64, InfoCards.cpp:194, NewsWindow.cpp:43 and :350) | left English: tr() between them does not compile (found by the first wrapped build: 18 errors in 3 files), and one text with the version in it would change every release. Round 2: a template |
+| NULs inside (file dialog filters, label and pattern at once) | 5 (DataFiles.cpp, NotesMedia.cpp) | left English. Round 2: build the filter from parts |
+| constant expressions: constexpr | 1 (+ the 11 window class names and paths at namespace scope, keys anyway) | left |
+| case labels, array sizes, sizeof, static_assert on a wide literal | 0 in the tree; the rule is there (sizeof/_countof/static_assert count as calls that take a name) | left |
+| macro bodies (#define) | 1 (Win32Shim.h) | never seen as a literal: a preprocessor line is one token |
+| an array's initialiser (wchar_t x[] = L"..."), a member initialiser, a default argument, raw or suffixed literals | 0 with letters in the tree (the one array holds a folder's name, a path by rule) | the rule leaves them |
+| a pointer kept beyond the frame | the static tables above; tr()'s storage is never freed, so a kept pointer stays valid | nothing more needed in this round (no change of language while running) |
+| a literal that is label and key at once | "Edit", "open", "by hand", "(assumed)", "(kiosk)", "(start)", "Standing": the code only compares them -> keys by rule. " Module", "aeiou", the contract titles' placeholders, "Bedrock" (the program's name and the main window's title, 12 literals), Stanton / Pyro / Nyx: never.tsv | left |
+
+A text that is a key at one place and wrapped at another: none left (work\list_wt_run3.tsv, every literal:
+key texts held against wrapped texts; "Bedrock" was the one, now in never.tsv).
+A wrapped text made narrow in its own statement (on its way to a file or a service): 0 (tools\narrowing.py).
+
+Not compile faults, but places a translation can break - for round 2, none touched:
+- WindowFrame.cpp:1155 and :1158 copy a button's word with wcscpy_s into label[32]: a word of 32 signs or
+  more ends the program on Windows (the CRT's invalid-parameter handler). Today's words: "Rows", "Line".
+- Overlay.cpp:116 reads the same word back through 8 characters and compares: a longer word is set again
+  with every scan (a repaint each time, no fault).
+- 57 printf formats are wrapped; swprintf with a size cuts a longer result, it does not overrun. The
+  buffers are 16 to 192 characters.
+
+## 4. The proofs (task 4) - state 01:05, final numbers follow below as the runs end
+
+Runs so far on the first wrapped state (wrap2 = the script's result before "Bedrock" went into never.tsv):
+
+- Windows self-test, English: base 1107 -> wrapped 1117, 0 failed. Labels diff base -> wrapped: the 10 new
+  Language checks and one old label that differs by the machine ("Star Citizen is running" in the plugin
+  check, a game that happened to run). Core -> wrapped: no change at all.
+- Linux self-test, English: base 1087 -> wrapped 1097, 0 failed; labels diff: the 10 inserts alone.
+- Pseudo language, self-test: 12 checks fail on Windows and the same 12 on Linux, 0 others. All 12 hold a
+  text the app draws against its English wording (moduleListWords, rockPartQuality, fabricatorFootWords,
+  ownedSinceWords, noShopWords, datarunnerFootWords x3, datarunnerReadyWords, brokenLink, suitWordsAt,
+  shortAuec) - none is a key. They are listed with their function in scripts/i18n/pseudo_known.tsv, and
+  scripts/i18n/pseudo_selftest.py gives the verdict: exit 0 while only listed checks fail, exit 1 for any
+  other (= a key was wrapped). NOT as the briefing asked ("stay green"): a check of a drawn text's wording
+  cannot pass with the text marked unless the check itself is changed. His decision, see the end.
+- Pictures, English, 100 %, base -> wrapped: 302 of 319 the same pixel for pixel, 17 differ. The same
+  binary run twice (base -> base) differs in 16 at 100 % and 14 at 125 %: note dates (the notes' files
+  carry the real time), the data folder's path in backup.png, QR codes, carets and the overlay's dot
+  (blink phases, not the same pictures each run).
+
+## State at hand-over (06.12.2026 01:25) - the round ended early; what is not listed as proven is NOT proven
+
+Branches: `i18n` = hand-written commits only (the core 9e991cf, the scripts 57fb2bb and b15d3d5, these
+notes). `i18n-wrapped` = 6d06479, ONE generated commit on top of b15d3d5: a reference, never merged.
+
+Proven, each with its command:
+- wrap.py is deterministic and idempotent, and gives the same tree under Windows and Linux: on a clean
+  archive of b15d3d5 with python3 on Linux `python3 scripts/i18n/wrap.py .` wraps 2,385 + 140 literals in
+  38 files, `python3 scripts/i18n/wrap.py --check .` then exits 0, and `diff -rq` of src and include
+  against i18n-wrapped shows no file. `--check` on i18n-wrapped's tree: exit 0.
+- wrap.py keeps a file's own line ends: `python3 scripts/i18n/eol_test.py <unwrapped copy> <wrapped tree>
+  scripts/i18n/wrap.py` - 336 files made CRLF, wrapped, equal to the LF result but for the line ends, none
+  with a mixed end. src/main.cpp holds a CR of its own and is never touched.
+- The wrapped tree builds with 0 errors and 0 warnings: MSVC (Release, developer tools) and gcc on Linux.
+- Self-test with no language (`./bedrock --selftest`, `Bedrock.exe --selftest`): Windows 1117 passed, 0
+  failed (base d617b93: 1107; the 10 more are the Language checks); Linux 1097 passed, 0 failed (base:
+  1087). The [PASS] labels of base and wrapped differ by the 10 new ones alone (Windows: one more label
+  that changes with a running game). Core -> wrapped: no label differs.
+- Self-test under BEDROCK_LANG=pseudo: 12 checks fail, on Windows (1105 passed) and on Linux (1085
+  passed), and `python3 scripts/i18n/pseudo_selftest.py <english log> <pseudo log> --known
+  scripts/i18n/pseudo_known.tsv` exits 0: all 12 are listed there, each holds a text the app draws against
+  its English wording. No other check fails, so no check sees a wrapped key.
+- No text is a key at one place and wrapped at another (wrap.py --list: key texts against wrapped texts);
+  no wrapped text is made narrow in its own statement.
+
+Measured, not finished:
+- Pictures, English, 100 %, base -> the wrapped build (`python3 scripts/i18n/shots_proof.py before_100
+  after_100 beforeB_100 out.md crops`): 302 of 319 the same pixel for pixel, 15 differ only where two runs
+  of the base binary differ too, 2 differ elsewhere - backup.png by 23x11 px (the line with the run's own
+  folder) and blueprints_contract_filter.png by 2x16 px (a caret, by its size a blink phase). The two crops
+  were not looked at: NOT proven. 125 %: the three runs exist, the comparison was not made: NOT proven.
+- The proof on the texts (text_proof.py: every drawn text with its rectangle, picture by picture) was not
+  made: there is a run of the core with BEDROCK_TEXT_LIST=1, none of the wrapped build. The tool itself
+  ran only on one log against itself (319 pictures, 14,427 texts, the same).
+- Pseudo language, shot run at 100 % with BEDROCK_TEXT_LIST=1, on the wrapped tree BEFORE "Bedrock" went
+  into never.tsv (`python3 scripts/i18n/drawn.py pseudo <shots.log> <tree> out.md`): 2,745 paintings,
+  91,563 texts drawn, 3,562 distinct, the busiest painting 252 texts (Blueprints window). Distinct texts:
+  1,234 marked, 19 lines of marked texts broken into lines, 790 figures and signs, 874 names from the
+  game's data tables, 271 put together at run time, 93 made up by the shot run, 148 left by rule (104 with
+  a system's name, 24 ore samples of the Settings preview, 12 with "Standing", the two version lines, an
+  address, a path), 96 "to look at", 37 from narrow literals. Read through once by eye: no wide literal of
+  the app was found drawn unmarked other than by rule. Not finished: drawn.py counts a marked text inside
+  a marked format as unmarked (" at " in "LEFT at 61 %") - most of the 96 are that, or ship, rarity and
+  stat names; the classes "narrow" and "data" are split by file name only; no run on the final tree.
+- NOT REACHED by the wrapping, seen in that run: texts in narrow literals (std::string) made wide at the
+  drawing - the Wallet's categories and lines (WalletLog.cpp), the Datarunner's and UEX's status and
+  refusal lines (UexService.cpp, UexReports.cpp), the launcher message (LauncherStart.cpp), the Feedback
+  page's "Sent with it" line, the Ore Finder's group headings, blueprint type names, the refinery's
+  workload words, "min ago" on the Community page. Not counted in the code; about 37 to 60 distinct in
+  the pictures.
+- Cost: a lookup by the self-test's own line (developer build): 8-16 ns with no language, 59-89 ns found,
+  34-70 ns not found among 2,000. Frame time (frames_probe.py, `linux_runs.sh probe:on frames:<tag>`): the
+  core alone, one round - What's New 34.4 ms, Blueprints 5.0 ms a frame, 0 lookups. The wrapped build was
+  NOT measured.
+- The offered Chinese table (not in the repo; `python3 scripts/i18n/check.py <tree> <table>`): of 1,954
+  texts the code looks up 1,577 have a translation, 376 stay English (2,119 words; 64 of them the news
+  window's); 167 keys the code does not have (130 game data, 37 app texts: reworded since 3.0.5, version
+  lines, file dialog filters, keys); 1 placeholder fault (a plural "%s" dropped), 5 differences in spaces,
+  1 key twice. GDI+ on a German Windows draws Chinese through font fallback: real glyphs, uneven (single
+  signs heavier, 9 % wider under Segoe UI than in a Chinese face; under Bahnschrift a Japanese face).
+
+Not started:
+- Any shot run with the Chinese table (cut / overlapping / split texts per window, which texts fall back,
+  the sheet English | Chinese). The Linux machine used had no CJK font: one must be there (fontconfig).
+- Frame time of the wrapped build; lookups per frame.
+- Everything of round 2.
+
+Round 2, in this order:
+1. Places a translation can break: WindowFrame.cpp copies a button's word with wcscpy_s into label[32]
+   (a longer word ends the program on Windows); Overlay.cpp reads it back through 8 characters.
+2. The narrow literals that reach the screen (list above): wide, or looked up where they are made wide.
+3. Templates: the 8 literals joined to the version macro, the 5 file dialog filters, plurals ("%d slot%s"),
+   and texts joined from pieces where the word order must change (565 pieces of class b).
+4. Labels apart from keys ("Edit", "open", workload words, ore names): the key stays, the label is looked up.
+5. A font preference per language, and line breaks without spaces (fitLines breaks at spaces only).
+6. The entry in Settings; packaging (lang folder beside the program, or embedded).
+7. Names from the game's own language files; German.
+
+To decide:
+- The 12 wording checks under the pseudo language: keep them listed (pseudo_known.tsv), or have such checks
+  set English themselves. The briefing asked for a green self-test and "never the check".
+- "Bedrock" (the name, the main window's title, the colour set's name) is never translated: right?
+- A translation that drops a trailing placeholder (the plural "%s"): refuse it as now, or take it (C ignores
+  arguments a format does not use).
+- The data folder's lang file is read ALONE when it is there (what it lacks shows English, not the shipped
+  translation): right, or laid over the shipped one?
+- How the Chinese table enters the repo, and under which code (zh-CN).
+
+## On a plain Ubuntu machine
+
+No uex_token.txt in a clone: that is the normal case. The builds of this round had the file. By the code
+(src/selftest/TradeChecks.cpp) one check - "the UEX app token beside the program reads" - is skipped
+without it and the self-test prints a line saying so; expect 1096 where these notes say 1097. Not run here.
+
+Configured so far: Linux (Ubuntu under WSL, gcc, the Qt shim) `cmake <tree> -DCMAKE_BUILD_TYPE=Release
+-DBEDROCK_DEV_TOOLS=ON`, target `bedrock`; Windows: Visual Studio 2022 x64 with the vcpkg toolchain,
+`-DBEDROCK_DEV_TOOLS=ON`, Release. The packages the Linux build needs are the repo's own Linux notes'; not
+checked here. The pictures here were drawn with Segoe UI and Bahnschrift present; without them the font
+lists fall back (DejaVu Sans, Liberation Sans), so numbers of the text check differ from these notes -
+before and after on ONE machine still compare.
+
+    export SRC=<the clone> BUILD=<build folder> SHOTS=<pictures folder> OUT=<logs folder> JOBS=8
+    gcc -shared -fPIC -O2 -o $OUT/slowclock.so $SRC/scripts/i18n/slowclock.c -ldl
+    export SLOWCLOCK=$OUT/slowclock.so SCREEN=$SRC/scripts/i18n/screen_5120x1440.json
+    R=$SRC/scripts/i18n
+
+    # before: the tree as cloned (branch i18n)
+    bash $R/linux_runs.sh configure build:base keep:bedrock_before selftest:base \
+        shots:before:100 shots:beforeB:100 shots:before:125 shots:beforeB:125
+
+    # after: wrapped
+    python3 $R/wrap.py $SRC && python3 $R/wrap.py --check $SRC
+    bash $R/linux_runs.sh build:wrapped selftest:wrapped set:BEDROCK_LANG=pseudo selftest:wrapped_pseudo \
+        unset:BEDROCK_LANG shots:after:100 shots:after:125 \
+        set:BEDROCK_TEXT_LIST=1 shots:afterT:100 set:BEDROCK_LANG=pseudo shots:pseudo:100
+
+    python3 $R/pseudo_selftest.py $OUT/selftest_wrapped.log $OUT/selftest_wrapped_pseudo.log --known $R/pseudo_known.tsv
+    python3 $R/shots_proof.py $SHOTS/before_100 $SHOTS/after_100 $SHOTS/beforeB_100 $OUT/proof_100.md $OUT/crops_100
+    python3 $R/shots_proof.py $SHOTS/before_125 $SHOTS/after_125 $SHOTS/beforeB_125 $OUT/proof_125.md $OUT/crops_125
+    python3 $R/drawn.py pseudo $SHOTS/pseudo_100.log $SRC $OUT/drawn_pseudo.md
+    # the texts' proof needs the unwrapped tree run with BEDROCK_TEXT_LIST=1 as well (shots:beforeT:100):
+    python3 $R/text_proof.py $SHOTS/beforeT_100.log $SHOTS/afterT_100.log $OUT/text_proof.md
+
+A shot run: `BEDROCK_TEXT_CHECK=1 BEDROCK_SHOT_SCALE=<100|125> QT_QPA_PLATFORM=offscreen:configfile=$SCREEN
+LD_PRELOAD=$SLOWCLOCK FAKE_EPOCH=1793260810 ./bedrock --screenshot <folder> > <folder>.log 2>&1` - 319
+pictures, about two minutes. The screen file names one screen of 5120x1440, so that the windows keep
+their size at 125 %. The slow clock starts the wall clock at FAKE_EPOCH and runs it at a hundredth of the
+pace, so two runs draw the same times; file dates stay real (the Notes pictures differ by them).
+BEDROCK_TEXT_LIST=1 adds a line `TEXTCHECK TEXT <painting's size> <x,y,w,h> "<text>"` for every drawn text;
+BEDROCK_LANG=pseudo gives every looked-up text back between the marks U+00AB and U+00BB. drawn.py sorts
+each distinct drawn text by its letters outside the marks: none = marked; else where they come from - a
+literal the rules leave, a narrow literal of a data table (a name from the game), of the shot run or of
+the app's code (not reached), or no literal at all (run-time data).
