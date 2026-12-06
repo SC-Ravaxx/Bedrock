@@ -489,8 +489,19 @@ std::wstring nameOf(const std::string& code) {
         {"ja", L"\u65E5\u672C\u8A9E"},
         {"ko", L"\uD55C\uAD6D\uC5B4"},
     };
+    // zh_CN and zh-cn are zh-CN: a file may be named either way
+    const auto same = [](const std::string& written, const char* listed) {
+        size_t at = 0;
+        for (; at < written.size() && listed[at] != '\0'; at++) {
+            char a = written[at] == '_' ? '-' : written[at], b = listed[at];
+            if (a >= 'A' && a <= 'Z') a = static_cast<char>(a - 'A' + 'a');
+            if (b >= 'A' && b <= 'Z') b = static_cast<char>(b - 'A' + 'a');
+            if (a != b) return false;
+        }
+        return at == written.size() && listed[at] == '\0';
+    };
     for (const auto& name : names) {
-        if (code == name.first) return name.second;
+        if (same(code, name.first)) return name.second;
     }
     return std::wstring(code.begin(), code.end());
 }

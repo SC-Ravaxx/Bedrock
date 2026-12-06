@@ -118,7 +118,8 @@ std::vector<std::wstring> facesFor(const std::string& languageCode, Face face) {
     std::vector<std::wstring> faces;
     if (face == Face::Text || face == Face::Mark) {
         std::string code;
-        for (char c : languageCode) code += (char)std::tolower((unsigned char)c);
+        // zh_CN and ZH-cn are zh-CN: a file may be named either way
+        for (char c : languageCode) code += c == '_' ? '-' : (char)std::tolower((unsigned char)c);
         const auto is = [&](const char* start) { return code.rfind(start, 0) == 0; };
         if (is("zh-tw") || is("zh-hk") || is("zh-mo") || is("zh-hant")) {
             faces = {L"Microsoft JhengHei UI", L"Microsoft JhengHei", L"Noto Sans CJK TC", L"Noto Sans TC"};

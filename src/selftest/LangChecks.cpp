@@ -517,9 +517,20 @@ void checkLanguageFaces(bool& allPassed) {
                      leads("zh-Hant", Face::Text, L"Microsoft JhengHei UI", text) &&
                      leads("ja", Face::Text, L"Yu Gothic UI", text) && leads("ko", Face::Mark, L"Malgun Gothic", mark) &&
                      facesFor("zh-CN", Face::Numeral) == numeral && facesFor("ja", Face::LightNumeral) == light;
-    allPassed &= check(english && cjk,
+    // a code written with an underscore or in other case is the same language: its faces and its name
+    const bool written = facesFor("zh_CN", Face::Text) == facesFor("zh-CN", Face::Text) &&
+                         facesFor("ZH_tw", Face::Mark) == facesFor("zh-TW", Face::Mark) &&
+                         facesFor("ja_JP", Face::Text) == facesFor("ja", Face::Text) &&
+                         facesFor("ko_KR", Face::Text) == facesFor("ko", Face::Text) &&
+                         SCMiner::Lang::nameOf("zh_CN") == SCMiner::Lang::nameOf("zh-CN") &&
+                         SCMiner::Lang::nameOf("zh-cn") == L"\u7B80\u4F53\u4E2D\u6587" &&
+                         SCMiner::Lang::nameOf("pt_br") == SCMiner::Lang::nameOf("pt-BR") &&
+                         SCMiner::Lang::nameOf("DE") == L"Deutsch" && SCMiner::Lang::nameOf("zh") == L"zh" &&
+                         SCMiner::Lang::nameOf("de_x") == L"de_x";
+    allPassed &= check(english && cjk && written,
                        "Fonts: English and the languages Segoe UI holds keep the faces they always had; Chinese, "
-                       "Japanese and Korean words take their own faces first, figures stay in Bahnschrift");
+                       "Japanese and Korean words take their own faces first, figures stay in Bahnschrift; a code "
+                       "written with an underscore or in other case has the same faces and the same name");
 }
 
 }  // namespace selftest_detail

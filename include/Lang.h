@@ -84,7 +84,8 @@ std::vector<std::string> available();
 std::vector<std::string> available(const std::filesystem::path& dataFolder, const std::filesystem::path& programFolder);
 
 // A language's name in its own language, as Settings offers it ("Deutsch",
-// "\u7B80\u4F53\u4E2D\u6587"); the code itself for one this list lacks
+// "\u7B80\u4F53\u4E2D\u6587"); the code itself for one this list lacks. zh_CN and
+// zh-cn are named as zh-CN is.
 std::wstring nameOf(const std::string& code);
 
 // Developer builds: BEDROCK_LANG=<code> chooses a language whatever
