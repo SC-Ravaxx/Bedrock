@@ -90,6 +90,11 @@ bool fileName(const std::string& code) {
 // minutes.
 constexpr std::uintmax_t FILE_LIMIT = 4u << 20;
 constexpr size_t KEY_LIMIT = 20000;
+// The app's longest text has a few hundred signs. A longer line than this is
+// no text of it: drawn, every sign of such a text may be measured on every
+// paint (a line of Chinese breaks between any two signs), which would hold
+// the window as a hang does.
+constexpr size_t TEXT_LIMIT = 4096;
 
 bool wholeFile(const std::filesystem::path& file, std::string& bytes) {
     std::error_code error;
@@ -324,6 +329,10 @@ Read use(const std::string& fileBytes, const std::string& code) {
         const std::wstring english = unescaped(columns[first]).c_str();
         const std::wstring translation = unescaped(columns[first + 1]).c_str();
         if (english.empty()) continue;
+        if (english.size() > TEXT_LIMIT) {
+            read.refused++;
+            continue;
+        }
         if (seen.size() >= KEY_LIMIT) break;
         if (seen.count(english) != 0) {
             read.twice++;
@@ -334,7 +343,8 @@ Read use(const std::string& fileBytes, const std::string& code) {
             read.untranslated++;
             continue;
         }
-        if (placeholders(english) != placeholders(translation) || slots(english) != slots(translation)) {
+        if (translation.size() > TEXT_LIMIT || placeholders(english) != placeholders(translation) ||
+            slots(english) != slots(translation)) {
             read.refused++;
             continue;
         }

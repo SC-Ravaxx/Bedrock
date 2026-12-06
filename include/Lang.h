@@ -50,7 +50,8 @@ struct Read {
     int untranslated = 0;   // an empty translation: the English stays
     int withoutTab = 0;  // not a comment and no tab: skipped
     int twice = 0;       // a key that was there already: the first one stays
-    int refused = 0;     // the translation's placeholders are not the key's: the English stays
+    int refused = 0;     // the translation's placeholders are not the key's, or the text is
+                         // longer than 4096 signs: the English stays
 };
 
 // The language of a file's bytes (UTF-8, with or without a BOM) from now on

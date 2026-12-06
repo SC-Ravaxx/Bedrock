@@ -13,9 +13,13 @@ from texts import read_back, placeholders, slots, written  # noqa: E402
 from catalogue import collect  # noqa: E402
 
 
+TEXT_LIMIT = 4096   # Lang.cpp: a longer key or translation is not taken
+
+
 def same(a, b):
-    """Bedrock takes a translation only when this holds (Lang::use): the printf placeholders and the {n}"""
-    return placeholders(a) == placeholders(b) and slots(a) == slots(b)
+    """Bedrock takes a translation only when this holds (Lang::use): the printf placeholders and the {n},
+    and neither text longer than a text may be"""
+    return placeholders(a) == placeholders(b) and slots(a) == slots(b) and max(len(a), len(b)) <= TEXT_LIMIT
 
 
 def read_language(path):
@@ -80,7 +84,9 @@ def main(argv):
           + (' (' + ', '.join(f'{a or "-"} {n}' for a, n in collections.Counter(u[1] for u in unknown).items()) + ')'
              if unknown else ''))
     print(f'empty translations: {len(empty)}; keys twice: {len(twice)}')
-    print(f'FAULT placeholders not the same: {len(holders)}')
+    print(f'FAULT placeholders not the same: {len(holders)}'
+          + (f' ({sum(1 for h in holders if len(h[2]) > TEXT_LIMIT)} of them longer than {TEXT_LIMIT} signs)'
+             if any(len(h[2]) > TEXT_LIMIT for h in holders) else ''))
     print(f'LOOK  spaces at the start or end not the same: {len(spaces)}')
     print(f'FAULT lines without a tab: {len(no_tab)}')
     if report:

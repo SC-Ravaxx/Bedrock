@@ -231,13 +231,15 @@ void checkLanguage(bool& allPassed) {
 
     // ---- a language file can never harm ----
     {
-        // bytes of every kind: UTF-8 that is none, NULs, lone CRs, a BOM in the middle, a line of a megabyte,
-        // escapes cut off, lines of tabs alone, translations that would read other arguments, and then bytes
-        // as they come
+        // bytes of every kind: UTF-8 that is none, NULs, lone CRs, a BOM in the middle, a line of a megabyte
+        // (read, and not taken: no text is that long), a text of 4096 signs (the longest that is taken) and
+        // one of 4097, escapes cut off, lines of tabs alone, translations that would read other arguments,
+        // and then bytes as they come
         std::string hostile = "Edit ship\t\xFF\xFE\xC0\x80 \xED\xA0\x80 \xF4\x90\x80\x80 \xE8\x88\n";
         hostile += std::string("Settings\tA") + '\0' + "B\n";
         hostile += "Rows\tR\rLine\tL\r\n\xEF\xBB\xBF" "Ore Finder\t\\u12\\\n\t\t\t\n\t\n";
         hostile += "done in\\s\t" + std::string(1 << 20, 'W') + "\n";
+        hostile += "Open\t" + std::string(4096, 'W') + "\nShow\t" + std::string(4097, 'W') + "\n";
         hostile += "%d files\t%n\n%d of %ls\t%ls %d %ls\n%.0f %% power\t%.0f %% %s\nMin %d\t%999999999d\n"
                    "HEAD %d\t%*d\n%s at %.0f %%\t%1$s at %.0f %%\n%.1f m\t%.0f m\n%d slot%s\t%d slot%\n"
                    "%.0f %%\t%.0f %\n100 % sure\t100 %n sure\n";
@@ -261,20 +263,21 @@ void checkLanguage(bool& allPassed) {
         bool readable = true;
         for (const wchar_t* key : keys) {
             const wchar_t* got = tr(key);
-            readable &= got != nullptr && std::wcslen(got) <= (1u << 20);
+            readable &= got != nullptr && std::wcslen(got) <= 4096;
         }
         const wchar_t* formats[] = {L"%d files", L"%d of %ls", L"%.0f %% power", L"Min %d", L"HEAD %d",
                                     L"%s at %.0f %%", L"%.1f m", L"%d slot%s", L"%.0f %%",
-                                    L"%.2f SCU", L"%d of %d", L"{0} h ago", L"Cancel", L""};
+                                    L"%.2f SCU", L"%d of %d", L"{0} h ago", L"Cancel", L"", L"done in ", L"Show"};
         bool kept = true;
         for (const wchar_t* format : formats) kept &= tr(format) == format;
-        const bool whole = std::wcslen(tr(L"done in ")) == (1u << 20) && std::wstring(tr(L"Settings")) == L"A" &&
+        const bool whole = std::wcslen(tr(L"Open")) == 4096 && std::wstring(tr(L"Settings")) == L"A" &&
                            std::wstring(tr(L"Save")) == L"S";
         Lang::none();
         allPassed &= check(readable && kept && whole && took < 10.0,
                            "Language: a file of broken UTF-8, NULs, lone and doubled CRs, a line of a megabyte and "
-                           "200,000 bytes as they come is read, every text it gives ends, and no translation is "
-                           "taken that would read another argument or print one in another form (" +
+                           "200,000 bytes as they come is read, every text it gives ends and is no longer than a "
+                           "text may be, and no translation is taken that would read another argument or print one "
+                           "in another form (" +
                                std::to_string(read.texts) + " taken, " + std::to_string(read.refused) + " refused)");
     }
     {
