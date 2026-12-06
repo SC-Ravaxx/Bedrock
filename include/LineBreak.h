@@ -4,11 +4,14 @@
 // A text without such a sign breaks at its spaces only, as it always has.
 //
 // A break is allowed between two signs when one of them is CJK - an
-// ideograph, kana, a Hangul syllable, a full-width form - and neither the
-// second closes (。、，」） ... and the Latin ones, ー and the small kana)
-// nor the first opens (「（《 ... and the Latin ones). Signs beyond the
-// Basic Multilingual Plane (the ideographs of the extensions, emoji) are
-// read whole from a surrogate pair; a pair is never broken.
+// ideograph, kana, a Hangul syllable, a full-width or half-width form - and
+// neither the second closes (。、，」） ... and the Latin ones, ー and the
+// small kana) nor the first opens (「（《 ... and the Latin ones). The
+// straight quotes " and ' do both. Never before a mark that belongs to the
+// sign before it (a combining mark, a variation selector, the joiner), and
+// never beside a no-break space. Signs beyond the Basic Multilingual Plane
+// (the ideographs of the extensions, emoji) are read whole from a surrogate
+// pair; a pair is never broken.
 //
 // Header only: the window code's fitLines and the Linux GDI+ shim's
 // wrapping both ask it, and the self-test checks it.
@@ -31,14 +34,14 @@ inline bool cjk(char32_t c) {
            (c >= 0xAC00 && c <= 0xD7AF) ||    // Hangul syllables
            (c >= 0xF900 && c <= 0xFAFF) ||    // compatibility ideographs
            (c >= 0xFE30 && c <= 0xFE4F) ||    // compatibility forms
-           (c >= 0xFF00 && c <= 0xFF60) ||    // full-width forms
+           (c >= 0xFF00 && c <= 0xFFDC) ||    // full-width and half-width forms
            (c >= 0xFFE0 && c <= 0xFFE6) ||
            (c >= 0x20000 && c <= 0x3FFFF);    // extensions B and on
 }
 
 // No line starts with it
 inline bool closes(char32_t c) {
-    static const char32_t marks[] = U"!%),.:;?]}¢°»’”‰′″℃"
+    static const char32_t marks[] = U"!%),.:;?]}¢°»’”‰′″℃\"'\u3000"
                                     U"、。々〉》」』】〕〗〙〛〞〟"
                                     U"ぁぃぅぇぉっゃゅょゎゕゖ"
                                     U"゛゜ゝゞ゠ァィゥェォッャュ"
@@ -55,7 +58,7 @@ inline bool closes(char32_t c) {
 
 // No line ends with it
 inline bool opens(char32_t c) {
-    static const char32_t marks[] = U"([{£¥«‘“〈《「『【〔〖〘"
+    static const char32_t marks[] = U"([{£¥«‘“〈《「『【〔〖〘\"'"
                                     U"〚〝﹙﹛﹝＄（［｛｟｢￡￥￦";
     for (const char32_t* m = marks; *m; ++m) {
         if (*m == c) return true;
@@ -63,7 +66,20 @@ inline bool opens(char32_t c) {
     return false;
 }
 
+// A mark that belongs to the sign before it: combining marks, variation selectors, the joiner
+inline bool joins(char32_t c) {
+    return (c >= 0x0300 && c <= 0x036F) || (c >= 0x20D0 && c <= 0x20FF) || (c >= 0x302A && c <= 0x302F) ||
+           c == 0x3099 || c == 0x309A || (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0xE0100 && c <= 0xE01EF) ||
+           c == 0x200D;
+}
+
+// No line breaks before or after it
+inline bool holds(char32_t c) {
+    return c == 0x00A0 || c == 0x202F || c == 0x2060 || c == 0xFEFF;
+}
+
 inline bool between(char32_t before, char32_t after) {
+    if (joins(after) || before == 0x200D || holds(before) || holds(after)) return false;
     return (cjk(before) || cjk(after)) && !closes(after) && !opens(before);
 }
 

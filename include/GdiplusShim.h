@@ -97,7 +97,8 @@ inline QString wrapAndTrim(const QString& s, const QFontMetricsF& fm, qreal widt
     for (const QString& word : s.split(QLatin1Char(' '))) {
         bool first = true;
         for (const std::u16string& piece : SCMiner::LineBreak::pieces(word.toStdU16String())) {
-            words << QString::fromStdU16String(piece);
+            // not fromStdU16String: that reads U+FEFF or U+FFFE at a word's start as a byte order mark
+            words << QStringView(piece.data(), static_cast<qsizetype>(piece.size())).toString();
             spaced << first;
             first = false;
         }

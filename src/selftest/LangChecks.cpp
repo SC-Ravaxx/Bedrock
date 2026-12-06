@@ -418,14 +418,26 @@ void checkLineBreaks(bool& allPassed) {
                          cut(L"データ「石」") == L"デー|タ|「石」" &&
                          cut(L"使用Bedrock。") == L"使|用|Bedrock。" &&
                          cut(L"25%的矿") == L"25%|的|矿";
+        // the straight quotes open and close; a combining mark, a variation selector and the half-width
+        // voiced mark stay with their sign; half-width kana breaks like kana; no break beside a no-break
+        // space, and the ideographic space starts no line
+        const bool marks = cut(L"点击\"设置\"按钮") == L"点|击\"设|置\"按|钮" &&
+                           cut(L"用'矿'好") == L"用'矿'好" &&
+                           cut(L"か\u3099か") == L"か\u3099|か" && cut(L"字\uFE0F字") == L"字\uFE0F|字" &&
+                           cut(L"字\u200D字") == L"字\u200D字" &&
+                           cut(L"ｶﾞｽｸﾗｳﾄﾞ") == L"ｶﾞ|ｽ|ｸ|ﾗ|ｳ|ﾄﾞ" &&
+                           cut(L"功率\u00A050\u00A0%") == L"功|率\u00A050\u00A0%" &&
+                           cut(L"中文\u3000中文") == L"中|文\u3000|中|文";
         // a sign beyond the BMP is never cut in two where wchar_t is 16 bits wide
         const std::u16string pair = u"字\U00020000\U00020001";
         const std::vector<std::u16string> pairs = LineBreak::pieces(pair);
         const bool surrogates = pairs.size() == 3 && pairs[1] == u"\U00020000" && pairs[2] == u"\U00020001";
-        allPassed &= check(whole && cjk && surrogates,
+        allPassed &= check(whole && cjk && marks && surrogates,
                            "Line breaks: a word without a CJK sign is never cut; one of ideographs or kana is cut "
-                           "between its signs, not before a closing mark nor after an opening one, and never "
-                           "inside a surrogate pair");
+                           "between its signs, not before a closing mark nor after an opening one, not before a "
+                           "combining mark, not beside a no-break space, and never inside a surrogate pair" +
+                               std::string(whole ? "" : " (whole)") + (cjk ? "" : " (cjk)") + (marks ? "" : " (marks)") +
+                               (surrogates ? "" : " (pairs)"));
     }
     {
 #ifdef _WIN32
@@ -442,11 +454,12 @@ void checkLineBreaks(bool& allPassed) {
             Gdiplus::Graphics g(&picture);
             Gdiplus::FontFamily family(L"Segoe UI");
             Gdiplus::Font font(&family, 14.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            // a Chinese line with no space in it, in a room a third of its width
+            // a Chinese line with no space in it, in the room of its first seven signs: the eighth is a
+            // comma, which starts no line, so a breaker that only counts signs fails here
             const std::wstring text = L"这块矿石太硬了，需要两把"
                                       L"激光一起开采（大约一半功率"
                                       L"）。";
-            const float room = SCMiner::gui_detail::lineWidth(g, text, font) / 3.0f;
+            const float room = SCMiner::gui_detail::lineWidth(g, text.substr(0, 7), font) + 1.0f;
             const SCMiner::gui_detail::Fitted fit = SCMiner::gui_detail::fitLines(g, text, font, room);
             std::wstring joined;
             for (const std::wstring& row : SCMiner::gui_detail::fittedRows(fit)) {
