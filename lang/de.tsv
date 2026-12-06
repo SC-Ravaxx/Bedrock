@@ -1222,7 +1222,7 @@ ARMOR & CLOTHING	RÜSTUNG & KLEIDUNG
 HANDHELD	HANDWAFFEN
 
 # src/gui/BlueprintsWindow.cpp  MinerGUI::showOreFinderFor; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::handlePlannerMessage
-ROC deposits	ROC-Vorkommen
+ROC deposits	ROC-Abbau
 
 # src/gui/BlueprintsWindow.cpp  MinerGUI::showOreFinderFor; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::handlePlannerMessage
 Hand minables	Handabbau
@@ -4103,7 +4103,7 @@ Salvage panels, any system	Bergungspaneele, jedes System
 ⚠ Unusual field size  · \s	⚠ Ungewöhnliche Feldgröße  · \s
 
 # src/gui/ScanPage.cpp  MinerGUI::drawLocationCard
-WHERE TO FIND  ·  ROC DEPOSITS, LIKELIEST MINERAL	FUNDORTE  ·  ROC-VORKOMMEN, WAHRSCHEINLICHSTES MINERAL
+WHERE TO FIND  ·  ROC DEPOSITS, LIKELIEST MINERAL	FUNDORTE  ·  ROC-ABBAU, WAHRSCHEINLICHSTES MINERAL
 
 # src/gui/ScanPage.cpp  MinerGUI::drawLocationCard
 WHERE TO FIND  ·  HAND MINABLES, LIKELIEST MINERAL	FUNDORTE  ·  HANDABBAU, WAHRSCHEINLICHSTES MINERAL
@@ -4154,7 +4154,7 @@ Uncommon	Ungewöhnlich
 Common	Gewöhnlich
 
 # include/MiningData.h  file scope
-ROC Deposit	ROC-Fund
+ROC Deposit	ROC-Abbau
 
 # include/MiningData.h  file scope
 FPS Minable	Handabbau
