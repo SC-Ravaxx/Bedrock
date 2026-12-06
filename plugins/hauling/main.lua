@@ -372,7 +372,9 @@ local function cargoAndMoney(ui)
       local pick = ui.chips("module:" .. S.ship, names, at)
       local m = fit.modules[pick]
       if m and m.name ~= fit.module then
+        -- kept for this ship, also after a restart
         S.modules[S.ship] = m.name
+        save()
         fit = cargoOf(S.ship)
       end
     end
@@ -427,11 +429,17 @@ end
 -- boxes, what it costs and makes
 local function routeCard(ui, id, r, named)
   local systems = r.b.system == r.s.system and r.b.system or (r.b.system .. " \u{2192} " .. r.s.system)
+  local note = systems .. "  \u{B7}  supply " .. level(r.b.stockBuy) .. "  \u{B7}  their stock " .. level(r.s.stockSell)
+  -- goods UEX marks illegal: said on the card, beside what it makes (in the
+  -- note where this Bedrock draws no mark)
+  local illegal = r.b.illegal or r.s.illegal
+  local marks = ui.features and ui.features.mark
   local open = ui.card(id, (named and (r.c .. "  \u{B7}  ") or "") .. r.b.terminal .. " \u{2192} " .. r.s.terminal, {
     subtitle = grouped(r.n) .. " SCU \u{D7} " .. grouped(r.margin) .. " aUEC",
     chip = "+" .. grouped(r.profit) .. " aUEC",
     tone = "good",
-    note = systems .. "  \u{B7}  supply " .. level(r.b.stockBuy) .. "  \u{B7}  their stock " .. level(r.s.stockSell),
+    mark = illegal and marks and "Illegal" or nil,
+    note = (illegal and not marks and "Illegal  \u{B7}  " or "") .. note,
   })
   if not open then return end
   ui.row("Buy at " .. r.b.terminal .. ", " .. r.b.system, grouped(r.b.buy) .. " aUEC/SCU")
