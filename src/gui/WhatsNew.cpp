@@ -60,7 +60,7 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     g.DrawString(L"Click anywhere to close", -1, &subFont,
                  Gdiplus::RectF(left, card.Y + scaleF(22), width, scaleF(16)), &rightAlign,
                  &faintBrush);
-    g.DrawString(L"Version " BEDROCK_VERSION_W L"  \u00B7  Changes since your previous version",
+    g.DrawString(fill(L"Version {0}  \u00B7  Changes since your previous version", {BEDROCK_VERSION_W}).c_str(),
                  -1, &subFont, Gdiplus::PointF(left, card.Y + scaleF(40)), &dimBrush);
 
     // ...and the middle, clipped to the card and shifted by the scroll. The

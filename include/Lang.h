@@ -6,6 +6,7 @@
 // Not here: which font draws a language, and where its lines break.
 
 #include <filesystem>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,13 @@ namespace SCMiner {
 // and never changes, so a pointer taken before a change of language stays good.
 // Safe from any thread.
 const wchar_t* tr(const wchar_t* english);
+
+// A text with {0}, {1} ... in it, each replaced by its value: for a sentence
+// whose parts another language puts in another order, looked up whole
+// (fill(tr(L"{0} contracts from {1} outfits"), {...}) as wrap.py writes it).
+// A {n} without a value stays as it is; a value is put in as it is, never read
+// for braces itself.
+std::wstring fill(const wchar_t* text, std::initializer_list<std::wstring> values);
 
 namespace Lang {
 
@@ -90,6 +98,11 @@ std::wstring unescaped(const std::wstring& written);
 // taken when this is the same as its key's, so it can neither read another
 // argument nor show a number with other digits.
 std::vector<std::string> placeholders(const std::wstring& text);
+
+// The {0} ... {9} of a text, sorted: a translation is only taken when they are
+// the same as its key's - it may put them in another order, not drop one or
+// add one
+std::vector<std::string> slots(const std::wstring& text);
 
 // Lookups since the start (developer builds; 0 otherwise)
 unsigned long long lookups();

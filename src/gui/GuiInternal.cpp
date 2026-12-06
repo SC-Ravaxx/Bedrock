@@ -65,6 +65,17 @@ COLORREF CR_EDIT_BG = RGB(34, 37, 43);
 COLORREF CR_NOTE_BG = RGB(17, 18, 21);
 COLORREF CR_EDIT_TEXT = RGB(238, 239, 241);
 
+std::wstring dialogFilter(std::initializer_list<std::pair<std::wstring, std::wstring>> kinds) {
+    std::wstring filter;
+    for (const auto& kind : kinds) {
+        filter += kind.first;
+        filter += L'\0';
+        filter += kind.second;
+        filter += L'\0';
+    }
+    return filter;   // (c_str() adds the second NUL that ends the list)
+}
+
 std::wstring shownW(const std::string& english) {
     const std::wstring wide = toW(english);
     return std::wstring(tr(wide.c_str()));
@@ -1495,9 +1506,9 @@ std::wstring clockOf(long long utc, long long now) {
 std::wstring reportAge(long long reported, long long now) {
     const long long hours = (std::max)(0LL, (now - reported) / 3600);
     if (hours < 1) return L"under an hour ago";
-    if (hours < 24) return std::to_wstring(hours) + L" h ago";
+    if (hours < 24) return fill(L"{0} h ago", {std::to_wstring(hours)});
     const long long days = hours / 24;
-    return std::to_wstring(days) + (days == 1 ? L" day ago" : L" days ago");
+    return days == 1 ? std::wstring(L"1 day ago") : fill(L"{0} days ago", {std::to_wstring(days)});
 }
 
 // glassSheet's glass on a body that does not let the window through: the

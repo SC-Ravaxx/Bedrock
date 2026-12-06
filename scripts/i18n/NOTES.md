@@ -506,6 +506,81 @@ Proofs (commit "Language layer: narrow texts of the app looked up where they are
   against wrapped: 320 and 321 of 321 the same.
 - In German: R2.10's run.
 
+## R2.10 Word order, and the texts wrap.py left English (task 10)
+
+Numbers: four kinds of places in 14 .cpp files of src/gui (`git show --stat`); catalogue 1996 -> 1998;
+self-test 1107 / 0 plain and wrapped, pseudo 12 known; English pictures and texts: noise only. Proofs at
+the end of this section.
+
+The places, found before any change (`grep -n` on the tree after task 9, 99d2b3b; file and function), each with
+why a lookup of its pieces cannot give another language its word order or its plural:
+1. A plural made by adding "s": BlueprintsList.cpp paintCraftingList (`L" contract"` + `L"s"`),
+   BlueprintsRecipe.cpp paintCraftingDetail (twice: "Reward from N contract" + "s"; "N contract" + "s" +
+   " from N outfits"), GearPage.cpp drawGearPage and LoadoutCard.cpp laserStock (`"%d slot%s"` /
+   `"%d slot%ls"` with `L"s"`). German "3 Auftrags" was the result.
+2. A sentence of pieces: GrindList.cpp paintGrindList: "Next rank in approx. " + N + " runs of " +
+   contract + " (+" + N + " " + unit + " each)", "since the " + version + " reset", "in the " + version +
+   " logs", "From your logs: " + rank + " since " + day + " (you took a " + rank + " mission)" + ..., "You set
+   " + rank + " on " + day, "Your logs show nothing of this outfit " + ...; OreFinderPaint.cpp paintPlanner:
+   ore + " of " + "a "/"an " + rock + " rock"/" rocks" (English articles chosen by the next letter);
+   MissionsDatabase.cpp paintMissionsDb: "No mission matches “" + query + "”" (the closing mark fixed in code);
+   GuiInternal.cpp reportAge and RefineryWindow.cpp paintRefinery: N + " h ago" / " days ago" / " min ago" / " d ago"
+   (German puts "vor" first: "eingestellt 2 Tage her" was the result, R2.7).
+3. Joined to the version macros, so wrap.py could not wrap them (texts.py: "x: joined to a macro's
+   literal"): WhatsNew.cpp drawWhatsNewCard ("Version " BEDROCK_VERSION_W "  ·  Changes since your previous version"),
+   NewsWindow.cpp paintNews ("Bedrock " BEDROCK_VERSION_W "  ·  A message before the release notes"),
+   InfoCards.cpp drawAboutCard ("Version " ... "  ·  commit " ... "  ·  Mining companion for Star Citizen").
+   Left as they are: NewsWindow.cpp createNews's window titles ("Bedrock " BEDROCK_VERSION_W - the name and
+   a number) and Https.cpp's user agent (a key).
+4. File dialog filters with NULs inside (texts.py: "x: NULs inside"): DataFiles.cpp (export and import of
+   notes, back up and restore), NotesMedia.cpp pickFilesForOpenNote - 5 places.
+Not changed, on purpose:
+- SettingsWindow.cpp's colour sentence ("With " + vision + ", " + A + " and " + B + " look almost
+  identical. The " + set + " set is designed for this.") - the one commit of this branch that may touch
+  SettingsWindow.cpp is task 6's; it needs the same treatment (three whole sentences with {0} {1} {2}).
+- Dates ("29 Oct 2026": day, month, year joined in OreFinderPaint.cpp, GrindList.cpp dayOf, UexCard.cpp
+  dayOf, GuiInternal.cpp): German reads them as they are; Chinese wants another order, and how Chinese
+  enters is the owner's decision. A key "{0} {1} {2}" says nothing to a translator - best with the
+  Chinese table, as one function for all four.
+- The wallet's and the Community page's pieces are narrow (task 9, kind c).
+
+The change:
+- `fill(text, {values})` (Lang.h/Lang.cpp): {0} ... {9} replaced by the value of that number; a {n}
+  without a value stays; a value is put in as it is and never read for braces. A key with {n} is looked
+  up whole: `fill(L"{0} contracts from {1} outfits", ...)`, which wrap.py makes
+  `fill(tr(L"..."), ...)`. Used only in the places of 2 and 3.
+- A translation is used only when its {n} are the key's ({0} may move; none dropped or added):
+  `Lang::slots`, in `Lang::use` beside the printf rule; texts.py `slots` and check.py the same.
+- Plurals: the singular and the plural as two whole texts ("1 contract" / "{0} contracts", the two
+  "%d slot" / "%d slots" formats - no fill needed there).
+- File filters: `dialogFilter({{words, pattern}, ...})` (GuiInternal.cpp) puts the NULs between them; the
+  words are looked up like any text, the patterns never (never.tsv: `*.png;*.jpg;*.jpeg` and the like;
+  a single `*.txt` was left already by texts.py's file name rule).
+- GuiInternal.h includes Lang.h (fill, tr) - it had it through OrePlaces.h since task 9.
+
+The proofs (on this commit's tree, the trees from `trees.py`; logs in the work folder's out/):
+- Catalogue (`catalogue.collect` on the wrapped tree, against task 9's): 1996 -> 1998 texts; 34 pieces
+  gone (" rock", "a ", "an ", "s", " since ", "You set ", ...), 36 whole texts new (24 with {n}, the three
+  singulars "1 contract", "Reward from 1 contract", "1 day ago", the four "%d slot"/"%d slots" formats,
+  the 5 filter words). wrap.py --check: 0 files would change; "x: joined to a macro's literal" 8 -> 1
+  (NewsWindow.cpp's window title, left as said above); never.tsv rows used 81 -> 83 (the pattern row).
+- Self-test: plain 1107 passed, 0 failed; wrapped 1107 / 0, the same checks (`selftest_labels.py`); two new
+  checks against task 9's 1105 - fill and {n} (`{#} {#} filled in by number ...`), and the file filter
+  held byte for byte against the literal it replaced, NULs included. Pseudo: 1095 passed, 12 failed, the
+  12 known (`pseudo_selftest.py`: 12 known, 0 not known).
+- English pictures (`shots_proof.py` against before_*, noise from beforeB_*), 319 old pictures:
+  plain 100 % 306 the same / 5 noise / 8 elsewhere, 125 % 308 / 2 / 9; wrapped 100 % 307 / 3 / 9,
+  125 % 307 / 3 / 9. Every "elsewhere" is the notes' date and time (backup.png's "last backup" line,
+  note_picture.png and the seven notes pictures: the minute the run was made) - the same pictures as in
+  task 9's proof. Texts (`text_proof.py`): every text and its rectangle the same in all pictures but
+  blueprints_list.png and site_phone_overlay.png (100 %), blueprints_contract_filter.png,
+  blueprints_filters.png and site_phone_overlay.png (125 %) - exactly the pictures in which two runs of the
+  old binary differ as well (`text_proof.py before_* beforeB_*`).
+- German: de.tsv against the wrapped tree (`check.py`): 1998 texts, 1261 with a translation Bedrock uses,
+  0 faults - see R2.7's addition.
+- Not proven here: Windows (GDI+ measures the whole sentence now where it measured pieces; on this machine
+  the pictures are the same).
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.

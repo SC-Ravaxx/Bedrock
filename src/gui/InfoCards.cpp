@@ -190,8 +190,9 @@ void MinerGUI::drawAboutCard(Gdiplus::Graphics& g, int cw, int ch) {
     g.DrawString(L"Click anywhere to close", -1, &subFont,
                  Gdiplus::RectF(left, y + scaleF(8), width, scaleF(16)), &rightAlign, &faintBrush);
     y += scaleF(26);
-    g.DrawString(L"Version " BEDROCK_VERSION_W L"  ·  commit " BEDROCK_GIT_SHORT_W
-                 L"  ·  Mining companion for Star Citizen",
+    g.DrawString(fill(L"Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen",
+                      {BEDROCK_VERSION_W, BEDROCK_GIT_SHORT_W})
+                     .c_str(),
                  -1, &subFont, Gdiplus::PointF(left, y), &dimBrush);
     y += scaleF(24);
 

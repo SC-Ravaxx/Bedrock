@@ -110,6 +110,12 @@ def read_back(text):
     return ''.join(out)
 
 
+def slots(text):
+    """The {0} ... {9} of a text, sorted, as Lang::slots reads them: a translation may move them, not drop
+    or add one"""
+    return sorted(re.findall(r'\{[0-9]\}', text))
+
+
 def placeholders(text):
     """A text's printf placeholders in their order, as Lang::placeholders gives them: each as it is written
     without its "%" (flags, width and precision too), "%%" for a doubled percent sign, "%n" and the like for a

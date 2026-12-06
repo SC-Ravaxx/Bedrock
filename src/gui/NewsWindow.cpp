@@ -346,7 +346,7 @@ void MinerGUI::paintNews(HDC hdc) {
             Gdiplus::Font letterFont(&textFamily(), fontPixels(scaleF(14)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             g.DrawString(L"Thank you!", -1, &letterTitle, Gdiplus::PointF(M - scaleF(2), y), &textBrush);
             y += scaleF(54);
-            para(L"Bedrock " BEDROCK_VERSION_W L"  \u00B7  A message before the release notes", subFont, faintBrush,
+            para(fill(L"Bedrock {0}  \u00B7  A message before the release notes", {BEDROCK_VERSION_W}), subFont, faintBrush,
                  22);
             para(L"More and more of you are using Bedrock.", letterLead, textBrush, 12);
             para(L"In mid-September, about 50 of you used it in a week. Last week it was more than 100. That "

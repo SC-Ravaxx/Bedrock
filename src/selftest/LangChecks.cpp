@@ -241,6 +241,36 @@ void checkLanguage(bool& allPassed) {
                            std::string("Language: a lookup costs ") + figures);
     }
 
+    // ---- a sentence with {0} {1}: its parts put in where the language wants them ----
+    {
+        using SCMiner::fill;
+        const bool english = fill(L"{0} contracts from {1} outfits", {L"12", L"3"}) == L"12 contracts from 3 outfits" &&
+                             fill(L"You set {0} on {1}{2}.", {L"Senior", L"4 Oct", L""}) == L"You set Senior on 4 Oct." &&
+                             fill(L"{0} and {0}", {L"x"}) == L"x and x" && fill(L"{1} {5}", {L"a", L"b"}) == L"b {5}" &&
+                             fill(L"{0}", {L"{1}"}) == L"{1}" && fill(L"{", {}) == L"{" && fill(L"{9", {}) == L"{9" &&
+                             fill(nullptr, {L"x"}).empty();
+        const Lang::Read read = Lang::use("{0} contracts from {1} outfits\t{1} Auftraggeber, {0} Auftr\u00E4ge\n"
+                                          "{0} h ago\tvor {0} h\n"
+                                          "{0} days ago\tvor ein paar Tagen\n"
+                                          "{0} min ago\tvor {0} {1} min\n",
+                                          "de");
+        const bool moved = fill(tr(L"{0} contracts from {1} outfits"), {L"12", L"3"}) == L"3 Auftraggeber, 12 Auftr\u00E4ge" &&
+                           fill(tr(L"{0} h ago"), {L"5"}) == L"vor 5 h";
+        const bool refused = read.texts == 2 && read.refused == 2 &&
+                             fill(tr(L"{0} days ago"), {L"3"}) == L"3 days ago" &&
+                             fill(tr(L"{0} min ago"), {L"7"}) == L"7 min ago";
+        Lang::none();
+        const std::wstring filter = SCMiner::gui_detail::dialogFilter({{L"Bedrock notes (*.txt)", L"*.txt"}, {L"All files", L"*.*"}});
+        const wchar_t old[] = L"Bedrock notes (*.txt)\0*.txt\0All files\0*.*\0";
+        const bool filtered = filter.size() + 1 == sizeof(old) / sizeof(old[0]) &&
+                              std::wmemcmp(filter.c_str(), old, filter.size() + 1) == 0;
+        allPassed &= check(filtered, "Language: a file dialog's filter put together from its kinds is the one written "
+                                     "out before, NULs and the closing NUL included");
+        allPassed &= check(english && moved && refused && Lang::slots(L"{1} x {0} {0}") == std::vector<std::string>{"{0}", "{0}", "{1}"},
+                           "Language: {0} {1} filled in by number, in the translation's order; a translation that "
+                           "drops or adds one is not used; a value is never read for braces itself");
+    }
+
     // ---- narrow texts of the app: English where they are made, the language where they are drawn ----
     {
         Lang::use("Contracts\tVertr\u00E4ge\nheavy\thoch\nPLANETS\tPLANETEN\nInstability\tInstabilit\u00E4t\n", "de");

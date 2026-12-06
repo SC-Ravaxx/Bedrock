@@ -13,3 +13,4 @@ src/gui/SettingsWindow.cpp	re:QUANTAINIUM|LARANITE|COPPER|(Taranite|Beryl|Borase
 src/gui/SettingsWindow.cpp	re:[\d,]+  ·  Δ\d+	a sample figure in the Settings preview
 *	Bedrock	the program's name, and the main window's title that other programs find it by
 src/Lang.cpp	re:.*	a language's name in its own language, as Settings offers it: never translated
+*	re:\*\.\w+(;\*\.\w+)+	a file dialog's pattern of file names

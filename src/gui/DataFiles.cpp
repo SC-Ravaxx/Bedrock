@@ -65,7 +65,7 @@ void MinerGUI::exportNotes(int folder, int note) {
     }
     suggested += L".txt";
     const std::wstring path = askForDataFile(notes_, true, suggested,
-                                             L"Bedrock notes (*.txt)\0*.txt\0All files\0*.*\0",
+                                             dialogFilter({{L"Bedrock notes (*.txt)", L"*.txt"}, {L"All files", L"*.*"}}).c_str(),
                                              L"Export notes", L"txt");
     if (path.empty()) return;   // thought better of it
     const std::string text = NoteBook::writeBundle(notes);
@@ -117,7 +117,7 @@ void MinerGUI::importNotes() {
     if (headless_) return;
     saveNote();
     const std::wstring path = askForDataFile(notes_, false, L"",
-                                             L"Bedrock notes (*.txt)\0*.txt\0All files\0*.*\0",
+                                             dialogFilter({{L"Bedrock notes (*.txt)", L"*.txt"}, {L"All files", L"*.*"}}).c_str(),
                                              L"Import notes", L"txt");
     if (path.empty()) return;   // thought better of it
     importNotesFrom(std::filesystem::path(path));
@@ -311,7 +311,7 @@ void MinerGUI::backUpData() {
     suggested += L".bedrock";
     const std::wstring path =
         askForDataFile(hwnd_, true, suggested,
-                       L"Bedrock backup (*.bedrock)\0*.bedrock\0All files\0*.*\0",
+                       dialogFilter({{L"Bedrock backup (*.bedrock)", L"*.bedrock"}, {L"All files", L"*.*"}}).c_str(),
                        L"Back up Bedrock data", L"bedrock");
     if (path.empty()) return;   // thought better of it
 
@@ -341,7 +341,8 @@ void MinerGUI::restoreData() {
     // Backups are .bedrock; an older .txt backup reads just the same
     const std::wstring path =
         askForDataFile(hwnd_, false, L"",
-                       L"Bedrock backup (*.bedrock, *.txt)\0*.bedrock;*.txt\0All files\0*.*\0",
+                       dialogFilter({{L"Bedrock backup (*.bedrock, *.txt)", L"*.bedrock;*.txt"}, {L"All files", L"*.*"}})
+                           .c_str(),
                        L"Restore Bedrock data", L"bedrock");
     if (path.empty()) {
         backupNoticeBad_ = false;

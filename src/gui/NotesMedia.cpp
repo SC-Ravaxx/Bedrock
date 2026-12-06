@@ -201,7 +201,7 @@ bool MinerGUI::pickFilesForOpenNote() {
     if (headless_ || noteFolder_ < 0 || noteIndex_ < 0) return false;
     const std::wstring path =
         askForDataFile(notes_, false, L"",
-                       L"Pictures (*.png;*.jpg;*.jpeg)\0*.png;*.jpg;*.jpeg\0All files\0*.*\0",
+                       dialogFilter({{L"Pictures (*.png;*.jpg;*.jpeg)", L"*.png;*.jpg;*.jpeg"}, {L"All files", L"*.*"}}).c_str(),
                        L"Add a picture to this note", nullptr);
     if (path.empty()) return false;   // thought better of it
     return addFilesToOpenNote({std::filesystem::path(path)});

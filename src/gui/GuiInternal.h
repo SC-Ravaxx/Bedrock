@@ -3,6 +3,7 @@
 // (namespace SCMiner::gui_detail, defined in GuiInternal.cpp). Not for other code.
 #pragma once
 
+#include "Lang.h"
 #include "MinerGUI.h"
 #include "FieldKeys.h"
 #include "EmbeddedData.h"
@@ -391,6 +392,9 @@ std::wstring upperWords(std::wstring text);
 
 std::wstring normaliseName(const std::wstring& s);
 
+// A file dialog's filter: each kind's words and its pattern, between NULs,
+// with the NUL at the end that closes the list
+std::wstring dialogFilter(std::initializer_list<std::pair<std::wstring, std::wstring>> kinds);
 std::wstring askForDataFile(HWND owner, bool saving, const std::wstring& suggested,
                             const wchar_t* filter, const wchar_t* title,
                             const wchar_t* ending);

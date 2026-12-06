@@ -182,8 +182,8 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             r.item = l.name;
             r.index = i;
             wchar_t stats[96];
-            std::swprintf(stats, 96, L"%.0f  ·  %.0f m  ·  %d slot%s", l.fracture, l.fullRange, l.slots,
-                          l.slots == 1 ? L"" : L"s");
+            std::swprintf(stats, 96, l.slots == 1 ? L"%.0f  ·  %.0f m  ·  %d slot" : L"%.0f  ·  %.0f m  ·  %d slots",
+                          l.fracture, l.fullRange, l.slots);
             r.stats = stats;
             for (const MiningLoadout* on : carried) r.fitted |= on->laser == &l;
             rows.push_back(std::move(r));

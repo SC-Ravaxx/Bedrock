@@ -515,18 +515,21 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     sideNote = L"Also secondary ore: ";
                     for (size_t h = 0; h < hosts.size(); h++) {
                         if (h) sideNote += L", ";
-                        sideNote += hosts[h].first + L" of ";
                         const auto& rocks = hosts[h].second;
-                        // "an Ouratite rock", "an Aluminium rock"
+                        // "of an Ouratite rock", "of a Gold rock", "of Gold and Beryl rocks"
                         if (rocks.size() == 1) {
                             const wchar_t first = rocks[0].empty() ? L'x' : (wchar_t)::towlower(rocks[0][0]);
-                            sideNote += std::wstring(L"aeiou").find(first) != std::wstring::npos ? L"an " : L"a ";
+                            sideNote += fill(std::wstring(L"aeiou").find(first) != std::wstring::npos ? L"{0} of an {1} rock"
+                                                                                                     : L"{0} of a {1} rock",
+                                             {hosts[h].first, rocks[0]});
+                        } else {
+                            std::wstring names;
+                            for (size_t k = 0; k < rocks.size(); k++) {
+                                if (k) names += k + 1 == rocks.size() ? L" and " : L", ";
+                                names += rocks[k];
+                            }
+                            sideNote += fill(L"{0} of {1} rocks", {hosts[h].first, names});
                         }
-                        for (size_t k = 0; k < rocks.size(); k++) {
-                            if (k) sideNote += k + 1 == rocks.size() ? L" and " : L", ";
-                            sideNote += rocks[k];
-                        }
-                        sideNote += rocks.size() == 1 ? L" rock" : L" rocks";
                     }
                     // (the quality in one piece, "Mostly 511 · 318–783": the
                     // line breaks before it, not at its dot)

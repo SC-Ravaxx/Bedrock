@@ -108,6 +108,21 @@ const wchar_t* tr(const wchar_t* english) {
     }
 }
 
+std::wstring fill(const wchar_t* text, std::initializer_list<std::wstring> values) {
+    std::wstring out;
+    if (text == nullptr) return out;
+    for (const wchar_t* at = text; *at != L'\0'; at++) {
+        if (at[0] == L'{' && at[1] >= L'0' && at[1] <= L'9' && at[2] == L'}' &&
+            static_cast<size_t>(at[1] - L'0') < values.size()) {
+            out += *(values.begin() + (at[1] - L'0'));
+            at += 2;
+        } else {
+            out += *at;
+        }
+    }
+    return out;
+}
+
 namespace Lang {
 
 std::wstring unescaped(const std::wstring& written) {
@@ -145,6 +160,17 @@ std::wstring unescaped(const std::wstring& written) {
         }
     }
     return text;
+}
+
+std::vector<std::string> slots(const std::wstring& text) {
+    std::vector<std::string> found;
+    for (size_t i = 0; i + 2 < text.size(); i++) {
+        if (text[i] == L'{' && text[i + 1] >= L'0' && text[i + 1] <= L'9' && text[i + 2] == L'}') {
+            found.push_back(std::string("{") + static_cast<char>(text[i + 1]) + "}");
+        }
+    }
+    std::sort(found.begin(), found.end());
+    return found;
 }
 
 std::vector<std::string> placeholders(const std::wstring& text) {
@@ -236,7 +262,7 @@ Read use(const std::string& fileBytes, const std::string& code) {
             read.untranslated++;
             continue;
         }
-        if (placeholders(english) != placeholders(translation)) {
+        if (placeholders(english) != placeholders(translation) || slots(english) != slots(translation)) {
             read.refused++;
             continue;
         }

@@ -559,8 +559,9 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         sub += L" to craft";
         if (bp.knownFromStart) sub += L"  \u00B7  Known from start";
         else if (bp.missions) {
-            sub += L"  \u00B7  Reward from " + std::to_wstring(bp.missions) + L" contract";
-            if (bp.missions != 1) sub += L"s";
+            sub += L"  \u00B7  ";
+            sub += bp.missions == 1 ? std::wstring(L"Reward from 1 contract")
+                                    : fill(L"Reward from {0} contracts", {std::to_wstring(bp.missions)});
         } else {
             sub += L"  \u00B7  No known contract reward";
         }
@@ -899,9 +900,11 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             // Every contract that lists it, grouped by employer. No ranking:
             // the game hands out a blueprint you do not own yet, so one
             // contract is not "likelier" than another - the choice is yours.
-            std::wstring head = std::to_wstring(bp.srcCount) + L" contract";
-            if (bp.srcCount != 1) head += L"s";
-            if (bp.employers > 1) head += L" from " + std::to_wstring(bp.employers) + L" outfits";
+            const std::wstring count = std::to_wstring(bp.srcCount);
+            std::wstring head = bp.employers > 1 ? fill(L"{0} contracts from {1} outfits",
+                                                        {count, std::to_wstring(bp.employers)})
+                                : bp.srcCount == 1 ? std::wstring(L"1 contract")
+                                                   : fill(L"{0} contracts", {count});
             // ...and beside the count, the way over to the planner: it opens
             // on this recipe's name and keeps only the sets that hand it out.
             // The count is drawn as one line with the link so the two sit on one

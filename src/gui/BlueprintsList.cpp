@@ -825,8 +825,8 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(L"Known from start", -1, &subFont, note, &rightAlign, &green);
         } else if (bp.missions) {
             Gdiplus::RectF note(rx, ry + scaleF(18), figW, scaleF(14));
-            std::wstring m = std::to_wstring(bp.missions) + L" contract";
-            if (bp.missions != 1) m += L"s";
+            const std::wstring m =
+                bp.missions == 1 ? std::wstring(L"1 contract") : fill(L"{0} contracts", {std::to_wstring(bp.missions)});
             g.DrawString(m.c_str(), -1, &subFont, note, &rightAlign, &faintBrush);
         }
 

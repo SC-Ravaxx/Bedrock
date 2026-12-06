@@ -430,7 +430,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     const float footY = (float)ch - scaleF(30);
     float y = top + scaleF(26);
     if (list.empty()) {
-        const std::wstring why = !dbQuery_.empty() ? L"No mission matches \u201C" + Chars::toWide(dbQuery_.text()) + L"\u201D"
+        const std::wstring why = !dbQuery_.empty() ? fill(L"No mission matches \u201C{0}\u201D", {Chars::toWide(dbQuery_.text())})
                                                    : std::wstring(L"No mission with these filters");
         g.DrawString(why.c_str(), -1, &subFont, Gdiplus::RectF(left, y, edge - left, scaleF(40)), nullptr, &dimBrush);
     }

@@ -42,8 +42,14 @@ letters, digits, `-` and `_` only.
 - Placeholders stay exactly as written, as many and in the same order: `%d`, `%ls`, `%s`, `%.0f`, `%+.2f`,
   `%lld`, and `%%` for a percent sign. A translation whose placeholders differ in anything - kind, order,
   digits, a flag - is not used: that text stays English. (So a number on screen always keeps its digits.)
-- A word order that needs the placeholders in another order cannot be written yet. Leave such a text
-  English and tell the owner which one it is.
+- `{0}`, `{1}`, `{2}` ... are slots for words or numbers Bedrock puts in. They may move anywhere in the
+  sentence, to suit the word order, but each of the English text's slots must be there, none added:
+  "{0} of a {1} rock" may become "{0} in einem {1}-Gestein". A translation that drops or adds one is
+  not used either.
+- Where English has a singular and a plural ("1 contract" and "{0} contracts", "%d slot" and
+  "%d slots"), they are two texts: translate each as a whole.
+- A word order that needs `%` placeholders in another order cannot be written. Leave such a text English
+  and tell the owner which one it is.
 
 ## 3. What not to translate
 
@@ -70,7 +76,7 @@ Check the file before you send it:
 
     python3 scripts/i18n/check.py <the source folder, wrapped> <code>.tsv
 
-It lists faults (placeholders not the same, a line without a tab), spaces at the ends that differ from
+It lists faults (placeholders or {n} slots not the same, a line without a tab), spaces at the ends that differ from
 the English, texts the code does not have (reworded since the list was made), and how many stay English.
 
 Developers can also run the self-test and the picture run with the language: `BEDROCK_LANG=<code>`

@@ -1,7 +1,7 @@
 # A language file held against the texts the code looks up.
 #   python scripts/i18n/check.py <source root> <lang.tsv> [--list <report.txt>]
-# Faults (exit 1): a translation whose placeholders differ from its key's in kind or order (Bedrock does
-# not use it), a line without a tab. To look at: spaces at the start or end that differ from the key's
+# Faults (exit 1): a translation whose placeholders differ from its key's in kind or order, or whose {0} {1}
+# ... are not the key's (Bedrock does not use it), a line without a tab. To look at: spaces at the start or end that differ from the key's
 # (pieces run together - wanted in a language that writes without spaces). Counted: keys the code does
 # not have, texts without a translation, keys twice.
 import collections
@@ -9,8 +9,13 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from texts import read_back, placeholders, written  # noqa: E402
+from texts import read_back, placeholders, slots, written  # noqa: E402
 from catalogue import collect  # noqa: E402
+
+
+def same(a, b):
+    """Bedrock takes a translation only when this holds (Lang::use): the printf placeholders and the {n}"""
+    return placeholders(a) == placeholders(b) and slots(a) == slots(b)
 
 
 def read_language(path):
@@ -59,12 +64,12 @@ def main(argv):
         if not translation:
             empty.append((no, english))
             continue
-        if placeholders(english) != placeholders(translation):
+        if not same(english, translation):
             holders.append((no, english, translation))
         elif edge(english) != edge(translation):
             spaces.append((no, english, translation))
     missing = [k for k in catalogue if not seen.get(k)]
-    used = [k for k in catalogue if seen.get(k) and placeholders(k) == placeholders(seen[k])]
+    used = [k for k in catalogue if seen.get(k) and same(k, seen[k])]
     print(f'{os.path.basename(argv[2])}: {len(rows)} lines with a tab ({dict(areas) if any(areas) else "two columns"}), '
           f'{len(no_tab)} without')
     print(f'the code looks up {len(catalogue)} texts: {len(used)} have a translation Bedrock uses, '

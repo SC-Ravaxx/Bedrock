@@ -551,29 +551,30 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 if (best >= 0) {
                     const long long gain = CRAFT_SOURCES[best].repGain;
                     const long long runs = (std::max)(1LL, (high - mine.reputation + gain - 1) / gain);
-                    rankNext = L"Next rank in approx. " + std::to_wstring(runs) + (runs == 1 ? L" run of " : L" runs of ") +
-                               contractTitle(CRAFT_SOURCES[best]) + L" (+" + grouped(gain) + L" " + unit + L" each)";
+                    rankNext = fill(runs == 1 ? L"Next rank in approx. 1 run of {1} (+{2} {3} each)"
+                                              : L"Next rank in approx. {0} runs of {1} (+{2} {3} each)",
+                                    {std::to_wstring(runs), contractTitle(CRAFT_SOURCES[best]), grouped(gain), unit});
                 }
             }
             const std::wstring version = toW(Reputation::versionName(ranksFrom_));
-            const std::wstring counted =
-                ranksFrom_ == Reputation::LIVE_WIPE ? L"since the " + version + L" reset" : L"in the " + version + L" logs";
+            const std::wstring counted = fill(ranksFrom_ == Reputation::LIVE_WIPE ? L"since the {0} reset" : L"in the {0} logs",
+                                              {version});
             const std::wstring since =
-                mine.completions > 0 ? L", +" + grouped(mine.gained) + L" " + unit + L" since" : std::wstring();
+                mine.completions > 0 ? fill(L", +{0} {1} since", {grouped(mine.gained), unit}) : std::wstring();
             if (mine.anchorRank >= 0) {
                 const std::wstring at = toW(REP_RANKS[lad.first + mine.anchorRank].name);
-                rankSource = L"From your logs: " + at + L" since " + dayOf(mine.anchorStamp) + L" (you took a " + at +
-                             L" mission)" + since + L".";
+                rankSource = fill(L"From your logs: {0} since {1} (you took a {0} mission){2}.",
+                                  {at, dayOf(mine.anchorStamp), since});
             } else if (mine.set) {
                 const std::wstring at =
                     toW(REP_RANKS[lad.first + Reputation::rankOf(ll, mine.reputation - mine.gained)].name);
-                rankSource = L"You set " + at + L" on " + dayOf(mine.setStamp) + since + L".";
+                rankSource = fill(L"You set {0} on {1}{2}.", {at, dayOf(mine.setStamp), since});
             } else if (mine.completions > 0) {
-                rankSource = L"From your logs: +" + grouped(mine.gained) + L" " + unit + L" from " +
-                             std::to_wstring(mine.completions) + (mine.completions == 1 ? L" mission " : L" missions ") +
-                             counted + L".";
+                rankSource = fill(mine.completions == 1 ? L"From your logs: +{0} {1} from 1 mission {3}."
+                                                        : L"From your logs: +{0} {1} from {2} missions {3}.",
+                                  {grouped(mine.gained), unit, std::to_wstring(mine.completions), counted});
             } else {
-                rankSource = L"Your logs show nothing of this outfit " + counted + L".";
+                rankSource = fill(L"Your logs show nothing of this outfit {0}.", {counted});
             }
             rankSource += mine.set ? L" Pick another rank above to change it." : L" Not right? Pick your rank above.";
         }
