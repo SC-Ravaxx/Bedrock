@@ -323,6 +323,14 @@ class Scan:
             # (a narrow literal only in TR_NOOP: a text looked up where it is made wide, for the catalogue)
             noop = k >= 2 and toks[k - 1].text == '(' and toks[k - 2].text == 'TR_NOOP' and e + 1 < n and \
                 toks[e + 1].text == ')'
+            if not any(g.wide for g in group) and k >= 2 and toks[k - 1].text == '(' and toks[k - 2].text == 'TR_NOOP':
+                # Its key in the catalogue is the literal's text sign by sign. With an escape ("\xC2\xB7"
+                # is one sign for the compiler and two here), a sign beyond ASCII, or a macro joined to it,
+                # the key would not be the text tr() is asked for, and a translation would never be found.
+                raw = ''.join(g.text for g in group)
+                if not noop or '\\' in raw or any(ord(c) > 126 for c in raw):
+                    sys.exit(f'{self.rel}:{toks[k].line}: a narrow text in TR_NOOP is written as plain ASCII, '
+                             'without an escape and without a macro beside it')
             if any(g.wide for g in group) or noop:
                 self.lits.append(self.judge(k, e, never, tables))
             k = e + 1
