@@ -88,6 +88,15 @@ std::vector<std::string> available(const std::filesystem::path& dataFolder, cons
 // zh-cn are named as zh-CN is.
 std::wstring nameOf(const std::string& code);
 
+// Who translated a language: the name on a "# Translated by: <name>" line
+// among the comments at the head of the file choose() would read, empty where
+// there is none. Only the head is read (up to the first text); signs that
+// would move or hide other text are left out, and a name longer than 48 signs
+// is cut.
+std::wstring translatorOf(const std::string& code);
+std::wstring translatorOf(const std::string& code, const std::filesystem::path& dataFolder,
+                          const std::filesystem::path& programFolder);
+
 // Developer builds: BEDROCK_LANG=<code> chooses a language whatever
 // region_config.txt says (shot runs, the self-test); "pseudo" gives every text
 // looked up back between \u00AB and \u00BB, with no file. BEDROCK_LANG_STATS=1 prints the

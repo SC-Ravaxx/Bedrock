@@ -728,7 +728,10 @@ public:
     // where there is no file.
     using LanguageCallback = std::function<void(const std::string& code)>;
     void setLanguageCallback(LanguageCallback callback) { onLanguage_ = std::move(callback); }
-    void setLanguages(const std::vector<std::string>& codes, const std::string& chosen);
+    // `by`: who translated each of `codes` (Lang::translatorOf), "" where the
+    // file names nobody; the card thanks each by name
+    void setLanguages(const std::vector<std::string>& codes, const std::string& chosen,
+                      const std::vector<std::wstring>& by = {});
     // ...one clicked, as the shot run shows it (the app is not told)
     void settingsLanguageForShot(const std::string& code) {
         languageChosen_ = code;
@@ -1847,6 +1850,7 @@ private:
     // the languages offered (setLanguages), the one ticked, and the one
     // Bedrock started in
     std::vector<std::string> languagesOffered_;
+    std::vector<std::wstring> languagesBy_;
     std::string languageChosen_, languageAtStart_;
     LanguageCallback onLanguage_;
 

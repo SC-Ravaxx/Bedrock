@@ -206,7 +206,7 @@ void ShotRun::shootSettings() {
         // ...the languages there are files for (made up: the run has none),
         // and one chosen for the next start; then none again
         gui.settingsPageForShot(MinerGUI::PAGE_GENERAL);
-        gui.setLanguages({"de", "fr", "ja", "pt-BR", "zh-CN"}, std::string());
+        gui.setLanguages({"de", "fr", "ja", "pt-BR", "zh-CN"}, std::string(), {L"", L"", L"", L"", L"Stiyl-Magnus"});
         pump();
         shoot(gui.settingsHandle(), "settings_languages.png", true);
         gui.settingsLanguageForShot("de");

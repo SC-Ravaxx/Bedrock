@@ -176,6 +176,21 @@ void checkLanguageChoice(bool& allPassed) {
     allPassed &= check(L::nameOf("de") == L"Deutsch" && L::nameOf("zh-CN") == L"\u7B80\u4F53\u4E2D\u6587" &&
                            L::nameOf("en") == L"English" && L::nameOf("xx") == L"xx",
                        "Languages offered in Settings: each in its own words, the code where the list has none");
+    // who translated a language: the line among the comments at the head of
+    // the file choose() reads
+    writeFile(program / "lang" / "zh-CN.tsv", "\xEF\xBB\xBF# Simplified Chinese\r\n#  translated BY:  Stiyl-Magnus \r\nOK\t\xE5\xA5\xBD\n");
+    writeFile(program / "lang" / "de.tsv", "# Translated by: the program folder's\n");
+    writeFile(data / "lang" / "fr.tsv", "# French\nDone\tFini\n# Translated by: after the first text\n");
+    writeFile(data / "lang" / "it.tsv", "# Translated by: Mi\xE2\x80\xAEr\x07" "a\n");
+    writeFile(data / "lang" / "nl.tsv", "# Translated by: " + std::string(60, 'n') + "\n");
+    allPassed &= check(L::translatorOf("zh-CN", data, program) == L"Stiyl-Magnus" &&
+                           L::translatorOf("de", data, program).empty() && L::translatorOf("fr", data, program).empty() &&
+                           L::translatorOf("it", data, program) == L"Mira" &&
+                           L::translatorOf("nl", data, program) == std::wstring(47, L'n') + L"\u2026" &&
+                           L::translatorOf("ja", data, program).empty() && L::translatorOf("../de", data, program).empty(),
+                       "Languages offered in Settings: the translator's name from the file's head (BOM, CR LF, any "
+                       "case), only from the file that is read, never after the first text, no control or direction "
+                       "sign, cut after 48 signs");
     // the choice is kept for the next start; the language in use stays
     const std::string was = L::configured(), inUse = L::code();
     L::remember("de");

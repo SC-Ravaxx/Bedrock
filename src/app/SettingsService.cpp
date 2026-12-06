@@ -21,7 +21,12 @@ void Application::setupSettings() {
     // the General page's languages: a choice is written to region_config.txt
     // and read at the next start (the fonts and the windows' titles are set
     // as Bedrock starts); the language in use stays until then
-    gui_->setLanguages(Lang::available(), Lang::configured());
+    {
+        const std::vector<std::string> codes = Lang::available();
+        std::vector<std::wstring> by;
+        for (const std::string& code : codes) by.push_back(Lang::translatorOf(code));
+        gui_->setLanguages(codes, Lang::configured(), by);
+    }
     gui_->setLanguageCallback([this](const std::string& code) {
         Lang::remember(code);
         saveRegionConfig();

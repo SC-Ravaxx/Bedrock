@@ -481,6 +481,63 @@ std::vector<std::string> available() {
     return available(AppPaths::data(), AppPaths::program());
 }
 
+std::wstring translatorOf(const std::string& code, const std::filesystem::path& dataFolder,
+                          const std::filesystem::path& programFolder) {
+    if (!fileName(code)) return std::wstring();
+    // the file choose() would read: the data folder's where it can be read
+    std::ifstream in;
+    for (const std::filesystem::path& folder : {dataFolder, programFolder}) {
+        const std::filesystem::path file = folder / "lang" / (code + ".tsv");
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(file, error) || error) continue;
+        const std::uintmax_t size = std::filesystem::file_size(file, error);
+        if (error || size > FILE_LIMIT) continue;
+        in.open(file, std::ios::binary);
+        if (in.is_open()) break;
+    }
+    if (!in.is_open()) return std::wstring();
+    static const char TAG[] = "translated by:";
+    const size_t tagSize = sizeof(TAG) - 1;
+    std::string line;
+    for (bool first = true; std::getline(in, line); first = false) {
+        if (first && line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
+        while (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        // the head ends with the first text
+        if (line[0] != '#') break;
+        size_t at = 1;
+        while (at < line.size() && (line[at] == ' ' || line[at] == '\t')) at++;
+        if (line.size() - at < tagSize) continue;
+        bool tagged = true;
+        for (size_t i = 0; i < tagSize && tagged; i++) {
+            char sign = line[at + i];
+            if (sign >= 'A' && sign <= 'Z') sign = static_cast<char>(sign - 'A' + 'a');
+            tagged = sign == TAG[i];
+        }
+        if (!tagged) continue;
+        std::u32string name;
+        for (const char32_t sign : Chars::fromUtf8(line.substr(at + tagSize))) {
+            // no control sign, and none that turns or hides the text around it
+            const bool control = sign < 0x20 || (sign >= 0x7F && sign < 0xA0);
+            const bool direction = (sign >= 0x200B && sign <= 0x200F) || (sign >= 0x202A && sign <= 0x202E) ||
+                                   (sign >= 0x2066 && sign <= 0x2069) || sign == 0xFEFF;
+            if (!control && !direction) name += sign;
+        }
+        while (!name.empty() && name.front() == U' ') name.erase(0, 1);
+        while (!name.empty() && name.back() == U' ') name.pop_back();
+        if (name.size() > 48) {
+            name.resize(47);
+            name += U'\u2026';
+        }
+        return Chars::toWide(name);
+    }
+    return std::wstring();
+}
+
+std::wstring translatorOf(const std::string& code) {
+    return translatorOf(code, AppPaths::data(), AppPaths::program());
+}
+
 std::wstring nameOf(const std::string& code) {
     static const std::pair<const char*, const wchar_t*> names[] = {
         {"en", L"English"},

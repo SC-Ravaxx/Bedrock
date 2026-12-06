@@ -51,6 +51,8 @@ Save a copy as `<code>.tsv`: `de.tsv`, `fr.tsv`, `pt-BR.tsv`, `zh-CN.tsv`, `ja.t
 - An empty translation, or no line at all: the text stays English.
 - A text given twice: the first line counts.
 - A translation of more than 4096 signs is not used.
+- A comment `# Translated by: <your name>` before the first text puts your name in Settings, under the
+  languages.
 - Written inside a text: `\n` a line break, `\t` a tab, `\\` a backslash, `\s` a space at the very start
   or end of a text, `\uXXXX` a character by its number.
 - Spaces at the ends matter. Many texts are pieces that Bedrock joins: `\s ·  grade\s` is put between two

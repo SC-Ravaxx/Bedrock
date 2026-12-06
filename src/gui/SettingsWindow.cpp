@@ -241,8 +241,11 @@ void MinerGUI::chooseColourSet(int set) {
     saveColours();
 }
 
-void MinerGUI::setLanguages(const std::vector<std::string>& codes, const std::string& chosen) {
+void MinerGUI::setLanguages(const std::vector<std::string>& codes, const std::string& chosen,
+                            const std::vector<std::wstring>& by) {
     languagesOffered_ = codes;
+    languagesBy_ = by;
+    languagesBy_.resize(codes.size());
     // (a language whose file is gone is English, as it is at the start)
     const bool offered = std::find(codes.begin(), codes.end(), chosen) != codes.end();
     languageChosen_ = languageAtStart_ = offered ? chosen : std::string();
@@ -1098,7 +1101,16 @@ void MinerGUI::paintSettings(HDC hdc) {
                     cx += w + scaleF(6);
                 }
                 const bool later = languageChosen_ != languageAtStart_;
-                const float h = cy + scaleF(26) - y + scaleF(14) + (later ? scaleF(20) : 0.0f);
+                // a line for each language whose file names its translator
+                std::vector<std::wstring> thanks;
+                for (size_t i = 0; i < languagesOffered_.size(); i++) {
+                    if (!languagesBy_[i].empty()) {
+                        thanks.push_back(fill(L"{0} \u2013 translation by {1}",
+                                              {Lang::nameOf(languagesOffered_[i]), languagesBy_[i]}));
+                    }
+                }
+                const float h = cy + scaleF(26) - y + scaleF(14) + (later ? scaleF(20) : 0.0f) +
+                                scaleF(20) * (float)thanks.size();
                 card(Gdiplus::RectF(leftX, y, colW, h));
                 cardHead(leftX, y, colW, L"LANGUAGE", nullptr);
                 for (size_t i = 0; i < codes.size(); i++) {
@@ -1108,9 +1120,16 @@ void MinerGUI::paintSettings(HDC hdc) {
                                isHot(hoverSettings_, chips[i]), scaleF(R_CONTROL));
                     settingsHits_.push_back({chips[i], 21, (int)i - 1});
                 }
+                float ty = cy + scaleF(34);
+                for (const std::wstring& line : thanks) {
+                    g.DrawString(line.c_str(), -1, &noteFont,
+                                 Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)), &oneLine,
+                                 &faintBrush);
+                    ty += scaleF(20);
+                }
                 if (later) {
                     g.DrawString(L"Takes effect the next time Bedrock starts", -1, &noteFont,
-                                 Gdiplus::RectF(leftX + scaleF(16), cy + scaleF(34), colW - scaleF(32), scaleF(16)),
+                                 Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)),
                                  &oneLine, &faintBrush);
                 }
             }
