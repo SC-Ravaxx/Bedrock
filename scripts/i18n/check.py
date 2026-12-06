@@ -8,6 +8,7 @@ import collections
 import os
 import sys
 
+sys.dont_write_bytecode = True   # no __pycache__ in the repository
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from texts import read_back, placeholders, slots, written  # noqa: E402
 from catalogue import collect  # noqa: E402
@@ -25,7 +26,8 @@ def same(a, b):
 def read_language(path):
     """The file as Lang::use reads it: [(line number, area, english, translation)], lines without a tab."""
     rows, no_tab = [], []
-    with open(path, 'r', encoding='utf-8-sig', newline='') as f:
+    # bytes that are no UTF-8 are read as U+FFFD, as Bedrock reads them
+    with open(path, 'r', encoding='utf-8-sig', errors='replace', newline='') as f:
         for no, line in enumerate(f.read().split('\n'), 1):
             line = line.rstrip('\r')
             if not line or line.startswith('#'):
@@ -78,8 +80,10 @@ def main(argv):
     used = [k for k in catalogue if seen.get(k) and same(k, seen[k])]
     print(f'{os.path.basename(argv[2])}: {len(rows)} lines with a tab ({dict(areas) if any(areas) else "two columns"}), '
           f'{len(no_tab)} without')
+    refused = len(catalogue) - len(used) - len(missing)
     print(f'the code looks up {len(catalogue)} texts: {len(used)} have a translation Bedrock uses, '
-          f'{len(missing)} stay English')
+          f'{len(catalogue) - len(used)} stay English'
+          + (f' ({len(missing)} without a translation, {refused} with one Bedrock refuses)' if refused else ''))
     print(f'keys the code does not have: {len(unknown)}'
           + (' (' + ', '.join(f'{a or "-"} {n}' for a, n in collections.Counter(u[1] for u in unknown).items()) + ')'
              if unknown else ''))
@@ -90,7 +94,7 @@ def main(argv):
     print(f'LOOK  spaces at the start or end not the same: {len(spaces)}')
     print(f'FAULT lines without a tab: {len(no_tab)}')
     if report:
-        with open(report, 'w', encoding='utf-8', newline='\n') as f:
+        with open(report, 'w', encoding='utf-8', errors='backslashreplace', newline='\n') as f:
             for title, items in (('PLACEHOLDERS', holders), ('SPACES', spaces)):
                 f.write(f'== {title} ({len(items)})\n')
                 for no, english, translation in items:

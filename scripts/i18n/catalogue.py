@@ -5,12 +5,14 @@ import collections
 import os
 import sys
 
+sys.dont_write_bytecode = True   # no __pycache__ in the repository
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from texts import scan_tree, written, placeholders  # noqa: E402
 
 HEAD = """\
 # Bedrock language file. Save it as lang/<code>.tsv (zh-CN.tsv, de.tsv) in Bedrock's data folder, UTF-8,
-# and put language=<code> into region_config.txt there.
+# and choose it in Settings (the LANGUAGE card is there once a file is; the choice applies at the next
+# start) - or put language=<code> into region_config.txt there.
 #
 # One text per line: the English text, a tab, the translation. A line that starts with # is a comment.
 # A text without a translation stays English, and so does one this file has no line for.
@@ -23,7 +25,13 @@ HEAD = """\
 #       strips spaces at the ends of lines cannot remove it.
 #   \\uXXXX  a character by its number (\\u00A0 is a no-break space)
 # Placeholders (%d, %ls, %.1f, %%) stay as they are and in their order: a translation that changes their
-# kind, order, flags, width or digits is not used (%.1f stays %.1f: a number keeps its digits).
+# kind, order, flags, width or digits is not used (%.1f stays %.1f: Bedrock prints each number as the
+# English text does). Write no digit of your own directly beside a placeholder.
+# {0}, {1} ... stand for words or numbers Bedrock puts in. They may change places, but each must be there
+# as often as in the English text: a translation that drops, adds or doubles one is not used. Where a
+# number decides between two texts ("1 day ago", "{0} days ago"), the first is shown for 1 and the
+# second for every other number.
+# A text of more than 4096 signs is not used.
 # A text that starts with # is written \\u0023 (a line that starts with # is a comment).
 #
 # The comment above a text names the files and functions it stands in.

@@ -122,7 +122,8 @@ def placeholders(text):
     percent sign before a letter, digit, $ or * that is no placeholder, "%" for one that stands alone."""
     found = []
     i, n = 0, len(text)
-    spec = re.compile(r'%([-+#0]*\*?\d*(?:\.\*?\d*)?[hlLzjt]*)(.?)', re.S)
+    # [0-9], not \d: Lang::placeholders reads the ASCII digits only
+    spec = re.compile(r'%([-+#0]*\*?[0-9]*(?:\.\*?[0-9]*)?[hlLzjt]*)(.?)', re.S)
     while i < n:
         if text[i] != '%':
             i += 1
