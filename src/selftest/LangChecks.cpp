@@ -352,6 +352,10 @@ void checkLanguage(bool& allPassed) {
                              fill(L"You set {0} on {1}{2}.", {L"Senior", L"4 Oct", L""}) == L"You set Senior on 4 Oct." &&
                              fill(L"{0} and {0}", {L"x"}) == L"x and x" && fill(L"{1} {5}", {L"a", L"b"}) == L"b {5}" &&
                              fill(L"{0}", {L"{1}"}) == L"{1}" && fill(L"{", {}) == L"{" && fill(L"{9", {}) == L"{9" &&
+                             // a value that holds a slot of its own while the other value is there: a fill
+                             // that puts value after value into the whole text would fill it in too
+                             fill(L"{0} {1}", {L"{1}", L"x"}) == L"{1} x" && fill(L"{1} {0}", {L"x", L"{0}"}) == L"{0} x" &&
+                             fill(L"{3}{2}", {L"a", L"b", L"c", L"d"}) == L"dc" &&
                              fill(nullptr, {L"x"}).empty();
         const Lang::Read read = Lang::use("{0} contracts from {1} outfits\t{1} Auftraggeber, {0} Auftr\u00E4ge\n"
                                           "{0} h ago\tvor {0} h\n"
