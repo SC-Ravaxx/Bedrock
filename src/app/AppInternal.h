@@ -266,6 +266,14 @@ bool listSecondByItsMass(bool keptSaysIt, float jobMass, float viewMass);
 // A list as one line, ore:share:quality per line, the inert rest '-'
 // (Application::takeRockContents' key)
 std::string listKeyOf(const RockContents& read);
+// A list the rock's looks summed give (readFiveListSum) goes on view only
+// where the view has none for that rock: it never takes the place of a list
+// on view (listBySum)
+bool listBySum(bool listOnView, bool summedGiven);
+// Which looks go into the rock's sum: a reading for the rock on view, on a
+// look whose own mass read is that rock's - the looks the rock's list
+// memory takes (fiveListVoices), so the sum starts anew where that does
+bool listSums(bool sumOn, float jobMass, float viewMass, bool ownMassIsTheView);
 
 // SignatureCapture.cpp
 cv::Rect pictureFor(const CaptureRegion& aim);

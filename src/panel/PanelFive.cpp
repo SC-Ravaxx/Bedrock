@@ -856,8 +856,10 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                 const cv::Rect box = cv::Rect(cv::Point(X(lay.listLeft - 8), Y(top - 5)),
                                               cv::Point(X(lay.listLeft + lay.listEnd + 12), Y(top + CAP + 5))) &
                                      cv::Rect(0, 0, bgr.cols, bgr.rows);
+                seen.listWords.push_back({0, 0, 0, 0, 0, 0});
                 if (box.width >= 8 && box.height >= 6) {
                     line.labelRow = bgr(box).clone();
+                    seen.listWords.back() = fiveListWordsAt(lay, L, s, box);
                     if (readList) {
                         const TextLineReader::Line read = lines->read(line.labelRow);
                         line.labelText = read.text;

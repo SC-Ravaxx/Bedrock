@@ -1128,6 +1128,45 @@ void FiveListMemory::add(const RockContents& read) {
     for (size_t k = 0; k < read.lines.size(); k++) slots[k].push_back(read.lines[k]);
 }
 
+void readFiveListSum(const std::vector<FiveFigure>& list, const std::vector<std::array<int, 6>>& words,
+                     const std::string& rockOre, float mass, float scu, TextLineReader& lines, FiveListSum& sum,
+                     RockContents& out) {
+    fiveListSumGives(fiveListLookOf(list, words, lines), rockOre, mass, scu, sum, out);
+}
+
+void fiveListSumGives(const FiveListLook& look, const std::string& rockOre, float mass, float scu, FiveListSum& sum,
+                      RockContents& out) {
+    auto read = std::make_shared<FiveListSumRead>();
+    read->look = look;
+    read->counted = sum.add(read->look);
+    read->choice = sum.choose();
+    const FiveListChoice& c = read->choice;
+    RockContents& given = read->list;
+    char note[96];
+    std::snprintf(note, sizeof(note), "5.0: summed over %d looks, lead %.1f", c.looks, c.lead);
+    given.note = note;
+    if (c.any) {
+        for (size_t k = 0; k < c.shares.size(); k++) {
+            RockPartRead part;
+            part.inert = c.ores[k] == "Inert";
+            part.ore = part.inert ? std::string() : c.ores[k];
+            part.percent = (float)(c.shares[k] / 100.0);
+            part.quality = c.qualities[k];
+            given.parts.push_back(part);
+        }
+    }
+    given.whole = false;
+    if (!c.given) {
+        given.note += "; " + c.note;
+    } else if (const char* fails = fiveListFails(given, rockOre, mass, scu)) {
+        given.whole = false;
+        given.note += std::string("; ") + fails;
+    } else {
+        given.whole = true;
+    }
+    out.summed = read;
+}
+
 bool fiveListVoices() {
     static const bool on = [] {
         const char* set = DEV_ENV("SCMINER_FIVE_LIST_VOICES");

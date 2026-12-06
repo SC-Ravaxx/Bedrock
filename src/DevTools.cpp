@@ -101,7 +101,84 @@ std::optional<SnapshotGeometry> sidecarGeometry(const std::string& pngFile) {
 // every frame of a real session instead of judged on the one frame that
 // prompted it. A shard and a shard count split the folder, so several of
 // these can run at once.
+namespace {
+
+std::string sumKeyOf(const std::vector<int>& shares, const std::vector<std::string>& ores, const std::vector<int>& q) {
+    std::string key;
+    char part[96];
+    for (size_t k = 0; k < shares.size(); k++) {
+        std::snprintf(part, sizeof(part), "%s:%.2f:%d;", ores[k] == "Inert" ? "-" : ores[k].c_str(), shares[k] / 100.0,
+                      q[k]);
+        key += part;
+    }
+    return key;
+}
+
+// SCMINER_FIVE_LIST_SUM_CASES=<file> with --panelbench <any folder> <out.csv>:
+// the list summed over looks on the probe's cases (five_list_probe.py), each
+// look a picture with the panel's labels and size - one line a look:
+// case<TAB>picture<TAB>labels x<TAB>labels y<TAB>size, a case's looks in a row.
+// Per look the list chosen from it alone and from the case's looks so far.
+int runListSumCases(const char* cases, const std::string& outCsv) {
+    std::ifstream in(cases);
+    std::ofstream out(outCsv, std::ios::trunc);
+    if (!in.is_open() || !out.is_open() || !panelLinesFive()) {
+        std::cout << "cannot read " << cases << " or write " << outCsv << " (or no 5.0 reader)" << std::endl;
+        return 1;
+    }
+    out << "case,picture,rows,alone,alone_lead,alone_shares_lead,alone_given,summed,summed_lead,summed_shares_lead,"
+           "summed_given,looks,counted,nearest,ms,choose_ms\n";
+    std::string line, current;
+    SCMiner::FiveListSum sum;
+    int done = 0;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::vector<std::string> f;
+        std::stringstream ss(line);
+        for (std::string x; std::getline(ss, x, '\t');) f.push_back(x);
+        if (f.size() < 5) continue;
+        if (f[0] != current) {
+            current = f[0];
+            sum = SCMiner::FiveListSum();
+        }
+        const cv::Mat picture = cv::imread(f[1], cv::IMREAD_COLOR);
+        if (picture.empty()) {
+            std::cout << "cannot read " << f[1] << std::endl;
+            return 1;
+        }
+        const auto t0 = std::chrono::steady_clock::now();
+        std::vector<SCMiner::FiveFigure> rows;
+        std::vector<SCMiner::FiveListWords> words;
+        SCMiner::fiveListRowsAt(picture, std::atoi(f[2].c_str()), std::atoi(f[3].c_str()), std::atof(f[4].c_str()), rows,
+                                words);
+        const SCMiner::FiveListLook look = SCMiner::fiveListLookOf(rows, words, *panelLinesFive());
+        const auto t1 = std::chrono::steady_clock::now();
+        SCMiner::FiveListSum one;
+        one.add(look);
+        const SCMiner::FiveListChoice alone = one.choose(SCMiner::FIVE_LIST_SUM_BAR, true);
+        const double nearest = sum.nearest(look);
+        sum.add(look);
+        const SCMiner::FiveListChoice summed = sum.choose(SCMiner::FIVE_LIST_SUM_BAR, true);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const double chooseMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
+        char nums[256];
+        out << f[0] << "," << f[1] << "," << look.rows.size() << ","
+            << SCMiner::csvQuoted(sumKeyOf(alone.shares, alone.ores, alone.qualities));
+        std::snprintf(nums, sizeof(nums), ",%.4f,%.4f,%d,", alone.lead, alone.sharesLead, alone.given ? 1 : 0);
+        out << nums << SCMiner::csvQuoted(sumKeyOf(summed.shares, summed.ores, summed.qualities));
+        std::snprintf(nums, sizeof(nums), ",%.4f,%.4f,%d,%d,%d,%.4f,%.1f,%.1f", summed.lead, summed.sharesLead,
+                      summed.given ? 1 : 0, sum.given, sum.counted, nearest, ms, chooseMs);
+        out << nums << "\n";
+        if (++done % 25 == 0) std::cout << done << " looks" << std::endl;
+    }
+    std::cout << done << " looks into " << outCsv << std::endl;
+    return 0;
+}
+
+}  // namespace
+
 int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, int shards) {
+    if (const char* cases = DEV_ENV("SCMINER_FIVE_LIST_SUM_CASES")) return runListSumCases(cases, outCsv);
     std::vector<std::string> files;
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
@@ -143,7 +220,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     size_t from = 0, to = files.size();
     if (sequence) {
         out << ",steady,steady_mass,steady_res,steady_inst,steady_resdelta,steady_instdelta,steady_scu,steady_note"
-               ",contents,contents_note";
+               ",contents,contents_note"
+               ",sum,sum_lead,sum_given,sum_looks,sum_counted,sum_note,sum_near,sum_alone,sum_alone_lead,"
+               "sumb,sumb_lead,sumb_looks,sumb_counted,sum_ms";
         looks.open(outCsv + ".looks.jsonl", std::ios::trunc);
         if (shards > 1) {
             from = files.size() * (size_t)shard / (size_t)shards;
@@ -180,6 +259,18 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // (Application::contentsKept_; SCMINER_FIVE_LIST_VOICES): fed and used on
     // looks whose own mass read is that rock's, the voice in contents_note
     SCMiner::FiveListMemory kept;
+    // ...and the rock's looks summed for its list, as the app's
+    // (Application::contentsSum_, readFiveListSum; SCMINER_FIVE_LIST_SUM=0 off):
+    // sum the app's way - fed on looks whose own mass read is the rock on
+    // view's (app_detail::listSums) - and sumb, fed on every look read for the
+    // rock on view (not weighed by another rock's mass), for comparison
+    SCMiner::FiveListSum summed, summedB;
+    // ...and once a sum gives its list, the app shows it and reads the rock's
+    // list no more: the bench then reads no more looks into that sum and
+    // writes the list it gave on each look of that rock (the same as summing
+    // on: the sum does not change without looks) - a bench at the app's cost
+    std::string doneKeyA, doneKeyB, doneNoteA;
+    double doneLeadA = 0, doneLeadB = 0;
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
@@ -259,6 +350,11 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             out << "," << (settled ? std::string(steady) : std::string("0,,,,,,")) << "," << SCMiner::csvQuoted(steadier.note());
             SCMiner::RockContents contents;
             std::string key;
+            std::string sumKey, sumNote, sumAlone, sumbKey;
+            double sumLead = 0, sumNear = -1, sumAloneLead = 0, sumbLead = 0, sumMs = 0, sumCpu = 0;
+            int sumGiven = 0, sumLooks = 0, sumCounted = 0, sumbLooks = 0, sumbCounted = 0;
+            const auto r0 = std::chrono::steady_clock::now();
+            const double rc0 = SCMiner::processCpuMs();
             if (onView.mass > 0 && p.labels.x >= 0 && frame.rows >= 900 && panelLines() && panelLinesFive()) {
                 const bool voices = SCMiner::fiveListVoices() && p.labelGlyph == SCMiner::FIVE_PANEL;
                 if (voices) kept.forRock(onView.mass, steadier.restarts());
@@ -266,6 +362,72 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 SCMiner::readContentsOnLook(frame, p, steadier.lastLook(), onView, *panelLines(), *panelLinesFive(),
                                             contents, own ? &kept : nullptr);
                 if (own) kept.add(contents);
+                if (SCMiner::fiveListSumOn() && p.labelGlyph == SCMiner::FIVE_PANEL) {
+                    const auto s0 = std::chrono::steady_clock::now();
+                    const double c0 = SCMiner::processCpuMs();
+                    float mass = onView.mass, scu = onView.scu;
+                    const bool weighed = SCMiner::fiveListWeighedBy(steadier.lastLook(), mass, scu);
+                    const bool feedA = !weighed && SCMiner::fiveOwnMassIs(steadier.lastLook(), onView.mass);
+                    const bool feedB = !weighed;
+                    summed.forRock(onView.mass, steadier.restarts());
+                    summedB.forRock(onView.mass, steadier.restarts());
+                    if (summed.given == 0) doneKeyA.clear();
+                    if (summedB.given == 0) doneKeyB.clear();
+                    if (feedA && !doneKeyA.empty()) {
+                        sumKey = doneKeyA;
+                        sumLead = doneLeadA;
+                        sumGiven = 1;
+                        sumNote = doneNoteA + "; given before";
+                        sumLooks = summed.given;
+                        sumCounted = summed.counted;
+                    }
+                    if (feedB && !doneKeyB.empty()) {
+                        sumbKey = doneKeyB;
+                        sumbLead = doneLeadB;
+                        sumbLooks = summedB.given;
+                        sumbCounted = summedB.counted;
+                    }
+                    if ((feedA && doneKeyA.empty()) || (feedB && doneKeyB.empty())) {
+                        const SCMiner::FiveListLook look =
+                            SCMiner::fiveListLookOf(steadier.lastLook().list, steadier.lastLook().listWords,
+                                                    *panelLinesFive());
+                        SCMiner::FiveListSum one;
+                        one.add(look);
+                        const SCMiner::FiveListChoice alone = one.choose();
+                        sumAlone = SCMiner::sumKeyOfChoice(alone);
+                        sumAloneLead = alone.lead;
+                        if (feedA && doneKeyA.empty()) {
+                            sumNear = summed.nearest(look);
+                            SCMiner::RockContents gives;
+                            SCMiner::fiveListSumGives(look, onView.ore, mass, scu, summed, gives);
+                            sumKey = gives.summed->list.whole ? SCMiner::sumKeyOfChoice(gives.summed->choice) : "";
+                            sumLead = gives.summed->choice.lead;
+                            sumGiven = gives.summed->choice.given ? 1 : 0;
+                            sumNote = gives.summed->list.note;
+                            sumLooks = summed.given;
+                            sumCounted = summed.counted;
+                            if (!sumKey.empty()) {
+                                doneKeyA = sumKey;
+                                doneLeadA = sumLead;
+                                doneNoteA = sumNote;
+                            }
+                        }
+                        if (feedB && doneKeyB.empty()) {
+                            SCMiner::RockContents gives;
+                            SCMiner::fiveListSumGives(look, onView.ore, mass, scu, summedB, gives);
+                            sumbKey = gives.summed->list.whole ? SCMiner::sumKeyOfChoice(gives.summed->choice) : "";
+                            sumbLead = gives.summed->choice.lead;
+                            sumbLooks = summedB.given;
+                            sumbCounted = summedB.counted;
+                            if (!sumbKey.empty()) {
+                                doneKeyB = sumbKey;
+                                doneLeadB = sumbLead;
+                            }
+                        }
+                    }
+                    sumMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s0).count();
+                    sumCpu = SCMiner::processCpuMs() - c0;
+                }
                 char part[96];
                 for (const SCMiner::RockPartRead& line : contents.parts) {
                     std::snprintf(part, sizeof(part), "%s:%.2f:%d;", line.inert ? "-" : line.ore.c_str(), line.percent,
@@ -275,6 +437,25 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 if (!contents.whole) key.clear();
             }
             out << "," << SCMiner::csvQuoted(key) << "," << SCMiner::csvQuoted(contents.note);
+            {
+                char nums[160];
+                out << "," << SCMiner::csvQuoted(sumKey);
+                std::snprintf(nums, sizeof(nums), ",%.3f,%d,%d,%d,", sumLead, sumGiven, sumLooks, sumCounted);
+                out << nums << SCMiner::csvQuoted(sumNote);
+                std::snprintf(nums, sizeof(nums), ",%.3f,", sumNear);
+                out << nums << SCMiner::csvQuoted(sumAlone);
+                std::snprintf(nums, sizeof(nums), ",%.3f,", sumAloneLead);
+                out << nums << SCMiner::csvQuoted(sumbKey);
+                std::snprintf(nums, sizeof(nums), ",%.3f,%d,%d,%.1f", sumbLead, sumbLooks, sumbCounted, sumMs);
+                out << nums;
+                // SCMINER_LOOK_CPU: the list's reading and the sum's part of it
+                static const bool lookCpu = DEV_ENV("SCMINER_LOOK_CPU") != nullptr;
+                if (lookCpu) {
+                    std::cout << "list_cpu," << std::filesystem::path(files[i]).filename().string() << ","
+                              << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - r0).count()
+                              << "," << SCMiner::processCpuMs() - rc0 << "," << sumMs << "," << sumCpu << std::endl;
+                }
+            }
         }
         out << std::endl;
         if (++done % 25 == 0) std::cout << done << " read" << std::endl;

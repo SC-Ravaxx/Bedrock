@@ -25,7 +25,10 @@
 
 #include <opencv2/core.hpp>
 
+#include "FiveListSum.h"
+
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -55,6 +58,8 @@ struct FiveListSlot {
     std::string numerals;    // "4117" for 41.17%
 };
 
+struct FiveListSumRead;
+
 struct RockContents {
     std::vector<RockPartRead> parts;   // in the panel's order
     bool whole = false;      // every line made sense, and the shares add up to the rock
@@ -62,6 +67,18 @@ struct RockContents {
     std::string note;        // for the tools: why not, or how it was read
     double ms = 0;
     std::vector<FiveListSlot> lines;   // 5.0: each line read on the look, from the top
+    // 5.0: what the look gave the rock's summed list, and the list the sum
+    // gives with it (readFiveListSum); none where the look was not summed
+    std::shared_ptr<const FiveListSumRead> summed;
+};
+
+// A look's part in its rock's summed list (FiveListSum) and what the sum
+// gives with it
+struct FiveListSumRead {
+    FiveListLook look;        // for the rock's sum (FiveListSum::add)
+    bool counted = false;     // ...counted there: no look alike it was counted before
+    FiveListChoice choice;    // the sum's choice with this look
+    RockContents list;        // ...as a list: whole where it is given at the bar and passes every check of a list
 };
 
 // What the looks of the rock on view read on each line of its list: kept for
@@ -155,6 +172,18 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
                       TextLineReader& lines, RockContents& out, const FiveListMemory* kept = nullptr);
 // The rock's other looks as a second voice for its list: SCMINER_FIVE_LIST_VOICES=1
 bool fiveListVoices();
+// The look's list lines into the rock's sum (FiveListSum, the caller's copy),
+// and the list the sum then gives: the likeliest set of shares that adds up
+// over the rock's looks, each quality the likeliest of its ore's values, at a
+// lead of FIVE_LIST_SUM_BAR - and, as any list by line, not the scan's
+// stand-in, a rock of its kind where `rockOre` is known, and fitting the rock's
+// mass at its volume. In `out.summed`; `words` beside `list` (FiveLook::listWords).
+void readFiveListSum(const std::vector<FiveFigure>& list, const std::vector<std::array<int, 6>>& words,
+                     const std::string& rockOre, float mass, float scu, TextLineReader& lines, FiveListSum& sum,
+                     RockContents& out);
+// ...the same for a look's lines read already (fiveListLookOf)
+void fiveListSumGives(const FiveListLook& look, const std::string& rockOre, float mass, float scu, FiveListSum& sum,
+                      RockContents& out);
 // Whether a 5.0 look's own mass read - the value its readings of the mass
 // give most often - is that mass, or that mass with one figure misread: the
 // look shows the rock on view, and its list may go with that rock's

@@ -122,6 +122,95 @@ void checkAppServices(bool& allPassed) {
         allPassed &= check(App::listKeyOf(read) == other, "App: a list as one line, as the view keeps it (got " +
                                                               App::listKeyOf(read) + ")");
     }
+    // ---- a rock's list from its looks summed (the cloud's proposal C, 6 December 2026) ----
+    [&] {
+        // Made-up looks of a rock holding 30.00 % Agricium at 667 and 69.99 %
+        // inert rest: every share of a line -30 under its best, a line past
+        // the list nothing but no lettering. Look A also has 30.01 % 4 under
+        // the best (with 69.99 that adds up to 100.00: a lead of 4); B the same
+        // and 69.98 % on the second line 6 under; C 30.01 % and 29.99 % 4 and
+        // 7 under.
+        using SCMiner::FiveListLook;
+        const std::vector<int>& values = SCMiner::fiveListQualityValues();
+        auto lookOf = [&](const std::map<int, double>& first, const std::map<int, double>& second, int share0,
+                          int share1, const std::string& ore, int quality) {
+            FiveListLook look;
+            for (int r = 0; r < 4; r++) {
+                FiveListLook::Row row;
+                row.share.assign(10001, r < 2 ? -30.0 : -50.0);
+                row.nothing = r < 2 ? -50.0 : 0.0;
+                if (r == 0) row.share[share0] = 0.0;
+                if (r == 1) row.share[share1] = 0.0;
+                for (const auto& [h, v] : r == 0 ? first : r == 1 ? second : std::map<int, double>()) row.share[h] = v;
+                row.name = r == 0 ? ore : r == 1 ? "Inert" : "";
+                row.quality.assign(values.size(), -20.0);
+                for (size_t i = 0; i < values.size(); i++) {
+                    if (r == 0 && values[i] == quality) row.quality[i] = 0.0;
+                }
+                look.rows.push_back(row);
+            }
+            return look;
+        };
+        const FiveListLook A = lookOf({{3001, -4.0}}, {}, 3000, 6999, "Agricium", 667);
+        const FiveListLook B = lookOf({{3001, -4.0}}, {{6998, -6.0}}, 3000, 6999, "Agricium", 667);
+        const FiveListLook C = lookOf({{3001, -4.0}, {2999, -7.0}}, {}, 3000, 6999, "Agricium", 667);
+        const std::string right = "Agricium:30.00:667;-:69.99:0;";
+        // the bar: one look at a lead of 4 gives nothing, two different looks 8
+        // nothing, three 12 the list
+        SCMiner::FiveListSum sum;
+        sum.forRock(1500, 1);
+        sum.add(A);
+        const SCMiner::FiveListChoice one = sum.choose();
+        sum.add(B);
+        const SCMiner::FiveListChoice two = sum.choose();
+        sum.add(C);
+        const SCMiner::FiveListChoice three = sum.choose();
+        allPassed &= check(!one.given && std::abs(one.lead - 4) < 1e-6 && !two.given && std::abs(two.lead - 8) < 1e-6 &&
+                               three.given && std::abs(three.lead - 12) < 1e-6 &&
+                               SCMiner::sumKeyOfChoice(three) == right && sum.choose(12.0).given &&
+                               !sum.choose(12.5).given && SCMiner::FIVE_LIST_SUM_BAR == 10.0,
+                           "Summed list: a rock's looks summed give its list at a lead of 10 - three looks leading by "
+                           "4, 4 and 4 (12), not one (4) or two (8) (got " + SCMiner::sumKeyOfChoice(three) + " at " +
+                               std::to_string(three.lead) + ")");
+        // looks alike count once: look A eight times stays at A's lead
+        SCMiner::FiveListSum still;
+        still.forRock(1500, 1);
+        int counted = 0;
+        for (int k = 0; k < 8; k++) counted += still.add(A) ? 1 : 0;
+        const SCMiner::FiveListChoice eight = still.choose();
+        allPassed &= check(counted == 1 && still.counted == 1 && still.given == 8 && !eight.given &&
+                               std::abs(eight.lead - 4) < 1e-6,
+                           "Summed list: one look given eight times counts once - a player standing still gives no "
+                           "more evidence than one look (lead " + std::to_string(eight.lead) + ", counted " +
+                               std::to_string(still.counted) + ")");
+        // the sum starts anew with the next rock: after the 1,500 kg rock's
+        // three looks, one look of a Tin rock of 900 kg (40.00 % at 340, 59.99 %
+        // inert, a lead of 4) gives that rock's list only, and not at the bar -
+        // the first rock's list is not carried over; nor across a restart of the
+        // steadier for the same mass
+        const FiveListLook D = lookOf({{4001, -4.0}}, {}, 4000, 5999, "Tin", 340);
+        SCMiner::FiveListSum turn = sum;
+        turn.forRock(900, 1);
+        turn.add(D);
+        const SCMiner::FiveListChoice next = turn.choose();
+        SCMiner::FiveListSum again = sum;
+        again.forRock(1500, 2);
+        again.add(D);
+        const SCMiner::FiveListChoice restarted = again.choose();
+        SCMiner::FiveListSum same = sum;
+        same.forRock(1500, 1);
+        allPassed &= check(!next.given && turn.counted == 1 && SCMiner::sumKeyOfChoice(next) == "Tin:40.00:340;-:59.99:0;" &&
+                               !restarted.given && again.counted == 1 && same.counted == 3,
+                           "Summed list: the sum starts anew with the next rock (another mass on view, or the "
+                           "steadier starting again) - two rocks in turn, the second's one look gives no list and "
+                           "never the first rock's (got " + SCMiner::sumKeyOfChoice(next) + ")");
+        // never in place of a list on view; only the looks the rock's list memory takes
+        allPassed &= check(App::listBySum(false, true) && !App::listBySum(true, true) && !App::listBySum(false, false) &&
+                               App::listSums(true, 1500, 1500, true) && !App::listSums(true, 900, 1500, true) &&
+                               !App::listSums(true, 1500, 1500, false) && !App::listSums(false, 1500, 1500, true),
+                           "Summed list: given only where the view has no list for the rock, never in place of one on "
+                           "view; fed only by readings for the rock on view on looks whose own mass is that rock's");
+    }();
     // ---- the next rock's list read beside the list on view (light round 17) ----
     {
         allPassed &= check(App::listAsked(81, 81, 508) && !App::listAsked(81, 81, 0) && !App::listAsked(81, 81, 82) &&

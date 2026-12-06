@@ -142,6 +142,25 @@ bool app_detail::listSecondByItsMass(bool keptSaysIt, float jobMass, float viewM
     return keptSaysIt && sameMassRead(jobMass, viewMass);
 }
 
+// The rock's looks summed (the cloud's proposal C, his decision of 6
+// December 2026): the likeliest set of shares that adds up over the rock's
+// looks, given at a lead of 10 (FiveListSum, readFiveListSum). It gives a list
+// only where the view has none for the rock yet - two readings alike stay the
+// first way to a list, and a list on view is never replaced by the sum.
+bool app_detail::listBySum(bool listOnView, bool summedGiven) {
+    return !listOnView && summedGiven;
+}
+
+// The sum takes the looks the rock's list memory takes - a reading for the
+// rock on view (not weighed by another rock's mass, fiveListWeighedBy) on a
+// look whose own mass read is that rock's (fiveOwnMassIs) - and starts anew
+// with it (FiveListSum::forRock: another mass on view, the steadier starting
+// again): the next rock's looks in the old rock's sum gave, over the recorded
+// pairs of rocks, a list of neither at a lead of 10.9.
+bool app_detail::listSums(bool sumOn, float jobMass, float viewMass, bool ownMassIsTheView) {
+    return sumOn && jobMass == viewMass && ownMassIsTheView;
+}
+
 std::string app_detail::listKeyOf(const RockContents& read) {
     std::string key;
     char text[96];
@@ -167,6 +186,10 @@ bool Application::collectRockContents() {
     // asked for while that rock is on view (fiveListVoices)
     if (contentsJobFeeds_ && sameMassRead(contentsKept_.mass, contentsJobMass_)) contentsKept_.add(read);
     contentsJobFeeds_ = false;
+    // ...and what it gave the rock's sum (readFiveListSum), as the job's copy took it
+    const bool summed = contentsJobSums_ && read.summed && sameMassRead(contentsSum_.mass, contentsJobMass_);
+    if (summed) contentsSum_.add(read.summed->look);
+    contentsJobSums_ = false;
     if (DEV_ENV("SCMINER_CONTENTS_LOG")) {
         std::cout << "\n[rock] list for " << (int)contentsJobMass_ << " kg at " << (int)shownRock_.mass << " kg: "
                   << (read.whole ? "whole" : "not whole") << ", " << read.parts.size() << " lines, sum " << read.sum
@@ -220,6 +243,14 @@ bool Application::collectRockContents() {
     rock.ore = shownRock_.ore;
     const bool firstOfTwo = read.whole && contentsFor_ <= 0;
     takeRockContents(read, rock);
+    // ...and where the view has no list for the rock still, the one its looks
+    // summed give (listBySum)
+    if (summed && sameMassRead(contentsJobMass_, shownRock_.mass) &&
+        app_detail::listBySum(contentsFor_ > 0, read.summed->list.whole)) {
+        const RockContents& list = read.summed->list;
+        logRockList("summed", contentsJobMass_, shownRock_.mass, &list, contentsTries_, "the rock's looks summed");
+        showRockContents(list, rock, app_detail::listKeyOf(list), "by its looks summed");
+    }
     return firstOfTwo && contentsFor_ <= 0;
 }
 
@@ -300,11 +331,20 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
                                 fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass);
             if (fiveListVoices()) contentsKept_.forRock(rock.mass, fiveSteadier_.restarts());
             contentsJobFeeds_ = voices;
-            contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list, ore = rock.ore,
+            // ...and the look into the rock's sum, a copy of it to the job
+            // (listSums, readFiveListSum)
+            const bool sums = app_detail::listSums(fiveListSumOn(), contentsJobMass_, rock.mass,
+                                                   fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass));
+            if (fiveListSumOn()) contentsSum_.forRock(rock.mass, fiveSteadier_.restarts());
+            contentsJobSums_ = sums;
+            contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list,
+                                                           words = fiveSteadier_.lastLook().listWords, ore = rock.ore,
                                                            mass, scu, voices,
-                                                           kept = voices ? contentsKept_ : FiveListMemory()]() {
+                                                           kept = voices ? contentsKept_ : FiveListMemory(), sums,
+                                                           sum = sums ? contentsSum_ : FiveListSum()]() mutable {
                 RockContents read;
                 readFiveContents(list, ore, mass, scu, *lines, read, voices ? &kept : nullptr);
+                if (sums) readFiveListSum(list, words, ore, mass, scu, *lines, sum, read);
                 return read;
             });
         } else {
@@ -322,15 +362,7 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
 
 void Application::takeRockContents(const RockContents& read, const RockStats& rock) {
     if (!read.whole) return;
-    std::string key, words;
-    char text[96];
-    for (const RockPartRead& part : read.parts) {
-        std::snprintf(text, sizeof(text), "%s:%.2f:%d;", part.inert ? "-" : part.ore.c_str(), part.percent, part.quality);
-        key += text;
-        if (part.inert) std::snprintf(text, sizeof(text), "%.2f %% inert", part.percent);
-        else std::snprintf(text, sizeof(text), "%.2f %% %s at %d", part.percent, part.ore.c_str(), part.quality);
-        words += (words.empty() ? "" : ", ") + std::string(text);
-    }
+    const std::string key = app_detail::listKeyOf(read);
     if (key != contentsSeen_) {
         // Once: the next look says whether it stands. And a whole list that
         // is not the one on view says that one is another rock's.
@@ -345,8 +377,20 @@ void Application::takeRockContents(const RockContents& read, const RockStats& ro
         }
         return;
     }
+    showRockContents(read, rock, key, "");
+}
+
+void Application::showRockContents(const RockContents& read, const RockStats& rock, const std::string& key,
+                                   const char* how) {
+    std::string words;
+    char text[96];
+    for (const RockPartRead& part : read.parts) {
+        if (part.inert) std::snprintf(text, sizeof(text), "%.2f %% inert", part.percent);
+        else std::snprintf(text, sizeof(text), "%.2f %% %s at %d", part.percent, part.ore.c_str(), part.quality);
+        words += (words.empty() ? "" : ", ") + std::string(text);
+    }
     const bool said = contentsFor_ > 0 && key == contentsShown_;
-    if (!said) logRockList("shown", rock.mass, rock.mass, &read, contentsTries_, "");
+    if (!said) logRockList("shown", rock.mass, rock.mass, &read, contentsTries_, how);
     contentsFor_ = rock.mass;
     contentsShown_ = key;
     contentsTries_ = 0;

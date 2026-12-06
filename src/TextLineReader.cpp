@@ -286,6 +286,37 @@ cv::Mat TextLineReader::probabilities(const cv::Mat& input) {
     return cv::Mat(out.size[1], out.size[2], CV_32F, const_cast<float*>(out.ptr<float>())).clone();
 }
 
+std::vector<cv::Mat> TextLineReader::probabilities(const std::vector<cv::Mat>& pictures) {
+    // One pass a picture: the net's ONNX graph has its batch of one in a
+    // reshape, so several pictures cannot go through in one pass
+    std::vector<cv::Mat> out;
+    for (const cv::Mat& p : pictures) out.push_back(probabilities(p));
+    return out;
+}
+
+TextLineReader::Line TextLineReader::decode(const cv::Mat& probabilities) const {
+    Line line;
+    if (!impl_->ready || probabilities.empty() || probabilities.type() != CV_32F) return line;
+    const int steps = probabilities.rows, classes = probabilities.cols;
+    int previous = -1, kept = 0;
+    double sum = 0.0;
+    line.least = 1.0;
+    for (int t = 0; t < steps; t++) {
+        const float* row = probabilities.ptr<float>(t);
+        const int best = static_cast<int>(std::max_element(row, row + classes) - row);
+        if (best != 0 && best != previous && best - 1 < static_cast<int>(impl_->keys.size())) {
+            line.text += impl_->keys[best - 1];
+            sum += row[best];
+            line.least = (std::min)(line.least, static_cast<double>(row[best]));
+            kept++;
+        }
+        previous = best;
+    }
+    line.mean = kept > 0 ? sum / kept : 0.0;
+    if (kept == 0) line.least = 0.0;
+    return line;
+}
+
 bool TextLineReader::classesOf(const std::string& text, std::vector<int>& classes) const {
     classes.clear();
     for (size_t i = 0; i < text.size();) {

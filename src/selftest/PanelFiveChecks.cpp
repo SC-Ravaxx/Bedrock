@@ -1,6 +1,7 @@
 // The self-test of the 5.0 scan panel (PanelFive, FiveSteadier): the panel's own
 // writing, its looks summed and steadied. Called from the break model's checks,
 // where these checks stood among rocks of one loadout.
+#include "FiveListSum.h"
 #include "SelfTestSupport.h"
 #include "PanelFiveModel.h"
 #include "RockLookPace.h"
@@ -199,6 +200,54 @@ void checkFivePanel(bool& allPassed) {
             SCMiner::FiveSteadier golemGlyphs;
             golemLines.readRowsWith(&rowReader);
             SCMiner::RockStats golemRock, glyphsRock;
+            // The summed list's shares weighed on the app's own Golem picture:
+            // every share's ln P off the tree of their characters
+            // (fiveShareLikelihoods) is the reader's own forward pass
+            // (TextLineReader::logLikelihood) on 6.24% or 624%, whichever is likelier
+            [&] {
+                if (!rowReaderReady || golemAppCut.empty()) return;
+                const PanelSwitches keep;
+                SCMiner::setPanelToneMapped(true);
+                SCMiner::ScanPanel p;
+                SCMiner::FiveLook l;
+                SCMiner::readPanelFive(onBlackScreen(golemAppCut, 3133, 462), p, &rowReader, &l);
+                bool cut = !l.list.empty() && l.listWords.size() == l.list.size() && !l.list[0].labelRow.empty();
+                double most = 0, top = -1e300;
+                int compared = 0;
+                if (cut) {
+                    const std::array<int, 6>& w = l.listWords[0];
+                    const cv::Mat probs =
+                        rowReader.probabilities(l.list[0].labelRow(cv::Range::all(), cv::Range(w[0], w[1])));
+                    const std::vector<double> ll = SCMiner::fiveShareLikelihoods(probs, rowReader);
+                    cut = ll.size() == 10001;
+                    std::vector<double> want(10001, -1e300);
+                    for (int h = 1; cut && h <= 10000; h += 7) {
+                        char text[16];
+                        std::vector<int> c;
+                        std::snprintf(text, sizeof(text), "%d.%02d%%", h / 100, h % 100);
+                        rowReader.classesOf(text, c);
+                        want[h] = SCMiner::TextLineReader::logLikelihood(probs, c);
+                        if (h >= 100) {
+                            std::snprintf(text, sizeof(text), "%d%02d%%", h / 100, h % 100);
+                            rowReader.classesOf(text, c);
+                            want[h] = (std::max)(want[h], SCMiner::TextLineReader::logLikelihood(probs, c));
+                        }
+                        top = (std::max)(top, want[h]);
+                    }
+                    for (int h = 1; cut && h <= 10000; h += 7) {
+                        if (want[h] > top - 500) {
+                            most = (std::max)(most, std::abs(ll[h] - want[h]));
+                            compared++;
+                        } else if (ll[h] > top - 400) {
+                            most = (std::max)(most, 1.0);
+                        }
+                    }
+                }
+                allPassed &= check(cut && compared > 100 && most < 1e-6,
+                                   "5.0 summed list: every share's ln P on a list line of the app's Golem picture is "
+                                   "the reader's own (" + std::to_string(compared) + " shares, off by at most " +
+                                       std::to_string(most) + ")");
+            }();
             bool golemGiven = false, glyphsGiven = false;
             std::string golemRows;
             for (int i = 0; i < 2 && rowReaderReady && !golemAppCut.empty(); i++) {

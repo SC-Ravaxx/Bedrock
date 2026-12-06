@@ -86,6 +86,11 @@ public:
     // character), steps x classes in CV_32F, the picture prepared as read()
     // prepares it. Empty when the reader is not ready.
     cv::Mat probabilities(const cv::Mat& bgr);
+    // ...of several pictures, as many out as in, in order
+    std::vector<cv::Mat> probabilities(const std::vector<cv::Mat>& pictures);
+    // What read() makes of probabilities: the likeliest class at every step,
+    // repeats merged, blanks dropped (its text, mean and least certainty)
+    Line decode(const cv::Mat& probabilities) const;
     // A text as classes of the alphabet, one a character; false where a
     // character is not in it - such a text cannot be weighed
     bool classesOf(const std::string& utf8, std::vector<int>& classes) const;

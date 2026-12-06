@@ -267,6 +267,7 @@ set(CORE_SOURCES
     src/panel/FiveColumn.cpp
     src/panel/FiveGlyphs.cpp
     src/panel/FiveLineText.cpp
+    src/panel/FiveListSum.cpp
     src/panel/FiveList.cpp
     src/panel/FiveSteadier.cpp
     src/panel/FiveBench.cpp

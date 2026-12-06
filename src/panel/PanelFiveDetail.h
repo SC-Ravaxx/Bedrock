@@ -6,6 +6,9 @@
 #include "PanelFive.h"
 #include "ScanPanel.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <fstream>
 #include <map>
 #include <string>
@@ -42,6 +45,18 @@ struct Layout {
     double qualityEnd, nameFrom, nameTo;
     double shareEndsFrom, shareEndsTo;   // a share's per cent sign ends between these, from the shares' edge
 };
+
+// Where a list line's share, ore's name and quality stand in its whole cut
+// `box` (readPanelFive's labelRow), the panel's labels at (L, ...) and size s:
+// [from, to) each, in the cut's pixels - the share from 8 units before the
+// shares' edge to 4 past where a per cent sign can end, the name 4 units
+// either side of where names stand, the quality from 40 units before where
+// qualities end to the line's end (FiveListSum, the probe's cuts)
+inline std::array<int, 6> fiveListWordsAt(const Layout& lay, int L, double s, const cv::Rect& box) {
+    auto X = [&](double u) { return std::clamp((int)std::lround(L + (lay.listLeft + u) * s), box.x, box.x + box.width) - box.x; };
+    return {X(-8.0), X(lay.shareEndsTo + 4), X(lay.nameFrom - 4), X(lay.nameTo + 4), X(lay.qualityEnd - 40.0),
+            X(lay.listEnd + 12)};
+}
 
 // FiveColumn.cpp
 bool turretRow(const cv::Point& labels, const cv::Size& frame);

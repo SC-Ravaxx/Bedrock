@@ -23,6 +23,7 @@
 
 #include <opencv2/core.hpp>
 
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -107,6 +108,9 @@ struct FiveLook {
     // where the list's lines stand (labelRow: share, name, quality), for
     // reading by line; for the bench read here (SCMINER_FIVE_LIST_ROWS)
     std::vector<FiveFigure> list;
+    // ...and where each line's share, ore's name and quality stand in its cut
+    // (FiveListWords: from, to of each), for the list summed over looks
+    std::vector<std::array<int, 6>> listWords;
     // The mass's, the resistance's and the instability's rows beside their
     // labels cut three units tighter above and below - another cut and, as
     // the line reader brings every row to one height, another scale - for

@@ -450,6 +450,8 @@ private:
     // read off a look taken at once rather than 0.7 s later.
     bool collectRockContents();
     void takeRockContents(const RockContents& read, const RockStats& rock);
+    // ...and a list the view shows: from two readings alike or from the sum
+    void showRockContents(const RockContents& read, const RockStats& rock, const std::string& key, const char* how);
     void clearRockView();                    // the rock off the view, and its list with it
     void rockGone(const char* why);          // ...and what was read of it: the view is the signatures'
     std::future<RockContents> contentsJob_;  // a reading under way
@@ -465,6 +467,8 @@ private:
     bool contentsSecond_ = false;            // ...read once so far: the next look reads it again at once
     FiveListMemory contentsKept_;            // 5.0: what the rock on view's looks read of each line (fiveListVoices)
     bool contentsJobFeeds_ = false;          // ...and whether the reading under way goes into it
+    FiveListSum contentsSum_;                // 5.0: the rock on view's looks summed, for its list (readFiveListSum)
+    bool contentsJobSums_ = false;           // ...and whether the reading under way goes into it
     int contentsTries_ = 0;                  // readings asked for it so far
     std::chrono::steady_clock::time_point lastContentsRead_{};
     int tradesSeen_ = -1;                    // the trade book's changes the window has been told of
