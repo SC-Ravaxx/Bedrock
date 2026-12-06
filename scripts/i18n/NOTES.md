@@ -320,8 +320,9 @@ Proofs (commit "Language layer: the language chosen in Settings, for the next st
   in their own words and the code for an unknown one; remember() keeps "de" for region_config.txt and
   leaves the language in use, refuses "../de", and puts back what was there.
 - Pseudo: 1092 passed, 12 failed, the 12 known. wrap.py --check: 0 files would change; the two new texts
-  are wrapped (LANGUAGE, the note), the language names are left by never.tsv (src/Lang.cpp, all of it:
-  the file holds no drawn text but these names).
+  are wrapped (LANGUAGE, the note), the language names are left because texts.py never reads src/Lang.cpp
+  (UNTOUCHED, the layer's own file). The never.tsv row this commit added for them named nothing (wrap.py:
+  "never.tsv:15: names nothing in the code any more") and was taken out in a later commit.
 - Pictures: 321 instead of 319 - the two new ones above. The 319 against before_* (`shots_proof.py`):
   plain 100 % 308 the same / 3 noise / 8 elsewhere, 125 % 305 / 4 / 10; wrapped 100 % 305 / 5 / 9,
   125 % 306 / 4 / 9 - every "elsewhere" a note's date, the run folder or the Blueprints caret, as in
