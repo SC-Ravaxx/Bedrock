@@ -4354,6 +4354,7 @@ LANGUAGE	SPRACHE
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 Takes effect the next time Bedrock starts	Gilt ab dem nächsten Start von Bedrock
 {0} – translation by {1}	{0} – übersetzt von {1}
+Translate Bedrock into your language	Bedrock in die eigene Sprache übersetzen
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 WINDOW SIZE	FENSTERGRÖSSE

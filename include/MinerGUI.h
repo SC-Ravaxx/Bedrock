@@ -732,6 +732,42 @@ public:
     // file names nobody; the card thanks each by name
     void setLanguages(const std::vector<std::string>& codes, const std::string& chosen,
                       const std::vector<std::wstring>& by = {});
+    // At the card's foot a faint line opens the translations folder on
+    // GitHub: the file a new language starts from, and the steps
+    static constexpr const wchar_t* TRANSLATE_URL = L"https://github.com/SC-Ravaxx/Bedrock/tree/main/translations";
+    // How an address goes to the browser: ShellExecuteW (on Linux the
+    // shim's, through Qt). The self-test puts its own in.
+    using UrlOpener = std::function<void(HWND owner, const wchar_t* url)>;
+    static UrlOpener& urlOpener();
+    // A place to click in the Settings: kind 0 a set, 1 a colour, 2 the hex
+    // field, 3 back to Bedrock's colour, 4 a slider (SettingsSlider), 5 the
+    // preview seen as, 6 the phone off, to look at or to use (setPhoneMode),
+    // 7 its address copied, 8 a new address for it, 9 rock scans shared, 10
+    // a page, 11 Bedrock with the RSI Launcher, 12 refinery workloads
+    // shared, 13 the window size a notch down (-1) or up (1) or back to its
+    // own (0), 14 Game Telemetry, 15 the marks in the game's contracts, 16
+    // the names in its texts, 17 the overlay in captures, 18 the target ping,
+    // 19 its sound chosen, 20 its own sound back, 21 a language (-1
+    // English), 22 the line to translate Bedrock
+    struct SettingsHit { Gdiplus::RectF rect; int kind; int value; };
+    // The LANGUAGE card laid out from `top` in a column `width` wide; `unit`
+    // is a pixel at the window's scale, `chipWidths` each language's chip
+    // (English first), `lines` the faint lines under the chips (thanks,
+    // "Takes effect"), `linkWidth` the words of the line to translate
+    // Bedrock. Public for the self-test.
+    struct LanguageCard {
+        std::vector<Gdiplus::RectF> chips;
+        float linesTop = 0;            // the first faint line
+        Gdiplus::RectF translate;      // the line to translate Bedrock, its words and the room round them
+        float height = 0;
+        std::vector<SettingsHit> hits() const;   // the chips (21) and the line (22)
+    };
+    static LanguageCard languageCard(float left, float top, float width, float unit,
+                                     const std::vector<float>& chipWidths, int lines, float linkWidth);
+    // What a click on `hit` opens in the browser: the line to translate
+    // Bedrock its folder on GitHub, anything else nothing. True where it
+    // opened one.
+    static bool openFromSettings(HWND owner, const SettingsHit& hit);
     // ...one clicked, as the shot run shows it (the app is not told)
     void settingsLanguageForShot(const std::string& code) {
         languageChosen_ = code;
@@ -2975,15 +3011,7 @@ private:
     HWND settings_ = nullptr;
     bool settingsVisible_ = false;
     POINT hoverSettings_ = {-1, -1};
-    struct SettingsHit { Gdiplus::RectF rect; int kind; int value; };
-    // kind 0 a set, 1 a colour, 2 the hex field, 3 back to Bedrock's colour,
-    // 4 a slider (SettingsSlider), 5 the preview seen as, 6 the phone off,
-    // to look at or to use (setPhoneMode), 7 its address copied, 8 a new
-    // address for it, 9 rock scans shared, 10 a page, 11 Bedrock with the
-    // RSI Launcher, 12 refinery workloads shared, 13 the window size a
-    // notch down (-1) or up (1) or back to its own (0), 14 Game Telemetry,
-    // 15 the marks in the game's contracts, 16 the names in its texts
-    std::vector<SettingsHit> settingsHits_;
+    std::vector<SettingsHit> settingsHits_;   // (SettingsHit: the kinds)
     enum SettingsSlider { SLIDE_HUE, SLIDE_SATURATION, SLIDE_LIGHTNESS, SLIDE_OPACITY, SLIDE_TEXT, SLIDE_SIZE };
     int settingsRole_ = Colours::Legendary;   // the colour on the sliders
     // ...as the sliders have it: a grey has no hue of its own, and the one

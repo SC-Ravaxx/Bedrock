@@ -880,6 +880,48 @@ void MinerGUI::drawSettingsPreview(Gdiplus::Graphics& g, const Gdiplus::RectF& b
     g.SetInterpolationMode(was);
 }
 
+MinerGUI::UrlOpener& MinerGUI::urlOpener() {
+    static UrlOpener open = [](HWND owner, const wchar_t* url) {
+        ShellExecuteW(owner, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
+    };
+    return open;
+}
+
+MinerGUI::LanguageCard MinerGUI::languageCard(float left, float top, float width, float unit,
+                                              const std::vector<float>& chipWidths, int lines, float linkWidth) {
+    LanguageCard laid;
+    // the chips go on in a new line where the card is full
+    float cx = left + 16 * unit, cy = top + 38 * unit;
+    for (const float w : chipWidths) {
+        if (cx + w > left + width - 16 * unit && cx > left + 16 * unit) {
+            cx = left + 16 * unit;
+            cy += 32 * unit;
+        }
+        laid.chips.push_back(Gdiplus::RectF(cx, cy, w, 26 * unit));
+        cx += w + 6 * unit;
+    }
+    laid.linesTop = cy + 34 * unit;
+    // the line to translate Bedrock under the faint ones, 20 apart; its
+    // words 16 high, the room to click 4 either side and 3 above
+    const float linkTop = laid.linesTop + 20 * unit * (float)lines;
+    laid.translate = Gdiplus::RectF(left + 12 * unit, linkTop - 3 * unit, linkWidth + 8 * unit, 22 * unit);
+    laid.height = linkTop + 26 * unit - top;
+    return laid;
+}
+
+std::vector<MinerGUI::SettingsHit> MinerGUI::LanguageCard::hits() const {
+    std::vector<SettingsHit> out;
+    for (size_t i = 0; i < chips.size(); i++) out.push_back({chips[i], 21, (int)i - 1});
+    out.push_back({translate, 22, 0});
+    return out;
+}
+
+bool MinerGUI::openFromSettings(HWND owner, const SettingsHit& hit) {
+    if (hit.kind != 22) return false;
+    urlOpener()(owner, TRANSLATE_URL);
+    return true;
+}
+
 void MinerGUI::paintSettings(HDC hdc) {
     RECT rc;
     GetClientRect(settings_, &rc);
@@ -1089,16 +1131,9 @@ void MinerGUI::paintSettings(HDC hdc) {
             if (!languagesOffered_.empty()) {
                 std::vector<std::string> codes{std::string()};
                 codes.insert(codes.end(), languagesOffered_.begin(), languagesOffered_.end());
-                std::vector<Gdiplus::RectF> chips;
-                float cx = leftX + scaleF(16), cy = y + scaleF(38);
+                std::vector<float> chipWidths;
                 for (const std::string& code : codes) {
-                    const float w = widthOf(Lang::nameOf(code.empty() ? "en" : code), chipFont) + scaleF(18);
-                    if (cx + w > leftX + colW - scaleF(16) && cx > leftX + scaleF(16)) {
-                        cx = leftX + scaleF(16);
-                        cy += scaleF(32);
-                    }
-                    chips.push_back(Gdiplus::RectF(cx, cy, w, scaleF(26)));
-                    cx += w + scaleF(6);
+                    chipWidths.push_back(widthOf(Lang::nameOf(code.empty() ? "en" : code), chipFont) + scaleF(18));
                 }
                 const bool later = languageChosen_ != languageAtStart_;
                 // a line for each language whose file names its translator
@@ -1109,18 +1144,22 @@ void MinerGUI::paintSettings(HDC hdc) {
                                               {Lang::nameOf(languagesOffered_[i]), languagesBy_[i]}));
                     }
                 }
-                const float h = cy + scaleF(26) - y + scaleF(14) + (later ? scaleF(20) : 0.0f) +
-                                scaleF(20) * (float)thanks.size();
-                card(Gdiplus::RectF(leftX, y, colW, h));
+                // ...and last the way to a language Bedrock does not have yet
+                const std::wstring translate = L"Translate Bedrock into your language";
+                const float translateW = (std::min)(lineWidth(g, translate, noteFont), colW - scaleF(32));
+                const LanguageCard laid = languageCard(leftX, y, colW, scaleF(1), chipWidths,
+                                                       (int)thanks.size() + (later ? 1 : 0), translateW);
+                card(Gdiplus::RectF(leftX, y, colW, laid.height));
                 cardHead(leftX, y, colW, L"LANGUAGE", nullptr);
                 for (size_t i = 0; i < codes.size(); i++) {
                     const bool on = codes[i] == languageChosen_;
                     const std::wstring name = Lang::nameOf(codes[i].empty() ? "en" : codes[i]);
-                    drawButton(g, chips[i], name.c_str(), chipFont, on ? ButtonKind::Selected : ButtonKind::Secondary,
-                               isHot(hoverSettings_, chips[i]), scaleF(R_CONTROL));
-                    settingsHits_.push_back({chips[i], 21, (int)i - 1});
+                    drawButton(g, laid.chips[i], name.c_str(), chipFont,
+                               on ? ButtonKind::Selected : ButtonKind::Secondary, isHot(hoverSettings_, laid.chips[i]),
+                               scaleF(R_CONTROL));
                 }
-                float ty = cy + scaleF(34);
+                for (const SettingsHit& hit : laid.hits()) settingsHits_.push_back(hit);
+                float ty = laid.linesTop;
                 for (const std::wstring& line : thanks) {
                     g.DrawString(line.c_str(), -1, &noteFont,
                                  Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)), &oneLine,
@@ -1132,6 +1171,22 @@ void MinerGUI::paintSettings(HDC hdc) {
                                  Gdiplus::RectF(leftX + scaleF(16), ty, colW - scaleF(32), scaleF(16)),
                                  &oneLine, &faintBrush);
                 }
+                // faint like the lines above, underlined under its letters as
+                // a link is; lit under the pointer
+                const Gdiplus::RectF& link = laid.translate;
+                const bool hot = isHot(hoverSettings_, link);
+                if (hot) fillRoundRect(g, link, scaleF(R_CONTROL), COL_HOVER);
+                const float tx = link.X + scaleF(4), ly = link.Y + scaleF(3);
+                g.DrawString(translate.c_str(), -1, &noteFont, Gdiplus::RectF(tx, ly, colW - scaleF(32), scaleF(16)),
+                             &oneLine, hot ? &dimBrush : &faintBrush);
+                // (from the first letter to the last as drawn: MeasureString's
+                // width runs on past them, the further the longer the line)
+                const Gdiplus::PointF at(tx, ly);
+                const float from = typedCaretX(g, translate, 0, noteFont, at, &oneLine);
+                const float to = (std::min)(typedCaretX(g, translate, translate.size(), noteFont, at, &oneLine),
+                                            tx + colW - scaleF(32));
+                Gdiplus::SolidBrush rule(tint(hot ? COL_TEXT_DIM : COL_TEXT_FAINT, 120));
+                if (to > from) g.FillRectangle(&rule, from, ly + scaleF(14), to - from, scaleF(1));
             }
             // the size of Bedrock's windows: what Ctrl + and Ctrl - set
             {
@@ -1672,6 +1727,9 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         // (the Settings measured again with the rest: resizeForScale)
                         if (hit.value == 0) setUiScale(defaultUiScale());
                         else stepUiScale(hit.value);
+                        break;
+                    case 22:
+                        openFromSettings(hwnd, hit);
                         break;
                     case 21:
                         // (-1 English; the app keeps it for the next start)

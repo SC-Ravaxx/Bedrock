@@ -198,6 +198,7 @@ void checkCraftingCards(bool& allPassed);
 void checkNotes(bool& allPassed);
 void checkOverlayInCaptures(bool& allPassed);
 void checkBlueprintsSubtitle(bool& allPassed);
+void checkTranslateLink(bool& allPassed);
 void checkAnalyzer(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkOtherMonitors(bool& allPassed);
 void checkShipOffLog(bool& allPassed);

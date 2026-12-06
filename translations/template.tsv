@@ -1,4 +1,4 @@
-# Bedrock - the file to start a translation from (Bedrock 3.1, 2,291 texts)
+# Bedrock - the file to start a translation from (Bedrock 3.1, 2,292 texts)
 #
 # Translated by:
 #
@@ -4426,6 +4426,9 @@ Share rock scans
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 {0} – translation by {1}	
+
+# src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+Translate Bedrock into your language	
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 LANGUAGE	

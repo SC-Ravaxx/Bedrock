@@ -248,6 +248,54 @@ void checkBlueprintsSubtitle(bool& allPassed) {
                        "it cuts what the library says: 'No Game.log found' and what to do are read whole");
 }
 
+void checkTranslateLink(bool& allPassed) {
+    // --- Settings > General, the LANGUAGE card: a faint line under the
+    //     chips and the lines under them opens the translations folder on
+    //     GitHub. The browser is left out: what would open is kept. ---
+    using G = SCMiner::MinerGUI;
+    std::vector<std::wstring> opened;
+    const G::UrlOpener browser = G::urlOpener();
+    G::urlOpener() = [&](HWND, const wchar_t* url) { opened.push_back(url); };
+    bool placed = true, clicked = true;
+    for (const float unit : {1.0f, 1.25f}) {
+        for (const int lines : {0, 1, 2}) {
+            // English, Deutsch and four more: two rows of chips
+            std::vector<float> chips;
+            for (const float w : {62.0f, 70.0f, 68.0f, 120.0f, 150.0f, 70.0f}) chips.push_back(w * unit);
+            const float left = 20 * unit, top = 300 * unit, width = 420 * unit;
+            const G::LanguageCard laid = G::languageCard(left, top, width, unit, chips, lines, 190 * unit);
+            const Gdiplus::RectF& link = laid.translate;
+            float lowest = 0;
+            for (const Gdiplus::RectF& chip : laid.chips) lowest = (std::max)(lowest, chip.GetBottom());
+            placed &= laid.chips.size() == chips.size() && laid.chips.back().Y > laid.chips.front().Y &&
+                      link.Y >= lowest && link.Y + 3 * unit >= laid.linesTop + 20 * unit * (float)lines - 0.01f &&
+                      link.GetBottom() <= top + laid.height && link.X >= left && link.GetRight() <= left + width &&
+                      link.Height >= 22 * unit - 0.01f && link.Width >= 190 * unit;
+            // a click: the first place under the pointer, as the window takes it
+            const std::vector<G::SettingsHit> hits = laid.hits();
+            const auto at = [&](float x, float y) -> const G::SettingsHit* {
+                for (const G::SettingsHit& hit : hits) {
+                    if (hit.rect.Contains(x, y)) return &hit;
+                }
+                return nullptr;
+            };
+            const G::SettingsHit* onLink = at(link.X + link.Width / 2, link.Y + link.Height / 2);
+            const G::SettingsHit* onChip = at(laid.chips[1].X + 2 * unit, laid.chips[1].Y + 2 * unit);
+            const size_t before = opened.size();
+            const bool linkOpens = onLink && onLink->kind == 22 && G::openFromSettings(nullptr, *onLink);
+            const bool chipStays = onChip && onChip->kind == 21 && onChip->value == 0 &&
+                                   !G::openFromSettings(nullptr, *onChip);
+            clicked &= linkOpens && chipStays && opened.size() == before + 1 &&
+                       opened.back() == L"https://github.com/SC-Ravaxx/Bedrock/tree/main/translations";
+        }
+    }
+    G::urlOpener() = browser;
+    allPassed &= check(placed, "Settings > LANGUAGE: the line to translate Bedrock lies under the chips and the faint "
+                               "lines, inside the card, at 100 and 125 %");
+    allPassed &= check(clicked, "Settings > LANGUAGE: a click on the line to translate Bedrock opens the translations "
+                                "folder on GitHub; a click on a chip opens nothing");
+}
+
 void checkNotes(bool& allPassed) {
     // --- Notes out to a file and back in: the format has to survive a note
     //     that talks about the format ---
