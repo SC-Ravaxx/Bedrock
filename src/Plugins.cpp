@@ -1,4 +1,5 @@
 #include "Plugins.h"
+#include "Lang.h"
 #include "CargoPack.h"
 
 #include "GameFiles.h"
@@ -454,7 +455,7 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
         if (!plainName(info.id, 32) || text.empty() || !parseJson(text, json, why) || json.kind != JsonValue::Kind::Object ||
             json.textOr("id") != info.id) {
             info.name = info.id;
-            info.problem = "BROKEN - plugin.json missing or wrong";
+            info.problem = englishNote(TR_NOOP("{0} - {1}"), {TR_NOOP("BROKEN"), TR_NOOP("plugin.json missing or wrong")});
             found.push_back(info);
             continue;
         }
@@ -480,10 +481,11 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
         const std::string signature = readText(entry.path() / "plugin.sig", 4096);
         info.trusted = !signature.empty() && signedBy(manifestOf(entry.path()), signature, keys);
         if (!info.trusted && !acceptUnsigned) {
-            info.problem = signature.empty() ? "NOT SIGNED - Install it again"
-                                             : "FILES CHANGED - Install it again";
+            info.problem = englishNote(TR_NOOP("{0} - {1}"),
+                                           {signature.empty() ? TR_NOOP("NOT SIGNED") : TR_NOOP("FILES CHANGED"),
+                                            TR_NOOP("Install it again")});
         } else if (needsNewerBedrock(info.needs, bedrockVersion)) {
-            info.problem = "NEEDS BEDROCK " + info.needs + " - Update Bedrock to run it";
+            info.problem = englishNote(TR_NOOP("{0} - {1}"), {englishNote(TR_NOOP("NEEDS BEDROCK {0}"), {info.needs}), TR_NOOP("Update Bedrock to run it")});
         }
         found.push_back(info);
     }
@@ -1439,12 +1441,12 @@ bool Plugin::call(int args, int results, int budgetMs) {
     const int status = lua_pcall(lua_, args, results, base);
     if (status != LUA_OK) {
         const char* message = lua_tostring(lua_, -1);
-        std::string why = message ? message : "an error";
+        std::string why = message ? std::string(message) : std::string(TR_NOOP("an error"));
         std::cout << "\nPlugin " << info_.id << ": " << why << std::endl;
         // the window gets the first line, without the traceback
         const size_t cut = why.find('\n');
         if (cut != std::string::npos) why.resize(cut);
-        if (status == LUA_ERRMEM) why = "used more than " + std::to_string(MEMORY_LIMIT >> 20) + " MB of memory";
+        if (status == LUA_ERRMEM) why = englishNote(TR_NOOP("used more than {0} MB of memory"), {std::to_string(MEMORY_LIMIT >> 20)});
         stop(why);
         return false;
     }
@@ -1462,7 +1464,7 @@ bool Plugin::start() {
     used_ = 0;
     lua_ = lua_newstate(&Plugin::allocate, this);
     if (!lua_) {
-        error_ = "no memory for it";
+        error_ = TR_NOOP("no memory for it");
         return false;
     }
     *static_cast<Plugin**>(lua_getextraspace(lua_)) = this;

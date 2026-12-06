@@ -1,6 +1,7 @@
 // What comes off the game's log: finding it, the game state and the place, the
 // library's round, the game's texts, contracts, gadgets and ranks.
 #include "AppInternal.h"
+#include "Lang.h"
 #include "FileTimes.h"
 #include "GameLogPlaces.h"
 
@@ -442,7 +443,7 @@ void Application::gameTextsChosen() {
     if (wanted) {
         gameTextsDue_ = true;
         gameTextsDueAt_ = std::chrono::steady_clock::now();
-        gameTextsNote_ = library_.gameLog().empty() ? "Awaiting game folder" : "Writing...";
+        gameTextsNote_ = library_.gameLog().empty() ? TR_NOOP("Awaiting game folder") : TR_NOOP("Writing...");
         serviceGameTexts();
     } else if (library_.gameLog().empty()) {
         gameTextsNote_.clear();
@@ -523,23 +524,24 @@ void Application::pushLibrary() {
     if (!gui_) return;
     std::string note;
     if (library_.gameLog().empty()) {
-        note = "No Game.log found - Tick manually, or set gamelog=<path> in region_config.txt";
+        note = TR_NOOP("No Game.log found - Tick manually, or set gamelog=<path> in region_config.txt");
     } else if (library_.historyPending()) {
-        note = "Reading old game logs, " + std::to_string(library_.historyRead()) + " so far";
+        note = englishNote(TR_NOOP("Reading old game logs, {0} so far"), {std::to_string(library_.historyRead())});
     } else {
-        note = "From game log (" + library_.channel() + ")";
+        note = englishNote(TR_NOOP("From game log ({0})"), {library_.channel()});
     }
     // Say that the evidence is being kept, and where. The game prunes its own
     // logbackups folder; once it has, this file is the only thing left that
     // says what was received.
     if (library_.archived() > 0) {
-        note += "  -  " + std::to_string(library_.archived()) +
-                " lines kept in blueprint_log_backup.txt";
+        note = englishNote(TR_NOOP("{0}  -  {1} lines kept in blueprint_log_backup.txt"),
+                           {note, std::to_string(library_.archived())});
     }
     // ...and what was concluded rather than read: a contract that paid
     // nothing had nothing left to give (see ContractScan)
     if (library_.assumedCount() > 0) {
-        note += "  -  " + std::to_string(library_.assumedCount()) + " from contracts without payout";
+        note = englishNote(TR_NOOP("{0}  -  {1} from contracts without payout"),
+                           {note, std::to_string(library_.assumedCount())});
     }
     gui_->setOwnedBlueprints(library_.stamps(), note);
     libraryPushed_ = true;

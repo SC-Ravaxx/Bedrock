@@ -2,6 +2,7 @@
 // while the game holds them, SHA-256, backup-info.txt, and whether the game or
 // Blackbox runs.
 #include "GameFiles.h"
+#include "Lang.h"
 
 #include "DevSwitch.h"
 #include "GameLogLine.h"
@@ -784,7 +785,7 @@ int write(const fs::path& user, const std::map<std::string, std::string>& files,
     int written = 0;
     for (const auto& [rel, data] : files) {
         if (kindOf(rel) == Kind::None) {
-            why = rel + " is none of the game's settings files";
+            why = englishNote(TR_NOOP("{0} is none of the game's settings files"), {rel});
             return -1;
         }
         const fs::path target = placeOf(user, rel);
@@ -794,7 +795,7 @@ int write(const fs::path& user, const std::map<std::string, std::string>& files,
         partial += ".bedrock-tmp";
         if (!WholeFile::write(partial, data)) {
             fs::remove(partial, ec);
-            why = "could not write " + rel;
+            why = englishNote(TR_NOOP("could not write {0}"), {rel});
             return -1;
         }
         // some players keep their keybinds read-only on purpose: so it stays
@@ -807,7 +808,7 @@ int write(const fs::path& user, const std::map<std::string, std::string>& files,
         if (was) setReadOnly(target, true);
         if (!ok) {
             fs::remove(partial, ec);
-            why = "could not write " + rel + " - " + ec.message();
+            why = englishNote(TR_NOOP("could not write {0} - {1}"), {rel, ec.message()});
             return -1;
         }
         written++;
@@ -1197,7 +1198,7 @@ std::string writeBackup(const fs::path& root, const std::string& channel, const 
                         const Backup& info, std::string& why) {
     for (const auto& [rel, f] : files) {
         if (kindOf(rel) == Kind::None) {
-            why = rel + " is none of the game's settings files";
+            why = englishNote(TR_NOOP("{0} is none of the game's settings files"), {rel});
             return {};
         }
     }
@@ -1205,7 +1206,7 @@ std::string writeBackup(const fs::path& root, const std::string& channel, const 
     std::error_code ec;
     fs::create_directories(store, ec);
     if (!fs::is_directory(store, ec)) {
-        why = "cannot make " + textOf(store);
+        why = englishNote(TR_NOOP("cannot make {0}"), {textOf(store)});
         return {};
     }
     // what a write cut short left behind
@@ -1234,7 +1235,7 @@ std::string writeBackup(const fs::path& root, const std::string& channel, const 
     ok = ok && WholeFile::write(partial / INFO_FILE, infoText(b));
     if (!ok) {
         removeTree(partial);
-        why = "cannot write into " + textOf(store);
+        why = englishNote(TR_NOOP("cannot write into {0}"), {textOf(store)});
         return {};
     }
     const std::string base = idOf(b.created);
@@ -1245,7 +1246,7 @@ std::string writeBackup(const fs::path& root, const std::string& channel, const 
         return !ec;
     });
     if (!moved) {
-        why = "cannot name the backup " + id + " - " + ec.message();
+        why = englishNote(TR_NOOP("cannot name the backup {0} - {1}"), {id, ec.message()});
         removeTree(partial);
         return {};
     }

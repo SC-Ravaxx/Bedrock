@@ -1,4 +1,5 @@
 #include "DataBackup.h"
+#include "Lang.h"
 
 #include "GameFiles.h"
 #include "WholeFile.h"
@@ -131,13 +132,13 @@ bool read(const std::string& text, std::vector<Entry>& out, std::string& error) 
     if (text.rfind("\xEF\xBB\xBF", 0) == 0) at = 3;
     const std::string magic(MAGIC);
     if (text.compare(at, magic.size(), magic) != 0) {
-        error = "Not a Bedrock backup - First line should read " + magic;
+        error = englishNote(TR_NOOP("Not a Bedrock backup - First line should read {0}"), {magic});
         return false;
     }
     at += magic.size();
     if (at < text.size() && text[at] == '\r') at++;
     if (at >= text.size() || text[at] != '\n') {
-        error = "Not a Bedrock backup - First line should read " + magic;
+        error = englishNote(TR_NOOP("Not a Bedrock backup - First line should read {0}"), {magic});
         return false;
     }
     at++;
@@ -155,7 +156,7 @@ bool read(const std::string& text, std::vector<Entry>& out, std::string& error) 
             while (std::getline(in, piece, '\t')) field.push_back(piece);
         }
         if (field.size() != 3 || field[0] != "FILE") {
-            error = "Invalid backup: a section heading names no file";
+            error = TR_NOOP("Invalid backup: a section heading names no file");
             return false;
         }
         long long count = -1;
@@ -167,12 +168,12 @@ bool read(const std::string& text, std::vector<Entry>& out, std::string& error) 
             count = -1;
         }
         if (count < 0) {
-            error = "Invalid backup: \"" + field[1] + "\" has no length";
+            error = englishNote(TR_NOOP("Invalid backup: {0} has no length"), {"\"" + field[1] + "\""});
             return false;
         }
         const size_t start = eol + 1;
         if (start + (size_t)count > text.size()) {
-            error = "Backup incomplete: ends inside \"" + field[1] + "\"";
+            error = englishNote(TR_NOOP("Backup incomplete: ends inside {0}"), {"\"" + field[1] + "\""});
             return false;
         }
         Entry e;
@@ -184,7 +185,7 @@ bool read(const std::string& text, std::vector<Entry>& out, std::string& error) 
         if (at < text.size() && text[at] == '\n') at++;
     }
     if (out.empty()) {
-        error = "Backup is empty";
+        error = TR_NOOP("Backup is empty");
         return false;
     }
     return true;
@@ -198,7 +199,7 @@ bool restore(const std::filesystem::path& dataFolder, const std::vector<Entry>& 
     // than none, and the one thing a backup file can try on is its paths.
     for (const auto& e : entries) {
         if (!safePath(e.path)) {
-            error = "Invalid backup path: \"" + e.path + "\"";
+            error = englishNote(TR_NOOP("Invalid backup path: {0}"), {"\"" + e.path + "\""});
             return false;
         }
     }
@@ -207,7 +208,7 @@ bool restore(const std::filesystem::path& dataFolder, const std::vector<Entry>& 
     const bool anything = std::any_of(entries.begin(), entries.end(),
                                       [](const Entry& e) { return carried(e.path); });
     if (!anything) {
-        error = "Backup contains nothing to restore";
+        error = TR_NOOP("Backup contains nothing to restore");
         return false;
     }
     std::error_code ec;
@@ -231,7 +232,7 @@ bool restore(const std::filesystem::path& dataFolder, const std::vector<Entry>& 
     }
     std::filesystem::create_directories(aside, ec);
     if (ec) {
-        error = "Cannot create " + aside.string();
+        error = englishNote(TR_NOOP("Cannot create {0}"), {aside.string()});
         return false;
     }
     for (const auto& top : std::filesystem::directory_iterator(dataFolder, ec)) {
@@ -264,7 +265,7 @@ bool restore(const std::filesystem::path& dataFolder, const std::vector<Entry>& 
         if (out) written++;
     }
     if (written == 0) {
-        error = "Cannot write to " + dataFolder.string();
+        error = englishNote(TR_NOOP("Cannot write to {0}"), {dataFolder.string()});
         return false;
     }
     return true;
@@ -339,7 +340,7 @@ BlackboxBack restoreBlackbox(const std::filesystem::path& root, const std::vecto
     }
     if (backups.empty()) return back;
     if (root.empty()) {
-        error = "No folder for Blackbox backups";
+        error = TR_NOOP("No folder for Blackbox backups");
         return back;
     }
     std::error_code ec;
@@ -348,7 +349,7 @@ BlackboxBack restoreBlackbox(const std::filesystem::path& root, const std::vecto
         std::error_code look;
         const bool there = fs::exists(folder, look);
         if (look) {
-            error = "Cannot read " + GameFiles::textOf(folder);
+            error = englishNote(TR_NOOP("Cannot read {0}"), {GameFiles::textOf(folder)});
             continue;
         }
         if (there) {
@@ -356,7 +357,7 @@ BlackboxBack restoreBlackbox(const std::filesystem::path& root, const std::vecto
             continue;
         }
         if (!fs::create_directories(folder, ec)) {
-            error = "Cannot write to " + GameFiles::textOf(folder);
+            error = englishNote(TR_NOOP("Cannot write to {0}"), {GameFiles::textOf(folder)});
             continue;
         }
         bool whole = true;
@@ -376,7 +377,7 @@ BlackboxBack restoreBlackbox(const std::filesystem::path& root, const std::vecto
         } else {
             // half a backup is none: the folder made just now goes again
             fs::remove_all(folder, ec);
-            error = "Cannot write to " + GameFiles::textOf(folder);
+            error = englishNote(TR_NOOP("Cannot write to {0}"), {GameFiles::textOf(folder)});
         }
     }
     return back;

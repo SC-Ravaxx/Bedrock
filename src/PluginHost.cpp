@@ -1,4 +1,5 @@
 #include "PluginHost.h"
+#include "Lang.h"
 
 #include "MiniJson.h"
 #include "PluginsDetail.h"
@@ -78,7 +79,7 @@ bool readIndex(const std::string& json, std::vector<Offer>& offers, std::string&
     if (!parseJson(json, root, why)) return false;
     const JsonValue* list = root.find("plugins");
     if (!list || list->kind != JsonValue::Kind::Array) {
-        why = "no list of plugins in it";
+        why = TR_NOOP("no list of plugins in it");
         return false;
     }
     for (const JsonValue& item : list->items) {
@@ -121,24 +122,24 @@ std::string pack(const std::filesystem::path& folder, const std::string& signatu
     JsonValue manifest;
     const std::string pluginJson = WholeFile::readUpTo(folder / "plugin.json", 1 << 16);
     if (pluginJson.empty() || !parseJson(pluginJson, manifest, why) || manifest.kind != JsonValue::Kind::Object) {
-        why = "plugin.json is missing or no JSON object";
+        why = TR_NOOP("plugin.json is missing or no JSON object");
         return {};
     }
     const std::string id = manifest.textOr("id"), version = manifest.textOr("version");
     if (!plainName(id, 32) || version.empty()) {
-        why = "plugin.json names no plain id and version";
+        why = TR_NOOP("plugin.json names no plain id and version");
         return {};
     }
     std::error_code ec;
     const std::vector<std::pair<std::string, std::filesystem::path>> files = detail::pluginFiles(folder, ec);
     for (const auto& f : files) {
         if (!plainFile(f.first)) {
-            why = f.first + " is no plugin file - plain names, .lua, .json or .txt";
+            why = englishNote(TR_NOOP("{0} is no plugin file - plain names, .lua, .json or .txt"), {f.first});
             return {};
         }
     }
     if (ec || files.size() > FILES_LIMIT) {
-        why = ec ? "the folder cannot be read" : "too many files";
+        why = ec ? TR_NOOP("the folder cannot be read") : TR_NOOP("too many files");
         return {};
     }
     std::string out = "{\"format\":1,\"id\":" + jsonText(id) + ",\"version\":" + jsonText(version) +
@@ -150,7 +151,7 @@ std::string pack(const std::filesystem::path& folder, const std::string& signatu
     }
     out += "}}\n";
     if (out.size() > PACKAGE_LIMIT) {
-        why = "bigger than 16 MB";
+        why = TR_NOOP("bigger than 16 MB");
         return {};
     }
     return out;
@@ -161,7 +162,7 @@ bool unpack(const std::string& package, const std::filesystem::path& root, const
     JsonValue p;
     if (package.size() > PACKAGE_LIMIT || !parseJson(package, p, why) || p.kind != JsonValue::Kind::Object ||
         p.numberOr("format") != 1) {
-        why = "not a Bedrock plugin";
+        why = TR_NOOP("not a Bedrock plugin");
         return false;
     }
     id = p.textOr("id");
@@ -169,18 +170,18 @@ bool unpack(const std::string& package, const std::filesystem::path& root, const
     const JsonValue* files = p.find("files");
     if (!plainName(id, 32) || !files || files->kind != JsonValue::Kind::Object || files->members.empty() ||
         files->members.size() > FILES_LIMIT) {
-        why = "not a Bedrock plugin";
+        why = TR_NOOP("not a Bedrock plugin");
         return false;
     }
     std::set<std::string> names;
     for (const auto& [name, text] : files->members) {
         if (!plainFile(name) || text.kind != JsonValue::Kind::String || !names.insert(name).second) {
-            why = "it holds a file that is no plugin file";
+            why = TR_NOOP("it holds a file that is no plugin file");
             return false;
         }
     }
     if (!names.count("plugin.json") || !names.count("main.lua")) {
-        why = "it has no plugin.json or main.lua";
+        why = TR_NOOP("it has no plugin.json or main.lua");
         return false;
     }
     std::error_code ec;
@@ -196,9 +197,9 @@ bool unpack(const std::string& package, const std::filesystem::path& root, const
     const bool trusted = signedBy(manifestOf(staging), signature, keys);
     if (!written || !named || (!trusted && !acceptUnsigned)) {
         std::filesystem::remove_all(staging, ec);
-        why = !written ? "it could not be written to the data folder"
-              : !named ? "its plugin.json names another plugin"
-                       : "not signed";
+        why = !written ? TR_NOOP("it could not be written to the data folder")
+              : !named ? TR_NOOP("its plugin.json names another plugin")
+                       : TR_NOOP("not signed");
         return false;
     }
     const std::filesystem::path target = root / id, old = root / (".old-" + id);
@@ -207,7 +208,7 @@ bool unpack(const std::string& package, const std::filesystem::path& root, const
         std::filesystem::rename(target, old, ec);
         if (ec) {
             std::filesystem::remove_all(staging, ec);
-            why = "the plugin there before could not be taken out";
+            why = TR_NOOP("the plugin there before could not be taken out");
             return false;
         }
     }
@@ -217,7 +218,7 @@ bool unpack(const std::string& package, const std::filesystem::path& root, const
         std::error_code back;
         std::filesystem::rename(old, target, back);
         std::filesystem::remove_all(staging, back);
-        why = "it could not be put in place";
+        why = TR_NOOP("it could not be put in place");
         return false;
     }
     std::filesystem::remove_all(old, ec);
@@ -315,7 +316,7 @@ bool Host::restart(const std::string& id) {
 
 bool Host::remove(const std::string& id, std::string& why) {
     if (!plainName(id, 32)) {
-        why = "no such plugin";
+        why = TR_NOOP("no such plugin");
         return false;
     }
     slots_.erase(std::remove_if(slots_.begin(), slots_.end(),
@@ -324,7 +325,7 @@ bool Host::remove(const std::string& id, std::string& why) {
     std::error_code ec;
     std::filesystem::remove_all(root_ / id, ec);
     if (ec) {
-        why = "its folder could not be taken away";
+        why = TR_NOOP("its folder could not be taken away");
         load();
         return false;
     }

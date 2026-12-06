@@ -1,6 +1,7 @@
 // Plugins (PluginHost): set up, fed, their views pushed to the window, their
 // actions and fetches served.
 #include "AppInternal.h"
+#include "Lang.h"
 
 #include <utility>
 
@@ -157,17 +158,17 @@ void Application::pluginAction(const std::string& id, const std::string& action)
     if (!plugins_) return;
     if (action == "refresh") {
         if (pluginIndexUrl_.empty()) {
-            pluginListNote_ = "No plugin server in this build";
+            pluginListNote_ = TR_NOOP("No plugin server in this build");
         } else if (!pluginJob_.valid()) {
             pluginNote_.clear();
-            pluginListNote_ = "Checking for plugins...";
+            pluginListNote_ = TR_NOOP("Checking for plugins...");
             fetchForPlugins("", pluginIndexUrl_);
         } else if (pluginBusy_.empty()) {
             // the list asked for behind the window is on its way: the
             // player's now, what fails of it shown
             pluginListQuiet_ = false;
             pluginNote_.clear();
-            pluginListNote_ = "Checking for plugins...";
+            pluginListNote_ = TR_NOOP("Checking for plugins...");
         }
     } else if (action == "install") {
         if (pluginJob_.valid()) {
@@ -189,7 +190,7 @@ void Application::pluginAction(const std::string& id, const std::string& action)
         if (plugins_->remove(id, why)) {
             std::cout << "[plugins] " << id << " removed" << std::endl;
         } else {
-            pluginNote_ = "Could not remove it - " + why;
+            pluginNote_ = englishNote(TR_NOOP("Could not remove it - {0}"), {why});
         }
     } else if (action == "restart") {
         plugins_->restart(id);
@@ -262,7 +263,7 @@ void Application::servicePlugins() {
                 // is the player's to retry, as the update check is (Check
                 // again). What fails behind the window is not shown.
                 pluginListDue_ = std::chrono::steady_clock::time_point::max();
-                if (!pluginListQuiet_) pluginListNote_ = "Plugin list not available - " + why;
+                if (!pluginListQuiet_) pluginListNote_ = englishNote(TR_NOOP("Plugin list not available - {0}"), {why});
                 std::cout << "[plugins] list: " << why << std::endl;
             }
             pluginListQuiet_ = false;
@@ -274,7 +275,7 @@ void Application::servicePlugins() {
                 pluginNote_.clear();
                 std::cout << "[plugins] " << id << " installed" << std::endl;
             } else {
-                pluginNote_ = "Not installed - " + why;
+                pluginNote_ = englishNote(TR_NOOP("Not installed - {0}"), {why});
                 std::cout << "[plugins] " << f.id << ": " << why << std::endl;
             }
         }

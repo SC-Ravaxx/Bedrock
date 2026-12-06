@@ -1,4 +1,5 @@
 #include "PhoneServer.h"
+#include "Lang.h"
 
 #include "MiniJson.h"
 
@@ -173,10 +174,10 @@ bool PhoneServer::start(const std::string& token, int port, bool loopbackOnly) {
         error_ = why;
         return false;
     };
-    if (!tokenOk(token)) return fail("Address has no token");
-    if (!netReady()) return fail("Windows network sockets unavailable");
+    if (!tokenOk(token)) return fail(TR_NOOP("Address has no token"));
+    if (!netReady()) return fail(TR_NOOP("Windows network sockets unavailable"));
     Socket s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s == NO_SOCKET) return fail("No socket available");
+    if (s == NO_SOCKET) return fail(TR_NOOP("No socket available"));
 #ifndef _WIN32
     // A restart finds its port again rather than a port still waiting out
     // the last connection. (Windows lets it have the port as it is, and its
@@ -195,13 +196,13 @@ bool PhoneServer::start(const std::string& token, int port, bool loopbackOnly) {
     }
     if (!bound) {
         closeSocket(s);
-        if (port <= 0) return fail("No free port");
-        return fail("Ports " + std::to_string(port) + " to " + std::to_string(port + tries - 1) +
-                    " all in use");
+        if (port <= 0) return fail(TR_NOOP("No free port"));
+        return fail(englishNote(TR_NOOP("Ports {0} to {1} all in use"),
+                                    {std::to_string(port), std::to_string(port + tries - 1)}));
     }
     if (listen(s, 8) != 0) {
         closeSocket(s);
-        return fail("Cannot listen on the port");
+        return fail(TR_NOOP("Cannot listen on the port"));
     }
     sockaddr_in got{};
     socklen_t length = sizeof(got);

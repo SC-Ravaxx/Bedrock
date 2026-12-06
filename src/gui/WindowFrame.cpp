@@ -1035,11 +1035,11 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
     } else if (!datarunner_.note.empty() && !backupOpen_) {
         // a picture just read that showed no terminal: for a minute, so the
         // key press is not met with nothing at all
-        leftText = toW(datarunner_.note);
+        leftText = shownW(datarunner_.note);
         leftClickable = false;
     } else if (pluginNoteShowing() && !backupOpen_) {
         // a plugin's word, for a minute: a click opens the plugin
-        leftText = toW(pluginNote_);
+        leftText = shownW(pluginNote_);
         pluginNoteNow = true;
     } else if (backupOpen_) {
         leftBrush = &textBrush;

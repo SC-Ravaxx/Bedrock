@@ -1,6 +1,7 @@
 // The game's telemetry option in a channel's attributes.xml: read, and written
 // with a backup of the channel's files first.
 #include "GameTelemetry.h"
+#include "Lang.h"
 
 #include <algorithm>
 #include <cstring>
@@ -133,19 +134,19 @@ std::vector<Channel> look(const fs::path& gameFolder, Cache& cache) {
 bool apply(const GameFiles::Channel& channel, bool on, const fs::path& backupRoot, bool gameRunning, std::string& why) {
     // the game writes the file itself, over what was put in
     if (gameRunning) {
-        why = "Star Citizen is running";
+        why = TR_NOOP("Star Citizen is running");
         return false;
     }
     const GameFiles::Set files = GameFiles::read(channel.user());
     const auto settings = files.find(SETTINGS_FILE);
     if (settings == files.end()) {
-        why = "no settings file";
+        why = TR_NOOP("no settings file");
         return false;
     }
     const std::string& was = settings->second.data;
     const std::string now = withValue(was, OPTION, on ? "1" : "0");
     if (now.empty()) {
-        why = "not the game's settings file";
+        why = TR_NOOP("not the game's settings file");
         return false;
     }
     if (now == was) return true;

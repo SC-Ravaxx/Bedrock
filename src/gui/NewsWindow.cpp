@@ -903,7 +903,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                     state(name, L"Off", COL_TEXT_DIM, L"", COL_TEXT);
                 }
             }
-            if (!telemetryNote_.empty()) state(L"", toW(telemetryNote_), COL_RED, L"", COL_TEXT);
+            if (!telemetryNote_.empty()) state(L"", shownW(telemetryNote_), COL_RED, L"", COL_TEXT);
             y += scaleF(8);
             para(L"Also under Settings \u203A Star Citizen.", statusFont, faintBrush, 0, textW);
             picture("TOUR_TELEMETRY", tourShots_[0], L"The Wallet, with Game Telemetry on");
@@ -927,7 +927,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             } else {
                 offer(L"Click here to turn it on", true, 6);
             }
-            if (!launcherStartNote_.empty()) state(L"", toW(launcherStartNote_), COL_RED, L"", COL_TEXT);
+            if (!launcherStartNote_.empty()) state(L"", shownW(launcherStartNote_), COL_RED, L"", COL_TEXT);
             y += scaleF(8);
             para(L"Windows then starts Bedrock at sign-in, without a window, and it opens with the launcher. Off "
                  L"again under Settings \u203A General.",

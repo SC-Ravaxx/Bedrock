@@ -256,7 +256,7 @@ void Updater::downloadInBackground() {
 #endif
         std::ofstream out(zip, std::ios::binary | std::ios::trunc);
         if (!out.is_open()) {
-            setError("Cannot write to " + folder.string());
+            setError(englishNote(TR_NOOP("Cannot write to {0}"), {folder.string()}));
             state_ = State::Failed;
             return;
         }
@@ -322,7 +322,7 @@ bool Updater::apply() {
     join();
     const char* self = std::getenv("APPIMAGE");
     if (!self || !*self) {
-        setError("Not running as an AppImage - New package saved to " + zipPath_);
+        setError(englishNote(TR_NOOP("Not running as an AppImage - New package saved to {0}"), {zipPath_}));
         return false;
     }
     std::error_code ec;
@@ -330,7 +330,7 @@ bool Updater::apply() {
     const std::filesystem::path fresh = target.parent_path() / (target.filename().string() + ".new");
     std::filesystem::copy_file(zipPath_, fresh, std::filesystem::copy_options::overwrite_existing, ec);
     if (ec) {
-        setError("Cannot write next to " + target.string() + ": " + ec.message());
+        setError(englishNote(TR_NOOP("Cannot write next to {0}: {1}"), {target.string(), ec.message()}));
         return false;
     }
     std::filesystem::permissions(fresh, std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec |
@@ -338,7 +338,7 @@ bool Updater::apply() {
                                  std::filesystem::perm_options::add, ec);
     std::filesystem::rename(fresh, target, ec);
     if (ec) {
-        setError("Cannot replace " + target.string() + ": " + ec.message());
+        setError(englishNote(TR_NOOP("Cannot replace {0}: {1}"), {target.string(), ec.message()}));
         std::filesystem::remove(fresh, ec);
         return false;
     }
@@ -346,7 +346,7 @@ bool Updater::apply() {
     // The new one, detached, so it outlives this process
     const std::string command = "nohup \"" + target.string() + "\" >/dev/null 2>&1 &";
     if (std::system(command.c_str()) != 0) {
-        setError("New version did not start - Installed at " + target.string());
+        setError(englishNote(TR_NOOP("New version did not start - Installed at {0}"), {target.string()}));
         return false;
     }
     return true;

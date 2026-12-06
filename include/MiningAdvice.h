@@ -628,10 +628,9 @@ inline GadgetAdvice advise(const RockStats& rock, const MiningLoadout& fit,
     if (fit.laser && rock.distance > fit.laser->fullRange) {
         GadgetAdvice advice;
         advice.reason = MiningGoal::Automatic;
-        advice.because = "NEAR END OF LASER RANGE - "
-                         "Move closer to deposit";
+        advice.because = TR_NOOP("NEAR END OF LASER RANGE - Move closer to deposit");
         if (rock.distance >= fit.laser->zeroRange) {
-            advice.because = "OUT OF RANGE - Laser cannot reach deposit";
+            advice.because = TR_NOOP("OUT OF RANGE - Laser cannot reach deposit");
         }
         return advice;
     }
@@ -679,7 +678,7 @@ inline GadgetAdvice advise(const RockStats& rock, const MiningLoadout& fit,
                     return advice;
                 }
                 advice.reason = MiningGoal::Automatic;
-                advice.because = "NO GADGET CAN HELP BREAK DEPOSIT - More laser power is required";
+                advice.because = TR_NOOP("NO GADGET CAN HELP BREAK DEPOSIT - More laser power is required");
                 return advice;
             }
             if (best && bestShare <= BREAK_COMFORTABLE) {

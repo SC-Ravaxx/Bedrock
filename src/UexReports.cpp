@@ -1,4 +1,5 @@
 #include "UexReports.h"
+#include "Lang.h"
 
 #include <algorithm>
 #include <cctype>
@@ -87,22 +88,22 @@ bool UexDirectory::read(const std::string& terminalsJson, const std::string& com
                         const std::string& methodsJson, std::string& why) {
     JsonValue terminals, commodities, methods;
     if (!parseJson(terminalsJson, terminals, why)) {
-        why = "Terminal list: " + why;
+        why = englishNote(TR_NOOP("Terminal list: {0}"), {why});
         return false;
     }
     if (!parseJson(commoditiesJson, commodities, why)) {
-        why = "Commodity list: " + why;
+        why = englishNote(TR_NOOP("Commodity list: {0}"), {why});
         return false;
     }
     if (!parseJson(methodsJson, methods, why)) {
-        why = "Refining methods: " + why;
+        why = englishNote(TR_NOOP("Refining methods: {0}"), {why});
         return false;
     }
     const JsonValue* terminalRows = rowsOf(terminals);
     const JsonValue* commodityRows = rowsOf(commodities);
     const JsonValue* methodRows = rowsOf(methods);
     if (!terminalRows || !commodityRows || !methodRows) {
-        why = "UEX list without rows";
+        why = TR_NOOP("UEX list without rows");
         return false;
     }
     std::vector<Terminal> readTerminals;
@@ -142,7 +143,7 @@ bool UexDirectory::read(const std::string& terminalsJson, const std::string& com
         if (id > 0 && !name.empty()) readMethods.push_back({name, id});
     }
     if (readTerminals.empty() || readCommodities.empty()) {
-        why = "UEX lists contain no terminals or commodities";
+        why = TR_NOOP("UEX lists contain no terminals or commodities");
         return false;
     }
     terminals_ = std::move(readTerminals);
@@ -187,8 +188,8 @@ int UexDirectory::refineryTerminal(const std::string& station, std::string& why)
         if (t.type == "refinery" && holds(t.names, at)) found.push_back(t.id);
     }
     if (found.size() == 1) return found.front();
-    why = found.empty() ? "No UEX refinery at " + station
-                        : std::to_string(found.size()) + " refineries at " + station + " - Ambiguous";
+    why = found.empty() ? englishNote(TR_NOOP("No UEX refinery at {0}"), {station})
+                         : englishNote(TR_NOOP("{0} refineries at {1} - Ambiguous"), {std::to_string(found.size()), station});
     return 0;
 }
 
@@ -329,38 +330,38 @@ std::string verdict(int httpStatus, const std::string& body, std::string* userna
         }
         return "";
     }
-    if (status == "missing_secret_key" || status == "invalid_secret_key") return "UEX rejected the key";
-    if (status == "user_not_found") return "No UEX account with this key";
+    if (status == "missing_secret_key" || status == "invalid_secret_key") return TR_NOOP("UEX rejected the key");
+    if (status == "user_not_found") return TR_NOOP("No UEX account with this key");
     // user_not_allowed: "applied restriction (temporary ban, user not a
     // datarunner, etc)"
-    if (status == "user_not_allowed") return "UEX does not accept reports from this account";
-    if (status == "user_disabled") return "UEX has blocked reports from this account";
-    if (status == "user_not_verified") return "UEX account not yet verified with RSI";
-    if (status == "requests_limit_reached") return "Too many requests to UEX - Try again later";
+    if (status == "user_not_allowed") return TR_NOOP("UEX does not accept reports from this account");
+    if (status == "user_disabled") return TR_NOOP("UEX has blocked reports from this account");
+    if (status == "user_not_verified") return TR_NOOP("UEX account not yet verified with RSI");
+    if (status == "requests_limit_reached") return TR_NOOP("Too many requests to UEX - Try again later");
     // data_submit's own: the 90 days a new datarunner sends a picture with
     // every report, five minutes between two of the same commodity, 1000
     // reports in half an hour
-    if (status == "screenshot_required") return "UEX requires a screenshot with this report";
-    if (status == "screenshot_length_exceeds_limit") return "Screenshot too large for UEX (10 MB)";
-    if (status == "duplicated_report") return "Already reported in the last 5 minutes";
-    if (status == "too_many_reports") return "Too many reports to UEX in 30 minutes - Try again later";
-    if (status == "max_rows_exceeded") return "Too many rows for one report (500)";
-    if (status == "invalid_game_version") return "UEX does not accept this game version";
-    if (status == "ptu_reports_not_allowed") return "UEX does not take PTU reports at the moment";
-    if (status == "service_unavailable") return "UEX is not available at the moment - Try again later";
+    if (status == "screenshot_required") return TR_NOOP("UEX requires a screenshot with this report");
+    if (status == "screenshot_length_exceeds_limit") return TR_NOOP("Screenshot too large for UEX (10 MB)");
+    if (status == "duplicated_report") return TR_NOOP("Already reported in the last 5 minutes");
+    if (status == "too_many_reports") return TR_NOOP("Too many reports to UEX in 30 minutes - Try again later");
+    if (status == "max_rows_exceeded") return TR_NOOP("Too many rows for one report (500)");
+    if (status == "invalid_game_version") return TR_NOOP("UEX does not accept this game version");
+    if (status == "ptu_reports_not_allowed") return TR_NOOP("UEX does not take PTU reports at the moment");
+    if (status == "service_unavailable") return TR_NOOP("UEX is not available at the moment - Try again later");
     if (status == "invalid_id_commodity" || status == "missing_id_commodity") {
-        return "UEX does not know a commodity in this report";
+        return TR_NOOP("UEX does not know a commodity in this report");
     }
-    if (status == "terminal_not_found") return "Terminal unknown to UEX";
-    if (status == "invalid_date") return "UEX rejected the report date";
-    if (status == "image_upload_error" || status == "image_storage_error") return "UEX could not store the screenshot";
+    if (status == "terminal_not_found") return TR_NOOP("Terminal unknown to UEX");
+    if (status == "invalid_date") return TR_NOOP("UEX rejected the report date");
+    if (status == "image_upload_error" || status == "image_storage_error") return TR_NOOP("UEX could not store the screenshot");
     if (!status.empty()) {
         std::string words = status;
         std::replace(words.begin(), words.end(), '_', ' ');
-        return "UEX responded: " + words;
+        return englishNote(TR_NOOP("UEX responded: {0}"), {words});
     }
-    if (httpStatus != 200) return "UEX error " + std::to_string(httpStatus);
-    return "UEX response unreadable";
+    if (httpStatus != 200) return englishNote(TR_NOOP("UEX error {0}"), {std::to_string(httpStatus)});
+    return TR_NOOP("UEX response unreadable");
 }
 
 std::vector<std::string> reportIds(const std::string& body) {

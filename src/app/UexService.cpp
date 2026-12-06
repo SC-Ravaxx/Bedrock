@@ -1,6 +1,7 @@
 // UEX: the token, prices, marketplace, shops, directory, the reports and the
 // account. The Datarunner is in DatarunnerService.cpp.
 #include "AppInternal.h"
+#include "Lang.h"
 #include "WholeFile.h"
 
 namespace SCMiner {
@@ -183,7 +184,7 @@ std::string uexListCached(const std::filesystem::path& file, const char* endpoin
     JsonValue answer;
     if (fetched && (!parseJson(body, answer, why) || answer.textOr("status") != "ok")) {
         fetched = false;
-        if (why.empty()) why = "UEX responded: " + answer.textOr("status", "nothing");
+        if (why.empty()) why = englishNote(TR_NOOP("UEX responded: {0}"), {answer.textOr("status", TR_NOOP("nothing"))});
     }
     if (fetched) {
         keepFile(file, body);
@@ -232,7 +233,7 @@ Application::UexMarketAnswer Application::loadUexMarket(const std::filesystem::p
             uexListCached(folder / "market_items.json", "marketplace_prices_averages_all", 24ll * 3600, why);
         auto read = std::make_shared<std::map<std::string, int>>();
         if (list.empty() || !UexMarket::readItems(list, *read, why)) {
-            out.note = "Marketplace items: " + why;
+            out.note = englishNote(TR_NOOP("Marketplace items: {0}"), {why});
             return out;
         }
         out.items = read;
@@ -241,7 +242,7 @@ Application::UexMarketAnswer Application::loadUexMarket(const std::filesystem::p
     const int item = UexMarket::itemFor(*items, ore);
     if (!item) {
         out.listings = std::make_shared<std::vector<UexListing>>();
-        out.note = "No " + ore + " on the marketplace";
+        out.note = englishNote(TR_NOOP("No {0} on the marketplace"), {ore});
         return out;
     }
     const long long now = (long long)std::time(nullptr);
@@ -360,7 +361,7 @@ Application::UexShopsOutcome Application::loadUexShops(const std::filesystem::pa
         const std::string list =
             keptOnly ? wholeFile(file) : uexListCached(file, endpoint.c_str(), UEX_SHOPS_HOURS * 3600ll, why);
         if (list.empty()) {
-            out.note = keptOnly ? "none kept" : why.empty() ? "UEX sent nothing" : why;
+            out.note = keptOnly ? std::string(TR_NOOP("none kept")) : why.empty() ? std::string(TR_NOOP("UEX sent nothing")) : why;
             return out;
         }
         if (!shops->read(list, why)) {
@@ -550,7 +551,7 @@ void Application::serviceUexReports() {
         if (it->shot > 0) {
             UexSent dropped;
             dropped.shot = it->shot;
-            dropped.note = uexKeyTrouble_ ? "UEX did not accept this key" : "Datarunner off";
+            dropped.note = uexKeyTrouble_ ? TR_NOOP("UEX did not accept this key") : TR_NOOP("Datarunner off");
             datarunnerAnswered(dropped);
         }
         it = uexQueue_.erase(it);
@@ -564,7 +565,7 @@ void Application::serviceUexReports() {
         if (token.empty()) {
             UexSent none;
             none.shot = item.shot;
-            none.note = "This build has no UEX app token";
+            none.note = TR_NOOP("This build has no UEX app token");
             datarunnerAnswered(none);
             return;
         }
@@ -576,7 +577,7 @@ void Application::serviceUexReports() {
             sent.rows = item.rows;
             const HttpAnswer answer = postToUex(url, token, key, item.body, sent);
             if (!sent.answered) {
-                sent.note = "Not sent (" + answer.why + ")";
+                sent.note = englishNote(TR_NOOP("Not sent ({0})"), {answer.why});
                 return sent;
             }
             sent.status = UexReports::statusWord(answer.body);
@@ -604,12 +605,13 @@ void Application::serviceUexReports() {
         if (!commodity) missing = part.material;
         else if (part.quantity >= 0 && part.yield >= 0) items.push_back({commodity, part});
     }
-    const std::string label = "Refinery job at " + job.station;
+    const std::string label = englishNote(TR_NOOP("Refinery job at {0}"), {job.station});
     if (!terminal || !method || !missing.empty() || items.empty() || job.cost < 0 || job.seconds <= 0) {
-        uexReportNote_ = label + ": Not reported (" +
-                         (!terminal ? why : !method ? "Method unknown to UEX: " + job.method
-                                    : !missing.empty() ? "Not listed on UEX: " + missing
-                                                       : "Job not read completely") + ")";
+        uexReportNote_ = englishNote(TR_NOOP("{0}: Not reported ({1})"),
+                                     {label, !terminal  ? why
+                                             : !method  ? englishNote(TR_NOOP("Method unknown to UEX: {0}"), {job.method})
+                                             : !missing.empty() ? englishNote(TR_NOOP("Not listed on UEX: {0}"), {missing})
+                                                                : std::string(TR_NOOP("Job not read completely"))});
         uexReportNoteAt_ = (long long)std::time(nullptr);
         keepRefineryNotes({uexReportNote_});
         rememberUexReported(item.key);
@@ -618,7 +620,7 @@ void Application::serviceUexReports() {
     }
     const std::string body = UexReports::refineryJob(terminal, method, job.cost, (job.seconds + 59) / 60, items, production);
     if (token.empty()) {
-        uexReportNote_ = "This build has no UEX app token - Reporting unavailable";
+        uexReportNote_ = TR_NOOP("This build has no UEX app token - Reporting unavailable");
         uexReportNoteAt_ = (long long)std::time(nullptr);
         uexQueue_.clear();
         pushUexAccount();
@@ -632,11 +634,11 @@ void Application::serviceUexReports() {
         sent.key = itemKey;
         const HttpAnswer answer = postToUex(url, token, key, body, sent);
         if (!sent.answered) {
-            sent.note = label + ": Not sent (" + answer.why + ")";
+            sent.note = englishNote(TR_NOOP("{0}: Not sent ({1})"), {label, answer.why});
             return sent;
         }
         if (sent.keyTrouble) sent.key.clear();   // not done: it goes again once the key is right
-        sent.note = label + (sent.said.empty() ? ": Accepted by UEX" : ": " + sent.said);
+        sent.note = sent.said.empty() ? englishNote(TR_NOOP("{0}: Accepted by UEX"), {label}) : englishNote(TR_NOOP("{0}: {1}"), {label, sent.said});
         return sent;
     });
 }
@@ -672,15 +674,15 @@ void Application::uexAccountAction(int action, const std::string& text) {
         key.erase(std::remove_if(key.begin(), key.end(), [](unsigned char c) { return std::isspace(c) != 0; }),
                   key.end());
         if (!UexReports::keyLooksRight(key)) {
-            uexReportNote_ = "Not a UEX secret key. It must be 40 letters and digits.";
+            uexReportNote_ = TR_NOOP("Not a UEX secret key. It must be 40 letters and digits.");
         } else if (!UexKey::save(key)) {
-            uexReportNote_ = "The key could not be saved on this PC.";
+            uexReportNote_ = TR_NOOP("The key could not be saved on this PC.");
         } else {
             uexKey_ = key;
             uexKeyTrouble_ = false;
             uexAccountTrouble_.clear();   // another key may be another account
             uexKeyChanges_++;
-            uexReportNote_ = "Key saved";
+            uexReportNote_ = TR_NOOP("Key saved");
         }
     } else if (action == 2) {
         UexKey::forget();
@@ -691,14 +693,14 @@ void Application::uexAccountAction(int action, const std::string& text) {
         datarunnerSince_ = 0;
         uexQueue_.clear();
         saveRegionConfig();
-        uexReportNote_ = "Key removed, reporting off";
+        uexReportNote_ = TR_NOOP("Key removed, reporting off");
     } else if (action == 3) {
         if (uexKey_.empty()) {
-            uexReportNote_ = "Paste your UEX secret key first";
+            uexReportNote_ = TR_NOOP("Paste your UEX secret key first");
         } else {
             uexReportSince_ = now;
             saveRegionConfig();
-            uexReportNote_ = "Reporting on";
+            uexReportNote_ = TR_NOOP("Reporting on");
         }
     } else if (action == 4) {
         const bool was = uexReportSince_ > 0;
@@ -706,7 +708,7 @@ void Application::uexAccountAction(int action, const std::string& text) {
         uexAccountTrouble_.clear();   // the next report, reporting on again, tells anew
         uexQueue_.clear();
         saveRegionConfig();
-        uexReportNote_ = was ? "Reporting off" : (uexKey_.empty() ? "" : "Account connected, reporting off");
+        uexReportNote_ = was ? TR_NOOP("Reporting off") : (uexKey_.empty() ? "" : TR_NOOP("Account connected, reporting off"));
     } else if (action == 5) {
         // the first start's offer was made: not again
         uexOffered_ = true;
@@ -745,17 +747,17 @@ void Application::uexAccountAction(int action, const std::string& text) {
     } else if (action == 6) {
         // UEX Datarunner on: the pictures taken from now on are read
         if (uexKey_.empty()) {
-            uexReportNote_ = "Paste your UEX secret key first";
+            uexReportNote_ = TR_NOOP("Paste your UEX secret key first");
         } else {
             datarunnerSince_ = now;
             datarunnerFolder_.clear();   // looked at anew, what is there now left alone
             saveRegionConfig();
-            uexReportNote_ = "Datarunner on";
+            uexReportNote_ = TR_NOOP("Datarunner on");
         }
     } else if (action == 7) {
         datarunnerSince_ = 0;
         saveRegionConfig();
-        uexReportNote_ = "Datarunner off";
+        uexReportNote_ = TR_NOOP("Datarunner off");
     }
     uexReportNoteAt_ = now;
     std::cout << "\nUEX reports: " << uexReportNote_ << std::endl;

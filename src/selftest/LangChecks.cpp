@@ -403,6 +403,32 @@ void checkLanguage(bool& allPassed) {
                            "heading) and is looked up where it is drawn; a name without a line stays as it is");
     }
 
+    // ---- a narrow note put together around values: its English bytes where it is made, its whole
+    // sentence where it is drawn ----
+    {
+        Lang::use("Line {0} is not a note heading\tZeile {0} ist keine Notiz\u00FCberschrift\n"
+                  "Plugin list not available - {0}\tPlugin-Liste nicht verf\u00FCgbar - {0}\n"
+                  "Server unreachable\tServer nicht erreichbar\nSent to UEX\tAn UEX gesendet\n1 row\t1 Zeile\n", "de");
+        using SCMiner::gui_detail::shownW;
+        const std::string note = SCMiner::englishNote("Line {0} is not a note heading", {"7"});
+        const std::string nested = SCMiner::englishNote("Plugin list not available - {0}", {"Server unreachable"});
+        const std::string row = std::string("Sent to UEX") + "  \xC2\xB7  " + "1 row";
+        std::string sentence;
+        std::vector<std::string> values;
+        const bool made = note == "Line 7 is not a note heading" &&
+                          nested == "Plugin list not available - Server unreachable" &&
+                          Lang::noteParts(note, &sentence, &values) && sentence == "Line {0} is not a note heading" &&
+                          values == std::vector<std::string>{"7"} && !Lang::noteParts("Line 7", nullptr, nullptr);
+        const bool shown = shownW(note) == L"Zeile 7 ist keine Notiz\u00FCberschrift" &&
+                           shownW(nested) == L"Plugin-Liste nicht verf\u00FCgbar - Server nicht erreichbar" &&
+                           shownW(row) == L"An UEX gesendet  \u00B7  1 Zeile";
+        Lang::none();
+        allPassed &= check(made && shown && shownW(nested) == L"Plugin list not available - Server unreachable",
+                           "Language: a narrow note put together around values keeps its English bytes where it is "
+                           "made and is looked up as its whole sentence where it is drawn, a value that is a note of "
+                           "its own as well; notes in a row each on their own");
+    }
+
     Lang::back(before);
 }
 

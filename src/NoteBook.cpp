@@ -1,5 +1,6 @@
 // The notebook on disk: notes, folders, their media and the trash.
 #include "NoteBook.h"
+#include "Lang.h"
 
 #include "FileTimes.h"
 
@@ -97,7 +98,7 @@ void NoteBook::load() {
     std::error_code ec;
     std::filesystem::create_directories(root(), ec);
     if (ec) {
-        error_ = "Cannot create the notes folder: " + ec.message();
+        error_ = englishNote(TR_NOOP("Cannot create the notes folder: {0}"), {ec.message()});
         return;
     }
 
@@ -161,7 +162,7 @@ int NoteBook::addFolder(const std::string& name) {
     std::error_code ec;
     const std::filesystem::path p = freePath(root(), sanitise(name), "");
     if (!std::filesystem::create_directories(p, ec) || ec) {
-        error_ = "Cannot create the folder";
+        error_ = TR_NOOP("Cannot create the folder");
         return -1;
     }
     Folder folder;
@@ -182,7 +183,7 @@ int NoteBook::addNote(int folder, const std::string& name) {
     {
         std::ofstream out(p, std::ios::binary);
         if (!out.is_open()) {
-            error_ = "Cannot write the note";
+            error_ = TR_NOOP("Cannot write the note");
             return -1;
         }
     }
@@ -440,8 +441,7 @@ bool NoteBook::readBundle(const std::string& text, std::vector<BundleNote>& out,
     // what Notepad leaves at the front of a file it saved as UTF-8
     if (!lines.empty() && lines[0].rfind("\xEF\xBB\xBF", 0) == 0) lines[0] = lines[0].substr(3);
     if (lines.empty() || lines[0] != BUNDLE_MAGIC) {
-        error = "Not a Bedrock notes file - First line should read " +
-                std::string(BUNDLE_MAGIC);
+        error = englishNote(TR_NOOP("Not a Bedrock notes file - First line should read {0}"), {std::string(BUNDLE_MAGIC)});
         return false;
     }
     size_t at = 1;
@@ -454,7 +454,7 @@ bool NoteBook::readBundle(const std::string& text, std::vector<BundleNote>& out,
             while (std::getline(in, piece, '\t')) field.push_back(piece);
         }
         if (field.size() != 4 || field[0] != "NOTE") {
-            error = "Line " + std::to_string(at + 1) + " is not a note heading";
+            error = englishNote(TR_NOOP("Line {0} is not a note heading"), {std::to_string(at + 1)});
             return false;
         }
         int count = -1;
@@ -466,11 +466,11 @@ bool NoteBook::readBundle(const std::string& text, std::vector<BundleNote>& out,
             count = -1;
         }
         if (count < 0) {
-            error = "Line " + std::to_string(at + 1) + " has no note length";
+            error = englishNote(TR_NOOP("Line {0} has no note length"), {std::to_string(at + 1)});
             return false;
         }
         if (at + 1 + (size_t)count > lines.size()) {
-            error = "File incomplete: ends inside \"" + field[2] + "\"";
+            error = englishNote(TR_NOOP("File incomplete: ends inside {0}"), {"\"" + field[2] + "\""});
             return false;
         }
         BundleNote note;
@@ -484,7 +484,7 @@ bool NoteBook::readBundle(const std::string& text, std::vector<BundleNote>& out,
         at += 1 + (size_t)count;
     }
     if (out.empty()) {
-        error = "No notes in the file";
+        error = TR_NOOP("No notes in the file");
         return false;
     }
     return true;
@@ -521,7 +521,7 @@ bool NoteBook::writeBody(int folder, int note, const std::string& text) {
     {
         std::ofstream out(n.path, std::ios::binary | std::ios::trunc);
         if (!out.is_open()) {
-            error_ = "Cannot write the note";
+            error_ = TR_NOOP("Cannot write the note");
             return false;
         }
         out.write(text.data(), (std::streamsize)text.size());

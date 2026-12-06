@@ -1,4 +1,5 @@
 #include "WhereToBuy.h"
+#include "Lang.h"
 
 #include <algorithm>
 #include <cctype>
@@ -149,17 +150,17 @@ void UexShops::splitTerminal(const std::string& terminal, const std::string& sys
 bool UexShops::read(const std::string& json, std::string& why) {
     JsonValue answer;
     if (!parseJson(json, answer, why)) {
-        why = "Shop list unreadable: " + why;
+        why = englishNote(TR_NOOP("Shop list unreadable: {0}"), {why});
         return false;
     }
     const std::string status = answer.textOr("status");
     if (status != "ok") {
-        why = status.empty() ? "Response without status" : "UEX responded: " + status;
+        why = status.empty() ? std::string(TR_NOOP("Response without status")) : englishNote(TR_NOOP("UEX responded: {0}"), {status});
         return false;
     }
     const JsonValue* data = answer.find("data");
     if (!data || data->kind != JsonValue::Kind::Array) {
-        why = "Response contained no data";
+        why = TR_NOOP("Response contained no data");
         return false;
     }
     for (const JsonValue& row : data->items) {

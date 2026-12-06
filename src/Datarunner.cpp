@@ -594,8 +594,8 @@ std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long lon
     for (const Row* row : rows) {
         if (row->perUnit) {
             const std::string& name = !row->name.empty() ? row->name : row->read;
-            return (name.empty() ? std::string("A row") : name) +
-                   " shows a price per unit - Remove its row, or take the picture again with nothing selected";
+            return englishNote(TR_NOOP("{0} shows a price per unit - Remove its row, or take the picture again with nothing selected"),
+                           {name.empty() ? std::string(TR_NOOP("A row")) : name});
         }
     }
     int missing = 0, check = 0;
@@ -616,12 +616,13 @@ std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long lon
     }
     if (missing) return TR_NOOP("Values missing - Fill in the red fields or remove their rows");
     if (check) {
-        return std::to_string(check) + (check == 1 ? " value" : " values") +
-               " to check - Compare with the picture, then click Confirm";
+        return check == 1 ? std::string(TR_NOOP("1 value to check - Compare with the picture, then click Confirm"))
+                          : englishNote(TR_NOOP("{0} values to check - Compare with the picture, then click Confirm"),
+                                        {std::to_string(check)});
     }
     if (wait > 0) {
         const long long minutes = (wait + 59) / 60;
-        return "Reported less than 5 minutes ago - Send in " + std::to_string(minutes) + " min";
+        return englishNote(TR_NOOP("Reported less than 5 minutes ago - Send in {0} min"), {std::to_string(minutes)});
     }
     return "";
 }

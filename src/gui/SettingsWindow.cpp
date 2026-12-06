@@ -1061,7 +1061,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                         L"From Windows start, Bedrock waits without a window and opens with the launcher", 11, true);
                 if (!launcherStartNote_.empty()) {
                     Gdiplus::SolidBrush red(COL_RED);
-                    g.DrawString(toW(launcherStartNote_).c_str(), -1, &noteFont,
+                    g.DrawString(shownW(launcherStartNote_).c_str(), -1, &noteFont,
                                  Gdiplus::RectF(leftX + scaleF(16), y + scaleF(92), colW - scaleF(32), scaleF(16)), &oneLine,
                                  &red);
                 }
@@ -1233,7 +1233,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                 }
                 if (!telemetryNote_.empty()) {
                     Gdiplus::SolidBrush red(COL_RED);
-                    g.DrawString((L"Not changed - " + toW(telemetryNote_)).c_str(), -1, &noteFont,
+                    g.DrawString((L"Not changed - " + shownW(telemetryNote_)).c_str(), -1, &noteFont,
                                  Gdiplus::RectF(leftX + scaleF(16), ly + lines * scaleF(22) + scaleF(4), colW - scaleF(32),
                                                 scaleF(16)),
                                  &oneLine, &red);
@@ -1250,7 +1250,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                 tickRow(Gdiplus::RectF(col2X + scaleF(12), top + scaleF(78), colW - scaleF(24), scaleF(34)), gameNamesOn_,
                         L"Show class and grade in component names", std::wstring(), 16, true);
                 if (said) {
-                    g.DrawString(toW(gameTextsNote_).c_str(), -1, &noteFont,
+                    g.DrawString(shownW(gameTextsNote_).c_str(), -1, &noteFont,
                                  Gdiplus::RectF(col2X + scaleF(16), top + scaleF(118), colW - scaleF(32), scaleF(16)),
                                  &oneLine, &faintBrush);
                 }
@@ -1495,7 +1495,7 @@ void MinerGUI::paintSettings(HDC hdc) {
             } else if (phoneOn_) {
                 // on, and no address to give: why not
                 const std::wstring why = !phoneError_.empty()
-                    ? L"Could not start: " + toW(phoneError_) + L""
+                    ? L"Could not start: " + shownW(phoneError_) + L""
                     : L"No network address reachable from a phone";
                 Gdiplus::SolidBrush whyBrush(!phoneError_.empty() ? COL_RED : COL_YELLOW);
                 g.DrawString(why.c_str(), -1, &noteFont, Gdiplus::RectF(qx, py, qw, scaleF(60)), nullptr, &whyBrush);

@@ -1233,7 +1233,7 @@ MinerGUI::GadgetWords MinerGUI::gadgetWords() const {
     out.gadget = advice.gadget;
     if (!advice.gadget) {
         // (the line says it, in capitals: no pill beside it)
-        out.line = toW(advice.because);
+        out.line = shownW(advice.because);
         return out;
     }
     const RockStats after = withGadget(rock_, advice.gadget);

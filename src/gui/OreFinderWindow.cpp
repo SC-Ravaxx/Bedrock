@@ -1014,7 +1014,7 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
             std::wstring none;
             if (!uexEnabled_) none = L"";
             else if (entry == uexMarket_.end()) none = L"Loading listings from uexcorp.space\u2026";
-            else if (!entry->second.listings) none = L"Listings could not be loaded from uexcorp.space (" + toW(entry->second.note) + L")";
+            else if (!entry->second.listings) none = L"Listings could not be loaded from uexcorp.space (" + shownW(entry->second.note) + L")";
             else none = L"No open listings";
             g.DrawString(none.c_str(), -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(2)), &dimBrush);
         }

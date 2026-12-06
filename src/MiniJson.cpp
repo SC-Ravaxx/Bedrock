@@ -1,4 +1,5 @@
 #include "MiniJson.h"
+#include "Lang.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -37,13 +38,13 @@ public:
     bool document(JsonValue& out, std::string& why) {
         space();
         if (!value(out, 0)) {
-            why = error_.empty() ? "not JSON" : error_;
-            why += " at byte " + std::to_string(at_);
+            why = englishNote(TR_NOOP("{0} at byte {1}"),
+                              {error_.empty() ? std::string(TR_NOOP("not JSON")) : error_, std::to_string(at_)});
             return false;
         }
         space();
         if (at_ != s_.size()) {
-            why = "more after the value, at byte " + std::to_string(at_);
+            why = englishNote(TR_NOOP("more after the value, at byte {0}"), {std::to_string(at_)});
             return false;
         }
         return true;

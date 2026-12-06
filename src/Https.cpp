@@ -2,6 +2,7 @@
 // under Windows and on Qt Network under Linux, and the updater's own GET
 // (https_detail::fetch). What is fetched, and why, is the callers' business.
 #include "Https.h"
+#include "Lang.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -79,7 +80,7 @@ struct WinHttp {
 bool openRequest(const std::string& url, const wchar_t* verb, const std::vector<std::string>& headers, int sendMs,
                  bool unpack, WinHttp& h, std::string& why) {
     if (url.rfind("https://", 0) != 0) {
-        why = "Only https is accepted: " + url;
+        why = englishNote(TR_NOOP("Only https is accepted: {0}"), {url});
         return false;
     }
     const std::wstring wurl = wide(url);
@@ -91,7 +92,7 @@ bool openRequest(const std::string& url, const wchar_t* verb, const std::vector<
     parts.lpszUrlPath = path;
     parts.dwUrlPathLength = (DWORD)(sizeof(path) / sizeof(path[0]));
     if (!WinHttpCrackUrl(wurl.c_str(), (DWORD)wurl.size(), 0, &parts)) {
-        why = "Invalid URL";
+        why = TR_NOOP("Invalid URL");
         return false;
     }
 
@@ -100,7 +101,7 @@ bool openRequest(const std::string& url, const wchar_t* verb, const std::vector<
     h.session = WinHttpOpen(L"Bedrock/" BEDROCK_VERSION_W L" (Windows)", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                             WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!h.session) {
-        why = "No network session";
+        why = TR_NOOP("No network session");
         return false;
     }
     WinHttpSetTimeouts(h.session, 8000, 8000, sendMs, 30000);
@@ -109,7 +110,7 @@ bool openRequest(const std::string& url, const wchar_t* verb, const std::vector<
                                                WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
                           : nullptr;
     if (!h.request) {
-        if (why.empty()) why = "Server unreachable";
+        if (why.empty()) why = TR_NOOP("Server unreachable");
         return false;
     }
     for (const std::string& header : headers) h.extra += wide(header) + L"\r\n";
@@ -143,7 +144,7 @@ bool readBody(HINTERNET request, std::string& body, std::int64_t cap, std::atomi
     while (WinHttpReadData(request, chunk.data(), (DWORD)chunk.size(), &read) && read) {
         body.append(chunk.data(), read);
         if ((std::int64_t)body.size() > cap) {
-            why = "Response too large";
+            why = TR_NOOP("Response too large");
             return false;
         }
         if (percent && total > 0) {
@@ -170,12 +171,12 @@ bool fetch(const std::string& url, std::string& body, std::string& why,
     // Not forever: a hanging check must never hold the app up
     if (!openRequest(url, L"GET", headers, 15000, unpack, h, why)) return false;
     if (!sendHeaders(h, 0) || !WinHttpReceiveResponse(h.request, nullptr)) {
-        if (why.empty()) why = "Server unreachable";
+        if (why.empty()) why = TR_NOOP("Server unreachable");
         return false;
     }
     const DWORD status = statusOf(h.request);
     if (status != 200) {
-        why = "Server responded " + std::to_string(status);
+        why = englishNote(TR_NOOP("Server responded {0}"), {std::to_string(status)});
         return false;
     }
     std::int64_t total = 0;
@@ -186,7 +187,7 @@ bool fetch(const std::string& url, std::string& body, std::string& why,
     }
     if (!readBody(h.request, body, cap, percent, total, why)) return false;
     if (body.empty()) {
-        why = "Empty server response";
+        why = TR_NOOP("Empty server response");
         return false;
     }
     return true;
@@ -209,7 +210,7 @@ bool exchange(const std::string& url, const std::vector<std::string>& headers, c
               const std::function<void(std::int64_t, std::int64_t)>& progress) {
     answer = HttpAnswer{};
     if (payload.size() >= 0xFFFFFFFFull) {   // WinHTTP counts a request's length in 32 bits
-        answer.why = "Request too large";
+        answer.why = TR_NOOP("Request too large");
         return false;
     }
     WinHttp h;
@@ -225,7 +226,7 @@ bool exchange(const std::string& url, const std::vector<std::string>& headers, c
         if (out && progress) progress((std::int64_t)sent, (std::int64_t)payload.size());
     }
     if (!out || !WinHttpReceiveResponse(h.request, nullptr)) {
-        answer.why = "Server unreachable";
+        answer.why = TR_NOOP("Server unreachable");
         return false;
     }
     answer.status = (int)statusOf(h.request);
@@ -265,7 +266,7 @@ bool fetch(const std::string& url, std::string& body, std::string& why,
     (void)unpack;
     body.clear();
     if (url.rfind("https://", 0) != 0) {
-        why = "Only https is accepted: " + url;
+        why = englishNote(TR_NOOP("Only https is accepted: {0}"), {url});
         return false;
     }
     QNetworkAccessManager manager;
@@ -277,20 +278,20 @@ bool fetch(const std::string& url, std::string& body, std::string& why,
     QObject::connect(reply, &QNetworkReply::downloadProgress, [&](qint64 got, qint64 total) {
         if (percent && total > 0) percent->store((int)(got * 100 / total));
         if (got > cap) {
-            why = "Response too large";
+            why = TR_NOOP("Response too large");
             reply->abort();
         }
     });
     QObject::connect(reply, &QNetworkReply::finished, [&] {
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError) {
-            if (why.empty()) why = "Server unreachable: " + reply->errorString().toStdString();
+            if (why.empty()) why = englishNote(TR_NOOP("Server unreachable: {0}"), {reply->errorString().toStdString()});
         } else if (status != 200) {
-            why = "Server responded " + std::to_string(status);
+            why = englishNote(TR_NOOP("Server responded {0}"), {std::to_string(status)});
         } else {
             const QByteArray bytes = reply->readAll();
             if (bytes.isEmpty()) {
-                why = "Empty server response";
+                why = TR_NOOP("Empty server response");
             } else {
                 body.assign(bytes.constData(), (size_t)bytes.size());
                 ok = true;
@@ -316,7 +317,7 @@ bool exchange(const std::string& url, const std::vector<std::string>& headers, c
               const std::function<void(std::int64_t, std::int64_t)>& progress) {
     answer = HttpAnswer{};
     if (url.rfind("https://", 0) != 0) {
-        answer.why = "Only https is accepted: " + url;
+        answer.why = englishNote(TR_NOOP("Only https is accepted: {0}"), {url});
         return false;
     }
     QNetworkAccessManager manager;
@@ -338,7 +339,7 @@ bool exchange(const std::string& url, const std::vector<std::string>& headers, c
             const QByteArray bytes = reply->readAll();
             answer.body.assign(bytes.constData(), (size_t)(std::min)((std::int64_t)bytes.size(), cap));
         } else {
-            answer.why = "Server unreachable: " + reply->errorString().toStdString();
+            answer.why = englishNote(TR_NOOP("Server unreachable: {0}"), {reply->errorString().toStdString()});
         }
         loop.quit();
     });

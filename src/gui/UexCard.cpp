@@ -275,7 +275,7 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     }
     std::wstring news;
     if (!account.note.empty()) {
-        news = (account.noteAt > 0 ? clockOf(account.noteAt, now) + L"  \u00B7  " : L"") + toW(account.note);
+        news = (account.noteAt > 0 ? clockOf(account.noteAt, now) + L"  \u00B7  " : L"") + shownW(account.note);
     }
     // the key's row: Get key, Paste key, the key's last four and Remove key -
     // Remove key under them where the row has no room (it ran into the key

@@ -1,4 +1,5 @@
 #include "LauncherStart.h"
+#include "Lang.h"
 #include "DevSwitch.h"
 #include "GameFiles.h"
 
@@ -145,7 +146,7 @@ bool setOn(bool on, std::string& why) {
     if (!on) {
         // (an entry of another program's by the name is left alone)
         if (isOn() && !setEntry(std::wstring())) {
-            why = "Windows did not let Bedrock change its startup list";
+            why = TR_NOOP("Windows did not let Bedrock change its startup list");
             return false;
         }
         stopWaiter();
@@ -153,13 +154,13 @@ bool setOn(bool on, std::string& why) {
     }
     const std::wstring exe = ownExe();
     if (exe.empty()) {
-        why = "Bedrock could not find its own exe";
+        why = TR_NOOP("Bedrock could not find its own exe");
         return false;
     }
     // a waiter there is (another folder's, or this one's) makes room
     stopWaiter();
     if (!setEntry(commandFor(exe))) {
-        why = "Windows did not let Bedrock change its startup list";
+        why = TR_NOOP("Windows did not let Bedrock change its startup list");
         return false;
     }
     // ...and from now on, not from the next sign-in only
@@ -222,7 +223,7 @@ std::wstring entry(const std::wstring&) { return std::wstring(); }
 bool setEntry(const std::wstring&, const std::wstring&) { return false; }
 bool isOn() { return false; }
 bool setOn(bool, std::string& why) {
-    why = "Only on Windows";
+    why = TR_NOOP("Only on Windows");
     return false;
 }
 void keep() {}

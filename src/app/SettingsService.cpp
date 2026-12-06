@@ -125,7 +125,7 @@ void Application::serviceGameTelemetry() {
             } else if (running) {
                 again = true;
             } else if (out.note.empty()) {
-                out.note = c.name + ": " + why;
+                out.note = englishNote(TR_NOOP("{0}: {1}"), {c.name, why});
             }
         }
         out.wrote = !again && out.note.empty();

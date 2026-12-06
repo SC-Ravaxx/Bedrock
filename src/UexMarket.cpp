@@ -1,4 +1,5 @@
 #include "UexMarket.h"
+#include "Lang.h"
 
 #include <algorithm>
 #include <cctype>
@@ -57,12 +58,12 @@ namespace UexMarket {
 bool readItems(const std::string& averagesJson, std::map<std::string, int>& items, std::string& why) {
     JsonValue answer;
     if (!parseJson(averagesJson, answer, why)) {
-        why = "Marketplace items: " + why;
+        why = englishNote(TR_NOOP("Marketplace items: {0}"), {why});
         return false;
     }
     const JsonValue* rows = uexRows(answer, why);
     if (!rows) {
-        why = "Item list empty";
+        why = TR_NOOP("Item list empty");
         return false;
     }
     std::map<std::string, int> read;
@@ -72,7 +73,7 @@ bool readItems(const std::string& averagesJson, std::map<std::string, int>& item
         if (id > 0 && !name.empty()) read.emplace(name, id);
     }
     if (read.empty()) {
-        why = "Marketplace has no items";
+        why = TR_NOOP("Marketplace has no items");
         return false;
     }
     items = std::move(read);
@@ -88,7 +89,7 @@ bool readListings(const std::string& json, long long now, std::vector<UexListing
     out.clear();
     JsonValue answer;
     if (!parseJson(json, answer, why)) {
-        why = "Listings: " + why;
+        why = englishNote(TR_NOOP("Listings: {0}"), {why});
         return false;
     }
     if (!uexOk(answer, why)) return false;

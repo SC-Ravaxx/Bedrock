@@ -76,9 +76,34 @@ std::wstring dialogFilter(std::initializer_list<std::pair<std::wstring, std::wst
     return filter;   // (c_str() adds the second NUL that ends the list)
 }
 
-std::wstring shownW(const std::string& english) {
+namespace {
+
+std::wstring shownW(const std::string& english, int depth) {
+    // a note englishNote() put together: its sentence looked up whole, its
+    // values shown the same way (a value may be a note of its own)
+    std::string sentence;
+    std::vector<std::string> values;
+    if (depth < 4 && Lang::noteParts(english, &sentence, &values)) {
+        std::vector<std::wstring> shown;
+        for (const std::string& value : values) shown.push_back(shownW(value, depth + 1));
+        const std::wstring wide = toW(sentence);
+        return fill(tr(wide.c_str()), shown);
+    }
+    // notes in a row, \u00B7 between them: each one on its own
+    static const std::string DOT = "  \xC2\xB7  ";
+    const size_t dot = depth < 4 ? english.find(DOT) : std::string::npos;
+    if (dot != std::string::npos) {
+        return shownW(english.substr(0, dot), depth + 1) + L"  \u00B7  " +
+               shownW(english.substr(dot + DOT.size()), depth + 1);
+    }
     const std::wstring wide = toW(english);
     return std::wstring(tr(wide.c_str()));
+}
+
+}  // namespace
+
+std::wstring shownW(const std::string& english) {
+    return shownW(english, 0);
 }
 
 std::wstring toW(const std::string& s) {

@@ -405,14 +405,14 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 closeCard();
                 if (y > top) y += scaleF(10);
                 if (draw) {
-                    const std::wstring t = toW(it.text);
+                    const std::wstring t = shownW(it.text);
                     g.DrawString(t.c_str(), -1, &headFont, Gdiplus::PointF(left, y), &faintBrush);
                 }
                 y += scaleF(28);
                 break;
             }
             case UiItem::Kind::Text: {
-                const std::wstring t = toW(it.text);
+                const std::wstring t = shownW(it.text);
                 Gdiplus::RectF box(left, y, edge - left, scaleF(2000)), measured;
                 g.MeasureString(t.c_str(), -1, &bodyFont, box, nullptr, &measured);
                 if (draw) {
@@ -477,7 +477,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                         g.DrawLine(&lens, lx + rim, ly + rim, lx + rim + scaleF(3), ly + rim + scaleF(3));
                     }
                     const Gdiplus::RectF typed(box.X + scaleF(24), box.Y, box.Width - scaleF(34), box.Height);
-                    const std::wstring words = toW(it.text);
+                    const std::wstring words = shownW(it.text);
                     if (words.empty() && !typing) {
                         g.DrawString(toW(it.value).c_str(), -1, &subFont, typed, &oneLine, &faintBrush);
                     } else {
@@ -495,10 +495,10 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 const bool open = it.open;
                 // the chip at the right, then the title and the line under it
                 // in what is left, each on more lines where it does not fit
-                const std::wstring chipText = toW(it.chip);
+                const std::wstring chipText = shownW(it.chip);
                 const float chipW = chipText.empty() ? 0.0f : width(chipText, chipFont) + scaleF(18);
                 const float chipLeft = chipText.empty() ? edge : edge - chipW - scaleF(12);
-                const Fitted title = fit(toW(it.text), nameFont, chipLeft - left);
+                const Fitted title = fit(shownW(it.text), nameFont, chipLeft - left);
                 const Fitted sub = fit(toW(it.value), subFont, chipLeft - left);
                 // ...and the note, a third line and fainter, where there is one
                 // (in the subtitle's place where that is empty)
@@ -572,7 +572,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 const std::wstring value = toW(it.value);
                 const float vw = (std::min)(width(value, bodyFont) + scaleF(4), (edge - left) * 0.6f);
                 const float labelW = edge - left - vw - scaleF(10);
-                const Fitted label = fit(toW(it.text), bodyFont, labelW);
+                const Fitted label = fit(shownW(it.text), bodyFont, labelW);
                 const Fitted shown = fit(value, bodyFont, vw);
                 const float h = scaleF(20) + (std::max)(label.more, shown.more);
                 // a row with an id opens and shuts as a card's head does
@@ -610,7 +610,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 const float bw = scaleF(26), vw = scaleF(64);
                 const float minusX = edge - bw - scaleF(4) - vw - scaleF(4) - bw;
                 const float labelW = minusX - left - scaleF(10);
-                const Fitted label = fit(toW(it.text), bodyFont, labelW);
+                const Fitted label = fit(shownW(it.text), bodyFont, labelW);
                 const float h = ctrlH + label.more;
                 const float cy = y + label.more / 2.0f;
                 const Gdiplus::RectF plus(edge - bw, cy, bw, ctrlH);
@@ -645,7 +645,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 const float ctrlH = scaleF(30);
                 const float fieldW = (std::min)(scaleF(190), (edge - left) * 0.55f);
                 const float labelW = edge - left - fieldW - scaleF(12);
-                const Fitted label = fit(toW(it.text), bodyFont, labelW);
+                const Fitted label = fit(shownW(it.text), bodyFont, labelW);
                 const float h = (std::max)(ctrlH, scaleF(20) + label.more);
                 const Gdiplus::RectF field(edge - fieldW, y + (h - ctrlH) / 2.0f, fieldW, ctrlH);
                 const bool typing = pluginTyping_ == it.id && pluginTypingNumber_;
@@ -726,7 +726,7 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 break;
             }
             case UiItem::Kind::Progress: {
-                const Fitted words = fit(toW(it.text), subFont, edge - left);
+                const Fitted words = fit(shownW(it.text), subFont, edge - left);
                 if (draw) {
                     if (!words.text.empty()) {
                         g.DrawString(words.text.c_str(), -1, &subFont, Gdiplus::RectF(left, y, edge - left, scaleF(16) + words.more),
@@ -870,7 +870,7 @@ void MinerGUI::paintPluginView(Gdiplus::Graphics& g, int cw, int ch, bool page) 
             for (const auto& e : pluginList_) {
                 if (e.id != pluginShown_) continue;
                 if (!e.error.empty()) {
-                    foot = L"STOPPED - " + toW(e.error);
+                    foot = L"STOPPED - " + shownW(e.error);
                     footBrush = nullptr;
                 } else if (e.historyAll > 0) {
                     foot = L"Reading older game logs  \u00B7  " + std::to_wstring(e.historyDone) + L" of " +

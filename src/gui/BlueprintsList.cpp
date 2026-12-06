@@ -135,7 +135,7 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             note.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             note.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
             const Gdiplus::RectF where(texts.X, texts.GetBottom() + scaleF(2), texts.Width, scaleF(14));
-            g.DrawString(toW(gameTextsNote_).c_str(), -1, &subFont, where, &note, &faintBrush);
+            g.DrawString(shownW(gameTextsNote_).c_str(), -1, &subFont, where, &note, &faintBrush);
         }
     }
     {
@@ -146,7 +146,7 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
         const bool noteRight = (gameTextsOn_ || gameNamesOn_) && !gameTextsNote_.empty();
         const float left = M + scaleF(15);
         const float end = noteRight ? textsLeft - scaleF(16) : (float)cw - M;
-        const std::wstring sub = craftSubtitle(CRAFT_BLUEPRINT_COUNT, ownedCount(), toW(ownedNote_), end - left,
+        const std::wstring sub = craftSubtitle(CRAFT_BLUEPRINT_COUNT, ownedCount(), shownW(ownedNote_), end - left,
                                                [&](const std::wstring& text) {
                                                    Gdiplus::RectF need;
                                                    g.MeasureString(text.c_str(), -1, &subFont, Gdiplus::PointF(0, 0),

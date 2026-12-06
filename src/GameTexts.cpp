@@ -1,6 +1,7 @@
 // Bedrock's global.ini for the game: the marks and name prefixes put into the
 // game's own text out of Data.p4k, written, removed and renewed after a patch.
 #include "GameTexts.h"
+#include "Lang.h"
 
 #include "AppPaths.h"
 #include "GameFiles.h"
@@ -193,7 +194,7 @@ bool baseText(const std::filesystem::path& channel, std::string& text, std::stri
     std::error_code ec;
     const auto size = std::filesystem::file_size(archive, ec);
     if (ec) {
-        error = "No Data.p4k in " + channel.string();
+        error = englishNote(TR_NOOP("No Data.p4k in {0}"), {channel.string()});
         return false;
     }
     const auto time = std::filesystem::last_write_time(archive, ec);
@@ -457,15 +458,15 @@ bool GameTexts::build(const std::filesystem::path& channel, const std::vector<bo
                       std::string& text, int& marked, std::string& note, bool marks, bool names) {
     std::string base, error;
     if (!baseText(channel, base, error)) {
-        note = "Game text unreadable: " + error;
+        note = englishNote(TR_NOOP("Game text unreadable: {0}"), {error});
         return false;
     }
     const OwnedFn isOwned = [&owned](int b) { return b >= 0 && b < (int)owned.size() && owned[b]; };
     int named = 0;
     marked = compose(base, isOwned, text, marks, names, &named);
     if (marked == 0 && named == 0) {
-        note = marks ? "No known contracts in this game text"
-                     : "No component class and grade in this game text";
+        note = marks ? TR_NOOP("No known contracts in this game text")
+                     : TR_NOOP("No component class and grade in this game text");
         return false;
     }
     return true;
@@ -492,7 +493,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
             std::error_code ignored;
             std::filesystem::remove(one, ignored);
         }
-        o.note = "Another language file is installed - Left untouched";
+        o.note = TR_NOOP("Another language file is installed - Left untouched");
         return o;
     }
     const std::filesystem::path file = ours.empty() ? target(channel) : ours.front();
@@ -501,7 +502,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
     WholeFile::read(cfgPath, cfg);
     bool cfgChanged = false;
     if (!wantEnglish(cfg, language, cfgChanged)) {
-        o.note = "Game language is " + language + " - Marks are English only";
+        o.note = englishNote(TR_NOOP("Game language is {0} - Marks are English only"), {language});
         return o;
     }
     std::string text;
@@ -513,7 +514,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
     // reads the old file or the new one, never half of one
     const std::filesystem::path fresh = file.string() + ".bedrock";
     if (!WholeFile::write(fresh, text)) {
-        o.note = "Cannot write to " + file.parent_path().string();
+        o.note = englishNote(TR_NOOP("Cannot write to {0}"), {file.parent_path().string()});
         return o;
     }
     std::filesystem::rename(fresh, file, ec);
@@ -522,7 +523,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
         std::error_code ignored;
         std::filesystem::remove(fresh, ignored);
         if (ec) {
-            o.note = "Cannot place the file: " + ec.message();
+            o.note = englishNote(TR_NOOP("Cannot place the file: {0}"), {ec.message()});
             return o;
         }
     }
@@ -532,12 +533,12 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
         std::filesystem::remove(ours[i], ignored);
     }
     if (cfgChanged && !WholeFile::write(cfgPath, cfg)) {
-        o.note = "Written, but g_language = english could not be set in user.cfg";
+        o.note = TR_NOOP("Written, but g_language = english could not be set in user.cfg");
         o.written = true;
         return o;
     }
     o.written = true;
-    o.note = "Active in game from next start (written " + now() + ")";
+    o.note = englishNote(TR_NOOP("Active in game from next start (written {0})"), {now()});
     return o;
 }
 
@@ -558,10 +559,10 @@ GameTexts::Outcome GameTexts::remove(const std::filesystem::path& channel) {
         std::filesystem::remove(one, ec);
         if (ec) failed = ec;
     }
-    if (failed) o.note = "Cannot remove the file: " + failed.message();
-    else if (foreign) o.note = "Another language file is installed - Left untouched";
-    else if (!any) o.note = "Game shows its own texts";
-    else o.note = "Removed - Game shows its own texts from next start";
+    if (failed) o.note = englishNote(TR_NOOP("Cannot remove the file: {0}"), {failed.message()});
+    else if (foreign) o.note = TR_NOOP("Another language file is installed - Left untouched");
+    else if (!any) o.note = TR_NOOP("Game shows its own texts");
+    else o.note = TR_NOOP("Removed - Game shows its own texts from next start");
     return o;
 }
 

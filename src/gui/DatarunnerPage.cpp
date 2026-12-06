@@ -1127,9 +1127,9 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     for (size_t i : visit) {
         const Datarunner::Shot& s = *datarunner_.shots[i];
         if (!isOpen(s)) continue;
-        if (said.empty() && s.state == State::Partly) said = L"PARTLY SENT - " + toW(s.note);
+        if (said.empty() && s.state == State::Partly) said = L"PARTLY SENT - " + shownW(s.note);
         if (said.empty() && (s.state == State::Refused || s.state == State::Failed)) {
-            said = (s.state == State::Refused ? L"NOT TAKEN - " : L"NOT SENT - ") + toW(s.note);
+            said = (s.state == State::Refused ? L"NOT TAKEN - " : L"NOT SENT - ") + shownW(s.note);
             saidBrush = &redBrush;
         }
         const std::string blocked = blockedOf(i);

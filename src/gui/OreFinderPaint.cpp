@@ -572,7 +572,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             if (sellCard) {
                 if (!uexPrices_) {
                     sellNote = uexNote_.empty() ? L"Loading prices from uexcorp.space\u2026"
-                                                : L"Prices could not be loaded from uexcorp.space (" + toW(uexNote_) +
+                                                : L"Prices could not be loaded from uexcorp.space (" + shownW(uexNote_) +
                                                       L") - Retrying in a few minutes";
                 } else {
                     Gdiplus::RectF priceW, fullW;

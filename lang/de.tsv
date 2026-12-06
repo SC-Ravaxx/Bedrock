@@ -36,6 +36,15 @@ Craftable only	Nur herstellbar
 # include/CraftedOnly.h  noShopWords
 No shop known to UEX	Kein Shop bei UEX bekannt
 
+# include/MiningAdvice.h  advise
+NEAR END OF LASER RANGE - Move closer to deposit	ENDE DER LASERREICHWEITE - Näher an das Vorkommen
+
+# include/MiningAdvice.h  advise
+OUT OF RANGE - Laser cannot reach deposit	AUSSER REICHWEITE - Laser erreicht das Vorkommen nicht
+
+# include/MiningAdvice.h  advise
+NO GADGET CAN HELP BREAK DEPOSIT - More laser power is required	KEIN GADGET HILFT BEIM BRECHEN - Mehr Laserleistung nötig
+
 # include/MiningAdvice.h  gadgetEffects; include/MiningAdvice.h  laserEffects; include/MiningAdvice.h  moduleEffects
 Instability	Instabilität
 
@@ -84,6 +93,39 @@ EVENTS	EVENTS
 # include/OrePlaces.h  placeKindHeading
 OTHER	SONSTIGE
 
+# src/DataBackup.cpp  read
+Not a Bedrock backup - First line should read {0}	Kein Bedrock-Backup - Die erste Zeile muss {0} lauten
+
+# src/DataBackup.cpp  read
+Invalid backup: a section heading names no file	Ungültiges Backup: Eine Abschnittsüberschrift nennt keine Datei
+
+# src/DataBackup.cpp  read
+Invalid backup: {0} has no length	Ungültiges Backup: {0} hat keine Länge
+
+# src/DataBackup.cpp  read
+Backup incomplete: ends inside {0}	Backup unvollständig: endet innerhalb von {0}
+
+# src/DataBackup.cpp  read
+Backup is empty	Backup ist leer
+
+# src/DataBackup.cpp  restore
+Invalid backup path: {0}	Ungültiger Pfad im Backup: {0}
+
+# src/DataBackup.cpp  restore
+Backup contains nothing to restore	Backup enthält nichts zum Wiederherstellen
+
+# src/DataBackup.cpp  restore
+Cannot create {0}	{0} kann nicht angelegt werden
+
+# src/DataBackup.cpp  restore; src/DataBackup.cpp  restoreBlackbox; src/GameTexts.cpp  GameTexts::write; and 1 more
+Cannot write to {0}	Kann nicht in {0} schreiben
+
+# src/DataBackup.cpp  restoreBlackbox
+No folder for Blackbox backups	Kein Ordner für Blackbox-Backups
+
+# src/DataBackup.cpp  restoreBlackbox
+Cannot read {0}	{0} kann nicht gelesen werden
+
 # src/Datarunner.cpp  whyNotSend
 Sending - Waiting for UEX	Wird gesendet - Warten auf UEX
 
@@ -106,7 +148,22 @@ List not known - Select BUY or SELL, as the picture shows	Liste unbekannt - BUY 
 Nothing to send - Every row is removed or already sent	Nichts zu senden - Jede Zeile ist entfernt oder schon gesendet
 
 # src/Datarunner.cpp  whyNotSend
+{0} shows a price per unit - Remove its row, or take the picture again with nothing selected	{0} zeigt einen Preis pro Einheit - Die Zeile entfernen oder das Bild ohne Auswahl neu aufnehmen
+
+# src/Datarunner.cpp  whyNotSend
+A row	Eine Zeile
+
+# src/Datarunner.cpp  whyNotSend
 Values missing - Fill in the red fields or remove their rows	Werte fehlen - Die roten Felder ausfüllen oder ihre Zeilen entfernen
+
+# src/Datarunner.cpp  whyNotSend
+1 value to check - Compare with the picture, then click Confirm	1 Wert zu prüfen - Mit dem Bild vergleichen, dann auf Bestätigen klicken
+
+# src/Datarunner.cpp  whyNotSend
+{0} values to check - Compare with the picture, then click Confirm	{0} Werte zu prüfen - Mit dem Bild vergleichen, dann auf Bestätigen klicken
+
+# src/Datarunner.cpp  whyNotSend
+Reported less than 5 minutes ago - Send in {0} min	Vor weniger als 5 Minuten gemeldet - Senden in {0} min
 
 # src/FabricatorWatch.cpp  fabricatorFootWords
 \snew blueprint marked	\sneuer Blueprint markiert
@@ -132,6 +189,102 @@ Turn on the Owned filter	Owned-Filter einschalten
 # src/FabricatorWatch.cpp  fabricatorFootWords
 Point at each blueprint	Auf jeden Blueprint zeigen
 
+# src/GameFiles.cpp  write; src/GameFiles.cpp  writeBackup
+{0} is none of the game's settings files	{0} ist keine Einstellungsdatei des Spiels
+
+# src/GameFiles.cpp  write
+could not write {0}	{0} konnte nicht geschrieben werden
+
+# src/GameFiles.cpp  write
+could not write {0} - {1}	{0} konnte nicht geschrieben werden - {1}
+
+# src/GameFiles.cpp  writeBackup
+cannot make {0}	{0} kann nicht angelegt werden
+
+# src/GameFiles.cpp  writeBackup
+cannot write into {0}	kann nicht in {0} schreiben
+
+# src/GameFiles.cpp  writeBackup
+cannot name the backup {0} - {1}	Backup {0} kann nicht benannt werden - {1}
+
+# src/GameTelemetry.cpp  apply
+Star Citizen is running	Star Citizen läuft
+
+# src/GameTelemetry.cpp  apply
+no settings file	keine Einstellungsdatei
+
+# src/GameTelemetry.cpp  apply
+not the game's settings file	nicht die Einstellungsdatei des Spiels
+
+# src/GameTexts.cpp  baseText
+No Data.p4k in {0}	Keine Data.p4k in {0}
+
+# src/GameTexts.cpp  GameTexts::build
+Game text unreadable: {0}	Spieltext nicht lesbar: {0}
+
+# src/GameTexts.cpp  GameTexts::build
+No known contracts in this game text	Keine bekannten Aufträge in diesem Spieltext
+
+# src/GameTexts.cpp  GameTexts::build
+No component class and grade in this game text	Keine Komponentenklasse und -stufe in diesem Spieltext
+
+# src/GameTexts.cpp  GameTexts::write; src/GameTexts.cpp  GameTexts::remove
+Another language file is installed - Left untouched	Eine andere Sprachdatei ist installiert - Nicht angetastet
+
+# src/GameTexts.cpp  GameTexts::write
+Game language is {0} - Marks are English only	Spielsprache ist {0} - Markierungen gibt es nur auf Englisch
+
+# src/GameTexts.cpp  GameTexts::write
+Cannot place the file: {0}	Datei kann nicht abgelegt werden: {0}
+
+# src/GameTexts.cpp  GameTexts::write
+Written, but g_language = english could not be set in user.cfg	Geschrieben, aber g_language = english konnte in user.cfg nicht gesetzt werden
+
+# src/GameTexts.cpp  GameTexts::write
+Active in game from next start (written {0})	Im Spiel ab dem nächsten Start aktiv (geschrieben {0})
+
+# src/GameTexts.cpp  GameTexts::remove
+Cannot remove the file: {0}	Datei kann nicht entfernt werden: {0}
+
+# src/GameTexts.cpp  GameTexts::remove
+Game shows its own texts	Spiel zeigt seine eigenen Texte
+
+# src/GameTexts.cpp  GameTexts::remove
+Removed - Game shows its own texts from next start	Entfernt - Spiel zeigt ab dem nächsten Start seine eigenen Texte
+
+# src/Https.cpp  openRequest; src/Https.cpp  fetch; src/Https.cpp  exchange
+Only https is accepted: {0}	Nur https wird angenommen: {0}
+
+# src/Https.cpp  openRequest
+Invalid URL	Ungültige URL
+
+# src/Https.cpp  openRequest
+No network session	Keine Netzwerksitzung
+
+# src/Https.cpp  openRequest; src/Https.cpp  fetch; src/Https.cpp  exchange
+Server unreachable	Server nicht erreichbar
+
+# src/Https.cpp  readBody; src/Https.cpp  fetch
+Response too large	Antwort zu groß
+
+# src/Https.cpp  fetch
+Server responded {0}	Server antwortete {0}
+
+# src/Https.cpp  fetch
+Empty server response	Leere Serverantwort
+
+# src/Https.cpp  exchange
+Request too large	Anfrage zu groß
+
+# src/Https.cpp  fetch; src/Https.cpp  exchange
+Server unreachable: {0}	Server nicht erreichbar: {0}
+
+# src/LauncherStart.cpp  setOn
+Windows did not let Bedrock change its startup list	Windows hat Bedrock die Autostart-Liste nicht ändern lassen
+
+# src/LauncherStart.cpp  setOn
+Bedrock could not find its own exe	Bedrock hat seine eigene Exe nicht gefunden
+
 # src/RefineryTerminal.cpp  refineryWorkloadName
 light	gering
 
@@ -144,11 +297,134 @@ heavy	hoch
 # src/RefineryTerminal.cpp  refineryWorkloadName
 extreme	extrem
 
+# src/UexMarket.cpp  readItems; src/app/UexService.cpp  Application::loadUexMarket
+Marketplace items: {0}	Marktplatz-Artikel: {0}
+
+# src/UexMarket.cpp  readItems
+Item list empty	Artikelliste leer
+
+# src/UexMarket.cpp  readItems
+Marketplace has no items	Marktplatz hat keine Artikel
+
+# src/UexMarket.cpp  readListings
+Listings: {0}	Angebote: {0}
+
+# src/UexPrices.cpp  rowsOf; src/WhereToBuy.cpp  UexShops::read
+Response without status	Antwort ohne Status
+
+# src/UexPrices.cpp  uexOk; src/UexReports.cpp  verdict; src/WhereToBuy.cpp  UexShops::read; and 1 more
+UEX responded: {0}	UEX antwortete: {0}
+
+# src/UexPrices.cpp  uexOk; src/app/UexService.cpp  uexListCached
+nothing	nichts
+
+# src/UexPrices.cpp  uexRows; src/WhereToBuy.cpp  UexShops::read
+Response contained no data	Antwort enthielt keine Daten
+
+# src/UexPrices.cpp  UexPrices::read
+Price list unreadable: {0}	Preisliste nicht lesbar: {0}
+
+# src/UexPrices.cpp  UexPrices::read
+Price list empty	Preisliste leer
+
+# src/UexReports.cpp  UexDirectory::read
+Terminal list: {0}	Terminalliste: {0}
+
+# src/UexReports.cpp  UexDirectory::read
+Commodity list: {0}	Warenliste: {0}
+
+# src/UexReports.cpp  UexDirectory::read
+Refining methods: {0}	Raffineriemethoden: {0}
+
+# src/UexReports.cpp  UexDirectory::read
+UEX list without rows	UEX-Liste ohne Zeilen
+
+# src/UexReports.cpp  UexDirectory::read
+UEX lists contain no terminals or commodities	UEX-Listen enthalten keine Terminals oder Waren
+
+# src/UexReports.cpp  UexDirectory::refineryTerminal
+No UEX refinery at {0}	Keine UEX-Raffinerie bei {0}
+
+# src/UexReports.cpp  UexDirectory::refineryTerminal
+{0} refineries at {1} - Ambiguous	{0} Raffinerien bei {1} - Nicht eindeutig
+
+# src/UexReports.cpp  verdict
+UEX rejected the key	UEX hat den Schlüssel abgelehnt
+
+# src/UexReports.cpp  verdict
+No UEX account with this key	Kein UEX-Konto mit diesem Schlüssel
+
+# src/UexReports.cpp  verdict
+UEX does not accept reports from this account	UEX nimmt keine Meldungen von diesem Konto an
+
+# src/UexReports.cpp  verdict
+UEX has blocked reports from this account	UEX hat Meldungen von diesem Konto gesperrt
+
+# src/UexReports.cpp  verdict
+UEX account not yet verified with RSI	UEX-Konto noch nicht bei RSI bestätigt
+
+# src/UexReports.cpp  verdict
+Too many requests to UEX - Try again later	Zu viele Anfragen an UEX - Später erneut versuchen
+
+# src/UexReports.cpp  verdict
+UEX requires a screenshot with this report	UEX verlangt einen Screenshot zu dieser Meldung
+
+# src/UexReports.cpp  verdict
+Screenshot too large for UEX (10 MB)	Screenshot zu groß für UEX (10 MB)
+
+# src/UexReports.cpp  verdict
+Already reported in the last 5 minutes	In den letzten 5 Minuten schon gemeldet
+
+# src/UexReports.cpp  verdict
+Too many reports to UEX in 30 minutes - Try again later	Zu viele Meldungen an UEX in 30 Minuten - Später erneut versuchen
+
+# src/UexReports.cpp  verdict
+Too many rows for one report (500)	Zu viele Zeilen für eine Meldung (500)
+
+# src/UexReports.cpp  verdict
+UEX does not accept this game version	UEX nimmt diese Spielversion nicht an
+
+# src/UexReports.cpp  verdict
+UEX does not take PTU reports at the moment	UEX nimmt zurzeit keine PTU-Meldungen an
+
+# src/UexReports.cpp  verdict
+UEX is not available at the moment - Try again later	UEX ist zurzeit nicht verfügbar - Später erneut versuchen
+
+# src/UexReports.cpp  verdict
+UEX does not know a commodity in this report	UEX kennt eine Ware dieser Meldung nicht
+
+# src/UexReports.cpp  verdict
+Terminal unknown to UEX	Terminal bei UEX unbekannt
+
+# src/UexReports.cpp  verdict
+UEX rejected the report date	UEX hat das Datum der Meldung abgelehnt
+
+# src/UexReports.cpp  verdict
+UEX could not store the screenshot	UEX konnte den Screenshot nicht speichern
+
+# src/UexReports.cpp  verdict
+UEX error {0}	UEX-Fehler {0}
+
+# src/UexReports.cpp  verdict
+UEX response unreadable	UEX-Antwort nicht lesbar
+
 # src/Updater.cpp  Updater::checkInBackground
 Invalid version file	Ungültige Versionsdatei
 
 # src/Updater.cpp  Updater::downloadInBackground
 Checksum mismatch - Nothing was unpacked	Prüfsumme stimmt nicht - Nichts wurde entpackt
+
+# src/Updater.cpp  Updater::apply
+Not running as an AppImage - New package saved to {0}	Läuft nicht als AppImage - Neues Paket gespeichert unter {0}
+
+# src/Updater.cpp  Updater::apply
+Cannot write next to {0}: {1}	Kann nicht neben {0} schreiben: {1}
+
+# src/Updater.cpp  Updater::apply
+Cannot replace {0}: {1}	{0} kann nicht ersetzt werden: {1}
+
+# src/Updater.cpp  Updater::apply
+New version did not start - Installed at {0}	Neue Version ist nicht gestartet - Installiert unter {0}
 
 # src/Wallet.cpp  shortAuec
 \sk	
@@ -189,11 +465,146 @@ Weapons	Waffen
 # src/WalletLog.cpp  walletKindOf
 Armor	Rüstung
 
+# src/WhereToBuy.cpp  UexShops::read
+Shop list unreadable: {0}	Shopliste nicht lesbar: {0}
+
+# src/app/DatarunnerService.cpp  Application::watchScreenshots
+Screenshot {0}	Screenshot {0}
+
+# src/app/DatarunnerService.cpp  Application::watchScreenshots
+The picture is black, nothing to read	Das Bild ist schwarz, nichts zu lesen
+
+# src/app/DatarunnerService.cpp  Application::watchScreenshots
+No commodity terminal found	Kein Warenterminal gefunden
+
 # src/app/DatarunnerService.cpp  Application::pushDatarunner
 Waiting for UEX's lists - The picture is checked once they are in	Warten auf die Listen von UEX - Das Bild wird geprüft, sobald sie da sind
 
 # src/app/DatarunnerService.cpp  Application::pushDatarunner
 Game version not known yet - Waiting for UEX	Spielversion noch unbekannt - Warten auf UEX
+
+# src/app/DatarunnerService.cpp  Application::datarunnerAnswered
+Sent to UEX	An UEX gesendet
+
+# src/app/DatarunnerService.cpp  Application::datarunnerAnswered
+1 row	1 Zeile
+
+# src/app/DatarunnerService.cpp  Application::datarunnerAnswered
+{0} rows	{0} Zeilen
+
+# src/app/DatarunnerService.cpp  Application::datarunnerAnswered
+Not sent	Nicht gesendet
+
+# src/app/GameLogFeed.cpp  Application::gameTextsChosen
+Awaiting game folder	Warten auf den Spielordner
+
+# src/app/GameLogFeed.cpp  Application::gameTextsChosen
+Writing...	Wird geschrieben...
+
+# src/app/GameLogFeed.cpp  Application::pushLibrary
+No Game.log found - Tick manually, or set gamelog=<path> in region_config.txt	Kein Game.log gefunden - Von Hand abhaken oder gamelog=<Pfad> in region_config.txt setzen
+
+# src/app/GameLogFeed.cpp  Application::pushLibrary
+Reading old game logs, {0} so far	Alte Spiel-Logs werden gelesen, bisher {0}
+
+# src/app/GameLogFeed.cpp  Application::pushLibrary
+From game log ({0})	Aus dem Spiel-Log ({0})
+
+# src/app/GameLogFeed.cpp  Application::pushLibrary
+{0}  -  {1} lines kept in blueprint_log_backup.txt	{0}  -  {1} Zeilen in blueprint_log_backup.txt gesichert
+
+# src/app/GameLogFeed.cpp  Application::pushLibrary
+{0}  -  {1} from contracts without payout	{0}  -  {1} aus Aufträgen ohne Auszahlung
+
+# src/app/PluginService.cpp  Application::pluginAction
+No plugin server in this build	Kein Plugin-Server in diesem Build
+
+# src/app/PluginService.cpp  Application::pluginAction
+Checking for plugins...	Suche nach Plugins...
+
+# src/app/PluginService.cpp  Application::pluginAction
+Could not remove it - {0}	Konnte nicht entfernt werden - {0}
+
+# src/app/PluginService.cpp  Application::servicePlugins
+Plugin list not available - {0}	Plugin-Liste nicht verfügbar - {0}
+
+# src/app/PluginService.cpp  Application::servicePlugins
+Not installed - {0}	Nicht installiert - {0}
+
+# src/app/SettingsService.cpp  Application::serviceGameTelemetry; src/app/UexService.cpp  Application::serviceUexReports
+{0}: {1}	{0}: {1}
+
+# src/app/UexService.cpp  Application::loadUexMarket
+No {0} on the marketplace	{0} nicht auf dem Marktplatz
+
+# src/app/UexService.cpp  Application::loadUexShops
+none kept	nichts gespeichert
+
+# src/app/UexService.cpp  Application::loadUexShops
+UEX sent nothing	UEX hat nichts gesendet
+
+# src/app/UexService.cpp  Application::serviceUexReports
+UEX did not accept this key	UEX hat diesen Schlüssel nicht angenommen
+
+# src/app/UexService.cpp  Application::serviceUexReports; src/app/UexService.cpp  Application::uexAccountAction
+Datarunner off	Datarunner aus
+
+# src/app/UexService.cpp  Application::serviceUexReports
+This build has no UEX app token	Dieser Build hat kein UEX-App-Token
+
+# src/app/UexService.cpp  Application::serviceUexReports
+Not sent ({0})	Nicht gesendet ({0})
+
+# src/app/UexService.cpp  Application::serviceUexReports
+Refinery job at {0}	Raffinerieauftrag bei {0}
+
+# src/app/UexService.cpp  Application::serviceUexReports
+{0}: Not reported ({1})	{0}: Nicht gemeldet ({1})
+
+# src/app/UexService.cpp  Application::serviceUexReports
+Method unknown to UEX: {0}	Methode bei UEX unbekannt: {0}
+
+# src/app/UexService.cpp  Application::serviceUexReports
+Not listed on UEX: {0}	Nicht bei UEX gelistet: {0}
+
+# src/app/UexService.cpp  Application::serviceUexReports
+Job not read completely	Auftrag nicht vollständig gelesen
+
+# src/app/UexService.cpp  Application::serviceUexReports
+This build has no UEX app token - Reporting unavailable	Dieser Build hat kein UEX-App-Token - Melden nicht verfügbar
+
+# src/app/UexService.cpp  Application::serviceUexReports
+{0}: Not sent ({1})	{0}: Nicht gesendet ({1})
+
+# src/app/UexService.cpp  Application::serviceUexReports
+{0}: Accepted by UEX	{0}: Von UEX angenommen
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Not a UEX secret key. It must be 40 letters and digits.	Kein geheimer UEX-Schlüssel. Er muss aus 40 Buchstaben und Ziffern bestehen.
+
+# src/app/UexService.cpp  Application::uexAccountAction
+The key could not be saved on this PC.	Der Schlüssel konnte auf diesem PC nicht gespeichert werden.
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Key saved	Schlüssel gespeichert
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Key removed, reporting off	Schlüssel entfernt, Melden aus
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Paste your UEX secret key first	Zuerst den geheimen UEX-Schlüssel einfügen
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Reporting on	Melden an
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Reporting off	Melden aus
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Account connected, reporting off	Konto verbunden, Melden aus
+
+# src/app/UexService.cpp  Application::uexAccountAction
+Datarunner on	Datarunner an
 
 # src/gui/BlueprintsList.cpp  MinerGUI::craftSubtitle; src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 \srecipes	\sRezepte
@@ -2223,6 +2634,141 @@ After every patch the file has to be written anew before the game starts, or the
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Only on Windows	Nur unter Windows
+
+# src/MiniJson.cpp  document
+{0} at byte {1}	{0} bei Byte {1}
+
+# src/MiniJson.cpp  document
+not JSON	kein JSON
+
+# src/MiniJson.cpp  document
+more after the value, at byte {0}	mehr nach dem Wert, bei Byte {0}
+
+# src/NoteBook.cpp  NoteBook::load
+Cannot create the notes folder: {0}	Notizordner kann nicht angelegt werden: {0}
+
+# src/NoteBook.cpp  NoteBook::addFolder
+Cannot create the folder	Ordner kann nicht angelegt werden
+
+# src/NoteBook.cpp  NoteBook::addNote; src/NoteBook.cpp  NoteBook::writeBody
+Cannot write the note	Notiz kann nicht geschrieben werden
+
+# src/NoteBook.cpp  NoteBook::readBundle
+Not a Bedrock notes file - First line should read {0}	Keine Bedrock-Notizdatei - Die erste Zeile muss {0} lauten
+
+# src/NoteBook.cpp  NoteBook::readBundle
+Line {0} is not a note heading	Zeile {0} ist keine Notizüberschrift
+
+# src/NoteBook.cpp  NoteBook::readBundle
+Line {0} has no note length	Zeile {0} hat keine Notizlänge
+
+# src/NoteBook.cpp  NoteBook::readBundle
+File incomplete: ends inside {0}	Datei unvollständig: endet innerhalb von {0}
+
+# src/NoteBook.cpp  NoteBook::readBundle
+No notes in the file	Keine Notizen in der Datei
+
+# src/PhoneServer.cpp  PhoneServer::start
+Address has no token	Adresse hat kein Token
+
+# src/PhoneServer.cpp  PhoneServer::start
+Windows network sockets unavailable	Windows-Netzwerksockets nicht verfügbar
+
+# src/PhoneServer.cpp  PhoneServer::start
+No socket available	Kein Socket verfügbar
+
+# src/PhoneServer.cpp  PhoneServer::start
+No free port	Kein freier Port
+
+# src/PhoneServer.cpp  PhoneServer::start
+Ports {0} to {1} all in use	Ports {0} bis {1} alle belegt
+
+# src/PhoneServer.cpp  PhoneServer::start
+Cannot listen on the port	Port kann nicht geöffnet werden
+
+# src/PluginHost.cpp  readIndex
+no list of plugins in it	keine Plugin-Liste darin
+
+# src/PluginHost.cpp  pack
+plugin.json is missing or no JSON object	plugin.json fehlt oder ist kein JSON-Objekt
+
+# src/PluginHost.cpp  pack
+plugin.json names no plain id and version	plugin.json nennt keine einfache ID und Version
+
+# src/PluginHost.cpp  pack
+{0} is no plugin file - plain names, .lua, .json or .txt	{0} ist keine Plugin-Datei - einfache Namen, .lua, .json oder .txt
+
+# src/PluginHost.cpp  pack
+the folder cannot be read	der Ordner kann nicht gelesen werden
+
+# src/PluginHost.cpp  pack
+too many files	zu viele Dateien
+
+# src/PluginHost.cpp  pack
+bigger than 16 MB	größer als 16 MB
+
+# src/PluginHost.cpp  unpack
+not a Bedrock plugin	kein Bedrock-Plugin
+
+# src/PluginHost.cpp  unpack
+it holds a file that is no plugin file	es enthält eine Datei, die keine Plugin-Datei ist
+
+# src/PluginHost.cpp  unpack
+it has no plugin.json or main.lua	es hat keine plugin.json oder main.lua
+
+# src/PluginHost.cpp  unpack
+it could not be written to the data folder	es konnte nicht in den Datenordner geschrieben werden
+
+# src/PluginHost.cpp  unpack
+its plugin.json names another plugin	seine plugin.json nennt ein anderes Plugin
+
+# src/PluginHost.cpp  unpack
+not signed	nicht signiert
+
+# src/PluginHost.cpp  unpack
+the plugin there before could not be taken out	das vorherige Plugin konnte nicht entfernt werden
+
+# src/PluginHost.cpp  unpack
+it could not be put in place	es konnte nicht abgelegt werden
+
+# src/PluginHost.cpp  Host::remove
+no such plugin	kein solches Plugin
+
+# src/PluginHost.cpp  Host::remove
+its folder could not be taken away	sein Ordner konnte nicht entfernt werden
+
+# src/Plugins.cpp  discover
+{0} - {1}	{0} - {1}
+
+# src/Plugins.cpp  discover
+BROKEN	DEFEKT
+
+# src/Plugins.cpp  discover
+plugin.json missing or wrong	plugin.json fehlt oder ist falsch
+
+# src/Plugins.cpp  discover
+NOT SIGNED	NICHT SIGNIERT
+
+# src/Plugins.cpp  discover
+FILES CHANGED	DATEIEN GEÄNDERT
+
+# src/Plugins.cpp  discover
+Install it again	Erneut installieren
+
+# src/Plugins.cpp  discover
+NEEDS BEDROCK {0}	BRAUCHT BEDROCK {0}
+
+# src/Plugins.cpp  discover
+Update Bedrock to run it	Bedrock aktualisieren, um es zu starten
+
+# src/Plugins.cpp  Plugin::call
+an error	ein Fehler
+
+# src/Plugins.cpp  Plugin::call
+used more than {0} MB of memory	mehr als {0} MB Speicher belegt
+
+# src/Plugins.cpp  Plugin::start
+no memory for it	kein Speicher dafür
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 On – Bedrock starts with the RSI Launcher	An – Bedrock startet mit dem RSI Launcher

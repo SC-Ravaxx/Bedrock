@@ -1,4 +1,5 @@
 #include "UexPrices.h"
+#include "Lang.h"
 
 #include <algorithm>
 #include <cctype>
@@ -46,7 +47,7 @@ Place placeOf(const JsonValue& terminal) {
 // ...with its own word for an answer without a status
 const JsonValue* rowsOf(const JsonValue& answer, std::string& why) {
     if (answer.textOr("status").empty()) {
-        why = "Response without status";
+        why = TR_NOOP("Response without status");
         return nullptr;
     }
     return uexRows(answer, why);
@@ -56,7 +57,7 @@ const JsonValue* rowsOf(const JsonValue& answer, std::string& why) {
 
 bool uexOk(const JsonValue& answer, std::string& why) {
     if (answer.textOr("status") == "ok") return true;
-    why = "UEX responded: " + answer.textOr("status", "nothing");
+    why = englishNote(TR_NOOP("UEX responded: {0}"), {answer.textOr("status", TR_NOOP("nothing"))});
     return false;
 }
 
@@ -64,7 +65,7 @@ const JsonValue* uexRows(const JsonValue& answer, std::string& why) {
     if (!uexOk(answer, why)) return nullptr;
     const JsonValue* data = answer.find("data");
     if (!data || data->kind != JsonValue::Kind::Array) {
-        why = "Response contained no data";
+        why = TR_NOOP("Response contained no data");
         return nullptr;
     }
     return data;
@@ -86,7 +87,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
                      std::string& why) {
     JsonValue prices;
     if (!parseJson(pricesJson, prices, why)) {
-        why = "Price list unreadable: " + why;
+        why = englishNote(TR_NOOP("Price list unreadable: {0}"), {why});
         return false;
     }
     const JsonValue* priceRows = rowsOf(prices, why);
@@ -174,7 +175,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
         if ((int)offers.size() > OFFERS_KEPT) offers.resize(OFFERS_KEPT);
     }
     if (byCommodity.empty()) {
-        why = "Price list empty";
+        why = TR_NOOP("Price list empty");
         return false;
     }
     byCommodity_ = std::move(byCommodity);

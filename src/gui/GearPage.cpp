@@ -287,7 +287,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     if (status) {
         // the lists not there yet, or not to be had
         const std::wstring words =
-            gearShopsNote_.empty() ? std::wstring(L"Loading from UEX") : L"UEX unreachable: " + toW(gearShopsNote_);
+            gearShopsNote_.empty() ? std::wstring(L"Loading from UEX") : L"UEX unreachable: " + shownW(gearShopsNote_);
         g.DrawString(words.c_str(), -1, &smallFont, Gdiplus::RectF(left, y - scaleF(2), wide, scaleF(16)), &oneLine,
                      &faintBrush);
         y += scaleF(26);

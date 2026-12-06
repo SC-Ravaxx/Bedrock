@@ -192,19 +192,63 @@ const wchar_t* tr(const wchar_t* english) {
     }
 }
 
-std::wstring fill(const wchar_t* text, std::initializer_list<std::wstring> values) {
-    std::wstring out;
+namespace {
+
+// {0} ... {9} of `text` replaced by the value of that number, wide or narrow
+template <typename Char, typename Values>
+std::basic_string<Char> filledIn(const Char* text, const Values& values) {
+    std::basic_string<Char> out;
     if (text == nullptr) return out;
-    for (const wchar_t* at = text; *at != L'\0'; at++) {
-        if (at[0] == L'{' && at[1] >= L'0' && at[1] <= L'9' && at[2] == L'}' &&
-            static_cast<size_t>(at[1] - L'0') < values.size()) {
-            out += *(values.begin() + (at[1] - L'0'));
+    for (const Char* at = text; *at != Char('\0'); at++) {
+        if (at[0] == Char('{') && at[1] >= Char('0') && at[1] <= Char('9') && at[2] == Char('}') &&
+            static_cast<size_t>(at[1] - Char('0')) < values.size()) {
+            out += *(values.begin() + (at[1] - Char('0')));
             at += 2;
         } else {
             out += *at;
         }
     }
     return out;
+}
+
+// The notes englishNote() made, by their text: two generations, the newer one
+// filled until it holds NOTES_KEPT, then it becomes the older one. A note asked
+// for (noteParts) goes into the newer one again, so a note that stays on the
+// screen is not forgotten.
+struct NoteParts {
+    std::string english;
+    std::vector<std::string> values;
+};
+constexpr size_t NOTES_KEPT = 2048;
+std::mutex g_notesLock;
+std::unordered_map<std::string, NoteParts> g_notesNew;
+std::unordered_map<std::string, NoteParts> g_notesOld;
+
+void keepNote(const std::string& text, NoteParts parts) {
+    if (g_notesNew.size() >= NOTES_KEPT) {
+        g_notesOld = std::move(g_notesNew);
+        g_notesNew.clear();
+    }
+    g_notesNew[text] = std::move(parts);
+}
+
+}  // namespace
+
+std::wstring fill(const wchar_t* text, std::initializer_list<std::wstring> values) {
+    return filledIn(text, values);
+}
+
+std::wstring fill(const wchar_t* text, const std::vector<std::wstring>& values) {
+    return filledIn(text, values);
+}
+
+std::string englishNote(const char* english, std::initializer_list<std::string> values) {
+    std::string text = filledIn(english, values);
+    if (english != nullptr) {
+        std::lock_guard<std::mutex> hold(g_notesLock);
+        keepNote(text, NoteParts{english, std::vector<std::string>(values)});
+    }
+    return text;
 }
 
 namespace Lang {
@@ -244,6 +288,22 @@ std::wstring unescaped(const std::wstring& written) {
         }
     }
     return text;
+}
+
+bool noteParts(const std::string& text, std::string* english, std::vector<std::string>* values) {
+    std::lock_guard<std::mutex> hold(g_notesLock);
+    auto found = g_notesNew.find(text);
+    if (found == g_notesNew.end()) {
+        const auto old = g_notesOld.find(text);
+        if (old == g_notesOld.end()) return false;
+        NoteParts parts = old->second;
+        g_notesOld.erase(old);
+        keepNote(text, std::move(parts));
+        found = g_notesNew.find(text);
+    }
+    if (english != nullptr) *english = found->second.english;
+    if (values != nullptr) *values = found->second.values;
+    return true;
 }
 
 std::vector<std::string> slots(const std::wstring& text) {

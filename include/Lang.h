@@ -30,6 +30,16 @@ const wchar_t* tr(const wchar_t* english);
 // A {n} without a value stays as it is; a value is put in as it is, never read
 // for braces itself.
 std::wstring fill(const wchar_t* text, std::initializer_list<std::wstring> values);
+std::wstring fill(const wchar_t* text, const std::vector<std::wstring>& values);
+
+// A narrow note of the app's own that is put together around values (a path, a
+// count, another note): `english`, written TR_NOOP("Cannot write to {0}") so that
+// the catalogue lists the whole sentence, with each {n} filled in - in English,
+// the same bytes the pieces gave, so whatever compares, writes or sends the note
+// keeps them. The note is remembered with its sentence and its values (the last
+// few thousand), and where it is drawn (shownW) the sentence is looked up whole
+// and filled in: a language may order it its own way.
+std::string englishNote(const char* english, std::initializer_list<std::string> values);
 
 // swprintf into a buffer of `count` signs, for a format or a value that may come
 // from a language file (wrap.py puts tr() round the format's literal). With no
@@ -127,6 +137,10 @@ std::vector<std::string> placeholders(const std::wstring& text);
 // the same as its key's - it may put them in another order, not drop one or
 // add one
 std::vector<std::string> slots(const std::wstring& text);
+
+// What englishNote() made `text` of: its sentence and values. False for a text
+// it did not make, or one it no longer remembers.
+bool noteParts(const std::string& text, std::string* english, std::vector<std::string>* values);
 
 // Lookups since the start (developer builds; 0 otherwise)
 unsigned long long lookups();

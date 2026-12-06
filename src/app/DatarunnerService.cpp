@@ -81,8 +81,8 @@ bool Application::watchScreenshots() {
         } else if (shot && datarunnerSince_ > 0) {
             // ...and one without a terminal on it says so for a minute,
             // rather than nothing happening at all
-            datarunnerNote_ = "Screenshot " + timeStamp("%H:%M", (std::time_t)shot->taken) + "  \xC2\xB7  " +
-                              (shot->black ? "The picture is black, nothing to read" : "No commodity terminal found");
+            datarunnerNote_ = englishNote(TR_NOOP("Screenshot {0}"), {timeStamp("%H:%M", (std::time_t)shot->taken)}) + "  \xC2\xB7  " +
+                          (shot->black ? TR_NOOP("The picture is black, nothing to read") : TR_NOOP("No commodity terminal found"));
             datarunnerNoteAt_ = now;
             std::cout << "\nUEX Datarunner: " << shot->file.filename().string() << " - no commodity terminal"
                       << (shot->own ? " (the game's picture is black, Bedrock's own read)"
@@ -758,8 +758,9 @@ void Application::datarunnerAnswered(const UexSent& sent) {
             // pictures that went together, added up while the line stands
             const bool adding = datarunnerNote_.rfind("Sent to UEX", 0) == 0;
             datarunnerNoteRows_ = (adding ? datarunnerNoteRows_ : 0) + (int)stored.size();
-            datarunnerNote_ = "Sent to UEX  \xC2\xB7  " + std::to_string(datarunnerNoteRows_) +
-                              (datarunnerNoteRows_ == 1 ? " row" : " rows");
+            datarunnerNote_ = std::string(TR_NOOP("Sent to UEX")) + "  \xC2\xB7  " +
+                              (datarunnerNoteRows_ == 1 ? std::string(TR_NOOP("1 row"))
+                                                        : englishNote(TR_NOOP("{0} rows"), {std::to_string(datarunnerNoteRows_)}));
             datarunnerNoteAt_ = std::chrono::steady_clock::now();
         }
     } else if (answer == Datarunner::Answer::PtuClosed) {
@@ -770,7 +771,7 @@ void Application::datarunnerAnswered(const UexSent& sent) {
         // the ids of every report the picture went in: after a duplicate,
         // the rest goes in a second one
         shot->ids.insert(shot->ids.end(), sent.ids.begin(), sent.ids.end());
-        shot->note = sent.answered && sent.said.empty() ? std::string() : (sent.note.empty() ? "Not sent" : sent.note);
+        shot->note = sent.answered && sent.said.empty() ? std::string() : (sent.note.empty() ? std::string(TR_NOOP("Not sent")) : sent.note);
         shot->state = sent.answered && sent.said.empty() ? Datarunner::Shot::State::Sent
                       : !stored.empty()                  ? Datarunner::Shot::State::Partly
                       : sent.answered                    ? Datarunner::Shot::State::Refused

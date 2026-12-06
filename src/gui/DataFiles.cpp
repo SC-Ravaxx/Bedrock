@@ -138,7 +138,7 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     std::vector<NoteBook::BundleNote> notes;
     std::string error;
     if (!NoteBook::readBundle(text, notes, error)) {
-        noteNotice_ = toW(error) + L" - Nothing was imported";
+        noteNotice_ = shownW(error) + L" - Nothing was imported";
         return false;
     }
     // Every [[link]] has to name something this build knows. One that does
@@ -157,7 +157,7 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     noteIndex_ = -1;
     openNote(-1, -1);
     if (landed == 0) {
-        noteNotice_ = L"Nothing could be written - " + toW(book_.lastError());
+        noteNotice_ = L"Nothing could be written - " + shownW(book_.lastError());
         return false;
     }
     noteNoticeBad_ = false;
@@ -360,12 +360,12 @@ void MinerGUI::restoreData() {
     std::vector<SCMiner::DataBackup::Entry> entries;
     std::string error;
     if (!SCMiner::DataBackup::read(text, entries, error)) {
-        backupNotice_ = toW(error) + L" - Nothing was changed";
+        backupNotice_ = shownW(error) + L" - Nothing was changed";
         return;
     }
     std::string asideName;
     if (!SCMiner::DataBackup::restore(AppPaths::data(), entries, asideName, error)) {
-        backupNotice_ = toW(error) + L" - Nothing was changed";
+        backupNotice_ = shownW(error) + L" - Nothing was changed";
         return;
     }
     // The backup has just overwritten what this window holds, so it is read
@@ -417,7 +417,7 @@ void MinerGUI::restoreData() {
         } else if (bbError.empty()) {
             blackbox = L"  \u00B7  Blackbox backups already there";
         }
-        if (!bbError.empty()) blackbox += L"  \u00B7  " + toW(bbError);
+        if (!bbError.empty()) blackbox += L"  \u00B7  " + shownW(bbError);
     }
     backupNoticeBad_ = false;
     backupNotice_ = L"Restored " + std::to_wstring(restored) +
