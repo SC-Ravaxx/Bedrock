@@ -651,6 +651,51 @@ The proofs (on this commit's tree, the trees from `trees.py`; logs in the work f
 - Not proven here: Windows (GDI+ measures the whole sentence now where it measured pieces; on this machine
   the pictures are the same).
 
+## For him to decide (round 2) - the recommended option first
+
+1. A language chosen in Settings: (a) takes effect at the next start, as built (R2.6); (b) at once - needs
+   the font families made again and every window re-titled and repainted; nothing here can prove it whole.
+2. The LANGUAGE card: (a) only where a language file exists, as built; (b) always, with English alone.
+3. Shipping lang/ (R2.5): (a) the zip's Bedrock_<ver>/lang/ and the AppImage's usr/bin/lang/, byte for byte;
+   (b) only on request. With (a), for a language taken out of a release: (a) ship it empty (English) so the
+   Windows update replaces it; (b) the update script removes lang\ before its copy (a change to Updater.cpp).
+4. Developer builds: (a) CMake copies lang/ beside the binary (R2.5 point 4); (b) as now (none).
+5. lang/de.tsv: (a) read by a German speaker before it ships, with R2.7's list of tight texts beside it;
+   (b) ship as a draft, marked so in Settings.
+6. Faces for Chinese, Japanese, Korean (R2.4): (a) keep them first in the text and mark families, as built,
+   and look at the Windows items of R2.4; (b) leave them to fallback, as before (this machine counts fewer
+   cut texts then - its Noto CJK Latin is wider than DejaVu).
+7. The 200 notes still made narrow and not looked up (R2.9, kind a): (a) as a next step, whole sentences
+   with one drawing place first (Updater, UEX account, backup and notes import, phone server: TR_NOOP where
+   made, shownW where drawn), the composed ones with fill; (b) leave English. Then kind c (wallet lines,
+   "min ago" on the Community page) and d (the Plugins page, the phone page).
+8. Rarity names and the colour sentence: both are drawn in SettingsWindow.cpp, which this branch touches in
+   one commit only (task 6). (a) A later commit there: rarity via shownW at its eight drawing places, the
+   colour sentence as three fill() sentences; (b) leave English.
+9. Dates ("29 Oct 2026"): (a) one function for the four places, with the Chinese table; (b) as now.
+10. Default note and folder names ("Mining", "Crafting", "Untitled", "New Note"): they become file names.
+    (a) English, as now; (b) translated when made (a German player's first folder "Bergbau").
+11. The Settings window's head says "Changes apply immediately"; the language card says otherwise for
+    itself. (a) keep both; (b) reword the head (a What's New-free wording change in SettingsWindow.cpp).
+12. The strict placeholder rule (R2.2) and the {n} rule (R2.10): (a) keep - a translation that differs is
+    not used and stays English, check.py shows it as a FAULT; (b) take a translation that drops a
+    trailing placeholder. Since task 10 no drawn text joins a plural "s" any more (`grep -rn '"s"' src
+    include`: only a Lua line of the self-test and the phone server's query key), so (b) has no case left.
+
+The round-1 questions under "To decide" (below, in round 1's notes), with what round 2 learned; today's
+behaviour is kept for each:
+- The 12 wording checks under pseudo: the same 12, by label, after every task of this round
+  (`pseudo_selftest.py`: "12 known, 0 not known" from task 1 to task 10); no new check joined the list.
+- "Bedrock" never translated: kept so; the language names in Settings are not translated either (each in
+  its own language; texts.py never reads src/Lang.cpp).
+- A translation that drops a trailing placeholder: still refused; the case it was asked for (the plural
+  "%s") is gone with task 10 - see 12 above. The {n} slots follow the same rule (R2.10).
+- The data folder's lang file read alone: kept; the translator's guide says so (scripts/i18n/TRANSLATING.md,
+  "Try your file").
+- How the Chinese table enters, and under which code: it was not committed; it was fetched outside the
+  repository for measuring only (R2.4: its numbers with and without the CJK faces). Settings offers
+  "zh-CN" as 简体中文 once a lang/zh-CN.tsv exists (Lang::available). Dates for Chinese wait on it (9 above).
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.
