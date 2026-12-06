@@ -444,6 +444,15 @@ Composed word order shows: "eingestellt 2 Tage her" (posted + "2 days ago") - ta
 Not checked here: Windows (Segoe UI is narrower than DejaVu: the counts there will be lower), the plugin
 pictures, the phone page (its texts are not looked up - task 9).
 
+## R2.8 A translator's guide, a draft (task 8)
+
+scripts/i18n/TRANSLATING.md: where the English list comes from, the file's rules (as Lang.cpp reads it:
+`Lang::use`, and as the catalogue's head says them), what stays English, how to try a file (the data
+folder's lang/, the LANGUAGE card in Settings, the next start), check.py, and CJK. Not linked from the
+repository's README.md (`grep -n TRANSLATING README.md` - nothing). Its rules are the code's as of this
+branch: placeholders exactly as the English (R2.2), a leading # written \u0023, the choice for the next
+start (R2.6). Section 2's last point (word order) changes with task 10.
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.
