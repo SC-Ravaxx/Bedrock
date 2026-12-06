@@ -276,7 +276,7 @@ void ShotRun::shootDatarunner() {
                 state.shots.push_back(shot);
                 state.blocked.push_back(D::whyNotSend(*shot, {}, now));
                 state.holds.push_back(std::vector<int>(shot->rows.size(), 0));
-                state.versions.push_back("4.10.2");
+                state.versions.push_back("5.0.0");
             }
             state.commodities = names;
             state.terminals = terminals;

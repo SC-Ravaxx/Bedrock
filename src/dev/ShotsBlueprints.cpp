@@ -73,11 +73,14 @@ void ShotRun::shootBlueprints() {
                 ranks.push_back(s);
             }
         };
-        add("Citizens For Prosperity", 2, 4075, 2, "2026-03-27T16:52:00.000", 1875, 12, false);
-        add("Foxwell Enforcement", 3, 11750, 2, "2026-06-02T20:11:00.000", 9550, 75, false);
-        add("Headhunters", 3, 9875, 3, "2026-07-01T18:40:00.000", 4075, 64, false);
-        add("Shubin Interstellar", 3, 6175, -1, "2026-10-04T11:05:00.000", 375, 3, true);
-        add("Bit Zeros", 1, 1100, -1, "", 1100, 11, false);
+        // on 5.0's Standing ladder (Jr. 350, Contractor 750, Sr. 1,650, Veteran
+        // 4,800): each inside its rank, reputation = the rank it was seen at
+        // plus what was gained since
+        add("Citizens For Prosperity", 2, 1350, 2, "2026-03-27T16:52:00.000", 600, 12, false);
+        add("Foxwell Enforcement", 3, 3750, 2, "2026-06-02T20:11:00.000", 3000, 75, false);
+        add("Headhunters", 3, 2950, 3, "2026-07-01T18:40:00.000", 1300, 64, false);
+        add("Shubin Interstellar", 3, 2025, -1, "2026-10-04T11:05:00.000", 375, 3, true);
+        add("Bit Zeros", 1, 500, -1, "", 500, 11, false);
         gui.setRanks(ranks, true, SCMiner::Reputation::LIVE_WIPE);
     }
     gui.toggleCrafting();
