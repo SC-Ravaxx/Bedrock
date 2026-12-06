@@ -22,6 +22,51 @@ namespace SCMiner {
 
 namespace {
 
+// What made a change, as the wallet keeps it - in English, the way WalletLog
+// makes it: it is written to the wallet file, compared and handed to plugins -,
+// shown in the language: each kind of line is known by its English head and put
+// together again from its whole sentence. A line of no known kind is shown as
+// it is; in English every line comes out as it went in.
+std::wstring walletWhatW(const std::string& what) {
+    static const std::string EACH = " \xC2\xB7 ", TIMES = " \xC3\x97 ", TAIL = " each";
+    const size_t dot = what.rfind(EACH);
+    if (dot != std::string::npos && what.size() > dot + EACH.size() + TAIL.size() &&
+        what.compare(what.size() - TAIL.size(), TAIL.size(), TAIL) == 0) {
+        const std::string price = what.substr(dot + EACH.size(), what.size() - TAIL.size() - dot - EACH.size());
+        return walletWhatW(what.substr(0, dot)) + L" \u00B7 " + fill(L"{0} each", {toW(price)});
+    }
+    if (what == "Refinery order") return L"Refinery order";
+    if (what == "Insurance claim") return L"Insurance claim";
+    if (what == "Contract completed") return L"Contract completed";
+    const auto after = [&what](const std::string& head, std::string& rest) {
+        if (what.compare(0, head.size(), head) != 0) return false;
+        rest = what.substr(head.size());
+        return true;
+    };
+    std::string rest;
+    if (after("Contract: ", rest)) return fill(L"Contract: {0}", {toW(rest)});
+    const bool sold = after("Sold ", rest);
+    if (!sold && !after("Bought ", rest)) return toW(what);
+    // "12 SCU Gold", "12 SCU cargo": a figure before " SCU "
+    const size_t scu = rest.find(" SCU ");
+    if (scu != std::string::npos && scu > 0 && rest.find_first_not_of("0123456789.,") >= scu) {
+        const std::string name = rest.substr(scu + 5);
+        const std::wstring figure = toW(rest.substr(0, scu));
+        const std::wstring shown = name == "cargo" ? std::wstring(L"cargo") : toW(name);
+        if (sold) return fill(L"Sold {0} SCU {1}", {figure, shown});
+        return fill(L"Bought {0} SCU {1}", {figure, shown});
+    }
+    // "3 \u00D7 item": a count before it
+    const size_t times = rest.find(TIMES);
+    if (times != std::string::npos && times > 0 && rest.find_first_not_of("0123456789,") >= times) {
+        const std::wstring count = toW(rest.substr(0, times)), item = toW(rest.substr(times + TIMES.size()));
+        if (sold) return fill(L"Sold {0} \u00D7 {1}", {count, item});
+        return fill(L"Bought {0} \u00D7 {1}", {count, item});
+    }
+    if (sold) return fill(L"Sold {0}", {toW(rest)});
+    return fill(L"Bought {0}", {toW(rest)});
+}
+
 std::wstring aUec(long long v) {
     std::wstring s = std::to_wstring(v < 0 ? -v : v);
     for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, L",");
@@ -527,7 +572,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                                             scaleF(18)),
                              &rightLine, &dimBrush);
                 if (!c->what.empty()) {
-                    g.DrawString(toW(c->what).c_str(), -1, &smallFont,
+                    g.DrawString(walletWhatW(c->what).c_str(), -1, &smallFont,
                                  Gdiplus::RectF(left + scaleF(8), std::round(base + scaleF(5)), wide - scaleF(8), scaleF(16)),
                                  &oneLine, &faintBrush);
                 }

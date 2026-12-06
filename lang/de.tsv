@@ -4571,6 +4571,42 @@ Refinery jobs…	Raffinerieaufträge…
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Skip	Überspringen
 
+# src/gui/WalletPage.cpp  walletWhatW
+{0} each	je {0}
+
+# src/gui/WalletPage.cpp  walletWhatW
+Refinery order	Raffinerieauftrag
+
+# src/gui/WalletPage.cpp  walletWhatW
+Insurance claim	Versicherungsfall
+
+# src/gui/WalletPage.cpp  walletWhatW
+Contract completed	Auftrag abgeschlossen
+
+# src/gui/WalletPage.cpp  walletWhatW
+Contract: {0}	Auftrag: {0}
+
+# src/gui/WalletPage.cpp  walletWhatW
+cargo	Fracht
+
+# src/gui/WalletPage.cpp  walletWhatW
+Sold {0} SCU {1}	Verkauft: {0} SCU {1}
+
+# src/gui/WalletPage.cpp  walletWhatW
+Bought {0} SCU {1}	Gekauft: {0} SCU {1}
+
+# src/gui/WalletPage.cpp  walletWhatW
+Sold {0} × {1}	Verkauft: {0} × {1}
+
+# src/gui/WalletPage.cpp  walletWhatW
+Bought {0} × {1}	Gekauft: {0} × {1}
+
+# src/gui/WalletPage.cpp  walletWhatW
+Sold {0}	Verkauft: {0}
+
+# src/gui/WalletPage.cpp  walletWhatW
+Bought {0}	Gekauft: {0}
+
 # src/gui/WalletPage.cpp  dayName; src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 TODAY	HEUTE
 
