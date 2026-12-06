@@ -95,6 +95,12 @@ Application::UexOutcome Application::loadUex(const std::filesystem::path& folder
         uexListCached(terminalsFile, "terminals", 7ll * 24 * 3600, terminalsWhy, &out.tokenRefused);
     if (terminals.empty()) out.placesNote = "No terminal list: " + terminalsWhy;
 
+    // ...the commodities, for the plugins: which goods are illegal - kept a
+    // week, the file UEX reports read too
+    std::string commoditiesWhy;
+    const std::string commodities =
+        uexListCached(folder / "commodities.json", "commodities", 7ll * 24 * 3600, commoditiesWhy);
+
     // ...the vehicles, for the plugins that plan cargo: kept a week
     {
         std::string vehiclesWhy;
@@ -107,14 +113,14 @@ Application::UexOutcome Application::loadUex(const std::filesystem::path& folder
     auto prices = std::make_shared<UexPrices>();
     std::string why;
     if (pricesAge >= 0 && pricesAge < UEX_PRICES_MINUTES * 60 &&
-        prices->read(wholeFile(pricesFile), terminals, now, why)) {
+        prices->read(wholeFile(pricesFile), terminals, now, why, commodities)) {
         out.prices = prices;
         out.fetchedAt = now - pricesAge;
         return out;
     }
     std::string body;
     why.clear();
-    if (uexAsk("commodities_prices_all", body, why, &out.tokenRefused) && prices->read(body, terminals, now, why)) {
+    if (uexAsk("commodities_prices_all", body, why, &out.tokenRefused) && prices->read(body, terminals, now, why, commodities)) {
         keepFile(pricesFile, body);
         out.prices = prices;
         out.fetchedAt = now;
@@ -124,7 +130,7 @@ Application::UexOutcome Application::loadUex(const std::filesystem::path& folder
     if (pricesAge >= 0) {
         auto kept = std::make_shared<UexPrices>();
         std::string skip;
-        if (kept->read(wholeFile(pricesFile), terminals, now, skip)) {
+        if (kept->read(wholeFile(pricesFile), terminals, now, skip, commodities)) {
             out.prices = kept;
             out.fetchedAt = now - pricesAge;
         }

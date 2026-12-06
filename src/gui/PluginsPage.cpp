@@ -498,7 +498,11 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 // in what is left, each on more lines where it does not fit
                 const std::wstring chipText = shownW(it.chip);
                 const float chipW = chipText.empty() ? 0.0f : width(chipText, chipFont) + scaleF(18);
-                const float chipLeft = chipText.empty() ? edge : edge - chipW - scaleF(12);
+                // ...and left of it the card's mark, a word in the warning colour
+                const std::wstring markText = shownW(it.mark);
+                const float markW = markText.empty() ? 0.0f : width(markText, chipFont) + scaleF(18);
+                const float pillsW = chipW + (markW > 0 ? markW + (chipW > 0 ? scaleF(6) : 0.0f) : 0.0f);
+                const float chipLeft = pillsW == 0 ? edge : edge - pillsW - scaleF(12);
                 const Fitted title = fit(shownW(it.text), nameFont, chipLeft - left);
                 const Fitted sub = fit(toW(it.value), subFont, chipLeft - left);
                 // ...and the note, a third line and fainter, where there is one
@@ -525,6 +529,13 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                         fillRoundRect(g, pill, pill.Height / 2.0f, tint(colour, 36));
                         Gdiplus::SolidBrush ink(colour);
                         g.DrawString(chipText.c_str(), -1, &chipFont, pill, &centre, &ink);
+                    }
+                    if (!markText.empty()) {
+                        const Gdiplus::RectF pill(edge - pillsW, y + scaleF(5), markW, scaleF(20));
+                        const Gdiplus::Color colour = toneColour(UiItem::Tone::Warn, COL_ACCENT);
+                        fillRoundRect(g, pill, pill.Height / 2.0f, tint(colour, 36));
+                        Gdiplus::SolidBrush ink(colour);
+                        g.DrawString(markText.c_str(), -1, &chipFont, pill, &centre, &ink);
                     }
                     // a faint card, one that matters less, a step dimmer throughout
                     g.DrawString(title.text.c_str(), -1, &nameFont,

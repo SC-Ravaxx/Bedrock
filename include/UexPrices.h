@@ -37,6 +37,7 @@ struct UexCommodityLine {
     int stockSell = 0;          // ...as a state: 7 full, it takes nothing now
     std::vector<int> boxes;     // the box sizes it is sold in, SCU: {1, 2, 4, 8, 16, 24, 32}
     long long reported = 0;     // when, Unix seconds
+    bool illegal = false;       // UEX's commodity list marks it illegal (is_illegal)
 };
 
 // What the refined ores fetch at the terminals: UEX's price list
@@ -50,7 +51,9 @@ public:
 
     // Reads the two answers; `now` is what the reports' age is counted from.
     // The terminal list may be empty - the offers then go without places.
-    bool read(const std::string& pricesJson, const std::string& terminalsJson, long long now, std::string& why);
+    // UEX's commodity list, where given, marks the lines of illegal goods.
+    bool read(const std::string& pricesJson, const std::string& terminalsJson, long long now, std::string& why,
+              const std::string& commoditiesJson = std::string());
 
     // The terminals that pay most for one SCU of an ore once refined, best
     // first, OFFERS_KEPT at most - by Bedrock's name of the ore; empty where

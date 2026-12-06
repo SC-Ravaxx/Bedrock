@@ -1615,7 +1615,8 @@ void printPieces(const std::vector<SCMiner::Plugins::UiItem>& items) {
             case UiItem::Kind::Search: std::cout << pad << "SEARCH " << it.id << ": '" << it.text << "' (" << it.value << ")\n"; break;
             case UiItem::Kind::Card:
                 std::cout << pad << (it.open ? "v " : "> ") << it.text << "  |  " << it.value
-                          << (it.note.empty() ? "" : "  |  note: " + it.note) << (it.chip.empty() ? "" : "  |  " + it.chip)
+                          << (it.note.empty() ? "" : "  |  note: " + it.note) << (it.mark.empty() ? "" : "  |  mark: " + it.mark)
+                          << (it.chip.empty() ? "" : "  |  " + it.chip)
                           << tone << (it.faint ? " (faint)" : "") << "\n";
                 break;
             case UiItem::Kind::CardEnd: break;
@@ -1654,8 +1655,8 @@ int runPluginCheck(const std::string& folder, const std::string& gameFolder, con
     // (the game's folder first, as Bedrock has it when a plugin starts)
     host.setGameFolder(gameFolder);
     // BEDROCK_PLUGIN_CHECK_UEX: a folder with UEX's answers as Bedrock keeps
-    // them (prices.json, terminals.json, vehicles.json) - bedrock.uex then
-    // gives those, as of the prices' file time
+    // them (prices.json, terminals.json, vehicles.json, commodities.json) -
+    // bedrock.uex then gives those, as of the prices' file time
     if (const char* uex = DEV_ENV("BEDROCK_PLUGIN_CHECK_UEX"); uex && *uex) {
         const std::filesystem::path dir(uex);
         const auto whole = [](const std::filesystem::path& p) {
@@ -1666,13 +1667,16 @@ int runPluginCheck(const std::string& folder, const std::string& gameFolder, con
         auto prices = std::make_shared<SCMiner::UexPrices>();
         auto vehicles = std::make_shared<std::vector<SCMiner::UexVehicle>>();
         std::string why;
-        if (!prices->read(whole(dir / "prices.json"), whole(dir / "terminals.json"), at, why)) {
+        if (!prices->read(whole(dir / "prices.json"), whole(dir / "terminals.json"), at, why,
+                          whole(dir / "commodities.json"))) {
             std::cout << "UEX prices not read: " << why << std::endl;
             return 1;
         }
         if (!SCMiner::readUexVehicles(whole(dir / "vehicles.json"), *vehicles, why)) vehicles.reset();
         host.setUex(prices, at, vehicles);
-        std::cout << "UEX: " << prices->rows().size() << " price lines, "
+        const auto illegal = std::count_if(prices->rows().begin(), prices->rows().end(),
+                                           [](const SCMiner::UexCommodityLine& r) { return r.illegal; });
+        std::cout << "UEX: " << prices->rows().size() << " price lines (" << illegal << " illegal), "
                   << (vehicles ? vehicles->size() : 0) << " vehicles" << std::endl;
     }
     host.load();
@@ -1749,7 +1753,11 @@ int runPluginCheck(const std::string& folder, const std::string& gameFolder, con
             if (verb == "open") view.open.insert(arg);
             else if (verb == "close") view.open.erase(arg);
             else if (verb == "click") view.clicked = arg;
-            else if (verb == "pick") view.picks[key] = std::atoi(value.c_str());
+            else if (verb == "pick") {
+                // (the figure after the last colon: a chips' id may hold one, "module:RSI Galaxy")
+                const size_t last = arg.rfind(':');
+                view.picks[arg.substr(0, last)] = std::atoi(arg.substr(last + 1).c_str());
+            }
             else if (verb == "type") view.typed[key] = value;
             else if (verb == "sleep") std::this_thread::sleep_for(std::chrono::milliseconds(std::atoi(arg.c_str())));
             else if (verb == "tick") host.runTimers(true);

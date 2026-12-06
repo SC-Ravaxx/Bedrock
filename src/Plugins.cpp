@@ -814,7 +814,7 @@ struct Api {
         lua_createtable(L, (int)rows.size(), 0);
         for (size_t i = 0; i < rows.size(); i++) {
             const UexCommodityLine& r = rows[i];
-            lua_createtable(L, 0, 13);
+            lua_createtable(L, 0, 14);
             field(L, "commodity", r.commodity);
             field(L, "terminal", r.terminal);
             field(L, "system", r.system);
@@ -827,6 +827,8 @@ struct Api {
             field(L, "scuSell", (double)r.scuSell);
             field(L, "stockSell", (double)r.stockSell);
             field(L, "reported", (double)r.reported * 1000);
+            lua_pushboolean(L, r.illegal);
+            lua_setfield(L, -2, "illegal");
             boxes(L, r.boxes);
             lua_rawseti(L, -2, (lua_Integer)i + 1);
         }
@@ -1307,7 +1309,9 @@ struct Api {
             if (lua_isstring(L, -1)) item.note = lua_tostring(L, -1);
             lua_getfield(L, 3, "faint");
             item.faint = lua_toboolean(L, -1) != 0;
-            lua_pop(L, 5);
+            lua_getfield(L, 3, "mark");
+            if (lua_isstring(L, -1)) item.mark = lua_tostring(L, -1);
+            lua_pop(L, 6);
         }
         item.open = of(L)->drawing_->open.count(id) > 0;
         lua_pushboolean(L, item.open);
@@ -1580,6 +1584,8 @@ bool Plugin::start() {
     lua_setfield(lua_, -2, "number");
     lua_pushboolean(lua_, 1);
     lua_setfield(lua_, -2, "rows");
+    lua_pushboolean(lua_, 1);
+    lua_setfield(lua_, -2, "mark");
     lua_setfield(lua_, -2, "features");
     lua_setfield(lua_, LUA_REGISTRYINDEX, "bedrock.ui");
 

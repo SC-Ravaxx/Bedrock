@@ -284,6 +284,49 @@ end
             allPassed &= check(reaches, "...UEX's prices and vehicles for a plugin with uex access - every line, its "
                                         "stock and boxes, the holds -, nil before Bedrock has them, nothing for others");
         }
+        // ...illegal goods: UEX's flag on a price line reaches the plugin, and
+        // a card's mark - a word beside its chip - the window; ui.features
+        // says marks are drawn
+        {
+            P::Info marked = info("probe");
+            marked.id = "marked";
+            marked.access = {"uex"};
+            const TempFolder markedFolder("bedrock_selftest_plugin_marked");
+            marked.folder = markedFolder.path();
+            writeFile(marked.folder / "main.lua", R"LUA(
+title = "MARKED"
+function draw(ui)
+  for _, r in ipairs(bedrock.uex.prices().rows) do
+    ui.card(r.commodity, r.commodity, {chip = "+1", mark = r.illegal and "Illegal" or nil})
+  end
+  ui.text(tostring(ui.features and ui.features.mark))
+end
+)LUA");
+            const std::string list =
+                "{\"status\":\"ok\",\"data\":[{\"id_terminal\":7,\"terminal_name\":\"Ruin Station\",\"id_commodity\":52,"
+                "\"commodity_name\":\"Neon\",\"price_sell\":9000,\"status_sell\":2,\"date_modified\":1795000000},"
+                "{\"id_terminal\":7,\"terminal_name\":\"Ruin Station\",\"id_commodity\":14,\"commodity_name\":\"Gold\","
+                "\"price_sell\":6600,\"status_sell\":2,\"date_modified\":1795000000}]}";
+            const std::string commodities =
+                "{\"status\":\"ok\",\"data\":[{\"id\":52,\"name\":\"Neon\",\"is_illegal\":1},"
+                "{\"id\":14,\"name\":\"Gold\",\"is_illegal\":0}]}";
+            auto prices = std::make_shared<SCMiner::UexPrices>();
+            std::string why;
+            prices->read(list, "", 1795000100, why, commodities);
+            P::Places places;
+            places.prices = prices;
+            places.pricesAt = 1795000050;
+            P::Plugin plugin(marked, marked.folder / "state.json", &places);
+            P::UiState markedState;
+            const bool started = plugin.start();
+            const std::vector<P::UiItem> got = plugin.draw(markedState);
+            const bool marks = started && got.size() == 3 && got[0].kind == P::UiItem::Kind::Card &&
+                               got[0].text == "Neon" && got[0].mark == "Illegal" && got[0].chip == "+1" &&
+                               got[1].text == "Gold" && got[1].mark.empty() && got[2].text == "true";
+            if (!marks) dumpItems("marked", {&got}, plugin.error());
+            allPassed &= check(marks, "...illegal goods: UEX's flag on a price line reaches a plugin, and a card's mark "
+                                      "the window; ui.features names it");
+        }
         // ...the player's money and seat, for a plugin with wallet or ship
         // access; nil while the game's stream is not up
         {

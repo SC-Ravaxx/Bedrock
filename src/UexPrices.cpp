@@ -84,7 +84,7 @@ std::vector<int> uexBoxSizes(const std::string& list) {
 }
 
 bool UexPrices::read(const std::string& pricesJson, const std::string& terminalsJson, long long now,
-                     std::string& why) {
+                     std::string& why, const std::string& commoditiesJson) {
     JsonValue prices;
     if (!parseJson(pricesJson, prices, why)) {
         why = englishNote(TR_NOOP("Price list unreadable: {0}"), {why});
@@ -102,6 +102,27 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
                 for (const JsonValue& t : rows->items) {
                     const long long id = (long long)t.numberOr("id", -1);
                     if (id >= 0) places[id] = placeOf(t);
+                }
+            }
+        }
+    }
+
+    // the illegal goods, by UEX's id of the commodity and by its name
+    std::unordered_map<long long, bool> illegalById;
+    std::unordered_map<std::string, bool> illegalByName;
+    if (!commoditiesJson.empty()) {
+        JsonValue commodities;
+        std::string skip;
+        if (parseJson(commoditiesJson, commodities, skip)) {
+            if (const JsonValue* rows = rowsOf(commodities, skip)) {
+                for (const JsonValue& c : rows->items) {
+                    // (a figure, 0 or 1, as UEX sends it; true or false taken too)
+                    const JsonValue* flag = c.find("is_illegal");
+                    const bool illegal = flag && (flag->kind == JsonValue::Kind::Bool ? flag->boolean
+                                                  : flag->kind == JsonValue::Kind::Number && flag->number != 0);
+                    const long long id = (long long)c.numberOr("id", -1);
+                    if (id >= 0) illegalById[id] = illegal;
+                    if (!c.textOr("name").empty()) illegalByName[c.textOr("name")] = illegal;
                 }
             }
         }
@@ -140,6 +161,10 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
             line.stockSell = (int)row.numberOr("status_sell");
             line.boxes = uexBoxSizes(row.textOr("container_sizes"));
             line.reported = reported;
+            const auto byId = illegalById.find((long long)row.numberOr("id_commodity", -1));
+            const auto byName = illegalByName.find(commodity);
+            line.illegal = byId != illegalById.end() ? byId->second
+                                                     : byName != illegalByName.end() && byName->second;
             if (line.buy > 0 || line.sell > 0) lines.push_back(std::move(line));
         }
         // What it pays. 7 is a terminal whose stock is full: it takes nothing now

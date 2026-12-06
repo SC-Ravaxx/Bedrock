@@ -69,8 +69,10 @@
 //   bedrock.uex.prices()           {updated = <ms>, rows = {{commodity, terminal,
 //                                  system, place, buy, sell, scuBuy, stockBuy,
 //                                  scuSellStock, stockSell, scuSell, boxes = {..},
-//                                  reported = <ms>}, ...}}; stock 1 empty ... 7
-//                                  full; scuSell what it still buys, 0 not said
+//                                  reported = <ms>, illegal}, ...}}; stock 1
+//                                  empty ... 7 full; scuSell what it still buys,
+//                                  0 not said; illegal: UEX marks the
+//                                  commodity illegal (its commodity list)
 //   bedrock.uex.vehicles()         {{name, fullName, scu, boxes = {..}}, ...}
 //
 // Every plugin has what a ship's hold takes, by the game's own cargo grids
@@ -215,8 +217,8 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 //   ui.tabs(id, {labels}, picked)          -> the tab picked, 1 up
 //   ui.chips(id, {labels}, picked)         -> the chip picked, 1 up
 //   ui.search(id, hint)                    -> what is typed in it
-//   ui.card(id, title, {subtitle, note, chip, tone, faint}) -> whether it is
-//       open; then its rows, and ui.close()
+//   ui.card(id, title, {subtitle, note, chip, tone, faint, mark}) -> whether
+//       it is open; then its rows, and ui.close()
 //   ui.row(label, value, tone)             a line of a card: left and right
 //   ui.row(label, value, tone, id)         ...that opens and shuts as a card's
 //                                             head does -> whether it is open
@@ -231,12 +233,14 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 //
 // tone: "good", "warn", "bad", "dim" or nil; kind: "primary", "plain" or
 // "danger". A card's note is a third line under its subtitle, fainter; a
-// faint card is one that matters less, its title and lines drawn dimmer.
+// faint card is one that matters less, its title and lines drawn dimmer. A
+// card's mark is a word beside its chip in the warning colour ("Illegal").
 // Bedrocks before 3.0.2 leave both out: ui.features (nil there) says what
 // this one draws - {note = true, faint = true, number = true, rows = true} -
 // so that a plugin can put the note's text elsewhere where it would be lost,
 // use a counter where there is no ui.number (Bedrocks before 3.1) and know
-// whether a row with an id opens (3.1 on).
+// whether a row with an id opens (3.1 on); mark = true where a card's mark
+// is drawn (3.1 on).
 struct UiItem {
     enum class Kind { Heading, Text, Tabs, Chips, Search, Card, CardEnd, Row, Counter, Buttons, Progress, Gap, Number };
     enum class Tone { Plain, Good, Warn, Bad, Dim };
@@ -246,6 +250,7 @@ struct UiItem {
     std::string value;                  // row's right side, card subtitle, counter's value, search's hint
     std::string chip;                   // a card's
     std::string note;                   // a card's third line; a number field's unit
+    std::string mark;                   // a card's word beside its chip, in the warning colour
     Tone tone = Tone::Plain;
     std::vector<std::string> options;   // tabs', chips' and buttons' labels
     std::vector<std::string> optionIds; // buttons' ids

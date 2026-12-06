@@ -226,6 +226,30 @@ void checkUexPrices(bool& allPassed) {
                                 vehicles[0].scu == 120 && vehicles[0].boxes.size() == 7 && vehicles[0].boxes.back() == 32 &&
                                 vehicles[1].scu == 0 && vehicles[1].boxes.empty() &&
                                 !SCMiner::readUexVehicles("{\"status\":\"error\"}", none, vehiclesWhy) && !vehiclesWhy.empty();
+        // ...the illegal goods, by UEX's commodity list: by its id, else by
+        // the name; a flag 0/1 or true/false; without the list none is
+        UexPrices marked, unmarked;
+        std::string markedWhy;
+        const std::string flagged =
+            "{\"status\":\"ok\",\"data\":[{\"id_terminal\":507,\"terminal_name\":\"Ashland\",\"id_commodity\":4,"
+            "\"commodity_name\":\"Altruciatoxin\",\"price_buy\":3900,\"status_buy\":4,\"date_modified\":" +
+            std::to_string(now - 3600) +
+            "},{\"id_terminal\":507,\"terminal_name\":\"Ashland\",\"commodity_name\":\"Neon\",\"price_sell\":9000,"
+            "\"status_sell\":2,\"date_modified\":" + std::to_string(now - 3600) +
+            "},{\"id_terminal\":507,\"terminal_name\":\"Ashland\",\"id_commodity\":9,\"commodity_name\":\"Agricium\","
+            "\"price_sell\":2650,\"status_sell\":2,\"date_modified\":" + std::to_string(now - 3600) + "}]}";
+        const std::string commodities =
+            "{\"status\":\"ok\",\"data\":[{\"id\":4,\"name\":\"Altruciatoxin (old name)\",\"is_illegal\":1},"
+            "{\"id\":52,\"name\":\"Neon\",\"is_illegal\":true},{\"id\":9,\"name\":\"Agricium\",\"is_illegal\":0}]}";
+        const bool markedRead = marked.read(flagged, terminals, now, markedWhy, commodities) &&
+                                unmarked.read(flagged, terminals, now, markedWhy);
+        std::string illegalOnes, unmarkedOnes;
+        for (const SCMiner::UexCommodityLine& r : marked.rows()) illegalOnes += r.illegal ? r.commodity + "|" : "";
+        for (const SCMiner::UexCommodityLine& r : unmarked.rows()) unmarkedOnes += r.illegal ? r.commodity + "|" : "";
+        allPassed &= check(markedRead && marked.rows().size() == 3 && illegalOnes == "Altruciatoxin|Neon|" &&
+                               unmarkedOnes.empty(),
+                           "UEX's illegal goods marked on the price lines by its commodity list - by UEX's id, else "
+                           "the name -, none without the list (got " + illegalOnes + ")");
         allPassed &= check(rowsKept && vehiclesOk, "UEX's whole price list kept for the plugins - each line both ways, "
                                                    "its stock, what it still buys and box sizes, month-old and priceless "
                                                    "lines out - and its "
