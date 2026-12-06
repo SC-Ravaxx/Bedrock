@@ -19,6 +19,7 @@
 // None of them is free and none is redundant - there is no gadget another one
 // beats on every axis. So "the best gadget" has no answer without knowing what
 // the miner is short of, which is why advise() is asked for a goal.
+#include "Lang.h"
 #include "MiningData.h"
 #include "MiningHardware.h"
 
@@ -1072,11 +1073,11 @@ inline std::vector<GearEffect> gadgetEffects(const MiningGadget& g) {
         bool lessHelps;   // instability and resistance help by going down
     };
     static const Axis axes[] = {
-        {"Instability", &MiningGadget::instability, true},
-        {"Resistance", &MiningGadget::resistance, true},
-        {"Optimal charge window", &MiningGadget::window, false},
-        {"Optimal charge rate", &MiningGadget::rate, false},
-        {"Useful ore clustering", &MiningGadget::cluster, false},
+        {TR_NOOP("Instability"), &MiningGadget::instability, true},
+        {TR_NOOP("Resistance"), &MiningGadget::resistance, true},
+        {TR_NOOP("Optimal charge window"), &MiningGadget::window, false},
+        {TR_NOOP("Optimal charge rate"), &MiningGadget::rate, false},
+        {TR_NOOP("Useful ore clustering"), &MiningGadget::cluster, false},
     };
     struct Ranked {
         GearEffect effect;
@@ -1139,26 +1140,26 @@ inline std::vector<GearEffect> rankedGearEffects(const GearAxis* axes, size_t co
 
 inline std::vector<GearEffect> laserEffects(const MiningLaser& l) {
     const GearAxis axes[] = {
-        {"Resistance", l.resistance, true},
-        {"Instability", l.instability, true},
-        {"Optimal charge window", l.window, false},
-        {"Optimal charge rate", l.rate, false},
-        {"Inert material", -l.filter, true},
+        {TR_NOOP("Resistance"), l.resistance, true},
+        {TR_NOOP("Instability"), l.instability, true},
+        {TR_NOOP("Optimal charge window"), l.window, false},
+        {TR_NOOP("Optimal charge rate"), l.rate, false},
+        {TR_NOOP("Inert material"), -l.filter, true},
     };
     return rankedGearEffects(axes, sizeof(axes) / sizeof(axes[0]));
 }
 
 inline std::vector<GearEffect> moduleEffects(const MiningModule& m) {
     const GearAxis axes[] = {
-        {"Laser power", (m.power - 1.0f) * 100.0f, false},
-        {"Extraction power", m.extraction, false},
-        {"Resistance", m.resistance, true},
-        {"Instability", m.instability, true},
-        {"Optimal charge window", m.window, false},
-        {"Optimal charge rate", m.rate, false},
-        {"Inert material", -m.filter, true},
-        {"Shatter damage", m.shatter, true},
-        {"Catastrophic charge rate", m.danger, true},
+        {TR_NOOP("Laser power"), (m.power - 1.0f) * 100.0f, false},
+        {TR_NOOP("Extraction power"), m.extraction, false},
+        {TR_NOOP("Resistance"), m.resistance, true},
+        {TR_NOOP("Instability"), m.instability, true},
+        {TR_NOOP("Optimal charge window"), m.window, false},
+        {TR_NOOP("Optimal charge rate"), m.rate, false},
+        {TR_NOOP("Inert material"), -m.filter, true},
+        {TR_NOOP("Shatter damage"), m.shatter, true},
+        {TR_NOOP("Catastrophic charge rate"), m.danger, true},
     };
     return rankedGearEffects(axes, sizeof(axes) / sizeof(axes[0]));
 }

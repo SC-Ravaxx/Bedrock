@@ -1247,7 +1247,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
                                           : age < 3600  ? std::to_wstring(age / 60) + L" min ago"
                                           : age < 86400 ? std::to_wstring(age / 3600) + L" h ago"
                                                         : std::to_wstring(age / 86400) + L" d ago";
-                const std::wstring level = w.workload >= 0 ? toW(refineryWorkloadName(w.workload)) : L"";
+                const std::wstring level = w.workload >= 0 ? shownW(refineryWorkloadName(w.workload)) : L"";
                 std::wstring words;
                 if (w.capacity >= 0) words = std::to_wstring(w.capacity) + L" %";
                 if (!level.empty()) words += (words.empty() ? L"" : L"  \u00B7  ") + level;

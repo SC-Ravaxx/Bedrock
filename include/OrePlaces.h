@@ -5,6 +5,7 @@
 // systems each system's kinds come in turn: Stanton, Pyro, Nyx. Asked for
 // on Spectrum: the places by planet and system, the way the Blueprints
 // window lists by material and by component.
+#include "Lang.h"
 #include "MiningLocations.h"
 
 #include <algorithm>
@@ -33,7 +34,8 @@ inline int placeKindRank(const char* kind) {
 }
 
 inline const char* placeKindHeading(int rank) {
-    static const char* const words[6] = {"PLANETS", "MOONS", "ASTEROID FIELDS", "CAVES", "EVENTS", "OTHER"};
+    static const char* const words[6] = {TR_NOOP("PLANETS"), TR_NOOP("MOONS"), TR_NOOP("ASTEROID FIELDS"),
+                                                 TR_NOOP("CAVES"), TR_NOOP("EVENTS"), TR_NOOP("OTHER")};
     return words[(std::max)(0, (std::min)(rank, 5))];
 }
 

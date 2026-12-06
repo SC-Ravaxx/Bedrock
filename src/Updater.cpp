@@ -1,4 +1,5 @@
 #include "Updater.h"
+#include "Lang.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -206,7 +207,7 @@ void Updater::checkInBackground() {
         }
         Release found;
         if (!parseManifest(body, found)) {
-            setError("Invalid version file");
+            setError(TR_NOOP("Invalid version file"));
             state_ = State::Failed;
             return;
         }
@@ -241,7 +242,7 @@ void Updater::downloadInBackground() {
         std::transform(want.begin(), want.end(), want.begin(), ::tolower);
         if (digest.empty() || digest != want) {
             // Not unpacked, not kept: what arrived is not what was promised
-            setError("Checksum mismatch - Nothing was unpacked");
+            setError(TR_NOOP("Checksum mismatch - Nothing was unpacked"));
             state_ = State::Failed;
             return;
         }

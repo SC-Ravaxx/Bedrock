@@ -1156,7 +1156,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         statusBrush = saidBrush;
         const std::string why = !inTheWay.empty() ? inTheWay : picturesToGo == 0 ? nothingLeft : std::string();
         if (!ready && !why.empty()) {
-            status = status.empty() ? toW(why) : status + L"  \u00B7  " + toW(why);
+            status = status.empty() ? shownW(why) : status + L"  \u00B7  " + shownW(why);
         } else if (ready && status.empty()) {
             status = datarunnerReadyWords(rowsToGo);
             statusBrush = &greenBrush;

@@ -1028,7 +1028,7 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
             leftText = L"Bedrock " + toW(updateVersion_) +
                        L" ready  ·  Click to install and restart";
         } else {
-            leftText = L"Update: " + toW(updateNote_);
+            leftText = L"Update: " + shownW(updateNote_);
             leftBrush = &faintBrush;
             leftClickable = false;
         }

@@ -313,7 +313,10 @@ class Scan:
             while e + 1 < n and toks[e + 1].kind == 'str':
                 e += 1
             group = toks[k:e + 1]
-            if any(g.wide for g in group):
+            # (a narrow literal only in TR_NOOP: a text looked up where it is made wide, for the catalogue)
+            noop = k >= 2 and toks[k - 1].text == '(' and toks[k - 2].text == 'TR_NOOP' and e + 1 < n and \
+                toks[e + 1].text == ')'
+            if any(g.wide for g in group) or noop:
                 self.lits.append(self.judge(k, e, never, tables))
             k = e + 1
 
@@ -368,6 +371,8 @@ class Scan:
             return out('d', 'leave', 'a BEDROCK_DEV_TOOLS block')
         if lit.func.endswith('ForShot'):
             return out('d', 'leave', 'a hook of the shot run')
+        if not any(g.wide for g in group):
+            return out('', 'leave', 'narrow', 'a narrow text in TR_NOOP: looked up where it is made wide (shownW)')
         if not LETTER.search(PRINTF.sub('', value)):
             return out('-', 'leave', 'no letter in it')
         why = never.reason(rel, value)

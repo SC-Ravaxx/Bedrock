@@ -14,7 +14,7 @@ std::wstring MinerGUI::moduleListWords(const MiningModule& m) {
         if (!out.empty()) out += L"  \u00B7  ";
         out += figure;
         out += L' ';
-        out += toW(e.what);
+        out += shownW(e.what);
     }
     return out;
 }

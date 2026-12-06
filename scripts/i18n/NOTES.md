@@ -453,6 +453,59 @@ repository's README.md (`grep -n TRANSLATING README.md` - nothing). Its rules ar
 branch: placeholders exactly as the English (R2.2), a leading # written \u0023, the choice for the next
 start (R2.6). Section 2's last point (word order) changes with task 10.
 
+## R2.9 Narrow texts that are drawn (task 9)
+
+Counted first (read-only, on 8f1b8dc; the full list with file:line, function, the place it is made wide
+and what else uses it: kept outside the repository, summed up here). Narrow literals (std::string) that
+reach the screen: 369 places, and 6 bodies the phone server sends on a bad request. Almost all are made
+wide by one helper, `toW` (src/gui/GuiInternal.cpp), at about 370 calls; besides it `MessageBoxA`
+(Application.cpp, "Failed to create the GUI!"), `TextOutA` (OverlayWindow.cpp, "SCAN REGION") and the phone
+page (PhoneServer.cpp `page()`, a narrow HTML literal never made wide). By kind:
+- (a) status and error notes: 219 places (UEX and Datarunner verdicts, Https, Updater, game texts, plugins,
+  notes and backup import, phone server...). Many of them are compared (Https "Server responded 401/403",
+  UexService.cpp), written (keepRefineryNotes) or split (" - " in plugin problems): never translated
+  where they are made.
+- (b) words of a table: 67 (wallet kinds, rarity, refinery workload, the Ore Finder's group headings, the
+  gear effects, terminal stock words, "ROC Deposit"/"FPS Minable", "ROC deposits"/"Hand minables").
+- (c) units and pieces joined into a line: 34 (wallet lines, "min ago" on the Community page, "%.1f Gm",
+  "while ... runs", the Feedback page's "Sent with it", " - Open space").
+- (d) the rest: 49 (the built-in Plugins page, the phone page's texts, default note and folder names, the
+  two narrow Win32 calls).
+The picture run's earlier list was partly wrong: ShapePanel.cpp, DevTools.cpp and TradeBook.cpp draw none
+of theirs; Wallet.cpp's two are wide (L" k", L" Mil"); "Mining companion for Star Citizen" is a wide
+literal joined to the version macros (InfoCards.cpp - task 10).
+
+The change, the smallest per kind and only where a text is made wide for drawing:
+- `shownW(english)` (GuiInternal.cpp): toW, then the lookup, copied. Where the text is made it is written
+  `TR_NOOP("...")` - the same bytes, so whatever compares, writes or sends it gets the English.
+- catalogue: texts.py also reads a narrow literal inside TR_NOOP(...) (kind "narrow"; wrap.py leaves it
+  and counts it: 55), so the catalogue lists it: 1956 -> 1996 texts.
+- (b) done: wallet kinds (WalletLog.cpp walletKindOf; drawn in WalletPage.cpp - the "Not known" test there
+  stays on the English), refinery workload (RefineryTerminal.cpp; RefineryWindow.cpp - RefineryShare sends
+  and compares the English), the Ore Finder's group headings (OrePlaces.h; OreFinderPaint.cpp, upper-cased
+  after the lookup), the gear effects (MiningAdvice.h; LoadoutCard.cpp, GearPage.cpp - the typed filter still
+  matches the English). Not done: rarity (one of its eight drawing places is SettingsWindow.cpp, which only
+  task 6's commit may touch), terminal stock words and the ROC/FPS words (the game's own and compared).
+- (a) done for whole sentences with one drawing place: the Datarunner's reasons a picture cannot be sent (8
+  in Datarunner.cpp whyNotSend, 2 in DatarunnerService.cpp; drawn in DatarunnerPage.cpp) and two Updater
+  notes (drawn after "Update: " in WindowFrame.cpp). Notes put together from pieces ("Not installed - " +
+  why, "3 values to check - ...") do not match a whole lookup and stay English; the other 200 places
+  are left for the owner's choice (see "For him to decide").
+- (c), (d): not done. Each needs more than a lookup: a wide twin of a narrow function (Crews agoWords,
+  WhereToBuy gigametres, whileRuns, Feedback sentWith), the wallet's lines (written to the wallet file and
+  sent to plugins - only at the drawing, by swapping known heads), MessageBoxW/TextOutW (Windows only, not
+  provable here), the phone page per language, and the default note names (they become file names).
+
+Proofs (commit "Language layer: narrow texts of the app looked up where they are drawn"):
+- Self-test plain and wrapped: 1105 passed, 0 failed, the same checks; new: a narrow text stays English
+  where it is made (walletKindOf "Contracts", refineryWorkloadName "heavy", placeKindHeading "PLANETS") and
+  comes out in the language through shownW, a name without a line ("Pyro") as it is.
+- Pseudo: 1093 / 12, the 12 known. wrap.py --check: 0 files would change.
+- English pictures against before_*: plain 100 % 310 / 2 / 7, 125 % 306 / 4 / 9; wrapped 100 % 308 / 3 /
+  8, 125 % 307 / 3 / 9 - every "elsewhere" a note's date, the run folder or the caret. Drawn texts plain
+  against wrapped: 320 and 321 of 321 the same.
+- In German: R2.10's run.
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.

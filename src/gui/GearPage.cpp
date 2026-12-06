@@ -503,7 +503,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             // a whole figure as such, a part where the file has one (Overrun's resistance -24.8)
             wchar_t v[32];
             std::swprintf(v, 32, e.by == std::round(e.by) ? L"%+.0f %%" : L"%+.1f %%", e.by);
-            effects.push_back({toW(e.what), v, e.helps ? 1 : 2});
+            effects.push_back({shownW(e.what), v, e.helps ? 1 : 2});
         }
         const float pad = scaleF(12);
         const float popW = (std::min)(scaleF(340), cardW - scaleF(8));

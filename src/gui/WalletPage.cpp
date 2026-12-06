@@ -581,7 +581,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             }
             for (const auto& r : rows) {
                 const float rowBase = ry + fontAscent(deltaFont);
-                g.DrawString(toW(r.first).c_str(), -1, &bodyFont,
+                g.DrawString(shownW(r.first).c_str(), -1, &bodyFont,
                              Gdiplus::PointF(left + scaleF(8), std::round(rowBase - fontAscent(bodyFont))),
                              r.first == "Not known" ? &faintBrush : &textBrush);
                 g.DrawString(signedUec(r.second).c_str(), -1, &deltaFont, Gdiplus::RectF(left, ry, wide, scaleF(20)),

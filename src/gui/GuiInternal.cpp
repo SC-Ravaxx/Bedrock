@@ -65,6 +65,11 @@ COLORREF CR_EDIT_BG = RGB(34, 37, 43);
 COLORREF CR_NOTE_BG = RGB(17, 18, 21);
 COLORREF CR_EDIT_TEXT = RGB(238, 239, 241);
 
+std::wstring shownW(const std::string& english) {
+    const std::wstring wide = toW(english);
+    return std::wstring(tr(wide.c_str()));
+}
+
 std::wstring toW(const std::string& s) {
     // The game's own text is UTF-8 - the briefings are full of curly
     // apostrophes, which widening byte by byte turns into three pieces of

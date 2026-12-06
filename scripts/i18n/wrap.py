@@ -135,7 +135,9 @@ def main(argv):
             rows.append(lit)
             if lit.wrapped:
                 counts['already ' + lit.wrapped + '()'] += 1
-                if lit.action == 'leave' and lit.cls == 'd':
+                if lit.kind == 'narrow':
+                    counts['of them narrow, looked up where made wide'] += 1
+                elif lit.action == 'leave' and lit.cls == 'd':
                     counts["of them the developer's own (not in the catalogue)"] += 1
                 elif lit.action == 'leave':
                     counts['wrapped against the rules (' + lit.kind + ')'] += 1

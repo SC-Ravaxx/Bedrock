@@ -137,6 +137,10 @@ extern COLORREF CR_NOTE_BG;
 extern COLORREF CR_EDIT_TEXT;
 
 std::wstring toW(const std::string& s);
+// A narrow text of the app's own, made wide for drawing and looked up in the
+// language there: a note or a table's word written TR_NOOP("...") where it is
+// made, which stays English for whatever compares, writes or sends it
+std::wstring shownW(const std::string& english);
 
 std::wstring formatNumber(int value);
 

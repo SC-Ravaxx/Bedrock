@@ -1,4 +1,5 @@
 #include "Datarunner.h"
+#include "Lang.h"
 
 #include "FileTimes.h"
 #include "TextLineReader.h"
@@ -577,16 +578,16 @@ VisitSend visitToSend(const std::vector<std::shared_ptr<Shot>>& shots, int shown
 }
 
 std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long long now) {
-    if (shot.state == Shot::State::Sending) return "Sending - Waiting for UEX";
+    if (shot.state == Shot::State::Sending) return TR_NOOP("Sending - Waiting for UEX");
     // ...but a report UEX stopped at a duplicate took only the rows before
     // it: the rows after it can still go, and rowsToSend leaves out the rest
-    if (shot.state == Shot::State::Sent) return "Sent - This picture's report is on UEX";
-    if (shot.taken > 0 && now - shot.taken > OLDEST_SECONDS) return "Picture older than 30 days - UEX takes reports up to 30 days old";
-    if (shot.channel.empty()) return "Game version not known - The picture is not in a LIVE or PTU folder";
-    if (shot.terminal <= 0) return "Terminal not known - Select the terminal the picture shows";
-    if (shot.side != 1 && shot.side != 2) return "List not known - Select BUY or SELL, as the picture shows";
+    if (shot.state == Shot::State::Sent) return TR_NOOP("Sent - This picture's report is on UEX");
+    if (shot.taken > 0 && now - shot.taken > OLDEST_SECONDS) return TR_NOOP("Picture older than 30 days - UEX takes reports up to 30 days old");
+    if (shot.channel.empty()) return TR_NOOP("Game version not known - The picture is not in a LIVE or PTU folder");
+    if (shot.terminal <= 0) return TR_NOOP("Terminal not known - Select the terminal the picture shows");
+    if (shot.side != 1 && shot.side != 2) return TR_NOOP("List not known - Select BUY or SELL, as the picture shows");
     const std::vector<const Row*> rows = rowsToSend(shot, sent, now);
-    if (rows.empty()) return "Nothing to send - Every row is removed or already sent";
+    if (rows.empty()) return TR_NOOP("Nothing to send - Every row is removed or already sent");
     // a picked cargo box: the price on the picture is one box's, which UEX
     // does not take - the row goes, or the picture is taken again (one unit
     // of the 1 SCU box is a SCU, and no perUnit: oneScuBox)
@@ -613,7 +614,7 @@ std::string whyNotSend(const Shot& shot, const std::vector<Sent>& sent, long lon
         long long seconds = 0;
         if (holdOf(shot, *row, sent, now, &seconds) == Hold::Wait) wait = (std::max)(wait, seconds);
     }
-    if (missing) return "Values missing - Fill in the red fields or remove their rows";
+    if (missing) return TR_NOOP("Values missing - Fill in the red fields or remove their rows");
     if (check) {
         return std::to_string(check) + (check == 1 ? " value" : " values") +
                " to check - Compare with the picture, then click Confirm";

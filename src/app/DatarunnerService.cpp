@@ -1,6 +1,7 @@
 // UEX Datarunner: the screenshots folder, the commodity terminal watched, its
 // pages, sending them and UEX's answers.
 #include "AppInternal.h"
+#include "Lang.h"
 #include "FileTimes.h"
 
 namespace SCMiner {
@@ -502,10 +503,10 @@ void Application::pushDatarunner() {
     for (const auto& shot : datarunnerShots_) {
         state.shots.push_back(shot);
         std::string blocked;
-        if (!shot->matched) blocked = "Waiting for UEX's lists - The picture is checked once they are in";
+        if (!shot->matched) blocked = TR_NOOP("Waiting for UEX's lists - The picture is checked once they are in");
         else blocked = Datarunner::whyNotSend(*shot, datarunnerSent_, now);
         const std::string& version = uexVersionOf(*shot);
-        if (blocked.empty() && version.empty()) blocked = "Game version not known yet - Waiting for UEX";
+        if (blocked.empty() && version.empty()) blocked = TR_NOOP("Game version not known yet - Waiting for UEX");
         state.blocked.push_back(blocked);
         std::vector<int> holds;
         for (const Datarunner::Row& row : shot->rows) holds.push_back((int)Datarunner::holdOf(*shot, row, datarunnerSent_, now));

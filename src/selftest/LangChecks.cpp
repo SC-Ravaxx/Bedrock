@@ -6,6 +6,9 @@
 
 #include "Lang.h"
 #include "LineBreak.h"
+#include "OrePlaces.h"
+#include "RefineryTerminal.h"
+#include "WalletLog.h"
 #include "../gui/GuiInternal.h"
 
 #include <algorithm>
@@ -236,6 +239,23 @@ void checkLanguage(bool& allPassed) {
                       off, in, out);
         allPassed &= check(found && off < 2000.0 && in < 20000.0 && out < 20000.0,
                            std::string("Language: a lookup costs ") + figures);
+    }
+
+    // ---- narrow texts of the app: English where they are made, the language where they are drawn ----
+    {
+        Lang::use("Contracts\tVertr\u00E4ge\nheavy\thoch\nPLANETS\tPLANETEN\nInstability\tInstabilit\u00E4t\n", "de");
+        const std::string kind = SCMiner::walletKindOf("Contract completed");
+        const std::string workload = SCMiner::refineryWorkloadName(2);
+        const std::string heading = SCMiner::placeKindHeading(0);
+        using SCMiner::gui_detail::shownW;
+        const bool made = kind == "Contracts" && workload == "heavy" && heading == "PLANETS";
+        const bool shown = shownW(kind) == L"Vertr\u00E4ge" && shownW(workload) == L"hoch" &&
+                           shownW(heading) == L"PLANETEN" && shownW("Instability") == L"Instabilit\u00E4t" &&
+                           shownW("Pyro") == L"Pyro" && shownW("") == L"";
+        Lang::none();
+        allPassed &= check(made && shown && shownW(kind) == L"Contracts",
+                           "Language: a narrow text stays English where it is made (wallet kind, workload, place "
+                           "heading) and is looked up where it is drawn; a name without a line stays as it is");
     }
 
     Lang::back(before);

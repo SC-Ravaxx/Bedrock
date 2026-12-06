@@ -7,6 +7,7 @@
 #include "TextLineReader.h"
 #include "TextTools.h"
 #include "DevSwitch.h"
+#include "Lang.h"
 
 #include <opencv2/imgproc.hpp>
 
@@ -768,7 +769,7 @@ int refineryWorkloadIn(const std::string& text) {
 }
 
 const char* refineryWorkloadName(int workload) {
-    static const char* const NAMES[] = {"light", "moderate", "heavy", "extreme"};
+    static const char* const NAMES[] = {TR_NOOP("light"), TR_NOOP("moderate"), TR_NOOP("heavy"), TR_NOOP("extreme")};
     return workload >= 0 && workload < 4 ? NAMES[workload] : "";
 }
 

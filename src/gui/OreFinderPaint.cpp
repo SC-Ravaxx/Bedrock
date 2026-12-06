@@ -233,7 +233,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             std::vector<PlaceItem> items;
             int pickAt = -1;
             for (const PlaceGroup& group : placeGroups(plannerSystem_)) {
-                std::wstring head = toW(group.kind);
+                std::wstring head = shownW(group.kind);
                 if (!group.system.empty()) head = toW(group.system) + L"  \u00B7  " + head;
                 std::transform(head.begin(), head.end(), head.begin(), ::towupper);
                 const int at = (int)items.size();
