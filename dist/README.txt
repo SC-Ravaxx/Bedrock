@@ -1,4 +1,4 @@
-BEDROCK - Mining Companion for Star Citizen (4.10)
+BEDROCK - Mining Companion for Star Citizen (5.0)
 =================================================
 
 What it does
@@ -55,8 +55,9 @@ Getting started
    On Windows, clicks go through the overlay to the game; to use its buttons,
    move it or resize it, Alt-Tab to Bedrock first. In the main window, the
    sidebar on the left opens the Ore Finder (F), the Blueprints (B), the
-   Refinery (R) and your Notes (N), and Gear: the laser heads, modules and
-   gadgets your ship takes, with the nearest shops that sell them.
+   Missions (G), the Refinery (R) and your Notes (N), and Gear: the laser
+   heads, modules and gadgets your ship takes, with the nearest shops that
+   sell them.
 7. SHIP, next to LOCATION, holds the ships you mine with and what they carry -
    heads, modules, crafted bonus - which is what the rock view works with.
    You can save several, also more than one of the same type, each under its
@@ -91,6 +92,20 @@ Getting started
     trades, your inventory and your contracts. Blackbox backs up your
     keybinds, settings and characters, so you can restore them after a patch
     resets them.
+11. COMMUNITY, at the foot of the sidebar: the Bedrock Discord (Join opens
+    the invite in your browser) and two tabs. Crews lists who is looking
+    for players right now, with ship, place and time zone; a click on a
+    Discord name copies it, Copy handle the in-game name. Post your crew
+    takes your in-game name from the game's log; you add your Discord name,
+    a crew name (3 to 32 characters) and one line about your plans (140
+    characters at most, no links), and Bedrock adds your ship, where you
+    are, your time zone and the game's channel. Your crew shows in Bedrock
+    and in #crew-finder on the Discord until you click Remove or close
+    Bedrock. Link account takes the code /link gives you in the Discord:
+    your crew then shows a check and your rep from the Discord, and a crew
+    with a name gets a voice channel (Join voice). Report takes a crew off
+    your list and tells the server. Feedback sends me a message, with your
+    debug folder if you tick "Attach debug folder".
 
 Refinery (key R)
 ----------------
@@ -410,13 +425,15 @@ Resolution: search box and search area are worked out from the height of the
 game window (1080p, 1440p, 4K); the reader itself does not depend on the size
 of the digits. The Windows scaling (100 %, 125 %, 150 %) makes no difference.
 
-Keys: L = live on/off, F = Ore Finder, B = Blueprints, N = Notes,
-O = Overlay, Q / Esc = quit, +/- = scan interval.
+Keys: L = live on/off, F = Ore Finder, R = Refinery, B = Blueprints,
+G = Missions, N = Notes, O = Overlay, Esc = close the current window,
+Q = quit, +/- = scan rate. F1 lists them all.
 Ctrl+Alt+S (works in game too) = snapshot for a bug report, see below.
 
 What the app writes to disk
 ---------------------------
-Your settings (region_config.txt), your blueprint library
+Your settings (region_config.txt, with the Discord name you last
+posted a crew with), your blueprint library
 (owned_blueprints.txt, with the log lines it came from), your own notes under
 notes\, your refinery work orders (refinery_orders.txt), the sound you chose
 for target ores (target_sound.wav, a copy of your file), a handful of small
@@ -459,9 +476,16 @@ will not restore. A file called portable.txt beside Bedrock.exe keeps
 everything in the program folder instead, for a USB stick. Nothing is
 written to the registry.
 
+On Linux the data folder is ~/.local/share/bedrock. For a game on the
+Wayland desktop itself (see README.md on GitHub), Bedrock also keeps there
+the desktop's answer to its screen-sharing question (portal_token.txt), and
+writes a hidden desktop entry,
+~/.local/share/applications/io.github.sc_ravaxx.Bedrock.desktop, so that the
+desktop lets it bind Ctrl+Alt+S.
+
 What Bedrock sends
 ------------------
-Five network requests of its own, and three more only if you switch them on:
+Seven network requests of its own, and three more only if you switch them on:
 
 - The update check: one small text file from the-forsaken.org, once at start
   and once an hour. It carries the version, whether it is the Windows or the
@@ -502,10 +526,38 @@ Five network requests of its own, and three more only if you switch them on:
   sizes, densities and how the game sets resistance and instability, the
   screen figures for finding out where Bedrock misses the composition. At
   most one report every two minutes, and one when the game closes.
-- Plugins: the first time you open Plugins after a start, Bedrock downloads
-  the list of plugins from the-forsaken.org, and a plugin when you click
-  Install. A plugin's download carries your install's number (see below),
-  the list doesn't.
+- Plugins: Bedrock downloads the list of plugins from the-forsaken.org the
+  first time you open Plugins after a start - with a plugin installed, along
+  with the update check instead (10 s after start and once an hour, not with
+  update=0) -, and a plugin when you click Install. A plugin's download
+  carries your install's number (see below), the list doesn't.
+- Community: while the Crews tab is open, Bedrock fetches the list of crews
+  from Bedrock's server (the-forsaken.org) as the page opens and once a
+  minute. When you post a crew, it sends what the form shows: your in-game
+  name off the game's log, your Discord name, the crew's name, your line of
+  text, the ship, the place, your time zone, the game's channel and
+  Bedrock's version. While your crew is listed, Bedrock tells the server
+  every 5 minutes that it still runs, and removes the crew when you click
+  Remove or close Bedrock; without a sign of life the server ends it after
+  15 minutes. The server shows your crew in every Bedrock and posts it in
+  #crew-finder on the Bedrock Discord. It keeps no IP address and no
+  install number with it, only a token made from them that changes every
+  day, to find your crew again. When the crew ends, the Discord post goes,
+  and the crew is deleted 10 minutes later. Report tells the server which
+  crew you report; reports from three installs hide a crew, and a hidden
+  crew is deleted after 48 hours. Link account sends the code you typed
+  with your in-game name; the server then keeps which Discord account is
+  linked to that name, from when to when, and the rep given to it on the
+  Discord. The page asks whether your name is linked as it opens, and a
+  click on another crew's rep asks for its newest reasons. Each of these
+  requests carries your install's number (see below).
+- Feedback: only when you click Send on the Feedback tab - your message,
+  the name if you give one, Bedrock's version, the game's version and
+  channel, and whether it is the Windows or the Linux build. With "Attach
+  debug folder" ticked, a zip of the debug folder follows (see What the app
+  writes to disk). The server keeps the message with your name and your
+  install's number, but not your IP address, and only I can read it. A zip
+  is deleted after 90 days.
 - Your UEX account and refinery jobs (both optional): on first start,
   Bedrock asks whether you want to connect your UEX account. You can skip
   this and connect later in the Ore Finder (Connect UEX, bottom right). Get
@@ -552,8 +604,9 @@ Five network requests of its own, and three more only if you switch them on:
 Your install's number: the first time it starts, Bedrock makes a random
 number for this install and keeps it in install_id.txt in its data folder
 (%LOCALAPPDATA%\Bedrock). It is made of nothing of you, your PC or the game.
-It goes along with the update check, the refinery workloads, the rock scans
-and plugin downloads, so that I can count installs instead of IP addresses:
+It goes along with the update check, the refinery workloads, the rock scans,
+the Community page, feedback messages and plugin downloads, so that I can
+count installs instead of IP addresses:
 Bedrock's statistics keep the number instead of your IP address. A backup
 doesn't carry it. To leave it out, close Bedrock and set stats=0 in
 region_config.txt.
@@ -607,18 +660,17 @@ it is held back, and nothing changes if you never look at that link.
 Where the tables come from
 --------------------------
 Signatures, recipes, quality bands and contract sources come from the game
-files of Star Citizen 4.10 itself (Data.p4k, unpacked with unp4k/unforge).
+files of Star Citizen 5.0 itself (Data.p4k, unpacked with unp4k/unforge).
 Mining places and refinery profiles are compiled from scmdb.net, the refining
-tables from Regolith (regolith.rocks). Apart from the update check, UEX and
-the refinery workloads (see What Bedrock sends) the app needs no internet -
-it reads the screen and the game's own log file.
+tables from Regolith (regolith.rocks). Apart from what "What Bedrock sends"
+lists, the app needs no internet - it reads the screen and the game's own
+log file.
 
 The sell prices come from UEX (uexcorp.space), where players report what the
 terminals pay. They can be days old, so each one says how old it is, and a
 price nobody has reported for 30 days is left out. WHERE TO SELL in the Ore
 Finder lists the five terminals that pay most for one SCU of the refined ore,
-from all systems; the ore that sells highest right now blinks red in the
-list.
+from all systems.
 
 Who owns what
 -------------

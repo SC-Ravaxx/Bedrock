@@ -25,6 +25,9 @@ executable and start it. The app tells you when a newer version is out.
   ore and how many rocks are behind it, the most likely match first. ROC
   deposits and hand minables are listed too, with how many there are and the
   gems they can hold.
+- **Sound for target ores:** Settings › General: Play a sound for target
+  ores - a ping when the signature scan finds an ore you are looking for.
+  Choose sound takes a WAV or MP3 of your own, 5 seconds at most.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
   would help. The overlay shows the same over the game.
@@ -44,6 +47,23 @@ executable and start it. The app tells you when a newer version is out.
   Optionally it writes into the game's own contract list: `[BP]` on
   contracts that pay out blueprints, and on every contract how hard it is,
   what it brings and where it goes.
+- **Fabricator:** at a fabricator kiosk, with the Owned filter on, point at
+  a blueprint: Bedrock reads its name and marks it owned in your library -
+  at stations and aboard ships.
+- **Missions:** every contract in the game, with or without blueprints. Look
+  up any contract you see on the board: who offers it, the rank it needs,
+  the standing it brings, where it runs, its briefing and its cooldowns. The
+  Missions window opens under Blueprints in the sidebar, or with G; the
+  Grind Planner is its second tab.
+- **Wallet:** your aUEC, live from the game, on a page of its own in the
+  sidebar: your balance and every change, with what it was - a contract, a
+  purchase or a sale, a refinery order, an insurance claim. By day, with
+  what you made per hour played. On your phone too. Needs Game Telemetry.
+- **Game Telemetry:** Star Citizen 5.0 shares live game data with apps on
+  your PC, if you let it. Bedrock needs it for the Wallet, and it tells the
+  scan at once which ship and seat you're in. The game has it off by
+  default: turn it on under Settings › Star Citizen, and Bedrock sets it in
+  the game's settings, after a backup of them.
 - **Refinery jobs to UEX (optional):** connect your UEX account and Bedrock
   adds the refinery jobs you start to it. Off unless you agree.
 - **UEX Datarunner (optional):** at a commodity terminal, Bedrock reads the
@@ -58,12 +78,22 @@ executable and start it. The app tells you when a newer version is out.
 - **Plugins:** install them under Plugins in the sidebar. Wikelo shows
   Wikelo's trades, your inventory and your contracts. Blackbox backs up your
   keybinds, settings and characters, so you can restore them after a patch
-  resets them.
+  resets them. Hauling shows what to carry where: pick your ship and the
+  money you want to spend, and it shows the five routes that pay most at
+  UEX's prices, through the jump points too, with the boxes that really fit
+  your ship's cargo grids.
+- **Community:** the Bedrock Discord, and the crews looking for players
+  right now, in Bedrock and in #crew-finder on the Discord. Post your own
+  crew with your in-game name from the game log; link your Discord account
+  with `/link` and your crew shows a check, your rep and a voice channel.
+  Feedback to the developer is on the same page.
 - **Colours:** Settings, at the bottom of the sidebar, sets the colours of
   every window and the overlay - Bedrock's own, a set for protanopia, deuteranopia or tritanopia,
   or your own - with a preview that also shows how each kind of colour
   blindness sees them. The overlay's opacity, text size and size are set
   there too.
+- **Languages:** Bedrock in German and Simplified Chinese: choose the
+  language in Settings, it applies from the next start.
 - **Phone or tablet:** with one screen, the overlay or the whole window in
   the browser of a phone or tablet on your network, with nothing to install.
   Switch it on in the settings and scan the code: View is only to look at,
@@ -73,7 +103,8 @@ executable and start it. The app tells you when a newer version is out.
 
 Bedrock uses the picture Windows already makes of the desktop (Desktop
 Duplication, the same thing screen recorders use; on Linux the X11 window of
-the game) and mostly looks at a small area around the crosshair, at most
+the game, or for a game on Wayland itself the window the desktop shares) and
+mostly looks at a small area around the crosshair, at most
 about three times a second. The reading runs on the CPU at below-normal
 priority, so the game gets the CPU first, and it slows down when another
 window covers the game. The overlay is a normal window on top of the game.
@@ -89,11 +120,16 @@ Finder is open, gear prices from the start, at most every 12 hours),
 refinery workloads to and from Bedrock's server and the rocks you scan to it
 (official builds only; untick "Share refinery workloads" in the Refinery
 window or "Share rock scans" in Settings to stop sending - what is sent is
-listed in `dist/README.txt`), your refinery jobs to UEX only if you
+listed in `dist/README.txt`), the crews on the Community page while its
+Crews tab is open, your own crew when you post it (shown in #crew-finder on
+Bedrock's Discord too), the Discord link when you enter a code, and a
+feedback message when you click Send (all official builds only), your
+refinery jobs to UEX only if you
 switch that on, and terminal prices to UEX only if you switch the UEX
 Datarunner on: when you click Send, or by themselves for pages read for sure
 if you switch that on too. The update check, the refinery workloads, the rock
-scans and plugin downloads carry a random number made for the install
+scans, the Community page, feedback and plugin downloads carry a random number
+made for the install
 (`install_id.txt`), so that installs are counted rather than addresses;
 `stats=0` in `region_config.txt` leaves it out.
 
@@ -124,13 +160,14 @@ as it is. `build.ps1` does the same in one go.
 ### Linux
 
 You need GCC 11 or newer, CMake 3.20+, pkg-config, Qt 6.2 or newer, OpenCV
-4.10 or newer with the dnn module, zstd and the X11 development headers. On
-Debian or Ubuntu:
+4.10 or newer with the dnn module, zstd and the X11 development headers;
+with the D-Bus and PipeWire headers the build also reads a game on
+Wayland itself (without them, X11 alone). On Debian or Ubuntu:
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config qt6-base-dev \
     libopencv-dev libzstd-dev libx11-dev libxcomposite-dev libxext-dev \
-    libxfixes-dev libxcb1-dev
+    libxfixes-dev libxcb1-dev libdbus-1-dev libpipewire-0.3-dev
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target bedrock bedrock-read
 QT_QPA_PLATFORM=offscreen ./build/bedrock --selftest
@@ -145,8 +182,28 @@ OPENCV_PREFIX=$HOME/opencv-static tools/linux/opencv_static.sh $HOME/opencv-work
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOpenCV_DIR=$HOME/opencv-static/lib/cmake/opencv4
 ```
 
-Bedrock reads the game window through X11, which also covers Star Citizen
-under Proton or Wine on a Wayland desktop (the game is an XWayland window).
+Bedrock reads the game window through X11. That covers Star Citizen under
+Proton or Wine as it usually runs on a Wayland desktop too: the game is an
+XWayland window, and nothing has to be set up.
+
+A game on the Wayland desktop itself - Wine's Wayland driver, or Proton with
+`PROTON_ENABLE_WAYLAND=1` - is no X11 window. For such a game Bedrock asks
+the desktop's screen-cast portal once the game has run for 10 seconds, and
+reads the window or screen you share through PipeWire. The desktop asks
+which one to share the first time; Bedrock keeps its answer in
+`portal_token.txt` in the data folder, and after a refusal it asks again
+only when the game starts again. Ctrl+Alt+S then goes through the desktop's
+GlobalShortcuts portal, which asks once to bind it. That portal serves only
+a program with a desktop entry, so for this Bedrock writes a hidden one,
+`~/.local/share/applications/io.github.sc_ravaxx.Bedrock.desktop`, that
+starts the AppImage (an entry of your own under that name is left as it
+is). Both need xdg-desktop-portal with your desktop's backend, and
+PipeWire. Tested so far: the screen cast under sway with
+xdg-desktop-portal-wlr (whole screens; it shares no single windows) and the
+keys with KDE's backend - not yet with the game itself, on GNOME or on
+NVIDIA. If you play on Wayland, tell us in #help on the Bedrock Discord
+whether it works, with your desktop and graphics card.
+
 `tools/make_appimage.sh` packs an AppImage if linuxdeploy and its Qt plugin
 are on your PATH.
 
@@ -160,9 +217,16 @@ are on your PATH.
   version. Without it, the build never checks for updates. Official builds set
   it; please don't point a changed build at the official address.
 - `-DBEDROCK_REFINERY_URL=<https address>` sets the service for refinery
-  workloads and rock scans (`server/refinery`). Without it, the build neither
-  sends nor fetches workloads and sends no rock scans. Official builds set it; here too, please don't point a changed
-  build at the official address.
+  workloads, rock scans, feedback and - unless `BEDROCK_COMMUNITY_URL` says
+  otherwise - crews (`server/refinery`). Without it, the build neither sends
+  nor fetches workloads, sends no rock scans and has no Feedback tab.
+  Official builds set it; here too, please don't point a changed build at
+  the official address.
+- `-DBEDROCK_COMMUNITY_URL=<https address>` sets the service for the
+  Community page's crews and Discord link alone; empty, they go to
+  `BEDROCK_REFINERY_URL`. Without either, the build has no Community page.
+  Builds with the developer tools mark their crews as tests: they go to
+  Discord's test channel, never to #crew-finder.
 - UEX: a build works without a UEX app token. Prices are still loaded;
   sending refinery jobs to UEX is switched off. If you have your own UEX app token,
   put it alone in a file `uex_token.txt` in the repository root (git ignores
@@ -247,7 +311,7 @@ to the exe instead, for a USB stick. See `include/AppPaths.h`.
 | `resources/` | icons, fonts, the text-line recognition model, embedded pictures |
 | `tests/` | pictures the self-test reads |
 | `dist/README.txt` | the README that ships to players |
-| `server/refinery/` | the service that keeps the refinery workloads and rock scans players share (Python and SQLite) |
+| `server/refinery/` | the service that keeps the refinery workloads and rock scans players share, the crews, the Discord links and the feedback messages (Python and SQLite) |
 | `tools/` | release and packaging scripts |
 
 ## The signature model (Star Citizen 4.10)
