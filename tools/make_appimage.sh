@@ -36,6 +36,10 @@ cp "$BUILD/bedrock" "$APPDIR/usr/bin/bedrock"
 [ -f "$BUILD/uex_token.dat" ] && cp "$BUILD/uex_token.dat" "$APPDIR/usr/bin/uex_token.dat"
 cp "$SRC/resources/linux/bedrock.desktop" "$APPDIR/usr/share/applications/"
 cp "$SRC/resources/icon_256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/bedrock.png"
+# the language files beside the program, where Bedrock reads them after the data folder's
+# (src/Lang.cpp; the program folder is /proc/self/exe's, usr/bin/ inside the AppImage)
+mkdir -p "$APPDIR/usr/bin/lang"
+cp "$SRC"/lang/*.tsv "$APPDIR/usr/bin/lang/"
 # the licences travel with the binary, as they do beside Bedrock.exe
 mkdir -p "$APPDIR/usr/share/doc/bedrock"
 cp "$SRC/LICENSE" "$APPDIR/usr/share/doc/bedrock/"

@@ -263,6 +263,19 @@ for required in ("LICENSE", "THIRD-PARTY-NOTICES.txt"):
         raise SystemExit("no %s - run tools/gen_third_party_notices.py" % required)
     _copy_text(source_file, os.path.join(out, required))
 _copy_text(os.path.join(DIST, "debug_README.txt"), os.path.join(out, "debug", "README.txt"))
+# The language files, in lang\ beside Bedrock.exe: Lang::choose and Lang::available read the data
+# folder's lang\ first, then the program's (src/Lang.cpp), and Settings offers only what one of them
+# holds. Byte for byte, so SHA256SUMS.txt names the repository's bytes (the reader takes LF and CRLF
+# alike). The updater copies the whole package over the program folder (Updater::applyScript,
+# xcopy /e), lang\ with it.
+lang_files = sorted(f for f in os.listdir(os.path.join(ROOT, "lang")) if f.endswith(".tsv"))
+if not lang_files:
+    shutil.rmtree(staging, ignore_errors=True)
+    raise SystemExit("no lang/*.tsv in the repository - the package would offer no language")
+os.makedirs(os.path.join(out, "lang"), exist_ok=True)
+for f in lang_files:
+    shutil.copy2(os.path.join(ROOT, "lang", f), os.path.join(out, "lang", f))
+print("lang    : %s" % ", ".join(lang_files))
 
 notes_file = sys.argv[1] if len(sys.argv) > 1 else None
 notes = io.open(notes_file, encoding="utf-8").read() if notes_file else (

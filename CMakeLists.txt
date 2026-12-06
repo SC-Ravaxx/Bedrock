@@ -571,6 +571,11 @@ if(WIN32)
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${UEX_TOKEN_FILE}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/uex_token.dat")
     endif()
+    # The language files beside the exe, as the release zip has them (tools/make_release.py): a build
+    # offers in Settings what a release offers. A translator's own file goes into the data folder's
+    # lang\, which is read first.
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/lang" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/lang")
 
     target_link_libraries(${PROJECT_NAME} PRIVATE
         ${OpenCV_LIBS}
@@ -812,6 +817,9 @@ else()
         # uses for its own; the Q_ spellings do the same job
         target_compile_definitions(bedrock PRIVATE QT_NO_KEYWORDS)
         target_compile_options(bedrock PRIVATE -Wno-unknown-pragmas)
+        # the language files beside the binary, as in the AppImage's usr/bin (tools/make_appimage.sh)
+        add_custom_command(TARGET bedrock POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/lang" "$<TARGET_FILE_DIR:bedrock>/lang")
     else()
         message(STATUS "Qt6 not found - skipping the GDI+ shim demo and the window")
     endif()
