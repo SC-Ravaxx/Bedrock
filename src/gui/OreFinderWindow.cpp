@@ -318,7 +318,7 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
                 }
                 if (hit.kind == 11 || hit.kind == 12) {
                     // a gem of a place: the places of that gem, in its family
-                    plannerMineral_ = hit.kind == 11 ? "ROC deposits" : "Hand minables";
+                    plannerMineral_ = hit.kind == 11 ? TR_NOOP("ROC deposits") : TR_NOOP("Hand minables");
                     plannerGem_ = hit.value;
                     plannerPlace_.clear();
                     InvalidateRect(hwnd, nullptr, TRUE);

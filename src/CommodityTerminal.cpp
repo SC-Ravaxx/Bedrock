@@ -1,4 +1,5 @@
 #include "CommodityTerminal.h"
+#include "Lang.h"
 
 #include "DevSwitch.h"
 #include "TextLineReader.h"
@@ -551,13 +552,13 @@ Certainty CommodityCard::priceSure() const {
 
 const char* commodityLevelWords(int level) {
     static const char* const WORDS[] = {"",
-                                        "OUT OF STOCK",
-                                        "VERY LOW INVENTORY",
-                                        "LOW INVENTORY",
-                                        "MEDIUM INVENTORY",
-                                        "HIGH INVENTORY",
-                                        "VERY HIGH INVENTORY",
-                                        "MAX INVENTORY"};
+                                        TR_NOOP("OUT OF STOCK"),
+                                        TR_NOOP("VERY LOW INVENTORY"),
+                                        TR_NOOP("LOW INVENTORY"),
+                                        TR_NOOP("MEDIUM INVENTORY"),
+                                        TR_NOOP("HIGH INVENTORY"),
+                                        TR_NOOP("VERY HIGH INVENTORY"),
+                                        TR_NOOP("MAX INVENTORY")};
     return level >= 1 && level <= 7 ? WORDS[level] : "";
 }
 

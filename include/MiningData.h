@@ -6,6 +6,8 @@
 #include <map>
 #include <cstdint>
 
+#include "Lang.h"
+
 namespace SCMiner {
 
 // A part's name without its last words: "Rieger-C3 Module" -> "Rieger-C3",
@@ -90,11 +92,11 @@ inline int maxClusterSize(Rarity rarity) {
 
 inline const char* rarityName(Rarity rarity) {
     switch (rarity) {
-        case Rarity::Legendary: return "Legendary";
-        case Rarity::Epic:      return "Epic";
-        case Rarity::Rare:      return "Rare";
-        case Rarity::Uncommon:  return "Uncommon";
-        case Rarity::Common:    return "Common";
+        case Rarity::Legendary: return TR_NOOP("Legendary");
+        case Rarity::Epic:      return TR_NOOP("Epic");
+        case Rarity::Rare:      return TR_NOOP("Rare");
+        case Rarity::Uncommon:  return TR_NOOP("Uncommon");
+        case Rarity::Common:    return TR_NOOP("Common");
         default:                return "-";
     }
 }
@@ -192,9 +194,9 @@ inline const std::vector<SpecialSignature> SPECIAL_SIGNATURES = {
     // live captures over a planet surface show 54000 (= 3000 x 18) and
     // 84000 (= 4000 x 21), both clean multiples. Both charts simply stop at
     // their axis, so their ranges are display limits, not caps.
-    {"ROC Deposit",  SignalCategory::ROCMining, 4000, 30, 6},
-    {"FPS Minable",  SignalCategory::FPSMining, 3000, 50, 6},   // 123,000 = x41 seen in game
-    {"Salvage",      SignalCategory::Salvage,   2000, 30, 2},
+    {TR_NOOP("ROC Deposit"),  SignalCategory::ROCMining, 4000, 30, 6},
+    {TR_NOOP("FPS Minable"),  SignalCategory::FPSMining, 3000, 50, 6},   // 123,000 = x41 seen in game
+    {TR_NOOP("Salvage"),      SignalCategory::Salvage,   2000, 30, 2},
 };
 
 // Every node count a family can show, smallest first

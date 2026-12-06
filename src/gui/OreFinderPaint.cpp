@@ -160,7 +160,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             }
             Gdiplus::SolidBrush chip(chipColor);
             g.FillEllipse(&chip, M + scaleF(26), y + rowH / 2 - scaleF(3), scaleF(6), scaleF(6));
-            g.DrawString(toW(name).c_str(), -1, &rowFont, Gdiplus::PointF(M + scaleF(38), y + scaleF(2)),
+            g.DrawString(groupNameW(name).c_str(), -1, &rowFont, Gdiplus::PointF(M + scaleF(38), y + scaleF(2)),
                          chosen ? &textBrush : &dimBrush);
             // A ground family's arrow at the row's end opens the list of its
             // gems over the ores; the figure moves in for it
@@ -194,7 +194,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 if (m.rarity == rarity && oreInSystem(m.name, plannerSystem_)) inGroup++;
             }
             if (!inGroup) continue;
-            std::wstring head = toW(rarityName(rarity));
+            std::wstring head = shownW(rarityName(rarity));
             std::transform(head.begin(), head.end(), head.begin(), ::towupper);
             Gdiplus::SolidBrush headBrush(getRarityColor(rarity));
             g.DrawString(head.c_str(), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &headBrush);
@@ -214,11 +214,11 @@ void MinerGUI::paintPlanner(HDC hdc) {
             g.DrawString(L"GROUND", -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &faintBrush);
             y += groupH;
             if (anyRoc) {
-                oreRow("ROC deposits", COL_ACCENT, L"4,000 / node", 2,
+                oreRow(TR_NOOP("ROC deposits"), COL_ACCENT, L"4,000 / node", 2,
                        !byPlace && plannerMineral_ == "ROC deposits");
             }
             if (anyFps) {
-                oreRow("Hand minables", COL_GREEN, L"3,000 / node", 2,
+                oreRow(TR_NOOP("Hand minables"), COL_GREEN, L"3,000 / node", 2,
                        !byPlace && plannerMineral_ == "Hand minables");
             }
         }
@@ -389,7 +389,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             // heading where a long place's name would run into them (Breaker
             // Stations Large Geode), as the market's count does.
             const std::wstring label = byPlace ? L"MINED AT  \u00B7" : L"WHERE TO FIND  \u00B7";
-            std::wstring subject = toW(byPlace ? plannerPlace_ : !pickedGem.empty() ? pickedGem : plannerMineral_);
+            std::wstring subject = byPlace ? toW(plannerPlace_) : groupNameW(!pickedGem.empty() ? pickedGem : plannerMineral_);
             std::transform(subject.begin(), subject.end(), subject.begin(), ::towupper);
             const size_t count = rows.size();
             std::wstring scope = (plannerSystem_ == "ALL") ? L"All systems" : toW(plannerSystem_);
@@ -867,7 +867,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     // a ground family's first gem at the place: the family's
                     // name and signature over it, as on the left, on one baseline
                     const bool rocGems = row.family == MiningFamily::ROC;
-                    std::wstring head = toW(rocGems ? "ROC deposits" : "Hand minables");
+                    std::wstring head = shownW(rocGems ? TR_NOOP("ROC deposits") : TR_NOOP("Hand minables"));
                     std::transform(head.begin(), head.end(), head.begin(), ::towupper);
                     const float headY = ry + scaleF(10);
                     const float sigY = headY + fontAscent(smallFont) - fontAscent(numFont);
@@ -972,7 +972,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 cardEdge(g, rockCard, scaleF(R_CARD));
                 float py = rockCard.Y + scaleF(10);
                 const std::wstring label2 = L"ROCK COMPOSITION  \u00B7";
-                std::wstring ore = toW(plannerMineral_);
+                std::wstring ore = groupNameW(plannerMineral_);
                 std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
                 g.DrawString(label2.c_str(), -1, &smallFont, Gdiplus::PointF(rx, py), &faintBrush);
                 {
@@ -1023,7 +1023,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 cardEdge(g, sellCardR, scaleF(R_CARD));
                 float sy = sellCardR.Y + scaleF(10);
                 const std::wstring label4 = L"WHERE TO SELL  \u00B7";
-                std::wstring ore = toW(pickedGem.empty() ? plannerMineral_ : pickedGem);
+                std::wstring ore = groupNameW(pickedGem.empty() ? plannerMineral_ : pickedGem);
                 std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
                 g.DrawString(label4.c_str(), -1, &smallFont, Gdiplus::PointF(rx, sy), &faintBrush);
                 {
@@ -1099,7 +1099,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 cardEdge(g, dealCard, scaleF(R_CARD));
                 float dy = dealCard.Y + scaleF(10);
                 const std::wstring label3 = L"YOUR TRADES  \u00B7";
-                std::wstring ore = toW(plannerMineral_);
+                std::wstring ore = groupNameW(plannerMineral_);
                 std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
                 g.DrawString(label3.c_str(), -1, &smallFont, Gdiplus::PointF(rx, dy), &faintBrush);
                 {

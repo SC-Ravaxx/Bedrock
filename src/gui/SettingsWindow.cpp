@@ -693,7 +693,7 @@ void MinerGUI::drawMainSample(Gdiplus::Graphics& g, float x0, float y0, float wi
         g.DrawString(m.info, -1, &infoFont, Gdiplus::PointF(x0 + scaleF(30), y + scaleF(24)), &dimBrush);
         {
             Gdiplus::SolidBrush rarityBrush(rarity);
-            const std::wstring words = L"  \u00B7  " + toW(rarityName(Rarity::Rare));
+            const std::wstring words = L"  \u00B7  " + shownW(rarityName(Rarity::Rare));
             g.DrawString(words.c_str(), -1, &infoFont,
                          Gdiplus::PointF(x0 + scaleF(30) + widthOf(m.info, infoFont) - scaleF(4), y + scaleF(24)),
                          &rarityBrush);
@@ -705,7 +705,7 @@ void MinerGUI::drawMainSample(Gdiplus::Graphics& g, float x0, float y0, float wi
                      &pctBrush);
         if (best) {
             // the rarity riding on the best match's top edge
-            std::wstring word = toW(rarityName(Rarity::Rare));
+            std::wstring word = shownW(rarityName(Rarity::Rare));
             std::transform(word.begin(), word.end(), word.begin(), ::towupper);
             const float bw = widthOf(word, badgeFont) + scaleF(14);
             const Gdiplus::RectF badge(x0 + width - scaleF(14) - bw, y - scaleF(7), bw, scaleF(14));
@@ -727,7 +727,7 @@ void MinerGUI::drawMainSample(Gdiplus::Graphics& g, float x0, float y0, float wi
         x += scaleF(70);
         const Rarity order[5] = {Rarity::Legendary, Rarity::Epic, Rarity::Rare, Rarity::Uncommon, Rarity::Common};
         for (Rarity r : order) {
-            const std::wstring word = toW(rarityName(r));
+            const std::wstring word = shownW(rarityName(r));
             Gdiplus::SolidBrush brush(getRarityColor(r));
             g.DrawString(word.c_str(), -1, &wordFont, Gdiplus::PointF(x, y), &brush);
             x += widthOf(word, wordFont) + scaleF(12);

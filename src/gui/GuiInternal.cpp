@@ -106,6 +106,14 @@ std::wstring shownW(const std::string& english) {
     return shownW(english, 0);
 }
 
+std::wstring groupNameW(const std::string& name) {
+    static const char* const OWN[] = {"ROC deposits", "Hand minables", "ROC Deposit", "FPS Minable", "Salvage"};
+    for (const char* own : OWN) {
+        if (name == own) return shownW(name);
+    }
+    return toW(name);
+}
+
 std::wstring toW(const std::string& s) {
     // The game's own text is UTF-8 - the briefings are full of curly
     // apostrophes, which widening byte by byte turns into three pieces of

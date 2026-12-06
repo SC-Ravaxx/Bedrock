@@ -169,7 +169,7 @@ void MinerGUI::drawLookingField(Gdiplus::Graphics& g, float x, float y, float w)
     // as there is room for.
     std::vector<std::wstring> words;
     if (const std::wstring order = orderWords(); !order.empty()) words.push_back(L"Order: " + order);
-    for (const auto& o : lookingFor_) words.push_back(toW(o));
+    for (const auto& o : lookingFor_) words.push_back(groupNameW(o));
     const auto widthOf = [&](const std::wstring& s, float room) {
         Gdiplus::RectF m;
         g.MeasureString(s.c_str(), -1, &chipFont, Gdiplus::PointF(0, 0), &m);
@@ -697,7 +697,7 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
         const bool rarityPill =
             best && result.category == SignalCategory::ShipMining && result.rarity != Rarity::None;
         if (rarityPill) {
-            std::wstring rarityText = toW(rarityName(result.rarity));
+            std::wstring rarityText = shownW(rarityName(result.rarity));
             std::transform(rarityText.begin(), rarityText.end(), rarityText.begin(), ::towupper);
             Gdiplus::RectF measured;
             g.MeasureString(rarityText.c_str(), -1, &pillFont, Gdiplus::PointF(0, 0), &measured);
@@ -715,7 +715,7 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
 
         // Name and cluster size
         const float textX = row.X + scaleF(14);
-        std::wstring label = toW(result.name);
+        std::wstring label = groupNameW(result.name);
         if (result.clusterSize > 1) label += L"  \u00D7" + std::to_wstring(result.clusterSize);
         Gdiplus::SolidBrush nameBrush(dimmed ? COL_TEXT_FAINT : COL_TEXT);
         g.DrawString(label.c_str(), -1, &nameFont, Gdiplus::PointF(textX, ry + scaleF(5)), &nameBrush);
@@ -759,7 +759,7 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
             Gdiplus::Color rc = getRarityColor(result.rarity);
             if (dimmed) rc = Gdiplus::Color(110, rc.GetR(), rc.GetG(), rc.GetB());
             Gdiplus::SolidBrush rarityBrush(rc);
-            std::wstring rarity = L"  \u00B7  " + toW(rarityName(result.rarity));
+            std::wstring rarity = L"  \u00B7  " + shownW(rarityName(result.rarity));
             g.DrawString(rarity.c_str(), -1, &infoFont,
                          Gdiplus::PointF(textX + measured.Width - scaleF(4), ry + scaleF(24)), &rarityBrush);
         }
@@ -1113,7 +1113,7 @@ std::vector<MinerGUI::LookingGroup> MinerGUI::lookingGroups() {
     const Rarity order[5] = {Rarity::Legendary, Rarity::Epic, Rarity::Rare, Rarity::Uncommon, Rarity::Common};
     for (Rarity rarity : order) {
         LookingGroup group;
-        group.heading = toW(rarityName(rarity));
+        group.heading = shownW(rarityName(rarity));
         std::transform(group.heading.begin(), group.heading.end(), group.heading.begin(), ::towupper);
         group.colour = getRarityColor(rarity);
         for (const auto& m : MINERAL_SIGNATURES) {

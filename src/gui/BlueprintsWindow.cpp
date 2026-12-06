@@ -590,7 +590,7 @@ void MinerGUI::showOreFinderFor(const std::string& material) {
     // their own families, and it opens those on the gem
     if (locationsFor(material, MiningFamily::Ship).empty()) {
         if (!locationsFor(material, MiningFamily::ROC).empty()) {
-            plannerMineral_ = "ROC deposits";
+            plannerMineral_ = TR_NOOP("ROC deposits");
             plannerGem_ = material;
             plannerSystem_ = "ALL";
             plannerByPlace_ = false;
@@ -599,7 +599,7 @@ void MinerGUI::showOreFinderFor(const std::string& material) {
             return;
         }
         if (!locationsFor(material, MiningFamily::FPS).empty()) {
-            plannerMineral_ = "Hand minables";
+            plannerMineral_ = TR_NOOP("Hand minables");
             plannerGem_ = material;
             plannerSystem_ = "ALL";
             plannerByPlace_ = false;

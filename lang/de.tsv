@@ -93,6 +93,27 @@ EVENTS	EVENTS
 # include/OrePlaces.h  placeKindHeading
 OTHER	SONSTIGE
 
+# src/CommodityTerminal.cpp  commodityLevelWords
+OUT OF STOCK	
+
+# src/CommodityTerminal.cpp  commodityLevelWords
+VERY LOW INVENTORY	
+
+# src/CommodityTerminal.cpp  commodityLevelWords
+LOW INVENTORY	
+
+# src/CommodityTerminal.cpp  commodityLevelWords
+MEDIUM INVENTORY	
+
+# src/CommodityTerminal.cpp  commodityLevelWords
+HIGH INVENTORY	
+
+# src/CommodityTerminal.cpp  commodityLevelWords
+VERY HIGH INVENTORY	
+
+# src/CommodityTerminal.cpp  commodityLevelWords
+MAX INVENTORY	
+
 # src/DataBackup.cpp  read
 Not a Bedrock backup - First line should read {0}	Kein Bedrock-Backup - Die erste Zeile muss {0} lauten
 
@@ -1133,6 +1154,12 @@ ARMOR & CLOTHING	RÜSTUNG & KLEIDUNG
 
 # src/gui/BlueprintsWindow.cpp  MinerGUI::typeGroups
 HANDHELD	HANDWAFFEN
+
+# src/gui/BlueprintsWindow.cpp  MinerGUI::showOreFinderFor; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::handlePlannerMessage
+ROC deposits	ROC-Vorkommen
+
+# src/gui/BlueprintsWindow.cpp  MinerGUI::showOreFinderFor; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/OreFinderWindow.cpp  MinerGUI::handlePlannerMessage
+Hand minables	Handabbau
 
 # src/gui/BlueprintsWindow.cpp  MinerGUI::paintCartPickList; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Yield ×	Ausbeute ×
@@ -3981,6 +4008,15 @@ Uncommon	Ungewöhnlich
 
 # src/gui/SettingsWindow.cpp  COLOUR_NAMES
 Common	Gewöhnlich
+
+# include/MiningData.h  file scope
+ROC Deposit	ROC-Vorkommen
+
+# include/MiningData.h  file scope
+FPS Minable	Handabbau
+
+# include/MiningData.h  file scope
+Salvage	Bergung
 
 # src/gui/SettingsWindow.cpp  COLOUR_NAMES
 Highlight	Hervorhebung

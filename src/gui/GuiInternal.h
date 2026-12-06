@@ -144,6 +144,10 @@ std::wstring toW(const std::string& s);
 // englishNote() put together is looked up as its whole sentence and filled in;
 // notes in a row with "  \u00B7  " between them each on its own.
 std::wstring shownW(const std::string& english);
+// An ore's name as it is, or one of the app's own words that stand among the
+// ores - the ground groups ("ROC deposits", "Hand minables") and the scan's
+// kinds of signature ("ROC Deposit", "FPS Minable", "Salvage") - looked up
+std::wstring groupNameW(const std::string& name);
 
 std::wstring formatNumber(int value);
 

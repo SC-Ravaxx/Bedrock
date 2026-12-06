@@ -685,7 +685,7 @@ std::vector<std::pair<std::wstring, int>> MinerGUI::datarunnerListEntries() cons
     const std::wstring typed = folded(drFilter_);
     constexpr size_t SHOWN = 8;
     if (drListKind_ == 5) {
-        for (int level = 7; level >= 1; level--) entries.push_back({toW(commodityLevelWords(level)), level});
+        for (int level = 7; level >= 1; level--) entries.push_back({shownW(commodityLevelWords(level)), level});
     } else if (drListKind_ == 8 && datarunner_.commodities) {
         if (typed.empty() && drListRow_ >= 0 && drListRow_ < (int)shot.rows.size()) {
             for (const auto& [name, id] : Datarunner::nearestCommodities(shot.rows[drListRow_].read, *datarunner_.commodities, SHOWN)) {
@@ -1325,7 +1325,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         // says: MAX, VERY LOW, OUT OF STOCK
         std::wstring level = L"Select level";
         if (row.level >= 1 && row.level <= 7) {
-            level = toW(commodityLevelWords(row.level));
+            level = shownW(commodityLevelWords(row.level));
             const std::wstring tail = L" INVENTORY";
             if (level.size() > tail.size() && level.compare(level.size() - tail.size(), tail.size(), tail) == 0) {
                 level.erase(level.size() - tail.size());

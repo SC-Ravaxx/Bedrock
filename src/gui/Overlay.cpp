@@ -1085,7 +1085,7 @@ void MinerGUI::drawCompact(Gdiplus::Graphics& g, int cw, int ch) {
         g.FillEllipse(&oreDot, M + scaleF(9), y + (rowH - dot) / 2.0f, dot, dot);
         const float textX = M + scaleF(13) + dot;
 
-        std::wstring label = toW(result.name);
+        std::wstring label = groupNameW(result.name);
         if (result.clusterSize > 1) label += L" \u00D7" + std::to_wstring(result.clusterSize);
         Gdiplus::SolidBrush nameBrush(dimmed ? COL_TEXT_FAINT : COL_TEXT);
         // what stands on the right of the row, measured first: the name ends
@@ -1116,7 +1116,7 @@ void MinerGUI::drawCompact(Gdiplus::Graphics& g, int cw, int ch) {
             Gdiplus::Color rc = getRarityColor(result.rarity);
             if (dimmed) rc = tint(rc, 110);
             Gdiplus::SolidBrush rarityBrush(rc);
-            g.DrawString(toW(rarityName(result.rarity)).c_str(), -1, &infoFont,
+            g.DrawString(shownW(rarityName(result.rarity)).c_str(), -1, &infoFont,
                          Gdiplus::PointF(textX, y + textF(20)), &rarityBrush);
         }
 
