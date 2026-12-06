@@ -689,7 +689,7 @@ std::string htmlText(const std::wstring& text) {
 std::string scriptText(const std::wstring& text) {
     std::string out;
     const auto unit = [&out](unsigned u) {
-        char sign[8];
+        char sign[16];
         std::snprintf(sign, sizeof sign, "\\u%04x", u);
         out += sign;
     };
