@@ -2,7 +2,8 @@
 # Game names, keys and units stay English; the What's New history stays English (empty lines).
 #
 # Bedrock language file. Save it as lang/<code>.tsv (zh-CN.tsv, de.tsv) in Bedrock's data folder, UTF-8,
-# and put language=<code> into region_config.txt there.
+# and choose it in Settings (the LANGUAGE card is there once a file is; the choice applies at the next
+# start) - or put language=<code> into region_config.txt there.
 #
 # One text per line: the English text, a tab, the translation. A line that starts with # is a comment.
 # A text without a translation stays English, and so does one this file has no line for.
@@ -15,12 +16,19 @@
 #       strips spaces at the ends of lines cannot remove it.
 #   \uXXXX  a character by its number (\u00A0 is a no-break space)
 # Placeholders (%d, %ls, %.1f, %%) stay as they are and in their order: a translation that changes their
-# kind, order, flags, width or digits is not used (%.1f stays %.1f: a number keeps its digits).
+# kind, order, flags, width or digits is not used (%.1f stays %.1f: Bedrock prints each number as the
+# English text does). Write no digit of your own directly beside a placeholder.
+# {0}, {1} ... stand for words or numbers Bedrock puts in. They may change places, but each must be there
+# as often as in the English text: a translation that drops, adds or doubles one is not used. Where a
+# number decides between two texts ("1 day ago", "{0} days ago"), the first is shown for 1 and the
+# second for every other number.
+# A text of more than 4096 signs is not used.
 # A text that starts with # is written \u0023 (a line that starts with # is a comment).
 #
 # The comment above a text names the files and functions it stands in.
 #
-# 1998 texts.
+# 1986 of the 1998 texts: the 12 lines of What's New and of the letter that thank a player by name are
+# not in this file and stay English.
 
 # include/CraftedOnly.h  noShopWords
 Craftable only	Nur herstellbar
@@ -83,7 +91,7 @@ Sending - Waiting for UEX	Wird gesendet - Warten auf UEX
 Sent - This picture's report is on UEX	Gesendet - Die Meldung dieses Bildes ist auf UEX
 
 # src/Datarunner.cpp  whyNotSend
-Picture older than 30 days - UEX takes reports up to 30 days old	Bild älter als 30 Tage - UEX nimmt Meldungen bis 30 Tage an
+Picture older than 30 days - UEX takes reports up to 30 days old	Bild älter als 30 Tage - UEX nimmt nur bis zu 30 Tage alte Meldungen an
 
 # src/Datarunner.cpp  whyNotSend
 Game version not known - The picture is not in a LIVE or PTU folder	Spielversion unbekannt - Das Bild liegt nicht in einem LIVE- oder PTU-Ordner
@@ -209,16 +217,16 @@ Show them in the game's contracts	In den Aufträgen des Spiels zeigen
 Show class and grade in component names	Klasse und Stufe in Komponentennamen zeigen
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-Type to search - Item, material, outfit or contract, e.g. helmet, aslarite, foxwell	Tippen zum Suchen - Item, Material, Outfit oder Auftrag, z. B. helmet, aslarite, foxwell
+Type to search - Item, material, outfit or contract, e.g. helmet, aslarite, foxwell	Tippen zum Suchen - Gegenstand, Material, Fraktion oder Auftrag, z. B. helmet, aslarite, foxwell
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/GrindList.cpp  MinerGUI::paintGrindList
 Esc to clear	Esc zum Leeren
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-By material	Nach Material
+By material	Material
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-By component	Nach Komponente
+By component	Komponente
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 All materials	Alle Materialien
@@ -338,16 +346,16 @@ Known from start	Von Anfang an bekannt
 SHOPPING LIST	EINKAUFSLISTE
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\sitem from\s	\sItem von\s
+\sitem from\s	\sGegenstand,\s
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-\sitems from\s	\sItems von\s
+\sitems from\s	\sGegenstände,\s
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 \srecipe	\sRezept
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/ScanPage.cpp  MinerGUI::drawLookingPanel
-Clear all	Alle leeren
+Clear all	Liste leeren
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 List is empty. Add recipes with the + on the right of a recipe, or with Add to list inside an open recipe.	Liste ist leer. Rezepte mit dem + rechts neben einem Rezept oder mit „Zur Liste“ in einem offenen Rezept hinzufügen.
@@ -362,7 +370,7 @@ List is empty. Add recipes with the + on the right of a recipe, or with Add to l
 \s     ~  Approximate: this station publishes no cost or time factors, the ore's defaults are used	\s     ~  Ungefähr: Diese Station nennt keine Kosten- oder Zeitfaktoren, die Standardwerte des Erzes gelten
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
-MATERIALS TO MINE	ZU ABBAUENDE MATERIALIEN
+MATERIALS TO MINE	ABZUBAUENDE MATERIALIEN
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 \smin crafting	\smin Herstellung
@@ -515,7 +523,7 @@ BRIEFING
 Click anywhere or press Esc to close	Irgendwo klicken oder Esc zum Schließen
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::ownedSinceWords
-Known from start  ·  Click to untick	Von Anfang an bekannt  ·  Klick hebt Haken auf
+Known from start  ·  Click to untick	Von Anfang an bekannt  ·  Klick entfernt Haken
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::ownedSinceWords
 Ticked manually\s	Manuell abgehakt\s
@@ -524,13 +532,13 @@ Ticked manually\s	Manuell abgehakt\s
 Seen at the fabricator\s	Am Fabrikator gesehen\s
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::ownedSinceWords
-Assumed - Contract paid none on\s	Angenommen - Auftrag zahlte keinen am\s
+Assumed - Contract paid none on\s	Vermutet - Auftrag zahlte keinen am\s
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::ownedSinceWords
 Since\s	Seit\s
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::ownedSinceWords
-\s ·  Click to untick	\s ·  Klick hebt Haken auf
+\s ·  Click to untick	\s ·  Klick entfernt Haken
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 ‹  Back	‹  Zurück
@@ -629,10 +637,10 @@ No location data	Keine Ortsdaten
 \smore	\sweitere
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-DROPPED BY	GEDROPPT VON
+DROPPED BY	BELOHNUNG VON
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-{0} contracts from {1} outfits	{0} Aufträge von {1} Outfits
+{0} contracts from {1} outfits	{0} Aufträge von {1} Fraktionen
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 Find in Grind Planner ›	Im Grind-Planer suchen ›
@@ -665,7 +673,7 @@ Moves nothing	Bewegt nichts
 HOW THE QUALITY IS CALCULATED	SO WIRD DIE QUALITÄT BERECHNET
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
-The values an item is made for weigh more than the others. On armor, damage mitigation weighs more than temperature insulation. On a weapon, damage and fire rate weigh more than recoil. On a ship component, what it is fitted for weighs more than its Integrity: strength on a shield, speed and fuel consumption on a quantum drive.	Die Werte, für die ein Item gemacht ist, wiegen mehr als die anderen. Bei Rüstung wiegt Schadensminderung mehr als Temperaturisolierung. Bei einer Waffe wiegen Schaden und Feuerrate mehr als Rückstoß. Bei einer Schiffskomponente wiegt ihr Zweck mehr als ihre Integrity: Stärke bei einem Schild, Geschwindigkeit und Treibstoffverbrauch bei einem Quantenantrieb.
+The values an item is made for weigh more than the others. On armor, damage mitigation weighs more than temperature insulation. On a weapon, damage and fire rate weigh more than recoil. On a ship component, what it is fitted for weighs more than its Integrity: strength on a shield, speed and fuel consumption on a quantum drive.	Die Werte, für die ein Gegenstand gemacht ist, wiegen mehr als die anderen. Bei Rüstung wiegt Schadensminderung mehr als Temperaturisolierung. Bei einer Waffe wiegen Schaden und Feuerrate mehr als Rückstoß. Bei einer Schiffskomponente wiegt ihr Zweck mehr als ihre Integrity: Stärke bei einem Schild, Geschwindigkeit und Treibstoffverbrauch bei einem Quantenantrieb.
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintQualityInfo
 Main values weigh 3, secondary values 2, all others 1. If several slots move the same value, they share its weight by how much each one moves it. The quality is the average of the slots' qualities, each slot counted by its weight.	Hauptwerte wiegen 3, Nebenwerte 2, alle anderen 1. Bewegen mehrere Slots denselben Wert, teilen sie sich sein Gewicht danach, wie stark jeder ihn bewegt. Die Qualität ist der Durchschnitt der Slot-Qualitäten, jeder Slot nach seinem Gewicht gezählt.
@@ -746,7 +754,7 @@ Feedback	Feedback
 Post your crew	Crew posten
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
-Your crew ended	Deine Crew ist beendet
+Your crew ended	Eigene Crew beendet
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
 Can't update crews  ·  Bedrock tries again in a minute.	Crews nicht aktualisierbar  ·  Bedrock versucht es in einer Minute erneut.
@@ -830,7 +838,7 @@ NOT POSTED -\s	NICHT GEPOSTET -\s
 Shown with it:\s	Dazu angezeigt:\s
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
-IN-GAME NAME  ·  FROM YOUR GAME	SPIELNAME  ·  AUS DEINEM SPIEL
+IN-GAME NAME  ·  FROM YOUR GAME	SPIELNAME  ·  AUS DEM SPIEL
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
 Not known yet - start Star Citizen	Noch nicht bekannt - Star Citizen starten
@@ -839,7 +847,7 @@ Not known yet - start Star Citizen	Noch nicht bekannt - Star Citizen starten
 DISCORD NAME	DISCORD-NAME
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
-ABOUT YOUR CREW	ÜBER DEINE CREW
+ABOUT YOUR CREW	ÜBER DIE CREW
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
 Post	Posten
@@ -905,10 +913,10 @@ Exported\s	Exportiert:\s
 \snotes have some)	\sNotizen haben welche)
 
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes
-\s ·  Warning: "	\s ·  Warnung: "
+\s ·  Warning: "	\s ·  Warnung: „
 
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes
-" has\s	" hat\s
+" has\s	“ hat\s
 
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes
 , an import would reject the file	, ein Import würde die Datei ablehnen
@@ -929,7 +937,7 @@ Nothing could be written -\s	Nichts konnte geschrieben werden -\s
 Imported\s	Importiert:\s
 
 # src/gui/DataFiles.cpp  MinerGUI::importNotesFrom
-\sfrom\s	\svon\s
+\sfrom\s	\saus\s
 
 # src/gui/DataFiles.cpp  MinerGUI::importNotesFrom
 \scould not be written	\snicht schreibbar
@@ -938,7 +946,7 @@ Imported\s	Importiert:\s
 \s ·  Nothing was overwritten	\s ·  Nichts wurde überschrieben
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard
-Your data	Deine Daten
+Your data	Eigene Daten
 
 # src/gui/DataFiles.cpp  MinerGUI::drawBackupCard; src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/InfoCards.cpp  MinerGUI::drawAboutCard; and 1 more
 Click anywhere to close	Irgendwo klicken zum Schließen
@@ -1052,7 +1060,7 @@ Scroll down, then hold still	Nach unten scrollen, dann stillhalten
 Connect your UEX account	UEX-Konto verbinden
 
 # src/gui/DatarunnerPage.cpp  INTRO_STEPS
-Click Get key: your UEX account page opens at the Secret Key. Copy it, then click Paste key.	Auf Schlüssel holen klicken: Deine UEX-Kontoseite öffnet sich beim Secret Key. Kopieren, dann auf Schlüssel einfügen klicken.
+Click Get key: your UEX account page opens at the Secret Key. Copy it, then click Paste key.	Auf Schlüssel holen klicken: Die UEX-Kontoseite öffnet sich beim Secret Key. Kopieren, dann auf Einfügen klicken.
 
 # src/gui/DatarunnerPage.cpp  INTRO_STEPS
 Turn on the Datarunner	Datarunner einschalten
@@ -1061,7 +1069,7 @@ Turn on the Datarunner	Datarunner einschalten
 Click Turn on in the UEX account card. UEX takes reports from registered datarunners only: sign up on UEX once.	In der UEX-Kontokarte auf Einschalten klicken. UEX nimmt Meldungen nur von registrierten Datarunnern an: einmal bei UEX registrieren.
 
 # src/gui/DatarunnerPage.cpp  INTRO_STEPS
-At a commodity terminal	An einem Rohstoff-Terminal
+At a commodity terminal	An einem Warenterminal
 
 # src/gui/DatarunnerPage.cpp  INTRO_STEPS
 Select the terminal’s own inventory, nothing picked, first row fully visible. Hold the list still for a moment. For a long list, scroll down, then hold still again. Print Screen works as well.	Das eigene Inventar des Terminals wählen, nichts ausgewählt, erste Zeile ganz sichtbar. Die Liste kurz stillhalten. Bei einer langen Liste nach unten scrollen, dann wieder stillhalten. Print Screen geht auch.
@@ -1124,7 +1132,7 @@ Sign up on UEX	Bei UEX registrieren
 READY - Click Send to report 3 rows to UEX	BEREIT - Auf Senden klicken, um 3 Zeilen an UEX zu melden
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
-How it works	So funktioniert es
+How it works	Anleitung
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
 NO TERMINAL SCREENSHOTS TO CHECK	KEINE TERMINAL-SCREENSHOTS ZU PRÜFEN
@@ -1163,7 +1171,7 @@ NOT KNOWN	UNBEKANNT
 VERSION NOT KNOWN	VERSION UNBEKANNT
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
-COMMODITY	ROHSTOFF
+COMMODITY	WARE
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
 INVENTORY	INVENTAR
@@ -1190,10 +1198,10 @@ SENDING - Waiting for UEX	WIRD GESENDET - Warten auf UEX
 SENT - The report is on UEX	GESENDET - Die Meldung ist auf UEX
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
-BUY	KAUFEN
+BUY	
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
-SELL	VERKAUFEN
+SELL	
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
 LIST NOT KNOWN	LISTE UNBEKANNT
@@ -1211,7 +1219,7 @@ ALREADY SENT	BEREITS GESENDET
 Confirm	Bestätigen
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
-Select commodity	Rohstoff wählen
+Select commodity	Ware wählen
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
 Select level	Stufe wählen
@@ -1223,7 +1231,7 @@ Select level	Stufe wählen
 Type	Eingeben
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
-PER UNIT	PRO EINHEIT
+PER UNIT	JE STÜCK
 
 # src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard
 UEX takes reports from registered datarunners only	UEX nimmt Meldungen nur von registrierten Datarunnern an
@@ -1301,7 +1309,7 @@ For a wrong reading, press Ctrl+Alt+S in the game first, then send with the debu
 Select ship	Schiff wählen
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage; src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard; src/gui/ScanPage.cpp  MinerGUI::drawContextCard; and 1 more
-Edit ship	Ändern
+Edit ship	Loadout
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 %.0f  ·  %.0f m  ·  %d slot	%.0f  ·  %.0f m  ·  %d Slot
@@ -1421,10 +1429,10 @@ All locations	Alle Orte
 Open to me	Für mich offen
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-Search missions, outfits or blueprints	Missionen, Outfits oder Blueprints suchen
+Search missions, outfits or blueprints	Mission, Fraktion oder Blueprint suchen
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-YOUR RANK	DEIN RANG
+YOUR RANK	RANG
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 From game logs - Not known yet	Aus den Spiel-Logs - Noch nicht bekannt
@@ -1451,7 +1459,7 @@ All blueprints of this set are in your library	Alle Blueprints dieses Sets sind 
 No missing blueprint matches “	Kein fehlender Blueprint passt zu „
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-” - Already in library, or no mission, blueprint or outfit with that name	“ - Schon in der Bibliothek, oder keine Mission, kein Blueprint und kein Outfit mit diesem Namen
+” - Already in library, or no mission, blueprint or outfit with that name	“ - Schon in der Bibliothek, oder keine Mission, kein Blueprint und keine Fraktion mit diesem Namen
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 No mission from\s	Keine Mission von\s
@@ -1490,7 +1498,7 @@ in the {0} logs	in den Logs von {0}
 From your logs: {0} since {1} (you took a {0} mission){2}.	Aus den Logs: {0} seit {1} (eine {0}-Mission angenommen){2}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-You set {0} on {1}{2}.	Manuell gesetzt: {0} am {1}{2}.
+You set {0} on {1}{2}.	Am {1} manuell gesetzt: {0}{2}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 From your logs: +{0} {1} from 1 mission {3}.	Aus den Logs: +{0} {1} aus 1 Mission {3}.
@@ -1499,7 +1507,7 @@ From your logs: +{0} {1} from 1 mission {3}.	Aus den Logs: +{0} {1} aus 1 Missio
 From your logs: +{0} {1} from {2} missions {3}.	Aus den Logs: +{0} {1} aus {2} Missionen {3}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-Your logs show nothing of this outfit {0}.	Die Logs zeigen nichts von diesem Outfit {0}.
+Your logs show nothing of this outfit {0}.	Die Logs zeigen nichts von dieser Fraktion {0}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 \sPick another rank above to change it.	\sZum Ändern oben einen anderen Rang wählen.
@@ -1556,7 +1564,7 @@ Also pays into\s	Zahlt auch in\s
 \smore sets	\sweitere Sets
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\smissing:\s	\sfehlen:\s
+\smissing:\s	\sfehlend:\s
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 from\s	von\s
@@ -1589,7 +1597,7 @@ Offered up to\s	Angeboten bis\s
 THE SAME RUNS ALSO PAY OUT OF	DIESELBEN LÄUFE ZAHLEN AUCH AUS
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-YOU HAVE TO BE IN ONE OF	DU MUSST IN EINEM DAVON SEIN
+YOU HAVE TO BE IN ONE OF	NUR AN EINEM DIESER ORTE
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 Each payout awards a recipe not yet owned, so one run per blueprint. Only Rayari's three sets pay out by chance, at 25 %.	Jede Auszahlung vergibt ein Rezept, das noch nicht im Besitz ist, also ein Lauf pro Blueprint. Nur die drei Sets von Rayari zahlen per Zufall aus, mit 25 %.
@@ -1604,7 +1612,7 @@ Before you start: your library	Vor dem Start: die Bibliothek
 Bedrock determines owned blueprints from the game log, which only covers a limited period. On a fresh installation it knows less than you do, and this window may list blueprints already in your inventory.\n\nMark the ones you own: open Blueprints and mark them as owned. Each one added makes this list more accurate.	Bedrock ermittelt Blueprints im Besitz aus dem Spiel-Log, das nur einen begrenzten Zeitraum abdeckt. Nach einer frischen Installation kennt es noch nicht alle, und dieses Fenster kann Blueprints auflisten, die bereits im Inventar sind.\n\nVorhandene markieren: Blueprints öffnen und als im Besitz markieren. Jeder hinzugefügte macht diese Liste genauer.
 
 # src/gui/GrindPlanner.cpp  MinerGUI::drawGrindWarning
-IN YOUR LIBRARY	IN DEINER BIBLIOTHEK
+IN YOUR LIBRARY	IN DER BIBLIOTHEK
 
 # src/gui/GrindPlanner.cpp  MinerGUI::drawGrindWarning; src/gui/NewsWindow.cpp  MinerGUI::paintNews
 OK	
@@ -1661,7 +1669,7 @@ shat
 dngr	
 
 # src/gui/GuiInternal.cpp  reportAge
-under an hour ago	vor unter einer Stunde
+under an hour ago	vor weniger als 1 h
 
 # src/gui/GuiInternal.cpp  reportAge; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 {0} h ago	vor {0} h
@@ -1895,7 +1903,7 @@ Click to rename	Klicken zum Umbenennen
 LASER HEAD	LASERKOPF
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-Laser head and modules read from the mining HUD in flight	Laserkopf und Module werden im Flug aus dem Bergbau-HUD gelesen
+Laser head and modules read from the mining HUD in flight	Laserkopf und Module im Flug aus dem Bergbau-HUD gelesen
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 Select a laser head	Laserkopf wählen
@@ -1949,7 +1957,7 @@ MODULES	MODULE
 %d of %d	%d von %d
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-No module slots on this laser head	Keine Modulslots an diesem Laserkopf
+No module slots on this laser head	Keine Modul-Slots an diesem Laserkopf
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 Right-click a slot to empty it	Rechtsklick auf einen Slot leert ihn
@@ -1970,7 +1978,7 @@ one	eines
 Follow game log	Spiel-Log folgen
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawPlacePicker
-Accurate unless the log cannot identify the location	Genau, außer wenn das Log den Ort nicht erkennen kann
+Accurate unless the log cannot identify the location	Genau, sofern das Log den Ort erkennt
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawShipPicker
 MAXIMUM 12 SHIPS	HÖCHSTENS 12 SCHIFFE
@@ -2003,7 +2011,7 @@ Location:\s	Ort:\s
 \s ·  Esc to clear	\s ·  Esc zum Leeren
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
-Search missions, outfits or places	Missionen, Outfits oder Orte suchen
+Search missions, outfits or places	Mission, Fraktion oder Ort suchen
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 TYPE	TYP
@@ -2027,7 +2035,7 @@ MISSION	MISSION
 RANK	RANG
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
-STANDING	ANSEHEN
+STANDING	
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 BLUEPRINTS	BLUEPRINTS
@@ -2072,9 +2080,6 @@ More and more of you are using Bedrock.	Immer mehr von euch nutzen Bedrock.
 In mid-September, about 50 of you used it in a week. Last week it was more than 100. That means a lot to me – thank you for giving Bedrock a place next to your game.	Mitte September haben es etwa 50 von euch in einer Woche genutzt. Letzte Woche waren es mehr als 100. Das bedeutet mir viel – danke, dass ihr Bedrock einen Platz neben eurem Spiel gebt.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-Thank you for every bug report, screenshot and idea you’ve sent. A lot of what gets better in an update starts with one of them. This time it was andydsm’s screenshots from the MOLE’s turrets: small rocks there now show their SCU too.	Danke für jeden Fehlerbericht, jeden Screenshot und jede Idee, die ihr geschickt habt. Vieles, was in einem Update besser wird, beginnt mit einem davon. Diesmal waren es andydsms Screenshots aus den Türmen der MOLE: Kleine Brocken zeigen dort jetzt auch ihre SCU.
-
-# src/gui/NewsWindow.cpp  MinerGUI::paintNews
 And to everyone who shares refinery workloads: thank you as well. Every reading you share helps another player find a refinery that isn’t busy.	Und allen, die Raffinerie-Auslastungen teilen: auch euch danke. Jeder geteilte Wert hilft einem anderen Spieler, eine Raffinerie zu finden, die nicht ausgelastet ist.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
@@ -2099,7 +2104,7 @@ Thank you for being one of them.	Danke, dass du einer davon bist.
 Installations checking for updates per week	Installationen pro Woche, die nach Updates suchen
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-Your blueprints in the game’s contracts.	Deine Blueprints in den Aufträgen des Spiels.
+Your blueprints in the game’s contracts.	Blueprints in den Aufträgen des Spiels.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 Tick “Show them in the game’s contracts” at the top of the Blueprints window. From the next game start, contracts that pay out blueprints show [BP] in their title, and the description lists every blueprint they can award. Blueprints you do not own yet are shown in blue.	„In den Aufträgen des Spiels zeigen“ oben im Blueprints-Fenster ankreuzen. Ab dem nächsten Spielstart zeigen Aufträge, die Blueprints als Belohnung geben, [BP] im Titel, und die Beschreibung listet jeden Blueprint, den sie vergeben können. Blueprints, die noch nicht im Besitz sind, erscheinen blau.
@@ -2132,7 +2137,7 @@ The main addition: scan a rock, and Bedrock tells you whether it can be broken.	
 Solo or with a crew, with which laser head, at what laser power, whether a gadget is required or recommended, and what would break it if nothing on board can. The window switches to the rock automatically while the scan panel is open, and back to the signatures when it closes. The compact overlay shows the same result.	Allein oder mit Crew, mit welchem Laserkopf, bei welcher Laserleistung, ob ein Gadget nötig oder empfohlen ist und was ihn knacken würde, wenn nichts an Bord es schafft. Das Fenster wechselt automatisch zum Brocken, solange das Scan-Panel offen ist, und zurück zu den Signaturen, wenn es sich schließt. Das kompakte Overlay zeigt dasselbe Ergebnis.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted bonus shown on the item. The result is only as accurate as the loadout data.	Zuerst das Schiff unter SCHIFF BEARBEITEN einrichten: seine Laserköpfe, ihre Module und den Herstellungsbonus, der am Gegenstand angezeigt wird. Das Ergebnis ist nur so genau wie die Loadout-Daten.
+Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted bonus shown on the item. The result is only as accurate as the loadout data.	Zuerst das Schiff unter LOADOUT einrichten: seine Laserköpfe, ihre Module und den Herstellungsbonus, der am Gegenstand angezeigt wird. Das Ergebnis ist nur so genau wie die Loadout-Daten.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 The calculation is calibrated against real rocks and comes close to the game. It is not perfect yet: treat the laser power as a starting point, not a guarantee.	Die Berechnung ist an echten Brocken kalibriert und kommt dem Spiel nahe. Perfekt ist sie noch nicht: Die Laserleistung als Ausgangspunkt sehen, nicht als Garantie.
@@ -2141,7 +2146,7 @@ The calculation is calibrated against real rocks and comes close to the game. It
 Known issue: rock detection can take a moment, sometimes longer. A fix without cost to scanning speed is in progress.	Bekanntes Problem: Die Erkennung des Brockens kann einen Moment dauern, manchmal länger. Eine Lösung ohne Einbußen bei der Scan-Geschwindigkeit ist in Arbeit.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-Example: MOLE, 12 m from a 22,593 kg tin deposit	Beispiel: MOLE, 12 m vor einem 22.593 kg schweren Tin-Vorkommen
+Example: MOLE, 12 m from a 22,593 kg tin deposit	Beispiel: MOLE, 12 m vor einem 22,593 kg schweren Tin-Vorkommen
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Done	Fertig
@@ -2210,7 +2215,7 @@ Start with the RSI Launcher	Mit dem RSI Launcher starten
 Let Bedrock start with the RSI Launcher.	Bedrock mit dem RSI Launcher starten lassen.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
-Star Citizen reads its texts from a language file, once, when it starts. Bedrock writes that file when it shows your blueprints in the game’s contracts, or class and grade in component names.	Star Citizen liest seine Texte einmal beim Start aus einer Sprachdatei. Bedrock schreibt diese Datei, wenn es Blueprints im Besitz in den Aufträgen des Spiels zeigt oder Klasse und Stufe in Komponentennamen.
+Star Citizen reads its texts from a language file, once, when it starts. Bedrock writes that file when it shows your blueprints in the game’s contracts, or class and grade in component names.	Star Citizen liest seine Texte einmal beim Start aus einer Sprachdatei. Bedrock schreibt diese Datei, wenn es Blueprints in den Aufträgen des Spiels zeigt oder Klasse und Stufe in Komponentennamen.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 After every patch the file has to be written anew before the game starts, or the game shows its texts as they were before the patch. Started with the launcher, Bedrock is running while it patches and writes the file anew once the patch is through.	Nach jedem Patch muss die Datei vor dem Spielstart neu geschrieben werden, sonst zeigt das Spiel seine Texte wie vor dem Patch. Mit dem Launcher gestartet, läuft Bedrock während des Patchens und schreibt die Datei neu, sobald der Patch durch ist.
@@ -2231,7 +2236,7 @@ Settings › Star Citizen and General	Einstellungen › Star Citizen und Allgeme
 Wallet	Geldbörse
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
-Your aUEC, live from the game.	Deine aUEC, live aus dem Spiel.
+Your aUEC, live from the game.	Die eigenen aUEC, live aus dem Spiel.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 A page of its own in the sidebar: your balance and every change, with what it was – a contract, a purchase or a sale with how many and the price of one, a refinery order, an insurance claim and the ship it was for.	Eine eigene Seite in der Seitenleiste: das Guthaben und jede Änderung, mit ihrem Grund – ein Auftrag, ein Kauf oder Verkauf mit Menge und Stückpreis, ein Raffinerieauftrag, ein Versicherungsanspruch und das Schiff, für das er war.
@@ -2258,7 +2263,7 @@ In the Prospector, the MOLE from its pilot seat and its turrets, the Golem and t
 Every contract in the game – now the ones without blueprints too.	Jeder Auftrag im Spiel – jetzt auch die ohne Blueprints.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
-Look up any contract you see on the board: who offers it, the rank it needs, the standing it brings, where it runs and its briefing.	Jeden Auftrag vom Board nachschlagen: wer ihn anbietet, welchen Rang er braucht, welches Ansehen er bringt, wo er stattfindet und sein Briefing.
+Look up any contract you see on the board: who offers it, the rank it needs, the standing it brings, where it runs and its briefing.	Jeden Auftrag vom Board nachschlagen: wer ihn anbietet, welchen Rang er braucht, welches Standing er bringt, wo er stattfindet und sein Briefing.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 And its cooldowns: how long you’re blocked after completing or abandoning it, and when it’s offered again.	Und seine Abklingzeiten: wie lange die Sperre nach Abschluss oder Abbruch dauert und wann er wieder angeboten wird.
@@ -2279,7 +2284,7 @@ A new plugin: what to carry where.	Ein neues Plugin: was wohin transportieren.
 Pick your ship and the money you want to spend: Hauling shows the five routes that pay most at UEX’s prices, through the jump points too – where to buy, where to sell, what it costs and what it makes. Or pick one commodity and see where it’s cheapest and where it pays most.	Schiff und gewünschtes Budget wählen: Hauling zeigt die fünf Routen, die zu UEX-Preisen am meisten bringen, auch über die Sprungpunkte – wo kaufen, wo verkaufen, was es kostet und was es einbringt. Oder eine Ware wählen und sehen, wo sie am billigsten ist und wo sie am meisten bringt.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
-It knows each ship’s cargo grids and the boxes that really fit: a Freelancer MAX takes 120 SCU as 2 × 32, 8 × 4 and 12 × 2 SCU boxes.	Es kennt die Frachtgitter jedes Schiffs und die Kisten, die wirklich passen: Eine Freelancer MAX fasst 120 SCU als 2 × 32, 8 × 4 und 12 × 2 SCU Kisten.
+It knows each ship’s cargo grids and the boxes that really fit: a Freelancer MAX takes 120 SCU as 2 × 32, 8 × 4 and 12 × 2 SCU boxes.	Es kennt die Frachtgitter jedes Schiffs und die Kisten, die wirklich passen: Eine Freelancer MAX fasst 120 SCU als Kisten zu 2 × 32, 8 × 4 und 12 × 2 SCU.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Install it under Plugins in the sidebar.	Unter Plugins in der Seitenleiste installieren.
@@ -2288,7 +2293,7 @@ Install it under Plugins in the sidebar.	Unter Plugins in der Seitenleiste insta
 Example prices	Beispielpreise
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
-Your sidebar	Deine Seitenleiste
+Your sidebar	Die eigene Seitenleiste
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Sort the sidebar yourself.	Die Seitenleiste selbst sortieren.
@@ -2297,7 +2302,7 @@ Sort the sidebar yourself.	Die Seitenleiste selbst sortieren.
 Drag the tools and plugins into the order you like – the ones you use most at the top. Bedrock keeps your order.	Werkzeuge und Plugins in die gewünschte Reihenfolge ziehen – die meistgenutzten nach oben. Bedrock merkt sich die Reihenfolge.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
-Plugins have icons of their own, and each a Show box under Plugins, for the ones you’d rather not see there.	Plugins haben eigene Icons und jedes ein eigenes Kästchen „Zeigen“ unter Plugins, für die, die dort nicht erscheinen sollen.
+Plugins have icons of their own, and each a Show box under Plugins, for the ones you’d rather not see there.	Plugins haben eigene Icons und jedes ein eigenes Kästchen „Show“ unter Plugins, für die, die dort nicht erscheinen sollen.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WindowFrame.cpp  MinerGUI::drawRail
 Datarunner	
@@ -2357,10 +2362,10 @@ system	System
 location	Ort
 
 # src/gui/NoteLinks.cpp  MinerGUI::handleSuggestMessage
-Enter to link  ·  Keep typing to ignore	Enter zum Verlinken  ·  Weitertippen zum Ignorieren
+Enter to link  ·  Keep typing to ignore	Enter verlinkt  ·  Weitertippen ignoriert
 
 # src/gui/NoteLinks.cpp  MinerGUI::handleSuggestMessage
-Enter to link  · \s	Enter zum Verlinken  · \s
+Enter to link  · \s	Enter verlinkt  · \s
 
 # src/gui/NoteLinks.cpp  MinerGUI::handleSuggestMessage
 \s ·  Scroll for more	\s ·  Scrollen für mehr
@@ -2408,7 +2413,7 @@ MEDIA  · \s	MEDIEN  · \s
 Paste	Einfügen
 
 # src/gui/NotesMedia.cpp  MinerGUI::drawMediaRail
-Add file	Datei hinzufügen
+Add file	Datei wählen
 
 # src/gui/NotesMedia.cpp  MinerGUI::drawMediaRail
 Ctrl+V pastes from the Snipping Tool	Ctrl+V fügt aus dem Snipping Tool ein
@@ -2438,7 +2443,7 @@ Picture	Bild
 Picture could not be read	Bild konnte nicht gelesen werden
 
 # src/gui/NotesMedia.cpp  MinerGUI::paintShot
-Browse	Durchsuchen
+Browse	Blättern
 
 # src/gui/NotesWindow.cpp  MinerGUI::createNotes
 Bedrock · Notes	Bedrock · Notizen
@@ -2477,7 +2482,7 @@ New folder name - Enter to rename, Esc to cancel	Neuer Ordnername - Enter zum Um
 New note name - Enter to rename, Esc to cancel	Neuer Notizname - Enter zum Umbenennen, Esc zum Abbrechen
 
 # src/gui/NotesWindow.cpp  MinerGUI::drawNotes
-No folders yet - Create one with New folder	Noch keine Ordner - Mit Neuer Ordner anlegen
+No folders yet - Create one with New folder	Noch keine Ordner - Mit „Neuer Ordner“ anlegen
 
 # src/gui/NotesWindow.cpp  MinerGUI::drawNotes
 Trash	Papierkorb
@@ -2519,10 +2524,10 @@ Delete folder	Ordner löschen
 Rename folder	Ordner umbenennen
 
 # src/gui/NotesWindow.cpp  MinerGUI::drawNotes
-Select a note on the left, or create one with New note	Links eine Notiz wählen oder mit Neue Notiz eine anlegen
+Select a note on the left, or create one with New note	Links eine Notiz wählen oder mit „Neue Notiz“ eine anlegen
 
 # src/gui/NotesWindow.cpp  MinerGUI::drawNotes
-Select a folder on the left, or create one with New folder	Links einen Ordner wählen oder mit Neuer Ordner einen anlegen
+Select a folder on the left, or create one with New folder	Links einen Ordner wählen oder mit „Neuer Ordner“ einen anlegen
 
 # src/gui/NotesWindow.cpp  MinerGUI::drawNotes
 Into\s	In\s
@@ -2558,10 +2563,10 @@ By place	Nach Ort
 GROUND	BODEN
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-4,000 / node	4.000 / Knoten
+4,000 / node	4,000 / Stück
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-3,000 / node	3.000 / Knoten
+3,000 / node	3,000 / Stück
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 Share within 20 km	Anteil im Umkreis von 20 km
@@ -2573,7 +2578,7 @@ Share within 20 km	Anteil im Umkreis von 20 km
 Nearest cave	Nächste Höhle
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-\soutposts  ·	\sAußenposten  ·
+\soutposts  ·	\sAUSSENPOSTEN  ·
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 MINED AT  ·	ABGEBAUT AN  ·
@@ -2600,13 +2605,13 @@ All systems	Alle Systeme
 Also secondary ore:\s	Auch Nebenerz:\s
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-{0} of an {1} rock	{0} in einem {1}-Gestein
+{0} of an {1} rock	{0} in einem {1}-Brocken
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-{0} of a {1} rock	{0} in einem {1}-Gestein
+{0} of a {1} rock	{0} in einem {1}-Brocken
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-{0} of {1} rocks	{0} in {1}-Gesteinen
+{0} of {1} rocks	{0} in Brocken vom Typ {1}
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \s ·  Nearly full	\s ·  Fast voll
@@ -2624,7 +2629,7 @@ Prices could not be loaded from uexcorp.space (	Preise konnten nicht von uexcorp
 No terminal reported buying any of these in the last 30 days	Kein Terminal hat in den letzten 30 Tagen einen Ankauf davon gemeldet
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-No terminal reported buying\s	Kein Terminal hat einen Ankauf gemeldet von\s
+No terminal reported buying\s	Kein Terminal meldete einen Ankauf von\s
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \sin the last 30 days	\sin den letzten 30 Tagen
@@ -2633,7 +2638,7 @@ No terminal reported buying\s	Kein Terminal hat einen Ankauf gemeldet von\s
 No prices reported for\s	Keine Preise gemeldet für\s
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-No terminal reported buying refined\s	Kein Terminal hat einen Ankauf gemeldet von raffiniertem\s
+No terminal reported buying refined\s	Kein Terminal meldete einen Ankauf von raffiniertem\s
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 Best in your system  · \s	Bestes im aktuellen System  · \s
@@ -2666,7 +2671,7 @@ No known locations for this ore	Keine bekannten Orte für dieses Erz
 ROCK COMPOSITION  ·	ZUSAMMENSETZUNG  ·
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-Share of rock  ·  Quality	Anteil am Gestein  ·  Qualität
+Share of rock  ·  Quality	Anteil  ·  Qualität
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 WHERE TO SELL  ·	WO VERKAUFEN  ·
@@ -2687,7 +2692,7 @@ Prices reported by players on uexcorp.space	Von Spielern auf uexcorp.space gemel
 \s(update failed since)	\s(Update seitdem fehlgeschlagen)
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-YOUR TRADES  ·	DEINE HANDELSGESCHÄFTE  ·
+YOUR TRADES  ·	EIGENER HANDEL  ·
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/ScanPage.cpp  MinerGUI::drawContextCard
 From game log	Aus dem Spiel-Log
@@ -2699,7 +2704,7 @@ From game log	Aus dem Spiel-Log
 game data 4.10	Spieldaten 4.10
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-UEX account · Reporting on	UEX-Konto · Meldungen an
+UEX account · Reporting on	UEX-Konto · Meldungen aktiv
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 F / Esc: Close	F / Esc: Schließen
@@ -2741,7 +2746,7 @@ TO	NACH
 BAND	BAND
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::drawHaloCard
-EXIT AT	AUSSTIEG BEI
+EXIT AT	AUSTRITT BEI
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::drawHaloCard
 densest	am dichtesten
@@ -2819,7 +2824,7 @@ No open listings	Keine offenen Angebote
 \s ·  posted\s	\s ·  eingestellt\s
 
 # src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
-Your conversation  · \s	Deine Unterhaltung  · \s
+Your conversation  · \s	Unterhaltung  · \s
 
 # src/gui/Overlay.cpp  MinerGUI::toggleOverlayMode; src/gui/PhoneView.cpp  MinerGUI::drawPhoneButtons; src/gui/SettingsWindow.cpp  MinerGUI::drawOverlaySample
 Full	Voll
@@ -2855,13 +2860,13 @@ RECOMMENDED LOADOUT -\s	EMPFOHLENES LOADOUT -\s
 ALTERNATIVE LOADOUT -\s	ALTERNATIVES LOADOUT -\s
 
 # src/gui/Overlay.cpp  MinerGUI::drawCompactRock
-\sAPPLIED TO DEPOSIT	\sAUF VORKOMMEN ANGEWENDET
+\sAPPLIED TO DEPOSIT	\sAUF VORKOMMEN PLATZIERT
 
 # src/gui/Overlay.cpp  MinerGUI::drawCompactRock
-\sIF APPLIED TO DEPOSIT	\sFALLS AUF VORKOMMEN ANGEWENDET
+\sIF APPLIED TO DEPOSIT	\sWENN AUF VORKOMMEN PLATZIERT
 
 # src/gui/Overlay.cpp  MinerGUI::drawCompactRock
-\sREQUIRED ON DEPOSIT	\sAUF VORKOMMEN ERFORDERLICH
+\sREQUIRED ON DEPOSIT	\sAUF VORKOMMEN NÖTIG
 
 # src/gui/Overlay.cpp  MinerGUI::drawCompactRock
 \sRECOMMENDED	\sEMPFOHLEN
@@ -2876,7 +2881,7 @@ Signature not matching known values - Probable misread	Signatur passt zu keinem 
 AWAITING SCAN	WARTE AUF SCAN
 
 # src/gui/Overlay.cpp  MinerGUI::drawCompact; src/gui/ScanPage.cpp  MinerGUI::drawResults
-NO EXACT MATCH - NEAREST VALUES SHOWN	KEINE GENAUE ÜBEREINSTIMMUNG - NÄCHSTE WERTE ANGEZEIGT
+NO EXACT MATCH - NEAREST VALUES SHOWN	KEIN EXAKTER TREFFER - NÄCHSTE WERTE
 
 # src/gui/PluginsPage.cpp  MinerGUI::createPlugins
 Bedrock · Plugins	Bedrock · Plugins
@@ -2894,7 +2899,7 @@ Reading older game logs  · \s	Ältere Spiel-Logs werden gelesen  · \s
 Bedrock · Refinery	Bedrock · Raffinerie
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
-YOUR WORK ORDERS	DEINE ARBEITSAUFTRÄGE
+YOUR WORK ORDERS	EIGENE ARBEITSAUFTRÄGE
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefineryOrders
 No work orders yet. Open a refinery's REFINEMENT CENTER while Bedrock is running: the work orders shown there are read from the screen and listed here with output and completion time.	Noch keine Arbeitsaufträge. Das REFINEMENT CENTER einer Raffinerie öffnen, während Bedrock läuft: Die dort angezeigten Arbeitsaufträge werden vom Bildschirm gelesen und hier mit Ertrag und Fertigstellungszeit aufgeführt.
@@ -2972,10 +2977,10 @@ Clear	Leeren
 Best\s	Beste\s
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-STATION YIELDS	AUSBEUTE DER STATIONEN
+STATION YIELDS	AUSBEUTE
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-CARGO RESULT	FRACHTERGEBNIS
+CARGO RESULT	ERGEBNIS
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Best yield	Beste Ausbeute
@@ -2993,7 +2998,7 @@ Just now	Gerade eben
 {0} min ago	vor {0} min
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-{0} d ago	vor {0} T
+{0} d ago	vor {0} d
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 No station above base yield	Keine Station über der Basisausbeute
@@ -3005,7 +3010,7 @@ No station above base yield	Keine Station über der Basisausbeute
 \s  ·   Yield only	\s  ·   Nur Ausbeute
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-R / Esc: Close  ·  Yields verified against a real work order  ·  Cost and time measured for aluminium, other ores scaled	R / Esc: Schließen  ·  Ausbeuten an einem echten Arbeitsauftrag geprüft  ·  Kosten und Dauer für Aluminium gemessen, andere Erze hochgerechnet
+R / Esc: Close  ·  Yields verified against a real work order  ·  Cost and time measured for aluminium, other ores scaled	R / Esc: Schließen  ·  Ausbeuten an echtem Auftrag geprüft  ·  Kosten und Dauer für Aluminium gemessen, sonst hochgerechnet
 
 # src/gui/RockHeads.cpp  MinerGUI::headPlace
 LEFT	LINKS
@@ -3044,7 +3049,7 @@ Without %ls charge cannot be held steady	Ohne %ls lässt sich die Ladung nicht s
 NO LOADOUT SELECTED	KEIN LOADOUT GEWÄHLT
 
 # src/gui/RockView.cpp  MinerGUI::rockVerdict
-Select your ship under SHIP, then its laser heads under EDIT SHIP	Dein Schiff unter SCHIFF wählen, dann seine Laserköpfe unter SCHIFF BEARBEITEN
+Select your ship under SHIP, then its laser heads under EDIT SHIP	Schiff unter SCHIFF wählen, dann seine Laserköpfe unter LOADOUT
 
 # src/gui/RockView.cpp  MinerGUI::rockVerdict
 Rock cannot be analyzed without them	Ohne sie lässt sich der Brocken nicht analysieren
@@ -3077,7 +3082,7 @@ MIN LASER POWER AT OPTIMAL RANGE - HIGH	MIN. LASERLEISTUNG BEI OPTIMALER REICHWE
 Steadying the charge requires %.0f %%, below the laser's minimum of %.0f %%	Zum Stabilisieren der Ladung sind %.0f %% nötig, unter dem Minimum des Lasers von %.0f %%
 
 # src/gui/RockView.cpp  MinerGUI::rockVerdict
-Back away to near %.0f meters, then set laser power near %.0f %% to steady the charge	Auf etwa %.0f Meter zurücksetzen, dann Laserleistung auf etwa %.0f %% stellen, um die Ladung zu stabilisieren
+Back away to near %.0f meters, then set laser power near %.0f %% to steady the charge	Auf etwa %.0f Meter zurückweichen, dann Laserleistung auf etwa %.0f %% stellen, um die Ladung zu stabilisieren
 
 # src/gui/RockView.cpp  MinerGUI::rockVerdict
 Charge will rise even at minimum power	Ladung steigt selbst bei minimaler Leistung
@@ -3194,7 +3199,7 @@ Deposit at %.1f m - Full power out to %.0f m	Vorkommen bei %.1f m - Volle Leistu
 Deposit at %.1f m - Out of range, maximum %.0f m	Vorkommen bei %.1f m - Außer Reichweite, maximal %.0f m
 
 # src/gui/RockView.cpp  MinerGUI::drawRockOutput
-Deposit at %.1f m - %.0f %% of %s laser output effective, full power inside %.0f m	Vorkommen bei %.1f m - %.0f %% der Leistung von %s wirksam, volle Leistung innerhalb %.0f m
+Deposit at %.1f m - %.0f %% of %s laser output effective, full power inside %.0f m	Vorkommen bei %.1f m - %.0f %% von %s Leistung wirksam, volle Leistung bis %.0f m
 
 # src/gui/RockView.cpp  MinerGUI::headSuggestion
 %.0f %% laser power will hold charge steady%ls	%.0f %% Laserleistung hält die Ladung stabil%ls
@@ -3206,7 +3211,7 @@ Deposit at %.1f m - %.0f %% of %s laser output effective, full power inside %.0f
 \s ·  No modules required	\s ·  Keine Module nötig
 
 # src/gui/RockView.cpp  MinerGUI::headSuggestion
-NO COMPATIBLE LASER CAN BREAK DEPOSIT SOLO	KEIN KOMPATIBLER LASER KANN DAS VORKOMMEN SOLO BRECHEN
+NO COMPATIBLE LASER CAN BREAK DEPOSIT SOLO	KEIN KOMPATIBLER LASER BRICHT DAS VORKOMMEN SOLO
 
 # src/gui/RockView.cpp  MinerGUI::headSuggestion
 Required working together, at approximately %.0f %% each	Zusammenarbeit nötig, mit jeweils etwa %.0f %%
@@ -3257,7 +3262,7 @@ One per deposit - Click it below to remove	Eins pro Vorkommen - Zum Entfernen un
 REQUIRED	NÖTIG
 
 # src/gui/RockView.cpp  MinerGUI::gadgetWords
-Without it charge cannot be held steady - With it %.0f %% laser power will hold charge steady	Ohne kann die Ladung nicht stabil gehalten werden - Mit hält %.0f %% Laserleistung die Ladung stabil
+Without it charge cannot be held steady - With it %.0f %% laser power will hold charge steady	Ohne Gadget lässt sich die Ladung nicht stabil halten - Mit Gadget hält %.0f %% Laserleistung die Ladung stabil
 
 # src/gui/RockView.cpp  MinerGUI::gadgetWords
 RECOMMENDED	EMPFOHLEN
@@ -3284,7 +3289,7 @@ Optimal charge rate %.0f %% faster	Optimale Laderate %.0f %% schneller
 No deposit issues - Fastest charge rate	Keine Probleme mit dem Vorkommen - Schnellste Laderate
 
 # src/gui/RockView.cpp  MinerGUI::gadgetWords
-Breakable as is - Best ore clustering on fracture	Brechbar wie es ist - Beste Erzbündelung beim Bruch
+Breakable as is - Best ore clustering on fracture	Auch so brechbar - Beste Erzbündelung beim Bruch
 
 # src/gui/RockView.cpp  MinerGUI::drawRockAdvice
 GADGET	GADGET
@@ -3299,7 +3304,7 @@ LOCATION	ORT
 TARGET ORES	ZIELERZE
 
 # src/gui/ScanPage.cpp  MinerGUI::drawLookingField
-Order:\s	Reihenfolge:\s
+Order:\s	Auftrag:\s
 
 # src/gui/ScanPage.cpp  MinerGUI::drawLookingField
 No target ores - Select the ores to highlight	Keine Zielerze - Erze zum Hervorheben auswählen
@@ -3350,10 +3355,10 @@ No scan yet - Switch Live on and aim at a deposit	Noch kein Scan - Live einschal
 \smore,\s	\sweitere,\s
 
 # src/gui/ScanPage.cpp  MinerGUI::drawResults
-ON YOUR LIST	AUF DEINER LISTE
+ON YOUR LIST	AUF DER LISTE
 
 # src/gui/ScanPage.cpp  MinerGUI::drawResults
-YOUR ORDER	DEINE BESTELLUNG
+YOUR ORDER	AUFTRAG
 
 # src/gui/ScanPage.cpp  MinerGUI::drawResults; src/gui/SettingsWindow.cpp  MinerGUI::drawMainSample
 TARGET	ZIEL
@@ -3398,7 +3403,7 @@ No known location in game data	Kein bekannter Ort in den Spieldaten
 GROUND AND SALVAGE	BODEN UND BERGUNG
 
 # src/gui/ScanPage.cpp  MinerGUI::outOfScopeNote
-NOT IN OPEN SPACE	NICHT IM OFFENEN RAUM
+NOT IN OPEN SPACE	NICHT IM FREIEN WELTRAUM
 
 # src/gui/ScanPage.cpp  MinerGUI::outOfScopeNote
 NOT IN\s	NICHT IN\s
@@ -3407,7 +3412,7 @@ NOT IN\s	NICHT IN\s
 NOT AT\s	NICHT BEI\s
 
 # src/gui/ScanPage.cpp  MinerGUI::outOfScopeWords
-not in open space	nicht im offenen Raum
+not in open space	nicht im freien Weltraum
 
 # src/gui/ScanPage.cpp  MinerGUI::outOfScopeWords
 not at\s	nicht bei\s
@@ -3548,7 +3553,7 @@ Argo MOLE
 ·  Helix I, Hofstede-S2, Helix II	
 
 # src/gui/SettingsWindow.cpp  MinerGUI::drawMainSample
-7,110  ·  exact	7.110  ·  exakt
+7,110  ·  exact	7,110  ·  exakt
 
 # src/gui/SettingsWindow.cpp  MinerGUI::drawMainSample; src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 RARITY	SELTENHEIT
@@ -3575,7 +3580,7 @@ START	START
 Start Bedrock with the RSI Launcher	Bedrock mit dem RSI Launcher starten
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
-From Windows start, Bedrock waits without a window and opens with the launcher	Beim Windows-Start wartet Bedrock ohne Fenster und öffnet sich mit dem Launcher
+From Windows start, Bedrock waits without a window and opens with the launcher	Wartet ab Windows-Start ohne Fenster, öffnet sich mit dem Launcher
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 SHARING	TEILEN
@@ -3599,7 +3604,7 @@ Ctrl + and Ctrl - in the main window	Ctrl + und Ctrl - im Hauptfenster
 Default	Standard
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
-GAME TELEMETRY	SPIEL-TELEMETRIE
+GAME TELEMETRY	
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 Changed while Star Citizen is closed	Wird geändert, während Star Citizen geschlossen ist
@@ -3626,7 +3631,7 @@ For colour blindness or personal preference	Bei Farbenblindheit oder nach Geschm
 MEANING	BEDEUTUNG
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
-Bedrock's colour	Farbe in Bedrock
+Bedrock's colour	Bedrocks Farbe
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 Hue	Farbton
@@ -3722,10 +3727,10 @@ Seen with	Gesehen mit
 With\s	Bei\s
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
-\slook almost identical.	\ssehen fast gleich aus.
+\slook almost identical.	\s- kaum zu unterscheiden.
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
-\slooks almost like plain text.	\ssieht fast wie normaler Text aus.
+\slooks almost like plain text.	\s- fast wie normaler Text.
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 \sThe\s	\sDas Set\s
@@ -3743,31 +3748,31 @@ Bedrock can add the refinery jobs you start to the refinery list on your UEX acc
 For each job it sends the refinery, the method, the cost, the processing time and the materials with their amounts. Nothing else is sent.	Für jeden Auftrag werden Raffinerie, Methode, Kosten, Bearbeitungszeit und die Materialien mit ihren Mengen gesendet. Sonst nichts.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-Your account stays connected either way.	Dein Konto bleibt in jedem Fall verbunden.
+Your account stays connected either way.	Das Konto bleibt in jedem Fall verbunden.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Connect your UEX account?	UEX-Konto verbinden?
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-Your UEX account is connected	Dein UEX-Konto ist verbunden
+Your UEX account is connected	Das UEX-Konto ist verbunden
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 \sas\s	\sals\s
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-. Your refinery jobs have been added to it since\s	. Deine Raffinerieaufträge landen dort seit\s
+. Your refinery jobs have been added to it since\s	. Raffinerieaufträge werden dort eingetragen seit\s
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-Your UEX account is connected. Refinery jobs are not sent.	Dein UEX-Konto ist verbunden. Raffinerieaufträge werden nicht gesendet.
+Your UEX account is connected. Refinery jobs are not sent.	Das UEX-Konto ist verbunden. Raffinerieaufträge werden nicht gesendet.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-In the Ore Finder's UEX market tab, clicking a listing with an existing conversation opens that conversation.	Im UEX-Markt-Tab des Erzsuchers öffnet ein Klick auf ein Angebot mit bestehender Unterhaltung diese Unterhaltung.
+In the Ore Finder's UEX market tab, clicking a listing with an existing conversation opens that conversation.	Im UEX-Markt-Tab des Erzsuchers öffnet ein Klick auf ein Angebot die bestehende Unterhaltung dazu.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Bedrock can use your account on UEX (uexcorp.space):	Bedrock kann ein Konto bei UEX (uexcorp.space) nutzen:
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-·  In the Ore Finder's UEX market tab, clicking a listing with an existing conversation opens that conversation.	·  Im UEX-Markt-Tab des Erzsuchers öffnet ein Klick auf ein Angebot mit bestehender Unterhaltung diese Unterhaltung.
+·  In the Ore Finder's UEX market tab, clicking a listing with an existing conversation opens that conversation.	·  Im UEX-Markt-Tab des Erzsuchers öffnet ein Klick auf ein Angebot die bestehende Unterhaltung dazu.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 ·  Optionally, Bedrock can also add your refinery jobs to your UEX account. This is asked next.	·  Optional kann Bedrock auch die Raffinerieaufträge zum UEX-Konto hinzufügen. Das wird als Nächstes gefragt.
@@ -3785,10 +3790,10 @@ The key is stored only on this PC, encrypted for your Windows user.	Der Schlüss
 The key is stored only on this PC, readable only by your user.	Der Schlüssel wird nur auf diesem PC gespeichert, nur für den aktuellen Benutzer lesbar.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-Your secret key is on your UEX account page under Secret Key. Click Get key to open that page (log in if prompted), copy the key, then click Paste key.\s	Der geheime Schlüssel steht auf der UEX-Kontoseite unter Secret Key. Schlüssel holen öffnet diese Seite (bei Bedarf anmelden), Schlüssel kopieren, dann auf Schlüssel einfügen klicken.\s
+Your secret key is on your UEX account page under Secret Key. Click Get key to open that page (log in if prompted), copy the key, then click Paste key.\s	Der geheime Schlüssel steht auf der UEX-Kontoseite unter Secret Key. Schlüssel holen öffnet diese Seite (bei Bedarf anmelden); Schlüssel kopieren, dann auf Einfügen klicken.\s
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-Report commodity terminal prices to UEX from your own screenshots. Bedrock reads each new picture in the game's ScreenShots folder and shows every row with its part of the picture.\s	Preise von Rohstoff-Terminals aus eigenen Screenshots an UEX melden. Bedrock liest jedes neue Bild im ScreenShots-Ordner des Spiels und zeigt jede Zeile mit ihrem Bildausschnitt.\s
+Report commodity terminal prices to UEX from your own screenshots. Bedrock reads each new picture in the game's ScreenShots folder and shows every row with its part of the picture.\s	Preise von Warenterminals aus eigenen Screenshots an UEX melden. Bedrock liest jedes neue Bild im ScreenShots-Ordner des Spiels und zeigt jede Zeile mit ihrem Bildausschnitt.\s
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 A list Bedrock read for sure while you held it still goes to UEX by itself. Print Screen pictures and anything unsure wait until you have checked the values and clicked Send.	Eine Liste, die Bedrock beim Stillhalten sicher gelesen hat, geht von selbst an UEX. Print-Screen-Bilder und alles Unsichere warten, bis die Werte geprüft sind und auf Senden geklickt wurde.
@@ -3797,10 +3802,10 @@ A list Bedrock read for sure while you held it still goes to UEX by itself. Prin
 Nothing is sent until you have checked the values and clicked Send.	Gesendet wird erst, wenn die Werte geprüft sind und auf Senden geklickt wurde.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-A report carries the values you checked, the picture and your UEX name, and other datarunners can see it. UEX takes reports from registered datarunners only.	Eine Meldung enthält die geprüften Werte, das Bild und den eigenen UEX-Namen, und andere Datarunner können sie sehen. UEX nimmt Meldungen nur von registrierten Datarunnern an.
+A report carries the values you checked, the picture and your UEX name, and other datarunners can see it. UEX takes reports from registered datarunners only.	Eine Meldung enthält die geprüften Werte, das Bild und den UEX-Namen; andere Datarunner sehen sie. UEX nimmt Meldungen nur von registrierten Datarunnern an.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-At a commodity terminal, select the terminal's own inventory, nothing picked, first row fully visible, then press Print Screen.	Am Rohstoff-Terminal das eigene Inventar des Terminals wählen, nichts ausgewählt, erste Zeile ganz sichtbar, dann Print Screen drücken.
+At a commodity terminal, select the terminal's own inventory, nothing picked, first row fully visible, then press Print Screen.	Am Warenterminal das eigene Inventar des Terminals wählen, nichts ausgewählt, erste Zeile ganz sichtbar, dann Print Screen drücken.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 This build has no UEX app token. Reporting is unavailable.	Dieser Build hat kein UEX-App-Token. Melden ist nicht verfügbar.
@@ -3815,7 +3820,7 @@ UEX has blocked reports from this account.	UEX hat Meldungen von diesem Konto ge
 UEX needs this account verified with RSI first. You can do that on your UEX account page.	UEX verlangt, dass dieses Konto zuerst bei RSI verifiziert wird. Das geht auf der UEX-Kontoseite.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
-UEX takes reports from registered datarunners only. Click Sign up on UEX, then send again.	UEX nimmt Meldungen nur von registrierten Datarunnern an. Auf Bei UEX registrieren klicken, dann erneut senden.
+UEX takes reports from registered datarunners only. Click Sign up on UEX, then send again.	UEX nimmt Meldungen nur von registrierten Datarunnern an. Zuerst bei UEX registrieren, dann erneut senden.
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Key …	Schlüssel …
@@ -3881,10 +3886,10 @@ BALANCE	KONTOSTAND
 since\s	seit\s
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
-Game Telemetry is off	Spiel-Telemetrie ist aus
+Game Telemetry is off	Game Telemetry ist aus
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
-Game Telemetry could not start	Spiel-Telemetrie konnte nicht starten
+Game Telemetry could not start	Game Telemetry konnte nicht starten
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 Bedrock reads the aUEC balance from it.	Bedrock liest daraus den aUEC-Kontostand.
@@ -3908,10 +3913,10 @@ No balance yet	Noch kein Kontostand
 The balance comes once the game has loaded.	Der Kontostand kommt, sobald das Spiel geladen hat.
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
-Bedrock reads it from Game Telemetry while Star Citizen runs.	Bedrock liest ihn aus der Spiel-Telemetrie, während Star Citizen läuft.
+Bedrock reads it from Game Telemetry while Star Citizen runs.	Bedrock liest ihn aus Game Telemetry, während Star Citizen läuft.
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
-Game Telemetry in Settings	Spiel-Telemetrie in den Einstellungen
+Game Telemetry in Settings	Game Telemetry in den Einstellungen
 
 # src/gui/WalletPage.cpp  MinerGUI::drawWalletPage
 Day	Tag
@@ -4002,9 +4007,6 @@ Version {0}  ·  Changes since your previous version	Version {0}  ·  Änderunge
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 22 November	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to philchuang for the reworked Edit ship card!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 UPCOMING	
@@ -4128,9 +4130,6 @@ slot you emptied stays empty after a restart.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 17 November	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to andydsm for reporting the MOLE issue and testing the fix!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Something wrong or missing? Feedback, at the bottom of the sidebar,	
@@ -4553,9 +4552,6 @@ Refinery: Calendar now shows the QR code of the work order you click,
 also when two work orders at a station have the same number.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to Kander16x and PewPewAtYou for the feedback!	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Calendar reminder	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -4760,9 +4756,6 @@ The filters are tidied up into a clear grid.
 Wording	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Texts across the app were reworded, based on andydsm’s suggestions.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Thanks!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -4874,9 +4867,6 @@ select another one for that turret.
 21 October	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to andydsm for the screenshots from the MOLE turrets!	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Deposits under 1 SCU now also show their size in SCU. The turret displays	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -4914,9 +4904,6 @@ omit the number, close Bedrock and set stats=0 in region_config.txt (in
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 20 October	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to andydsm for the feedback on the overlay and the MOLE turrets!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Refinery workloads	
@@ -5022,9 +5009,6 @@ github.com/SC-Ravaxx/Bedrock. This build is made from that code,
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 and the ? window shows the commit it was built from.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to andydsm for testing most of this!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Prices from UEX	
@@ -5228,9 +5212,6 @@ system is set to another language.
 4 October	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to Fluffy for the Golem report and to andydsm for the	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Prospector one!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -5420,9 +5401,6 @@ also much smaller, and ships and blueprints are available immediately
 after a restore.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to andydsm for the feedback!	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 IN THE GAME	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -5484,9 +5462,6 @@ under the ship is also read from the game’s terrain statistics, and a
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 manually set location returns to the log as soon as it names another one.	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to Tatau for the report.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 The × in match rows	
@@ -5759,9 +5734,6 @@ Sometimes longer. A fix without cost to scanning speed is in progress.
 Location without a quantum jump	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Thanks to Clear-Sky for the report: Bedrock kept showing the moon you	
-
-# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 had already left. It read the location from one log line only, written when	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
@@ -5960,10 +5932,10 @@ When started mid-session, Bedrock previously did not know the current
 location. It now reads the whole game log, 15 MB in a fifth of a second.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Scroll for more.  Report wrong readings via the ? button.	
+Scroll for more.  Report wrong readings via the ? button.	Scrollen für mehr.  Falsche Messwerte über die ?-Schaltfläche melden.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
-Report wrong readings and find contact details via the ? button.	
+Report wrong readings and find contact details via the ? button.	Über die ?-Schaltfläche falsche Messwerte melden und Kontaktdaten finden.
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawRail; src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 Scan	
@@ -5993,7 +5965,7 @@ by Ravaxx	von Ravaxx
 Star Citizen must run in Borderless Window mode	Star Citizen muss im Modus Borderless Window laufen
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawHeader
-Set in Options › Graphics › Window Mode - Capture stays black in Fullscreen	Einstellbar unter Options › Graphics › Window Mode - im Fullscreen bleibt die Aufnahme schwarz
+Set in Options › Graphics › Window Mode - Capture stays black in Fullscreen	Unter Options › Graphics › Window Mode - Aufnahme bleibt im Fullscreen schwarz
 
 # src/gui/WindowFrame.cpp  MinerGUI::drawFooter
 Backup / restore data	Daten sichern / wiederherstellen
