@@ -20,13 +20,85 @@
 #
 # The comment above a text names the files and functions it stands in.
 #
-# 1956 texts.
+# 1998 texts.
 
 # include/CraftedOnly.h  noShopWords
 Craftable only	Nur herstellbar
 
 # include/CraftedOnly.h  noShopWords
 No shop known to UEX	Kein Shop bei UEX bekannt
+
+# include/MiningAdvice.h  gadgetEffects; include/MiningAdvice.h  laserEffects; include/MiningAdvice.h  moduleEffects
+Instability	Instabilität
+
+# include/MiningAdvice.h  gadgetEffects; include/MiningAdvice.h  laserEffects; include/MiningAdvice.h  moduleEffects
+Resistance	Widerstand
+
+# include/MiningAdvice.h  gadgetEffects; include/MiningAdvice.h  laserEffects; include/MiningAdvice.h  moduleEffects
+Optimal charge window	Optimales Ladefenster
+
+# include/MiningAdvice.h  gadgetEffects; include/MiningAdvice.h  laserEffects; include/MiningAdvice.h  moduleEffects
+Optimal charge rate	Optimale Laderate
+
+# include/MiningAdvice.h  gadgetEffects
+Useful ore clustering	Nützliche Erzbündelung
+
+# include/MiningAdvice.h  laserEffects; include/MiningAdvice.h  moduleEffects
+Inert material	Inertes Material
+
+# include/MiningAdvice.h  moduleEffects; src/gui/GearPage.cpp  MinerGUI::drawGearPage
+Laser power	Laserleistung
+
+# include/MiningAdvice.h  moduleEffects; src/gui/GearPage.cpp  MinerGUI::drawGearPage
+Extraction power	Extraktionsleistung
+
+# include/MiningAdvice.h  moduleEffects
+Shatter damage	Zersplitterungsschaden
+
+# include/MiningAdvice.h  moduleEffects
+Catastrophic charge rate	Katastrophale Laderate
+
+# include/OrePlaces.h  placeKindHeading
+PLANETS	PLANETEN
+
+# include/OrePlaces.h  placeKindHeading
+MOONS	MONDE
+
+# include/OrePlaces.h  placeKindHeading
+ASTEROID FIELDS	ASTEROIDENFELDER
+
+# include/OrePlaces.h  placeKindHeading
+CAVES	HÖHLEN
+
+# include/OrePlaces.h  placeKindHeading
+EVENTS	EVENTS
+
+# include/OrePlaces.h  placeKindHeading
+OTHER	SONSTIGE
+
+# src/Datarunner.cpp  whyNotSend
+Sending - Waiting for UEX	Wird gesendet - Warten auf UEX
+
+# src/Datarunner.cpp  whyNotSend
+Sent - This picture's report is on UEX	Gesendet - Die Meldung dieses Bildes ist auf UEX
+
+# src/Datarunner.cpp  whyNotSend
+Picture older than 30 days - UEX takes reports up to 30 days old	Bild älter als 30 Tage - UEX nimmt Meldungen bis 30 Tage an
+
+# src/Datarunner.cpp  whyNotSend
+Game version not known - The picture is not in a LIVE or PTU folder	Spielversion unbekannt - Das Bild liegt nicht in einem LIVE- oder PTU-Ordner
+
+# src/Datarunner.cpp  whyNotSend
+Terminal not known - Select the terminal the picture shows	Terminal unbekannt - Das Terminal auf dem Bild auswählen
+
+# src/Datarunner.cpp  whyNotSend
+List not known - Select BUY or SELL, as the picture shows	Liste unbekannt - BUY oder SELL auswählen, wie auf dem Bild
+
+# src/Datarunner.cpp  whyNotSend
+Nothing to send - Every row is removed or already sent	Nichts zu senden - Jede Zeile ist entfernt oder schon gesendet
+
+# src/Datarunner.cpp  whyNotSend
+Values missing - Fill in the red fields or remove their rows	Werte fehlen - Die roten Felder ausfüllen oder ihre Zeilen entfernen
 
 # src/FabricatorWatch.cpp  fabricatorFootWords
 \snew blueprint marked	\sneuer Blueprint markiert
@@ -52,11 +124,68 @@ Turn on the Owned filter	Owned-Filter einschalten
 # src/FabricatorWatch.cpp  fabricatorFootWords
 Point at each blueprint	Auf jeden Blueprint zeigen
 
+# src/RefineryTerminal.cpp  refineryWorkloadName
+light	gering
+
+# src/RefineryTerminal.cpp  refineryWorkloadName
+moderate	mittel
+
+# src/RefineryTerminal.cpp  refineryWorkloadName
+heavy	hoch
+
+# src/RefineryTerminal.cpp  refineryWorkloadName
+extreme	extrem
+
+# src/Updater.cpp  Updater::checkInBackground
+Invalid version file	Ungültige Versionsdatei
+
+# src/Updater.cpp  Updater::downloadInBackground
+Checksum mismatch - Nothing was unpacked	Prüfsumme stimmt nicht - Nichts wurde entpackt
+
 # src/Wallet.cpp  shortAuec
 \sk	
 
 # src/Wallet.cpp  shortAuec
 \sMil	\sMio.
+
+# src/WalletLog.cpp  walletKindOf
+Not known	Unbekannt
+
+# src/WalletLog.cpp  walletKindOf
+Contracts	Aufträge
+
+# src/WalletLog.cpp  walletKindOf
+Insurance claims	Versicherungsfälle
+
+# src/WalletLog.cpp  walletKindOf; src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery; and 3 more
+Refinery	Raffinerie
+
+# src/WalletLog.cpp  walletKindOf
+Items	Gegenstände
+
+# src/WalletLog.cpp  walletKindOf
+Commodities	Waren
+
+# src/WalletLog.cpp  walletKindOf
+Mining gear	Bergbauausrüstung
+
+# src/WalletLog.cpp  walletKindOf
+Ammunition	Munition
+
+# src/WalletLog.cpp  walletKindOf
+Medical	Medizin
+
+# src/WalletLog.cpp  walletKindOf
+Weapons	Waffen
+
+# src/WalletLog.cpp  walletKindOf
+Armor	Rüstung
+
+# src/app/DatarunnerService.cpp  Application::pushDatarunner
+Waiting for UEX's lists - The picture is checked once they are in	Warten auf die Listen von UEX - Das Bild wird geprüft, sobald sie da sind
+
+# src/app/DatarunnerService.cpp  Application::pushDatarunner
+Game version not known yet - Waiting for UEX	Spielversion noch unbekannt - Warten auf UEX
 
 # src/gui/BlueprintsList.cpp  MinerGUI::craftSubtitle; src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 \srecipes	\sRezepte
@@ -106,7 +235,7 @@ BUILT WITH  · \s	HERGESTELLT MIT  · \s
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 EVERY BLUEPRINT	JEDER BLUEPRINT
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/DatarunnerPage.cpp  MinerGUI::datarunnerFootWords; and 6 more
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/DatarunnerPage.cpp  MinerGUI::datarunnerFootWords; and 5 more
 \sof\s	\svon\s
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
@@ -199,11 +328,11 @@ No results. Esc to clear the search.	Keine Ergebnisse. Esc leert die Suche.
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 Known from start	Von Anfang an bekannt
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/GuiInternal.cpp  contractTitle
-\scontract	\sAuftrag
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
+1 contract	1 Auftrag
 
-# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/GearPage.cpp  MinerGUI::drawGearPage; and 1 more
-s	
+# src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList; src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
+{0} contracts	{0} Aufträge
 
 # src/gui/BlueprintsList.cpp  MinerGUI::paintCraftingList
 SHOPPING LIST	EINKAUFSLISTE
@@ -437,7 +566,10 @@ H
 \s ·  Known from start	\s ·  Von Anfang an bekannt
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-\s ·  Reward from\s	\s ·  Belohnung aus\s
+Reward from 1 contract	Belohnung aus 1 Auftrag
+
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
+Reward from {0} contracts	Belohnung aus {0} Aufträgen
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s ·  No known contract reward	\s ·  Keine bekannte Auftragsbelohnung
@@ -499,11 +631,8 @@ No location data	Keine Ortsdaten
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 DROPPED BY	GEDROPPT VON
 
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/DataFiles.cpp  MinerGUI::importNotesFrom; src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\sfrom\s	\svon\s
-
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
-\soutfits	\sOutfits
+{0} contracts from {1} outfits	{0} Aufträge von {1} Outfits
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 Find in Grind Planner ›	Im Grind-Planer suchen ›
@@ -748,6 +877,12 @@ Nothing to export yet	Noch nichts zu exportieren
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes
 Bedrock notes	Bedrock-Notizen
 
+# src/gui/DataFiles.cpp  MinerGUI::exportNotes; src/gui/DataFiles.cpp  MinerGUI::importNotes
+Bedrock notes (*.txt)	Bedrock-Notizen (*.txt)
+
+# src/gui/DataFiles.cpp  MinerGUI::exportNotes; src/gui/DataFiles.cpp  MinerGUI::importNotes; src/gui/DataFiles.cpp  MinerGUI::backUpData; and 2 more
+All files	Alle Dateien
+
 # src/gui/DataFiles.cpp  MinerGUI::exportNotes
 Export notes	Notizen exportieren
 
@@ -794,6 +929,9 @@ Nothing could be written -\s	Nichts konnte geschrieben werden -\s
 Imported\s	Importiert:\s
 
 # src/gui/DataFiles.cpp  MinerGUI::importNotesFrom
+\sfrom\s	\svon\s
+
+# src/gui/DataFiles.cpp  MinerGUI::importNotesFrom
 \scould not be written	\snicht schreibbar
 
 # src/gui/DataFiles.cpp  MinerGUI::importNotesFrom
@@ -827,6 +965,9 @@ No data to back up yet	Noch keine Daten zum Sichern
 Bedrock data	Bedrock-Daten
 
 # src/gui/DataFiles.cpp  MinerGUI::backUpData
+Bedrock backup (*.bedrock)	Bedrock-Backup (*.bedrock)
+
+# src/gui/DataFiles.cpp  MinerGUI::backUpData
 Back up Bedrock data	Bedrock-Daten sichern
 
 # src/gui/DataFiles.cpp  MinerGUI::backUpData
@@ -846,6 +987,9 @@ Backed up\s	Gesichert:\s
 
 # src/gui/DataFiles.cpp  MinerGUI::backUpData
 \sBlackbox backups	\sBlackbox-Backups
+
+# src/gui/DataFiles.cpp  MinerGUI::restoreData
+Bedrock backup (*.bedrock, *.txt)	Bedrock-Backup (*.bedrock, *.txt)
 
 # src/gui/DataFiles.cpp  MinerGUI::restoreData
 Restore Bedrock data	Bedrock-Daten wiederherstellen
@@ -1160,7 +1304,10 @@ Select ship	Schiff wählen
 Edit ship	Ändern
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
-%.0f  ·  %.0f m  ·  %d slot%s	%.0f  ·  %.0f m  ·  %d Slot%s
+%.0f  ·  %.0f m  ·  %d slot	%.0f  ·  %.0f m  ·  %d Slot
+
+# src/gui/GearPage.cpp  MinerGUI::drawGearPage
+%.0f  ·  %.0f m  ·  %d slots	%.0f  ·  %.0f m  ·  %d Slots
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 Laser heads	Laserköpfe
@@ -1191,12 +1338,6 @@ aUEC
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 LESS	WENIGER
-
-# src/gui/GearPage.cpp  MinerGUI::drawGearPage
-Laser power	Laserleistung
-
-# src/gui/GearPage.cpp  MinerGUI::drawGearPage
-Extraction power	Extraktionsleistung
 
 # src/gui/GearPage.cpp  MinerGUI::drawGearPage
 %.0f m	
@@ -1331,61 +1472,34 @@ Nothing left to earn - Every reward set in the game files is in your library	Nic
 Approx.\s	Ca.\s
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-Next rank in approx.\s	Nächster Rang in ca.\s
+Next rank in approx. 1 run of {1} (+{2} {3} each)	Nächster Rang nach etwa 1 Lauf von {1} (je +{2} {3})
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\srun of\s	\sLauf von\s
+Next rank in approx. {0} runs of {1} (+{2} {3} each)	Nächster Rang nach etwa {0} Läufen von {1} (je +{2} {3})
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\sruns of\s	\sLäufen von\s
+since the {0} reset	seit dem Reset von {0}
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\seach)	\sje)
+in the {0} logs	in den Logs von {0}
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-since the\s	seit dem\s
+, +{0} {1} since	, seitdem +{0} {1}
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\sreset	\sReset
+From your logs: {0} since {1} (you took a {0} mission){2}.	Aus den Logs: {0} seit {1} (eine {0}-Mission angenommen){2}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-in the\s	in den\s
+You set {0} on {1}{2}.	Manuell gesetzt: {0} am {1}{2}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\slogs	\sLogs
+From your logs: +{0} {1} from 1 mission {3}.	Aus den Logs: +{0} {1} aus 1 Mission {3}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\ssince	\sseitdem
+From your logs: +{0} {1} from {2} missions {3}.	Aus den Logs: +{0} {1} aus {2} Missionen {3}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-From your logs:\s	Aus den Logs:\s
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\ssince\s	\sseit\s
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\s(you took a\s	\s(eine Mission als\s
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\smission)	\sangenommen)
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-You set\s	Manuell gesetzt:\s
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\son\s	\sam\s
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-From your logs: +	Aus den Logs: +
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\smission\s	\sMission\s
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-\smissions\s	\sMissionen\s
-
-# src/gui/GrindList.cpp  MinerGUI::paintGrindList
-Your logs show nothing of this outfit\s	Deine Logs zeigen nichts von diesem Outfit\s
+Your logs show nothing of this outfit {0}.	Die Logs zeigen nichts von diesem Outfit {0}.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
 \sPick another rank above to change it.	\sZum Ändern oben einen anderen Rang wählen.
@@ -1498,6 +1612,9 @@ OK
 # src/gui/GrindPlanner.cpp  MinerGUI::createGrind
 Bedrock · Missions	Bedrock · Missionen
 
+# src/gui/GuiInternal.cpp  contractTitle
+\scontract	\sAuftrag
+
 # src/gui/GuiInternal.cpp  fillSlots
 [location]	
 
@@ -1547,13 +1664,13 @@ dngr
 under an hour ago	vor unter einer Stunde
 
 # src/gui/GuiInternal.cpp  reportAge; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-\sh ago	\sh her
+{0} h ago	vor {0} h
 
 # src/gui/GuiInternal.cpp  reportAge
-\sday ago	\sTag her
+1 day ago	vor 1 Tag
 
 # src/gui/GuiInternal.cpp  reportAge
-\sdays ago	\sTage her
+{0} days ago	vor {0} Tagen
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/WindowFrame.cpp  MinerGUI::createControls
 Keys	Tasten
@@ -1572,9 +1689,6 @@ Ore Finder	Erzsucher
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 R	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; and 2 more
-Refinery	Raffinerie
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 – Refining yield, cost and time per station	– Ausbeute, Kosten und Dauer je Station
@@ -1691,6 +1805,9 @@ F, B, N and O also work here	F, B, N und O funktionieren auch hier
 Game data 4.10	Spieldaten 4.10
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
+Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen	Version {0}  ·  Commit {1}  ·  Bergbau-Begleiter für Star Citizen
+
+# src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 BUG REPORTS AND IDEAS	FEHLERBERICHTE UND IDEEN
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
@@ -1769,7 +1886,10 @@ Click to rename	Klicken zum Umbenennen
 \s ·  Click to rename	\s ·  Klicken zum Umbenennen
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
-%ls  ·  %.0f m  ·  %d slot%ls	%ls  ·  %.0f m  ·  %d Slot%ls
+%ls  ·  %.0f m  ·  %d slot	%ls  ·  %.0f m  ·  %d Slot
+
+# src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
+%ls  ·  %.0f m  ·  %d slots	%ls  ·  %.0f m  ·  %d Slots
 
 # src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard; src/gui/RockView.cpp  MinerGUI::drawRockOutput
 LASER HEAD	LASERKOPF
@@ -1913,7 +2033,7 @@ STANDING	ANSEHEN
 BLUEPRINTS	BLUEPRINTS
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
-No mission matches “	Keine Mission passt zu „
+No mission matches “{0}”	Keine Mission passt zu „{0}“
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
 No mission with these filters	Keine Mission mit diesen Filtern
@@ -1941,6 +2061,9 @@ See what’s new	Neuigkeiten ansehen
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 Thank you!	Danke!
+
+# src/gui/NewsWindow.cpp  MinerGUI::paintNews
+Bedrock {0}  ·  A message before the release notes	Bedrock {0}  ·  Eine Nachricht vor den Versionshinweisen
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 More and more of you are using Bedrock.	Immer mehr von euch nutzen Bedrock.
@@ -2270,6 +2393,9 @@ Picture added	Bild hinzugefügt
 \spictures added	\sBilder hinzugefügt
 
 # src/gui/NotesMedia.cpp  MinerGUI::pickFilesForOpenNote
+Pictures (*.png;*.jpg;*.jpeg)	Bilder (*.png;*.jpg;*.jpeg)
+
+# src/gui/NotesMedia.cpp  MinerGUI::pickFilesForOpenNote
 Add a picture to this note	Bild zu dieser Notiz hinzufügen
 
 # src/gui/NotesMedia.cpp  MinerGUI::drawMediaRail
@@ -2474,16 +2600,13 @@ All systems	Alle Systeme
 Also secondary ore:\s	Auch Nebenerz:\s
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-an\s	einem\s
+{0} of an {1} rock	{0} in einem {1}-Gestein
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-a\s	einem\s
+{0} of a {1} rock	{0} in einem {1}-Gestein
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-\srock	\sGestein
-
-# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-\srocks	\sGestein
+{0} of {1} rocks	{0} in {1}-Gesteinen
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \s ·  Nearly full	\s ·  Fast voll
@@ -2867,10 +2990,10 @@ Cheapest	Am günstigsten
 Just now	Gerade eben
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-\smin ago	\smin her
+{0} min ago	vor {0} min
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-\sd ago	\sd her
+{0} d ago	vor {0} T
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 No station above base yield	Keine Station über der Basisausbeute
@@ -3873,6 +3996,9 @@ Available shortly	Bald verfügbar
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 What’s new	Neuigkeiten
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Version {0}  ·  Changes since your previous version	Version {0}  ·  Änderungen seit der vorigen Version
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 22 November	

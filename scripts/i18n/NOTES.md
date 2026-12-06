@@ -445,6 +445,75 @@ Composed word order shows: "eingestellt 2 Tage her" (posted + "2 days ago") - ta
 Not checked here: Windows (Segoe UI is narrower than DejaVu: the counts there will be lower), the plugin
 pictures, the phone page (its texts are not looked up - task 9).
 
+### R2.7a German after tasks 9 and 10
+
+lang/de.tsv made again from the catalogue after task 10 (1998 texts): the 76 texts new with tasks 9 and 10
+translated (task 9's 40 - gear axes, place groups, wallet kinds, Datarunner and update notes - and task
+10's 36 - the whole sentences with {0} {1}, the singulars, the filter words), the 34 pieces task 10 took
+away dropped (keys of the old and the new file compared: 76 new, 34 gone). Same brief and same read-through as above; NOT read by a German native speaker.
+
+`python3 scripts/i18n/check.py <wrapped tree> lang/de.tsv`: 1998 lines, 1261 with a translation Bedrock
+uses, 737 empty (English); 0 placeholder or {n} faults, 0 spaces at the ends that differ, 0 lines without
+a tab, 0 keys the code does not have.
+
+The text check again (`python3 scripts/i18n/window_report.py shots/t10w_<p>.log shots/de3_<p>.log`; the
+wrapped build of task 10, de.tsv beside it, BEDROCK_LANG=de). At 100 %:
+
+| window | pictures | CUT new (lang / en) | CLIPPED new (lang / en) | OVERLAP new (lang / en) | SPLIT new (lang / en) |
+|---|---|---|---|---|---|
+| about | 1 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| blueprint | 11 | +0 (0 / 0) | +0 (0 / 0) | +0 (2 / 2) | +0 (0 / 0) |
+| blueprints | 7 | +0 (0 / 0) | +8 (8 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| datarunner | 19 | +2 (2 / 0) | +5 (5 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| first | 1 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| gear | 17 | +0 (0 / 0) | +0 (3 / 3) | +0 (0 / 0) | +0 (0 / 0) |
+| loadout | 7 | +0 (0 / 0) | +0 (0 / 0) | +3 (3 / 0) | +0 (0 / 0) |
+| missions | 2 | +0 (4 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| notes | 8 | +0 (12 / 12) | +7 (7 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| overlay | 33 | +1 (5 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| phone | 12 | +0 (0 / 0) | +1 (1 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| places | 1 | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| planner | 38 | +1 (1 / 0) | +1 (2 / 1) | +7 (7 / 0) | +0 (0 / 0) |
+| refinery | 14 | +0 (0 / 0) | +0 (0 / 0) | +15 (25 / 10) | +0 (0 / 0) |
+| rock | 25 | +2 (14 / 12) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| settings | 19 | +6 (6 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| uex | 11 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (2 / 2) |
+| whats | 3 | +0 (0 / 0) | +0 (2 / 2) | +3 (3 / 0) | +0 (0 / 0) |
+| all | | +13 | +25 | +30 | +0 |
+
+At 125 %:
+
+| window | pictures | CUT new (lang / en) | CLIPPED new (lang / en) | OVERLAP new (lang / en) | SPLIT new (lang / en) |
+|---|---|---|---|---|---|
+| about | 1 | +0 (0 / 0) | +2 (2 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| blueprint | 11 | +0 (0 / 0) | +0 (0 / 0) | +0 (2 / 2) | +0 (0 / 0) |
+| blueprints | 7 | +0 (0 / 0) | +8 (10 / 2) | +0 (0 / 0) | +0 (0 / 0) |
+| datarunner | 19 | +2 (2 / 0) | +5 (5 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| first | 1 | +0 (0 / 0) | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| gear | 17 | +0 (0 / 0) | -1 (2 / 3) | +1 (1 / 0) | +0 (0 / 0) |
+| loadout | 7 | +0 (0 / 0) | -7 (0 / 7) | +10 (10 / 0) | +0 (0 / 0) |
+| missions | 2 | +0 (4 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| news | 3 | +0 (0 / 0) | -1 (0 / 1) | +0 (0 / 0) | +0 (0 / 0) |
+| notes | 8 | +0 (12 / 12) | +7 (14 / 7) | +0 (0 / 0) | +0 (0 / 0) |
+| overlay | 33 | +1 (5 / 4) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| phone | 12 | +0 (0 / 0) | +1 (1 / 0) | +1 (1 / 0) | +0 (0 / 0) |
+| places | 1 | +1 (1 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| planner | 38 | +1 (1 / 0) | -41 (39 / 80) | +36 (36 / 0) | +0 (0 / 0) |
+| refinery | 14 | +0 (0 / 0) | +0 (0 / 0) | +15 (30 / 15) | +0 (0 / 0) |
+| rock | 25 | +2 (14 / 12) | -27 (0 / 27) | +0 (0 / 0) | +0 (0 / 0) |
+| settings | 19 | +6 (6 / 0) | +0 (0 / 0) | +0 (0 / 0) | +0 (0 / 0) |
+| site | 6 | +0 (0 / 0) | -2 (0 / 2) | +0 (0 / 0) | +0 (0 / 0) |
+| tour | 11 | +0 (0 / 0) | -1 (0 / 1) | +0 (0 / 0) | +0 (0 / 0) |
+| uex | 11 | +0 (0 / 0) | -1 (0 / 1) | +0 (0 / 0) | +0 (2 / 2) |
+| whats | 3 | +0 (0 / 0) | +0 (2 / 2) | +3 (3 / 0) | +0 (0 / 0) |
+| all | | +13 | -57 | +67 | +0 |
+
+Against the tables above (task 6's build, the first de.tsv): the planner's line now reads "eingestellt vor 2
+Tagen" (was "eingestellt 2 Tage her"); the refinery's load words are German ("gering", "mittel", "hoch") and
+its overlaps fall from 27 to 25 at 100 %; What's New counts 3 new overlaps - "Neuigkeiten" against the
+German version line under it, 2.9 px high: the box of the heading's "g" reaches into the line's box, the
+picture shows no touch (shots/de3_100/whats_new.png, looked at). Everything else is as above.
+
 ## R2.8 A translator's guide, a draft (task 8)
 
 scripts/i18n/TRANSLATING.md: where the English list comes from, the file's rules (as Lang.cpp reads it:
