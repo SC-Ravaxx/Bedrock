@@ -521,7 +521,8 @@ scripts/i18n/TRANSLATING.md: where the English list comes from, the file's rules
 folder's lang/, the LANGUAGE card in Settings, the next start), check.py, and CJK. Not linked from the
 repository's README.md (`grep -n TRANSLATING README.md` - nothing). Its rules are the code's as of this
 branch: placeholders exactly as the English (R2.2), a leading # written \u0023, the choice for the next
-start (R2.6). Section 2's last point (word order) changes with task 10.
+start (R2.6). Since task 10, section 2 also says that {0} {1} may move but none be dropped or added,
+and that a singular and a plural are two texts (R2.10).
 
 ## R2.9 Narrow texts that are drawn (task 9)
 
