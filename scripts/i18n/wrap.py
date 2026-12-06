@@ -9,6 +9,7 @@ import os
 import re
 import sys
 
+sys.dont_write_bytecode = True   # no __pycache__ in the repository
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from texts import scan_tree, enclosing, KEY_CALLS, written  # noqa: E402
 from cpplex import tokenize  # noqa: E402

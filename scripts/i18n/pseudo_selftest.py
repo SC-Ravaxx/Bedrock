@@ -4,7 +4,8 @@
 # A check that fails only under BEDROCK_LANG=pseudo saw a text that tr() gave back marked. Either the check
 # compares a text shown on the screen with its English wording (known: listed in pseudo_known.tsv, label
 # <TAB> the reason) or a key was wrapped by mistake (not known: exit 1; put it right in never.tsv or the
-# rules, never in the check).
+# rules, never in the check). Exit 1 too when a log holds no check, the two runs do not hold the same number
+# of checks (a run that ended early), or the English run fails one.
 import re
 import sys
 
@@ -37,17 +38,17 @@ def main(argv):
                 if line.strip() and not line.startswith('#'):
                     known.append(MASK.sub('#', line.split('\t')[0].strip()))
     english, pseudo = labels(argv[1]), labels(argv[2])
-    passed = {}
-    for state, label in english:
-        passed.setdefault(label[:60], state == '[PASS]')
     print(f'English run: {len(english)} checks, {sum(1 for s, _ in english if s == "[FAIL]")} failed; '
           f'pseudo run: {len(pseudo)} checks, {sum(1 for s, _ in pseudo if s == "[FAIL]")} failed')
+    if not english or len(english) != len(pseudo) or any(s == '[FAIL]' for s, _ in english):
+        print('the two runs do not hold the same checks, or the English run fails some')
+        return 1
     fresh = []
     old = 0
     for state, label in pseudo:
         if state != '[FAIL]':
             continue
-        if any(label.startswith(k[:60]) or k.startswith(label[:60]) for k in known):
+        if any(k and label.startswith(k[:60]) for k in known):
             old += 1
             continue
         fresh.append(label)

@@ -5,9 +5,12 @@
 
 A check's label is its line without the measured part at its end - the last
 "(...)" (times, ports, tokens, the clock) - which differs between two runs of
-one binary, and with every number in it read as "#" (the lookup cost). Prints the counts of both logs and every label only one of them
-has; exit 0 when both pass and fail the same checks, 1 otherwise.
+one binary; in the line of the lookup cost, and only there, every number is
+read as "#". Prints the counts of both logs and every label one of them has
+more often than the other; exit 0 when both pass and fail the same checks,
+each as often, 1 otherwise or when a log holds no check.
 """
+import collections
 import re
 import sys
 
@@ -26,7 +29,8 @@ def label(text):
                 if depth == 0:
                     text = text[:i].rstrip()
                     break
-    return re.sub(r'\d+(?:\.\d+)?', '#', text)
+    # only the measured figures: the lookup cost
+    return re.sub(r'\d+(?:\.\d+)?', '#', text) if text.startswith('Language: a lookup costs') else text
 
 
 def checks(path):
@@ -46,9 +50,12 @@ def main():
     a, b = checks(sys.argv[1]), checks(sys.argv[2])
     for name, c in ((sys.argv[1], a), (sys.argv[2], b)):
         print(f"{name}: {sum(1 for s, _ in c if s == 'PASS')} passed, {sum(1 for s, _ in c if s == 'FAIL')} failed")
-    sa, sb = sorted(a), sorted(b)
-    only_a = [x for x in sa if x not in set(sb)]
-    only_b = [x for x in sb if x not in set(sa)]
+    ca, cb = collections.Counter(a), collections.Counter(b)
+    only_a = sorted((ca - cb).elements())
+    only_b = sorted((cb - ca).elements())
+    if not a or not b:
+        print('a log without a check')
+        return 1
     for s, t in only_a:
         print(f"  only in a: [{s}] {t}")
     for s, t in only_b:

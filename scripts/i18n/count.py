@@ -5,6 +5,7 @@ import collections
 import os
 import sys
 
+sys.dont_write_bytecode = True   # no __pycache__ in the repository
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from texts import scan_tree, written, read_back  # noqa: E402
 
@@ -34,10 +35,14 @@ def main(argv):
     keys_out = argv[argv.index('--keys') + 1] if '--keys' in argv else None
     scans, never, tables = scan_tree(root)
     lits = [lit for s in scans for lit in s.lits]
-    parts = sum(lit.parts for lit in lits)
-    print(f'wide literals: {parts} tokens, {len(lits)} once adjacent ones are joined '
-          f'({sum(1 for lit in lits if lit.parts > 1)} joined groups); '
-          f'{sum(s.macro_wide for s in scans)} more in macro lines')
+    # a narrow literal inside TR_NOOP is listed with a file's literals (it is a text of the catalogue) and
+    # counted apart here: the first line is of wide literals
+    narrow = sum(1 for lit in lits if lit.kind == 'narrow')
+    wide = [lit for lit in lits if lit.kind != 'narrow']
+    parts = sum(lit.parts for lit in wide)
+    print(f'wide literals: {parts} tokens, {len(wide)} once adjacent ones are joined '
+          f'({sum(1 for lit in wide if lit.parts > 1)} joined groups); '
+          f'{sum(s.macro_wide for s in scans)} more in macro lines; and {narrow} narrow in TR_NOOP')
     gui = [lit for lit in lits if lit.file.startswith('src/gui/')]
     print(f'under src/gui: {sum(lit.parts for lit in gui)} tokens, {len(gui)} joined')
     by_cls = collections.Counter(lit.cls for lit in lits)
