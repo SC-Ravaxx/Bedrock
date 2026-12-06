@@ -4,6 +4,7 @@
 // nowhere else. Nothing here plays.
 #include "TargetPing.h"
 
+#include <algorithm>
 #include <cstring>
 
 #if defined(_MSC_VER)
@@ -102,8 +103,9 @@ Sound mp3Sound(const std::vector<unsigned char>& bytes) {
     const Mp3Frames frames = mp3Frames(bytes);
     if (!frames.found) return out;
     out.seconds = frames.seconds;
-    // (said of a file read only to the limit too: its frames go on past it)
-    if (frames.seconds > SOUND_SECONDS_MOST) {
+    // (said of a file read only to the limit too: its frames go on past it;
+    // an encoder's own frames are allowed for)
+    if (frames.seconds > mp3SecondsMost(frames.rate)) {
         out.fault = SoundFault::TooLong;
         return out;
     }
@@ -133,9 +135,25 @@ Sound mp3Sound(const std::vector<unsigned char>& bytes) {
     const std::size_t each = 2 * (std::size_t)frames.channels;
     if (samples.size() < each) return out;
     out.seconds = (double)(samples.size() / each) / frames.rate;
-    if (out.seconds > SOUND_SECONDS_MOST) {
+    if (out.seconds > mp3SecondsMost(frames.rate)) {
         out.fault = SoundFault::TooLong;
         return out;
+    }
+    // Longer than SOUND_SECONDS_MOST by the encoder's own frames: brought to
+    // it, the silence in front first (the Info frame, the delay), then the
+    // end - kept as a WAV, the sound is read again as one at the next start
+    const std::size_t most = (std::size_t)(SOUND_SECONDS_MOST * frames.rate);
+    const std::size_t total = samples.size() / each;
+    if (total > most) {
+        std::size_t lead = 0;
+        while (lead < total - most &&
+               std::all_of(samples.begin() + (std::ptrdiff_t)(lead * each), samples.begin() + (std::ptrdiff_t)((lead + 1) * each),
+                           [](unsigned char b) { return b == 0; })) {
+            lead++;
+        }
+        samples.erase(samples.begin(), samples.begin() + (std::ptrdiff_t)(lead * each));
+        samples.resize(most * each);
+        out.seconds = (double)most / frames.rate;
     }
     wavHeader(out.wav, (unsigned)frames.channels, (unsigned)frames.rate, 16, (unsigned)samples.size());
     out.wav.insert(out.wav.end(), samples.begin(), samples.end());

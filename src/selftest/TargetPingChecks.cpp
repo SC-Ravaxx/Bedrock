@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 
 #ifndef _WIN32
@@ -296,10 +297,10 @@ void checkTargetPing(bool& allPassed) {
                 std::vector<unsigned char>(words.begin(), words.end()),
                 wavOf(2, 1, 22050, 4, 400),            // ADPCM
                 wavOf(85, 2, 44100, 16, 400),          // MP3 inside a WAV
-                wavOf(3, 1, 44100, 32, 400),           // floats
-                wavOf(0xFFFE, 1, 44100, 32, 400, 3),   // ...and in the long form
+                wavOf(3, 1, 44100, 64, 400),           // floats of 64 bits
+                wavOf(0xFFFE, 1, 44100, 64, 400, 3),   // ...and in the long form
                 wavOf(1, 3, 44100, 16, 400),
-                wavOf(1, 1, 96000, 16, 400),
+                wavOf(1, 1, 200000, 16, 400),
                 wavOf(1, 1, 4000, 16, 400),
                 wavOf(1, 1, 22050, 12, 400),
                 wavOf(1, 1, 22050, 16, 0),
@@ -316,7 +317,7 @@ void checkTargetPing(bool& allPassed) {
         }
         allPassed &= check(ok && none.size() == 19,
                            "own sound: 19 files that are no plain WAV are refused - too short, not RIFF or not "
-                           "WAVE, text, ADPCM, MP3 in a WAV, floats, three channels, 96 and 4 kHz, 12 bits, no "
+                           "WAVE, text, ADPCM, MP3 in a WAV, floats of 64 bits, three channels, 200 and 4 kHz, 12 bits, no "
                            "samples, no format before them, a format cut short, a chunk longer than the file, a "
                            "second format after the samples, the samples cut off");
     }
@@ -328,10 +329,66 @@ void checkTargetPing(bool& allPassed) {
         for (int k = 0; k < 4; k++) minute[40 + (std::size_t)k] = (unsigned char)((declared >> (8 * k)) & 0xFF);
         const P::Sound read = P::checkSound(minute);
         allPassed &= check(over.fault == Fault::TooLong && over.wav.empty() && read.fault == Fault::TooLong &&
-                               std::abs(read.seconds - 60.0) < 1e-9 && P::SOUND_SECONDS_MOST * 48000 * 2 * 4 < P::SOUND_BYTES_MOST,
+                               std::abs(read.seconds - 60.0) < 1e-9 && P::SOUND_SECONDS_MOST * P::SOUND_RATE_MOST * 2 * 4 < P::SOUND_BYTES_MOST,
                            "own sound: longer than 5 s is too long - also where only the file's first bytes were "
                            "read and its header says a minute; 5 s of the largest form taken are under the most "
                            "that is read");
+    }
+    {
+        // floats of 32 bits, scaled to 16; rates over 48 kHz brought down by a whole factor, each frame kept the
+        // mean of that many
+        const auto floatWav = [&](unsigned kind, unsigned channels, unsigned rate, const std::vector<float>& values) {
+            std::vector<unsigned char> data;
+            for (float v : values) {
+                std::uint32_t raw = 0;
+                std::memcpy(&raw, &v, sizeof raw);
+                le(data, raw, 4);
+            }
+            std::vector<unsigned char> chunks;
+            chunk(chunks, "fmt ", form(kind, channels, rate, 32, kind == 0xFFFE ? 3 : 0));
+            chunk(chunks, "data", data);
+            return riff(chunks);
+        };
+        const auto pcm16 = [&](unsigned channels, unsigned rate, const std::vector<int>& values) {
+            std::vector<unsigned char> data;
+            for (int v : values) le(data, (unsigned long long)(unsigned short)(short)v, 2);
+            std::vector<unsigned char> chunks;
+            chunk(chunks, "fmt ", form(1, channels, rate, 16));
+            chunk(chunks, "data", data);
+            return riff(chunks);
+        };
+        const auto samples = [](const P::Sound& s) {
+            std::vector<int> out;
+            for (std::size_t i = 44; i + 1 < s.wav.size(); i += 2) out.push_back((int)(short)(s.wav[i] | (s.wav[i + 1] << 8)));
+            return out;
+        };
+        const auto rateOf = [](const P::Sound& s) {
+            return s.wav.size() < 28 ? 0u : (unsigned)(s.wav[24] | (s.wav[25] << 8) | (s.wav[26] << 16) | ((unsigned)s.wav[27] << 24));
+        };
+        const std::vector<float> values = {0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 2.0f, -2.0f, std::nanf("")};
+        const std::vector<int> scaled = {0, 16384, -16384, 32767, -32767, 32767, -32767, 0};
+        const P::Sound plain = P::checkSound(floatWav(3, 1, 44100, values)), longForm = P::checkSound(floatWav(0xFFFE, 1, 44100, values));
+        const P::Sound twice = P::checkSound(pcm16(1, 96000, {100, 300, -100, -300, 7, 8}));
+        std::vector<unsigned char> bytes8;
+        {
+            std::vector<unsigned char> chunks;
+            chunk(chunks, "fmt ", form(1, 2, 88200, 8));
+            chunk(chunks, "data", {10, 20, 30, 40});
+            bytes8 = riff(chunks);
+        }
+        const P::Sound eight = P::checkSound(bytes8);
+        const P::Sound most = P::checkSound(floatWav(3, 2, 192000, std::vector<float>(192000u * 5u * 2u, 0.25f)));
+        bool fives = most.fault == Fault::None && rateOf(most) == 48000 && most.wav.size() == 44 + 240000u * 4u &&
+                     std::abs(most.seconds - 5.0) < 1e-9;
+        for (std::size_t i = 44; fives && i + 1 < most.wav.size(); i += 2) fives = most.wav[i] == 0x00 && most.wav[i + 1] == 0x20;
+        allPassed &= check(plain.fault == Fault::None && samples(plain) == scaled && plain.wav[34] == 16 && rateOf(plain) == 44100 &&
+                               longForm.fault == Fault::None && longForm.wav == plain.wav && twice.fault == Fault::None &&
+                               rateOf(twice) == 48000 && samples(twice) == std::vector<int>{200, -200, 8} &&
+                               eight.fault == Fault::None && rateOf(eight) == 44100 && eight.wav.size() == 46 &&
+                               eight.wav[34] == 8 && eight.wav[44] == 20 && eight.wav[45] == 30 && fives,
+                           "own sound: a WAV of floats is taken, scaled to 16 bits (too loud held at full scale, not a "
+                           "number silent), and one of up to 192 kHz is brought down by a whole factor to 48 or 44.1 "
+                           "kHz, each frame the mean - 5 s at 192 kHz, stereo, floats too");
     }
     {
         const std::string longName = std::string(78, 'a') + "\xC3\xA4\xC3\xB6.wav";   // 78 letters, then two of two bytes
@@ -449,10 +506,10 @@ void checkTargetPing(bool& allPassed) {
                                    std::to_string((int)(hertz + 0.5)) + " Hz, peak " + std::to_string(peak) +
                                    " of 32767, RMS " + std::to_string((int)(rms + 0.5)) + " (a sine's: 724)");
         // too long by its frames alone; cut off; read only to the limit; and frames of noise
-        const P::Sound longOne = P::checkSound(silentFrames(192)), cutOne = P::checkSound(cut);
+        const P::Sound longOne = P::checkSound(silentFrames(196)), cutOne = P::checkSound(cut);
         std::vector<unsigned char> toLimit = silentFrames((int)(P::SOUND_BYTES_MOST / 104) + 1);
         toLimit.resize(P::SOUND_BYTES_MOST + 1);
-        bool ok = longOne.fault == Fault::TooLong && longOne.wav.empty() && P::checkSound(silentFrames(191)).fault == Fault::None &&
+        bool ok = longOne.fault == Fault::TooLong && longOne.wav.empty() && P::checkSound(silentFrames(195)).fault == Fault::None &&
                   cutOne.fault == Fault::NotSound && cutOne.wav.empty() && P::checkSound(toLimit).fault == Fault::TooLong &&
                   P::checkSound(freeForm).fault == Fault::NotSound;
         unsigned seed = 5120u;
@@ -465,9 +522,29 @@ void checkTargetPing(bool& allPassed) {
             const P::Sound got = P::checkSound(noise);
             ok = got.fault == Fault::None ? got.wav.size() > 44 && got.wav.size() <= 44 + 12 * 1152 * 2 : got.wav.empty();
         }
-        allPassed &= check(ok, "own sound: an MP3 of 192 frames (5.02 s) is too long and one of 191 is not, one read "
+        allPassed &= check(ok, "own sound: an MP3 of 196 frames (5.12 s) is too long and one of 195 is not, one read "
                                "only to the limit is too long, one with its last frame cut off is refused; 200 MP3s "
                                "of noise inside their frames are decoded or refused, never more than their frames hold");
+        // 5 s of sound as an encoder writes it: an Info frame, 576 samples of delay, the end padded - 194 frames,
+        // 5.07 s. Taken, and brought to 5 s (the silence in front first), so that the copy kept reads back.
+        std::vector<unsigned char> encoded = silentFrames(1), tones = toneFrames(193);
+        encoded.insert(encoded.end(), tones.begin(), tones.end());
+        const P::Sound five = P::checkSound(encoded);
+        const P::Sound keptFive = P::checkSound(P::soundToKeep(five));
+        // (what went in front: the Info frame's 1152 samples and the tone's own first silent ones, 2,988 at most)
+        std::size_t z = 0;
+        while (44 + 2 * z + 1 < tone.wav.size() && tone.wav[44 + 2 * z] == 0 && tone.wav[45 + 2 * z] == 0) z++;
+        const std::size_t skip = std::min<std::size_t>(1152 + z, 194u * 1152u - 220500u) - 1152;
+        bool frontGone = five.wav.size() == 44 + 220500u * 2u && skip + 2304 <= 20 * 1152;
+        for (std::size_t i = 0; frontGone && i < 2304; i++) {
+            frontGone = five.wav[44 + 2 * i] == tone.wav[44 + 2 * (skip + i)] && five.wav[45 + 2 * i] == tone.wav[45 + 2 * (skip + i)];
+        }
+        allPassed &= check(five.fault == Fault::None && five.wav.size() == 44 + 220500u * 2u &&
+                               std::abs(five.seconds - 5.0) < 1e-9 && frontGone && keptFive.fault == Fault::None &&
+                               keptFive.wav == five.wav,
+                           "own sound: an MP3 of 5 s with its encoder's frames (an Info frame in front, delay and "
+                           "padding: 194 frames, 5.07 s) is taken and kept at 5 s, its silent first frame gone - "
+                           "the copy reads back at the next start");
     }
     // ---- the file taken into the data folder, and never into a bug report ----
     [&] {
@@ -497,11 +574,11 @@ void checkTargetPing(bool& allPassed) {
         const std::string onDisk = readFile(keep);
         ok &= fromMp3.fault == Fault::None && fromMp3.name == "quiet.mp3" && onDisk.compare(0, 4, "RIFF") == 0 &&
               P::keptSound(keep).wav == fromMp3.wav && P::keptSound(keep).name == "quiet.mp3";
-        // a cover picture of 2.5 MB in the MP3's tag is passed over as the file is read; a folder is no file
+        // a cover picture of 9 MB in the MP3's tag is passed over as the file is read; a folder is no file
         std::string cover = "ID3\x04";
         cover.append(2, '\0');
-        for (int k = 3; k >= 0; k--) cover += (char)((2500000 >> (7 * k)) & 0x7F);
-        cover.append(2500000, 'p');
+        for (int k = 3; k >= 0; k--) cover += (char)((9000000 >> (7 * k)) & 0x7F);
+        cover.append(9000000, 'p');
         cover.append(mp3.begin(), mp3.end());
         writeFile(root / "from" / "cover.mp3", cover);
         const P::Sound behindTag = P::takeSound(root / "from" / "cover.mp3", keep);
@@ -512,7 +589,7 @@ void checkTargetPing(bool& allPassed) {
         allPassed &= check(ok && files == 2,
                            "own sound: a file chosen is copied into the data folder under one name, with its own "
                            "name inside - a WAV as plain samples, an MP3 decoded, its tag with a cover picture of "
-                           "2.5 MB passed over; a file refused or a folder leaves the one kept alone, and no half "
+                           "9 MB passed over; a file refused or a folder leaves the one kept alone, and no half "
                            "copy stays");
         // the debug folder's zip takes named files alone: a sound lying even there does not go
         namespace D = SCMiner::DebugZip;

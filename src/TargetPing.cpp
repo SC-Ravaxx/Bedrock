@@ -6,7 +6,9 @@
 
 #include "GameLogPlaces.h"   // toUtf8
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <fstream>
 
@@ -106,7 +108,7 @@ Sound checkSound(const std::vector<unsigned char>& bytes) {
     // no WAV: an MP3, or nothing Bedrock plays
     if (size < 12 || !word(0, "RIFF") || !word(8, "WAVE")) return mp3Sound(bytes);
     unsigned channels = 0, bits = 0, rate = 0;
-    bool form = false, sound = false;
+    bool form = false, sound = false, floats = false;
     std::size_t samplesAt = 0;
     unsigned long long frames = 0;
     // chunk by chunk, each one's 8 bytes there before they are read
@@ -127,9 +129,11 @@ Sound checkSound(const std::vector<unsigned char>& bytes) {
                 if (length < 40 || body + 26 > size) return out;
                 kind = u16(body + 24);
             }
-            // plain samples alone: nothing compressed, no floats
-            if (kind != 1 || channels < 1 || channels > 2 || rate < 8000 || rate > 48000 ||
-                (bits != 8 && bits != 16 && bits != 24 && bits != 32)) {
+            // plain samples, or floats of 32 bits: nothing compressed
+            floats = kind == 3;
+            if ((kind != 1 && !floats) || channels < 1 || channels > 2 || rate < SOUND_RATE_LEAST ||
+                rate > SOUND_RATE_MOST || (!floats && bits != 8 && bits != 16 && bits != 24 && bits != 32) ||
+                (floats && bits != 32)) {
                 return out;
             }
             form = true;
@@ -164,15 +168,43 @@ Sound checkSound(const std::vector<unsigned char>& bytes) {
         at = body + length + (length & 1);
     }
     if (!sound) return out;
-    // the samples under a header of Bedrock's own; 24 and 32 bits to their top 16
+    // the samples under a header of Bedrock's own: 8 bits as they are, the
+    // rest as 16 - 24 and 32 bits their top 16, floats scaled to it - and
+    // over SOUND_RATE_KEPT brought down by a whole factor, each frame kept
+    // the mean of that many
     const unsigned each = bits / 8, kept = bits == 8 ? 1 : 2;
-    const unsigned long long count = frames * channels;
+    const unsigned step = (rate + SOUND_RATE_KEPT - 1) / SOUND_RATE_KEPT;
+    const unsigned long long keptFrames = frames / step;
+    if (keptFrames == 0) {
+        out.seconds = 0.0;
+        return out;
+    }
+    const auto value = [&](std::size_t at) -> long {
+        if (bits == 8) return bytes[at];   // 0 to 255, 128 the silence
+        if (floats) {
+            const std::uint32_t raw = (std::uint32_t)u32(at);
+            float f = 0.0f;
+            std::memcpy(&f, &raw, sizeof f);
+            if (!(f == f)) f = 0.0f;   // not a number: silence
+            f = std::clamp(f, -1.0f, 1.0f);
+            return std::lround(f * 32767.0f);
+        }
+        return (long)(short)(bytes[at + each - 2] | (bytes[at + each - 1] << 8));
+    };
+    const unsigned long long count = keptFrames * channels;
     out.wav.reserve((std::size_t)(WAV_HEADER_BYTES + count * kept));
-    wavHeader(out.wav, channels, rate, kept * 8, (unsigned)(count * kept));
-    for (unsigned long long i = 0; i < count; i++) {
-        const std::size_t sample = samplesAt + (std::size_t)(i * each);
-        if (kept == 2) out.wav.push_back(bytes[sample + each - 2]);
-        out.wav.push_back(bytes[sample + each - 1]);
+    wavHeader(out.wav, channels, rate / step, kept * 8, (unsigned)(count * kept));
+    for (unsigned long long f = 0; f < keptFrames; f++) {
+        for (unsigned c = 0; c < channels; c++) {
+            long sum = 0;
+            for (unsigned k = 0; k < step; k++) {
+                sum += value(samplesAt + (std::size_t)(((f * step + k) * channels + c) * each));
+            }
+            const long half = (long)step / 2;
+            const long mean = (sum >= 0 ? sum + half : sum - half) / (long)step;
+            if (kept == 2) out.wav.push_back((unsigned char)(mean & 0xFF));
+            out.wav.push_back((unsigned char)((kept == 2 ? mean >> 8 : mean) & 0xFF));
+        }
     }
     out.fault = SoundFault::None;
     return out;

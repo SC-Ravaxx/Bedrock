@@ -418,7 +418,8 @@ What the app writes to disk
 ---------------------------
 Your settings (region_config.txt), your blueprint library
 (owned_blueprints.txt, with the log lines it came from), your own notes under
-notes\, your refinery work orders (refinery_orders.txt), a handful of small
+notes\, your refinery work orders (refinery_orders.txt), the sound you chose
+for target ores (target_sound.wav, a copy of your file), a handful of small
 files that remember your choices (the place set by hand, the ores you look
 for, the loadout, the shopping list, the window, the colours, the phone's
 address) and, in the folder debug\:

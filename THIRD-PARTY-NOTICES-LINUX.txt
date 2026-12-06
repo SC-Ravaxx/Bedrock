@@ -36674,8 +36674,8 @@ MP3 decoder (dr_mp3)
 dr_mp3 - MP3 audio decoder, by David Reid
 https://github.com/mackron/dr_libs
 
-dr_mp3.h is the file as it stood at commit
-7f032b984ae5dd3ab8a58721375aca9200f91965, unchanged. Bedrock uses it to read
+dr_mp3.h is release v0.7.4 (tag mp3-0.7.4) as it stood at commit
+aec2dd20667f54acfdb66031217df6d240f56c52, unchanged. Bedrock uses it to read
 an MP3 file chosen as the sound for target ores (src/SoundMp3.cpp). It is
 based on minimp3, whose notice follows its own.
 
