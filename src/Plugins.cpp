@@ -6,6 +6,7 @@
 #include "MiniJson.h"
 #include "PluginKeys.h"
 #include "Reputation.h"
+#include "TextTools.h"
 #include "UexPrices.h"
 #include "UexVehicles.h"
 #include "PluginsDetail.h"
@@ -867,16 +868,36 @@ struct Api {
             sizes = {1, 2, 4, 8, 16, 24, 32};
         }
         const int want = lua_isnoneornil(L, 3) ? -1 : (int)std::clamp<lua_Integer>(luaL_checkinteger(L, 3), 0, 100000);
+        // the modules fitted, where it takes others: "Cargo Module"
+        const std::string module = lua_isstring(L, 4) ? lua_tostring(L, 4) : "";
+        const std::vector<UexVehicle>* vehicles = p->places_ && p->places_->vehicles ? p->places_->vehicles.get() : nullptr;
         std::string name;
-        const std::vector<CargoPack::Grid> grids =
-            CargoPack::gridsOf(ship, p->places_ && p->places_->vehicles ? p->places_->vehicles.get() : nullptr, &name);
-        if (grids.empty()) {
+        std::vector<std::string> modules;
+        const std::vector<CargoPack::Grid> grids = CargoPack::gridsOf(ship, vehicles, &name, module, &modules);
+        if (grids.empty() && modules.empty()) {
             lua_pushnil(L);
             return 1;
         }
         const CargoPack::Load load = CargoPack::fit(grids, sizes, want);
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 8);
         field(L, "ship", name);
+        // ...and which: the one asked for, else its default's; each it
+        // takes with what it holds in these boxes
+        if (!modules.empty()) {
+            std::string fitted = modules.front();
+            for (const std::string& m : modules) {
+                if (TextTools::lowerAscii(m) == TextTools::lowerAscii(module)) fitted = m;
+            }
+            field(L, "module", fitted);
+            lua_createtable(L, (int)modules.size(), 0);
+            for (size_t m = 0; m < modules.size(); m++) {
+                lua_createtable(L, 0, 2);
+                field(L, "name", modules[m]);
+                field(L, "capacity", (double)CargoPack::fit(CargoPack::gridsOf(ship, vehicles, nullptr, modules[m]), sizes).capacity);
+                lua_rawseti(L, -2, (lua_Integer)m + 1);
+            }
+            lua_setfield(L, -2, "modules");
+        }
         field(L, "scu", (double)load.scu);
         field(L, "capacity", (double)load.capacity);
         field(L, "grids", (double)grids.size());

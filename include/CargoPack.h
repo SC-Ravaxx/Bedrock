@@ -40,9 +40,16 @@ Load fit(const std::vector<Grid>& grids, const std::vector<int>& sizes, int want
 // A ship's grids: by its class ("MISC_Freelancer_MAX", Game Telemetry's),
 // its record's UUID, its name as the game says it, or UEX's name for it
 // (`vehicles`: UEX's list, whose UUIDs lead to it). Empty where not known;
-// `name` then the game's name of it
+// `name` then the game's name of it. A ship that takes other modules (the
+// Galaxy, the Retaliator) has them fitted by `module`, one of `modules`;
+// "" or one it does not take: its default loadout's (the Galaxy's Stock
+// Module, 64 SCU - with its Cargo Module 792). `modules`, where asked: the
+// sets it takes, its default first; none where it takes no others. Its
+// grids may be none with a default that carries no cargo (the Retaliator's
+// Unladen modules) - `modules` then still names the others
 std::vector<Grid> gridsOf(const std::string& ship, const std::vector<UexVehicle>* vehicles = nullptr,
-                          std::string* name = nullptr);
+                          std::string* name = nullptr, const std::string& module = "",
+                          std::vector<std::string>* modules = nullptr);
 
 }  // namespace CargoPack
 }  // namespace SCMiner

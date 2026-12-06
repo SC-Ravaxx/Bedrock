@@ -858,6 +858,37 @@ void checkCargoPack(bool& allPassed) {
     allPassed &= check(ok, "Cargo: a ship's grids from the game packed with the boxes sold - the Zeus CL as the "
                            "reference sheet loads it, a Freelancer MAX with tall boxes only, part of a hold in the "
                            "fewest boxes, grid by grid, the Cutlass's 2 SCU at most");
+
+    // A ship that takes other modules: the Galaxy carries 64 SCU with its
+    // Stock Module and 792 with its Cargo Module (512 in the module, 216 on
+    // its lift); the Retaliator none with its Unladen modules, 74 with both
+    // cargo modules, whose grids sit on their lifts. Grids that sit in an
+    // item of the ship count too: the Centaurus's on its lift, the MOTH's at
+    // its salvage fillers
+    std::vector<std::string> galaxyTakes, retaliatorTakes, none;
+    const C::Load stock = C::fit(C::gridsOf("RSI Galaxy", nullptr, nullptr, "", &galaxyTakes), all);
+    const C::Load cargoModule = C::fit(C::gridsOf("RSI_Galaxy", nullptr, nullptr, "cargo module"), all);
+    const C::Load unknownModule = C::fit(C::gridsOf("RSI Galaxy", nullptr, nullptr, "No Such Module"), all);
+    const std::vector<C::Grid> unladen = C::gridsOf("Aegis Retaliator", nullptr, nullptr, "", &retaliatorTakes);
+    const C::Load bothCargo =
+        C::fit(C::gridsOf("AEGS_Retaliator", nullptr, nullptr, "Cargo Front Module + Cargo Rear Module"), all);
+    const C::Load centaurus = C::fit(C::gridsOf("RSI Constellation Mk V Centaurus"), all);
+    const C::Load moth = C::fit(C::gridsOf("ARGO_MOTH"), all);
+    C::gridsOf("MISC Freelancer MAX", nullptr, nullptr, "", &none);
+    const bool modules = stock.capacity == 64 && cargoModule.capacity == 792 && unknownModule.capacity == 64 &&
+                         galaxyTakes == std::vector<std::string>{"Stock Module", "Cargo Module", "Med Bay Module"} &&
+                         unladen.empty() && retaliatorTakes.size() == 4 && bothCargo.capacity == 74 &&
+                         centaurus.capacity == 240 && moth.capacity == 224 && none.empty();
+    if (!modules) {
+        std::cout << "    modules: galaxy " << stock.capacity << " / " << cargoModule.capacity << " [" << boxes(cargoModule)
+                  << "] / " << unknownModule.capacity << ", " << galaxyTakes.size() << " sets; retaliator "
+                  << unladen.size() << " grids, " << retaliatorTakes.size() << " sets, " << bothCargo.capacity
+                  << "; centaurus " << centaurus.capacity << ", moth " << moth.capacity << ", max " << none.size()
+                  << std::endl;
+    }
+    allPassed &= check(modules, "Cargo: a ship's other modules - the Galaxy 64 SCU with its Stock Module, 792 with its "
+                                "Cargo Module; the Retaliator 74 with both cargo modules -, and grids on a ship's lift "
+                                "or salvage filler");
 }
 
 }  // namespace selftest_detail

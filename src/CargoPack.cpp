@@ -209,7 +209,8 @@ Load fit(const std::vector<Grid>& grids, const std::vector<int>& sizes, int want
     return out;
 }
 
-std::vector<Grid> gridsOf(const std::string& ship, const std::vector<UexVehicle>* vehicles, std::string* name) {
+std::vector<Grid> gridsOf(const std::string& ship, const std::vector<UexVehicle>* vehicles, std::string* name,
+                          const std::string& module, std::vector<std::string>* modules) {
     const std::string want = TextTools::lowerAscii(ship);
     std::string uuid;
     if (vehicles) {
@@ -239,7 +240,15 @@ std::vector<Grid> gridsOf(const std::string& ship, const std::vector<UexVehicle>
     std::vector<Grid> out;
     if (!found) return out;
     if (name) *name = found->name;
-    for (int i = found->first; i < found->first + found->count; i++) {
+    // (its default's line comes first, the other modules' after it, the
+    // same class)
+    const std::string wanted = TextTools::lowerAscii(module);
+    const ShipCargo* fitted = found;
+    for (const ShipCargo* s = found; s != std::end(SHIP_CARGO) && std::string(s->ship) == found->ship; ++s) {
+        if (modules && *found->module) modules->push_back(s->module);
+        if (!wanted.empty() && TextTools::lowerAscii(s->module) == wanted) fitted = s;
+    }
+    for (int i = fitted->first; i < fitted->first + fitted->count; i++) {
         const CargoGridSpec& c = CARGO_GRIDS[i];
         out.push_back({c.w, c.l, c.h, c.small, c.mid, c.big, c.port});
     }

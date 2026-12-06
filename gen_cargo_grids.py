@@ -8,9 +8,15 @@ Three places carry it:
   entities/spaceships/<ship>.xml
       the ship's default loadout: SItemPortLoadoutEntryParams with
       entityClassName - or entityClassReference, the item's record - = a
-      cargo grid's item (hardpoint_cargogrid_*), or a module whose own
-      loadout holds grids (the Caterpillar's); and vehicleName, the key of
-      its name in global.ini
+      cargo grid's item (hardpoint_cargogrid_*), or any item whose own
+      default loadout holds grids, all the way down: a module (the Galaxy's cargo
+      module, port hardpoint_cargo_grid_left), a lift (the Retaliator's
+      cargo modules keep their grids on their lifts, the Galaxy's cargo
+      lift has one); and vehicleName, the key of its name in global.ini.
+      An entry that lists some of the item's ports under it overrides
+      those: they are read where they stand, the item's own entries for
+      them not (the F7C Mk II lists its cargo door's weapon ports, the
+      door's grid stays)
 
   entities/scitem/**/<grid>.xml
       the grid's item: AttachDef Type="CargoGrid", and
@@ -30,6 +36,13 @@ it is written smallest side first. An open grid outside the hull that says
 there (Ratjack's cargo grid sheet, 4.1.0.2). A ship is written once per class; the AI's and the showroom's
 copies (_pu_ai_, _display, ...) are left out. Its UUID (the record's __ref)
 is the one UEX keeps for most; the name, as the game says it, finds the rest.
+
+Swappable modules (AttachDef Type="Module", the ones that share the fitted
+module's Tags): the default loadout carries one - the Galaxy its Stock
+Module, the Retaliator its Unladen ones -, the player may fit another. Each
+other set of modules whose grids differ is written as one more line of the
+same ship, after its default, named by the modules fitted (`module`, the
+ship's model word off: "Cargo Module"); the default's line names its own.
 """
 import datetime
 import io
@@ -100,10 +113,7 @@ OPENED = set()
 
 def grid_of(cls):
     """(w, l, h, mw, ml, mh) of a cargo grid item, or None"""
-    p = entities.get(cls.lower())
-    if not p:
-        return None
-    t = io.open(p, encoding="utf-8", errors="replace").read()
+    t = text_of(cls)
     if 'AttachDef Type="CargoGrid"' not in t:
         return None
     m = re.search(r'SCItemInventoryContainerComponentParams containerParams="([^"]+)"', t)
@@ -121,28 +131,133 @@ def grid_of(cls):
     return (w, l, h, biggest[0], biggest[1], biggest[2])
 
 
-def grids_in(path, depth=0, seen=None):
-    """every cargo grid of an entity's default loadout, its modules' too"""
-    seen = seen if seen is not None else set()
-    out = []
+def entries(path):
+    """(port, item class, the ports an entry lists under it) of every entry
+    of an entity's default loadout"""
     try:
         x = ET.parse(path).getroot()
     except ET.ParseError:
-        return out
+        return []
+    out = []
     for e in x.iter("SItemPortLoadoutEntryParams"):
         cls = e.attrib.get("entityClassName", "") or by_ref.get(e.attrib.get("entityClassReference", ""), "")
-        if not cls:
-            continue
+        if cls:
+            listed = {c.attrib.get("itemPortName", "") for c in e.iter("SItemPortLoadoutEntryParams") if c is not e}
+            out.append((e.attrib.get("itemPortName", ""), cls, listed))
+    return out
+
+
+TEXT = {}
+
+
+def text_of(cls):
+    p = entities.get(cls.lower())
+    if not p:
+        return ""
+    if p not in TEXT:
+        TEXT[p] = io.open(p, encoding="utf-8", errors="replace").read()
+    return TEXT[p]
+
+
+def attach_of(cls):
+    m = re.search(r'AttachDef Type="([^"]+)"', text_of(cls))
+    return m.group(1) if m else ""
+
+
+GRIDS = {}
+OPEN = set()
+
+
+def grids_of_item(cls):
+    """the grids an item's own default loadout brings, all the way down:
+    (its port in the item, the grid's port, the grid's class, the grid)"""
+    key = cls.lower()
+    if key in GRIDS:
+        return GRIDS[key]
+    if key in OPEN:   # (an item that holds itself)
+        return []
+    OPEN.add(key)
+    sub = entities.get(key)
+    out = grids_in(sub) if sub else []
+    OPEN.discard(key)
+    GRIDS[key] = out
+    return out
+
+
+def grids_in(path, swap=None):
+    """every cargo grid of an entity's default loadout, of what its items
+    carry too; `swap`: port -> the item fitted there instead. An entry that
+    lists ports of its item under it overrides those: they are read where
+    they stand, the item's own entries for them not"""
+    out = []
+    for port, cls, listed in entries(path):
+        if swap and port in swap:
+            cls, listed = swap[port], set()
         g = grid_of(cls)
         if g:
-            out.append((e.attrib.get("itemPortName", ""), cls, g))
-        elif depth < 2 and cls.lower() not in seen:
-            sub = entities.get(cls.lower())
-            # a module that carries grids of its own (and nothing a ship's
-            # every item would drag in: only what has a cargo hardpoint)
-            if sub and "cargogrid" in io.open(sub, encoding="utf-8", errors="replace").read().lower():
-                seen.add(cls.lower())
-                out += grids_in(sub, depth + 1, seen)
+            out.append((port, port, cls, g))
+            continue
+        for inner, leaf, sub_cls, sub_g in grids_of_item(cls):
+            if inner not in listed:
+                out.append((port, leaf, sub_cls, sub_g))
+    return out
+
+
+# ---- swappable modules -------------------------------------------------
+MODULES = {}   # Tags -> the module items that carry them
+for key, p in entities.items():
+    t = text_of(key)
+    m = re.search(r'AttachDef Type="Module"[^>]* Tags="([^"]*)"', t)
+    if m and m.group(1) and not SKIP.search(key):
+        MODULES.setdefault(m.group(1), []).append(head(p)[1])
+
+
+def item_name(cls):
+    m = re.search(r'Localization Name="@([^"]+)"', text_of(cls))
+    return texts.get(m.group(1).lower(), "") if m else ""
+
+
+def module_label(cls, ship_title):
+    """a module's name without the ship's model word: "Cargo Module" """
+    words = (item_name(cls) or cls).split()
+    if words and words[0].lower() in ship_title.lower().split():
+        words = words[1:]
+    return " ".join(words)
+
+
+def grid_key(gs):
+    return sorted(g[-1] for g in gs)
+
+
+def variants(path, title):
+    """[(label, swap)] - the default first (swap None), then each other set
+    of modules whose grids differ"""
+    ports = []   # (port, default, [other modules, distinct grids])
+    for port, cls, listed in entries(path):
+        if listed or attach_of(cls) != "Module":
+            continue
+        m = re.search(r'AttachDef Type="Module"[^>]* Tags="([^"]*)"', text_of(cls))
+        if not m:
+            continue
+        mine = grid_key(grids_of_item(cls))
+        seen = [mine]
+        others = []
+        for alt in sorted(MODULES.get(m.group(1), [])):
+            k = grid_key(grids_of_item(alt))
+            if alt.lower() != cls.lower() and item_name(alt) and not item_name(alt).startswith("<") and k not in seen:
+                seen.append(k)
+                others.append(alt)
+        if others:
+            ports.append((port, cls, others))
+    if not ports:
+        return [("", None)]
+    out = [(" + ".join(module_label(d, title) for _, d, _ in ports), None)]
+    combos = [{}]
+    for port, _, others in ports:
+        combos = [dict(c) for c in combos] + [dict(c, **{port: o}) for c in combos for o in others]
+    for swap in combos:
+        if swap and len(out) < 16:
+            out.append((" + ".join(module_label(swap[p], title) for p, _, _ in ports if p in swap), swap))
     return out
 
 
@@ -155,13 +270,15 @@ for n in sorted(os.listdir(folder)):
     kind, name, ref = head(p)
     if kind != "EntityClassDefinition":
         continue
-    gs = grids_in(p)
-    if gs:
-        m = re.search(r'vehicleName="@([^"]+)"', io.open(p, encoding="utf-8", errors="replace").read())
-        title = texts.get(m.group(1).lower(), "") if m else ""
-        ships.append((name, ref, title.replace('"', "'"), gs))
+    m = re.search(r'vehicleName="@([^"]+)"', io.open(p, encoding="utf-8", errors="replace").read())
+    title = texts.get(m.group(1).lower(), "").replace('"', "'") if m else ""
+    lines = variants(p, title)
+    for label, swap in lines:
+        gs = grids_in(p, swap)
+        if gs or (swap is None and len(lines) > 1):
+            ships.append((name, ref, title, gs, label.replace('"', "'")))
 
-total = sum(len(g) for _, _, _, g in ships)
+total = sum(len(g) for _, _, _, g, _ in ships)
 lines = [
     "#pragma once",
     "// Ships' cargo grids - GENERATED by gen_cargo_grids.py, do not edit by hand.",
@@ -171,7 +288,9 @@ lines = [
     "// Each grid inside, in SCU (1.25 m): w across, l along, h up; and the",
     "// biggest box it takes on each axis (maxPermittedItemSize). A ship's",
     "// grids are its default loadout's, a module's among them. uuid is the",
-    "// ship's record, which UEX keeps for it too.",
+    "// ship's record, which UEX keeps for it too. A ship that takes other",
+    "// modules has one line more for each other set of them, after its",
+    "// default's, the same class and name.",
     "#include <cstdint>",
     "",
     "namespace SCMiner {",
@@ -187,24 +306,25 @@ lines = [
     "    const char* uuid;",
     "    const char* name;   // as the game says it: \"MISC Freelancer MAX\"",
     "    int first, count;   // its grids in CARGO_GRIDS",
+    "    const char* module; // the modules fitted, where it takes others: \"Cargo Module\"; \"\" where not",
     "};",
     "",
     "inline const CargoGridSpec CARGO_GRIDS[] = {",
 ]
 at = 0
 index = []
-for name, ref, title, gs in ships:
-    for port, cls, (w, l, h, mw, ml, mh) in gs:
+for name, ref, title, gs, label in ships:
+    for _, port, cls, (w, l, h, mw, ml, mh) in gs:
         place = re.sub(r"^(hardpoint_)?(cargo_?grid_?|cargoinventory_?|cargo_)?", "", port.lower())
         place = re.sub(r"^cargo(\d*)$", r"main\1", place) or "main"
         place = re.sub(r"_(\d+)$", r" \1", place)
         lines.append('    {"%s", %d, %d, %d, %d, %d, %d},  // %s' % (place, w, l, h, mw, ml, mh, name))
-    index.append('    {"%s", "%s", "%s", %d, %d},' % (name, ref, title, at, len(gs)))
+    index.append('    {"%s", "%s", "%s", %d, %d, "%s"},' % (name, ref, title, at, len(gs), label))
     at += len(gs)
 lines += ["};", "", "inline const ShipCargo SHIP_CARGO[] = {"] + index + ["};", "", "}  // namespace SCMiner"]
 io.open(OUT, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
 print("%s: %d ships, %d grids" % (OUT, len(ships), total))
 print("outside grids saying 1 x 1 x 1, taken as any box:", ", ".join(sorted(OPENED)))
-for name, ref, title, gs in ships:
-    if re.search(r"freelancer|c2|caterpillar|cutlass_black$|hull_a|hull_c|taurus|raft|zeus_cl|ironclad$", name.lower()):
-        print(" ", name, title, sum(w * l * h for _, _, (w, l, h, *_) in gs), [g for _, _, g in gs])
+for name, ref, title, gs, label in ships:
+    if label or re.search(r"freelancer|c2|caterpillar|cutlass_black$|hull_a|hull_c|taurus|raft|zeus_cl|ironclad$", name.lower()):
+        print(" ", name, title, "[%s]" % label if label else "", sum(g[-1][0] * g[-1][1] * g[-1][2] for g in gs), [g[-1] for g in gs])
