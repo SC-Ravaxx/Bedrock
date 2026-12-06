@@ -27,8 +27,8 @@
 #
 # The comment above a text names the files and functions it stands in.
 #
-# 1986 of the 1998 texts: the 12 lines of What's New and of the letter that thank a player by name are
-# not in this file and stay English.
+# The lines that thank players by name keep the names as they are (they are public credits in What's New and
+# in the letter); the What's New history stays English like every other history line.
 
 # include/CraftedOnly.h  noShopWords
 Craftable only	Nur herstellbar
@@ -2078,6 +2078,7 @@ More and more of you are using Bedrock.	Immer mehr von euch nutzen Bedrock.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 In mid-September, about 50 of you used it in a week. Last week it was more than 100. That means a lot to me – thank you for giving Bedrock a place next to your game.	Mitte September haben es etwa 50 von euch in einer Woche genutzt. Letzte Woche waren es mehr als 100. Das bedeutet mir viel – danke, dass ihr Bedrock einen Platz neben eurem Spiel gebt.
+Thank you for every bug report, screenshot and idea you’ve sent. A lot of what gets better in an update starts with one of them. This time it was andydsm’s screenshots from the MOLE’s turrets: small rocks there now show their SCU too.	Danke für jeden Fehlerbericht, jeden Screenshot und jede Idee, die ihr geschickt habt. Vieles, was in einem Update besser wird, beginnt mit einem davon. Diesmal waren es andydsms Screenshots aus den Türmen der MOLE: Kleine Brocken zeigen dort jetzt auch ihre SCU.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 And to everyone who shares refinery workloads: thank you as well. Every reading you share helps another player find a refinery that isn’t busy.	Und allen, die Raffinerie-Auslastungen teilen: auch euch danke. Jeder geteilte Wert hilft einem anderen Spieler, eine Raffinerie zu finden, die nicht ausgelastet ist.
@@ -4007,6 +4008,7 @@ Version {0}  ·  Changes since your previous version	Version {0}  ·  Änderunge
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 22 November	
+Thanks to philchuang for the reworked Edit ship card!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 UPCOMING	
@@ -4130,6 +4132,7 @@ slot you emptied stays empty after a restart.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 17 November	
+Thanks to andydsm for reporting the MOLE issue and testing the fix!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Something wrong or missing? Feedback, at the bottom of the sidebar,	
@@ -4550,6 +4553,7 @@ Refinery: Calendar now shows the QR code of the work order you click,
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 also when two work orders at a station have the same number.	
+Thanks to Kander16x and PewPewAtYou for the feedback!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Calendar reminder	
@@ -4754,6 +4758,7 @@ The filters are tidied up into a clear grid.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Wording	
+Texts across the app were reworded, based on andydsm’s suggestions.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Thanks!	
@@ -4865,6 +4870,7 @@ select another one for that turret.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 21 October	
+Thanks to andydsm for the screenshots from the MOLE turrets!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Deposits under 1 SCU now also show their size in SCU. The turret displays	
@@ -4904,6 +4910,7 @@ omit the number, close Bedrock and set stats=0 in region_config.txt (in
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 20 October	
+Thanks to andydsm for the feedback on the overlay and the MOLE turrets!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Refinery workloads	
@@ -5009,6 +5016,7 @@ github.com/SC-Ravaxx/Bedrock. This build is made from that code,
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 and the ? window shows the commit it was built from.	
+Thanks to andydsm for testing most of this!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Prices from UEX	
@@ -5210,6 +5218,7 @@ system is set to another language.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 4 October	
+Thanks to Fluffy for the Golem report and to andydsm for the	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Prospector one!	
@@ -5399,6 +5408,7 @@ also much smaller, and ships and blueprints are available immediately
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 after a restore.	
+Thanks to andydsm for the feedback!	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 IN THE GAME	
@@ -5462,6 +5472,7 @@ under the ship is also read from the game’s terrain statistics, and a
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 manually set location returns to the log as soon as it names another one.	
+Thanks to Tatau for the report.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 The × in match rows	
@@ -5732,6 +5743,7 @@ Sometimes longer. A fix without cost to scanning speed is in progress.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Location without a quantum jump	
+Thanks to Clear-Sky for the report: Bedrock kept showing the moon you	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 had already left. It read the location from one log line only, written when	
