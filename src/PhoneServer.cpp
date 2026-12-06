@@ -1,4 +1,5 @@
 #include "PhoneServer.h"
+#include "TextField.h"
 #include "Lang.h"
 
 #include "MiniJson.h"
@@ -46,6 +47,9 @@ void closeSocket(Socket s) { ::close(s); }
 namespace SCMiner {
 
 namespace {
+
+// The page as it is served: with the language's texts put in (beside page())
+std::string pageInLanguage(const char* english);
 
 using Clock = std::chrono::steady_clock;
 
@@ -329,7 +333,7 @@ void PhoneServer::answer(intptr_t client, const std::string& peer, const std::st
             send(reply("301 Moved Permanently", "text/plain", "", "Location: /" + token_ + "/\r\n"));
             return;
         case Route::Page:
-            send(reply("200 OK", "text/html; charset=utf-8", page(),
+            send(reply("200 OK", "text/html; charset=utf-8", pageInLanguage(page()),
                        "Content-Security-Policy: default-src 'none'; img-src blob:; media-src data:; style-src 'unsafe-inline'; "
                        "script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
                        "frame-ancestors 'none'\r\n"
@@ -660,6 +664,75 @@ std::string PhoneServer::fetchLocal(int port, const std::string& path, const std
     closeSocket(s);
     return got;
 }
+
+namespace {
+
+// A text of the page in the language: as HTML (an element's text or an
+// attribute in double quotes) ...
+std::string htmlText(const std::wstring& text) {
+    std::string out;
+    for (const char c : Chars::toUtf8(Chars::fromWide(text))) {
+        switch (c) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            case '\'': out += "&#39;"; break;
+            default: out += c;
+        }
+    }
+    return out;
+}
+
+// ... or inside a script's string in single quotes: plain ASCII, everything
+// else written \uXXXX
+std::string scriptText(const std::wstring& text) {
+    std::string out;
+    const auto unit = [&out](unsigned u) {
+        char sign[8];
+        std::snprintf(sign, sizeof sign, "\\u%04x", u);
+        out += sign;
+    };
+    for (char32_t c : Chars::fromWide(text)) {
+        if (c >= 0x20 && c < 0x7F && c != '\\' && c != '\'' && c != '"' && c != '<' && c != '>') {
+            out += (char)c;
+        } else if (c > 0xFFFF) {
+            c -= 0x10000;
+            unit(0xD800 + (unsigned)(c >> 10));
+            unit(0xDC00 + (unsigned)(c & 0x3FF));
+        } else {
+            unit((unsigned)c);
+        }
+    }
+    return out;
+}
+
+void putIn(std::string& page, const std::string& english, const std::string& shown) {
+    const size_t at = page.find(english);
+    if (at != std::string::npos) page.replace(at, english.size(), shown);
+}
+
+// The page with the language's texts, where a language is in use; else the
+// page itself, byte for byte
+std::string pageInLanguage(const char* english) {
+    std::string page = english;
+    if (Lang::code().empty() && !Lang::pseudo()) return page;
+    putIn(page, ">Overlay</button>", ">" + htmlText(L"Overlay") + "</button>");
+    putIn(page, ">Window</button>", ">" + htmlText(L"Window") + "</button>");
+    putIn(page, ">Wallet</button>", ">" + htmlText(L"Wallet") + "</button>");
+    const std::string full = htmlText(L"Full screen");
+    putIn(page, "title=\"Full screen\" aria-label=\"Full screen\"", "title=\"" + full + "\" aria-label=\"" + full + "\"");
+    putIn(page, ">Connecting to Bedrock&hellip;<", ">" + htmlText(L"Connecting to Bedrock\u2026") + "<");
+    putIn(page, "'This address no longer works. Scan the new code in Bedrock\\u2019s settings.'",
+          "'" + scriptText(L"This address no longer works. Scan the new code in Bedrock\u2019s settings.") + "'");
+    putIn(page, "'Connecting to Bedrock\\u2026'", "'" + scriptText(L"Connecting to Bedrock\u2026") + "'");
+    putIn(page, "'Bedrock is not responding. Check that it is running and that this device is on the same network.'",
+          "'" + scriptText(L"Bedrock is not responding. Check that it is running and that this device is on the same network.") + "'");
+    putIn(page, "'Tap here to keep the screen on.'", "'" + scriptText(L"Tap here to keep the screen on.") + "'");
+    return page;
+}
+
+}  // namespace
 
 // ---- the page ------------------------------------------------------------
 // One file, nothing from anywhere else: the colours come with every answer

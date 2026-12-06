@@ -2232,6 +2232,9 @@ O
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/Overlay.cpp  MinerGUI::toggleOverlayMode; src/gui/PhoneView.cpp  MinerGUI::drawPhoneButtons; and 3 more
 Overlay	Overlay
 
+# src/PhoneServer.cpp  pageInLanguage
+Window	Fenster
+
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 – Compact view over the game	– Kompakte Ansicht über dem Spiel
 
@@ -2874,6 +2877,21 @@ Settings › Star Citizen and General	Einstellungen › Star Citizen und Allgeme
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WalletPage.cpp  MinerGUI::railWalletWord; src/gui/WindowFrame.cpp  MinerGUI::drawHeader
 Wallet	Geldbörse
+
+# src/PhoneServer.cpp  pageInLanguage
+Full screen	Vollbild
+
+# src/PhoneServer.cpp  pageInLanguage
+Connecting to Bedrock…	Verbinde mit Bedrock…
+
+# src/PhoneServer.cpp  pageInLanguage
+This address no longer works. Scan the new code in Bedrock’s settings.	Diese Adresse gilt nicht mehr. Den neuen Code in den Einstellungen von Bedrock scannen.
+
+# src/PhoneServer.cpp  pageInLanguage
+Bedrock is not responding. Check that it is running and that this device is on the same network.	Bedrock antwortet nicht. Prüfen, ob es läuft und ob dieses Gerät im selben Netzwerk ist.
+
+# src/PhoneServer.cpp  pageInLanguage
+Tap here to keep the screen on.	Hier tippen, damit der Bildschirm an bleibt.
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Your aUEC, live from the game.	Die eigenen aUEC, live aus dem Spiel.
