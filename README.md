@@ -376,6 +376,8 @@ them. The libraries Bedrock is built on are listed with their licences in
 - [UEX](https://uexcorp.space): commodity prices and the player marketplace.
 - [Star Citizen Wiki API](https://api.star-citizen.wiki) and
   [Strata](https://strata.celd.space): blueprint and field-size checks.
+- [Stiyl-Magnus](https://github.com/Stiyl-Magnus): the Simplified Chinese
+  translation.
 
 ## Disclaimer
 
