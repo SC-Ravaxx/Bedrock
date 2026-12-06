@@ -147,9 +147,8 @@ yours, start from [translations/template.tsv](translations/template.tsv):
    folder: `%LOCALAPPDATA%\Bedrock\lang\`, on Linux
    `~/.local/share/bedrock/lang/`. Start Bedrock, choose the language under
    Settings › General, and start Bedrock again.
-3. Send the file: attach it to a
-   [new issue](https://github.com/SC-Ravaxx/Bedrock/issues/new), or post it
-   on the [Bedrock Discord](https://the-forsaken.org/bedrock/discord).
+3. Send the file as a pull request on GitHub that adds it as
+   `lang/<code>.tsv`: fork Bedrock, add the file, open the pull request.
 
 The steps in full: [translations/README.md](translations/README.md).
 

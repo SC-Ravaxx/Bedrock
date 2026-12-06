@@ -19,7 +19,8 @@
 #    language applies from the next start. Bedrock reads your file on its own - a text it lacks shows in
 #    English, even where Bedrock ships a translation of it. Never leave this file there as template.tsv:
 #    Settings would offer it as a language.
-# 4. Send the file: https://github.com/SC-Ravaxx/Bedrock/tree/main/translations says how.
+# 4. Send the file as a pull request on GitHub that adds it as lang/<code>.tsv - the steps are at
+#    https://github.com/SC-Ravaxx/Bedrock/tree/main/translations
 #
 # Written inside a text:
 #   \n  a line break        \t  a tab        \\  a backslash
