@@ -30,6 +30,8 @@
 #include "Updater.h"
 #include "PluginHost.h"
 #include "PluginKeys.h"
+#include "UexPrices.h"
+#include "UexVehicles.h"
 #include "resource.h"
 
 #include <opencv2/opencv.hpp>
@@ -1651,6 +1653,28 @@ int runPluginCheck(const std::string& folder, const std::string& gameFolder, con
     if (!DEV_ENV("BEDROCK_BLACKBOX_ROOT")) host.setBackupRoot(state / "blackbox-backups");
     // (the game's folder first, as Bedrock has it when a plugin starts)
     host.setGameFolder(gameFolder);
+    // BEDROCK_PLUGIN_CHECK_UEX: a folder with UEX's answers as Bedrock keeps
+    // them (prices.json, terminals.json, vehicles.json) - bedrock.uex then
+    // gives those, as of the prices' file time
+    if (const char* uex = DEV_ENV("BEDROCK_PLUGIN_CHECK_UEX"); uex && *uex) {
+        const std::filesystem::path dir(uex);
+        const auto whole = [](const std::filesystem::path& p) {
+            std::ifstream in(p, std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        };
+        const long long at = SCMiner::FileTimes::writtenAt(dir / "prices.json");
+        auto prices = std::make_shared<SCMiner::UexPrices>();
+        auto vehicles = std::make_shared<std::vector<SCMiner::UexVehicle>>();
+        std::string why;
+        if (!prices->read(whole(dir / "prices.json"), whole(dir / "terminals.json"), at, why)) {
+            std::cout << "UEX prices not read: " << why << std::endl;
+            return 1;
+        }
+        if (!SCMiner::readUexVehicles(whole(dir / "vehicles.json"), *vehicles, why)) vehicles.reset();
+        host.setUex(prices, at, vehicles);
+        std::cout << "UEX: " << prices->rows().size() << " price lines, "
+                  << (vehicles ? vehicles->size() : 0) << " vehicles" << std::endl;
+    }
     host.load();
     const std::string id = std::filesystem::path(folder).filename().string();
     P::Plugin* plugin = host.plugin(id);
