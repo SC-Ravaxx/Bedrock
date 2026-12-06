@@ -3,6 +3,7 @@
 // label locator, the report and where-to-find table, the HDR tone curve.
 #include "SelfTestSupport.h"
 #ifndef _WIN32
+#include "LinuxCapture.h"
 #include "PortalCapture.h"
 #endif
 
@@ -547,6 +548,29 @@ void checkCaptureMasking(bool& allPassed) {
 #endif
 
 #ifndef _WIN32
+    // The program behind an X11 window: /proc's comm holds 15 characters, so
+    // the launcher's StarCitizen_Launcher.exe reads "StarCitizen_Lau" there
+    // and passed for the game; a name cut that short comes whole from the
+    // command line (Wine puts the Windows path of the .exe in it)
+    {
+        using SCMiner::LinuxCapture;
+        const std::string nul(1, '\0');
+        const std::string launcher = LinuxCapture::programName(
+            "StarCitizen_Lau", "C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\StarCitizen_Launcher.exe" + nul);
+        const std::string behindLoader = LinuxCapture::programName(
+            "StarCitizen_Lau", "/usr/lib/wine/wine64-preloader" + nul + "C:\\RSI\\StarCitizen_Launcher.exe" + nul + "-x" + nul);
+        const std::string game = LinuxCapture::programName(
+            "StarCitizen.exe", "C:\\RSI\\StarCitizen\\LIVE\\Bin64\\StarCitizen.exe" + nul + "-no_login_dialog" + nul);
+        const std::string gameBehindLoader = LinuxCapture::programName("StarCitizen.exe", "/usr/bin/wine64-preloader" + nul);
+        allPassed &= check(launcher == "StarCitizen_Launcher.exe" && !LinuxCapture::namesGame(launcher) &&
+                               behindLoader == "StarCitizen_Launcher.exe" && game == "StarCitizen.exe" &&
+                               LinuxCapture::namesGame(game) && gameBehindLoader == "StarCitizen.exe" &&
+                               LinuxCapture::programName("bash", "/bin/bash" + nul) == "bash" &&
+                               LinuxCapture::programName("StarCitizen_Lau", "") == "StarCitizen_Lau",
+                           "a window's program on Linux: a name /proc cut at 15 characters is taken whole from the "
+                           "command line - the launcher is not the game, StarCitizen.exe still is");
+    }
+
     // The screen-cast portal's part without a desktop (a game on the Wayland
     // desktop itself, out of X11's sight)
     {

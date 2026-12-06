@@ -94,6 +94,16 @@ public:
     enum class Source { None, Composite, Direct };
     Source lastSource() const { return lastSource_; }
 
+    // The program behind a window's pid, as /proc tells it. comm holds 15
+    // characters at most - StarCitizen_Launcher.exe is "StarCitizen_Lau" there,
+    // which would pass for the game - so a name cut that short is taken whole
+    // from the command line, where Wine puts the Windows path of the .exe:
+    // the first word whose file name starts with comm and is longer.
+    // cmdline is /proc/<pid>/cmdline as read, its words ended by NULs.
+    static std::string programName(const std::string& comm, const std::string& cmdline);
+    // Whether a process name, title or class names the game (never the launcher).
+    static bool namesGame(const std::string& text);
+
 private:
     void* display_ = nullptr;          // Display*, kept opaque to spare callers Xlib.h
     unsigned long root_ = 0;

@@ -19,6 +19,7 @@ constexpr int kOk = Success;
 #include <cctype>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 
 namespace SCMiner {
 namespace {
@@ -60,10 +61,13 @@ bool looksLikeGame(const std::string& text) {
 // anything useful - a Proton window is often just "steam_app_starcitizen".
 std::string processOf(unsigned long pid) {
     if (!pid) return {};
-    std::ifstream f("/proc/" + std::to_string(pid) + "/comm");
+    const std::string dir = "/proc/" + std::to_string(pid);
+    std::ifstream f(dir + "/comm");
     std::string name;
-    if (f && std::getline(f, name)) return name;
-    return {};
+    if (!f || !std::getline(f, name)) return {};
+    std::ifstream c(dir + "/cmdline", std::ios::binary);
+    const std::string cmdline((std::istreambuf_iterator<char>(c)), std::istreambuf_iterator<char>());
+    return LinuxCapture::programName(name, cmdline);
 }
 
 std::string textProperty(Display* d, Window w, const char* name) {
@@ -126,6 +130,26 @@ LinuxCapture::~LinuxCapture() {
 
 void LinuxCapture::setWindow(unsigned long id) {
     chosen_ = id;
+}
+
+std::string LinuxCapture::programName(const std::string& comm, const std::string& cmdline) {
+    // TASK_COMM_LEN is 16 with the NUL: a shorter comm is the whole name
+    if (comm.size() < 15) return comm;
+    size_t start = 0;
+    while (start < cmdline.size()) {
+        size_t end = cmdline.find('\0', start);
+        if (end == std::string::npos) end = cmdline.size();
+        const std::string word = cmdline.substr(start, end - start);
+        const size_t slash = word.find_last_of("/\\");
+        const std::string file = slash == std::string::npos ? word : word.substr(slash + 1);
+        if (file.size() > comm.size() && file.compare(0, comm.size(), comm) == 0) return file;
+        start = end + 1;
+    }
+    return comm;
+}
+
+bool LinuxCapture::namesGame(const std::string& text) {
+    return looksLikeGame(text);
 }
 
 std::vector<LinuxCapture::WindowInfo> LinuxCapture::windows() {
