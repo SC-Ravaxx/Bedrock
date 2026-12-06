@@ -492,9 +492,11 @@ Seven network requests of its own, and three more only if you switch them on:
   Linux build, and your install's number (see below) - nothing about you,
   your machine or your game. update=0 in region_config.txt turns it off, and
   an update itself is only downloaded when you click it.
-- Prices from UEX: while the Ore Finder is open, Bedrock downloads the ore
-  price list from uexcorp.space (at most every 30 minutes) and UEX's list of
-  terminals (once a week). For the Gear page, from the start, it downloads
+- Prices from UEX: while the Ore Finder is open, Bedrock downloads the
+  commodity price list from uexcorp.space (at most every 30 minutes) and
+  UEX's lists of terminals, vehicles and commodities (once a week). With the
+  Hauling plugin installed, it downloads the same from the start, whether
+  Hauling is open or not. For the Gear page, from the start, it downloads
   UEX's prices of the laser heads, modules and gadgets (at most every 12
   hours). The UEX market tab loads the player listings for
   the selected ore, and the rock view checks them when a rock contains ore of
