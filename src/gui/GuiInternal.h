@@ -150,6 +150,15 @@ const Gdiplus::FontFamily& markFamily();
 
 const Gdiplus::FontFamily& lightNumeralFamily();
 
+// The faces the four families above are taken from, the first the system has.
+// For English and every language whose letters those faces hold: the lists as
+// they always were. For Chinese, Japanese and Korean (by the language's code,
+// "zh-CN", "zh-TW", "ja", "ko" ...) the language's own faces come first for
+// words (Face::Text, Face::Mark) - Windows' and, after them, Noto's on Linux;
+// figures keep Bahnschrift. Chosen once, at the first text drawn.
+enum class Face { Numeral, Text, Mark, LightNumeral };
+std::vector<std::wstring> facesFor(const std::string& languageCode, Face face);
+
 void hairline(Gdiplus::Graphics& g, float x1, float y, float x2);
 
 float fontAscent(const Gdiplus::Font& font);

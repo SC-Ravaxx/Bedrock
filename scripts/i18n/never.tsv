@@ -4,7 +4,7 @@
 *	Stanton	a system's name from the game (round 2: the game's own language files)
 *	Pyro	a system's name from the game (round 2: the game's own language files)
 *	Nyx	a system's name from the game (round 2: the game's own language files)
-*	re:Segoe UI.*|Bahnschrift.*|Consolas|DejaVu Sans.*|Liberation Sans.*	a font's name
+*	re:Segoe UI.*|Bahnschrift.*|Consolas|DejaVu Sans.*|Liberation Sans.*|Microsoft (YaHei|JhengHei).*|Noto Sans.*|Yu Gothic.*|Meiryo.*|Malgun Gothic	a font's name
 src/gui/GuiInternal.cpp	re:\[[A-Z|]+\]	the game's placeholder in a contract title, searched for by fillSlots
 src/gui/OreFinderPaint.cpp	aeiou	English grammar: picks "a" or "an" by the next word's first letter
 src/gui/GuiInternal.cpp	\sModule	the end of a game item's name, cut off by comparison

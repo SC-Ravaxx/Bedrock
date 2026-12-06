@@ -3,7 +3,10 @@
 // choices, fitting text, frosted glass and page helpers more than one file
 // uses. Each page's own helpers stay in its file.
 #include "GuiInternal.h"
+#include "Lang.h"
 #include "LineBreak.h"
+
+#include <cctype>
 
 namespace SCMiner {
 
@@ -95,9 +98,48 @@ void addRoundRect(Gdiplus::GraphicsPath& path, const Gdiplus::RectF& r, float ra
     path.CloseFigure();
 }
 
+std::vector<std::wstring> facesFor(const std::string& languageCode, Face face) {
+    std::vector<std::wstring> faces;
+    if (face == Face::Text || face == Face::Mark) {
+        std::string code;
+        for (char c : languageCode) code += (char)std::tolower((unsigned char)c);
+        const auto is = [&](const char* start) { return code.rfind(start, 0) == 0; };
+        if (is("zh-tw") || is("zh-hk") || is("zh-mo") || is("zh-hant")) {
+            faces = {L"Microsoft JhengHei UI", L"Microsoft JhengHei", L"Noto Sans CJK TC", L"Noto Sans TC"};
+        } else if (code == "zh" || is("zh-")) {
+            faces = {L"Microsoft YaHei UI", L"Microsoft YaHei", L"Noto Sans CJK SC", L"Noto Sans SC"};
+        } else if (code == "ja" || is("ja-")) {
+            faces = {L"Yu Gothic UI", L"Meiryo UI", L"Meiryo", L"Noto Sans CJK JP", L"Noto Sans JP"};
+        } else if (code == "ko" || is("ko-")) {
+            faces = {L"Malgun Gothic", L"Noto Sans CJK KR", L"Noto Sans KR"};
+        }
+    }
+    // the lists English has always had: last, so that a machine without the
+    // language's faces draws as before
+    switch (face) {
+        case Face::Numeral:
+            faces.insert(faces.end(), {L"Bahnschrift", L"Segoe UI", L"DejaVu Sans Condensed", L"DejaVu Sans"});
+            break;
+        case Face::Text:
+            faces.insert(faces.end(), {L"Segoe UI", L"DejaVu Sans", L"Liberation Sans"});
+            break;
+        case Face::Mark:
+            faces.insert(faces.end(), {L"Segoe UI Semibold", L"Segoe UI", L"DejaVu Sans", L"Liberation Sans"});
+            break;
+        case Face::LightNumeral:
+            faces.insert(faces.end(),
+                         {L"Bahnschrift Light", L"Bahnschrift", L"Segoe UI Light", L"DejaVu Sans Condensed", L"DejaVu Sans"});
+            break;
+    }
+    return faces;
+}
+
 }  // namespace gui_detail
 
 namespace {
+
+using gui_detail::Face;
+using gui_detail::facesFor;
 
 // The first of these that the system actually has. A FontFamily naming a face
 // that is not installed is not an error you can see: it constructs fine, and
@@ -105,9 +147,9 @@ namespace {
 // window then comes up with its panels, borders and chevrons in place and
 // not one word of text in it. So the last entry of every list below is one
 // that cannot be missing.
-const Gdiplus::FontFamily* firstAvailable(std::initializer_list<const wchar_t*> names) {
-    for (const wchar_t* name : names) {
-        auto* family = new Gdiplus::FontFamily(name);
+const Gdiplus::FontFamily* firstAvailable(const std::vector<std::wstring>& names) {
+    for (const std::wstring& name : names) {
+        auto* family = new Gdiplus::FontFamily(name.c_str());
         if (family->IsAvailable()) return family;
         delete family;
     }
@@ -127,7 +169,7 @@ namespace gui_detail {
 // box, where neither of the two exists.
 const Gdiplus::FontFamily& numeralFamily() {
     static const Gdiplus::FontFamily* family =
-        firstAvailable({L"Bahnschrift", L"Segoe UI", L"DejaVu Sans Condensed", L"DejaVu Sans"});
+        firstAvailable(facesFor(Lang::code(), Face::Numeral));
     return *family;
 }
 
@@ -137,14 +179,14 @@ const Gdiplus::FontFamily& textFamily() {
     // ~MinerGUI has called GdiplusShutdown, and calling into a GDI+ that is
     // gone ends every run with an access violation (0xC0000005).
     static const Gdiplus::FontFamily* family =
-        firstAvailable({L"Segoe UI", L"DejaVu Sans", L"Liberation Sans"});
+        firstAvailable(facesFor(Lang::code(), Face::Text));
     return *family;
 }
 
 // The wordmark's face: Segoe UI Semibold where it exists
 const Gdiplus::FontFamily& markFamily() {
     static const Gdiplus::FontFamily* family =
-        firstAvailable({L"Segoe UI Semibold", L"Segoe UI", L"DejaVu Sans", L"Liberation Sans"});
+        firstAvailable(facesFor(Lang::code(), Face::Mark));
     return *family;
 }
 
@@ -152,8 +194,7 @@ const Gdiplus::FontFamily& markFamily() {
 // Bahnschrift's light weight: Bahnschrift is a variable face, and Windows
 // lists its weights as families of their own
 const Gdiplus::FontFamily& lightNumeralFamily() {
-    static const Gdiplus::FontFamily* family = firstAvailable(
-        {L"Bahnschrift Light", L"Bahnschrift", L"Segoe UI Light", L"DejaVu Sans Condensed", L"DejaVu Sans"});
+    static const Gdiplus::FontFamily* family = firstAvailable(facesFor(Lang::code(), Face::LightNumeral));
     return *family;
 }
 

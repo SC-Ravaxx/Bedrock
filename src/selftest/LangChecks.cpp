@@ -321,4 +321,38 @@ void checkLineBreaks(bool& allPassed) {
     }
 }
 
+void checkLanguageFaces(bool& allPassed) {
+    // ---- the faces a language's words are drawn in (GuiInternal.cpp, facesFor) ----
+    using SCMiner::gui_detail::Face;
+    using SCMiner::gui_detail::facesFor;
+    using Faces = std::vector<std::wstring>;
+    const Faces numeral = {L"Bahnschrift", L"Segoe UI", L"DejaVu Sans Condensed", L"DejaVu Sans"};
+    const Faces text = {L"Segoe UI", L"DejaVu Sans", L"Liberation Sans"};
+    const Faces mark = {L"Segoe UI Semibold", L"Segoe UI", L"DejaVu Sans", L"Liberation Sans"};
+    const Faces light = {L"Bahnschrift Light", L"Bahnschrift", L"Segoe UI Light", L"DejaVu Sans Condensed",
+                         L"DejaVu Sans"};
+    // English, and a language whose letters those faces hold, as they always were
+    bool english = true;
+    for (const char* code : {"", "de", "fr", "pt-BR", "ru", "pseudo", "zhx", "jam"}) {
+        english &= facesFor(code, Face::Numeral) == numeral && facesFor(code, Face::Text) == text &&
+                   facesFor(code, Face::Mark) == mark && facesFor(code, Face::LightNumeral) == light;
+    }
+    // Chinese, Japanese, Korean: their own faces first for words, the English list after them; figures
+    // as ever
+    const auto leads = [&](const char* code, Face face, const wchar_t* first, const Faces& english) {
+        const Faces got = facesFor(code, face);
+        return got.size() > english.size() && got.front() == first &&
+               Faces(got.end() - (long)english.size(), got.end()) == english;
+    };
+    const bool cjk = leads("zh-CN", Face::Text, L"Microsoft YaHei UI", text) &&
+                     leads("zh", Face::Mark, L"Microsoft YaHei UI", mark) &&
+                     leads("zh-TW", Face::Text, L"Microsoft JhengHei UI", text) &&
+                     leads("zh-Hant", Face::Text, L"Microsoft JhengHei UI", text) &&
+                     leads("ja", Face::Text, L"Yu Gothic UI", text) && leads("ko", Face::Mark, L"Malgun Gothic", mark) &&
+                     facesFor("zh-CN", Face::Numeral) == numeral && facesFor("ja", Face::LightNumeral) == light;
+    allPassed &= check(english && cjk,
+                       "Fonts: English and the languages Segoe UI holds keep the faces they always had; Chinese, "
+                       "Japanese and Korean words take their own faces first, figures stay in Bahnschrift");
+}
+
 }  // namespace selftest_detail

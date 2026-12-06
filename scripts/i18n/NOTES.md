@@ -186,6 +186,60 @@ Proofs (commit "Language layer: lines of Chinese, Japanese and Korean break betw
 Not here: typed fields (TextField.h wrapLines - the player's own words) still break at spaces; Thai, Lao
 and Khmer, which also have no spaces, need a dictionary and are not handled.
 
+## R2.4 A face per language (task 4)
+
+src/gui/GuiInternal.cpp `facesFor(code, Face)`: the four families (numeral, text, mark, light numeral) are
+chosen from a list per language. English, and every language whose letters Segoe UI holds, keep exactly
+the lists they had (`firstAvailable` takes the first one installed, as before). For Chinese, Japanese and
+Korean the text and mark lists start with the language's own faces, then the English list:
+- zh-TW, zh-HK, zh-MO, zh-Hant*: Microsoft JhengHei UI, Microsoft JhengHei, Noto Sans CJK TC, Noto Sans TC
+- zh, zh-*: Microsoft YaHei UI, Microsoft YaHei, Noto Sans CJK SC, Noto Sans SC
+- ja: Yu Gothic UI, Meiryo UI, Meiryo, Noto Sans CJK JP, Noto Sans JP
+- ko: Malgun Gothic, Noto Sans CJK KR, Noto Sans KR
+Figures (numeral and light numeral) stay Bahnschrift in every language: they are digits.
+The language is the one chosen as Bedrock starts (`Lang::code()` when the families are first asked for);
+the families are made once, so a change needs a new start (see R2.6).
+never.tsv: the new face names joined the font row (wrap.py had wrapped them - a key wrapped by mistake is
+put right in never.tsv).
+
+Proofs (commit "Language layer: Chinese, Japanese and Korean words in their own faces"):
+- Self-test plain: 1101 passed, 0 failed (`out/run9.log`, selftest t4); wrapped 1101 / 0;
+  `selftest_labels.py out/selftest_t4.log out/selftest_t4w.log`: same checks. New check: English and the languages Segoe UI holds
+  (de, fr, pt-BR, ru, pseudo, and codes that only start like one: zhx, jam) get the old four lists
+  unchanged; zh-CN, zh, zh-TW, zh-Hant, ja, ko get their own face first and the English list after it;
+  figures unchanged.
+- Pseudo (`pseudo_selftest.py out/selftest_t4w.log out/selftest_t4w_pseudo.log --known pseudo_known.tsv`):
+  1089 passed, 12 failed, the 12 known. wrap.py --check on the wrapped tree: 0 files would change.
+- English pictures against before_* (`shots_proof.py before_<p> t4_<p> beforeB_<p>`): 100 % 307 the same,
+  3 noise, 9 elsewhere - a note's date and the run folder (backup.png, notes*.png, note_picture.png) and
+  the Blueprints caret (2x16 px); 125 % 307 / 3 / 9, the same kinds (`out/proof_t4_125.md`). Wrapped (`out/proof_t4w_<p>.md`): 100 % 308 / 4 / 7, 125 % 305 / 4 / 10, the same kinds (notes' dates,
+  the caret). Drawn texts (`text_proof.py`):
+  316 of 319 the same at 100 %; the 3 are Blueprints pictures whose texts are taken from another of
+  their paintings in one run than in the other (wrapped: 318 of 319 at 100 % - the phone overlay's noise -,
+  315 at 125 %, the same Blueprints pictures; the 98-px "By component" painting is in before_100.log
+  too, `grep -c "118,98,98,22" shots/before_100.log` = 7) - their pixels differ only by the caret.
+- Chinese (offered table as lang/zh-CN.tsv in the build folder, outside the repo; FONTCONFIG_FILE with
+  Noto CJK; wrapped build, 100 %): before this commit the Chinese signs came from fontconfig's fallback
+  and the Latin letters from DejaVu (`shots/zh_new_100`), now Noto Sans CJK SC draws both
+  (`shots/zh_t4_100`, settings.png looked at). The text check counts MORE: CLIPPED 403 -> 563, CUT
+  198 -> 282, OVERLAP 22 -> 51, SPLIT 8 -> 8 - most in the Ore Finder planner pictures (CLIPPED +15,
+  +8, +8, +6), the Datarunner list (+12) and the rock cards (CUT +11, +11, +8): Noto Sans CJK's Latin
+  letters and figures are wider and its lines taller than DejaVu's. That is this machine's fonts; what
+  Microsoft YaHei UI does on Windows is item 3 below. The reason for the change stands either way: a face
+  of the language draws its own forms (a Chinese sign taken by fallback may come in a Japanese face's
+  form) and one face draws the whole line.
+
+To check on Windows (cannot be done here: no Windows, no Segoe UI, no Bahnschrift, no Microsoft CJK faces):
+1. With language=zh-CN: that Microsoft YaHei UI is taken (Windows 10/11 have it) and the Chinese labels
+   look right in every window; the same for zh-TW (JhengHei UI), ja (Yu Gothic UI; Windows 8.1+) and ko
+   (Malgun Gothic).
+2. That the figures stay Bahnschrift, and that a CJK sign drawn in the numeral family (a unit or label
+   that is drawn in numeralFont, e.g. a figure's unit word) is drawn by GDI+'s font fallback and not as
+   boxes. If boxes: the numeral list needs the CJK face after Bahnschrift.
+3. That Yu Gothic UI's line height does not cut labels at 100 % and 125 % (its ascent is larger than
+   Segoe UI's); the text check (BEDROCK_TEXT_CHECK=1) reports CUT per window.
+4. English unchanged: a shot run of an English build against the last release's pictures.
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.

@@ -253,6 +253,7 @@ void checkDiscordLink(bool& allPassed);
 void checkTargetPing(bool& allPassed);
 void checkLanguage(bool& allPassed);
 void checkLineBreaks(bool& allPassed);
+void checkLanguageFaces(bool& allPassed);
 
 }  // namespace selftest_detail
 
