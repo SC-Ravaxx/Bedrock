@@ -16,8 +16,11 @@ local DAY = 24 * 3600 * 1000
 local S = bedrock.load() or {}
 S.scu = S.scu or 96
 S.money = S.money or 500000   -- aUEC
+S.modules = S.modules or {}
 -- S.ship, S.shipBoxes: the ship picked, and the box sizes its grid takes;
--- S.ownMoney: the money typed in, not the wallet's
+-- S.modules: by ship, the modules picked for it (the Galaxy's "Cargo
+-- Module"), S.fitted: those the hold was last set for; S.ownMoney: the
+-- money typed in, not the wallet's
 local function save() bedrock.save(S) end
 
 -- ---- figures as the player reads them: whole, with their thousands ----------
@@ -74,12 +77,38 @@ local function readPrices()
   table.sort(ships, function(x, y) return x.fullName < y.fullName end)
 end
 
+-- ---- the ship's modules ------------------------------------------------------
+-- A ship that takes other modules (the Galaxy, the Retaliator) carries what
+-- the modules fitted hold: the ones picked for it, else the ones that carry
+-- most - the Galaxy's Cargo Module, not its Stock Module
+local mostModules = {}
+local function moduleOf(ship)
+  if not (ship and bedrock.cargo) then return nil end
+  if S.modules[ship] then return S.modules[ship] end
+  if mostModules[ship] == nil then
+    local all, best = bedrock.cargo(ship), nil
+    for _, m in ipairs(all and all.modules or {}) do
+      if not best or m.capacity > best.capacity then best = m end
+    end
+    mostModules[ship] = best and best.name or false
+  end
+  return mostModules[ship] or nil
+end
+
+-- what the ship's own grids take (bedrock.cargo), with its modules
+local function cargoOf(ship, sizes, want)
+  if not (bedrock.cargo and ship) then return nil end
+  return bedrock.cargo(ship, sizes, want, moduleOf(ship))
+end
+
 -- ---- boxes ------------------------------------------------------------------
 -- The boxes a terminal sells a commodity in make up what one buys: 83 SCU
 -- out of 8, 16, 24 and 32 cannot be had - 80 can. For each set of sizes and
 -- each amount up to the hold, the fewest boxes that make it (none where
 -- none do).
-local fewest = {}
+local fewest, packed, routeMemo = {}, {}, {}
+-- (all of it again when the ship, its hold or the money change)
+local function forget() fewest, packed, routeMemo = {}, {}, {} end
 local function boxesFor(offered)
   -- of those, the ones the ship's grid takes
   local sizes = {}
@@ -105,26 +134,51 @@ local function boxesFor(offered)
   return made
 end
 
--- The ship's own cargo grids, where Bedrock knows them (bedrock.cargo): what
--- its hold really takes in the boxes a terminal sells - the Freelancer
--- MAX's rear grid is three high and takes one layer of 32s, the rest flat
-local function grid(b, want)
-  if not (bedrock.cargo and S.ship) then return nil end
-  local sizes = (#(b.boxes or {}) > 0) and b.boxes or nil
-  return bedrock.cargo(S.ship, sizes, want)
+-- The box sizes a run goes in: those the terminal sells it in, up to the
+-- largest the terminal buying it takes - one whose lift takes 24 SCU at
+-- most buys no 32s; nil where UEX names none (any)
+local function sizesFor(b, s)
+  local sold = b.boxes or {}
+  if #sold == 0 then return nil end
+  local largest = 0
+  for _, x in ipairs(s and s.boxes or {}) do largest = math.max(largest, x) end
+  if largest == 0 then return sold end
+  local out = {}
+  for _, x in ipairs(sold) do
+    if x <= largest then out[#out + 1] = x end
+  end
+  return out
 end
 
--- How much of it one run takes: the hold, what the terminal has, what the
--- money buys - and of that the most its boxes make (and fit)
-local function amount(b)
+-- The ship's own cargo grids, where Bedrock knows them (bedrock.cargo): what
+-- its hold really takes in those boxes - the Freelancer MAX's rear grid is
+-- three high and takes one layer of 32s, the rest flat
+local function grid(sizes, want)
+  if not (bedrock.cargo and S.ship) then return nil end
+  local key = table.concat(sizes or {}, ",") .. "/" .. want
+  if packed[key] == nil then packed[key] = cargoOf(S.ship, sizes, want) or false end
+  return packed[key] or nil
+end
+
+-- The most one run can take: the hold, what the terminal has, what the
+-- terminal buying it still takes (where UEX says), what the money buys
+local function most(b, s)
   local n = S.scu
   if b.scuBuy > 0 and b.scuBuy < n then n = b.scuBuy end
+  if (s.scuSell or 0) > 0 and s.scuSell < n then n = s.scuSell end
   local afford = math.floor(S.money / b.buy)
   if afford < n then n = afford end
-  local fit = grid(b, n)
+  return math.max(0, n)
+end
+
+-- ...and of that what the boxes make (and fit)
+local function amount(b, s, sizes)
+  local n = most(b, s)
+  if n == 0 then return 0 end
+  local fit = grid(sizes, n)
   if fit then return fit.scu end
-  if #(b.boxes or {}) == 0 then return n end
-  local made = boxesFor(b.boxes)
+  if sizes == nil then return n end
+  local made = boxesFor(sizes)
   while n > 0 and made.n[n] == nil do n = n - 1 end
   return n
 end
@@ -140,11 +194,11 @@ local function boxList(list)
 end
 
 -- ...those of a run, in all
-local function boxesText(b, n)
-  local fit = grid(b, n)
-  if fit and n > 0 then return boxList(fit.boxes) end
-  if #(b.boxes or {}) == 0 or n == 0 then return grouped(n) .. " SCU" end
-  local made, count = boxesFor(b.boxes), {}
+local function boxesText(sizes, n)
+  local fit = n > 0 and grid(sizes, n)
+  if fit then return boxList(fit.boxes) end
+  if sizes == nil or n == 0 then return grouped(n) .. " SCU" end
+  local made, count = boxesFor(sizes), {}
   local left = n
   while left > 0 do
     local size = made.last[left]
@@ -159,27 +213,47 @@ end
 
 -- ---- routes -----------------------------------------------------------------
 -- For each commodity (or the one asked for) and terminal to buy at, the
--- terminal that pays most - in any system, through the jump points too; the
--- routes that make most first
+-- terminal where one run makes most - in any system, through the jump
+-- points too: its price, and what it still takes and the boxes it takes;
+-- the routes that make most first
+local function bestFrom(c, b)
+  -- the terminals that pay more, by the most a run there could make; then
+  -- what the hold really takes, until none could make more
+  local offers = {}
+  for _, s in ipairs(sells[c] or {}) do
+    if s.sell > b.buy then
+      local n = most(b, s)
+      if n > 0 then offers[#offers + 1] = { s = s, most = n * (s.sell - b.buy) } end
+    end
+  end
+  table.sort(offers, function(x, y) return x.most > y.most or (x.most == y.most and x.s.sell > y.s.sell) end)
+  local best
+  for _, o in ipairs(offers) do
+    if best and o.most <= best.profit then break end
+    local sizes = sizesFor(b, o.s)
+    local n = amount(b, o.s, sizes)
+    local margin = o.s.sell - b.buy
+    if n > 0 and (not best or n * margin > best.profit) then
+      best = { c = c, b = b, s = o.s, n = n, sizes = sizes, margin = margin, profit = n * margin }
+    end
+  end
+  return best
+end
+
 local function routes(system, only)
+  local key = table.concat({ stamp, S.ship or "", moduleOf(S.ship) or "", S.scu, S.money, system or "", only or "" }, "|")
+  if routeMemo.key == key then return routeMemo.list end
   local all = {}
   for c, bs in pairs(buys) do
     for _, b in ipairs((only == nil or c == only) and bs or {}) do
       if system == nil or b.system == system then
-        local best
-        for _, s in ipairs(sells[c] or {}) do
-          if s.sell > b.buy and (not best or s.sell > best.sell) then best = s end
-        end
-        if best then
-          local n = amount(b)
-          if n > 0 then
-            all[#all + 1] = { c = c, b = b, s = best, n = n, margin = best.sell - b.buy, profit = n * (best.sell - b.buy) }
-          end
-        end
+        local best = bestFrom(c, b)
+        if best then all[#all + 1] = best end
       end
     end
   end
   table.sort(all, function(x, y) return x.profit > y.profit end)
+  routeMemo = { key = key, list = all }
   return all
 end
 
@@ -206,9 +280,9 @@ local function takeShip()
   local v = now and shipOf(now)
   if v and v.fullName ~= S.ship then
     S.ship, S.scu, S.shipBoxes = v.fullName, v.scu, v.boxes
-    local fit = bedrock.cargo and (bedrock.cargo(s.class) or bedrock.cargo(v.fullName))
-    if fit then S.scu = fit.capacity end
-    fewest = {}
+    local fit = bedrock.cargo and (bedrock.cargo(s.class, nil, nil, moduleOf(v.fullName)) or cargoOf(v.fullName))
+    if fit then S.scu, S.fitted = fit.capacity, fit.module end
+    forget()
     save()
   end
 end
@@ -220,7 +294,7 @@ local function takeMoney()
   local w = wallet()
   if w and not S.ownMoney and w.balance > 0 and w.balance ~= S.money then
     S.money = w.balance
-    fewest = {}
+    forget()
   end
 end
 
@@ -247,14 +321,16 @@ local function figure(ui, id, label, value, unit)
   return ui.counter(id, label .. " (" .. unit .. ")", value)
 end
 
--- The ship: picked from UEX's list, its hold and its boxes with it
+-- The ship: picked from UEX's list, its hold and its boxes with it - the
+-- hold its own grids take where Bedrock knows them, not UEX's figure
 local function shipPicker(ui)
   local typed = ui.search("ship", S.ship and ("Ship: " .. S.ship) or "Your ship")
   if typed == "" then return end
   local offered = {}
   for _, v in ipairs(ships) do
     if v.fullName:lower():find(typed:lower(), 1, true) then
-      offered[#offered + 1] = { "ship:" .. v.fullName, v.fullName .. "  \u{B7}  " .. grouped(v.scu) .. " SCU" }
+      local fit = cargoOf(v.fullName)
+      offered[#offered + 1] = { "ship:" .. v.fullName, v.fullName .. "  \u{B7}  " .. grouped(fit and fit.capacity or v.scu) .. " SCU" }
       if #offered == 4 then break end
     end
   end
@@ -267,9 +343,9 @@ local function shipPicker(ui)
     for _, v in ipairs(ships) do
       if "ship:" .. v.fullName == clicked then
         S.ship, S.scu, S.shipBoxes = v.fullName, v.scu, v.boxes
-        local fit = bedrock.cargo and bedrock.cargo(v.fullName)
-        if fit then S.scu = fit.capacity end
-        fewest = {}
+        local fit = cargoOf(v.fullName)
+        if fit then S.scu, S.fitted = fit.capacity, fit.module end
+        forget()
         save()
       end
     end
@@ -283,10 +359,31 @@ local function cargoAndMoney(ui)
   if S.ship then
     -- what its hold takes in all, by its own grids where Bedrock knows them;
     -- else the largest box UEX names
-    local fit = bedrock.cargo and bedrock.cargo(S.ship)
+    local fit = cargoOf(S.ship)
     local largest = 0
     for _, s in ipairs(S.shipBoxes or {}) do largest = math.max(largest, s) end
+    -- the modules it takes, where it takes others: picked here, kept for it
+    if fit and fit.modules and #fit.modules > 1 then
+      local names, at = {}, 1
+      for i, m in ipairs(fit.modules) do
+        names[i] = m.name:gsub(" Module", "")
+        if m.name == fit.module then at = i end
+      end
+      local pick = ui.chips("module:" .. S.ship, names, at)
+      local m = fit.modules[pick]
+      if m and m.name ~= fit.module then
+        S.modules[S.ship] = m.name
+        fit = cargoOf(S.ship)
+      end
+    end
+    -- the hold follows the modules fitted (typed in less stays, till they change)
+    if fit and fit.module and fit.module ~= S.fitted then
+      S.fitted, S.scu = fit.module, fit.capacity
+      forget()
+      save()
+    end
     ui.text(S.ship .. (satIn and shipOf(satIn) and shipOf(satIn).fullName == S.ship and "  \u{B7}  sitting in it" or "") ..
+            (fit and fit.module and ("  \u{B7}  " .. fit.module) or "") ..
             (fit and ("  \u{B7}  " .. grouped(fit.capacity) .. " SCU") or "") ..
             (not fit and largest > 0 and ("  \u{B7}  boxes up to " .. largest .. " SCU") or ""), "dim")
     if fit and #fit.boxes > 0 then ui.text("Fits " .. boxList(fit.boxes), "dim") end
@@ -297,7 +394,7 @@ local function cargoAndMoney(ui)
     S.scu = math.max(1, math.min(scu, 10000))
     if money ~= S.money then S.ownMoney = true end
     S.money = math.max(1, money)
-    fewest = {}
+    forget()
     save()
   end
   local w = wallet()
@@ -338,10 +435,11 @@ local function routeCard(ui, id, r, named)
   })
   if not open then return end
   ui.row("Buy at " .. r.b.terminal .. ", " .. r.b.system, grouped(r.b.buy) .. " aUEC/SCU")
-  ui.row("Boxes", boxesText(r.b, r.n))
+  ui.row("Boxes", boxesText(r.sizes, r.n))
   ui.row("Supply", level(r.b.stockBuy) .. (r.b.scuBuy > 0 and ("  \u{B7}  " .. grouped(r.b.scuBuy) .. " SCU") or ""))
   ui.row("Sell at " .. r.s.terminal .. ", " .. r.s.system, grouped(r.s.sell) .. " aUEC/SCU")
   ui.row("Their stock", level(r.s.stockSell) .. "  \u{B7}  " .. grouped(r.s.scuSellStock) .. " SCU")
+  if (r.s.scuSell or 0) > 0 then ui.row("Demand", grouped(r.s.scuSell) .. " SCU") end
   ui.row("Costs", grouped(r.n * r.b.buy) .. " aUEC")
   ui.row("Sells for", grouped(r.n * r.s.sell) .. " aUEC")
   ui.row("Makes", "+" .. grouped(r.profit) .. " aUEC", "good")
