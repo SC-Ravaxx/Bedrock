@@ -1,0 +1,4 @@
+# Self-test checks that fail with a test language whose texts are three times as long (test_langs.py's
+# long.tsv), beyond those of pseudo_known.tsv: they measure a drawn text's width in a given room. Run
+#   pseudo_selftest.py <english log> <long log> --known pseudo_known.tsv --known long_known.tsv
+the line under the Blueprints heading drops 'Click one for slots and quality effects' before it cuts what the library says	MinerGUI::craftSubtitle - the Blueprints window's subtitle, fitted to a width the check gives for the English words

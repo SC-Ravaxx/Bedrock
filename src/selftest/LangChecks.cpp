@@ -6,7 +6,10 @@
 
 #include "Lang.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <cwchar>
 
 namespace selftest_detail {
 
@@ -46,10 +49,10 @@ void checkLanguage(bool& allPassed) {
         "100 % sure\t100 % sicher\r\n";
     {
         const Lang::Read read = Lang::use(german, "de");
-        const bool ok = read.texts == 10 && read.untranslated == 1 && read.withoutTab == 1 && read.twice == 1 &&
-                        read.refused == 3 && Lang::code() == "de";
-        allPassed &= check(ok, "Language: a file read - BOM and comment skipped, 10 texts taken, 1 left empty, 1 line "
-                               "without a tab, 1 key twice, 3 refused for their placeholders (got " +
+        const bool ok = read.texts == 9 && read.untranslated == 1 && read.withoutTab == 1 && read.twice == 1 &&
+                        read.refused == 4 && Lang::code() == "de";
+        allPassed &= check(ok, "Language: a file read - BOM and comment skipped, 9 texts taken, 1 left empty, 1 line "
+                               "without a tab, 1 key twice, 4 refused for their placeholders (got " +
                                    std::to_string(read.texts) + "/" + std::to_string(read.untranslated) + "/" +
                                    std::to_string(read.withoutTab) + "/" + std::to_string(read.twice) + "/" +
                                    std::to_string(read.refused) + ")");
@@ -76,13 +79,13 @@ void checkLanguage(bool& allPassed) {
         const wchar_t* ordered = L"%d of %ls";
         const wchar_t* kind = L"%d files";
         const wchar_t* percent = L"%.0f %% power";
-        const std::vector<std::string> found = Lang::placeholders(L"%d %ls  %+.2f %% %lld %-8s 5 % x");
-        const bool ok = tr(ordered) == ordered && tr(kind) == kind && tr(percent) == percent &&
-                        std::wstring(tr(L"%.1f %% of %d")) == L"%.0f %% von %d" &&
+        const wchar_t* digits = L"%.1f %% of %d";
+        const std::vector<std::string> found = Lang::placeholders(L"%d %ls  %+.2f %% %lld %-8s 5 % x %n %1$s");
+        const bool ok = tr(ordered) == ordered && tr(kind) == kind && tr(percent) == percent && tr(digits) == digits &&
                         std::wstring(tr(L"100 % sure")) == L"100 % sicher" &&
-                        found == std::vector<std::string>{"d", "ls", "f", "%%", "lld", "s", "%"};
-        allPassed &= check(ok, "Language: a translation whose placeholders differ from its key's in kind or order, "
-                               "or that loses a doubled percent sign, is not taken; other digits in one are");
+                        found == std::vector<std::string>{"d", "ls", "+.2f", "%%", "lld", "-8s", "%", "%n", "%$"};
+        allPassed &= check(ok, "Language: a translation whose placeholders differ from its key's in kind, order, "
+                               "flags, width or digits, or that loses a doubled percent sign, is not taken");
     }
 
     // ---- pointers stay good ----
@@ -150,6 +153,57 @@ void checkLanguage(bool& allPassed) {
                            "pointer for the same text, and an empty text as it is");
     }
 #endif
+
+    // ---- a language file can never harm ----
+    {
+        // bytes of every kind: UTF-8 that is none, NULs, lone CRs, a BOM in the middle, a line of a megabyte,
+        // escapes cut off, lines of tabs alone, translations that would read other arguments, and then bytes
+        // as they come
+        std::string hostile = "Edit ship\t\xFF\xFE\xC0\x80 \xED\xA0\x80 \xF4\x90\x80\x80 \xE8\x88\n";
+        hostile += std::string("Settings\tA") + '\0' + "B\n";
+        hostile += "Rows\tR\rLine\tL\r\n\xEF\xBB\xBF" "Ore Finder\t\\u12\\\n\t\t\t\n\t\n";
+        hostile += "done in\\s\t" + std::string(1 << 20, 'W') + "\n";
+        hostile += "%d files\t%n\n%d of %ls\t%ls %d %ls\n%.0f %% power\t%.0f %% %s\nMin %d\t%999999999d\n"
+                   "HEAD %d\t%*d\n%s at %.0f %%\t%1$s at %.0f %%\n%.1f m\t%.0f m\n%d slot%s\t%d slot%\n"
+                   "%.0f %%\t%.0f %\n100 % sure\t100 %n sure\n";
+        uint32_t seed = 12345;
+        for (int i = 0; i < 200000; i++) {
+            seed = seed * 1103515245u + 12345u;
+            hostile += static_cast<char>(seed >> 16);
+        }
+        const auto start = std::chrono::steady_clock::now();
+        const Lang::Read read = Lang::use(hostile, "hostile");
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        const wchar_t* keys[] = {L"Edit ship", L"Settings", L"Rows", L"Line", L"Ore Finder", L"done in "};
+        bool readable = true;
+        for (const wchar_t* key : keys) {
+            const wchar_t* got = tr(key);
+            readable &= got != nullptr && std::wcslen(got) <= (1u << 20);
+        }
+        const wchar_t* formats[] = {L"%d files", L"%d of %ls", L"%.0f %% power", L"Min %d", L"HEAD %d",
+                                    L"%s at %.0f %%", L"%.1f m", L"%d slot%s", L"%.0f %%"};
+        bool kept = true;
+        for (const wchar_t* format : formats) kept &= tr(format) == format;
+        const bool whole = std::wcslen(tr(L"done in ")) == (1u << 20) && std::wstring(tr(L"Settings")) == L"A";
+        Lang::none();
+        allPassed &= check(readable && kept && whole && took < 10.0,
+                           "Language: a file of broken UTF-8, NULs, lone CRs, a line of a megabyte and 200,000 bytes "
+                           "as they come is read, every text it gives ends, and no translation is taken that "
+                           "would read another argument or show a number otherwise (" +
+                               std::to_string(read.texts) + " taken, " + std::to_string(read.refused) + " refused)");
+    }
+    {
+        // a translation longer than the buffer it is printed into: cut there, and the buffer ends where it is cut
+        Lang::use("HEAD %d\tKOPF NUMMER %d MIT EINEM LANGEN NAMEN\n", "long");
+        wchar_t buffer[16];
+        std::fill(buffer, buffer + 16, L'#');
+        const int written = std::swprintf(buffer, 16, tr(L"HEAD %d"), 2);
+        const bool ends = std::find(buffer, buffer + 16, L'\0') != buffer + 16;
+        Lang::none();
+        allPassed &= check(written < 0 && ends,
+                           "Language: a translated format longer than its buffer is cut, and the buffer still ends "
+                           "in it");
+    }
 
     // ---- what a lookup costs ----
     {

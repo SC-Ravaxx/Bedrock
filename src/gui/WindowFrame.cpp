@@ -1150,14 +1150,20 @@ void MinerGUI::paintOwnerButton(Gdiplus::Graphics& g, const DRAWITEMSTRUCT* dis,
 
     // The same button every card draws (drawButton): a rounded surface and
     // a hairline, words in the semibold face. LIVE says it is on in green.
-    wchar_t label[32] = {};
-    if (words) wcscpy_s(label, words);
-    else GetWindowTextW(dis->hwndItem, label, 31);
+    // Its words at any length: a translation may be longer than the English
+    std::wstring buttonWords;
+    if (words) {
+        buttonWords = words;
+    } else {
+        buttonWords.resize((size_t)(std::max)(0, GetWindowTextLengthW(dis->hwndItem)) + 1);
+        buttonWords.resize((size_t)(std::max)(0, GetWindowTextW(dis->hwndItem, buttonWords.data(), (int)buttonWords.size())));
+    }
     // the overlay's switch says the way it is, whatever its text was last set to
-    if (id == ID_BTN_ORE_ROWS) wcscpy_s(label, overlayOreRows_ ? L"Rows" : L"Line");
+    if (id == ID_BTN_ORE_ROWS) buttonWords = overlayOreRows_ ? L"Rows" : L"Line";
     // ...and the gear's name is for a screen reader: the gear says it here,
     // and the jigsaw piece the plugins'
-    if (id == ID_BTN_SETTINGS || id == ID_BTN_PLUGINS) label[0] = L'\0';
+    if (id == ID_BTN_SETTINGS || id == ID_BTN_PLUGINS) buttonWords.clear();
+    const wchar_t* label = buttonWords.c_str();
     Gdiplus::Font font(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     const Gdiplus::RectF face(0.5f, 0.5f, w - 1.0f, h - 1.0f);
     const float radius = scaleF(R_CONTROL);

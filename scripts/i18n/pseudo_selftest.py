@@ -24,11 +24,15 @@ def labels(path):
 
 def main(argv):
     if len(argv) < 3:
-        print('usage: pseudo_selftest.py <english log> <pseudo log> [--known <tsv>]')
+        print('usage: pseudo_selftest.py <english log> <pseudo log> [--known <tsv>]...')
         return 2
     known = []
-    if '--known' in argv:
-        with open(argv[argv.index('--known') + 1], encoding='utf-8', newline='') as f:
+    # --known may be given more than once (a test language with longer texts: pseudo_known.tsv and
+    # long_known.tsv)
+    for at, arg in enumerate(argv):
+        if arg != '--known' or at + 1 >= len(argv):
+            continue
+        with open(argv[at + 1], encoding='utf-8', newline='') as f:
             for line in f.read().split('\n'):
                 if line.strip() and not line.startswith('#'):
                     known.append(MASK.sub('#', line.split('\t')[0].strip()))

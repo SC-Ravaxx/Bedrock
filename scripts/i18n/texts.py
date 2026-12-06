@@ -69,9 +69,13 @@ def source_files(root):
 
 
 def written(text):
-    """A text as a language file writes it: \\n \\t \\\\, and \\s for a space at its start or end."""
-    out = text.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t').replace('\r', '\\r')
+    """A text as a language file writes it: \\n \\t \\\\, \\s for a space at its start or end, \\uXXXX for
+    any other control character and for a # at its start (Bedrock reads a line that starts with # as a
+    comment: "#crew-finder  ·  #help" would never be read)."""
+    out = text.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
     out = ''.join(c if ord(c) >= 32 else '\\u%04X' % ord(c) for c in out)
+    if out.startswith('#'):
+        out = '\\u0023' + out[1:]
     if out.startswith(' '):
         out = '\\s' + out[1:]
     if out.endswith(' ') and len(out) > 0:
@@ -94,8 +98,6 @@ def read_back(text):
             out.append('\n'); i += 2
         elif e == 't':
             out.append('\t'); i += 2
-        elif e == 'r':
-            out.append('\r'); i += 2
         elif e == 's':
             out.append(' '); i += 2
         elif e == '\\':
@@ -109,9 +111,12 @@ def read_back(text):
 
 
 def placeholders(text):
-    """A text's printf placeholders in their order, as Lang::placeholders gives them."""
+    """A text's printf placeholders in their order, as Lang::placeholders gives them: each as it is written
+    without its "%" (flags, width and precision too), "%%" for a doubled percent sign, "%n" and the like for a
+    percent sign before a letter, digit, $ or * that is no placeholder, "%" for one that stands alone."""
     found = []
     i, n = 0, len(text)
+    spec = re.compile(r'%([-+#0]*\*?\d*(?:\.\*?\d*)?[hlLzjt]*)(.?)', re.S)
     while i < n:
         if text[i] != '%':
             i += 1
@@ -120,13 +125,14 @@ def placeholders(text):
             found.append('%%')
             i += 2
             continue
-        m = re.compile(r'%[-+#0]*(\*?)\d*(?:\.(\*?)\d*)?(hh|h|ll|l|L|z|j|t)?([diouxXeEfgGcsp])').match(text, i)
-        # the lengths may repeat as the C++ reads them (h, l, L, z, j, t in any run)
-        m2 = re.compile(r'%[-+#0]*(\*?)\d*(?:\.(\*?)\d*)?([hlLzjt]*)([diouxXeEfgGcsp])').match(text, i)
-        m = m2 or m
-        if m:
-            found.append(m.group(1) + (m.group(2) or '') + m.group(3) + m.group(4))
+        m = spec.match(text, i)
+        body, conversion = m.group(1), m.group(2)
+        if conversion and conversion in 'diouxXeEfgGcsp':
+            found.append(body + conversion)
             i = m.end()
+        elif conversion and conversion.isascii() and (conversion.isalnum() or conversion in '$*'):
+            found.append('%' + conversion)
+            i += 1
         else:
             found.append('%')
             i += 1

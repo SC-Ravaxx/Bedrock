@@ -23,7 +23,8 @@ HEAD = """\
 #       strips spaces at the ends of lines cannot remove it.
 #   \\uXXXX  a character by its number (\\u00A0 is a no-break space)
 # Placeholders (%d, %ls, %.1f, %%) stay as they are and in their order: a translation that changes their
-# kind or order is not used. The digits of a number may change (%.1f to %.0f).
+# kind, order, flags, width or digits is not used (%.1f stays %.1f: a number keeps its digits).
+# A text that starts with # is written \\u0023 (a line that starts with # is a comment).
 #
 # The comment above a text names the files and functions it stands in.
 """

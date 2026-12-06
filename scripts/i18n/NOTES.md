@@ -87,6 +87,76 @@ selftest_labels.py (two self-test logs: the same checks? - the measured part at 
 figures read alike).
 
 
+## R2.2 A language file can never harm the app (task 2)
+
+What a translation can reach, and what keeps it from harm (wrapped tree, `grep -rnE
+"wcscpy|wcsncpy|wcscat|GetWindowTextW|swprintf" src include`, the developer's files left out):
+
+| place | before | now |
+|---|---|---|
+| WindowFrame.cpp paintOwnerButton: a button's words copied with wcscpy_s into label[32], the window's text read into 31 | a word of 32 signs or more: Windows' CRT ends the program; the Linux shim draws the button empty | the words in a std::wstring at any length (GetWindowTextLengthW) |
+| Overlay.cpp placeOreRowsButton: the Rows word read back through 8 signs and compared | a longer word was set again with every scan | read back whole |
+| 52 swprintf calls whose format is a looked-up text, into buffers of 16 to 256 | a format with other placeholders (kind, order) was refused; other digits, flags and widths were taken | a translation is taken only when every placeholder is written exactly as the key's (flags, width, precision, length, conversion) and a "%" before a letter, digit, $ or * that is no placeholder ("%n", "%1$s") is the key's too: no other argument is read, no number shows other digits |
+| a format longer than its buffer | glibc cuts it and ends the buffer (measured); swprintf with a size never writes past it | the same; a self-test check proves the buffer ends - on Windows it shows what the UCRT does |
+| a key that starts with # | catalogue.py wrote it as it is, Bedrock read the line as a comment: "#crew-finder  ·  #help  ·  #ideas" could never be translated | the catalogue writes \u0023 (Lang::unescaped reads it); texts.py's \r, which the C++ does not read, is gone (\u000D) |
+
+Proofs (all on this machine, commit "Language layer: no language file can harm the app"):
+- Self-test, plain and wrapped: 1098 passed, 0 failed each, the same checks (`selftest_labels.py`).
+  New: "a file of broken UTF-8, NULs, lone CRs, a line of a megabyte and 200,000 bytes as they come is
+  read ... (200 taken, 191 refused)" and "a translated format longer than its buffer is cut, and the
+  buffer still ends in it". Changed: the placeholder check (the old one said other digits are taken).
+- Pseudo: 1086 passed, 12 failed, all 12 in pseudo_known.tsv (`pseudo_selftest.py`, exit 0).
+- Two test languages from the catalogue, `python3 scripts/i18n/test_langs.py <catalogue.tsv> <dir>`:
+  long.tsv (every text three times its length, placeholders once) and hostile.tsv (placeholders that
+  would read another argument, words of 300 letters, line breaks and tabs, 160 combining marks, right to
+  left, signs beyond the BMP, a lone surrogate, U+FFFF, empty translations; before them bytes that are no
+  UTF-8, a NUL, lone CRs, a line of 100,000 letters). As lang/long.tsv and lang/hostile.tsv beside the
+  wrapped build:
+  - BEDROCK_LANG=long self-test: 1086 passed, 12 failed - the 11 of pseudo_known.tsv that compare a
+    wording, and the Blueprints subtitle's fit (long_known.tsv); `pseudo_selftest.py ... --known
+    pseudo_known.tsv --known long_known.tsv` exit 0.
+  - BEDROCK_LANG=hostile self-test: 1085 passed, 13 failed, all 13 known by the same two lists.
+  - Shot runs: long at 100 % and 125 %, hostile at 100 %: exit 0, 319 pictures each, no crash, no hang
+    (text check, CUT / CLIPPED / OVERLAP / SPLIT: long 100 % 10,193 / 6,360 / 3,998 / 16, long 125 %
+    10,204 / 6,631 / 4,064 / 16, hostile 100 % 9,545 / 8,787 / 6,620 / 14 - texts too long for their
+    room are cut, as they should be; that is task 7's report for a real language).
+  - The Rows button, a 41-sign translation (langs/rows40.tsv), the old wrapped binary against the new:
+    the overlay's button drew nothing in the old (wcscpy_s overflowed; on Windows the program would have
+    ended), its words in the new - the text "Alle Erze untereinander ..." drawn 16 times (the Settings
+    preview only) against 136.
+- English pictures, plain and wrapped against before_* (shots_proof.py, text_proof.py against beforeB):
+  100 % plain 308 the same, 4 noise, 7 elsewhere; 125 % plain 307 / 3 / 9; 100 % wrapped 306 / 5 / 8;
+  125 % wrapped 306 / 3 / 10. Every "elsewhere" was looked at: notes' dates (01:23 against 00:53 - the
+  hour's digits are wider than the noise mask), the run's folder in backup.png, a caret's blink in
+  blueprints_components.png and blueprints_pick.png. Drawn texts: 318-319 of 319 the same, the rest the
+  noise listed under R2.1.
+- ASan and UBSan: see R2.2a.
+
+What a language file still can do, by design: make a text too long for its room (cut by GDI+, or
+drawn over its neighbour - the text check finds both), put line breaks into a one-line label, and show
+signs the font lacks. None of it touches a number or a key.
+
+### R2.2a Under ASan and UBSan
+
+Build: the wrapped tree, RelWithDebInfo, `-fsanitize=address,undefined -fno-omit-frame-pointer` (compile
+and link), developer tools on: 0 errors, 0 warnings, about 35 minutes. Run with
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 (Qt's own allocations at exit are not this work's) and without
+slowclock.so (an LD_PRELOAD before the ASan runtime is refused; the clocks in these pictures are not
+compared).
+- self-test English: 1098 passed, 0 failed; BEDROCK_LANG=long: 1086 / 12; =hostile: 1085 / 13 - the same
+  checks as without the sanitizers, and not one "AddressSanitizer" or "runtime error" line in any log.
+- shot runs hostile 100 % and long 125 %: 319 pictures each, exit 0, no AddressSanitizer report. UBSan
+  reports 10 lines, the same 10 in both runs and at the same places (BlueprintsWindow.cpp:802,
+  GrindPlanner.cpp:539, MinerGUI.cpp:1925, NewsWindow.cpp:275 and :703, NotesMedia.cpp:449,
+  NotesWindow.cpp:304, OreFinderPaint.cpp:15, RefineryWindow.cpp:746, SettingsWindow.cpp:878): "downcast
+  of address ... which does not point to an object of type 'HBITMAP__'" - an HGDIOBJ the Linux shim hands
+  back from SelectObject, cast to HBITMAP. Nothing of a language reaches them; not this work's, left as
+  they are (for the owner: the shim's stock object is no HBITMAP__).
+
+To look at on Windows: the check "a translated format longer than its buffer is cut, and the buffer
+still ends in it" - it is the one place where the UCRT's swprintf may behave otherwise than glibc's;
+should it fail there, the buffers need a guard at the 52 calls.
+
 # i18n round 1 - notes (branch i18n in scratch\wt-lang, from five-1201 d617b93)
 
 Start 05.12.2026 23:31, report by 06.12.2026 03:31 at the latest.

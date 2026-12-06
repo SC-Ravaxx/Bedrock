@@ -111,9 +111,10 @@ void MinerGUI::placeOreRowsButton() {
     // its word set only when it changes: a button given its text is drawn
     // again at once, and this runs with every scan
     const wchar_t* word = overlayOreRows_ ? L"Rows" : L"Line";
-    wchar_t was[8] = {};
-    GetWindowTextW(btnOreRows_, was, 8);
-    if (wcscmp(was, word) != 0) SetWindowTextW(btnOreRows_, word);
+    // (read back whole: a translated word may be longer than the English)
+    std::wstring was((size_t)(std::max)(0, GetWindowTextLengthW(btnOreRows_)) + 1, L'\0');
+    was.resize((size_t)(std::max)(0, GetWindowTextW(btnOreRows_, was.data(), (int)was.size())));
+    if (was != word) SetWindowTextW(btnOreRows_, word);
     // ...left of the grip in the corner, at the overlay's size (buttonPlaces)
     for (const ButtonPlace& place : buttonPlaces(true, rc.right, rc.bottom, overlayZoom_)) {
         if (place.button != btnOreRows_) continue;

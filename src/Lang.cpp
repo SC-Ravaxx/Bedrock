@@ -157,31 +157,31 @@ std::vector<std::string> placeholders(const std::wstring& text) {
             continue;
         }
         size_t k = i + 1;
-        std::string kind;
         while (k < n && (text[k] == L'-' || text[k] == L'+' || text[k] == L'#' || text[k] == L'0')) k++;
-        if (k < n && text[k] == L'*') { kind += '*'; k++; }
+        if (k < n && text[k] == L'*') k++;
         while (k < n && text[k] >= L'0' && text[k] <= L'9') k++;
         if (k < n && text[k] == L'.') {
-            kind += '.';
             k++;
-            if (k < n && text[k] == L'*') { kind += '*'; k++; }
+            if (k < n && text[k] == L'*') k++;
             while (k < n && text[k] >= L'0' && text[k] <= L'9') k++;
         }
         while (k < n && (text[k] == L'h' || text[k] == L'l' || text[k] == L'L' || text[k] == L'z' || text[k] == L'j' ||
                          text[k] == L't')) {
-            kind += static_cast<char>(text[k]);
             k++;
         }
         const wchar_t conversion = k < n ? text[k] : L'\0';
         if (conversion != L'\0' && std::wcschr(L"diouxXeEfgGcsp", conversion) != nullptr) {
-            // a precision only tells a number's digits: "%.1f" and "%.0f" take the same argument
-            std::string argument;
-            for (char part : kind) {
-                if (part != '.') argument += part;
-            }
-            argument += static_cast<char>(conversion);
-            found.push_back(argument);
+            // the whole of it, flags, width and precision too: "%.0f" for a key's "%.1f"
+            // would show another number
+            std::string whole;
+            for (size_t at = i + 1; at <= k; at++) whole += static_cast<char>(text[at]);
+            found.push_back(whole);
             i = k;
+        } else if ((conversion >= L'a' && conversion <= L'z') || (conversion >= L'A' && conversion <= L'Z') ||
+                   (conversion >= L'0' && conversion <= L'9') || conversion == L'$' || conversion == L'*') {
+            // what is no placeholder of a key's but would be read as one ("%n", "%1$s"): only
+            // where the key has it too
+            found.push_back(std::string("%") + static_cast<char>(conversion));
         } else {
             found.push_back("%");
         }

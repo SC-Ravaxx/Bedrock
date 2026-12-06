@@ -70,9 +70,12 @@ void back(const void* mark);
 // stands for itself
 std::wstring unescaped(const std::wstring& written);
 
-// The printf placeholders of a text, in their order: "d", "ls", ".f" ..., "%%"
-// for a percent sign written twice and "%" for one that stands alone. A
-// translation is only taken when this is the same as its key's.
+// The printf placeholders of a text, in their order, each as it is written
+// without its "%": "d", "ls", ".1f", "+.2f" ...; "%%" for a percent sign written
+// twice, "%n" (and the like) for a percent sign before a letter, digit, $ or *
+// that is no placeholder, "%" for one that stands alone. A translation is only
+// taken when this is the same as its key's, so it can neither read another
+// argument nor show a number with other digits.
 std::vector<std::string> placeholders(const std::wstring& text);
 
 // Lookups since the start (developer builds; 0 otherwise)
