@@ -108,6 +108,7 @@ int runSelfTest() {
     checkSessionRecording(allPassed);
     checkTypedCaret(allPassed);
     checkHalfPixelType(allPassed);
+    checkStateColumn(allPassed);
     checkSystemWideKeys(allPassed);
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);

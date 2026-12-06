@@ -852,6 +852,73 @@ void checkHalfPixelType(bool& allPassed) {
 #endif
 }
 
+void checkStateColumn(bool& allPassed) {
+    // --- The channels' states of Game Telemetry (tour page 1, Settings >
+    //     Star Citizen): the values begin after the widest name drawn
+    //     (valueColumn, TypeSetting.h). At a fixed place TECH-PREVIEW ran
+    //     into "Not in this game version" (the owner's picture). Drawn as the
+    //     two windows draw them, at 100, 125 and 150 %, the name's ink ends
+    //     well before the value's begins; LIVE and PTU keep their place. ---
+#ifdef _WIN32
+    using SCMiner::fontPixels;
+    const GdiplusRun gdiplus;
+    if (!gdiplus.started) {
+        allPassed &= check(false, "Channel states: GDI+ starts for the column's check");
+        return;
+    }
+    Gdiplus::FontFamily segoe(L"Segoe UI");
+    const Gdiplus::FontFamily& family =
+        segoe.GetLastStatus() == Gdiplus::Ok ? segoe : *Gdiplus::FontFamily::GenericSansSerif();
+    // the first or the last column with ink of a word drawn alone at x
+    const auto inkAt = [&](const std::wstring& word, const Gdiplus::Font& font, float x, bool last) {
+        Gdiplus::Bitmap picture(400, 40, PixelFormat32bppARGB);
+        Gdiplus::Graphics g(&picture);
+        g.Clear(Gdiplus::Color(255, 0, 0, 0));
+        SCMiner::gui_detail::prepareGraphics(g);
+        Gdiplus::SolidBrush white(Gdiplus::Color(255, 255, 255, 255));
+        g.DrawString(word.c_str(), -1, &font, Gdiplus::PointF(x, 4.0f), &white);
+        g.Flush();
+        const std::vector<bool> ink = inkColumns(picture);
+        int found = -1;
+        for (int c = 0; c < (int)ink.size(); c++) {
+            if (ink[(size_t)c] && (found < 0 || last)) found = c;
+        }
+        return found;
+    };
+    std::string wrong;
+    const std::vector<std::wstring> three = {L"LIVE", L"PTU", L"TECH-PREVIEW"}, two = {L"LIVE", L"PTU"};
+    for (const float s : {1.0f, 1.25f, 1.5f}) {
+        Gdiplus::Bitmap sheet(8, 8, PixelFormat32bppARGB);
+        Gdiplus::Graphics g(&sheet);
+        SCMiner::gui_detail::prepareGraphics(g);
+        // the tour's names in regular type, the Settings' in bold; the values
+        // at 12 px; the least place and the gap as each window has them
+        for (const bool bold : {false, true}) {
+            Gdiplus::Font name(&family, fontPixels(10.0f * s), bold ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular,
+                               Gdiplus::UnitPixel);
+            Gdiplus::Font value(&family, fontPixels(12.0f * s), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            const float least = (bold ? 54.0f : 48.0f) * s;
+            const float at = SCMiner::gui_detail::valueColumn(g, three, name, least, 12.0f * s);
+            const int nameEnd = inkAt(L"TECH-PREVIEW", name, 4.0f, true);
+            const int valueStart = inkAt(L"Not in this game version", value, 4.0f + at, false);
+            const bool kept = SCMiner::gui_detail::valueColumn(g, two, name, least, 12.0f * s) == least;
+            if (nameEnd < 0 || valueStart < 0 || valueStart - nameEnd < (int)(6.0f * s) || !kept) {
+                char seen[128];
+                std::snprintf(seen, sizeof(seen), " %s at %.0f %%: name's ink to %d, value's from %d%s",
+                              bold ? "Settings" : "tour", s * 100.0f, nameEnd, valueStart,
+                              kept ? "" : ", LIVE and PTU moved");
+                wrong += seen;
+            }
+        }
+    }
+    allPassed &= check(wrong.empty(), "Channel states: TECH-PREVIEW's name ends before its state begins, in the tour "
+                                      "and in Settings, at 100, 125 and 150 %; LIVE and PTU keep their place" +
+                                          wrong);
+#else
+    (void)allPassed;
+#endif
+}
+
 void checkSystemWideKeys(bool& allPassed) {
     // --- The system-wide keys through the desktop's portal on Linux, for a
     //     game on the Wayland desktop itself (PortalHotkeys.h): what the

@@ -1243,7 +1243,11 @@ void MinerGUI::paintSettings(HDC hdc) {
                         telemetryTicked(telemetryChannels_, telemetryWanted_), L"Game Telemetry",
                         L"Live game data for apps on this PC: ship, seat, health, aUEC", 14, any);
                 float ly = top + scaleF(38) + scaleF(46) + scaleF(10);
-                const float valueX = leftX + scaleF(70), valueW = colW - scaleF(86);
+                // the states after the widest channel's name
+                std::vector<std::wstring> names;
+                for (const GameTelemetry::Channel& c : telemetryChannels_) names.push_back(toW(c.name));
+                const float valueX = leftX + scaleF(16) + valueColumn(g, names, smallFont, scaleF(54), scaleF(12)),
+                            valueW = leftX + colW - scaleF(16) - valueX;
                 if (!telemetryKnown_ || telemetryChannels_.empty()) {
                     const wchar_t* words = !telemetryKnown_ ? L"Looking at the game\u2026" : L"No Star Citizen found";
                     g.DrawString(words, -1, &rowFont, Gdiplus::PointF(leftX + scaleF(16), ly), &dimBrush);

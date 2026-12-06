@@ -94,6 +94,16 @@ void ShotRun::shootSettings() {
         gui.setGameTelemetry({}, false, -1, false, std::string());
         pump();
         shoot(gui.settingsHandle(), "settings_game_looking.png", true);
+        // ...LIVE's game still without the option, beside the PTU and the
+        // TECH-PREVIEW: the states after the widest channel's name
+        {
+            GameTelemetry::Channel tech;
+            tech.name = "TECH-PREVIEW";
+            tech.hasOption = true;
+            gui.setGameTelemetry({live, ptu, tech}, true, -1, false, std::string());
+            pump();
+            shoot(gui.settingsHandle(), "settings_game_three.png", true);
+        }
         gui.setGameTelemetry({live, ptu}, true, -1, false, std::string());
         // ...the colours
         gui.settingsPageForShot(MinerGUI::PAGE_COLOURS);

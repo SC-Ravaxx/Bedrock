@@ -849,10 +849,12 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
         if (can) tourHits_.push_back({b, kind, page});
         y = b.GetBottom() + scaleF(12);
     };
+    // the rows of the channels' states: their values after the widest name
+    float stateColumn = scaleF(48);
     const auto state = [&](const std::wstring& name, const std::wstring& first, Gdiplus::Color firstInk,
                            const std::wstring& rest, Gdiplus::Color restInk) {
         if (!name.empty()) g.DrawString(name.c_str(), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(3)), &faintBrush);
-        const float x = name.empty() ? M : M + scaleF(48);
+        const float x = name.empty() ? M : M + stateColumn;
         Gdiplus::SolidBrush firstBrush(firstInk);
         g.DrawString(first.c_str(), -1, &statusFont, Gdiplus::PointF(x, y), &firstBrush);
         if (!rest.empty()) {
@@ -880,6 +882,11 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             if (!telemetryKnown_ || telemetryChannels_.empty()) {
                 state(L"", !telemetryKnown_ ? L"Looking at the game\u2026" : L"No Star Citizen found", COL_TEXT_DIM,
                       L"", COL_TEXT);
+            }
+            {
+                std::vector<std::wstring> names;
+                for (const GameTelemetry::Channel& c : telemetryChannels_) names.push_back(toW(c.name));
+                stateColumn = valueColumn(g, names, smallFont, scaleF(48), scaleF(12));
             }
             for (size_t i = 0; telemetryKnown_ && i < telemetryChannels_.size(); i++) {
                 const GameTelemetry::Channel& c = telemetryChannels_[i];

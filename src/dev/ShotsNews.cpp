@@ -101,6 +101,18 @@ void ShotRun::shootNews() {
         pump();
         if (gui.newsHandle()) shoot(gui.newsHandle(), "tour_" + std::to_string(page + 1) + "_pressed.png", true);
     }
+    // ...the first page with LIVE's game still without the option, beside
+    // the PTU and the TECH-PREVIEW: the states after the widest name
+    {
+        GameTelemetry::Channel older, tech;
+        older.name = "LIVE";
+        tech.name = "TECH-PREVIEW";
+        tech.hasOption = true;
+        gui.setGameTelemetry({older, ptu, tech}, true, -1, false, std::string());
+        gui.tourPageForShot(0);
+        pump();
+        if (gui.newsHandle()) shoot(gui.newsHandle(), "tour_1_three.png", true);
+    }
     gui.hideNewsForShot();
     pump();
 }

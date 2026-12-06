@@ -689,6 +689,13 @@ void prepareGraphics(Gdiplus::Graphics& g) {
     g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
 }
 
+float valueColumn(Gdiplus::Graphics& g, const std::vector<std::wstring>& names, const Gdiplus::Font& font, float least,
+                  float gap) {
+    float widest = 0.0f;
+    for (const std::wstring& name : names) widest = (std::max)(widest, lineWidth(g, name, font));
+    return (std::max)(least, widest + gap);
+}
+
 // A popup window with rounded corners, where Windows 11 rounds them
 // (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUNDSMALL = 3): the one list
 // that is a window of its own, the notes' link suggestions, then has the

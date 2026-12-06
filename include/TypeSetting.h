@@ -9,6 +9,8 @@
 #include <Windows.h>
 #include <gdiplus.h>
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace SCMiner {
 
@@ -37,6 +39,13 @@ namespace gui_detail {
 // Every picture of the window is drawn so: shapes anti-aliased, text in
 // ClearType on the pixel grid, pixel centres at the half
 void prepareGraphics(Gdiplus::Graphics& g);
+
+// Rows of a name and its value (the channels' states of Game Telemetry): how
+// far after the names' left edge the values begin - `gap` past the widest
+// name, measured in `font` as it is drawn, and never before `least`. A long
+// name (TECH-PREVIEW) moves the values over instead of running into them
+float valueColumn(Gdiplus::Graphics& g, const std::vector<std::wstring>& names, const Gdiplus::Font& font, float least,
+                  float gap);
 
 }  // namespace gui_detail
 
