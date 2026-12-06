@@ -141,12 +141,6 @@ just now	gerade eben
 # src/Crews.cpp  agoWords
 {0} ago	vor {0}
 
-# src/Crews.cpp  endsWords
-ended	beendet
-
-# src/Crews.cpp  endsWords
-ends in {0}	endet in {0}
-
 # src/DataBackup.cpp  read
 Not a Bedrock backup - First line should read {0}	Kein Bedrock-Backup - Die erste Zeile muss {0} lauten
 
@@ -1282,31 +1276,34 @@ Can't load crews	Crews nicht ladbar
 Bedrock tries again in a minute.	Bedrock versucht es in einer Minute erneut.
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
-Not extended - no connection. Try again.	Nicht verlängert - keine Verbindung. Erneut versuchen.
-
-# src/gui/CommunityPage.cpp  MinerGUI::drawCrews
-Not extended - try again.	Nicht verlängert - erneut versuchen.
-
-# src/gui/CommunityPage.cpp  MinerGUI::drawCrews
 Not removed - no connection. Try again.	Nicht entfernt - keine Verbindung. Erneut versuchen.
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
 Not removed - try again.	Nicht entfernt - erneut versuchen.
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
-In Bedrock and #crew-finder  · \s	In Bedrock und #crew-finder  · \s
+In Bedrock and #crew-finder	In Bedrock und #crew-finder
+
+# src/gui/CommunityPage.cpp  MinerGUI::drawCrews
+Link your account to get a voice channel	Konto verknüpfen, um einen Sprachkanal zu bekommen
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
 LISTED	GELISTET
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
-Extend	Verlängern
+Join voice	Sprachkanal beitreten
+
+# src/gui/CommunityPage.cpp  MinerGUI::drawCrews; src/gui/CommunityPage.cpp  MinerGUI::drawLinkPlace
+Link account	Konto verknüpfen
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews; src/gui/DatarunnerPage.cpp  MinerGUI::drawDatarunnerCard; src/gui/LoadoutCard.cpp  MinerGUI::drawLoadoutCard
 Remove	Entfernen
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews; src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 Copied	Kopiert
+
+# src/gui/CommunityPage.cpp  MinerGUI::drawLinkPlace
+LINKED	VERKNÜPFT
 
 # src/gui/CommunityPage.cpp  MinerGUI::drawCrews
 Copy handle	Handle kopieren
@@ -1321,6 +1318,9 @@ No connection. Try again.	Keine Verbindung. Erneut versuchen.
 Too many posts. Try again later.	Zu viele Posts. Später erneut versuchen.
 
 # src/gui/CrewForm.cpp  refusalWords; src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
+No links in the name	Keine Links im Namen
+
+# src/gui/CrewForm.cpp  refusalWords; src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
 No links in the text	Keine Links im Text
 
 # src/gui/CrewForm.cpp  refusalWords
@@ -1331,6 +1331,9 @@ Not a Discord user name	Kein Discord-Benutzername
 
 # src/gui/CrewForm.cpp  refusalWords
 Check the text	Text prüfen
+
+# src/gui/CrewForm.cpp  refusalWords
+Check the name	Namen prüfen
 
 # src/gui/CrewForm.cpp  refusalWords
 The server turned it down (	Vom Server abgelehnt (
@@ -1348,7 +1351,13 @@ IN-GAME NAME  ·  FROM YOUR GAME	SPIELNAME  ·  AUS DEM SPIEL
 Not known yet - start Star Citizen	Noch nicht bekannt - Star Citizen starten
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
+DISCORD NAME  ·  LINKED	DISCORD-NAME  ·  VERKNÜPFT
+
+# src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
 DISCORD NAME	DISCORD-NAME
+
+# src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
+CREW NAME	CREW-NAME
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
 ABOUT YOUR CREW	ÜBER DIE CREW
@@ -1363,10 +1372,13 @@ Cancel	Abbrechen
 POSTING	WIRD GEPOSTET
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
+3 to 32 characters	3 bis 32 Zeichen
+
+# src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
 140 characters at most	Höchstens 140 Zeichen
 
 # src/gui/CrewForm.cpp  MinerGUI::drawCrewForm
-Shown in Bedrock and #crew-finder until you close Bedrock, 3 hours at most.	In Bedrock und #crew-finder angezeigt, bis Bedrock geschlossen wird, höchstens 3 Stunden.
+Shown in Bedrock and #crew-finder until you close Bedrock.	In Bedrock und #crew-finder angezeigt, bis Bedrock geschlossen wird.
 
 # src/gui/DataFiles.cpp  noteCountText; src/gui/NotesWindow.cpp  MinerGUI::drawNotes
 \snote	\sNotiz
@@ -2357,6 +2369,27 @@ Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games.	In
 
 # src/gui/InfoCards.cpp  MinerGUI::drawAboutCard
 It reads the game the way you do: from the screen.	Es liest das Spiel wie ein Spieler: vom Bildschirm.
+
+# src/gui/LinkForm.cpp  linkRefusalWords
+That code doesn't work. Type /link for a new one.	Dieser Code funktioniert nicht. Für einen neuen /link eingeben.
+
+# src/gui/LinkForm.cpp  linkRefusalWords
+This in-game name is linked to another Discord account. Ask in #help.	Dieser Spielname ist mit einem anderen Discord-Konto verknüpft. In #help fragen.
+
+# src/gui/LinkForm.cpp  linkRefusalWords
+Too many tries. Try again later.	Zu viele Versuche. Später erneut versuchen.
+
+# src/gui/LinkForm.cpp  MinerGUI::drawLinkForm
+LINKING	WIRD VERKNÜPFT
+
+# src/gui/LinkForm.cpp  MinerGUI::drawLinkForm
+LINK YOUR DISCORD ACCOUNT	DISCORD-KONTO VERKNÜPFEN
+
+# src/gui/LinkForm.cpp  MinerGUI::drawLinkForm
+CODE  ·  TYPE /link IN BEDROCK'S DISCORD	CODE  ·  /link IM DISCORD VON BEDROCK EINGEBEN
+
+# src/gui/LinkForm.cpp  MinerGUI::drawLinkForm
+Link	Verknüpfen
 
 # src/gui/LoadoutCard.cpp  MinerGUI::moduleListWords
 Active	Aktiv
@@ -4332,6 +4365,12 @@ Ctrl + and Ctrl - in the main window	Ctrl + und Ctrl - im Hauptfenster
 Default	Standard
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+SCAN	SCAN
+
+# src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+Play a sound for target ores	Ton bei Zielerzen abspielen
+
+# src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 GAME TELEMETRY	
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
@@ -4465,6 +4504,21 @@ With\s	Bei\s
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 \sset is designed for this.	\sist dafür ausgelegt.
+
+# src/gui/TargetSound.cpp  MinerGUI::pickTargetSound; src/gui/TargetSound.cpp  MinerGUI::drawTargetSoundRow
+Choose sound	Ton wählen
+
+# src/gui/TargetSound.cpp  MinerGUI::pickTargetSound
+Sounds (*.wav;*.mp3)	Audiodateien (*.wav;*.mp3)
+
+# src/gui/TargetSound.cpp  MinerGUI::drawTargetSoundRow
+Use default	Standard verwenden
+
+# src/gui/TargetSound.cpp  MinerGUI::drawTargetSoundRow
+Not a WAV or MP3 file	Keine WAV- oder MP3-Datei
+
+# src/gui/TargetSound.cpp  MinerGUI::drawTargetSoundRow
+Too long - {0} seconds at most	Zu lang - höchstens {0} Sekunden
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Send refinery jobs to UEX?	Raffinerieaufträge an UEX senden?

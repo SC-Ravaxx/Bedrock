@@ -39,18 +39,20 @@ void MinerGUI::pickTargetSound() {
     const std::shared_ptr<TargetSoundPick> pick = std::make_shared<TargetSoundPick>();
     targetSoundPick_ = pick;
     targetSoundFault_ = 0;
-    static const wchar_t* const TITLE = L"Choose sound";
-    static const wchar_t* const FILTER = L"Sounds (*.wav;*.mp3)\0*.wav;*.mp3\0All files\0*.*\0";
+    // (title and filter as the other file dialogs write them, so the language
+    // file has them; the thread gets its own copies)
+    const std::wstring title = L"Choose sound";
+    const std::wstring filter = dialogFilter({{L"Sounds (*.wav;*.mp3)", L"*.wav;*.mp3"}, {L"All files", L"*.*"}});
 #ifdef _WIN32
-    std::thread([pick, owner = settings_] {
+    std::thread([pick, owner = settings_, title, filter] {
         // (the dialog wants COM on the thread it runs on)
         const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        pick->file = askForDataFile(owner, false, L"", FILTER, TITLE, nullptr);
+        pick->file = askForDataFile(owner, false, L"", filter.c_str(), title.c_str(), nullptr);
         if (SUCCEEDED(com)) CoUninitialize();
         pick->done = true;
     }).detach();
 #else
-    OpenFileNameLater(settings_, TITLE, FILTER, [pick](const std::wstring& file) {
+    OpenFileNameLater(settings_, title.c_str(), filter.c_str(), [pick](const std::wstring& file) {
         pick->file = file;
         pick->done = true;
     });
@@ -84,7 +86,7 @@ void MinerGUI::drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& ro
     if (targetSoundFault_ == (int)TargetPing::SoundFault::NotSound) {
         words = L"Not a WAV or MP3 file";
     } else if (targetSoundFault_ == (int)TargetPing::SoundFault::TooLong) {
-        words = L"Too long - " + std::to_wstring((int)TargetPing::SOUND_SECONDS_MOST) + L" seconds at most";
+        words = fill(L"Too long - {0} seconds at most", {std::to_wstring((int)TargetPing::SOUND_SECONDS_MOST)});
     }
     if (words.empty()) return;
     Gdiplus::StringFormat oneLine;
