@@ -4,7 +4,27 @@
   "description": "Mining companion for Star Citizen",
   "builtin-baseline": "e5a1490e1409d175932ef6014519e9ae149ddb7c",
   "dependencies": [
-    "opencv4",
+    {
+      "name": "opencv4",
+      "default-features": false,
+      "features": [
+        "calib3d",
+        { "name": "directml", "platform": "windows & !uwp & !mingw" },
+        "dnn",
+        { "name": "dshow", "platform": "windows & !uwp" },
+        "fs",
+        { "name": "gapi", "platform": "!uwp" },
+        { "name": "gtk", "platform": "linux" },
+        "highgui",
+        "intrinsics",
+        "jpeg",
+        { "name": "msmf", "platform": "windows & !uwp & !mingw" },
+        "png",
+        "quirc",
+        "thread",
+        { "name": "win32ui", "platform": "windows & !uwp" }
+      ]
+    },
     "zstd"
   ],
   "features": {

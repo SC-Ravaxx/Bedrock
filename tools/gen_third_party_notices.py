@@ -29,21 +29,17 @@ SHARE = os.path.join(VCPKG, "installed", "x64-windows", "share")
 # because a notice file that quietly omits a library is worse than none.
 # Tesseract and the DLLs only it needs (libarchive, bzip2, giflib, leptonica,
 # OpenSSL, curl, lz4, openjpeg) are not here: a release does not link it
-# (CMakeLists.txt, BEDROCK_WITH_TESSERACT).
+# (CMakeLists.txt, BEDROCK_WITH_TESSERACT). Nor are tiff, libwebp and
+# liblzma: opencv4 is installed without its tiff and webp features
+# (vcpkg.json), Bedrock reads and writes no .tif or .webp, and nothing in
+# the package loads them.
 FROM_DLL = {
     "jpeg62.dll": "libjpeg-turbo",
-    "liblzma.dll": "liblzma",
     "libpng16.dll": "libpng",
-    "libsharpyuv.dll": "libwebp",
-    "libwebp.dll": "libwebp",
-    "libwebpdecoder.dll": "libwebp",
-    "libwebpdemux.dll": "libwebp",
-    "libwebpmux.dll": "libwebp",
     "opencv_core4.dll": "opencv4",
     "opencv_dnn4.dll": "opencv4",
     "opencv_imgcodecs4.dll": "opencv4",
     "opencv_imgproc4.dll": "opencv4",
-    "tiff.dll": "tiff",
     "zlib1.dll": "zlib",
     "zstd.dll": "zstd",
     # OpenCV's dnn module and what it reads ONNX with - the second reader
