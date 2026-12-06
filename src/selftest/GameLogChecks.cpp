@@ -195,6 +195,93 @@ void checkGameLogPlaces(bool& allPassed) {
 #endif
 }
 
+void checkGenerationOffHead(bool& allPassed) {
+    // --- Which game a channel runs, off its Game.log's own head, the way the
+    //     app sets its readers each round (RockFeed: the panel; GameLogFeed:
+    //     the signatures and the ships' hardpoints - library_.liveGameVersion()
+    //     / 10000). The heads as LIVE 4.10.3 (13220821) and the 5.0 PTU
+    //     (13359551) wrote them on 6 Dec 2026, lines a player's log has
+    //     before any other: 3.1 on LIVE beside the PTU follows each. ---
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const TempFolder temp("bedrock_selftest_generation");
+    const fs::path live = temp.path() / "StarCitizen" / "LIVE", ptu = temp.path() / "StarCitizen" / "PTU";
+    fs::create_directories(live, ec);
+    fs::create_directories(ptu, ec);
+    fs::create_directories(temp.path() / "data", ec);
+    const auto head = [](const char* stamp, const char* build, const char* version, const char* environment,
+                         const char* env) {
+        const std::string at = std::string("<") + stamp + "> ";
+        return at + "BackupNameAttachment=\" Build(" + build + ") 06 Dec 26 (13 09 26)\"  -- used by backup system\r\n" +
+               at + "Log started on Sun Dec  6 12:09:33 2026\r\n" + at + "Running 64 bit version\r\n" + at +
+               "FileVersion: " + version + "\r\n" + at + "ProductVersion: " + version + "\r\n" + at +
+               "[Trace] Environment:   " + environment + "\r\n" + at + "[Trace] @env_session:  '" + env + "'\r\n" +
+               at + "[Trace] @host_session: 'local_shard'\r\n";
+    };
+    writeFile(live / "Game.log",
+              head("2026-12-06T12:09:33.979Z", "13220821", "4.10.201.48085", "PUB", "pub-sc-alpha-4100-13165946"));
+    writeFile(ptu / "Game.log", head("2026-12-06T15:28:17.922Z", "13359551", "5.0.203.55743", "PTU",
+                                     "ptu-sc-alpha-500-13359551-13189109"));
+    // what the app sets off a generation: the signatures in Nyx, on the
+    // ground and at no place (Nyx I's own rocks only from 5.0), and the
+    // Golem's mount (the Pitman alone from 5.0)
+    const auto signatures = [](int generation) {
+        SCMiner::SignatureAnalyzer a;
+        a.setSystemFilter("NYX");
+        a.setGround(SCMiner::SignatureAnalyzer::Ground::Surface);
+        a.setGameGeneration(generation);
+        std::string out;
+        for (const auto& r : a.analyzeSignature(7200)) {
+            if (r.difference >= 1.0) continue;
+            out += (out.empty() ? "" : ", ") + r.name + " x" + std::to_string(r.clusterSize);
+        }
+        return out;
+    };
+    const SCMiner::MiningShip* golem = SCMiner::shipById("golem");
+    const SCMiner::MiningLaser* pitman = SCMiner::laserById("drak_golem_s1");
+    const auto otherHeads = [&](int generation) {
+        const int before = SCMiner::fitsGeneration();
+        SCMiner::setFitsGeneration(generation);
+        int taken = 0;
+        for (int i = 0; golem && i < SCMiner::MINING_LASER_COUNT; i++) {
+            const SCMiner::MiningLaser& l = SCMiner::MINING_LASERS[i];
+            if (l.size == 1 && &l != pitman && SCMiner::laserFits(l, *golem)) taken++;
+        }
+        SCMiner::setFitsGeneration(before);
+        return taken;
+    };
+    std::vector<int> versions;
+    SCMiner::AppPaths::useDataFolder(temp.path() / "data");
+    {
+        SCMiner::BlueprintLibrary lib;
+        lib.load();
+        // LIVE, then the PTU, then LIVE again - the channel followed changes
+        // with the game started
+        for (const fs::path& log : {live, ptu, live}) {
+            lib.setGameLog(log / "Game.log");
+            const int unread = lib.liveGameVersion();
+            for (int i = 0; i < 20; i++) lib.poll();
+            versions.push_back(unread);
+            versions.push_back(lib.liveGameVersion());
+        }
+    }
+    SCMiner::AppPaths::useDataFolder({});
+    const int liveGen = versions[1] / 10000, ptuGen = versions[3] / 10000;
+    const std::string onLive = signatures(liveGen), onPtu = signatures(ptuGen);
+    const int headsLive = otherHeads(liveGen), headsPtu = otherHeads(ptuGen);
+    char seen[200];
+    std::snprintf(seen, sizeof(seen), " (got %d/%d, %d/%d, %d/%d; Nyx 7200: %s | %s; Golem's other S1 heads %d | %d)",
+                  versions[0], versions[1], versions[2], versions[3], versions[4], versions[5], onLive.c_str(),
+                  onPtu.c_str(), headsLive, headsPtu);
+    allPassed &= check(versions == std::vector<int>{0, 41000, 0, 50000, 0, 41000} &&
+                           onLive == "Bexalite x2" && onPtu == "Bexalite x2, Bexalite x4" && headsLive > 0 &&
+                           headsPtu == 0,
+                       "LIVE 4.10's Game.log head (13220821) makes the game 4.10 - no place with rocks of its own, every "
+                       "S1 head on the Golem; the 5.0 PTU's head makes it 5.0, LIVE's again 4.10 - each unknown until "
+                       "its head is read" +
+                           std::string(seen));
+}
+
 void checkShipOffLog(bool& allPassed) {
     // Where the player is and what they fly, off Game.log: the four line
     // shapes the 4.10 log has for it, and one that says nothing

@@ -69,6 +69,7 @@ int runSelfTest() {
     checkOtherMonitors(allPassed);
     checkShipOffLog(allPassed);
     checkGameLogPlaces(allPassed);
+    checkGenerationOffHead(allPassed);
     checkPlacesOffLog(allPassed);
     checkRockPlace(allPassed);
     checkPanelFinder(allPassed);

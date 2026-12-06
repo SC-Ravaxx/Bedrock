@@ -203,6 +203,7 @@ void checkAnalyzer(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkOtherMonitors(bool& allPassed);
 void checkShipOffLog(bool& allPassed);
 void checkGameLogPlaces(bool& allPassed);
+void checkGenerationOffHead(bool& allPassed);
 void checkPlacesOffLog(bool& allPassed);
 void checkRockPlace(bool& allPassed);
 void checkPanelFinder(bool& allPassed);
