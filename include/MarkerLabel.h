@@ -39,11 +39,21 @@ bool rimOn(bool wanted, double secondsShown, bool pulseOn);
 // like the overlay's own lines (textF)
 constexpr float FONT_PX = 18.0f;
 
-// Where it stands, in screen pixels: centred under the marker (pin and figures,
-// the plate the reading found) with a quarter of its own height between them;
-// above the marker where the viewport's bottom edge would cut it; pushed in at
-// the sides. Always inside the viewport where it fits there.
+// Where it stands, in screen pixels: centred under the marker as the player
+// sees it (inkBox: the pin and the figures) with a quarter of its own height
+// between them; above the marker where the viewport's bottom edge would cut
+// it; pushed in at the sides. Always inside the viewport where it fits there.
 cv::Rect placeFor(const cv::Rect& marker, const cv::Size& label, const cv::Rect& viewport);
+
+// The marker as the player sees it inside the plate's picture (cut at the
+// reading): the pin's and the figures' ink - the strokes that carry red
+// (INK_RED and over: the orange pin, the white figures; the sky and the
+// space about the marker carry little) across the picture's middle, off its
+// edges. The reader's plate reaches well past it - 12 to 15 px below it at
+// 1440p on the owner's recording - and a label placed from the plate stood
+// 20-25 px under the marker. The whole picture where no such ink is found.
+constexpr int INK_RED = 150;
+cv::Rect inkBox(const cv::Mat& plate);
 
 // Whether it is up. A reading put it up (sighted) and its value still stands;
 // gone with the setting, live mode, the rock's scan panel, the game not in

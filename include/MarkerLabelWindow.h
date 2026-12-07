@@ -92,6 +92,7 @@ private:
     cv::Rect plate_;               // the plate on the screen where the sighting's reading found it
     std::optional<cv::Rect> renewedAt_;   // ...and where a renewal put it (the follower had lost it lately)
     cv::Mat platePicture_;
+    cv::Rect ink_;                 // the marker as seen inside it (MarkerLabel::inkBox), from the sighting
     cv::Rect viewport_;
     std::vector<std::uint32_t> pixels_;
     cv::Size pictureSize_;

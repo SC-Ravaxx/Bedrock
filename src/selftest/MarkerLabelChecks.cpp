@@ -344,6 +344,24 @@ void checkMarkerLabel(bool& allPassed) {
         allPassed &= check(!lost.found && lost.place == last,
                            std::string("marker label: tests/") + marker.file +
                                " without its marker is lost (best " + std::to_string(lost.score).substr(0, 4) + ")");
+        // the label under the marker the player sees: a plate the way the
+        // reader cuts it (10 px above the marker, 13 below, 5 at the sides)
+        // has the pin and the figures found in it, and the label stands a
+        // quarter of its height (7 px at 28) under their ink, centred on them
+        {
+            const cv::Rect cut = cv::Rect(last.x - 5, last.y - 10, last.width + 10, last.height + 23) & all;
+            const cv::Rect ink = ML::inkBox(screen(cut)) + cut.tl();
+            const cv::Rect card = ML::placeFor(ink, cv::Size(120, 28), all);
+            const int inkBottom = ink.y + ink.height, markerBottom = last.y + last.height;
+            const bool under = std::abs(inkBottom - markerBottom) <= 1 && card.y == inkBottom + 7 &&
+                               std::abs((card.x + card.width / 2) - (ink.x + ink.width / 2)) <= 1;
+            allPassed &= check(under, std::string("marker label: tests/") + marker.file +
+                                          " - the label stands a quarter of its height under the marker's ink, "
+                                          "not under the reader's plate (ink " + rectText(ink - last.tl()) +
+                                          " of the marker's " + std::to_string(last.height) + " px, card " +
+                                          std::to_string(card.y - inkBottom) + " px under it, the plate's bottom " +
+                                          std::to_string(cut.y + cut.height - inkBottom) + " px lower)");
+        }
         // read again: the sighting's picture is found in the new reading's
         // crop and renewed there at its own size; not in a crop without it
         const auto renewed = ML::renewIn(moved(screen, 5, -3), plate);

@@ -221,7 +221,8 @@ private:
 // window would stand (premultiplied: out = label + frame * (1 - alpha)), the
 // marker and the label cut out with room about them and enlarged 2.5 times
 // like the owner's look_approved pictures
-void saveShot(const std::string& path, const cv::Mat& frame, const cv::Rect& plate, const ML::Words& words, bool rim) {
+void saveShot(const std::string& path, const cv::Mat& frame, const cv::Rect& marker, const ML::Words& words,
+              bool rim) {
     ML::Paint how;   // 100 %: 18 px, the overlay's 92 %
     const auto colour = SCMiner::MINERAL_COLORS.find(words.mineral);
     how.dot = colour != SCMiner::MINERAL_COLORS.end() ? (colour->second & 0xFFFFFF) : 0xC8C8C8;
@@ -229,7 +230,7 @@ void saveShot(const std::string& path, const cv::Mat& frame, const cv::Rect& pla
     const ML::Picture picture = ML::paint(words, how);
     if (picture.width <= 0) return;
     const cv::Rect viewport(0, 0, frame.cols, frame.rows);
-    const cv::Rect at = ML::placeFor(plate, cv::Size(picture.width, picture.height), viewport);
+    const cv::Rect at = ML::placeFor(marker, cv::Size(picture.width, picture.height), viewport);
     cv::Mat out = frame.clone();
     for (int y = 0; y < picture.height; y++) {
         for (int x = 0; x < picture.width; x++) {
@@ -243,7 +244,7 @@ void saveShot(const std::string& path, const cv::Mat& frame, const cv::Rect& pla
             d[2] = cv::saturate_cast<uchar>(((px >> 16) & 0xFF) + d[2] * (1.0 - a));
         }
     }
-    const cv::Rect both = (plate | at);
+    const cv::Rect both = (marker | at);
     const cv::Rect cut = cv::Rect(both.x - 100, both.y - 60, both.width + 200, both.height + 120) & viewport;
     cv::Mat big;
     cv::resize(out(cut), big, cv::Size(), 2.5, 2.5, cv::INTER_CUBIC);
@@ -277,6 +278,7 @@ int replay(const std::vector<std::string>& files) {
     ML::Follower follower;
     int value = 0;
     cv::Mat picture;
+    cv::Rect ink;   // the marker as seen inside the plate's picture (MarkerLabel::inkBox)
     std::deque<std::pair<int, Look>> pending;   // a look's result and the frame it reaches the label
     Stats stepMs;
     int frames = 0, up = 0, followed = 0, looks = 0, accepted = 0, sightings = 0;
@@ -335,6 +337,13 @@ int replay(const std::vector<std::string>& files) {
             }
             value = got.value;
             picture = got.picture;
+            ink = ML::inkBox(picture);
+            // the label's gap: the marker's ink to the card at 100 % (28 px tall)
+            const cv::Rect seen = ink + got.plate.tl();
+            const cv::Rect card = ML::placeFor(seen, cv::Size(120, 28), viewport);
+            event += " ink " + rect(seen) + " (plate bottom " +
+                     std::to_string(got.plate.y + got.plate.height - (seen.y + seen.height)) + " px lower), gap " +
+                     std::to_string(card.y - (seen.y + seen.height));
         }
         // the follower's step on this frame - only while the label is up
         const bool wasUp = follower.up();
@@ -353,10 +362,10 @@ int replay(const std::vector<std::string>& files) {
                     shotDue = false;
                     if (const auto words = ML::wordsFor(reader.analyzer().analyzeSignature(value), false)) {
                         const std::string base = std::string(shots) + "/label_" + name + "_" + std::to_string(value);
-                        saveShot(base + ".png", frame, follower.plate(), *words, false);
+                        saveShot(base + ".png", frame, ink + follower.plate().tl(), *words, false);
                         if (!rimShot) {
                             rimShot = true;
-                            saveShot(base + "_rim.png", frame, follower.plate(), *words, true);
+                            saveShot(base + "_rim.png", frame, ink + follower.plate().tl(), *words, true);
                         }
                         event += " shot";
                     }
@@ -379,7 +388,7 @@ int replay(const std::vector<std::string>& files) {
         std::cout << name << " t " << std::fixed << std::setprecision(2) << t;
         if (armed) {
             up++;
-            const cv::Rect label = ML::placeFor(follower.plate(), labelSize, viewport);
+            const cv::Rect label = ML::placeFor(ink + follower.plate().tl(), labelSize, viewport);
             std::cout << " value " << value << " marker " << rect(follower.plate()) << " label " << rect(label);
         }
         std::cout << " " << state;

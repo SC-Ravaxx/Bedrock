@@ -42,6 +42,31 @@ cv::Rect placeFor(const cv::Rect& marker, const cv::Size& label, const cv::Rect&
     return at;
 }
 
+cv::Rect inkBox(const cv::Mat& plate) {
+    const cv::Rect all(0, 0, plate.cols, plate.rows);
+    if (plate.empty() || plate.channels() < 3 || plate.rows < 8 || plate.cols < 8) return all;
+    std::vector<cv::Mat> planes;
+    cv::split(plate, planes);
+    const cv::Mat ink = planes[2] >= INK_RED;
+    cv::Mat labels, stats, centroids;
+    const int count = cv::connectedComponentsWithStats(ink, labels, stats, centroids, 8);
+    // the reader centres its plate on the marker: the pin and the figures
+    // cross its middle; what touches the picture's edge is the scene
+    const int bandTop = plate.rows * 3 / 10, bandBottom = plate.rows * 7 / 10;
+    cv::Rect box;
+    for (int i = 1; i < count; i++) {
+        const cv::Rect part(stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP),
+                            stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT));
+        if (stats.at<int>(i, cv::CC_STAT_AREA) < 3) continue;   // a speck
+        if (part.y >= bandBottom || part.y + part.height <= bandTop) continue;
+        if (part.x == 0 || part.y == 0 || part.x + part.width == plate.cols || part.y + part.height == plate.rows) {
+            continue;
+        }
+        box = box.area() > 0 ? (box | part) : part;
+    }
+    return box.area() > 0 ? box : all;
+}
+
 bool shown(const Conditions& c) {
     return c.settingOn && c.live && !c.rockInView && c.gameInFront && c.sighted && c.sinceSeen <= LOST_AFTER_S;
 }

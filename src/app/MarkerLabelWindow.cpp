@@ -67,6 +67,7 @@ void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat&
             // the moment it shows
             plate_ = cv::Rect(inCrop.tl() + cropAt, inCrop.size());
             platePicture_ = crop(inCrop).clone();
+            ink_ = MarkerLabel::inkBox(platePicture_);
             upSince_.reset();
             newSighting_ = true;
         } else {
@@ -186,7 +187,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
     // what the main thread handed over
     bool allowed = false, armed = false, fresh = false, keepOut = false, pictureNew = false, widen = false;
     long long sighting = 0;
-    cv::Rect plate, viewport;
+    cv::Rect plate, viewport, ink;
     std::optional<cv::Rect> renewedAt;
     cv::Mat picture;
     cv::Size size;
@@ -205,6 +206,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         plate = plate_;
         viewport = viewport_;
         picture = platePicture_;
+        ink = ink_;
         sighting = sighting_;
         size = pictureSize_;
         if (pictureNew_) {
@@ -296,7 +298,8 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         down(true);
         return;
     }
-    const cv::Rect at = MarkerLabel::placeFor(follower_.plate(), bitmapSize_, viewport);
+    // under the marker as the player sees it, not under the reader's plate
+    const cv::Rect at = MarkerLabel::placeFor(ink + follower_.plate().tl(), bitmapSize_, viewport);
     if (!shown_ || pictureNew) {
         showPicture(hwnd, at);
     } else if (at != at_) {
