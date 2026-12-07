@@ -742,8 +742,9 @@ inline std::vector<const MiningGadget*> rankFor(MiningGoal goal) {
 //   Prospector  one S1 head, swappable
 //   MOLE        three S2 heads, swappable, each with its own modules
 //   Golem       one S1 head, swappable; it comes with the Pitman, which no
-//               other ship takes. From Star Citizen 5.0 its gimbal takes the
-//               Pitman alone (takesOwnLaserOnly)
+//               other ship takes in 4.10. From Star Citizen 5.0 its gimbal
+//               takes the Pitman alone (takesOwnLaserOnly), and the Pitman
+//               goes on every other S1 gimbal too (ownLaserSharedFrom)
 //   Hyun        one S1 head on its mining arm, swappable; it comes with the
 //               Arbor MH1. The game's files have a head of its own (Gama
 //               Hyun S1) that no hardpoint takes, the Hyun's included
@@ -762,12 +763,15 @@ struct MiningShip {
     // ...and from which game on its hardpoints take its own head alone (the
     // game log's header, setFitsGeneration); 0: never
     int8_t ownLaserOnlyFrom = 0;
+    // ...and from which game on other ships' hardpoints take its own head as
+    // well, so that it is no longer this ship's alone; 0: never
+    int8_t ownLaserSharedFrom = 0;
 };
 
 inline const MiningShip MINING_SHIPS[] = {
     {"prospector", "MISC Prospector", 1, 1, nullptr},
     {"mole",       "Argo MOLE",       3, 2, nullptr},
-    {"golem",      "Drake Golem",     1, 1, "drak_golem_s1", nullptr, 5},
+    {"golem",      "Drake Golem",     1, 1, "drak_golem_s1", nullptr, 5, 5},
     {"hyun",       "Gatac Hyun",      1, 1, nullptr, "grin_arbor_s1"},
 };
 inline constexpr int MINING_SHIP_COUNT = 4;
@@ -787,14 +791,24 @@ inline bool takesOwnLaserOnly(const MiningShip& ship) {
     return ship.ownLaser && ship.ownLaserOnlyFrom > 0 && fitsGeneration() >= ship.ownLaserOnlyFrom;
 }
 
+// Whether a head is the one a ship comes with (the Golem's Pitman).
+inline bool isOwnLaser(const MiningLaser& laser, const MiningShip& ship) {
+    return ship.ownLaser && std::strcmp(ship.ownLaser, laser.id) == 0;
+}
+
 // The one ship a laser goes on, where it goes on one only. The Golem's
-// Pitman is the only such head: it asks for a hardpoint tagged DRAK_Golem,
-// which only the Golem's gimbal has, and it has no shop entry. In 4.10 the
-// Golem's gimbal takes every other S1 head as well, from 5.0 it does not.
+// Pitman is the only such head in 4.10: it asks for a hardpoint tagged
+// DRAK_Golem, which only the Golem's gimbal has, and it has no shop entry.
+// In 4.10 the Golem's gimbal takes every other S1 head as well, from 5.0 it
+// does not. From 5.0 on (PTU 13359551) the Pitman asks for a mining mount
+// alone and goes on every S1 gimbal, the Prospector's and the Hyun's too
+// (ownLaserSharedFrom): then it is no ship's alone.
 inline const MiningShip* onlyShipFor(const MiningLaser& laser) {
     for (int i = 0; i < MINING_SHIP_COUNT; i++) {
         const MiningShip& ship = MINING_SHIPS[i];
-        if (ship.ownLaser && std::strcmp(ship.ownLaser, laser.id) == 0) return &ship;
+        if (!isOwnLaser(laser, ship)) continue;
+        const bool shared = ship.ownLaserSharedFrom > 0 && fitsGeneration() >= ship.ownLaserSharedFrom;
+        return shared ? nullptr : &ship;
     }
     return nullptr;
 }
@@ -806,9 +820,9 @@ inline const MiningShip* onlyShipFor(const MiningLaser& laser) {
 // another hull, nor any other head on a ship that takes its own alone.
 inline bool laserFits(const MiningLaser& laser, const MiningShip& ship) {
     if (laser.size != ship.size) return false;
+    if (takesOwnLaserOnly(ship)) return isOwnLaser(laser, ship);
     const MiningShip* only = onlyShipFor(laser);
-    if (only != nullptr) return only == &ship;
-    return !takesOwnLaserOnly(ship);
+    return only == nullptr || only == &ship;
 }
 
 // One way to fit a ship, and what it gets you against a particular rock.
@@ -988,8 +1002,9 @@ inline LaserSuggestion suggestionFor(const MiningLaser& l, const RockStats& rock
 // The rock's resistance goes in as its OWN figure, and each head takes it
 // through its own factor: a Klein at -45 % gets more of its power through a
 // hard rock than a Helix at -30 %. A head made for one ship only - the
-// Golem's Pitman - is named only when that ship is the one asking, and from
-// 5.0 on that ship is told of no other.
+// Golem's Pitman in 4.10 - is named only when that ship is the one asking.
+// From 5.0 on the Golem is told of no other, and the Pitman is named for
+// every S1 mount.
 inline std::vector<LaserSuggestion> suggestLasers(const RockStats& rock,
                                                   int8_t hardpointSize,
                                                   const MiningShip* ship = nullptr,
@@ -1003,7 +1018,7 @@ inline std::vector<LaserSuggestion> suggestLasers(const RockStats& rock,
         const MiningShip* only = onlyShipFor(l);
         if (only && only != ship) continue;
         // ...nor another one to a ship that takes its own alone
-        if (ship && only != ship && takesOwnLaserOnly(*ship)) continue;
+        if (ship && takesOwnLaserOnly(*ship) && !isOwnLaser(l, *ship)) continue;
         out.push_back(suggestionFor(l, rock));
     }
     for (const MiningLoadout& head : aboard) {

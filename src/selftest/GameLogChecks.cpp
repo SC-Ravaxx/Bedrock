@@ -672,8 +672,8 @@ void checkShipOffLog(bool& allPassed) {
 
         // ...from Star Citizen 5.0 on (PTU 13329268) the Golem's gimbal asks
         // for DRAK_Golem too: it takes the Pitman alone, from its HUD as
-        // well, and no other head is suggested to it. The Prospector stays
-        // as it was, and in 4.10 the Golem takes every S1 head again.
+        // well, and no other head is suggested to it. The Prospector keeps
+        // its other heads, and in 4.10 the Golem takes every S1 head again.
         {
             const int before = SCMiner::fitsGeneration();
             SCMiner::setFitsGeneration(5);
@@ -689,14 +689,65 @@ void checkShipOffLog(bool& allPassed) {
             rock.resistance = 20.0f;
             const std::vector<SCMiner::LaserSuggestion> toGolem = SCMiner::suggestLasers(rock, 1, golem);
             const bool pitmanSuggested = toGolem.size() == 1 && toGolem[0].laser == pitman;
-            const bool prospectorSame =
-                SCMiner::laserFits(*helix, *prospector) && !SCMiner::laserFits(*pitman, *prospector);
+            const bool prospectorSame = SCMiner::laserFits(*helix, *prospector);
             SCMiner::setFitsGeneration(4);
             const bool every410 = SCMiner::laserFits(*helix, *golem) && SCMiner::suggestLasers(rock, 1, golem).size() > 1;
             SCMiner::setFitsGeneration(before);
             allPassed &= check(pitmanAlone && keeps && pitmanSuggested && prospectorSame && every410,
                                "from Star Citizen 5.0 the Golem takes the Pitman alone, from its HUD too, and is "
-                               "suggested no other head; the Prospector as before, and in 4.10 every S1 head again");
+                               "suggested no other head; the Prospector keeps its other heads, and in 4.10 the Golem "
+                               "takes every S1 head again");
+        }
+
+        // ...and from 5.0 on (PTU 13359551) the Pitman asks for a mining
+        // mount alone: it goes on every S1 gimbal, so the Prospector and the
+        // Hyun are offered it among their S1 heads - in their lists and among
+        // the suggestions, the Prospector from its HUD as well - while the
+        // Golem keeps taking the Pitman alone and the MOLE's S2 turrets never
+        // take it. In 4.10 it is the Golem's alone again.
+        {
+            const SCMiner::MiningShip* hyun = SCMiner::shipById("hyun");
+            const SCMiner::MiningShip* mole = SCMiner::shipById("mole");
+            SCMiner::RockStats rock;
+            rock.mass = 9000.0f;
+            rock.resistance = 20.0f;
+            auto suggested = [&](const SCMiner::MiningShip& asking) {
+                for (const SCMiner::LaserSuggestion& p : SCMiner::suggestLasers(rock, asking.size, &asking)) {
+                    if (p.laser == pitman) return true;
+                }
+                return false;
+            };
+            auto headsTaken = [&](const SCMiner::MiningShip& ship) {
+                int n = 0;
+                for (int i = 0; i < SCMiner::MINING_LASER_COUNT; i++) {
+                    n += SCMiner::laserFits(SCMiner::MINING_LASERS[i], ship) ? 1 : 0;
+                }
+                return n;
+            };
+            bool five = false, four = false;
+            const int before = SCMiner::fitsGeneration();
+            if (hyun && mole) {
+                SCMiner::setFitsGeneration(5);
+                const int prospectorHeads = headsTaken(*prospector), hyunHeads = headsTaken(*hyun);
+                MinerGUI::ShipFit prospectorFit = fits[0];
+                const bool fromHud = MinerGUI::fitTakes(prospectorFit, *pitman, {}) &&
+                                     prospectorFit.heads[0].laser == pitman;
+                const std::vector<SCMiner::LaserSuggestion> toGolem = SCMiner::suggestLasers(rock, 1, golem);
+                five = SCMiner::laserFits(*pitman, *prospector) && suggested(*prospector) &&
+                       SCMiner::laserFits(*pitman, *hyun) && suggested(*hyun) && fromHud &&
+                       SCMiner::laserFits(*pitman, *golem) && headsTaken(*golem) == 1 && toGolem.size() == 1 &&
+                       toGolem[0].laser == pitman && !SCMiner::laserFits(*pitman, *mole) && !suggested(*mole);
+                SCMiner::setFitsGeneration(4);
+                four = !SCMiner::laserFits(*pitman, *prospector) && !suggested(*prospector) &&
+                       !SCMiner::laserFits(*pitman, *hyun) && !suggested(*hyun) &&
+                       headsTaken(*prospector) == prospectorHeads - 1 && headsTaken(*hyun) == hyunHeads - 1 &&
+                       SCMiner::laserFits(*pitman, *golem) && suggested(*golem) && !SCMiner::laserFits(*pitman, *mole);
+            }
+            SCMiner::setFitsGeneration(before);
+            allPassed &= check(five && four,
+                               "from Star Citizen 5.0 the Pitman goes on every S1 gimbal: the Prospector and the Hyun "
+                               "are offered it among their S1 heads, the Prospector takes it from its HUD, the Golem "
+                               "takes it alone, the MOLE never; in 4.10 it is the Golem's alone");
         }
 
         // ...and no mount takes a head of another size: each one's record gives
