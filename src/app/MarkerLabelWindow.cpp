@@ -55,28 +55,33 @@ MarkerLabelWindow::~MarkerLabelWindow() {
     if (thread_.joinable()) thread_.join();
 }
 
-void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat& picture, const cv::Rect& viewport) {
-    if (picture.empty() || plate.width < 4 || plate.height < 4) return;
+void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat& crop, const cv::Point& cropAt,
+                                const cv::Rect& viewport) {
+    const cv::Rect inCrop = cv::Rect(plate.tl() - cropAt, plate.size()) & cv::Rect(0, 0, crop.cols, crop.rows);
+    if (crop.empty() || inCrop.width < 4 || inCrop.height < 4) return;
     {
         std::lock_guard<std::mutex> hold(lock_);
-        const bool again = armed_ && value == value_ && upSince_.has_value();
+        const bool again = armed_ && value == value_ && upSince_.has_value() && !platePicture_.empty();
         if (!again) {
             // a new sighting: up at the reading's place, its ten seconds from
             // the moment it shows
-            plate_ = plate;
+            plate_ = cv::Rect(inCrop.tl() + cropAt, inCrop.size());
+            platePicture_ = crop(inCrop).clone();
             upSince_.reset();
             newSighting_ = true;
         } else {
             // the same one read again: its picture renewed from this reading's
-            // frame. The place the follower holds is newer than the reading's
-            // (taken when the scan's look began) - kept, unless the follower
-            // has not seen the marker lately
-            plate_ = cv::Rect(followedLately_ ? plate_.tl() : plate.tl(), plate.size());
+            // crop at the sighting's own size. The place the follower holds is
+            // newer than the reading's (taken when the scan's look began) -
+            // kept, unless the follower has not seen the marker lately
+            if (const auto at = MarkerLabel::renewIn(crop, platePicture_)) {
+                platePicture_ = crop(*at).clone();
+                if (!followedLately_) plate_ = cv::Rect(at->tl() + cropAt, at->size());
+            }
             widenOnce_ = true;
         }
         armed_ = true;
         value_ = value;
-        platePicture_ = picture.clone();
         viewport_ = viewport;
         sighting_++;
     }

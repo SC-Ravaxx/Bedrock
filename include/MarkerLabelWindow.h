@@ -38,11 +38,13 @@ public:
     MarkerLabelWindow(const MarkerLabelWindow&) = delete;
     MarkerLabelWindow& operator=(const MarkerLabelWindow&) = delete;
 
-    // An accepted reading of `value`: the plate on the screen, its picture cut
-    // from that reading's frame, the game's viewport. The label goes up (again)
-    // with it; a value other than the one up, or a label that was down, is a
-    // new sighting.
-    void sighted(int value, const cv::Rect& plate, const cv::Mat& picture, const cv::Rect& viewport);
+    // An accepted reading of `value`: the plate on the screen, the reading's
+    // crop and where that crop stands on the screen, the game's viewport. A
+    // value other than the one up, or a label that was down, is a new sighting
+    // (the plate's picture cut from the crop); the same one read again renews
+    // the picture at the sighting's size (MarkerLabel::renewIn).
+    void sighted(int value, const cv::Rect& plate, const cv::Mat& crop, const cv::Point& cropAt,
+                 const cv::Rect& viewport);
     // The picture to show, premultiplied BGRA rows of `width` pixels (the GUI
     // paints it: MinerGUI::paintMarkerLabel)
     void setPicture(int width, int height, std::vector<std::uint32_t> pixels);

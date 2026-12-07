@@ -69,7 +69,7 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
         paintMarkerLabel(rim, dpi);
     }
     markerLabelValue_ = value;
-    markerLabel_->sighted(value, onScreen, crop(plate), app_detail::pictureFor(signatureRegion_));
+    markerLabel_->sighted(value, onScreen, crop, takenFrom.tl(), app_detail::pictureFor(signatureRegion_));
     markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow());
 }
 

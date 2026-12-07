@@ -86,5 +86,19 @@ Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& p
     return step;
 }
 
+std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture) {
+    if (crop.empty() || picture.empty() || crop.type() != picture.type() || crop.cols < picture.cols ||
+        crop.rows < picture.rows) {
+        return std::nullopt;
+    }
+    cv::Mat corr;
+    cv::matchTemplate(crop, picture, corr, cv::TM_CCOEFF_NORMED);
+    double best = 0.0;
+    cv::Point at;
+    cv::minMaxLoc(corr, nullptr, &best, nullptr, &at);
+    if (!(best >= MIN_SCORE)) return std::nullopt;
+    return cv::Rect(at, picture.size());
+}
+
 }  // namespace MarkerLabel
 }  // namespace SCMiner

@@ -275,6 +275,15 @@ void checkMarkerLabel(bool& allPassed) {
         allPassed &= check(!lost.found && lost.place == last,
                            std::string("marker label: tests/") + marker.file +
                                " without its marker is lost (best " + std::to_string(lost.score).substr(0, 4) + ")");
+        // read again: the sighting's picture is found in the new reading's
+        // crop and renewed there at its own size; not in a crop without it
+        const auto renewed = ML::renewIn(moved(screen, 5, -3), plate);
+        const auto none = ML::renewIn(gone, plate);
+        allPassed &= check(renewed && *renewed == cv::Rect(last.x + 5, last.y - 3, last.width, last.height) && !none,
+                           std::string("marker label: tests/") + marker.file +
+                               " read again is found 5,-3 off in the new crop at the sighting's size, and not in "
+                               "one without it (got " + (renewed ? rectText(*renewed) : std::string("nothing")) +
+                               (none ? ", found in the empty one" : "") + ")");
     }
 }
 

@@ -72,6 +72,8 @@ struct Look {
     int value = 0;
     cv::Rect plate;    // on the screen
     cv::Mat picture;   // the plate, cut from this look's frame
+    cv::Mat crop;      // the candidate's crop the reading came from...
+    cv::Point cropAt;  // ...and where it stands on the screen
     std::string why;
 };
 
@@ -192,6 +194,8 @@ public:
             out.value = shown;
             out.plate = cv::Rect(area.x + label.x + plate.x, area.y + label.y + plate.y, plate.width, plate.height);
             out.picture = crop(plate).clone();
+            out.crop = crop;
+            out.cropAt = cv::Point(area.x + label.x, area.y + label.y);
             out.why = std::string(singleFrame ? "accepted-flash " : "accepted ") + std::to_string(shown) + " plate " +
                       std::to_string(out.plate.x) + "," + std::to_string(out.plate.y) + " " +
                       std::to_string(out.plate.width) + "x" + std::to_string(out.plate.height);
@@ -317,10 +321,20 @@ int replay(const std::vector<std::string>& files) {
                 shotDue = shots != nullptr;
                 event += " sighting " + std::to_string(got.value);
             } else {
+                // as MarkerLabelWindow::sighted: the picture renewed at the
+                // sighting's size where it stands in the reading's crop
                 const bool lately = t - seenAt < 0.2;
-                plate = cv::Rect(lately ? plate.tl() : got.plate.tl(), got.plate.size());
+                if (const auto at = ML::renewIn(got.crop, picture)) {
+                    picture = got.crop(*at).clone();
+                    if (!lately) plate = cv::Rect(at->tl() + got.cropAt, at->size());
+                    event += " renewed";
+                } else {
+                    event += " renewed-not";
+                }
                 widened = true;
-                event += " renewed";
+                armed = true;
+                value = got.value;
+                continue;
             }
             armed = true;
             value = got.value;

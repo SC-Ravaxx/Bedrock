@@ -81,6 +81,14 @@ struct Step {
 };
 Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& plate, const cv::Rect& last);
 
+// The marker read again while it is followed: where the sighting's picture
+// stands in that reading's crop, so the picture is renewed from it at the size
+// the sighting began with. The reader's plate grows and shrinks from look to
+// look (84x44 to 170x64 on the owner's recording); taken as it comes, each
+// renewal moved the label by up to 25 px. Nothing where it matches under
+// MIN_SCORE - then the old picture stays.
+std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture);
+
 #ifdef _WIN32
 // Its picture (src/gui/MarkerLabelPaint.cpp): the overlay's card at cardAlpha
 // with the overlay's rounded corners, the ore's colour dot and the words in the
