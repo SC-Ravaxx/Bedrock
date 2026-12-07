@@ -89,6 +89,7 @@ int runSelfTest() {
     checkOcr(allPassed);
     checkSignatureTable(allPassed, analyzer);
     checkLabelLocator(allPassed);
+    checkMarkerLabel(allPassed);
     checkReportAndWhereToFind(allPassed, analyzer);
     checkRefineryTables(allPassed);
     checkPhone(allPassed);

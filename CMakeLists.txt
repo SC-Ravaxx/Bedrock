@@ -398,6 +398,7 @@ set(SOURCES
     src/gui/GrindList.cpp
     src/gui/MissionsDatabase.cpp
     src/gui/Wanted.cpp
+    src/gui/MarkerLabel.cpp
     src/gui/OreFinderWindow.cpp
     src/gui/OreFinderPaint.cpp
     src/gui/UexCard.cpp
@@ -460,6 +461,7 @@ set(SOURCES
     src/selftest/CommunityChecks.cpp
     src/selftest/DiscordLinkChecks.cpp
     src/selftest/TargetPingChecks.cpp
+    src/selftest/MarkerLabelChecks.cpp
     src/selftest/LangChecks.cpp
     ${CORE_SOURCES}
 )
@@ -505,6 +507,7 @@ set(HEADERS
     include/Crews.h
     include/DiscordLink.h
     include/TargetPing.h
+    include/MarkerLabel.h
     include/Lang.h
     include/LineBreak.h
     include/GameHandle.h
@@ -737,6 +740,7 @@ else()
             src/gui/GrindList.cpp
             src/gui/MissionsDatabase.cpp
             src/gui/Wanted.cpp
+            src/gui/MarkerLabel.cpp
             src/gui/OreFinderWindow.cpp
             src/gui/OreFinderPaint.cpp
             src/gui/UexCard.cpp
@@ -799,6 +803,7 @@ else()
             src/selftest/CommunityChecks.cpp
             src/selftest/DiscordLinkChecks.cpp
             src/selftest/TargetPingChecks.cpp
+            src/selftest/MarkerLabelChecks.cpp
             src/selftest/LangChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp

@@ -1,0 +1,84 @@
+// The marker label: under the game's signal marker - the pin with the figures -
+// the ore its signature stands for, in a row of the compact overlay's look,
+// following the marker as the view moves. This is its pure part, the same on
+// both platforms and what the self-test checks: which words it says, whether
+// its rim is lit, where it stands, whether it is up, and one step of following
+// the marker on a picture. The window and the thread that moves it are
+// Windows' (MarkerLabelWindow.h); on Linux the label is never made.
+#pragma once
+
+#include <opencv2/core.hpp>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "MiningData.h"
+
+namespace SCMiner {
+namespace MarkerLabel {
+
+// What it says: the first row of the matches, where the compact overlay draws
+// that row as its green-framed best - an exact match (difference under 1) and
+// not dimmed as out of place. Nothing for no exact match, for a first row
+// greyed out as not of this place, for no rows at all ("Probable misread").
+// The name as the overlay's row writes it (groupNameW) and " ×N" for a cluster.
+struct Words {
+    std::wstring text;      // "Savrilium", "Torite ×3"
+    std::string mineral;    // the row's name, for its colour (getMineralColor)
+};
+std::optional<Words> wordsFor(const std::vector<AnalysisResult>& results, bool outOfPlace);
+
+// The red rim of an ore the list wants (MinerGUI::blinkFor): lit on the
+// overlay's beat (pulseOn) for the first WANTED_SECONDS of a sighting, never
+// after it - card, dot and words stay as they are either way
+constexpr double WANTED_SECONDS = 10.0;
+bool rimOn(bool wanted, double secondsShown, bool pulseOn);
+
+// Its type: 18 px at 100 %, through the overlay's text size and the UI scale
+// like the overlay's own lines (textF)
+constexpr float FONT_PX = 18.0f;
+
+// Where it stands, in screen pixels: centred under the marker (pin and figures,
+// the plate the reading found) with a quarter of its own height between them;
+// above the marker where the viewport's bottom edge would cut it; pushed in at
+// the sides. Always inside the viewport where it fits there.
+cv::Rect placeFor(const cv::Rect& marker, const cv::Size& label, const cv::Rect& viewport);
+
+// Whether it is up. A reading put it up (sighted) and its value still stands;
+// gone with the setting, live mode, the rock's scan panel, the game not in
+// front or minimised, and the marker not found for LOST_AFTER_S
+constexpr double LOST_AFTER_S = 0.5;
+struct Conditions {
+    bool settingOn = false;     // marker_label=1 in region_config.txt
+    bool live = false;          // Bedrock is scanning
+    bool rockInView = false;    // the scan panel is up
+    bool gameInFront = false;   // the game is the window in front, not minimised
+    bool sighted = false;       // an accepted reading put it up, its value still on show
+    double sinceSeen = 1e9;     // seconds since the follower last found the marker
+};
+bool shown(const Conditions& c);
+
+// Following: where to look for the plate next - the last place and REACH plate
+// heights about it, REACH_WIDE after a miss - cut to `bounds` (the viewport)
+constexpr double REACH = 1.0;
+constexpr double REACH_WIDE = 3.0;
+cv::Rect searchBox(const cv::Rect& last, bool widened, const cv::Rect& bounds);
+
+// One step: the plate's picture (cut from the frame of the reading that put
+// the label up) matched over `box`, a picture of the screen whose top left is
+// `boxOrigin`. Found at MIN_SCORE and over; a best match within a pixel of the
+// last place that is not better than the last place by HOLD_MARGIN keeps the
+// last place, so two equal places do not take turns. Integer pixels, nothing
+// smoothed.
+constexpr double MIN_SCORE = 0.65;
+constexpr double HOLD_MARGIN = 0.02;
+struct Step {
+    bool found = false;
+    bool held = false;      // the last place kept (see above)
+    cv::Rect place;         // the plate on screen now; the last place when lost
+    double score = 0.0;     // the best match over the box
+};
+Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& plate, const cv::Rect& last);
+
+}  // namespace MarkerLabel
+}  // namespace SCMiner

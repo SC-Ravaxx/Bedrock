@@ -1,0 +1,213 @@
+// The self-test of the marker label's pure part (MarkerLabel.h): the words it
+// takes from the matches, the rim's ten seconds, its place under the marker,
+// when it is up, and the follow step on the repository's marker pictures moved
+// by known offsets - and on one with the marker taken out.
+#include "SelfTestSupport.h"
+#include "MarkerLabel.h"
+
+#include <opencv2/imgproc.hpp>
+
+namespace selftest_detail {
+
+namespace {
+
+std::string rectText(const cv::Rect& r) {
+    return std::to_string(r.x) + "," + std::to_string(r.y) + " " + std::to_string(r.width) + "x" +
+           std::to_string(r.height);
+}
+
+std::string narrow(const std::wstring& w) {
+    std::string out;
+    for (wchar_t c : w) out += (c < 128) ? static_cast<char>(c) : '?';
+    return out;
+}
+
+SCMiner::AnalysisResult row(const char* name, int cluster, double difference, bool here) {
+    SCMiner::AnalysisResult r;
+    r.name = name;
+    r.clusterSize = cluster;
+    r.difference = difference;
+    r.inSelectedSystem = here;
+    return r;
+}
+
+// The picture moved by (dx, dy) whole or half pixels, its edges repeated
+cv::Mat moved(const cv::Mat& picture, double dx, double dy) {
+    const cv::Mat shift = (cv::Mat_<double>(2, 3) << 1, 0, dx, 0, 1, dy);
+    cv::Mat out;
+    cv::warpAffine(picture, out, shift, picture.size(), cv::INTER_LINEAR, cv::BORDER_REPLICATE);
+    return out;
+}
+
+}  // namespace
+
+void checkMarkerLabel(bool& allPassed) {
+    namespace ML = SCMiner::MarkerLabel;
+
+    // ---- the words: the overlay's first, green-framed row, or nothing ----
+    {
+        auto words = ML::wordsFor({row("Savrilium", 1, 0.0, true), row("Torite", 1, 40.0, true)}, false);
+        allPassed &= check(words && words->text == L"Savrilium" && words->mineral == "Savrilium",
+                           "marker label: an exact first row gives its name (got '" +
+                               (words ? narrow(words->text) : std::string("nothing")) + "')");
+        words = ML::wordsFor({row("Torite", 3, 0.0, true)}, false);
+        allPassed &= check(words && words->text == L"Torite \u00D73",
+                           "marker label: a cluster's count follows the name as on the overlay's row (got '" +
+                               (words ? narrow(words->text) : std::string("nothing")) + "')");
+        allPassed &= check(!ML::wordsFor({row("Torite", 1, 12.0, true)}, false),
+                           "marker label: nothing for no exact match");
+        allPassed &= check(!ML::wordsFor({row("Gold", 1, 0.0, false)}, false) &&
+                               ML::wordsFor({row("Gold", 1, 0.0, false)}, true),
+                           "marker label: nothing for a first row greyed out as not of this place - but the row "
+                           "where the place explains none of the matches");
+        allPassed &= check(!ML::wordsFor({}, false), "marker label: nothing without a match (a probable misread)");
+        // ...and off the table, as --analyze has them: 3,200 and 11,700
+        SCMiner::SignatureAnalyzer table;
+        const auto savrilium = ML::wordsFor(table.analyzeSignature(3200), false);
+        const auto torite = ML::wordsFor(table.analyzeSignature(11700), false);
+        allPassed &= check(savrilium && savrilium->text == L"Savrilium" && torite && torite->text == L"Torite \u00D73",
+                           "marker label: 3,200 says Savrilium, 11,700 Torite x3 (got '" +
+                               (savrilium ? narrow(savrilium->text) : std::string("nothing")) + "', '" +
+                               (torite ? narrow(torite->text) : std::string("nothing")) + "')");
+    }
+
+    // ---- the rim: on the overlay's beat, the first ten seconds only ----
+    allPassed &= check(ML::rimOn(true, 0.0, true) && ML::rimOn(true, 9.9, true) && !ML::rimOn(true, 9.9, false),
+                       "marker label: a wanted ore's rim is lit on the beat for the first 10 s");
+    allPassed &= check(!ML::rimOn(true, 10.0, true) && !ML::rimOn(true, 60.0, true),
+                       "marker label: ...and never after them");
+    allPassed &= check(!ML::rimOn(false, 0.0, true), "marker label: no rim for an ore nobody wants");
+
+    // ---- the place: centred under the marker, a quarter of its height off ----
+    {
+        const cv::Rect screen(0, 0, 5120, 1440);
+        const cv::Size label(120, 28);
+        const cv::Rect under = ML::placeFor(cv::Rect(2500, 400, 64, 25), label, screen);
+        allPassed &= check(under == cv::Rect(2472, 432, 120, 28),
+                           "marker label: centred under the marker, 7 px (a quarter) below it (got " +
+                               rectText(under) + ")");
+        const cv::Rect above = ML::placeFor(cv::Rect(2500, 1400, 64, 25), label, screen);
+        allPassed &= check(above == cv::Rect(2472, 1365, 120, 28),
+                           "marker label: above the marker at the viewport's bottom edge (got " + rectText(above) +
+                               ")");
+        const cv::Rect left = ML::placeFor(cv::Rect(10, 400, 64, 25), label, screen);
+        const cv::Rect right = ML::placeFor(cv::Rect(5100, 400, 64, 25), label, screen);
+        allPassed &= check(left == cv::Rect(0, 432, 120, 28) && right == cv::Rect(5000, 432, 120, 28),
+                           "marker label: pushed in at the sides (got " + rectText(left) + ", " + rectText(right) +
+                               ")");
+        // a viewport on the second screen, its own edges
+        const cv::Rect second = ML::placeFor(cv::Rect(1930, 1050, 64, 25), label, cv::Rect(1920, 0, 1920, 1080));
+        allPassed &= check(second == cv::Rect(1920, 1015, 120, 28),
+                           "marker label: inside a viewport off the screen's corner (got " + rectText(second) + ")");
+    }
+
+    // ---- up or not: the table of conditions ----
+    {
+        ML::Conditions up;
+        up.settingOn = up.live = up.gameInFront = up.sighted = true;
+        up.rockInView = false;
+        up.sinceSeen = 0.4;
+        bool each = ML::shown(up);
+        std::string which;
+        auto without = [&](const char* name, auto change) {
+            ML::Conditions c = up;
+            change(c);
+            if (ML::shown(c)) {
+                each = false;
+                which += std::string(" ") + name;
+            }
+        };
+        without("setting", [](ML::Conditions& c) { c.settingOn = false; });
+        without("live", [](ML::Conditions& c) { c.live = false; });
+        without("rock", [](ML::Conditions& c) { c.rockInView = true; });
+        without("front", [](ML::Conditions& c) { c.gameInFront = false; });
+        without("sighted", [](ML::Conditions& c) { c.sighted = false; });
+        without("lost", [](ML::Conditions& c) { c.sinceSeen = 0.6; });
+        allPassed &= check(each, "marker label: up while scanning a sighted marker with the game in front; gone with "
+                                 "the setting, live, the rock's panel, the game behind, the value, half a second "
+                                 "unseen" + (which.empty() ? std::string() : " (stayed up without:" + which + ")"));
+    }
+
+    // ---- where it looks next ----
+    {
+        const cv::Rect last(100, 100, 64, 25);
+        const cv::Rect close = ML::searchBox(last, false, cv::Rect(0, 0, 1000, 1000));
+        const cv::Rect wide = ML::searchBox(last, true, cv::Rect(0, 0, 1000, 1000));
+        const cv::Rect cut = ML::searchBox(last, true, cv::Rect(0, 0, 150, 150));
+        allPassed &= check(close == cv::Rect(75, 75, 114, 75) && wide == cv::Rect(25, 25, 214, 175) &&
+                               cut == cv::Rect(25, 25, 125, 125),
+                           "marker label: it looks a plate's height about the last place, three after a miss, "
+                           "inside the viewport (got " + rectText(close) + ", " + rectText(wide) + ", " +
+                               rectText(cut) + ")");
+    }
+
+    // ---- following, on the markers of tests/ ----
+    static const struct Marker {
+        const char* file;
+        const wchar_t* resource;
+        cv::Rect plate;   // pin and figures, as the pictures show them
+    } MARKERS[] = {
+        {"five_marker_6000.png", L"SELFTEST_FIVE_MARKER_6000", cv::Rect(38, 22, 90, 24)},
+        {"five_marker_22000.png", L"SELFTEST_FIVE_MARKER_22000", cv::Rect(115, 31, 87, 24)},
+        {"canopy_marker_60000.png", L"SELFTEST_MARKER_CANOPY", cv::Rect(68, 26, 87, 21)},
+    };
+    for (const Marker& marker : MARKERS) {
+        const cv::Mat picture = testPicture(marker.file, marker.resource);
+        if (picture.empty()) {
+            allPassed &= check(false, std::string("marker label: tests/") + marker.file + " is beside the build or "
+                                                                                       "inside the exe");
+            continue;
+        }
+        // room to move: the picture with 60 px of its own edges about it
+        const int pad = 60;
+        cv::Mat screen;
+        cv::copyMakeBorder(picture, screen, pad, pad, pad, pad, cv::BORDER_REPLICATE);
+        const cv::Rect last(marker.plate.x + pad, marker.plate.y + pad, marker.plate.width, marker.plate.height);
+        const cv::Mat plate = screen(last).clone();
+        const cv::Rect all(0, 0, screen.cols, screen.rows);
+        auto stepOn = [&](const cv::Mat& frame, bool widened) {
+            const cv::Rect box = ML::searchBox(last, widened, all);
+            return ML::followStep(frame(box), box.tl(), plate, last);
+        };
+        std::string got;
+        bool exact = true;
+        for (const cv::Point offset : {cv::Point(0, 0), cv::Point(3, -2), cv::Point(-7, 5), cv::Point(12, -9),
+                                       cv::Point(1, 0), cv::Point(0, -1)}) {
+            const ML::Step step = stepOn(moved(screen, offset.x, offset.y), false);
+            const cv::Rect want(last.x + offset.x, last.y + offset.y, last.width, last.height);
+            if (!step.found || step.place != want) {
+                exact = false;
+                got += " " + std::to_string(offset.x) + "," + std::to_string(offset.y) + "->" +
+                       (step.found ? rectText(step.place) : std::string("lost"));
+            }
+        }
+        allPassed &= check(exact, std::string("marker label: tests/") + marker.file +
+                                      " moved by 0..12 px is followed to the pixel" + got);
+        // too far for the near box, found once it widens
+        const cv::Mat away = moved(screen, 40, 12);
+        const ML::Step nearStep = stepOn(away, false);
+        const ML::Step wideStep = stepOn(away, true);
+        allPassed &= check(!nearStep.found && wideStep.found &&
+                               wideStep.place == cv::Rect(last.x + 40, last.y + 12, last.width, last.height),
+                           std::string("marker label: tests/") + marker.file +
+                               " moved 40 px is lost to the near box and found by the wide one (near " +
+                               std::to_string(nearStep.score).substr(0, 4) + ", wide " +
+                               (wideStep.found ? rectText(wideStep.place) : std::string("lost")) + ")");
+        // half a pixel: the two places score alike, the last one stays
+        const ML::Step half = stepOn(moved(screen, 0.5, 0.0), false);
+        allPassed &= check(half.found && half.place == last,
+                           std::string("marker label: tests/") + marker.file +
+                               " half a pixel off keeps the last place (got " +
+                               (half.found ? rectText(half.place) : std::string("lost")) + ")");
+        // the marker taken out: the ground under it from just below it
+        cv::Mat gone = screen.clone();
+        const cv::Rect hide(last.x - 4, last.y - 4, last.width + 8, last.height + 8);
+        screen(hide + cv::Point(0, hide.height + 2)).copyTo(gone(hide));
+        const ML::Step lost = stepOn(gone, false);
+        allPassed &= check(!lost.found && lost.place == last,
+                           std::string("marker label: tests/") + marker.file +
+                               " without its marker is lost (best " + std::to_string(lost.score).substr(0, 4) + ")");
+    }
+}
+
+}  // namespace selftest_detail

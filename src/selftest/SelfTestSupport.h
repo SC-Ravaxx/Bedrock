@@ -225,6 +225,7 @@ void checkSignatureRepairs(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer
 void checkOcr(bool& allPassed);
 void checkSignatureTable(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkLabelLocator(bool& allPassed);
+void checkMarkerLabel(bool& allPassed);
 void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkRefineryTables(bool& allPassed);
 void checkPhone(bool& allPassed);
