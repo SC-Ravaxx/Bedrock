@@ -85,26 +85,26 @@ void checkMarkerLabel(bool& allPassed) {
                        "marker label: ...and never after them");
     allPassed &= check(!ML::rimOn(false, 0.0, true), "marker label: no rim for an ore nobody wants");
 
-    // ---- the place: centred under the marker, a quarter of its height off ----
+    // ---- the place: centred under the marker, half its height off ----
     {
         const cv::Rect screen(0, 0, 5120, 1440);
         const cv::Size label(120, 28);
         const cv::Rect under = ML::placeFor(cv::Rect(2500, 400, 64, 25), label, screen);
-        allPassed &= check(under == cv::Rect(2472, 432, 120, 28),
-                           "marker label: centred under the marker, 7 px (a quarter) below it (got " +
+        allPassed &= check(under == cv::Rect(2472, 439, 120, 28),
+                           "marker label: centred under the marker, 14 px (half its height) below it (got " +
                                rectText(under) + ")");
         const cv::Rect above = ML::placeFor(cv::Rect(2500, 1400, 64, 25), label, screen);
-        allPassed &= check(above == cv::Rect(2472, 1365, 120, 28),
+        allPassed &= check(above == cv::Rect(2472, 1358, 120, 28),
                            "marker label: above the marker at the viewport's bottom edge (got " + rectText(above) +
                                ")");
         const cv::Rect left = ML::placeFor(cv::Rect(10, 400, 64, 25), label, screen);
         const cv::Rect right = ML::placeFor(cv::Rect(5100, 400, 64, 25), label, screen);
-        allPassed &= check(left == cv::Rect(0, 432, 120, 28) && right == cv::Rect(5000, 432, 120, 28),
+        allPassed &= check(left == cv::Rect(0, 439, 120, 28) && right == cv::Rect(5000, 439, 120, 28),
                            "marker label: pushed in at the sides (got " + rectText(left) + ", " + rectText(right) +
                                ")");
         // a viewport on the second screen, its own edges
         const cv::Rect second = ML::placeFor(cv::Rect(1930, 1050, 64, 25), label, cv::Rect(1920, 0, 1920, 1080));
-        allPassed &= check(second == cv::Rect(1920, 1015, 120, 28),
+        allPassed &= check(second == cv::Rect(1920, 1008, 120, 28),
                            "marker label: inside a viewport off the screen's corner (got " + rectText(second) + ")");
     }
 
@@ -413,16 +413,16 @@ void checkMarkerLabel(bool& allPassed) {
         // the label under the marker the player sees: a plate the way the
         // reader cuts it (10 px above the marker, 13 below, 5 at the sides)
         // has the pin and the figures found in it, and the label stands a
-        // quarter of its height (7 px at 28) under their ink, centred on them
+        // half its height (14 px at 28) under their ink, centred on them
         {
             const cv::Rect cut = cv::Rect(last.x - 5, last.y - 10, last.width + 10, last.height + 23) & all;
             const cv::Rect ink = ML::inkBox(screen(cut)) + cut.tl();
             const cv::Rect card = ML::placeFor(ink, cv::Size(120, 28), all);
             const int inkBottom = ink.y + ink.height, markerBottom = last.y + last.height;
-            const bool under = std::abs(inkBottom - markerBottom) <= 1 && card.y == inkBottom + 7 &&
+            const bool under = std::abs(inkBottom - markerBottom) <= 1 && card.y == inkBottom + 14 &&
                                std::abs((card.x + card.width / 2) - (ink.x + ink.width / 2)) <= 1;
             allPassed &= check(under, std::string("marker label: tests/") + marker.file +
-                                          " - the label stands a quarter of its height under the marker's ink, "
+                                          " - the label stands half its height under the marker's ink, "
                                           "not under the reader's plate (ink " + rectText(ink - last.tl()) +
                                           " of the marker's " + std::to_string(last.height) + " px, card " +
                                           std::to_string(card.y - inkBottom) + " px under it, the plate's bottom " +

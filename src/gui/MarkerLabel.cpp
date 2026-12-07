@@ -30,7 +30,7 @@ bool rimOn(bool wanted, double secondsShown, bool pulseOn) {
 }
 
 cv::Rect placeFor(const cv::Rect& marker, const cv::Size& label, const cv::Rect& viewport) {
-    const int gap = static_cast<int>(std::lround(label.height / 4.0));
+    const int gap = static_cast<int>(std::lround(label.height / 2.0));
     cv::Rect at(marker.x + marker.width / 2 - label.width / 2, marker.y + marker.height + gap, label.width,
                 label.height);
     if (viewport.width <= 0 || viewport.height <= 0) return at;

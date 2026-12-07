@@ -40,7 +40,7 @@ bool rimOn(bool wanted, double secondsShown, bool pulseOn);
 constexpr float FONT_PX = 18.0f;
 
 // Where it stands, in screen pixels: centred under the marker as the player
-// sees it (inkBox: the pin and the figures) with a quarter of its own height
+// sees it (inkBox: the pin and the figures) with half its own height
 // between them; above the marker where the viewport's bottom edge would cut
 // it; pushed in at the sides. Always inside the viewport where it fits there.
 cv::Rect placeFor(const cv::Rect& marker, const cv::Size& label, const cv::Rect& viewport);
