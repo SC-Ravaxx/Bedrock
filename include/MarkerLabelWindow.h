@@ -71,6 +71,17 @@ public:
     };
     Cost cost() const;
 
+    // The label's window as its thread makes it, hidden: layered (its
+    // picture by UpdateLayeredWindow), the mouse going through it, never
+    // activated, not in the taskbar or Alt+Tab, over the game. Public for the
+    // self-test, which makes one, never shows it and destroys it again.
+    static HWND makeWindow();
+    // `bitmap` (premultiplied 32-bit, `size`) into the window at `at` on the
+    // screen by UpdateLayeredWindow - shown or hidden as it was
+    static bool putPicture(HWND hwnd, HBITMAP bitmap, const cv::Size& size, const cv::Point& at);
+    // Out of screen captures or in them (MinerGUI::keptOutOfCaptures decides)
+    static bool excludeFromCaptures(HWND hwnd, bool out);
+
 private:
     void run();
     void tick(HWND hwnd);

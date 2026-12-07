@@ -124,8 +124,7 @@ MarkerLabelWindow::Cost MarkerLabelWindow::cost() const {
     return cost_;
 }
 
-void MarkerLabelWindow::run() {
-    threadId_ = GetCurrentThreadId();
+HWND MarkerLabelWindow::makeWindow() {
     HINSTANCE inst = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -134,10 +133,33 @@ void MarkerLabelWindow::run() {
     wc.lpszClassName = LABEL_CLASS;
     RegisterClassExW(&wc);   // (a second label finds it there: harmless)
     // Layered with a picture of its own, the mouse going through it, never
-    // activated, not in the taskbar or Alt+Tab, over the game
-    HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
-                                    WS_EX_TOPMOST,
-                                LABEL_CLASS, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
+    // activated, not in the taskbar or Alt+Tab, over the game; hidden
+    return CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                           LABEL_CLASS, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
+}
+
+bool MarkerLabelWindow::putPicture(HWND hwnd, HBITMAP bitmap, const cv::Size& size, const cv::Point& at) {
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    HGDIOBJ was = SelectObject(memory, bitmap);
+    POINT to{at.x, at.y};
+    SIZE extent{size.width, size.height};
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    const BOOL done = UpdateLayeredWindow(hwnd, screen, &to, &extent, memory, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(memory, was);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    return done != FALSE;
+}
+
+bool MarkerLabelWindow::excludeFromCaptures(HWND hwnd, bool out) {
+    return SetWindowDisplayAffinity(hwnd, out ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE) != FALSE;
+}
+
+void MarkerLabelWindow::run() {
+    threadId_ = GetCurrentThreadId();
+    HWND hwnd = makeWindow();
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (!timer) timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     long long period = tickHundredNs(cv::Rect());
@@ -216,7 +238,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         }
     }
     if (keepOut != keptOut_) {
-        SetWindowDisplayAffinity(hwnd, keepOut ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+        excludeFromCaptures(hwnd, keepOut);
         keptOut_ = keepOut;
     }
     if (pictureNew) {
@@ -317,17 +339,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
 }
 
 void MarkerLabelWindow::showPicture(HWND hwnd, const cv::Rect& at) {
-    HDC screen = GetDC(nullptr);
-    HDC memory = CreateCompatibleDC(screen);
-    HGDIOBJ was = SelectObject(memory, bitmap_);
-    POINT to{at.x, at.y};
-    SIZE size{bitmapSize_.width, bitmapSize_.height};
-    POINT from{0, 0};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    UpdateLayeredWindow(hwnd, screen, &to, &size, memory, &from, 0, &blend, ULW_ALPHA);
-    SelectObject(memory, was);
-    DeleteDC(memory);
-    ReleaseDC(nullptr, screen);
+    putPicture(hwnd, bitmap_, bitmapSize_, at.tl());
     SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
 }

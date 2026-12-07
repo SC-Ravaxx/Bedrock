@@ -6,9 +6,12 @@
 #include "MarkerLabel.h"
 #ifdef _WIN32
 #include "DxgiCapture.h"
+#include "MarkerLabelWindow.h"
+#include "MinerGUI.h"
 #endif
 
 #include <chrono>
+#include <cstring>
 #include <opencv2/imgproc.hpp>
 
 namespace selftest_detail {
@@ -287,6 +290,56 @@ void checkMarkerLabel(bool& allPassed) {
                                  "corners, the ore's dot and the words opaque (" + got + ")");
         allPassed &= check(rimOnly, "marker label: a lit rim is red on the card's edge and only there - card, dot "
                                     "and words as without it");
+
+        // the window itself, made hidden and never shown: its styles, the
+        // picture in by UpdateLayeredWindow (far off the screen), the
+        // affinity by the overlay's capture rule; destroyed again
+        const HWND hwnd = SCMiner::MarkerLabelWindow::makeWindow();
+        bool window = hwnd != nullptr && started && plain.width > 0;
+        std::string seen = hwnd ? "" : "no window";
+        if (hwnd) {
+            bool visible = IsWindowVisible(hwnd) != FALSE;
+            const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            const LONG_PTR want = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
+            const bool styles = (ex & want) == want && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_POPUP) != 0;
+            BITMAPINFO info{};
+            info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            info.bmiHeader.biWidth = plain.width;
+            info.bmiHeader.biHeight = -plain.height;
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            info.bmiHeader.biCompression = BI_RGB;
+            void* bits = nullptr;
+            HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+            if (bitmap && bits) std::memcpy(bits, plain.pixels.data(), plain.pixels.size() * sizeof(std::uint32_t));
+            const bool in = bitmap && bits &&
+                            SCMiner::MarkerLabelWindow::putPicture(hwnd, bitmap, cv::Size(plain.width, plain.height),
+                                                                   cv::Point(-32000, -32000));
+            RECT r{};
+            GetWindowRect(hwnd, &r);
+            const bool sized = r.right - r.left == plain.width && r.bottom - r.top == plain.height;
+            visible |= IsWindowVisible(hwnd) != FALSE;
+            DWORD outAffinity = 99, inAffinity = 99;
+            const bool setOut =
+                SCMiner::MarkerLabelWindow::excludeFromCaptures(hwnd, SCMiner::MinerGUI::keptOutOfCaptures(true, true, false));
+            GetWindowDisplayAffinity(hwnd, &outAffinity);
+            const bool setIn =
+                SCMiner::MarkerLabelWindow::excludeFromCaptures(hwnd, SCMiner::MinerGUI::keptOutOfCaptures(true, true, true));
+            GetWindowDisplayAffinity(hwnd, &inAffinity);
+            visible |= IsWindowVisible(hwnd) != FALSE;
+            DestroyWindow(hwnd);
+            if (bitmap) DeleteObject(bitmap);
+            window = window && styles && in && sized && setOut && setIn && outAffinity == WDA_EXCLUDEFROMCAPTURE &&
+                     inAffinity == WDA_NONE && !visible;
+            seen = std::string(styles ? "styles kept" : "STYLES MISSING") + (in ? ", picture in" : ", NO PICTURE") +
+                   (sized ? "" : ", NOT SIZED") + ", affinity out " + std::to_string(outAffinity) + " / in " +
+                   std::to_string(inAffinity) + (setOut && setIn ? "" : " (SET FAILED)") +
+                   (visible ? ", VISIBLE" : ", never visible");
+        }
+        allPassed &= check(window, "marker label: its window made hidden - layered, click-through, never activated, "
+                                   "a tool window, topmost; a painted picture goes in by UpdateLayeredWindow; out of "
+                                   "screen captures by the overlay's rule with \"Show in screen captures\" off, in "
+                                   "them with it on; destroyed, never shown (" + seen + ")");
         if (started) Gdiplus::GdiplusShutdown(token);
     }
 #endif
