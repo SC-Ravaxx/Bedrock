@@ -88,6 +88,16 @@ public:
     // (the scan's grabs take what it asked as fresh for that long and a
     // margin). Empty where duplication is not to be had.
     cv::Mat grabBox(const cv::Rect& box, std::uint64_t* frame, std::chrono::microseconds tick);
+    // ...by GDI where the scan's own pictures come by GDI (no Desktop
+    // Duplication: a remote session, a driver that refuses): BitBlt of the box
+    // off the screen's DC, every grab a new picture. Public for the timing.
+    static cv::Mat grabBoxGdi(const cv::Rect& box);
+    // Whether the follower takes its box by GDI: only where duplication gave
+    // none and the scan's own pictures come by GDI too - the plate's picture
+    // (cut from the scan's) and the follower's boxes must come the same way:
+    // on an HDR display GDI's picture is clipped where duplication's is tone
+    // mapped. Public for the self-test.
+    static bool followByGdi(bool duplicationGaveBox, bool scanOnGdi) { return !duplicationGaveBox && scanOnGdi; }
 #endif
     // The game's window itself (class CryENGINE), or null when it is not up.
     // Null on Linux always: the game is an X11 window there, not a Win32 one,
@@ -140,6 +150,10 @@ private:
     std::string captureNote_;
 
 #ifdef _WIN32
+    // the scan's last region came by GDI (captureRegion; under the capture's
+    // lock): the follower's boxes then come by GDI too (grabBox)
+    bool scanOnGdi_ = false;
+    std::uint64_t gdiBoxes_ = 0;   // the follower's GDI boxes so far, each a new picture
     // Windows GDI handles
     HDC hdcScreen_;
     HDC hdcMemDC_;

@@ -248,6 +248,7 @@ cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
         hdr = dxgi_.lastFrameWasHdr();
         output = dxgi_.outputRect();
         dxgiError = dxgi_.lastError();
+        scanOnGdi_ = frame.empty();   // (the marker label's follower then grabs by GDI too)
     }
     if (!frame.empty()) {
         lastSource_ = hdr ? Source::DxgiHdr : Source::Dxgi;
@@ -322,10 +323,19 @@ constexpr auto BOX_COPY_LIMIT = std::chrono::milliseconds(40);
 cv::Mat ScreenCapture::grabBox(const cv::Rect& box, std::uint64_t* frame, std::chrono::microseconds tick) {
     // 1. a new frame if one is there and the box copied out of it - sent to
     //    the GPU, waited for by nobody
-    bool copying = false;
+    bool copying = false, byGdi = false;
     {
         std::lock_guard<std::mutex> hold(duplicationLock());
         copying = dxgi_.copyBox(box, tick);
+        byGdi = followByGdi(copying, scanOnGdi_);
+    }
+    if (byGdi) {
+        // no duplication, the scan on GDI as well: the box by GDI - a few
+        // milliseconds of waiting for the screen, little of the CPU (measured:
+        // --labelreplay timing, part g)
+        cv::Mat out = grabBoxGdi(box);
+        if (!out.empty() && frame) *frame = ++gdiBoxes_;
+        return out;
     }
     if (!copying) return {};
     // 2. the box read once the GPU is done, the lock let go between the looks:
@@ -342,6 +352,35 @@ cv::Mat ScreenCapture::grabBox(const cv::Rect& box, std::uint64_t* frame, std::c
         if (std::chrono::steady_clock::now() > until) return {};
         pauseBriefly(2500);
     }
+}
+
+cv::Mat ScreenCapture::grabBoxGdi(const cv::Rect& box) {
+    if (box.width < 1 || box.height < 1) return {};
+    HDC screen = GetDC(nullptr);
+    if (!screen) return {};
+    HDC memory = CreateCompatibleDC(screen);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = box.width;
+    info.bmiHeader.biHeight = -box.height;   // top-down
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bitmap = memory ? CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    cv::Mat out;
+    if (bitmap && bits) {
+        const HGDIOBJ was = SelectObject(memory, bitmap);
+        if (BitBlt(memory, 0, 0, box.width, box.height, screen, box.x, box.y, SRCCOPY)) {
+            GdiFlush();
+            cv::cvtColor(cv::Mat(box.height, box.width, CV_8UC4, bits), out, cv::COLOR_BGRA2BGR);
+        }
+        SelectObject(memory, was);
+    }
+    if (bitmap) DeleteObject(bitmap);
+    if (memory) DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    return out;
 }
 
 cv::Mat ScreenCapture::hBitmapToMat(HBITMAP hBitmap, int width, int height) {

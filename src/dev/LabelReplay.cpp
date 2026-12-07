@@ -442,7 +442,9 @@ double threadCpuMs() {
 
 // parts: b the box alone at the follower's pace; s the scan's grab by turns
 // alone and beside the follower; d a label whose marker is gone - the
-// follower's grabs, searches and CPU while it is up and after it went down
+// follower's grabs, searches and CPU while it is up and after it went down;
+// g without duplication: the box by GDI, and a GDI grab of the scan's area
+// alone and beside a follower on GDI
 int timing(const std::vector<std::string>& args) {
     const int w = args.size() > 1 ? std::atoi(args[1].c_str()) : 114;
     const int h = args.size() > 2 ? std::atoi(args[2].c_str()) : 75;
@@ -565,6 +567,69 @@ int timing(const std::vector<std::string>& args) {
                   << fresh.load() / std::max(0.001, besideSeconds) << " times a second, CPU "
                   << cpuMs.load() / std::max(0.001, besideSeconds) << " ms a second ("
                   << cpuMs.load() / std::max(0.001, besideSeconds) / 10.0 << " % of one core)" << std::endl;
+    }
+
+    if (parts.find('g') != std::string::npos) {
+        // 4. GDI, as where Desktop Duplication is not to be had
+        int margin = 0;
+        const SCMiner::CaptureRegion aim = SCMiner::Application::defaultAimBox(screen, &margin);
+        const cv::Rect areaRect =
+            cv::Rect(aim.x - margin, aim.y - margin, aim.width + 2 * margin, aim.height + 2 * margin) & screen;
+        Stats gdiBox, gdiStep;
+        {
+            TickTimer timer;
+            const double cpu0 = threadCpuMs();
+            const auto began = Clock::now();
+            auto next = began;
+            const int count = std::max(60, n / 2);
+            for (int k = 0; k < count; k++) {
+                next += tick;
+                const auto t0 = Clock::now();
+                const cv::Mat view = SCMiner::ScreenCapture::grabBoxGdi(box);
+                gdiBox.add(msSince(t0));
+                if (!view.empty()) {
+                    const auto t1 = Clock::now();
+                    ML::followStep(view, box.tl(), plate, plateAt);
+                    gdiStep.add(msSince(t1));
+                }
+                timer.waitUntil(next);
+            }
+            const double seconds = msSince(began) / 1000.0;
+            std::cout << "GDI box grab:           " << gdiBox.text() << " ms\nfollow step on it:      "
+                      << gdiStep.text() << " ms\nGDI follower: " << count << " grabs in " << std::setprecision(3)
+                      << seconds << " s, CPU " << (threadCpuMs() - cpu0) / seconds << " ms a second ("
+                      << (threadCpuMs() - cpu0) / seconds / 10.0 << " % of one core)" << std::endl;
+        }
+        const int looks = std::max(10, n / 20);
+        std::atomic<bool> stop{false}, following{false};
+        std::thread follower([&] {
+            TickTimer timer;
+            auto next = Clock::now();
+            while (!stop) {
+                if (!following) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    next = Clock::now();
+                    continue;
+                }
+                next += tick;
+                const cv::Mat view = SCMiner::ScreenCapture::grabBoxGdi(box);
+                if (!view.empty()) ML::followStep(view, box.tl(), plate, plateAt);
+                timer.waitUntil(next);
+            }
+        });
+        Stats alone, beside;
+        for (int k = 0; k < 2 * looks; k++) {
+            const bool with = (k % 4) == 1 || (k % 4) == 2;
+            following = with;
+            std::this_thread::sleep_for(std::chrono::milliseconds(apartMs));
+            const auto t0 = Clock::now();
+            SCMiner::ScreenCapture::grabBoxGdi(areaRect);
+            (with ? beside : alone).add(msSince(t0));
+        }
+        stop = true;
+        follower.join();
+        std::cout << "GDI grab of the scan's area " << rect(areaRect) << ":\n  alone:               " << alone.text()
+                  << " ms\n  beside GDI follower: " << beside.text() << " ms" << std::endl;
     }
 
     if (parts.find('d') != std::string::npos) {

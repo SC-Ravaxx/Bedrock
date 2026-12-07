@@ -211,6 +211,19 @@ void checkMarkerLabel(bool& allPassed) {
                                ", " + std::to_string(blank) + ", " + std::to_string(given) + ")");
     }
 
+    // ---- without Desktop Duplication: the follower's boxes by GDI, as the scan's own pictures ----
+    {
+        using SC = SCMiner::ScreenCapture;
+        const bool rule = SC::followByGdi(false, true) && !SC::followByGdi(true, true) &&
+                          !SC::followByGdi(false, false) && !SC::followByGdi(true, false);
+        const cv::Mat box = SC::grabBoxGdi(cv::Rect(0, 0, 40, 24));
+        allPassed &= check(rule && box.cols == 40 && box.rows == 24 && box.type() == CV_8UC3,
+                           "marker label: without Desktop Duplication the follower takes its box by GDI where the "
+                           "scan's own pictures come by GDI too, never mixed with duplication (rule " +
+                               std::string(rule ? "kept" : "BROKEN") + ", a 40x24 GDI box came back " +
+                               std::to_string(box.cols) + "x" + std::to_string(box.rows) + ")");
+    }
+
     // ---- the picture: the overlay's card, dot and words; the rim only when lit ----
     {
         ULONG_PTR token = 0;
