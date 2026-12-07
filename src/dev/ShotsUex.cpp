@@ -354,7 +354,7 @@ void ShotRun::shootDatarunner() {
                 auto shot = shotOf(20 + (int)pictures.size());
                 elsewhere(shot, 839, "Admin - People's Service Station Theta", "People's Service Station Theta",
                           "SCShop_AdminOffice_Nyx_SocialStation");
-                shot->channel = "PTU";
+                shot->channel = "LIVE";
                 shot->taken = now - 300 + 20 * (long long)pictures.size();
                 shot->side = side;
                 shot->rows.clear();
