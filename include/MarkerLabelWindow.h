@@ -29,8 +29,9 @@ namespace SCMiner {
 class MarkerLabelWindow {
 public:
     // A box of the screen as the scan's own capture gives it, and the number of
-    // the frame it is of (the same number again: nothing new on the screen)
-    using Grab = std::function<cv::Mat(const cv::Rect& box, std::uint64_t* frame)>;
+    // the frame it is of (the same number again: nothing new on the screen);
+    // `tick` is how often the follower asks (ScreenCapture::grabBox)
+    using Grab = std::function<cv::Mat(const cv::Rect& box, std::uint64_t* frame, std::chrono::microseconds tick)>;
     // The game's window, for whether it is in front (ScreenCapture::gameWindow)
     using GameWindow = std::function<HWND()>;
     MarkerLabelWindow(Grab grab, GameWindow game);
@@ -106,6 +107,7 @@ private:
     bool widened_ = false;
     std::uint64_t lastFrame_ = 0;
     bool keptOut_ = false;
+    std::chrono::microseconds tick_{16667};   // how often it steps (the display's rate)
     HWND gameHwnd_ = nullptr;
     std::chrono::steady_clock::time_point gameAsked_{};
     HBITMAP bitmap_ = nullptr;

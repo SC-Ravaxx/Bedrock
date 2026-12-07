@@ -151,6 +151,7 @@ void MarkerLabelWindow::run() {
         if (viewport != periodFor) {
             periodFor = viewport;
             period = tickHundredNs(viewport);
+            tick_ = std::chrono::microseconds(period / 10);
         }
         DWORD wait = IDLE_WAIT_MS;
         if (busy && timer) {
@@ -259,7 +260,8 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         const cv::Rect box = MarkerLabel::searchBox(plate, widened_, viewport);
         std::uint64_t frame = 0;
         const auto t0 = std::chrono::steady_clock::now();
-        const cv::Mat view = (box.width > picture.cols && box.height > picture.rows) ? grab_(box, &frame) : cv::Mat();
+        const cv::Mat view =
+            (box.width > picture.cols && box.height > picture.rows) ? grab_(box, &frame, tick_) : cv::Mat();
         if (!view.empty() && view.size() == box.size() && frame != lastFrame_) {
             lastFrame_ = frame;
             const MarkerLabel::Step step = MarkerLabel::followStep(view, box.tl(), picture, plate);

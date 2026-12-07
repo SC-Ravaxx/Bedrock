@@ -44,6 +44,27 @@ public:
     // leaves rawStats to the scan's own pictures.
     cv::Mat grab(const cv::Rect& region, int waitMs, std::uint64_t* frame, bool light);
 
+    // The marker label's follower takes its box in two halves
+    // (ScreenCapture::grabBox), so that it never waits inside the duplication
+    // or on the GPU while it holds the capture's lock. copyBox takes a new
+    // frame if one is there (else keeps the copy held) and has the GPU copy
+    // the box out of it, waiting for neither; readBox hands the box over once
+    // the GPU is done - StillCopying until then. `tick` is how often the
+    // follower asks: for that long and FOLLOWER_MARGIN more, what it asked
+    // counts as the screen as it is, and the scan's grabs take it without
+    // waiting for another frame (waitFor).
+    bool copyBox(const cv::Rect& box, std::chrono::microseconds tick);
+    enum class BoxRead { Done, StillCopying, Failed };
+    BoxRead readBox(cv::Mat& box, std::uint64_t* frame);
+
+    // How long a grab waits for a new frame, in ms: `waitMs` where one is
+    // given; none where the duplication was asked less than `freshFor` ago -
+    // the follower's tick and its margin: a frame that came since is taken
+    // without waiting, and if none came the copy held is still the screen;
+    // else ACQUIRE_TIMEOUT_MS (16). Public for the self-test.
+    static unsigned waitFor(int waitMs, bool content, std::chrono::microseconds sinceAsked,
+                            std::chrono::microseconds freshFor);
+
     // Whether the last successful grab came from an HDR (float) desktop
     bool lastFrameWasHdr() const { return hdr_; }
     // The monitor the last grab was of, in virtual-screen coordinates: a
@@ -70,24 +91,39 @@ private:
     // Builds (or rebuilds) the duplication for the monitor the region sits on
     bool ensureFor(const cv::Rect& region);
     void reset();
-    bool ensureStaging(int width, int height, DXGI_FORMAT format);
+    // The newest frame into desktop_ if one came since the last time, waiting
+    // up to `timeout` ms for one; false where the duplication broke
+    bool acquire(unsigned timeout);
+    struct Staging {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;   // a box of desktop_, CPU-readable
+        cv::Size size{0, 0};
+        DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    };
+    bool ensureStaging(Staging& staging, int width, int height, DXGI_FORMAT format);
     cv::Mat convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, int height, bool light) const;
 
     ComPtr<ID3D11Device> device_;
     ComPtr<ID3D11DeviceContext> context_;
     ComPtr<IDXGIOutputDuplication> duplication_;
     ComPtr<ID3D11Texture2D> desktop_;   // our own copy of the last frame
-    ComPtr<ID3D11Texture2D> staging_;   // the cropped region, CPU-readable
+    Staging staging_;                   // the scan's region
+    // the follower's box, a texture of its own: the two sizes taking turns
+    // in one would have it made anew for nearly every grab
+    Staging boxStaging_;
+    bool boxPending_ = false;           // copyBox has sent a box the GPU is copying
+    cv::Size boxSize_{0, 0};
+    std::uint64_t boxFrame_ = 0;        // ...of this frame
 
     HMONITOR monitor_ = nullptr;
     cv::Rect outputRect_;               // the monitor in virtual-screen coords
     DXGI_FORMAT format_ = DXGI_FORMAT_UNKNOWN;
-    cv::Size stagingSize_{0, 0};
-    DXGI_FORMAT stagingFormat_ = DXGI_FORMAT_UNKNOWN;
     bool hdr_ = false;
     bool content_ = false;              // a presented frame has been seen
     std::uint64_t frames_ = 0;          // frames copied into desktop_
-    std::chrono::steady_clock::time_point copiedAt_{};   // ...the last one when
+    // when the duplication was last asked - what it said then (a new frame,
+    // or nothing new) makes desktop_ the screen as it was at that moment
+    std::chrono::steady_clock::time_point askedAt_{};
+    std::chrono::microseconds freshFor_{0};   // the follower's tick and margin (copyBox)
 
     bool disabled_ = false;             // duplication refused; stop retrying
     std::string lastError_;

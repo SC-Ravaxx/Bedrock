@@ -288,9 +288,60 @@ cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
     return result;
 }
 
-cv::Mat ScreenCapture::grabBox(const cv::Rect& box, std::uint64_t* frame) {
-    std::lock_guard<std::mutex> hold(duplicationLock());
-    return dxgi_.grab(box, 0, frame, false);
+namespace {
+
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002   // (Windows 10 1803 on; older SDK headers lack it)
+#endif
+
+// A pause the system timer's 15.6 ms steps do not stretch: the follower looks
+// whether the GPU has copied its box every quarter of a millisecond
+void pauseBriefly(long long hundredNs) {
+    thread_local struct Timer {
+        HANDLE handle = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                               TIMER_ALL_ACCESS);
+        ~Timer() {
+            if (handle) CloseHandle(handle);
+        }
+    } timer;
+    LARGE_INTEGER due;
+    due.QuadPart = -hundredNs;
+    if (timer.handle && SetWaitableTimer(timer.handle, &due, 0, nullptr, nullptr, FALSE)) {
+        WaitForSingleObject(timer.handle, 50);
+    } else {
+        Sleep(1);
+    }
+}
+
+// The longest the follower waits for the GPU's copy of one box (the game may
+// keep the GPU busy) before it lets that frame go
+constexpr auto BOX_COPY_LIMIT = std::chrono::milliseconds(40);
+
+}  // namespace
+
+cv::Mat ScreenCapture::grabBox(const cv::Rect& box, std::uint64_t* frame, std::chrono::microseconds tick) {
+    // 1. a new frame if one is there and the box copied out of it - sent to
+    //    the GPU, waited for by nobody
+    bool copying = false;
+    {
+        std::lock_guard<std::mutex> hold(duplicationLock());
+        copying = dxgi_.copyBox(box, tick);
+    }
+    if (!copying) return {};
+    // 2. the box read once the GPU is done, the lock let go between the looks:
+    //    the scan never waits for the follower's copy
+    const auto until = std::chrono::steady_clock::now() + BOX_COPY_LIMIT;
+    for (;;) {
+        {
+            std::lock_guard<std::mutex> hold(duplicationLock());
+            cv::Mat out;
+            const DxgiCapture::BoxRead read = dxgi_.readBox(out, frame);
+            if (read == DxgiCapture::BoxRead::Done) return out;
+            if (read == DxgiCapture::BoxRead::Failed) return {};
+        }
+        if (std::chrono::steady_clock::now() > until) return {};
+        pauseBriefly(2500);
+    }
 }
 
 cv::Mat ScreenCapture::hBitmapToMat(HBITMAP hBitmap, int width, int height) {

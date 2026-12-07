@@ -1,6 +1,7 @@
 #pragma once
 
 #define NOMINMAX
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <opencv2/opencv.hpp>
@@ -81,9 +82,12 @@ public:
     // A small box of the screen for the marker label's follower thread, off
     // the scan's own duplication (one per output and process) and with its
     // tone curve: taken without waiting for a frame and without blacking
-    // anything out. `frame` says which frame it is of - the same number again
-    // means nothing new. Empty where duplication is not to be had.
-    cv::Mat grabBox(const cv::Rect& box, std::uint64_t* frame);
+    // anything out, the capture's lock never held while the GPU copies it
+    // (DxgiCapture::copyBox). `frame` says which frame it is of - the same
+    // number again means nothing new. `tick`: how often the follower asks
+    // (the scan's grabs take what it asked as fresh for that long and a
+    // margin). Empty where duplication is not to be had.
+    cv::Mat grabBox(const cv::Rect& box, std::uint64_t* frame, std::chrono::microseconds tick);
 #endif
     // The game's window itself (class CryENGINE), or null when it is not up.
     // Null on Linux always: the game is an X11 window there, not a Win32 one,

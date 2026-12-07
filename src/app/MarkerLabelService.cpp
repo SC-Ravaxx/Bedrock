@@ -44,7 +44,9 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
     if (blacklistLeft_ > 0 && (onScreen & blacklistRect_).area() > 0) return;
     if (!markerLabel_) {
         markerLabel_ = std::make_unique<MarkerLabelWindow>(
-            [this](const cv::Rect& box, std::uint64_t* frame) { return screenCapture_.grabBox(box, frame); },
+            [this](const cv::Rect& box, std::uint64_t* frame, std::chrono::microseconds tick) {
+                return screenCapture_.grabBox(box, frame, tick);
+            },
             [] { return ScreenCapture::gameWindow(); });
     }
     const auto words = gui_->markerLabelWords();

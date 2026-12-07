@@ -4,7 +4,11 @@
 // by known offsets - and on one with the marker taken out.
 #include "SelfTestSupport.h"
 #include "MarkerLabel.h"
+#ifdef _WIN32
+#include "DxgiCapture.h"
+#endif
 
+#include <chrono>
 #include <opencv2/imgproc.hpp>
 
 namespace selftest_detail {
@@ -142,6 +146,22 @@ void checkMarkerLabel(bool& allPassed) {
     }
 
 #ifdef _WIN32
+    // ---- the scan beside the follower: no wait for a frame the follower has just asked for ----
+    {
+        using us = std::chrono::microseconds;
+        const us freshFor = us(16667) + us(10000);   // a 60 Hz tick and the margin
+        const unsigned asked = SCMiner::DxgiCapture::waitFor(-1, true, us(10000), freshFor);
+        const unsigned stale = SCMiner::DxgiCapture::waitFor(-1, true, us(30000), freshFor);
+        const unsigned never = SCMiner::DxgiCapture::waitFor(-1, true, us(10000), us(0));
+        const unsigned blank = SCMiner::DxgiCapture::waitFor(-1, false, us(1000), freshFor);
+        const unsigned given = SCMiner::DxgiCapture::waitFor(5, true, us(1000), freshFor);
+        allPassed &= check(asked == 0 && stale == 16 && never == 16 && blank == 16 && given == 5,
+                           "marker label: the scan takes what the follower asked for less than its tick and the "
+                           "margin ago without waiting for a frame, and waits as before without it (got " +
+                               std::to_string(asked) + ", " + std::to_string(stale) + ", " + std::to_string(never) +
+                               ", " + std::to_string(blank) + ", " + std::to_string(given) + ")");
+    }
+
     // ---- the picture: the overlay's card, dot and words; the rim only when lit ----
     {
         ULONG_PTR token = 0;

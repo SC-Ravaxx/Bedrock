@@ -15,11 +15,13 @@ namespace {
 // all, which is not an error - the copy already held is still what is on
 // screen - so this only has to be short enough not to stall the scan.
 constexpr UINT ACQUIRE_TIMEOUT_MS = 16;
-// ...unless the copy held is this fresh: then it is the screen as it is, taken
-// a moment ago by another grab (the marker label's follower takes a small box
-// up to sixty times a second), and waiting for yet another frame would only
-// make the scan's look slower
-constexpr auto FRESH_COPY = std::chrono::milliseconds(20);
+// ...unless the marker label's follower asked for a frame less than one of its
+// ticks (16.7 to 33.3 ms) and this margin ago: what it got is the screen as it
+// was then, and a frame that came since is taken without waiting. The margin
+// is its own grab and its wake-up on a loaded machine (round 1: box grab p95
+// 8 ms under load): a follower that runs always counts as fresh, and one that
+// stopped stops counting 27 to 43 ms later - the scan then waits as before.
+constexpr auto FOLLOWER_MARGIN = std::chrono::milliseconds(10);
 
 using ToneMap::encodeSrgb;
 using ToneMap::toneMap;
@@ -31,16 +33,23 @@ DxgiCapture::~DxgiCapture() {
 }
 
 void DxgiCapture::reset() {
-    staging_.Reset();
+    staging_ = Staging{};
+    boxStaging_ = Staging{};
+    boxPending_ = false;
     desktop_.Reset();
     duplication_.Reset();
     context_.Reset();
     device_.Reset();
     monitor_ = nullptr;
     format_ = DXGI_FORMAT_UNKNOWN;
-    stagingSize_ = cv::Size(0, 0);
-    stagingFormat_ = DXGI_FORMAT_UNKNOWN;
     content_ = false;
+}
+
+unsigned DxgiCapture::waitFor(int waitMs, bool content, std::chrono::microseconds sinceAsked,
+                              std::chrono::microseconds freshFor) {
+    if (waitMs >= 0) return static_cast<unsigned>(waitMs);
+    if (content && sinceAsked < freshFor) return 0;
+    return ACQUIRE_TIMEOUT_MS;
 }
 
 
@@ -195,11 +204,11 @@ bool DxgiCapture::ensureFor(const cv::Rect& region) {
     return false;
 }
 
-bool DxgiCapture::ensureStaging(int width, int height, DXGI_FORMAT format) {
-    if (staging_ && stagingSize_ == cv::Size(width, height) && stagingFormat_ == format) {
+bool DxgiCapture::ensureStaging(Staging& staging, int width, int height, DXGI_FORMAT format) {
+    if (staging.texture && staging.size == cv::Size(width, height) && staging.format == format) {
         return true;
     }
-    staging_.Reset();
+    staging = Staging{};
 
     D3D11_TEXTURE2D_DESC desc{};
     desc.Width = static_cast<UINT>(width);
@@ -211,12 +220,12 @@ bool DxgiCapture::ensureStaging(int width, int height, DXGI_FORMAT format) {
     desc.Usage = D3D11_USAGE_STAGING;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 
-    if (FAILED(device_->CreateTexture2D(&desc, nullptr, &staging_))) {
+    if (FAILED(device_->CreateTexture2D(&desc, nullptr, &staging.texture))) {
         lastError_ = "staging texture failed";
         return false;
     }
-    stagingSize_ = cv::Size(width, height);
-    stagingFormat_ = format;
+    staging.size = cv::Size(width, height);
+    staging.format = format;
     return true;
 }
 
@@ -255,16 +264,7 @@ cv::Mat DxgiCapture::convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, 
     return bgr;
 }
 
-cv::Mat DxgiCapture::grab(const cv::Rect& region, int waitMs, std::uint64_t* frameNumber, bool light) {
-    if (region.width < 1 || region.height < 1) return {};
-    if (!ensureFor(region)) return {};
-    UINT timeout = ACQUIRE_TIMEOUT_MS;
-    if (waitMs >= 0) {
-        timeout = static_cast<UINT>(waitMs);
-    } else if (content_ && std::chrono::steady_clock::now() - copiedAt_ < FRESH_COPY) {
-        timeout = 0;
-    }
-
+bool DxgiCapture::acquire(unsigned timeout) {
     // The first acquire after a duplication is created hands back a frame
     // whose surface has not been drawn into yet - copying it gives a black
     // screen. A real frame is one the desktop actually presented, and only
@@ -280,13 +280,13 @@ cv::Mat DxgiCapture::grab(const cv::Rect& region, int waitMs, std::uint64_t* fra
             // A mode change, a game going fullscreen, a resolution switch:
             // the duplication is void and has to be built again.
             reset();
-            return {};
+            return false;
         }
         if (hr == DXGI_ERROR_WAIT_TIMEOUT) continue;   // nothing new on screen
         if (FAILED(hr)) {
             lastError_ = "AcquireNextFrame failed";
             reset();
-            return {};
+            return false;
         }
 
         ComPtr<ID3D11Texture2D> frame;
@@ -303,18 +303,26 @@ cv::Mat DxgiCapture::grab(const cv::Rect& region, int waitMs, std::uint64_t* fra
                     duplication_->ReleaseFrame();
                     lastError_ = "desktop copy failed";
                     reset();
-                    return {};
+                    return false;
                 }
             }
             context_->CopyResource(desktop_.Get(), frame.Get());
             content_ = true;
             frames_++;
-            copiedAt_ = std::chrono::steady_clock::now();
         }
         duplication_->ReleaseFrame();
         if (content_) break;
     }
+    askedAt_ = std::chrono::steady_clock::now();
+    return true;
+}
 
+cv::Mat DxgiCapture::grab(const cv::Rect& region, int waitMs, std::uint64_t* frameNumber, bool light) {
+    if (region.width < 1 || region.height < 1) return {};
+    if (!ensureFor(region)) return {};
+    const auto sinceAsked =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - askedAt_);
+    if (!acquire(waitFor(waitMs, content_, sinceAsked, freshFor_))) return {};
 
     // A timeout only means nothing on screen changed, so the copy already held
     // is still correct. Having none at all means we have never seen a frame.
@@ -325,22 +333,60 @@ cv::Mat DxgiCapture::grab(const cv::Rect& region, int waitMs, std::uint64_t* fra
     local &= cv::Rect(0, 0, outputRect_.width, outputRect_.height);
     if (local.width < 1 || local.height < 1) return {};
 
-    if (!ensureStaging(local.width, local.height, format_)) return {};
+    if (!ensureStaging(staging_, local.width, local.height, format_)) return {};
 
     const D3D11_BOX box{static_cast<UINT>(local.x), static_cast<UINT>(local.y), 0,
                         static_cast<UINT>(local.x + local.width),
                         static_cast<UINT>(local.y + local.height), 1};
-    context_->CopySubresourceRegion(staging_.Get(), 0, 0, 0, 0, desktop_.Get(), 0, &box);
+    context_->CopySubresourceRegion(staging_.texture.Get(), 0, 0, 0, 0, desktop_.Get(), 0, &box);
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(context_->Map(staging_.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
+    if (FAILED(context_->Map(staging_.texture.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
         lastError_ = "Map failed";
         return {};
     }
     cv::Mat result = convert(mapped, local.width, local.height, light);
-    context_->Unmap(staging_.Get(), 0);
+    context_->Unmap(staging_.texture.Get(), 0);
     if (frameNumber) *frameNumber = frames_;
     return result;
+}
+
+bool DxgiCapture::copyBox(const cv::Rect& region, std::chrono::microseconds tick) {
+    boxPending_ = false;
+    if (region.width < 1 || region.height < 1) return false;
+    if (!ensureFor(region)) return false;
+    freshFor_ = tick + FOLLOWER_MARGIN;
+    // a new frame if one is there, else the copy held - never a wait
+    if (!acquire(0) || !desktop_) return false;
+
+    cv::Rect local(region.x - outputRect_.x, region.y - outputRect_.y, region.width, region.height);
+    local &= cv::Rect(0, 0, outputRect_.width, outputRect_.height);
+    if (local.width < 1 || local.height < 1) return false;
+    if (!ensureStaging(boxStaging_, local.width, local.height, format_)) return false;
+
+    const D3D11_BOX box{static_cast<UINT>(local.x), static_cast<UINT>(local.y), 0,
+                        static_cast<UINT>(local.x + local.width),
+                        static_cast<UINT>(local.y + local.height), 1};
+    context_->CopySubresourceRegion(boxStaging_.texture.Get(), 0, 0, 0, 0, desktop_.Get(), 0, &box);
+    context_->Flush();   // to the GPU now: readBox only looks whether it is done
+    boxPending_ = true;
+    boxSize_ = local.size();
+    boxFrame_ = frames_;
+    return true;
+}
+
+DxgiCapture::BoxRead DxgiCapture::readBox(cv::Mat& out, std::uint64_t* frameNumber) {
+    if (!boxPending_ || !boxStaging_.texture || !context_) return BoxRead::Failed;
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    const HRESULT hr =
+        context_->Map(boxStaging_.texture.Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
+    if (hr == DXGI_ERROR_WAS_STILL_DRAWING) return BoxRead::StillCopying;
+    boxPending_ = false;
+    if (FAILED(hr)) return BoxRead::Failed;
+    out = convert(mapped, boxSize_.width, boxSize_.height, false);
+    context_->Unmap(boxStaging_.texture.Get(), 0);
+    if (frameNumber) *frameNumber = boxFrame_;
+    return BoxRead::Done;
 }
 
 } // namespace SCMiner

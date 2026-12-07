@@ -59,8 +59,9 @@ struct Stats {
         double sum = 0;
         for (double x : s) sum += x;
         std::ostringstream out;
-        out << std::fixed << std::setprecision(3) << "n " << s.size() << " mean " << sum / s.size() << " p95 "
-            << s[std::min(s.size() - 1, static_cast<size_t>(s.size() * 0.95))] << " max " << s.back();
+        out << std::fixed << std::setprecision(3) << "n " << s.size() << " mean " << sum / s.size() << " median "
+            << s[s.size() / 2] << " p95 " << s[std::min(s.size() - 1, static_cast<size_t>(s.size() * 0.95))]
+            << " max " << s.back();
         return out.str();
     }
 };
@@ -402,103 +403,168 @@ int replay(const std::vector<std::string>& files) {
 }
 
 // ---- timing: the box grab off this screen, and the scan's grab beside it ----
+
+// Waits like the label's thread does: a high-resolution timer, which the
+// system timer's 15.6 ms steps do not stretch
+class TickTimer {
+public:
+    TickTimer() {
+        timer_ = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /* HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
+        if (!timer_) timer_ = CreateWaitableTimerW(nullptr, FALSE, nullptr);
+    }
+    ~TickTimer() {
+        if (timer_) CloseHandle(timer_);
+    }
+    void waitUntil(Clock::time_point t) {
+        const auto left = std::chrono::duration_cast<std::chrono::microseconds>(t - Clock::now()).count();
+        if (left <= 0) return;
+        LARGE_INTEGER due;
+        due.QuadPart = -left * 10;
+        if (timer_ && SetWaitableTimer(timer_, &due, 0, nullptr, nullptr, FALSE)) {
+            WaitForSingleObject(timer_, 1000);
+        } else {
+            std::this_thread::sleep_until(t);
+        }
+    }
+
+private:
+    HANDLE timer_ = nullptr;
+};
+
+double threadCpuMs() {
+    FILETIME c{}, e{}, k{}, u{};
+    GetThreadTimes(GetCurrentThread(), &c, &e, &k, &u);
+    auto hundredNs = [](const FILETIME& f) {
+        return (static_cast<unsigned long long>(f.dwHighDateTime) << 32) | f.dwLowDateTime;
+    };
+    return (hundredNs(k) + hundredNs(u)) / 10000.0;
+}
+
+// parts: b the box alone at the follower's pace; s the scan's grab by turns
+// alone and beside the follower
 int timing(const std::vector<std::string>& args) {
     const int w = args.size() > 1 ? std::atoi(args[1].c_str()) : 114;
     const int h = args.size() > 2 ? std::atoi(args[2].c_str()) : 75;
     const int n = args.size() > 3 ? std::atoi(args[3].c_str()) : 600;
+    const std::string parts = args.size() > 4 ? args[4] : "bs";
+    // how far apart the scan's grabs are (the app's looks: about 300 ms)
+    const int apartMs = args.size() > 5 ? std::max(50, std::atoi(args[5].c_str())) : 300;
+    const auto tick = std::chrono::microseconds(16667);
     SCMiner::ScreenCapture capture;
     cv::Rect screen(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
     if (auto viewport = SCMiner::ScreenCapture::gameViewport()) screen = *viewport;
     const cv::Rect box(screen.x + (screen.width - w) / 2, screen.y + screen.height / 3, w, h);
+    const cv::Rect plateAt(box.x + w / 2 - 32, box.y + h / 2 - 12, 64, 25);
     std::uint64_t frame = 0;
-    if (capture.grabBox(box, &frame).empty()) {
+    cv::Mat first = capture.grabBox(box, &frame, tick);
+    if (first.empty()) {
         // the first grab builds the duplication and may come back before a frame
         Sleep(200);
-        if (capture.grabBox(box, &frame).empty()) {
+        first = capture.grabBox(box, &frame, tick);
+        if (first.empty()) {
             std::cout << "no Desktop Duplication here - nothing to measure" << std::endl;
             return 1;
         }
     }
-    std::cout << "screen " << rect(screen) << ", box " << rect(box) << ", " << n << " grabs at 60 a second"
-              << std::endl;
-    // 1. the box alone, at the follower's pace
-    Stats fresh, same, step;
-    std::uint64_t last = frame;
-    cv::Mat plate;
-    auto next = Clock::now();
-    for (int k = 0; k < n; k++) {
-        next += std::chrono::microseconds(16667);
-        const auto t0 = Clock::now();
-        const cv::Mat view = capture.grabBox(box, &frame);
-        const double ms = msSince(t0);
-        (frame != last ? fresh : same).add(ms);
-        last = frame;
-        if (!view.empty()) {
-            if (plate.empty()) plate = view(cv::Rect(w / 2 - 32, h / 2 - 12, 64, 25)).clone();
-            const auto t1 = Clock::now();
-            ML::followStep(view, box.tl(), plate, cv::Rect(box.x + w / 2 - 32, box.y + h / 2 - 12, 64, 25));
-            step.add(msSince(t1));
-        }
-        std::this_thread::sleep_until(next);
-    }
-    std::cout << "box grab, a new frame:  " << fresh.text() << " ms\nbox grab, nothing new:  " << same.text()
-              << " ms\nfollow step on it:      " << step.text() << " ms" << std::endl;
+    const cv::Mat plate = first(plateAt - box.tl()).clone();
+    std::cout << "screen " << rect(screen) << ", box " << rect(box) << ", parts " << parts << std::endl;
 
-    // 2. the scan's grab of its area every 300 ms, alone and with the follower
-    int margin = 0;
-    const SCMiner::CaptureRegion aim = SCMiner::Application::defaultAimBox(screen, &margin);
-    SCMiner::CaptureRegion area;
-    const cv::Rect areaRect = cv::Rect(aim.x - margin, aim.y - margin, aim.width + 2 * margin, aim.height + 2 * margin) &
-                              screen;
-    area.x = areaRect.x;
-    area.y = areaRect.y;
-    area.width = areaRect.width;
-    area.height = areaRect.height;
-    const int looks = std::max(10, n / 20);
-    auto scanLooks = [&](Stats& into) {
-        for (int k = 0; k < looks; k++) {
+    if (parts.find('b') != std::string::npos) {
+        // 1. the box alone, at the follower's pace
+        Stats fresh, same, step;
+        std::uint64_t last = frame;
+        TickTimer timer;
+        const double cpu0 = threadCpuMs();
+        const auto began = Clock::now();
+        auto next = began;
+        for (int k = 0; k < n; k++) {
+            next += tick;
+            const auto t0 = Clock::now();
+            const cv::Mat view = capture.grabBox(box, &frame, tick);
+            const double ms = msSince(t0);
+            (frame != last ? fresh : same).add(ms);
+            last = frame;
+            if (!view.empty()) {
+                const auto t1 = Clock::now();
+                ML::followStep(view, box.tl(), plate, plateAt);
+                step.add(msSince(t1));
+            }
+            timer.waitUntil(next);
+        }
+        const double seconds = msSince(began) / 1000.0;
+        std::cout << "box grab, a new frame:  " << fresh.text() << " ms\nbox grab, nothing new:  " << same.text()
+                  << " ms\nfollow step on it:      " << step.text() << " ms\nbox alone: " << n << " grabs in "
+                  << std::setprecision(3) << seconds << " s, the screen new " << std::setprecision(3)
+                  << fresh.v.size() / seconds << " times a second, CPU " << (threadCpuMs() - cpu0) / seconds
+                  << " ms a second" << std::endl;
+    }
+
+    if (parts.find('s') != std::string::npos) {
+        // 2. the scan's grab of its area every apartMs, by turns alone (the
+        //    follower paused, as with no label up) and with the follower
+        //    taking its box at 60 a second beside it - in the order
+        //    alone, beside, beside, alone, so that a drift hits both alike
+        int margin = 0;
+        const SCMiner::CaptureRegion aim = SCMiner::Application::defaultAimBox(screen, &margin);
+        const cv::Rect areaRect =
+            cv::Rect(aim.x - margin, aim.y - margin, aim.width + 2 * margin, aim.height + 2 * margin) & screen;
+        SCMiner::CaptureRegion area;
+        area.x = areaRect.x;
+        area.y = areaRect.y;
+        area.width = areaRect.width;
+        area.height = areaRect.height;
+        const int looks = std::max(10, n / 20);
+        std::atomic<bool> stop{false}, following{false};
+        std::atomic<long long> grabs{0}, fresh{0};
+        std::atomic<double> cpuMs{0.0};
+        std::thread follower([&] {
+            TickTimer timer;
+            std::uint64_t f = 0, lastF = 0;
+            auto next = Clock::now();
+            while (!stop) {
+                if (!following) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    next = Clock::now();
+                    continue;
+                }
+                next += tick;
+                const cv::Mat view = capture.grabBox(box, &f, tick);
+                grabs++;
+                if (!view.empty() && f != lastF) {
+                    lastF = f;
+                    fresh++;
+                    ML::followStep(view, box.tl(), plate, plateAt);
+                }
+                timer.waitUntil(next);
+            }
+            cpuMs = threadCpuMs();
+        });
+        Stats alone, beside;
+        int aloneWaited = 0, besideWaited = 0;
+        double besideSeconds = 0.0;
+        for (int k = 0; k < 2 * looks; k++) {
+            const bool with = (k % 4) == 1 || (k % 4) == 2;
+            following = with;
+            const auto t = Clock::now();
+            std::this_thread::sleep_for(std::chrono::milliseconds(apartMs));
             const auto t0 = Clock::now();
             capture.captureRegion(area);
-            into.add(msSince(t0));
-            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            const double ms = msSince(t0);
+            if (with) besideSeconds += std::chrono::duration<double>(Clock::now() - t).count();
+            (with ? beside : alone).add(ms);
+            if (ms >= 12.0) (with ? besideWaited : aloneWaited)++;
         }
-    };
-    Stats alone, beside;
-    scanLooks(alone);
-    std::atomic<bool> stop{false};
-    std::atomic<long long> followerGrabs{0};
-    FILETIME k0{}, u0{};
-    std::thread follower([&] {
-        auto tick = Clock::now();
-        std::uint64_t f = 0;
-        while (!stop) {
-            tick += std::chrono::microseconds(16667);
-            const cv::Mat view = capture.grabBox(box, &f);
-            if (!view.empty() && !plate.empty()) {
-                ML::followStep(view, box.tl(), plate, cv::Rect(box.x + w / 2 - 32, box.y + h / 2 - 12, 64, 25));
-            }
-            followerGrabs++;
-            std::this_thread::sleep_until(tick);
-        }
-        FILETIME c{}, e{}, k{}, u{};
-        GetThreadTimes(GetCurrentThread(), &c, &e, &k, &u);
-        k0 = k;
-        u0 = u;
-    });
-    const auto followStart = Clock::now();
-    scanLooks(beside);
-    stop = true;
-    follower.join();
-    const double seconds = msSince(followStart) / 1000.0;
-    auto hundredNs = [](const FILETIME& f) {
-        return (static_cast<unsigned long long>(f.dwHighDateTime) << 32) | f.dwLowDateTime;
-    };
-    const double cpuMs = (hundredNs(k0) + hundredNs(u0)) / 10000.0;
-    std::cout << "scan grab " << rect(areaRect) << " alone:           " << alone.text() << " ms\nscan grab "
-              << rect(areaRect) << " beside follower: " << beside.text() << " ms\nfollower: " << followerGrabs
-              << " grabs in " << std::setprecision(1) << seconds << " s, " << std::setprecision(1)
-              << cpuMs / seconds << " ms of CPU a second (" << std::setprecision(2) << cpuMs / seconds / 10.0
-              << " % of one core)" << std::endl;
+        following = false;
+        stop = true;
+        follower.join();
+        std::cout << "scan grab " << rect(areaRect) << ", by turns " << apartMs << " ms apart:\n  alone:           "
+                  << alone.text() << " ms, " << aloneWaited << " waited (12 ms and more)\n  beside follower: "
+                  << beside.text() << " ms, " << besideWaited << " waited\n  follower: " << grabs.load()
+                  << " grabs in " << std::setprecision(3) << besideSeconds << " s, the screen new "
+                  << fresh.load() / std::max(0.001, besideSeconds) << " times a second, CPU "
+                  << cpuMs.load() / std::max(0.001, besideSeconds) << " ms a second ("
+                  << cpuMs.load() / std::max(0.001, besideSeconds) / 10.0 << " % of one core)" << std::endl;
+    }
     return 0;
 }
 
@@ -506,7 +572,7 @@ int timing(const std::vector<std::string>& args) {
 
 int runLabelReplay(const std::vector<std::string>& args) {
     if (args.empty()) {
-        std::cout << "--labelreplay <frames...> | --labelreplay timing [w h n]" << std::endl;
+        std::cout << "--labelreplay <frames...> | --labelreplay timing [w h n [parts [apart-ms]]]" << std::endl;
         return 2;
     }
     if (args[0] == "timing") return timing(args);
