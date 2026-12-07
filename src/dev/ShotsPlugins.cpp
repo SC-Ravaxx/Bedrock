@@ -491,6 +491,10 @@ int ShotRun::shootPluginsAlone(const char* from) {
         gui.pluginStateForShot("hauling", {"c1"}, {{"tab", 2}}, {{"find", "laranite"}});
         pump();
         shoot(gui.windowHandle(), "main_page_hauling_commodity.png");
+        // ...an illegal good's: its heading and its terminals' cards marked
+        gui.pluginStateForShot("hauling", {"buy", "sell"}, {{"tab", 2}}, {{"find", "altruc"}});
+        pump();
+        shoot(gui.windowHandle(), "main_page_hauling_commodity_illegal.png");
         gui.pluginStateForShot("hauling", {}, {}, {{"ship", "freelancer"}});
         pump();
         shoot(gui.windowHandle(), "main_page_hauling_ship.png");

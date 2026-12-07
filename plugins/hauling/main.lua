@@ -46,13 +46,14 @@ local function level(n) return LEVELS[n] or "?" end
 -- Read again when Bedrock has fetched new prices.
 local UEX, stamp = nil, -1
 local buys, sells, commodities = {}, {}, {}
+local illegal = {}  -- the goods UEX marks illegal, by name
 local ships = {}   -- UEX's vehicles that carry cargo, by name
 
 local function readPrices()
   if bedrock.uex.stamp() == stamp then return end
   stamp = bedrock.uex.stamp()
   UEX = bedrock.uex.prices()
-  buys, sells, commodities = {}, {}, {}
+  buys, sells, commodities, illegal = {}, {}, {}, {}
   local names = {}
   for _, r in ipairs(UEX and UEX.rows or {}) do
     if bedrock.now() - r.reported <= 14 * DAY then
@@ -66,6 +67,7 @@ local function readPrices()
         table.insert(sells[c], r)
       end
       names[c] = true
+      if r.illegal then illegal[c] = true end
     end
   end
   for c in pairs(names) do commodities[#commodities + 1] = c end
@@ -480,7 +482,11 @@ local function commodityTab(ui)
     ui.text(typed == "" and "Type a commodity's name." or "No commodity of that name.", "dim")
     return
   end
-  ui.heading(found)
+  -- goods UEX marks illegal: said after the heading and on both cards, as on
+  -- the route cards (after the heading's text where this Bedrock draws no mark)
+  local marks = ui.features and ui.features.mark
+  local mark = illegal[found] and marks and "Illegal" or nil
+  ui.heading(found .. (illegal[found] and not marks and "  \u{B7}  Illegal" or ""), { mark = mark })
   -- what a run makes with this ship and money: the best few
   cargoAndMoney(ui)
   local runs = routes(nil, found)
@@ -500,7 +506,7 @@ local function commodityTab(ui)
   for _, r in ipairs(sells[found] or {}) do ss[#ss + 1] = r end
   table.sort(bs, function(x, y) return x.buy < y.buy end)
   table.sort(ss, function(x, y) return x.sell > y.sell end)
-  if ui.card("buy", "Cheapest to buy", { subtitle = #bs .. " terminals" }) then
+  if ui.card("buy", "Cheapest to buy", { subtitle = #bs .. " terminals", mark = mark }) then
     if #bs == 0 then ui.row("Nowhere in stock", "", "dim") end
     for i = 1, math.min(6, #bs) do
       local r = bs[i]
@@ -508,7 +514,7 @@ local function commodityTab(ui)
     end
     ui.close()
   end
-  if ui.card("sell", "Pays most", { subtitle = #ss .. " terminals" }) then
+  if ui.card("sell", "Pays most", { subtitle = #ss .. " terminals", mark = mark }) then
     if #ss == 0 then ui.row("Nobody buys it now", "", "dim") end
     for i = 1, math.min(6, #ss) do
       local r = ss[i]

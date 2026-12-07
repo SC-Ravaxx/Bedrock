@@ -408,6 +408,19 @@ float MinerGUI::paintPluginPieces(Gdiplus::Graphics& g, const std::vector<Plugin
                 if (draw) {
                     const std::wstring t = shownW(it.text);
                     g.DrawString(t.c_str(), -1, &headFont, Gdiplus::PointF(left, y), &faintBrush);
+                    // ...and just after it its mark, the cards' pill in the warning colour
+                    const std::wstring markText = shownW(it.mark);
+                    if (!markText.empty()) {
+                        Gdiplus::RectF size;
+                        g.MeasureString(t.c_str(), -1, &headFont, Gdiplus::PointF(0, 0), &size);
+                        const float markW = width(markText, chipFont) + scaleF(18);
+                        const float x = (std::min)(left + size.Width + scaleF(6), edge - markW);
+                        const Gdiplus::RectF pill(x, y + size.Height / 2.0f - scaleF(10), markW, scaleF(20));
+                        const Gdiplus::Color colour = toneColour(UiItem::Tone::Warn, COL_ACCENT);
+                        fillRoundRect(g, pill, pill.Height / 2.0f, tint(colour, 36));
+                        Gdiplus::SolidBrush ink(colour);
+                        g.DrawString(markText.c_str(), -1, &chipFont, pill, &centre, &ink);
+                    }
                 }
                 y += scaleF(28);
                 break;

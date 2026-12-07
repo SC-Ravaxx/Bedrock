@@ -296,6 +296,7 @@ end
             writeFile(marked.folder / "main.lua", R"LUA(
 title = "MARKED"
 function draw(ui)
+  ui.heading("Goods", {mark = "Illegal"})
   for _, r in ipairs(bedrock.uex.prices().rows) do
     ui.card(r.commodity, r.commodity, {chip = "+1", mark = r.illegal and "Illegal" or nil})
   end
@@ -320,12 +321,18 @@ end
             P::UiState markedState;
             const bool started = plugin.start();
             const std::vector<P::UiItem> got = plugin.draw(markedState);
-            const bool marks = started && got.size() == 3 && got[0].kind == P::UiItem::Kind::Card &&
-                               got[0].text == "Neon" && got[0].mark == "Illegal" && got[0].chip == "+1" &&
-                               got[1].text == "Gold" && got[1].mark.empty() && got[2].text == "true";
+            const bool marks = started && got.size() == 4 && got[1].kind == P::UiItem::Kind::Card &&
+                               got[1].text == "Neon" && got[1].mark == "Illegal" && got[1].chip == "+1" &&
+                               got[2].text == "Gold" && got[2].mark.empty() && got[3].text == "true";
             if (!marks) dumpItems("marked", {&got}, plugin.error());
             allPassed &= check(marks, "...illegal goods: UEX's flag on a price line reaches a plugin, and a card's mark "
                                       "the window; ui.features names it");
+            // ...and a heading's mark, the same word after a heading (the
+            // Hauling plugin's Commodity tab)
+            const bool headingMark = started && got.size() == 4 && got[0].kind == P::UiItem::Kind::Heading &&
+                                     got[0].text == "Goods" && got[0].mark == "Illegal";
+            if (!headingMark) dumpItems("heading mark", {&got}, plugin.error());
+            allPassed &= check(headingMark, "...a heading's mark reaches the window too");
         }
         // ...the player's money and seat, for a plugin with wallet or ship
         // access; nil while the game's stream is not up

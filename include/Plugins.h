@@ -212,7 +212,7 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 // player did in the window since - a click, a pick, a field typed into, a
 // card opened - comes back as the answer of the piece it was done in:
 //
-//   ui.heading(text)                       a section's heading
+//   ui.heading(text, {mark})               a section's heading
 //   ui.text(text, tone)                    a paragraph
 //   ui.tabs(id, {labels}, picked)          -> the tab picked, 1 up
 //   ui.chips(id, {labels}, picked)         -> the chip picked, 1 up
@@ -234,13 +234,14 @@ std::vector<Info> discover(const std::filesystem::path& root, const std::vector<
 // tone: "good", "warn", "bad", "dim" or nil; kind: "primary", "plain" or
 // "danger". A card's note is a third line under its subtitle, fainter; a
 // faint card is one that matters less, its title and lines drawn dimmer. A
-// card's mark is a word beside its chip in the warning colour ("Illegal").
+// card's mark is a word beside its chip in the warning colour ("Illegal"); a
+// heading's, the same word just after the heading.
 // Bedrocks before 3.0.2 leave both out: ui.features (nil there) says what
 // this one draws - {note = true, faint = true, number = true, rows = true} -
 // so that a plugin can put the note's text elsewhere where it would be lost,
 // use a counter where there is no ui.number (Bedrocks before 3.1) and know
-// whether a row with an id opens (3.1 on); mark = true where a card's mark
-// is drawn (3.1 on).
+// whether a row with an id opens (3.1 on); mark = true where a card's and a
+// heading's mark are drawn (3.1 on).
 struct UiItem {
     enum class Kind { Heading, Text, Tabs, Chips, Search, Card, CardEnd, Row, Counter, Buttons, Progress, Gap, Number };
     enum class Tone { Plain, Good, Warn, Bad, Dim };
@@ -250,7 +251,7 @@ struct UiItem {
     std::string value;                  // row's right side, card subtitle, counter's value, search's hint
     std::string chip;                   // a card's
     std::string note;                   // a card's third line; a number field's unit
-    std::string mark;                   // a card's word beside its chip, in the warning colour
+    std::string mark;                   // a card's word beside its chip, a heading's after it, in the warning colour
     Tone tone = Tone::Plain;
     std::vector<std::string> options;   // tabs', chips' and buttons' labels
     std::vector<std::string> optionIds; // buttons' ids

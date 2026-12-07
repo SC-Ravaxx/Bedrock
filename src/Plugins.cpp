@@ -1252,7 +1252,14 @@ struct Api {
     }
 
     static int heading(lua_State* L) {
-        add(L, UiItem::Kind::Heading).text = luaL_checkstring(L, 1);
+        UiItem& item = add(L, UiItem::Kind::Heading);
+        item.text = luaL_checkstring(L, 1);
+        // ...and its mark, as a card's (3.1 on)
+        if (lua_istable(L, 2)) {
+            lua_getfield(L, 2, "mark");
+            if (lua_isstring(L, -1)) item.mark = lua_tostring(L, -1);
+            lua_pop(L, 1);
+        }
         return 0;
     }
 

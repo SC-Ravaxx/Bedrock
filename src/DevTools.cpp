@@ -1600,7 +1600,9 @@ void printPieces(const std::vector<SCMiner::Plugins::UiItem>& items) {
         const std::string pad(depth * 4, ' ');
         const char* tone = TONES[static_cast<int>(it.tone)];
         switch (it.kind) {
-            case UiItem::Kind::Heading: std::cout << pad << "== " << it.text << "\n"; break;
+            case UiItem::Kind::Heading:
+                std::cout << pad << "== " << it.text << (it.mark.empty() ? "" : "  |  mark: " + it.mark) << "\n";
+                break;
             case UiItem::Kind::Text: std::cout << pad << it.text << tone << "\n"; break;
             case UiItem::Kind::Tabs:
             case UiItem::Kind::Chips: {
