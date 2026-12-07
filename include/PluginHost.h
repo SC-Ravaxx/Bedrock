@@ -80,8 +80,10 @@ public:
     // access (null: none, UEX off); their windows drawn anew
     void setUex(std::shared_ptr<const UexPrices> prices, long long fetchedAt,
                 std::shared_ptr<const std::vector<UexVehicle>> vehicles);
-    // Whether a running plugin reads them: Bedrock then fetches them as for the Ore Finder
-    bool wantsUex() const;
+    // Whether the plugin whose page is open (`page`, its id; "" none) reads
+    // them - running, with uex access: Bedrock then fetches them as for the
+    // Ore Finder
+    bool wantsUex(const std::string& page) const;
     // The player's money and seat, for the plugins with wallet or ship
     // access; theirs drawn anew where it changed
     void setPlayer(std::shared_ptr<const Player> player);

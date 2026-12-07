@@ -130,6 +130,9 @@ public:
                       const std::string& note);
     // Whether the Ore Finder is open: UEX is only asked while it is
     bool plannerOpen() const { return planner_ != nullptr && plannerVisible_; }
+    // ...or the plugin whose page the main window shows, minimised or not;
+    // "" while it shows the plugins' list, another page or the overlay
+    std::string pluginPageOpen() const { return pluginPageUp() ? pluginShown_ : std::string(); }
     // The UEX marketplace's listings of an ore (UexMarket.h), and what went
     // wrong asking; null listings while nothing has come
     void setUexMarket(const std::string& ore, std::shared_ptr<const std::vector<UexListing>> listings,

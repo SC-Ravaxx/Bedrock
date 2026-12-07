@@ -428,9 +428,9 @@ bool Host::wantsPlayer() const {
     return false;
 }
 
-bool Host::wantsUex() const {
+bool Host::wantsUex(const std::string& page) const {
     for (const auto& s : slots_) {
-        if (s->plugin && s->plugin->running() && s->info.reaches("uex")) return true;
+        if (s->plugin && s->plugin->running() && s->info.reaches("uex") && s->info.id == page) return true;
     }
     return false;
 }

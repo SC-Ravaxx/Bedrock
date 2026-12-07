@@ -334,6 +334,31 @@ end
             if (!headingMark) dumpItems("heading mark", {&got}, plugin.error());
             allPassed &= check(headingMark, "...a heading's mark reaches the window too");
         }
+        // ...and fetched for a plugin only while its page is open: a running
+        // plugin with uex access wants them while its page is the main
+        // window's, not while none is shown nor another plugin's
+        {
+            const std::filesystem::path hosted = root / "uexpage", hostedState = root / "uexpagestate";
+            writeFile(hosted / "haul" / "plugin.json",
+                      "{\"id\":\"haul\",\"name\":\"Haul\",\"version\":\"1\",\"access\":[\"uex\"]}");
+            writeFile(hosted / "haul" / "main.lua", "function draw(ui) ui.text(\"haul\") end\n");
+            writeFile(hosted / "other" / "plugin.json", "{\"id\":\"other\",\"name\":\"Other\",\"version\":\"1\"}");
+            writeFile(hosted / "other" / "main.lua", "function draw(ui) ui.text(\"other\") end\n");
+            P::Host host(hosted, hostedState, "2.7.0", keys, true);
+            host.load();
+            const P::Plugin* haul = host.plugin("haul");
+            const P::Plugin* other = host.plugin("other");
+            const bool running = haul && haul->running() && other && other->running();
+            const bool none = host.wantsUex(""), own = host.wantsUex("haul"), another = host.wantsUex("other");
+            if (!(running && !none && own && !another)) {
+                std::cout << "    uex wanted: running " << running << ", no page " << none << ", its page " << own
+                          << ", another's page " << another << std::endl;
+            }
+            allPassed &= check(running && !none && own && !another,
+                               "...UEX's lists fetched for a plugin only while its page is open: a running plugin with "
+                               "uex access wants them with its page shown - not with no plugin's page shown, nor with "
+                               "another plugin's");
+        }
         // ...the player's money and seat, for a plugin with wallet or ship
         // access; nil while the game's stream is not up
         {
