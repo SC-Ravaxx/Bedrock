@@ -196,6 +196,22 @@ void MinerGUI::phoneTick() {
     }
 }
 
+// The plugins' pages open (pluginPagesOpen): the window's, and the one the
+// phone's plugin view shows (phonePage_, set above from the plugin a page
+// last asked for) while a page still asks for that view. The server keeps
+// that plugin after the page has gone; the view it forgets once no page has
+// asked for it for three seconds, or the page has asked for another since.
+std::vector<std::string> MinerGUI::pluginPagesOpen(const std::string& window, const PhoneServer* phone,
+                                                   const std::string& phonePlugin) {
+    std::vector<std::string> open;
+    if (!window.empty()) open.push_back(window);
+    if (phone && phone->running() && phone->wanted(PhoneServer::View::Plugin) && !phonePlugin.empty() &&
+        phonePlugin != window) {
+        open.push_back(phonePlugin);
+    }
+    return open;
+}
+
 // The overlay or the window as they are drawn on screen, drawn again into a
 // picture as wide as it stands on the device - so its letters are sharp
 // there - by the same code, with the DPI made bigger for the while

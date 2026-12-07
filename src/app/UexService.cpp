@@ -164,7 +164,7 @@ void Application::serviceUex() {
     }
     // ...and to the plugins that read them (hauling)
     if (plugins_) plugins_->setUex(uexWanted_ ? uexPrices_ : nullptr, uexFetchedAt_, uexWanted_ ? uexVehicles_ : nullptr);
-    const bool pluginsWant = plugins_ && plugins_->wantsUex(gui_->pluginPageOpen());
+    const bool pluginsWant = plugins_ && plugins_->wantsUex(gui_->pluginPagesOpen());
     if (!uexWanted_ || uexJob_.valid() || !(gui_->plannerOpen() || pluginsWant)) return;
     const long long age = uexPrices_ ? (long long)std::time(nullptr) - uexFetchedAt_ : -1;
     if (uexPrices_ && age >= 0 && age < UEX_PRICES_MINUTES * 60) return;

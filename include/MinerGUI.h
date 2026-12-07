@@ -133,6 +133,16 @@ public:
     // ...or the plugin whose page the main window shows, minimised or not;
     // "" while it shows the plugins' list, another page or the overlay
     std::string pluginPageOpen() const { return pluginPageUp() ? pluginShown_ : std::string(); }
+    // The plugins' pages open, for what they fetch: the main window's
+    // (pluginPageOpen) and the one a phone or tablet shows
+    std::vector<std::string> pluginPagesOpen() const {
+        return pluginPagesOpen(pluginPageOpen(), phone_.get(), phonePage_.plugin);
+    }
+    // ...out of what they are made of: the window's page, the phone's server
+    // and the plugin its plugin view shows. A phone's counts while a page
+    // asks for that view (PhoneServer::wanted), not after it has gone.
+    static std::vector<std::string> pluginPagesOpen(const std::string& window, const PhoneServer* phone,
+                                                    const std::string& phonePlugin);
     // The UEX marketplace's listings of an ore (UexMarket.h), and what went
     // wrong asking; null listings while nothing has come
     void setUexMarket(const std::string& ore, std::shared_ptr<const std::vector<UexListing>> listings,

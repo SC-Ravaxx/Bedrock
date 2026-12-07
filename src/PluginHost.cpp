@@ -435,6 +435,10 @@ bool Host::wantsUex(const std::string& page) const {
     return false;
 }
 
+bool Host::wantsUex(const std::vector<std::string>& pages) const {
+    return std::any_of(pages.begin(), pages.end(), [this](const std::string& page) { return wantsUex(page); });
+}
+
 void Host::liveLine(std::string_view line) {
     for (auto& s : slots_) {
         if (!s->plugin || !s->plugin->running() || !s->plugin->wants(line, false)) continue;

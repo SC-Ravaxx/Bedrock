@@ -358,6 +358,49 @@ end
                                "...UEX's lists fetched for a plugin only while its page is open: a running plugin with "
                                "uex access wants them with its page shown - not with no plugin's page shown, nor with "
                                "another plugin's");
+            // ...and while a phone or tablet shows its page: the plugin the
+            // phone's plugin view shows, while a page asks for that view - not
+            // the one a page last asked for once it has asked for another
+            // view, nor with the phone off (a phone's server on this machine
+            // alone; a page that has not asked for three seconds the server
+            // forgets as one on another view - not waited for here)
+            {
+                using SCMiner::MinerGUI;
+                using SCMiner::PhoneServer;
+                PhoneServer phone;
+                const std::string token = PhoneServer::newToken();
+                const bool phoneUp = phone.start(token, 0, true) && phone.port() > 0;
+                const auto ask = [&](const std::string& view) {
+                    PhoneServer::fetchLocal(phone.port(), "/" + token + "/state?view=" + view + "&w=900");
+                };
+                const auto wantedWith = [&](const std::string& window) {
+                    return host.wantsUex(MinerGUI::pluginPagesOpen(window, &phone, phone.plugin()));
+                };
+                const bool notYet = wantedWith("");
+                ask("plugin&p=other");
+                const bool onOther = wantedWith(""), pcOwn = wantedWith("haul");
+                ask("plugin&p=haul");
+                const bool onOwn = wantedWith(""), pcOther = wantedWith("other");
+                ask("window");
+                const bool onWindow = wantedWith(""), keptLast = phone.plugin() == "haul";
+                ask("plugin&p=haul");
+                phone.stop();
+                const bool phoneOff = wantedWith("");
+                const bool noPhone = host.wantsUex(MinerGUI::pluginPagesOpen("haul", nullptr, "haul")) &&
+                                     !host.wantsUex(MinerGUI::pluginPagesOpen("other", nullptr, "haul"));
+                const bool phoneOk = phoneUp && !notYet && !onOther && pcOwn && onOwn && pcOther && !onWindow &&
+                                     keptLast && !phoneOff && noPhone;
+                if (!phoneOk) {
+                    std::cout << "    uex wanted, phone: up " << phoneUp << ", before it asks " << notYet
+                              << ", on another's page " << onOther << " (window on its page " << pcOwn
+                              << "), on its page " << onOwn << " (window on another's " << pcOther
+                              << "), on another view " << onWindow << " (its plugin kept " << keptLast << "), off "
+                              << phoneOff << ", no phone " << noPhone << std::endl;
+                }
+                allPassed &= check(phoneOk, "...and while a phone or tablet shows its page: wanted while a page asks "
+                                            "for the phone's view of it - not before, nor on another plugin's page or "
+                                            "another view, nor with the phone off; the window's page as before");
+            }
         }
         // ...the player's money and seat, for a plugin with wallet or ship
         // access; nil while the game's stream is not up

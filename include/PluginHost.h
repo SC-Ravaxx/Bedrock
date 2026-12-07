@@ -84,6 +84,9 @@ public:
     // them - running, with uex access: Bedrock then fetches them as for the
     // Ore Finder
     bool wantsUex(const std::string& page) const;
+    // ...whether one of the pages open does (MinerGUI::pluginPagesOpen: the
+    // main window's and a phone's)
+    bool wantsUex(const std::vector<std::string>& pages) const;
     // The player's money and seat, for the plugins with wallet or ship
     // access; theirs drawn anew where it changed
     void setPlayer(std::shared_ptr<const Player> player);
