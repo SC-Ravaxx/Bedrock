@@ -1,6 +1,7 @@
 #pragma once
 
 #define NOMINMAX
+#include <cstdint>
 #include <functional>
 #include <opencv2/opencv.hpp>
 #ifdef _WIN32
@@ -76,6 +77,14 @@ public:
     // Whether captureRegion blacks Bedrock's own windows out (on unless a
     // dev check wants the picture as the screen gives it)
     static inline bool maskOwnWindows = true;
+#ifdef _WIN32
+    // A small box of the screen for the marker label's follower thread, off
+    // the scan's own duplication (one per output and process) and with its
+    // tone curve: taken without waiting for a frame and without blacking
+    // anything out. `frame` says which frame it is of - the same number again
+    // means nothing new. Empty where duplication is not to be had.
+    cv::Mat grabBox(const cv::Rect& box, std::uint64_t* frame);
+#endif
     // The game's window itself (class CryENGINE), or null when it is not up.
     // Null on Linux always: the game is an X11 window there, not a Win32 one,
     // and the two callers only ask whether it has the focus and where its

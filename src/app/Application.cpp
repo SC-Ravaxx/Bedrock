@@ -2,6 +2,9 @@
 // scan's pace, the hotkey, the settings (region_config.txt) and what's new. The
 // services the loop calls are in the other files of src/app/.
 #include "AppInternal.h"
+#ifdef _WIN32
+#include "MarkerLabelWindow.h"
+#endif
 #include "Crews.h"
 #include "Lang.h"
 #include "LauncherStart.h"
@@ -92,6 +95,9 @@ Application::Application() {
 
 Application::~Application() {
     stop();
+#ifdef _WIN32
+    markerLabel_.reset();   // its thread first: it reads the screen through screenCapture_
+#endif
     // the stream's thread ends; the wallet's session has its last moment written
     if (telemetryFeed_) telemetryFeed_->stop();
     walletShipStop_->store(true);   // (the older logs' reading ends at its next line)
@@ -724,6 +730,10 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         serviceTargetSound();
         // ...and the aUEC balance from the game's own stream, for the Wallet page
         serviceWallet();
+#ifdef _WIN32
+        // ...and the label under the game's marker: up while it may be, its rim on the beat
+        tendMarkerLabel();
+#endif
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
         tendSessionRecording();
 #endif
@@ -1019,6 +1029,7 @@ void Application::saveRegionConfig() {
         file << "overlay=" << (overlayEnabled_ ? 1 : 0) << std::endl;
         file << "record=" << (recordScans_ ? 1 : 0) << std::endl;
         file << "ease=" << (easeIdle_ ? 1 : 0) << std::endl;
+        file << "marker_label=" << (markerLabelOn_ ? 1 : 0) << std::endl;
         file << "threads=" << scanThreads_ << std::endl;
         file << "keeps=" << maxKeeps_ << std::endl;
         file << "snapshots=" << snapshotKeep_ << std::endl;
@@ -1207,6 +1218,8 @@ void Application::loadRegionConfig() {
                 // ease=0 makes the scan run flat out. threads= caps how much of the
                 // machine one scan may take at once; 0 works it out from the core count.
                 else if (key == "ease") easeIdle_ = (value != 0);
+                // marker_label=0: no label under the game's signal marker
+                else if (key == "marker_label") markerLabelOn_ = (value != 0);
                 else if (key == "threads") scanThreads_ = std::clamp(value, 0, 64);
                 else if (key == "keeps") maxKeeps_ = std::clamp(value, 1, 1000);
                 else if (key == "snapshots") snapshotKeep_ = std::clamp(value, 1, 1000);

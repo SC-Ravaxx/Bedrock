@@ -1,0 +1,116 @@
+// The marker label's window and the thread that keeps it under the game's
+// signal marker (MarkerLabel.h is its pure part). Windows only: on Linux the
+// label is never made.
+//
+// The thread owns the window - it is made, painted, moved and shown there - so
+// a scan that holds the main thread for a third of a second never holds the
+// label. The main thread arms it with each accepted reading (the plate on the
+// screen and its picture from that reading's frame) and hands it the picture
+// the GUI painted; the thread then finds the plate again on every new frame in
+// a small box about its last place and moves the window with it.
+#pragma once
+#ifdef _WIN32
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <thread>
+#include <vector>
+
+#include <Windows.h>
+#include <opencv2/core.hpp>
+
+namespace SCMiner {
+
+class MarkerLabelWindow {
+public:
+    // A box of the screen as the scan's own capture gives it, and the number of
+    // the frame it is of (the same number again: nothing new on the screen)
+    using Grab = std::function<cv::Mat(const cv::Rect& box, std::uint64_t* frame)>;
+    // The game's window, for whether it is in front (ScreenCapture::gameWindow)
+    using GameWindow = std::function<HWND()>;
+    MarkerLabelWindow(Grab grab, GameWindow game);
+    ~MarkerLabelWindow();   // the thread ends and takes the window with it
+    MarkerLabelWindow(const MarkerLabelWindow&) = delete;
+    MarkerLabelWindow& operator=(const MarkerLabelWindow&) = delete;
+
+    // An accepted reading of `value`: the plate on the screen, its picture cut
+    // from that reading's frame, the game's viewport. The label goes up (again)
+    // with it; a value other than the one up, or a label that was down, is a
+    // new sighting.
+    void sighted(int value, const cv::Rect& plate, const cv::Mat& picture, const cv::Rect& viewport);
+    // The picture to show, premultiplied BGRA rows of `width` pixels (the GUI
+    // paints it: MinerGUI::paintMarkerLabel)
+    void setPicture(int width, int height, std::vector<std::uint32_t> pixels);
+    // Whether it may be up: the setting, live, no rock's panel - and the value
+    // the overlay shows now. Not allowed, or another value: down until the next
+    // reading.
+    void allow(bool allowed, int valueOnShow);
+    // Kept out of screen captures (MinerGUI::keptOutOfCaptures); left in, the
+    // scan's ownWindows blacks it out of its own picture
+    void keepOutOfCaptures(bool out);
+    // Since when it is up for this sighting - the ten seconds of the red rim
+    // count from there - or nothing while it is down
+    std::optional<std::chrono::steady_clock::time_point> upSince() const;
+
+    // What following has cost so far: steps taken (a new frame each), their
+    // milliseconds (grab and match), the frames between them
+    struct Cost {
+        long long steps = 0;
+        double stepMs = 0.0, worstMs = 0.0;
+        long long ticks = 0;
+    };
+    Cost cost() const;
+
+private:
+    void run();
+    void tick(HWND hwnd);
+    void showPicture(HWND hwnd, const cv::Rect& at);
+    void takeDown(HWND hwnd);
+
+    Grab grab_;
+    GameWindow game_;
+    std::thread thread_;
+    std::atomic<bool> stop_{false};
+    std::atomic<DWORD> threadId_{0};
+
+    mutable std::mutex lock_;
+    // ---- under lock_: what the main thread hands over ----
+    bool allowed_ = false;
+    bool armed_ = false;           // a reading put it up and nothing took it down since
+    bool newSighting_ = false;     // ...and it has not been shown for this one yet
+    int value_ = 0;
+    cv::Rect plate_;               // the plate on the screen, where it was last found
+    cv::Mat platePicture_;
+    cv::Rect viewport_;
+    std::vector<std::uint32_t> pixels_;
+    cv::Size pictureSize_;
+    bool pictureNew_ = false;
+    bool keepOut_ = false;
+    std::optional<std::chrono::steady_clock::time_point> upSince_;
+    Cost cost_;
+    long long sighting_ = 0;       // goes up with every reading handed over
+    bool followedLately_ = false;  // the last step found the marker
+    bool widenOnce_ = false;       // a reading renewed the picture: the next step looks wider
+
+    // ---- the thread's own ----
+    bool shown_ = false;
+    cv::Rect at_;                  // where the window stands
+    std::chrono::steady_clock::time_point seen_{};
+    bool widened_ = false;
+    std::uint64_t lastFrame_ = 0;
+    bool keptOut_ = false;
+    HWND gameHwnd_ = nullptr;
+    std::chrono::steady_clock::time_point gameAsked_{};
+    HBITMAP bitmap_ = nullptr;
+    void* bits_ = nullptr;
+    cv::Size bitmapSize_;
+};
+
+}  // namespace SCMiner
+
+#endif  // _WIN32

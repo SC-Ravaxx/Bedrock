@@ -23,6 +23,7 @@
 #include "Wallet.h"
 #include "PhoneServer.h"
 #include "MiningData.h"
+#include "MarkerLabel.h"
 #include "MiningAdvice.h"
 #include "RockContents.h"
 #include "RefineryOrders.h"
@@ -108,6 +109,18 @@ public:
     // ...and it is gone. Back to the signature view, without anyone clicking.
     void clearRock();
     bool rockInView() const { return rockInView_; }
+#ifdef _WIN32
+    // The marker label (MarkerLabel.h; src/gui/MarkerLabelPaint.cpp): its words
+    // as the overlay's first row has them, whether the list wants that ore
+    // (blinkFor), and its picture - the overlay's card, dot and name at the
+    // overlay's text size and opacity, for the DPI of the game's monitor
+    std::optional<MarkerLabel::Words> markerLabelWords() const;
+    bool markerLabelWanted() const;
+    MarkerLabel::Picture paintMarkerLabel(const MarkerLabel::Words& words, bool rim, unsigned dpi);
+    int signatureOnShow() const { return currentSignature_; }
+    bool pulseOn() const { return pulseOn_; }
+    bool overlayInCapturesOn() const { return overlayInCaptures_; }
+#endif
     // What that rock is made of, as the panel lists it under its figures
     // (RockContents.h): each part's share and its quality. Shown with the
     // rock and gone with it; a list without parts takes the last one off.

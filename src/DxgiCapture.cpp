@@ -15,6 +15,11 @@ namespace {
 // all, which is not an error - the copy already held is still what is on
 // screen - so this only has to be short enough not to stall the scan.
 constexpr UINT ACQUIRE_TIMEOUT_MS = 16;
+// ...unless the copy held is this fresh: then it is the screen as it is, taken
+// a moment ago by another grab (the marker label's follower takes a small box
+// up to sixty times a second), and waiting for yet another frame would only
+// make the scan's look slower
+constexpr auto FRESH_COPY = std::chrono::milliseconds(20);
 
 using ToneMap::encodeSrgb;
 using ToneMap::toneMap;
@@ -215,12 +220,12 @@ bool DxgiCapture::ensureStaging(int width, int height, DXGI_FORMAT format) {
     return true;
 }
 
-cv::Mat DxgiCapture::convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, int height) const {
+cv::Mat DxgiCapture::convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, int height, bool light) const {
     if (format_ == DXGI_FORMAT_R16G16B16A16_FLOAT) {
         // scRGB, RGBA order. Straight through the lookup table - no float
         // maths per pixel, which at a few million pixels a second matters.
         cv::Mat bgr(height, width, CV_8UC3);
-        std::fill(rawHistogram_.begin(), rawHistogram_.end(), 0LL);
+        if (light) std::fill(rawHistogram_.begin(), rawHistogram_.end(), 0LL);
         for (int y = 0; y < height; y++) {
             const auto* src = reinterpret_cast<const unsigned short*>(
                 static_cast<const unsigned char*>(mapped.pData) + y * mapped.RowPitch);
@@ -233,7 +238,7 @@ cv::Mat DxgiCapture::convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, 
                 // put this pixel, so that is what the histogram records
                 const unsigned char raw = (std::max)(
                     rawScale_[src[0]], (std::max)(rawScale_[src[1]], rawScale_[src[2]]));
-                rawHistogram_[raw]++;
+                if (light) rawHistogram_[raw]++;
                 src += 4;
                 dst += 3;
             }
@@ -250,9 +255,15 @@ cv::Mat DxgiCapture::convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, 
     return bgr;
 }
 
-cv::Mat DxgiCapture::grab(const cv::Rect& region) {
+cv::Mat DxgiCapture::grab(const cv::Rect& region, int waitMs, std::uint64_t* frameNumber, bool light) {
     if (region.width < 1 || region.height < 1) return {};
     if (!ensureFor(region)) return {};
+    UINT timeout = ACQUIRE_TIMEOUT_MS;
+    if (waitMs >= 0) {
+        timeout = static_cast<UINT>(waitMs);
+    } else if (content_ && std::chrono::steady_clock::now() - copiedAt_ < FRESH_COPY) {
+        timeout = 0;
+    }
 
     // The first acquire after a duplication is created hands back a frame
     // whose surface has not been drawn into yet - copying it gives a black
@@ -263,7 +274,7 @@ cv::Mat DxgiCapture::grab(const cv::Rect& region) {
     for (int attempt = 0; attempt < attempts; attempt++) {
         ComPtr<IDXGIResource> resource;
         DXGI_OUTDUPL_FRAME_INFO info{};
-        const HRESULT hr = duplication_->AcquireNextFrame(ACQUIRE_TIMEOUT_MS, &info, &resource);
+        const HRESULT hr = duplication_->AcquireNextFrame(timeout, &info, &resource);
 
         if (hr == DXGI_ERROR_ACCESS_LOST) {
             // A mode change, a game going fullscreen, a resolution switch:
@@ -297,6 +308,8 @@ cv::Mat DxgiCapture::grab(const cv::Rect& region) {
             }
             context_->CopyResource(desktop_.Get(), frame.Get());
             content_ = true;
+            frames_++;
+            copiedAt_ = std::chrono::steady_clock::now();
         }
         duplication_->ReleaseFrame();
         if (content_) break;
@@ -324,8 +337,9 @@ cv::Mat DxgiCapture::grab(const cv::Rect& region) {
         lastError_ = "Map failed";
         return {};
     }
-    cv::Mat result = convert(mapped, local.width, local.height);
+    cv::Mat result = convert(mapped, local.width, local.height, light);
     context_->Unmap(staging_.Get(), 0);
+    if (frameNumber) *frameNumber = frames_;
     return result;
 }
 

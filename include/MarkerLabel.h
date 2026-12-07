@@ -8,6 +8,7 @@
 #pragma once
 
 #include <opencv2/core.hpp>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -79,6 +80,25 @@ struct Step {
     double score = 0.0;     // the best match over the box
 };
 Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& plate, const cv::Rect& last);
+
+#ifdef _WIN32
+// Its picture (src/gui/MarkerLabelPaint.cpp): the overlay's card at cardAlpha
+// with the overlay's rounded corners, the ore's colour dot and the words in the
+// overlay's face (markFamily), both opaque, and the red rim when `rim` - as
+// premultiplied BGRA rows, the way a layered window takes them
+struct Paint {
+    float fontPx = FONT_PX;          // textF(FONT_PX) at the game monitor's DPI
+    float scale = 1.0f;              // scaleF(1) there: the corners and the rim
+    int cardAlpha = 235;             // the overlay's opacity (92 %)
+    std::uint32_t dot = 0xC8C8C8;    // the ore's colour (getMineralColor), RGB
+    bool rim = false;
+};
+struct Picture {
+    int width = 0, height = 0;
+    std::vector<std::uint32_t> pixels;
+};
+Picture paint(const Words& words, const Paint& how);
+#endif
 
 }  // namespace MarkerLabel
 }  // namespace SCMiner

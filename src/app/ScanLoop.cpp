@@ -772,6 +772,10 @@ void Application::processScanWithGUI() {
     // Only update on change
     if (scannedValue == lastRecognizedSignature_) {
         targetRead(scannedValue);
+#ifdef _WIN32
+        // ...the label under the marker, from this reading's plate
+        markerLabelSighted(scannedValue, takenFrom, winningImage, winningPlate);
+#endif
         return;
     }
 
@@ -783,6 +787,9 @@ void Application::processScanWithGUI() {
     if (gui_) {
         gui_->updateResults(scannedValue, results, confidence, analyzer_.outOfPlace());
     }
+#ifdef _WIN32
+    markerLabelSighted(scannedValue, takenFrom, winningImage, winningPlate);
+#endif
 
     displayResultsCompact(results, scannedValue);
     targetRead(scannedValue);

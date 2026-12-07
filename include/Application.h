@@ -33,6 +33,7 @@
 #include "Feedback.h"
 #include "Crews.h"
 #include "TargetPing.h"
+#include "MarkerLabel.h"
 #include "GameHandle.h"
 #include "RefineryOrders.h"
 #include "FabricatorWatch.h"
@@ -52,6 +53,10 @@
 #include <memory>
 
 namespace SCMiner {
+
+#ifdef _WIN32
+class MarkerLabelWindow;
+#endif
 
 class Application {
 public:
@@ -1109,6 +1114,25 @@ private:
     cv::Rect blacklistRect_;    // ignored while blacklistLeft_ counts down
     int blacklistLeft_ = 0;
     bool lastScanTracked_ = false;   // was the last capture taken from a found label?
+
+    // ---- the label under the game's signal marker (MarkerLabel.h) ----
+    // region_config.txt marker_label=0 turns it off
+    bool markerLabelOn_ = true;
+#ifdef _WIN32
+    std::unique_ptr<MarkerLabelWindow> markerLabel_;   // made with the first reading it is for
+    std::optional<MarkerLabel::Words> markerLabelWords_;   // what its picture says
+    bool markerLabelWanted_ = false;   // ...for an ore the list wants: the red rim
+    bool markerLabelRim_ = false;      // ...the rim lit in it
+    unsigned markerLabelDpi_ = 0;      // ...painted for this DPI of the game's monitor
+    int markerLabelValue_ = 0;         // the value it was put up for
+    // MarkerLabelService.cpp: an accepted reading of `value` - its candidate's
+    // screen rect, the crop and the plate the reader found in it
+    void markerLabelSighted(int value, const cv::Rect& takenFrom, const cv::Mat& crop, const cv::Rect& plateInCrop);
+    bool markerLabelAllowed() const;
+    void paintMarkerLabel(bool rim, unsigned dpi);
+    // ...and each round of the main loop: up or down, the rim on the beat
+    void tendMarkerLabel();
+#endif
 
     // Overlay window for visualizing the capture region
     HWND overlayHwnd_ = nullptr;

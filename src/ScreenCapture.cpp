@@ -10,6 +10,7 @@
 #endif
 #ifdef _WIN32
 #include <dwmapi.h>   // DWMWA_CLOAKED, for ownWindows
+#include <mutex>
 #endif
 #include <cmath>
 #include <iostream>
@@ -106,6 +107,13 @@ ScreenCapture::~ScreenCapture() {
 }
 
 #ifdef _WIN32
+// The duplication is used by the scan and by the marker label's follower
+// thread (grabBox): every use of dxgi_ holds this
+static std::mutex& duplicationLock() {
+    static std::mutex lock;
+    return lock;
+}
+
 // Taking the picture: the desktop DC, and finding the game in the window
 // list. Both are Win32 through and through. The Linux counterpart lives in
 // LinuxCapture.cpp and reads the window through Composite instead, because
@@ -121,6 +129,7 @@ cv::Mat ScreenCapture::captureScreen() {
     // a single monitor; with several, fall through to GDI for the whole
     // virtual desktop (only region captures run in the hot path anyway).
     if (GetSystemMetrics(SM_CMONITORS) == 1) {
+        std::lock_guard<std::mutex> hold(duplicationLock());
         if (cv::Mat frame = dxgi_.grab(cv::Rect(virtualX, virtualY, screenWidth, screenHeight));
             !frame.empty()) {
             lastSource_ = dxgi_.lastFrameWasHdr() ? Source::DxgiHdr : Source::Dxgi;
@@ -229,17 +238,28 @@ cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
     // text drowns in it. Duplication reads the float buffer instead and tone
     // maps it here. On an SDR display it returns the same bytes GDI would,
     // and when it is unavailable at all the GDI path below still runs.
-    if (cv::Mat frame = dxgi_.grab(area); !frame.empty()) {
-        lastSource_ = dxgi_.lastFrameWasHdr() ? Source::DxgiHdr : Source::Dxgi;
+    cv::Mat frame;
+    bool hdr = false;
+    cv::Rect output;
+    std::string dxgiError;
+    {
+        std::lock_guard<std::mutex> hold(duplicationLock());
+        frame = dxgi_.grab(area);
+        hdr = dxgi_.lastFrameWasHdr();
+        output = dxgi_.outputRect();
+        dxgiError = dxgi_.lastError();
+    }
+    if (!frame.empty()) {
+        lastSource_ = hdr ? Source::DxgiHdr : Source::Dxgi;
         captureNote_.clear();
         // The picture is only the part of the area on that monitor, so the masks
         // are clipped to it; an area reaching past its left or top edge would
         // otherwise shift them by as much.
-        if (maskOwnWindows) maskCovered(frame, area & dxgi_.outputRect(), ownWindows());
+        if (maskOwnWindows) maskCovered(frame, area & output, ownWindows());
         return frame;
     }
     lastSource_ = Source::Gdi;
-    captureNote_ = dxgi_.lastError();
+    captureNote_ = dxgiError;
 
     // Capture the screen
     hdcScreen_ = GetDC(nullptr);
@@ -266,6 +286,11 @@ cv::Mat ScreenCapture::captureRegion(const CaptureRegion& region) {
 
     if (maskOwnWindows) maskCovered(result, area, ownWindows());
     return result;
+}
+
+cv::Mat ScreenCapture::grabBox(const cv::Rect& box, std::uint64_t* frame) {
+    std::lock_guard<std::mutex> hold(duplicationLock());
+    return dxgi_.grab(box, 0, frame, false);
 }
 
 cv::Mat ScreenCapture::hBitmapToMat(HBITMAP hBitmap, int width, int height) {

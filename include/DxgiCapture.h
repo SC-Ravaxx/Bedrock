@@ -6,6 +6,8 @@
 #include <dxgi1_5.h>
 #include <wrl/client.h>
 #include <opencv2/opencv.hpp>
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -34,7 +36,13 @@ public:
     // A region in virtual-screen coordinates, as 8-bit BGR. Empty when
     // duplication is unavailable (no permission, a remote session, a driver
     // that refuses) - the caller then falls back to GDI.
-    cv::Mat grab(const cv::Rect& region);
+    cv::Mat grab(const cv::Rect& region) { return grab(region, -1, nullptr, true); }
+    // ...waiting up to waitMs for a new frame (-1: as above) and saying which
+    // frame the picture is of - a count that goes up with every new frame
+    // copied, whoever asked: the marker label's follower shares this
+    // duplication with the scan (one per output and process). `light` false
+    // leaves rawStats to the scan's own pictures.
+    cv::Mat grab(const cv::Rect& region, int waitMs, std::uint64_t* frame, bool light);
 
     // Whether the last successful grab came from an HDR (float) desktop
     bool lastFrameWasHdr() const { return hdr_; }
@@ -63,7 +71,7 @@ private:
     bool ensureFor(const cv::Rect& region);
     void reset();
     bool ensureStaging(int width, int height, DXGI_FORMAT format);
-    cv::Mat convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, int height) const;
+    cv::Mat convert(const D3D11_MAPPED_SUBRESOURCE& mapped, int width, int height, bool light) const;
 
     ComPtr<ID3D11Device> device_;
     ComPtr<ID3D11DeviceContext> context_;
@@ -78,6 +86,8 @@ private:
     DXGI_FORMAT stagingFormat_ = DXGI_FORMAT_UNKNOWN;
     bool hdr_ = false;
     bool content_ = false;              // a presented frame has been seen
+    std::uint64_t frames_ = 0;          // frames copied into desktop_
+    std::chrono::steady_clock::time_point copiedAt_{};   // ...the last one when
 
     bool disabled_ = false;             // duplication refused; stop retrying
     std::string lastError_;

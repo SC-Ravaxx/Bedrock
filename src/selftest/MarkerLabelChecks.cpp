@@ -141,6 +141,74 @@ void checkMarkerLabel(bool& allPassed) {
                                rectText(cut) + ")");
     }
 
+#ifdef _WIN32
+    // ---- the picture: the overlay's card, dot and words; the rim only when lit ----
+    {
+        ULONG_PTR token = 0;
+        Gdiplus::GdiplusStartupInput input;
+        const bool started = Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
+        ML::Paint how;
+        how.fontPx = 18.0f;
+        how.scale = 1.0f;
+        how.cardAlpha = 235;   // the overlay's 92 %
+        how.dot = 0xFF00FF;    // Savrilium's magenta
+        const ML::Words words{L"Savrilium", "Savrilium"};
+        const ML::Picture plain = ML::paint(words, how);
+        how.rim = true;
+        const ML::Picture rimmed = ML::paint(words, how);
+        auto at = [](const ML::Picture& p, int x, int y) { return p.pixels[static_cast<size_t>(y) * p.width + x]; };
+        auto alpha = [](std::uint32_t px) { return static_cast<int>(px >> 24); };
+        auto red = [](std::uint32_t px) { return static_cast<int>((px >> 16) & 0xFF); };
+        auto green = [](std::uint32_t px) { return static_cast<int>((px >> 8) & 0xFF); };
+        auto blue = [](std::uint32_t px) { return static_cast<int>(px & 0xFF); };
+        bool look = started && plain.height == 28 && plain.width > 60 && rimmed.width == plain.width &&
+                    rimmed.height == plain.height;
+        std::string got = std::to_string(plain.width) + "x" + std::to_string(plain.height);
+        bool rimOnly = look;
+        if (look) {
+            const int mid = plain.height / 2;
+            const std::uint32_t corner = at(plain, 0, 0), card = at(plain, plain.width - 4, mid), dot = at(plain, 12, mid);
+            bool ink = false;   // an opaque, light pixel among the words
+            for (int y = 0; y < plain.height && !ink; y++) {
+                for (int x = 9 + 7 + 6; x < plain.width - 9 && !ink; x++) {
+                    const std::uint32_t px = at(plain, x, y);
+                    ink = alpha(px) == 255 && red(px) > 200 && green(px) > 200 && blue(px) > 200;
+                }
+            }
+            got += ", corner alpha " + std::to_string(alpha(corner)) + ", card alpha " + std::to_string(alpha(card)) +
+                   ", dot " + std::to_string(alpha(dot)) + "/" + std::to_string(red(dot)) + "," +
+                   std::to_string(green(dot)) + "," + std::to_string(blue(dot)) + (ink ? ", words opaque" : ", no ink");
+            look = alpha(corner) == 0 && std::abs(alpha(card) - 235) <= 2 && red(card) < 40 && alpha(dot) == 255 &&
+                   red(dot) > 240 && green(dot) < 20 && blue(dot) > 240 && ink;
+            // the rim: red on the edge where lit, nowhere without it; inside
+            // the edge's three pixels - and off the rounded corners, where the
+            // edge bends inwards (radius 8) - both pictures alike
+            int edgeRed = 0, plainRed = 0;
+            for (int x = 0; x < 3; x++) {
+                const std::uint32_t lit = at(rimmed, x, mid), unlit = at(plain, x, mid);
+                if (red(lit) > 150 && green(lit) < 130 && alpha(lit) > 150) edgeRed++;
+                if (red(unlit) > 100) plainRed++;
+            }
+            bool alike = true;
+            const int w = plain.width, h = plain.height;
+            for (int y = 3; y < h - 3 && alike; y++) {
+                for (int x = 3; x < w - 3 && alike; x++) {
+                    if ((x < 11 || x >= w - 11) && (y < 11 || y >= h - 11)) continue;
+                    alike = at(plain, x, y) == at(rimmed, x, y);
+                }
+            }
+            rimOnly = edgeRed > 0 && plainRed == 0 && alike;
+            got += "; red edge pixels " + std::to_string(edgeRed) + " lit, " + std::to_string(plainRed) + " unlit" +
+                   (alike ? ", inside alike" : ", inside DIFFERS");
+        }
+        allPassed &= check(look, "marker label: the picture is the overlay's card at its opacity with clear rounded "
+                                 "corners, the ore's dot and the words opaque (" + got + ")");
+        allPassed &= check(rimOnly, "marker label: a lit rim is red on the card's edge and only there - card, dot "
+                                    "and words as without it");
+        if (started) Gdiplus::GdiplusShutdown(token);
+    }
+#endif
+
     // ---- following, on the markers of tests/ ----
     static const struct Marker {
         const char* file;

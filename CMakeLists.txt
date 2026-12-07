@@ -372,6 +372,8 @@ set(SOURCES
     src/app/TargetPingService.cpp
     src/app/WalletService.cpp
     src/app/TelemetrySeatService.cpp
+    src/app/MarkerLabelService.cpp
+    src/app/MarkerLabelWindow.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
     src/gui/TypedLine.cpp
@@ -399,6 +401,7 @@ set(SOURCES
     src/gui/MissionsDatabase.cpp
     src/gui/Wanted.cpp
     src/gui/MarkerLabel.cpp
+    src/gui/MarkerLabelPaint.cpp
     src/gui/OreFinderWindow.cpp
     src/gui/OreFinderPaint.cpp
     src/gui/UexCard.cpp
@@ -508,6 +511,7 @@ set(HEADERS
     include/DiscordLink.h
     include/TargetPing.h
     include/MarkerLabel.h
+    include/MarkerLabelWindow.h
     include/Lang.h
     include/LineBreak.h
     include/GameHandle.h
