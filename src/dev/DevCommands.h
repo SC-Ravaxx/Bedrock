@@ -23,6 +23,10 @@ int runHarvest(const std::string& digits, const std::vector<std::string>& files,
                const std::string& outDir);                                       // --harvest, --harvest-mfd
 int runFollowOnFiles(const std::vector<std::string>& files);                     // --follow
 int runScanStages(const std::vector<std::string>& files);                        // --scanstages
+#ifdef _WIN32
+// LabelReplay.cpp: the marker label over a recording, or the box grab's cost
+int runLabelReplay(const std::vector<std::string>& args);                        // --labelreplay
+#endif
 
 // PanelHarvest.cpp
 int runPanelGlyphs(const std::vector<std::string>& args);                        // --panelglyphs

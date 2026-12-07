@@ -347,6 +347,7 @@ set(SOURCES
     src/dev/CaptureChecks.cpp
     src/dev/FabricatorMargins.cpp
     src/dev/PingTools.cpp
+    src/dev/LabelReplay.cpp
     src/ScreenCapture.cpp
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp

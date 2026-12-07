@@ -721,8 +721,23 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         else if (arg == "--follow") {
             for (int j = i + 1; j < __argc; j++) followFiles.push_back(__argv[j]);
+            // an empty list must not fall through to starting the app
+            if (followFiles.empty()) {
+                setupConsole(true);
+                std::cout << "--follow <frames...>: the frames to follow the marker over" << std::endl;
+                return 2;
+            }
             break;
         }
+#ifdef _WIN32
+        else if (arg == "--labelreplay") {
+            // (an empty list is refused there, before anything starts)
+            setupConsole(true);
+            std::vector<std::string> args;
+            for (int k = i + 1; k < __argc; k++) args.push_back(__argv[k]);
+            return runLabelReplay(args);
+        }
+#endif
 #endif  // BEDROCK_DEV_TOOLS
         else if (arg == "--gamelog" && i + 1 < __argc) {
             gameLogFile = __argv[i + 1];
