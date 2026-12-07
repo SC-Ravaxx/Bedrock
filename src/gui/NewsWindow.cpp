@@ -934,7 +934,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             para(L"Bedrock Discord", itemFont, textBrush, 4, textW);
             para(L"#crew-finder shows the crews posted in Bedrock. Type /link there and enter the code under "
                  L"Community \u203A Link account: your crew shows a check and your rep, and a named crew gets its "
-                 L"own voice channel under Crew Voice. Ask in #help, share ideas in #ideas.",
+                 L"own voice channel under Crew Voice. Ask in #help, share\u00A0ideas\u00A0in\u00A0#ideas.",
                  bodyFont, dimBrush, 8, textW);
             {
                 const wchar_t* join = L"Join the Bedrock Discord";
