@@ -39,8 +39,8 @@ long long tickHundredNs(const cv::Rect& viewport) {
     return 10000000LL / hz;
 }
 
-double secondsSince(std::chrono::steady_clock::time_point t, std::chrono::steady_clock::time_point now) {
-    return std::chrono::duration<double>(now - t).count();
+double seconds(std::chrono::steady_clock::time_point t) {
+    return std::chrono::duration<double>(t.time_since_epoch()).count();
 }
 
 }  // namespace
@@ -74,9 +74,10 @@ void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat&
             // crop at the sighting's own size. The place the follower holds is
             // newer than the reading's (taken when the scan's look began) -
             // kept, unless the follower has not seen the marker lately
+            renewedAt_.reset();
             if (const auto at = MarkerLabel::renewIn(crop, platePicture_)) {
                 platePicture_ = crop(*at).clone();
-                if (!followedLately_) plate_ = cv::Rect(at->tl() + cropAt, at->size());
+                if (!followedLately_) renewedAt_ = cv::Rect(at->tl() + cropAt, at->size());
             }
             widenOnce_ = true;
         }
@@ -186,6 +187,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
     bool allowed = false, armed = false, fresh = false, keepOut = false, pictureNew = false, widen = false;
     long long sighting = 0;
     cv::Rect plate, viewport;
+    std::optional<cv::Rect> renewedAt;
     cv::Mat picture;
     cv::Size size;
     std::vector<std::uint32_t> pixels;
@@ -197,6 +199,8 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         newSighting_ = false;
         widen = widenOnce_;
         widenOnce_ = false;
+        renewedAt = renewedAt_;
+        renewedAt_.reset();
         keepOut = keepOut_;
         plate = plate_;
         viewport = viewport_;
@@ -235,19 +239,21 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         upSince_.reset();
         if (disarm && sighting == sighting_) armed_ = false;
     };
-    if (!allowed || !armed || !bitmap_ || bitmapSize_.area() <= 0) {
-        if (shown_) down(false);
-        return;
-    }
+    const double nowS = seconds(now);
     if (fresh) {
         // the reading's place is as old as the scan's look (a tenth to a third
         // of a second): the first step looks three times as far, on whatever
         // frame is there
-        seen_ = now;
-        widened_ = true;
+        follower_.sighted(plate, nowS);
         lastFrame_ = 0;
+    } else if (widen) {
+        follower_.renewed(renewedAt);
     }
-    if (widen) widened_ = true;
+    if (!allowed || !armed || !bitmap_ || bitmapSize_.area() <= 0) {
+        follower_.takeDown();   // nothing to follow: no grab, no search until the next reading
+        if (shown_) down(false);
+        return;
+    }
     // the game in front and not minimised (its window asked for once a second)
     if (!gameHwnd_ || now - gameAsked_ > std::chrono::seconds(1)) {
         gameHwnd_ = game_ ? game_() : nullptr;
@@ -255,32 +261,23 @@ void MarkerLabelWindow::tick(HWND hwnd) {
     }
     const bool inFront = gameHwnd_ && GetForegroundWindow() == gameHwnd_ && !IsIconic(gameHwnd_);
 
-    // one step on a new frame
-    if (inFront) {
-        const cv::Rect box = MarkerLabel::searchBox(plate, widened_, viewport);
+    // one step on a new frame, while the label is up (the follower says where)
+    const std::optional<cv::Rect> box = inFront ? follower_.searchNow(nowS, viewport) : std::nullopt;
+    if (box) {
         std::uint64_t frame = 0;
         const auto t0 = std::chrono::steady_clock::now();
         const cv::Mat view =
-            (box.width > picture.cols && box.height > picture.rows) ? grab_(box, &frame, tick_) : cv::Mat();
-        if (!view.empty() && view.size() == box.size() && frame != lastFrame_) {
+            (box->width > picture.cols && box->height > picture.rows) ? grab_(*box, &frame, tick_) : cv::Mat();
+        if (!view.empty() && view.size() == box->size() && frame != lastFrame_) {
             lastFrame_ = frame;
-            const MarkerLabel::Step step = MarkerLabel::followStep(view, box.tl(), picture, plate);
+            const MarkerLabel::Step step = MarkerLabel::followStep(view, box->tl(), picture, follower_.plate());
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-            if (step.found) {
-                plate = step.place;
-                seen_ = now;
-                widened_ = false;
-            } else {
-                widened_ = true;   // the next step looks three times as far
-            }
+            follower_.stepped(step, nowS);
             std::lock_guard<std::mutex> hold(lock_);
             cost_.steps++;
             cost_.stepMs += ms;
             cost_.worstMs = (std::max)(cost_.worstMs, ms);
-            if (sighting == sighting_) {
-                plate_ = plate;
-                followedLately_ = step.found;
-            }
+            if (sighting == sighting_) followedLately_ = step.found;
         }
     }
     {
@@ -292,13 +289,14 @@ void MarkerLabelWindow::tick(HWND hwnd) {
     c.settingOn = c.live = allowed;   // (the setting, live and the rock's panel come folded in `allowed`)
     c.rockInView = false;
     c.gameInFront = inFront;
-    c.sighted = armed;
-    c.sinceSeen = secondsSince(seen_, now);
+    c.sighted = armed && follower_.up();
+    c.sinceSeen = follower_.sinceSeen(nowS);
     if (!MarkerLabel::shown(c)) {
+        follower_.takeDown();
         down(true);
         return;
     }
-    const cv::Rect at = MarkerLabel::placeFor(plate, bitmapSize_, viewport);
+    const cv::Rect at = MarkerLabel::placeFor(follower_.plate(), bitmapSize_, viewport);
     if (!shown_ || pictureNew) {
         showPicture(hwnd, at);
     } else if (at != at_) {

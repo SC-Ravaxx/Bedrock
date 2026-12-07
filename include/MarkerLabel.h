@@ -89,6 +89,41 @@ Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& p
 // MIN_SCORE - then the old picture stays.
 std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture);
 
+// The follower between two readings, as MarkerLabelWindow's thread and
+// --labelreplay drive it. It searches only while the label is up - from an
+// accepted reading until the marker has gone unseen for LOST_AFTER_S or
+// something took the label down - and does nothing at all after that, no
+// grab and no search, until the next accepted reading. Times in seconds on
+// the caller's clock.
+class Follower {
+public:
+    // An accepted reading put the label up at the plate it found. That place
+    // is as old as the scan's look: the first search looks wide.
+    void sighted(const cv::Rect& plate, double now);
+    // The same value read again while it is up: the next search looks wide,
+    // from `plate` where one is given (the follower had not seen the marker
+    // lately), else from where it stands
+    void renewed(const std::optional<cv::Rect>& plate);
+    // Where to search on this tick - nothing while it is down. Down it goes
+    // here once the marker has been unseen for LOST_AFTER_S.
+    std::optional<cv::Rect> searchNow(double now, const cv::Rect& viewport);
+    // A step's outcome: found - the plate there, seen now; missed - the next
+    // search looks wide
+    void stepped(const Step& step, double now);
+    // Taken down from outside (the setting, live, the rock's panel, another
+    // value, the game behind): nothing until the next sighted()
+    void takeDown() { up_ = false; }
+    bool up() const { return up_; }
+    double sinceSeen(double now) const { return now - seenAt_; }
+    const cv::Rect& plate() const { return plate_; }
+
+private:
+    bool up_ = false;
+    bool widened_ = false;
+    cv::Rect plate_;
+    double seenAt_ = 0.0;
+};
+
 #ifdef _WIN32
 // Its picture (src/gui/MarkerLabelPaint.cpp): the overlay's card at cardAlpha
 // with the overlay's rounded corners, the ore's colour dot and the words in the

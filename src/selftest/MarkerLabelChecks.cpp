@@ -132,6 +132,55 @@ void checkMarkerLabel(bool& allPassed) {
                                  "unseen" + (which.empty() ? std::string() : " (stayed up without:" + which + ")"));
     }
 
+    // ---- nothing to follow, nothing done: the follower searches only while the label is up ----
+    {
+        const cv::Rect screen(0, 0, 5120, 1440), plate(2500, 400, 92, 48);
+        ML::Follower f;
+        bool ok = !f.searchNow(0.0, screen).has_value();   // never sighted
+        f.sighted(plate, 1.0);
+        const auto first = f.searchNow(1.0, screen);
+        ok &= first.has_value() && first->height == plate.height * 7;   // wide: three plate heights about it
+        // the marker missed on every tick: wide searches for half a second, then down
+        int wide = 0;
+        for (int k = 0; k < 120; k++) {
+            const double t = 1.0 + k / 60.0;
+            if (const auto box = f.searchNow(t, screen)) {
+                wide++;
+                ML::Step miss;
+                miss.place = f.plate();
+                f.stepped(miss, t);
+            }
+        }
+        const bool downAfter = !f.up();
+        // down: no search at all on any later tick, until the next accepted reading
+        int later = 0;
+        for (int k = 0; k < 600; k++) {
+            if (f.searchNow(3.0 + k / 60.0, screen)) later++;
+        }
+        f.sighted(plate, 20.0);
+        const bool again = f.searchNow(20.0, screen).has_value();
+        // found on every tick it stays up, the near box
+        for (int k = 1; k <= 120; k++) {
+            ML::Step found;
+            found.found = true;
+            found.place = plate;
+            if (f.searchNow(20.0 + k / 60.0, screen)) f.stepped(found, 20.0 + k / 60.0);
+        }
+        const auto nearBox = f.searchNow(22.1, screen);
+        const bool kept = f.up() && nearBox.has_value() && nearBox->height == plate.height * 3;
+        // taken down from outside (the setting, the value, the game behind): nothing either
+        f.takeDown();
+        const bool taken = !f.searchNow(22.2, screen).has_value();
+        ok &= wide == 31 && downAfter && later == 0 && again && kept && taken;
+        allPassed &= check(ok, "marker label: the follower searches only while the label is up - wide for half a "
+                               "second after the marker is lost, then nothing (no grab, no search) until the next "
+                               "accepted reading; nothing either once taken down (got " +
+                                   std::to_string(wide) + " wide searches, down " + (downAfter ? "yes" : "no") +
+                                   ", " + std::to_string(later) + " later, up again " + (again ? "yes" : "no") +
+                                   ", followed " + (kept ? "yes" : "no") + ", taken down " + (taken ? "yes" : "no") +
+                                   ")");
+    }
+
     // ---- where it looks next ----
     {
         const cv::Rect last(100, 100, 64, 25);

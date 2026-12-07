@@ -86,6 +86,40 @@ Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& p
     return step;
 }
 
+void Follower::sighted(const cv::Rect& plate, double now) {
+    up_ = true;
+    widened_ = true;
+    plate_ = plate;
+    seenAt_ = now;
+}
+
+void Follower::renewed(const std::optional<cv::Rect>& plate) {
+    if (!up_) return;
+    if (plate) plate_ = *plate;
+    widened_ = true;
+}
+
+std::optional<cv::Rect> Follower::searchNow(double now, const cv::Rect& viewport) {
+    if (!up_) return std::nullopt;
+    if (now - seenAt_ > LOST_AFTER_S) {
+        // half a second unseen: down, and nothing more until the next reading
+        up_ = false;
+        return std::nullopt;
+    }
+    return searchBox(plate_, widened_, viewport);
+}
+
+void Follower::stepped(const Step& step, double now) {
+    if (!up_) return;
+    if (step.found) {
+        plate_ = step.place;
+        seenAt_ = now;
+        widened_ = false;
+    } else {
+        widened_ = true;   // the next search looks three times as far
+    }
+}
+
 std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture) {
     if (crop.empty() || picture.empty() || crop.type() != picture.type() || crop.cols < picture.cols ||
         crop.rows < picture.rows) {

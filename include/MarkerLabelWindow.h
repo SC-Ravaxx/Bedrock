@@ -24,6 +24,8 @@
 #include <Windows.h>
 #include <opencv2/core.hpp>
 
+#include "MarkerLabel.h"
+
 namespace SCMiner {
 
 class MarkerLabelWindow {
@@ -87,7 +89,8 @@ private:
     bool armed_ = false;           // a reading put it up and nothing took it down since
     bool newSighting_ = false;     // ...and it has not been shown for this one yet
     int value_ = 0;
-    cv::Rect plate_;               // the plate on the screen, where it was last found
+    cv::Rect plate_;               // the plate on the screen where the sighting's reading found it
+    std::optional<cv::Rect> renewedAt_;   // ...and where a renewal put it (the follower had lost it lately)
     cv::Mat platePicture_;
     cv::Rect viewport_;
     std::vector<std::uint32_t> pixels_;
@@ -103,8 +106,7 @@ private:
     // ---- the thread's own ----
     bool shown_ = false;
     cv::Rect at_;                  // where the window stands
-    std::chrono::steady_clock::time_point seen_{};
-    bool widened_ = false;
+    MarkerLabel::Follower follower_;   // searches only while the label is up
     std::uint64_t lastFrame_ = 0;
     bool keptOut_ = false;
     std::chrono::microseconds tick_{16667};   // how often it steps (the display's rate)

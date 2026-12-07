@@ -274,11 +274,9 @@ int replay(const std::vector<std::string>& files) {
 
     cv::Rect viewport, area, aim;
     // the follower's state, as MarkerLabelWindow keeps it
-    bool armed = false, widened = false;
+    ML::Follower follower;
     int value = 0;
-    cv::Rect plate;
     cv::Mat picture;
-    double seenAt = 0.0;
     std::deque<std::pair<int, Look>> pending;   // a look's result and the frame it reaches the label
     Stats stepMs;
     int frames = 0, up = 0, followed = 0, looks = 0, accepted = 0, sightings = 0;
@@ -310,77 +308,70 @@ int replay(const std::vector<std::string>& files) {
             if (!got.accepted) continue;
             const auto words = ML::wordsFor(reader.analyzer().analyzeSignature(got.value), false);
             if (!words) {
-                armed = false;
+                follower.takeDown();
                 event += " no-words";
                 continue;
             }
-            if (!armed || got.value != value) {
-                plate = got.plate;
-                seenAt = t;
-                widened = true;   // the reading's place is as old as the look
+            if (!follower.up() || got.value != value) {
+                follower.sighted(got.plate, t);   // the reading's place is as old as the look: wide first
                 sightings++;
                 shotDue = shots != nullptr;
                 event += " sighting " + std::to_string(got.value);
             } else {
                 // as MarkerLabelWindow::sighted: the picture renewed at the
                 // sighting's size where it stands in the reading's crop
-                const bool lately = t - seenAt < 0.2;
+                const bool lately = follower.sinceSeen(t) < 0.2;
+                std::optional<cv::Rect> renewedAt;
                 if (const auto at = ML::renewIn(got.crop, picture)) {
                     picture = got.crop(*at).clone();
-                    if (!lately) plate = cv::Rect(at->tl() + got.cropAt, at->size());
+                    if (!lately) renewedAt = cv::Rect(at->tl() + got.cropAt, at->size());
                     event += " renewed";
                 } else {
                     event += " renewed-not";
                 }
-                widened = true;
-                armed = true;
+                follower.renewed(renewedAt);
                 value = got.value;
                 continue;
             }
-            armed = true;
             value = got.value;
             picture = got.picture;
         }
-        // the follower's step on this frame
+        // the follower's step on this frame - only while the label is up
+        const bool wasUp = follower.up();
         std::string state = "down";
         double ms = -1.0;
-        if (armed) {
+        if (const auto box = follower.searchNow(t, viewport)) {
             const auto t0 = Clock::now();
-            const cv::Rect box = ML::searchBox(plate, widened, viewport);
-            const ML::Step step = ML::followStep(frame(box), box.tl(), picture, plate);
+            const ML::Step step = ML::followStep(frame(*box), box->tl(), picture, follower.plate());
             ms = msSince(t0);
             stepMs.add(ms);
+            follower.stepped(step, t);
             if (step.found) {
-                plate = step.place;
-                seenAt = t;
-                widened = false;
                 state = step.held ? "held" : "found";
                 followed++;
                 if (shotDue) {
                     shotDue = false;
                     if (const auto words = ML::wordsFor(reader.analyzer().analyzeSignature(value), false)) {
                         const std::string base = std::string(shots) + "/label_" + name + "_" + std::to_string(value);
-                        saveShot(base + ".png", frame, plate, *words, false);
+                        saveShot(base + ".png", frame, follower.plate(), *words, false);
                         if (!rimShot) {
                             rimShot = true;
-                            saveShot(base + "_rim.png", frame, plate, *words, true);
+                            saveShot(base + "_rim.png", frame, follower.plate(), *words, true);
                         }
                         event += " shot";
                     }
                 }
             } else {
-                widened = true;
                 state = "missed";
             }
-            if (t - seenAt > ML::LOST_AFTER_S) {
-                armed = false;
-                state = "lost";
-            }
+        } else if (wasUp) {
+            state = "lost";
         }
+        const bool armed = follower.up();
         // the app's look on this frame
         if (static_cast<int>(i) % lookEvery == 0) {
             looks++;
-            Look got = reader.look(frame, area, aim, t, armed ? &plate : nullptr);
+            Look got = reader.look(frame, area, aim, t, armed ? &follower.plate() : nullptr);
             if (got.accepted) accepted++;
             event += " look: " + got.why;
             pending.push_back({static_cast<int>(i) + lookDelay, std::move(got)});
@@ -388,8 +379,8 @@ int replay(const std::vector<std::string>& files) {
         std::cout << name << " t " << std::fixed << std::setprecision(2) << t;
         if (armed) {
             up++;
-            const cv::Rect label = ML::placeFor(plate, labelSize, viewport);
-            std::cout << " value " << value << " marker " << rect(plate) << " label " << rect(label);
+            const cv::Rect label = ML::placeFor(follower.plate(), labelSize, viewport);
+            std::cout << " value " << value << " marker " << rect(follower.plate()) << " label " << rect(label);
         }
         std::cout << " " << state;
         if (ms >= 0) std::cout << " step " << std::setprecision(3) << ms << " ms";
@@ -441,12 +432,13 @@ double threadCpuMs() {
 }
 
 // parts: b the box alone at the follower's pace; s the scan's grab by turns
-// alone and beside the follower
+// alone and beside the follower; d a label whose marker is gone - the
+// follower's grabs, searches and CPU while it is up and after it went down
 int timing(const std::vector<std::string>& args) {
     const int w = args.size() > 1 ? std::atoi(args[1].c_str()) : 114;
     const int h = args.size() > 2 ? std::atoi(args[2].c_str()) : 75;
     const int n = args.size() > 3 ? std::atoi(args[3].c_str()) : 600;
-    const std::string parts = args.size() > 4 ? args[4] : "bs";
+    const std::string parts = args.size() > 4 ? args[4] : "bsd";
     // how far apart the scan's grabs are (the app's looks: about 300 ms)
     const int apartMs = args.size() > 5 ? std::max(50, std::atoi(args[5].c_str())) : 300;
     const auto tick = std::chrono::microseconds(16667);
@@ -564,6 +556,59 @@ int timing(const std::vector<std::string>& args) {
                   << fresh.load() / std::max(0.001, besideSeconds) << " times a second, CPU "
                   << cpuMs.load() / std::max(0.001, besideSeconds) << " ms a second ("
                   << cpuMs.load() / std::max(0.001, besideSeconds) / 10.0 << " % of one core)" << std::endl;
+    }
+
+    if (parts.find('d') != std::string::npos) {
+        // 3. a label whose marker is not on the screen (a picture of noise):
+        //    the follower's own loop - wide searches for half a second, then
+        //    down, and while down only what the label's thread does then
+        //    (wake every IDLE 100 ms, nothing to do)
+        cv::Mat absent(plate.size(), plate.type());
+        cv::randu(absent, cv::Scalar::all(0), cv::Scalar::all(256));
+        long long upGrabs = 0, upSearches = 0, downGrabs = 0, downSearches = 0;
+        double upSeconds = 0.0, downSeconds = 0.0, upCpu = 0.0, downCpu = 0.0;
+        std::thread follower([&] {
+            TickTimer timer;
+            ML::Follower f;
+            const auto began = Clock::now();
+            auto secondsNow = [&] { return std::chrono::duration<double>(Clock::now() - began).count(); };
+            const double cpu0 = threadCpuMs();
+            f.sighted(plateAt, secondsNow());
+            std::uint64_t fr = 0;
+            double downAt = -1.0, cpuDown = 0.0;
+            auto next = Clock::now();
+            while (secondsNow() < 4.0) {
+                next += tick;
+                const double now = secondsNow();
+                if (const auto b = f.searchNow(now, screen)) {
+                    const cv::Mat view = capture.grabBox(*b, &fr, tick);
+                    (downAt < 0 ? upGrabs : downGrabs)++;
+                    if (!view.empty() && view.size() == b->size()) {
+                        (downAt < 0 ? upSearches : downSearches)++;
+                        f.stepped(ML::followStep(view, b->tl(), absent, f.plate()), secondsNow());
+                    }
+                    timer.waitUntil(next);
+                } else {
+                    if (downAt < 0) {
+                        downAt = now;
+                        cpuDown = threadCpuMs();
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));   // as the label's thread idles
+                    next = Clock::now();
+                }
+            }
+            const double end = secondsNow(), cpuEnd = threadCpuMs();
+            upSeconds = downAt < 0 ? end : downAt;
+            downSeconds = downAt < 0 ? 0.0 : end - downAt;
+            upCpu = (downAt < 0 ? cpuEnd : cpuDown) - cpu0;
+            downCpu = downAt < 0 ? 0.0 : cpuEnd - cpuDown;
+        });
+        follower.join();
+        std::cout << "label up, marker gone: " << upGrabs << " grabs, " << upSearches << " searches in "
+                  << std::setprecision(3) << upSeconds << " s, CPU " << upCpu << " ms\nlabel down: " << downGrabs
+                  << " grabs, " << downSearches << " searches in " << downSeconds << " s, CPU " << downCpu
+                  << " ms (" << (downSeconds > 0 ? downCpu / downSeconds / 10.0 : 0.0) << " % of one core)"
+                  << std::endl;
     }
     return 0;
 }
