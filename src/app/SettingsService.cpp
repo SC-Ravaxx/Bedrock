@@ -4,6 +4,7 @@
 #include "AppInternal.h"
 #include "Lang.h"
 #include "LauncherStart.h"
+#include "LabelSetting.h"
 
 #include <algorithm>
 
@@ -32,6 +33,8 @@ void Application::setupSettings() {
         saveRegionConfig();
         std::cout << "\nLanguage for the next start: " << (code.empty() ? "English" : code) << std::endl;
     });
+    // ...and the Overlay page's box for the label under the game's marker
+    setupMarkerLabelTick();
 }
 
 void Application::setLauncherStart(bool on) {
@@ -131,6 +134,44 @@ void Application::serviceGameTelemetry() {
         out.wrote = !again && out.note.empty();
         return out;
     });
+}
+
+// ---- the label under the game's signal marker: Settings > Overlay's box ----
+
+namespace LabelSetting {
+
+std::string configLine(bool on) {
+    return std::string("marker_label=") + (on ? "1" : "0");
+}
+
+bool readConfigLine(const std::string& line, bool& on) {
+    const std::string key = "marker_label=";
+    if (line.compare(0, key.size(), key) != 0) return false;
+    try {
+        on = std::stoi(line.substr(key.size())) != 0;
+    } catch (const std::exception&) {
+    }
+    return true;
+}
+
+}  // namespace LabelSetting
+
+void Application::setupMarkerLabelTick() {
+    if (!gui_) return;
+    gui_->setMarkerLabelTick(markerLabelOn_);
+    gui_->setMarkerLabelCallback([this](bool on) { setMarkerLabelOn(on); });
+}
+
+// The box ticked or not, kept in region_config.txt at once. Off takes the
+// label down now, not at the main loop's next round, and keeps it down; on,
+// the next accepted reading puts it up (MarkerLabelWindow::allow).
+void Application::setMarkerLabelOn(bool on) {
+    markerLabelOn_ = on;
+    saveRegionConfig();
+    if (gui_) gui_->setMarkerLabelTick(markerLabelOn_);
+#ifdef _WIN32
+    tendMarkerLabel();
+#endif
 }
 
 }  // namespace SCMiner

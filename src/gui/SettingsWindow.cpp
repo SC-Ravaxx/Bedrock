@@ -922,6 +922,22 @@ bool MinerGUI::openFromSettings(HWND owner, const SettingsHit& hit) {
     return true;
 }
 
+// Settings > Overlay's box for the label under the game's signal marker
+// (Windows only): drafts, the owner sees them before a release
+const wchar_t* const MinerGUI::MARKER_LABEL_TICK = L"Ore under the signal marker";
+const wchar_t* const MinerGUI::MARKER_LABEL_LINE = L"In the game while scanning. Target ores blink red for 10 s";
+
+void MinerGUI::markerLabelClicked(const SettingsHit& hit, bool ticked, const MarkerLabelCallback& tell) {
+    if (hit.kind == HIT_MARKER_LABEL && tell) tell(!ticked);
+}
+
+// As paintSettings lays the OVERLAY card out: 440 wide, a box row 12 in from
+// each side, and in the row tickRow's box 12 in and 13 wide, the words 10
+// after it and 10 short of the row's end
+float MinerGUI::overlayTickWordsRoom(float unit) {
+    return unit * (440 - 2 * 12) - unit * (12 + 13 + 10) - unit * 10;
+}
+
 void MinerGUI::paintSettings(HDC hdc) {
     RECT rc;
     GetClientRect(settings_, &rc);
@@ -1438,7 +1454,7 @@ void MinerGUI::paintSettings(HDC hdc) {
         if (settingsPage_ == PAGE_OVERLAY) {
             const float otop = top;
 #ifdef _WIN32
-            const float cardH = scaleF(186);   // with the box for screen captures, a Windows setting
+            const float cardH = scaleF(238);   // with the boxes for screen captures and the marker label, Windows settings
 #else
             const float cardH = scaleF(128);
 #endif
@@ -1465,6 +1481,10 @@ void MinerGUI::paintSettings(HDC hdc) {
             tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), overlayInCaptures_,
                     L"Show in screen captures", L"OBS and Discord see it too; Bedrock can't read the game under it", 17,
                     true);
+            // ...and the label under the game's signal marker, a Windows one too
+            oy += scaleF(52);
+            tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), markerLabelTickOn_,
+                    MARKER_LABEL_TICK, MARKER_LABEL_LINE, HIT_MARKER_LABEL, true);
 #endif
         }
 
@@ -1767,6 +1787,9 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         break;
                     case 20:
                         if (onTargetSoundDefault_) onTargetSoundDefault_();
+                        break;
+                    case HIT_MARKER_LABEL:
+                        markerLabelClicked(hit, markerLabelTickOn_, onMarkerLabel_);
                         break;
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);

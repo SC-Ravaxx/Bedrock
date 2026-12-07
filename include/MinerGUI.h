@@ -781,7 +781,8 @@ public:
     // own (0), 14 Game Telemetry, 15 the marks in the game's contracts, 16
     // the names in its texts, 17 the overlay in captures, 18 the target ping,
     // 19 its sound chosen, 20 its own sound back, 21 a language (-1
-    // English), 22 the line to translate Bedrock
+    // English), 22 the line to translate Bedrock, 23 the label under the
+    // game's signal marker (HIT_MARKER_LABEL)
     struct SettingsHit { Gdiplus::RectF rect; int kind; int value; };
     // The LANGUAGE card laid out from `top` in a column `width` wide; `unit`
     // is a pixel at the window's scale, `chipWidths` each language's chip
@@ -829,6 +830,26 @@ public:
         targetPingOn_ = on;
         if (settings_) InvalidateRect(settings_, nullptr, FALSE);
     }
+    // ...and on its Overlay page the box for the label under the game's
+    // signal marker (MarkerLabel.h; Windows only, as the label is): ticked or
+    // not as the app says, and a click asks the app for the other state. Its
+    // words (SettingsWindow.cpp) are drafts the owner sees before a release.
+    static const wchar_t* const MARKER_LABEL_TICK;
+    static const wchar_t* const MARKER_LABEL_LINE;
+    static constexpr int HIT_MARKER_LABEL = 23;
+    using MarkerLabelCallback = std::function<void(bool on)>;
+    void setMarkerLabelCallback(MarkerLabelCallback callback) { onMarkerLabel_ = std::move(callback); }
+    void setMarkerLabelTick(bool on) {
+        markerLabelTickOn_ = on;
+        if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    }
+    // A click on `hit` with the box `ticked` or not: on the box, the app is
+    // told of the other state. Public for the self-test.
+    static void markerLabelClicked(const SettingsHit& hit, bool ticked, const MarkerLabelCallback& tell);
+    // The room its words have on their one line at `unit`, a pixel at the
+    // window's scale: the OVERLAY card's row less tickRow's box and margins
+    // (paintSettings). Public for the self-test.
+    static float overlayTickWordsRoom(float unit);
     // Whether a match the Scan page shows is a target: a row that blinks
     bool targetOnScanPage() const { return anyWantedResult(); }
     // ...and under the box an own sound in the ping's place (TargetSound.cpp):
@@ -3066,6 +3087,9 @@ private:
     // ...and its box for a sound on a target ore (setTargetPing)
     bool targetPingOn_ = false;
     TargetPingCallback onTargetPing_;
+    // ...and on the Overlay page the box for the marker label (setMarkerLabelTick)
+    bool markerLabelTickOn_ = true;
+    MarkerLabelCallback onMarkerLabel_;
     // ...with the own sound under it: its name, a refusal, and the file
     // dialog on its way (TargetSound.cpp)
     struct TargetSoundPick;

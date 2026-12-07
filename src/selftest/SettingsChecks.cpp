@@ -1,7 +1,11 @@
 // The self-test of the Settings' boxes that reach outside Bedrock: Game
 // Telemetry in the game's settings files, Bedrock opened with the RSI
-// Launcher, and the language for the next start.
+// Launcher, and the language for the next start; and the box for the
+// label under the game's signal marker.
 #include "SelfTestSupport.h"
+#include "../gui/GuiInternal.h"
+#include "LabelSetting.h"
+#include "TypeSetting.h"
 #include "GameTelemetry.h"
 #include "Lang.h"
 #include "LauncherStart.h"
@@ -201,6 +205,113 @@ void checkLanguageChoice(bool& allPassed) {
     allPassed &= check(kept && refused && L::configured() == was,
                        "Language chosen in Settings: kept for region_config.txt, the language in use unchanged; a "
                        "code that is no file name is English");
+}
+
+// Settings > Overlay's box for the label under the game's signal marker: its
+// line in region_config.txt there and back, a click switching it, and its
+// words in their row where Windows shows it
+void checkMarkerLabelTick(bool& allPassed) {
+    namespace S = SCMiner::LabelSetting;
+    using SCMiner::MinerGUI;
+    // ---- its line: written as the app writes region_config.txt, read back as
+    //      it reads it, from the app's value before the file is read ----
+    [&] {
+        const TempFolder temp("bedrock_selftest_markerlabel_tick");
+        std::error_code ec;
+        std::filesystem::create_directories(temp.path(), ec);
+        const std::filesystem::path file = temp.path() / "region_config.txt";
+        bool ok = S::configLine(true) == "marker_label=1" && S::configLine(false) == "marker_label=0";
+        for (int was = 0; was <= 2; was++) {   // off, on, and a file from before the box: no line
+            {
+                std::ofstream out(file, std::ios::trunc);
+                out << "ease=1" << std::endl;
+                if (was < 2) out << S::configLine(was == 1) << std::endl;
+                out << "targetping=0" << std::endl;
+            }
+            bool on = S::DEFAULT_ON;
+            int lines = 0;
+            std::ifstream in(file);
+            for (std::string line; std::getline(in, line);) lines += S::readConfigLine(line, on) ? 1 : 0;
+            ok &= lines == (was < 2 ? 1 : 0) && on == (was != 0);
+        }
+        bool on = true, kept = true;
+        ok &= S::readConfigLine("marker_label=0\r", on) && !on;
+        ok &= S::readConfigLine("marker_label=yes", on) && !on;
+        ok &= !S::readConfigLine("marker_labels=0", kept) && !S::readConfigLine("targetping=0", kept) && kept;
+        allPassed &= check(ok, "marker label: its box survives a save and a load of region_config.txt - marker_label=0 "
+                               "off, 1 on, no line on - and no other key is taken for it");
+    }();
+    // ---- a click on the box: the app is asked for the other state and saves it ----
+    {
+        bool app = true;
+        std::vector<std::string> saved;
+        const MinerGUI::MarkerLabelCallback tell = [&](bool on) {
+            app = on;
+            saved.push_back(S::configLine(on));
+        };
+        const MinerGUI::SettingsHit box{Gdiplus::RectF(0, 0, 10, 10), MinerGUI::HIT_MARKER_LABEL, 0};
+        const MinerGUI::SettingsHit captures{Gdiplus::RectF(0, 0, 10, 10), 17, 0};
+        MinerGUI::markerLabelClicked(box, app, tell);
+        const bool wentOff = !app && saved == std::vector<std::string>{"marker_label=0"};
+        MinerGUI::markerLabelClicked(box, app, tell);
+        const bool cameOn = app && saved.size() == 2 && saved[1] == "marker_label=1";
+        MinerGUI::markerLabelClicked(captures, app, tell);
+        MinerGUI::markerLabelClicked(box, app, nullptr);
+        allPassed &= check(wentOff && cameOn && app && saved.size() == 2,
+                           "marker label: a click on its box in Settings > Overlay switches it - ticked to off, "
+                           "unticked to on, each saved - and a click on the box for screen captures does not");
+    }
+#ifdef _WIN32
+    // ---- its words in their row as GDI+ lays them out (lineWidth, the text
+    //      check's rule): the row is Windows' only, no WSL shot shows it ----
+    {
+        namespace D = SCMiner::gui_detail;
+        ULONG_PTR token = 0;
+        Gdiplus::GdiplusStartupInput input;
+        const bool started = Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
+        bool fit = started;
+        std::string widths;
+        if (started) {
+            // the window's faces as markFamily and textFamily pick them (the
+            // first of the language's list that Windows has) - not those two
+            // themselves: they keep their family for good, and GDI+ ends here
+            std::vector<std::unique_ptr<Gdiplus::FontFamily>> held;
+            const auto face = [&](D::Face which) -> const Gdiplus::FontFamily* {
+                for (const std::wstring& name : D::facesFor(SCMiner::Lang::code(), which)) {
+                    auto family = std::make_unique<Gdiplus::FontFamily>(name.c_str());
+                    if (family->IsAvailable()) {
+                        held.push_back(std::move(family));
+                        return held.back().get();
+                    }
+                }
+                return Gdiplus::FontFamily::GenericSansSerif();
+            };
+            const Gdiplus::FontFamily* mark = face(D::Face::Mark);
+            const Gdiplus::FontFamily* text = face(D::Face::Text);
+            Gdiplus::Bitmap sheet(8, 8, PixelFormat32bppARGB);
+            Gdiplus::Graphics g(&sheet);
+            D::prepareGraphics(g);
+            for (const int percent : {100, 110, 125}) {
+                const float unit = (float)percent / 100.0f;
+                // the fonts paintSettings gives a box row: rowTitleFont, labelFont
+                Gdiplus::Font title(mark, SCMiner::fontPixels(13.0f * unit), Gdiplus::FontStyleRegular,
+                                    Gdiplus::UnitPixel);
+                Gdiplus::Font line(text, SCMiner::fontPixels(11.0f * unit), Gdiplus::FontStyleRegular,
+                                   Gdiplus::UnitPixel);
+                const float room = MinerGUI::overlayTickWordsRoom(unit);
+                const float t = D::lineWidth(g, MinerGUI::MARKER_LABEL_TICK, title);
+                const float l = D::lineWidth(g, MinerGUI::MARKER_LABEL_LINE, line);
+                fit &= t > 0 && l > 0 && t <= room && l <= room;
+                widths += std::string(widths.empty() ? "" : ", ") + std::to_string(percent) + " %: " +
+                          std::to_string((int)std::ceil(t)) + " and " + std::to_string((int)std::ceil(l)) + " of " +
+                          std::to_string((int)std::floor(room)) + " px";
+            }
+        }
+        if (started) Gdiplus::GdiplusShutdown(token);
+        allPassed &= check(fit, "marker label: its box's words fit their row in Settings > Overlay at 100, 110 and "
+                                "125 % as GDI+ lays them out (" + widths + ")");
+    }
+#endif
 }
 
 }  // namespace selftest_detail

@@ -1029,7 +1029,7 @@ void Application::saveRegionConfig() {
         file << "overlay=" << (overlayEnabled_ ? 1 : 0) << std::endl;
         file << "record=" << (recordScans_ ? 1 : 0) << std::endl;
         file << "ease=" << (easeIdle_ ? 1 : 0) << std::endl;
-        file << "marker_label=" << (markerLabelOn_ ? 1 : 0) << std::endl;
+        file << LabelSetting::configLine(markerLabelOn_) << std::endl;
         file << "threads=" << scanThreads_ << std::endl;
         file << "keeps=" << maxKeeps_ << std::endl;
         file << "snapshots=" << snapshotKeep_ << std::endl;
@@ -1140,6 +1140,9 @@ void Application::loadRegionConfig() {
                 // a sound for target ores: on only where the file says 1
                 // (TargetPing::readConfigLine)
                 if (TargetPing::readConfigLine(line, targetPing_)) continue;
+                // the label under the game's signal marker: on unless the
+                // file says 0 (LabelSetting::readConfigLine)
+                if (LabelSetting::readConfigLine(line, markerLabelOn_)) continue;
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
                 // recorddir=Z:\Resources\Videos\...: where Ctrl+Alt+R's
                 // sessions go; quotes and blanks around it are let go
@@ -1218,8 +1221,6 @@ void Application::loadRegionConfig() {
                 // ease=0 makes the scan run flat out. threads= caps how much of the
                 // machine one scan may take at once; 0 works it out from the core count.
                 else if (key == "ease") easeIdle_ = (value != 0);
-                // marker_label=0: no label under the game's signal marker
-                else if (key == "marker_label") markerLabelOn_ = (value != 0);
                 else if (key == "threads") scanThreads_ = std::clamp(value, 0, 64);
                 else if (key == "keeps") maxKeeps_ = std::clamp(value, 1, 1000);
                 else if (key == "snapshots") snapshotKeep_ = std::clamp(value, 1, 1000);

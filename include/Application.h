@@ -33,6 +33,7 @@
 #include "Feedback.h"
 #include "Crews.h"
 #include "TargetPing.h"
+#include "LabelSetting.h"
 #include "MarkerLabel.h"
 #include "GameHandle.h"
 #include "RefineryOrders.h"
@@ -700,6 +701,10 @@ private:
     // (LauncherStart) - nothing kept of it but Windows' own list
     void setLauncherStart(bool on);
     void setupSettings();            // the GUI told of both, and their boxes wired up
+    // Settings > Overlay's box for the marker label (SettingsService.cpp):
+    // ticked as region_config.txt says, a click saved and the label down at once
+    void setupMarkerLabelTick();
+    void setMarkerLabelOn(bool on);
     // The ping for a target ore (TargetPing.h, TargetPingService.cpp): the
     // Settings' box, off until ticked (targetping=1), and every signature the
     // scan reads handed to the rule that says when a ping is due
@@ -1117,7 +1122,7 @@ private:
 
     // ---- the label under the game's signal marker (MarkerLabel.h) ----
     // region_config.txt marker_label=0 turns it off
-    bool markerLabelOn_ = true;
+    bool markerLabelOn_ = LabelSetting::DEFAULT_ON;
 #ifdef _WIN32
     std::unique_ptr<MarkerLabelWindow> markerLabel_;   // made with the first reading it is for
     std::optional<MarkerLabel::Words> markerLabelWords_;   // what its picture says

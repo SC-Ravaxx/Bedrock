@@ -235,6 +235,7 @@ void checkGameSettingsFiles(bool& allPassed);
 void checkGameTelemetry(bool& allPassed);
 void checkLauncherStart(bool& allPassed);
 void checkLanguageChoice(bool& allPassed);
+void checkMarkerLabelTick(bool& allPassed);
 void checkTelemetryFeed(bool& allPassed);
 void checkWallet(bool& allPassed);
 void checkWalletLog(bool& allPassed);

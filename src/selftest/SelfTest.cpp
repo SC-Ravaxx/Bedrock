@@ -99,6 +99,7 @@ int runSelfTest() {
     checkGameTelemetry(allPassed);
     checkLauncherStart(allPassed);
     checkLanguageChoice(allPassed);
+    checkMarkerLabelTick(allPassed);
     checkTranslateLink(allPassed);
     checkTelemetryFeed(allPassed);
     checkWallet(allPassed);
