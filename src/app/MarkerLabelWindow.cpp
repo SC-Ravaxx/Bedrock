@@ -128,23 +128,23 @@ void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat&
     if (crop.empty() || inCrop.width < 4 || inCrop.height < 4) return;
     {
         std::lock_guard<std::mutex> hold(lock_);
-        const bool again = armed_ && value == value_ && upSince_.has_value() && !platePicture_.empty();
+        const bool again = armed_ && value == value_ && upSince_.has_value() && !platePictures_.empty();
         if (!again) {
             // a new sighting: up at the reading's place, its ten seconds from
             // the moment it shows
             plate_ = cv::Rect(inCrop.tl() + cropAt, inCrop.size());
-            platePicture_ = crop(inCrop).clone();
-            ink_ = MarkerLabel::inkBox(platePicture_);
+            platePictures_.begin(crop(inCrop));
+            ink_ = MarkerLabel::inkBox(platePictures_.now());
             upSince_.reset();
             newSighting_ = true;
         } else {
             // the same one read again: its picture renewed from this reading's
-            // crop at the sighting's own size. The place the follower holds is
+            // crop at the sighting's own size, where the sighting's first
+            // picture stands in it (MarkerLabel::Pictures). The place the follower holds is
             // newer than the reading's (taken when the scan's look began) -
             // kept, unless the follower has not seen the marker lately
             renewedAt_.reset();
-            if (const auto at = MarkerLabel::renewIn(crop, platePicture_)) {
-                platePicture_ = crop(*at).clone();
+            if (const auto at = platePictures_.renew(crop)) {
                 if (!followedLately_) renewedAt_ = cv::Rect(at->tl() + cropAt, at->size());
             }
             widenOnce_ = true;
@@ -319,7 +319,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         keepOut = keepOut_;
         plate = plate_;
         viewport = viewport_;
-        picture = platePicture_;
+        picture = platePictures_.now();
         ink = ink_;
         sighting = sighting_;
         value = value_;

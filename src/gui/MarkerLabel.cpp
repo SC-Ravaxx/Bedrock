@@ -145,6 +145,17 @@ void Follower::stepped(const Step& step, double now) {
     }
 }
 
+void Pictures::begin(const cv::Mat& plate) {
+    first_ = plate.clone();
+    now_ = first_;
+}
+
+std::optional<cv::Rect> Pictures::renew(const cv::Mat& crop) {
+    const auto at = renewIn(crop, first_);
+    if (at) now_ = crop(*at).clone();
+    return at;
+}
+
 bool Diary::due(const std::string& kind) const {
     return lines_ < DIARY_LINES && kind != last_;
 }

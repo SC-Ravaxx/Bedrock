@@ -99,6 +99,26 @@ Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& p
 // MIN_SCORE - then the old picture stays.
 std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture);
 
+// The pictures of one sighting: the one it began with, and the one the
+// follower matches now. A reading of the same value renews the second from
+// that reading's crop where the FIRST stands in it (renewIn). Measured
+// against the last renewed picture instead, each renewal passed its own
+// rounding on to the next - up to half a pixel a time - and over the hundreds
+// of readings while a rock is looked at for minutes the label walked off the
+// marker's middle: its ink is found once, in the first picture.
+class Pictures {
+public:
+    void begin(const cv::Mat& plate);
+    // The reading's crop: where the new picture was cut in it, or nothing
+    // (not found at MIN_SCORE: the picture stays as it was)
+    std::optional<cv::Rect> renew(const cv::Mat& crop);
+    const cv::Mat& now() const { return now_; }
+    bool empty() const { return now_.empty(); }
+
+private:
+    cv::Mat first_, now_;
+};
+
 // The follower between two readings, as MarkerLabelWindow's thread and
 // --labelreplay drive it. It searches only while the label is up - from an
 // accepted reading until the marker has gone unseen for LOST_AFTER_S or

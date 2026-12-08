@@ -482,6 +482,30 @@ void checkMarkerLabel(bool& allPassed) {
                                           std::to_string(card.y - inkBottom) + " px under it, the plate's bottom " +
                                           std::to_string(cut.y + cut.height - inkBottom) + " px lower)");
         }
+        // read again and again - a rock looked at for a minute is read a
+        // couple of hundred times, each time at its own fraction of a pixel:
+        // the picture renewed each time is still cut where the marker is, to
+        // the pixel, after all of them (measured against the last renewed
+        // picture, the roundings added up and the label walked off)
+        {
+            ML::Pictures pictures;
+            pictures.begin(plate);
+            cv::RNG rng(1208);
+            int worst = 0, renewed = 0;
+            for (int i = 0; i < 200; i++) {
+                const double dx = rng.uniform(-15.0, 15.0), dy = rng.uniform(-10.0, 10.0);
+                if (const auto at = pictures.renew(moved(screen, dx, dy))) {
+                    renewed++;
+                    worst = (std::max)(worst, (std::max)(std::abs(at->x - (last.x + static_cast<int>(std::lround(dx)))),
+                                                         std::abs(at->y - (last.y + static_cast<int>(std::lround(dy))))));
+                }
+            }
+            allPassed &= check(renewed == 200 && worst <= 1,
+                               std::string("marker label: tests/") + marker.file +
+                                   " read again 200 times at fractions of a pixel - each renewed picture is cut "
+                                   "where the marker is (worst " + std::to_string(worst) + " px off, " +
+                                   std::to_string(renewed) + " renewed)");
+        }
         // read again: the sighting's picture is found in the new reading's
         // crop and renewed there at its own size; not in a crop without it
         const auto renewed = ML::renewIn(moved(screen, 5, -3), plate);

@@ -277,7 +277,7 @@ int replay(const std::vector<std::string>& files) {
     // the follower's state, as MarkerLabelWindow keeps it
     ML::Follower follower;
     int value = 0;
-    cv::Mat picture;
+    ML::Pictures pictures;   // the sighting's picture and the one followed now, as MarkerLabelWindow keeps them
     cv::Rect ink;   // the marker as seen inside the plate's picture (MarkerLabel::inkBox)
     std::deque<std::pair<int, Look>> pending;   // a look's result and the frame it reaches the label
     Stats stepMs;
@@ -324,8 +324,7 @@ int replay(const std::vector<std::string>& files) {
                 // sighting's size where it stands in the reading's crop
                 const bool lately = follower.sinceSeen(t) < 0.2;
                 std::optional<cv::Rect> renewedAt;
-                if (const auto at = ML::renewIn(got.crop, picture)) {
-                    picture = got.crop(*at).clone();
+                if (const auto at = pictures.renew(got.crop)) {
                     if (!lately) renewedAt = cv::Rect(at->tl() + got.cropAt, at->size());
                     event += " renewed";
                 } else {
@@ -336,8 +335,8 @@ int replay(const std::vector<std::string>& files) {
                 continue;
             }
             value = got.value;
-            picture = got.picture;
-            ink = ML::inkBox(picture);
+            pictures.begin(got.picture);
+            ink = ML::inkBox(pictures.now());
             // the label's gap: the marker's ink to the card at 100 % (28 px tall)
             const cv::Rect seen = ink + got.plate.tl();
             const cv::Rect card = ML::placeFor(seen, cv::Size(120, 28), viewport);
@@ -351,7 +350,7 @@ int replay(const std::vector<std::string>& files) {
         double ms = -1.0;
         if (const auto box = follower.searchNow(t, viewport)) {
             const auto t0 = Clock::now();
-            const ML::Step step = ML::followStep(frame(*box), box->tl(), picture, follower.plate());
+            const ML::Step step = ML::followStep(frame(*box), box->tl(), pictures.now(), follower.plate());
             ms = msSince(t0);
             stepMs.add(ms);
             follower.stepped(step, t);
