@@ -473,6 +473,32 @@ private:
     bool contentsSecond_ = false;            // ...read once so far: the next look reads it again at once
     FiveListMemory contentsKept_;            // 5.0: what the rock on view's looks read of each line (fiveListVoices)
     FiveListVotes contentsVotes_;            // 5.0: the whole lists read, a few rocks back (FiveListVotes::inDoubt)
+    // 5.0: the looks that left no rock on view, own mass read twice, their
+    // lists as cut (the last eight), and those handed to the rock on view at
+    // its first reading - each line of a whole reading said alike on another
+    // look of the rock is its second of two (fiveListLinesAlike)
+    void noteFiveLookForList(int frameRows);
+    bool linesAlikeFor(float mass);
+    void forgetFiveLooksBefore();
+    bool keepLinesAlike(RockContents& read);
+    bool linesAlikeNow();
+    bool collectLinesAlike();
+    // ...its own line reader (a reader runs one line at a time), shared
+    // with the job reading with it: one such job at a time
+    std::shared_ptr<TextLineReader> alikeLines_;
+    struct LinesAlike {
+        std::shared_ptr<std::future<bool>> job;   // a reading's lines said alike, in a job of its own
+        RockContents read;                         // ...that reading
+        std::string key;
+        float mass = 0;                            // ...the rock it was read for
+        bool stale = false;                        // ...the view cleared since
+    } contentsAlike_;
+    FiveLookBefore contentsLookNow_;         // ...this look's, kept at the next look if it left no rock on view
+    bool contentsLookNew_ = false;
+    std::vector<FiveLookBefore> contentsBefore_;
+    std::vector<FiveLookBefore> contentsBeforeRock_;
+    float contentsBeforeFor_ = 0;            // ...the rock they were handed to
+    int contentsBeforeRestarts_ = -1;
     bool contentsJobFeeds_ = false;          // ...and whether the reading under way goes into it
     FiveListSum contentsSum_;                // 5.0: the rock on view's looks summed, for its list (readFiveListSum)
     bool contentsJobSums_ = false;           // ...and whether the reading under way goes into it

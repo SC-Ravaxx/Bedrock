@@ -423,6 +423,7 @@ void Application::lookForRock() {
         // are one voice (FiveSteadier::add, NOTES_five_glyph round 10)
         fiveSteadier_.twoVoices(true);
         const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
+        noteFiveLookForList(frame.rows);   // (the list's looks before the figures: fiveListLinesAlike)
         panel.note += "; " + fiveSteadier_.note();
         // A look seen by colour only below the sure bar (FiveLook::colourBelowBar)
         // is taken only as the steadier gives it, never on its own reading

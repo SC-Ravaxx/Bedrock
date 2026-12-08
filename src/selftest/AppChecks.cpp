@@ -297,6 +297,66 @@ void checkAppServices(bool& allPassed) {
                            "the rock said one share otherwise - the list alone, another rock's, two shares off, a "
                            "quality otherwise, a line fewer (" + std::to_string(trapped) + " held)");
     }();
+    // ---- a list by its lines: each line alike on another look of the rock (composition round 2) ----
+    [&] {
+        // session 232327, the 1,176 kg Laranite rock: three looks before its
+        // figures read every line of its list, the one look with the figures
+        // on view read it whole - and the rock was gone before a second reading
+        const auto rowsOf = [](std::initializer_list<const char*> texts) {
+            std::vector<SCMiner::FiveFigure> rows;
+            for (const char* text : texts) {
+                SCMiner::FiveFigure row;
+                row.labelText = text;
+                row.labelMean = 0.9f;   // (read as given: no reader needed)
+                rows.push_back(row);
+            }
+            return rows;
+        };
+        const auto lookOf = [&](float mass, std::initializer_list<const char*> texts) {
+            return std::vector<SCMiner::FiveLookBefore>{{mass, rowsOf(texts)}};
+        };
+        SCMiner::TextLineReader unread;
+        SCMiner::RockContents read, earlier;
+        const bool whole = SCMiner::readFiveContents(rowsOf({"6.74% LARANITE (RAW 698", "39.59% LARANITE (RAW 298",
+                                                             "7.52% TUNGSTEN(ORE)530", "46.13% INERT MATERIAI 0"}),
+                                                     "Laranite", 1176, 12.36f, unread, read);
+        const SCMiner::FiveListMemory none;
+        const bool byLook = SCMiner::fiveListLinesAlike(
+            read, 1176, none,
+            lookOf(1176, {"6.74% LARANITE (RAW 698", "39.59% LARANITE (RAW 298", "7.52% TUNGSTEN (ORE)530", "46.13% INERT MATERIA 0"}),
+            unread);
+        // two lines from an earlier reading of the rock, two from a look before
+        SCMiner::readFiveContents(rowsOf({"6.74% LARANITE (RAW 698", "39.59% LARANITE (RAW 298", "7.52% TUNGSTEN (ORE 53"}),
+                                  "Laranite", 1176, 12.36f, unread, earlier);
+        SCMiner::FiveListMemory memory;
+        memory.forRock(1176, 10);
+        memory.add(earlier);
+        const bool byBoth = SCMiner::fiveListLinesAlike(
+            read, 1176, memory,
+            lookOf(1176, {"6.14% LARANITE (RAW 698", "39.39% LARANITE (RAW 298", "7.52% TUNGSTEN (ORE)530", "46.13% INERT MATERIA 0"}),
+            unread);
+        // ...and nothing said where a line reads otherwise, a quality
+        // otherwise, the look is another mass's, a line above was not cut, or
+        // the rock's readings alone had some lines
+        int said = 0;
+        for (const auto& look :
+             {lookOf(1176, {"6.74% LARANITE (RAW 698", "39.39% LARANITE (RAW 298", "7.52% TUNGSTEN (ORE)530", "46.13% INERT MATERIA 0"}),
+              lookOf(1176, {"6.74% LARANITE (RAW 698", "39.59% LARANITE (RAW 298", "7.52% TUNGSTEN (ORE)536", "46.13% INERT MATERIA 0"}),
+              lookOf(1260, {"6.74% LARANITE (RAW 698", "39.59% LARANITE (RAW 298", "7.52% TUNGSTEN (ORE)530", "46.13% INERT MATERIA 0"})}) {
+            said += SCMiner::fiveListLinesAlike(read, 1176, none, look, unread) ? 1 : 0;
+        }
+        std::vector<SCMiner::FiveLookBefore> uncut =
+            lookOf(1176, {"6.74% LARANITE (RAW 698", "", "7.52% TUNGSTEN (ORE)530", "46.13% INERT MATERIA 0"});
+        uncut[0].list[1].labelMean = -1;   // (no cut there: the rows under it are no lines of this list)
+        said += SCMiner::fiveListLinesAlike(read, 1176, none, uncut, unread) ? 1 : 0;
+        said += SCMiner::fiveListLinesAlike(read, 1176, memory, {}, unread) ? 1 : 0;
+        allPassed &= check(whole && byLook && byBoth && said == 0,
+                           "List by its lines: a whole reading whose every line another look of the rock read alike is "
+                           "its own second (1,176 kg of 232327: all four lines on a look before the figures; two on "
+                           "the rock's readings, two on such a look); nothing said where a line reads otherwise, a "
+                           "quality otherwise, the look is another mass's, a line above was not cut, or only the "
+                           "rock's readings had some lines (" + std::to_string(said) + " said)");
+    }();
     // ---- the next rock's list read beside the list on view (light round 17) ----
     {
         allPassed &= check(App::listAsked(81, 81, 508) && !App::listAsked(81, 81, 0) && !App::listAsked(81, 81, 82) &&

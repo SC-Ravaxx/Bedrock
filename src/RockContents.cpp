@@ -1185,6 +1185,39 @@ bool FiveListVotes::inDoubt(float mass, const std::string& key) const {
     return false;
 }
 
+bool fiveListLinesAlike(const RockContents& read, float mass, const FiveListMemory& memory,
+                        const std::vector<FiveLookBefore>& before, TextLineReader& lines, int* rowsRead) {
+    const size_t n = read.parts.size();
+    if (!read.whole || n == 0 || read.lines.size() < n) return false;
+    for (size_t k = 0; k < n; k++) {
+        const FiveListSlot& line = read.lines[k];
+        if (!line.parsed) return false;
+        bool alike = false;
+        if (k < memory.slots.size()) {
+            alike = std::any_of(memory.slots[k].begin(), memory.slots[k].end(),
+                                [&](const FiveListSlot& other) { return other.parsed && sameValue(other, line); });
+        }
+        for (auto look = before.rbegin(); !alike && look != before.rend(); ++look) {
+            if (!sameMassRead(look->mass, mass) || k >= look->list.size()) continue;
+            // (down to the first line the look did not cut, as readFiveContents reads a list)
+            bool cut = true;
+            for (size_t j = 0; j <= k && cut; j++) cut = look->list[j].labelMean >= 0 || !look->list[j].labelRow.empty();
+            if (!cut) continue;
+            const FiveFigure& row = look->list[k];
+            std::string text = row.labelText;
+            if (row.labelMean < 0) {
+                if (!lines.ready()) continue;
+                text = lines.read(row.labelRow).text;
+                if (rowsRead) ++*rowsRead;
+            }
+            const FiveListSlot other = listSlotOf(text);
+            alike = other.parsed && sameValue(other, line);
+        }
+        if (!alike) return false;   // (a line no other look said)
+    }
+    return true;
+}
+
 void readFiveListSum(const std::vector<FiveFigure>& list, const std::vector<std::array<int, 6>>& words,
                      const std::string& rockOre, float mass, float scu, TextLineReader& lines, FiveListSum& sum,
                      RockContents& out) {

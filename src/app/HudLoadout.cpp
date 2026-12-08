@@ -269,6 +269,7 @@ void Application::clearRockView() {
     contentsTries_ = 0;
     contentsSecond_ = false;
     contentsKept_ = FiveListMemory();
+    forgetFiveLooksBefore();
     contentsSum_ = FiveListSum();
 }
 

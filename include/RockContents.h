@@ -28,6 +28,7 @@
 #include "FiveListSum.h"
 
 #include <cstddef>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -67,6 +68,9 @@ struct RockContents {
     std::string note;        // for the tools: why not, or how it was read
     double ms = 0;
     std::vector<FiveListSlot> lines;   // 5.0: each line read on the look, from the top
+    // 5.0: whether every line was read alike on another look of the rock
+    // (fiveListLinesAlike), read in a job of its own; none where not asked
+    std::shared_ptr<std::future<bool>> linesAlike;
     // 5.0: what the look gave the rock's summed list, and the list the sum
     // gives with it (readFiveListSum); none where the look was not summed
     std::shared_ptr<const FiveListSumRead> summed;
@@ -109,6 +113,25 @@ struct FiveListVotes {
     void add(float mass, const std::string& key);
     bool inDoubt(float mass, const std::string& key) const;
 };
+
+// A 5.0 look that left no rock on view, its own mass read alike twice: the
+// lines of its list as cut, kept unread for the rock of that mass, whose
+// figures the view has not given yet (Application::noteFiveLookForList)
+struct FiveLookBefore {
+    float mass = 0;
+    std::vector<FiveFigure> list;
+};
+
+// A whole 5.0 reading for the rock of `mass` whose every line another look of
+// the rock read alike: one of the rock's readings so far (`memory`), or - read
+// now, the newest first, and only where those lack the line - one of the looks
+// of its mass from before its figures came (`before`). Per line two looks
+// alike, not the whole list twice (line bright round 4): on session 232327
+// the 1,176 kg rock's three looks before its figures read every line, and the
+// one look with its figures on view read them whole - the rock was gone before
+// a second. `rowsRead`: the lines read for it.
+bool fiveListLinesAlike(const RockContents& read, float mass, const FiveListMemory& memory,
+                        const std::vector<FiveLookBefore>& before, TextLineReader& lines, int* rowsRead = nullptr);
 
 // Two masses read for one rock: the same, or the same with one figure
 // misread (21,460 and 21,464 on one Copper rock, look by look). Two rocks a
