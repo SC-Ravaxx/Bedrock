@@ -45,9 +45,11 @@ public:
     // crop and where that crop stands on the screen, the game's viewport. A
     // value other than the one up, or a label that was down, is a new sighting
     // (the plate's picture cut from the crop); the same one read again renews
-    // the picture at the sighting's size (MarkerLabel::renewIn).
+    // the picture at the sighting's size (MarkerLabel::renewIn). `digits`: the
+    // row the reader read the figures from, on the screen (empty: not known) -
+    // the marker's ink is looked for on it (MarkerLabel::inkAbout).
     void sighted(int value, const cv::Rect& plate, const cv::Mat& crop, const cv::Point& cropAt,
-                 const cv::Rect& viewport);
+                 const cv::Rect& viewport, const cv::Rect& digits = cv::Rect());
     // The picture to show, premultiplied BGRA rows of `width` pixels (the GUI
     // paints it: MinerGUI::paintMarkerLabel)
     void setPicture(int width, int height, std::vector<std::uint32_t> pixels);

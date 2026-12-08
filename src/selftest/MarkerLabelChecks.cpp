@@ -403,10 +403,16 @@ void checkMarkerLabel(bool& allPassed) {
         const char* file;
         const wchar_t* resource;
         cv::Rect plate;   // pin and figures, as the pictures show them
+        cv::Rect digits;  // the figures' row as the reader reads it (SignatureChecks' FIVE_ROWS)
+        // The plate as the reader hands it back - beginning inside the pin:
+        // 6000 measured by --labelreplay on the picture, 22000 cut alike
+        cv::Rect readerPlate;
     } MARKERS[] = {
-        {"five_marker_6000.png", L"SELFTEST_FIVE_MARKER_6000", cv::Rect(38, 22, 90, 24)},
-        {"five_marker_22000.png", L"SELFTEST_FIVE_MARKER_22000", cv::Rect(115, 31, 87, 24)},
-        {"canopy_marker_60000.png", L"SELFTEST_MARKER_CANOPY", cv::Rect(68, 26, 87, 21)},
+        {"five_marker_6000.png", L"SELFTEST_FIVE_MARKER_6000", cv::Rect(38, 22, 90, 24), cv::Rect(75, 24, 46, 15),
+         cv::Rect(53, 17, 91, 30)},
+        {"five_marker_22000.png", L"SELFTEST_FIVE_MARKER_22000", cv::Rect(115, 31, 87, 24), cv::Rect(153, 37, 43, 13),
+         cv::Rect(130, 26, 76, 30)},
+        {"canopy_marker_60000.png", L"SELFTEST_MARKER_CANOPY", cv::Rect(68, 26, 87, 21), cv::Rect(), cv::Rect()},
     };
     for (const Marker& marker : MARKERS) {
         const cv::Mat picture = testPicture(marker.file, marker.resource);
@@ -481,6 +487,47 @@ void checkMarkerLabel(bool& allPassed) {
                                           " of the marker's " + std::to_string(last.height) + " px, card " +
                                           std::to_string(card.y - inkBottom) + " px under it, the plate's bottom " +
                                           std::to_string(cut.y + cut.height - inkBottom) + " px lower)");
+        }
+        // the ink about the plate the reader found - it begins inside the pin
+        // here, as on five_marker_6000 (measured by --labelreplay) - on the
+        // row the figures were read from: the pin and the figures, not the
+        // figures alone (the pin dropped as touching the plate picture's
+        // edge), not a speck or a bright stone of the ground beside them
+        if (marker.digits.area() > 0) {
+            const cv::Rect tightCut = cv::Rect(last.x - 5, last.y - 10, last.width + 10, last.height + 23) & all;
+            const cv::Rect tight = ML::inkBox(screen(tightCut)) + tightCut.tl();
+            const cv::Rect readerPlate = marker.readerPlate + cv::Point(pad, pad);
+            const cv::Rect digits = marker.digits + cv::Point(pad, pad);
+            cv::Mat stony = screen.clone();
+            stony(cv::Rect(last.x + last.width + 4, last.y + last.height / 2 - 3, 5, 6))
+                .setTo(cv::Scalar(170, 195, 215));   // sunlit pale stone, BGR
+            const cv::Rect asRead = ML::inkAbout(screen, readerPlate, digits) + readerPlate.tl();
+            const cv::Rect withStone = ML::inkAbout(stony, readerPlate, digits) + readerPlate.tl();
+            const cv::Rect plateAlone = ML::inkBox(screen(readerPlate)) + readerPlate.tl();
+            allPassed &= check(asRead == tight && withStone == tight,
+                               std::string("marker label: tests/") + marker.file +
+                                   " - the ink about the reader's plate, on the figures' row, is the pin and the "
+                                   "figures, a bright stone beside them or not (" + rectText(asRead - last.tl()) +
+                                   " and " + rectText(withStone - last.tl()) + ", the pin and figures " +
+                                   rectText(tight - last.tl()) + "; in the plate's picture alone " +
+                                   rectText(plateAlone - last.tl()) + ")");
+            // the HUD's own figures across the marker (a recording of 17 Nov:
+            // the big "88" over "17,080"): a bright bar from above into the
+            // last figure takes the figures it touches out of the ink - the
+            // row the reader read them from keeps the label on the middle
+            cv::Mat crossed = screen.clone();
+            const int barTop = readerPlate.y - 25;
+            crossed(cv::Rect(digits.x + digits.width - 6, barTop, 3, digits.y + digits.height / 2 - barTop))
+                .setTo(cv::Scalar(0, 220, 255));   // the HUD's yellow, BGR
+            const cv::Rect acrossIt = ML::inkAbout(crossed, readerPlate, digits) + readerPlate.tl();
+            // the middles' distance in half pixels
+            const int offTwice = (acrossIt.x * 2 + acrossIt.width) - (tight.x * 2 + tight.width);
+            const std::string offText = (offTwice < 0 ? "-" : "") + std::to_string(std::abs(offTwice) / 2) +
+                                        (std::abs(offTwice) % 2 ? ".5" : "");
+            allPassed &= check(std::abs(offTwice) <= 2,
+                               std::string("marker label: tests/") + marker.file +
+                                   " with a bright bar of the HUD across its figures - the ink's middle is the pin "
+                                   "and figures' (" + rectText(acrossIt - last.tl()) + ", " + offText + " px off)");
         }
         // read again and again - a rock looked at for a minute is read a
         // couple of hundred times, each time at its own fraction of a pixel:

@@ -1131,8 +1131,10 @@ private:
     unsigned markerLabelDpi_ = 0;      // ...painted for this DPI of the game's monitor
     int markerLabelValue_ = 0;         // the value it was put up for
     // MarkerLabelService.cpp: an accepted reading of `value` - its candidate's
-    // screen rect, the crop and the plate the reader found in it
-    void markerLabelSighted(int value, const cv::Rect& takenFrom, const cv::Mat& crop, const cv::Rect& plateInCrop);
+    // screen rect, the crop, the plate the reader found in it and the row it
+    // read the figures from (empty: not known)
+    void markerLabelSighted(int value, const cv::Rect& takenFrom, const cv::Mat& crop, const cv::Rect& plateInCrop,
+                            const cv::Rect& digitsInCrop);
     bool markerLabelAllowed() const;
     void paintMarkerLabel(bool rim, unsigned dpi);
     // ...and each round of the main loop: up or down, the rim on the beat

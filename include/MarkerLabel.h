@@ -52,8 +52,30 @@ cv::Rect placeFor(const cv::Rect& marker, const cv::Size& label, const cv::Rect&
 // edges. The reader's plate reaches well past it - 12 to 15 px below it at
 // 1440p on the owner's recording - and a label placed from the plate stood
 // 20-25 px under the marker. The whole picture where no such ink is found.
+// Where the reader says where it read the figures (`digits`, in the
+// picture's pixels), only what stands on their row counts - its middle within
+// half a row height of the row, and reaching into the room from PIN_ROOM row
+// heights left of the figures to half a row height past their end: on a
+// planet the ground carries red too. The pin ends 0.4 row heights before the
+// figures and begins 1.8 to 2.25 before them on the self-test's markers: it
+// reaches into the room, what lies left of it does not.
 constexpr int INK_RED = 150;
-cv::Rect inkBox(const cv::Mat& plate);
+constexpr double PIN_ROOM = 1.5;
+cv::Rect inkBox(const cv::Mat& plate, const cv::Rect& digits = cv::Rect());
+
+// The marker's ink about the reader's `plate` in the reading's `crop`: inkBox
+// over the plate widened by its height at the sides and half of it above and
+// below, on the figures' row (`digits`, in the crop's pixels) - handed back in
+// the plate's own pixels, so it may reach past the plate. The reader's plate
+// begins inside the pin at times (tests/five_marker_6000.png: the plate from
+// x 53, the pin from 48): in the plate's picture alone the pin touched the
+// edge and was dropped, specks of the ground beside the pin or a dot beside
+// the figures came in - on a recording of 17 Nov the label stood 6 to 14 px
+// beside the marker's middle in 3 of 13 sightings. The row itself counts as
+// ink too: where the reader read the figures, they are, also where their ink
+// ran into the HUD's own bright figures across the marker and was left out
+// with them. Without the row: inkBox over the plate's picture, as before.
+cv::Rect inkAbout(const cv::Mat& crop, const cv::Rect& plate, const cv::Rect& digits);
 
 // Whether it is up. A reading put it up (sighted) and its value still stands;
 // gone with the setting, live mode, the rock's scan panel, the game not in

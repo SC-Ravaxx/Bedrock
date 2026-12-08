@@ -41,7 +41,7 @@ void Application::paintMarkerLabel(bool rim, unsigned dpi) {
 }
 
 void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const cv::Mat& crop,
-                                     const cv::Rect& plateInCrop) {
+                                     const cv::Rect& plateInCrop, const cv::Rect& digitsInCrop) {
     if (!markerLabelOn_ || !gui_ || crop.empty()) return;
     // the plate the reading found, not the crop round it: the crop's size
     // changes from look to look by 40 px and more
@@ -79,7 +79,9 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
         paintMarkerLabel(rim, dpi);
     }
     markerLabelValue_ = value;
-    markerLabel_->sighted(value, onScreen, crop, takenFrom.tl(), app_detail::pictureFor(signatureRegion_));
+    // the figures' row on the screen, where the reader gave one
+    const cv::Rect digits = digitsInCrop.area() > 0 ? digitsInCrop + takenFrom.tl() : cv::Rect();
+    markerLabel_->sighted(value, onScreen, crop, takenFrom.tl(), app_detail::pictureFor(signatureRegion_), digits);
     markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow(), markerLabelWhyNot(markerLabelOn_,
                         liveModeActive_, gui_->rockInView()));
 }

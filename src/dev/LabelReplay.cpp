@@ -75,6 +75,7 @@ struct Look {
     cv::Mat picture;   // the plate, cut from this look's frame
     cv::Mat crop;      // the candidate's crop the reading came from...
     cv::Point cropAt;  // ...and where it stands on the screen
+    cv::Rect digits;   // the row the figures were read from, on the screen
     std::string why;
 };
 
@@ -197,6 +198,7 @@ public:
             out.picture = crop(plate).clone();
             out.crop = crop;
             out.cropAt = cv::Point(area.x + label.x, area.y + label.y);
+            if (reading.digitBox.area() > 0) out.digits = reading.digitBox + out.cropAt;
             out.why = std::string(singleFrame ? "accepted-flash " : "accepted ") + std::to_string(shown) + " plate " +
                       std::to_string(out.plate.x) + "," + std::to_string(out.plate.y) + " " +
                       std::to_string(out.plate.width) + "x" + std::to_string(out.plate.height);
@@ -336,10 +338,15 @@ int replay(const std::vector<std::string>& files) {
             }
             value = got.value;
             pictures.begin(got.picture);
-            ink = ML::inkBox(pictures.now());
+            ink = ML::inkAbout(got.crop, got.plate - got.cropAt,
+                               got.digits.area() > 0 ? got.digits - got.cropAt : cv::Rect());
             // the label's gap: the marker's ink to the card at 100 % (28 px tall)
             const cv::Rect seen = ink + got.plate.tl();
             const cv::Rect card = ML::placeFor(seen, cv::Size(120, 28), viewport);
+            // ...the row the figures were read from, and the ink as the
+            // plate's picture alone gave it before round 3
+            event += " digits " + (got.digits.area() > 0 ? rect(got.digits) : std::string("none")) +
+                     " plate-alone ink " + rect(ML::inkBox(got.picture) + got.plate.tl());
             event += " ink " + rect(seen) + " (plate bottom " +
                      std::to_string(got.plate.y + got.plate.height - (seen.y + seen.height)) + " px lower), gap " +
                      std::to_string(card.y - (seen.y + seen.height));

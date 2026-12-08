@@ -236,6 +236,7 @@ void Application::processScanWithGUI() {
     double winningPin = 0.0;        // the pin beside the winning row, 0..1
     bool winningSeparator = false;  // its thousands comma was seen
     cv::Rect winningPlate;   // where the plate sat inside the winning crop
+    cv::Rect winningDigits;  // ...and the row its figures were read from (the marker label's ink)
     int ocrTries = 0;
     cv::Mat winningImage = labelCandidates.front().image;
 
@@ -379,6 +380,7 @@ void Application::processScanWithGUI() {
                 exactValue = analyzer_.isKnownSignature(*glyphValue);
                 fromGlyphs = true;
                 winningPlate = glyphReading.plate;
+                winningDigits = glyphReading.digitBox;
                 winningPin = glyphReading.pinScore;
                 winningSeparator = glyphReading.separator;
                 voiceNow = SignatureVoice{true, false, false};
@@ -518,6 +520,7 @@ void Application::processScanWithGUI() {
             repairedRead = true;
             cleanUnknown = false;
             winningPlate = tried.reading.plate;
+            winningDigits = tried.reading.digitBox;
             winningPin = tried.reading.pinScore;
             winningSeparator = tried.reading.separator;
             // the line alone - with the glyph reader's own figures where they
@@ -774,7 +777,7 @@ void Application::processScanWithGUI() {
         targetRead(scannedValue);
 #ifdef _WIN32
         // ...the label under the marker, from this reading's plate
-        markerLabelSighted(scannedValue, takenFrom, winningImage, winningPlate);
+        markerLabelSighted(scannedValue, takenFrom, winningImage, winningPlate, winningDigits);
 #endif
         return;
     }
@@ -788,7 +791,7 @@ void Application::processScanWithGUI() {
         gui_->updateResults(scannedValue, results, confidence, analyzer_.outOfPlace());
     }
 #ifdef _WIN32
-    markerLabelSighted(scannedValue, takenFrom, winningImage, winningPlate);
+    markerLabelSighted(scannedValue, takenFrom, winningImage, winningPlate, winningDigits);
 #endif
 
     displayResultsCompact(results, scannedValue);

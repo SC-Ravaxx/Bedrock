@@ -42,7 +42,7 @@ cv::Rect placeFor(const cv::Rect& marker, const cv::Size& label, const cv::Rect&
     return at;
 }
 
-cv::Rect inkBox(const cv::Mat& plate) {
+cv::Rect inkBox(const cv::Mat& plate, const cv::Rect& digits) {
     const cv::Rect all(0, 0, plate.cols, plate.rows);
     if (plate.empty() || plate.channels() < 3 || plate.rows < 8 || plate.cols < 8) return all;
     std::vector<cv::Mat> planes;
@@ -53,18 +53,45 @@ cv::Rect inkBox(const cv::Mat& plate) {
     // the reader centres its plate on the marker: the pin and the figures
     // cross its middle; what touches the picture's edge is the scene
     const int bandTop = plate.rows * 3 / 10, bandBottom = plate.rows * 7 / 10;
+    // ...and, the figures' row known, only what stands on it
+    const bool onRow = digits.area() > 0;
+    const int rowTop = digits.y - digits.height / 2, rowBottom = digits.y + digits.height + digits.height / 2;
+    const int rowLeft = digits.x - static_cast<int>(std::lround(digits.height * PIN_ROOM));
+    const int rowRight = digits.x + digits.width + digits.height / 2;
     cv::Rect box;
     for (int i = 1; i < count; i++) {
         const cv::Rect part(stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP),
                             stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT));
         if (stats.at<int>(i, cv::CC_STAT_AREA) < 3) continue;   // a speck
         if (part.y >= bandBottom || part.y + part.height <= bandTop) continue;
+        if (onRow) {
+            const int middle = part.y + part.height / 2;
+            if (middle < rowTop || middle > rowBottom || part.x + part.width <= rowLeft || part.x >= rowRight) continue;
+        }
         if (part.x == 0 || part.y == 0 || part.x + part.width == plate.cols || part.y + part.height == plate.rows) {
             continue;
         }
         box = box.area() > 0 ? (box | part) : part;
     }
     return box.area() > 0 ? box : all;
+}
+
+cv::Rect inkAbout(const cv::Mat& crop, const cv::Rect& plate, const cv::Rect& digits) {
+    const cv::Rect all(0, 0, crop.cols, crop.rows);
+    const cv::Rect inCrop = plate & all;
+    if (crop.empty() || inCrop.area() <= 0) return cv::Rect(0, 0, plate.width, plate.height);
+    const cv::Rect old = inkBox(crop(inCrop)) + inCrop.tl() - plate.tl();
+    if (digits.area() <= 0) return old;
+    const int h = plate.height;
+    const cv::Rect about = cv::Rect(plate.x - h, plate.y - h / 2, plate.width + 2 * h, plate.height + h) & all;
+    const cv::Rect found = inkBox(crop(about), digits - about.tl());
+    // nothing on the row (inkBox hands back the whole picture then): as before
+    if (found == cv::Rect(0, 0, about.width, about.height)) return old;
+    // ...and the row itself: where the reader read the figures, they are -
+    // also where their ink ran into something brighter and was left out with
+    // it (a recording of 17 Nov, 15:53:30: the HUD's big "88" across
+    // "17,080" - the ink found was the pin and "17,", the label 15 px left)
+    return ((found + about.tl()) | (digits & all)) - plate.tl();
 }
 
 bool shown(const Conditions& c) {

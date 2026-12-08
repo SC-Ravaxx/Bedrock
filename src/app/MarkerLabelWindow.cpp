@@ -123,7 +123,7 @@ MarkerLabelWindow::~MarkerLabelWindow() {
 }
 
 void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat& crop, const cv::Point& cropAt,
-                                const cv::Rect& viewport) {
+                                const cv::Rect& viewport, const cv::Rect& digits) {
     const cv::Rect inCrop = cv::Rect(plate.tl() - cropAt, plate.size()) & cv::Rect(0, 0, crop.cols, crop.rows);
     if (crop.empty() || inCrop.width < 4 || inCrop.height < 4) return;
     {
@@ -134,7 +134,7 @@ void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat&
             // the moment it shows
             plate_ = cv::Rect(inCrop.tl() + cropAt, inCrop.size());
             platePictures_.begin(crop(inCrop));
-            ink_ = MarkerLabel::inkBox(platePictures_.now());
+            ink_ = MarkerLabel::inkAbout(crop, inCrop, digits.area() > 0 ? digits - cropAt : cv::Rect());
             upSince_.reset();
             newSighting_ = true;
         } else {
