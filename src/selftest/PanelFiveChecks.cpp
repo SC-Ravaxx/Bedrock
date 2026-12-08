@@ -1577,8 +1577,8 @@ void checkFivePanel(bool& allPassed) {
             // and their instability 0.00 beside its 8.00 (one numeral off) held
             // it too: it was never given. Where the Hyun rule is on, a look of
             // 97 kg, +24% 29%, -35% 8.00 and 1.88 SCU, two looks of the zeros
-            // and a look of the same figures give the rock; with the rule off
-            // the tally holds it as before. Looks of the zeros give nothing,
+            // and a look of the same figures give the rock (on every ship
+            // since round 5: the check after this one). Looks of the zeros give nothing,
             // alone or where the tallies by label stand at the rock before them
             // (91 kg given on two looks sure of every row)
             [&] {
@@ -1627,8 +1627,8 @@ void checkFivePanel(bool& allPassed) {
                     row(l.volume, "0.00 SCU", 0.95f);
                     return l;
                 };
-                SCMiner::FiveSteadier on, off, alone, after91;
-                for (SCMiner::FiveSteadier* s : {&on, &off, &alone, &after91}) {
+                SCMiner::FiveSteadier on, alone, after91;
+                for (SCMiner::FiveSteadier* s : {&on, &alone, &after91}) {
                     s->readByLabel(true);
                     s->twoVoices(true);
                 }
@@ -1640,8 +1640,8 @@ void checkFivePanel(bool& allPassed) {
                     for (int i = 0; i < 2; i++) onZeros = s.add(zeros(), r) || onZeros;
                     return s.add(values(), r);
                 };
-                SCMiner::RockStats onR, offR, aloneR, after91R;
-                bool onBefore = false, onZeros = false, offBefore = false, offZeros = false;
+                SCMiner::RockStats onR, aloneR, after91R;
+                bool onBefore = false, onZeros = false;
                 SCMiner::setPanelHyun(true);
                 const bool onGiven = run(on, onR, onBefore, onZeros);
                 bool aloneGiven = false;
@@ -1655,19 +1655,120 @@ void checkFivePanel(bool& allPassed) {
                     if (after91.note().find("the game's zeros") != std::string::npos) after91Held = after91.note();
                 }
                 SCMiner::setPanelHyun(false);
-                const bool offGiven = run(off, offR, offBefore, offZeros);
                 allPassed &= check(!onBefore && !onZeros && onGiven && onR.mass == 97.0f && onR.resistance == 29.0f &&
                                        std::abs(onR.instability - 8.00f) < 1e-4f && onR.resistanceDelta == 24.0f &&
                                        onR.instabilityDelta == -35.0f && std::abs(onR.scu - 1.88f) < 1e-4f &&
-                                       !offBefore && !offZeros && !offGiven &&
-                                       off.note().find("two looks, the rows' tally") != std::string::npos &&
                                        !aloneGiven && given91 && !after91Given && !after91Held.empty(),
                                    "5.0 panel, the game's zeros vote in no tally: where the Hyun rule is on, a look of 97 kg, "
                                    "+24% 29%, -35% 8.00 and 1.88 SCU, two looks of the game's zeros (0.00, 0%, 0.00, 0.00 "
-                                   "SCU) and a look of the same figures give the rock; with the rule off the rows' tally "
-                                   "holds it as before; looks of the zeros give nothing, alone or after a rock of 91 kg "
-                                   "given on two looks (got " +
-                                       on.note() + "; " + off.note() + "; " + alone.note() + "; " + after91.note() + ")");
+                                   "SCU) and a look of the same figures give the rock; looks of the zeros give nothing, "
+                                   "alone or after a rock of 91 kg given on two looks (got " +
+                                       on.note() + "; " + alone.note() + "; " + after91.note() + ")");
+            }();
+            // The game's zeros on every ship (Hyun round 5, 8 December 2026):
+            // a rock of another ship (232327: 632 kg, 21%, 9.08, 14.10 SCU, the
+            // game's zeros between two sightings of it) - a look of its figures
+            // by label, two looks of the zeros (the glyphs taking an unsure 00
+            // for the 0.00), a look of the same figures: the rock is given on
+            // the look after the zeros, where the zeros' rows by label held it
+            // in the rows' tally before. A rock of 1176 kg, 32%, 42.58 and 12.36
+            // SCU given on two looks sure of its glyphs and rows, then the zeros
+            // three times, the glyphs taking an unsure 1000 for the 0.00: nothing
+            // given on them, though the tallies by label stand at the rock before
+            // and the glyph sums leave its four numerals open
+            [&] {
+                const PanelSwitches keep;
+                auto row = [](SCMiner::FiveFigure& f, const std::string& text, float sure) {
+                    f.labelText = text;
+                    f.labelMean = sure;
+                    f.labelLeast = sure - 0.10f;
+                };
+                auto bare = [] {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    return l;
+                };
+                auto rock632 = [&](float sure) {
+                    SCMiner::FiveLook l = bare();
+                    row(l.mass, "632", sure);
+                    row(l.res, "21%", sure);
+                    row(l.inst, "9.08", sure);
+                    row(l.volume, "14.10 SCU", sure);
+                    return listed(l, {"4.89% AGRICIUM (ORE) 588", "2.50% ASLARITE (RAW) 575", "13.69% TITANIUM (ORE) 622",
+                                      "45.69% TITANIUM (ORE) 295", "33.21% INERT MATERIALS 0"});
+                };
+                // a place where every glyph was tried, as the reader's: its best
+                // glyph at top, every other at rest
+                auto digit = [&](char best, float top, float rest, float apart) {
+                    std::vector<float> scores(10, rest);
+                    scores[best - '0'] = top;
+                    return place("0123456789", scores, apart);
+                };
+                auto rock1176 = [&] {
+                    SCMiner::FiveLook l = bare();
+                    l.mass = figure("1176", {digit('1', 0.95f, 0.5f, 1.0f), digit('1', 0.95f, 0.5f, 1.0f),
+                                             digit('7', 0.95f, 0.5f, 1.0f), digit('6', 0.95f, 0.5f, 1.0f)});
+                    row(l.mass, "1176", 0.95f);
+                    row(l.res, "32%", 0.95f);
+                    row(l.inst, "42.58", 0.95f);
+                    row(l.volume, "12.36 SCU", 0.95f);
+                    return listed(l, {"6.74% LARANITE (RAW) 698", "39.59% LARANITE (RAW) 298", "7.52% TUNGSTEN (ORE) 530",
+                                      "46.13% INERT MATERIALS 0"});
+                };
+                auto zeros1000 = [&] {
+                    SCMiner::FiveLook l = bare();
+                    l.resWords = 0;
+                    l.instWords = 0;
+                    l.mass = figure("1000", {digit('1', 0.56f, 0.54f, 0.3f), digit('0', 0.56f, 0.54f, 0.3f),
+                                             digit('0', 0.56f, 0.54f, 0.3f), digit('0', 0.56f, 0.54f, 0.3f)});
+                    row(l.mass, "0.00", 0.95f);
+                    row(l.res, "0%", 0.95f);
+                    row(l.inst, "0.00", 0.95f);
+                    row(l.volume, "0.00 SCU", 0.95f);
+                    return l;
+                };
+                auto zeros = [&] {
+                    SCMiner::FiveLook l = bare();
+                    l.resWords = 0;
+                    l.instWords = 0;
+                    l.mass = figure("00", {place("08", {0.93f, 0.91f}, 0.3f), place("08", {0.93f, 0.91f}, 0.3f)});
+                    row(l.mass, "0.00", 0.95f);
+                    row(l.res, "0%", 0.95f);
+                    row(l.inst, "0.00", 0.95f);
+                    row(l.volume, "0.00 SCU", 0.95f);
+                    return l;
+                };
+                SCMiner::setPanelHyun(false);
+                SCMiner::FiveSteadier between, after;
+                for (SCMiner::FiveSteadier* s : {&between, &after}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats betweenR, afterR;
+                const bool before = between.add(rock632(0.70f), betweenR);
+                bool onZeros = false;
+                for (int i = 0; i < 2; i++) onZeros = between.add(zeros(), betweenR) || onZeros;
+                const bool given = between.add(rock632(0.70f), betweenR);
+                bool given1176 = after.add(rock1176(), afterR);
+                given1176 = after.add(rock1176(), afterR) || given1176;
+                const bool rightBefore = afterR.mass == 1176.0f && afterR.resistance == 32.0f;
+                bool afterGiven = false;
+                std::string afterHeld;
+                for (int i = 0; i < 3; i++) {
+                    afterGiven = after.add(zeros1000(), afterR) || afterGiven;
+                    if (after.note().find("the game's zeros, no rock's figures") != std::string::npos) afterHeld = after.note();
+                }
+                allPassed &= check(!before && !onZeros && given && betweenR.mass == 632.0f &&
+                                       betweenR.resistance == 21.0f && std::abs(betweenR.instability - 9.08f) < 1e-4f &&
+                                       std::abs(betweenR.scu - 14.10f) < 1e-4f && given1176 && rightBefore && !afterGiven &&
+                                       !afterHeld.empty(),
+                                   "5.0 panel, the game's zeros on every ship: on another ship than the Gatac Hyun a look "
+                                   "of 632 kg, 21%, 9.08 and 14.10 SCU, two looks of the game's zeros and a look of the "
+                                   "same figures give the rock; looks of the zeros after a rock of 1176 kg given on two "
+                                   "looks give nothing (got " +
+                                       between.note() + "; " + after.note() + ")");
             }();
             // Looks seen by colour only (light round 10): the label column
             // found by the labels' own colour shows the panel where the ink

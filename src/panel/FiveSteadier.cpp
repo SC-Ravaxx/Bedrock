@@ -695,6 +695,17 @@ bool FiveSteadier::zerosBesideKeptMass(const RockStats& rock) {
     return true;
 }
 
+namespace {
+
+// gameZerosLook on every ship (Hyun round 5); dev BEDROCK_FIVE_ZEROS_ALL=0:
+// only in the Gatac Hyun's lettering, as before
+bool zerosOnEveryShip() {
+    static const bool all = steadyEnv("BEDROCK_FIVE_ZEROS_ALL", 1) > 0;
+    return all;
+}
+
+}  // namespace
+
 // Hyun round 4 (8 December 2026): the game's zeros counted as any look of
 // the rock - on his ground recording (111333, Gatac Hyun) the Laranite rock
 // of 286 kg showed its values, then the zeros on two looks, then its values
@@ -706,12 +717,12 @@ bool FiveSteadier::zerosBesideKeptMass(const RockStats& rock) {
 // lettering such a look votes in no tally (addLook's tally by label,
 // keepTwoLooks), its readings are no voice of a rock (add), and it gives
 // nothing - with its votes left out the tallies stand at the figures of the
-// looks before, of this rock or of the rock before. Other ships as before:
-// on the bench sets of the day leaving their votes out changes a tally on 40
-// of 51 sets of other ships, and what those looks would then give is not
-// measured yet (hyun_1208_live NOTES, round 4).
+// looks before, of this rock or of the rock before. Hyun round 5: so on
+// every ship - leaving their votes out changed a tally on 40 of the 51 bench
+// sets of other ships, and the gate of all 51 lost no rock and no list and
+// gave no wrong figure (hyun_1208_live NOTES, round 5).
 bool FiveSteadier::gameZerosLook() const {
-    if (!panelHyun()) return false;
+    if (!panelHyun() && !zerosOnEveryShip()) return false;
     if (last_.mass.labelMean >= 0) {
         std::string t = last_.mass.labelText;
         for (char& c : t) {
