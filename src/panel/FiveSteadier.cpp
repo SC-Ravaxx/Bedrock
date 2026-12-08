@@ -694,6 +694,47 @@ bool FiveSteadier::zerosBesideKeptMass(const RockStats& rock) {
     return true;
 }
 
+// Hyun round 4 (8 December 2026): the game's zeros counted as any look of
+// the rock - on his ground recording (111333, Gatac Hyun) the Laranite rock
+// of 286 kg showed its values, then the zeros on two looks, then its values
+// again; the zeros' '00', '0%', '0.00' and '0.00 SCU' held its two looks of
+// the same figures in the rows' tally ("two looks, the rows' tally": 286 at
+// 2.30 against 0.98 x 3), and their instability 0.00 beside its 8.00 held it
+// as a line reading one numeral off, so it was never given. A mass of 0.00
+// (two places) is no rock's, nor a volume of 0.00 SCU: in the Gatac Hyun's
+// lettering such a look votes in no tally (addLook's tally by label,
+// keepTwoLooks), its readings are no voice of a rock (add), and it gives
+// nothing - with its votes left out the tallies stand at the figures of the
+// looks before, of this rock or of the rock before. Other ships as before:
+// on the bench sets of the day leaving their votes out changes a tally on 40
+// of 51 sets of other ships, and what those looks would then give is not
+// measured yet (hyun_1208_live NOTES, round 4).
+bool FiveSteadier::gameZerosLook() const {
+    if (!panelHyun()) return false;
+    if (last_.mass.labelMean >= 0) {
+        std::string t = last_.mass.labelText;
+        for (char& c : t) {
+            if (c == 'o' || c == 'O' || c == '@') c = '0';
+            else if (c == 'l' || c == 'I' || c == '|') c = '1';
+            else if (c == 'B') c = '8';
+        }
+        static const std::regex zeros("(?:^|[^0-9.,])0[.,]00 *$");
+        if (std::regex_search(t, zeros)) return true;
+    }
+    std::string value, modifier;
+    float scu = 0;
+    return last_.volume.labelMean >= 0 &&
+           rowFigure(last_.volume.labelText, FiveRow::VOLUME, value, modifier, nullptr, true) &&
+           fiveVolume(value, scu) && scu == 0;
+}
+
+bool FiveSteadier::heldOnGameZeros() {
+    if (!gameZerosLook()) return false;
+    heldForVoice_ = false;
+    held_ = "the game's zeros, no rock's figures";
+    return true;
+}
+
 bool FiveSteadier::twoLooksRuleOut(float mass, float scu) const {
     return labelled_ == "two looks" && scu > 0 && !twoLooks_.fit.empty() && fiveMassFits(mass, scu, twoLooks_.fit) == 0;
 }
@@ -703,9 +744,10 @@ void FiveSteadier::keepTwoLooks(const FiveLook& look, bool given, const RockStat
     // (a look seen by colour only below the sure bar votes in no tally and is
     // no look of the two: see addLook)
     const bool weakLook = last_.colourBelowBar;
+    const bool zerosLook = gameZerosLook();
     const FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
     const FiveRow kinds[4] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST, FiveRow::VOLUME};
-    for (int k = 0; k < 4 && !weakLook; k++) {
+    for (int k = 0; k < 4 && !weakLook && !zerosLook; k++) {
         const FiveFigure& row = *rows[k];
         std::string value, modifier;
         if (row.labelMean < 0) continue;
@@ -981,6 +1023,12 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     heldForVoice_ = given && !ok && !look.byColourOnly;
     // ...and never the game's zeros beside a mass of looks before (zerosBesideKeptMass)
     if (ok && zerosBesideKeptMass(r)) ok = false;
+    // ...nor on the game's zeros in the Gatac Hyun's lettering, whose readings
+    // are no voice of a rock either (heldOnGameZeros)
+    if (heldOnGameZeros()) {
+        ok = false;
+        now.clear();
+    }
     for (Heard& h : now) {
         h.look = heardLooks_;
         heard_.push_back(h);
@@ -2067,7 +2115,8 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
                 for (std::vector<LineText>& l : labels_) l.clear();
             }
         }
-        for (int k = 0; k < 4 && !weakLook; k++) {
+        const bool zerosLook = gameZerosLook();
+        for (int k = 0; k < 4 && !weakLook && !zerosLook; k++) {
             if (sure[k] < 0) continue;
             for (LineText& l : labels_[k]) l.weight *= fade;
             auto it = std::find_if(labels_[k].begin(), labels_[k].end(), [&](const LineText& l) { return l.text == value[k]; });

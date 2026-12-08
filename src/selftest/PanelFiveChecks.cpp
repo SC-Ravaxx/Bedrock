@@ -1569,6 +1569,106 @@ void checkFivePanel(bool& allPassed) {
                                    "given (got " +
                                        on.note() + "; " + off.note() + "; " + iceRock.note() + ")");
             }();
+            // The game's zeros vote in no tally (Hyun round 4, 8 December
+            // 2026): on his ground recording (111333) the Laranite rock of
+            // 286 kg showed its values, then the game's zeros (0.00, 0%, 0.00,
+            // 0.00 SCU) on two looks, then its values again; the zeros' rows by
+            // label held its two looks of the same figures in the rows' tally,
+            // and their instability 0.00 beside its 8.00 (one numeral off) held
+            // it too: it was never given. Where the Hyun rule is on, a look of
+            // 97 kg, +24% 29%, -35% 8.00 and 1.88 SCU, two looks of the zeros
+            // and a look of the same figures give the rock; with the rule off
+            // the tally holds it as before. Looks of the zeros give nothing,
+            // alone or where the tallies by label stand at the rock before them
+            // (91 kg given on two looks sure of every row)
+            [&] {
+                const PanelSwitches keep;
+                auto row = [](SCMiner::FiveFigure& f, const std::string& text, float sure) {
+                    f.labelText = text;
+                    f.labelMean = sure;
+                    f.labelLeast = sure - 0.10f;
+                };
+                auto bare = [] {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    return l;
+                };
+                auto values = [&] {
+                    SCMiner::FiveLook l = bare();
+                    row(l.mass, "97", 0.70f);
+                    row(l.res, "+24% 29%", 0.70f);
+                    row(l.inst, "-35%8.00", 0.70f);
+                    row(l.volume, "1.88 SCU", 0.70f);
+                    return listed(l, {"4.23% AGRICIUM (ORE) 588", "4.53% ASLARITE (RAW) 575", "11.94% TITANIUM (ORE) 516",
+                                      "62.35% TITANIUM (ORE) 295", "16.93% INERT MATERIALS 0"});
+                };
+                auto rock91 = [&] {
+                    SCMiner::FiveLook l = bare();
+                    row(l.mass, "91", 0.95f);
+                    row(l.res, "+25% 26%", 0.95f);
+                    row(l.inst, "-35% 0.79", 0.95f);
+                    row(l.volume, "1.88 SCU", 0.95f);
+                    return listed(l, {"2.67% AGRICIUM (ORE) 588", "3.63% ASLARITE (RAW) 575", "12.11% TITANIUM (ORE) 516",
+                                      "58.45% TITANIUM (ORE) 295", "23.11% INERT MATERIALS 0"});
+                };
+                // the game's zeros, the glyphs taking an unsure mass of four
+                // numerals for the 0.00 (the Hyun's lettering)
+                auto zeros = [&] {
+                    SCMiner::FiveLook l = bare();
+                    l.resWords = 0;
+                    l.instWords = 0;
+                    l.mass = figure("1700", {place("17", {0.56f, 0.54f}, 0.3f), place("71", {0.56f, 0.54f}, 0.3f),
+                                             place("08", {0.56f, 0.54f}, 0.3f), place("08", {0.56f, 0.54f}, 0.3f)});
+                    row(l.mass, "0.00", 0.95f);
+                    row(l.res, "0%", 0.95f);
+                    row(l.inst, "0.00", 0.95f);
+                    row(l.volume, "0.00 SCU", 0.95f);
+                    return l;
+                };
+                SCMiner::FiveSteadier on, off, alone, after91;
+                for (SCMiner::FiveSteadier* s : {&on, &off, &alone, &after91}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                // values, the zeros twice, the values again: whether given
+                // before the zeros, on them, and on the values again
+                auto run = [&](SCMiner::FiveSteadier& s, SCMiner::RockStats& r, bool& before, bool& onZeros) {
+                    before = s.add(values(), r);
+                    onZeros = false;
+                    for (int i = 0; i < 2; i++) onZeros = s.add(zeros(), r) || onZeros;
+                    return s.add(values(), r);
+                };
+                SCMiner::RockStats onR, offR, aloneR, after91R;
+                bool onBefore = false, onZeros = false, offBefore = false, offZeros = false;
+                SCMiner::setPanelHyun(true);
+                const bool onGiven = run(on, onR, onBefore, onZeros);
+                bool aloneGiven = false;
+                for (int i = 0; i < 4; i++) aloneGiven = alone.add(zeros(), aloneR) || aloneGiven;
+                bool given91 = after91.add(rock91(), after91R);
+                given91 = after91.add(rock91(), after91R) || given91;
+                bool after91Given = false;
+                std::string after91Held;
+                for (int i = 0; i < 3; i++) {
+                    after91Given = after91.add(zeros(), after91R) || after91Given;
+                    if (after91.note().find("the game's zeros") != std::string::npos) after91Held = after91.note();
+                }
+                SCMiner::setPanelHyun(false);
+                const bool offGiven = run(off, offR, offBefore, offZeros);
+                allPassed &= check(!onBefore && !onZeros && onGiven && onR.mass == 97.0f && onR.resistance == 29.0f &&
+                                       std::abs(onR.instability - 8.00f) < 1e-4f && onR.resistanceDelta == 24.0f &&
+                                       onR.instabilityDelta == -35.0f && std::abs(onR.scu - 1.88f) < 1e-4f &&
+                                       !offBefore && !offZeros && !offGiven &&
+                                       off.note().find("two looks, the rows' tally") != std::string::npos &&
+                                       !aloneGiven && given91 && !after91Given && !after91Held.empty(),
+                                   "5.0 panel, the game's zeros vote in no tally: where the Hyun rule is on, a look of 97 kg, "
+                                   "+24% 29%, -35% 8.00 and 1.88 SCU, two looks of the game's zeros (0.00, 0%, 0.00, 0.00 "
+                                   "SCU) and a look of the same figures give the rock; with the rule off the rows' tally "
+                                   "holds it as before; looks of the zeros give nothing, alone or after a rock of 91 kg "
+                                   "given on two looks (got " +
+                                       on.note() + "; " + off.note() + "; " + alone.note() + "; " + after91.note() + ")");
+            }();
             // Looks seen by colour only (light round 10): the label column
             // found by the labels' own colour shows the panel where the ink
             // did not - covered by sunlit leaves of the labels' colour (bank

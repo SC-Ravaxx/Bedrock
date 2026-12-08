@@ -355,6 +355,14 @@ private:
     // ...whether `rock` is the game's zeros beside a mass this look did not
     // read - one kept from looks before (add; FiveSteadier.cpp, Hyun round 3)
     bool zerosBesideKeptMass(const RockStats& rock);
+    // ...whether the last look shows the game's zeros in the Gatac Hyun's
+    // lettering (setPanelHyun): its mass row by label 0.00 or its volume row
+    // by label 0.00 SCU - no rock's figures, so it votes in no tally (addLook,
+    // keepTwoLooks); and the same as a hold on such a look, which then gives
+    // nothing and whose readings are no voice of a rock (add; FiveSteadier.cpp,
+    // Hyun round 4)
+    bool gameZerosLook() const;
+    bool heldOnGameZeros();
     // A look's rock read by two cuts of each row or more, every cut alike and
     // the modifiers as the cuts that cover them read them (dataLook), at the
     // look's number since clear() and whether it was a look found by colour
