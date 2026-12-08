@@ -254,6 +254,10 @@ void fiveListSumGives(const FiveListLook& look, const std::string& rockOre, floa
 // give most often - is that mass, or that mass with one figure misread: the
 // look shows the rock on view, and its list may go with that rock's
 bool fiveOwnMassIs(const FiveLook& look, float mass);
+// ...or where its readings of the mass say two values or more once each (no
+// mass of its own) and every one of them is that mass, or that mass with one
+// figure misread: the look shows the rock on view whichever value is right
+bool fiveOwnMassTied(const FiveLook& look, float mass);
 // The mass and SCU a 5.0 look's list is weighed by: the rock on view's
 // (`mass`, `scu` as given), but the look's own where it reads its mass alike
 // twice and that is another rock's mass - then its own volume, read alike

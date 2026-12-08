@@ -884,6 +884,22 @@ float ownFigure(const FiveFigure& row, bool volume, int& said) {
     return tie ? 0.0f : best;
 }
 
+// The values a 5.0 look's readings of its mass or its volume give, one per
+// reading that reads a value (ownFigure counts them)
+std::vector<float> ownFigureValues(const FiveFigure& row, bool volume) {
+    std::vector<float> values;
+    auto take = [&](const std::string& text, bool byLine) {
+        std::string value = text, modifier;
+        if (byLine && !fiveLineFigure(text, volume ? FiveRow::VOLUME : FiveRow::MASS, value, modifier)) return;
+        float v = 0;
+        if ((volume ? fiveVolume(value, v) : fiveWhole(value, v)) && v > 0) values.push_back(v);
+    };
+    if (row.whole) take(row.text, false);
+    if (row.lineMean >= 0) take(row.lineText, true);
+    if (row.labelMean >= 0) take(row.labelText, true);
+    return values;
+}
+
 }  // namespace
 
 // The panel shows the rock the look is of, its list with it: where the look
@@ -1337,7 +1353,25 @@ bool fiveListVoices() {
 bool fiveOwnMassIs(const FiveLook& look, float mass) {
     int said = 0;
     const float own = ownFigure(look.mass, false, said);
-    return said >= 1 && sameMassRead(own, mass);
+    return (said >= 1 && sameMassRead(own, mass)) || fiveOwnMassTied(look, mass);
+}
+
+// Two readings of the panel's mass that say two values once each give the
+// look no mass of its own (ownFigure), and its list went to no voice and no
+// sum: the 189 kg rock of session 105752 read 180 by its glyphs and 189 by the
+// line reader on its one look with its figures, read its list whole there and
+// never had it on view - that look summed alone leads 12.0, and the sum would
+// have given it on that reading. Where every value read is the mass on view or
+// it with one figure misread, the look shows that rock whichever value is
+// right; one value of another mass (180 and 198 for 189 kg) and it shows none.
+// Replayed over the 61 sets and variants: right lists in the view 274 -> 275
+// (that rock), 20 sooner, none lost, later or another rock's.
+bool fiveOwnMassTied(const FiveLook& look, float mass) {
+    int said = 0;
+    ownFigure(look.mass, false, said);
+    const std::vector<float> values = ownFigureValues(look.mass, false);
+    if (said != 0 || values.size() < 2) return false;
+    return std::all_of(values.begin(), values.end(), [&](float v) { return sameMassRead(v, mass); });
 }
 
 bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,

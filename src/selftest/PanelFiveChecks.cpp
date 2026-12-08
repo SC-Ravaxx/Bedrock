@@ -1197,6 +1197,32 @@ void checkFivePanel(bool& allPassed) {
                                    "mass read is the rock on view's (not 450 kg for 502), stays for the mass one figure "
                                    "off (1959 -> 1958) and is forgotten for another rock (1656) or a new start");
             }();
+            [&] {
+                // ...and a look whose two readings of the mass say two values
+                // once each, both the rock on view's with one figure misread at
+                // most (180 / 189 for 189 kg), is that rock's look all the
+                // same - not where one is another mass's (180 / 198), nor for
+                // values of another rock alone (450 / 520 for 502 kg)
+                auto tiedLook = [](const std::string& glyphs, const std::string& line) {
+                    SCMiner::FiveLook l;
+                    l.mass.labelText = glyphs;
+                    l.mass.labelMean = 0.99f;
+                    l.mass.lineText = line;
+                    l.mass.lineMean = 0.99f;
+                    return l;
+                };
+                const bool tied = SCMiner::fiveOwnMassIs(tiedLook("180", "189"), 189) &&
+                                  SCMiner::fiveOwnMassIs(tiedLook("189", "180"), 189) &&
+                                  SCMiner::fiveOwnMassTied(tiedLook("188", "189"), 189);
+                const bool traps = !SCMiner::fiveOwnMassIs(tiedLook("180", "198"), 189) &&
+                                   !SCMiner::fiveOwnMassIs(tiedLook("450", "520"), 502) &&
+                                   !SCMiner::fiveOwnMassIs(tiedLook("10", "14"), 189) &&
+                                   !SCMiner::fiveOwnMassTied(tiedLook("189", "189"), 189);
+                allPassed &= check(tied && traps,
+                                   "5.0 composition, a second voice: a look whose readings of the mass say 180 and 189 "
+                                   "once each is the 189 kg rock's own look (its list goes to the rock's memory and "
+                                   "sum); not 180 / 198, 450 / 520 for 502 kg, 10 / 14 for 189 kg");
+            }();
             // ...and the steadier holds a rock whose mass its list by
             // line does not fit (the shares of another rock: 80.70%
             // iron), gives it where the list fits, and holds the
