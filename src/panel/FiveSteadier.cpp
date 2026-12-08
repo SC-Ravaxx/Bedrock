@@ -653,6 +653,47 @@ bool FiveSteadier::twoLooksMeet(LabelLook& now) {
     return true;
 }
 
+// Hyun round 3 (8 December 2026): after a rock's values the panel shows the
+// game's zeros for a few seconds - 0.00, 0 %, 0.00 and 0.00 SCU -, and the
+// scan's stand-in shows 0 % and 0.00 beside the volume as its mass. The rows
+// by label read them, while the tally by label (addLook) still holds the mass
+// the looks before read: on his ground recording (111333, Gatac Hyun) the
+// bench gave 91 kg, 0 %, 0.00 on three looks of the zeros - the mass of two
+// looks before, the zeros of these. The app showed nothing there only because
+// it had let the rock go after eight misses (RockViewHold); with fewer misses
+// before it would have. A rock of 0 % and 0.00 without modifiers is given
+// only where this look reads its mass too - its row by label, its own row by
+// line or its glyphs -, where its mass is its volume times the kilograms of
+// an SCU at density 1 (a rock of ice, whose rocks show 0 % and 0.00, or the
+// stand-in, which addLook holds by its ore), or where its ore was read as
+// ice. On the bench sets of 17 November 2026 the Raw Ice rocks of the
+// recording (5265 kg at 36.85 SCU and five more) were given on looks that
+// read their mass on none of the three.
+bool FiveSteadier::zerosBesideKeptMass(const RockStats& rock) {
+    if (rock.mass <= 0 || rock.resistance >= 0.5f || rock.instability >= 0.005f || rock.resistanceDelta != 0 ||
+        rock.instabilityDelta != 0)
+        return false;
+    if (ore_ == "Ice") return false;
+    for (const RockModel* model : {&ROCKS_USUAL, &ROCKS_V5}) {
+        if (rock.scu > 0 &&
+            std::fabs(rock.mass - rock.scu * model->kgPerScuAtDensityOne) <= (std::max)(1.5f, 0.006f * rock.mass))
+            return false;
+    }
+    const FiveFigure& mass = last_.mass;
+    auto reads = [&](const std::string& text) {
+        std::string value, modifier;
+        float x = 0;
+        return fiveLineFigure(text, FiveRow::MASS, value, modifier) && fiveWhole(value, x) &&
+               std::fabs(x - rock.mass) < 0.5f;
+    };
+    if (mass.labelMean >= 0 && reads(mass.labelText)) return false;
+    if (mass.lineMean >= 0 && reads(mass.lineText)) return false;
+    float x = 0;
+    if (mass.seen && fiveWhole(mass.text, x) && std::fabs(x - rock.mass) < 0.5f) return false;
+    held_ = "the game's zeros beside a mass of looks before";
+    return true;
+}
+
 bool FiveSteadier::twoLooksRuleOut(float mass, float scu) const {
     return labelled_ == "two looks" && scu > 0 && !twoLooks_.fit.empty() && fiveMassFits(mass, scu, twoLooks_.fit) == 0;
 }
@@ -938,6 +979,8 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     }
     if (!ok && dataRead && look.colourBelowBar && twoVoices_) ok = byGameData(look, now, r);
     heldForVoice_ = given && !ok && !look.byColourOnly;
+    // ...and never the game's zeros beside a mass of looks before (zerosBesideKeptMass)
+    if (ok && zerosBesideKeptMass(r)) ok = false;
     for (Heard& h : now) {
         h.look = heardLooks_;
         heard_.push_back(h);

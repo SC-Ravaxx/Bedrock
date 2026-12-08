@@ -1473,6 +1473,102 @@ void checkFivePanel(bool& allPassed) {
                                        signedFirst.note() + "; " + bareFirst.note() + "; " + twoBare.note() + "; " +
                                        twoSigns.note() + "; " + off.note() + ")");
             }();
+            // The game's zeros beside a mass kept by label (Hyun round 3, 8
+            // December 2026): on his ground recording (111333) two looks read
+            // 91 kg by label, a look missed the panel, then the panel showed
+            // the game's zeros (0.00, 0%, 0.00, 0.00 SCU) and the tally by
+            // label gave 91 kg, 0%, 0.00 on the third such look, the glyphs
+            // reading the 0.00 as an unsure 1700. Such looks give nothing - with
+            // the Hyun rule on, and with it off where the glyphs read an unsure
+            // mass of two numerals; a Raw Ice rock (5646 kg, 0%, 0.00, 39.52
+            // SCU) read so on two looks is given as before
+            [&] {
+                const PanelSwitches keep;
+                auto row = [](SCMiner::FiveFigure& f, const std::string& text, float sure) {
+                    f.labelText = text;
+                    f.labelMean = sure;
+                    f.labelLeast = sure - 0.10f;
+                };
+                auto bare = [] {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    return l;
+                };
+                // the 91 kg rock: its mass and volume sure by label, the
+                // modifiers' rows under the tally's 0.85 - not given
+                auto rock91 = [&] {
+                    SCMiner::FiveLook l = bare();
+                    row(l.mass, "91", 0.95f);
+                    row(l.res, "+25% 26%", 0.80f);
+                    row(l.inst, "-35% 0.79", 0.80f);
+                    row(l.volume, "1.88 SCU", 0.95f);
+                    return l;
+                };
+                // the game's zeros, the glyphs taking an unsure mass: four
+                // numerals for the 0.00 (the Hyun's lettering) or two
+                auto zeros = [&](bool four) {
+                    SCMiner::FiveLook l = bare();
+                    l.resWords = 0;
+                    l.instWords = 0;
+                    if (four) {
+                        l.mass = figure("1700", {place("17", {0.56f, 0.54f}, 0.3f), place("71", {0.56f, 0.54f}, 0.3f),
+                                                 place("08", {0.56f, 0.54f}, 0.3f), place("08", {0.56f, 0.54f}, 0.3f)});
+                    } else {
+                        l.mass = figure("45", {place("49", {0.56f, 0.55f}, 0.3f), place("51", {0.56f, 0.55f}, 0.3f)});
+                    }
+                    row(l.mass, "0.00", 0.95f);
+                    row(l.res, "0%", 0.95f);
+                    row(l.inst, "0.00", 0.95f);
+                    row(l.volume, "0.00 SCU", 0.95f);
+                    return l;
+                };
+                auto ice = [&] {
+                    SCMiner::FiveLook l = bare();
+                    l.resWords = 0;
+                    l.instWords = 0;
+                    row(l.mass, "5646", 0.95f);
+                    row(l.res, "0%", 0.95f);
+                    row(l.inst, "0.00", 0.95f);
+                    row(l.volume, "39.52 SCU", 0.95f);
+                    return l;
+                };
+                SCMiner::FiveSteadier on, off, iceRock;
+                for (SCMiner::FiveSteadier* s : {&on, &off, &iceRock}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                auto run = [&](SCMiner::FiveSteadier& s, bool four, bool& before, std::string& held) {
+                    SCMiner::RockStats r;
+                    before = s.add(rock91(), r);
+                    before = s.add(rock91(), r) || before;
+                    s.add(SCMiner::FiveLook(), r);
+                    bool given = false;
+                    for (int i = 0; i < 4; i++) {
+                        given = s.add(zeros(four), r) || given;
+                        if (s.note().find("the game's zeros") != std::string::npos) held = s.note();
+                    }
+                    return given;
+                };
+                bool onBefore = false, offBefore = false;
+                std::string onHeld, offHeld;
+                SCMiner::setPanelHyun(true);
+                const bool onGiven = run(on, true, onBefore, onHeld);
+                SCMiner::setPanelHyun(false);
+                const bool offGiven = run(off, false, offBefore, offHeld);
+                SCMiner::RockStats iceR;
+                bool iceGiven = iceRock.add(ice(), iceR);
+                iceGiven = iceRock.add(ice(), iceR) || iceGiven;
+                allPassed &= check(!onBefore && !onGiven && !onHeld.empty() && !offBefore && !offGiven && !offHeld.empty() &&
+                                       iceGiven && iceR.mass == 5646.0f && iceR.resistance == 0.0f &&
+                                       iceR.instability == 0.0f && std::abs(iceR.scu - 39.52f) < 1e-4f,
+                                   "5.0 panel, the game's zeros beside a mass kept by label: after two looks of 91 kg by "
+                                   "label and a miss, looks of the game's zeros (0.00, 0%, 0.00, 0.00 SCU) give nothing, "
+                                   "with the Hyun rule on and off; a Raw Ice rock of 0% and 0.00 read on two looks is "
+                                   "given (got " +
+                                       on.note() + "; " + off.note() + "; " + iceRock.note() + ")");
+            }();
             // Looks seen by colour only (light round 10): the label column
             // found by the labels' own colour shows the panel where the ink
             // did not - covered by sunlit leaves of the labels' colour (bank

@@ -352,6 +352,9 @@ private:
     // without its sign and the other with it, `now` then with it
     // (FiveSteadier.cpp, Hyun round 2)
     bool twoLooksMeet(LabelLook& now);
+    // ...whether `rock` is the game's zeros beside a mass this look did not
+    // read - one kept from looks before (add; FiveSteadier.cpp, Hyun round 3)
+    bool zerosBesideKeptMass(const RockStats& rock);
     // A look's rock read by two cuts of each row or more, every cut alike and
     // the modifiers as the cuts that cover them read them (dataLook), at the
     // look's number since clear() and whether it was a look found by colour
