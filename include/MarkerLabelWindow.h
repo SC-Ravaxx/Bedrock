@@ -81,6 +81,14 @@ public:
     static bool putPicture(HWND hwnd, HBITMAP bitmap, const cv::Size& size, const cv::Point& at);
     // Out of screen captures or in them (MinerGUI::keptOutOfCaptures decides)
     static bool excludeFromCaptures(HWND hwnd, bool out);
+    // Whether the game counts as the window in front, `front` being the
+    // foreground window: the game itself, or one of Bedrock's own windows -
+    // the overlay, the full window, a dialog of its. The overlay is switched
+    // on and off from Bedrock's window, so that click puts Bedrock in front;
+    // asked for the game alone, the label went down at the switch and stayed
+    // down until the player clicked into the game again. Another program in
+    // front, or the game minimised, takes it down as before.
+    static bool gameInFront(HWND front, HWND game);
 
 private:
     void run();

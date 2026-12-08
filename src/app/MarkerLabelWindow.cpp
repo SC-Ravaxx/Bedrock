@@ -157,6 +157,13 @@ bool MarkerLabelWindow::excludeFromCaptures(HWND hwnd, bool out) {
     return SetWindowDisplayAffinity(hwnd, out ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE) != FALSE;
 }
 
+bool MarkerLabelWindow::gameInFront(HWND front, HWND game) {
+    if (!game || !front || IsIconic(game)) return false;
+    if (front == game) return true;
+    DWORD process = 0;
+    return GetWindowThreadProcessId(front, &process) != 0 && process == GetCurrentProcessId();
+}
+
 void MarkerLabelWindow::run() {
     threadId_ = GetCurrentThreadId();
     HWND hwnd = makeWindow();
@@ -278,12 +285,13 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         if (shown_) down(false);
         return;
     }
-    // the game in front and not minimised (its window asked for once a second)
+    // the game in front - or Bedrock's own window, the overlay above all -
+    // and not minimised (its window asked for once a second)
     if (!gameHwnd_ || now - gameAsked_ > std::chrono::seconds(1)) {
         gameHwnd_ = game_ ? game_() : nullptr;
         gameAsked_ = now;
     }
-    const bool inFront = gameHwnd_ && GetForegroundWindow() == gameHwnd_ && !IsIconic(gameHwnd_);
+    const bool inFront = gameInFront(GetForegroundWindow(), gameHwnd_);
 
     // one step on a new frame, while the label is up (the follower says where)
     const std::optional<cv::Rect> box = inFront ? follower_.searchNow(nowS, viewport) : std::nullopt;

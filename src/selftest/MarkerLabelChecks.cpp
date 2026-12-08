@@ -340,6 +340,35 @@ void checkMarkerLabel(bool& allPassed) {
                                    "a tool window, topmost; a painted picture goes in by UpdateLayeredWindow; out of "
                                    "screen captures by the overlay's rule with \"Show in screen captures\" off, in "
                                    "them with it on; destroyed, never shown (" + seen + ")");
+
+        // The game in front: the game itself, or a window of Bedrock's own -
+        // the overlay is switched on and off by a click on Bedrock, which
+        // puts Bedrock in front. Two hidden windows stand in for the game and
+        // for Bedrock's overlay; the desktop window is another program's.
+        {
+            const HWND game = SCMiner::MarkerLabelWindow::makeWindow();
+            const HWND overlay = SCMiner::MarkerLabelWindow::makeWindow();
+            const HWND other = GetDesktopWindow();
+            DWORD otherProcess = 0;
+            GetWindowThreadProcessId(other, &otherProcess);
+            const bool standIns = game && overlay && otherProcess != GetCurrentProcessId();
+            using W = SCMiner::MarkerLabelWindow;
+            const bool gameFront = W::gameInFront(game, game);
+            const bool ownFront = W::gameInFront(overlay, game);
+            const bool otherFront = W::gameInFront(other, game);
+            const bool noFront = W::gameInFront(nullptr, game);
+            const bool noGame = W::gameInFront(overlay, nullptr);
+            if (game) DestroyWindow(game);
+            if (overlay) DestroyWindow(overlay);
+            allPassed &= check(standIns && gameFront && ownFront && !otherFront && !noFront && !noGame,
+                               std::string("marker label: the game counts as in front while it or one of "
+                                           "Bedrock's own windows (the overlay after its switch) is the foreground "
+                                           "window, not while another program's is, none is, or there is no game (") +
+                                   (standIns ? "" : "NO STAND-INS, ") + "game " + (gameFront ? "in" : "OUT") +
+                                   ", Bedrock's " + (ownFront ? "in" : "OUT") + ", another program's " +
+                                   (otherFront ? "IN" : "out") + ", none " + (noFront ? "IN" : "out") +
+                                   ", no game " + (noGame ? "IN" : "out") + ")");
+        }
         if (started) Gdiplus::GdiplusShutdown(token);
     }
 #endif
