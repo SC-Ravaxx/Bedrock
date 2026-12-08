@@ -231,13 +231,20 @@ int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLine
     static const char* const WORDS[3] = {"MASS", "RESISTANCE", "INSTABILITY"};
     constexpr double ROW = 27.0;     // the rows' pitch at size 1 (PanelFive.cpp)
     int hits = 0;
+    // the three strips handed to the reader first, so the first read reads
+    // all three side by side (TextLineReader::expectRows; speed round 1)
+    std::vector<cv::Mat> strips(3);
     for (int r = 0; r < 3; r++) {
         const cv::Rect strip =
             cv::Rect(cv::Point((int)std::lround(labels.x - 6 * s), (int)std::lround(labels.y + (r * ROW - 7) * s)),
                      cv::Point((int)std::lround(labels.x + 100 * s), (int)std::lround(labels.y + (r * ROW + CAP + 7) * s))) &
             cv::Rect(0, 0, bgr.cols, bgr.rows);
-        if (strip.width < 8 || strip.height < 6) continue;
-        const TextLineReader::Line read = lines.read(bgr(strip).clone());
+        if (strip.width >= 8 && strip.height >= 6) strips[(size_t)r] = bgr(strip).clone();
+    }
+    lines.expectRows({strips});
+    for (int r = 0; r < 3; r++) {
+        if (strips[(size_t)r].empty()) continue;
+        const TextLineReader::Line read = lines.read(strips[(size_t)r]);
         if (texts) *texts += (r ? "|" : "") + read.text;
         if (labelWordLike(read.text, WORDS[r])) hits++;
     }

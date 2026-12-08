@@ -125,6 +125,39 @@ void checkReadAhead(bool& allPassed) {
                            std::string("5.0 label column over the whole band with its sizes matched side by side: the "
                                        "column the matches one after the other find (got ") + got + ")");
     }();
+    // The learned finder's label words beside a column (labelWordsAt): its
+    // three strips read side by side, each as a reader alone reads it - the
+    // Golem's MASS, RESISTANCE and INSTABILITY
+    [&] {
+        namespace five = SCMiner::five_detail;
+        using Model = SCMiner::TextLineReader::Model;
+        const cv::Mat golemCut = testPicture("scanpanel/panel5_golem.png", L"SELFTEST_FIVE_GOLEM");
+        SCMiner::TextLineReader ahead, plain;
+        const bool ready = ahead.loadEmbedded(Model::Five) && plain.loadEmbedded(Model::Five) && !golemCut.empty();
+        std::string words, alone;
+        int hits = -1;
+        long sideBySide = -1;
+        if (ready) {
+            const cv::Mat screen = onBlackScreen(golemCut, 3086, 413);
+            const cv::Point labels(3165, 526);
+            const double s = 1.1229;
+            hits = five::labelWordsAt(screen, labels, s, ahead, &words);
+            sideBySide = ahead.aheadCounts().sideBySide;
+            // the strips as labelWordsAt cuts them, read one after the other
+            for (int r = 0; r < 3; r++) {
+                const cv::Rect strip =
+                    cv::Rect(cv::Point((int)std::lround(labels.x - 6 * s), (int)std::lround(labels.y + (r * 27.0 - 7) * s)),
+                             cv::Point((int)std::lround(labels.x + 100 * s),
+                                       (int)std::lround(labels.y + (r * 27.0 + five::CAP + 7) * s))) &
+                    cv::Rect(0, 0, screen.cols, screen.rows);
+                alone += (r ? "|" : "") + plain.read(screen(strip).clone()).text;
+            }
+        }
+        allPassed &= check(ready && hits >= 2 && words == alone && sideBySide == 3,
+                           "5.0 label words beside a column read side by side as a reader alone reads them (got " +
+                               std::to_string(hits) + " words, '" + words + "' / '" + alone + "', side by side " +
+                               std::to_string(sideBySide) + ")");
+    }();
 }
 
 }  // namespace selftest_detail
