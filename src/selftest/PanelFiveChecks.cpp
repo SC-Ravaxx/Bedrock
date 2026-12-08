@@ -130,6 +130,64 @@ void checkFivePanel(bool& allPassed) {
                                "5.0 panel on the MOLE turret: its column under the reticle, the mass's five "
                                "numerals, the volume right of them, three list lines (got " +
                                    turret.note.substr(0, 120) + turretTaken + ")");
+            // The same turret made up on sunlit grass (turret round 1, after
+            // the MOLE's 1051 kg rock of 1 December 2026, 232327): yellow-
+            // green tufts as large as the strokes and nearly as bright as the
+            // labels in the brightest channel, the lettering laid over them.
+            // The ink alone finds no turret column at the turret's bar; in
+            // the labels' own colour (turretByColour) the column stands at
+            // its place, the line reader reads the label words there, and
+            // the look is weak - by colour under the sure bar. The lettering
+            // in the grass's own colour, and the grass alone: no look.
+            {
+                auto grass = [](int x, int y) {
+                    const int cx = x / 6, cy = y / 6;
+                    const int h = (int)(((long long)cx * 7919 + (long long)cy * 104729 + (long long)cx * cy * 31) % 100);
+                    if (h < 35) {
+                        const int lx = x - cx * 6 - h % 3, ly = y - cy * 6 - (h / 3) % 3;
+                        if (lx >= 0 && lx < 4 && ly >= 0 && ly < 4) return cv::Vec3b(90, 235, 225);
+                    }
+                    return cv::Vec3b(40, 120, 110);
+                };
+                auto onGrass = [&](bool withCut, bool grassColoured) {
+                    cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
+                    for (int y = 950; y < 1420; y++) {
+                        for (int x = 2200; x < 3150; x++) {
+                            cv::Vec3b g = grass(x, y);
+                            const int cx = x - 2311, cy = y - 1056;
+                            if (withCut && !turretCut.empty() && cx >= 0 && cx < turretCut.cols && cy >= 0 &&
+                                cy < turretCut.rows) {
+                                cv::Vec3b c = turretCut.at<cv::Vec3b>(cy, cx);
+                                const int m = (std::max)({(int)c[0], (int)c[1], (int)c[2]});
+                                const double a = (std::min)(1.0, (std::max)(0.0, (m - 140) / 70.0));
+                                if (grassColoured && a > 0)
+                                    c = cv::Vec3b((uchar)(m * 90 / 235), (uchar)m, (uchar)(m * 225 / 235));
+                                for (int k = 0; k < 3; k++) g[k] = (uchar)std::lround(a * c[k] + (1 - a) * g[k]);
+                            }
+                            screen.at<cv::Vec3b>(y, x) = g;
+                        }
+                    }
+                    return screen;
+                };
+                SCMiner::TextLineReader* const lines = panelLinesFive();
+                const cv::Mat sunlit = onGrass(true, false);
+                SCMiner::ScanPanel byInk, byColour, inGrassColour, grassAlone;
+                const bool inkSees = SCMiner::readPanelFive(sunlit, byInk, nullptr);
+                const bool colourSees = lines && lines->ready() && SCMiner::readPanelFive(sunlit, byColour, lines);
+                const SCMiner::FiveLook weak = SCMiner::lastFiveLook();
+                const bool grassColourSees = lines && SCMiner::readPanelFive(onGrass(true, true), inGrassColour, lines);
+                const bool grassSees = lines && SCMiner::readPanelFive(onGrass(false, false), grassAlone, lines);
+                allPassed &= check(!inkSees && colourSees && std::abs(byColour.labels.x - 2388) <= 6 &&
+                                       std::abs(byColour.labels.y - 1162) <= 6 && weak.seen && weak.byColourOnly &&
+                                       weak.colourBelowBar &&
+                                       byColour.note.find("turret by colour") != std::string::npos &&
+                                       !grassColourSees && !grassSees,
+                                   "5.0 panel on the MOLE turret on sunlit grass: found in its labels' own colour where "
+                                   "the line reader reads the label words, a weak look; the lettering in the grass's "
+                                   "colour and the grass alone give none (got " + byInk.note.substr(0, 60) + " / " +
+                                       byColour.note.substr(0, 150) + " / " + inGrassColour.note.substr(0, 60) + " / " +
+                                       grassAlone.note.substr(0, 60) + ")");
+            }
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
             // mapped): 4975, 24%, 168.58, 15.04 SCU. The resistance reads

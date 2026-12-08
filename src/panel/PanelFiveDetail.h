@@ -88,6 +88,16 @@ bool labelWordLike(const std::string& text, const std::string& word);
 int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines,
                  std::string* texts = nullptr);
 
+// FiveTurret.cpp: the MOLE turret's row found in its labels' own colour,
+// from the column the ink saw there under the turret's bar (readPanelFive)
+struct TurretLook {
+    bool taken = false;
+    Column column;
+    std::string note;
+};
+TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& underneath, double screen,
+                          const cv::Rect& turretBand, double floorBar, double turretBar, TextLineReader& lines);
+
 // One line of the panel brought to size 1: its ink, the lettering's top and
 // bottom, and its pieces of ink in words, left to right. A piece is what is
 // lit and joined; pieces over one another are one (a per cent sign is

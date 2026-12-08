@@ -432,6 +432,13 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             byColour = false;
         }
     }
+    // ...or, nothing sure, the MOLE turret's row in its labels' own colour
+    // (turretByColour): weak, as a look by colour under the sure bar
+    TurretLook turret;
+    if (!model.taken && !there && column.score < sureColumn && lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
+        turret = turretByColour(bgr, ink, underneath, screen, turretBand, bar, turretBar, *lines);
+        if (turret.taken) column = turret.column;
+    }
     char note[320];
     std::snprintf(note, sizeof(note), "five: column %.2f at %d,%d x%.3f%s", column.score, column.labels.x, column.labels.y,
                   column.scale, turretRow(column.labels, frame.size()) ? " turret" : "");
@@ -439,16 +446,17 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     if (there) panel.note += " where it stood";
     if (byColour) panel.note += " by colour";
     panel.note += model.note;
+    panel.note += turret.note;
     if (!model.taken && (column.score < bar || !fits(column))) return false;
     // ...seen only so where the ink alone would not have shown the panel
     // there, or by the model (weak unless SCMINER_FIVE_MODEL_FULL takes it clean)
     const bool weakModel = model.taken && !model.clean;
     const bool byColourOnly =
-        weakModel || (byColour && !inkShowsPanel(bgr, ink, found, column, screen, bar, fits(found), lines));
+        weakModel || turret.taken || (byColour && !inkShowsPanel(bgr, ink, found, column, screen, bar, fits(found), lines));
     // ...from a column under the sure bar: taken by label only
-    const bool colourBelowBar = weakModel || (byColourOnly && column.score < sureColumn);
+    const bool colourBelowBar = weakModel || turret.taken || (byColourOnly && column.score < sureColumn);
     // ...and kept for the next look where it stands sure (never the model's)
-    if (column.score >= sureColumn && !model.taken)
+    if (column.score >= sureColumn && !model.taken && !turret.taken)
         g_lastColumn = LastColumn{true, frame.size(), column.labels, column.scale};
     const double s = column.scale;
     const int L = column.labels.x, T = column.labels.y;
@@ -475,7 +483,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // (massByLine), kept for the steadier's row by label
     TextLineReader::Line edge;
     bool edgeByLine = false, agreed = false;
-    if (!model.taken && wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 &&
+    if (!model.taken && !turret.taken && wordEndingAt(massLine, massLine.unit(X(lay.figuresEnd)), 3.5, 3.5, true) < 0 &&
         column.score < sureColumn) {
         static const double edgeBar = envOr("SCMINER_FIVE_EDGE_LINE_BAR", 0.60);
         const cv::Rect massBox =
@@ -774,7 +782,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             if (a != std::string::npos) seen.edgeMass = edge.text.substr(a, b - a + 1);
         }
         seen.inkElsewhere = model.taken ? weakModel && model.shownBefore
-                                        : colourBelowBar && inkAtBar && inkEdgeShows(bgr, ink, found, lines);
+                                        : !turret.taken && colourBelowBar && inkAtBar && inkEdgeShows(bgr, ink, found, lines);
         seen.byModel = model.taken;
         seen.toneMapped = panelToneMapped();
         seen.scale = s;

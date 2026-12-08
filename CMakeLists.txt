@@ -272,6 +272,7 @@ set(CORE_SOURCES
     src/panel/FiveSteadier.cpp
     src/panel/FiveBench.cpp
     src/panel/FiveModel.cpp
+    src/panel/FiveTurret.cpp
     src/PanelKeep.cpp
     src/LoadoutReader.cpp
     src/LaserRange.cpp
