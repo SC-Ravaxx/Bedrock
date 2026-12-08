@@ -1218,6 +1218,75 @@ bool fiveListLinesAlike(const RockContents& read, float mass, const FiveListMemo
     return true;
 }
 
+namespace {
+
+// A line of a list put together that was read alike on two looks as another
+// value too - one its ore can have (qualityOfOre), or the inert rest's -: the
+// line is in dispute, and no list is put together of it
+bool lineInDispute(const RockContents& list, const std::vector<std::vector<FiveListSlot>>& readings) {
+    for (size_t k = 0; k < list.parts.size(); k++) {
+        if (k >= readings.size()) return true;
+        const RockPartRead& part = list.parts[k];
+        for (const FiveListSlot& v : readTwice(readings[k])) {
+            const bool inert = v.ore == "Inert";
+            const bool same = std::lround(v.percent * 100) == std::lround(part.percent * 100) && inert == part.inert &&
+                              (inert || (v.ore == part.ore && v.quality == part.quality));
+            if (!same && (inert || qualityOfOre(v.ore, v.quality))) return true;
+        }
+    }
+    return false;
+}
+
+// One row of a look's list as readFiveContents reads it: false where the look
+// did not cut it (the rows under it are no lines of the list)
+bool readListRow(const FiveFigure& row, TextLineReader& lines, FiveListSlot& slot, int* rowsRead) {
+    std::string text = row.labelText;
+    if (row.labelMean < 0) {
+        if (row.labelRow.empty() || !lines.ready()) return false;
+        text = lines.read(row.labelRow).text;
+        if (rowsRead) ++*rowsRead;
+    }
+    slot = listSlotOf(text);
+    return true;
+}
+
+}  // namespace
+
+bool fiveListPutTogether(const RockContents& read, const std::vector<FiveFigure>& list, const std::string& rockOre,
+                         float mass, float scu, const FiveListMemory& memory, const std::vector<FiveLookBefore>& before,
+                         TextLineReader& lines, RockContents& out, int* rowsRead) {
+    out = RockContents();
+    if (read.whole || mass <= 0) return false;
+    // this look's rows: those the reading read, then the rest it cut
+    std::vector<FiveListSlot> own = read.lines;
+    for (size_t k = own.size(); k < list.size(); k++) {
+        FiveListSlot slot;
+        if (!readListRow(list[k], lines, slot, rowsRead)) break;
+        own.push_back(slot);
+    }
+    std::vector<std::vector<FiveListSlot>> readings((std::max)(memory.slots.size(), own.size()));
+    for (size_t k = 0; k < readings.size(); k++) {
+        if (k < memory.slots.size()) readings[k] = memory.slots[k];
+        if (k < own.size()) readings[k].push_back(own[k]);
+    }
+    // ...and the looks of its mass from before its figures came
+    for (const FiveLookBefore& look : before) {
+        if (!sameMassRead(look.mass, mass)) continue;
+        for (size_t k = 0; k < look.list.size(); k++) {
+            FiveListSlot slot;
+            if (!readListRow(look.list[k], lines, slot, rowsRead)) break;
+            if (readings.size() <= k) readings.resize(k + 1);
+            readings[k].push_back(slot);
+        }
+    }
+    RockContents together;
+    if (!byTwoLooks(readings, rockOre, mass, scu, together) || lineInDispute(together, readings)) return false;
+    together.lines = own;
+    together.note = "5.0: put together by its lines";
+    out = together;
+    return out.whole;
+}
+
 void readFiveListSum(const std::vector<FiveFigure>& list, const std::vector<std::array<int, 6>>& words,
                      const std::string& rockOre, float mass, float scu, TextLineReader& lines, FiveListSum& sum,
                      RockContents& out) {

@@ -357,6 +357,86 @@ void checkAppServices(bool& allPassed) {
                            "quality otherwise, the look is another mass's, a line above was not cut, or only the "
                            "rock's readings had some lines (" + std::to_string(said) + " said)");
     }();
+    // ---- a list put together line by line over the rock's looks (composition round 3) ----
+    [&] {
+        // session 145519, the 1,656 kg Copper rock: no look read its list whole,
+        // but each line read alike on two looks
+        const auto rowsOf = [](std::initializer_list<const char*> texts) {
+            std::vector<SCMiner::FiveFigure> rows;
+            for (const char* text : texts) {
+                SCMiner::FiveFigure row;
+                row.labelText = text;
+                row.labelMean = 0.9f;   // (read as given: no reader needed)
+                rows.push_back(row);
+            }
+            return rows;
+        };
+        SCMiner::TextLineReader unread;
+        const auto readOf = [&](std::initializer_list<const char*> texts, float mass, float scu) {
+            SCMiner::RockContents read;
+            SCMiner::readFiveContents(rowsOf(texts), "Copper", mass, scu, unread, read);
+            return read;
+        };
+        const auto look = rowsOf({"8.31% TM(ORE)664", "8.07%  COPPER (ORE)742", "40.56% COPPER(ORE) 359",
+                                  "43.04% INERT MATERIALS"});
+        const SCMiner::RockContents read = readOf({"8.31% TM(ORE)664", "8.07%  COPPER (ORE)742", "40.56% COPPER(ORE) 359",
+                                                   "43.04% INERT MATERIALS"}, 1656, 23.92f);
+        SCMiner::FiveListMemory memory;
+        memory.forRock(1656, 40);
+        memory.add(readOf({"8.31%TN(ORE)664", "8.07% COPPER (ORE)7A2", "40.56% COPPER(ORE) 359", "43.04% INERT MATERIALS"},
+                          1656, 23.92f));
+        const auto before = [&](float mass, std::initializer_list<const char*> texts) {
+            return SCMiner::FiveLookBefore{mass, rowsOf(texts)};
+        };
+        const auto right = before(1656, {"8.31%TIN(ORE)664", "8.07% COPPER (ORE)742", "40.56% COPPER(ORE) 359",
+                                         "43.04% INERT MATERIALS"});
+        const auto put = [&](const SCMiner::RockContents& r, float mass, float scu,
+                             const std::vector<SCMiner::FiveLookBefore>& looks, std::string& key) {
+            SCMiner::RockContents out;
+            const bool given = SCMiner::fiveListPutTogether(r, look, "Copper", mass, scu, memory, looks, unread, out);
+            key.clear();
+            for (const SCMiner::RockPartRead& part : out.parts) {
+                key += (part.inert ? std::string("-") : part.ore) + ":" + std::to_string(std::lround(part.percent * 100)) +
+                       ":" + std::to_string(part.quality) + ";";
+            }
+            return given && out.whole;
+        };
+        const std::string want = "Tin:831:664;Copper:807:742;Copper:4056:359;-:4304:0;";
+        std::string got, misread;
+        const bool together = !read.whole && put(read, 1656, 23.92f, {right}, got) && got == want;
+        // ...the line 2 misread alike twice as a quality Copper has not (142):
+        // that value is no voice, the list stands
+        const bool past142 = put(read, 1656, 23.92f,
+                                 {right, before(1656, {"8.31%TIN(ORE)664", "8.07% COPPER (ORE)142"}),
+                                  before(1656, {"8.31%TIN(ORE)664", "8.07% COPPER (ORE)142"})},
+                                 misread) && misread == want;
+        // ...and nothing put together where a line was read once only (no look
+        // before), the look before is another mass's (the 1,959 kg rock on view
+        // as the 1,656 kg rock's lines came), a share was read otherwise alike
+        // twice (in dispute), the mass is another rock's, or the reading is whole
+        int given = 0;
+        std::string none;
+        given += put(read, 1656, 23.92f, {}, none) ? 1 : 0;
+        given += put(read, 1656, 23.92f,
+                     {before(1959, {"8.31%TIN(ORE)664", "8.07% COPPER (ORE)742", "40.56% COPPER(ORE) 359",
+                                    "43.04% INERT MATERIALS"})},
+                     none) ? 1 : 0;
+        given += put(read, 1656, 23.92f,
+                     {right, before(1656, {"8.31%TIN(ORE)664", "8.70% COPPER (ORE)742"}),
+                      before(1656, {"8.31%TIN(ORE)664", "8.70% COPPER (ORE)742"})},
+                     none) ? 1 : 0;
+        given += put(read, 1959, 23.92f, {right}, none) ? 1 : 0;
+        const SCMiner::RockContents whole = readOf({"8.31%TIN(ORE)664", "8.07% COPPER (ORE)742", "40.56% COPPER(ORE) 359",
+                                                    "43.04% INERT MATERIALS"}, 1656, 23.92f);
+        given += put(whole, 1656, 23.92f, {right}, none) ? 1 : 0;
+        allPassed &= check(together && past142 && whole.whole && given == 0,
+                           "List put together by its lines: a reading not whole whose every line two looks of the rock "
+                           "read alike gives the rock's list (1,656 kg of 145519: a line each on an earlier reading, "
+                           "this look and a look before the figures; 142 for 742 twice is no voice); nothing where a "
+                           "line was read once, the look before is another mass's, a share was read otherwise alike "
+                           "twice, the mass is another rock's, or the reading is whole (" + got + ", " +
+                               std::to_string(given) + " given)");
+    }();
     // ---- the next rock's list read beside the list on view (light round 17) ----
     {
         allPassed &= check(App::listAsked(81, 81, 508) && !App::listAsked(81, 81, 0) && !App::listAsked(81, 81, 82) &&

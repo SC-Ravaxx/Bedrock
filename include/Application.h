@@ -493,6 +493,17 @@ private:
         float mass = 0;                            // ...the rock it was read for
         bool stale = false;                        // ...the view cleared since
     } contentsAlike_;
+    // ...and a reading not whole, its list put together line by line over the
+    // rock's looks in a job of its own with a reader of its own
+    // (fiveListPutTogether): the lines-alike job's rows never wait for its
+    bool keepPutTogether(RockContents& read);
+    bool collectPutTogether();
+    struct ListPut {
+        std::shared_ptr<FiveListPut> job;
+        float mass = 0;                            // ...the rock it was read for
+        bool stale = false;                        // ...the view cleared since
+    } contentsPut_;
+    std::shared_ptr<TextLineReader> putLines_;
     FiveLookBefore contentsLookNow_;         // ...this look's, kept at the next look if it left no rock on view
     bool contentsLookNew_ = false;
     std::vector<FiveLookBefore> contentsBefore_;

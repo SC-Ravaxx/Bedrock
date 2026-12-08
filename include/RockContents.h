@@ -60,6 +60,7 @@ struct FiveListSlot {
 };
 
 struct FiveListSumRead;
+struct FiveListPut;
 
 struct RockContents {
     std::vector<RockPartRead> parts;   // in the panel's order
@@ -71,6 +72,10 @@ struct RockContents {
     // 5.0: whether every line was read alike on another look of the rock
     // (fiveListLinesAlike), read in a job of its own; none where not asked
     std::shared_ptr<std::future<bool>> linesAlike;
+    // 5.0: a reading not whole - its list put together line by line over the
+    // rock's looks (fiveListPutTogether), in a job of its own; none where not
+    // asked
+    std::shared_ptr<FiveListPut> putTogether;
     // 5.0: what the look gave the rock's summed list, and the list the sum
     // gives with it (readFiveListSum); none where the look was not summed
     std::shared_ptr<const FiveListSumRead> summed;
@@ -132,6 +137,27 @@ struct FiveLookBefore {
 // a second. `rowsRead`: the lines read for it.
 bool fiveListLinesAlike(const RockContents& read, float mass, const FiveListMemory& memory,
                         const std::vector<FiveLookBefore>& before, TextLineReader& lines, int* rowsRead = nullptr);
+
+// A 5.0 reading for the rock of `mass` that is not whole, its list put
+// together line by line over the rock's looks: the rock's readings so far
+// (`memory`), the looks of its mass from before its figures came (`before`,
+// read now down to the first line a look did not cut) and this look's rows
+// (those `read` read, the rest of `list` read now). Every line a value read
+// alike on two of them - never one -, the shares adding up to the rock, every
+// quality one of its ore's, a rock of its kind and the mass fitting its list
+// (byTwoLooks, as readFiveContents' second voice); none where a line was read
+// alike twice as another value its ore can have, too. A rock seen for a look
+// or two with its figures is gone before two whole readings agree, though
+// each line of its list was read alike on two looks. `out` gets the list
+// ("5.0: put together by its lines"); `rowsRead`: the lines read for it.
+bool fiveListPutTogether(const RockContents& read, const std::vector<FiveFigure>& list, const std::string& rockOre,
+                         float mass, float scu, const FiveListMemory& memory, const std::vector<FiveLookBefore>& before,
+                         TextLineReader& lines, RockContents& out, int* rowsRead = nullptr);
+
+// That job's answer: the list put together, whole where there was one
+struct FiveListPut {
+    std::future<RockContents> job;
+};
 
 // Two masses read for one rock: the same, or the same with one figure
 // misread (21,460 and 21,464 on one Copper rock, look by look). Two rocks a
