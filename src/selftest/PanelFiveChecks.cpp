@@ -1411,6 +1411,68 @@ void checkFivePanel(bool& allPassed) {
                                        on.note() + "; " + once.note() + "; " + eleven.note() + "; " + behind.note() + "; " +
                                        comma.note() + "; " + off.note() + ")");
             }();
+            // The Gatac Hyun's lost sign (Hyun round 2, 8 December 2026): on
+            // his ground recording (111333) the rows by label read a modifier
+            // without its sign ('35%62.27' for -35% 62.27). Where the Hyun rule
+            // is on, a look of 97 kg, +24% 29%, 35%1.05 and 1.88 SCU and a look
+            // of the same figures reading -35% give the rock with -35%, in
+            // either order; not with the rule off, not on two looks that both
+            // read the numerals alone, not where looks of the same figures
+            // read +35% and -35% (two signs)
+            [&] {
+                const PanelSwitches keep;
+                const std::vector<std::string> titaniumLines = {"4.23% AGRICIUM (ORE) 588", "4.53% ASLARITE (RAW) 575",
+                                                                "11.94% TITANIUM (ORE) 516", "62.35% TITANIUM (ORE) 295",
+                                                                "16.93% INERT MATERIALS 0"};
+                auto looked = [&](const std::string& inst) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.70f;
+                        f.labelLeast = 0.40f;
+                    };
+                    row(l.mass, "97");
+                    row(l.res, "+24% 29%");
+                    row(l.inst, inst);
+                    row(l.volume, "1.88 SCU");
+                    return listed(l, titaniumLines);
+                };
+                SCMiner::FiveSteadier signedFirst, bareFirst, twoBare, twoSigns, off;
+                for (SCMiner::FiveSteadier* s : {&signedFirst, &bareFirst, &twoBare, &twoSigns, &off}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats signedR, bareR, twoBareR, twoSignsR, offR;
+                SCMiner::setPanelHyun(true);
+                const bool signedFirstGiven = signedFirst.add(looked("-35%1.05"), signedR);
+                const bool signedGiven = signedFirst.add(looked("35%1.05"), signedR);
+                const bool bareFirstGiven = bareFirst.add(looked("35%1.05"), bareR);
+                const bool bareGiven = bareFirst.add(looked("-35%1.05"), bareR);
+                bool twoBareGiven = twoBare.add(looked("35%1.05"), twoBareR);
+                twoBareGiven = twoBare.add(looked("35%1.05"), twoBareR) || twoBareGiven;
+                bool twoSignsGiven = false;
+                for (const char* inst : {"+35%1.05", "-35%1.05", "35%1.05"})
+                    twoSignsGiven = twoSigns.add(looked(inst), twoSignsR) || twoSignsGiven;
+                SCMiner::setPanelHyun(false);
+                bool offGiven = off.add(looked("-35%1.05"), offR);
+                offGiven = off.add(looked("35%1.05"), offR) || offGiven;
+                auto rockIs = [](const SCMiner::RockStats& r) {
+                    return r.mass == 97.0f && r.resistance == 29.0f && std::abs(r.instability - 1.05f) < 1e-4f &&
+                           r.resistanceDelta == 24.0f && r.instabilityDelta == -35.0f && std::abs(r.scu - 1.88f) < 1e-4f;
+                };
+                allPassed &= check(!signedFirstGiven && signedGiven && rockIs(signedR) &&
+                                       signedFirst.note().find("two looks") != std::string::npos && !bareFirstGiven &&
+                                       bareGiven && rockIs(bareR) && !twoBareGiven && !twoSignsGiven && !offGiven,
+                                   "5.0 panel, the Gatac Hyun's lost sign: a look reading the instability's modifier "
+                                   "35% without its sign and a look of the same figures reading -35% give the rock with "
+                                   "-35% where the Hyun rule is on, in either order; not with it off, not on two looks "
+                                   "without the sign, not where looks of the same figures read +35% and -35% (got " +
+                                       signedFirst.note() + "; " + bareFirst.note() + "; " + twoBare.note() + "; " +
+                                       twoSigns.note() + "; " + off.note() + ")");
+            }();
             // Looks seen by colour only (light round 10): the label column
             // found by the labels' own colour shows the panel where the ink
             // did not - covered by sunlit leaves of the labels' colour (bank

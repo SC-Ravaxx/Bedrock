@@ -347,6 +347,11 @@ private:
         }
     };
     bool labelLook(const FiveLook& look, LabelLook& out) const;
+    // ...whether an earlier look since clear() read `now` so (byTwoLooks): in
+    // the Gatac Hyun's lettering also where one of the two read a modifier
+    // without its sign and the other with it, `now` then with it
+    // (FiveSteadier.cpp, Hyun round 2)
+    bool twoLooksMeet(LabelLook& now);
     // A look's rock read by two cuts of each row or more, every cut alike and
     // the modifiers as the cuts that cover them read them (dataLook), at the
     // look's number since clear() and whether it was a look found by colour

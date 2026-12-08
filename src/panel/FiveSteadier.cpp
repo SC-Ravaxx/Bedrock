@@ -80,6 +80,20 @@ bool rowFigure(const std::string& text, FiveRow kind, std::string& value, std::s
     return lineFigure(text, kind, value, modifier, before);
 }
 
+// The numerals of a modifier whose sign the line reader dropped, as labelLook
+// takes them in the Gatac Hyun's lettering (setPanelHyun): "u35%" where what
+// stands in front of a row's figure ends in a modifier's numerals without a
+// sign ("35%62.27" for -35% 62.27, "25%62%" for +25% 62%) and holds
+// nothing before them that could be part of one; empty otherwise. The sign is
+// another look's of the same figures (twoLooksMeet)
+std::string unsignedBefore(const std::string& before) {
+    static const std::regex digits("(?:^|[^+0-9-])([0-9]{1,3}%) *$");
+    std::smatch m;
+    if (!std::regex_search(before, m, digits)) return std::string();
+    if (before.substr(0, (size_t)m.position(1)).find_first_of("0123456789%+-") != std::string::npos) return std::string();
+    return "u" + m[1].str();
+}
+
 }  // namespace
 
 void FiveSteadier::clear() {
@@ -527,7 +541,9 @@ bool FiveSteadier::labelLook(const FiveLook& look, LabelLook& out) const {
         if (!rowFigure(rows[k]->labelText, kinds[k], value, modifier, &before, false)) return false;
         if (!(k == RES ? fivePercent(value, x) : fiveTwoPlaces(value, x))) return false;
         float delta = 0;
-        if (!modifier.empty() ? !fiveDelta(modifier, delta) : before.find_first_of("0123456789%+-") != std::string::npos)
+        if (modifier.empty() && panelHyun()) modifier = unsignedBefore(before);
+        if (!modifier.empty() ? modifier[0] != 'u' && !fiveDelta(modifier, delta)
+                              : before.find_first_of("0123456789%+-") != std::string::npos)
             return false;
         const int words = row == 0 ? look.resWords : look.instWords;
         const FiveFigure& glyphs = row == 0 ? look.resDelta : look.instDelta;
@@ -543,7 +559,7 @@ bool FiveSteadier::labelLook(const FiveLook& look, LabelLook& out) const {
 bool FiveSteadier::byTwoLooks(const FiveLook& look, RockStats& rock) {
     LabelLook now;
     if (!labelLook(look, now)) return false;
-    if (std::find(twoLooks_.looks.begin(), twoLooks_.looks.end(), now) == twoLooks_.looks.end()) return false;
+    if (!twoLooksMeet(now)) return false;
     static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
     static const double lineOver = steadyEnv("SCMINER_FIVE_LINE_OVER", 3.0);
     const std::string* texts[4] = {&now.mass, &now.res, &now.inst, &now.volume};
@@ -601,6 +617,39 @@ bool FiveSteadier::byTwoLooks(const FiveLook& look, RockStats& rock) {
     r.resistanceAdjusted = r.resistanceDelta != 0;
     r.scu = x[VOLUME];
     rock = r;
+    return true;
+}
+
+// Hyun round 2 (8 December 2026): on his ground recording (111333, Nyx I,
+// daylight) the line reader read a modifier by label without its sign on 31
+// of 105 looks of the instability ('35%62.27' for -35% 62.27) and 9 of 106 of
+// the resistance ('25%62%'), and such a look was no look by label at all: the
+// 1385 kg rock waited for two looks that both read every sign. In the Gatac
+// Hyun's lettering (setPanelHyun) labelLook keeps such a modifier's numerals
+// ("u35%", unsignedBefore), and two looks of the same figures meet where one
+// read the modifier signed and the other its numerals alone (modifiersMeet,
+// light round 14's rule for the sign); never two unsigned, and never where
+// the earlier looks that meet give the modifiers two ways. `now` takes the
+// signs. Without the Hyun rule, the same LabelLook read before
+bool FiveSteadier::twoLooksMeet(LabelLook& now) {
+    if (!panelHyun()) return std::find(twoLooks_.looks.begin(), twoLooks_.looks.end(), now) != twoLooks_.looks.end();
+    bool met = false;
+    std::string resDelta, instDelta;
+    for (const LabelLook& o : twoLooks_.looks) {
+        if (o.mass != now.mass || o.res != now.res || o.inst != now.inst || o.volume != now.volume) continue;
+        std::string rd, id;
+        if (!modifiersMeet(o.resDelta, now.resDelta, rd) || !modifiersMeet(o.instDelta, now.instDelta, id)) continue;
+        if (met && (rd != resDelta || id != instDelta)) {
+            held_ = "two looks, the modifier's sign two ways";
+            return false;
+        }
+        resDelta = rd;
+        instDelta = id;
+        met = true;
+    }
+    if (!met) return false;
+    now.resDelta = resDelta;
+    now.instDelta = instDelta;
     return true;
 }
 
