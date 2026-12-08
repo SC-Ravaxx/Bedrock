@@ -213,6 +213,8 @@ void checkHudLoadout(bool& allPassed);
 void checkLaserRange(bool& allPassed);
 void checkShapeReader(bool& allPassed);
 void checkLooksAsOne(bool& allPassed);
+// the line reader's reading ahead (TextLineReader::expectRows; ReadAheadChecks.cpp)
+void checkReadAhead(bool& allPassed);
 void checkBreakModel(bool& allPassed);
 // called by checkBreakModel, in the middle of its checks
 void checkFivePanel(bool& allPassed);

@@ -79,6 +79,7 @@ int runSelfTest() {
     checkLaserRange(allPassed);
     checkShapeReader(allPassed);
     checkLooksAsOne(allPassed);
+    checkReadAhead(allPassed);
     checkBreakModel(allPassed);
     checkQualitySlider(allPassed);
     checkMissionBook(allPassed);

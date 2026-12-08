@@ -467,6 +467,7 @@ set(SOURCES
     src/selftest/TargetPingChecks.cpp
     src/selftest/MarkerLabelChecks.cpp
     src/selftest/LangChecks.cpp
+    src/selftest/ReadAheadChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -810,6 +811,7 @@ else()
             src/selftest/TargetPingChecks.cpp
             src/selftest/MarkerLabelChecks.cpp
             src/selftest/LangChecks.cpp
+            src/selftest/ReadAheadChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

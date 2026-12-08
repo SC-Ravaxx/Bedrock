@@ -3,14 +3,17 @@
 #include "EmbeddedData.h"
 
 #include <mutex>
+#include <opencv2/core/utility.hpp>
 #include <opencv2/dnn.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -128,6 +131,87 @@ double logSum(double a, double b) {
     return a + std::log1p(std::exp(b - a));
 }
 
+// Reading ahead (TextLineReader::expectRows): a picture by its bytes - its
+// size, its type and every byte of every row, so a picture equal to another
+// is the very same one, never a similar one
+std::uint64_t pictureHash(const cv::Mat& m) {
+    std::uint64_t hash = 0xcbf29ce484222325ull;
+    auto mix = [&](const unsigned char* p, size_t n) {
+        for (size_t i = 0; i < n; i++) {
+            hash ^= p[i];
+            hash *= 0x100000001b3ull;
+        }
+    };
+    const int head[3] = {m.rows, m.cols, m.type()};
+    mix(reinterpret_cast<const unsigned char*>(head), sizeof(head));
+    for (int r = 0; r < m.rows; r++) mix(m.ptr<unsigned char>(r), m.cols * m.elemSize());
+    return hash;
+}
+
+bool samePicture(const cv::Mat& a, const cv::Mat& b) {
+    if (a.rows != b.rows || a.cols != b.cols || a.type() != b.type()) return false;
+    const size_t bytes = a.cols * a.elemSize();
+    for (int r = 0; r < a.rows; r++) {
+        if (std::memcmp(a.ptr<unsigned char>(r), b.ptr<unsigned char>(r), bytes) != 0) return false;
+    }
+    return true;
+}
+
+// ...what it keeps: the groups a look handed over, the readings kept with
+// their pictures, and the nets beside the reader's own
+struct ReadAhead {
+    static constexpr size_t KEPT = 64;    // readings kept, the newest
+    static constexpr size_t NETS = 3;     // copies of the model beside the reader's own
+    struct Group {
+        std::vector<cv::Mat> rows;
+        std::vector<std::uint64_t> hashes;
+        bool read = false;                // read side by side, or begun
+    };
+    struct Kept {
+        std::uint64_t hash = 0;
+        cv::Mat picture;                  // a copy: the bytes the reading was made of
+        TextLineReader::Line line;
+    };
+    struct Net {
+        cv::dnn::Net net;
+        std::mutex running;
+        bool ready = false;
+        bool failed = false;
+    };
+    std::mutex lock;                      // groups, kept, counts
+    std::atomic<bool> on{false};          // once a look handed rows over
+    std::vector<Group> groups;
+    std::deque<Kept> kept;
+    TextLineReader::AheadCounts counts;
+    std::mutex netsLock;                  // nets (each net has its own lock)
+    std::vector<std::unique_ptr<Net>> nets;
+
+    // a reading kept of this very picture
+    const Kept* find(std::uint64_t hash, const cv::Mat& picture) const {
+        for (auto it = kept.rbegin(); it != kept.rend(); ++it) {
+            if (it->hash == hash && samePicture(it->picture, picture)) return &*it;
+        }
+        return nullptr;
+    }
+    void keep(std::uint64_t hash, const cv::Mat& picture, const TextLineReader::Line& line) {
+        if (find(hash, picture)) return;
+        kept.push_back(Kept{hash, picture.clone(), line});
+        while (kept.size() > KEPT) kept.pop_front();
+    }
+};
+
+// One reading on a net, as read() makes it: the same picture, the same net's
+// answer, the same decoding (decode, which read() does in place)
+TextLineReader::Line readOnNet(const TextLineReader& owner, cv::dnn::Net& net, const cv::Mat& input) {
+    const auto start = std::chrono::steady_clock::now();
+    const cv::Mat blob = lineBlob(input);
+    net.setInput(blob);
+    const cv::Mat out = net.forward();   // 1 x steps x classes, the net's own memory
+    TextLineReader::Line line = owner.decode(cv::Mat(out.size[1], out.size[2], CV_32F, const_cast<float*>(out.ptr<float>())));
+    line.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return line;
+}
+
 }  // namespace
 
 struct TextLineReader::Impl {
@@ -147,6 +231,8 @@ struct TextLineReader::Impl {
     const unsigned char* modelData = nullptr;
     size_t modelSize = 0;
     std::string modelFile;
+    // the rows a look reads together, read side by side (expectRows)
+    ReadAhead ahead;
 };
 
 TextLineReader::TextLineReader() : impl_(std::make_unique<Impl>()) {}
@@ -246,6 +332,8 @@ bool TextLineReader::loadEmbedded(Model which) {
 TextLineReader::Line TextLineReader::read(const cv::Mat& input) {
     Line line;
     if (!impl_->ready || input.empty()) return line;
+    // the very same picture read before, or read ahead with its group (expectRows)
+    if (impl_->ahead.on && readAhead(input, line)) return line;
     const auto start = std::chrono::steady_clock::now();
     const cv::Mat blob = lineBlob(input);
     // (held until the output is read: it is the net's own memory)
@@ -274,7 +362,146 @@ TextLineReader::Line TextLineReader::read(const cv::Mat& input) {
     line.mean = kept > 0 ? sum / kept : 0.0;
     if (kept == 0) line.least = 0.0;
     line.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    if (impl_->ahead.on) keepReading(input, line);
     return line;
+}
+
+void TextLineReader::expectRows(const std::vector<std::vector<cv::Mat>>& groups) {
+    static const bool never = DEV_ENV("SCMINER_NO_READ_AHEAD") != nullptr;
+    if (never || !impl_->ready) return;
+    std::vector<ReadAhead::Group> handed;
+    for (const std::vector<cv::Mat>& rows : groups) {
+        ReadAhead::Group group;
+        for (const cv::Mat& row : rows) {
+            if (row.empty()) continue;
+            group.rows.push_back(row);
+            group.hashes.push_back(pictureHash(row));
+        }
+        // a group of one is read alone, as before
+        if (group.rows.size() >= 2) handed.push_back(std::move(group));
+    }
+    ReadAhead& a = impl_->ahead;
+    std::lock_guard<std::mutex> hold(a.lock);
+    a.on = true;
+    a.groups = std::move(handed);
+}
+
+TextLineReader::AheadCounts TextLineReader::aheadCounts() const {
+    std::lock_guard<std::mutex> hold(impl_->ahead.lock);
+    return impl_->ahead.counts;
+}
+
+void TextLineReader::keepReading(const cv::Mat& input, const Line& line) {
+    const std::uint64_t hash = pictureHash(input);
+    ReadAhead& a = impl_->ahead;
+    std::lock_guard<std::mutex> hold(a.lock);
+    a.keep(hash, input, line);
+    a.counts.alone++;
+}
+
+bool TextLineReader::readAhead(const cv::Mat& input, Line& out) {
+    ReadAhead& a = impl_->ahead;
+    const std::uint64_t hash = pictureHash(input);
+    // the rows of the group this picture is one of, not read yet
+    std::vector<cv::Mat> rows;
+    std::vector<std::uint64_t> hashes;
+    {
+        std::lock_guard<std::mutex> hold(a.lock);
+        if (const ReadAhead::Kept* kept = a.find(hash, input)) {
+            out = kept->line;
+            a.counts.kept++;
+            return true;
+        }
+        ReadAhead::Group* group = nullptr;
+        for (ReadAhead::Group& g : a.groups) {
+            if (g.read) continue;
+            for (size_t r = 0; r < g.rows.size() && !group; r++) {
+                if (g.hashes[r] == hash && samePicture(g.rows[r], input)) group = &g;
+            }
+            if (group) break;
+        }
+        if (!group) return false;
+        group->read = true;
+        for (size_t r = 0; r < group->rows.size(); r++) {
+            if (a.find(group->hashes[r], group->rows[r])) continue;
+            rows.push_back(group->rows[r]);
+            hashes.push_back(group->hashes[r]);
+        }
+    }
+    if (rows.size() < 2) return false;   // read alone, as before
+    // ...side by side, each on a net of its own: the reader's own where it is
+    // free, else a copy of the model, loaded the first time it is needed (an
+    // OpenCV loop met inside another runs on the thread it is met on: one
+    // thread each)
+    std::vector<Line> read(rows.size());
+    std::vector<char> done(rows.size(), 0);
+    auto takeNet = [&](std::mutex*& lock) -> cv::dnn::Net* {
+        if (impl_->running.try_lock()) {
+            lock = &impl_->running;
+            return &impl_->net;
+        }
+        ReadAhead::Net* net = nullptr;
+        {
+            std::lock_guard<std::mutex> hold(a.netsLock);
+            for (std::unique_ptr<ReadAhead::Net>& n : a.nets) {
+                if (!n->failed && n->running.try_lock()) {
+                    net = n.get();
+                    break;
+                }
+            }
+            if (!net && a.nets.size() < ReadAhead::NETS && impl_->modelData) {
+                a.nets.push_back(std::make_unique<ReadAhead::Net>());
+                net = a.nets.back().get();
+                net->running.lock();
+            }
+        }
+        if (!net) return nullptr;
+        if (!net->ready) {
+            try {
+                net->net = cv::dnn::readNetFromONNX(reinterpret_cast<const char*>(impl_->modelData), impl_->modelSize);
+                if (!net->net.empty()) {
+                    net->net.setPreferableBackend(cv::dnn::DNN_BACKEND_OPENCV);
+                    net->net.setPreferableTarget(cv::dnn::DNN_TARGET_CPU);
+                    net->ready = true;
+                }
+            } catch (const cv::Exception& e) {
+                std::cerr << "[textline] a copy of the model could not be built: " << e.what() << std::endl;
+            }
+            if (!net->ready) {
+                net->failed = true;
+                net->running.unlock();
+                return nullptr;
+            }
+        }
+        lock = &net->running;
+        return &net->net;
+    };
+    cv::parallel_for_(cv::Range(0, (int)rows.size()), [&](const cv::Range& range) {
+        for (int k = range.start; k < range.end; k++) {
+            std::mutex* lock = nullptr;
+            cv::dnn::Net* net = takeNet(lock);
+            if (!net) continue;   // read alone when asked for
+            try {
+                read[(size_t)k] = readOnNet(*this, *net, rows[(size_t)k]);
+                done[(size_t)k] = 1;
+            } catch (const cv::Exception& e) {
+                std::cerr << "[textline] a reading ahead failed: " << e.what() << std::endl;
+            }
+            lock->unlock();
+        }
+    }, (double)rows.size());
+    bool found = false;
+    std::lock_guard<std::mutex> hold(a.lock);
+    for (size_t k = 0; k < rows.size(); k++) {
+        if (!done[k]) continue;
+        a.keep(hashes[k], rows[k], read[k]);
+        a.counts.sideBySide++;
+        if (!found && hashes[k] == hash && samePicture(rows[k], input)) {
+            out = read[k];
+            found = true;
+        }
+    }
+    return found;
 }
 
 cv::Mat TextLineReader::probabilities(const cv::Mat& input) {

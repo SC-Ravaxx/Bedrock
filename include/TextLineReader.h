@@ -267,9 +267,35 @@ public:
     // For the log: "agrees", "differs", ...
     static const char* name(Verdict v);
 
+    // Reading ahead (the 5.0 panel's looks; speed round 1, 8 December 2026):
+    // the rows a look has cut, in the groups the steadier reads together. The
+    // first read of a group's row reads every row of that group not read yet
+    // side by side - each on a net of its own, on one thread: this reader's
+    // own and copies of its model, loaded the first time they are needed -
+    // and from then on every reading of this reader is kept with its
+    // picture's bytes (the last 64): a read of the very same picture, every
+    // byte the same, takes what was read, and any other picture is read. The
+    // net's answer does not depend on how many threads run it (light round 4:
+    // single-threaded copies of the model read bit-alike on every bench set),
+    // so each reading is the one a read alone gives - only the time changes.
+    // Off until a look hands rows over; SCMINER_NO_READ_AHEAD=1 (dev): never.
+    void expectRows(const std::vector<std::vector<cv::Mat>>& groups);
+    // ...what it did since, for the self-test and the bench: readings taken
+    // from what was kept, readings made side by side, readings made alone
+    struct AheadCounts {
+        long kept = 0;
+        long sideBySide = 0;
+        long alone = 0;
+    };
+    AheadCounts aheadCounts() const;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
+    // read(): a reading of the very same picture kept or read ahead with its
+    // group (expectRows), and every reading made alone kept
+    bool readAhead(const cv::Mat& input, Line& out);
+    void keepReading(const cv::Mat& input, const Line& line);
 };
 
 }  // namespace SCMiner
