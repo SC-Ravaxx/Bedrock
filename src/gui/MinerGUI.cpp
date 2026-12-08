@@ -2,6 +2,7 @@
 // showing and hiding, the message loop and the message handler, and
 // painting the page. Pages, cards and windows are in the other files of src/gui/.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -750,7 +751,7 @@ void MinerGUI::keepOutOfCaptures() {
 void MinerGUI::setLiveModeActive(bool active) {
     liveModeActive_ = active;
     keepOutOfCaptures();
-    SetWindowTextW(btnLiveMode_, active ? L"Live on" : L"Live off");
+    SetWindowTextW(btnLiveMode_, active ? tr(L"Live on") : tr(L"Live off"));
     if (active) {
         SetTimer(hwnd_, 1, 600, nullptr);
     } else {

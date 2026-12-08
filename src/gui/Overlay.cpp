@@ -2,6 +2,7 @@
 // the monitor, the grip, text size, zoom and opacity, and the compact
 // drawing that stands over the game (drawCompact*). Not the main window's pages.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -37,7 +38,7 @@ void MinerGUI::toggleOverlayMode() {
         // where keeping it out fails, ownWindows blacks it out.
         keepOutOfCaptures();
 
-        SetWindowTextW(btnOverlay_, L"Full");
+        SetWindowTextW(btnOverlay_, tr(L"Full"));
         // Where it was put last, while that screen is still there; else the
         // full window's corner.
         const int width = overlayZoomed(scale(OVERLAY_WIDTH)), height = overlayZoomed(scale(overlayHeight()));
@@ -62,7 +63,7 @@ void MinerGUI::toggleOverlayMode() {
         SetWindowDisplayAffinity(hwnd_, WDA_NONE);
 #endif
 
-        SetWindowTextW(btnOverlay_, L"Overlay");
+        SetWindowTextW(btnOverlay_, tr(L"Overlay"));
         SetWindowPos(hwnd_, HWND_NOTOPMOST,
                      restoreRect_.left, restoreRect_.top,
                      restoreRect_.right - restoreRect_.left,
@@ -110,7 +111,7 @@ void MinerGUI::placeOreRowsButton() {
     GetClientRect(hwnd_, &rc);
     // its word set only when it changes: a button given its text is drawn
     // again at once, and this runs with every scan
-    const wchar_t* word = overlayOreRows_ ? L"Rows" : L"Line";
+    const wchar_t* word = overlayOreRows_ ? tr(L"Rows") : tr(L"Line");
     // (read back whole: a translated word may be longer than the English)
     std::wstring was((size_t)(std::max)(0, GetWindowTextLengthW(btnOreRows_)) + 1, L'\0');
     was.resize((size_t)(std::max)(0, GetWindowTextW(btnOreRows_, was.data(), (int)was.size())));
@@ -442,9 +443,9 @@ void MinerGUI::drawCompactUpdateChip(Gdiplus::Graphics& g, int cw, float leftOf)
     // because it is the one thing up here that asks to be pressed; while it
     // downloads it is a plain label.
     Gdiplus::Font chipFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    std::wstring label = updateState_ == 3   ? std::wstring(L"Update")
+    std::wstring label = updateState_ == 3   ? std::wstring(tr(L"Update"))
                          : updateState_ == 4 ? std::to_wstring(updatePercent_) + L" %"
-                                             : std::wstring(L"Install");
+                                             : std::wstring(tr(L"Install"));
     Gdiplus::RectF measured;
     g.MeasureString(label.c_str(), -1, &chipFont, Gdiplus::PointF(0, 0), &measured);
     // Where layoutControls puts LIVE, the leftmost of the two buttons, and
@@ -504,9 +505,9 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
     tagLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
     {
         Gdiplus::RectF unitW;
-        g.MeasureString(L"kg", -1, &infoFont, Gdiplus::PointF(0, 0), &unitW);
+        g.MeasureString(tr(L"kg"), -1, &infoFont, Gdiplus::PointF(0, 0), &unitW);
         const float room = (std::max)(0.0f, buttonsLeft - scaleF(10) - right);
-        g.DrawString(L"kg", -1, &infoFont, Gdiplus::RectF(right, scaleF(4) + textF(11), room, textF(16)), &tagLine,
+        g.DrawString(tr(L"kg"), -1, &infoFont, Gdiplus::RectF(right, scaleF(4) + textF(11), room, textF(16)), &tagLine,
                      &faintBrush);
         right += (std::min)(unitW.Width, room);
         if (!rock_.ore.empty()) {
@@ -566,24 +567,24 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
         std::vector<Figure> figures;
         wchar_t part[64];
         if (rock_.resistance < 0) {
-            figures.push_back({L"RES", L"—", L""});
+            figures.push_back({tr(L"RES"), L"—", L""});
         } else {
             const float own = rockOwnResistanceBare();
             if (fittedGadget_ && fittedGadget_->resistance != 0 && own > 0) {
                 std::swprintf(part, 64, L"%.0f → %.0f %%", own, rockResistanceForBreak());
-                figures.push_back({L"RES", part, L""});
+                figures.push_back({tr(L"RES"), part, L""});
             } else if (rock_.resistanceAdjusted && rock_.resistance > 0) {
                 std::swprintf(part, 64, L"%.0f %%", rock_.resistance);
                 wchar_t ownPart[64];
-                printInto(ownPart, 64, L"(base %.0f %%)", own);
-                figures.push_back({L"RES", part, ownPart});
+                printInto(ownPart, 64, tr(L"(base %.0f %%)"), own);
+                figures.push_back({tr(L"RES"), part, ownPart});
             } else {
                 std::swprintf(part, 64, L"%.0f %%", rock_.resistance);
-                figures.push_back({L"RES", part, L""});
+                figures.push_back({tr(L"RES"), part, L""});
             }
         }
         if (rock_.instability < 0) {
-            figures.push_back({L"INST", L"—", L""});
+            figures.push_back({tr(L"INST"), L"—", L""});
         } else {
             const RockStats shown = withGadget(rock_, fittedGadget_);
             if (fittedGadget_ && fittedGadget_->instability != 0 && rock_.instability > 0) {
@@ -591,11 +592,11 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
             } else {
                 std::swprintf(part, 64, L"%.2f", rock_.instability);
             }
-            figures.push_back({L"INST", part, L""});
+            figures.push_back({tr(L"INST"), part, L""});
         }
         if (rock_.scu > 0) {
             std::swprintf(part, 64, L"%.2f", rock_.scu);
-            figures.push_back({L"", part, L"SCU"});
+            figures.push_back({L"", part, tr(L"SCU")});
         }
         // A figure goes on whole or not at all: the overlay can be dragged
         // down to 240 wide, and a row that runs out of room there drops the
@@ -723,7 +724,7 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
             return std::wstring(share);
         };
         const auto unitOf = [&](const RockPartRead* p) {
-            return partScu(rock_.scu, p->percent).empty() ? std::wstring() : std::wstring(L"SCU");
+            return partScu(rock_.scu, p->percent).empty() ? std::wstring() : std::wstring(tr(L"SCU"));
         };
         const auto qualityFontOf = [&](const RockPartRead* p) -> const Gdiplus::Font& {
             return p->quality >= QUALITY_BAND_EDGES[7] ? labelFont : infoFont;
@@ -862,8 +863,8 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
         const Suggestion s = headSuggestion();
         if (!s.line.empty()) {
             Gdiplus::SolidBrush sBrush(s.good ? COL_GREEN : COL_YELLOW);
-            line(s.good       ? L"RECOMMENDED LOADOUT - " + s.line
-                 : s.together ? L"ALTERNATIVE LOADOUT - " + s.line
+            line(s.good       ? tr(L"RECOMMENDED LOADOUT - ") + s.line
+                 : s.together ? tr(L"ALTERNATIVE LOADOUT - ") + s.line
                               : s.line,
                  infoFont, sBrush);
             line(s.note, infoFont, faintBrush);
@@ -880,11 +881,11 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
             const std::wstring name = toW(words.gadget->name);
             std::wstring text;
             switch (words.advice) {
-                case GadgetWords::Applied: text = name + L" APPLIED TO DEPOSIT"; break;
-                case GadgetWords::IfApplied: text = name + L" IF APPLIED TO DEPOSIT"; break;
-                case GadgetWords::Required: text = name + L" REQUIRED ON DEPOSIT"; break;
-                case GadgetWords::Recommended: text = name + L" RECOMMENDED"; break;
-                default: text = L"Optional: " + name; break;
+                case GadgetWords::Applied: text = name + tr(L" APPLIED TO DEPOSIT"); break;
+                case GadgetWords::IfApplied: text = name + tr(L" IF APPLIED TO DEPOSIT"); break;
+                case GadgetWords::Required: text = name + tr(L" REQUIRED ON DEPOSIT"); break;
+                case GadgetWords::Recommended: text = name + tr(L" RECOMMENDED"); break;
+                default: text = tr(L"Optional: ") + name; break;
             }
             if (!words.line.empty()) text += L"  ·  " + words.line;
             line(text, infoFont, fittedGadget_ || words.advice == GadgetWords::Required ? wBrush : dimBrush);
@@ -929,8 +930,8 @@ void MinerGUI::drawCompactShip(Gdiplus::Graphics& g, int cw, int ch, float above
         return w.Width;
     };
     float x = M;
-    g.DrawString(L"SHIP", -1, &labelFont, Gdiplus::RectF(x, nameY, right - x, nameH), &oneLine, &faintBrush);
-    x += widthOf(L"SHIP", labelFont) + scaleF(2);
+    g.DrawString(tr(L"SHIP"), -1, &labelFont, Gdiplus::RectF(x, nameY, right - x, nameH), &oneLine, &faintBrush);
+    x += widthOf(tr(L"SHIP"), labelFont) + scaleF(2);
     g.DrawString(name.c_str(), -1, &infoFont, Gdiplus::RectF(x, nameY, right - x, nameH), &oneLine, &dimBrush);
     x += widthOf(name, infoFont);
     // ...and what it carries, as far as the line has room for it. The head
@@ -1023,10 +1024,10 @@ void MinerGUI::drawCompact(Gdiplus::Graphics& g, int cw, int ch) {
         if (currentSignature_ > MAX_VALID_SIGNATURE) {
             Gdiplus::SolidBrush warnBrush(COL_YELLOW);
             Gdiplus::RectF r(M, y, (float)cw - 2 * M, textF(60));
-            g.DrawString(L"Signature not matching known values - Probable misread",
+            g.DrawString(tr(L"Signature not matching known values - Probable misread"),
                          -1, &infoFont, r, nullptr, &warnBrush);
         } else {
-            g.DrawString(L"AWAITING SCAN", -1, &infoFont, Gdiplus::PointF(M, y + textF(8)), &faintBrush);
+            g.DrawString(tr(L"AWAITING SCAN"), -1, &infoFont, Gdiplus::PointF(M, y + textF(8)), &faintBrush);
         }
         drawCompactShip(g, cw, ch, y + textF(40));
         return;
@@ -1034,7 +1035,7 @@ void MinerGUI::drawCompact(Gdiplus::Graphics& g, int cw, int ch) {
 
     if (currentResults_[0].difference >= 1.0) {
         Gdiplus::SolidBrush warnBrush(COL_YELLOW);
-        g.DrawString(L"NO EXACT MATCH - NEAREST VALUES SHOWN", -1, &infoFont, Gdiplus::PointF(M, y - textF(4)), &warnBrush);
+        g.DrawString(tr(L"NO EXACT MATCH - NEAREST VALUES SHOWN"), -1, &infoFont, Gdiplus::PointF(M, y - textF(4)), &warnBrush);
         y += textF(12);
     }
 

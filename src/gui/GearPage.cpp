@@ -1,6 +1,7 @@
 // The Gear page: where to buy heads, modules and gadgets, nearest shop
 // first, with the ship picker on top. Fitting is done in the Edit ship card.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -133,10 +134,10 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     const Gdiplus::RectF shipCard(cardX, top, cardW, fieldY + fieldH + scaleF(16) - top);
     mainscanCard(g, shipCard, px);
 
-    g.DrawString(L"SHIP", -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
+    g.DrawString(tr(L"SHIP"), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
     shipField_ = Gdiplus::RectF(left, fieldY, std::round(wide * 0.56f), fieldH);
     mainscanField(g, shipField_, px, isHot(hoverMain_, shipField_), shipPickerOpen_, false);
-    const std::wstring shipName = ship_ ? fitTitle() : std::wstring(L"Select ship");
+    const std::wstring shipName = ship_ ? fitTitle() : std::wstring(tr(L"Select ship"));
     g.DrawString(shipName.c_str(), -1, &fieldFont,
                  Gdiplus::RectF(left + scaleF(11), fieldY, shipField_.Width - scaleF(35), fieldH), &middle,
                  ship_ ? &textBrush : &faintBrush);
@@ -145,11 +146,11 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float buttonW = scaleF(70);
     loadoutButton_ = Gdiplus::RectF(right - buttonW, fieldY, buttonW, fieldH);
     if (ship_) {
-        drawButton(g, loadoutButton_, L"Edit ship", fieldFont, ButtonKind::Secondary, isHot(hoverMain_, loadoutButton_),
+        drawButton(g, loadoutButton_, tr(L"Edit ship"), fieldFont, ButtonKind::Secondary, isHot(hoverMain_, loadoutButton_),
                    radius);
     } else {
         strokeRoundRect(g, loadoutButton_, radius, COL_BORDER);
-        g.DrawString(L"Edit ship", -1, &fieldFont, loadoutButton_, &centred, &faintBrush);
+        g.DrawString(tr(L"Edit ship"), -1, &fieldFont, loadoutButton_, &centred, &faintBrush);
     }
 
     // ---- the list: the laser heads the ship takes, the modules or the
@@ -182,7 +183,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             r.item = l.name;
             r.index = i;
             wchar_t stats[96];
-            printInto(stats, 96, l.slots == 1 ? L"%.0f  ·  %.0f m  ·  %d slot" : L"%.0f  ·  %.0f m  ·  %d slots",
+            printInto(stats, 96, l.slots == 1 ? tr(L"%.0f  ·  %.0f m  ·  %d slot") : tr(L"%.0f  ·  %.0f m  ·  %d slots"),
                           l.fracture, l.fullRange, l.slots);
             r.stats = stats;
             for (const MiningLoadout* on : carried) r.fitted |= on->laser == &l;
@@ -253,16 +254,16 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     // the heads with the size of head the ship takes
     {
         std::vector<Segment> segs(3);
-        segs[0].text = L"Laser heads";
-        segs[1].text = L"Modules";
-        segs[2].text = L"Gadgets";
+        segs[0].text = tr(L"Laser heads");
+        segs[1].text = tr(L"Modules");
+        segs[2].text = tr(L"Gadgets");
         segs[(size_t)tab].on = true;
         const float segY = listTop + scaleF(12), segH = scaleF(28);
         const std::vector<Gdiplus::RectF> places =
             drawSegmented(g, left - scaleF(2), segY, segH, segs, fieldFont, figureFont, scaleF(10), px, hoverMain_);
         for (size_t k = 0; k < places.size(); k++) gearHits_.push_back({places[k], 0, (int)k, std::string()});
-        std::wstring source = L"UEX";
-        if (headsList && ship_) source = L"SIZE " + std::to_wstring((int)ship_->size) + L"  ·  UEX";
+        std::wstring source = tr(L"UEX");
+        if (headsList && ship_) source = tr(L"SIZE ") + std::to_wstring((int)ship_->size) + tr(L"  ·  UEX");
         g.DrawString(source.c_str(), -1, &labelFont, Gdiplus::RectF(left, segY, wide, segH), &rightMiddle, &faintBrush);
     }
 
@@ -282,12 +283,12 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
     // the gadget whose i is under the pointer, and where its i is
     int infoFor = -1;
     Gdiplus::RectF infoIcon;
-    const float capMiddle = inkMiddle(L"H", markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::STRONG));
+    const float capMiddle = inkMiddle(tr(L"H"), markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::STRONG));
     float y = rowsTop - gearScroll_;
     if (status) {
         // the lists not there yet, or not to be had
         const std::wstring words =
-            gearShopsNote_.empty() ? std::wstring(L"Loading from UEX") : L"UEX unreachable: " + shownW(gearShopsNote_);
+            gearShopsNote_.empty() ? std::wstring(tr(L"Loading from UEX")) : tr(L"UEX unreachable: ") + shownW(gearShopsNote_);
         g.DrawString(words.c_str(), -1, &smallFont, Gdiplus::RectF(left, y - scaleF(2), wide, scaleF(16)), &oneLine,
                      &faintBrush);
         y += scaleF(26);
@@ -314,11 +315,11 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
         float nameEnd = priceRight;
         if (!r.shops.empty()) {
             const std::wstring price = formatNumber((int)std::lround(r.shops.front().offer.price));
-            const float unitW = lineWidth(g, L"aUEC", smallFont), priceW = lineWidth(g, price, priceFont);
+            const float unitW = lineWidth(g, tr(L"aUEC"), smallFont), priceW = lineWidth(g, price, priceFont);
             const float unitX = priceRight - unitW, priceX = unitX - priceW;
             g.DrawString(price.c_str(), -1, &priceFont,
                          Gdiplus::PointF(priceX, std::round(baseline - fontAscent(priceFont))), &textBrush);
-            g.DrawString(L"aUEC", -1, &smallFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(smallFont))),
+            g.DrawString(tr(L"aUEC"), -1, &smallFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(smallFont))),
                          &dimBrush);
             nameEnd = priceX;
         }
@@ -411,7 +412,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             // Less, behind a small triangle pointing up (drawn: the text
             // faces have no glyph for it), with room above it; its click
             // reaches down to the panel's foot
-            const Gdiplus::RectF less(textX, sy + scaleF(6), lineWidth(g, L"LESS", labelFont) + scaleF(14), lessH);
+            const Gdiplus::RectF less(textX, sy + scaleF(6), lineWidth(g, tr(L"LESS"), labelFont) + scaleF(14), lessH);
             const Gdiplus::RectF lessHit(panel.X, sy + scaleF(2), less.GetRight() + scaleF(10) - panel.X,
                                          panel.GetBottom() - sy - scaleF(2));
             Gdiplus::SolidBrush lessBrush(seen(lessHit) ? COL_TEXT : COL_TEXT_DIM);
@@ -421,7 +422,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             tip.AddLine(textX + scaleF(7), mid + scaleF(2), textX + scaleF(4), mid - scaleF(2));
             tip.CloseFigure();
             g.FillPath(&lessBrush, &tip);
-            g.DrawString(L"LESS", -1, &labelFont, Gdiplus::RectF(textX + scaleF(11), less.Y, less.Width, less.Height),
+            g.DrawString(tr(L"LESS"), -1, &labelFont, Gdiplus::RectF(textX + scaleF(11), less.Y, less.Width, less.Height),
                          &middle, &lessBrush);
             hit(lessHit, 6, r.index, r.item);
         } else if (gearShops_) {
@@ -475,22 +476,22 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
             const MiningLaser& l = MINING_LASERS[infoFor];
             // its power from the least the throttle lets down to, to the
             // most - a range, as the game's own description gives it
-            figures.push_back({L"Laser power", formatNumber((int)std::lround(l.fracture * l.throttleMin)) + L"\u2013" +
+            figures.push_back({tr(L"Laser power"), formatNumber((int)std::lround(l.fracture * l.throttleMin)) + L"\u2013" +
                                                    formatNumber((int)std::lround(l.fracture))});
-            figures.push_back({L"Extraction power", formatNumber((int)std::lround(l.extraction))});
+            figures.push_back({tr(L"Extraction power"), formatNumber((int)std::lround(l.extraction))});
             wchar_t metres[32];
-            printInto(metres, 32, L"%.0f m", l.fullRange);
-            figures.push_back({L"Optimal range", metres});
-            printInto(metres, 32, L"%.0f m", l.zeroRange);
-            figures.push_back({L"Maximum range", metres});
-            figures.push_back({L"Module slots", std::to_wstring((int)l.slots)});
+            printInto(metres, 32, tr(L"%.0f m"), l.fullRange);
+            figures.push_back({tr(L"Optimal range"), metres});
+            printInto(metres, 32, tr(L"%.0f m"), l.zeroRange);
+            figures.push_back({tr(L"Maximum range"), metres});
+            figures.push_back({tr(L"Module slots"), std::to_wstring((int)l.slots)});
             listed = laserEffects(l);
             blurb = l.blurb;
         } else if (tab == 1) {
             const MiningModule& m = MINING_MODULES[infoFor];
             if (m.active) {
-                figures.push_back({L"Uses", std::to_wstring((int)m.uses)});
-                figures.push_back({L"Duration", std::to_wstring((int)m.seconds) + L" s"});
+                figures.push_back({tr(L"Uses"), std::to_wstring((int)m.uses)});
+                figures.push_back({tr(L"Duration"), std::to_wstring((int)m.seconds) + tr(L" s")});
             }
             listed = moduleEffects(m);
             blurb = m.blurb;
@@ -524,7 +525,7 @@ void MinerGUI::drawGearPage(Gdiplus::Graphics& g, int cw, int ch) {
         // Windows' wider letters)
         const Fitted words = fitLines(g, toW(blurb), smallFont, textW - scaleF(4));
         Gdiplus::RectF lineBox;
-        g.MeasureString(L"Ag", -1, &smallFont, Gdiplus::PointF(0, 0), &lineBox);
+        g.MeasureString(tr(L"Ag"), -1, &smallFont, Gdiplus::PointF(0, 0), &lineBox);
         const float wordsGap = words.text.empty() ? 0.0f : scaleF(7);
         const float wordsH = words.text.empty() ? 0.0f : lineBox.Height + words.more;
         const float popH = std::round(scaleF(9) + linesH + wordsGap + wordsH + scaleF(8));

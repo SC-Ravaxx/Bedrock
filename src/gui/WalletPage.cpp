@@ -6,6 +6,7 @@
 // sessions begun on it, one past midnight its evening's (walletDays).
 
 #include "GuiInternal.h"
+#include "Lang.h"
 #include "RefineryWorth.h"
 #include "WalletLog.h"
 
@@ -33,18 +34,18 @@ std::wstring walletWhatW(const std::string& what) {
     if (dot != std::string::npos && what.size() > dot + EACH.size() + TAIL.size() &&
         what.compare(what.size() - TAIL.size(), TAIL.size(), TAIL) == 0) {
         const std::string price = what.substr(dot + EACH.size(), what.size() - TAIL.size() - dot - EACH.size());
-        return walletWhatW(what.substr(0, dot)) + L" \u00B7 " + fill(L"{0} each", {toW(price)});
+        return walletWhatW(what.substr(0, dot)) + L" \u00B7 " + fill(tr(L"{0} each"), {toW(price)});
     }
-    if (what == "Refinery order") return L"Refinery order";
-    if (what == "Insurance claim") return L"Insurance claim";
-    if (what == "Contract completed") return L"Contract completed";
+    if (what == "Refinery order") return tr(L"Refinery order");
+    if (what == "Insurance claim") return tr(L"Insurance claim");
+    if (what == "Contract completed") return tr(L"Contract completed");
     const auto after = [&what](const std::string& head, std::string& rest) {
         if (what.compare(0, head.size(), head) != 0) return false;
         rest = what.substr(head.size());
         return true;
     };
     std::string rest;
-    if (after("Contract: ", rest)) return fill(L"Contract: {0}", {toW(rest)});
+    if (after("Contract: ", rest)) return fill(tr(L"Contract: {0}"), {toW(rest)});
     const bool sold = after("Sold ", rest);
     if (!sold && !after("Bought ", rest)) return toW(what);
     // "12 SCU Gold", "12 SCU cargo": a figure before " SCU "
@@ -52,19 +53,19 @@ std::wstring walletWhatW(const std::string& what) {
     if (scu != std::string::npos && scu > 0 && rest.find_first_not_of("0123456789.,") >= scu) {
         const std::string name = rest.substr(scu + 5);
         const std::wstring figure = toW(rest.substr(0, scu));
-        const std::wstring shown = name == "cargo" ? std::wstring(L"cargo") : toW(name);
-        if (sold) return fill(L"Sold {0} SCU {1}", {figure, shown});
-        return fill(L"Bought {0} SCU {1}", {figure, shown});
+        const std::wstring shown = name == "cargo" ? std::wstring(tr(L"cargo")) : toW(name);
+        if (sold) return fill(tr(L"Sold {0} SCU {1}"), {figure, shown});
+        return fill(tr(L"Bought {0} SCU {1}"), {figure, shown});
     }
     // "3 \u00D7 item": a count before it
     const size_t times = rest.find(TIMES);
     if (times != std::string::npos && times > 0 && rest.find_first_not_of("0123456789,") >= times) {
         const std::wstring count = toW(rest.substr(0, times)), item = toW(rest.substr(times + TIMES.size()));
-        if (sold) return fill(L"Sold {0} \u00D7 {1}", {count, item});
-        return fill(L"Bought {0} \u00D7 {1}", {count, item});
+        if (sold) return fill(tr(L"Sold {0} \u00D7 {1}"), {count, item});
+        return fill(tr(L"Bought {0} \u00D7 {1}"), {count, item});
     }
-    if (sold) return fill(L"Sold {0}", {toW(rest)});
-    return fill(L"Bought {0}", {toW(rest)});
+    if (sold) return fill(tr(L"Sold {0}"), {toW(rest)});
+    return fill(tr(L"Bought {0}"), {toW(rest)});
 }
 
 std::wstring aUec(long long v) {
@@ -94,11 +95,11 @@ std::wstring clockOf(long long t) {
 }
 
 std::wstring dayOf(long long t) {
-    static const wchar_t* const MONTHS[12] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
-                                              L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+    static const wchar_t* const MONTHS[12] = {TR_NOOP(L"Jan"), TR_NOOP(L"Feb"), TR_NOOP(L"Mar"), TR_NOOP(L"Apr"), TR_NOOP(L"May"), TR_NOOP(L"Jun"),
+                                              TR_NOOP(L"Jul"), TR_NOOP(L"Aug"), TR_NOOP(L"Sep"), TR_NOOP(L"Oct"), TR_NOOP(L"Nov"), TR_NOOP(L"Dec")};
     const std::tm at = localOf(t);
     wchar_t s[24];
-    printInto(s, 24, L"%d %ls", at.tm_mday, MONTHS[std::clamp(at.tm_mon, 0, 11)]);
+    printInto(s, 24, L"%d %ls", at.tm_mday, tr(MONTHS[std::clamp(at.tm_mon, 0, 11)]));
     return s;
 }
 
@@ -107,14 +108,14 @@ std::wstring dayOf(long long t) {
 std::wstring dayName(long long t, long long now) {
     const std::tm at = localOf(t), today = localOf(now);
     const auto same = [](const std::tm& a, const std::tm& b) { return a.tm_year == b.tm_year && a.tm_yday == b.tm_yday; };
-    if (same(at, today)) return L"TODAY";
+    if (same(at, today)) return tr(L"TODAY");
     std::tm before = today;   // the day before at noon: a day of 23 or 25 hours moves no date
     before.tm_mday -= 1;
     before.tm_hour = 12;
     before.tm_min = 0;
     before.tm_sec = 0;
     before.tm_isdst = -1;
-    if (same(at, localOf((long long)std::mktime(&before)))) return L"YESTERDAY";
+    if (same(at, localOf((long long)std::mktime(&before)))) return tr(L"YESTERDAY");
     return dayOf(t);
 }
 
@@ -149,7 +150,7 @@ std::wstring MinerGUI::railWalletWord(Gdiplus::Color& ink, bool& figure) const {
     ink = Gdiplus::Color(0, 0, 0, 0);
     figure = false;
     const int current = walletCurrent();
-    if (current < 0) return L"Wallet";
+    if (current < 0) return tr(L"Wallet");
     const WalletDay& s = walletDays_[(size_t)current];
     if (s.total() > 0) ink = COL_GREEN;
     if (s.total() < 0) ink = COL_RED;
@@ -271,7 +272,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             const float smallY = std::round(base - fontAscent(smallFont));
             const float figureY = std::round(base - fontAscent(figureFont));
             const std::wstring inOrders =
-                L"In " + std::to_wstring(worth.orders) + (worth.orders == 1 ? L" refinery order" : L" refinery orders");
+                tr(L"In ") + std::to_wstring(worth.orders) + (worth.orders == 1 ? tr(L" refinery order") : tr(L" refinery orders"));
             g.DrawString(inOrders.c_str(), -1, &smallFont, Gdiplus::PointF(left, smallY), &faintBrush);
             g.DrawString(aUec(worth.aUec).c_str(), -1, &figureFont,
                          Gdiplus::PointF(left + lineWidth(g, inOrders, smallFont), figureY), &textBrush);
@@ -279,10 +280,10 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             const float allW = lineWidth(g, all, figureFont);
             g.DrawString(all.c_str(), -1, &figureFont, Gdiplus::RectF(left, figureY, wide, scaleF(18)), &rightLine,
                          &accentBrush);
-            g.DrawString(L"In all", -1, &smallFont, Gdiplus::RectF(left, smallY, wide - allW, scaleF(16)), &rightLine,
+            g.DrawString(tr(L"In all"), -1, &smallFont, Gdiplus::RectF(left, smallY, wide - allW, scaleF(16)), &rightLine,
                          &faintBrush);
         }
-        g.DrawString(L"BALANCE", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        g.DrawString(tr(L"BALANCE"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         const std::wstring figure = aUec(s.last());
         const float figureX = left - scaleF(4);
         g.DrawString(figure.c_str(), -1, &heroFont, Gdiplus::PointF(figureX, y + scaleF(30)), &accentBrush);
@@ -290,13 +291,13 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         // at its end is the gap
         const float baseline = y + scaleF(30) + fontAscent(heroFont);
         const float unitX = figureX + lineWidth(g, figure, heroFont);
-        g.DrawString(L"aUEC", -1, &bodyFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(bodyFont))), &dimBrush);
-        const std::wstring day = live ? std::wstring(L"TODAY") : dayName(s.from(), wallet_.now);
+        g.DrawString(tr(L"aUEC"), -1, &bodyFont, Gdiplus::PointF(unitX, std::round(baseline - fontAscent(bodyFont))), &dimBrush);
+        const std::wstring day = live ? std::wstring(tr(L"TODAY")) : dayName(s.from(), wallet_.now);
         g.DrawString(day.c_str(), -1, &labelFont, Gdiplus::RectF(left, y + scaleF(12), wide, scaleF(14)), &rightLine,
                      &faintBrush);
         g.DrawString(signedUec(s.total()).c_str(), -1, &sideFont, Gdiplus::RectF(left, y + scaleF(30), wide, scaleF(32)),
                      &rightLine, deltaBrush(s.total()));
-        const std::wstring since = live ? L"since " + clockOf(s.from()) : clockOf(s.from()) + L" \u2013 " + clockOf(s.to());
+        const std::wstring since = live ? tr(L"since ") + clockOf(s.from()) : clockOf(s.from()) + L" \u2013 " + clockOf(s.to());
         g.DrawString(since.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(68), wide, scaleF(16)), &rightLine,
                      &faintBrush);
         y = card.GetBottom();
@@ -307,15 +308,15 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             const bool off = wallet_.mode == WalletView::Off;
             const Gdiplus::RectF note(cardX, y + scaleF(8), cardW, scaleF(off ? 104.0f : 64.0f));
             mainscanCard(g, note, px);
-            const wchar_t* head = off ? L"Game Telemetry is off" : L"Game Telemetry could not start";
-            const std::wstring why = off ? std::wstring(L"Bedrock reads the aUEC balance from it.")
-                                         : L"Port " + std::to_wstring(wallet_.port) + L" is blocked on this PC.";
+            const wchar_t* head = off ? tr(L"Game Telemetry is off") : tr(L"Game Telemetry could not start");
+            const std::wstring why = off ? std::wstring(tr(L"Bedrock reads the aUEC balance from it."))
+                                         : tr(L"Port ") + std::to_wstring(wallet_.port) + tr(L" is blocked on this PC.");
             g.DrawString(head, -1, &strongFont, Gdiplus::RectF(left, note.Y + scaleF(12), wide, scaleF(22)), &oneLine,
                          off ? &textBrush : &redBrush);
             g.DrawString(why.c_str(), -1, &bodyFont, Gdiplus::RectF(left, note.Y + scaleF(36), wide, scaleF(18)), &oneLine,
                          &dimBrush);
             if (off) {
-                const wchar_t* words = L"Turn on in Settings";
+                const wchar_t* words = tr(L"Turn on in Settings");
                 const Gdiplus::RectF b(left, note.Y + scaleF(64), lineWidth(g, words, buttonFont) + scaleF(28), scaleF(28));
                 drawButton(g, b, words, buttonFont, ButtonKind::Secondary, isHot(hoverMain_, b), scaleF(R_CONTROL));
                 walletHits_.push_back({b, 2, 0});
@@ -331,21 +332,21 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const bool button = !waiting && !refused;
         const Gdiplus::RectF card(cardX, y, cardW, scaleF(button ? 126.0f : 90.0f));
         mainscanCard(g, card, px);
-        g.DrawString(L"BALANCE", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
-        const std::wstring head = off       ? L"Game Telemetry is off"
-                                  : refused ? L"Game Telemetry could not start"
-                                  : waiting ? L"Waiting for Star Citizen"
-                                            : L"No balance yet";
-        const std::wstring line = off       ? std::wstring(L"Bedrock reads the aUEC balance from it.")
-                                  : refused ? L"Port " + std::to_wstring(wallet_.port) + L" is blocked on this PC."
-                                  : waiting ? std::wstring(L"The balance comes once the game has loaded.")
-                                            : std::wstring(L"Bedrock reads it from Game Telemetry while Star Citizen runs.");
+        g.DrawString(tr(L"BALANCE"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        const std::wstring head = off       ? tr(L"Game Telemetry is off")
+                                  : refused ? tr(L"Game Telemetry could not start")
+                                  : waiting ? tr(L"Waiting for Star Citizen")
+                                            : tr(L"No balance yet");
+        const std::wstring line = off       ? std::wstring(tr(L"Bedrock reads the aUEC balance from it."))
+                                  : refused ? tr(L"Port ") + std::to_wstring(wallet_.port) + tr(L" is blocked on this PC.")
+                                  : waiting ? std::wstring(tr(L"The balance comes once the game has loaded."))
+                                            : std::wstring(tr(L"Bedrock reads it from Game Telemetry while Star Citizen runs."));
         g.DrawString(head.c_str(), -1, &strongFont, Gdiplus::RectF(left, y + scaleF(32), wide, scaleF(22)), &oneLine,
                      refused ? &redBrush : &textBrush);
         g.DrawString(line.c_str(), -1, &bodyFont, Gdiplus::RectF(left, y + scaleF(56), wide, scaleF(18)), &oneLine,
                      &dimBrush);
         if (button) {
-            const wchar_t* words = off ? L"Turn on in Settings" : L"Game Telemetry in Settings";
+            const wchar_t* words = off ? tr(L"Turn on in Settings") : tr(L"Game Telemetry in Settings");
             const Gdiplus::RectF b(left, y + scaleF(84), lineWidth(g, words, buttonFont) + scaleF(28), scaleF(28));
             drawButton(g, b, words, buttonFont, ButtonKind::Secondary, isHot(hoverMain_, b), scaleF(R_CONTROL));
             walletHits_.push_back({b, 2, 0});
@@ -357,9 +358,9 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float segY = std::round(y + scaleF(12)), segH = scaleF(28);
     {
         std::vector<Segment> segs(3);
-        segs[0].text = L"Day";
-        segs[1].text = L"Summary";
-        segs[2].text = L"History";
+        segs[0].text = tr(L"Day");
+        segs[1].text = tr(L"Summary");
+        segs[2].text = tr(L"History");
         segs[(size_t)std::clamp(walletTab_, 0, 2)].on = true;
         const std::vector<Gdiplus::RectF> places =
             drawSegmented(g, left - scaleF(2), segY, segH, segs, buttonFont, figureFont, scaleF(10), px, hoverMain_);
@@ -381,7 +382,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const int shown = summary ? -1 : history ? (picked ? walletPick_ : -1) : (current >= 0 ? current : count - 1);
     // ...each card naming its day: TODAY while the game runs, else as seen now
     const auto nameOf = [&](int i, bool going) {
-        return going ? std::wstring(L"TODAY") : dayName(days[(size_t)i].from(), wallet_.now);
+        return going ? std::wstring(tr(L"TODAY")) : dayName(days[(size_t)i].from(), wallet_.now);
     };
     const float chartH = scaleF(176);
     const float rowStep = scaleF(30);
@@ -431,7 +432,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
 
     if (shown < 0 && summed < 0 && !(history && !earlier.empty())) {
         // nothing to show on this tab
-        const wchar_t* none = history ? L"No earlier days yet" : L"Nothing yet";
+        const wchar_t* none = history ? tr(L"No earlier days yet") : tr(L"Nothing yet");
         g.DrawString(none, -1, &bodyFont, Gdiplus::PointF(left, y + scaleF(2)), &faintBrush);
     }
 
@@ -444,11 +445,11 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const std::wstring name = nameOf(shown, going);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         const long long end = going ? (std::max)(wallet_.now, s.to()) : s.to();
-        const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end));
+        const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(tr(L"now")) : clockOf(end));
         float whenRight = right;
         if (picked) {
             // back to History's list
-            const wchar_t* back = L"All days";
+            const wchar_t* back = tr(L"All days");
             const Gdiplus::RectF b(right - lineWidth(g, back, buttonFont) - scaleF(20), y + scaleF(7),
                                    lineWidth(g, back, buttonFont) + scaleF(20), scaleF(24));
             drawButton(g, b, back, buttonFont, ButtonKind::Secondary, seen(b), scaleF(R_CONTROL));
@@ -552,10 +553,10 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         // after - and under them, where it is known, what made it ----
         const Gdiplus::RectF list(cardX, y, cardW, changesH(s));
         mainscanCard(g, list, px);
-        g.DrawString(L"CHANGES", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        g.DrawString(tr(L"CHANGES"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         float ry = y + scaleF(38);
         if (s.changes.empty()) {
-            g.DrawString(L"No change yet", -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
+            g.DrawString(tr(L"No change yet"), -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
         }
         const float deltaRight = right - scaleF(156);
         for (auto c = s.changes.rbegin(); c != s.changes.rend(); ++c) {
@@ -595,8 +596,8 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const std::wstring name = nameOf(summed, going);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         wchar_t lasted[48];
-        printInto(lasted, 48, L"%lld h %02lld min played", seconds / 3600, seconds / 60 % 60);
-        const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(L"now") : clockOf(end)) +
+        printInto(lasted, 48, tr(L"%lld h %02lld min played"), seconds / 3600, seconds / 60 % 60);
+        const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(tr(L"now")) : clockOf(end)) +
                                   L"  \u00B7  " + lasted;
         g.DrawString(when.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(11), wide, scaleF(16)), &rightLine,
                      &faintBrush);
@@ -605,10 +606,10 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const std::wstring perHour = signedUec(hourly);
         g.DrawString(perHour.c_str(), -1, &sideFont, Gdiplus::PointF(left - scaleF(2), std::round(base - fontAscent(sideFont))),
                      deltaBrush(hourly));
-        g.DrawString(L"aUEC an hour", -1, &bodyFont,
+        g.DrawString(tr(L"aUEC an hour"), -1, &bodyFont,
                      Gdiplus::PointF(left - scaleF(2) + lineWidth(g, perHour, sideFont), std::round(base - fontAscent(bodyFont))),
                      &dimBrush);
-        g.DrawString((signedUec(s.total()) + L" in all").c_str(), -1, &figureFont,
+        g.DrawString((signedUec(s.total()) + tr(L" in all")).c_str(), -1, &figureFont,
                      Gdiplus::RectF(left, std::round(base - fontAscent(figureFont)), wide, scaleF(18)), &rightLine,
                      deltaBrush(s.total()));
         y = head.GetBottom() + gap;
@@ -622,7 +623,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                          &rightLine, deltaBrush(sum));
             float ry = y + scaleF(38);
             if (rows.empty()) {
-                g.DrawString(L"Nothing", -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
+                g.DrawString(tr(L"Nothing"), -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
             }
             for (const auto& r : rows) {
                 const float rowBase = ry + fontAscent(deltaFont);
@@ -635,15 +636,15 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             }
             y = card.GetBottom() + gap;
         };
-        side(L"EARNED", earned);
-        side(L"SPENT", spent);
+        side(tr(L"EARNED"), earned);
+        side(tr(L"SPENT"), spent);
     }
 
     // ---- History: the days before, when and how much came of each ----
     if (history && shown < 0 && !earlier.empty()) {
         const Gdiplus::RectF list(cardX, y, cardW, contentH);
         mainscanCard(g, list, px);
-        g.DrawString(current >= 0 ? L"EARLIER DAYS" : L"DAYS", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
+        g.DrawString(current >= 0 ? tr(L"EARLIER DAYS") : tr(L"DAYS"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
                      &faintBrush);
         float ry = y + scaleF(38);
         for (const int i : earlier) {

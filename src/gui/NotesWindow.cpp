@@ -2,6 +2,7 @@
 // note, painting the notebook, and the window's messages. Pictures, links
 // and files of notes are in NotesMedia.cpp, NoteLinks.cpp and DataFiles.cpp.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -59,7 +60,7 @@ bool MinerGUI::createNotes() {
     RECT desired = {0, 0, scale(NOTES_WIDTH), scale(NOTES_HEIGHT)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_SIZEBOX | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    notes_ = CreateWindowExW(0, L"SCMinerNotes", L"Bedrock · Notes",
+    notes_ = CreateWindowExW(0, L"SCMinerNotes", tr(L"Bedrock · Notes"),
                              style, CW_USEDEFAULT, CW_USEDEFAULT,
                              desired.right - desired.left, desired.bottom - desired.top,
                              hwnd_, nullptr, hInstance_, nullptr);
@@ -375,12 +376,12 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
 
     // ---- the head ----
     g.FillRectangle(&accentBrush, M, (float)scale(18), scaleF(8), scaleF(8));
-    g.DrawString(L"Notes", -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
+    g.DrawString(tr(L"Notes"), -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
     {
         const int nf = (int)book_.folders().size(), nn = book_.noteCount();
-        std::wstring sub = std::to_wstring(nf) + (nf == 1 ? L" folder  ·  " : L" folders  ·  ") +
-                           std::to_wstring(nn) + (nn == 1 ? L" note" : L" notes") +
-                           L"  ·  Stored as text files in notes\\";
+        std::wstring sub = std::to_wstring(nf) + (nf == 1 ? tr(L" folder  ·  ") : tr(L" folders  ·  ")) +
+                           std::to_wstring(nn) + (nn == 1 ? tr(L" note") : tr(L" notes")) +
+                           tr(L"  ·  Stored as text files in notes\\");
         g.DrawString(sub.c_str(), -1, &subFont, Gdiplus::PointF(M + scaleF(15), (float)scale(36)), &dimBrush);
     }
 
@@ -389,9 +390,9 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
     // rather than the note in hand. Nobody should have to know where
     // %LOCALAPPDATA% is to send somebody a route.
     {
-        const float ix = buttonAt(L"Import", (float)cw - M, (float)scale(14), scaleF(24), buttonFont,
+        const float ix = buttonAt(tr(L"Import"), (float)cw - M, (float)scale(14), scaleF(24), buttonFont,
                                   ButtonKind::Secondary, 13, 0);
-        buttonAt(L"Export all", ix - scaleF(8), (float)scale(14), scaleF(24), buttonFont,
+        buttonAt(tr(L"Export all"), ix - scaleF(8), (float)scale(14), scaleF(24), buttonFont,
                  ButtonKind::Secondary, 12, 0);
     }
 
@@ -406,8 +407,8 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
         if (!nameMode_) {
             // A new note is what this window is for, and it can only be
             // made in a folder: amber once there is one to put it in
-            button(L"New folder", M, leftW / 2 - scaleF(3), 2, ButtonKind::Secondary);
-            button(L"New note", M + leftW / 2 + scaleF(3), leftW / 2 - scaleF(3), 3,
+            button(tr(L"New folder"), M, leftW / 2 - scaleF(3), 2, ButtonKind::Secondary);
+            button(tr(L"New note"), M + leftW / 2 + scaleF(3), leftW / 2 - scaleF(3), 3,
                    noteFolder_ >= 0 ? ButtonKind::Primary : ButtonKind::Secondary);
         } else {
             // the card the naming box sits in - see startNaming(). Its
@@ -420,10 +421,10 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
             fillRoundRect(g, box, scaleF(R_CONTROL), COL_CARD_HI);
             strokeRoundRect(g, box, scaleF(R_CONTROL), tint(COL_ACCENT, 200));
             // the naming box sits here; say what it is for
-            const wchar_t* what = (nameMode_ == 1)   ? L"New folder name - Enter to create, Esc to cancel"
-                                  : (nameMode_ == 2) ? L"New note name - Enter to create, Esc to cancel"
-                                  : (nameMode_ == 3) ? L"New folder name - Enter to rename, Esc to cancel"
-                                                     : L"New note name - Enter to rename, Esc to cancel";
+            const wchar_t* what = (nameMode_ == 1)   ? tr(L"New folder name - Enter to create, Esc to cancel")
+                                  : (nameMode_ == 2) ? tr(L"New note name - Enter to create, Esc to cancel")
+                                  : (nameMode_ == 3) ? tr(L"New folder name - Enter to rename, Esc to cancel")
+                                                     : tr(L"New note name - Enter to rename, Esc to cancel");
             g.DrawString(what, -1, &subFont, Gdiplus::PointF(M, by + scaleF(34)), &faintBrush);
         }
     }
@@ -433,7 +434,7 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
     const float treeBottom = (float)ch - scaleF(30);
     const auto& folders = book_.folders();
     if (folders.empty()) {
-        g.DrawString(L"No folders yet - Create one with New folder", -1, &rowFont,
+        g.DrawString(tr(L"No folders yet - Create one with New folder"), -1, &rowFont,
                      Gdiplus::PointF(M, y), &dimBrush);
     }
     for (int f = 0; f < (int)folders.size() && y < treeBottom; f++) {
@@ -505,12 +506,12 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
         hairline(g, M, ty - scaleF(6), M + leftW);
         Gdiplus::RectF row(M, ty, leftW, rowH);
         disclosure(M + scaleF(13), ty + scaleF(12), trashOpen_, trashOpen_ ? COL_TEXT_DIM : COL_TEXT_FAINT);
-        g.DrawString(L"Trash", -1, &folderFont, Gdiplus::RectF(M + scaleF(26), ty, leftW - scaleF(60), rowH),
+        g.DrawString(tr(L"Trash"), -1, &folderFont, Gdiplus::RectF(M + scaleF(26), ty, leftW - scaleF(60), rowH),
                      &middle, trashOpen_ ? &textBrush : &dimBrush);
         // how much is in it where a folder says how many notes it holds
         Gdiplus::RectF count(M, ty, leftW - scaleF(10), rowH);
         const std::wstring held =
-            trashList_.empty() ? std::wstring(L"Empty") : std::to_wstring((int)trashList_.size());
+            trashList_.empty() ? std::wstring(tr(L"Empty")) : std::to_wstring((int)trashList_.size());
         g.DrawString(held.c_str(), -1, &subFont, count, &middleRight, &faintBrush);
         noteHits_.push_back({row, 10, 0});
         ty += rowH;
@@ -518,13 +519,13 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
             const auto& t = trashList_[i];
             Gdiplus::RectF trow(M + scaleF(16), ty, leftW - scaleF(16), scaleF(34));
             std::wstring name = toW(t.name);
-            if (t.isFolder) name += L"  ·  folder, " + std::to_wstring(t.notes) + (t.notes == 1 ? L" note" : L" notes");
+            if (t.isFolder) name += tr(L"  ·  folder, ") + std::to_wstring(t.notes) + (t.notes == 1 ? tr(L" note") : tr(L" notes"));
             g.DrawString(name.c_str(), -1, &rowFont, Gdiplus::PointF(trow.X + scaleF(10), ty + scaleF(3)), &dimBrush);
             std::wstring under = toW(t.when);
-            if (!t.folder.empty()) under += L"  ·  from " + toW(t.folder);
+            if (!t.folder.empty()) under += tr(L"  ·  from ") + toW(t.folder);
             g.DrawString(under.c_str(), -1, &subFont, Gdiplus::PointF(trow.X + scaleF(10), ty + scaleF(18)), &faintBrush);
             // the way back
-            buttonAt(L"Restore", trow.GetRight(), ty + scaleF(7), scaleF(20), smallButtonFont,
+            buttonAt(tr(L"Restore"), trow.GetRight(), ty + scaleF(7), scaleF(20), smallButtonFont,
                      ButtonKind::Secondary, 11, i);
             ty += scaleF(34);
         }
@@ -562,10 +563,10 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
         };
         // against the window's right edge, over the media rail as well as
         // the page, so the name has the whole width left of them
-        const float x1 = action(confirmDelete_ == 1 ? L"Confirm delete" : L"Delete",
+        const float x1 = action(confirmDelete_ == 1 ? tr(L"Confirm delete") : tr(L"Delete"),
                                 pane.GetRight() + railGap + railW, 5);
-        const float x2 = action(L"Rename", x1 - scaleF(8), 4);
-        const float x3 = action(L"Export", x2 - scaleF(8), 14);
+        const float x2 = action(tr(L"Rename"), x1 - scaleF(8), 4);
+        const float x3 = action(tr(L"Export"), x2 - scaleF(8), 14);
 
         // ...and now the name, in whatever room the buttons left it
         {
@@ -578,7 +579,7 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
                          &textBrush);
         }
         std::wstring where = toW(folders[noteFolder_].name) + L"  ·  " + toW(note.modified);
-        if (noteDirty_) where += L"  ·  unsaved";
+        if (noteDirty_) where += tr(L"  ·  unsaved");
         g.DrawString(where.c_str(), -1, &subFont,
                      Gdiplus::PointF(editX + scaleF(2), (float)scale(83)),
                      noteDirty_ ? &accentBrush : &faintBrush);
@@ -636,7 +637,7 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
         g.DrawString(toW(folder.name).c_str(), -1, &markFont,
                      Gdiplus::PointF(editX, (float)scale(53)), &textBrush);
         std::wstring what = std::to_wstring((int)folder.notes.size());
-        what += (folder.notes.size() == 1) ? L" note in it" : L" notes in it";
+        what += (folder.notes.size() == 1) ? tr(L" note in it") : tr(L" notes in it");
         g.DrawString(what.c_str(), -1, &subFont,
                      Gdiplus::PointF(editX + scaleF(2), (float)scale(83)), &faintBrush);
         auto action = [&](const wchar_t* label, float rightEdge, int kind) {
@@ -644,13 +645,13 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
             return buttonAt(label, rightEdge, (float)scale(62), scaleF(26), buttonFont,
                             armed ? ButtonKind::Danger : ButtonKind::Secondary, kind, 0);
         };
-        const float x1 = action(confirmDelete_ == 2 ? L"Confirm: delete folder and notes" : L"Delete folder",
+        const float x1 = action(confirmDelete_ == 2 ? tr(L"Confirm: delete folder and notes") : tr(L"Delete folder"),
                                 (float)cw - M, 8);
-        action(L"Rename folder", x1 - scaleF(8), 7);
-        g.DrawString(L"Select a note on the left, or create one with New note", -1, &rowFont,
+        action(tr(L"Rename folder"), x1 - scaleF(8), 7);
+        g.DrawString(tr(L"Select a note on the left, or create one with New note"), -1, &rowFont,
                      Gdiplus::PointF(pane.X + scaleF(12), pane.Y + scaleF(12)), &faintBrush);
     } else {
-        g.DrawString(L"Select a folder on the left, or create one with New folder", -1, &rowFont,
+        g.DrawString(tr(L"Select a folder on the left, or create one with New folder"), -1, &rowFont,
                      Gdiplus::PointF(editX, (float)scale(60)), &faintBrush);
     }
 
@@ -662,7 +663,7 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
         const std::wstring name = toW(folders[dragFolder_].notes[dragNote_].name);
         std::wstring into;
         if (dropFolder_ >= 0 && dropFolder_ < (int)folders.size()) {
-            into = L"Into " + toW(folders[dropFolder_].name);
+            into = tr(L"Into ") + toW(folders[dropFolder_].name);
         }
         Gdiplus::RectF nw, iw;
         g.MeasureString(name.c_str(), -1, &nameFont, Gdiplus::PointF(0, 0), &nw);
@@ -697,11 +698,11 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
         g.DrawString(noteNotice_.c_str(), -1, &subFont, Gdiplus::PointF(M, fy),
                      noteNoticeBad_ ? &redBrush : &accentBrush);
     } else {
-        g.DrawString(L"Type to start a note  ·  Drag a note onto a folder to move it  "
-                     L"·  Type an ore, location or recipe and press Enter to link it",
+        g.DrawString(tr(L"Type to start a note  ·  Drag a note onto a folder to move it  "
+                     L"·  Type an ore, location or recipe and press Enter to link it"),
                      -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-        g.DrawString(L"One .txt file per note", -1, &subFont, fr, &rightAlign, &faintBrush);
+        g.DrawString(tr(L"One .txt file per note"), -1, &subFont, fr, &rightAlign, &faintBrush);
     }
 }
 
@@ -848,9 +849,9 @@ LRESULT MinerGUI::handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                     dragAt_ = dragFrom_;
                     openNote(dragFolder_, dragNote_);
                 } else if (hit.kind == 2) {
-                    startNaming(1, L"New folder");
+                    startNaming(1, tr(L"New folder"));
                 } else if (hit.kind == 3) {
-                    if (noteFolder_ >= 0) startNaming(2, L"New note");
+                    if (noteFolder_ >= 0) startNaming(2, tr(L"New note"));
                 } else if (hit.kind == 4) {
                     if (noteIndex_ >= 0) {
                         startNaming(4, toW(book_.folders()[noteFolder_].notes[noteIndex_].name));
@@ -894,8 +895,8 @@ LRESULT MinerGUI::handleNotesMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                             mediaConfirm_ = -1;
                             KillTimer(hwnd, TIMER_CONFIRM);
                             const bool gone = book_.trashShot(media_[hit.value].path);
-                            mediaSays(gone ? L"Moved to trash"
-                                           : L"Could not be moved", gone);
+                            mediaSays(gone ? tr(L"Moved to trash")
+                                           : tr(L"Could not be moved"), gone);
                         }
                     }
                 } else if (hit.kind == 12) {

@@ -2,6 +2,7 @@
 // a balance seen taken as a session's start or a change, and a balance held
 // three seconds (Settle). Not here: reading the game (TelemetryFeed.cpp).
 #include "Wallet.h"
+#include "Lang.h"
 
 #include <algorithm>
 #include <ctime>
@@ -182,12 +183,12 @@ std::wstring shortAuec(long long v) {
     const long long a = v < 0 ? -v : v;
     const std::wstring sign = v < 0 ? L"\u2212" : L"";
     if (a < 100000) return grouped(v);
-    if (a < 1000000) return sign + std::to_wstring(a / 1000) + L" k";
+    if (a < 1000000) return sign + std::to_wstring(a / 1000) + tr(L" k");
     const long long millions = a / 1000000;
-    if (millions >= 100) return sign + grouped(millions) + L" Mil";
-    if (millions >= 10) return sign + std::to_wstring(millions) + L"." + std::to_wstring(a / 100000 % 10) + L" Mil";
+    if (millions >= 100) return sign + grouped(millions) + tr(L" Mil");
+    if (millions >= 10) return sign + std::to_wstring(millions) + L"." + std::to_wstring(a / 100000 % 10) + tr(L" Mil");
     const long long hundredths = a / 10000 % 100;
-    return sign + std::to_wstring(millions) + (hundredths < 10 ? L".0" : L".") + std::to_wstring(hundredths) + L" Mil";
+    return sign + std::to_wstring(millions) + (hundredths < 10 ? L".0" : L".") + std::to_wstring(hundredths) + tr(L" Mil");
 }
 
 bool Settle::hold(long long value, long long nowMs, long long& out) {

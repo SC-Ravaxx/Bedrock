@@ -1,6 +1,7 @@
 // The update news window and 3.0's tour in it: the pages, the live rock
 // view demo, the pictures and the window's messages.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -16,7 +17,7 @@ bool MinerGUI::createNews() {
     RECT desired = {0, 0, scale(NEWS_WIDTH), scale(NEWS_HEIGHT)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    news_ = CreateWindowExW(0, L"BedrockNews", L"Bedrock 2.5", style, CW_USEDEFAULT, CW_USEDEFAULT,
+    news_ = CreateWindowExW(0, L"BedrockNews", tr(L"Bedrock 2.5"), style, CW_USEDEFAULT, CW_USEDEFAULT,
                             desired.right - desired.left, desired.bottom - desired.top, hwnd_, nullptr,
                             hInstance_, nullptr);
     if (!news_) {
@@ -39,7 +40,7 @@ void MinerGUI::openNews(bool thanks, bool tour) {
     newsTour_ = tour;
     newsPage_ = 0;   // the newest first
     tourPage_ = 0;
-    SetWindowTextW(news_, tour ? L"Bedrock 3.1" : thanks ? L"Bedrock " BEDROCK_VERSION_W : L"Bedrock 2.5");
+    SetWindowTextW(news_, tour ? tr(L"Bedrock 3.1") : thanks ? L"Bedrock " BEDROCK_VERSION_W : tr(L"Bedrock 2.5"));
     if (headless_) {
         SetWindowPos(news_, HWND_BOTTOM, -32000, -30000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     } else {
@@ -316,12 +317,12 @@ void MinerGUI::paintNews(HDC hdc) {
         if (newsThanks_) {
             // 2.6.7's thank-you is one page, and the way on is to what's new
             newsButton_.Width = scaleF(150);
-            drawButton(g, newsButton_, L"See what\u2019s new", buttonFont, ButtonKind::Primary, false,
+            drawButton(g, newsButton_, tr(L"See what\u2019s new"), buttonFont, ButtonKind::Primary, false,
                        scaleF(R_CONTROL));
             newsTabs_[0] = newsTabs_[1] = Gdiplus::RectF();
         } else {
             // (No hover is followed in this window, so the buttons never light.)
-            drawButton(g, newsButton_, L"OK", buttonFont, ButtonKind::Primary, false, scaleF(R_CONTROL));
+            drawButton(g, newsButton_, tr(L"OK"), buttonFont, ButtonKind::Primary, false, scaleF(R_CONTROL));
             const wchar_t* tabNames[2] = {L"2.5", L"2.0"};
             float tx = newsButton_.GetRight() + scaleF(12);
             for (int i = 0; i < 2; i++) {
@@ -330,7 +331,7 @@ void MinerGUI::paintNews(HDC hdc) {
                            newsPage_ == i ? ButtonKind::Selected : ButtonKind::Secondary, false, scaleF(R_CONTROL));
                 tx = newsTabs_[i].GetRight() + scaleF(6);
             }
-            g.DrawString(L"Esc to close", -1, &smallFont,
+            g.DrawString(tr(L"Esc to close"), -1, &smallFont,
                          Gdiplus::RectF(tx + scaleF(8), newsButton_.Y, M + textW - tx - scaleF(8), bh), &leftMid,
                          &faintBrush);
         }
@@ -344,27 +345,27 @@ void MinerGUI::paintNews(HDC hdc) {
             Gdiplus::Font letterTitle(&markFamily(), fontPixels(scaleF(36)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             Gdiplus::Font letterLead(&textFamily(), fontPixels(scaleF(16)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
             Gdiplus::Font letterFont(&textFamily(), fontPixels(scaleF(14)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            g.DrawString(L"Thank you!", -1, &letterTitle, Gdiplus::PointF(M - scaleF(2), y), &textBrush);
+            g.DrawString(tr(L"Thank you!"), -1, &letterTitle, Gdiplus::PointF(M - scaleF(2), y), &textBrush);
             y += scaleF(54);
-            para(fill(L"Bedrock {0}  \u00B7  A message before the release notes", {BEDROCK_VERSION_W}), subFont, faintBrush,
+            para(fill(tr(L"Bedrock {0}  \u00B7  A message before the release notes"), {BEDROCK_VERSION_W}), subFont, faintBrush,
                  22);
-            para(L"More and more of you are using Bedrock.", letterLead, textBrush, 12);
-            para(L"In mid-September, about 50 of you used it in a week. Last week it was more than 100. That "
-                 L"means a lot to me \u2013 thank you for giving Bedrock a place next to your game.",
+            para(tr(L"More and more of you are using Bedrock."), letterLead, textBrush, 12);
+            para(tr(L"In mid-September, about 50 of you used it in a week. Last week it was more than 100. That "
+                 L"means a lot to me \u2013 thank you for giving Bedrock a place next to your game."),
                  letterFont, dimBrush, 18);
-            para(L"Thank you for every bug report, screenshot and idea you\u2019ve sent. A lot of what gets "
+            para(tr(L"Thank you for every bug report, screenshot and idea you\u2019ve sent. A lot of what gets "
                  L"better in an update starts with one of them. This time it was andydsm\u2019s screenshots "
-                 L"from the MOLE\u2019s turrets: small rocks there now show their SCU too.",
+                 L"from the MOLE\u2019s turrets: small rocks there now show their SCU too."),
                  letterFont, dimBrush, 18);
-            para(L"And to everyone who shares refinery workloads: thank you as well. Every reading you share "
-                 L"helps another player find a refinery that isn\u2019t busy.",
+            para(tr(L"And to everyone who shares refinery workloads: thank you as well. Every reading you share "
+                 L"helps another player find a refinery that isn\u2019t busy."),
                  letterFont, dimBrush, 18);
-            para(L"Bedrock is free, and it stays free. If something reads wrong, please keep telling me "
+            para(tr(L"Bedrock is free, and it stays free. If something reads wrong, please keep telling me "
                  L"\u2013 Ctrl+Alt+S in the game saves a snapshot of what Bedrock saw, and that\u2019s what "
-                 L"makes it fixable.",
+                 L"makes it fixable."),
                  letterFont, dimBrush, 18);
-            para(L"Good luck with the rocks, and see you out there!", letterFont, dimBrush, 14);
-            para(L"\u2013 Ravaxx", letterLead, textBrush, 0);
+            para(tr(L"Good luck with the rocks, and see you out there!"), letterFont, dimBrush, 14);
+            para(tr(L"\u2013 Ravaxx"), letterLead, textBrush, 0);
 
             // Then and now, on a pane of glass like the other pages' pictures:
             // the figures standing on one line, the words under each, and
@@ -411,12 +412,12 @@ void MinerGUI::paintNews(HDC hdc) {
                 g.DrawString(words, -1, &subFont, Gdiplus::RectF(centre - scaleF(110), wordsY, scaleF(220), scaleF(20)),
                              &centredTop, &brush);
             };
-            under(L"One week, mid-September", thenX + thenW.Width / 2.0f, faintBrush);
-            under(L"Last week", nowX + nowW.Width / 2.0f, dimBrush);
-            g.DrawString(L"Thank you for being one of them.", -1, &oneFont,
+            under(tr(L"One week, mid-September"), thenX + thenW.Width / 2.0f, faintBrush);
+            under(tr(L"Last week"), nowX + nowW.Width / 2.0f, dimBrush);
+            g.DrawString(tr(L"Thank you for being one of them."), -1, &oneFont,
                          Gdiplus::RectF(pane.X, wordsY + scaleF(20 + 44), pane.Width, scaleF(28)), &centredTop,
                          &textBrush);
-            g.DrawString(L"Installations checking for updates per week", -1, &smallFont,
+            g.DrawString(tr(L"Installations checking for updates per week"), -1, &smallFont,
                          Gdiplus::RectF(pane.X + scaleF(16), newsButton_.Y, pane.Width - scaleF(32), bh), &leftMid,
                          &faintBrush);
         } else if (newsPage_ == 0) {
@@ -430,24 +431,24 @@ void MinerGUI::paintNews(HDC hdc) {
                 g.DrawString(L"2.5", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
             }
             y += scaleF(44);
-            para(L"Your blueprints in the game\u2019s contracts.", leadFont, textBrush, 16);
-            para(L"Tick \u201CShow them in the game\u2019s contracts\u201D at the top of the Blueprints "
+            para(tr(L"Your blueprints in the game\u2019s contracts."), leadFont, textBrush, 16);
+            para(tr(L"Tick \u201CShow them in the game\u2019s contracts\u201D at the top of the Blueprints "
                  L"window. From the next game start, contracts that pay out blueprints "
                  L"show [BP] in their title, and the description lists every blueprint "
-                 L"they can award. Blueprints you do not own yet are shown in blue.",
+                 L"they can award. Blueprints you do not own yet are shown in blue."),
                  bodyFont, dimBrush, 16);
-            para(L"How it works: Star Citizen reads its texts from a language file at startup. Bedrock "
+            para(tr(L"How it works: Star Citizen reads its texts from a language file at startup. Bedrock "
                  L"writes that file - the game\u2019s own English text from your game files, with "
-                 L"only these lists added - and updates it whenever you receive a new blueprint.",
+                 L"only these lists added - and updates it whenever you receive a new blueprint."),
                  bodyFont, dimBrush, 16);
-            para(L"Limitation: the game reads only one language file. If you use a translation or another "
-                 L"language pack, Bedrock leaves it untouched and the lists are not shown.",
+            para(tr(L"Limitation: the game reads only one language file. If you use a translation or another "
+                 L"language pack, Bedrock leaves it untouched and the lists are not shown."),
                  bodyFont, dimBrush, 16);
-            para(L"To use Bedrock\u2019s file instead, move the pack\u2019s global.ini out of StarCitizen\\LIVE\\data\\Localization\\english "
+            para(tr(L"To use Bedrock\u2019s file instead, move the pack\u2019s global.ini out of StarCitizen\\LIVE\\data\\Localization\\english "
                  L"and keep it to restore later. "
-                 L"Then tick the box. Unticking it removes Bedrock\u2019s file again.",
+                 L"Then tick the box. Unticking it removes Bedrock\u2019s file again."),
                  bodyFont, dimBrush, 16);
-            para(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass.",
+            para(tr(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass."),
                  bodyFont, dimBrush, 16);
 
             // What it looks like where it is read: a picture of a contract in the
@@ -467,7 +468,7 @@ void MinerGUI::paintNews(HDC hdc) {
                 refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
                 g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
                 g.DrawImage(shot, Gdiplus::RectF(x, top + pad, w, h));
-                g.DrawString(L"In game: blueprints in blue are not owned yet.", -1, &smallFont,
+                g.DrawString(tr(L"In game: blueprints in blue are not owned yet."), -1, &smallFont,
                              Gdiplus::RectF(x, newsButton_.Y, w, bh), &leftMid, &faintBrush);
             }
         } else {
@@ -482,33 +483,33 @@ void MinerGUI::paintNews(HDC hdc) {
                 g.DrawString(L"2.0", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
             }
             y += scaleF(44);
-            para(L"A major update, so a larger window for the release notes.", subFont, dimBrush, 18);
+            para(tr(L"A major update, so a larger window for the release notes."), subFont, dimBrush, 18);
 
-            para(L"Scanning is faster and more stable. The search for signature markers does "
+            para(tr(L"Scanning is faster and more stable. The search for signature markers does "
                  L"the same work in a fifth of the time, so a scan takes about half as long "
                  L"as before. Readings are now verified: a signature must be read identically "
                  L"several times before it counts, and a rock's figures are read by two independent "
-                 L"readers and only shown once they are stable over several scans.",
+                 L"readers and only shown once they are stable over several scans."),
                  bodyFont, dimBrush, 16);
 
-            para(L"The main addition: scan a rock, and Bedrock tells you whether it can be broken.", leadFont,
+            para(tr(L"The main addition: scan a rock, and Bedrock tells you whether it can be broken."), leadFont,
                  textBrush, 6);
-            para(L"Solo or with a crew, with which laser head, at what laser power, whether a gadget "
+            para(tr(L"Solo or with a crew, with which laser head, at what laser power, whether a gadget "
                  L"is required or recommended, and what would break it if nothing on board can. The "
                  L"window switches to the rock automatically while the scan panel is open, and back "
-                 L"to the signatures when it closes. The compact overlay shows the same result.",
+                 L"to the signatures when it closes. The compact overlay shows the same result."),
                  bodyFont, dimBrush, 16);
 
-            para(L"Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted "
-                 L"bonus shown on the item. The result is only as accurate as the loadout data.",
+            para(tr(L"Set up your ship under EDIT SHIP first: its laser heads, their modules and the crafted "
+                 L"bonus shown on the item. The result is only as accurate as the loadout data."),
                  bodyFont, dimBrush, 16);
 
-            para(L"The calculation is calibrated against real rocks and comes close to the game. It "
-                 L"is not perfect yet: treat the laser power as a starting point, not a guarantee.",
+            para(tr(L"The calculation is calibrated against real rocks and comes close to the game. It "
+                 L"is not perfect yet: treat the laser power as a starting point, not a guarantee."),
                  bodyFont, dimBrush, 16);
 
-            para(L"Known issue: rock detection can take a moment, sometimes longer. "
-                 L"A fix without cost to scanning speed is in progress.",
+            para(tr(L"Known issue: rock detection can take a moment, sometimes longer. "
+                 L"A fix without cost to scanning speed is in progress."),
                  bodyFont, dimBrush, 16);
 
             // the rock view, on the right, with an example in it - on a pane of
@@ -526,7 +527,7 @@ void MinerGUI::paintNews(HDC hdc) {
                                       newsButton_.Y + bh - (demoY - scaleF(14)));
             refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
             drawRockDemo(g, demoX, demoY, demoW);
-            g.DrawString(L"Example: MOLE, 12 m from a 22,593 kg tin deposit", -1, &smallFont,
+            g.DrawString(tr(L"Example: MOLE, 12 m from a 22,593 kg tin deposit"), -1, &smallFont,
                          Gdiplus::RectF(demoX + (float)scale(MARGIN), newsButton_.Y,
                                         (float)demoW - 2.0f * (float)scale(MARGIN), bh),
                          &leftMid, &faintBrush);
@@ -776,10 +777,10 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     const float by = (float)ch - scaleF(30) - bh;
     const Gdiplus::RectF back(M, by, bw, bh);
     const Gdiplus::RectF next(back.GetRight() + scaleF(10), by, bw, bh);
-    drawButton(g, back, L"Back", buttonFont, page > 0 ? ButtonKind::Secondary : ButtonKind::Ghost,
+    drawButton(g, back, tr(L"Back"), buttonFont, page > 0 ? ButtonKind::Secondary : ButtonKind::Ghost,
                page > 0 && isHot(hover, back), scaleF(R_CONTROL));
     if (page > 0) tourHits_.push_back({back, 1, page - 1});
-    drawButton(g, next, last ? L"Done" : L"Next", buttonFont, offering ? ButtonKind::Secondary : ButtonKind::Primary,
+    drawButton(g, next, last ? tr(L"Done") : tr(L"Next"), buttonFont, offering ? ButtonKind::Secondary : ButtonKind::Primary,
                isHot(hover, next),
                scaleF(R_CONTROL));
     tourHits_.push_back({next, 2, page + 1});
@@ -797,9 +798,9 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     }
     // ...and how to leave, where it fits before the pane
     Gdiplus::RectF esc;
-    g.MeasureString(L"Esc to close", -1, &smallFont, Gdiplus::PointF(0, 0), &esc);
+    g.MeasureString(tr(L"Esc to close"), -1, &smallFont, Gdiplus::PointF(0, 0), &esc);
     if (dx + scaleF(14) + esc.Width <= roomLeft - scaleF(10))
-        g.DrawString(L"Esc to close", -1, &smallFont, Gdiplus::RectF(dx + scaleF(14), by, esc.Width + scaleF(4), bh),
+        g.DrawString(tr(L"Esc to close"), -1, &smallFont, Gdiplus::RectF(dx + scaleF(14), by, esc.Width + scaleF(4), bh),
                      &leftMid, &faintBrush);
 
     // The words, on the left: the title - the first page's in two colours,
@@ -883,19 +884,19 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     switch (page) {
         case 0: {
             title(nullptr);
-            para(L"Turn on Game Telemetry.", leadFont, textBrush, 14, textW);
-            para(L"Star Citizen 5.0 shares live game data with apps on your PC, if you let it. Bedrock needs it for "
+            para(tr(L"Turn on Game Telemetry."), leadFont, textBrush, 14, textW);
+            para(tr(L"Star Citizen 5.0 shares live game data with apps on your PC, if you let it. Bedrock needs it for "
                  L"the Wallet: your aUEC balance, live, and what each change was. It also tells the scan at once "
-                 L"which ship and seat you\u2019re in, the MOLE\u2019s turrets included.",
+                 L"which ship and seat you\u2019re in, the MOLE\u2019s turrets included."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"The game has it off by default. One click and Bedrock turns it on in the game\u2019s settings, "
-                 L"after a backup of them. While Star Citizen is running, it\u2019s done the moment you close the game.",
+            para(tr(L"The game has it off by default. One click and Bedrock turns it on in the game\u2019s settings, "
+                 L"after a backup of them. While Star Citizen is running, it\u2019s done the moment you close the game."),
                  bodyFont, dimBrush, 18, textW);
             if (!telemetryOffered && !(telemetryAny && telemetryAllOn) && telemetryWanted_ != 1)
-                offer(L"Turn on Game Telemetry", false, 5);
-            if (telemetryOffered) offer(L"Click here to turn it on", true, 5);
+                offer(tr(L"Turn on Game Telemetry"), false, 5);
+            if (telemetryOffered) offer(tr(L"Click here to turn it on"), true, 5);
             if (!telemetryKnown_ || telemetryChannels_.empty()) {
-                state(L"", !telemetryKnown_ ? L"Looking at the game\u2026" : L"No Star Citizen found", COL_TEXT_DIM,
+                state(L"", !telemetryKnown_ ? tr(L"Looking at the game\u2026") : tr(L"No Star Citizen found"), COL_TEXT_DIM,
                       L"", COL_TEXT);
             }
             {
@@ -908,36 +909,36 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                 const std::wstring name = toW(c.name);
                 const bool waits = telemetryWanted_ >= 0 && c.hasOption && c.on != (telemetryWanted_ == 1);
                 if (!c.hasOption) {
-                    state(name, L"Not in this game version", COL_TEXT_DIM, L"", COL_TEXT);
+                    state(name, tr(L"Not in this game version"), COL_TEXT_DIM, L"", COL_TEXT);
                 } else if (waits) {
                     state(name,
-                          !telemetryGameRunning_       ? L"Writing\u2026"
-                          : telemetryWanted_ == 1 ? L"Turns on when Star Citizen closes"
-                                                  : L"Turns off when Star Citizen closes",
+                          !telemetryGameRunning_       ? tr(L"Writing\u2026")
+                          : telemetryWanted_ == 1 ? tr(L"Turns on when Star Citizen closes")
+                                                  : tr(L"Turns off when Star Citizen closes"),
                           COL_YELLOW, L"", COL_TEXT);
                 } else if (c.on && telemetryRefusedPort_ > 0 && c.name == telemetryRefusedChannel_) {
-                    state(name, L"On", COL_GREEN,
-                          L"  \u00B7  Port " + std::to_wstring(telemetryRefusedPort_) + L" blocked, nothing comes in",
+                    state(name, tr(L"On"), COL_GREEN,
+                          tr(L"  \u00B7  Port ") + std::to_wstring(telemetryRefusedPort_) + tr(L" blocked, nothing comes in"),
                           COL_RED);
                 } else if (c.on) {
-                    state(name, L"On", COL_GREEN, c.external ? L"  \u00B7  Other PCs too" : L"  \u00B7  Local only",
+                    state(name, tr(L"On"), COL_GREEN, c.external ? tr(L"  \u00B7  Other PCs too") : tr(L"  \u00B7  Local only"),
                           COL_TEXT);
                 } else {
-                    state(name, L"Off", COL_TEXT_DIM, L"", COL_TEXT);
+                    state(name, tr(L"Off"), COL_TEXT_DIM, L"", COL_TEXT);
                 }
             }
             if (!telemetryNote_.empty()) state(L"", shownW(telemetryNote_), COL_RED, L"", COL_TEXT);
             y += scaleF(8);
-            para(L"Also under Settings \u203A Star Citizen.", statusFont, faintBrush, 0, textW);
+            para(tr(L"Also under Settings \u203A Star Citizen."), statusFont, faintBrush, 0, textW);
             // ...and under it Bedrock's Discord, with a link to it
             y += scaleF(22);
-            para(L"Bedrock Discord", itemFont, textBrush, 4, textW);
-            para(L"#crew-finder shows the crews posted in Bedrock. Type /link there and enter the code under "
+            para(tr(L"Bedrock Discord"), itemFont, textBrush, 4, textW);
+            para(tr(L"#crew-finder shows the crews posted in Bedrock. Type /link there and enter the code under "
                  L"Community \u203A Link account: your crew shows a check and your rep, and a named crew gets its "
-                 L"own voice channel under Crew Voice. Ask in #help, share\u00A0ideas\u00A0in\u00A0#ideas.",
+                 L"own voice channel under Crew Voice. Ask in #help, share\u00A0ideas\u00A0in\u00A0#ideas."),
                  bodyFont, dimBrush, 8, textW);
             {
-                const wchar_t* join = L"Join the Bedrock Discord";
+                const wchar_t* join = tr(L"Join the Bedrock Discord");
                 Gdiplus::RectF w;
                 g.MeasureString(join, -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
                 const Gdiplus::RectF link(M, y, lineWidth(g, join, bodyFont), w.Height);
@@ -946,56 +947,56 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                 tourHits_.push_back({link, 7, page});
                 y = link.GetBottom();
             }
-            picture(TOUR_PICTURES[page], tourShots_[page], L"The Wallet, with Game Telemetry on");
+            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"The Wallet, with Game Telemetry on"));
             break;
         }
         case 1:
-            title(L"Start with the RSI Launcher");
-            para(L"Let Bedrock start with the RSI Launcher.", leadFont, textBrush, 14, textW);
-            para(L"Star Citizen reads its texts from a language file, once, when it starts. Bedrock writes that file "
+            title(tr(L"Start with the RSI Launcher"));
+            para(tr(L"Let Bedrock start with the RSI Launcher."), leadFont, textBrush, 14, textW);
+            para(tr(L"Star Citizen reads its texts from a language file, once, when it starts. Bedrock writes that file "
                  L"when it shows your blueprints in the game\u2019s contracts, or class and grade in component "
-                 L"names.",
+                 L"names."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"After every patch the file has to be written anew before the game starts, or the game shows its "
+            para(tr(L"After every patch the file has to be written anew before the game starts, or the game shows its "
                  L"texts as they were before the patch. Started with the launcher, Bedrock is running while it "
-                 L"patches and writes the file anew once the patch is through.",
+                 L"patches and writes the file anew once the patch is through."),
                  bodyFont, dimBrush, 18, textW);
             if (!launcherStartAvailable_) {
-                state(L"", L"Only on Windows", COL_TEXT_DIM, L"", COL_TEXT);
+                state(L"", tr(L"Only on Windows"), COL_TEXT_DIM, L"", COL_TEXT);
             } else if (launcherStartOn_) {
-                state(L"", L"On \u2013 Bedrock starts with the RSI Launcher", COL_GREEN, L"", COL_TEXT);
+                state(L"", tr(L"On \u2013 Bedrock starts with the RSI Launcher"), COL_GREEN, L"", COL_TEXT);
             } else {
-                offer(L"Click here to turn it on", true, 6);
+                offer(tr(L"Click here to turn it on"), true, 6);
             }
             if (!launcherStartNote_.empty()) state(L"", shownW(launcherStartNote_), COL_RED, L"", COL_TEXT);
             y += scaleF(8);
-            para(L"Windows then starts Bedrock at sign-in, without a window, and it opens with the launcher. Off "
-                 L"again under Settings \u203A General.",
+            para(tr(L"Windows then starts Bedrock at sign-in, without a window, and it opens with the launcher. Off "
+                 L"again under Settings \u203A General."),
                  statusFont, faintBrush, 0, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"Settings \u203A Star Citizen and General");
+            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Settings \u203A Star Citizen and General"));
             break;
         case 2:
-            title(L"Wallet");
-            para(L"Your aUEC, live from the game.", leadFont, textBrush, 14, textW);
-            para(L"A page of its own in the sidebar: your balance and every change, with what it was \u2013 a "
+            title(tr(L"Wallet"));
+            para(tr(L"Your aUEC, live from the game."), leadFont, textBrush, 14, textW);
+            para(tr(L"A page of its own in the sidebar: your balance and every change, with what it was \u2013 a "
                  L"contract, a purchase or a sale with how many and the price of one, a refinery order, an "
-                 L"insurance claim and the ship it was for.",
+                 L"insurance claim and the ship it was for."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"By day, with what you made per hour played, a summary of where your money came from and went, "
-                 L"and what your refinery orders are worth. On your phone too.",
+            para(tr(L"By day, with what you made per hour played, a summary of where your money came from and went, "
+                 L"and what your refinery orders are worth. On your phone too."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"Needs Game Telemetry.", statusFont, faintBrush, 0, textW);
+            para(tr(L"Needs Game Telemetry."), statusFont, faintBrush, 0, textW);
             picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
         case 3: {
-            title(L"Star Citizen 5.0");
-            para(L"Bedrock reads 5.0\u2019s new mining HUD.", leadFont, textBrush, 14, textW);
-            para(L"Every reader is new for it: the rock panel with mass, resistance, instability and what the rock "
+            title(tr(L"Star Citizen 5.0"));
+            para(tr(L"Bedrock reads 5.0\u2019s new mining HUD."), leadFont, textBrush, 14, textW);
+            para(tr(L"Every reader is new for it: the rock panel with mass, resistance, instability and what the rock "
                  L"is made of, the signatures, the laser\u2019s range and your loadout. A text reader of Bedrock\u2019s "
-                 L"own, trained on 5.0\u2019s lettering, reads the panel line by line.",
+                 L"own, trained on 5.0\u2019s lettering, reads the panel line by line."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"In the Prospector, the MOLE from its pilot seat and its turrets, the Golem and the Gatac Hyun. "
-                 L"And it knows Nyx I\u2019s rocks, new in 5.0, with signatures of their own.",
+            para(tr(L"In the Prospector, the MOLE from its pilot seat and its turrets, the Golem and the Gatac Hyun. "
+                 L"And it knows Nyx I\u2019s rocks, new in 5.0, with signatures of their own."),
                  bodyFont, dimBrush, 14, textW);
             // the rock view itself, drawn live on the pane
             refplanGlassPane(g, pane, scaleF(R_CARD), scaleF(14), COL_BG);
@@ -1005,121 +1006,121 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             break;
         }
         case 4:
-            title(L"Community");
-            para(L"Find a crew \u2013 in Bedrock and on the Bedrock Discord.", leadFont, textBrush, 14, textW);
-            para(L"Community at the foot of the sidebar lists the crews looking for players right now, with their "
-                 L"ship, place and time zone.",
+            title(tr(L"Community"));
+            para(tr(L"Find a crew \u2013 in Bedrock and on the Bedrock Discord."), leadFont, textBrush, 14, textW);
+            para(tr(L"Community at the foot of the sidebar lists the crews looking for players right now, with their "
+                 L"ship, place and time zone."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"Post your crew adds yours: your in-game name from the game\u2019s log, your Discord name, a crew "
+            para(tr(L"Post your crew adds yours: your in-game name from the game\u2019s log, your Discord name, a crew "
                  L"name and a line about your plans. It shows in Bedrock and in #crew-finder on the Discord until "
-                 L"you remove it or close Bedrock.",
+                 L"you remove it or close Bedrock."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"Type /link in the Discord and enter its code under Link account: your crew then shows a check and "
-                 L"your rep, and a named crew gets a voice channel, Join voice.",
+            para(tr(L"Type /link in the Discord and enter its code under Link account: your crew then shows a check and "
+                 L"your rep, and a named crew gets a voice channel, Join voice."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"Join opens the Bedrock Discord. Feedback is the page\u2019s second tab.", statusFont, faintBrush, 0,
+            para(tr(L"Join opens the Bedrock Discord. Feedback is the page\u2019s second tab."), statusFont, faintBrush, 0,
                  textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"Example crews");
+            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Example crews"));
             break;
         case 5:
-            title(L"Missions");
-            para(L"Every contract in the game \u2013 now the ones without blueprints too.", leadFont, textBrush, 14,
+            title(tr(L"Missions"));
+            para(tr(L"Every contract in the game \u2013 now the ones without blueprints too."), leadFont, textBrush, 14,
                  textW);
-            para(L"Look up any contract you see on the board: who offers it, the rank it needs, the standing it "
-                 L"brings, where it runs and its briefing.",
+            para(tr(L"Look up any contract you see on the board: who offers it, the rank it needs, the standing it "
+                 L"brings, where it runs and its briefing."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"And its cooldowns: how long you\u2019re blocked after completing or abandoning it, and when "
-                 L"it\u2019s offered again.",
+            para(tr(L"And its cooldowns: how long you\u2019re blocked after completing or abandoning it, and when "
+                 L"it\u2019s offered again."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"An opened contract shows the ones before and after it, rank by rank. The Missions window opens "
-                 L"under Blueprints in the sidebar, or with G; the Grind Planner is its second tab.",
+            para(tr(L"An opened contract shows the ones before and after it, rank by rank. The Missions window opens "
+                 L"under Blueprints in the sidebar, or with G; the Grind Planner is its second tab."),
                  bodyFont, dimBrush, 14, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"A contract without blueprints, opened");
+            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"A contract without blueprints, opened"));
             break;
         case 6:
-            title(L"Fabricator");
-            para(L"The blueprints you own, read at the fabricator.", leadFont, textBrush, 14, textW);
-            para(L"At a fabricator kiosk, turn on its Owned filter and point at each blueprint: Bedrock reads the name "
-                 L"and marks it owned in your library \u2013 at stations and aboard ships.",
+            title(tr(L"Fabricator"));
+            para(tr(L"The blueprints you own, read at the fabricator."), leadFont, textBrush, 14, textW);
+            para(tr(L"At a fabricator kiosk, turn on its Owned filter and point at each blueprint: Bedrock reads the name "
+                 L"and marks it owned in your library \u2013 at stations and aboard ships."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"The foot of the main window counts the new ones as you go, and in Blueprints each says Seen at the "
-                 L"fabricator with the date.",
+            para(tr(L"The foot of the main window counts the new ones as you go, and in Blueprints each says Seen at the "
+                 L"fabricator with the date."),
                  bodyFont, dimBrush, 14, textW);
             picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
         case 7:
-            title(L"Hauling");
-            para(L"A new plugin: what to carry where.", leadFont, textBrush, 14, textW);
-            para(L"Pick your ship and the money you want to spend: Hauling shows the five routes that pay most at "
+            title(tr(L"Hauling"));
+            para(tr(L"A new plugin: what to carry where."), leadFont, textBrush, 14, textW);
+            para(tr(L"Pick your ship and the money you want to spend: Hauling shows the five routes that pay most at "
                  L"UEX\u2019s prices, through the jump points too \u2013 where to buy, where to sell, what it costs "
-                 L"and what it makes. Or pick one commodity and see where it\u2019s cheapest and where it pays most.",
+                 L"and what it makes. Or pick one commodity and see where it\u2019s cheapest and where it pays most."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"It knows each ship\u2019s cargo grids and the boxes that really fit: a Freelancer MAX takes "
-                 L"120 SCU as 2 \u00D7 32, 8 \u00D7 4 and 12 \u00D7 2 SCU boxes.",
+            para(tr(L"It knows each ship\u2019s cargo grids and the boxes that really fit: a Freelancer MAX takes "
+                 L"120 SCU as 2 \u00D7 32, 8 \u00D7 4 and 12 \u00D7 2 SCU boxes."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"Install it under Plugins in the sidebar.", statusFont, faintBrush, 0, textW);
-            picture(TOUR_PICTURES[page], tourShots_[page], L"Example prices");
+            para(tr(L"Install it under Plugins in the sidebar."), statusFont, faintBrush, 0, textW);
+            picture(TOUR_PICTURES[page], tourShots_[page], tr(L"Example prices"));
             break;
         case 8:
-            title(L"Your sidebar");
-            para(L"Sort the sidebar yourself.", leadFont, textBrush, 14, textW);
-            para(L"Drag the tools and plugins into the order you like \u2013 the ones you use most at the top. "
-                 L"Bedrock keeps your order.",
+            title(tr(L"Your sidebar"));
+            para(tr(L"Sort the sidebar yourself."), leadFont, textBrush, 14, textW);
+            para(tr(L"Drag the tools and plugins into the order you like \u2013 the ones you use most at the top. "
+                 L"Bedrock keeps your order."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"Plugins have icons of their own, and each a Show box under Plugins, for the ones you\u2019d rather "
-                 L"not see there.",
+            para(tr(L"Plugins have icons of their own, and each a Show box under Plugins, for the ones you\u2019d rather "
+                 L"not see there."),
                  bodyFont, dimBrush, 14, textW);
             picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
         case 9:
-            title(L"Datarunner");
-            para(L"UEX now gets the terminal as you saw it.", leadFont, textBrush, 14, textW);
-            para(L"Each picture that goes to UEX is one look at the terminal, whole \u2013 no longer pieced together "
-                 L"from parts of several looks. The people at UEX who check them can put their reading glasses away.",
+            title(tr(L"Datarunner"));
+            para(tr(L"UEX now gets the terminal as you saw it."), leadFont, textBrush, 14, textW);
+            para(tr(L"Each picture that goes to UEX is one look at the terminal, whole \u2013 no longer pieced together "
+                 L"from parts of several looks. The people at UEX who check them can put their reading glasses away."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"A row goes only where the picture shows it whole, and no picture is made while a window lies over "
-                 L"the terminal.",
+            para(tr(L"A row goes only where the picture shows it whole, and no picture is made while a window lies over "
+                 L"the terminal."),
                  bodyFont, dimBrush, 14, textW);
-            para(L"It reads 5.0\u2019s terminals, at the People\u2019s Service Stations too. All pictures of a visit to "
+            para(tr(L"It reads 5.0\u2019s terminals, at the People\u2019s Service Stations too. All pictures of a visit to "
                  L"a terminal go with one Send. Sure pictures can go to UEX without a click: tick Send without a click "
-                 L"in the Ore Finder, under UEX Datarunner. It\u2019s off by default.",
+                 L"in the Ore Finder, under UEX Datarunner. It\u2019s off by default."),
                  bodyFont, dimBrush, 14, textW);
             picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
         case 10:
-            title(L"Languages");
-            para(L"Bedrock in German and Simplified Chinese.", leadFont, textBrush, 14, textW);
-            para(L"Choose the language in Settings \u203A General \u2013 it applies from the next start.", bodyFont,
+            title(tr(L"Languages"));
+            para(tr(L"Bedrock in German and Simplified Chinese."), leadFont, textBrush, 14, textW);
+            para(tr(L"Choose the language in Settings \u203A General \u2013 it applies from the next start."), bodyFont,
                  dimBrush, 14, textW);
-            para(L"The Chinese translation is by Stiyl-Magnus \u2013 thank you!", bodyFont, dimBrush, 14, textW);
+            para(tr(L"The Chinese translation is by Stiyl-Magnus \u2013 thank you!"), bodyFont, dimBrush, 14, textW);
             picture(TOUR_PICTURES[page], tourShots_[page], L"");
             break;
         default: {
             // The rest of 3.1, each a name and a line, across the window -
             // nothing beside them to look at
-            title(L"Also in 3.1");
+            title(tr(L"Also in 3.1"));
             const float wide = (float)cw - 2 * M;
             const auto item = [&](const wchar_t* name, const wchar_t* line) {
                 para(name, itemFont, textBrush, 4, wide);
                 para(line, bodyFont, dimBrush, 18, wide);
             };
-            item(L"Settings", L"A page each: General, Colours, Overlay, Phone or tablet and Star Citizen.");
-            item(L"Phone or tablet", L"The Wallet and your plugins on your phone too.");
-            item(L"Game Telemetry", L"Settings \u203A Star Citizen says when the game\u2019s server didn\u2019t start, and "
-                                    L"which port is blocked.");
-            item(L"Plugins", L"Plugins can now use UEX\u2019s prices, your wallet, your ship and its cargo grids "
-                             L"\u2013 Hauling does.");
-            item(L"Sound for target ores",
-                 L"Settings \u203A General: Play a sound for target ores \u2013 a ping when the signature scan finds an "
-                 L"ore you are looking for. Choose sound takes a WAV or MP3 of your own, 5\u00A0seconds at most.");
-            item(L"LIVE and PTU", L"Switch between LIVE and the PTU while Bedrock runs: within half a minute it reads "
-                                  L"the game you\u2019re playing.");
-            item(L"Linux on Wayland",
-                 L"Star Citizen on the Wayland desktop itself is read through the desktop\u2019s screen sharing. Not "
+            item(tr(L"Settings"), tr(L"A page each: General, Colours, Overlay, Phone or tablet and Star Citizen."));
+            item(tr(L"Phone or tablet"), tr(L"The Wallet and your plugins on your phone too."));
+            item(tr(L"Game Telemetry"), tr(L"Settings \u203A Star Citizen says when the game\u2019s server didn\u2019t start, and "
+                                    L"which port is blocked."));
+            item(tr(L"Plugins"), tr(L"Plugins can now use UEX\u2019s prices, your wallet, your ship and its cargo grids "
+                             L"\u2013 Hauling does."));
+            item(tr(L"Sound for target ores"),
+                 tr(L"Settings \u203A General: Play a sound for target ores \u2013 a ping when the signature scan finds an "
+                 L"ore you are looking for. Choose sound takes a WAV or MP3 of your own, 5\u00A0seconds at most."));
+            item(tr(L"LIVE and PTU"), tr(L"Switch between LIVE and the PTU while Bedrock runs: within half a minute it reads "
+                                  L"the game you\u2019re playing."));
+            item(tr(L"Linux on Wayland"),
+                 tr(L"Star Citizen on the Wayland desktop itself is read through the desktop\u2019s screen sharing. Not "
                  L"yet tried with the game: if you play on Wayland, tell us in #help on the Bedrock Discord whether it "
-                 L"works \u2013 with your desktop and GPU.");
+                 L"works \u2013 with your desktop and GPU."));
             // ...and every change, on the card
-            const wchar_t* all = L"See all changes";
+            const wchar_t* all = tr(L"See all changes");
             Gdiplus::RectF w;
             g.MeasureString(all, -1, &bodyFont, Gdiplus::PointF(0, 0), &w);
             const Gdiplus::RectF link(M, y + scaleF(4), lineWidth(g, all, bodyFont), w.Height);

@@ -2,6 +2,7 @@
 // resistance, power through it, solo and least overpowered heads, and the
 // fewest heads needed. The words and drawing of the rock view are in RockView.cpp.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -181,12 +182,12 @@ int MinerGUI::setTurretLaser(const MiningLaser* laser) {
 
 std::wstring MinerGUI::headPlace(int head) const {
     if (head < 0 || head >= (int)heads_.size() || heads_.size() < 2) return L"";
-    if (heads_.size() == 2) return head == 0 ? L"LEFT" : L"RIGHT";
+    if (heads_.size() == 2) return head == 0 ? tr(L"LEFT") : tr(L"RIGHT");
     if (heads_.size() == 3) {
-        return head == 0 ? L"LEFT" : (head == 1 ? L"FRONT" : L"RIGHT");
+        return head == 0 ? tr(L"LEFT") : (head == 1 ? tr(L"FRONT") : tr(L"RIGHT"));
     }
     wchar_t numbered[16];
-    printInto(numbered, 16, L"HEAD %d", head + 1);
+    printInto(numbered, 16, tr(L"HEAD %d"), head + 1);
     return numbered;
 }
 
@@ -194,7 +195,7 @@ std::wstring MinerGUI::headLabel(int head) const {
     if (head < 0 || head >= (int)heads_.size()) return L"";
     if (!heads_[head].laser) {
         wchar_t empty[24];
-        printInto(empty, 24, L"HEAD %d", head + 1);
+        printInto(empty, 24, tr(L"HEAD %d"), head + 1);
         return empty;
     }
     // Every one of them ends in "Mining Laser"; the name is what comes before.

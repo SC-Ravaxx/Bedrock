@@ -2,6 +2,7 @@
 // typing the message and the name, the debug folder, sending, and drawing
 // the page under the tabs.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -451,7 +452,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     fbNameRect_ = Gdiplus::RectF(left, nameLabelY + scaleF(16), wide, scaleF(28));
     // the debug folder's tick under the name, as wide as its words: a quiet
     // button carrying its box, as Settings has for the rock scans
-    const wchar_t* tickWords = L"Attach debug folder";
+    const wchar_t* tickWords = tr(L"Attach debug folder");
     const float boxS = scaleF(11), boxPad = scaleF(10);
     fbTickRect_ = Gdiplus::RectF(left, fbNameRect_.GetBottom() + scaleF(12),
                                  std::ceil(boxPad + boxS + scaleF(7) + lineWidth(g, tickWords, buttonFont) + boxPad),
@@ -469,7 +470,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     mainscanCard(g, card, px);
 
     // ---- the message
-    g.DrawString(L"MESSAGE", -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
+    g.DrawString(tr(L"MESSAGE"), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
     {
         // how much of its room is taken, once most of it is
         const size_t count = fbText_.text().size();
@@ -486,7 +487,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float caretH = std::round(scaleF(16));
     // the letters' middle below the top of their line (inkMiddle), for the
     // capitals to stand in the middle of a line and of a field
-    const float inkAt = inkMiddle(L"H", textFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
+    const float inkAt = inkMiddle(tr(L"H"), textFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
     const auto surface = [&](int which, const Gdiplus::RectF& r) {
         const bool has = fbTyping_ == which;
         fillRoundRect(g, r, radius, !has && isHot(hoverMain_, r) ? COL_HOVER : COL_CARD_HI);
@@ -513,7 +514,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         const Gdiplus::GraphicsState unclipped = g.Save();
         g.SetClip(Gdiplus::RectF(fbTextRect_.X, inside.Y, fbTextRect_.Width, inside.Height));
         if (text.empty()) {
-            g.DrawString(L"What went wrong, or what is missing?", -1, &textFont,
+            g.DrawString(tr(L"What went wrong, or what is missing?"), -1, &textFont,
                          Gdiplus::PointF(inside.X - pad, inside.Y + textDy), &faintBrush);
         }
         const size_t markFrom = fbText_.markFrom(), markTo = fbText_.markTo();
@@ -552,7 +553,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     }
 
     // ---- the name
-    g.DrawString(L"NAME  \u00B7  OPTIONAL", -1, &labelFont, Gdiplus::PointF(left, nameLabelY), &faintBrush);
+    g.DrawString(tr(L"NAME  \u00B7  OPTIONAL"), -1, &labelFont, Gdiplus::PointF(left, nameLabelY), &faintBrush);
     surface(2, fbNameRect_);
     {
         const Gdiplus::RectF inside = feedbackInside(2);
@@ -574,7 +575,7 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         const Gdiplus::GraphicsState unclipped = g.Save();
         g.SetClip(Gdiplus::RectF(inside.X - scaleF(2), fbNameRect_.Y, inside.Width + scaleF(4), fbNameRect_.Height));
         if (text.empty()) {
-            g.DrawString(L"Discord or Spectrum name", -1, &textFont, Gdiplus::PointF(inside.X - pad, textTop), &faintBrush);
+            g.DrawString(tr(L"Discord or Spectrum name"), -1, &textFont, Gdiplus::PointF(inside.X - pad, textTop), &faintBrush);
         }
         if (fbName_.marked()) {
             const float x1 = std::round(x0 + across(fbName_.markFrom())), x2 = std::round(x0 + across(fbName_.markTo()));
@@ -623,61 +624,61 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     const bool ready = !sending &&
                        Feedback::fault(Chars::toUtf8(fbText_.text()), Chars::toUtf8(fbName_.text())) == Feedback::Fault::None;
     if (ready) {
-        drawButton(g, fbSendRect_, L"Send", buttonFont, ButtonKind::Primary, isHot(hoverMain_, fbSendRect_), radius);
+        drawButton(g, fbSendRect_, tr(L"Send"), buttonFont, ButtonKind::Primary, isHot(hoverMain_, fbSendRect_), radius);
     } else {
         // nothing to send, or one on its way: its outline, as Edit ship
         // has without a ship
         strokeRoundRect(g, fbSendRect_, radius, COL_BORDER);
-        g.DrawString(L"Send", -1, &buttonFont, fbSendRect_, &centred, &faintBrush);
+        g.DrawString(tr(L"Send"), -1, &buttonFont, fbSendRect_, &centred, &faintBrush);
     }
     std::wstring state;
     Gdiplus::Color stateInk = COL_TEXT_DIM;
     if (sending) {
-        state = L"SENDING";
+        state = tr(L"SENDING");
         // ...and once the debug folder goes up, how far it is
         if (fbUpTotal_ > 0) {
             state += L"  \u00B7  " + std::to_wstring(Feedback::megabytes(fbUpSent_)) + L" / " +
-                     std::to_wstring(Feedback::megabytes(fbUpTotal_)) + L" MB";
+                     std::to_wstring(Feedback::megabytes(fbUpTotal_)) + tr(L" MB");
         }
     } else if (fbState_ == FeedbackState::Answered) {
         // the message went and its debug folder did not: yellow, between
         // the green of all sent and the red of nothing
-        const std::wstring folderNot = L"SENT - Debug folder not sent: ";
+        const std::wstring folderNot = tr(L"SENT - Debug folder not sent: ");
         switch (Feedback::shown(Feedback::outcome(fbStatus_), fbDebug_)) {
             case Feedback::Shown::Sent:
-                state = L"SENT - Thank you";
+                state = tr(L"SENT - Thank you");
                 stateInk = COL_GREEN;
                 break;
             case Feedback::Shown::DebugNoConnection:
-                state = folderNot + L"no connection";
+                state = folderNot + tr(L"no connection");
                 stateInk = COL_YELLOW;
                 break;
             case Feedback::Shown::DebugTooLarge:
-                state = folderNot + L"too large";
+                state = folderNot + tr(L"too large");
                 stateInk = COL_YELLOW;
                 break;
             case Feedback::Shown::DebugFull:
-                state = folderNot + L"the server is full";
+                state = folderNot + tr(L"the server is full");
                 stateInk = COL_YELLOW;
                 break;
             case Feedback::Shown::DebugTurnedDown:
-                state = folderNot + L"turned down (" + std::to_wstring(fbDebugStatus_) + L")";
+                state = folderNot + tr(L"turned down (") + std::to_wstring(fbDebugStatus_) + L")";
                 stateInk = COL_YELLOW;
                 break;
             case Feedback::Shown::DebugRefused:
-                state = folderNot + L"refused";
+                state = folderNot + tr(L"refused");
                 stateInk = COL_YELLOW;
                 break;
             case Feedback::Shown::NoConnection:
-                state = L"NOT SENT - No connection to Bedrock's server. Try again.";
+                state = tr(L"NOT SENT - No connection to Bedrock's server. Try again.");
                 stateInk = COL_RED;
                 break;
             case Feedback::Shown::Limited:
-                state = L"NOT SENT - Too many messages. Try again later.";
+                state = tr(L"NOT SENT - Too many messages. Try again later.");
                 stateInk = COL_RED;
                 break;
             case Feedback::Shown::Refused:
-                state = L"NOT SENT - The server turned it down (" + std::to_wstring(fbStatus_) + L")";
+                state = tr(L"NOT SENT - The server turned it down (") + std::to_wstring(fbStatus_) + L")";
                 stateInk = COL_RED;
                 break;
         }
@@ -695,8 +696,8 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
     }
 
     // ---- under the card: what to do first where Bedrock read something wrong
-    const Fitted hint = fitLines(g, L"For a wrong reading, press Ctrl+Alt+S in the game first, then send with the debug "
-                                    L"folder attached.",
+    const Fitted hint = fitLines(g, tr(L"For a wrong reading, press Ctrl+Alt+S in the game first, then send with the debug "
+                                    L"folder attached."),
                                  smallFont, wide - scaleF(4));
     // (its box reaches down to the page's foot rather than ending under the
     // last line: at 110 % the Linux build sets 12.1 px as 12, and the two

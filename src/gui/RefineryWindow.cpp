@@ -2,6 +2,7 @@
 // the work orders and their calendar, typing amounts, and the window's
 // messages; also the refinery state Application hands over.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -166,7 +167,7 @@ bool MinerGUI::createRefinery() {
     RECT desired = {0, 0, scale(REFINERY_WIDTH), scale(REFINERY_HEIGHT)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    refinery_ = CreateWindowExW(0, L"BedrockRefinery", L"Bedrock · Refinery",
+    refinery_ = CreateWindowExW(0, L"BedrockRefinery", tr(L"Bedrock · Refinery"),
                                 style, CW_USEDEFAULT, CW_USEDEFAULT,
                                 desired.right - desired.left, desired.bottom - desired.top,
                                 hwnd_, nullptr, hInstance_, nullptr);
@@ -245,10 +246,10 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
     auto span = [](long long seconds) {
         std::wstringstream s;
         const long long mins = (seconds + 59) / 60;
-        if (mins < 90) { s << mins << L" min"; return s.str(); }
+        if (mins < 90) { s << mins << tr(L" min"); return s.str(); }
         const long long hours = mins / 60;
-        if (hours < 48) { s << hours << L" h " << (mins % 60) << L" min"; return s.str(); }
-        s << (hours / 24) << L" d " << (hours % 24) << L" h";
+        if (hours < 48) { s << hours << tr(L" h ") << (mins % 60) << tr(L" min"); return s.str(); }
+        s << (hours / 24) << tr(L" d ") << (hours % 24) << tr(L" h");
         return s.str();
     };
     auto shortName = [](const std::string& s) {
@@ -258,18 +259,18 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
 
     float y = top + scaleF(18);
     const float footY = (float)ch - scaleF(24);
-    g.DrawString(L"YOUR WORK ORDERS", -1, &smallFont, Gdiplus::PointF(M, y), &faintBrush);
+    g.DrawString(tr(L"YOUR WORK ORDERS"), -1, &smallFont, Gdiplus::PointF(M, y), &faintBrush);
     if (refineryOrders_.empty()) {
         refineryQrOrder_.clear();
         Gdiplus::RectF text(M, y + scaleF(24), (float)cw - 2 * M, scaleF(60));
-        g.DrawString(L"No work orders yet. Open a refinery's REFINEMENT CENTER while Bedrock is running: the work orders "
-                     L"shown there are read from the screen and listed here with output and completion time.",
+        g.DrawString(tr(L"No work orders yet. Open a refinery's REFINEMENT CENTER while Bedrock is running: the work orders "
+                     L"shown there are read from the screen and listed here with output and completion time."),
                      -1, &rowFont, text, nullptr, &dimBrush);
     } else {
         int ready = 0;
         for (const RefineryOrder& o : refineryOrders_) ready += o.due <= now ? 1 : 0;
-        std::wstring count = std::to_wstring(refineryOrders_.size() - ready) + L" running";
-        if (ready > 0) count += L"  ·  " + std::to_wstring(ready) + L" done";
+        std::wstring count = std::to_wstring(refineryOrders_.size() - ready) + tr(L" running");
+        if (ready > 0) count += L"  ·  " + std::to_wstring(ready) + tr(L" done");
         g.DrawString(count.c_str(), -1, &subFont, Gdiplus::RectF(M, y, (float)cw - 2 * M, scaleF(14)), &rightMid,
                      &faintBrush);
         y += scaleF(22);
@@ -281,7 +282,7 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
         };
         auto scuText = [](int cscu) {
             std::wstringstream s;
-            s << std::fixed << std::setprecision(2) << (cscu / 100.0) << L" SCU";
+            s << std::fixed << std::setprecision(2) << (cscu / 100.0) << tr(L" SCU");
             return s.str();
         };
         float nameW = 0, scuW = 0;
@@ -347,14 +348,14 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
             const float x0 = card.X + in, w = card.Width - 2 * in;
             // where, and which order
             std::wstring where = toW(o.station);
-            if (o.number >= 0) where += L"   ·  Work order " + std::to_wstring(o.number);
+            if (o.number >= 0) where += tr(L"   ·  Work order ") + std::to_wstring(o.number);
             g.DrawString(where.c_str(), -1, &stationFont, Gdiplus::RectF(x0, card.Y + scaleF(6), w * 0.6f, scaleF(20)),
                          &leftMid, &textBrush);
             // when - and since when only where the terminal said so: an order
             // first read COMPLETED was done before anyone looked
             const bool sinceKnown = !(o.completed > 0 && o.due >= o.completed);
-            const std::wstring when = done ? (sinceKnown ? L"Complete  ·  Since " + clock(o.due) : std::wstring(L"Complete"))
-                                           : L"Complete in " + span(o.due - now) + L"  ·  " + clock(o.due);
+            const std::wstring when = done ? (sinceKnown ? tr(L"Complete  ·  Since ") + clock(o.due) : std::wstring(tr(L"Complete")))
+                                           : tr(L"Complete in ") + span(o.due - now) + L"  ·  " + clock(o.due);
             g.DrawString(when.c_str(), -1, &statusFont, Gdiplus::RectF(x0, card.Y + scaleF(6), w, scaleF(20)), &rightMid,
                          done ? &goodBrush : &accentBrush);
             // what comes out, the best quality first: material, its quality in
@@ -387,14 +388,14 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
             if (!o.method.empty()) how += toW(o.method);
             if (o.cost >= 0) {
                 std::wstringstream c;
-                c << std::fixed << std::setprecision(0) << o.cost << L" aUEC";
+                c << std::fixed << std::setprecision(0) << o.cost << tr(L" aUEC");
                 how += (how.empty() ? L"" : L"  ·  ") + c.str();
             }
-            if (o.placed > 0) how += (how.empty() ? L"" : L"  ·  ") + std::wstring(L"placed ") + clock(o.placed);
-            if (how.empty()) how = L"Read at terminal, " + clock(o.seen);
+            if (o.placed > 0) how += (how.empty() ? L"" : L"  ·  ") + std::wstring(tr(L"placed ")) + clock(o.placed);
+            if (how.empty()) how = tr(L"Read at terminal, ") + clock(o.seen);
             const Gdiplus::RectF collected(card.X + card.Width - in - scaleF(82), card.Y + down + scaleF(46),
                                            scaleF(82), scaleF(20));
-            drawButton(g, collected, L"Collected", buttonFont, ButtonKind::Ghost, isHot(hoverRef_, collected),
+            drawButton(g, collected, tr(L"Collected"), buttonFont, ButtonKind::Ghost, isHot(hoverRef_, collected),
                        scaleF(R_CONTROL));
             refHits_.push_back({collected, 9, i});
             // ...and while it runs, its calendar entry for the phone: a code
@@ -402,7 +403,7 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
             float buttonsLeft = collected.X;
             if (!done) {
                 const bool open = (i == unfolded);
-                const wchar_t* label = L"Calendar";
+                const wchar_t* label = tr(L"Calendar");
                 const float arrow = scaleF(14);
                 const float bw = lineWidth(g, label, buttonFont) + scaleF(16) + arrow;
                 const Gdiplus::RectF calendar(collected.X - scaleF(6) - bw, collected.Y, bw, collected.Height);
@@ -422,7 +423,7 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
                     const float side = (float)(qrModule * (refineryQrSize_ + 2 * qrQuiet));
                     const float qx = std::round(x0), qy = std::round(card.Y + cardH + down + scaleF(2));
                     drawQrCode(g, refineryQr_, refineryQrSize_, qx, qy, qrModule, qrQuiet, scaleF(R_CONTROL));
-                    g.DrawString(L"Scan with the phone's camera", -1, &subFont,
+                    g.DrawString(tr(L"Scan with the phone's camera"), -1, &subFont,
                                  Gdiplus::RectF(qx + side + scaleF(14), qy, x0 + w - (qx + side + scaleF(14)), side),
                                  &leftMid, &dimBrush);
                 }
@@ -433,14 +434,14 @@ void MinerGUI::paintRefineryOrders(Gdiplus::Graphics& g, int cw, int ch, float t
             y += card.Height + gap;
         }
         if (first > 0 || last < total) {
-            const std::wstring more = L"Showing " + std::to_wstring(first + 1) + L"\u2013" + std::to_wstring(last) +
-                                      L"  \u00B7  Scroll with mouse wheel";
+            const std::wstring more = tr(L"Showing ") + std::to_wstring(first + 1) + L"\u2013" + std::to_wstring(last) +
+                                      tr(L"  \u00B7  Scroll with mouse wheel");
             g.DrawString(more.c_str(), -1, &subFont, Gdiplus::RectF(M, y, (float)cw - 2 * M, scaleF(14)), &rightMid,
                          &faintBrush);
         }
     }
-    g.DrawString(L"Read at the REFINEMENT CENTER  ·  Collected orders are removed "
-                 L"automatically  ·  \"Collected\" removes one manually",
+    g.DrawString(tr(L"Read at the REFINEMENT CENTER  ·  Collected orders are removed "
+                 L"automatically  ·  \"Collected\" removes one manually"),
                  -1, &subFont, Gdiplus::PointF(M, footY), &faintBrush);
 }
 
@@ -817,20 +818,20 @@ void MinerGUI::paintRefinery(HDC hdc) {
         auto factors = [](const RefiningMethod& m) {
             std::wstringstream fac;
             fac << std::fixed << std::setprecision(2)
-                << L"Yield \u00D7" << m.yield << L"   Time \u00D7" << m.time
-                << L"   Cost \u00D7" << m.cost;
+                << tr(L"Yield \u00D7") << m.yield << tr(L"   Time \u00D7") << m.time
+                << tr(L"   Cost \u00D7") << m.cost;
             return fac.str();
         };
 
         const float M = (float)scale(MARGIN);
         g.FillRectangle(&accentBrush, M, (float)scale(18), scaleF(8), scaleF(8));
-        g.DrawString(L"Refinery", -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
+        g.DrawString(tr(L"Refinery"), -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
         // The box that shares the refineries' workloads with other players
         // (RefineryShare), drawn as the Blueprints window draws its box: a
         // quiet button carrying its tick. Only where the build can share.
         float subRight = (float)cw - M;
         if (refineryShareAvailable_) {
-            const wchar_t* label = L"Share refinery workloads";
+            const wchar_t* label = tr(L"Share refinery workloads");
             Gdiplus::RectF w;
             g.MeasureString(label, -1, &buttonFont, Gdiplus::PointF(0, 0), &w);
             const float boxS = scaleF(11), pad = scaleF(10);
@@ -854,17 +855,17 @@ void MinerGUI::paintRefinery(HDC hdc) {
             subRight = b.X - scaleF(10);
         }
         g.DrawString(refineryOrdersView_
-                         ? L"Work orders read at refinery terminals · Output and completion time"
+                         ? tr(L"Work orders read at refinery terminals · Output and completion time")
                          : refineryCheapest_
-                               ? L"Tick the cargo, set the amount, select a method · Stations sorted by price"
-                               : L"Tick the cargo, set the amount, select a method · Stations sorted by yield",
+                               ? tr(L"Tick the cargo, set the amount, select a method · Stations sorted by price")
+                               : tr(L"Tick the cargo, set the amount, select a method · Stations sorted by yield"),
                      -1, &subFont,
                      Gdiplus::RectF(M + scaleF(15), (float)scale(35), (std::max)(scaleF(40), subRight - M - scaleF(15)),
                                     scaleF(16)),
                      &leftMid, &dimBrush);
 
         // System tabs, the same words the Ore Finder uses
-        const wchar_t* systems[4] = {L"All", L"Stanton", L"Pyro", L"Nyx"};
+        const wchar_t* systems[4] = {tr(L"All"), L"Stanton", L"Pyro", L"Nyx"};
         const char* systemKeys[4] = {"ALL", "STANTON", "PYRO", "NYX"};
         float px = M;
         const float tabY = (float)scale(64), tabH = scaleF(24);
@@ -892,7 +893,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
             const long long now = (long long)std::time(nullptr);
             int ready = 0;
             for (const RefineryOrder& o : refineryOrders_) ready += o.due <= now ? 1 : 0;
-            std::wstring label = L"Work orders";
+            std::wstring label = tr(L"Work orders");
             if (!refineryOrders_.empty()) label += L"  " + std::to_wstring(refineryOrders_.size());
             Gdiplus::RectF measured;
             g.MeasureString(label.c_str(), -1, &tabFont, Gdiplus::PointF(0, 0), &measured);
@@ -921,7 +922,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
         const float methodY = tabY + tabH + scaleF(16);
         const float fieldX = M + scaleF(56), fieldW = scaleF(230), fieldH = scaleF(24);
         const Gdiplus::RectF field(fieldX, methodY, fieldW, fieldH);
-        g.DrawString(L"METHOD", -1, &smallFont, Gdiplus::RectF(M, methodY, fieldX - M, fieldH), &leftMid,
+        g.DrawString(tr(L"METHOD"), -1, &smallFont, Gdiplus::RectF(M, methodY, fieldX - M, fieldH), &leftMid,
                      &faintBrush);
         {
             // A dropdown is a button that shows its choice, so it wears the
@@ -971,20 +972,20 @@ void MinerGUI::paintRefinery(HDC hdc) {
         };
         auto duration = [](float seconds) {
             std::wstringstream s;
-            if (seconds < 90.0f) { s << (int)std::lround(seconds) << L" s"; return s.str(); }
+            if (seconds < 90.0f) { s << (int)std::lround(seconds) << tr(L" s"); return s.str(); }
             const int mins = (int)std::lround(seconds / 60.0f);
-            if (mins < 90) { s << mins << L" min"; return s.str(); }
+            if (mins < 90) { s << mins << tr(L" min"); return s.str(); }
             const int hours = mins / 60;
-            if (hours < 48) { s << hours << L" h " << (mins % 60) << L" min"; return s.str(); }
-            s << (hours / 24) << L" d " << (hours % 24) << L" h";
+            if (hours < 48) { s << hours << tr(L" h ") << (mins % 60) << tr(L" min"); return s.str(); }
+            s << (hours / 24) << tr(L" d ") << (hours % 24) << tr(L" h");
             return s.str();
         };
 
         // ---- left: the hold -------------------------------------------------
-        g.DrawString(L"CARGO", -1, &smallFont, Gdiplus::PointF(M, listTop), &faintBrush);
+        g.DrawString(tr(L"CARGO"), -1, &smallFont, Gdiplus::PointF(M, listTop), &faintBrush);
         if (!refineryPicked_.empty()) {
             Gdiplus::RectF clear(M + leftW - scaleF(50), listTop - scaleF(4), scaleF(50), scaleF(20));
-            drawButton(g, clear, L"Clear", buttonFont, ButtonKind::Ghost, isHot(hoverRef_, clear),
+            drawButton(g, clear, tr(L"Clear"), buttonFont, ButtonKind::Ghost, isHot(hoverRef_, clear),
                        scaleF(R_CONTROL));
             refHits_.push_back({clear, 2, 0});
         }
@@ -1070,14 +1071,14 @@ void MinerGUI::paintRefinery(HDC hdc) {
                         fillRoundRect(g, well, well.Height / 2, COL_BG);
                         strokeRoundRect(g, well, well.Height / 2, tint(COL_TEXT, 40));
                     }
-                    g.DrawString((amt.str() + L" SCU").c_str(), -1, &numFont, well, &centred,
+                    g.DrawString((amt.str() + tr(L" SCU")).c_str(), -1, &numFont, well, &centred,
                                  &accentBrush);
                 }
                 refHits_.push_back({box, 6, m});
             } else if (best == REFINERY_NONE) {
                 g.DrawString(L"—", -1, &numFont, at, &rightAlign, &faintBrush);
             } else {
-                g.DrawString((L"Best " + withSign(best)).c_str(), -1, &numFont, at, &rightAlign,
+                g.DrawString((tr(L"Best ") + withSign(best)).c_str(), -1, &numFont, at, &rightAlign,
                              &faintBrush);
             }
             refHits_.push_back({row, 0, m});
@@ -1166,17 +1167,17 @@ void MinerGUI::paintRefinery(HDC hdc) {
             cardEdge(g, card, scaleF(R_CARD));
         }
 
-        g.DrawString(refineryPicked_.empty() ? L"STATION YIELDS"
-                                             : L"CARGO RESULT",
+        g.DrawString(refineryPicked_.empty() ? tr(L"STATION YIELDS")
+                                             : tr(L"CARGO RESULT"),
                      -1, &smallFont, Gdiplus::PointF(rx, listTop), &faintBrush);
         // At the card's right the order, by yield or by price, and before it
         // how many stations there are (the tabs say which system)
         float scopeRight = rx + rw;
         {
             Segment byYield, byPrice;
-            byYield.text = L"Best yield";
+            byYield.text = tr(L"Best yield");
             byYield.on = !refineryCheapest_;
-            byPrice.text = L"Cheapest";
+            byPrice.text = tr(L"Cheapest");
             byPrice.on = refineryCheapest_;
             const std::vector<Segment> order = {byYield, byPrice};
             const float sc = scaleF(1.0f), segPad = scaleF(10), segH = scaleF(20);
@@ -1187,7 +1188,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
             for (size_t k = 0; k < places.size(); k++) refHits_.push_back({places[k], 11, (int)k});
             scopeRight = rx + rw - segW - scaleF(10);
         }
-        const std::wstring scope = std::to_wstring((int)rows.size()) + L" stations";
+        const std::wstring scope = std::to_wstring((int)rows.size()) + tr(L" stations");
         Gdiplus::RectF scopeRect(rx, listTop + scaleF(1), (std::max)(0.0f, scopeRight - rx), scaleF(14));
         g.DrawString(scope.c_str(), -1, &subFont, scopeRect, &rightAlign, &faintBrush);
 
@@ -1243,10 +1244,10 @@ void MinerGUI::paintRefinery(HDC hdc) {
             if (seen != refineryWorkloads_.end() && (seen->second.capacity >= 0 || seen->second.workload >= 0)) {
                 const RefineryWorkload& w = seen->second;
                 const long long age = (std::max)(0LL, (long long)std::time(nullptr) - w.observed);
-                const std::wstring when = age < 60      ? std::wstring(L"Just now")
-                                          : age < 3600  ? fill(L"{0} min ago", {std::to_wstring(age / 60)})
-                                          : age < 86400 ? fill(L"{0} h ago", {std::to_wstring(age / 3600)})
-                                                        : fill(L"{0} d ago", {std::to_wstring(age / 86400)});
+                const std::wstring when = age < 60      ? std::wstring(tr(L"Just now"))
+                                          : age < 3600  ? fill(tr(L"{0} min ago"), {std::to_wstring(age / 60)})
+                                          : age < 86400 ? fill(tr(L"{0} h ago"), {std::to_wstring(age / 3600)})
+                                                        : fill(tr(L"{0} d ago"), {std::to_wstring(age / 86400)});
                 const std::wstring level = w.workload >= 0 ? shownW(refineryWorkloadName(w.workload)) : L"";
                 std::wstring words;
                 if (w.capacity >= 0) words = std::to_wstring(w.capacity) + L" %";
@@ -1301,19 +1302,19 @@ void MinerGUI::paintRefinery(HDC hdc) {
                     sub += toW(shortName(REFINERY_MATERIALS[best[k].second])) + L" " +
                            withSign(best[k].first);
                 }
-                if (best.empty()) sub = L"No station above base yield";
+                if (best.empty()) sub = tr(L"No station above base yield");
             } else {
                 // The bill and the wait. The yield itself is the big figure
                 // on the right, because that is what the choice is about.
                 // The bill is the work order's before the surcharge a busy
                 // refinery adds.
-                sub = money(row.cost) + L" aUEC" + (row.level >= 1 ? L" + surcharge" : L"") + L"   ·   " +
+                sub = money(row.cost) + tr(L" aUEC") + (row.level >= 1 ? tr(L" + surcharge") : L"") + L"   ·   " +
                       duration(row.seconds);
                 if (!row.complete) {
                     // Eight of the twenty refineries have a published yield
                     // and nothing else. Saying so beats printing a cost that
                     // was assumed to be average.
-                    sub += L"   ·   Yield only";
+                    sub += tr(L"   ·   Yield only");
                 }
             }
             g.DrawString(sub.c_str(), -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(17)), &dimBrush);
@@ -1336,7 +1337,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
             if (!refineryPicked_.empty()) {
                 std::wstringstream out;
                 out << std::fixed << std::setprecision(row.yieldScu < 10.0f ? 2 : 1)
-                    << row.yieldScu << L" SCU";
+                    << row.yieldScu << tr(L" SCU");
                 Gdiplus::RectF at(rx, ry + scaleF(1), rw, srowH);
                 Gdiplus::SolidBrush best(i == 0 ? COL_ACCENT : COL_TEXT);
                 g.DrawString(out.str().c_str(), -1, &totalFont, at, &rightAlign, &best);
@@ -1345,8 +1346,8 @@ void MinerGUI::paintRefinery(HDC hdc) {
         }
         if (more) {
             // The way the Blueprints list says it
-            std::wstring moreText = L"Showing " + std::to_wstring(first + 1) + L"\u2013" +
-                                    std::to_wstring(first + shown) + L"  \u00B7  Scroll with mouse wheel";
+            std::wstring moreText = tr(L"Showing ") + std::to_wstring(first + 1) + L"\u2013" +
+                                    std::to_wstring(first + shown) + tr(L"  \u00B7  Scroll with mouse wheel");
             Gdiplus::RectF r(rx, ry, rw, scaleF(16));
             g.DrawString(moreText.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
         }
@@ -1358,11 +1359,11 @@ void MinerGUI::paintRefinery(HDC hdc) {
         // Nine work orders at Levski, one per method, reproduce every yield
         // to the unit - the station modifier included, which is what proves
         // it applies at all. The bill and the clock are measured for one ore.
-        g.DrawString(L"R / Esc: Close  ·  Yields verified against a real work order "
-                     L" ·  Cost and time measured for aluminium, other ores scaled",
+        g.DrawString(tr(L"R / Esc: Close  ·  Yields verified against a real work order "
+                     L" ·  Cost and time measured for aluminium, other ores scaled"),
                      -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-        g.DrawString(L"Game data 5.0", -1, &subFont, fr, &rightAlign, &faintBrush);
+        g.DrawString(tr(L"Game data 5.0"), -1, &subFont, fr, &rightAlign, &faintBrush);
 
         // The work orders' view takes everything under the tabs: the
         // calculator is drawn and then covered, its places to click with it

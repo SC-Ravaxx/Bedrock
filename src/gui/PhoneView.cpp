@@ -1,6 +1,7 @@
 // The phone or tablet: Bedrock in the browser of a device on the home
 // network (PhoneServer) - its pictures of the overlay and the window, and taps.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -330,7 +331,7 @@ void MinerGUI::drawPhoneButtons(Gdiplus::Graphics& g, bool overlay, int cw, int 
         const HWND b = place.button;
         if (!phoneShowsButton(b, overlay)) continue;
         const wchar_t* words = nullptr;
-        if (b == btnOverlay_) words = overlay ? L"Full" : L"Overlay";
+        if (b == btnOverlay_) words = overlay ? tr(L"Full") : tr(L"Overlay");
         DRAWITEMSTRUCT item{};
         item.CtlType = ODT_BUTTON;
         item.CtlID = (UINT)GetDlgCtrlID(b);

@@ -1,11 +1,12 @@
 // The Edit ship card: a fit's heads, modules and gadgets, the place picker
 // and the ship picker. The fits themselves are kept by ShipFits.cpp.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
 std::wstring MinerGUI::moduleListWords(const MiningModule& m) {
-    std::wstring out = m.active ? L"Active" : L"";
+    std::wstring out = m.active ? tr(L"Active") : L"";
     for (const GearEffect& e : moduleEffects(m)) {
         // signed as the i prints it: a whole figure as such, a part where
         // the file has one (Overrun's resistance -24.8)
@@ -30,18 +31,18 @@ static std::wstring moduleSearchText(const MiningModule& m) {
         text += L' ';
         text += effect;
     }
-    text += m.active ? L" active" : L" passive";
+    text += m.active ? tr(L" active") : tr(L" passive");
     struct Word { float by; const wchar_t* name; };
     const Word words[] = {
-        {(m.power - 1.0f) * 100.0f, L"power"},
-        {m.window, L"window"},
-        {m.rate, L"rate"},
-        {m.filter, L"filter"},
-        {m.resistance, L"resistance"},
-        {m.instability, L"instability"},
-        {m.shatter, L"shatter"},
-        {m.danger, L"danger"},
-        {m.extraction, L"extraction"},
+        {(m.power - 1.0f) * 100.0f, tr(L"power")},
+        {m.window, tr(L"window")},
+        {m.rate, tr(L"rate")},
+        {m.filter, tr(L"filter")},
+        {m.resistance, tr(L"resistance")},
+        {m.instability, tr(L"instability")},
+        {m.shatter, tr(L"shatter")},
+        {m.danger, tr(L"danger")},
+        {m.extraction, tr(L"extraction")},
     };
     for (const Word& w : words) {
         if (w.by == 0) continue;
@@ -86,7 +87,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     // ...and beside it the way to be rid of this ship. Twice: the first
     // press only asks, and anything else pressed in between forgets it.
     Gdiplus::Font removeFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    const wchar_t* removeText = removeArmed_ ? L"Click again to remove" : L"Remove";
+    const wchar_t* removeText = removeArmed_ ? tr(L"Click again to remove") : tr(L"Remove");
     Gdiplus::RectF removeW;
     g.MeasureString(removeText, -1, &removeFont, Gdiplus::PointF(0, 0), &removeW);
     Gdiplus::RectF removeRect(close.X - scaleF(8) - removeW.Width - scaleF(14), y - scaleF(2),
@@ -105,7 +106,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     const Gdiplus::RectF titleField(left - scaleF(8), y - scaleF(6), removeRect.X - scaleF(10) - (left - scaleF(8)),
                                     scaleF(32));
     const bool titleHot = fit_ >= 0 && isHot(hoverMain_, titleField);
-    const std::wstring title = fit_ >= 0 ? fitTitle() : std::wstring(L"Edit ship");
+    const std::wstring title = fit_ >= 0 ? fitTitle() : std::wstring(tr(L"Edit ship"));
     const float titleRoom = titleField.GetRight() - left - scaleF(8);
     float titleShown = 0;
     {
@@ -125,7 +126,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     // what stands beside it on its baseline
     const float titleMiddle = titleField.Y + titleField.Height / 2;
     const float titleTop =
-        std::round(titleMiddle - inkMiddle(L"H", markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::TITLE)));
+        std::round(titleMiddle - inkMiddle(tr(L"H"), markFamily(), Gdiplus::FontStyleRegular, scaleF(Type::TITLE)));
     const float besideTop = std::round(titleTop + fontAscent(titleFont) - fontAscent(rowFont));
     if (nameEditing_) {
         fillRoundRect(g, titleField, scaleF(R_CONTROL), COL_CARD_HI);
@@ -169,7 +170,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         g.DrawString(title.c_str(), -1, &titleFont, Gdiplus::RectF(left - scaleF(1), titleTop, titleRoom, scaleF(31)),
                      &titleLine, &textBrush);
         std::wstring beside = kindBelow ? std::wstring() : kind;
-        if (titleHot) beside += beside.empty() ? L"Click to rename" : L"  ·  Click to rename";
+        if (titleHot) beside += beside.empty() ? tr(L"Click to rename") : tr(L"  ·  Click to rename");
         if (!beside.empty() && after < titleField.GetRight() - scaleF(20)) {
             g.DrawString(beside.c_str(), -1, &rowFont,
                          Gdiplus::RectF(after, besideTop, titleField.GetRight() - scaleF(8) - after, scaleF(16)),
@@ -225,19 +226,19 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     // (power with its thousands mark, as the stats below and the rock view write it)
     auto laserStock = [](const MiningLaser& l) {
         wchar_t stats[96];
-        printInto(stats, 96, l.slots == 1 ? L"%ls  ·  %.0f m  ·  %d slot" : L"%ls  ·  %.0f m  ·  %d slots",
+        printInto(stats, 96, l.slots == 1 ? tr(L"%ls  ·  %.0f m  ·  %d slot") : tr(L"%ls  ·  %.0f m  ·  %d slots"),
                       formatNumber((int)std::lround(l.fracture)).c_str(), l.fullRange, l.slots);
         return std::wstring(stats);
     };
     Gdiplus::RectF laserField;
     std::vector<int> laserChoices;
     const bool laserListOpen = laserPickerOpen_;
-    g.DrawString(L"LASER HEAD", -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
+    g.DrawString(tr(L"LASER HEAD"), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
     // A one-seat ship shows what it carries on its mining HUD, and what is
     // read there is this fit's from then on (setSeenLoadout) - said here, or
     // a head picked on this card would seem not to stick
     if (ship_ && ship_->heads == 1) {
-        g.DrawString(L"Laser head and modules read from the mining HUD in flight",
+        g.DrawString(tr(L"Laser head and modules read from the mining HUD in flight"),
                      -1, &noteFont, Gdiplus::RectF(left, y + scaleF(1), wide, scaleF(14)), &right, &faintBrush);
     }
     y += scaleF(17);
@@ -266,7 +267,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
                          Gdiplus::RectF(stockX, laserField.Y, stockW.Width + scaleF(4), laserField.Height), &mid,
                          &dimBrush);
         } else {
-            g.DrawString(L"Select a laser head", -1, &rowFont,
+            g.DrawString(tr(L"Select a laser head"), -1, &rowFont,
                          Gdiplus::RectF(laserField.X + scaleF(12), laserField.Y, laserField.Width - chevronRoom,
                                         laserField.Height),
                          &mid, &faintBrush);
@@ -279,10 +280,10 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     // Per head, not per ship: three heads on a MOLE are three separate
     // items, and a crafted one among stock ones is the normal case.
     if (heads_.size() > 1) {
-        const std::wstring craftLabel = L"CRAFTED BONUS  ·  " + headPlace(headShown_);
+        const std::wstring craftLabel = tr(L"CRAFTED BONUS  ·  ") + headPlace(headShown_);
         g.DrawString(craftLabel.c_str(), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
     } else {
-        g.DrawString(L"CRAFTED BONUS", -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
+        g.DrawString(tr(L"CRAFTED BONUS"), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
     }
     y += scaleF(17);
     if (phonePainting_) {
@@ -312,8 +313,8 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         // GDI+ broke it after "+0.00" at 110 %
         {
             const Gdiplus::RectF room(left + scaleF(122), y + scaleF(1), wide - scaleF(122), scaleF(60));
-            const Fitted words = fitLines(g, L"Second value shown on the item:", noteFont, room.Width);
-            const Fitted value = fitLines(g, L"\"Laser Power: +0.00 % → +28.84 %\"", noteFont, room.Width);
+            const Fitted words = fitLines(g, tr(L"Second value shown on the item:"), noteFont, room.Width);
+            const Fitted value = fitLines(g, tr(L"\"Laser Power: +0.00 % → +28.84 %\""), noteFont, room.Width);
             const std::wstring second = words.text + L"\n" + value.text;
             Gdiplus::StringFormat lines;   // broken here: no trimming, the breaks kept
             lines.SetTrimming(Gdiplus::StringTrimmingNone);
@@ -322,7 +323,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(second.c_str(), -1, &noteFont, Gdiplus::RectF(room.X, room.Y, room.Width, used.Height + scaleF(2)),
                          &lines, &dimBrush);
             const float leaveY = room.Y + used.Height;
-            g.DrawString(L"Leave at 0 for a stock laser head", -1, &noteFont, Gdiplus::PointF(room.X, leaveY),
+            g.DrawString(tr(L"Leave at 0 for a stock laser head"), -1, &noteFont, Gdiplus::PointF(room.X, leaveY),
                          &faintBrush);
             y = (std::max)(y + scaleF(38), leaveY + scaleF(23));
         }
@@ -338,10 +339,10 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     // No head, no figures: the field above asks for one.
     if (loadout_.laser) {
         if (heads_.size() > 1) {
-            const std::wstring statsLabel = L"LASER STATS  ·  " + headPlace(headShown_);
+            const std::wstring statsLabel = tr(L"LASER STATS  ·  ") + headPlace(headShown_);
             g.DrawString(statsLabel.c_str(), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
         } else {
-            g.DrawString(L"LASER STATS", -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
+            g.DrawString(tr(L"LASER STATS"), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
         }
         y += scaleF(17);
         MiningLoadout bare;
@@ -370,9 +371,9 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         const float tagW = scaleF(48);
         const float colW = (wide - tagW) / 5.0f;
         // (the rock card's words; the overlay alone has RES and INST, for room)
-        static const wchar_t* const names[5] = {L"POWER", L"WINDOW", L"RATE", L"RESISTANCE", L"INSTABILITY"};
+        static const wchar_t* const names[5] = {TR_NOOP(L"POWER"), TR_NOOP(L"WINDOW"), TR_NOOP(L"RATE"), TR_NOOP(L"RESISTANCE"), TR_NOOP(L"INSTABILITY")};
         for (int i = 0; i < 5; i++) {
-            g.DrawString(names[i], -1, &labelFont,
+            g.DrawString(tr(names[i]), -1, &labelFont,
                          Gdiplus::PointF(left + tagW + colW * (float)i, y), &faintBrush);
         }
         auto drawRow = [&](const wchar_t* tag, const std::array<std::wstring, 5>& figures,
@@ -384,8 +385,8 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
                              Gdiplus::PointF(left + tagW + colW * (float)i, y), &ink);
             }
         };
-        drawRow(L"BASE", baseFigures, dimBrush);
-        drawRow(L"FINAL", finalFigures, textBrush);
+        drawRow(tr(L"BASE"), baseFigures, dimBrush);
+        drawRow(tr(L"FINAL"), finalFigures, textBrush);
         y += scaleF(24);
         // FINAL counts an active module as running, as the rock view does,
         // and says for how long in its words, under its figures
@@ -411,20 +412,20 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
     int fittedCount = 0;
     for (const MiningModule* m : loadout_.modules)
         if (m) fittedCount++;
-    g.DrawString(L"MODULES", -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
+    g.DrawString(tr(L"MODULES"), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
     {
         Gdiplus::RectF labelW;
-        g.MeasureString(L"MODULES", -1, &labelFont, Gdiplus::PointF(0, 0), &labelW);
+        g.MeasureString(tr(L"MODULES"), -1, &labelFont, Gdiplus::PointF(0, 0), &labelW);
         if (slots > 0) {
             wchar_t count[32];
-            printInto(count, 32, L"%d of %d", fittedCount, slots);
+            printInto(count, 32, tr(L"%d of %d"), fittedCount, slots);
             g.DrawString(count, -1, &labelFont, Gdiplus::PointF(left + labelW.Width + scaleF(4), y), &dimBrush);
         }
     }
     // (not in the phone's picture: a long press is the right click there,
     // and None in a slot's list does the same)
     if (slots == 0 || !phonePainting_) {
-        g.DrawString(slots == 0 ? L"No module slots on this laser head" : L"Right-click a slot to empty it", -1,
+        g.DrawString(slots == 0 ? tr(L"No module slots on this laser head") : tr(L"Right-click a slot to empty it"), -1,
                      &noteFont, Gdiplus::RectF(left, y + scaleF(1), wide, scaleF(14)), &right, &faintBrush);
     }
     y += scaleF(17);
@@ -451,7 +452,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         }
         const bool open = modulePicker_ == s;
         mainscanField(g, field, scaleF(1.0f), isHot(hoverMain_, field), open, false);
-        const std::wstring fitted = in ? toW(moduleShortName(*in)) : std::wstring(L"None");
+        const std::wstring fitted = in ? toW(moduleShortName(*in)) : std::wstring(tr(L"None"));
         const Gdiplus::RectF textBox(field.X + scaleF(12), field.Y, field.Width - scaleF(40), field.Height);
         // Open, the field is where the filter is typed. Closed, it names
         // what the slot holds. A phone's picture has no caret: the letters
@@ -481,7 +482,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
             g.FillRectangle(&textBrush,
                             Gdiplus::RectF(caretX, barY, (std::max)(1.0f, std::round(scaleF(1.5f))), barH));
             if (moduleFilter_.empty()) {
-                g.DrawString(L"Type to filter", -1, &rowFont,
+                g.DrawString(tr(L"Type to filter"), -1, &rowFont,
                              Gdiplus::RectF(caretX + scaleF(5), field.Y, textBox.Width - scaleF(8), field.Height),
                              &moduleLine, &faintBrush);
             }
@@ -512,7 +513,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         if (copies > 1) {
             std::wstring names;
             for (const auto& c : cut) {
-                if (!names.empty()) names += L" and ";
+                if (!names.empty()) names += tr(L" and ");
                 names += toW(moduleShortName(*c.first));
                 if (c.second > 1) names += L" \u00D7" + std::to_wstring(c.second);
             }
@@ -520,9 +521,9 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
             for (const MiningModule* m : countedModules(loadout_)) {
                 if (cutsOthersOff(*m)) counted = m;
             }
-            std::wstring line = names + L" cannot run at the same time. Activating one cancels the other, so only " +
-                                (counted ? toW(moduleShortName(*counted)) : L"one") +
-                                L" is counted. Surge is the exception and stacks.";
+            std::wstring line = names + tr(L" cannot run at the same time. Activating one cancels the other, so only ") +
+                                (counted ? toW(moduleShortName(*counted)) : tr(L"one")) +
+                                tr(L" is counted. Surge is the exception and stacks.");
             Gdiplus::RectF room;
             g.MeasureString(line.c_str(), -1, &noteFont, Gdiplus::RectF(0, 0, wide, scaleF(200)), &room);
             g.DrawString(line.c_str(), -1, &noteFont, Gdiplus::RectF(left, y, wide, room.Height + scaleF(2)), nullptr,
@@ -586,7 +587,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         };
         const std::vector<int> order = modulesByName();
         std::vector<int> rows;
-        if (matches(L"None")) rows.push_back(-1);
+        if (matches(tr(L"None"))) rows.push_back(-1);
         for (int i : order) {
             if (matches(moduleSearchText(MINING_MODULES[i]))) rows.push_back(i);
         }
@@ -595,7 +596,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
         const float gutter = scaleF(16);  // the bar's: kept, so the words break alike scrolled or not
         // The names in a column as wide as the widest of them, filtered or
         // not, so the words start in one place and keep their breaks
-        float nameW = lineWidth(g, L"None", rowFont);
+        float nameW = lineWidth(g, tr(L"None"), rowFont);
         for (int i : order) nameW = (std::max)(nameW, lineWidth(g, toW(moduleShortName(MINING_MODULES[i])), rowFont));
         const float wordsX = scaleF(10) + nameW + scaleF(10);
         const float wordsW = wide - 2 * pad - gutter - wordsX - scaleF(10);
@@ -675,7 +676,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
             mid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
             mid.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             const Gdiplus::RectF hit(list.X + pad, list.Y + pad, list.Width - 2 * pad, rowH);
-            g.DrawString(L"No match", -1, &rowFont,
+            g.DrawString(tr(L"No match"), -1, &rowFont,
                          Gdiplus::RectF(hit.X + scaleF(10), hit.Y, hit.Width - scaleF(20), hit.Height), &mid,
                          &faintBrush);
             moduleScrollTrack_ = {};
@@ -685,7 +686,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
             // middle of a row of one line; the words broken by fitLines, so
             // in a box without NoWrap and without trimming
             Gdiplus::RectF nameLine;
-            g.MeasureString(L"Ag", -1, &rowFont, Gdiplus::PointF(0, 0), &nameLine);
+            g.MeasureString(tr(L"Ag"), -1, &rowFont, Gdiplus::PointF(0, 0), &nameLine);
             const float nameDrop = (rowH - nameLine.Height) / 2;
             Gdiplus::StringFormat lines;
             lines.SetTrimming(Gdiplus::StringTrimmingNone);
@@ -699,7 +700,7 @@ void MinerGUI::drawLoadoutCard(Gdiplus::Graphics& g, int cw, int ch) {
                 const bool chosen = none ? current == nullptr : current == m;
                 if (chosen) selectionFrame(g, hit, scaleF(R_CONTROL));
                 else if (isHot(hoverMain_, hit)) fillRoundRect(g, hit, scaleF(R_CONTROL), COL_HOVER);
-                const std::wstring name = none ? std::wstring(L"None") : toW(moduleShortName(*m));
+                const std::wstring name = none ? std::wstring(tr(L"None")) : toW(moduleShortName(*m));
                 const float nameTop = std::round(hit.Y + nameDrop);
                 g.DrawString(name.c_str(), -1, &rowFont,
                              Gdiplus::RectF(hit.X + scaleF(10), nameTop, nameW + scaleF(4), nameLine.Height + scaleF(2)),
@@ -844,7 +845,7 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
         Gdiplus::StringFormat middle;
         middle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
         middle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-        g.DrawString(L"Follow game log", -1, &leadFont,
+        g.DrawString(tr(L"Follow game log"), -1, &leadFont,
                      Gdiplus::RectF(left + scaleF(12), y, scaleF(150), row.Height), &middle,
                      live ? &accentBrush : &textBrush);
         {
@@ -853,9 +854,9 @@ void MinerGUI::drawPlacePicker(Gdiplus::Graphics& g, int cw, int ch) {
             oneNote.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
             oneNote.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             Gdiplus::RectF leadW;
-            g.MeasureString(L"Follow game log", -1, &leadFont, Gdiplus::PointF(0, 0), &leadW);
+            g.MeasureString(tr(L"Follow game log"), -1, &leadFont, Gdiplus::PointF(0, 0), &leadW);
             const float noteX = left + scaleF(12) + leadW.Width + scaleF(20);
-            g.DrawString(L"Accurate unless the log cannot identify the location", -1, &noteFont,
+            g.DrawString(tr(L"Accurate unless the log cannot identify the location"), -1, &noteFont,
                          Gdiplus::RectF(noteX, y, left + wide - scaleF(12) - noteX, row.Height),
                          &oneNote, &faintBrush);
         }
@@ -998,7 +999,7 @@ void MinerGUI::drawShipPicker(Gdiplus::Graphics& g, int cw) {
         Gdiplus::Pen rule(tint(COL_TEXT, 18), 1.0f);
         g.DrawLine(&rule, panel.X + scaleF(12), y + scaleF(2), panel.GetRight() - scaleF(12), y + scaleF(2));
     }
-    g.DrawString(full ? L"MAXIMUM 12 SHIPS" : (fits_.empty() ? L"SELECT SHIP" : L"ADD SHIP"), -1,
+    g.DrawString(full ? tr(L"MAXIMUM 12 SHIPS") : (fits_.empty() ? tr(L"SELECT SHIP") : tr(L"ADD SHIP")), -1,
                  &labelFont, Gdiplus::PointF(panel.X + inset + scaleF(7), y + scaleF(10)), &faintBrush);
     float cx = panel.X + inset + scaleF(4);
     for (int k = 0; k < MINING_SHIP_COUNT; k++) {

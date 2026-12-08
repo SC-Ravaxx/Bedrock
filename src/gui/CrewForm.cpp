@@ -4,6 +4,7 @@
 // Cancel, and what came of a post. The list, the player's own crew and the page around
 // them are CommunityPage.cpp's.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -20,32 +21,32 @@ std::wstring refusalWords(const Crews::Answer& answer, const std::string& name) 
     std::wstring why;
     switch (Crews::postRefusal(answer.outcome, answer.code)) {
         case R::NoConnection:
-            why = L"No connection. Try again.";
+            why = tr(L"No connection. Try again.");
             break;
         case R::Limited:
-            why = L"Too many posts. Try again later.";
+            why = tr(L"Too many posts. Try again later.");
             break;
         case R::Link:
-            why = Crews::mayHoldLink(Crews::crewName(name)) ? L"No links in the name" : L"No links in the text";
+            why = Crews::mayHoldLink(Crews::crewName(name)) ? tr(L"No links in the name") : tr(L"No links in the text");
             break;
         case R::Words:
-            why = L"A word in it is not allowed";
+            why = tr(L"A word in it is not allowed");
             break;
         case R::Discord:
-            why = L"Not a Discord user name";
+            why = tr(L"Not a Discord user name");
             break;
         case R::Text:
-            why = L"Check the text";
+            why = tr(L"Check the text");
             break;
         case R::Name:
-            why = L"Check the name";
+            why = tr(L"Check the name");
             break;
         case R::Other:
             // (the Feedback page's words for it)
-            why = L"The server turned it down (" + std::to_wstring(answer.status) + L")";
+            why = tr(L"The server turned it down (") + std::to_wstring(answer.status) + L")";
             break;
     }
-    return L"NOT POSTED - " + why;
+    return tr(L"NOT POSTED - ") + why;
 }
 
 }  // namespace
@@ -366,7 +367,7 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     const std::vector<TextLine>& rows = crewLines(g, textFont, crewTextRect_.Width - scaleF(24));
     crewTextRect_.Height = scaleF(10) + pitch * (float)(std::max)(TEXT_ROWS, rows.size());
     const std::vector<std::wstring> along =
-        fittedRows(fitLines(g, L"Shown with it: " + toW(Crews::metaLine(crewAlong_)), smallFont, inkR - inkL - scaleF(4)));
+        fittedRows(fitLines(g, tr(L"Shown with it: ") + toW(Crews::metaLine(crewAlong_)), smallFont, inkR - inkL - scaleF(4)));
     const float alongBase = crewTextRect_.GetBottom() + scaleF(22);
     const float buttonsY = alongBase + smallStep * (float)(along.size() - 1) + scaleF(18);
     crewPostRect_ = Gdiplus::RectF(left, buttonsY, scaleF(100), scaleF(30));
@@ -375,12 +376,12 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     mainscanCard(g, card, px);
 
     // ---- the handle off the game - or why there is none yet
-    drawOnBaseline(g, L"IN-GAME NAME  \u00B7  FROM YOUR GAME", labelFont, faintBrush, inkL, top + scaleF(21));
+    drawOnBaseline(g, tr(L"IN-GAME NAME  \u00B7  FROM YOUR GAME"), labelFont, faintBrush, inkL, top + scaleF(21));
     if (Crews::handleFits(crewHandle_)) {
         drawOnBaseline(g, toW(crewHandle_), nameFont, textBrush, inkL, top + scaleF(43));
     } else {
         Gdiplus::SolidBrush whyBrush(COL_YELLOW);
-        drawOnBaseline(g, L"Not known yet - start Star Citizen", textFont, whyBrush, inkL, top + scaleF(43));
+        drawOnBaseline(g, tr(L"Not known yet - start Star Citizen"), textFont, whyBrush, inkL, top + scaleF(43));
     }
 
     const bool typing = crewTyping();
@@ -389,7 +390,7 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     const float caretH = std::round(scaleF(15));
     // the letters' middle below the top of their line (inkMiddle), for the
     // capitals to stand in the middle of a line and of a field
-    const float inkAt = inkMiddle(L"H", textFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
+    const float inkAt = inkMiddle(tr(L"H"), textFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
     const auto surface = [&](int which, const Gdiplus::RectF& r) {
         const bool has = crewTyping_ == which;
         fillRoundRect(g, r, radius, !has && isHot(hoverMain_, r) ? COL_HOVER : COL_CARD_HI);
@@ -443,10 +444,10 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     // account's name, which the post goes with
     if (ownLinked()) {
         crewNameRect_ = Gdiplus::RectF();
-        drawOnBaseline(g, L"DISCORD NAME  \u00B7  LINKED", labelFont, faintBrush, inkL, top + scaleF(69));
+        drawOnBaseline(g, tr(L"DISCORD NAME  \u00B7  LINKED"), labelFont, faintBrush, inkL, top + scaleF(69));
         drawOnBaseline(g, toW(ownLink_.discord), nameFont, textBrush, inkL, top + scaleF(91));
     } else {
-        drawOnBaseline(g, L"DISCORD NAME", labelFont, faintBrush, inkL, top + scaleF(69));
+        drawOnBaseline(g, tr(L"DISCORD NAME"), labelFont, faintBrush, inkL, top + scaleF(69));
         surface(1, crewNameRect_);
         lineField(1, crewName_, crewNameRect_, crewNameScroll_);
     }
@@ -454,13 +455,13 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- the crew's name: its title in the list, and its voice channel's
     const std::string titleSaid = Chars::toUtf8(crewTitle_.text());
     const size_t named = Crews::characters(Crews::crewName(titleSaid));
-    drawOnBaseline(g, L"CREW NAME", labelFont, faintBrush, inkL, top + scaleF(129));
+    drawOnBaseline(g, tr(L"CREW NAME"), labelFont, faintBrush, inkL, top + scaleF(129));
     taken(crewTitle_.text().size(), Crews::NAME_MOST, named > 0 && named < Crews::NAME_LEAST, top + scaleF(129));
     surface(3, crewTitleRect_);
     lineField(3, crewTitle_, crewTitleRect_, crewTitleScroll_);
 
     // ---- the text, with how much of its room it takes
-    drawOnBaseline(g, L"ABOUT YOUR CREW", labelFont, faintBrush, inkL, top + scaleF(189));
+    drawOnBaseline(g, tr(L"ABOUT YOUR CREW"), labelFont, faintBrush, inkL, top + scaleF(189));
     taken(crewText_.text().size(), Crews::TEXT_MOST, false, top + scaleF(189));
     surface(2, crewTextRect_);
     {
@@ -503,19 +504,19 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
     const std::string name = crewDiscordSent(), said = Chars::toUtf8(crewText_.text());
     const bool ready = !posting && Crews::fault(crewHandle_, name, titleSaid, said) == Crews::Fault::None;
     if (ready) {
-        drawButton(g, crewPostRect_, L"Post", buttonFont, ButtonKind::Primary, isHot(hoverMain_, crewPostRect_), radius);
+        drawButton(g, crewPostRect_, tr(L"Post"), buttonFont, ButtonKind::Primary, isHot(hoverMain_, crewPostRect_), radius);
     } else {
         // nothing to post yet, or one on its way: its outline, as the
         // Feedback page's Send has
         strokeRoundRect(g, crewPostRect_, radius, COL_BORDER);
-        g.DrawString(L"Post", -1, &buttonFont, crewPostRect_, &centred, &faintBrush);
+        g.DrawString(tr(L"Post"), -1, &buttonFont, crewPostRect_, &centred, &faintBrush);
     }
-    drawButton(g, crewCancelRect_, L"Cancel", buttonFont, ButtonKind::Secondary, isHot(hoverMain_, crewCancelRect_),
+    drawButton(g, crewCancelRect_, tr(L"Cancel"), buttonFont, ButtonKind::Secondary, isHot(hoverMain_, crewCancelRect_),
                radius);
     std::wstring state;
     Gdiplus::Color stateInk = COL_TEXT_DIM;
     if (posting) {
-        state = L"POSTING";
+        state = tr(L"POSTING");
     } else if (crewPostState_ == CrewPostState::Refused) {
         state = refusalWords(crewRefusal_, titleSaid);
         stateInk = COL_RED;
@@ -524,12 +525,12 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
         // Discord name once the caret has left it, not at its first letter,
         // and a crew's name too short once the caret has left it
         const std::string asSent = Crews::discordName(name), textAsSent = Crews::crewText(said);
-        if (crewTyping_ != 1 && !asSent.empty() && !Crews::discordFits(asSent)) state = L"Not a Discord user name";
-        else if (Crews::hasLink(Crews::crewName(titleSaid))) state = L"No links in the name";
+        if (crewTyping_ != 1 && !asSent.empty() && !Crews::discordFits(asSent)) state = tr(L"Not a Discord user name");
+        else if (Crews::hasLink(Crews::crewName(titleSaid))) state = tr(L"No links in the name");
         else if (named > Crews::NAME_MOST || (crewTyping_ != 3 && named > 0 && named < Crews::NAME_LEAST))
-            state = L"3 to 32 characters";
-        else if (Crews::hasLink(textAsSent)) state = L"No links in the text";
-        else if (Crews::characters(textAsSent) > Crews::TEXT_MOST) state = L"140 characters at most";
+            state = tr(L"3 to 32 characters");
+        else if (Crews::hasLink(textAsSent)) state = tr(L"No links in the text");
+        else if (Crews::characters(textAsSent) > Crews::TEXT_MOST) state = tr(L"140 characters at most");
         stateInk = COL_YELLOW;
     }
     if (!state.empty()) {
@@ -546,7 +547,7 @@ void MinerGUI::drawCrewForm(Gdiplus::Graphics& g, int cw, int ch) {
 
     // ---- under the card: where it is shown, and how long
     const std::vector<std::wstring> note = fittedRows(
-        fitLines(g, L"Shown in Bedrock and #crew-finder until you close Bedrock.", smallFont,
+        fitLines(g, tr(L"Shown in Bedrock and #crew-finder until you close Bedrock."), smallFont,
                  inkR - inkL - scaleF(4)));
     for (size_t k = 0; k < note.size(); k++) {
         drawOnBaseline(g, note[k], smallFont, dimBrush, inkL, card.GetBottom() + scaleF(23) + smallStep * (float)k);

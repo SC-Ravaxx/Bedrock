@@ -1,6 +1,7 @@
 // Plugins: the list of installed and offered plugins and a plugin's page,
 // drawn from the pieces it gives (Plugins::UiItem), and their input.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -22,7 +23,7 @@ bool MinerGUI::createPlugins() {
     RECT desired = {0, 0, scale(PLUGINS_WIDTH), scale(PLUGINS_HEIGHT)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    plugins_ = CreateWindowExW(0, L"BedrockPlugins", L"Bedrock \u00B7 Plugins", style, CW_USEDEFAULT, CW_USEDEFAULT,
+    plugins_ = CreateWindowExW(0, L"BedrockPlugins", tr(L"Bedrock \u00B7 Plugins"), style, CW_USEDEFAULT, CW_USEDEFAULT,
                                desired.right - desired.left, desired.bottom - desired.top, hwnd_, nullptr, hInstance_,
                                nullptr);
     if (!plugins_) {
@@ -843,7 +844,7 @@ void MinerGUI::paintPluginView(Gdiplus::Graphics& g, int cw, int ch, bool page) 
             top = scaleF(64);
             footY = (float)ch - scaleF(32);
         } else if (!pluginShown_.empty()) {
-            const wchar_t* back = L"All plugins";
+            const wchar_t* back = tr(L"All plugins");
             Gdiplus::RectF w;
             g.MeasureString(back, -1, &buttonFont, Gdiplus::PointF(0, 0), &w);
             const Gdiplus::RectF box(right - w.Width - scaleF(28), scaleF(14), w.Width + scaleF(28), scaleF(28));
@@ -895,10 +896,10 @@ void MinerGUI::paintPluginView(Gdiplus::Graphics& g, int cw, int ch, bool page) 
             for (const auto& e : pluginList_) {
                 if (e.id != pluginShown_) continue;
                 if (!e.error.empty()) {
-                    foot = L"STOPPED - " + shownW(e.error);
+                    foot = tr(L"STOPPED - ") + shownW(e.error);
                     footBrush = nullptr;
                 } else if (e.historyAll > 0) {
-                    foot = L"Reading older game logs  \u00B7  " + std::to_wstring(e.historyDone) + L" of " +
+                    foot = tr(L"Reading older game logs  \u00B7  ") + std::to_wstring(e.historyDone) + tr(L" of ") +
                            std::to_wstring(e.historyAll);
                     footBrush = &dimBrush;
                 } else if (pluginNoteShowing() && pluginNoteId_ == e.id) {

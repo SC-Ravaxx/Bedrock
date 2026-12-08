@@ -1,6 +1,7 @@
 // The UEX card in the Ore Finder: the welcome, the offer and the account,
 // and what Application hands over from UEX (account, market, threads).
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -56,12 +57,12 @@ void MinerGUI::openUexTabForShot(const char* ore, const char* gem) {
 
 // "6 Oct 2026", on the player's own calendar
 static std::wstring dayOf(long long utc) {
-    static const wchar_t* const MONTHS[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
-                                            L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+    static const wchar_t* const MONTHS[] = {TR_NOOP(L"Jan"), TR_NOOP(L"Feb"), TR_NOOP(L"Mar"), TR_NOOP(L"Apr"), TR_NOOP(L"May"), TR_NOOP(L"Jun"),
+                                            TR_NOOP(L"Jul"), TR_NOOP(L"Aug"), TR_NOOP(L"Sep"), TR_NOOP(L"Oct"), TR_NOOP(L"Nov"), TR_NOOP(L"Dec")};
     const std::time_t t = (std::time_t)utc;
     std::tm local{};
     if (utc <= 0 || localtime_s(&local, &t) != 0 || local.tm_mon < 0 || local.tm_mon > 11) return L"";
-    return std::to_wstring(local.tm_mday) + L" " + MONTHS[local.tm_mon] + L" " + std::to_wstring(local.tm_year + 1900);
+    return std::to_wstring(local.tm_mday) + L" " + tr(MONTHS[local.tm_mon]) + L" " + std::to_wstring(local.tm_year + 1900);
 }
 
 void MinerGUI::pressUexCard(int action, UexCardView& view, HWND owner) {
@@ -184,46 +185,46 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     std::vector<Words> words;
     std::wstring title;
     if (view.step == 3) {
-        title = L"Send refinery jobs to UEX?";
-        words.push_back({L"Bedrock can add the refinery jobs you start to the refinery list on your UEX account.",
+        title = tr(L"Send refinery jobs to UEX?");
+        words.push_back({tr(L"Bedrock can add the refinery jobs you start to the refinery list on your UEX account."),
                          &textFont, &dimBrush, scaleF(8)});
-        words.push_back({L"For each job it sends the refinery, the method, the cost, the processing time and the "
-                         L"materials with their amounts. Nothing else is sent.",
+        words.push_back({tr(L"For each job it sends the refinery, the method, the cost, the processing time and the "
+                         L"materials with their amounts. Nothing else is sent."),
                          &textFont, &dimBrush, scaleF(8)});
-        words.push_back({L"Your account stays connected either way.", &textFont, &textBrush, scaleF(16)});
+        words.push_back({tr(L"Your account stays connected either way."), &textFont, &textBrush, scaleF(16)});
     } else {
-        title = view.welcome && !keyed ? L"Connect your UEX account?" : L"UEX account";
+        title = view.welcome && !keyed ? tr(L"Connect your UEX account?") : tr(L"UEX account");
         if (account.on) {
-            std::wstring state = L"Your UEX account is connected";
-            if (!account.user.empty()) state += L" as " + toW(account.user);
-            state += L". Your refinery jobs have been added to it since " + dayOf(account.since) + L".";
+            std::wstring state = tr(L"Your UEX account is connected");
+            if (!account.user.empty()) state += tr(L" as ") + toW(account.user);
+            state += tr(L". Your refinery jobs have been added to it since ") + dayOf(account.since) + L".";
             words.push_back({state, &textFont, &textBrush, scaleF(10)});
         } else if (keyed) {
-            words.push_back({L"Your UEX account is connected. Refinery jobs are not sent.", &textFont, &textBrush,
+            words.push_back({tr(L"Your UEX account is connected. Refinery jobs are not sent."), &textFont, &textBrush,
                              scaleF(6)});
-            words.push_back({L"In the Ore Finder's UEX market tab, clicking a listing "
-                             L"with an existing conversation opens that conversation.",
+            words.push_back({tr(L"In the Ore Finder's UEX market tab, clicking a listing "
+                             L"with an existing conversation opens that conversation."),
                              &textFont, &dimBrush, scaleF(10)});
         } else {
-            words.push_back({L"Bedrock can use your account on UEX (uexcorp.space):", &textFont, &dimBrush, scaleF(6)});
-            words.push_back({L"\u00B7  In the Ore Finder's UEX market tab, clicking a listing "
-                             L"with an existing conversation opens that conversation.",
+            words.push_back({tr(L"Bedrock can use your account on UEX (uexcorp.space):"), &textFont, &dimBrush, scaleF(6)});
+            words.push_back({tr(L"\u00B7  In the Ore Finder's UEX market tab, clicking a listing "
+                             L"with an existing conversation opens that conversation."),
                              &textFont, &dimBrush, scaleF(2)});
-            words.push_back({L"\u00B7  Optionally, Bedrock can also add your refinery "
-                             L"jobs to your UEX account. This is asked next.",
+            words.push_back({tr(L"\u00B7  Optionally, Bedrock can also add your refinery "
+                             L"jobs to your UEX account. This is asked next."),
                              &textFont, &dimBrush, scaleF(6)});
-            words.push_back({view.welcome ? L"This is optional. If skipped, the account can be connected "
-                                            L"later in the Ore Finder (Connect UEX, bottom right)."
-                                          : L"This is optional. Prices and the UEX market tab work without an account.",
+            words.push_back({view.welcome ? tr(L"This is optional. If skipped, the account can be connected "
+                                            L"later in the Ore Finder (Connect UEX, bottom right).")
+                                          : tr(L"This is optional. Prices and the UEX market tab work without an account."),
                              &textFont, &dimBrush, scaleF(12)});
         }
 #ifdef _WIN32
-        const wchar_t* kept = L"The key is stored only on this PC, encrypted for your Windows user.";
+        const wchar_t* kept = tr(L"The key is stored only on this PC, encrypted for your Windows user.");
 #else
-        const wchar_t* kept = L"The key is stored only on this PC, readable only by your user.";
+        const wchar_t* kept = tr(L"The key is stored only on this PC, readable only by your user.");
 #endif
-        words.push_back({std::wstring(L"Your secret key is on your UEX account page under Secret Key. Click Get key to "
-                                      L"open that page (log in if prompted), copy the key, then click Paste key. ") + kept,
+        words.push_back({std::wstring(tr(L"Your secret key is on your UEX account page under Secret Key. Click Get key to "
+                                      L"open that page (log in if prompted), copy the key, then click Paste key. ")) + kept,
                          &subFont, &faintBrush, scaleF(8)});
     }
     float wordsH = 0;
@@ -237,20 +238,20 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     // the switch for sending without a click
     std::vector<Words> runner;
     if (view.step == 1 && keyed) {
-        runner.push_back({std::wstring(L"Report commodity terminal prices to UEX from your own screenshots. Bedrock "
+        runner.push_back({std::wstring(tr(L"Report commodity terminal prices to UEX from your own screenshots. Bedrock "
                                        L"reads each new picture in the game's ScreenShots folder and shows every row "
-                                       L"with its part of the picture. ") +
-                              (account.datarunnerAuto ? L"A list Bedrock read for sure while you held it still goes to "
+                                       L"with its part of the picture. ")) +
+                              (account.datarunnerAuto ? tr(L"A list Bedrock read for sure while you held it still goes to "
                                                         L"UEX by itself. Print Screen pictures and anything unsure wait "
-                                                        L"until you have checked the values and clicked Send."
-                                                      : L"Nothing is sent until you have checked the values and "
-                                                        L"clicked Send."),
+                                                        L"until you have checked the values and clicked Send.")
+                                                      : tr(L"Nothing is sent until you have checked the values and "
+                                                        L"clicked Send.")),
                           &textFont, &dimBrush, scaleF(6)});
-        runner.push_back({L"A report carries the values you checked, the picture and your UEX name, and other "
-                          L"datarunners can see it. UEX takes reports from registered datarunners only.",
+        runner.push_back({tr(L"A report carries the values you checked, the picture and your UEX name, and other "
+                          L"datarunners can see it. UEX takes reports from registered datarunners only."),
                           &textFont, &dimBrush, scaleF(6)});
-        runner.push_back({L"At a commodity terminal, select the terminal's own inventory, nothing picked, first row "
-                          L"fully visible, then press Print Screen.",
+        runner.push_back({tr(L"At a commodity terminal, select the terminal's own inventory, nothing picked, first row "
+                          L"fully visible, then press Print Screen."),
                           &subFont, &faintBrush, scaleF(8)});
     }
     float runnerH = 0;
@@ -264,14 +265,14 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     }
     // what came of the last press or report, and what stands in the way
     std::wstring trouble;
-    if (view.step != 1 && !account.hasToken) trouble = L"This build has no UEX app token. Reporting is unavailable.";
-    else if (account.keyTrouble) trouble = L"UEX did not accept this key. Copy it again from your UEX account page and paste it.";
+    if (view.step != 1 && !account.hasToken) trouble = tr(L"This build has no UEX app token. Reporting is unavailable.");
+    else if (account.keyTrouble) trouble = tr(L"UEX did not accept this key. Copy it again from your UEX account page and paste it.");
     else if (view.step == 1 && account.on && account.accountTrouble == "blocked") {
-        trouble = L"UEX has blocked reports from this account.";
+        trouble = tr(L"UEX has blocked reports from this account.");
     } else if (view.step == 1 && account.on && account.accountTrouble == "unverified") {
-        trouble = L"UEX needs this account verified with RSI first. You can do that on your UEX account page.";
+        trouble = tr(L"UEX needs this account verified with RSI first. You can do that on your UEX account page.");
     } else if (view.step == 1 && keyed && account.datarunner && account.accountTrouble == "datarunner") {
-        trouble = L"UEX takes reports from registered datarunners only. Click Sign up on UEX, then send again.";
+        trouble = tr(L"UEX takes reports from registered datarunners only. Click Sign up on UEX, then send again.");
     }
     std::wstring news;
     if (!account.note.empty()) {
@@ -280,7 +281,7 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     // the key's row: Get key, Paste key, the key's last four and Remove key -
     // Remove key under them where the row has no room (it ran into the key
     // in the narrowest window)
-    const std::wstring keyText = keyed ? L"Key \u2026" + toW(account.keyEnd) : L"No key";
+    const std::wstring keyText = keyed ? tr(L"Key \u2026") + toW(account.keyEnd) : tr(L"No key");
     bool removeBelow = false;
     if (view.step == 1 && keyed) {
         Gdiplus::RectF keyRoom;
@@ -309,8 +310,8 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     const float second = left + buttonW + scaleF(12);
     // The way out beside the title, or under it where the two do not fit
     // on one line
-    const wchar_t* exitHint = view.welcome && view.step == 1 && !keyed ? L"Esc or click outside to skip"
-                                                                       : L"Esc or click outside to close";
+    const wchar_t* exitHint = view.welcome && view.step == 1 && !keyed ? tr(L"Esc or click outside to skip")
+                                                                       : tr(L"Esc or click outside to close");
     Gdiplus::RectF titleW, exitW;
     g.MeasureString(title.c_str(), -1, &markFont, Gdiplus::PointF(0, 0), &titleW);
     g.MeasureString(exitHint, -1, &subFont, Gdiplus::PointF(0, 0), &exitW);
@@ -345,12 +346,12 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     };
     if (view.step == 1) {
         // the key: pasted, or not yet; its last four characters and nothing more
-        const Gdiplus::RectF get = button(L"Get key", left, scaleF(96), y, ButtonKind::Secondary, 18);
-        const Gdiplus::RectF paste = button(L"Paste key", get.GetRight() + scaleF(10), scaleF(96), y, ButtonKind::Secondary, 11);
+        const Gdiplus::RectF get = button(tr(L"Get key"), left, scaleF(96), y, ButtonKind::Secondary, 18);
+        const Gdiplus::RectF paste = button(tr(L"Paste key"), get.GetRight() + scaleF(10), scaleF(96), y, ButtonKind::Secondary, 11);
         g.DrawString(keyText.c_str(), -1, &textFont, Gdiplus::PointF(paste.GetRight() + scaleF(12), y + scaleF(6)),
                      keyed ? &textBrush : &faintBrush);
         if (keyed) {
-            button(L"Remove key", removeBelow ? left : left + width - scaleF(96), scaleF(96),
+            button(tr(L"Remove key"), removeBelow ? left : left + width - scaleF(96), scaleF(96),
                    removeBelow ? y + scaleF(36) : y, ButtonKind::Ghost, 12);
         }
         y += keyRowH;
@@ -358,12 +359,12 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     if (!runner.empty()) {
         hairline(g, left, y + scaleF(6), left + width);
         y += scaleF(14);
-        const std::wstring heading = L"UEX DATARUNNER";
+        const std::wstring heading = tr(L"UEX DATARUNNER");
         g.DrawString(heading.c_str(), -1, &btnFont, Gdiplus::PointF(left, y + scaleF(2)), &textBrush);
         Gdiplus::RectF headRoom;
         g.MeasureString(heading.c_str(), -1, &btnFont, Gdiplus::PointF(0, 0), &headRoom);
         Gdiplus::SolidBrush stateBrush(account.datarunner ? COL_GREEN : COL_TEXT_FAINT);
-        g.DrawString(account.datarunner ? L"  \u00B7  ON" : L"  \u00B7  OFF", -1, &btnFont,
+        g.DrawString(account.datarunner ? tr(L"  \u00B7  ON") : tr(L"  \u00B7  OFF"), -1, &btnFont,
                      Gdiplus::PointF(left + headRoom.Width, y + scaleF(2)), &stateBrush);
         y += scaleF(24);
         for (const Words& w : runner) {
@@ -374,17 +375,17 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
             y += room.Height + w.after;
         }
         if (account.datarunner) {
-            button(L"Turn off", left, buttonW, y, ButtonKind::Secondary, 22);
+            button(tr(L"Turn off"), left, buttonW, y, ButtonKind::Secondary, 22);
         } else {
-            button(L"Turn on", left, buttonW, y, account.hasToken ? ButtonKind::Primary : ButtonKind::Ghost, 21);
+            button(tr(L"Turn on"), left, buttonW, y, account.hasToken ? ButtonKind::Primary : ButtonKind::Ghost, 21);
         }
-        button(L"Sign up on UEX", second, buttonW + scaleF(16), y, ButtonKind::Secondary, 23);
+        button(tr(L"Sign up on UEX"), second, buttonW + scaleF(16), y, ButtonKind::Secondary, 23);
         y += scaleF(36);
         // ...and under it, while it is on, whether pages read for sure go
         // without a click: a quiet button carrying its tick, as the Settings
         // and Refinery windows draw their boxes
         if (account.datarunner) {
-            const wchar_t* label = L"Send without a click";
+            const wchar_t* label = tr(L"Send without a click");
             Gdiplus::RectF labelRoom;
             g.MeasureString(label, -1, &btnFont, Gdiplus::PointF(0, 0), &labelRoom);
             const float boxS = scaleF(11), pad = scaleF(10);
@@ -421,16 +422,16 @@ void MinerGUI::drawUexCard(Gdiplus::Graphics& g, int cw, int ch, UexCardView& vi
     }
     y += scaleF(8);
     if (view.step == 3) {
-        button(L"Yes", left, buttonW, y, account.hasToken ? ButtonKind::Primary : ButtonKind::Ghost, 19);
-        button(L"No", second, buttonW, y, ButtonKind::Secondary, 20);
+        button(tr(L"Yes"), left, buttonW, y, account.hasToken ? ButtonKind::Primary : ButtonKind::Ghost, 19);
+        button(tr(L"No"), second, buttonW, y, ButtonKind::Secondary, 20);
     } else if (account.on) {
-        button(L"Stop sending", left, buttonW, y, ButtonKind::Secondary, 17);
-        button(L"Close", second, buttonW, y, ButtonKind::Ghost, 14);
+        button(tr(L"Stop sending"), left, buttonW, y, ButtonKind::Secondary, 17);
+        button(tr(L"Close"), second, buttonW, y, ButtonKind::Ghost, 14);
     } else if (keyed) {
-        button(L"Refinery jobs\u2026", left, buttonW + scaleF(20), y, ButtonKind::Secondary, 13);
-        button(view.welcome ? L"Done" : L"Close", second + scaleF(20), buttonW, y, ButtonKind::Ghost, 14);
+        button(tr(L"Refinery jobs\u2026"), left, buttonW + scaleF(20), y, ButtonKind::Secondary, 13);
+        button(view.welcome ? tr(L"Done") : tr(L"Close"), second + scaleF(20), buttonW, y, ButtonKind::Ghost, 14);
     } else {
-        button(view.welcome ? L"Skip" : L"Close", left, buttonW, y, ButtonKind::Secondary, 14);
+        button(view.welcome ? tr(L"Skip") : tr(L"Close"), left, buttonW, y, ButtonKind::Secondary, 14);
     }
 }
 

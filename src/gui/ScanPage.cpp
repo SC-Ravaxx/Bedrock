@@ -2,6 +2,7 @@
 // signature card, the Aaron Halo card on the way, the results with their
 // detail and location cards, and the list of ores looked for.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -74,24 +75,24 @@ void MinerGUI::drawContextCard(Gdiplus::Graphics& g, int cw) {
     // hop to something its map cannot name - a marker, a party member,
     // one's own parked ship - leaves the old place standing, and the ore
     // filter with it.
-    g.DrawString(L"LOCATION", -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
+    g.DrawString(tr(L"LOCATION"), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
     placeField_ = Gdiplus::RectF(left, fieldY, placeW, h);
     mainscanField(g, placeField_, px, isHot(hoverMain_, placeField_), placePickerOpen_, !placeOverride_.empty());
     {
         const std::wstring placeText = placeOverride_.empty()
-            ? (placeLine_.empty() ? std::wstring(L"From game log") : shownW(fromW(placeLine_)))
+            ? (placeLine_.empty() ? std::wstring(tr(L"From game log")) : shownW(fromW(placeLine_)))
             : toW(placeOverride_);
         g.DrawString(placeText.c_str(), -1, &fieldFont, Gdiplus::RectF(left + scaleF(11), fieldY, placeW - scaleF(35), h),
                      &oneLine, !placeOverride_.empty() ? &handBrush : (placeLine_.empty() ? &faintBrush : &textBrush));
     }
 
     // --- the ship: the same field, and the same chevron
-    g.DrawString(L"SHIP", -1, &labelFont, Gdiplus::PointF(shipX, top + scaleF(10)), &faintBrush);
+    g.DrawString(tr(L"SHIP"), -1, &labelFont, Gdiplus::PointF(shipX, top + scaleF(10)), &faintBrush);
     shipField_ = Gdiplus::RectF(shipX, fieldY, shipW, h);
     mainscanField(g, shipField_, px, isHot(hoverMain_, shipField_), shipPickerOpen_, false);
     // the fit by the name it goes by, and the head on it without the
     // " Mining Laser" every laser's name ends in - the field is narrow
-    std::wstring shipLine = ship_ ? fitTitle() : std::wstring(L"Select ship");
+    std::wstring shipLine = ship_ ? fitTitle() : std::wstring(tr(L"Select ship"));
     std::wstring headLine;   // the head, and what crafting adds to it
     if (ship_ && loadout_.laser) {
         headLine = laserShortName(*loadout_.laser);
@@ -117,7 +118,7 @@ void MinerGUI::drawContextCard(Gdiplus::Graphics& g, int cw) {
         atRight.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
         atRight.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
         // (on the label's baseline: the head's line is a size larger)
-        const float labelEnd = shipX + lineWidth(g, L"SHIP", labelFont) + scaleF(8);
+        const float labelEnd = shipX + lineWidth(g, tr(L"SHIP"), labelFont) + scaleF(8);
         g.DrawString(headLine.c_str(), -1, &headFont,
                      Gdiplus::RectF(labelEnd, top + scaleF(9), shipX + shipW - labelEnd, scaleF(15)), &atRight,
                      &dimBrush);
@@ -130,18 +131,18 @@ void MinerGUI::drawContextCard(Gdiplus::Graphics& g, int cw) {
     Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     loadoutButton_ = Gdiplus::RectF(shipX + shipW + scaleF(6), fieldY, buttonW, h);
     if (ship_) {
-        drawButton(g, loadoutButton_, L"Edit ship", buttonFont, ButtonKind::Secondary, isHot(hoverMain_, loadoutButton_),
+        drawButton(g, loadoutButton_, tr(L"Edit ship"), buttonFont, ButtonKind::Secondary, isHot(hoverMain_, loadoutButton_),
                    scaleF(R_CONTROL));
     } else {
         strokeRoundRect(g, loadoutButton_, scaleF(R_CONTROL), COL_BORDER);
         Gdiplus::StringFormat centred;
         centred.SetAlignment(Gdiplus::StringAlignmentCenter);
         centred.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-        g.DrawString(L"Edit ship", -1, &buttonFont, loadoutButton_, &centred, &faintBrush);
+        g.DrawString(tr(L"Edit ship"), -1, &buttonFont, loadoutButton_, &centred, &faintBrush);
     }
 
     // --- what is being watched for
-    g.DrawString(L"TARGET ORES", -1, &labelFont, Gdiplus::PointF(left, top + scaleF(64)), &faintBrush);
+    g.DrawString(tr(L"TARGET ORES"), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(64)), &faintBrush);
     drawLookingField(g, left, top + scaleF(80), wide);
 }
 
@@ -168,7 +169,7 @@ void MinerGUI::drawLookingField(Gdiplus::Graphics& g, float x, float y, float w)
     // the amounts - cut short they say nothing. The ores after it, as many
     // as there is room for.
     std::vector<std::wstring> words;
-    if (const std::wstring order = orderWords(); !order.empty()) words.push_back(L"Order: " + order);
+    if (const std::wstring order = orderWords(); !order.empty()) words.push_back(tr(L"Order: ") + order);
     for (const auto& o : lookingFor_) words.push_back(groupNameW(o));
     const auto widthOf = [&](const std::wstring& s, float room) {
         Gdiplus::RectF m;
@@ -201,7 +202,7 @@ void MinerGUI::drawLookingField(Gdiplus::Graphics& g, float x, float y, float w)
     } else if (next < words.size()) {
         size_t hidden = words.size() - next;
         for (;;) {
-            more = std::to_wstring(hidden) + L" more";
+            more = std::to_wstring(hidden) + tr(L" more");
             const float moreW = widthOf(more, scaleF(16));
             const float at = chips.empty() ? x : chips.back().rect.GetRight() + gap;
             if (at + moreW <= end || chips.empty()) {
@@ -251,7 +252,7 @@ void MinerGUI::drawLookingField(Gdiplus::Graphics& g, float x, float y, float w)
         oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
         oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
         const float wordsX = plus.GetRight() + scaleF(8);
-        g.DrawString(L"No target ores - Select the ores to highlight", -1, &rowFont,
+        g.DrawString(tr(L"No target ores - Select the ores to highlight"), -1, &rowFont,
                      Gdiplus::RectF(wordsX, y, x + w - wordsX, h), &oneLine, &faintBrush);
     }
 }
@@ -322,7 +323,7 @@ void MinerGUI::drawLookingPanel(Gdiplus::Graphics& g, int cw, int ch) {
         }
         Gdiplus::RectF typed(search.X + scaleF(28), search.Y, search.Width - scaleF(36), search.Height);
         if (lookingSearch_.empty()) {
-            g.DrawString(L"Type to filter", -1, &rowFont, typed, &oneLine, &faintBrush);
+            g.DrawString(tr(L"Type to filter"), -1, &rowFont, typed, &oneLine, &faintBrush);
         } else {
             g.DrawString((lookingSearch_ + L"|").c_str(), -1, &rowFont, typed, &oneLine, &textBrush);
         }
@@ -373,20 +374,20 @@ void MinerGUI::drawLookingPanel(Gdiplus::Graphics& g, int cw, int ch) {
         y += (float)(((int)group.names.size() + 1) / 2) * rowH;
     }
     if (!anyShown) {
-        g.DrawString(L"No matching ore", -1, &rowFont,
+        g.DrawString(tr(L"No matching ore"), -1, &rowFont,
                      Gdiplus::PointF(panel.X + pad, y + scaleF(4)), &faintBrush);
     }
 
     // ...and the way out, along the bottom (Esc is the PC's)
     const float footY = panel.Y + panel.Height - scaleF(26);
-    g.DrawString(phonePainting_ ? L"Click an ore to add it" : L"Click an ore to add it  \u00B7  Esc to close", -1,
+    g.DrawString(phonePainting_ ? tr(L"Click an ore to add it") : tr(L"Click an ore to add it  \u00B7  Esc to close"), -1,
                  &subFont, Gdiplus::PointF(panel.X + pad, footY + scaleF(4)), &faintBrush);
     if (!lookingFor_.empty()) {
         // red, like the ticks it throws away - and a neutral face would be
         // the list's own fill, which left a label floating on nothing
         Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::RectF clear(panel.X + panel.Width - pad - scaleF(76), footY, scaleF(76), scaleF(20));
-        drawButton(g, clear, L"Clear all", buttonFont, ButtonKind::Danger, isHot(hoverMain_, clear),
+        drawButton(g, clear, tr(L"Clear all"), buttonFont, ButtonKind::Danger, isHot(hoverMain_, clear),
                    scaleF(R_CONTROL));
         lookHits_.push_back({clear, 1, ""});
     }
@@ -409,19 +410,19 @@ void MinerGUI::drawSignatureCard(Gdiplus::Graphics& g, int cw) {
 
     // The one figure the window exists to show, big and light in the
     // accent, its first stroke under the label's first letter
-    g.DrawString(L"SCANNED SIGNATURE", -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
+    g.DrawString(tr(L"SCANNED SIGNATURE"), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
     if (currentSignature_ > 0) {
         std::wstring sigStr = formatNumber(currentSignature_);
         g.DrawString(sigStr.c_str(), -1, &valueFont, Gdiplus::PointF(left - scaleF(8), top + scaleF(26)), &accentBrush);
         // Where the number came from: a pill in the corner
-        cornerPill(g, card, currentConfidence_ >= 0 ? L"READ  " + std::to_wstring((int)currentConfidence_) + L" %"
-                                                   : std::wstring(L"TYPED"),
+        cornerPill(g, card, currentConfidence_ >= 0 ? tr(L"READ  ") + std::to_wstring((int)currentConfidence_) + L" %"
+                                                   : std::wstring(tr(L"TYPED")),
                    COL_TEXT_DIM);
     } else {
         g.DrawString(L"\u2014", -1, &valueFont, Gdiplus::PointF(left - scaleF(8), top + scaleF(26)), &faintBrush);
         Gdiplus::RectF dashW;
         g.MeasureString(L"\u2014", -1, &valueFont, Gdiplus::PointF(0, 0), &dashW);
-        g.DrawString(L"AWAITING SCAN", -1, &hintFont,
+        g.DrawString(tr(L"AWAITING SCAN"), -1, &hintFont,
                      Gdiplus::PointF(left - scaleF(8) + dashW.Width, top + scaleF(44)), &faintBrush);
     }
 }
@@ -496,7 +497,7 @@ void MinerGUI::drawHaloRouteCard(Gdiplus::Graphics& g, int cw) {
     const float left = M + scaleF(6);
 
     // AARON HALO  ·  ARC-L1 -> CRU-L4
-    const std::wstring label = L"AARON HALO  \u00B7  ";
+    const std::wstring label = tr(L"AARON HALO  \u00B7  ");
     std::wstring way = toW(routeFrom_) + L"  \u2192  " + toW(routeTo_);
     std::transform(way.begin(), way.end(), way.begin(), ::towupper);
     g.DrawString(label.c_str(), -1, &labelFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
@@ -512,14 +513,14 @@ void MinerGUI::drawHaloRouteCard(Gdiplus::Graphics& g, int cw) {
         return w.Width;
     };
     float x = left;
-    const std::wstring lead = L"Exit at";
+    const std::wstring lead = tr(L"Exit at");
     g.DrawString(lead.c_str(), -1, &wordFont, Gdiplus::PointF(x, std::round(baseline - fontAscent(wordFont))), &textBrush);
     x += widthOf(lead, wordFont) + scaleF(2);
     const std::wstring figure = toW(gigametres(pass->exitKm * 1000));
     g.DrawString(figure.c_str(), -1, &figureFont, Gdiplus::PointF(x, std::round(baseline - fontAscent(figureFont))), &accentBrush);
     x += widthOf(figure, figureFont) + scaleF(4);
     wchar_t tail[96];
-    printInto(tail, 96, L"band %d  \u00B7  window %.1f \u2013 %.1f", pass->band, pass->enterKm / 1e6,
+    printInto(tail, 96, tr(L"band %d  \u00B7  window %.1f \u2013 %.1f"), pass->band, pass->enterKm / 1e6,
                   pass->leaveKm / 1e6);
     g.DrawString(tail, -1, &tailFont, Gdiplus::PointF(x, std::round(baseline - fontAscent(tailFont))), &dimBrush);
 }
@@ -580,20 +581,20 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
                                  : items.back().rect.GetBottom() + scaleF(10);
     mainscanCard(g, Gdiplus::RectF(M - scaleF(6), top, (float)cw - 2 * M + scaleF(12), bottom - top), scaleF(1.0f));
 
-    g.DrawString(L"PROBABLE MATCHES", -1, &headerFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
+    g.DrawString(tr(L"PROBABLE MATCHES"), -1, &headerFont, Gdiplus::PointF(left, top + scaleF(10)), &faintBrush);
     {
         Gdiplus::SolidBrush warnBrush(COL_YELLOW);
         Gdiplus::StringFormat rightAlign;
         rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
         const Gdiplus::RectF warnRect(left, top + scaleF(10), rowW, scaleF(14));
         if (resultsOutOfPlace_ && (!placeOre_.empty() || placeInSpace_)) {
-            const std::wstring note = placeOre_.empty() ? std::wstring(L"NO MATCH FOR THIS LOCATION")
-                                                        : L"NO MATCH LISTED AT " + upperWords(placeOre_);
+            const std::wstring note = placeOre_.empty() ? std::wstring(tr(L"NO MATCH FOR THIS LOCATION"))
+                                                        : tr(L"NO MATCH LISTED AT ") + upperWords(placeOre_);
             g.DrawString(note.c_str(), -1, &infoFont, warnRect, &rightAlign, &warnBrush);
         }
         // In-game values are always exact base x cluster - say when none fits
         else if (!currentResults_.empty() && currentResults_[0].difference >= 1.0) {
-            g.DrawString(L"NO EXACT MATCH - NEAREST VALUES SHOWN", -1, &infoFont, warnRect, &rightAlign, &warnBrush);
+            g.DrawString(tr(L"NO EXACT MATCH - NEAREST VALUES SHOWN"), -1, &infoFont, warnRect, &rightAlign, &warnBrush);
         }
     }
 
@@ -601,11 +602,11 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
         if (misread) {
             Gdiplus::SolidBrush warnBrush(COL_YELLOW);
             Gdiplus::RectF r(left, top + scaleF(30), rowW, scaleF(44));
-            const std::wstring above = L"Signature not matching known values - Probable misread  \u00B7  "
-                                       L"Check the scan region or scan again";
+            const std::wstring above = tr(L"Signature not matching known values - Probable misread  \u00B7  "
+                                       L"Check the scan region or scan again");
             g.DrawString(above.c_str(), -1, &infoFont, r, nullptr, &warnBrush);
         } else {
-            g.DrawString(L"No scan yet - Switch Live on and aim at a deposit", -1, &infoFont,
+            g.DrawString(tr(L"No scan yet - Switch Live on and aim at a deposit"), -1, &infoFont,
                          Gdiplus::PointF(left, top + scaleF(30)), &dimBrush);
         }
         return (int)std::lround(bottom) + scale(10);
@@ -627,7 +628,7 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
         if (!item.result) {
             // The line they fold into: how many, and why
             const Gdiplus::RectF& line = item.rect;
-            const std::wstring words = std::to_wstring(away.size()) + L" more, " + why;
+            const std::wstring words = std::to_wstring(away.size()) + tr(L" more, ") + why;
             const bool hot = isHot(hoverMain_, line);
             Gdiplus::SolidBrush foldBrush(hot ? COL_TEXT : COL_TEXT_DIM);
             Gdiplus::StringFormat oneLine;
@@ -729,7 +730,7 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
             const float markX = textX + nameW.Width + scaleF(6);
             // Which of the three it is: a recipe wants it, an order taken in
             // the game does, or it was picked by hand in "I'm looking for"
-            const wchar_t* markText = onList ? L"ON YOUR LIST" : forOrder ? L"YOUR ORDER" : L"TARGET";
+            const wchar_t* markText = onList ? tr(L"ON YOUR LIST") : forOrder ? tr(L"YOUR ORDER") : tr(L"TARGET");
             Gdiplus::RectF markW;
             g.MeasureString(markText, -1, &badgeFont, Gdiplus::PointF(0, 0), &markW);
             const float markWidth = markW.Width + scaleF(10);
@@ -749,7 +750,7 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
         // match has its pill), system note
         std::wstringstream info;
         info << formatNumber(result.expectedSignature);
-        info << (result.difference < 1.0 ? L"  \u00B7  exact" : L"  \u00B7  \u0394" + std::to_wstring((int)result.difference));
+        info << (result.difference < 1.0 ? tr(L"  \u00B7  exact") : tr(L"  \u00B7  \u0394") + std::to_wstring((int)result.difference));
         if (dimmed && !oneWhy) info << L"  \u00B7  " << outOfScopeNote(result);
         Gdiplus::SolidBrush infoBrush(dimmed ? COL_TEXT_FAINT : COL_TEXT_DIM);
         g.DrawString(info.str().c_str(), -1, &infoFont, Gdiplus::PointF(textX, ry + scaleF(24)), &infoBrush);
@@ -790,7 +791,7 @@ int MinerGUI::drawDetailCard(Gdiplus::Graphics& g, int cw, int yPos) {
     const float left = M + scaleF(6);
 
     // What the card is and what it is about, on one label
-    std::wstring heading = L"CLUSTER CHART  \u00B7  " + toW(top.name);
+    std::wstring heading = tr(L"CLUSTER CHART  \u00B7  ") + toW(top.name);
     std::transform(heading.begin(), heading.end(), heading.begin(), ::towupper);
     {
         Gdiplus::StringFormat oneLine;
@@ -852,7 +853,7 @@ int MinerGUI::drawDetailCard(Gdiplus::Graphics& g, int cw, int yPos) {
     // Availability line
     std::wstring avail;
     if (top.category == SignalCategory::ShipMining) {
-        avail = L"Found in: ";
+        avail = tr(L"Found in: ");
         // The ship ore in the reading: the name itself, or - "Stileron + ROC
         // Deposit x7" - the first part of it that is one. Looking up the whole
         // name of a combined reading finds nothing and leaves "Found in:" empty.
@@ -881,16 +882,16 @@ int MinerGUI::drawDetailCard(Gdiplus::Graphics& g, int cw, int yPos) {
         if (top.category == SignalCategory::ROCMining)      pool = &ROC_MINERALS;
         else if (top.category == SignalCategory::FPSMining) pool = &FPS_MINERALS;
         if (pool) {
-            avail = L"Size only - Possible: ";
+            avail = tr(L"Size only - Possible: ");
             for (size_t i = 0; i < pool->size(); i++) {
                 if (i) avail += L", ";
                 avail += toW((*pool)[i]);
             }
         } else {
-            avail = L"Salvage panels, any system";
+            avail = tr(L"Salvage panels, any system");
         }
     }
-    if (top.unusualCluster) avail = L"\u26A0 Unusual field size  \u00B7  " + avail;
+    if (top.unusualCluster) avail = tr(L"\u26A0 Unusual field size  \u00B7  ") + avail;
     g.DrawString(avail.c_str(), -1, &infoFont, Gdiplus::PointF(left, (float)yPos + cardH - scaleF(22)), &dimBrush);
 
     return yPos + (int)cardH + scale(10);
@@ -992,9 +993,9 @@ int MinerGUI::drawLocationCard(Gdiplus::Graphics& g, int cw, int yPos, int ch) {
     // What the card is and what it is about, on one label - the way the
     // cluster chart above names itself
     std::wstring title = byFamily
-        ? (family == MiningFamily::ROC ? std::wstring(L"WHERE TO FIND  \u00B7  ROC DEPOSITS, LIKELIEST MINERAL")
-                                       : std::wstring(L"WHERE TO FIND  \u00B7  HAND MINABLES, LIKELIEST MINERAL"))
-        : L"WHERE TO FIND  \u00B7  " + toW(picked->name);
+        ? (family == MiningFamily::ROC ? std::wstring(tr(L"WHERE TO FIND  \u00B7  ROC DEPOSITS, LIKELIEST MINERAL"))
+                                       : std::wstring(tr(L"WHERE TO FIND  \u00B7  HAND MINABLES, LIKELIEST MINERAL")))
+        : tr(L"WHERE TO FIND  \u00B7  ") + toW(picked->name);
     std::transform(title.begin(), title.end(), title.begin(), ::towupper);
     {
         Gdiplus::StringFormat oneLine;
@@ -1007,7 +1008,7 @@ int MinerGUI::drawLocationCard(Gdiplus::Graphics& g, int cw, int yPos, int ch) {
         // The hint sits at the right end of the same line, and a mix
         // ("HEPHAESTANITE + HARVESTABLE/SALVAGE x9") is a title long enough
         // to run into it. Then the hint goes; the title is the information.
-        const wchar_t* hintText = L"Click a match  \u00B7  Share of deposits with it as main ore";
+        const wchar_t* hintText = tr(L"Click a match  \u00B7  Share of deposits with it as main ore");
         Gdiplus::RectF titleW, hintW;
         g.MeasureString(title.c_str(), -1, &headerFont, Gdiplus::PointF(0, 0), &titleW);
         g.MeasureString(hintText, -1, &subFont, Gdiplus::PointF(0, 0), &hintW);
@@ -1021,7 +1022,7 @@ int MinerGUI::drawLocationCard(Gdiplus::Graphics& g, int cw, int yPos, int ch) {
 
     float y = (float)yPos + headH;
     if (rows.empty()) {
-        g.DrawString(L"No known location in game data", -1, &subFont,
+        g.DrawString(tr(L"No known location in game data"), -1, &subFont,
                      Gdiplus::PointF(left, y + scaleF(4)), &dimBrush);
         return yPos + (int)cardH + scale(10);
     }
@@ -1088,7 +1089,7 @@ int MinerGUI::drawLocationCard(Gdiplus::Graphics& g, int cw, int yPos, int ch) {
         y += thisH + rowGap;
     }
     if (overflow) {
-        std::wstring more = L"+" + std::to_wstring((int)rows.size() - shown) + L" more";
+        std::wstring more = L"+" + std::to_wstring((int)rows.size() - shown) + tr(L" more");
         Gdiplus::StringFormat rightAlign;
         rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
         Gdiplus::RectF r(left, y + scaleF(1), rowW - scaleF(8), scaleF(12));
@@ -1124,7 +1125,7 @@ std::vector<MinerGUI::LookingGroup> MinerGUI::lookingGroups() {
     // ROC deposits and hand minables are the Ore Finder's GROUND; salvage is
     // the third thing a scan names that is not a ship's ore
     LookingGroup other;
-    other.heading = L"GROUND AND SALVAGE";
+    other.heading = tr(L"GROUND AND SALVAGE");
     other.colour = COL_TEXT_FAINT;
     for (const auto& f : SPECIAL_SIGNATURES) other.names.push_back(f.name);
     if (!other.names.empty()) out.push_back(std::move(other));
@@ -1212,22 +1213,22 @@ std::wstring MinerGUI::outOfScopeNote(const AnalysisResult& result) const {
     const bool ground = anyPart(result.name, [](const std::string& n) {
         return n == "ROC Deposit" || n == "FPS Minable";
     });
-    if (placeInSpace_ && ground) return L"NOT IN OPEN SPACE";
-    return placeOre_.empty() ? L"NOT IN " + upperWords(toW(currentSystem_)) : L"NOT AT " + upperWords(placeOre_);
+    if (placeInSpace_ && ground) return tr(L"NOT IN OPEN SPACE");
+    return placeOre_.empty() ? tr(L"NOT IN ") + upperWords(toW(currentSystem_)) : tr(L"NOT AT ") + upperWords(placeOre_);
 }
 
 std::wstring MinerGUI::outOfScopeWords(const AnalysisResult& result) const {
     const bool ground = anyPart(result.name, [](const std::string& n) {
         return n == "ROC Deposit" || n == "FPS Minable";
     });
-    if (placeInSpace_ && ground) return L"not in open space";
-    if (!placeOre_.empty()) return L"not at " + placeOre_;
+    if (placeInSpace_ && ground) return tr(L"not in open space");
+    if (!placeOre_.empty()) return tr(L"not at ") + placeOre_;
     // the system as the tables name it, whatever case the log had it in
     std::wstring system = toW(currentSystem_);
     for (size_t i = 0; i < system.size(); i++) {
         system[i] = i == 0 ? (wchar_t)std::towupper(system[i]) : (wchar_t)std::towlower(system[i]);
     }
-    return L"not in " + system;
+    return tr(L"not in ") + system;
 }
 
 }  // namespace SCMiner

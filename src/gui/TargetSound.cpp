@@ -3,6 +3,7 @@
 // app, and what the row shows - the name in use or why a file was refused.
 // The check of the file and playing are TargetPing's.
 #include "GuiInternal.h"
+#include "Lang.h"
 #include "TargetPing.h"
 
 #include <atomic>
@@ -41,8 +42,8 @@ void MinerGUI::pickTargetSound() {
     targetSoundFault_ = 0;
     // (title and filter as the other file dialogs write them, so the language
     // file has them; the thread gets its own copies)
-    const std::wstring title = L"Choose sound";
-    const std::wstring filter = dialogFilter({{L"Sounds (*.wav;*.mp3)", L"*.wav;*.mp3"}, {L"All files", L"*.*"}});
+    const std::wstring title = tr(L"Choose sound");
+    const std::wstring filter = dialogFilter({{tr(L"Sounds (*.wav;*.mp3)"), L"*.wav;*.mp3"}, {tr(L"All files"), L"*.*"}});
 #ifdef _WIN32
     std::thread([pick, owner = settings_, title, filter] {
         // (the dialog wants COM on the thread it runs on)
@@ -69,13 +70,13 @@ void MinerGUI::drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& ro
         g.MeasureString(text, -1, &buttonFont, Gdiplus::PointF(0, 0), &box);
         return box.Width;
     };
-    const wchar_t* const chooseWords = L"Choose sound";
+    const wchar_t* const chooseWords = tr(L"Choose sound");
     const Gdiplus::RectF choose(row.X, row.Y, widthOf(chooseWords) + scaleF(24), row.Height);
     drawButton(g, choose, chooseWords, buttonFont, ButtonKind::Secondary, isHot(hoverSettings_, choose), scaleF(R_CONTROL));
     settingsHits_.push_back({choose, 19, 0});
     float right = row.GetRight();
     if (!targetSoundName_.empty()) {
-        const wchar_t* const backWords = L"Use default";
+        const wchar_t* const backWords = tr(L"Use default");
         const float wide = widthOf(backWords) + scaleF(24);
         const Gdiplus::RectF back(right - wide, row.Y, wide, row.Height);
         drawButton(g, back, backWords, buttonFont, ButtonKind::Ghost, isHot(hoverSettings_, back), scaleF(R_CONTROL));
@@ -84,9 +85,9 @@ void MinerGUI::drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& ro
     }
     std::wstring words = targetSoundName_;
     if (targetSoundFault_ == (int)TargetPing::SoundFault::NotSound) {
-        words = L"Not a WAV or MP3 file";
+        words = tr(L"Not a WAV or MP3 file");
     } else if (targetSoundFault_ == (int)TargetPing::SoundFault::TooLong) {
-        words = fill(L"Too long - {0} seconds at most", {std::to_wstring((int)TargetPing::SOUND_SECONDS_MOST)});
+        words = fill(tr(L"Too long - {0} seconds at most"), {std::to_wstring((int)TargetPing::SOUND_SECONDS_MOST)});
     }
     if (words.empty()) return;
     Gdiplus::StringFormat oneLine;

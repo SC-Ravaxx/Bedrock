@@ -1,6 +1,7 @@
 // The cards the header and footer open over the main window: the keys
 // card and the About card, and showing the backup and keys cards.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -41,8 +42,8 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     const float left = card.X + scaleF(16);
     const float right = card.GetRight() - scaleF(16);
     float y = card.Y + scaleF(14);
-    g.DrawString(L"Keys", -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(L"Click anywhere to close", -1, &subFont,
+    g.DrawString(tr(L"Keys"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
+    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
                  Gdiplus::RectF(left, y + scaleF(8), right - left, scaleF(16)), &rightAlign, &faintBrush);
     y += scaleF(34);
 
@@ -78,51 +79,51 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
         y += scaleF(18);
     };
 
-    group(L"WINDOWS");
-    row(L"F", L"Ore Finder", L"\u2013 Locations and prices per ore");
-    row(L"R", L"Refinery", L"\u2013 Refining yield, cost and time per station");
-    row(L"B", L"Blueprints", L"\u2013 All recipes and owned blueprints");
-    row(L"G", L"Missions", L"\u2013 Every mission, and the Grind Planner");
-    row(L"N", L"Notes", L"\u2013 Personal notebook");
-    row(L"O", L"Overlay", L"\u2013 Compact view over the game");
+    group(tr(L"WINDOWS"));
+    row(tr(L"F"), tr(L"Ore Finder"), tr(L"\u2013 Locations and prices per ore"));
+    row(tr(L"R"), tr(L"Refinery"), tr(L"\u2013 Refining yield, cost and time per station"));
+    row(tr(L"B"), tr(L"Blueprints"), tr(L"\u2013 All recipes and owned blueprints"));
+    row(tr(L"G"), tr(L"Missions"), tr(L"\u2013 Every mission, and the Grind Planner"));
+    row(tr(L"N"), tr(L"Notes"), tr(L"\u2013 Personal notebook"));
+    row(tr(L"O"), tr(L"Overlay"), tr(L"\u2013 Compact view over the game"));
 
-    group(L"SIZE");
-    row(L"Ctrl +", nullptr, L"Larger \u2013 Text only in the overlay");
-    row(L"Ctrl -", nullptr, L"Smaller \u2013 Text only in the overlay");
-    row(L"Ctrl 0", nullptr, L"Default size");
+    group(tr(L"SIZE"));
+    row(tr(L"Ctrl +"), nullptr, tr(L"Larger \u2013 Text only in the overlay"));
+    row(tr(L"Ctrl -"), nullptr, tr(L"Smaller \u2013 Text only in the overlay"));
+    row(tr(L"Ctrl 0"), nullptr, tr(L"Default size"));
 
-    group(L"SCANNING");
-    row(L"L", nullptr, L"Live scanning on / off");
-    row(L"S", nullptr, L"Single scan");
-    row(L"+ -", nullptr, L"Scan rate");
+    group(tr(L"SCANNING"));
+    row(tr(L"L"), nullptr, tr(L"Live scanning on / off"));
+    row(tr(L"S"), nullptr, tr(L"Single scan"));
+    row(L"+ -", nullptr, tr(L"Scan rate"));
 
-    group(L"GLOBAL, ALSO IN GAME");
-    row(L"Ctrl+Alt+S", nullptr, L"Bug report snapshot, saved to debug\\");
+    group(tr(L"GLOBAL, ALSO IN GAME"));
+    row(tr(L"Ctrl+Alt+S"), nullptr, tr(L"Bug report snapshot, saved to debug\\"));
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     row(L"Ctrl+Alt+R", nullptr, L"Session recording on / off (dev build)");
 #endif
 
-    group(L"CLOSING");
-    row(L"Esc", nullptr, L"Close current window");
-    row(L"Q", nullptr, L"Quit");
+    group(tr(L"CLOSING"));
+    row(tr(L"Esc"), nullptr, tr(L"Close current window"));
+    row(tr(L"Q"), nullptr, tr(L"Quit"));
 
     // The things that are only true inside one window, said once here rather
     // than in four footers
     y += scaleF(10);
     hairline(g, left, y, right);
     y += scaleF(12);
-    g.DrawString(L"IN WINDOWS", -1, &groupFont, Gdiplus::PointF(left, y), &faintBrush);
+    g.DrawString(tr(L"IN WINDOWS"), -1, &groupFont, Gdiplus::PointF(left, y), &faintBrush);
     y += scaleF(20);
     // ...the window in the column of the keys, what it does in the column
     // of what they do. A window with several lines is named on the first of
     // them only: the same bright word three times over would be the loudest
     // thing on the card.
     const struct { const wchar_t* window; const wchar_t* what; } notes[] = {
-        {L"Blueprints", L"Type to search \u00B7 Arrow keys move the quality sliders"},
-        {L"Notes", L"Type to start a note \u00B7 Drag a note onto a folder to move it"},
-        {L"Notes", L"Ctrl+V pastes a picture from the clipboard into the note"},
-        {L"Notes", L"Type an ore, location or recipe and press Enter to link it"},
-        {L"Ore Finder", L"F, B, N and O also work here"},
+        {tr(L"Blueprints"), tr(L"Type to search \u00B7 Arrow keys move the quality sliders")},
+        {tr(L"Notes"), tr(L"Type to start a note \u00B7 Drag a note onto a folder to move it")},
+        {tr(L"Notes"), tr(L"Ctrl+V pastes a picture from the clipboard into the note")},
+        {tr(L"Notes"), tr(L"Type an ore, location or recipe and press Enter to link it")},
+        {tr(L"Ore Finder"), tr(L"F, B, N and O also work here")},
     };
     const wchar_t* named = nullptr;
     for (const auto& line : notes) {
@@ -134,7 +135,7 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
         y += scaleF(18);
     }
 
-    g.DrawString(L"Game data 5.0", -1, &subFont,
+    g.DrawString(tr(L"Game data 5.0"), -1, &subFont,
                  Gdiplus::RectF(left, card.GetBottom() - scaleF(22), right - left, scaleF(16)),
                  &rightAlign, &faintBrush);
 }
@@ -187,10 +188,10 @@ void MinerGUI::drawAboutCard(Gdiplus::Graphics& g, int cw, int ch) {
     float y = card.Y + scaleF(14);
 
     g.DrawString(L"Bedrock", -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(L"Click anywhere to close", -1, &subFont,
+    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
                  Gdiplus::RectF(left, y + scaleF(8), width, scaleF(16)), &rightAlign, &faintBrush);
     y += scaleF(26);
-    g.DrawString(fill(L"Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen",
+    g.DrawString(fill(tr(L"Version {0}  ·  commit {1}  ·  Mining companion for Star Citizen"),
                       {BEDROCK_VERSION_W, BEDROCK_GIT_SHORT_W})
                      .c_str(),
                  -1, &subFont, Gdiplus::PointF(left, y), &dimBrush);
@@ -247,31 +248,31 @@ void MinerGUI::drawAboutCard(Gdiplus::Graphics& g, int cw, int ch) {
         return hit;
     };
 
-    float paneBottom = group(L"BUG REPORTS AND IDEAS", paneA, 7);
+    float paneBottom = group(tr(L"BUG REPORTS AND IDEAS"), paneA, 7);
     const Gdiplus::RectF discord = link(L".ravaxx",
-                                        phonePainting_  ? L"Discord"
-                                        : aboutCopied_ ? L"Copied - Paste it into Discord"
-                                                       : L"Discord · Click to copy",
+                                        phonePainting_  ? tr(L"Discord")
+                                        : aboutCopied_ ? tr(L"Copied - Paste it into Discord")
+                                                       : tr(L"Discord · Click to copy"),
                                         aboutCopied_);
     if (!phonePainting_) aboutDiscordHit_ = discord;
-    note(L"Please report wrong readings. Ctrl+Alt+S saves a snapshot to debug\\");
-    note(L"while the game runs, which makes the issue traceable.");
+    note(tr(L"Please report wrong readings. Ctrl+Alt+S saves a snapshot to debug\\"));
+    note(tr(L"while the game runs, which makes the issue traceable."));
     y = paneBottom + scaleF(14);
 
-    paneBottom = group(L"SUPPORT DEVELOPMENT", paneB, 7);
-    const Gdiplus::RectF kofi = link(L"ko-fi.com/ravaxx", phonePainting_ ? nullptr : L"Click to open", false);
+    paneBottom = group(tr(L"SUPPORT DEVELOPMENT"), paneB, 7);
+    const Gdiplus::RectF kofi = link(L"ko-fi.com/ravaxx", phonePainting_ ? nullptr : tr(L"Click to open"), false);
     if (!phonePainting_) aboutKofiHit_ = kofi;
-    note(L"Bedrock is free and will stay free, with no features held back. If you would");
-    note(L"like to support its development and the server it gets its updates from, a");
-    note(L"tip jar is available. Entirely optional.");
+    note(tr(L"Bedrock is free and will stay free, with no features held back. If you would"));
+    note(tr(L"like to support its development and the server it gets its updates from, a"));
+    note(tr(L"tip jar is available. Entirely optional."));
 
     // The footer of the card, at its foot rather than after the text, so the
     // disclaimer sits where a disclaimer belongs
     const float fy = card.GetBottom() - scaleF(34);
     hairline(g, left, fy - scaleF(8), right);
-    g.DrawString(L"Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games.",
+    g.DrawString(tr(L"Unofficial. Not made by, endorsed by or affiliated with Cloud Imperium Games."),
                  -1, &subFont, Gdiplus::PointF(left, fy), &faintBrush);
-    g.DrawString(L"It reads the game the way you do: from the screen.",
+    g.DrawString(tr(L"It reads the game the way you do: from the screen."),
                  -1, &subFont, Gdiplus::PointF(left, fy + scaleF(14)), &faintBrush);
 }
 

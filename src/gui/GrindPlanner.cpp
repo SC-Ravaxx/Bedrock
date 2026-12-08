@@ -2,6 +2,7 @@
 // making and placing the window, the rank menu and the window's messages.
 // The planner's list is GrindList.cpp.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -334,16 +335,16 @@ void MinerGUI::drawGrindWarning(Gdiplus::Graphics& g, int cw, int ch) {
     const float left = card.X + scaleF(24);
     const float right = card.GetRight() - scaleF(24);
     float y = card.Y + scaleF(18);
-    g.DrawString(L"Before you start: your library", -1, &markFont, Gdiplus::PointF(left - scaleF(2), y), &textBrush);
+    g.DrawString(tr(L"Before you start: your library"), -1, &markFont, Gdiplus::PointF(left - scaleF(2), y), &textBrush);
     y += scaleF(36);
 
     {
         const std::wstring blurb =
-            L"Bedrock determines owned blueprints from the game log, which only "
+            tr(L"Bedrock determines owned blueprints from the game log, which only "
             L"covers a limited period. On a fresh installation it knows less "
             L"than you do, and this window may list blueprints already in your "
             L"inventory.\n\nMark the ones you own: open Blueprints and mark "
-            L"them as owned. Each one added makes this list more accurate.";
+            L"them as owned. Each one added makes this list more accurate.");
         Gdiplus::RectF box(left - scaleF(2), y, right - left + scaleF(4), card.GetBottom() - scaleF(72) - y);
         g.DrawString(blurb.c_str(), -1, &textFont, box, nullptr, &dimBrush);
     }
@@ -362,13 +363,13 @@ void MinerGUI::drawGrindWarning(Gdiplus::Graphics& g, int cw, int ch) {
         // on the button beside it: the words on one baseline just above the
         // button's middle, the bar as far below it
         const float base = std::floor(midY - scaleF(1) + 0.5f);
-        g.DrawString(L"IN YOUR LIBRARY", -1, &headFont,
+        g.DrawString(tr(L"IN YOUR LIBRARY"), -1, &headFont,
                      Gdiplus::PointF(left - scaleF(2), base - grindAscent(g, headFont)), &faintBrush);
         // the count set the way the planner sets its figures: the number
         // bold, what it is out of a size down beside it, ending over the
         // bar's end
         const std::wstring ownedText = formatNumber(owned);
-        const std::wstring outOf = L"of " + formatNumber(CRAFT_BLUEPRINT_COUNT);
+        const std::wstring outOf = tr(L"of ") + formatNumber(CRAFT_BLUEPRINT_COUNT);
         Gdiplus::RectF ownedBox, outOfBox;
         g.MeasureString(ownedText.c_str(), -1, &numFont, Gdiplus::PointF(0, 0), &ownedBox);
         g.MeasureString(outOf.c_str(), -1, &unitFont, Gdiplus::PointF(0, 0), &outOfBox);
@@ -388,7 +389,7 @@ void MinerGUI::drawGrindWarning(Gdiplus::Graphics& g, int cw, int ch) {
     }
 
     // The one thing the notice is waiting for, so the one amber face on it
-    drawButton(g, grindWarnHit_, L"OK", btnFont, ButtonKind::Primary, isHot(hoverGrind_, grindWarnHit_),
+    drawButton(g, grindWarnHit_, tr(L"OK"), btnFont, ButtonKind::Primary, isHot(hoverGrind_, grindWarnHit_),
                scaleF(R_CONTROL));
     grindHits_.push_back({grindWarnHit_, 3, 0});
 }
@@ -398,7 +399,7 @@ bool MinerGUI::createGrind() {
     RECT desired = {0, 0, scale(GRIND_WIDTH), scale(GRIND_HEIGHT)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    grind_ = CreateWindowExW(0, L"BedrockGrind", L"Bedrock · Missions",
+    grind_ = CreateWindowExW(0, L"BedrockGrind", tr(L"Bedrock · Missions"),
                              style, CW_USEDEFAULT, CW_USEDEFAULT,
                              desired.right - desired.left, desired.bottom - desired.top,
                              hwnd_, nullptr, hInstance_, nullptr);
@@ -614,7 +615,7 @@ void MinerGUI::paintGrindRankMenu(Gdiplus::Graphics& g, int cw) {
     for (int k = 0; k < lad.count; k++) {
         entries.push_back({toW(REP_RANKS[lad.first + k].name), 6, (f << 16) | (l << 8) | k});
     }
-    if (mine.set) entries.push_back({L"Reset to game logs", 8, (f << 16) | (l << 8)});
+    if (mine.set) entries.push_back({tr(L"Reset to game logs"), 8, (f << 16) | (l << 8)});
 
     const float M = (float)scale(MARGIN);
     const float entryH = scaleF(22), pad = scaleF(4), gap = scaleF(5);

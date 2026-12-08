@@ -1113,7 +1113,7 @@ bool rawTitle(const char* title) {
 }
 
 std::wstring contractTitle(const CraftSource& src) {
-    if (rawTitle(src.title)) return toW(src.faction) + L" contract";
+    if (rawTitle(src.title)) return toW(src.faction) + tr(L" contract");
     return fillSlots(toW(src.title));
 }
 
@@ -1192,23 +1192,23 @@ SetFind findInSet(const std::vector<int>& rungs, int poolFirst, int poolCount, c
 // - and read the same way there
 std::wstring fillSlots(std::wstring title) {
     static const struct { const wchar_t* slot; const wchar_t* shown; } SLOTS[] = {
-        {L"[DEFENDLOCATIONWRAPPERLOCATION]", L"[location]"},
-        {L"[LOCATION|ADDRESS]", L"[location]"},
-        {L"[LOCATION|NAME]", L"[location]"},
-        {L"[DESTINATION|NAME]", L"[destination]"},
-        {L"[TARGETNAME|LAST]", L"[target]"},
-        {L"[TARGETNAME]", L"[target]"},
-        {L"[LOCATION]", L"[location]"},
-        {L"[OBJECTS]", L"[objects]"},
-        {L"[SHIP]", L"[ship]"},
-        {L"[REPUTATIONRANK]", L"[rank]"},
-        {L"[CARGOGRADETOKEN]", L"[cargo grade]"},
+        {L"[DEFENDLOCATIONWRAPPERLOCATION]", tr(L"[location]")},
+        {L"[LOCATION|ADDRESS]", TR_NOOP(L"[location]")},
+        {L"[LOCATION|NAME]", TR_NOOP(L"[location]")},
+        {L"[DESTINATION|NAME]", TR_NOOP(L"[destination]")},
+        {L"[TARGETNAME|LAST]", TR_NOOP(L"[target]")},
+        {L"[TARGETNAME]", TR_NOOP(L"[target]")},
+        {L"[LOCATION]", TR_NOOP(L"[location]")},
+        {L"[OBJECTS]", TR_NOOP(L"[objects]")},
+        {L"[SHIP]", TR_NOOP(L"[ship]")},
+        {L"[REPUTATIONRANK]", TR_NOOP(L"[rank]")},
+        {L"[CARGOGRADETOKEN]", TR_NOOP(L"[cargo grade]")},
     };
     for (const auto& s : SLOTS) {
         const std::wstring slot = s.slot;
         for (size_t at = title.find(slot); at != std::wstring::npos; at = title.find(slot, at)) {
-            title.replace(at, slot.size(), s.shown);
-            at += std::wcslen(s.shown);
+            title.replace(at, slot.size(), tr(s.shown));
+            at += std::wcslen(tr(s.shown));
         }
     }
     return title;
@@ -1371,14 +1371,14 @@ std::string moduleShortName(const MiningModule& m) {
 std::wstring moduleEffect(const MiningModule& m) {
     struct Moved { float by; const wchar_t* what; };
     const Moved all[] = {
-        {(m.power - 1.0f) * 100.0f, L"pwr"},
-        {m.window, L"win"},
-        {m.rate, L"rate"},
-        {-m.filter, L"inert"},
-        {m.resistance, L"res"},
-        {m.instability, L"inst"},
-        {m.shatter, L"shat"},
-        {m.danger, L"dngr"},
+        {(m.power - 1.0f) * 100.0f, tr(L"pwr")},
+        {m.window, tr(L"win")},
+        {m.rate, tr(L"rate")},
+        {-m.filter, tr(L"inert")},
+        {m.resistance, tr(L"res")},
+        {m.instability, tr(L"inst")},
+        {m.shatter, tr(L"shat")},
+        {m.danger, tr(L"dngr")},
     };
     const Moved* best = nullptr;
     for (const Moved& one : all) {
@@ -1528,8 +1528,8 @@ std::wstring askForDataFile(HWND owner, bool saving, const std::wstring& suggest
 // "17:42" for a time of today, "5 Oct, 17:42" for one before - on the
 // player's own clock
 std::wstring clockOf(long long utc, long long now) {
-    static const wchar_t* const MONTHS[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
-                                            L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+    static const wchar_t* const MONTHS[] = {TR_NOOP(L"Jan"), TR_NOOP(L"Feb"), TR_NOOP(L"Mar"), TR_NOOP(L"Apr"), TR_NOOP(L"May"), TR_NOOP(L"Jun"),
+                                            TR_NOOP(L"Jul"), TR_NOOP(L"Aug"), TR_NOOP(L"Sep"), TR_NOOP(L"Oct"), TR_NOOP(L"Nov"), TR_NOOP(L"Dec")};
     const std::time_t then = (std::time_t)utc, today = (std::time_t)now;
     std::tm at{}, day{};
     if (localtime_s(&at, &then) != 0 || localtime_s(&day, &today) != 0) return L"";
@@ -1538,7 +1538,7 @@ std::wstring clockOf(long long utc, long long now) {
         std::swprintf(text, 48, L"%02d:%02d", at.tm_hour, at.tm_min);
     } else {
         printInto(text, 48, L"%d %ls, %02d:%02d", at.tm_mday,
-                      MONTHS[(at.tm_mon < 0 || at.tm_mon > 11) ? 0 : at.tm_mon], at.tm_hour, at.tm_min);
+                      tr(MONTHS[(at.tm_mon < 0 || at.tm_mon > 11) ? 0 : at.tm_mon]), at.tm_hour, at.tm_min);
     }
     return text;
 }
@@ -1546,10 +1546,10 @@ std::wstring clockOf(long long utc, long long now) {
 // How long ago a price was reported: "3 h ago", "1 day ago", "12 days ago"
 std::wstring reportAge(long long reported, long long now) {
     const long long hours = (std::max)(0LL, (now - reported) / 3600);
-    if (hours < 1) return L"under an hour ago";
-    if (hours < 24) return fill(L"{0} h ago", {std::to_wstring(hours)});
+    if (hours < 1) return tr(L"under an hour ago");
+    if (hours < 24) return fill(tr(L"{0} h ago"), {std::to_wstring(hours)});
     const long long days = hours / 24;
-    return days == 1 ? std::wstring(L"1 day ago") : fill(L"{0} days ago", {std::to_wstring(days)});
+    return days == 1 ? std::wstring(tr(L"1 day ago")) : fill(tr(L"{0} days ago"), {std::to_wstring(days)});
 }
 
 // glassSheet's glass on a body that does not let the window through: the

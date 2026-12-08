@@ -2,6 +2,7 @@
 // picture is read by FabricatorKiosk.cpp; the screen, the pointer and the
 // library are Application's (src/app/FabricatorService.cpp).
 #include "FabricatorWatch.h"
+#include "Lang.h"
 
 #include "CraftingData.h"
 
@@ -101,18 +102,18 @@ std::wstring fabricatorFootWords(bool atKiosk, KioskFilter owned, int seen, int 
     const std::wstring dot = L"  \u00B7  ";
     std::wstring count;
     if (marked > 0) {
-        count = std::to_wstring(marked) + (marked == 1 ? L" new blueprint marked" : L" new blueprints marked");
+        count = std::to_wstring(marked) + (marked == 1 ? tr(L" new blueprint marked") : tr(L" new blueprints marked"));
     } else if (seen > 0) {
-        count = std::to_wstring(seen) + (seen == 1 ? L" blueprint read, none new" : L" blueprints read, none new");
+        count = std::to_wstring(seen) + (seen == 1 ? tr(L" blueprint read, none new") : tr(L" blueprints read, none new"));
     }
-    if (!atKiosk) return count.empty() ? std::wstring() : L"Fabricator read" + dot + count;
-    const std::wstring lead = L"Reading the fabricator";
+    if (!atKiosk) return count.empty() ? std::wstring() : tr(L"Fabricator read") + dot + count;
+    const std::wstring lead = tr(L"Reading the fabricator");
     // nothing is read with the filter off: the list shows every blueprint then
     if (owned == KioskFilter::Off) {
-        return lead + (count.empty() ? std::wstring() : dot + count) + dot + L"Turn on the Owned filter";
+        return lead + (count.empty() ? std::wstring() : dot + count) + dot + tr(L"Turn on the Owned filter");
     }
     if (!count.empty()) return lead + dot + count;
-    return owned == KioskFilter::On ? lead + dot + L"Point at each blueprint" : lead;
+    return owned == KioskFilter::On ? lead + dot + tr(L"Point at each blueprint") : lead;
 }
 
 bool pointerInPicture(int screenX, int screenY, const cv::Rect& viewport, const cv::Size& picture, cv::Point& at) {

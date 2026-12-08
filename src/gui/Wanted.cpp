@@ -1,6 +1,7 @@
 // What the shopping list and the contracts want: the parts and qualities
 // looked for in a rock or a refinery order, and how they blink.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -73,9 +74,9 @@ std::wstring MinerGUI::rockPartQuality(const RockPart& part) {
         if (_stricmp(ORE_BANDS[b].ore, part.ore) == 0) bands = &ORE_BANDS[b];
     }
     const int low = lowestQualityBand(part), top = topQualityBand(part.qualityScale);
-    if (!bands) return top >= 7 ? L"Any quality" : L"Lower qualities only";
+    if (!bands) return top >= 7 ? tr(L"Any quality") : tr(L"Lower qualities only");
     auto value = [&](int b) { return std::to_wstring(bands->bands[b]); };
-    if (low >= top) return L"Quality " + value(top);
+    if (low >= top) return tr(L"Quality ") + value(top);
     const std::array<double, 8> odds = qualityOdds(part);
     int first = low, second = -1;
     for (int b = low; b <= top; b++) {
@@ -86,11 +87,11 @@ std::wstring MinerGUI::rockPartQuality(const RockPart& part) {
     }
     // "264, rarely 553": two bands, one of them nearly always
     if (odds[(size_t)first] >= 0.85) {
-        if (top - low == 1) return L"Quality " + value(first) + L", rarely " + value(second);
-        return L"Mostly " + value(first) + L" \u00B7 " + value(low) + L"\u2013" + value(top);
+        if (top - low == 1) return tr(L"Quality ") + value(first) + tr(L", rarely ") + value(second);
+        return tr(L"Mostly ") + value(first) + L" \u00B7 " + value(low) + L"\u2013" + value(top);
     }
     const int a = (std::min)(first, second), b = (std::max)(first, second);
-    return value(low) + L"\u2013" + value(top) + L" \u00B7 Mostly " + value(a) + L" or " + value(b);
+    return value(low) + L"\u2013" + value(top) + tr(L" \u00B7 Mostly ") + value(a) + tr(L" or ") + value(b);
 }
 
 int MinerGUI::cartQuality(const std::string& mineral) const {
@@ -202,10 +203,10 @@ std::wstring MinerGUI::orderWords() const {
         if (!out.empty()) out += L";  ";
         for (int k = 0; k < now.contract->oreCount; k++) {
             const OrderOre& ore = ORDER_ORES[now.contract->oreFirst + k];
-            if (k) out += now.contract->oreChoice ? L" or " : L", ";
+            if (k) out += now.contract->oreChoice ? tr(L" or ") : L", ";
             out += std::to_wstring(ore.least);
             if (ore.most > ore.least) out += L"\u2013" + std::to_wstring(ore.most);
-            out += ore.scu ? L" SCU " : L" ";
+            out += ore.scu ? tr(L" SCU ") : L" ";
             out += toW(ore.name);
         }
     }
@@ -221,7 +222,7 @@ std::wstring MinerGUI::contractMoment(const CraftSource& src) const {
         if (c.running) running = true;
         else finished = (std::max)(finished, c.finishedAt);
     }
-    if (running) return L"Accepted";
+    if (running) return tr(L"Accepted");
     // Back once the outfit's own block on a contract just finished has run
     // out - the card's "AFTER FINISHING: blocked 45 min". Not the respawn
     // time: that is how long the board takes to make another, and no wait
@@ -232,8 +233,8 @@ std::wstring MinerGUI::contractMoment(const CraftSource& src) const {
     const long long wait = (long long)src.cooldown * 60;
     if (finished <= 0 || wait <= 0) return L"";
     const long long left = finished + wait - (long long)std::time(nullptr);
-    if (left > 45) return L"Available in ~" + std::to_wstring((left + 59) / 60) + L" min";
-    if (left > -60) return L"Available shortly";
+    if (left > 45) return tr(L"Available in ~") + std::to_wstring((left + 59) / 60) + tr(L" min");
+    if (left > -60) return tr(L"Available shortly");
     return L"";
 }
 

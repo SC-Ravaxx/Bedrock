@@ -2,6 +2,7 @@
 // the presets from a note, the gem menu, the Aaron Halo card and menu and
 // the market column. The page itself is painted by OreFinderPaint.cpp.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -78,10 +79,10 @@ struct SurfaceSuit {
     const wchar_t* suit;
 };
 const SurfaceSuit SURFACE_SUITS[] = {
-    {"Aberdeen", true, L"Pembroke suit"},
-    {"Arial", true, L"Pembroke suit"},
-    {"Pyro I", true, L"Pembroke suit"},
-    {"Pyro VI (Terminus)", false, L"Novikov suit"},
+    {"Aberdeen", true, TR_NOOP(L"Pembroke suit")},
+    {"Arial", true, TR_NOOP(L"Pembroke suit")},
+    {"Pyro I", true, TR_NOOP(L"Pembroke suit")},
+    {"Pyro VI (Terminus)", false, TR_NOOP(L"Novikov suit")},
 };
 
 }  // namespace
@@ -90,9 +91,9 @@ MinerGUI::SuitWords MinerGUI::suitWordsAt(const std::string& place) {
     for (const SurfaceSuit& s : SURFACE_SUITS) {
         if (_stricmp(s.place, place.c_str()) != 0) continue;
         SuitWords words;
-        words.row = std::wstring(s.hot ? L"Hot" : L"Cold") + L" - " + s.suit;
-        words.state = s.hot ? L"HOT SURFACE" : L"COLD SURFACE";
-        words.rest = std::wstring(L" - ") + s.suit;
+        words.row = std::wstring(s.hot ? tr(L"Hot") : tr(L"Cold")) + L" - " + tr(s.suit);
+        words.state = s.hot ? tr(L"HOT SURFACE") : tr(L"COLD SURFACE");
+        words.rest = std::wstring(L" - ") + tr(s.suit);
         return words;
     }
     return {};
@@ -114,7 +115,7 @@ bool MinerGUI::createPlanner() {
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
     // Owned by the main window: it stays in front of it and minimises with it
-    planner_ = CreateWindowExW(0, L"SCMinerPlanner", L"Bedrock \u00B7 Ore Finder",
+    planner_ = CreateWindowExW(0, L"SCMinerPlanner", tr(L"Bedrock \u00B7 Ore Finder"),
                                style, CW_USEDEFAULT, CW_USEDEFAULT,
                                desired.right - desired.left, desired.bottom - desired.top,
                                hwnd_, nullptr, hInstance_, nullptr);
@@ -477,7 +478,7 @@ void MinerGUI::paintGemMenu(Gdiplus::Graphics& g, int ch) {
     rightOne.SetLineAlignment(Gdiplus::StringAlignmentCenter);
     rightOne.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
-    const auto placesWord = [](int n) { return std::to_wstring(n) + (n == 1 ? L" place" : L" places"); };
+    const auto placesWord = [](int n) { return std::to_wstring(n) + (n == 1 ? tr(L" place") : tr(L" places")); };
     struct Entry { std::wstring label, count; std::string value; };
     std::vector<Entry> entries;
     if (!plannerUex_) {
@@ -485,7 +486,7 @@ void MinerGUI::paintGemMenu(Gdiplus::Graphics& g, int ch) {
         for (const OreLocation& o : bestOfFamily(family)) {
             if (plannerSystem_ == "ALL" || _stricmp(o.system, plannerSystem_.c_str()) == 0) all++;
         }
-        entries.push_back({L"All", placesWord(all), ""});
+        entries.push_back({tr(L"All"), placesWord(all), ""});
     }
     const auto gems = gemsIn(family, plannerSystem_);
     for (const auto& gem : gems) entries.push_back({toW(gem.first), placesWord(gem.second), gem.first});
@@ -582,15 +583,15 @@ float MinerGUI::drawHaloCard(Gdiplus::Graphics& g, float x, float y, float width
     oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
 
     float yy = y + scaleF(12);
-    if (draw) g.DrawString(L"GETTING THERE", -1, &labelFont, Gdiplus::PointF(x, yy), &faintBrush);
+    if (draw) g.DrawString(tr(L"GETTING THERE"), -1, &labelFont, Gdiplus::PointF(x, yy), &faintBrush);
     yy += scaleF(20);
     // From and to, each a field that drops the list of places
     const float gap = scaleF(10);
     const float fieldW = (width - gap) / 2;
     const float fieldH = scaleF(26);
     if (draw) {
-        g.DrawString(L"FROM", -1, &labelFont, Gdiplus::PointF(x, yy), &faintBrush);
-        g.DrawString(L"TO", -1, &labelFont, Gdiplus::PointF(x + fieldW + gap, yy), &faintBrush);
+        g.DrawString(tr(L"FROM"), -1, &labelFont, Gdiplus::PointF(x, yy), &faintBrush);
+        g.DrawString(tr(L"TO"), -1, &labelFont, Gdiplus::PointF(x + fieldW + gap, yy), &faintBrush);
     }
     yy += scaleF(15);
     for (int side = 1; draw && side <= 2; side++) {
@@ -620,9 +621,9 @@ float MinerGUI::drawHaloCard(Gdiplus::Graphics& g, float x, float y, float width
         const float tx = x + scaleF(8), tw = width - scaleF(16);
         const float exitX = tx + scaleF(56), noteX = tx + scaleF(132);
         if (draw) {
-            g.DrawString(L"BAND", -1, &labelFont, Gdiplus::PointF(tx, yy), &faintBrush);
-            g.DrawString(L"EXIT AT", -1, &labelFont, Gdiplus::PointF(exitX, yy), &faintBrush);
-            g.DrawString(L"WINDOW", -1, &labelFont, Gdiplus::RectF(tx, yy, tw, scaleF(14)), &rightAlign, &faintBrush);
+            g.DrawString(tr(L"BAND"), -1, &labelFont, Gdiplus::PointF(tx, yy), &faintBrush);
+            g.DrawString(tr(L"EXIT AT"), -1, &labelFont, Gdiplus::PointF(exitX, yy), &faintBrush);
+            g.DrawString(tr(L"WINDOW"), -1, &labelFont, Gdiplus::RectF(tx, yy, tw, scaleF(14)), &rightAlign, &faintBrush);
         }
         yy += scaleF(18);
         for (const HaloPass& pass : plan.passes) {
@@ -641,8 +642,8 @@ float MinerGUI::drawHaloCard(Gdiplus::Graphics& g, float x, float y, float width
                 g.DrawString(exit.c_str(), -1, &figureFont,
                              Gdiplus::PointF(exitX, std::round(baseline - fontAscent(figureFont))),
                              marked ? &accentBrush : &textBrush);
-                const wchar_t* note = pass.band == HALO_DENSEST_BAND ? L"densest"
-                                      : pass.band == HALO_SPARSE_BAND ? L"sparse"
+                const wchar_t* note = pass.band == HALO_DENSEST_BAND ? tr(L"densest")
+                                      : pass.band == HALO_SPARSE_BAND ? tr(L"sparse")
                                                                       : L"";
                 g.DrawString(note, -1, &noteFont, Gdiplus::PointF(noteX, std::round(baseline - fontAscent(noteFont))),
                              marked && pass.band == HALO_DENSEST_BAND ? &greenBrush : &faintBrush);
@@ -658,7 +659,7 @@ float MinerGUI::drawHaloCard(Gdiplus::Graphics& g, float x, float y, float width
 
     // ...and what to do with them
     if (best) {
-        const std::wstring foot = L"Plot " + toW(plan.to) + L", then leave quantum travel at the distance left.";
+        const std::wstring foot = tr(L"Plot ") + toW(plan.to) + tr(L", then leave quantum travel at the distance left.");
         yy += scaleF(8);
         Gdiplus::RectF footH;
         g.MeasureString(foot.c_str(), -1, &noteFont, Gdiplus::RectF(0, 0, width, scaleF(200)), nullptr, &footH);
@@ -778,11 +779,11 @@ std::string MinerGUI::uexMarketWanted() const {
 
 // A listing's unit as its player wrote it, SCU written the usual way
 static std::wstring unitWord(const std::string& unit) {
-    if (unit.empty()) return L"unit";
+    if (unit.empty()) return tr(L"unit");
     std::string lower = unit;
     std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-    if (lower == "scu") return L"SCU";
-    if (lower == "cscu") return L"cSCU";
+    if (lower == "scu") return tr(L"SCU");
+    if (lower == "cscu") return tr(L"cSCU");
     return toW(unit);
 }
 
@@ -807,8 +808,8 @@ std::wstring MinerGUI::rockMarketLine() const {
         }
     }
     if (!bestBuyer) return L"";
-    return L"UEX market: Player buying " + toW(bestPart->ore) + L" (quality " + std::to_wstring(bestPart->quality) +
-           L") at " + formatNumber((int)(std::min)(bestBuyer->price, 2.0e9)) + L" aUEC per " +
+    return tr(L"UEX market: Player buying ") + toW(bestPart->ore) + tr(L" (quality ") + std::to_wstring(bestPart->quality) +
+           tr(L") at ") + formatNumber((int)(std::min)(bestBuyer->price, 2.0e9)) + tr(L" aUEC per ") +
            unitWord(bestBuyer->unit);
 }
 
@@ -888,14 +889,14 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
     // where they fit, the count and the order on a line under the heading
     // where a long ore's name would run into them
     float sortW = 0;
-    for (const wchar_t* way : {L"Newest", L"Price"}) {
+    for (const wchar_t* way : {tr(L"Newest"), tr(L"Price")}) {
         Gdiplus::RectF wayW;
         g.MeasureString(way, -1, &subFont, Gdiplus::PointF(0, 0), &wayW);
         sortW += wayW.Width + scaleF(8);
     }
     auto countOf = [](const std::vector<const UexListing*>& rows) {
-        std::wstring count = rows.empty() ? L"" : std::to_wstring(rows.size()) + (rows.size() == 1 ? L" listing" : L" listings");
-        if (!count.empty()) count += L"  \u00B7  sort:";
+        std::wstring count = rows.empty() ? L"" : std::to_wstring(rows.size()) + (rows.size() == 1 ? tr(L" listing") : tr(L" listings"));
+        if (!count.empty()) count += tr(L"  \u00B7  sort:");
         return count;
     };
     auto headTwoLines = [&](const wchar_t* label, const std::vector<const UexListing*>& rows) {
@@ -906,8 +907,8 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
         return labelW.Width + scaleF(3) + lineWidth(g, oreUpper, smallFont) + scaleF(8) + countW + sortW > rw;
     };
     const float headMore = scaleF(16);   // the count and the order, on a line of their own
-    const wchar_t* buyLabel = L"PLAYERS BUYING  \u00B7";
-    const wchar_t* sellLabel = L"PLAYERS SELLING  \u00B7";
+    const wchar_t* buyLabel = tr(L"PLAYERS BUYING  \u00B7");
+    const wchar_t* sellLabel = tr(L"PLAYERS SELLING  \u00B7");
     const float buyHeadH = headH + (headTwoLines(buyLabel, buying) ? headMore : 0.0f);
     const float sellHeadH = headH + (headTwoLines(sellLabel, selling) ? headMore : 0.0f);
     // A listing's title beside its price, on more lines where it is longer
@@ -920,15 +921,15 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
         std::wstring rest;    // the third line and what follows it, on the third and cut
     };
     Gdiplus::RectF oneTitle, twoTitles;
-    g.MeasureString(L"Ag", -1, &titleFont, Gdiplus::PointF(0, 0), &oneTitle);
-    g.MeasureString(L"Ag\nAg", -1, &titleFont, Gdiplus::RectF(0, 0, 100000.0f, 100000.0f), &twoTitles);
+    g.MeasureString(tr(L"Ag"), -1, &titleFont, Gdiplus::PointF(0, 0), &oneTitle);
+    g.MeasureString(tr(L"Ag\nAg"), -1, &titleFont, Gdiplus::RectF(0, 0, 100000.0f, 100000.0f), &twoTitles);
     const float titleStep = (std::max)(1.0f, twoTitles.Height - oneTitle.Height);   // a line, to the next
     auto titlePlace = [&](const UexListing& listing) {
         TitlePlace at;
         const std::wstring price = formatNumber((int)(std::min)(listing.price, 2.0e9));
-        const std::wstring unit = L" aUEC / " + unitWord(listing.unit);
+        const std::wstring unit = tr(L" aUEC / ") + unitWord(listing.unit);
         at.x = rx;
-        if (listing.quality > 0) at.x += lineWidth(g, L"Q" + std::to_wstring(listing.quality), qualityFont) + scaleF(4);
+        if (listing.quality > 0) at.x += lineWidth(g, tr(L"Q") + std::to_wstring(listing.quality), qualityFont) + scaleF(4);
         at.room = rx + rw - lineWidth(g, unit, subFont) - lineWidth(g, price, priceFont) - scaleF(10) - at.x;
         const Fitted fitted = fitLines(g, toW(listing.title), titleFont, at.room);
         if (fitted.more <= 0) return at;
@@ -959,7 +960,7 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
     };
     // the hint under the last card: in the card's padding as well, and on
     // two lines where even that is too narrow
-    const std::wstring hint = L"Click a listing to open it on uexcorp.space and message the player";
+    const std::wstring hint = tr(L"Click a listing to open it on uexcorp.space and message the player");
     const float hintLeft = cardX + scaleF(6);
     const Fitted hintLines = fitLines(g, hint, subFont, rx + rw - hintLeft);
     const float lastFootH = footH + hintLines.more;
@@ -995,8 +996,8 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
         const float sortY = twoLineHead ? ry + headMore : ry;
         // the order, on the right: the one in use bright, the other a link
         float sortLeft = rx + rw;
-        for (const wchar_t* way : {L"Newest", L"Price"}) {
-            const bool on = (way == std::wstring(L"Newest")) == marketByRecent_;
+        for (const wchar_t* way : {tr(L"Newest"), tr(L"Price")}) {
+            const bool on = (way == std::wstring(tr(L"Newest"))) == marketByRecent_;
             Gdiplus::RectF wayW;
             g.MeasureString(way, -1, &subFont, Gdiplus::PointF(0, 0), &wayW);
             sortLeft -= wayW.Width;
@@ -1013,9 +1014,9 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
         if (rows.empty()) {
             std::wstring none;
             if (!uexEnabled_) none = L"";
-            else if (entry == uexMarket_.end()) none = L"Loading listings from uexcorp.space\u2026";
-            else if (!entry->second.listings) none = L"Listings could not be loaded from uexcorp.space (" + shownW(entry->second.note) + L")";
-            else none = L"No open listings";
+            else if (entry == uexMarket_.end()) none = tr(L"Loading listings from uexcorp.space\u2026");
+            else if (!entry->second.listings) none = tr(L"Listings could not be loaded from uexcorp.space (") + shownW(entry->second.note) + L")";
+            else none = tr(L"No open listings");
             g.DrawString(none.c_str(), -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(2)), &dimBrush);
         }
         for (int i = 0; i < shown && i < (int)rows.size(); i++) {
@@ -1033,7 +1034,7 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
             planHits_.push_back({band, 7, thread.empty() ? listing.url() : thread});
             // the price and its unit, as the player wrote them
             const std::wstring price = formatNumber((int)(std::min)(listing.price, 2.0e9));
-            const std::wstring unit = L" aUEC / " + unitWord(listing.unit);
+            const std::wstring unit = tr(L" aUEC / ") + unitWord(listing.unit);
             Gdiplus::RectF priceW, unitW;
             g.MeasureString(price.c_str(), -1, &priceFont, Gdiplus::PointF(0, 0), &priceW);
             g.MeasureString(unit.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &unitW);
@@ -1042,7 +1043,7 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
             g.DrawString(price.c_str(), -1, &priceFont, Gdiplus::PointF(unitX - priceW.Width, ry), &textBrush);
             // the quality, in its rarity's colour, before the title
             if (listing.quality > 0) {
-                const std::wstring q = L"Q" + std::to_wstring(listing.quality);
+                const std::wstring q = tr(L"Q") + std::to_wstring(listing.quality);
                 Gdiplus::SolidBrush qualityBrush(qualityColor(listing.quality));
                 g.DrawString(q.c_str(), -1, &qualityFont, Gdiplus::PointF(rx, ry + scaleF(1)), &qualityBrush);
             }
@@ -1071,12 +1072,12 @@ void MinerGUI::paintMarketColumn(Gdiplus::Graphics& g, int cw, int ch, float car
             // how lately its player touched it: UEX approves a listing anew
             // on every edit or renewal, and lets it lapse 60 days after
             if (listing.renewed > 0) {
-                sub += (listing.renewed - listing.added > 86400 ? L"  \u00B7  renewed " : L"  \u00B7  posted ") +
+                sub += (listing.renewed - listing.added > 86400 ? tr(L"  \u00B7  renewed ") : tr(L"  \u00B7  posted ")) +
                        reportAge(listing.renewed, now);
             }
             float subX = rx;
             if (talking) {
-                const wchar_t* mine = L"Your conversation  \u00B7  ";
+                const wchar_t* mine = tr(L"Your conversation  \u00B7  ");
                 Gdiplus::RectF mineW;
                 g.MeasureString(mine, -1, &subFont, Gdiplus::PointF(0, 0), &mineW);
                 g.DrawString(mine, -1, &subFont, Gdiplus::PointF(rx, subY), &accentBrush);

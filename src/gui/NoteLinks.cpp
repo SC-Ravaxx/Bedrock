@@ -1,6 +1,7 @@
 // Links in a note: the link table, suggesting a link while typing, the
 // suggestion popup, styling links and opening what a link names.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -233,10 +234,10 @@ LRESULT MinerGUI::handleSuggestMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
                 g.DrawString(toW(link.name).c_str(), -1, &nameFont,
                              Gdiplus::PointF(scaleF(24), y + scaleF(3)),
                              i == suggestChoice_ ? &textBrush : &dimBrush);
-                const wchar_t* what = (link.kind == 0)   ? L"ore"
-                                     : (link.kind == 1) ? L"recipe"
-                                     : (link.kind == 3) ? L"system"
-                                                        : L"location";
+                const wchar_t* what = (link.kind == 0)   ? tr(L"ore")
+                                     : (link.kind == 1) ? tr(L"recipe")
+                                     : (link.kind == 3) ? tr(L"system")
+                                                        : tr(L"location");
                 Gdiplus::RectF r(0, y + scaleF(5), (float)rc.right - scaleF(10), rowH);
                 g.DrawString(what, -1, &kindFont, r, &rightAlign,
                              i == suggestChoice_ ? &dimBrush : &faintBrush);
@@ -247,10 +248,10 @@ LRESULT MinerGUI::handleSuggestMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
                 Gdiplus::RectF r(scaleF(8), (float)rc.bottom - scaleF(17), (float)rc.right - scaleF(16), scaleF(16));
                 // With more found than fit, say where in the list you are -
                 // otherwise the eight on screen look like all there is
-                std::wstring hint = L"Enter to link  ·  Keep typing to ignore";
+                std::wstring hint = tr(L"Enter to link  ·  Keep typing to ignore");
                 if (found > shown) {
-                    hint = L"Enter to link  ·  " + std::to_wstring(suggestChoice_ + 1) +
-                           L" of " + std::to_wstring(found) + L"  ·  Scroll for more";
+                    hint = tr(L"Enter to link  ·  ") + std::to_wstring(suggestChoice_ + 1) +
+                           tr(L" of ") + std::to_wstring(found) + tr(L"  ·  Scroll for more");
                 }
                 g.DrawString(hint.c_str(), -1, &hintFont, r, nullptr, &faintBrush);
             }

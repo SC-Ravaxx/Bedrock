@@ -1,6 +1,7 @@
 // One recipe in the Blueprints window: the contract card, its slots with a
 // quality slider each and what they move, and the quality info card.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -129,10 +130,10 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
         if (src.illegal) {
             // a tag in red, so it is seen before anything else on the card
             Gdiplus::RectF w;
-            g.MeasureString(L"ILLEGAL", -1, &labelFont, Gdiplus::PointF(0, 0), &w);
+            g.MeasureString(tr(L"ILLEGAL"), -1, &labelFont, Gdiplus::PointF(0, 0), &w);
             Gdiplus::RectF tag(right - w.Width - scaleF(16), y - scaleF(1), w.Width + scaleF(16), scaleF(18));
             fillRoundRect(g, tag, tag.Height / 2.0f, tint(COL_RED, 36));
-            g.DrawString(L"ILLEGAL", -1, &labelFont, tag, &centred, &redBrush);
+            g.DrawString(tr(L"ILLEGAL"), -1, &labelFont, tag, &centred, &redBrush);
         }
         y += scaleF(26);
     }
@@ -145,7 +146,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     // knowledge for the general profile). The four raw axes say very little
     // on their own; this is the game's own arithmetic on them.
     if (src.score) {
-        g.DrawString(L"DIFFICULTY", -1, &labelFont, Gdiplus::PointF(left, y + scaleF(2)), &faintBrush);
+        g.DrawString(tr(L"DIFFICULTY"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(2)), &faintBrush);
         const float bx = left + scaleF(150);
         const int tenths = src.score;                  // 1.0 to 7.0, in tenths
         // seven segments of one meter, the last lit one filled as far as
@@ -168,7 +169,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
         g.DrawString(score.str().c_str(), -1, &scoreFont, Gdiplus::PointF(sx, y + scaleF(1)), &textBrush);
         Gdiplus::RectF w;
         g.MeasureString(score.str().c_str(), -1, &scoreFont, Gdiplus::PointF(0, 0), &w);
-        g.DrawString(L"of 7", -1, &textFont, Gdiplus::PointF(sx + w.Width, y + scaleF(1)), &dimBrush);
+        g.DrawString(tr(L"of 7"), -1, &textFont, Gdiplus::PointF(sx + w.Width, y + scaleF(1)), &dimBrush);
         y += scaleF(22);
         if (src.riskText[0]) {
             // What the rating means in the game's own words, which beats a bare number
@@ -193,31 +194,31 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     // What comes at you, where the files say so: the spawn tags name no ship,
     // so the count is all that can honestly be given.
     if (src.ships) {
-        row(L"ENEMY SHIPS", L"Up to " + std::to_wstring(src.ships) + L" at a time");
+        row(tr(L"ENEMY SHIPS"), tr(L"Up to ") + std::to_wstring(src.ships) + tr(L" at a time"));
     }
-    row(L"PAYOUT", L"Computed in game from difficulty and distance", false);
+    row(tr(L"PAYOUT"), tr(L"Computed in game from difficulty and distance"), false);
     if (src.reputation[0]) {
         // By scope, as the contract awards it: "100–200 Standing, 50
         // Affinity" - a range where the contracts behind the row differ
-        row(L"REPUTATION", toW(src.reputation) + L" on completion");
+        row(tr(L"REPUTATION"), toW(src.reputation) + tr(L" on completion"));
     }
     if (src.chance && src.chance < 100) {
-        row(L"BLUEPRINT CHANCE", std::to_wstring(src.chance) + L" % on completion");
+        row(tr(L"BLUEPRINT CHANCE"), std::to_wstring(src.chance) + tr(L" % on completion"));
     } else {
-        row(L"BLUEPRINT CHANCE", L"Always, while not owned");
+        row(tr(L"BLUEPRINT CHANCE"), tr(L"Always, while not owned"));
     }
-    if (src.cooldown) row(L"AFTER COMPLETION", L"Blocked " + std::to_wstring(src.cooldown) + L" min");
+    if (src.cooldown) row(tr(L"AFTER COMPLETION"), tr(L"Blocked ") + std::to_wstring(src.cooldown) + tr(L" min"));
     // The wait a player actually sees after a run: the contract comes off
     // the board and is generated again this many minutes after it ends,
     // give or take the variation. The personal block above is "0" on most
     // handlers, so for most contracts this line IS the cooldown.
     if (src.respawn) {
-        std::wstring back = std::to_wstring(src.respawn) + L" min after it ends";
+        std::wstring back = std::to_wstring(src.respawn) + tr(L" min after it ends");
         if (src.respawnVar) back += L"  (\u00B1" + std::to_wstring(src.respawnVar) + L")";
-        row(L"OFFERED AGAIN", back);
+        row(tr(L"OFFERED AGAIN"), back);
     }
-    if (src.abandonCd > 0) row(L"AFTER ABANDONING", L"Blocked " + std::to_wstring(src.abandonCd) + L" min");
-    if (src.onceOnly) row(L"REPEATABLE", L"No - Once only", true);
+    if (src.abandonCd > 0) row(tr(L"AFTER ABANDONING"), tr(L"Blocked ") + std::to_wstring(src.abandonCd) + tr(L" min"));
+    if (src.onceOnly) row(tr(L"REPEATABLE"), tr(L"No - Once only"), true);
     y += scaleF(6);
 
     // ---- what else the same pool holds - and the contract's other pools ----
@@ -228,13 +229,13 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     if (pools) {
         hairline(g, left, y, right);
         y += scaleF(12);
-        std::wstring head = pools > 1 ? L"THIS CONTRACT PAYS OUT OF " + std::to_wstring(pools) + L" POOLS"
-                                      : std::wstring(L"THE SAME POOL ALSO HOLDS");
+        std::wstring head = pools > 1 ? tr(L"THIS CONTRACT PAYS OUT OF ") + std::to_wstring(pools) + tr(L" POOLS")
+                                      : std::wstring(tr(L"THE SAME POOL ALSO HOLDS"));
         g.DrawString(head.c_str(), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
         // ...and the way to it in the planner: what of it is still missing,
         // which missions feed it, rank by rank
         {
-            const std::wstring link = L"Show set in Grind Planner \u203A";
+            const std::wstring link = tr(L"Show set in Grind Planner \u203A");
             Gdiplus::RectF w;
             g.MeasureString(link.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &w);
             const Gdiplus::RectF at(right - w.Width, y - scaleF(1), w.Width, scaleF(16));
@@ -275,7 +276,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
             // as the game's own briefing lays them out, the pool this recipe
             // is in first
             auto poolLabel = [&](int n, const wchar_t* aside) {
-                const std::wstring name = L"POOL " + std::to_wstring(n);
+                const std::wstring name = tr(L"POOL ") + std::to_wstring(n);
                 g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(3)), &dimBrush);
                 if (aside) {
                     Gdiplus::RectF w;
@@ -285,7 +286,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
                 }
                 y += poolHead;
             };
-            poolLabel(1, L"\u00B7  Contains this blueprint");
+            poolLabel(1, tr(L"\u00B7  Contains this blueprint"));
             chips(src.poolFirst, src.poolCount);
             for (int k = 0; k < src.otherCount; k++) {
                 const CraftPoolRun& run = CRAFT_OTHER_POOLS[src.otherFirst + k];
@@ -299,7 +300,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     if (src.briefing[0]) {
         hairline(g, left, y, right);
         y += scaleF(12);
-        g.DrawString(L"BRIEFING", -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
+        g.DrawString(tr(L"BRIEFING"), -1, &labelFont, Gdiplus::PointF(left, y), &faintBrush);
         y += scaleF(18);
         Gdiplus::RectF box(left, y, right - left, card.GetBottom() - y - scaleF(34));
         if (box.Height > scaleF(12)) {
@@ -310,7 +311,7 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
     // ---- how to get rid of it ----
     {
         Gdiplus::RectF r(left, card.GetBottom() - scaleF(22), right - left, scaleF(16));
-        g.DrawString(L"Click anywhere or press Esc to close", -1, &smallFont, r, &rightAlign, &faintBrush);
+        g.DrawString(tr(L"Click anywhere or press Esc to close"), -1, &smallFont, r, &rightAlign, &faintBrush);
     }
     // A click anywhere closes it
     craftHits_.push_back({Gdiplus::RectF(0, 0, (float)cw, (float)ch), 14, 0});
@@ -321,15 +322,15 @@ void MinerGUI::paintContractCard(Gdiplus::Graphics& g, int cw, int ch, const Cra
 // so. Seen in the fabrication kiosk's list: the game's own word. One every
 // player has from the start has no date.
 std::wstring MinerGUI::ownedSinceWords(const std::wstring& stamp) {
-    if (stamp == L"(start)") return L"Known from start  \u00B7  Click to untick";
+    if (stamp == L"(start)") return tr(L"Known from start  \u00B7  Click to untick");
     const bool byHand = stamp.find(L"by hand") != std::wstring::npos;
     const bool assumed = stamp.find(L"(assumed)") != std::wstring::npos;
     const bool kiosk = stamp.find(L"(kiosk)") != std::wstring::npos;
-    return (byHand    ? L"Ticked manually "
-            : kiosk   ? L"Seen at the fabricator "
-            : assumed ? L"Assumed - Contract paid none on "
-                      : L"Since ") +
-           stamp.substr(0, 10) + L"  \u00B7  Click to untick";
+    return (byHand    ? tr(L"Ticked manually ")
+            : kiosk   ? tr(L"Seen at the fabricator ")
+            : assumed ? tr(L"Assumed - Contract paid none on ")
+                      : tr(L"Since ")) +
+           stamp.substr(0, 10) + tr(L"  \u00B7  Click to untick");
 }
 
 void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
@@ -373,7 +374,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
     // Back
     {
         Gdiplus::RectF back(M, (float)scale(12), scaleF(72), scaleF(26));
-        drawButton(g, back, L"\u2039  Back", buttonFont, ButtonKind::Secondary, isHot(hoverCraft_, back), radius);
+        drawButton(g, back, tr(L"\u2039  Back"), buttonFont, ButtonKind::Secondary, isHot(hoverCraft_, back), radius);
         craftHits_.push_back({back, 4, 0});
     }
 
@@ -386,7 +387,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
     // It carries the tick box the list does, so the two read as one switch.
     {
         const bool have = isOwned(craftOpen_);
-        const std::wstring text = have ? L"In your library" : L"Mark as owned";
+        const std::wstring text = have ? tr(L"In your library") : tr(L"Mark as owned");
         Gdiplus::RectF w;
         g.MeasureString(text.c_str(), -1, &buttonFont, Gdiplus::PointF(0, 0), &w);
         const float boxS = scaleF(11), pad = scaleF(10);
@@ -414,8 +415,8 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         // so it is the one amber button on the page
         {
             const int n = cartCountOf(craftOpen_);
-            const std::wstring label = n ? (L"On the list  \u00D7" + std::to_wstring(n))
-                                         : std::wstring(L"Add to list");
+            const std::wstring label = n ? (tr(L"On the list  \u00D7") + std::to_wstring(n))
+                                         : std::wstring(tr(L"Add to list"));
             Gdiplus::RectF lw;
             g.MeasureString(label.c_str(), -1, &buttonFont, Gdiplus::PointF(0, 0), &lw);
             const float bw = lw.Width + scaleF(n ? 12 : 24);
@@ -493,7 +494,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         const float x0 = M + scaleF(84);
         const float titleEm = scaleF(Type::TITLE), wordEm = scaleF(Type::MICRO), valueEm = scaleF(Type::NUMBER);
         const int avg = craftAverageQuality(bp, craftQuality_, CRAFT_MAX_SLOTS);
-        const std::wstring word = L"QUALITY";
+        const std::wstring word = tr(L"QUALITY");
         // the number from 0 to 1000, then its grade from S to F
         const std::wstring value =
             avg >= 0 ? std::to_wstring(avg) + L" \u00B7 " + (wchar_t)craftQualityGrade(avg) : std::wstring();
@@ -513,7 +514,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         g.DrawString(name.c_str(), -1, &markFont, Gdiplus::PointF(x0, (float)scale(9)), &textBrush);
         if (avg >= 0) {
             // on the middle of the name's capitals, each text by its letters
-            const float middle = (float)scale(9) + inkMiddle(L"H", markFamily(), Gdiplus::FontStyleRegular, titleEm);
+            const float middle = (float)scale(9) + inkMiddle(tr(L"H"), markFamily(), Gdiplus::FontStyleRegular, titleEm);
             const Gdiplus::RectF pill(inkRight(name) + pillGap, middle - scaleF(12), pillW, scaleF(24));
             const Gdiplus::RectF info(pill.GetRight() + infoGap, pill.Y, infoS, infoS);
             qualityAnchor = Gdiplus::RectF(pill.X, pill.Y, info.GetRight() - pill.X, pill.Height);
@@ -547,32 +548,32 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
     }
     {
         std::wstring sub = toW(CRAFT_TYPES[bp.type]);
-        if (bp.size >= 0) sub += L"  \u00B7  Size " + std::to_wstring(bp.size);
-        if (bp.grade) { sub += L"  \u00B7  Grade "; sub += (wchar_t)bp.grade; }
+        if (bp.size >= 0) sub += tr(L"  \u00B7  Size ") + std::to_wstring(bp.size);
+        if (bp.grade) { sub += tr(L"  \u00B7  Grade "); sub += (wchar_t)bp.grade; }
         if (bp.itemClass >= 0) sub += L"  \u00B7  " + toW(CRAFT_CLASSES[bp.itemClass]);
         if (bp.maker && bp.maker[0]) sub += L"  \u00B7  " + toW(bp.maker);
         sub += L"  \u00B7  ";
-        if (bp.seconds >= 3600) sub += std::to_wstring(bp.seconds / 3600) + L" h " +
-                                       std::to_wstring((bp.seconds % 3600) / 60) + L" min";
-        else if (bp.seconds >= 60) sub += std::to_wstring(bp.seconds / 60) + L" min";
-        else sub += std::to_wstring(bp.seconds) + L" s";
-        sub += L" to craft";
-        if (bp.knownFromStart) sub += L"  \u00B7  Known from start";
+        if (bp.seconds >= 3600) sub += std::to_wstring(bp.seconds / 3600) + tr(L" h ") +
+                                       std::to_wstring((bp.seconds % 3600) / 60) + tr(L" min");
+        else if (bp.seconds >= 60) sub += std::to_wstring(bp.seconds / 60) + tr(L" min");
+        else sub += std::to_wstring(bp.seconds) + tr(L" s");
+        sub += tr(L" to craft");
+        if (bp.knownFromStart) sub += tr(L"  \u00B7  Known from start");
         else if (bp.missions) {
             sub += L"  \u00B7  ";
-            sub += bp.missions == 1 ? std::wstring(L"Reward from 1 contract")
-                                    : fill(L"Reward from {0} contracts", {std::to_wstring(bp.missions)});
+            sub += bp.missions == 1 ? std::wstring(tr(L"Reward from 1 contract"))
+                                    : fill(tr(L"Reward from {0} contracts"), {std::to_wstring(bp.missions)});
         } else {
-            sub += L"  \u00B7  No known contract reward";
+            sub += tr(L"  \u00B7  No known contract reward");
         }
         g.DrawString(sub.c_str(), -1, &subFont, Gdiplus::PointF(M + scaleF(86), (float)scale(38)), &dimBrush);
     }
 
     // Presets, the four the bench itself offers
     float py = (float)scale(62);
-    g.DrawString(L"QUALITY", -1, &tinyFont, Gdiplus::PointF(M, py + scaleF(7)), &faintBrush);
+    g.DrawString(tr(L"QUALITY"), -1, &tinyFont, Gdiplus::PointF(M, py + scaleF(7)), &faintBrush);
     {
-        const wchar_t* labels[4] = {L"Min", L"Base", L"50 %", L"Max"};
+        const wchar_t* labels[4] = {tr(L"Min"), tr(L"Base"), L"50 %", tr(L"Max")};
         float px = M + scaleF(64);
         for (int i = 0; i < 4; i++) {
             Gdiplus::RectF b(px, py, scaleF(58), scaleF(26));
@@ -589,7 +590,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         Gdiplus::RectF track(px, py, scaleF(112), scaleF(26));
         fillRoundRect(g, track, radius, COL_CARD);
         strokeRoundRect(g, track, radius, COL_BORDER);
-        const wchar_t* modes[2] = {L"Free", L"Snap"};
+        const wchar_t* modes[2] = {tr(L"Free"), tr(L"Snap")};
         for (int i = 0; i < 2; i++) {
             const bool on = (craftSnap_ == (i == 1));
             Gdiplus::RectF b(px, py, scaleF(i == 0 ? 52 : 56), scaleF(26));
@@ -667,7 +668,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(toW(CRAFT_SLOT_NAMES[slot.slot]).c_str(), -1, &slotFont,
                          Gdiplus::PointF(left, y + scaleF(8)), &textBrush);
         } else {
-            g.DrawString(L"Slot", -1, &slotFont, Gdiplus::PointF(left, y + scaleF(8)), &textBrush);
+            g.DrawString(tr(L"Slot"), -1, &slotFont, Gdiplus::PointF(left, y + scaleF(8)), &textBrush);
         }
 
         const std::wstring matName = toW(mat.name);
@@ -685,9 +686,9 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         craftHits_.push_back({matHit, 3, slot.material});
 
         std::wstringstream amount;
-        if (slot.scu > 0) amount << std::fixed << std::setprecision(slot.scu < 1.0f ? 2 : 1) << slot.scu << L" SCU";
+        if (slot.scu > 0) amount << std::fixed << std::setprecision(slot.scu < 1.0f ? 2 : 1) << slot.scu << tr(L" SCU");
         else amount << L"\u00D7" << slot.units;
-        if (slot.minQuality > 1) amount << L"   Min quality " << slot.minQuality;
+        if (slot.minQuality > 1) amount << tr(L"   Min quality ") << slot.minQuality;
         Gdiplus::RectF amountRect(left, my, right - left, scaleF(20));
         g.DrawString(amount.str().c_str(), -1, &rowFont, amountRect, &rightAlign, &dimBrush);
 
@@ -695,7 +696,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         const float sy = y + scaleF(104) + drop;
         const float trackX = left + scaleF(80);
         const float trackW = right - trackX - scaleF(100);
-        g.DrawString(L"QUALITY", -1, &tinyFont, Gdiplus::PointF(left, sy - scaleF(5)), &faintBrush);
+        g.DrawString(tr(L"QUALITY"), -1, &tinyFont, Gdiplus::PointF(left, sy - scaleF(5)), &faintBrush);
 
         const int qMin = (std::max)(1, (int)slot.minQuality);
         const int qMax = (std::max)(qMin + 1, (int)CRAFT_QUALITY_MAX);
@@ -767,7 +768,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         // ...beside the number, not under it: the percentage lives below
         const int band = materialBand(mat, quality);
         if (band) {
-            std::wstring bandText = L"B" + std::to_wstring(band);
+            std::wstring bandText = tr(L"B") + std::to_wstring(band);
             Gdiplus::RectF bandRect(trackX, sy - scaleF(5), trackW + scaleF(96) - scaleF(56), scaleF(18));
             g.DrawString(bandText.c_str(), -1, &tinyFont, bandRect, &rightAlign, &faintBrush);
         }
@@ -778,7 +779,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         // What that does to the item - every value the slot moves, one line
         // each.
         if (slot.effCount == 0) {
-            g.DrawString(L"No stat on this slot - Material and amount only", -1, &subFont,
+            g.DrawString(tr(L"No stat on this slot - Material and amount only"), -1, &subFont,
                          Gdiplus::PointF(left, y + scaleF(128) + drop), &faintBrush);
         }
         for (int k = 0; k < slot.effCount; k++) {
@@ -791,10 +792,10 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
                 g.DrawString(line.c_str(), -1, &statFont, Gdiplus::PointF(left, ly), &dimBrush);
                 Gdiplus::RectF flatRect(left, ly + scaleF(1), right - left, scaleF(18));
                 g.DrawString(effectCurveUnknown(eff)
-                                 ? L"Quality effect not defined in game files"
+                                 ? tr(L"Quality effect not defined in game files")
                                  : effectDataBroken(eff)
-                                       ? L"Game data out of range"
-                                       : L"Any quality accepted",
+                                       ? tr(L"Game data out of range")
+                                       : tr(L"Any quality accepted"),
                              -1, &subFont, flatRect, &rightAlign, &faintBrush);
                 continue;
             }
@@ -808,7 +809,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(line.str().c_str(), -1, &statFont, Gdiplus::PointF(left, ly), &textBrush);
 
             std::wstringstream pctText;
-            if (std::abs(pct) < 0.005) pctText << L"Stock";
+            if (std::abs(pct) < 0.005) pctText << tr(L"Stock");
             else pctText << std::showpos << std::fixed << std::setprecision(2) << pct << L" %";
             Gdiplus::RectF pctRect(left, ly - scaleF(2), right - left, scaleF(20));
             // Green means better, not bigger
@@ -821,9 +822,9 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             // same quality range for every value the slot moves
             if (k == 0) {
                 std::wstringstream range;
-                range << L"Q " << eff.qMin << L"\u2013" << eff.qMax << L"  \u00B7  \u00D7"
+                range << tr(L"Q ") << eff.qMin << L"\u2013" << eff.qMax << L"  \u00B7  \u00D7"
                       << std::fixed << std::setprecision(2) << eff.atMin << L"\u2013\u00D7" << eff.atMax
-                      << L"  \u00B7  base " << CRAFT_QUALITY_BASE;
+                      << tr(L"  \u00B7  base ") << CRAFT_QUALITY_BASE;
                 Gdiplus::RectF rangeRect(left, ly + scaleF(1), right - left - scaleF(86), scaleF(18));
                 g.DrawString(range.str().c_str(), -1, &subFont, rangeRect, &rightAlign, &faintBrush);
             }
@@ -838,10 +839,10 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             const float wy = y + scaleF(66);
             // Say what the numbers are: two bare place names and a percentage
             // do not tell that this is where the ore comes out of the ground.
-            g.DrawString(L"MINE IT AT", -1, &tinyFont, Gdiplus::PointF(left, wy + scaleF(4)), &faintBrush);
+            g.DrawString(tr(L"MINE IT AT"), -1, &tinyFont, Gdiplus::PointF(left, wy + scaleF(4)), &faintBrush);
             float wx = left + scaleF(80);
             if (places.empty()) {
-                g.DrawString(L"No location data", -1, &placeFont,
+                g.DrawString(tr(L"No location data"), -1, &placeFont,
                              Gdiplus::PointF(wx, wy + scaleF(1)), &dimBrush);
             }
             // Some of these names are not places you can fly to. "Lagrange D"
@@ -878,7 +879,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
                 drawn++;
             }
             if (places.size() > drawn) {
-                std::wstring more = L"+" + std::to_wstring((int)(places.size() - drawn)) + L" more";
+                std::wstring more = L"+" + std::to_wstring((int)(places.size() - drawn)) + tr(L" more");
                 g.DrawString(more.c_str(), -1, &subFont, Gdiplus::PointF(wx, wy + scaleF(2)), &faintBrush);
             }
         }
@@ -895,21 +896,21 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         // one right edge for figures; only the hover band runs margin to margin
         const float rowLeft = M + scaleF(14), rowRight = (float)cw - M - scaleF(14);
         hairline(g, M, y + scaleF(2), (float)cw - M);
-        g.DrawString(L"DROPPED BY", -1, &tinyFont, Gdiplus::PointF(M, y + scaleF(13)), &faintBrush);
+        g.DrawString(tr(L"DROPPED BY"), -1, &tinyFont, Gdiplus::PointF(M, y + scaleF(13)), &faintBrush);
         {
             // Every contract that lists it, grouped by employer. No ranking:
             // the game hands out a blueprint you do not own yet, so one
             // contract is not "likelier" than another - the choice is yours.
             const std::wstring count = std::to_wstring(bp.srcCount);
-            std::wstring head = bp.employers > 1 ? fill(L"{0} contracts from {1} outfits",
+            std::wstring head = bp.employers > 1 ? fill(tr(L"{0} contracts from {1} outfits"),
                                                         {count, std::to_wstring(bp.employers)})
-                                : bp.srcCount == 1 ? std::wstring(L"1 contract")
-                                                   : fill(L"{0} contracts", {count});
+                                : bp.srcCount == 1 ? std::wstring(tr(L"1 contract"))
+                                                   : fill(tr(L"{0} contracts"), {count});
             // ...and beside the count, the way over to the planner: it opens
             // on this recipe's name and keeps only the sets that hand it out.
             // The count is drawn as one line with the link so the two sit on one
             // baseline; the link's own width is what can be clicked.
-            const std::wstring link = L"Find in Grind Planner \u203A";
+            const std::wstring link = tr(L"Find in Grind Planner \u203A");
             // The link is drawn first, against the right edge, and the count
             // ends where it begins: one string drawn over the other lands a few
             // pixels off wherever measuring and drawing disagree about a width,
@@ -958,7 +959,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
                     fx += width + scaleF(4);
                 };
                 systemHits_.clear();
-                chip(L"all", "", scaleF(34));
+                chip(tr(L"all"), "", scaleF(34));
                 for (const auto& sys : systems) chip(toW(sys), sys, scaleF(56));
             }
         }
@@ -1009,9 +1010,9 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             {
                 std::wstring note;
                 if (src.chance && src.chance < 100) {
-                    note = std::to_wstring(src.chance) + L" % chance";
+                    note = std::to_wstring(src.chance) + tr(L" % chance");
                 } else if (src.poolSize > 1) {
-                    note = L"1 of " + std::to_wstring(src.poolSize);
+                    note = tr(L"1 of ") + std::to_wstring(src.poolSize);
                 }
                 if (!note.empty()) {
                     Gdiplus::SolidBrush* brush = (src.chance && src.chance < 100)
@@ -1043,9 +1044,9 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             // unfolding it in place would draw the briefing over the rows below.
         }
         if (more) {
-            std::wstring text = L"Showing " + std::to_wstring(craftSourceScroll_ + 1) + L"\u2013" +
-                                std::to_wstring(lastShown + 1) + L" of " +
-                                std::to_wstring(bp.srcCount) + L"  \u00B7  Scroll with mouse wheel";
+            std::wstring text = tr(L"Showing ") + std::to_wstring(craftSourceScroll_ + 1) + L"\u2013" +
+                                std::to_wstring(lastShown + 1) + tr(L" of ") +
+                                std::to_wstring(bp.srcCount) + tr(L"  \u00B7  Scroll with mouse wheel");
             Gdiplus::RectF r(rowLeft, result ? sy2 + scaleF(2) : (float)ch - scaleF(72), rowRight - rowLeft,
                              scaleF(14));
             g.DrawString(text.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
@@ -1060,7 +1061,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
         const float rowH = scaleF(19);
         const float ty = (float)ch - scaleF(68) - rowH;
         hairline(g, M, ty - scaleF(8), (float)cw - M);
-        g.DrawString(L"RESULT", -1, &tinyFont, Gdiplus::PointF(M, ty + scaleF(1)), &faintBrush);
+        g.DrawString(tr(L"RESULT"), -1, &tinyFont, Gdiplus::PointF(M, ty + scaleF(1)), &faintBrush);
         const float tLeft = M + scaleF(64);
         const float tRight = (float)cw - M;
         float tx = tLeft;
@@ -1079,7 +1080,7 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(line.str().c_str(), -1, &statFont,
                          Gdiplus::PointF(tx, tyRow - scaleF(3)), &textBrush);
             std::wstringstream pctText;
-            if (std::abs(pct) < 0.005) pctText << L"  stock";
+            if (std::abs(pct) < 0.005) pctText << tr(L"  stock");
             else pctText << L"  " << std::showpos << std::fixed << std::setprecision(2) << pct << L" %";
             const int dir = totalBetter.count(stat) ? totalBetter[stat] : 2;
             const bool good = (dir == 1) ? (factor < 1.0) : (dir == 0 ? factor > 1.0 : false);
@@ -1099,11 +1100,11 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
 
     const float fy = (float)ch - scaleF(24);
     hairline(g, M, fy - scaleF(10), (float)cw - M);
-    g.DrawString(L"Quality: Drag, click a comb tooth or use the arrow keys  \u00B7  Material "
-                 L"\u2192 Mining locations  \u00B7  Contract \u2192 Contract card  \u00B7  Esc: Back",
+    g.DrawString(tr(L"Quality: Drag, click a comb tooth or use the arrow keys  \u00B7  Material "
+                 L"\u2192 Mining locations  \u00B7  Contract \u2192 Contract card  \u00B7  Esc: Back"),
                  -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
     Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-    std::wstring src = L"Game data  \u00B7  " + toW(CRAFT_DATA_VERSION);
+    std::wstring src = tr(L"Game data  \u00B7  ") + toW(CRAFT_DATA_VERSION);
     g.DrawString(src.c_str(), -1, &subFont, fr, &rightAlign, &faintBrush);
 
     // The quality's calculation lies over everything, so it is drawn last
@@ -1155,7 +1156,7 @@ void MinerGUI::paintQualityInfo(Gdiplus::Graphics& g, int cw, const Gdiplus::Rec
     for (int s = 0; s < bp.count; s++) {
         const CraftSlot& slot = CRAFT_SLOTS[bp.first + s];
         Row r;
-        r.slot = slot.slot >= 0 ? toW(CRAFT_SLOT_NAMES[slot.slot]) : L"Slot " + std::to_wstring(s + 1);
+        r.slot = slot.slot >= 0 ? toW(CRAFT_SLOT_NAMES[slot.slot]) : tr(L"Slot ") + std::to_wstring(s + 1);
         r.material = toW(CRAFT_MATERIALS[slot.material].name);
         r.quality = std::to_wstring(craftQuality_[s]);
         r.count = countText(counts[s].total);
@@ -1169,7 +1170,7 @@ void MinerGUI::paintQualityInfo(Gdiplus::Graphics& g, int cw, const Gdiplus::Rec
             if (!r.values.empty()) r.values += L"  \u00B7  ";
             r.values += toW(CRAFT_STAT_NAMES[e.stat]) + L" " + countText(counts[s].share[e.stat]);
         }
-        if (r.values.empty()) r.values = L"Moves nothing";
+        if (r.values.empty()) r.values = tr(L"Moves nothing");
         if (r.counts) {
             if (!sum.empty()) sum += L" + ";
             sum += r.quality + L" \u00D7 " + r.count;
@@ -1181,20 +1182,20 @@ void MinerGUI::paintQualityInfo(Gdiplus::Graphics& g, int cw, const Gdiplus::Rec
     const float M = (float)scale(MARGIN);
     const float pad = scaleF(16), colGap = scaleF(20);
     const float boxW = (float)cw - 2 * M, innerW = boxW - 2 * pad;
-    const std::wstring title = L"HOW THE QUALITY IS CALCULATED";
+    const std::wstring title = tr(L"HOW THE QUALITY IS CALCULATED");
     // Why a value weighs what it does, in the game's terms, then the numbers
-    const std::wstring why = L"The values an item is made for weigh more than the others. On armor, damage "
+    const std::wstring why = tr(L"The values an item is made for weigh more than the others. On armor, damage "
                              L"mitigation weighs more than temperature insulation. On a weapon, damage and fire "
                              L"rate weigh more than recoil. On a ship component, what it is fitted for weighs more "
                              L"than its Integrity: strength on a shield, speed and fuel consumption on a quantum "
-                             L"drive.";
-    const std::wstring how = L"Main values weigh 3, secondary values 2, all others 1. If several slots move the "
+                             L"drive.");
+    const std::wstring how = tr(L"Main values weigh 3, secondary values 2, all others 1. If several slots move the "
                              L"same value, they share its weight by how much each one moves it. The quality is the "
-                             L"average of the slots' qualities, each slot counted by its weight.";
+                             L"average of the slots' qualities, each slot counted by its weight.");
     const Fitted whyFit = fitLines(g, why, textFont, innerW);
     const Fitted howFit = fitLines(g, how, textFont, innerW);
     // the columns, as wide as their widest entry
-    const std::wstring heads[5] = {L"SLOT", L"MATERIAL", L"QUALITY", L"WEIGHT", L"VALUES"};
+    const std::wstring heads[5] = {tr(L"SLOT"), tr(L"MATERIAL"), tr(L"QUALITY"), tr(L"WEIGHT"), tr(L"VALUES")};
     float colW[4] = {width(heads[0], labelFont), width(heads[1], labelFont), width(heads[2], labelFont),
                      width(heads[3], labelFont)};
     for (const Row& r : rows) {
@@ -1277,8 +1278,8 @@ void MinerGUI::paintQualityInfo(Gdiplus::Graphics& g, int cw, const Gdiplus::Rec
     y += rowH;
     {
         // where the grades begin, the one reached in amber
-        const wchar_t* bands[7] = {L"S from 950", L"A from 900", L"B from 800", L"C from 700",
-                                   L"D from 600", L"E from 400", L"F below 400"};
+        const wchar_t* bands[7] = {tr(L"S from 950"), tr(L"A from 900"), tr(L"B from 800"), tr(L"C from 700"),
+                                   tr(L"D from 600"), tr(L"E from 400"), tr(L"F below 400")};
         const wchar_t grade = (wchar_t)craftQualityGrade(avg);
         float gx = colX[0];
         for (int i = 0; i < 7; i++) {

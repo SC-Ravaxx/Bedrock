@@ -5,6 +5,7 @@
 // the Golem's Pitman, in 4.10.3 - and the line says so instead of that no
 // shop is known.
 #include "CraftingData.h"
+#include "Lang.h"
 
 #include <string>
 
@@ -21,7 +22,7 @@ inline bool hasBlueprint(const std::string& item) {
 
 // ...the line under an item UEX knows no shop for
 inline const wchar_t* noShopWords(const std::string& item) {
-    return hasBlueprint(item) ? L"Craftable only" : L"No shop known to UEX";
+    return hasBlueprint(item) ? tr(L"Craftable only") : tr(L"No shop known to UEX");
 }
 
 }  // namespace SCMiner

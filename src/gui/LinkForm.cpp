@@ -5,6 +5,7 @@
 // opens it; the link's state and the rep are CommunityPage.cpp's. The keys,
 // the caret's blink and the focus go the post form's way (crewTyping).
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -15,19 +16,19 @@ std::wstring linkRefusalWords(const DiscordLink::Sent& sent) {
     using O = DiscordLink::Outcome;
     switch (sent.outcome) {
         case O::BadCode:
-            return L"That code doesn't work. Type /link for a new one.";
+            return tr(L"That code doesn't work. Type /link for a new one.");
         case O::Taken:
-            return L"This in-game name is linked to another Discord account. Ask in #help.";
+            return tr(L"This in-game name is linked to another Discord account. Ask in #help.");
         case O::Limited:
-            return L"Too many tries. Try again later.";
+            return tr(L"Too many tries. Try again later.");
         case O::NoConnection:
-            return L"No connection. Try again.";
+            return tr(L"No connection. Try again.");
         case O::Linked:
         case O::Refused:
             break;
     }
     // (the post form's words for it)
-    return L"The server turned it down (" + std::to_wstring(sent.status) + L")";
+    return tr(L"The server turned it down (") + std::to_wstring(sent.status) + L")";
 }
 
 }  // namespace
@@ -170,7 +171,7 @@ void MinerGUI::drawLinkForm(Gdiplus::Graphics& g, int cw, int ch) {
     std::wstring state;
     Gdiplus::Color stateInk = COL_TEXT_DIM;
     if (linking) {
-        state = L"LINKING";
+        state = tr(L"LINKING");
     } else if (linkState_ == LinkSendState::Refused) {
         state = linkRefusalWords(linkRefusal_);
         stateInk = COL_RED;
@@ -187,17 +188,17 @@ void MinerGUI::drawLinkForm(Gdiplus::Graphics& g, int cw, int ch) {
     mainscanCard(g, card, px);
 
     // ---- what it is, and the handle off the game - or why there is none yet
-    drawOnBaseline(g, L"LINK YOUR DISCORD ACCOUNT", nameFont, textBrush, inkL, top + scaleF(26));
-    drawOnBaseline(g, L"IN-GAME NAME  \u00B7  FROM YOUR GAME", labelFont, faintBrush, inkL, top + scaleF(54));
+    drawOnBaseline(g, tr(L"LINK YOUR DISCORD ACCOUNT"), nameFont, textBrush, inkL, top + scaleF(26));
+    drawOnBaseline(g, tr(L"IN-GAME NAME  \u00B7  FROM YOUR GAME"), labelFont, faintBrush, inkL, top + scaleF(54));
     if (Crews::handleFits(crewHandle_)) {
         drawOnBaseline(g, toW(crewHandle_), nameFont, textBrush, inkL, top + scaleF(76));
     } else {
         Gdiplus::SolidBrush whyBrush(COL_YELLOW);
-        drawOnBaseline(g, L"Not known yet - start Star Citizen", textFont, whyBrush, inkL, top + scaleF(76));
+        drawOnBaseline(g, tr(L"Not known yet - start Star Citizen"), textFont, whyBrush, inkL, top + scaleF(76));
     }
 
     // ---- the code: one line, with the caret
-    drawOnBaseline(g, L"CODE  \u00B7  TYPE /link IN BEDROCK'S DISCORD", labelFont, faintBrush, inkL, top + scaleF(104));
+    drawOnBaseline(g, tr(L"CODE  \u00B7  TYPE /link IN BEDROCK'S DISCORD"), labelFont, faintBrush, inkL, top + scaleF(104));
     const bool typing = crewTyping();
     fillRoundRect(g, linkCodeRect_, radius, COL_CARD_HI);
     strokeRoundRect(g, linkCodeRect_, radius, tint(COL_ACCENT, 220));
@@ -205,7 +206,7 @@ void MinerGUI::drawLinkForm(Gdiplus::Graphics& g, int cw, int ch) {
         const float pad = lineLead(textFont);
         const float caretW = (std::max)(1.0f, std::floor(scaleF(1.5f)));
         const float caretH = std::round(scaleF(15));
-        const float inkAt = inkMiddle(L"H", textFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
+        const float inkAt = inkMiddle(tr(L"H"), textFamily(), Gdiplus::FontStyleRegular, scaleF(Type::BODY));
         const float x0 = linkCodeRect_.X + scaleF(10);
         const std::u32string& text = linkCode_.text();
         const TextLine whole{0, text.size(), true};
@@ -233,13 +234,13 @@ void MinerGUI::drawLinkForm(Gdiplus::Graphics& g, int cw, int ch) {
     const bool ready = !linking && Crews::handleFits(crewHandle_) &&
                        !DiscordLink::code(Chars::toUtf8(linkCode_.text())).empty();
     if (ready) {
-        drawButton(g, linkSendRect_, L"Link", buttonFont, ButtonKind::Primary, isHot(hoverMain_, linkSendRect_), radius);
+        drawButton(g, linkSendRect_, tr(L"Link"), buttonFont, ButtonKind::Primary, isHot(hoverMain_, linkSendRect_), radius);
     } else {
         // nothing to send yet, or one on its way: its outline, as Post has
         strokeRoundRect(g, linkSendRect_, radius, COL_BORDER);
-        g.DrawString(L"Link", -1, &buttonFont, linkSendRect_, &centred, &faintBrush);
+        g.DrawString(tr(L"Link"), -1, &buttonFont, linkSendRect_, &centred, &faintBrush);
     }
-    drawButton(g, linkCancelRect_, L"Cancel", buttonFont, ButtonKind::Secondary, isHot(hoverMain_, linkCancelRect_),
+    drawButton(g, linkCancelRect_, tr(L"Cancel"), buttonFont, ButtonKind::Secondary, isHot(hoverMain_, linkCancelRect_),
                radius);
     if (state.empty()) return;
     Gdiplus::SolidBrush stateBrush(stateInk);

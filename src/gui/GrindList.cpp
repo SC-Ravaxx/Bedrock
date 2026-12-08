@@ -1,5 +1,6 @@
 // The grind planner's list of sets and missions (paintGrindList).
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -35,12 +36,12 @@ static std::wstring roughly(long long v) {
 
 // "27 Mar" of a log stamp, "2026-03-27T16:52:00.000"
 static std::wstring dayOf(const std::string& stamp) {
-    static const wchar_t* const MONTHS[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
-                                            L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+    static const wchar_t* const MONTHS[] = {TR_NOOP(L"Jan"), TR_NOOP(L"Feb"), TR_NOOP(L"Mar"), TR_NOOP(L"Apr"), TR_NOOP(L"May"), TR_NOOP(L"Jun"),
+                                            TR_NOOP(L"Jul"), TR_NOOP(L"Aug"), TR_NOOP(L"Sep"), TR_NOOP(L"Oct"), TR_NOOP(L"Nov"), TR_NOOP(L"Dec")};
     if (stamp.size() < 10) return L"";
     const int m = std::atoi(stamp.substr(5, 2).c_str()), d = std::atoi(stamp.substr(8, 2).c_str());
     if (m < 1 || m > 12 || d < 1) return L"";
-    return std::to_wstring(d) + L" " + MONTHS[m - 1];
+    return std::to_wstring(d) + L" " + tr(MONTHS[m - 1]);
 }
 
 void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
@@ -89,24 +90,24 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         const int missing = CRAFT_BLUEPRINT_COUNT - ownedCount();
         int here = 0;
         for (const auto& set : sets) here += (set.inSystem > 0) ? 1 : 0;
-        std::wstring sub = std::to_wstring(missing) + L" recipes not in library  \u00B7  ";
+        std::wstring sub = std::to_wstring(missing) + tr(L" recipes not in library  \u00B7  ");
         if (grindQuery_.empty() && grindGroup_ < 0 && grindFactions_.empty()) {
             if (grindOpenOnly_ && ranksKnown_) {
-                sub += std::to_wstring((int)sets.size()) + L" of " + std::to_wstring((int)grindSets(false).size()) +
-                       L" reward sets have an available mission";
+                sub += std::to_wstring((int)sets.size()) + tr(L" of ") + std::to_wstring((int)grindSets(false).size()) +
+                       tr(L" reward sets have an available mission");
             } else {
-                sub += std::to_wstring((int)sets.size()) + L" reward sets still contain one";
+                sub += std::to_wstring((int)sets.size()) + tr(L" reward sets still contain one");
             }
             if (here && here != (int)sets.size()) {
-                sub += L", " + std::to_wstring(here) + L" at your location";
+                sub += L", " + std::to_wstring(here) + tr(L" at your location");
             }
         } else {
             // the finder or FROM narrowed it: say so, against the whole
             const int all = (int)grindSets(false).size();
-            sub += grindGroup_ >= 0 ? L"One set, from a contract card  \u00B7  "
-                                    : std::to_wstring((int)sets.size()) + L" of " + std::to_wstring(all) +
-                                          L" sets match  \u00B7  ";
-            sub += L"Esc to clear";
+            sub += grindGroup_ >= 0 ? tr(L"One set, from a contract card  \u00B7  ")
+                                    : std::to_wstring((int)sets.size()) + tr(L" of ") + std::to_wstring(all) +
+                                          tr(L" sets match  \u00B7  ");
+            sub += tr(L"Esc to clear");
         }
         paintMissionsHead(g, cw, sub);
     }
@@ -116,7 +117,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         float fx = left;
         const float fy = (float)scale(62);
         const float chipH = scaleF(22);
-        g.DrawString(L"SYSTEM", -1, &headFont, Gdiplus::PointF(fx, fy + scaleF(5)), &faintBrush);
+        g.DrawString(tr(L"SYSTEM"), -1, &headFont, Gdiplus::PointF(fx, fy + scaleF(5)), &faintBrush);
         fx += scaleF(54);
         // Pills: the chosen one lit the way every chosen thing in the app
         // is, the others a raised surface with no frame round it
@@ -135,14 +136,14 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             grindHits_.push_back({box, 1, value});
             fx += box.Width + scaleF(6);
         };
-        chip(L"Current location", 0);
+        chip(tr(L"Current location"), 0);
         for (int i = 1; i <= 3; i++) chip(CRAFT_SYSTEM_NAMES[i], i);
-        chip(L"All locations", 4);
+        chip(tr(L"All locations"), 4);
         // ...and apart from them a switch of its own: only the sets with a
         // mission the game offers the player at their rank
         if (ranksKnown_) {
             fx += scaleF(10);
-            const wchar_t* label = L"Open to me";
+            const wchar_t* label = tr(L"Open to me");
             Gdiplus::RectF w;
             g.MeasureString(label, -1, &chipFont, Gdiplus::PointF(0, 0), &w);
             const Gdiplus::RectF box(fx, fy, w.Width + scaleF(20), chipH);
@@ -197,7 +198,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             const std::u32string& text = grindQuery_.text();
             const std::wstring shown = Chars::toWide(text);
             if (grindQuery_.empty() && !grindTyping_) {
-                g.DrawString(L"Search missions, outfits or blueprints", -1, &subFont, typed, &oneLine, &faintBrush);
+                g.DrawString(tr(L"Search missions, outfits or blueprints"), -1, &subFont, typed, &oneLine, &faintBrush);
             } else {
                 // what is marked (Ctrl+A, Shift with an arrow) behind the words
                 if (grindTyping_ && grindQuery_.marked()) {
@@ -225,11 +226,11 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         const float s = scaleF(1.0f);
         const float ctrlH = scaleF(26), chipH = scaleF(22), pad = scaleF(8);
         Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-        g.DrawString(L"FROM", -1, &headFont, Gdiplus::PointF(left, fy + scaleF(7)), &faintBrush);
+        g.DrawString(tr(L"FROM"), -1, &headFont, Gdiplus::PointF(left, fy + scaleF(7)), &faintBrush);
         std::vector<Segment> from(2);
-        from[0].text = L"Any";
+        from[0].text = tr(L"Any");
         from[0].on = grindFactions_.empty();
-        from[1].text = L"Select faction";
+        from[1].text = tr(L"Select faction");
         if (!grindFactions_.empty()) from[1].text += L"  \u00B7  " + std::to_wstring((int)grindFactions_.size());
         from[1].on = !grindFactions_.empty();
         from[1].open = grindFactionPick_;
@@ -306,7 +307,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     {
         const float ry = rankTop;
         const float pillH = scaleF(20);
-        g.DrawString(L"YOUR RANK", -1, &headFont, Gdiplus::PointF(left, ry + scaleF(4)), &faintBrush);
+        g.DrawString(tr(L"YOUR RANK"), -1, &headFont, Gdiplus::PointF(left, ry + scaleF(4)), &faintBrush);
         float rx = left + scaleF(74);
         Gdiplus::StringFormat oneLine;
         oneLine.SetLineAlignment(Gdiplus::StringAlignmentCenter);
@@ -322,8 +323,8 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             }
         }
         if (!ranksKnown_ || shown.empty()) {
-            const wchar_t* why = !ranksKnown_ ? L"From game logs - Not known yet"
-                                              : L"No listed mission requires a rank";
+            const wchar_t* why = !ranksKnown_ ? tr(L"From game logs - Not known yet")
+                                              : tr(L"No listed mission requires a rank");
             g.DrawString(why, -1, &subFont, Gdiplus::RectF(rx, ry, edge - rx, pillH), &oneLine, &faintBrush);
         } else {
             size_t k = 0;
@@ -358,7 +359,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 rx += pw + scaleF(6);
             }
             if (k < shown.size()) {
-                const std::wstring more = L"+" + std::to_wstring(shown.size() - k) + L" more";
+                const std::wstring more = L"+" + std::to_wstring(shown.size() - k) + tr(L" more");
                 g.DrawString(more.c_str(), -1, &subFont, Gdiplus::RectF(rx + scaleF(2), ry, edge - rx, pillH), &oneLine,
                              &faintBrush);
             }
@@ -376,14 +377,14 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     const float runsX = edge - whereW - scaleF(8);
     const float missX = runsX - scaleF(120);
     hairline(g, M, top + scaleF(16), right);
-    g.DrawString(L"MISSION TO RUN", -1, &headFont, Gdiplus::PointF(left, top), &faintBrush);
-    g.DrawString(L"STILL MISSING", -1, &headFont,
+    g.DrawString(tr(L"MISSION TO RUN"), -1, &headFont, Gdiplus::PointF(left, top), &faintBrush);
+    g.DrawString(tr(L"STILL MISSING"), -1, &headFont,
                  Gdiplus::RectF(missX - scaleF(100), top, scaleF(100), scaleF(14)), &rightAlign,
                  &faintBrush);
-    g.DrawString(L"REPEATS", -1, &headFont,
+    g.DrawString(tr(L"REPEATS"), -1, &headFont,
                  Gdiplus::RectF(runsX - scaleF(100), top, scaleF(100), scaleF(14)), &rightAlign,
                  &faintBrush);
-    g.DrawString(L"WHERE", -1, &headFont,
+    g.DrawString(tr(L"WHERE"), -1, &headFont,
                  Gdiplus::RectF(edge - whereW, top, whereW, scaleF(14)), &rightAlign, &faintBrush);
 
     // A row's head is one line of words in three faces and four sizes - the
@@ -410,15 +411,15 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         std::wstring outfits;
         for (const auto& outfit : grindFactions_) outfits += (outfits.empty() ? L"" : L", ") + toW(outfit);
         const std::wstring why =
-            grindGroup_ >= 0 ? L"All blueprints of this set are in your library"
+            grindGroup_ >= 0 ? tr(L"All blueprints of this set are in your library")
             : !grindQuery_.empty()
-                ? L"No missing blueprint matches \u201C" + Chars::toWide(grindQuery_.text()) +
-                      L"\u201D - Already in library, or no mission, "
-                      L"blueprint or outfit with that name"
+                ? tr(L"No missing blueprint matches \u201C") + Chars::toWide(grindQuery_.text()) +
+                      tr(L"\u201D - Already in library, or no mission, "
+                      L"blueprint or outfit with that name")
             : !grindFactions_.empty()
-                ? (grindOpenOnly_ && ranksKnown_ ? L"No mission from " + outfits + L" is open to you"
-                                                 : L"Nothing left to earn from " + outfits)
-                : L"Nothing left to earn - Every reward set in the game files is in your library";
+                ? (grindOpenOnly_ && ranksKnown_ ? tr(L"No mission from ") + outfits + tr(L" is open to you")
+                                                 : tr(L"Nothing left to earn from ") + outfits)
+                : tr(L"Nothing left to earn - Every reward set in the game files is in your library");
         g.DrawString(why.c_str(), -1, &bodyFont,
                      Gdiplus::RectF(left, y, edge - left, scaleF(40)), nullptr, &dimBrush);
     }
@@ -533,13 +534,13 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             const std::wstring unit = toW(lad.name);
             const std::wstring held = toW(REP_RANKS[lad.first + mine.rank].name);
             if (mine.rank >= lad.count - 1) {
-                rankFrom = held + L" - Highest rank";
-                rankAmount = L"Approx. " + roughly(mine.reputation) + L" " + unit;
+                rankFrom = held + tr(L" - Highest rank");
+                rankAmount = tr(L"Approx. ") + roughly(mine.reputation) + L" " + unit;
             } else {
                 const long long low = REP_RANKS[lad.first + mine.rank].min;
                 const long long high = REP_RANKS[lad.first + mine.rank + 1].min;
                 rankFrom = held + L"  \u2192  " + toW(REP_RANKS[lad.first + mine.rank + 1].name);
-                rankAmount = L"Approx. " + roughly(mine.reputation) + L" of " + grouped(high) + L" " + unit;
+                rankAmount = tr(L"Approx. ") + roughly(mine.reputation) + tr(L" of ") + grouped(high) + L" " + unit;
                 rankFrac = high > low ? (float)(mine.reputation - low) / (float)(high - low) : 0.0f;
                 // the run of this set's that brings the next rank soonest
                 int best = -1;
@@ -551,32 +552,32 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 if (best >= 0) {
                     const long long gain = CRAFT_SOURCES[best].repGain;
                     const long long runs = (std::max)(1LL, (high - mine.reputation + gain - 1) / gain);
-                    rankNext = fill(runs == 1 ? L"Next rank in approx. 1 run of {1} (+{2} {3} each)"
-                                              : L"Next rank in approx. {0} runs of {1} (+{2} {3} each)",
+                    rankNext = fill(runs == 1 ? tr(L"Next rank in approx. 1 run of {1} (+{2} {3} each)")
+                                              : tr(L"Next rank in approx. {0} runs of {1} (+{2} {3} each)"),
                                     {std::to_wstring(runs), contractTitle(CRAFT_SOURCES[best]), grouped(gain), unit});
                 }
             }
             const std::wstring version = toW(Reputation::versionName(ranksFrom_));
-            const std::wstring counted = fill(ranksFrom_ == Reputation::LIVE_WIPE ? L"since the {0} reset" : L"in the {0} logs",
+            const std::wstring counted = fill(ranksFrom_ == Reputation::LIVE_WIPE ? tr(L"since the {0} reset") : tr(L"in the {0} logs"),
                                               {version});
             const std::wstring since =
-                mine.completions > 0 ? fill(L", +{0} {1} since", {grouped(mine.gained), unit}) : std::wstring();
+                mine.completions > 0 ? fill(tr(L", +{0} {1} since"), {grouped(mine.gained), unit}) : std::wstring();
             if (mine.anchorRank >= 0) {
                 const std::wstring at = toW(REP_RANKS[lad.first + mine.anchorRank].name);
-                rankSource = fill(L"From your logs: {0} since {1} (you took a {0} mission){2}.",
+                rankSource = fill(tr(L"From your logs: {0} since {1} (you took a {0} mission){2}."),
                                   {at, dayOf(mine.anchorStamp), since});
             } else if (mine.set) {
                 const std::wstring at =
                     toW(REP_RANKS[lad.first + Reputation::rankOf(ll, mine.reputation - mine.gained)].name);
-                rankSource = fill(L"You set {0} on {1}{2}.", {at, dayOf(mine.setStamp), since});
+                rankSource = fill(tr(L"You set {0} on {1}{2}."), {at, dayOf(mine.setStamp), since});
             } else if (mine.completions > 0) {
-                rankSource = fill(mine.completions == 1 ? L"From your logs: +{0} {1} from 1 mission {3}."
-                                                        : L"From your logs: +{0} {1} from {2} missions {3}.",
+                rankSource = fill(mine.completions == 1 ? tr(L"From your logs: +{0} {1} from 1 mission {3}.")
+                                                        : tr(L"From your logs: +{0} {1} from {2} missions {3}."),
                                   {grouped(mine.gained), unit, std::to_wstring(mine.completions), counted});
             } else {
-                rankSource = fill(L"Your logs show nothing of this outfit {0}.", {counted});
+                rankSource = fill(tr(L"Your logs show nothing of this outfit {0}."), {counted});
             }
-            rankSource += mine.set ? L" Pick another rank above to change it." : L" Not right? Pick your rank above.";
+            rankSource += mine.set ? tr(L" Pick another rank above to change it.") : tr(L" Not right? Pick your rank above.");
         }
         // Every rank of the ladder as a pill to pick, the one held lit, and
         // with a rank set by hand one more that goes back to the logs. One
@@ -610,7 +611,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             for (int k = 0; k < lad.count; k++) {
                 one(toW(REP_RANKS[lad.first + k].name), k == mine.rank, 6, (lf << 16) | (ll << 8) | k);
             }
-            if (mine.set) one(L"Reset to game logs", false, 8, (lf << 16) | (ll << 8));
+            if (mine.set) one(tr(L"Reset to game logs"), false, 8, (lf << 16) | (ll << 8));
             return ty + tagH - y0;
         };
 
@@ -621,7 +622,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         // never spell out - LOC_UNINITIALIZED in the game's own data. Those
         // read as the outfit, see contractTitle.)
         const bool unnamed = rawTitle(src.title);
-        std::wstring note = unnamed ? std::wstring(L"Not named in game files") : toW(src.faction);
+        std::wstring note = unnamed ? std::wstring(tr(L"Not named in game files")) : toW(src.faction);
         {
             // Every separator below leads with the thing before it, so an
             // empty outfit must not leave a dot hanging at the front
@@ -634,11 +635,11 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 // table rows (missions times blueprints), which means nothing to a player.
                 const CraftSource& low = CRAFT_SOURCES[set.rungs.front()];
                 const CraftSource& high = CRAFT_SOURCES[set.rungs.back()];
-                std::wstring ladder = std::to_wstring(set.rungs.size()) + L" missions";
+                std::wstring ladder = std::to_wstring(set.rungs.size()) + tr(L" missions");
                 if (*low.standing && *high.standing) {
                     ladder += standingRank(low.standing) == standingRank(high.standing)
-                                  ? L" at " + toW(low.standing)
-                                  : L" by rank, " + toW(low.standing) + L" \u2192 " + toW(high.standing);
+                                  ? tr(L" at ") + toW(low.standing)
+                                  : tr(L" by rank, ") + toW(low.standing) + L" \u2192 " + toW(high.standing);
                 }
                 add(ladder);
             } else if (*src.standing) {
@@ -649,19 +650,19 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 bool later = false;   // one of them asks for more than the player has yet
                 for (int r : set.rungs) later = later || rungOpen(r) == -1;
                 if (n == 1) {
-                    add(set.open ? L"Available" : later ? L"Not available yet" : L"No longer offered");
+                    add(set.open ? tr(L"Available") : later ? tr(L"Not available yet") : tr(L"No longer offered"));
                 } else if (set.open == n) {
-                    add(L"All " + std::to_wstring(n) + L" available");
+                    add(tr(L"All ") + std::to_wstring(n) + tr(L" available"));
                 } else if (set.open == 0) {
-                    add(later ? L"None available yet" : L"None offered anymore");
+                    add(later ? tr(L"None available yet") : tr(L"None offered anymore"));
                 } else {
-                    add(std::to_wstring(set.open) + L" of " + std::to_wstring(n) + L" available");
+                    add(std::to_wstring(set.open) + tr(L" of ") + std::to_wstring(n) + tr(L" available"));
                 }
             }
-            if (set.chance != 100) add(std::to_wstring(set.chance) + L" % payout");
+            if (set.chance != 100) add(std::to_wstring(set.chance) + tr(L" % payout"));
             if (!set.also.empty()) {
-                add(L"Also pays into " + std::to_wstring(set.also.size()) +
-                    (set.also.size() == 1 ? L" more set" : L" more sets"));
+                add(tr(L"Also pays into ") + std::to_wstring(set.also.size()) +
+                    (set.also.size() == 1 ? tr(L" more set") : tr(L" more sets")));
             }
         }
         // up to where the line's own words on the right begin
@@ -701,9 +702,9 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 }
                 if (missing > named) names += L"  \u00B7  +" + std::to_wstring(missing - named);
                 const std::wstring head =
-                    missing ? std::to_wstring(missing) + L" of " + std::to_wstring(any.poolCount) + L" missing: " + names
-                            : L"All " + std::to_wstring(any.poolCount) + L" in library";
-                std::wstring by = L"from ";
+                    missing ? std::to_wstring(missing) + tr(L" of ") + std::to_wstring(any.poolCount) + tr(L" missing: ") + names
+                            : tr(L"All ") + std::to_wstring(any.poolCount) + tr(L" in library");
+                std::wstring by = tr(L"from ");
                 for (size_t k = 0; k < a.by.size(); k++) by += (k ? L", " : L"") + a.by[k];
                 AlsoWords w;
                 w.missing = missing > 0;
@@ -840,16 +841,16 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
         }
         {
             figure(std::to_wstring(set.missing),
-                   L"of " + std::to_wstring((std::max)(set.poolSize, set.poolCount)), missX, headBase,
+                   tr(L"of ") + std::to_wstring((std::max)(set.poolSize, set.poolCount)), missX, headBase,
                    &textBrush, &faintBrush);
-            figure(L"~" + std::to_wstring((int)(set.runs + 0.5)), L"runs", runsX, headBase,
+            figure(L"~" + std::to_wstring((int)(set.runs + 0.5)), tr(L"runs"), runsX, headBase,
                    set.inSystem ? &accentBrush : &dimBrush, set.inSystem ? &dimBrush : &faintBrush);
             // ...or where the log has this mission right now: taken, or
             // just finished and blocked by its outfit for a while
             const std::wstring live = contractMoment(src);
             if (!live.empty() || set.respawn > 0) {
                 const std::wstring again =
-                    !live.empty() ? live : L"Again after " + std::to_wstring(set.respawn) + L" min";
+                    !live.empty() ? live : tr(L"Again after ") + std::to_wstring(set.respawn) + tr(L" min");
                 g.DrawString(again.c_str(), -1, &subFont,
                              Gdiplus::RectF(runsX - scaleF(104), subBase - subAsc, scaleF(104),
                                             scaleF(16)),
@@ -870,7 +871,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
             // the same contract run in the wrong one fills a different set.
             const std::string region = jurisdictionOf(src);
             if (!region.empty()) {
-                g.DrawString((L"in " + toW(region)).c_str(), -1, &subFont,
+                g.DrawString((tr(L"in ") + toW(region)).c_str(), -1, &subFont,
                              Gdiplus::RectF(edge - whereW, subBase - subAsc, whereW, scaleF(16)),
                              &rightEllipsis, &accentBrush);
             }
@@ -883,7 +884,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 uy += labelH;
             };
             if (missH > 0) {
-                heading(L"STILL MISSING");
+                heading(tr(L"STILL MISSING"));
                 // (two pixels down in their own room: a tag is a box, and a
                 // box right under its heading crowds it the way words do not)
                 tags(hits, stillMissing, left, uy + scaleF(2), true);
@@ -895,7 +896,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 // the game offers at your rank is the line with your rank on
                 // it. Between the two runs the ladder itself, a dot a rung,
                 // the lead one amber.
-                heading(L"BY RANK");
+                heading(tr(L"BY RANK"));
                 const float rankW = scaleF(124);
                 const float railX = left + rankW + scaleF(8);
                 const float nameX = railX + scaleF(9);
@@ -959,22 +960,22 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                                  Gdiplus::RectF(left, uy, rankW, rungH), &rightEllipsis,
                                  lit ? &dimBrush : &faintBrush);
                     std::wstring name = contractTitle(rung);
-                    if (rung.intro) name += L"  (intro)";
+                    if (rung.intro) name += tr(L"  (intro)");
                     g.DrawString(name.c_str(), -1, &subFont,
                                  Gdiplus::RectF(nameX, uy, edge - nameX, rungH),
                                  nullptr, state < 0 ? &faintBrush : lit ? &textBrush : &dimBrush);
                     std::wstring note;
                     const Gdiplus::Brush* noteInk = &faintBrush;
                     if ((int)r == hereRung) {
-                        note = L"Current location";
+                        note = tr(L"Current location");
                         noteInk = &accentBrush;
                     } else if ((int)r == firstLocked) {
                         const Standing at = standingOn(rung.repFaction, rung.repLadder);
                         const long long need = Reputation::rankMin(rung.repLadder, rung.repRank) - at.reputation;
-                        note = L"Approx. " + roughly((std::max)(need, 0LL)) + L" " + toW(REP_LADDERS[rung.repLadder].name) +
-                               L" remaining";
+                        note = tr(L"Approx. ") + roughly((std::max)(need, 0LL)) + L" " + toW(REP_LADDERS[rung.repLadder].name) +
+                               tr(L" remaining");
                     } else if (state == -2) {
-                        note = L"Offered up to " +
+                        note = tr(L"Offered up to ") +
                                toW(REP_RANKS[REP_LADDERS[rung.repLadder].first + rung.repRankMax].name);
                     }
                     if (const std::wstring live = contractMoment(rung); !live.empty()) {
@@ -997,7 +998,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 // The rank, where it leads and how far along - words at both
                 // ends, a bar between - the ranks to pick from, the run that
                 // gets there soonest, and what it all rests on
-                heading(L"YOUR RANK");
+                heading(tr(L"YOUR RANK"));
                 Gdiplus::RectF fw, aw;
                 g.MeasureString(rankFrom.c_str(), -1, &bodyFont, Gdiplus::PointF(0, 0), &fw);
                 g.MeasureString(rankAmount.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &aw);
@@ -1034,7 +1035,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 // set with the same run. Each line: what of it is still
                 // missing, then which of this set's missions feed it. A click
                 // opens that set, and the pointer over one lights it.
-                heading(L"THE SAME RUNS ALSO PAY OUT OF");
+                heading(tr(L"THE SAME RUNS ALSO PAY OUT OF"));
                 Gdiplus::StringFormat lines;
                 lines.SetTrimming(Gdiplus::StringTrimmingNone);
                 for (const AlsoWords& w : alsoWords) {
@@ -1058,7 +1059,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                 uy += after;
             }
             if (!whereLine.empty()) {
-                heading(L"YOU HAVE TO BE IN ONE OF");
+                heading(tr(L"YOU HAVE TO BE IN ONE OF"));
                 g.DrawString(whereLine.c_str(), -1, &bodyFont,
                              Gdiplus::RectF(left, uy, textW, whereH), nullptr, &dimBrush);
                 uy += whereH + after;
@@ -1073,16 +1074,16 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
     hairline(g, M, footY - scaleF(6), right);
     {
         const std::wstring note =
-            L"Each payout awards a recipe not yet owned, so one run per blueprint. "
-            L"Only Rayari's three sets pay out by chance, at 25 %.";
+            tr(L"Each payout awards a recipe not yet owned, so one run per blueprint. "
+            L"Only Rayari's three sets pay out by chance, at 25 %.");
         g.DrawString(note.c_str(), -1, &subFont,
                      Gdiplus::RectF(left, footY + scaleF(2), edge - left, scaleF(32)), nullptr,
                      &faintBrush);
-        std::wstring keys = L"Click a row for missing blueprints  ·  Scroll "
-                            L"with mouse wheel  ·  G / Esc: Close";
+        std::wstring keys = tr(L"Click a row for missing blueprints  ·  Scroll "
+                            L"with mouse wheel  ·  G / Esc: Close");
         if (drawn < (int)sets.size()) {
-            keys = L"Showing " + std::to_wstring(grindScroll_ + 1) + L"–" +
-                   std::to_wstring(grindScroll_ + drawn) + L" of " +
+            keys = tr(L"Showing ") + std::to_wstring(grindScroll_ + 1) + L"–" +
+                   std::to_wstring(grindScroll_ + drawn) + tr(L" of ") +
                    std::to_wstring((int)sets.size()) + L"  ·  " + keys;
         }
         g.DrawString(keys.c_str(), -1, &subFont,

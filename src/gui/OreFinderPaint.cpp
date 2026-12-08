@@ -1,6 +1,7 @@
 // The Ore Finder's page: pick the ore first, then see where its rocks are
 // (paintPlanner).
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -39,7 +40,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
 
         const float M = (float)scale(MARGIN);
         g.FillRectangle(&accentBrush, M, (float)scale(18), scaleF(8), scaleF(8));
-        g.DrawString(L"Ore Finder", -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
+        g.DrawString(tr(L"Ore Finder"), -1, &markFont, Gdiplus::PointF(M + scaleF(14), (float)scale(8)), &textBrush);
         // UEX's badge in the top right, small and faded so it does not catch the
         // eye: the prices under WHERE TO SELL are theirs. Its lettering alone, on
         // the window's own ground - a black plate behind it stands out too much.
@@ -57,13 +58,13 @@ void MinerGUI::paintPlanner(HDC hdc) {
             }
         }
         g.DrawString(plannerByPlace_
-                         ? L"Select a place before the trip \u00B7 Ores mined there, highest chance first"
-                         : L"Select an ore before the trip \u00B7 Locations where it is the main ore, highest chance first",
+                         ? tr(L"Select a place before the trip \u00B7 Ores mined there, highest chance first")
+                         : tr(L"Select an ore before the trip \u00B7 Locations where it is the main ore, highest chance first"),
                      -1, &subFont, Gdiplus::PointF(M + scaleF(15), (float)scale(36)), &dimBrush);
 
         // System tabs: words, the one in use bright with an amber bar lying
         // on the rule under the row
-        const wchar_t* systems[4] = {L"All", L"Stanton", L"Pyro", L"Nyx"};
+        const wchar_t* systems[4] = {tr(L"All"), L"Stanton", L"Pyro", L"Nyx"};
         const char* systemKeys[4] = {"ALL", "STANTON", "PYRO", "NYX"};
         float px = M;
         const float tabY = (float)scale(64), tabH = scaleF(24);
@@ -88,11 +89,11 @@ void MinerGUI::paintPlanner(HDC hdc) {
         // buy and sell the ore for
         if (uexEnabled_) {
             Gdiplus::RectF measured;
-            g.MeasureString(L"UEX market", -1, &tabFont, Gdiplus::PointF(0, 0), &measured);
+            g.MeasureString(tr(L"UEX market"), -1, &tabFont, Gdiplus::PointF(0, 0), &measured);
             const float tabW = measured.Width + scaleF(16);
             const Gdiplus::RectF tab((float)cw - M - tabW, tabY, tabW, tabH);
             Gdiplus::RectF words(tab.X, tab.Y - scaleF(2), tab.Width, tab.Height);
-            g.DrawString(L"UEX market", -1, &tabFont, words, &centered,
+            g.DrawString(tr(L"UEX market"), -1, &tabFont, words, &centered,
                          (plannerUex_ || isHot(hoverPlan_, tab)) ? &textBrush : &dimBrush);
             if (plannerUex_) {
                 fillRoundRect(g, Gdiplus::RectF(tab.X + scaleF(8), tabY + tabH - scaleF(1.5f), tabW - scaleF(16), scaleF(2)),
@@ -115,7 +116,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
         const float leftW = scaleF(214);
         const float rowH = scaleF(21), groupH = scaleF(20);
         {
-            const wchar_t* lists[2] = {L"By ore", L"By place"};
+            const wchar_t* lists[2] = {tr(L"By ore"), tr(L"By place")};
             hairline(g, M, listTop + scaleF(17), M + leftW);
             float tx = M;
             for (int i = 0; i < 2; i++) {
@@ -211,14 +212,14 @@ void MinerGUI::paintPlanner(HDC hdc) {
         gemMenuAnchor_ = Gdiplus::RectF();
         if ((anyRoc || anyFps) && !plannerByPlace_) {
             y += scaleF(4);
-            g.DrawString(L"GROUND", -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &faintBrush);
+            g.DrawString(tr(L"GROUND"), -1, &smallFont, Gdiplus::PointF(M, y + scaleF(4)), &faintBrush);
             y += groupH;
             if (anyRoc) {
-                oreRow(TR_NOOP("ROC deposits"), COL_ACCENT, L"4,000 / node", 2,
+                oreRow(TR_NOOP("ROC deposits"), COL_ACCENT, tr(L"4,000 / node"), 2,
                        !byPlace && plannerMineral_ == "ROC deposits");
             }
             if (anyFps) {
-                oreRow(TR_NOOP("Hand minables"), COL_GREEN, L"3,000 / node", 2,
+                oreRow(TR_NOOP("Hand minables"), COL_GREEN, tr(L"3,000 / node"), 2,
                        !byPlace && plannerMineral_ == "Hand minables");
             }
         }
@@ -365,17 +366,17 @@ void MinerGUI::paintPlanner(HDC hdc) {
                             pct << std::fixed << std::setprecision(1) << place.share << L" %";
                             outposts.push_back({place.name, place.region, pct.str()});
                         }
-                        outpostsFigures = L"Share within 20 km";
+                        outpostsFigures = tr(L"Share within 20 km");
                     } else if (std::strcmp(row.note, "caves") == 0) {
                         for (const CavePlace& place : cavePlacesFor(row.location)) {
                             std::wstringstream km;
-                            km << std::fixed << std::setprecision(1) << place.caveKm << L" km";
+                            km << std::fixed << std::setprecision(1) << place.caveKm << tr(L" km");
                             outposts.push_back({place.name, place.region, km.str()});
                         }
-                        outpostsFigures = L"Nearest cave";
+                        outpostsFigures = tr(L"Nearest cave");
                     }
                     if (outposts.empty()) continue;
-                    outpostsHead = toW(row.location) + L" outposts  \u00B7";
+                    outpostsHead = toW(row.location) + tr(L" outposts  \u00B7");
                     outpostsGround = toW(row.note);
                     std::transform(outpostsHead.begin(), outpostsHead.end(), outpostsHead.begin(), ::towupper);
                     std::transform(outpostsGround.begin(), outpostsGround.end(), outpostsGround.begin(), ::towupper);
@@ -388,13 +389,13 @@ void MinerGUI::paintPlanner(HDC hdc) {
             // right, the system and how many. Those go on a line under the
             // heading where a long place's name would run into them (Breaker
             // Stations Large Geode), as the market's count does.
-            const std::wstring label = byPlace ? L"MINED AT  \u00B7" : L"WHERE TO FIND  \u00B7";
+            const std::wstring label = byPlace ? tr(L"MINED AT  \u00B7") : tr(L"WHERE TO FIND  \u00B7");
             std::wstring subject = byPlace ? toW(plannerPlace_) : groupNameW(!pickedGem.empty() ? pickedGem : plannerMineral_);
             std::transform(subject.begin(), subject.end(), subject.begin(), ::towupper);
             const size_t count = rows.size();
-            std::wstring scope = (plannerSystem_ == "ALL") ? L"All systems" : toW(plannerSystem_);
+            std::wstring scope = (plannerSystem_ == "ALL") ? tr(L"All systems") : toW(plannerSystem_);
             scope += L"  \u00B7  " + std::to_wstring(count) +
-                     (byPlace ? (count == 1 ? L" ore" : L" ores") : (count == 1 ? L" place" : L" places"));
+                     (byPlace ? (count == 1 ? tr(L" ore") : tr(L" ores")) : (count == 1 ? tr(L" place") : tr(L" places")));
             Gdiplus::RectF labelW;
             g.MeasureString(label.c_str(), -1, &smallFont, Gdiplus::PointF(0, 0), &labelW);
             const bool scopeUnder =
@@ -512,23 +513,23 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     }
                 }
                 if (!partLines.empty() && !hosts.empty()) {
-                    sideNote = L"Also secondary ore: ";
+                    sideNote = tr(L"Also secondary ore: ");
                     for (size_t h = 0; h < hosts.size(); h++) {
                         if (h) sideNote += L", ";
                         const auto& rocks = hosts[h].second;
                         // "of an Ouratite rock", "of a Gold rock", "of Gold and Beryl rocks"
                         if (rocks.size() == 1) {
                             const wchar_t first = rocks[0].empty() ? L'x' : (wchar_t)::towlower(rocks[0][0]);
-                            sideNote += fill(std::wstring(L"aeiou").find(first) != std::wstring::npos ? L"{0} of an {1} rock"
-                                                                                                     : L"{0} of a {1} rock",
+                            sideNote += fill(std::wstring(L"aeiou").find(first) != std::wstring::npos ? tr(L"{0} of an {1} rock")
+                                                                                                     : tr(L"{0} of a {1} rock"),
                                              {hosts[h].first, rocks[0]});
                         } else {
                             std::wstring names;
                             for (size_t k = 0; k < rocks.size(); k++) {
-                                if (k) names += k + 1 == rocks.size() ? L" and " : L", ";
+                                if (k) names += k + 1 == rocks.size() ? tr(L" and ") : L", ";
                                 names += rocks[k];
                             }
-                            sideNote += fill(L"{0} of {1} rocks", {hosts[h].first, names});
+                            sideNote += fill(tr(L"{0} of {1} rocks"), {hosts[h].first, names});
                         }
                     }
                     // (the quality in one piece, "Mostly 511 · 318–783": the
@@ -568,12 +569,12 @@ void MinerGUI::paintPlanner(HDC hdc) {
             std::wstring sellTail;   // under them: the gems no price was reported for
             const bool sellCard = uexEnabled_ && !byPlace && !plannerMineral_.empty();
             const long long nowUtc = (long long)std::time(nullptr);
-            const std::wstring fullTag = L"  \u00B7  Nearly full";
+            const std::wstring fullTag = tr(L"  \u00B7  Nearly full");
             if (sellCard) {
                 if (!uexPrices_) {
-                    sellNote = uexNote_.empty() ? L"Loading prices from uexcorp.space\u2026"
-                                                : L"Prices could not be loaded from uexcorp.space (" + shownW(uexNote_) +
-                                                      L") - Retrying in a few minutes";
+                    sellNote = uexNote_.empty() ? tr(L"Loading prices from uexcorp.space\u2026")
+                                                : tr(L"Prices could not be loaded from uexcorp.space (") + shownW(uexNote_) +
+                                                      tr(L") - Retrying in a few minutes");
                 } else {
                     Gdiplus::RectF priceW, fullW;
                     g.MeasureString((roc || fps) ? L"0,000,000" : L"000,000", -1, &pctFont, Gdiplus::PointF(0, 0), &priceW);
@@ -628,13 +629,13 @@ void MinerGUI::paintPlanner(HDC hdc) {
                         }
                         if (gems.empty()) {
                             sellNote = pickedGem.empty()
-                                           ? std::wstring(L"No terminal reported buying any of these in the last 30 days")
-                                           : L"No terminal reported buying " + toW(pickedGem) + L" in the last 30 days";
+                                           ? std::wstring(tr(L"No terminal reported buying any of these in the last 30 days"))
+                                           : tr(L"No terminal reported buying ") + toW(pickedGem) + tr(L" in the last 30 days");
                         }
                         if (!unpriced.empty() && pickedGem.empty()) {
-                            sellTail = L"No prices reported for ";
+                            sellTail = tr(L"No prices reported for ");
                             for (size_t i = 0; i < unpriced.size(); i++) {
-                                if (i) sellTail += i + 1 == unpriced.size() ? L" and " : L", ";
+                                if (i) sellTail += i + 1 == unpriced.size() ? tr(L" and ") : L", ";
                                 sellTail += toW(unpriced[i]);
                             }
                             sellTail += L".";
@@ -642,8 +643,8 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     } else {
                         const auto& offers = uexPrices_->offersFor(plannerMineral_);
                         if (offers.empty()) {
-                            sellNote = L"No terminal reported buying refined " + toW(plannerMineral_) +
-                                       L" in the last 30 days";
+                            sellNote = tr(L"No terminal reported buying refined ") + toW(plannerMineral_) +
+                                       tr(L" in the last 30 days");
                         }
                         bool homeListed = false;
                         for (const UexOffer& offer : offers) {
@@ -654,7 +655,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                         }
                         if (!offers.empty() && !homeListed) {
                             if (const UexOffer* home = uexPrices_->bestIn(plannerMineral_, currentSystem_)) {
-                                SellLine line = lineOf(toW(home->terminal), *home, L"Best in your system  \u00B7  ");
+                                SellLine line = lineOf(toW(home->terminal), *home, tr(L"Best in your system  \u00B7  "));
                                 line.home = true;
                                 sellLines.push_back(std::move(line));
                             }
@@ -716,30 +717,30 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 Fitted subLines;            // what, how much and where, broken where its parts meet
             };
             auto dealWords = [&](const Trade& deal) {
-                static const wchar_t* const MONTHS[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
-                                                        L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+                static const wchar_t* const MONTHS[] = {TR_NOOP(L"Jan"), TR_NOOP(L"Feb"), TR_NOOP(L"Mar"), TR_NOOP(L"Apr"), TR_NOOP(L"May"), TR_NOOP(L"Jun"),
+                                                        TR_NOOP(L"Jul"), TR_NOOP(L"Aug"), TR_NOOP(L"Sep"), TR_NOOP(L"Oct"), TR_NOOP(L"Nov"), TR_NOOP(L"Dec")};
                 DealWords w;
-                w.verb = deal.sold ? L"Sold" : L"Bought";
-                w.price = formatNumber((int)(deal.perScu() + 0.5)) + L" aUEC / SCU";
+                w.verb = deal.sold ? tr(L"Sold") : tr(L"Bought");
+                w.price = formatNumber((int)(deal.perScu() + 0.5)) + tr(L" aUEC / SCU");
                 // the player's own day: the log's stamp is UTC, and an evening's deal
                 // in America or a morning's in Australia would stand a day off
                 if (const long long utc = Reputation::epochOf(deal.stamp); utc > 0) {
                     const std::time_t t = (std::time_t)utc;
                     std::tm local{};
                     if (localtime_s(&local, &t) == 0 && local.tm_mon >= 0 && local.tm_mon < 12) {
-                        w.day = std::to_wstring(local.tm_mday) + L" " + MONTHS[local.tm_mon] + L" " +
+                        w.day = std::to_wstring(local.tm_mday) + L" " + tr(MONTHS[local.tm_mon]) + L" " +
                                 std::to_wstring(local.tm_year + 1900);
                     }
                 } else if (deal.stamp.size() >= 10) {
                     const int month = std::atoi(deal.stamp.substr(5, 2).c_str());
                     const int dayOfMonth = std::atoi(deal.stamp.substr(8, 2).c_str());
                     if (month >= 1 && month <= 12 && dayOfMonth >= 1) {
-                        w.day = std::to_wstring(dayOfMonth) + L" " + MONTHS[month - 1] + L" " + toW(deal.stamp.substr(0, 4));
+                        w.day = std::to_wstring(dayOfMonth) + L" " + tr(MONTHS[month - 1]) + L" " + toW(deal.stamp.substr(0, 4));
                     }
                 }
                 // "50 SCU", "12.40 SCU": whole where it is whole
                 wchar_t amount[48];
-                printInto(amount, 48, std::abs(deal.scu - std::round(deal.scu)) < 0.005 ? L"%.0f SCU" : L"%.2f SCU",
+                printInto(amount, 48, std::abs(deal.scu - std::round(deal.scu)) < 0.005 ? tr(L"%.0f SCU") : tr(L"%.2f SCU"),
                               deal.scu);
                 std::wstring where = toW(deal.place);
                 if (where.empty()) {
@@ -759,9 +760,9 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     if (!traded.empty() && traded.find(" (") == std::string::npos) {
                         if (deal.sold) {
                             const double best = uexPrices_->bestPrice(traded);
-                            if (best > 0) w.market = L"Currently up to " + formatNumber((int)(best + 0.5));
+                            if (best > 0) w.market = tr(L"Currently up to ") + formatNumber((int)(best + 0.5));
                         } else if (const UexOffer* cheapest = uexPrices_->cheapestBuy(traded)) {
-                            w.market = L"Currently from " + formatNumber((int)(cheapest->price + 0.5));
+                            w.market = tr(L"Currently from ") + formatNumber((int)(cheapest->price + 0.5));
                         }
                     }
                 }
@@ -854,7 +855,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
             }
 
             if (rows.empty()) {
-                g.DrawString(L"No known locations for this ore", -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(4)), &dimBrush);
+                g.DrawString(tr(L"No known locations for this ore"), -1, &subFont, Gdiplus::PointF(rx, ry + scaleF(4)), &dimBrush);
             }
             Gdiplus::StringFormat trimmed;   // a line longer than the card itself, still
             trimmed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
@@ -872,7 +873,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     const float headY = ry + scaleF(10);
                     const float sigY = headY + fontAscent(smallFont) - fontAscent(numFont);
                     g.DrawString(head.c_str(), -1, &smallFont, Gdiplus::PointF(rx, headY), &faintBrush);
-                    g.DrawString(rocGems ? L"4,000 / node" : L"3,000 / node", -1, &numFont,
+                    g.DrawString(rocGems ? tr(L"4,000 / node") : tr(L"3,000 / node"), -1, &numFont,
                                  Gdiplus::RectF(rx, sigY, rw, scaleF(14)), &rightAlign, &faintBrush);
                     ry += headH;
                 }
@@ -919,14 +920,14 @@ void MinerGUI::paintPlanner(HDC hdc) {
             }
             if (more && shown > 0) {
                 // The way the Blueprints list says it
-                std::wstring moreText = L"Showing " + std::to_wstring(first + 1) + L"\u2013" +
-                                        std::to_wstring(first + shown) + L"  \u00B7  Scroll with mouse wheel";
+                std::wstring moreText = tr(L"Showing ") + std::to_wstring(first + 1) + L"\u2013" +
+                                        std::to_wstring(first + shown) + tr(L"  \u00B7  Scroll with mouse wheel");
                 // (as tall as the line: the descenders of "Showing" hang below 12 px)
                 Gdiplus::RectF r(rx, rowsTop + listH, rw, scaleF(15));
                 g.DrawString(moreText.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
             } else if (more) {
                 // no room for a single row under the cards below it
-                std::wstring moreText = L"+" + std::to_wstring((int)rows.size() - first) + L" more";
+                std::wstring moreText = L"+" + std::to_wstring((int)rows.size() - first) + tr(L" more");
                 Gdiplus::RectF r(rx, rowsTop, rw, scaleF(12));
                 g.DrawString(moreText.c_str(), -1, &subFont, r, &rightAlign, &faintBrush);
             }
@@ -971,7 +972,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 cardLight(g, rockCard, scaleF(R_CARD), scaleF(44));
                 cardEdge(g, rockCard, scaleF(R_CARD));
                 float py = rockCard.Y + scaleF(10);
-                const std::wstring label2 = L"ROCK COMPOSITION  \u00B7";
+                const std::wstring label2 = tr(L"ROCK COMPOSITION  \u00B7");
                 std::wstring ore = groupNameW(plannerMineral_);
                 std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
                 g.DrawString(label2.c_str(), -1, &smallFont, Gdiplus::PointF(rx, py), &faintBrush);
@@ -981,7 +982,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     g.DrawString(ore.c_str(), -1, &smallFont, Gdiplus::PointF(rx + measured.Width + scaleF(3), py),
                                  &textBrush);
                 }
-                g.DrawString(L"Share of rock  \u00B7  Quality", -1, &subFont,
+                g.DrawString(tr(L"Share of rock  \u00B7  Quality"), -1, &subFont,
                              Gdiplus::RectF(rx, py + scaleF(1), rw, scaleF(14)), &rightAlign, &faintBrush);
                 py += scaleF(24);
                 // the share after the longest name, the quality right of it
@@ -1022,7 +1023,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 cardLight(g, sellCardR, scaleF(R_CARD), scaleF(44));
                 cardEdge(g, sellCardR, scaleF(R_CARD));
                 float sy = sellCardR.Y + scaleF(10);
-                const std::wstring label4 = L"WHERE TO SELL  \u00B7";
+                const std::wstring label4 = tr(L"WHERE TO SELL  \u00B7");
                 std::wstring ore = groupNameW(pickedGem.empty() ? plannerMineral_ : pickedGem);
                 std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
                 g.DrawString(label4.c_str(), -1, &smallFont, Gdiplus::PointF(rx, sy), &faintBrush);
@@ -1032,7 +1033,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     g.DrawString(ore.c_str(), -1, &smallFont, Gdiplus::PointF(rx + measured.Width + scaleF(3), sy),
                                  &textBrush);
                 }
-                g.DrawString((roc || fps) ? L"Best terminal  \u00B7  aUEC per SCU" : L"Refined  \u00B7  aUEC per SCU", -1,
+                g.DrawString((roc || fps) ? tr(L"Best terminal  \u00B7  aUEC per SCU") : tr(L"Refined  \u00B7  aUEC per SCU"), -1,
                              &subFont, Gdiplus::RectF(rx, sy + scaleF(1), rw, scaleF(14)), &rightAlign, &faintBrush);
                 sy += scaleF(24);
                 if (sellLines.empty()) {
@@ -1079,10 +1080,10 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 }
                 // whose prices they are, and how old the list is
                 if (uexPrices_) {
-                    std::wstring source = L"Prices reported by players on uexcorp.space";
+                    std::wstring source = tr(L"Prices reported by players on uexcorp.space");
                     if (uexFetchedAt_ > 0) {
-                        source += L"  \u00B7  As of " + clockOf(uexFetchedAt_, nowUtc);
-                        if (!uexNote_.empty()) source += L" (update failed since)";
+                        source += tr(L"  \u00B7  As of ") + clockOf(uexFetchedAt_, nowUtc);
+                        if (!uexNote_.empty()) source += tr(L" (update failed since)");
                     }
                     g.DrawString(source.c_str(), -1, &subFont,
                                  Gdiplus::RectF(rx, sellCardR.Y + sellCardH - scaleF(21), rw, scaleF(14)), &rightAlign,
@@ -1098,7 +1099,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 cardLight(g, dealCard, scaleF(R_CARD), scaleF(44));
                 cardEdge(g, dealCard, scaleF(R_CARD));
                 float dy = dealCard.Y + scaleF(10);
-                const std::wstring label3 = L"YOUR TRADES  \u00B7";
+                const std::wstring label3 = tr(L"YOUR TRADES  \u00B7");
                 std::wstring ore = groupNameW(plannerMineral_);
                 std::transform(ore.begin(), ore.end(), ore.begin(), ::towupper);
                 g.DrawString(label3.c_str(), -1, &smallFont, Gdiplus::PointF(rx, dy), &faintBrush);
@@ -1108,7 +1109,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     g.DrawString(ore.c_str(), -1, &smallFont, Gdiplus::PointF(rx + measured.Width + scaleF(3), dy),
                                  &textBrush);
                 }
-                g.DrawString(L"From game log", -1, &subFont,
+                g.DrawString(tr(L"From game log"), -1, &subFont,
                              Gdiplus::RectF(rx, dy + scaleF(1), rw, scaleF(14)), &rightAlign, &faintBrush);
                 dy += scaleF(24);
                 Gdiplus::StringFormat lines;
@@ -1138,7 +1139,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     dy += dealH + w.subLines.more;
                 }
                 if ((int)deals.size() > dealsShown) {
-                    const std::wstring more = L"+" + std::to_wstring((int)deals.size() - dealsShown) + L" earlier";
+                    const std::wstring more = L"+" + std::to_wstring((int)deals.size() - dealsShown) + tr(L" earlier");
                     g.DrawString(more.c_str(), -1, &subFont, Gdiplus::RectF(rx, dy, rw, scaleF(12)), &rightAlign, &faintBrush);
                 }
             }
@@ -1149,15 +1150,15 @@ void MinerGUI::paintPlanner(HDC hdc) {
         // and the card end the page on their own
         const float fy = (float)ch - scaleF(20);
         Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));
-        g.DrawString(L"Game data 5.0", -1, &subFont, fr, &rightAlign, &faintBrush);
+        g.DrawString(tr(L"Game data 5.0"), -1, &subFont, fr, &rightAlign, &faintBrush);
         // ...and before it the way to Report to UEX, a link as the main
         // window's tip jar is one
         if (uexEnabled_) {
             Gdiplus::RectF dataW, linkW;
-            g.MeasureString(L"game data 5.0", -1, &subFont, Gdiplus::PointF(0, 0), &dataW);
-            const std::wstring link = uexAccount_.on              ? L"UEX account \u00B7 Reporting on"
-                                      : uexAccount_.keyEnd.empty() ? L"Connect UEX"
-                                                                   : L"UEX account";
+            g.MeasureString(tr(L"game data 5.0"), -1, &subFont, Gdiplus::PointF(0, 0), &dataW);
+            const std::wstring link = uexAccount_.on              ? tr(L"UEX account \u00B7 Reporting on")
+                                      : uexAccount_.keyEnd.empty() ? tr(L"Connect UEX")
+                                                                   : tr(L"UEX account");
             g.MeasureString(link.c_str(), -1, &subFont, Gdiplus::PointF(0, 0), &linkW);
             const float lx = (float)cw - M - dataW.Width - scaleF(16) - linkW.Width;
             const Gdiplus::RectF hit(lx - scaleF(4), fy - scaleF(3), linkW.Width + scaleF(8), linkW.Height + scaleF(6));
@@ -1169,9 +1170,9 @@ void MinerGUI::paintPlanner(HDC hdc) {
             planHits_.push_back({hit, 5, ""});
         }
         // the left's words
-        std::wstring footer = plannerByPlace_ ? L"F / Esc: Close"
-                                              : L"F / Esc: Close  \u00B7  Tick an ore to highlight it in scans";
-        if (placesScroll) footer += L"  \u00B7  Scroll for more places";
+        std::wstring footer = plannerByPlace_ ? tr(L"F / Esc: Close")
+                                              : tr(L"F / Esc: Close  \u00B7  Tick an ore to highlight it in scans");
+        if (placesScroll) footer += tr(L"  \u00B7  Scroll for more places");
         g.DrawString(footer.c_str(), -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         // a family's list of gems over all of it but the UEX card, and the
         // Aaron Halo's list of places

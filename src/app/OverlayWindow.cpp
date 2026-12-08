@@ -1,6 +1,7 @@
 // The overlay window: its procedure (drag, resize, paint), creating, placing and
 // destroying it. What it draws is MinerGUI's (src/gui/Overlay.cpp).
 #include "AppInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -36,7 +37,7 @@ LRESULT CALLBACK Application::OverlayProc(HWND hwnd, UINT uMsg, WPARAM wParam, L
                                          CLEARTYPE_QUALITY, DEFAULT_PITCH, "Segoe UI");
                 HFONT oldFont = (HFONT)SelectObject(hdc, font);
 #ifdef _WIN32
-                const std::wstring region = L"SCAN REGION";
+                const std::wstring region = tr(L"SCAN REGION");
                 TextOutW(hdc, 6, 4, region.c_str(), (int)region.size());
 #else
                 TextOutA(hdc, 6, 4, "SCAN REGION", 11);   // (the Linux shim draws narrow text only)

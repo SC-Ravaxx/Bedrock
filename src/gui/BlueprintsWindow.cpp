@@ -2,6 +2,7 @@
 // list, the rows behind the list (blueprints, contracts, ranks), the cart
 // picker and the window's messages. The list and one recipe have files of their own.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -73,7 +74,7 @@ bool MinerGUI::createCrafting() {
     RECT desired = {0, 0, scale(CRAFTING_WIDTH), scale(CRAFTING_HEIGHT)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    crafting_ = CreateWindowExW(0, L"SCMinerCrafting", L"Bedrock \u00B7 Blueprints",
+    crafting_ = CreateWindowExW(0, L"SCMinerCrafting", tr(L"Bedrock \u00B7 Blueprints"),
                                 style, CW_USEDEFAULT, CW_USEDEFAULT,
                                 desired.right - desired.left, desired.bottom - desired.top,
                                 hwnd_, nullptr, hInstance_, nullptr);
@@ -185,9 +186,9 @@ const char* const GROUP_GUNS[] = {"FPS Weapon", "Weapon Attachment"};
 
 const MinerGUI::TypeGroup* MinerGUI::typeGroups() {
     static const TypeGroup groups[3] = {
-        {L"SHIP", GROUP_SHIP, (int)(sizeof(GROUP_SHIP) / sizeof(GROUP_SHIP[0]))},
-        {L"ARMOR & CLOTHING", GROUP_ARMOR, (int)(sizeof(GROUP_ARMOR) / sizeof(GROUP_ARMOR[0]))},
-        {L"HANDHELD", GROUP_GUNS, (int)(sizeof(GROUP_GUNS) / sizeof(GROUP_GUNS[0]))},
+        {tr(L"SHIP"), GROUP_SHIP, (int)(sizeof(GROUP_SHIP) / sizeof(GROUP_SHIP[0]))},
+        {TR_NOOP(L"ARMOR & CLOTHING"), GROUP_ARMOR, (int)(sizeof(GROUP_ARMOR) / sizeof(GROUP_ARMOR[0]))},
+        {TR_NOOP(L"HANDHELD"), GROUP_GUNS, (int)(sizeof(GROUP_GUNS) / sizeof(GROUP_GUNS[0]))},
     };
     return groups;
 }
@@ -892,8 +893,8 @@ void MinerGUI::paintCartPickList(Gdiplus::Graphics& g, int cw, int ch) {
     // a method's three factors, at the right of its row
     auto factorsOf = [](const RefiningMethod& m) {
         std::wstringstream fac;
-        fac << std::fixed << std::setprecision(2) << L"Yield \u00D7" << m.yield << L"  Time \u00D7" << m.time
-            << L"  Cost \u00D7" << m.cost;
+        fac << std::fixed << std::setprecision(2) << tr(L"Yield \u00D7") << m.yield << tr(L"  Time \u00D7") << m.time
+            << tr(L"  Cost \u00D7") << m.cost;
         return fac.str();
     };
     if (stations) {

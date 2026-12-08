@@ -2,6 +2,7 @@
 // the rail down the left, the header with the page title, the footer and
 // the owner-drawn buttons. The pages inside the frame live in their own files.
 #include "GuiInternal.h"
+#include "Lang.h"
 #include "RailOrder.h"
 
 #include <algorithm>
@@ -342,13 +343,13 @@ void MinerGUI::createControls() {
 
     // The header's buttons: live, overlay, keys, the gear (settings) and the
     // ? (about).
-    btnLiveMode_ = CreateWindowW(L"BUTTON", L"Live off", btnStyle,
+    btnLiveMode_ = CreateWindowW(L"BUTTON", tr(L"Live off"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_LIVEMODE, hInstance_, nullptr);
 
-    btnOverlay_ = CreateWindowW(L"BUTTON", L"Overlay", btnStyle,
+    btnOverlay_ = CreateWindowW(L"BUTTON", tr(L"Overlay"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_OVERLAY, hInstance_, nullptr);
 
-    btnKeys_ = CreateWindowW(L"BUTTON", L"Keys", btnStyle,
+    btnKeys_ = CreateWindowW(L"BUTTON", tr(L"Keys"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_KEYS, hInstance_, nullptr);
 
     btnAbout_ = CreateWindowW(L"BUTTON", L"?", btnStyle,
@@ -356,31 +357,31 @@ void MinerGUI::createControls() {
 
     // ...and beside the ? the gear, for the settings: drawn, its name there
     // for a screen reader only (paintOwnerButton)
-    btnSettings_ = CreateWindowW(L"BUTTON", L"Settings", btnStyle,
+    btnSettings_ = CreateWindowW(L"BUTTON", tr(L"Settings"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_SETTINGS, hInstance_, nullptr);
 
     // ...and beside the gear a piece of a jigsaw, for the plugins - drawn
     // the same way
-    btnPlugins_ = CreateWindowW(L"BUTTON", L"Plugins", btnStyle,
+    btnPlugins_ = CreateWindowW(L"BUTTON", tr(L"Plugins"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_PLUGINS, hInstance_, nullptr);
 
     // The action row holds the things to look something up in; LIVE is in
     // the header.
-    btnRefinery_ = CreateWindowW(L"BUTTON", L"Refinery", btnStyle,
+    btnRefinery_ = CreateWindowW(L"BUTTON", tr(L"Refinery"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_REFINERY, hInstance_, nullptr);
 
-    btnPlan_ = CreateWindowW(L"BUTTON", L"Ore Finder", btnStyle,
+    btnPlan_ = CreateWindowW(L"BUTTON", tr(L"Ore Finder"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_PLAN, hInstance_, nullptr);
 
-    btnCraft_ = CreateWindowW(L"BUTTON", L"Blueprints", btnStyle,
+    btnCraft_ = CreateWindowW(L"BUTTON", tr(L"Blueprints"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_CRAFT, hInstance_, nullptr);
 
-    btnNotes_ = CreateWindowW(L"BUTTON", L"Notes", btnStyle,
+    btnNotes_ = CreateWindowW(L"BUTTON", tr(L"Notes"), btnStyle,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_NOTES, hInstance_, nullptr);
 
     // The overlay's own: a rock's ores one to a row or all on one line
     // (placeOreRowsButton)
-    btnOreRows_ = CreateWindowW(L"BUTTON", L"Rows", btnStyle & ~WS_VISIBLE,
+    btnOreRows_ = CreateWindowW(L"BUTTON", tr(L"Rows"), btnStyle & ~WS_VISIBLE,
         0, 0, 10, 10, hwnd_, (HMENU)ID_BTN_ORE_ROWS, hInstance_, nullptr);
 
 
@@ -627,14 +628,14 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
         }
     };
 
-    group({{R::Scan, L"Scan", "", page && !datarunnerOpen_, 0, COL_ACCENT},
-           {R::Refinery, L"Refinery", "", refineryVisible_, refineryDoneCount(), COL_GREEN},
-           {R::Finder, L"Ore Finder", "", plannerVisible_, 0, COL_ACCENT},
-           {R::Gear, L"Gear", "", gearPage_, 0, COL_ACCENT},
-           {R::Blueprints, L"Blueprints", "", craftingVisible_, 0, COL_ACCENT},
-           {R::Missions, L"Missions", "", grindVisible_, 0, COL_ACCENT},
+    group({{R::Scan, tr(L"Scan"), "", page && !datarunnerOpen_, 0, COL_ACCENT},
+           {R::Refinery, tr(L"Refinery"), "", refineryVisible_, refineryDoneCount(), COL_GREEN},
+           {R::Finder, tr(L"Ore Finder"), "", plannerVisible_, 0, COL_ACCENT},
+           {R::Gear, tr(L"Gear"), "", gearPage_, 0, COL_ACCENT},
+           {R::Blueprints, tr(L"Blueprints"), "", craftingVisible_, 0, COL_ACCENT},
+           {R::Missions, tr(L"Missions"), "", grindVisible_, 0, COL_ACCENT},
            {R::Wallet, walletWord, "", walletPage_, 0, COL_ACCENT},
-           {R::Notes, L"Notes", "", notesVisible_, 0, COL_ACCENT}},
+           {R::Notes, tr(L"Notes"), "", notesVisible_, 0, COL_ACCENT}},
           footY);
 
     // a short line, then each plugin put in that can run and is to be shown
@@ -655,10 +656,10 @@ void MinerGUI::drawRail(Gdiplus::Graphics& g, int rw, int ch) {
     // the foot: the plugins' list - with how many of them have an update -
     // over the community
     y = (std::max)(y, footY);
-    item(R::Plugins, L"Plugins", "", pluginPage_ && pluginShown_.empty(), pluginUpdates(), COL_ACCENT);
-    if (communityAvailable_) item(R::Community, L"Community", "", communityPage_, 0, COL_ACCENT);
-    item(R::Settings, L"Settings", "", settingsVisible_, 0, COL_ACCENT);
-    item(R::Datarunner, L"Datarunner", "", page && datarunnerOpen_, datarunnerWaiting(), COL_ACCENT);
+    item(R::Plugins, tr(L"Plugins"), "", pluginPage_ && pluginShown_.empty(), pluginUpdates(), COL_ACCENT);
+    if (communityAvailable_) item(R::Community, tr(L"Community"), "", communityPage_, 0, COL_ACCENT);
+    item(R::Settings, tr(L"Settings"), "", settingsVisible_, 0, COL_ACCENT);
+    item(R::Datarunner, tr(L"Datarunner"), "", page && datarunnerOpen_, datarunnerWaiting(), COL_ACCENT);
 }
 
 void MinerGUI::railPick(RailItem item, const std::string& id) {
@@ -787,11 +788,11 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         }
 #endif
         if (shipLabel_.empty()) {
-            g.DrawString(L"Mining companion  ·  Star Citizen 5.0", -1, &font, Gdiplus::RectF(x, y, subRight - x, h),
+            g.DrawString(tr(L"Mining companion  ·  Star Citizen 5.0"), -1, &font, Gdiplus::RectF(x, y, subRight - x, h),
                          &oneLine, &dimBrush);
             return;
         }
-        const wchar_t* lead = L"Star Citizen 5.0  ·";
+        const wchar_t* lead = tr(L"Star Citizen 5.0  ·");
         g.DrawString(lead, -1, &font, Gdiplus::PointF(x, y), &dimBrush);
         Gdiplus::RectF used;
         g.MeasureString(lead, -1, &font, Gdiplus::PointF(0, 0), &used);
@@ -817,23 +818,23 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         const bool wallet = walletPageUp();
         const std::wstring title =
             plugin ? shownW(pluginCurrent_.title)
-                   : std::wstring(gear ? L"Gear" : community ? L"Community" : wallet ? L"Wallet" : L"Scan");
+                   : std::wstring(gear ? tr(L"Gear") : community ? tr(L"Community") : wallet ? tr(L"Wallet") : tr(L"Scan"));
         g.DrawString(title.c_str(), -1, &titleFont, Gdiplus::RectF(x, scaleF(5), subRight - x, scaleF(31)), &oneLine,
                      &textBrush);
         if (plugin) {
             g.DrawString(shownW(pluginCurrent_.subtitle).c_str(), -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
         } else if (community) {
-            g.DrawString(L"Crews, Discord and feedback", -1, &metaFont,
+            g.DrawString(tr(L"Crews, Discord and feedback"), -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
         } else if (wallet) {
-            g.DrawString(L"aUEC from Game Telemetry", -1, &metaFont,
+            g.DrawString(tr(L"aUEC from Game Telemetry"), -1, &metaFont,
                          Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)), &oneLine, &dimBrush);
         } else if (gear) {
             // the game, and where the shops' distances are from
             std::string where = whereSystem_;
             if (!wherePlace_.empty()) where += (where.empty() ? "" : " - ") + wherePlace_;
-            const std::wstring line = L"Star Citizen 5.0" + (where.empty() ? std::wstring() : L"  ·  " + toW(where));
+            const std::wstring line = tr(L"Star Citizen 5.0") + (where.empty() ? std::wstring() : L"  ·  " + toW(where));
             g.DrawString(line.c_str(), -1, &metaFont, Gdiplus::RectF(metaX, scaleF(33), subRight - metaX, scaleF(17)),
                          &oneLine, &dimBrush);
         } else {
@@ -848,7 +849,7 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
             Gdiplus::RectF markW;
             g.MeasureString(L"Bedrock", -1, &markFont, Gdiplus::PointF(0, 0), &markW);
             Gdiplus::Font byFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-            g.DrawString(L"by Ravaxx", -1, &byFont,
+            g.DrawString(tr(L"by Ravaxx"), -1, &byFont,
                          Gdiplus::PointF(M + scaleF(16) + markW.Width, (float)scale(20)), &dimBrush);
         }
         gameLine(subFont, M + scaleF(15), (float)scale(36));
@@ -906,9 +907,9 @@ void MinerGUI::drawHeader(Gdiplus::Graphics& g, int cw, bool stripOnly) {
         Gdiplus::SolidBrush ink(COL_ACCENT_INK);
         g.DrawString(L"!", -1, &markGlyph, mark, &centred, &ink);
         const float words = mark.X + disc + scaleF(10);
-        g.DrawString(L"Star Citizen must run in Borderless Window mode", -1, &noteBold,
+        g.DrawString(tr(L"Star Citizen must run in Borderless Window mode"), -1, &noteBold,
                      Gdiplus::PointF(words, top + scaleF(3)), &accentBrush);
-        g.DrawString(L"Set in Options \u203A Graphics \u203A Window Mode - Capture stays black in Fullscreen", -1,
+        g.DrawString(tr(L"Set in Options \u203A Graphics \u203A Window Mode - Capture stays black in Fullscreen"), -1,
                      &noteFont, Gdiplus::PointF(words, top + scaleF(18)), &dimBrush);
     }
 }
@@ -947,7 +948,7 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
 
     // What the left of the foot will say is settled first, because the
     // tip jar on the right gives way to it rather than being run into.
-    std::wstring leftText = L"Backup / restore data";
+    std::wstring leftText = tr(L"Backup / restore data");
     Gdiplus::SolidBrush* leftBrush = &dimBrush;
     bool leftClickable = true;
     bool pluginNoteNow = false;
@@ -1018,17 +1019,17 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
     } else if (updateWaiting) {
         leftBrush = &accentBrush;
         if (updateState_ == 3) {
-            leftText = L"Bedrock " + toW(updateVersion_) + L" available  ·  Click to download";
+            leftText = tr(L"Bedrock ") + toW(updateVersion_) + tr(L" available  ·  Click to download");
         } else if (updateState_ == 4) {
-            leftText = L"Downloading " + toW(updateVersion_) + L"  ·  " +
+            leftText = tr(L"Downloading ") + toW(updateVersion_) + L"  ·  " +
                        std::to_wstring(updatePercent_) + L" %";
             leftBrush = &dimBrush;
             leftClickable = false;
         } else if (updateState_ == 5) {
-            leftText = L"Bedrock " + toW(updateVersion_) +
-                       L" ready  ·  Click to install and restart";
+            leftText = tr(L"Bedrock ") + toW(updateVersion_) +
+                       tr(L" ready  ·  Click to install and restart");
         } else {
-            leftText = L"Update: " + shownW(updateNote_);
+            leftText = tr(L"Update: ") + shownW(updateNote_);
             leftBrush = &faintBrush;
             leftClickable = false;
         }
@@ -1054,7 +1055,7 @@ void MinerGUI::drawFooter(Gdiplus::Graphics& g, int cw, int ch) {
     // is an update sentence, the lead-in goes and the link stays, and if
     // even that will not fit, the update has the foot to itself.
     {
-        const wchar_t* ask = L"Support development:";
+        const wchar_t* ask = tr(L"Support development:");
         const wchar_t* link = L"ko-fi.com/ravaxx";
         Gdiplus::RectF linkW, askW;
         g.MeasureString(link, -1, &footerFont, Gdiplus::PointF(0, 0), &linkW);
@@ -1159,7 +1160,7 @@ void MinerGUI::paintOwnerButton(Gdiplus::Graphics& g, const DRAWITEMSTRUCT* dis,
         buttonWords.resize((size_t)(std::max)(0, GetWindowTextW(dis->hwndItem, buttonWords.data(), (int)buttonWords.size())));
     }
     // the overlay's switch says the way it is, whatever its text was last set to
-    if (id == ID_BTN_ORE_ROWS) buttonWords = overlayOreRows_ ? L"Rows" : L"Line";
+    if (id == ID_BTN_ORE_ROWS) buttonWords = overlayOreRows_ ? tr(L"Rows") : tr(L"Line");
     // ...and the gear's name is for a screen reader: the gear says it here,
     // and the jigsaw piece the plugins'
     if (id == ID_BTN_SETTINGS || id == ID_BTN_PLUGINS) buttonWords.clear();

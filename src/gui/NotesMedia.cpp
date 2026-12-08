@@ -1,6 +1,7 @@
 // Pictures kept with a note: pasting and adding them, the rail of pictures
 // beside the note, and the window that shows one picture without leaving Bedrock.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -123,7 +124,7 @@ void MinerGUI::mediaSays(const std::wstring& text, bool reread) {
 bool MinerGUI::pasteIntoOpenNote() {
     if (noteFolder_ < 0 || noteIndex_ < 0) return false;
     if (!OpenClipboard(notes_)) {
-        mediaSays(L"Clipboard unavailable", false);
+        mediaSays(tr(L"Clipboard unavailable"), false);
         return false;
     }
     std::vector<std::filesystem::path> files;
@@ -155,15 +156,15 @@ bool MinerGUI::pasteIntoOpenNote() {
         saveNote();
         const std::filesystem::path file = nextMediaPath(".jpg");
         if (file.empty()) {
-            mediaSays(L"No target note", false);
+            mediaSays(tr(L"No target note"), false);
             return false;
         }
         const bool ok = writeJpeg(*picture, file);
-        mediaSays(ok ? L"Pasted from clipboard" : L"Picture could not be saved", ok);
+        mediaSays(ok ? tr(L"Pasted from clipboard") : tr(L"Picture could not be saved"), ok);
         return ok;
     }
     if (!files.empty()) return addFilesToOpenNote(files);
-    mediaSays(L"No picture on clipboard", false);
+    mediaSays(tr(L"No picture on clipboard"), false);
     return false;
 }
 
@@ -187,12 +188,12 @@ bool MinerGUI::addFilesToOpenNote(const std::vector<std::filesystem::path>& file
         if (!ec) added++;
     }
     if (!added) {
-        mediaSays(refused ? L"Pictures only" : L"File could not be copied",
+        mediaSays(refused ? tr(L"Pictures only") : tr(L"File could not be copied"),
                   false);
         return false;
     }
-    mediaSays(added == 1 ? std::wstring(L"Picture added")
-                         : std::to_wstring(added) + L" pictures added",
+    mediaSays(added == 1 ? std::wstring(tr(L"Picture added"))
+                         : std::to_wstring(added) + tr(L" pictures added"),
               true);
     return true;
 }
@@ -201,8 +202,8 @@ bool MinerGUI::pickFilesForOpenNote() {
     if (headless_ || noteFolder_ < 0 || noteIndex_ < 0) return false;
     const std::wstring path =
         askForDataFile(notes_, false, L"",
-                       dialogFilter({{L"Pictures (*.png;*.jpg;*.jpeg)", L"*.png;*.jpg;*.jpeg"}, {L"All files", L"*.*"}}).c_str(),
-                       L"Add a picture to this note", nullptr);
+                       dialogFilter({{tr(L"Pictures (*.png;*.jpg;*.jpeg)"), L"*.png;*.jpg;*.jpeg"}, {tr(L"All files"), L"*.*"}}).c_str(),
+                       tr(L"Add a picture to this note"), nullptr);
     if (path.empty()) return false;   // thought better of it
     return addFilesToOpenNote({std::filesystem::path(path)});
 }
@@ -261,13 +262,13 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
         const Gdiplus::GraphicsState saved = g.Save();
         g.TranslateTransform(rail.X + rail.Width / 2, rail.Y + scaleF(34));
         g.RotateTransform(90.0f);
-        g.DrawString(L"MEDIA", -1, &headFont, Gdiplus::PointF(0, -scaleF(6)),
+        g.DrawString(tr(L"MEDIA"), -1, &headFont, Gdiplus::PointF(0, -scaleF(6)),
                      media_.empty() ? &faintBrush : &dimBrush);
         g.Restore(saved);
         fold(rail.X + rail.Width / 2, rail.Y + scaleF(16), true);
         if (!media_.empty()) {
             Gdiplus::RectF word;
-            g.MeasureString(L"MEDIA", -1, &headFont, Gdiplus::PointF(0, 0), &word);
+            g.MeasureString(tr(L"MEDIA"), -1, &headFont, Gdiplus::PointF(0, 0), &word);
             const std::wstring count = std::to_wstring(media_.size());
             const float d = scaleF(16);
             const Gdiplus::RectF badge(rail.X + (rail.Width - d) / 2, rail.Y + scaleF(34) + word.Width + scaleF(6),
@@ -284,7 +285,7 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
     float y = rail.Y + scaleF(10);
     {
         const std::wstring text =
-            media_.empty() ? std::wstring(L"MEDIA") : L"MEDIA  ·  " + std::to_wstring(media_.size());
+            media_.empty() ? std::wstring(tr(L"MEDIA")) : tr(L"MEDIA  ·  ") + std::to_wstring(media_.size());
         g.DrawString(text.c_str(), -1, &headFont, Gdiplus::PointF(left, y + scaleF(4)), &faintBrush);
         fold(right - scaleF(4), y + scaleF(10), false);
         noteHits_.push_back({Gdiplus::RectF(rail.X, rail.Y, rail.Width, scaleF(26)), 20, 0});
@@ -299,8 +300,8 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
             drawButton(g, box, label, buttonFont, ButtonKind::Secondary, false, scaleF(R_CONTROL));
             noteHits_.push_back({box, kind, 0});
         };
-        button(L"Paste", 21, 0);
-        button(L"Add file", 22, 1);
+        button(tr(L"Paste"), 21, 0);
+        button(tr(L"Add file"), 22, 1);
     }
     y += scaleF(30);
     if (!mediaNotice_.empty()) {
@@ -308,14 +309,14 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
                      Gdiplus::RectF(left, y, right - left, scaleF(30)), nullptr, &accentBrush);
     } else {
         // two lines where the rail is too narrow for one
-        g.DrawString(L"Ctrl+V pastes from the Snipping Tool", -1, &subFont,
+        g.DrawString(tr(L"Ctrl+V pastes from the Snipping Tool"), -1, &subFont,
                      Gdiplus::RectF(left, y, right - left, scaleF(30)), nullptr, &faintBrush);
     }
     y += scaleF(34);
 
     if (media_.empty()) {
-        g.DrawString(L"No media yet. Media stays with the note "
-                     L"when it is renamed, moved or deleted.",
+        g.DrawString(tr(L"No media yet. Media stays with the note "
+                     L"when it is renamed, moved or deleted."),
                      -1, &subFont, Gdiplus::RectF(left, y, right - left, scaleF(60)), nullptr,
                      &faintBrush);
         return;
@@ -329,7 +330,7 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
                                       : scaleF(40);
         if (y + high + scaleF(20) > rail.GetBottom() - scaleF(6)) {
             const std::wstring more = L"+" + std::to_wstring((int)(media_.size() - i)) +
-                                      L" more in the note's folder";
+                                      tr(L" more in the note's folder");
             g.DrawString(more.c_str(), -1, &subFont,
                          Gdiplus::RectF(left, y, wide, scaleF(28)), nullptr, &faintBrush);
             break;
@@ -341,7 +342,7 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
             strokeRoundRect(g, frame, scaleF(R_CONTROL), COL_GLASS_RIM);
         } else {
             fillRoundRect(g, frame, scaleF(R_CONTROL), COL_CARD_HI);
-            g.DrawString(L"Cannot be displayed", -1, &subFont, frame, &centred, &faintBrush);
+            g.DrawString(tr(L"Cannot be displayed"), -1, &subFont, frame, &centred, &faintBrush);
         }
         noteHits_.push_back({frame, 23, (int)i});
         g.DrawString(item.when.c_str(), -1, &subFont,
@@ -351,7 +352,7 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
         const float crossW = armed ? scaleF(66) : scaleF(18);
         const Gdiplus::RectF cross(right - crossW, y + high + scaleF(3), crossW, scaleF(18));
         if (armed) {
-            drawButton(g, cross, L"Remove?", smallButtonFont, ButtonKind::Danger, false, scaleF(R_CONTROL));
+            drawButton(g, cross, tr(L"Remove?"), smallButtonFont, ButtonKind::Danger, false, scaleF(R_CONTROL));
         } else {
             // drawn, like the chevrons, so it sits true in its box
             Gdiplus::Pen pen(COL_TEXT_FAINT, scaleF(1.3f));
@@ -379,7 +380,7 @@ bool MinerGUI::createShot() {
     RECT desired = {0, 0, scale(SHOT_WIDTH), scale(SHOT_HEIGHT)};
     const DWORD style = WS_OVERLAPPEDWINDOW;
     AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    shot_ = CreateWindowExW(0, L"BedrockShot", L"Bedrock · Picture", style,
+    shot_ = CreateWindowExW(0, L"BedrockShot", tr(L"Bedrock · Picture"), style,
                             CW_USEDEFAULT, CW_USEDEFAULT,
                             desired.right - desired.left, desired.bottom - desired.top,
                             notes_ ? notes_ : hwnd_, nullptr, hInstance_, nullptr);
@@ -411,13 +412,13 @@ void MinerGUI::showShot(int index) {
     loadShot();
     shotVisible_ = true;
     {
-        std::wstring title = L"Bedrock · ";
+        std::wstring title = tr(L"Bedrock · ");
         if (noteFolder_ >= 0 && noteIndex_ >= 0 &&
             noteFolder_ < (int)book_.folders().size() &&
             noteIndex_ < (int)book_.folders()[noteFolder_].notes.size()) {
             title += toW(book_.folders()[noteFolder_].notes[noteIndex_].name);
         } else {
-            title += L"Picture";
+            title += tr(L"Picture");
         }
         SetWindowTextW(shot_, title.c_str());
     }
@@ -485,7 +486,7 @@ void MinerGUI::paintShot(HDC hdc) {
             notesRoundCorners(g, at, scaleF(R_CONTROL), COL_BG);
             strokeRoundRect(g, at, scaleF(R_CONTROL), COL_GLASS_RIM);
         } else {
-            g.DrawString(L"Picture could not be read", -1, &subFont,
+            g.DrawString(tr(L"Picture could not be read"), -1, &subFont,
                          Gdiplus::RectF(0, 0, (float)cw, (float)ch - foot), &centred, &faintBrush);
         }
 
@@ -532,15 +533,15 @@ void MinerGUI::paintShot(HDC hdc) {
             g.DrawString(cap, -1, &keyFont, box, &centred, &dimBrush);
             rx = box.X - scaleF(4);
         };
-        words(L"Close", &faintBrush);
-        key(L"Esc");
+        words(tr(L"Close"), &faintBrush);
+        key(tr(L"Esc"));
         if (media_.size() > 1) {
             rx -= scaleF(12);
-            words(L"Browse", &faintBrush);
+            words(tr(L"Browse"), &faintBrush);
             key(L"→");
             key(L"←");
             rx -= scaleF(12);
-            words(std::to_wstring(shotIndex_ + 1) + L" of " + std::to_wstring((int)media_.size()),
+            words(std::to_wstring(shotIndex_ + 1) + tr(L" of ") + std::to_wstring((int)media_.size()),
                   &dimBrush);
         }
     }

@@ -1,6 +1,7 @@
 // The UEX Datarunner page: its status words, the introduction that moves
 // on by itself, the list of entries, typing and the Datarunner card.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -43,7 +44,7 @@ bool MinerGUI::datarunnerReady(size_t i) const {
 }
 
 std::wstring MinerGUI::datarunnerReadyWords(int rows) {
-    return L"READY - Click Send to report " + std::to_wstring(rows) + (rows == 1 ? L" row" : L" rows") + L" to UEX";
+    return tr(L"READY - Click Send to report ") + std::to_wstring(rows) + (rows == 1 ? tr(L" row") : tr(L" rows")) + tr(L" to UEX");
 }
 
 std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, int length, bool full) {
@@ -53,24 +54,24 @@ std::wstring MinerGUI::datarunnerFootWords(bool reading, int waiting, int rows, 
     std::wstring count;
     if (rows > 0) {
         const bool within = length > 0 && rows <= length;
-        count = std::to_wstring(rows) + (within ? L" of " + std::to_wstring(length) : std::wstring()) +
-                ((within ? length : rows) == 1 ? L" row" : L" rows");
+        count = std::to_wstring(rows) + (within ? tr(L" of ") + std::to_wstring(length) : std::wstring()) +
+                ((within ? length : rows) == 1 ? tr(L" row") : tr(L" rows"));
     }
     // at the terminal, none of it read while as many wait as are kept: the
     // pictures waiting, as once he has left
     if (reading && full) {
         const std::wstring waitingWords = datarunnerFootWords(false, waiting, 0, 0);
-        return L"Reading paused" + dot + (waitingWords.empty() ? std::wstring(L"Click to open") : waitingWords);
+        return tr(L"Reading paused") + dot + (waitingWords.empty() ? std::wstring(tr(L"Click to open")) : waitingWords);
     }
     if (reading) {
-        if (rows <= 0) return L"Reading the terminal" + dot + L"Hold the list still for a moment";
+        if (rows <= 0) return tr(L"Reading the terminal") + dot + tr(L"Hold the list still for a moment");
         const bool whole = length > 0 && rows == length;
-        return L"Reading the terminal" + dot + count + dot + (whole ? L"Click to open" : L"Scroll down, then hold still");
+        return tr(L"Reading the terminal") + dot + count + dot + (whole ? tr(L"Click to open") : tr(L"Scroll down, then hold still"));
     }
     // ...the visits to a terminal waiting, each one report on the card
     if (waiting <= 0) return std::wstring();
-    if (waiting > 1) return std::to_wstring(waiting) + L" terminals to check" + dot + L"Click to open";
-    return L"1 terminal to check" + dot + (count.empty() ? std::wstring() : count + dot) + L"Click to open";
+    if (waiting > 1) return std::to_wstring(waiting) + tr(L" terminals to check") + dot + tr(L"Click to open");
+    return tr(L"1 terminal to check") + dot + (count.empty() ? std::wstring() : count + dot) + tr(L"Click to open");
 }
 
 void MinerGUI::setDatarunner(const DatarunnerState& state) {
@@ -146,29 +147,29 @@ struct IntroStep {
     const wchar_t* automatic = nullptr;
 };
 const IntroStep INTRO_STEPS[] = {
-    {L"Connect your UEX account",
-     L"Click Get key: your UEX account page opens at the Secret Key. Copy it, then click Paste key."},
-    {L"Turn on the Datarunner",
-     L"Click Turn on in the UEX account card. UEX takes reports from registered datarunners only: sign up on "
-     L"UEX once."},
-    {L"At a commodity terminal",
-     L"Select the terminal\u2019s own inventory, nothing picked, first row fully visible. Hold the list still for "
-     L"a moment. For a long list, scroll down, then hold still again. Print Screen works as well."},
-    {L"Check the rows",
-     L"When the list is read, click the line at the foot of the window. Every row is shown with its part of the "
-     L"picture. Click a value to correct it."},
-    {L"Send",
-     L"Nothing is sent until you click Send. A report carries the values you checked, the picture and your UEX "
-     L"name, and other datarunners can see it.",
-     L"A list read for sure while you held it still goes to UEX by itself; Print Screen pictures and anything "
+    {TR_NOOP(L"Connect your UEX account"),
+     TR_NOOP(L"Click Get key: your UEX account page opens at the Secret Key. Copy it, then click Paste key.")},
+    {TR_NOOP(L"Turn on the Datarunner"),
+     TR_NOOP(L"Click Turn on in the UEX account card. UEX takes reports from registered datarunners only: sign up on "
+     L"UEX once.")},
+    {TR_NOOP(L"At a commodity terminal"),
+     TR_NOOP(L"Select the terminal\u2019s own inventory, nothing picked, first row fully visible. Hold the list still for "
+     L"a moment. For a long list, scroll down, then hold still again. Print Screen works as well.")},
+    {TR_NOOP(L"Check the rows"),
+     TR_NOOP(L"When the list is read, click the line at the foot of the window. Every row is shown with its part of the "
+     L"picture. Click a value to correct it.")},
+    {TR_NOOP(L"Send"),
+     TR_NOOP(L"Nothing is sent until you click Send. A report carries the values you checked, the picture and your UEX "
+     L"name, and other datarunners can see it."),
+     TR_NOOP(L"A list read for sure while you held it still goes to UEX by itself; Print Screen pictures and anything "
      L"unsure wait for your Send. A report carries the values, the picture and your UEX name, and other "
-     L"datarunners can see it."},
+     L"datarunners can see it.")},
 };
 constexpr int INTRO_STEP_COUNT = (int)(sizeof(INTRO_STEPS) / sizeof(INTRO_STEPS[0]));
 
 // A step's words as the switch for sending without a click has them
 const wchar_t* introText(int i, bool automatic) {
-    return automatic && INTRO_STEPS[i].automatic ? INTRO_STEPS[i].automatic : INTRO_STEPS[i].text;
+    return automatic && tr(INTRO_STEPS[i].automatic) ? tr(INTRO_STEPS[i].automatic) : tr(INTRO_STEPS[i].text);
 }
 
 }  // namespace
@@ -215,7 +216,7 @@ MinerGUI::IntroAt MinerGUI::introAt(long long ms, const std::vector<int>& reads)
 static std::vector<int> introReads(bool automatic) {
     std::vector<int> reads;
     for (int i = 0; i < INTRO_STEP_COUNT; i++) {
-        const size_t length = wcslen(INTRO_STEPS[i].heading) + wcslen(introText(i, automatic));
+        const size_t length = wcslen(tr(INTRO_STEPS[i].heading)) + wcslen(introText(i, automatic));
         reads.push_back(MinerGUI::introReadMs(length) + (i == 0 ? MinerGUI::INTRO_LEAD_MS : 0));
     }
     return reads;
@@ -326,18 +327,18 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
     refplanGlassPane(g, drRect_, scaleF(R_CARD), scaleF(18), COL_CARD);
     const float left = cardX + scaleF(14), width = drRect_.Width - 2 * scaleF(14), right = left + width;
     float y = cardY + scaleF(12);
-    g.DrawString(L"UEX DATARUNNER", -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(L"Esc to close", -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(24)), &rightLine, &faintBrush);
+    g.DrawString(tr(L"UEX DATARUNNER"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
+    g.DrawString(tr(L"Esc to close"), -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(24)), &rightLine, &faintBrush);
     y += scaleF(32);
-    g.DrawString(L"HOW IT WORKS", -1, &headFont, Gdiplus::PointF(left, y), &dimBrush);
+    g.DrawString(tr(L"HOW IT WORKS"), -1, &headFont, Gdiplus::PointF(left, y), &dimBrush);
     y += scaleF(26);
     const float viewTop = y;
 
     // The foot: the box on the left, the ways on the right - the box on a
     // line of its own where both do not fit on one
     const float bh = scaleF(30), gap = scaleF(10);
-    const std::wstring tickWords = L"Don\u2019t show next time";
-    const std::wstring uexWords = uexAccount_.keyEnd.empty() ? L"Connect UEX" : L"UEX account";
+    const std::wstring tickWords = tr(L"Don\u2019t show next time");
+    const std::wstring uexWords = uexAccount_.keyEnd.empty() ? tr(L"Connect UEX") : tr(L"UEX account");
     const float boxS = scaleF(11), pad = scaleF(10);
     const float tickW = pad + boxS + scaleF(7) + measure(tickWords, btnFont) + pad;
     const float uexW = measure(uexWords, btnFont) + scaleF(32);
@@ -350,7 +351,7 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
     const Gdiplus::RectF tickBox(left, tickY, tickW, bh);
     hairline(g, left, tickY - scaleF(12), right);
     const float viewBottom = tickY - scaleF(20);
-    drawButton(g, closeBox, L"Close", btnFont, ButtonKind::Primary, isHot(hover, closeBox), scaleF(R_CONTROL));
+    drawButton(g, closeBox, tr(L"Close"), btnFont, ButtonKind::Primary, isHot(hover, closeBox), scaleF(R_CONTROL));
     drHits_.push_back({closeBox, 32, -1, 0});
     drawButton(g, uexBox, uexWords.c_str(), btnFont, ButtonKind::Secondary, isHot(hover, uexBox), scaleF(R_CONTROL));
     drHits_.push_back({uexBox, 31, -1, 0});
@@ -385,7 +386,7 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
     std::vector<std::pair<float, float>> bands;
     const auto lineHeight = [&](const Gdiplus::Font& font) {
         Gdiplus::RectF one;
-        g.MeasureString(L"Ag", -1, &font, Gdiplus::PointF(0, 0), &one);
+        g.MeasureString(tr(L"Ag"), -1, &font, Gdiplus::PointF(0, 0), &one);
         return one.Height;
     };
     const float textLineH = lineHeight(textFont), strongLineH = lineHeight(strongFont);
@@ -434,20 +435,20 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
         };
         switch (i) {
             case 0: {
-                const float w = button(L"Get key", vx, vy, ButtonKind::Secondary);
-                button(L"Paste key", vx + w + gap, vy, ButtonKind::Secondary);
+                const float w = button(tr(L"Get key"), vx, vy, ButtonKind::Secondary);
+                button(tr(L"Paste key"), vx + w + gap, vy, ButtonKind::Secondary);
                 return bh;
             }
             case 1: {
                 if (draw) {
-                    const std::wstring heading = L"UEX DATARUNNER";
+                    const std::wstring heading = tr(L"UEX DATARUNNER");
                     g.DrawString(heading.c_str(), -1, &btnFont, Gdiplus::PointF(vx, vy), &textBrush);
-                    g.DrawString(L"  \u00B7  OFF", -1, &btnFont, Gdiplus::PointF(vx + measure(heading, btnFont), vy),
+                    g.DrawString(tr(L"  \u00B7  OFF"), -1, &btnFont, Gdiplus::PointF(vx + measure(heading, btnFont), vy),
                                  &faintBrush);
                 }
                 band(vy, lineHeight(btnFont));
-                const float w = button(L"Turn on", vx, vy + scaleF(24), ButtonKind::Primary);
-                button(L"Sign up on UEX", vx + w + gap, vy + scaleF(24), ButtonKind::Secondary);
+                const float w = button(tr(L"Turn on"), vx, vy + scaleF(24), ButtonKind::Primary);
+                button(tr(L"Sign up on UEX"), vx + w + gap, vy + scaleF(24), ButtonKind::Secondary);
                 return scaleF(24) + bh;
             }
             case 2: {
@@ -478,11 +479,11 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
             }
             default: {
                 if (draw) {
-                    g.DrawString(L"READY - Click Send to report 3 rows to UEX", -1, &textFont,
+                    g.DrawString(tr(L"READY - Click Send to report 3 rows to UEX"), -1, &textFont,
                                  Gdiplus::RectF(vx, vy, textW, scaleF(18)), &middleLeft, &greenBrush);
                 }
                 band(vy, scaleF(18));
-                button(L"Send", vx, vy + scaleF(26), ButtonKind::Primary);
+                button(tr(L"Send"), vx, vy + scaleF(26), ButtonKind::Primary);
                 return scaleF(26) + bh;
             }
         }
@@ -573,7 +574,7 @@ void MinerGUI::drawDatarunnerIntro(Gdiplus::Graphics& g, int cw, int ch) {
         g.FillEllipse(&discBrush, disc);
         Gdiplus::SolidBrush numberInk(on ? COL_ACCENT_INK : COL_TEXT_DIM);
         g.DrawString(std::to_wstring(i + 1).c_str(), -1, &btnFont, disc, &centred, &numberInk);
-        g.DrawString(INTRO_STEPS[i].heading, -1, &stepFont, Gdiplus::RectF(textLeft, top, textW, numD), &middleLeft,
+        g.DrawString(tr(INTRO_STEPS[i].heading), -1, &stepFont, Gdiplus::RectF(textLeft, top, textW, numD), &middleLeft,
                      &textBrush);
         float sy = top + numD + scaleF(6);
         drawLines(l.lines, textFont, textLineH, textLeft, sy, dimBrush);
@@ -893,15 +894,15 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     // Beside "Esc to close" on both cards: the way to the introduction
     const auto introLink = [&](const Gdiplus::Font& font, float left, float y, float width) {
         Gdiplus::RectF esc, words;
-        g.MeasureString(L"Esc to close", -1, &font, Gdiplus::PointF(0, 0), &esc);
-        g.MeasureString(L"How it works", -1, &font, Gdiplus::PointF(0, 0), &words);
+        g.MeasureString(tr(L"Esc to close"), -1, &font, Gdiplus::PointF(0, 0), &esc);
+        g.MeasureString(tr(L"How it works"), -1, &font, Gdiplus::PointF(0, 0), &words);
         const Gdiplus::RectF at(left + width - esc.Width - scaleF(16) - words.Width, y, words.Width + scaleF(2),
                                 scaleF(24));
         Gdiplus::StringFormat middle;
         middle.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
         middle.SetLineAlignment(Gdiplus::StringAlignmentCenter);
         Gdiplus::SolidBrush linkBrush(isHot(hoverMain_, at) ? COL_ACCENT_HI : COL_ACCENT);
-        g.DrawString(L"How it works", -1, &font, at, &middle, &linkBrush);
+        g.DrawString(tr(L"How it works"), -1, &font, at, &middle, &linkBrush);
         drHits_.push_back({at, 34, -1, 0});
     };
     if (datarunner_.shots.empty()) {
@@ -918,11 +919,11 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         refplanGlassPane(g, drRect_, scaleF(R_CARD), scaleF(18), COL_CARD);
         const float left = cardX + scaleF(14), width = drRect_.Width - 2 * scaleF(14);
         const float y = cardY + scaleF(12);
-        g.DrawString(L"UEX DATARUNNER", -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-        g.DrawString(L"Esc to close", -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(24)), &rightLine,
+        g.DrawString(tr(L"UEX DATARUNNER"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
+        g.DrawString(tr(L"Esc to close"), -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(24)), &rightLine,
                      &faintBrush);
         introLink(headFont, left, y, width);
-        g.DrawString(L"NO TERMINAL SCREENSHOTS TO CHECK", -1, &headFont, Gdiplus::PointF(left, y + scaleF(32)),
+        g.DrawString(tr(L"NO TERMINAL SCREENSHOTS TO CHECK"), -1, &headFont, Gdiplus::PointF(left, y + scaleF(32)),
                      &dimBrush);
         return;
     }
@@ -997,8 +998,8 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
 
     // The title, and the way out
     float y = cardY + scaleF(12);
-    g.DrawString(L"UEX DATARUNNER", -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(L"Esc to close", -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(24)), &rightLine, &faintBrush);
+    g.DrawString(tr(L"UEX DATARUNNER"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
+    g.DrawString(tr(L"Esc to close"), -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(24)), &rightLine, &faintBrush);
     introLink(headFont, left, y, width);
     y += scaleF(32);
 
@@ -1006,7 +1007,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     // one picture whole (with more, each row's piece is the way to its own)
     {
         std::wstring which;
-        if (visits.size() > 1) which = std::to_wstring(visitAt + 1) + L" OF " + std::to_wstring(visits.size());
+        if (visits.size() > 1) which = std::to_wstring(visitAt + 1) + tr(L" OF ") + std::to_wstring(visits.size());
         long long first = 0, last = 0;
         for (size_t i : visit) {
             const long long taken = datarunner_.shots[i]->taken;
@@ -1016,12 +1017,12 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         }
         if (first > 0) {
             const std::wstring from = upperWords(clockOf(first, now)), until = upperWords(clockOf(last, now));
-            which += (which.empty() ? std::wstring() : std::wstring(L"  \u00B7  ")) + L"TAKEN " + from +
+            which += (which.empty() ? std::wstring() : std::wstring(L"  \u00B7  ")) + tr(L"TAKEN ") + from +
                      (until != from ? L" - " + until : std::wstring());
         }
         const Datarunner::Shot& one = *datarunner_.shots[visit.front()];
         const bool link = visit.size() == 1 && (!one.shown.empty() || (!one.file.empty() && !one.own));
-        const std::wstring words = L"Open picture";
+        const std::wstring words = tr(L"Open picture");
         const float linkW = link ? measure(words, headFont) : 0.0f;
         g.DrawString(which.c_str(), -1, &headFont, Gdiplus::RectF(left, y, width - linkW - scaleF(12), scaleF(16)),
                      &oneLine, &dimBrush);
@@ -1036,7 +1037,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
 
     // The terminal: the visit's, picked for all of its pictures
     {
-        const std::wstring label = L"TERMINAL";
+        const std::wstring label = tr(L"TERMINAL");
         const float labelW = measure(label, headFont) + scaleF(8);
         g.DrawString(label.c_str(), -1, &headFont, Gdiplus::RectF(left, y, labelW, scaleF(24)), &oneLine, &faintBrush);
         int terminal = 0;
@@ -1062,8 +1063,8 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         }
         if (terminal <= 0) {
             const size_t count = fits ? fits->size() : 0;
-            name = count > 1 ? L"Select terminal  \u00B7  " + std::to_wstring(count) + L" at this place"
-                             : std::wstring(L"Select terminal");
+            name = count > 1 ? tr(L"Select terminal  \u00B7  ") + std::to_wstring(count) + tr(L" at this place")
+                             : std::wstring(tr(L"Select terminal"));
         }
         const Gdiplus::RectF box(left + labelW, y, width - labelW, scaleF(24));
         drListAnchor_ = drListKind_ == 9 ? box : drListAnchor_;
@@ -1088,8 +1089,8 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             if (channel.empty()) channel = s.channel;
             if (version.empty() && i < datarunner_.versions.size()) version = datarunner_.versions[i];
         }
-        std::wstring where = L"PLACE  " + (place.empty() ? std::wstring(L"NOT KNOWN") : upperWords(toW(place)));
-        where += L"  \u00B7  GAME " + (version.empty() ? std::wstring(L"VERSION NOT KNOWN")
+        std::wstring where = tr(L"PLACE  ") + (place.empty() ? std::wstring(tr(L"NOT KNOWN")) : upperWords(toW(place)));
+        where += tr(L"  \u00B7  GAME ") + (version.empty() ? std::wstring(tr(L"VERSION NOT KNOWN"))
                                                        : toW(version) + L" " + upperWords(toW(channel)));
         g.DrawString(where.c_str(), -1, &headFont, Gdiplus::RectF(left, y, width, scaleF(16)), &oneLine, &faintBrush);
         y += scaleF(24);
@@ -1104,7 +1105,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
                            left + nameW + levelW + stockW + 3 * gap};
     const float colW[4] = {nameW, levelW, stockW, priceW};
     {
-        const wchar_t* heads[4] = {L"COMMODITY", L"INVENTORY", L"SCU", L"aUEC / SCU"};
+        const wchar_t* heads[4] = {tr(L"COMMODITY"), tr(L"INVENTORY"), tr(L"SCU"), tr(L"aUEC / SCU")};
         for (int c = 0; c < 4; c++) {
             // a name wider than its column (the price's, in the narrowest
             // window) starts as much further left, at most at the column's
@@ -1127,9 +1128,9 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     for (size_t i : visit) {
         const Datarunner::Shot& s = *datarunner_.shots[i];
         if (!isOpen(s)) continue;
-        if (said.empty() && s.state == State::Partly) said = L"PARTLY SENT - " + shownW(s.note);
+        if (said.empty() && s.state == State::Partly) said = tr(L"PARTLY SENT - ") + shownW(s.note);
         if (said.empty() && (s.state == State::Refused || s.state == State::Failed)) {
-            said = (s.state == State::Refused ? L"NOT TAKEN - " : L"NOT SENT - ") + shownW(s.note);
+            said = (s.state == State::Refused ? tr(L"NOT TAKEN - ") : tr(L"NOT SENT - ")) + shownW(s.note);
             saidBrush = &redBrush;
         }
         const std::string blocked = blockedOf(i);
@@ -1146,10 +1147,10 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     std::wstring status;
     const Gdiplus::SolidBrush* statusBrush = &yellowBrush;
     if (sending) {
-        status = L"SENDING - Waiting for UEX";
+        status = tr(L"SENDING - Waiting for UEX");
         statusBrush = &dimBrush;
     } else if (sent) {
-        status = L"SENT - The report is on UEX";
+        status = tr(L"SENT - The report is on UEX");
         statusBrush = &greenBrush;
     } else {
         status = said;
@@ -1225,8 +1226,8 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
                 sure = sure && s.sideSure;
                 open = open || isOpen(s);
             }
-            const std::wstring words = std::wstring(item.list == 1 ? L"BUY" : item.list == 2 ? L"SELL" : L"LIST NOT KNOWN") +
-                                       L"  \u00B7  " + std::to_wstring(count) + (count == 1 ? L" ROW" : L" ROWS");
+            const std::wstring words = std::wstring(item.list == 1 ? tr(L"BUY") : item.list == 2 ? tr(L"SELL") : tr(L"LIST NOT KNOWN")) +
+                                       L"  \u00B7  " + std::to_wstring(count) + (count == 1 ? tr(L" ROW") : tr(L" ROWS"));
             const float top = ry + scaleF(2);
             const float pairW = scaleF(52);
             const bool pick = !sure && open && !sending;
@@ -1235,9 +1236,9 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             if (pick) {
                 const Gdiplus::RectF pair(left + width - 2 * pairW, top, 2 * pairW, scaleF(22));
                 const bool can = visible(pair);
-                button(L"BUY", pair.X, top, pairW, pair.Height, rowBtnFont,
+                button(tr(L"BUY"), pair.X, top, pairW, pair.Height, rowBtnFont,
                        item.list == 1 ? ButtonKind::Selected : ButtonKind::Secondary, can ? 12 : 0, -1, shot.id);
-                button(L"SELL", pair.X + pairW, top, pairW, pair.Height, rowBtnFont,
+                button(tr(L"SELL"), pair.X + pairW, top, pairW, pair.Height, rowBtnFont,
                        item.list == 2 ? ButtonKind::Selected : ButtonKind::Secondary, can ? 13 : 0, -1, shot.id);
                 if (item.list == 0) strokeRoundRect(g, pair, scaleF(R_CONTROL), COL_RED);
             }
@@ -1270,7 +1271,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         // beside it: Confirm what is to check, Remove (or Restore) the row
         const float bx = left + width - sideW;
         if (already) {
-            g.DrawString(L"ALREADY SENT", -1, &headFont, Gdiplus::RectF(bx, ry, sideW, scaleF(20)), &rightLine,
+            g.DrawString(tr(L"ALREADY SENT"), -1, &headFont, Gdiplus::RectF(bx, ry, sideW, scaleF(20)), &rightLine,
                          &faintBrush);
         } else if (open) {
             bool toCheck = false;
@@ -1279,11 +1280,11 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             }
             if (toCheck && !row.removed) {
                 const Gdiplus::RectF box(bx, ry, sideW, scaleF(20));
-                button(L"Confirm", box.X, box.Y, box.Width, box.Height, rowBtnFont, ButtonKind::Secondary,
+                button(tr(L"Confirm"), box.X, box.Y, box.Width, box.Height, rowBtnFont, ButtonKind::Secondary,
                        visible(box) ? 6 : 0, (int)i, shot.id);
             }
             const Gdiplus::RectF box(bx, ry + scaleF(24), sideW, scaleF(20));
-            button(row.removed ? L"Restore" : L"Remove", box.X, box.Y, box.Width, box.Height, rowBtnFont,
+            button(row.removed ? tr(L"Restore") : tr(L"Remove"), box.X, box.Y, box.Width, box.Height, rowBtnFont,
                    ButtonKind::Ghost, visible(box) ? 5 : 0, (int)i, shot.id);
         }
         // the values, each in the colour of how sure it is
@@ -1319,27 +1320,27 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             if (editable && hitKind > 0 && visible(box)) drHits_.push_back({box, hitKind, (int)i, 0, shot.id});
         };
         std::wstring name = row.commodity > 0 ? toW(row.name) : toW(row.read);
-        if (name.empty()) name = L"Select commodity";
+        if (name.empty()) name = tr(L"Select commodity");
         chip(0, name, row.commodity > 0 ? row.nameSure : Certainty::Missing, 8, 7);
         // the level in the game's words, without the INVENTORY its column
         // says: MAX, VERY LOW, OUT OF STOCK
-        std::wstring level = L"Select level";
+        std::wstring level = tr(L"Select level");
         if (row.level >= 1 && row.level <= 7) {
             level = shownW(commodityLevelWords(row.level));
-            const std::wstring tail = L" INVENTORY";
+            const std::wstring tail = tr(L" INVENTORY");
             if (level.size() > tail.size() && level.compare(level.size() - tail.size(), tail.size(), tail) == 0) {
                 level.erase(level.size() - tail.size());
             }
         }
         chip(1, level, row.level >= 1 && row.level <= 7 ? row.levelSure : Certainty::Missing, 5, 8);
-        chip(2, row.stock >= 0 ? formatNumber(row.stock) : std::wstring(L"Type"),
+        chip(2, row.stock >= 0 ? formatNumber(row.stock) : std::wstring(tr(L"Type")),
              row.stock >= 0 ? row.stockSure : Certainty::Missing, 6, 9);
         if (row.perUnit) {
             // a cargo box picked: the price is one box's, as the game says
             // "/Units", and cannot be had here
-            chip(3, L"PER UNIT", Certainty::Missing, 0, 0);
+            chip(3, tr(L"PER UNIT"), Certainty::Missing, 0, 0);
         } else {
-            chip(3, row.price >= 0 ? formatNumber(row.price) : std::wstring(L"Type"),
+            chip(3, row.price >= 0 ? formatNumber(row.price) : std::wstring(tr(L"Type")),
                  row.price >= 0 ? row.priceSure : Certainty::Missing, 7, 10);
         }
     }
@@ -1358,9 +1359,9 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     hairline(g, left, fy - scaleF(4), left + width);
     if (datarunner_.signUp) {
         const float signW = scaleF(124);
-        g.DrawString(L"UEX takes reports from registered datarunners only", -1, &textFont,
+        g.DrawString(tr(L"UEX takes reports from registered datarunners only"), -1, &textFont,
                      Gdiplus::RectF(left, fy, width - signW - scaleF(8), scaleF(24)), &oneLine, &redBrush);
-        button(L"Sign up on UEX", left + width - signW, fy, signW, scaleF(24), rowBtnFont, ButtonKind::Secondary, 15, -1);
+        button(tr(L"Sign up on UEX"), left + width - signW, fy, signW, scaleF(24), rowBtnFont, ButtonKind::Secondary, 15, -1);
         fy += signUpH;
     }
     g.DrawString(status.c_str(), -1, &textFont, Gdiplus::RectF(left, fy, width, statusH), nullptr, statusBrush);
@@ -1369,19 +1370,19 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
     // more visits
     const float buttonW = scaleF(100);
     if (sent) {
-        button(L"Close", left, footY, buttonW, buttonsH, btnFont, ButtonKind::Secondary, 2, -1);
+        button(tr(L"Close"), left, footY, buttonW, buttonsH, btnFont, ButtonKind::Secondary, 2, -1);
     } else {
-        button(L"Send", left, footY, buttonW, buttonsH, btnFont, ready ? ButtonKind::Primary : ButtonKind::Ghost,
+        button(tr(L"Send"), left, footY, buttonW, buttonsH, btnFont, ready ? ButtonKind::Primary : ButtonKind::Ghost,
                ready ? 1 : 0, -1);
-        button(L"Discard", left + buttonW + scaleF(10), footY, buttonW, buttonsH, btnFont, ButtonKind::Secondary,
+        button(tr(L"Discard"), left + buttonW + scaleF(10), footY, buttonW, buttonsH, btnFont, ButtonKind::Secondary,
                sending ? 0 : 2, -1);
     }
     if (visits.size() > 1) {
         const float stepW = scaleF(64);
         const bool later = visitAt + 1 < visits.size();
-        button(L"Next", left + width - stepW, footY, stepW, buttonsH, btnFont, later ? ButtonKind::Secondary : ButtonKind::Ghost,
+        button(tr(L"Next"), left + width - stepW, footY, stepW, buttonsH, btnFont, later ? ButtonKind::Secondary : ButtonKind::Ghost,
                later ? 4 : 0, -1);
-        button(L"Back", left + width - 2 * stepW - scaleF(8), footY, stepW, buttonsH, btnFont,
+        button(tr(L"Back"), left + width - 2 * stepW - scaleF(8), footY, stepW, buttonsH, btnFont,
                visitAt > 0 ? ButtonKind::Secondary : ButtonKind::Ghost, visitAt > 0 ? 3 : 0, -1);
     }
 
@@ -1406,7 +1407,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
         fillRoundRect(g, drList_, scaleF(R_CONTROL), COL_CARD_HI);
         float ey = ly + scaleF(4);
         if (typed) {
-            const std::wstring shown = drFilter_.empty() ? std::wstring(L"Type to filter") : drFilter_;
+            const std::wstring shown = drFilter_.empty() ? std::wstring(tr(L"Type to filter")) : drFilter_;
             const Gdiplus::RectF field(lx + scaleF(8), ey, listW - scaleF(16), entryH);
             g.DrawString(shown.c_str(), -1, &textFont, field, &oneLine, drFilter_.empty() ? &faintBrush : &textBrush);
             if (!drFilter_.empty()) {
@@ -1419,7 +1420,7 @@ void MinerGUI::drawDatarunnerCard(Gdiplus::Graphics& g, int cw, int ch) {
             ey += entryH + scaleF(4);
         }
         if (entries.empty()) {
-            g.DrawString(L"No match", -1, &textFont, Gdiplus::RectF(lx + scaleF(8), ey, listW - scaleF(16), entryH),
+            g.DrawString(tr(L"No match"), -1, &textFont, Gdiplus::RectF(lx + scaleF(8), ey, listW - scaleF(16), entryH),
                          &oneLine, &faintBrush);
         }
         for (const auto& [text, value] : entries) {

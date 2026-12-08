@@ -1,6 +1,7 @@
 // The notes and the player's own things out to a file and back in: the
 // file dialog, exporting and importing notes, and the backup card.
 #include "GuiInternal.h"
+#include "Lang.h"
 
 namespace SCMiner {
 
@@ -13,7 +14,7 @@ namespace {
 
 // "2 notes" / "1 note", which reads better than the bare number
 std::wstring noteCountText(size_t n) {
-    return std::to_wstring((int)n) + (n == 1 ? L" note" : L" notes");
+    return std::to_wstring((int)n) + (n == 1 ? tr(L" note") : tr(L" notes"));
 }
 
 }  // namespace
@@ -33,13 +34,13 @@ std::wstring MinerGUI::brokenLink(const std::wstring& text) {
         const size_t close = text.find(L"]]", open + 2);
         const size_t eol = text.find_first_of(L"\r\n", open);
         if (close == std::wstring::npos || (eol != std::wstring::npos && close > eol)) {
-            return L"Line " + std::to_wstring(lineAt(open)) + L": unclosed [[";
+            return tr(L"Line ") + std::to_wstring(lineAt(open)) + tr(L": unclosed [[");
         }
         const std::wstring name = text.substr(open + 2, close - open - 2);
         const auto& table = linkTable();
         if (table.find(normaliseName(name)) == table.end()) {
-            return L"Line " + std::to_wstring(lineAt(open)) + L": [[" + name +
-                   L"]] is not a known ore, location or recipe";
+            return tr(L"Line ") + std::to_wstring(lineAt(open)) + L": [[" + name +
+                   tr(L"]] is not a known ore, location or recipe");
         }
         i = close + 2;
     }
@@ -53,11 +54,11 @@ void MinerGUI::exportNotes(int folder, int note) {
     saveNote();   // what is being written this minute belongs in the file too
     const auto notes = book_.collect(folder, note);
     if (notes.empty()) {
-        noteNotice_ = L"Nothing to export yet";
+        noteNotice_ = tr(L"Nothing to export yet");
         noteNoticeBad_ = true;
         return;
     }
-    std::wstring suggested = (notes.size() == 1) ? toW(notes.front().name) : L"Bedrock notes";
+    std::wstring suggested = (notes.size() == 1) ? toW(notes.front().name) : tr(L"Bedrock notes");
     // the dialog puts the extension on the end; a dot inside a note's name
     // would otherwise be taken for one
     for (auto& c : suggested) {
@@ -65,20 +66,20 @@ void MinerGUI::exportNotes(int folder, int note) {
     }
     suggested += L".txt";
     const std::wstring path = askForDataFile(notes_, true, suggested,
-                                             dialogFilter({{L"Bedrock notes (*.txt)", L"*.txt"}, {L"All files", L"*.*"}}).c_str(),
-                                             L"Export notes", L"txt");
+                                             dialogFilter({{tr(L"Bedrock notes (*.txt)"), L"*.txt"}, {tr(L"All files"), L"*.*"}}).c_str(),
+                                             tr(L"Export notes"), L"txt");
     if (path.empty()) return;   // thought better of it
     const std::string text = NoteBook::writeBundle(notes);
     const std::filesystem::path file(path);
     std::ofstream out(file, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) {
-        noteNotice_ = L"Cannot write to " + file.filename().wstring();
+        noteNotice_ = tr(L"Cannot write to ") + file.filename().wstring();
         noteNoticeBad_ = true;
         return;
     }
     out.write(text.data(), (std::streamsize)text.size());
     out.close();
-    noteNotice_ = L"Exported " + noteCountText(notes.size()) + L" to " + file.filename().wstring();
+    noteNotice_ = tr(L"Exported ") + noteCountText(notes.size()) + tr(L" to ") + file.filename().wstring();
     // The bundle is one readable text file, which is what makes it worth
     // sending; a picture cannot be in it. Said out loud rather than left to
     // be discovered at the other end, where the note arrives without them.
@@ -93,9 +94,9 @@ void MinerGUI::exportNotes(int folder, int note) {
             }
         }
         if (withPictures) {
-            noteNotice_ += L"  ·  Pictures not included (" +
+            noteNotice_ += tr(L"  ·  Pictures not included (") +
                            std::to_wstring(withPictures) +
-                           (withPictures == 1 ? L" note has some)" : L" notes have some)");
+                           (withPictures == 1 ? tr(L" note has some)") : tr(L" notes have some)"));
         }
     }
     // A [[link]] typed by hand that names nothing would be refused on the way
@@ -104,8 +105,8 @@ void MinerGUI::exportNotes(int folder, int note) {
     for (const auto& n : notes) {
         const std::wstring problem = brokenLink(toW(n.body));
         if (problem.empty()) continue;
-        noteNotice_ += L"  \u00B7  Warning: \"" + toW(n.name) + L"\" has " + problem +
-                       L", an import would reject the file";
+        noteNotice_ += tr(L"  \u00B7  Warning: \"") + toW(n.name) + tr(L"\" has ") + problem +
+                       tr(L", an import would reject the file");
         noteNoticeBad_ = true;
         break;
     }
@@ -117,8 +118,8 @@ void MinerGUI::importNotes() {
     if (headless_) return;
     saveNote();
     const std::wstring path = askForDataFile(notes_, false, L"",
-                                             dialogFilter({{L"Bedrock notes (*.txt)", L"*.txt"}, {L"All files", L"*.*"}}).c_str(),
-                                             L"Import notes", L"txt");
+                                             dialogFilter({{tr(L"Bedrock notes (*.txt)"), L"*.txt"}, {tr(L"All files"), L"*.*"}}).c_str(),
+                                             tr(L"Import notes"), L"txt");
     if (path.empty()) return;   // thought better of it
     importNotesFrom(std::filesystem::path(path));
 }
@@ -129,7 +130,7 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     const std::wstring shown = file.filename().wstring();
     std::ifstream in(file, std::ios::binary);
     if (!in.is_open()) {
-        noteNotice_ = L"Cannot read " + shown;
+        noteNotice_ = tr(L"Cannot read ") + shown;
         return false;
     }
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -138,7 +139,7 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     std::vector<NoteBook::BundleNote> notes;
     std::string error;
     if (!NoteBook::readBundle(text, notes, error)) {
-        noteNotice_ = shownW(error) + L" - Nothing was imported";
+        noteNotice_ = shownW(error) + tr(L" - Nothing was imported");
         return false;
     }
     // Every [[link]] has to name something this build knows. One that does
@@ -148,7 +149,7 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     for (const auto& n : notes) {
         const std::wstring problem = brokenLink(toW(n.body));
         if (problem.empty()) continue;
-        noteNotice_ = L"\"" + toW(n.name) + L"\": " + problem + L" - Nothing was imported";
+        noteNotice_ = L"\"" + toW(n.name) + L"\": " + problem + tr(L" - Nothing was imported");
         return false;
     }
     const int landed = book_.importNotes(notes);
@@ -157,16 +158,16 @@ bool MinerGUI::importNotesFrom(const std::filesystem::path& file) {
     noteIndex_ = -1;
     openNote(-1, -1);
     if (landed == 0) {
-        noteNotice_ = L"Nothing could be written - " + shownW(book_.lastError());
+        noteNotice_ = tr(L"Nothing could be written - ") + shownW(book_.lastError());
         return false;
     }
     noteNoticeBad_ = false;
-    noteNotice_ = L"Imported " + noteCountText((size_t)landed) + L" from " + shown;
+    noteNotice_ = tr(L"Imported ") + noteCountText((size_t)landed) + tr(L" from ") + shown;
     if (landed < (int)notes.size()) {
         noteNotice_ += L"  \u00B7  " + std::to_wstring((int)notes.size() - landed) +
-                       L" could not be written";
+                       tr(L" could not be written");
     }
-    noteNotice_ += L"  \u00B7  Nothing was overwritten";
+    noteNotice_ += tr(L"  \u00B7  Nothing was overwritten");
     return true;
 }
 
@@ -210,15 +211,15 @@ void MinerGUI::drawBackupCard(Gdiplus::Graphics& g, int cw, int ch) {
     glassSheet(g, card, scaleF(R_CARD), scaleF(18));
 
     float y = card.Y + scaleF(14);
-    g.DrawString(L"Your data", -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
-    g.DrawString(L"Click anywhere to close", -1, &subFont,
+    g.DrawString(tr(L"Your data"), -1, &markFont, Gdiplus::PointF(left, y), &textBrush);
+    g.DrawString(tr(L"Click anywhere to close"), -1, &subFont,
                  Gdiplus::RectF(left, y + scaleF(8), width, scaleF(16)), &rightAlign,
                  &faintBrush);
     y += scaleF(32);
 
     Gdiplus::RectF blurb(left, y, width, scaleF(34));
-    g.DrawString(L"Notes, ships, shopping list, target ores, blueprint library and all "
-                 L"Blackbox backups, saved to one file in a location of your choice.",
+    g.DrawString(tr(L"Notes, ships, shopping list, target ores, blueprint library and all "
+                 L"Blackbox backups, saved to one file in a location of your choice."),
                  -1, &textFont, blurb, nullptr, &dimBrush);
     y += scaleF(48);
 
@@ -234,12 +235,12 @@ void MinerGUI::drawBackupCard(Gdiplus::Graphics& g, int cw, int ch) {
         return box;
     };
     const float half = (width - scaleF(14)) / 2.0f;
-    backupDoHit_ = choice(L"Back up",
-                          L"Saves all data to a file of your choice. Nothing here is changed.",
+    backupDoHit_ = choice(tr(L"Back up"),
+                          tr(L"Saves all data to a file of your choice. Nothing here is changed."),
                           left, half, ButtonKind::Primary);
-    restoreDoHit_ = choice(L"Restore",
-                           L"Loads a backup. Current data is "
-                           L"set aside first, never deleted.",
+    restoreDoHit_ = choice(tr(L"Restore"),
+                           tr(L"Loads a backup. Current data is "
+                           L"set aside first, never deleted."),
                            left + half + scaleF(14), half, ButtonKind::Secondary);
     y += scaleF(92);
 
@@ -288,7 +289,7 @@ void MinerGUI::backUpData() {
 
     auto entries = SCMiner::DataBackup::collect(AppPaths::data());
     if (entries.empty()) {
-        backupNotice_ = L"No data to back up yet";
+        backupNotice_ = tr(L"No data to back up yet");
         backupNoticeBad_ = true;
         return;
     }
@@ -297,7 +298,7 @@ void MinerGUI::backUpData() {
     const auto blackbox = SCMiner::DataBackup::collectBlackbox(SCMiner::GameFiles::where().root);
     const int backups = SCMiner::DataBackup::blackboxBackups(blackbox);
     entries.insert(entries.end(), blackbox.begin(), blackbox.end());
-    std::wstring suggested = L"Bedrock data";
+    std::wstring suggested = tr(L"Bedrock data");
     {
         const std::time_t now = std::time(nullptr);
         std::tm local{};
@@ -311,25 +312,25 @@ void MinerGUI::backUpData() {
     suggested += L".bedrock";
     const std::wstring path =
         askForDataFile(hwnd_, true, suggested,
-                       dialogFilter({{L"Bedrock backup (*.bedrock)", L"*.bedrock"}, {L"All files", L"*.*"}}).c_str(),
-                       L"Back up Bedrock data", L"bedrock");
+                       dialogFilter({{tr(L"Bedrock backup (*.bedrock)"), L"*.bedrock"}, {tr(L"All files"), L"*.*"}}).c_str(),
+                       tr(L"Back up Bedrock data"), L"bedrock");
     if (path.empty()) return;   // thought better of it
 
     const std::filesystem::path file(path);
     const std::string text = SCMiner::DataBackup::write(entries);
     std::ofstream out(file, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) {
-        backupNotice_ = L"Cannot write to " + file.filename().wstring();
+        backupNotice_ = tr(L"Cannot write to ") + file.filename().wstring();
         backupNoticeBad_ = true;
         return;
     }
     out.write(text.data(), (std::streamsize)text.size());
     out.close();
-    backupNotice_ = L"Backed up " + std::to_wstring((int)files) + (files == 1 ? L" file" : L" files") +
-                    (backups > 0 ? L" and " + std::to_wstring(backups) +
-                                       (backups == 1 ? L" Blackbox backup" : L" Blackbox backups")
+    backupNotice_ = tr(L"Backed up ") + std::to_wstring((int)files) + (files == 1 ? tr(L" file") : tr(L" files")) +
+                    (backups > 0 ? tr(L" and ") + std::to_wstring(backups) +
+                                       (backups == 1 ? tr(L" Blackbox backup") : tr(L" Blackbox backups"))
                                  : std::wstring()) +
-                    L" to " + file.filename().wstring();
+                    tr(L" to ") + file.filename().wstring();
 }
 
 void MinerGUI::restoreData() {
@@ -341,9 +342,9 @@ void MinerGUI::restoreData() {
     // Backups are .bedrock; an older .txt backup reads just the same
     const std::wstring path =
         askForDataFile(hwnd_, false, L"",
-                       dialogFilter({{L"Bedrock backup (*.bedrock, *.txt)", L"*.bedrock;*.txt"}, {L"All files", L"*.*"}})
+                       dialogFilter({{tr(L"Bedrock backup (*.bedrock, *.txt)"), L"*.bedrock;*.txt"}, {tr(L"All files"), L"*.*"}})
                            .c_str(),
-                       L"Restore Bedrock data", L"bedrock");
+                       tr(L"Restore Bedrock data"), L"bedrock");
     if (path.empty()) {
         backupNoticeBad_ = false;
         return;
@@ -351,7 +352,7 @@ void MinerGUI::restoreData() {
     const std::filesystem::path file(path);
     std::ifstream in(file, std::ios::binary);
     if (!in.is_open()) {
-        backupNotice_ = L"Cannot read " + file.filename().wstring();
+        backupNotice_ = tr(L"Cannot read ") + file.filename().wstring();
         return;
     }
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -360,12 +361,12 @@ void MinerGUI::restoreData() {
     std::vector<SCMiner::DataBackup::Entry> entries;
     std::string error;
     if (!SCMiner::DataBackup::read(text, entries, error)) {
-        backupNotice_ = shownW(error) + L" - Nothing was changed";
+        backupNotice_ = shownW(error) + tr(L" - Nothing was changed");
         return;
     }
     std::string asideName;
     if (!SCMiner::DataBackup::restore(AppPaths::data(), entries, asideName, error)) {
-        backupNotice_ = shownW(error) + L" - Nothing was changed";
+        backupNotice_ = shownW(error) + tr(L" - Nothing was changed");
         return;
     }
     // The backup has just overwritten what this window holds, so it is read
@@ -413,18 +414,18 @@ void MinerGUI::restoreData() {
         const auto bb = SCMiner::DataBackup::restoreBlackbox(SCMiner::GameFiles::where().root, entries, bbError);
         if (bb.added > 0) {
             blackbox = L"  \u00B7  " + std::to_wstring(bb.added) +
-                       (bb.added == 1 ? L" Blackbox backup added" : L" Blackbox backups added");
+                       (bb.added == 1 ? tr(L" Blackbox backup added") : tr(L" Blackbox backups added"));
         } else if (bbError.empty()) {
-            blackbox = L"  \u00B7  Blackbox backups already there";
+            blackbox = tr(L"  \u00B7  Blackbox backups already there");
         }
         if (!bbError.empty()) blackbox += L"  \u00B7  " + shownW(bbError);
     }
     backupNoticeBad_ = false;
-    backupNotice_ = L"Restored " + std::to_wstring(restored) +
-                    (restored == 1 ? L" file" : L" files") +
-                    L"  \u00B7  Previous data moved to " + toW(std::string(SCMiner::DataBackup::ASIDE)) +
+    backupNotice_ = tr(L"Restored ") + std::to_wstring(restored) +
+                    (restored == 1 ? tr(L" file") : tr(L" files")) +
+                    tr(L"  \u00B7  Previous data moved to ") + toW(std::string(SCMiner::DataBackup::ASIDE)) +
                     L"\\" + toW(asideName) + blackbox +
-                    L"  \u00B7  Settings apply after restart";
+                    tr(L"  \u00B7  Settings apply after restart");
 }
 
 }  // namespace SCMiner

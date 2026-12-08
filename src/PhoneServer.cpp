@@ -717,18 +717,18 @@ void putIn(std::string& page, const std::string& english, const std::string& sho
 std::string pageInLanguage(const char* english) {
     std::string page = english;
     if (Lang::code().empty() && !Lang::pseudo()) return page;
-    putIn(page, ">Overlay</button>", ">" + htmlText(L"Overlay") + "</button>");
-    putIn(page, ">Window</button>", ">" + htmlText(L"Window") + "</button>");
-    putIn(page, ">Wallet</button>", ">" + htmlText(L"Wallet") + "</button>");
-    const std::string full = htmlText(L"Full screen");
+    putIn(page, ">Overlay</button>", ">" + htmlText(tr(L"Overlay")) + "</button>");
+    putIn(page, ">Window</button>", ">" + htmlText(tr(L"Window")) + "</button>");
+    putIn(page, ">Wallet</button>", ">" + htmlText(tr(L"Wallet")) + "</button>");
+    const std::string full = htmlText(tr(L"Full screen"));
     putIn(page, "title=\"Full screen\" aria-label=\"Full screen\"", "title=\"" + full + "\" aria-label=\"" + full + "\"");
-    putIn(page, ">Connecting to Bedrock&hellip;<", ">" + htmlText(L"Connecting to Bedrock\u2026") + "<");
+    putIn(page, ">Connecting to Bedrock&hellip;<", ">" + htmlText(tr(L"Connecting to Bedrock\u2026")) + "<");
     putIn(page, "'This address no longer works. Scan the new code in Bedrock\\u2019s settings.'",
-          "'" + scriptText(L"This address no longer works. Scan the new code in Bedrock\u2019s settings.") + "'");
-    putIn(page, "'Connecting to Bedrock\\u2026'", "'" + scriptText(L"Connecting to Bedrock\u2026") + "'");
+          "'" + scriptText(tr(L"This address no longer works. Scan the new code in Bedrock\u2019s settings.")) + "'");
+    putIn(page, "'Connecting to Bedrock\\u2026'", "'" + scriptText(tr(L"Connecting to Bedrock\u2026")) + "'");
     putIn(page, "'Bedrock is not responding. Check that it is running and that this device is on the same network.'",
-          "'" + scriptText(L"Bedrock is not responding. Check that it is running and that this device is on the same network.") + "'");
-    putIn(page, "'Tap here to keep the screen on.'", "'" + scriptText(L"Tap here to keep the screen on.") + "'");
+          "'" + scriptText(tr(L"Bedrock is not responding. Check that it is running and that this device is on the same network.")) + "'");
+    putIn(page, "'Tap here to keep the screen on.'", "'" + scriptText(tr(L"Tap here to keep the screen on.")) + "'");
     return page;
 }
 
