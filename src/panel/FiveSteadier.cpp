@@ -116,6 +116,7 @@ void FiveSteadier::clear() {
     list_.clear();
     for (std::vector<LineText>& l : labels_) l.clear();
     twoLooks_ = TwoLooks();
+    waiting_ = Waiting();
     looks_ = 0;
 }
 
@@ -966,6 +967,8 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     // time those rows take had five rocks later (panel model round 2)
     const bool waits = heldForVoice_;
     heldForVoice_ = false;
+    Waiting waited;
+    std::swap(waited, waiting_);
     auto heardClean = [&](int k) {
         return std::any_of(heard_.begin(), heard_.end(), [&](const Heard& h) { return !h.byColour && h.figure == k; });
     };
@@ -1020,6 +1023,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         if (!ok) held_ = why;
     }
     if (!ok && dataRead && look.colourBelowBar && twoVoices_) ok = byGameData(look, now, r);
+    if (!ok && twoVoices_ && voiceOfNextLook(look, waited, now, r)) ok = true;
     heldForVoice_ = given && !ok && !look.byColourOnly;
     // ...and never the game's zeros beside a mass of looks before (zerosBesideKeptMass)
     if (ok && zerosBesideKeptMass(r)) ok = false;
@@ -1029,6 +1033,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         ok = false;
         now.clear();
     }
+    if (heldForVoice_) keepWaiting(r, now);
     for (Heard& h : now) {
         h.look = heardLooks_;
         heard_.push_back(h);
@@ -1093,6 +1098,85 @@ bool FiveSteadier::keptVoice(const RockStats& rock, int k, std::vector<Heard>& i
         }
     }
     return false;
+}
+
+// Reader round 20 (class V: the short windows, 1 to 5 s). A clean look's
+// rock held for want of a second voice for its resistance or instability -
+// the line alone read it, its cuts one picture - waits for the next look,
+// and on a short window that look is the last: on the MOLE session of
+// 1 December 2026 (232327, 23_1176, its values on the panel for 1.0 s) the
+// next look read the instability by label as the held look had it, another
+// picture, but its glyphs read the figure unclearly ('1442.50' for 42.50) and
+// the look was left out - a voice no rock heard. So the next look lends the
+// held rock that voice where it gives no rock itself: a clean look, the
+// panel not too small, its line reading the held rock's mass and the waiting
+// figure, and no line reading of the mass, the resistance or the instability
+// otherwise, nor another modifier in front of them. The held rock is then
+// weighed by the evidence as on a look that gave it (two voices each, a line
+// reading one numeral off on any look, this look's glyphs sure of another
+// numeral), the holding look's readings heard where the sums started again
+// between. SCMINER_FIVE_NEXT_VOICE=0 (dev) turns it off.
+void FiveSteadier::keepWaiting(const RockStats& rock, const std::vector<Heard>& now) {
+    const int k = held_ == "one voice for the resistance" ? 1 : held_ == "one voice for the instability" ? 2 : 0;
+    if (k == 0) return;
+    waiting_ = Waiting();
+    waiting_.figure = k;
+    waiting_.mass = rock.mass;
+    waiting_.res = rock.resistance;
+    waiting_.inst = rock.instability;
+    waiting_.scu = rock.scu;
+    waiting_.resDelta = rock.resistanceDelta;
+    waiting_.instDelta = rock.instabilityDelta;
+    waiting_.restarts = restarts_;
+    waiting_.readings = now;
+    for (Heard& h : waiting_.readings) h.look = heardLooks_;
+}
+
+bool FiveSteadier::voiceOfNextLook(const FiveLook& look, const Waiting& waited, const std::vector<Heard>& now,
+                                   RockStats& rock) {
+    // (not in the Gatac Hyun's lettering: its readers' rules are its own)
+    static const bool on = steadyEnv("SCMINER_FIVE_NEXT_VOICE", 1) > 0;
+    if (!on || panelHyun() || waited.figure < 1 || waited.figure > 2 || !look.seen || look.byColourOnly ||
+        look.colourBelowBar)
+        return false;
+    static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.74);
+    if (look.scale > 0 && look.scale < smallest) return false;
+    RockStats held;
+    held.deltasRead = true;
+    held.mass = waited.mass;
+    held.resistance = waited.res;
+    held.instability = waited.inst;
+    held.scu = waited.scu;
+    held.resistanceDelta = waited.resDelta;
+    held.instabilityDelta = waited.instDelta;
+    held.resistanceAdjusted = held.resistanceDelta != 0;
+    // ...never the rock given last at that mass with another resistance or
+    // instability (light round 12's guard, kept over the sums' restarts): on
+    // the dense frames of 1 December 2026 (105752) a 283 kg rock showed its
+    // values without the laser's modifiers for two looks between its given
+    // ones (29% / 78.81 for +25% 36% / -34% 51.23) - a flip
+    if (lastGiven_[0] > 0 && std::fabs(lastGiven_[0] - held.mass) < 0.5f &&
+        (std::fabs(lastGiven_[1] - held.resistance) >= 0.5f || std::fabs(lastGiven_[2] - held.instability) >= 0.005f))
+        return false;
+    const float value[3] = {held.mass, held.resistance, held.instability};
+    const float delta[3] = {0.0f, held.resistanceDelta, held.instabilityDelta};
+    bool mass = false, figure = false;
+    for (const Heard& h : now) {
+        if (h.glyph || h.figure < 0 || h.figure > 2) continue;
+        if (std::fabs(h.value - value[h.figure]) >= 0.001f) return false;
+        if (h.modified && std::fabs(h.modifier - delta[h.figure]) > 0.5f) return false;
+        mass = mass || h.figure == 0;
+        figure = figure || h.figure == waited.figure;
+    }
+    if (!mass || !figure) return false;
+    std::vector<Heard> before = heard_;
+    if (restarts_ != waited.restarts) before.insert(before.end(), waited.readings.begin(), waited.readings.end());
+    std::string why;
+    if (!evidence(held, agreeing(before, now, held), agreeing(now, now, held), why)) return false;
+    rock = held;
+    held_.clear();
+    labelled_ = "the held rock's next look";
+    return true;
 }
 
 void FiveSteadier::hear(std::vector<Heard>& into) const {

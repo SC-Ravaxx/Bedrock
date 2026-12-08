@@ -463,6 +463,19 @@ private:
     static bool modifiersMeet(const std::string& a, const std::string& b, std::string& out);
     std::string held_;                   // why the last look's rock was not given, for the note
     bool heldForVoice_ = false;          // ...a clean look's, for want of a second voice (add)
+    // Reader round 20 (class V, the short windows): the rock a clean look held
+    // for want of a second voice for its resistance (figure 1) or instability
+    // (2), with that look's readings, for the next look alone - which may be
+    // that voice where it gives no rock itself (voiceOfNextLook)
+    struct Waiting {
+        int figure = 0;                  // 0: no rock waits
+        float mass = 0, res = 0, inst = 0, scu = 0, resDelta = 0, instDelta = 0;
+        int restarts = 0;                // restarts_ when it was held
+        std::vector<Heard> readings;     // the holding look's own
+    };
+    Waiting waiting_;
+    void keepWaiting(const RockStats& rock, const std::vector<Heard>& now);
+    bool voiceOfNextLook(const FiveLook& look, const Waiting& waited, const std::vector<Heard>& now, RockStats& rock);
     std::string labelled_;               // the figures the last look's rock took by label, for the note
     std::string lastRows_;               // the rows read for the last look, for the note
     int looks_ = 0;

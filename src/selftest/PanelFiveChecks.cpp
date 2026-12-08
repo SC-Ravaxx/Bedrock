@@ -1787,6 +1787,119 @@ void checkFivePanel(bool& allPassed) {
                                    "1918 before two clean looks of 1919 holds nothing (got " +
                                        after.note() + "; " + before.note() + ")");
             }();
+            // A clean look's rock held for want of a second voice waits for the
+            // next look (values round 20; 232327 23_1176: the values on the
+            // panel for 1.0 s, two looks, the second left out): one look by
+            // label gives 18782 / 0% / +35% 28.80, held for the resistance's
+            // second voice; the next look, which gives no rock itself (its rows
+            // by label unsure, no volume), lends the voice where its line reads
+            // the held rock's mass and figures - the rock given on it; not where
+            // it reads the mass 18788 or the resistance 8%, not after a look
+            // between, not on a look by colour only
+            [&] {
+                auto next = [&](const std::string& mass, const std::string& res, bool byColour) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    l.byColourOnly = byColour;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.70f;
+                        f.labelLeast = 0.40f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, res);
+                    row(l.inst, "+35%  28.80");
+                    l.resWords = 0;
+                    l.instWords = 1;
+                    l.instDelta.text = "+35%";
+                    return l;
+                };
+                SCMiner::FiveSteadier lent, otherMass, otherRes, between, colour;
+                for (SCMiner::FiveSteadier* s : {&lent, &otherMass, &otherRes, &between, &colour}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats lentR, otherMassR, otherResR, betweenR, colourR;
+                const SCMiner::FiveLook first = byLabelOnly("18782", "18782", "+35%  28.80", ironLines);
+                const bool lentFirst = lent.add(first, lentR);
+                const std::string lentHeld = lent.note();
+                const bool lentNext = lent.add(next("18782", "0%", false), lentR);
+                otherMass.add(first, otherMassR);
+                const bool otherMassNext = otherMass.add(next("18788", "0%", false), otherMassR);
+                otherRes.add(first, otherResR);
+                const bool otherResNext = otherRes.add(next("18782", "8%", false), otherResR);
+                between.add(first, betweenR);
+                between.add(SCMiner::FiveLook(), betweenR);
+                const bool betweenNext = between.add(next("18782", "0%", false), betweenR);
+                colour.add(first, colourR);
+                const bool colourNext = colour.add(next("18782", "0%", true), colourR);
+                allPassed &= check(!lentFirst && lentHeld.find("held: one voice for the resistance") != std::string::npos &&
+                                       lentNext && lentR.mass == 18782.0f && lentR.resistance == 0.0f &&
+                                       std::abs(lentR.instability - 28.80f) < 1e-4f && lentR.instabilityDelta == 35.0f &&
+                                       std::abs(lentR.scu - 26.28f) < 1e-4f && !otherMassNext && !otherResNext &&
+                                       !betweenNext && !colourNext,
+                                   "5.0 panel, a rock held for want of a second voice: the next look, giving no rock "
+                                   "itself, lends it where its line reads the held mass and figures; not the mass 18788, "
+                                   "the resistance 8%, after a look between, nor by colour only (got " +
+                                       lentHeld + "; " + lent.note() + "; " + otherMass.note() + "; " + otherRes.note() +
+                                       "; " + between.note() + "; " + colour.note() + ")");
+            }();
+            // ...and never the rock given last at that mass with another
+            // instability (values round 20, light round 12's guard; 105752's
+            // 283 kg rock without the laser's modifiers between its given
+            // looks): 18782 / 0% / +35% 28.80 given by the next look's voice,
+            // then the laser off - 0% / 44.31, no modifier, the sums start
+            // again - held for the resistance's voice: the next look reading
+            // 18782 / 0% / 44.31 gives nothing
+            [&] {
+                auto bare = [&](const std::string& inst, bool own) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [&](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = own ? 0.93f : 0.70f;
+                        f.labelLeast = own ? 0.80f : 0.40f;
+                        if (!own) return;
+                        f.lineText = text;
+                        f.lineMean = 0.97f;
+                        f.lineLeast = 0.95f;
+                    };
+                    row(l.mass, "18782");
+                    row(l.res, "0%");
+                    row(l.inst, inst);
+                    if (own) row(l.volume, "26.28 SCU");
+                    l.resWords = 0;
+                    l.instWords = 0;
+                    return own ? listed(l, ironLines) : l;
+                };
+                auto next = [&](const std::string& inst) {
+                    SCMiner::FiveLook l = bare(inst, false);
+                    if (inst.find('+') != std::string::npos) {
+                        l.instWords = 1;
+                        l.instDelta.text = "+35%";
+                    }
+                    return l;
+                };
+                SCMiner::FiveSteadier s;
+                s.readByLabel(true);
+                s.twoVoices(true);
+                SCMiner::RockStats r;
+                s.add(byLabelOnly("18782", "18782", "+35%  28.80", ironLines), r);
+                const bool laserOn = s.add(next("+35%  28.80"), r);
+                const float laserInst = r.instability;
+                const bool offFirst = s.add(bare("44.31", true), r);
+                const std::string offHeld = s.note();
+                const bool offNext = s.add(next("44.31"), r);
+                allPassed &= check(laserOn && std::abs(laserInst - 28.80f) < 1e-4f && !offFirst &&
+                                       offHeld.find("held: one voice for the resistance") != std::string::npos && !offNext,
+                                   "5.0 panel, a rock held for want of a second voice: not lent by the next look where the "
+                                   "rock given last at that mass read another instability (got " +
+                                       offHeld + "; " + s.note() + ")");
+            }();
             // A reading one numeral off that does not come back (light round
             // 11; 145519 15_251: the instability 0.08 read once for 0.00, then
             // 0.00 on every look, held the rock 45 s): the looks of the checks
