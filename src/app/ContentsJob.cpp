@@ -221,6 +221,9 @@ bool Application::collectRockContents() {
         for (const RockPartRead& part : read.parts) parts.push_back({part.ore, part.inert, part.percent, part.quality});
         keptSaysIt = listReadings_.confirms(contentsJobMass_, parts);
         if (keptSaysIt) rockScans_.listed(contentsJobMass_, parts);
+        // ...and a vote for the list, for the mass it was read for (a 5.0
+        // reading: its lines; FiveListVotes)
+        if (!read.lines.empty()) contentsVotes_.add(contentsJobMass_, app_detail::listKeyOf(read));
     }
     // (or weighed by the look's own mass and the rock on view's list again:
     // listIsTheViewsToo)
@@ -417,6 +420,12 @@ void Application::takeRockContents(const RockContents& read, const RockStats& ro
             contentsFor_ = 0;
             gui_->setRockContents(RockContents());
         }
+        return;
+    }
+    // ...unless the rock's other readings put a share of it in doubt
+    // (FiveListVotes::inDoubt)
+    if (!(contentsFor_ > 0 && key == contentsShown_) && contentsVotes_.inDoubt(rock.mass, key)) {
+        logRockList("held", rock.mass, rock.mass, &read, contentsTries_, "a share read otherwise for this rock");
         return;
     }
     showRockContents(read, rock, key, "");

@@ -472,6 +472,7 @@ private:
     std::string contentsSeen_;               // the last reading that held together, of whichever rock
     bool contentsSecond_ = false;            // ...read once so far: the next look reads it again at once
     FiveListMemory contentsKept_;            // 5.0: what the rock on view's looks read of each line (fiveListVoices)
+    FiveListVotes contentsVotes_;            // 5.0: the whole lists read, a few rocks back (FiveListVotes::inDoubt)
     bool contentsJobFeeds_ = false;          // ...and whether the reading under way goes into it
     FiveListSum contentsSum_;                // 5.0: the rock on view's looks summed, for its list (readFiveListSum)
     bool contentsJobSums_ = false;           // ...and whether the reading under way goes into it

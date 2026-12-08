@@ -258,6 +258,45 @@ void checkAppServices(bool& allPassed) {
                            "Summed list: given only where the view has no list for the rock, never in place of one on "
                            "view; fed only by readings for the rock on view on looks whose own mass is that rock's");
     }();
+    // ---- a share read two ways for one rock (composition round 2) ----
+    [&] {
+        // the hue copy of session 222823: the 4,628 kg rock's inert rest read
+        // 7.93 once and 7.95 twice - two alike, every check passed
+        const std::string r793 = "Bexalite:2.80:597;Gold:10.04:553;Gold:74.40:264;Borase:4.81:584;-:7.93:0;",
+                          r795 = "Bexalite:2.80:597;Gold:10.04:553;Gold:74.40:264;Borase:4.81:584;-:7.95:0;",
+                          twoOff = "Bexalite:2.81:597;Gold:10.04:553;Gold:74.40:264;Borase:4.81:584;-:7.92:0;",
+                          quality = "Bexalite:2.80:591;Gold:10.04:553;Gold:74.40:264;Borase:4.81:584;-:7.95:0;",
+                          shorter = "Bexalite:2.80:597;Gold:10.04:553;Gold:74.40:264;-:12.74:0;";
+        SCMiner::FiveListVotes votes;
+        votes.add(4628, r793);
+        votes.add(4629, r795);   // (the mass with one figure misread: the same rock)
+        votes.add(4628, r795);
+        const bool held = votes.inDoubt(4628, r795) && votes.inDoubt(4628, r793);
+        votes.add(4628, r795);
+        const bool led = !votes.inDoubt(4628, r795);   // three against one
+        // ...and nothing held where no reading of the rock said one share otherwise:
+        // the list alone, another rock's (another mass), two shares off, a
+        // quality otherwise (bandOf's matter), a line fewer
+        int trapped = 0;
+        for (const std::string& rival : {r795, twoOff, quality, shorter}) {
+            SCMiner::FiveListVotes alone;
+            alone.add(4628, rival);
+            alone.add(9100, r793);
+            alone.add(4628, r795);
+            alone.add(4628, r795);
+            trapped += alone.inDoubt(4628, r795) ? 1 : 0;
+        }
+        SCMiner::FiveListVotes elsewhere;
+        elsewhere.add(1260, r793);
+        elsewhere.add(4628, r795);
+        elsewhere.add(4628, r795);
+        trapped += elsewhere.inDoubt(4628, r795) ? 1 : 0;
+        allPassed &= check(held && led && trapped == 0,
+                           "List in doubt: a rock's inert rest read 7.93 once and 7.95 twice shows neither by two "
+                           "alike, 7.95 read three times against once shows; nothing held where no other reading of "
+                           "the rock said one share otherwise - the list alone, another rock's, two shares off, a "
+                           "quality otherwise, a line fewer (" + std::to_string(trapped) + " held)");
+    }();
     // ---- the next rock's list read beside the list on view (light round 17) ----
     {
         allPassed &= check(App::listAsked(81, 81, 508) && !App::listAsked(81, 81, 0) && !App::listAsked(81, 81, 82) &&

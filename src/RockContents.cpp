@@ -1128,6 +1128,63 @@ void FiveListMemory::add(const RockContents& read) {
     for (size_t k = 0; k < read.lines.size(); k++) slots[k].push_back(read.lines[k]);
 }
 
+void FiveListVotes::add(float mass, const std::string& key) {
+    if (mass <= 0 || key.empty()) return;
+    for (Rock& rock : rocks) {
+        if (sameMassRead(rock.mass, mass)) {
+            rock.keys.push_back(key);
+            return;
+        }
+    }
+    rocks.push_back({mass, {key}});
+    if (rocks.size() > 8) rocks.erase(rocks.begin());
+}
+
+namespace {
+
+// Two lists as one line each ("Iron:10.55:664;-:53.33:0;"): the same lines,
+// ore and quality, but for one line's share
+bool oneShareOff(const std::string& a, const std::string& b) {
+    struct Line {
+        std::string ore, share, quality;
+    };
+    const auto linesOf = [](const std::string& key) {
+        std::vector<Line> out;
+        size_t from = 0;
+        for (size_t end; (end = key.find(';', from)) != std::string::npos; from = end + 1) {
+            const std::string line = key.substr(from, end - from);
+            const size_t q = line.rfind(':');
+            const size_t s = q == std::string::npos || q == 0 ? std::string::npos : line.rfind(':', q - 1);
+            if (s == std::string::npos) return std::vector<Line>();
+            out.push_back({line.substr(0, s), line.substr(s + 1, q - s - 1), line.substr(q + 1)});
+        }
+        return out;
+    };
+    const std::vector<Line> la = linesOf(a), lb = linesOf(b);
+    if (la.empty() || la.size() != lb.size()) return false;
+    int shares = 0;
+    for (size_t k = 0; k < la.size(); k++) {
+        if (la[k].ore != lb[k].ore || la[k].quality != lb[k].quality) return false;
+        if (la[k].share != lb[k].share) shares++;
+    }
+    return shares == 1;
+}
+
+}  // namespace
+
+bool FiveListVotes::inDoubt(float mass, const std::string& key) const {
+    for (const Rock& rock : rocks) {
+        if (!sameMassRead(rock.mass, mass)) continue;
+        const long mine = (long)std::count(rock.keys.begin(), rock.keys.end(), key);
+        for (const std::string& other : rock.keys) {
+            if (other == key || !oneShareOff(key, other)) continue;
+            if (mine - (long)std::count(rock.keys.begin(), rock.keys.end(), other) < 2) return true;
+        }
+        return false;
+    }
+    return false;
+}
+
 void readFiveListSum(const std::vector<FiveFigure>& list, const std::vector<std::array<int, 6>>& words,
                      const std::string& rockOre, float mass, float scu, TextLineReader& lines, FiveListSum& sum,
                      RockContents& out) {

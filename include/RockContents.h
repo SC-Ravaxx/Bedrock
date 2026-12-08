@@ -93,6 +93,23 @@ struct FiveListMemory {
     void add(const RockContents& read);
 };
 
+// Every whole 5.0 list the view got, by the rock it was read for (its mass,
+// the last eight rocks'). A share misread alike on two looks passes every
+// check of a list and the second of two: in the hue copy of session 222823
+// the 4,628 kg rock's inert 7.93 read 7.93 once and 7.95 twice, and 7.95 went
+// on view. Where another whole reading for the rock said the list with one
+// share otherwise, that share is in doubt: two alike show the list only once
+// its readings lead the other's by two (inDoubt).
+struct FiveListVotes {
+    struct Rock {
+        float mass = 0;
+        std::vector<std::string> keys;   // each whole reading's list as one line (listKeyOf)
+    };
+    std::vector<Rock> rocks;
+    void add(float mass, const std::string& key);
+    bool inDoubt(float mass, const std::string& key) const;
+};
+
 // Two masses read for one rock: the same, or the same with one figure
 // misread (21,460 and 21,464 on one Copper rock, look by look). Two rocks a
 // pilot looks at one after the other do not differ in a single figure.
