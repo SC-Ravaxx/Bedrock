@@ -158,6 +158,105 @@ void checkReadAhead(bool& allPassed) {
                                std::to_string(hits) + " words, '" + words + "' / '" + alone + "', side by side " +
                                std::to_string(sideBySide) + ")");
     }();
+    // What is read ahead: while no hand-over of as many groups is remembered,
+    // a group's first row with its whole group; at a hand-over's first row
+    // asked for, the rows the last such hand-over asked for (one that asked for
+    // none is not remembered); a group's second row asked for, the rest of it;
+    // else a row alone - more rows than nets read on by the nets there are,
+    // and every reading the one a reader alone makes of the same bytes
+    [&] {
+        using Model = SCMiner::TextLineReader::Model;
+        using Counts = SCMiner::TextLineReader::AheadCounts;
+        const cv::Mat golemAppCut = testPicture("scanpanel/panel5_golem_app.png", L"SELFTEST_FIVE_GOLEM_APP");
+        SCMiner::TextLineReader finder, ahead, alone;
+        const bool ready =
+            finder.loadEmbedded(Model::Five) && ahead.loadEmbedded(Model::Five) && alone.loadEmbedded(Model::Five);
+        SCMiner::ScanPanel p;
+        SCMiner::FiveLook l;
+        const bool seen = ready && !golemAppCut.empty() &&
+                          SCMiner::readPanelFive(onBlackScreen(golemAppCut, 3133, 462), p, &finder, &l) && l.seen;
+        // a hand-over of the look's own rows and rows by label, a corner pixel
+        // of each off by k: other bytes for every hand-over
+        auto handOver = [&](int k) {
+            std::vector<std::vector<cv::Mat>> groups(2);
+            for (const SCMiner::FiveFigure* f : {&l.mass, &l.res, &l.inst, &l.volume}) {
+                for (size_t g = 0; g < 2; g++) {
+                    cv::Mat row = (g == 0 ? f->row : f->labelRow).clone();
+                    if (!row.empty() && row.type() == CV_8UC3 && k > 0) {
+                        cv::Vec3b& px = row.at<cv::Vec3b>(0, 0);
+                        px[0] = (unsigned char)((px[0] + k) & 255);
+                    }
+                    groups[g].push_back(row);
+                }
+            }
+            return groups;
+        };
+        bool alike = seen, full = seen;
+        auto ask = [&](const cv::Mat& row) {
+            full = full && !row.empty();
+            const SCMiner::TextLineReader::Line a = ahead.read(row), b = alone.read(row);
+            alike = alike && a.text == b.text && a.mean == b.mean && a.least == b.least;
+        };
+        std::string got;
+        auto note = [&](const char* when, const Counts& c) {
+            got += std::string(" ") + when + " " + std::to_string(c.sideBySide) + "/" + std::to_string(c.kept) + "/" +
+                   std::to_string(c.alone);
+        };
+        bool as = seen;
+        if (seen) {
+            // 1, nothing remembered: label 0 -> its whole group (4), label 1
+            // kept, own 0 -> its whole group (4)
+            const auto h1 = handOver(0);
+            ahead.expectRows(h1);
+            ask(h1[1][0]);
+            ask(h1[1][1]);
+            ask(h1[0][0]);
+            const Counts c1 = ahead.aheadCounts();
+            note("1:", c1);
+            as = as && c1.sideBySide == 8 && c1.kept == 1 && c1.alone == 0;
+            // 2: label 0 -> with what 1 asked for (label 0, label 1, own 0): 3;
+            // label 1 and own 0 kept; label 2 -> the rest of its group: 2;
+            // own 1 -> the rest of its group: 3
+            const auto h2 = handOver(1);
+            ahead.expectRows(h2);
+            ask(h2[1][0]);
+            const Counts c2a = ahead.aheadCounts();
+            ask(h2[1][1]);
+            ask(h2[0][0]);
+            ask(h2[1][2]);
+            const Counts c2b = ahead.aheadCounts();
+            ask(h2[0][1]);
+            const Counts c2 = ahead.aheadCounts();
+            note("2:", c2a);
+            note("", c2b);
+            note("", c2);
+            as = as && c2a.sideBySide == 11 && c2b.sideBySide == 13 && c2b.kept == 3 && c2.sideBySide == 16 &&
+                 c2.alone == 0;
+            // 3: own 3 -> with what 2 asked for (label 0-2, own 0-1): 6 rows on
+            // 4 nets; label 3 -> alone (its group asked for nothing yet)
+            const auto h3 = handOver(2);
+            ahead.expectRows(h3);
+            ask(h3[0][3]);
+            const Counts c3a = ahead.aheadCounts();
+            ask(h3[1][3]);
+            const Counts c3 = ahead.aheadCounts();
+            note("3:", c3a);
+            note("", c3);
+            as = as && c3a.sideBySide == 22 && c3.sideBySide == 22 && c3.alone == 1;
+            // 4 asks for nothing; 5: label 3 -> with what 3 asked for (own 3): 2
+            ahead.expectRows(handOver(3));
+            const auto h5 = handOver(4);
+            ahead.expectRows(h5);
+            ask(h5[1][3]);
+            const Counts c5 = ahead.aheadCounts();
+            note("5:", c5);
+            as = as && c5.sideBySide == 24 && c5.alone == 1;
+        }
+        allPassed &= check(seen && full && alike && as,
+                           "5.0 reading ahead: the rows the last hand-over asked for, the rest of a group at its second "
+                           "row, a whole group only while nothing is remembered - each reading the one a reader alone "
+                           "makes (got side by side/kept/alone" + got + ")");
+    }();
 }
 
 }  // namespace selftest_detail

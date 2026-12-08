@@ -268,12 +268,15 @@ public:
     static const char* name(Verdict v);
 
     // Reading ahead (the 5.0 panel's looks; speed round 1, 8 December 2026):
-    // the rows a look has cut, in the groups the steadier reads together. The
-    // first read of a group's row reads every row of that group not read yet
-    // side by side - each on a net of its own, on one thread: this reader's
-    // own and copies of its model, loaded the first time they are needed -
-    // and from then on every reading of this reader is kept with its
-    // picture's bytes (the last 64): a read of the very same picture, every
+    // the rows a look has cut, in the groups the steadier reads together.
+    // Rows read side by side - each on a net of its own, on one thread: this
+    // reader's own and copies of its model, loaded the first time they are
+    // needed: at the first row asked for, the rows the last hand-over of as
+    // many groups asked for (a standing panel's looks ask for the same rows);
+    // when a second row of a group is asked for, the rest of that group; while
+    // no hand-over is remembered, a group's first row read with all its rows.
+    // From the first hand-over on every reading of this reader is kept with
+    // its picture's bytes (the last 64): a read of the very same picture, every
     // byte the same, takes what was read, and any other picture is read. The
     // net's answer does not depend on how many threads run it (light round 4:
     // single-threaded copies of the model read bit-alike on every bench set),

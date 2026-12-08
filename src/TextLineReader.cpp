@@ -18,6 +18,7 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <unordered_map>
 #include <vector>
 
@@ -163,9 +164,9 @@ struct ReadAhead {
     static constexpr size_t KEPT = 64;    // readings kept, the newest
     static constexpr size_t NETS = 3;     // copies of the model beside the reader's own
     struct Group {
-        std::vector<cv::Mat> rows;
+        std::vector<cv::Mat> rows;        // as handed over, by place (an empty one is never read ahead)
         std::vector<std::uint64_t> hashes;
-        bool read = false;                // read side by side, or begun
+        std::vector<char> asked;          // asked for in this hand-over (read, or taken from what was kept)
     };
     struct Kept {
         std::uint64_t hash = 0;
@@ -181,6 +182,10 @@ struct ReadAhead {
     std::mutex lock;                      // groups, kept, counts
     std::atomic<bool> on{false};          // once a look handed rows over
     std::vector<Group> groups;
+    bool begun = false;                   // a row of this hand-over asked for
+    // the places asked for in the last hand-over of as many groups that asked
+    // for any (a hand-over that asked for none leaves it)
+    std::map<size_t, std::vector<std::vector<char>>> last;
     std::deque<Kept> kept;
     TextLineReader::AheadCounts counts;
     std::mutex netsLock;                  // nets (each net has its own lock)
@@ -197,6 +202,16 @@ struct ReadAhead {
         if (find(hash, picture)) return;
         kept.push_back(Kept{hash, picture.clone(), line});
         while (kept.size() > KEPT) kept.pop_front();
+    }
+    // the hand-over's places asked for, remembered for the next of as many groups
+    void remember() {
+        bool any = false;
+        std::vector<std::vector<char>> asked;
+        for (const Group& g : groups) {
+            asked.push_back(g.asked);
+            for (char c : g.asked) any = any || c;
+        }
+        if (any) last[groups.size()] = std::move(asked);
     }
 };
 
@@ -369,21 +384,24 @@ TextLineReader::Line TextLineReader::read(const cv::Mat& input) {
 void TextLineReader::expectRows(const std::vector<std::vector<cv::Mat>>& groups) {
     static const bool never = DEV_ENV("SCMINER_NO_READ_AHEAD") != nullptr;
     if (never || !impl_->ready) return;
+    // every row at its place, an empty one too: the next hand-over's places
+    // are this one's (a group of one is read alone, as before)
     std::vector<ReadAhead::Group> handed;
     for (const std::vector<cv::Mat>& rows : groups) {
         ReadAhead::Group group;
         for (const cv::Mat& row : rows) {
-            if (row.empty()) continue;
             group.rows.push_back(row);
-            group.hashes.push_back(pictureHash(row));
+            group.hashes.push_back(row.empty() ? 0 : pictureHash(row));
+            group.asked.push_back(0);
         }
-        // a group of one is read alone, as before
-        if (group.rows.size() >= 2) handed.push_back(std::move(group));
+        handed.push_back(std::move(group));
     }
     ReadAhead& a = impl_->ahead;
     std::lock_guard<std::mutex> hold(a.lock);
+    a.remember();
     a.on = true;
     a.groups = std::move(handed);
+    a.begun = false;
 }
 
 TextLineReader::AheadCounts TextLineReader::aheadCounts() const {
@@ -402,33 +420,74 @@ void TextLineReader::keepReading(const cv::Mat& input, const Line& line) {
 bool TextLineReader::readAhead(const cv::Mat& input, Line& out) {
     ReadAhead& a = impl_->ahead;
     const std::uint64_t hash = pictureHash(input);
-    // the rows of the group this picture is one of, not read yet
+    // the rows to read side by side, not read yet
     std::vector<cv::Mat> rows;
     std::vector<std::uint64_t> hashes;
+    bool kept = false;
     {
         std::lock_guard<std::mutex> hold(a.lock);
-        if (const ReadAhead::Kept* kept = a.find(hash, input)) {
-            out = kept->line;
+        if (const ReadAhead::Kept* k = a.find(hash, input)) {
+            out = k->line;
             a.counts.kept++;
-            return true;
+            kept = true;
         }
-        ReadAhead::Group* group = nullptr;
-        for (ReadAhead::Group& g : a.groups) {
-            if (g.read) continue;
-            for (size_t r = 0; r < g.rows.size() && !group; r++) {
-                if (g.hashes[r] == hash && samePicture(g.rows[r], input)) group = &g;
+        // its place in the hand-over (the first with these very bytes)
+        size_t gi = 0, ri = 0;
+        bool handed = false;
+        for (size_t g = 0; g < a.groups.size() && !handed; g++) {
+            const ReadAhead::Group& group = a.groups[g];
+            for (size_t r = 0; r < group.rows.size() && !handed; r++) {
+                if (!group.rows[r].empty() && group.hashes[r] == hash && samePicture(group.rows[r], input)) {
+                    gi = g;
+                    ri = r;
+                    handed = true;
+                }
             }
-            if (group) break;
         }
-        if (!group) return false;
-        group->read = true;
-        for (size_t r = 0; r < group->rows.size(); r++) {
-            if (a.find(group->hashes[r], group->rows[r])) continue;
-            rows.push_back(group->rows[r]);
-            hashes.push_back(group->hashes[r]);
+        if (!handed) return kept;
+        ReadAhead::Group& group = a.groups[gi];
+        bool groupAsked = false;   // another row of its group asked for before
+        for (size_t r = 0; r < group.asked.size(); r++) groupAsked = groupAsked || (r != ri && group.asked[r]);
+        group.asked[ri] = 1;
+        auto unread = [&](size_t g, size_t r) {
+            const ReadAhead::Group& x = a.groups[g];
+            return !x.rows[r].empty() && !a.find(x.hashes[r], x.rows[r]);
+        };
+        auto take = [&](size_t g, size_t r) {
+            const ReadAhead::Group& x = a.groups[g];
+            for (size_t k = 0; k < rows.size(); k++) {
+                if (hashes[k] == x.hashes[r] && samePicture(rows[k], x.rows[r])) return;   // the same bytes twice
+            }
+            rows.push_back(x.rows[r]);
+            hashes.push_back(x.hashes[r]);
+        };
+        const auto last = a.last.find(a.groups.size());
+        const bool remembered = last != a.last.end();
+        if (!a.begun) {
+            // the first row asked for: with the rows the last such hand-over asked for
+            a.begun = true;
+            if (remembered) {
+                if (!kept) take(gi, ri);
+                for (size_t g = 0; g < a.groups.size() && g < last->second.size(); g++) {
+                    for (size_t r = 0; r < a.groups[g].rows.size() && r < last->second[g].size(); r++) {
+                        if (last->second[g][r] && !(g == gi && r == ri) && unread(g, r)) take(g, r);
+                    }
+                }
+            }
+        }
+        if (rows.size() < 2) {
+            rows.clear();
+            hashes.clear();
+            // a group's second row asked for: the rest of it; nothing remembered
+            // yet (the first hand-over): the whole group at its first
+            if (!kept && (groupAsked || !remembered)) {
+                for (size_t r = 0; r < group.rows.size(); r++) {
+                    if (unread(gi, r)) take(gi, r);
+                }
+            }
         }
     }
-    if (rows.size() < 2) return false;   // read alone, as before
+    if (rows.size() < 2) return kept;   // read alone, as before (or taken from what was kept)
     // ...side by side, each on a net of its own: the reader's own where it is
     // free, else a copy of the model, loaded the first time it is needed (an
     // OpenCV loop met inside another runs on the thread it is met on: one
@@ -476,21 +535,27 @@ bool TextLineReader::readAhead(const cv::Mat& input, Line& out) {
         lock = &net->running;
         return &net->net;
     };
-    cv::parallel_for_(cv::Range(0, (int)rows.size()), [&](const cv::Range& range) {
-        for (int k = range.start; k < range.end; k++) {
+    // a net to each worker, each taking the next row not taken yet (more rows
+    // than nets: the nets read on)
+    std::atomic<size_t> next{0};
+    const int workers = (int)(std::min)(rows.size(), ReadAhead::NETS + 1);
+    cv::parallel_for_(cv::Range(0, workers), [&](const cv::Range& range) {
+        for (int w = range.start; w < range.end; w++) {
             std::mutex* lock = nullptr;
             cv::dnn::Net* net = takeNet(lock);
-            if (!net) continue;   // read alone when asked for
-            try {
-                read[(size_t)k] = readOnNet(*this, *net, rows[(size_t)k]);
-                done[(size_t)k] = 1;
-            } catch (const cv::Exception& e) {
-                std::cerr << "[textline] a reading ahead failed: " << e.what() << std::endl;
+            if (!net) continue;   // the others read on; a row none read is read alone when asked for
+            for (size_t k = next++; k < rows.size(); k = next++) {
+                try {
+                    read[k] = readOnNet(*this, *net, rows[k]);
+                    done[k] = 1;
+                } catch (const cv::Exception& e) {
+                    std::cerr << "[textline] a reading ahead failed: " << e.what() << std::endl;
+                }
             }
             lock->unlock();
         }
-    }, (double)rows.size());
-    bool found = false;
+    }, (double)workers);
+    bool found = kept;
     std::lock_guard<std::mutex> hold(a.lock);
     for (size_t k = 0; k < rows.size(); k++) {
         if (!done[k]) continue;
