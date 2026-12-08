@@ -64,6 +64,22 @@ float volumeByLine(const FiveFigure& volume, float scu, int fit) {
     return 0.0f;
 }
 
+// A row's figure by label (or its own row by line) as byOneLook, labelLook
+// and keepTwoLooks take it: lineFigure, the volume lineVolumeLoose where
+// `loose` - and in the Gatac Hyun's lettering (setPanelHyun) the instability
+// and the volume whose point the line lost as well (lineFigureHyun)
+bool rowFigure(const std::string& text, FiveRow kind, std::string& value, std::string& modifier, std::string* before,
+               bool loose) {
+    if (panelHyun() && (kind == FiveRow::INST || kind == FiveRow::VOLUME))
+        return lineFigureHyun(text, kind, value, modifier, before);
+    if (kind == FiveRow::VOLUME && loose) {
+        modifier.clear();
+        if (before) before->clear();
+        return lineVolumeLoose(text, value);
+    }
+    return lineFigure(text, kind, value, modifier, before);
+}
+
 }  // namespace
 
 void FiveSteadier::clear() {
@@ -145,7 +161,7 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
             while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
             lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
         }
-        if (row.labelMean < 0 || !lineFigure(row.labelText, kinds[k], value[k], modifier[k], &before[k])) return false;
+        if (row.labelMean < 0 || !rowFigure(row.labelText, kinds[k], value[k], modifier[k], &before[k], false)) return false;
         if (!(k == MASS ? fiveWhole(value[k], x[k]) : k == RES ? fivePercent(value[k], x[k])
               : k == INST ? fiveTwoPlaces(value[k], x[k]) : fiveVolume(value[k], x[k])))
             return false;
@@ -177,7 +193,7 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
         } else if (words == 2) {
             const FiveFigure& figureRow = *rows[k];
             std::string ownValue, ownModifier, ownBefore;
-            if (figureRow.lineMean < 0 || !lineFigure(figureRow.lineText, kinds[k], ownValue, ownModifier, &ownBefore))
+            if (figureRow.lineMean < 0 || !rowFigure(figureRow.lineText, kinds[k], ownValue, ownModifier, &ownBefore, false))
                 return false;
             if (!modifier[k].empty()) {
                 if (ownModifier != modifier[k] || !fiveDelta(modifier[k], deltas[row])) return false;
@@ -197,7 +213,7 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
     for (int k : {MASS, RES, INST}) {
         const FiveFigure& row = *rows[k];
         std::string own, ownModifier;
-        if (row.lineMean < 0 || !fiveLineFigure(row.lineText, kinds[k], own, ownModifier) || own != value[k]) return false;
+        if (row.lineMean < 0 || !rowFigure(row.lineText, kinds[k], own, ownModifier, nullptr, false) || own != value[k]) return false;
     }
     RockStats r;
     r.deltasRead = true;
@@ -508,7 +524,7 @@ bool FiveSteadier::labelLook(const FiveLook& look, LabelLook& out) const {
     out.mass = value;
     for (int row = 0; row < 2; row++) {
         const int k = row == 0 ? RES : INST;
-        if (!lineFigure(rows[k]->labelText, kinds[k], value, modifier, &before)) return false;
+        if (!rowFigure(rows[k]->labelText, kinds[k], value, modifier, &before, false)) return false;
         if (!(k == RES ? fivePercent(value, x) : fiveTwoPlaces(value, x))) return false;
         float delta = 0;
         if (!modifier.empty() ? !fiveDelta(modifier, delta) : before.find_first_of("0123456789%+-") != std::string::npos)
@@ -519,7 +535,7 @@ bool FiveSteadier::labelLook(const FiveLook& look, LabelLook& out) const {
         (row == 0 ? out.res : out.inst) = value;
         (row == 0 ? out.resDelta : out.instDelta) = modifier;
     }
-    if (!lineVolumeLoose(last_.volume.labelText, value) || !fiveVolume(value, x)) return false;
+    if (!rowFigure(last_.volume.labelText, FiveRow::VOLUME, value, modifier, nullptr, true) || !fiveVolume(value, x)) return false;
     out.volume = value;
     return true;
 }
@@ -603,8 +619,7 @@ void FiveSteadier::keepTwoLooks(const FiveLook& look, bool given, const RockStat
         const FiveFigure& row = *rows[k];
         std::string value, modifier;
         if (row.labelMean < 0) continue;
-        if (k == VOLUME ? !lineVolumeLoose(row.labelText, value) : !lineFigure(row.labelText, kinds[k], value, modifier, nullptr))
-            continue;
+        if (!rowFigure(row.labelText, kinds[k], value, modifier, nullptr, true)) continue;
         if (value.empty()) continue;
         auto& votes = twoLooks_.votes[k];
         for (auto& v : votes) v.second *= fade;
@@ -959,14 +974,14 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
         std::vector<char> modified;
         for (const std::string* t : texts) {
             std::string value, modifier;
-            if (!lineFigure(*t, kinds[k], value, modifier, nullptr)) continue;
+            if (!rowFigure(*t, kinds[k], value, modifier, nullptr, false)) continue;
             float d = 0;
             const bool withModifier = !modifier.empty() && fiveDelta(modifier, d);
             // a B read as a 6 must give the same figure as read as an 8
             if (t->find('B') != std::string::npos) {
                 std::string six = *t, other;
                 std::replace(six.begin(), six.end(), 'B', '6');
-                if (!lineFigure(six, kinds[k], other, modifier, nullptr) || other != value) continue;
+                if (!rowFigure(six, kinds[k], other, modifier, nullptr, false) || other != value) continue;
             }
             values.push_back((float)std::atof(value.c_str()));
             modified.push_back(withModifier ? 1 : 0);

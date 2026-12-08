@@ -202,6 +202,7 @@ bool lineFigure(const std::string& line, FiveRow row, std::string& value, std::s
 std::string unsignedModifier(const std::string& line, FiveRow row);
 bool lineFigureTail(const std::string& line, FiveRow row, std::string& value, std::string& modifier, std::string* before);
 bool lineVolumeLoose(const std::string& line, std::string& value);
+bool lineFigureHyun(const std::string& line, FiveRow row, std::string& value, std::string& modifier, std::string* before);
 std::string signedModifier(const std::string& line, FiveRow row);
 
 }  // namespace five_detail

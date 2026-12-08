@@ -1350,6 +1350,67 @@ void checkFivePanel(bool& allPassed) {
                                        twice.note() + "; " + once.note() + "; " + misfit.note() + "; " + offOut.note() +
                                        "; " + offIn.note() + ")");
             }();
+            // The Gatac Hyun's lost point (Hyun round 1, 8 December 2026): on
+            // his ground recording (111333) the rows by label read the volume
+            // "188 SCU" and the instability "-35%105" for 1.88 SCU and -35%
+            // 1.05. The panel writes both with two places, so where the Hyun
+            // rule is on (setPanelHyun) the last two numerals are they: two
+            // looks by label of 97 kg, +24% 29%, -35%105 and 188 SCU, the
+            // rock's list fitting, give 97 / 29% / -35% 1.05 / 1.88 SCU on the
+            // second look; not with the rule off, not on one look, not where
+            // the volume reads 1188 SCU (11.88: the mass does not fit it) nor
+            // where a numeral stands before the run behind a point ("1.188")
+            [&] {
+                const PanelSwitches keep;
+                const std::vector<std::string> titaniumLines = {"4.23% AGRICIUM (ORE) 588", "4.53% ASLARITE (RAW) 575",
+                                                                "11.94% TITANIUM (ORE) 516", "62.35% TITANIUM (ORE) 295",
+                                                                "16.93% INERT MATERIALS 0"};
+                auto pointless = [&](const std::string& volume) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.70f;
+                        f.labelLeast = 0.40f;
+                    };
+                    row(l.mass, "97");
+                    row(l.res, "+24% 29%");
+                    row(l.inst, "-35%105");
+                    row(l.volume, volume);
+                    return listed(l, titaniumLines);
+                };
+                SCMiner::FiveSteadier on, off, once, eleven, behind, comma;
+                for (SCMiner::FiveSteadier* s : {&on, &off, &once, &eleven, &behind, &comma}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats onR, offR, onceR, elevenR, behindR, commaR;
+                SCMiner::setPanelHyun(true);
+                const bool onFirst = on.add(pointless("188 SCU"), onR);
+                const bool onGiven = on.add(pointless("188 SCU"), onR);
+                const bool onceGiven = once.add(pointless("188 SCU"), onceR);
+                bool elevenGiven = eleven.add(pointless("1188 SCU"), elevenR);
+                elevenGiven = eleven.add(pointless("1188 SCU"), elevenR) || elevenGiven;
+                bool behindGiven = behind.add(pointless("1.188 SCU"), behindR);
+                behindGiven = behind.add(pointless("1.188 SCU"), behindR) || behindGiven;
+                bool commaGiven = comma.add(pointless("1,188 SCU"), commaR);
+                commaGiven = comma.add(pointless("1,188 SCU"), commaR) || commaGiven;
+                SCMiner::setPanelHyun(false);
+                bool offGiven = off.add(pointless("188 SCU"), offR);
+                offGiven = off.add(pointless("188 SCU"), offR) || offGiven;
+                allPassed &= check(!onFirst && onGiven && onR.mass == 97.0f && onR.resistance == 29.0f &&
+                                       std::abs(onR.instability - 1.05f) < 1e-4f && onR.resistanceDelta == 24.0f &&
+                                       onR.instabilityDelta == -35.0f && std::abs(onR.scu - 1.88f) < 1e-4f && !onceGiven &&
+                                       !elevenGiven && !behindGiven && !commaGiven && !offGiven,
+                                   "5.0 panel, the Gatac Hyun's lost point: the rows by label reading -35%105 and 188 "
+                                   "SCU on two looks, the list fitting, give -35% 1.05 and 1.88 SCU where the Hyun rule "
+                                   "is on; not with it off, not on one look, nor for 1188 SCU (the mass does not fit), "
+                                   "1.188 or 1,188 SCU (got " +
+                                       on.note() + "; " + once.note() + "; " + eleven.note() + "; " + behind.note() + "; " +
+                                       comma.note() + "; " + off.note() + ")");
+            }();
             // Looks seen by colour only (light round 10): the label column
             // found by the labels' own colour shows the panel where the ink
             // did not - covered by sunlit leaves of the labels' colour (bank

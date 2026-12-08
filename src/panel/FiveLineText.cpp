@@ -185,6 +185,72 @@ bool lineVolumeLoose(const std::string& line, std::string& value) {
     return lineFigure(t, FiveRow::VOLUME, value, modifier, nullptr);
 }
 
+// lineFigure (the volume: lineVolumeLoose), and in the Gatac Hyun's
+// lettering a figure whose point the line reader lost: the panel writes the
+// instability and the volume with two places always, so the last two
+// numerals of the run are they - "-35%105" for -35% 1.05, "188 SCU" for 1.88
+// SCU. On his ground recording of 8 December 2026 (111333, Nyx I, daylight)
+// the volume's row by label read so on 39 of 106 looks, the instability's on
+// 28 of 105; each such look read no rock by label, and the volume's ended
+// byOneLook before the list was read. The mass (whole) and the resistance (a
+// per cent) have no point to lose. The caller holds the figure against a
+// second look or the data (the mass against the volume and the list,
+// fiveMassFits)
+bool lineFigureHyun(const std::string& line, FiveRow row, std::string& value, std::string& modifier, std::string* before) {
+    if (row == FiveRow::VOLUME) {
+        modifier.clear();
+        if (before) before->clear();
+        if (lineVolumeLoose(line, value)) return true;
+    } else if (lineFigure(line, row, value, modifier, before)) {
+        return true;
+    }
+    value.clear();
+    modifier.clear();
+    if (before) before->clear();
+    if (row != FiveRow::INST && row != FiveRow::VOLUME) return false;
+    std::string t = line;
+    for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x85", '%'}, {"\xEF\xBC\x8B", '+'},
+                                      {"\xEF\xBC\x8D", '-'}, {"\xE2\x80\x94", '-'}, {"\xE2\x80\x93", '-'}}) {
+        for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::strlen(wide), 1, plain);
+    }
+    for (char& c : t) {
+        if (c == 'o' || c == 'O' || c == '@') c = '0';
+        else if (c == 'l' || c == 'I' || c == '|') c = '1';
+        else if (c == 'B') c = '8';
+    }
+    // the run of numerals at the row's end, after no numeral, point or comma
+    static const std::regex inst("([0-9]{3,7}) *$");
+    static const std::regex volume("([0-9]{3,5})(m?) *SC[U0] *$", std::regex::icase);
+    std::smatch m;
+    if (!std::regex_search(t, m, row == FiveRow::INST ? inst : volume)) return false;
+    const size_t runAt = (size_t)m.position(1);
+    if (runAt > 0 && std::strchr("0123456789.,", t[runAt - 1])) return false;
+    const std::string run = m[1].str();
+    value = run.substr(0, run.size() - 2) + "." + run.substr(run.size() - 2);
+    if (row == FiveRow::VOLUME) value += m[2].str();
+    float x = 0;
+    if (!(row == FiveRow::INST ? fiveTwoPlaces(value, x) : fiveVolume(value, x))) {
+        value.clear();
+        return false;
+    }
+    // the instability's modifier right before the run, spaces between or
+    // not, as lineFigure takes it; what stands before them
+    std::string head = t.substr(0, runAt);
+    if (row == FiveRow::INST) {
+        while (!head.empty() && head.back() == ' ') head.pop_back();
+        static const std::regex signedTail("([+-][0-9]{1,3}%)$");
+        std::smatch s;
+        if (std::regex_search(head, s, signedTail)) {
+            modifier = s[1].str();
+            head = head.substr(0, (size_t)s.position(1));
+        } else {
+            head = t.substr(0, runAt);
+        }
+    }
+    if (before) *before = head;
+    return true;
+}
+
 // The modifier in front of the figure, specks between them or not
 // ("-34%.4.10", "-34% . 4.10"): the row's own, else the last signed one
 // before the figure; empty for none
