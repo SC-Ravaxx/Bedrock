@@ -161,6 +161,31 @@ cv::Mat sized(const cv::Mat& shape, double s) {
     return out;
 }
 
+// findColumn's matches side by side (speed round 1, 8 December 2026): each
+// template matched in its own part of the ink on a thread of its own - an
+// OpenCV loop met inside another runs on the thread it is met on - its best
+// score and place; the caller takes them in the order it always did, so the
+// column found is the one the matches one after the other found. A template
+// not smaller than its part is not matched (taken[i] false).
+void matchSideBySide(const std::vector<cv::Mat>& parts, const std::vector<cv::Mat>& templs, std::vector<double>& scores,
+                     std::vector<cv::Point>& at, std::vector<char>& taken) {
+    const int n = (int)templs.size();
+    scores.assign((size_t)n, 0);
+    at.assign((size_t)n, cv::Point());
+    taken.assign((size_t)n, 0);
+    cv::parallel_for_(cv::Range(0, n), [&](const cv::Range& range) {
+        for (int i = range.start; i < range.end; i++) {
+            const cv::Mat& part = parts[(size_t)i];
+            const cv::Mat& templ = templs[(size_t)i];
+            if (templ.empty() || templ.cols >= part.cols || templ.rows >= part.rows) continue;
+            cv::Mat result;
+            cv::matchTemplate(part, templ, result, cv::TM_CCOEFF_NORMED);
+            cv::minMaxLoc(result, nullptr, &scores[(size_t)i], nullptr, &at[(size_t)i]);
+            taken[(size_t)i] = 1;
+        }
+    }, (double)n);
+}
+
 }  // namespace
 
 namespace five_detail {
@@ -196,14 +221,21 @@ Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<do
     double coarseScale = 0;
     cv::Point coarseAt;
     double coarseScore = -1;
+    // every size side by side, then taken in turn (matchSideBySide)
+    std::vector<cv::Mat> templs, parts;
     for (double s : scales) {
-        const cv::Mat templ = sized(shape, s * COARSE);
-        if (templ.cols >= half.cols || templ.rows >= half.rows) continue;
-        cv::Mat result;
-        cv::matchTemplate(half, templ, result, cv::TM_CCOEFF_NORMED);
-        double score = 0;
-        cv::Point at;
-        cv::minMaxLoc(result, nullptr, &score, nullptr, &at);
+        templs.push_back(sized(shape, s * COARSE));
+        parts.push_back(half);
+    }
+    std::vector<double> scores;
+    std::vector<cv::Point> places;
+    std::vector<char> taken;
+    matchSideBySide(parts, templs, scores, places, taken);
+    for (size_t i = 0; i < scales.size(); i++) {
+        const double s = scales[i];
+        if (!taken[i]) continue;
+        const double score = scores[i];
+        const cv::Point at = places[i];
         if (score > coarseScore) {
             coarseScore = score;
             coarseScale = s;
@@ -212,18 +244,29 @@ Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<do
     }
     if (coarseScore < 0) return best;
     const int slack = 5;
-    for (double f : {0.97, 0.985, 1.0, 1.015, 1.03}) {
+    // the five sizes side by side too, then taken in turn
+    const double fine[5] = {0.97, 0.985, 1.0, 1.015, 1.03};
+    std::vector<cv::Rect> windows;
+    templs.clear();
+    parts.clear();
+    for (double f : fine) {
         const double s = coarseScale * f;
         const cv::Mat templ = sized(shape, s);
         const cv::Rect window =
             cv::Rect(coarseAt.x - slack, coarseAt.y - slack, templ.cols + 2 * slack, templ.rows + 2 * slack) &
             cv::Rect(0, 0, ink.cols, ink.rows);
-        if (window.width <= templ.cols || window.height <= templ.rows) continue;
-        cv::Mat result;
-        cv::matchTemplate(ink(window), templ, result, cv::TM_CCOEFF_NORMED);
-        double score = 0;
-        cv::Point at;
-        cv::minMaxLoc(result, nullptr, &score, nullptr, &at);
+        windows.push_back(window);
+        const bool fits = !(window.width <= templ.cols || window.height <= templ.rows);
+        templs.push_back(fits ? templ : cv::Mat());
+        parts.push_back(fits ? ink(window) : cv::Mat());
+    }
+    matchSideBySide(parts, templs, scores, places, taken);
+    for (size_t i = 0; i < 5; i++) {
+        const double s = coarseScale * fine[i];
+        const cv::Rect window = windows[i];
+        if (!taken[i]) continue;
+        const double score = scores[i];
+        const cv::Point at = places[i];
         if (score > best.score) {
             best.score = score;
             best.scale = s;

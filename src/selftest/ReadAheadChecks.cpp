@@ -1,16 +1,22 @@
-// The self-test of the line reader's reading ahead (TextLineReader::expectRows,
-// speed round 1 of 8 December 2026): the rows a 5.0 look cut read side by side
-// on copies of the model read what the reader reads of them alone, a picture
-// read before is taken from what was kept only where every byte is the same,
-// and a reader no look handed rows to reads as before.
+// The self-test of the 5.0 reader's work side by side (speed round 1 of 8
+// December 2026): the line reader's reading ahead (TextLineReader::expectRows) -
+// the rows a 5.0 look cut read side by side on copies of the model read what
+// the reader reads of them alone, a picture read before is taken from what was
+// kept only where every byte is the same, and a reader no look handed rows to
+// reads as before - and the label column's sizes matched side by side
+// (findColumn) finding the column the matches one after the other find.
 #include "SelfTestSupport.h"
 
 #include "PanelFive.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
+#include "../panel/PanelFiveDetail.h"
 
 #include <opencv2/core.hpp>
+#include <opencv2/core/utility.hpp>
 
+#include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -89,6 +95,35 @@ void checkReadAhead(bool& allPassed) {
         allPassed &= check(seen && own >= 5 && ownAlike && last.sideBySide > after.sideBySide,
                            "5.0 look's own rows and tighter cuts read side by side as the reader alone reads them (got " +
                                std::to_string(own) + " rows, side by side " + std::to_string(last.sideBySide) + ")");
+    }();
+    // The label column over the whole band, its nine sizes and then its five
+    // fine ones matched side by side (findColumn), against the same search
+    // with every OpenCV loop on one thread - run inside another loop, where
+    // OpenCV runs the loops it meets one after the other: the same column, to
+    // the last bit of its score
+    [&] {
+        namespace five = SCMiner::five_detail;
+        const cv::Mat golemCut = testPicture("scanpanel/panel5_golem.png", L"SELFTEST_FIVE_GOLEM");
+        five::Column side, alone;
+        if (!golemCut.empty()) {
+            const cv::Mat screen = onBlackScreen(golemCut, 3086, 413);
+            const double s = screen.rows / 1440.0;
+            const cv::Rect band = five::bandOf(screen.size());
+            cv::Mat ink = cv::Mat::zeros(screen.size(), CV_32F);
+            five::inkOf(screen(band), s).copyTo(ink(band));
+            std::vector<double> scales;
+            for (double f = 0.78; f <= 1.27; f += 0.06) scales.push_back(s * f);
+            side = five::findColumn(ink, band, scales);
+            cv::parallel_for_(cv::Range(0, 1), [&](const cv::Range&) { alone = five::findColumn(ink, band, scales); });
+        }
+        char got[160];
+        std::snprintf(got, sizeof(got), "%.17g at %d,%d x%.17g / %.17g at %d,%d x%.17g", side.score, side.labels.x,
+                      side.labels.y, side.scale, alone.score, alone.labels.x, alone.labels.y, alone.scale);
+        allPassed &= check(!golemCut.empty() && side.score >= 0.5 && std::abs(side.labels.x - 3165) <= 6 &&
+                               std::abs(side.labels.y - 526) <= 6 && side.score == alone.score &&
+                               side.labels == alone.labels && side.scale == alone.scale,
+                           std::string("5.0 label column over the whole band with its sizes matched side by side: the "
+                                       "column the matches one after the other find (got ") + got + ")");
     }();
 }
 
