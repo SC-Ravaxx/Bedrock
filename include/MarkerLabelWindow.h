@@ -53,8 +53,9 @@ public:
     void setPicture(int width, int height, std::vector<std::uint32_t> pixels);
     // Whether it may be up: the setting, live, no rock's panel - and the value
     // the overlay shows now. Not allowed, or another value: down until the next
-    // reading.
-    void allow(bool allowed, int valueOnShow);
+    // reading. `why`: what keeps it from being allowed, for the dev build's
+    // diary (debug/marker_label.txt, MarkerLabel::Diary).
+    void allow(bool allowed, int valueOnShow, const char* why = nullptr);
     // Kept out of screen captures (MinerGUI::keptOutOfCaptures); left in, the
     // scan's ownWindows blacks it out of its own picture
     void keepOutOfCaptures(bool out);
@@ -95,6 +96,9 @@ private:
     void tick(HWND hwnd);
     void showPicture(HWND hwnd, const cv::Rect& at);
     void takeDown(HWND hwnd);
+    // A line in the dev build's diary when `kind` is a new state (`detail`
+    // only made then); nothing in other builds
+    void note(const std::string& kind, const std::function<std::string()>& detail);
 
     Grab grab_;
     GameWindow game_;
@@ -122,6 +126,8 @@ private:
     long long sighting_ = 0;       // goes up with every reading handed over
     bool followedLately_ = false;  // the last step found the marker
     bool widenOnce_ = false;       // a reading renewed the picture: the next step looks wider
+    std::string notAllowed_;       // what keeps it from being allowed (the diary)
+    std::string disarmed_;         // what took it down last (the diary)
 
     // ---- the thread's own ----
     bool shown_ = false;
@@ -135,6 +141,15 @@ private:
     HBITMAP bitmap_ = nullptr;
     void* bits_ = nullptr;
     cv::Size bitmapSize_;
+    // the diary's (dev builds): its lines, and how following went since the sighting
+    MarkerLabel::Diary diary_;
+    cv::Rect sightedAt_;           // the reading's plate on the screen
+    int found_ = 0, missed_ = 0, emptyGrabs_ = 0;
+    double lastScore_ = 0.0;
+    cv::Mat lastView_;             // the last box followed in, and where it stood
+    cv::Rect lastBox_;
+    bool pictured_ = false;        // this sighting's pictures are taken
+    int pictures_ = 0;             // ...and how many sightings have had theirs
 };
 
 }  // namespace SCMiner

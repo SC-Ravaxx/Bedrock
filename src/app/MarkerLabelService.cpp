@@ -12,6 +12,14 @@ namespace SCMiner {
 
 namespace {
 
+// What keeps the label from being allowed, for the dev build's diary
+const char* markerLabelWhyNot(bool on, bool live, bool rockInView) {
+    if (!on) return "the setting is off";
+    if (!live) return "live is off";
+    if (rockInView) return "a rock's panel is up";
+    return nullptr;
+}
+
 unsigned dpiOfGame() {
     const HWND game = ScreenCapture::gameWindow();
     const UINT dpi = game ? GetDpiForWindow(game) : 0;
@@ -53,7 +61,7 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
     if (!words) {
         // no exact match here, a row out of place: no label
         markerLabelWords_.reset();
-        markerLabel_->allow(false, 0);
+        markerLabel_->allow(false, 0, "no words - the first match is not exact, or not of this place");
         return;
     }
     const bool sameSighting = markerLabel_->upSince().has_value() && value == markerLabelValue_;
@@ -72,12 +80,14 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
     }
     markerLabelValue_ = value;
     markerLabel_->sighted(value, onScreen, crop, takenFrom.tl(), app_detail::pictureFor(signatureRegion_));
-    markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow());
+    markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow(), markerLabelWhyNot(markerLabelOn_,
+                        liveModeActive_, gui_->rockInView()));
 }
 
 void Application::tendMarkerLabel() {
     if (!markerLabel_ || !gui_) return;
-    markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow());
+    markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow(),
+                        markerLabelWhyNot(markerLabelOn_, liveModeActive_, gui_->rockInView()));
     markerLabel_->keepOutOfCaptures(
         MinerGUI::keptOutOfCaptures(true, liveModeActive_, gui_->overlayInCapturesOn()));
     // the rim on the overlay's beat, for the first ten seconds it is up

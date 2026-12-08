@@ -373,6 +373,31 @@ void checkMarkerLabel(bool& allPassed) {
     }
 #endif
 
+    // ---- the dev build's diary: a line when the state changes, none while
+    // it stays, and no more than DIARY_LINES a session ----
+    {
+        ML::Diary diary;
+        const auto first = diary.note("up 2000", "label 1,2 120x28");
+        const bool same = !diary.note("up 2000", "label 3,4 120x28");
+        const auto other = diary.note("down: the marker lost", "");
+        const auto back = diary.note("up 2000", "");
+        int lines = 3;
+        std::string lastLine;
+        for (int i = 0; i < 3 * ML::DIARY_LINES; i++) {
+            if (const auto line = diary.note(i % 2 ? "up 3200" : "down: live is off", "")) {
+                lines++;
+                lastLine = *line;
+            }
+        }
+        const bool kept = first && *first == "up 2000 - label 1,2 120x28" && same && other &&
+                          *other == "down: the marker lost" && back && lines == ML::DIARY_LINES &&
+                          lastLine.find("no more") != std::string::npos;
+        allPassed &= check(kept, "marker label: the dev build's diary writes a line when the label's state changes, "
+                                 "none while it stays, and stops at " + std::to_string(ML::DIARY_LINES) +
+                                     " lines saying so (" + std::to_string(lines) + " lines, the last '" + lastLine +
+                                     "')");
+    }
+
     // ---- following, on the markers of tests/ ----
     static const struct Marker {
         const char* file;

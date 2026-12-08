@@ -134,6 +134,29 @@ private:
     double seenAt_ = 0.0;
 };
 
+// A dev build's diary of the label (MarkerLabelWindow writes it to
+// debug/marker_label.txt): one line each time its state changes - why it is
+// down, or where it went up - and no more than DIARY_LINES a session, the last
+// of them saying so. A run in the game then shows why the label was not there
+// without the file growing.
+constexpr int DIARY_LINES = 2000;
+class Diary {
+public:
+    // Whether `kind` is another state than the last one written and there is
+    // room left: only then is the line worth making
+    bool due(const std::string& kind) const;
+    // The line for `kind` and its `detail` when it is due, else nothing; the
+    // last line there is room for says that nothing more follows
+    std::optional<std::string> note(const std::string& kind, const std::string& detail);
+    // A line beside the states (which pictures were taken), counted like
+    // them, the state left as it was
+    std::optional<std::string> extra(const std::string& line);
+
+private:
+    std::string last_;
+    int lines_ = 0;
+};
+
 #ifdef _WIN32
 // Its picture (src/gui/MarkerLabelPaint.cpp): the overlay's card at cardAlpha
 // with the overlay's rounded corners, the ore's colour dot and the words in the

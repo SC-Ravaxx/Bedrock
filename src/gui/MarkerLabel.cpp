@@ -145,6 +145,23 @@ void Follower::stepped(const Step& step, double now) {
     }
 }
 
+bool Diary::due(const std::string& kind) const {
+    return lines_ < DIARY_LINES && kind != last_;
+}
+
+std::optional<std::string> Diary::note(const std::string& kind, const std::string& detail) {
+    if (!due(kind)) return std::nullopt;
+    last_ = kind;
+    if (++lines_ == DIARY_LINES) return "(" + std::to_string(DIARY_LINES) + " lines - no more this session)";
+    return detail.empty() ? kind : kind + " - " + detail;
+}
+
+std::optional<std::string> Diary::extra(const std::string& line) {
+    if (lines_ >= DIARY_LINES) return std::nullopt;
+    if (++lines_ == DIARY_LINES) return "(" + std::to_string(DIARY_LINES) + " lines - no more this session)";
+    return line;
+}
+
 std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture) {
     if (crop.empty() || picture.empty() || crop.type() != picture.type() || crop.cols < picture.cols ||
         crop.rows < picture.rows) {
