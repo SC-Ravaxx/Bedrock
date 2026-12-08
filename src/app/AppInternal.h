@@ -274,6 +274,14 @@ bool listBySum(bool listOnView, bool summedGiven);
 // look whose own mass read is that rock's - the looks the rock's list
 // memory takes (fiveListVoices), so the sum starts anew where that does
 bool listSums(bool sumOn, float jobMass, float viewMass, bool ownMassIsTheView);
+// Whether a look the schedule leaves out (listReadNow) is read all the same,
+// for the rock's sum alone and outside the count: the sum is on, the view
+// has no list for the rock on view, and the sum takes the look (its own mass
+// read is that rock's, not weighed by another rock's mass) - and not in the
+// last second before the schedule's next reading (`secondsSinceLast` since
+// the schedule's last) (Application::readContentsOnHud)
+bool listSumAlone(bool sumOn, bool listOnView, bool ownMassIsTheView, bool weighedByAnother,
+                  double secondsSinceLast);
 
 // SignatureCapture.cpp
 cv::Rect pictureFor(const CaptureRegion& aim);

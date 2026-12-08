@@ -161,6 +161,22 @@ bool app_detail::listSums(bool sumOn, float jobMass, float viewMass, bool ownMas
     return sumOn && jobMass == viewMass && ownMassIsTheView;
 }
 
+// The sum gives a list once the rock's looks lead by 10, but it was fed only
+// on the readings the schedule asks (eight running, then one every five
+// seconds), while the looks it needed stood on the screen: in session
+// 232327 the tries of the 1,051 kg rock went to its sighting before, and
+// three looks the schedule never read summed to its list; on the Gatac Hyun
+// (session 111333) the 97 kg rock's looks summed to its list 4.8 s before
+// the schedule's next reading. A look the schedule leaves out is read for
+// the sum alone, where the sum takes it and the view has no list for the
+// rock: the sum's reading only, outside the count - two readings alike stay
+// the schedule's. Not in the last second before the schedule's next
+// reading: one job at a time, and the sum's would hold that one back.
+bool app_detail::listSumAlone(bool sumOn, bool listOnView, bool ownMassIsTheView, bool weighedByAnother,
+                              double secondsSinceLast) {
+    return sumOn && !listOnView && ownMassIsTheView && !weighedByAnother && secondsSinceLast < 4.0;
+}
+
 std::string app_detail::listKeyOf(const RockContents& read) {
     std::string key;
     char text[96];
@@ -297,8 +313,34 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // readings, so the first look after it came off reads at once.)
     const auto now = std::chrono::steady_clock::now();
     const bool second = contentsSecond_;
-    if (!app_detail::listReadNow(contentsTries_, std::chrono::duration<double>(now - lastContentsRead_).count(), second))
+    const double sinceLast = std::chrono::duration<double>(now - lastContentsRead_).count();
+    if (!app_detail::listReadNow(contentsTries_, sinceLast, second)) {
+        // ...but for the rock's sum alone, where the sum takes this look (listSumAlone)
+        if (panel.labelGlyph == FIVE_PANEL &&
+            app_detail::listSumAlone(fiveListSumOn(), contentsFor_ > 0,
+                                     fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass), lookMass > 0, sinceLast)) {
+            contentsSum_.forRock(rock.mass, fiveSteadier_.restarts());
+            contentsJobMass_ = rock.mass;
+            contentsJobView_ = rock.mass;
+            contentsJobFeeds_ = false;
+            contentsJobSums_ = true;
+            logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, "for the rock's sum alone");
+            try {
+                contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list,
+                                                               words = fiveSteadier_.lastLook().listWords,
+                                                               ore = rock.ore, mass = rock.mass, scu = rock.scu,
+                                                               sum = contentsSum_]() mutable {
+                    RockContents read;
+                    readFiveListSum(list, words, ore, mass, scu, *lines, sum, read);
+                    read.note = "5.0: read for the rock's sum alone";
+                    return read;
+                });
+            } catch (const std::system_error&) {
+                contentsJobSums_ = false;   // no thread to be had: the next look
+            }
+        }
         return;
+    }
     contentsSecond_ = false;
     if (!second) {
         lastContentsRead_ = now;

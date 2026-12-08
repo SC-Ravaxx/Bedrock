@@ -204,6 +204,53 @@ void checkAppServices(bool& allPassed) {
                            "Summed list: the sum starts anew with the next rock (another mass on view, or the "
                            "steadier starting again) - two rocks in turn, the second's one look gives no list and "
                            "never the first rock's (got " + SCMiner::sumKeyOfChoice(next) + ")");
+        // a look the schedule leaves out is read for the sum alone
+        // (listSumAlone): the rock's eight tries spent and the next looks
+        // within five seconds, A, B and C sum to its list; the schedule alone
+        // reads none of them - and none is read where the view has a list,
+        // where the look's own mass is not the rock's, where it is weighed by
+        // another rock's mass, with the sum off, or in the last second before
+        // the schedule's next reading (4.5 s after its last)
+        {
+            SCMiner::FiveListSum bySchedule, alone, traps;
+            bySchedule.forRock(1500, 1);
+            alone.forRock(1500, 1);
+            traps.forRock(1500, 1);
+            int scheduled = 0, summedAlone = 0, trapped = 0;
+            for (const FiveListLook* look : {&A, &B, &C}) {
+                if (App::listReadNow(App::LIST_TRIES_RUNNING, 1.0, false)) {
+                    bySchedule.add(*look);
+                    alone.add(*look);
+                    scheduled++;
+                    continue;
+                }
+                if (App::listSumAlone(true, false, true, false, 1.0)) {
+                    alone.add(*look);
+                    summedAlone++;
+                }
+                for (const bool trap : {App::listSumAlone(true, true, true, false, 1.0),
+                                        App::listSumAlone(true, false, false, false, 1.0),
+                                        App::listSumAlone(true, false, true, true, 1.0),
+                                        App::listSumAlone(false, false, true, false, 1.0),
+                                        App::listSumAlone(true, false, true, false, 4.5)}) {
+                    if (trap) {
+                        traps.add(*look);
+                        trapped++;
+                    }
+                }
+            }
+            const SCMiner::FiveListChoice gotAlone = alone.choose(), gotSchedule = bySchedule.choose(),
+                                          gotTraps = traps.choose();
+            allPassed &= check(scheduled == 0 && summedAlone == 3 && gotAlone.given &&
+                                   SCMiner::sumKeyOfChoice(gotAlone) == right && !gotSchedule.given && trapped == 0 &&
+                                   !gotTraps.given,
+                               "Summed list: a look the schedule leaves out (eight tries spent, within five seconds) "
+                               "is read for the sum alone - three such looks give the rock's list (got " +
+                                   SCMiner::sumKeyOfChoice(gotAlone) + " at " + std::to_string(gotAlone.lead) +
+                                   "); none is read with a list on view, another own mass, a look weighed by another "
+                                   "rock's mass, the sum off or in the last second before the schedule's next "
+                                   "reading (" + std::to_string(trapped) + " read)");
+        }
         // never in place of a list on view; only the looks the rock's list memory takes
         allPassed &= check(App::listBySum(false, true) && !App::listBySum(true, true) && !App::listBySum(false, false) &&
                                App::listSums(true, 1500, 1500, true) && !App::listSums(true, 900, 1500, true) &&
