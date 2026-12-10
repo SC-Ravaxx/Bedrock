@@ -15,6 +15,8 @@
 // SCMINER_LABEL_READOTHER=1: a look that read another value than the
 // label's - held back too - takes it down ("read-other"; measured, not the
 // app's rule).
+// SCMINER_LABEL_SHOTS / SCMINER_LABEL_VIDEO: the label as painted, laid over
+// the frames (pictures at the sightings / every frame, cut to a rect).
 //
 // --labelreplay timing [w h n]: what one box grab at the follower's size costs
 // off this screen (the scan's own Desktop Duplication, no window), and the
@@ -25,6 +27,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
@@ -229,17 +232,17 @@ private:
 };
 
 // The label as MarkerLabel::paint draws it, laid over the frame where the
-// window would stand (premultiplied: out = label + frame * (1 - alpha)), the
-// marker and the label cut out with room about them and enlarged 2.5 times
-// like the owner's look_approved pictures
-void saveShot(const std::string& path, const cv::Mat& frame, const cv::Rect& marker, const ML::Words& words,
-              bool rim) {
+// window would stand (premultiplied: out = label + frame * (1 - alpha)), and
+// where it stands; nothing where paint gives no picture. The shots and the
+// video's frames (SCMINER_LABEL_VIDEO) both come from here.
+std::optional<std::pair<cv::Mat, cv::Rect>> withLabel(const cv::Mat& frame, const cv::Rect& marker,
+                                                       const ML::Words& words, bool rim) {
     ML::Paint how;   // 100 %: 18 px, the overlay's 92 %
     const auto colour = SCMiner::MINERAL_COLORS.find(words.mineral);
     how.dot = colour != SCMiner::MINERAL_COLORS.end() ? (colour->second & 0xFFFFFF) : 0xC8C8C8;
     how.rim = rim;
     const ML::Picture picture = ML::paint(words, how);
-    if (picture.width <= 0) return;
+    if (picture.width <= 0) return std::nullopt;
     const cv::Rect viewport(0, 0, frame.cols, frame.rows);
     const cv::Rect at = ML::placeFor(marker, cv::Size(picture.width, picture.height), viewport);
     cv::Mat out = frame.clone();
@@ -255,6 +258,19 @@ void saveShot(const std::string& path, const cv::Mat& frame, const cv::Rect& mar
             d[2] = cv::saturate_cast<uchar>(((px >> 16) & 0xFF) + d[2] * (1.0 - a));
         }
     }
+    return std::make_pair(out, at);
+}
+
+// The label laid over the frame (withLabel), the marker and the label cut out
+// with room about them and enlarged 2.5 times like the owner's look_approved
+// pictures
+void saveShot(const std::string& path, const cv::Mat& frame, const cv::Rect& marker, const ML::Words& words,
+              bool rim) {
+    const auto laid = withLabel(frame, marker, words, rim);
+    if (!laid) return;
+    const cv::Mat& out = laid->first;
+    const cv::Rect& at = laid->second;
+    const cv::Rect viewport(0, 0, frame.cols, frame.rows);
     const cv::Rect both = (marker | at);
     const cv::Rect cut = cv::Rect(both.x - 100, both.y - 60, both.width + 200, both.height + 120) & viewport;
     cv::Mat big;
@@ -274,10 +290,31 @@ int replay(const std::vector<std::string>& files) {
     // SCMINER_LABEL_SHOTS=<folder>: the label as painted, over the frame, at
     // each sighting's first frame followed (and once with the red rim)
     const char* shots = DEV_ENV("SCMINER_LABEL_SHOTS");
+    // SCMINER_LABEL_VIDEO=<folder> with SCMINER_LABEL_VIDEO_RECT=x,y,w,h: every
+    // frame again, cut to the rect and under its own name - with the label
+    // laid over it as the shots have it (withLabel, no rim) on every frame the
+    // label is up, the frame as it is otherwise. Nothing printed for it: the
+    // lines stay as they are (a frame not written is said on stderr).
+    const char* video = DEV_ENV("SCMINER_LABEL_VIDEO");
+    cv::Rect videoRect;
+    if (video) {
+        const char* r = DEV_ENV("SCMINER_LABEL_VIDEO_RECT");
+        int x = 0, y = 0, w = 0, h = 0;
+        if (r && std::sscanf(r, "%d,%d,%d,%d", &x, &y, &w, &h) == 4 && w > 0 && h > 0) {
+            videoRect = cv::Rect(x, y, w, h);
+        } else {
+            std::cerr << "SCMINER_LABEL_VIDEO without SCMINER_LABEL_VIDEO_RECT=x,y,w,h: no video frames" << std::endl;
+            video = nullptr;
+        }
+    }
     ULONG_PTR gdiplus = 0;
-    if (shots) {
+    if (shots || video) {
         Gdiplus::GdiplusStartupInput input;
-        if (Gdiplus::GdiplusStartup(&gdiplus, &input, nullptr) != Gdiplus::Ok) shots = nullptr;
+        if (Gdiplus::GdiplusStartup(&gdiplus, &input, nullptr) != Gdiplus::Ok) {
+            if (video) std::cerr << "GDI+ did not start: no video frames" << std::endl;
+            shots = nullptr;
+            video = nullptr;
+        }
     }
     bool shotDue = false, rimShot = false;
     std::cout << "labelreplay: " << files.size() << " frames, a look every " << lookEvery << " frames, its result "
@@ -437,6 +474,27 @@ int replay(const std::vector<std::string>& files) {
         std::cout << " " << state;
         if (ms >= 0) std::cout << " step " << std::setprecision(3) << ms << " ms";
         std::cout << event << std::endl;
+        if (video) {
+            // the label where the line above says it is up: its words, laid
+            // under the marker as the shots lay it
+            cv::Mat out = frame;
+            if (armed) {
+                if (const auto words = ML::wordsFor(reader.analyzer().analyzeSignature(value), false)) {
+                    if (const auto laid = withLabel(frame, ink + follower.plate().tl(), *words, false)) {
+                        out = laid->first;
+                    }
+                }
+            }
+            const cv::Rect cut = videoRect & viewport;
+            const std::filesystem::path to =
+                std::filesystem::path(video) / std::filesystem::path(files[i]).filename();
+            std::error_code same;
+            if (std::filesystem::equivalent(to, files[i], same)) {
+                std::cerr << to.string() << " is the frame itself: not written" << std::endl;
+            } else if (cut.empty() || !cv::imwrite(to.string(), out(cut))) {
+                std::cerr << to.string() << " not written" << std::endl;
+            }
+        }
     }
     if (gdiplus) Gdiplus::GdiplusShutdown(gdiplus);
     std::cout << "\nframes " << frames << ", looks " << looks << " (accepted " << accepted << "), sightings "
