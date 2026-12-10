@@ -1854,6 +1854,240 @@ void checkFivePanel(bool& allPassed) {
                                    "looks give nothing (got " +
                                        between.note() + "; " + after.note() + ")");
             }();
+            // A new rock read by label alone (values round 19): on bright ground
+            // the glyphs read no mass and the next rock's modifiers were the
+            // same words, so nothing started the sums again and the rock
+            // before's 29 % held the new rock's 24 % (113146, 529 -> 344 kg).
+            // Two looks by label of 529 kg (+25% 29%, -35% 81.02, 18.36 SCU,
+            // its list) give it; the next rock's looks by label - 344 kg,
+            // +25% 24%, -35% 44.75, 14.10 SCU, its list, no glyphs - start the
+            // sums again and give 344 kg on its second look, as two such looks
+            // give it on a steadier of its own; a look of the first rock whose
+            // mass by label alone reads another (52 kg, the rest as the rock
+            // has them) starts nothing, nor does the next rock in the Gatac
+            // Hyun's lettering (its own rules)
+            [&] {
+                const PanelSwitches keep;
+                auto byLabels = [&](const std::string& mass, const std::string& res, const std::string& inst,
+                                    const std::string& volume, const std::vector<std::string>& lines) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.95f;
+                        f.labelLeast = 0.80f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, res);
+                    row(l.inst, inst);
+                    row(l.volume, volume);
+                    return listed(l, lines);
+                };
+                const std::vector<std::string> before = {"13.94% TORITE (ORE) 528", "52.44% TORITE (ORE) 262",
+                                                         "33.61% INERT MATERIALS 0"};
+                const std::vector<std::string> next = {"11.97% TORITE (ORE) 661", "35.77% TORITE (ORE) 262",
+                                                       "52.25% INERT MATERIALS 0"};
+                const SCMiner::FiveLook rockBefore = byLabels("529", "+25% 29%", "-35% 81.02", "18.36 SCU", before);
+                const SCMiner::FiveLook rockNext = byLabels("344", "+25% 24%", "-35% 44.75", "14.10 SCU", next);
+                const SCMiner::FiveLook massMisread = byLabels("52", "+25% 29%", "-35% 81.02", "18.36 SCU", before);
+                // ...and the scan's stand-in after a rock read by label alone,
+                // its 241 kg read whole by the glyphs where the sums hold no
+                // mass of the glyphs: it starts the sums again too
+                SCMiner::FiveLook standIn = byLabels("241", "0%", "0.00", "18.36 SCU", {"100.00% INERT MATERIALS 0"});
+                {
+                    const SCMiner::FiveFigure byLabel = standIn.mass;
+                    standIn.mass = clearFigure("241");
+                    standIn.mass.labelText = byLabel.labelText;
+                    standIn.mass.labelMean = byLabel.labelMean;
+                    standIn.mass.labelLeast = byLabel.labelLeast;
+                }
+                SCMiner::FiveSteadier after, own, misread, hyun, scanned;
+                for (SCMiner::FiveSteadier* s : {&after, &own, &misread, &hyun, &scanned}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats afterR, ownR, misreadR, hyunR, scannedR;
+                bool beforeGiven = after.add(rockBefore, afterR);
+                beforeGiven = after.add(rockBefore, afterR) || beforeGiven;
+                const bool nextFirst = after.add(rockNext, afterR);
+                const bool nextGiven = after.add(rockNext, afterR);
+                own.add(rockNext, ownR);
+                const bool ownGiven = own.add(rockNext, ownR);
+                misread.add(rockBefore, misreadR);
+                misread.add(rockBefore, misreadR);
+                misread.add(massMisread, misreadR);
+                SCMiner::setPanelHyun(true);
+                hyun.add(rockBefore, hyunR);
+                hyun.add(rockBefore, hyunR);
+                hyun.add(rockNext, hyunR);
+                hyun.add(rockNext, hyunR);
+                SCMiner::setPanelHyun(false);
+                scanned.add(rockBefore, scannedR);
+                scanned.add(rockBefore, scannedR);
+                scanned.add(standIn, scannedR);
+                const std::string standInNote = scanned.note();
+                allPassed &= check(beforeGiven && !nextFirst && nextGiven && afterR.mass == 344.0f &&
+                                       afterR.resistance == 24.0f && std::abs(afterR.instability - 44.75f) < 1e-3f &&
+                                       ownGiven && misread.note().find("mass by label") == std::string::npos &&
+                                       hyun.note().find("mass by label") == std::string::npos &&
+                                       standInNote.find("mass by label 241") != std::string::npos,
+                                   "5.0 panel, a new rock read by label alone: 344 kg after 529 kg, no glyphs and the "
+                                   "same modifier words, starts the sums again and is given on its second look; a "
+                                   "mass by label misread alone (52 kg) starts nothing, nor the Gatac Hyun's; the "
+                                   "scan's stand-in read whole by the glyphs after a rock read by label alone starts "
+                                   "the sums again (got " +
+                                       after.note() + "; " + own.note() + "; " + misread.note() + "; " + hyun.note() +
+                                       "; " + standInNote + ")");
+            }();
+            // ...and the cuts of the look that starts the sums again by label
+            // (values round 19b): on 201553 the 535 kg rock's first look read
+            // its resistance '6%' on one stretched cut beside 0 % by label and
+            // on the tighter cut, and that one cut held the rock four looks.
+            // Here 344 kg's first look, after 529 kg's two, reads its
+            // resistance 21% on one stretched cut beside 24% by label and on
+            // the tighter cut: its next look gives 344 kg. The same misread
+            // on a look that starts no sums by label (a rock's first look)
+            // still holds the next, and so does 21% read on two cuts of the
+            // look that starts them by label
+            [&] {
+                const PanelSwitches keep;
+                auto byLabels = [&](const std::string& mass, const std::string& res, const std::string& inst,
+                                    const std::string& volume, const std::vector<std::string>& lines) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.95f;
+                        f.labelLeast = 0.80f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, res);
+                    row(l.inst, inst);
+                    row(l.volume, volume);
+                    return listed(l, lines);
+                };
+                const SCMiner::FiveLook rockBefore =
+                    byLabels("529", "+25% 29%", "-35% 81.02", "18.36 SCU",
+                             {"13.94% TORITE (ORE) 528", "52.44% TORITE (ORE) 262", "33.61% INERT MATERIALS 0"});
+                const SCMiner::FiveLook rockNext =
+                    byLabels("344", "+25% 24%", "-35% 44.75", "14.10 SCU",
+                             {"11.97% TORITE (ORE) 661", "35.77% TORITE (ORE) 262", "52.25% INERT MATERIALS 0"});
+                // (the resistance's tighter cut 24%, one stretched cut 21% - or both)
+                auto misread = [&](bool both) {
+                    SCMiner::FiveLook l = rockNext;
+                    l.tight.assign(3, SCMiner::FiveLook::Tight());
+                    l.tight[1].text = "+25% 24%";
+                    l.tight[1].mean = 0.95f;
+                    l.third.assign(6, SCMiner::FiveLook::Tight());
+                    l.third[3].text = "21%";
+                    l.third[3].mean = 0.74f;
+                    if (both) {
+                        l.third[2].text = "21%";
+                        l.third[2].mean = 0.74f;
+                    }
+                    return l;
+                };
+                SCMiner::FiveSteadier restarted, first, twoCuts;
+                for (SCMiner::FiveSteadier* s : {&restarted, &first, &twoCuts}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats restartedR, firstR, twoCutsR;
+                restarted.add(rockBefore, restartedR);
+                restarted.add(rockBefore, restartedR);
+                restarted.add(misread(false), restartedR);
+                const std::string restartNote = restarted.note();
+                const bool restartedGiven = restarted.add(rockNext, restartedR);
+                first.add(misread(false), firstR);
+                const bool firstGiven = first.add(rockNext, firstR);
+                twoCuts.add(rockBefore, twoCutsR);
+                twoCuts.add(rockBefore, twoCutsR);
+                twoCuts.add(misread(true), twoCutsR);
+                const bool twoCutsGiven = twoCuts.add(rockNext, twoCutsR);
+                const std::string held = "the line read the resistance 21% too";
+                allPassed &= check(restartNote.find("mass by label 344") != std::string::npos && restartedGiven &&
+                                       restartedR.mass == 344.0f && restartedR.resistance == 24.0f &&
+                                       std::abs(restartedR.instability - 44.75f) < 1e-3f && !firstGiven &&
+                                       first.note().find(held) != std::string::npos && !twoCutsGiven &&
+                                       twoCuts.note().find(held) != std::string::npos,
+                                   "5.0 panel, the look that starts the sums again by label: its one cut that reads "
+                                   "the resistance 21% beside 24% by label holds the rock no more (344 kg given on "
+                                   "the next look); the same cut on a rock's first look, or 21% on two cuts, still "
+                                   "holds it (got " +
+                                       restartNote + "; " + restarted.note() + "; " + first.note() + "; " +
+                                       twoCuts.note() + ")");
+            }();
+            // ...and the list of the rock given last (values round 19c): the
+            // list sums go by the view's mass and the steadier's restarts()
+            // (ContentsJob, the bench). On 205747 865 kg was given two looks
+            // before the sums - another rock's - started again by label at
+            // 865; counted as a restart, that threw the rock's own list look
+            // away. Here 529 kg's two looks give it; 344 kg's look starts the
+            // sums again by label - another rock: one restart more, and 529 kg's
+            // list sum starts again -; 529 kg's next look starts them again by
+            // label at the mass given last: no restart more, and its list sum
+            // keeps its look
+            [&] {
+                const PanelSwitches keep;
+                auto byLabels = [&](const std::string& mass, const std::string& res, const std::string& inst,
+                                    const std::string& volume, const std::vector<std::string>& lines) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.95f;
+                        f.labelLeast = 0.80f;
+                    };
+                    row(l.mass, mass);
+                    row(l.res, res);
+                    row(l.inst, inst);
+                    row(l.volume, volume);
+                    return listed(l, lines);
+                };
+                const SCMiner::FiveLook rockBefore =
+                    byLabels("529", "+25% 29%", "-35% 81.02", "18.36 SCU",
+                             {"13.94% TORITE (ORE) 528", "52.44% TORITE (ORE) 262", "33.61% INERT MATERIALS 0"});
+                const SCMiner::FiveLook rockNext =
+                    byLabels("344", "+25% 24%", "-35% 44.75", "14.10 SCU",
+                             {"11.97% TORITE (ORE) 661", "35.77% TORITE (ORE) 262", "52.25% INERT MATERIALS 0"});
+                SCMiner::FiveSteadier steadier;
+                steadier.readByLabel(true);
+                steadier.twoVoices(true);
+                SCMiner::RockStats rock;
+                bool given = steadier.add(rockBefore, rock);
+                given = steadier.add(rockBefore, rock) || given;
+                const float givenMass = rock.mass;
+                SCMiner::FiveListSum other, back;
+                other.forRock(givenMass, steadier.restarts());
+                other.add(SCMiner::FiveListLook());
+                const int before = steadier.restarts();
+                steadier.add(rockNext, rock);
+                const std::string otherNote = steadier.note();
+                const int afterOther = steadier.restarts();
+                other.forRock(givenMass, steadier.restarts());
+                back.forRock(givenMass, steadier.restarts());
+                back.add(SCMiner::FiveListLook());
+                steadier.add(rockBefore, rock);
+                const std::string backNote = steadier.note();
+                back.forRock(givenMass, steadier.restarts());
+                allPassed &= check(given && givenMass == 529.0f &&
+                                       otherNote.find("mass by label 344") != std::string::npos &&
+                                       afterOther == before + 1 && other.given == 0 &&
+                                       backNote.find("mass by label 529") != std::string::npos &&
+                                       steadier.restarts() == afterOther && back.given == 1,
+                                   "5.0 panel, a new start by label at the mass given last: 529 kg given, 344 kg's look "
+                                   "starts the sums again by label - one restart more, 529 kg's list sum starts again "
+                                   "-, 529 kg's next look starts them again by label: no restart more, its list sum "
+                                   "keeps its look (got " +
+                                       otherNote + "; " + backNote + "; restarts " + std::to_string(before) + " " +
+                                       std::to_string(afterOther) + " " + std::to_string(steadier.restarts()) + ")");
+            }();
             // Looks seen by colour only (light round 10): the label column
             // found by the labels' own colour shows the panel where the ink
             // did not - covered by sunlit leaves of the labels' colour (bank

@@ -399,6 +399,10 @@ private:
     bool twoLooksRuleOut(float mass, float scu) const;
     // add without the evidence (twoVoices): the rules as they were
     bool addLook(const FiveLook& look, RockStats& rock);
+    // the mass by label of a look whose glyphs did not read the mass, where
+    // its rows by label show another rock than the one in the sums; "" where
+    // not (values round 19, see addLook)
+    std::string massByLabelAnother(const FiveLook& look);
     // A figure's value one reader read on one look: the mass (0), the
     // resistance (1) or the instability (2), by line on any cut of its row
     // or by the glyphs. The looks of the rock so far, emptied by clear().
@@ -416,6 +420,11 @@ private:
     bool twoVoices_ = false;
     // the last look's readings (last_, with the rows read for it)
     void hear(std::vector<Heard>& into) const;
+    // The look that started the sums again by massByLabelAnother, and its
+    // readings without a line cut that alone reads a figure other than its
+    // row by label (values round 19b, see add)
+    bool restartByLabel_ = false;
+    void apartFromLabel(std::vector<Heard>& now) const;
     // whether the rock rests on independent evidence, of the readings of the
     // looks before (heard_, or as agreeing leaves them) and this one; why
     // not, for the note

@@ -94,6 +94,20 @@ std::string unsignedBefore(const std::string& before) {
     return "u" + m[1].str();
 }
 
+// A new start of the sums by label (massByLabelAnother) at the mass given
+// last (lastGiven, kept over restarts) is no new rock for the list (values
+// round 19c): the list sums go by the view's mass and restarts() (ContentsJob,
+// the bench), and the view still shows that rock. On the PTU recording of 23
+// November 2026 (205747) 865 kg was given by the game's data two looks before
+// the sums - another rock's since their first look - started again by label
+// at 865: counted as a restart, that threw the rock's own list look away, and
+// its list came 13 to 20 looks later
+bool restartAtGiven(bool byLabel, const std::string& why, float given) {
+    static const std::string head = "mass by label ";
+    if (!byLabel || given <= 0 || why.compare(0, head.size(), head) != 0) return false;
+    return std::fabs((float)std::atof(why.c_str() + head.size()) - given) < 0.001f;
+}
+
 }  // namespace
 
 void FiveSteadier::clear() {
@@ -1016,6 +1030,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     std::vector<Heard> now;
     hear(now);
     for (Heard& h : now) h.byColour = look.byColourOnly;
+    if (restartByLabel_) apartFromLabel(now);
     bool ok = given;
     if (ok && twoVoices_) {
         std::string why;
@@ -1245,6 +1260,51 @@ void FiveSteadier::hear(std::vector<Heard>& into) const {
             if (std::regex_match(digits, number)) into.push_back(Heard{0, k, (float)std::atof(digits.c_str()), true});
         }
     }
+}
+
+// The look that started the sums again by label (massByLabelAnother, values
+// round 19b): its line cuts that read a figure other than its row by label -
+// the row sure of itself, a figure, and its own row the same where read -
+// stay out of its readings, and so out of the new sums' evidence, where no
+// other cut of the look reads that value too. On the PTU recording of 23
+// November 2026 (201553) the 535 kg rock's first look read its resistance
+// '6%' on one stretched cut, its row by label and the tighter cut 0 %: that
+// one cut held the rock on four looks ("the line read the resistance 6% too"):
+// seven looks later than without the new start by label, where glyph
+// restarts had emptied the sums by chance. A value two cuts read stays: on 2
+// December (145519) the row by label lost 1159 kg's first numeral ('159',
+// the mass that started the sums again), and the tighter and the stretched
+// cut read 1159
+void FiveSteadier::apartFromLabel(std::vector<Heard>& now) const {
+    static const double labelSure = steadyEnv("SCMINER_FIVE_LABEL_SURE", 0.85);
+    const FiveFigure* figs[3] = {&last_.mass, &last_.res, &last_.inst};
+    const FiveRow kinds[3] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST};
+    auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    std::vector<char> out(now.size(), 0);
+    for (int k = 0; k < 3; k++) {
+        const FiveFigure& f = *figs[k];
+        std::string value, modifier;
+        if (f.labelMean < labelSure || f.labelText.find('B') != std::string::npos ||
+            !rowFigure(f.labelText, kinds[k], value, modifier, nullptr, false) || value.empty())
+            continue;
+        const float label = (float)std::atof(value.c_str());
+        if (f.lineMean >= 0 && rowFigure(f.lineText, kinds[k], value, modifier, nullptr, false) &&
+            !same((float)std::atof(value.c_str()), label))
+            continue;
+        for (size_t i = 0; i < now.size(); i++) {
+            const Heard& h = now[i];
+            if (h.glyph || h.figure != k || same(h.value, label)) continue;
+            const auto cuts = std::count_if(now.begin(), now.end(), [&](const Heard& o) {
+                return !o.glyph && o.figure == k && same(o.value, h.value);
+            });
+            if (cuts == 1) out[i] = 1;
+        }
+    }
+    std::vector<Heard> kept;
+    for (size_t i = 0; i < now.size(); i++) {
+        if (!out[i]) kept.push_back(now[i]);
+    }
+    now.swap(kept);
 }
 
 // Reader round 10: the label column found by the labels' own colour (round
@@ -1740,6 +1800,76 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& bef
     return true;
 }
 
+// A new rock read by label alone (values round 19). On bright ground the
+// glyphs often read no mass at all, and the next rock's modifiers are often
+// the same words: nothing then starts the sums again - a shape or a glyph of
+// another rock needs glyphs, the modifier words did not change -, so the rock
+// before's sums and evidence stay, and its figures hold the new rock's one
+// numeral off (1 December 2026, 113146: 529 kg's 29 % held 344 kg's 24 % for
+// 18 s; 2 December, 145519: 502 kg's 1 % held 450 kg's 2 %). Where a look's
+// glyphs did not read the mass whole - or read it where the sums hold no mass
+// of the glyphs to set it against (the rock before read by label alone: on
+// 145519 the scan's stand-in after 450 kg, 241 kg read whole, started nothing,
+// and 450's 2 % held 1159 kg's 0 % for 38 s) -, its mass by label - sure of
+// itself - is another rock's than the tally by label stands for and than the
+// sums read (more than a numeral off, or another length), and its resistance or
+// instability by label - sure - reads other than its tally has it, the panel
+// shows another rock: the sums start again from this look, and so does the
+// rows' tally of the two looks (byTwoLooks) - the rock before's votes there
+// outweighed the new rock's rows by label. A mass by label
+// misread alone (265 for 2653, 95 for 595: the other rows as the rock has
+// them) starts nothing. Not in the Gatac Hyun's lettering (its own rules).
+// SCMINER_FIVE_LABEL_RESTART=0 turns it off.
+std::string FiveSteadier::massByLabelAnother(const FiveLook& look) {
+    static const bool on = steadyEnv("SCMINER_FIVE_LABEL_RESTART", 1) > 0;
+    if (!on || panelHyun() || !byLabel_ || looks_ == 0) return "";
+    if (look.mass.seen && look.mass.whole && figures_[MASS].looks > 0) return "";
+    static const double labelSure = steadyEnv("SCMINER_FIVE_LABEL_SURE", 0.85);
+    static const char* tags[] = {"bm", "br", "bi"};
+    const FiveRow kinds[3] = {FiveRow::MASS, FiveRow::RES, FiveRow::INST};
+    auto tallied = [&](int k) -> const LineText* {
+        const LineText* best = nullptr;
+        for (const LineText& l : labels_[k]) {
+            if (!best || l.weight > best->weight) best = &l;
+        }
+        return best;
+    };
+    // (each row by label read here where the look has not read it yet: the
+    // mass row as the label block below reads it on such a look anyway - on
+    // 145519 the stand-in's 241 by label was read only there, after this -,
+    // the other two only where the mass says another rock)
+    auto byLabel = [&](int k, std::string& v) {
+        FiveFigure& row = k == MASS ? last_.mass : k == RES ? last_.res : last_.inst;
+        if (row.labelMean < 0 && lines_ && lines_->ready() && !row.labelRow.empty()) {
+            const TextLineReader::Line read = lines_->read(row.labelRow);
+            row.labelText = read.text;
+            row.labelMean = (float)read.mean;
+            row.labelLeast = (float)read.least;
+            size_t cut = (std::min)(row.labelText.size(), (size_t)24);
+            while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
+            lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+        }
+        std::string modifier;
+        float x = 0;
+        if (row.labelMean < labelSure) return false;
+        if (!fiveLineFigure(row.labelText, kinds[k], v, modifier) || v.empty()) return false;
+        return k == MASS ? fiveWhole(v, x) : k == RES ? fivePercent(v, x) : fiveTwoPlaces(v, x);
+    };
+    auto otherRock = [](const std::string& a, const std::string& b) {
+        return a.size() != b.size() || numeralsOff(a, b) > 1;
+    };
+    const LineText* massBest = tallied(MASS);
+    std::string mass;
+    if (!massBest || !byLabel(MASS, mass) || !otherRock(mass, massBest->text)) return "";
+    if (figures_[MASS].looks > 0 && !figures_[MASS].text.empty() && !otherRock(mass, figures_[MASS].text)) return "";
+    for (int k = RES; k <= INST; k++) {
+        const LineText* best = tallied(k);
+        std::string v;
+        if (best && byLabel(k, v) && v != best->text) return mass;
+    }
+    return "";
+}
+
 bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     last_ = look;
     lastRows_.clear();
@@ -1747,6 +1877,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     labelled_.clear();
     doubtNote_.clear();
     labelOnly_ = false;
+    restartByLabel_ = false;
     if (!look.seen) return false;
     // how much an older look still counts, as in PanelSteadier
     static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
@@ -1943,6 +2074,16 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
             why = "mass by label " + anotherByLabel;
         }
     }
+    // a new rock read by label alone (massByLabelAnother); the rows' tally of
+    // the two looks is the rock before's too and starts again with the sums
+    if (why.empty() && !weakLook && !byLabelOnly && !unclear) {
+        const std::string other = massByLabelAnother(look);
+        if (!other.empty()) {
+            why = "mass by label " + other;
+            for (auto& votes : twoLooks_.votes) votes.clear();
+            restartByLabel_ = true;
+        }
+    }
     if (weakLook) {
         byLabelOnly = true;
         labelOnly_ = true;
@@ -1983,7 +2124,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
         if (byLabel_) {
             for (int k = 0; k < 4; k++) labels_[k].swap(kept[k]);
         }
-        if (why != "first") restarts_++;
+        if (why != "first" && !restartAtGiven(restartByLabel_, why, lastGiven_[0])) restarts_++;
         why_ = why;
     }
     looks_++;
