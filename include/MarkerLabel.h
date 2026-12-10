@@ -4,7 +4,8 @@
 // both platforms and what the self-test checks: which words it says, whether
 // its rim is lit, where it stands, whether it is up, and one step of following
 // the marker on a picture. The window and the thread that moves it are
-// Windows' (MarkerLabelWindow.h); on Linux the label is never made.
+// Windows' (MarkerLabelWindow.h) and, for a game read through X11, Linux's
+// (MarkerLabelX11.h).
 #pragma once
 
 #include <opencv2/core.hpp>
@@ -264,11 +265,11 @@ private:
     int lines_ = 0;
 };
 
-#ifdef _WIN32
 // Its picture (src/gui/MarkerLabelPaint.cpp): the overlay's card at cardAlpha
 // with the overlay's rounded corners, the ore's colour dot and the words in the
 // overlay's face (markFamily), both opaque, and the red rim when `rim` - as
-// premultiplied BGRA rows, the way a layered window takes them
+// premultiplied BGRA rows, the way a layered window takes them (and an X11
+// ARGB window). Linux paints it through the shim's GDI+ (QPainter).
 struct Paint {
     float fontPx = FONT_PX;          // textF(FONT_PX) at the game monitor's DPI
     float scale = 1.0f;              // scaleF(1) there: the corners and the rim
@@ -281,7 +282,6 @@ struct Picture {
     std::vector<std::uint32_t> pixels;
 };
 Picture paint(const Words& words, const Paint& how);
-#endif
 
 }  // namespace MarkerLabel
 }  // namespace SCMiner

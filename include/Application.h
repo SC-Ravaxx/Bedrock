@@ -55,9 +55,7 @@
 
 namespace SCMiner {
 
-#ifdef _WIN32
-class MarkerLabelWindow;
-#endif
+class MarkerLabelWindow;   // MarkerLabelWindow.h (Windows), MarkerLabelX11.h (Linux)
 
 class Application {
 public:
@@ -1161,7 +1159,7 @@ private:
     // ---- the label under the game's signal marker (MarkerLabel.h) ----
     // region_config.txt marker_label=0 turns it off
     bool markerLabelOn_ = LabelSetting::DEFAULT_ON;
-#ifdef _WIN32
+    // (Windows: MarkerLabelWindow.h; Linux, for a game read through X11: MarkerLabelX11.h)
     std::unique_ptr<MarkerLabelWindow> markerLabel_;   // made with the first reading it is for
     std::optional<MarkerLabel::Words> markerLabelWords_;   // what its picture says
     bool markerLabelWanted_ = false;   // ...for an ore the list wants: the red rim
@@ -1177,7 +1175,6 @@ private:
     void paintMarkerLabel(bool rim, unsigned dpi);
     // ...and each round of the main loop: up or down, the rim on the beat
     void tendMarkerLabel();
-#endif
 
     // Overlay window for visualizing the capture region
     HWND overlayHwnd_ = nullptr;

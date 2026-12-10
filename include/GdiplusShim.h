@@ -153,6 +153,7 @@ enum WrapMode {
 enum SmoothingMode { SmoothingModeDefault = 0, SmoothingModeNone = 3, SmoothingModeAntiAlias = 4 };
 enum TextRenderingHint {
     TextRenderingHintSystemDefault = 0,
+    TextRenderingHintAntiAliasGridFit = 3,
     TextRenderingHintAntiAlias = 4,
     TextRenderingHintClearTypeGridFit = 5,
 };
@@ -386,10 +387,28 @@ private:
 
 class StringFormat {
 public:
+    StringFormat() = default;
+    // a copy of another, as GDI+ makes one of GenericTypographic()
+    explicit StringFormat(const StringFormat* other) {
+        if (other) *this = *other;
+    }
+    // GDI+'s typographic format: the text laid out at its advances with no
+    // padding either side (the marker label's picture measures and draws its
+    // words with it, MarkerLabelPaint.cpp)
+    static const StringFormat* GenericTypographic() {
+        static const StringFormat typographic = [] {
+            StringFormat f;
+            f.typographic_ = true;
+            return f;
+        }();
+        return &typographic;
+    }
     void SetAlignment(StringAlignment a) { h_ = a; }
     void SetLineAlignment(StringAlignment a) { v_ = a; }
     void SetFormatFlags(int flags) { flags_ = flags; }
+    int GetFormatFlags() const { return flags_; }
     void SetTrimming(StringTrimming t) { trim_ = t; }
+    bool typographic() const { return typographic_; }
 
     int qtFlags() const {
         int f = 0;
@@ -409,6 +428,7 @@ private:
     StringAlignment v_ = StringAlignmentNear;
     int flags_ = 0;
     StringTrimming trim_ = StringTrimmingNone;
+    bool typographic_ = false;
 };
 
 class Brush {
@@ -1514,10 +1534,13 @@ public:
     }
 
     // The point overload with a format: the origin is the top left, the
-    // format only says how to align, which changes nothing about the size
+    // format only says how to align, which changes nothing about the size -
+    // but GenericTypographic's, which leaves the padding out
     Status DrawString(const wchar_t* text, int length, const Font* font,
                       const PointF& at, const StringFormat* format, const Brush* brush) {
-        (void)format;
+        if (format && format->typographic()) {
+            return DrawString(text, length, font, PointF(at.X - (REAL)detail::pad(font->q()), at.Y), brush);
+        }
         return DrawString(text, length, font, at, brush);
     }
     Status MeasureString(const wchar_t* text, int length, const Font* font,
@@ -1528,8 +1551,9 @@ public:
         int flags = Qt::TextWordWrap;
         if (format) flags = (format->qtFlags() & Qt::TextSingleLine) ? Qt::TextSingleLine : Qt::TextWordWrap;
         // The padding is in the answer, as it is in GDI+'s; a wrapped text
-        // wraps inside what the padding leaves of the rectangle
-        const qreal pad = detail::pad(font->q());
+        // wraps inside what the padding leaves of the rectangle (none in
+        // GenericTypographic's)
+        const qreal pad = (format && format->typographic()) ? 0.0 : detail::pad(font->q());
         if (layout.Width > 0 && !(flags & Qt::TextSingleLine)) {
             const QRectF inside(layout.X, layout.Y, std::max<qreal>(1.0, layout.Width - 2 * pad), 100000.0);
             const QRectF box = fm.boundingRect(inside, flags, s);

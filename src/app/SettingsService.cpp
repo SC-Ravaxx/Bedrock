@@ -169,9 +169,7 @@ void Application::setMarkerLabelOn(bool on) {
     markerLabelOn_ = on;
     saveRegionConfig();
     if (gui_) gui_->setMarkerLabelTick(markerLabelOn_);
-#ifdef _WIN32
     tendMarkerLabel();
-#endif
 }
 
 }  // namespace SCMiner

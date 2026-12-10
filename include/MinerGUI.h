@@ -109,7 +109,6 @@ public:
     // ...and it is gone. Back to the signature view, without anyone clicking.
     void clearRock();
     bool rockInView() const { return rockInView_; }
-#ifdef _WIN32
     // The marker label (MarkerLabel.h; src/gui/MarkerLabelPaint.cpp): its words
     // as the overlay's first row has them, whether the list wants that ore
     // (blinkFor), and its picture - the overlay's card, dot and name at the
@@ -120,7 +119,6 @@ public:
     int signatureOnShow() const { return currentSignature_; }
     bool pulseOn() const { return pulseOn_; }
     bool overlayInCapturesOn() const { return overlayInCaptures_; }
-#endif
     // What that rock is made of, as the panel lists it under its figures
     // (RockContents.h): each part's share and its quality. Shown with the
     // rock and gone with it; a list without parts takes the last one off.
@@ -831,12 +829,24 @@ public:
         if (settings_) InvalidateRect(settings_, nullptr, FALSE);
     }
     // ...and on its Overlay page the box for the label under the game's
-    // signal marker (MarkerLabel.h; Windows only, as the label is): ticked or
+    // signal marker (MarkerLabel.h; Windows, and Linux for a game read
+    // through X11): ticked or
     // not as the app says, and a click asks the app for the other state. Its
     // words (SettingsWindow.cpp) are drafts the owner sees before a release.
     static const wchar_t* const MARKER_LABEL_TICK;
     static const wchar_t* const MARKER_LABEL_LINE;
     static constexpr int HIT_MARKER_LABEL = 23;
+#ifndef _WIN32
+    // ...on Linux the box too, for a game read through X11; while the game is
+    // read through the desktop's screen-cast portal - where no label is made
+    // (MarkerLabelX11.h) - its line says so instead
+    static const wchar_t* const MARKER_LABEL_LINE_PORTAL;
+    void setMarkerLabelPortal(bool portal) {
+        if (portal == markerLabelPortal_) return;
+        markerLabelPortal_ = portal;
+        if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+    }
+#endif
     using MarkerLabelCallback = std::function<void(bool on)>;
     void setMarkerLabelCallback(MarkerLabelCallback callback) { onMarkerLabel_ = std::move(callback); }
     void setMarkerLabelTick(bool on) {
@@ -3089,6 +3099,9 @@ private:
     TargetPingCallback onTargetPing_;
     // ...and on the Overlay page the box for the marker label (setMarkerLabelTick)
     bool markerLabelTickOn_ = true;
+#ifndef _WIN32
+    bool markerLabelPortal_ = false;   // the game read through the screen-cast portal: no label there
+#endif
     MarkerLabelCallback onMarkerLabel_;
     // ...with the own sound under it: its name, a refusal, and the file
     // dialog on its way (TargetSound.cpp)

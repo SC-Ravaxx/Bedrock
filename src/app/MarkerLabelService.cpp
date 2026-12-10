@@ -1,12 +1,19 @@
-// The marker label's part of the app (MarkerLabel.h, MarkerLabelWindow.h): a
-// reading the scan accepted puts the label up under the marker; each round of
-// the main loop says whether it may stay up and lights its red rim on the
-// overlay's beat for the first ten seconds. Windows only.
+// The marker label's part of the app (MarkerLabel.h; MarkerLabelWindow.h on
+// Windows, MarkerLabelX11.h on Linux): a reading the scan accepted puts the
+// label up under the marker; each round of the main loop says whether it may
+// stay up and lights its red rim on the overlay's beat for the first ten
+// seconds. On Linux for a game read through X11 only.
 #include "AppInternal.h"
 
-#ifdef _WIN32
 #include "MarkerLabel.h"
+#ifdef _WIN32
 #include "MarkerLabelWindow.h"
+#else
+#include "MarkerLabelX11.h"
+
+#include <QGuiApplication>
+#include <QScreen>
+#endif
 
 namespace SCMiner {
 
@@ -17,19 +24,34 @@ const char* markerLabelWhyNot(bool on, bool live, bool rockInView) {
     if (!on) return "the setting is off";
     if (!live) return "live is off";
     if (rockInView) return "a rock's panel is up";
+#ifndef _WIN32
+    if (!ScreenCapture::x11GameWindow()) {
+        return "the game is not read through X11 (the screen-cast portal, or no window): no label there";
+    }
+#endif
     return nullptr;
 }
 
 unsigned dpiOfGame() {
+#ifdef _WIN32
     const HWND game = ScreenCapture::gameWindow();
     const UINT dpi = game ? GetDpiForWindow(game) : 0;
     return dpi ? dpi : 96;
+#else
+    // the game window's own pixels: the label at the overlay's 100 %
+    return 96;
+#endif
 }
 
 }  // namespace
 
 bool Application::markerLabelAllowed() const {
-    return markerLabelOn_ && liveModeActive_ && gui_ && !gui_->rockInView();
+    return markerLabelOn_ && liveModeActive_ && gui_ && !gui_->rockInView()
+#ifndef _WIN32
+           // a game on the Wayland desktop itself: no label (MarkerLabelX11.h)
+           && ScreenCapture::x11GameWindow() != 0
+#endif
+        ;
 }
 
 void Application::paintMarkerLabel(bool rim, unsigned dpi) {
@@ -43,6 +65,10 @@ void Application::paintMarkerLabel(bool rim, unsigned dpi) {
 void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const cv::Mat& crop,
                                      const cv::Rect& plateInCrop, const cv::Rect& digitsInCrop) {
     if (!markerLabelOn_ || !gui_ || crop.empty()) return;
+#ifndef _WIN32
+    // a game read through the screen-cast portal gets none (MarkerLabelX11.h)
+    if (!ScreenCapture::x11GameWindow()) return;
+#endif
     // the plate the reading found, not the crop round it: the crop's size
     // changes from look to look by 40 px and more
     const cv::Rect plate = plateInCrop & cv::Rect(0, 0, crop.cols, crop.rows);
@@ -51,11 +77,19 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
     // ...and not on what the scan has just found to be the cockpit's own
     if (blacklistLeft_ > 0 && (onScreen & blacklistRect_).area() > 0) return;
     if (!markerLabel_) {
+#ifdef _WIN32
         markerLabel_ = std::make_unique<MarkerLabelWindow>(
             [this](const cv::Rect& box, std::uint64_t* frame, std::chrono::microseconds tick) {
                 return screenCapture_.grabBox(box, frame, tick);
             },
             [] { return ScreenCapture::gameWindow(); });
+#else
+        // its own connection to the X server; the game's window as the scan
+        // found it last; steps at the display's rate
+        const QScreen* screen = QGuiApplication::primaryScreen();
+        markerLabel_ = std::make_unique<MarkerLabelWindow>([] { return ScreenCapture::x11GameWindow(); },
+                                                           screen ? screen->refreshRate() : 60.0);
+#endif
     }
     const auto words = gui_->markerLabelWords();
     if (!words) {
@@ -87,6 +121,10 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
 }
 
 void Application::tendMarkerLabel() {
+#ifndef _WIN32
+    // Settings' line under its box: no label while the game is read through the portal
+    if (gui_) gui_->setMarkerLabelPortal(ScreenCapture::portalWay());
+#endif
     if (!markerLabel_ || !gui_) return;
     markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow(),
                         markerLabelWhyNot(markerLabelOn_, liveModeActive_, gui_->rockInView()));
@@ -101,5 +139,3 @@ void Application::tendMarkerLabel() {
 }
 
 }  // namespace SCMiner
-
-#endif  // _WIN32

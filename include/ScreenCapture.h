@@ -122,6 +122,12 @@ public:
     // tools never make the desktop ask the player anything. `shared` is
     // called once, the first time the desktop shares the game.
     static void allowPortal(const std::filesystem::path& tokenFile, std::function<void()> shared = {});
+    // The game's X11 window as the scan found it last (gameViewport), for the
+    // marker label's thread (MarkerLabelX11.h) - safe from any thread; 0
+    // while there is none or the game is read through the portal
+    static std::uint32_t x11GameWindow();
+    // ...and whether the screen-cast portal is the way to the game now
+    static bool portalWay();
 #endif
 
     // Which path the last capture actually used, for diagnostics: callers

@@ -376,6 +376,7 @@ set(SOURCES
     src/app/TelemetrySeatService.cpp
     src/app/MarkerLabelService.cpp
     src/app/MarkerLabelWindow.cpp
+    src/app/MarkerLabelFiles.cpp
     src/gui/MinerGUI.cpp
     src/gui/GuiInternal.cpp
     src/gui/TypedLine.cpp
@@ -515,6 +516,8 @@ set(HEADERS
     include/TargetPing.h
     include/MarkerLabel.h
     include/MarkerLabelWindow.h
+    include/MarkerLabelFiles.h
+    include/MarkerLabelX11.h
     include/Lang.h
     include/LineBreak.h
     include/GameHandle.h
@@ -721,6 +724,8 @@ else()
             src/app/TargetPingService.cpp
             src/app/WalletService.cpp
             src/app/TelemetrySeatService.cpp
+            src/app/MarkerLabelService.cpp
+            src/app/MarkerLabelFiles.cpp
             src/gui/MinerGUI.cpp
             src/gui/GuiInternal.cpp
             src/gui/TypedLine.cpp
@@ -748,6 +753,7 @@ else()
             src/gui/MissionsDatabase.cpp
             src/gui/Wanted.cpp
             src/gui/MarkerLabel.cpp
+            src/gui/MarkerLabelPaint.cpp
             src/gui/OreFinderWindow.cpp
             src/gui/OreFinderPaint.cpp
             src/gui/UexCard.cpp
@@ -817,6 +823,7 @@ else()
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp
             src/linux/PortalHotkeys.cpp
+            src/linux/MarkerLabelX11.cpp
         )
         target_include_directories(bedrock BEFORE PRIVATE
             ${CMAKE_SOURCE_DIR}/include/win32

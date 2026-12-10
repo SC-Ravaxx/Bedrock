@@ -1,9 +1,8 @@
 // The marker label's picture (MarkerLabel.h): a row of the compact overlay -
 // its card at the overlay's opacity with the overlay's rounded corners, the
 // ore's colour dot and the name in the overlay's face, opaque, and the red rim
-// of a wanted ore - premultiplied for a layered window. Windows only, as the
-// label is.
-#ifdef _WIN32
+// of a wanted ore - premultiplied for a layered window. On Linux the same code
+// paints through the shim's GDI+ (QPainter on a QImage).
 #include "GuiInternal.h"
 #include "MarkerLabel.h"
 
@@ -104,5 +103,3 @@ MarkerLabel::Picture MinerGUI::paintMarkerLabel(const MarkerLabel::Words& words,
 }
 
 }  // namespace SCMiner
-
-#endif  // _WIN32

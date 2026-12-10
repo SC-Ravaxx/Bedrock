@@ -509,6 +509,8 @@ std::atomic<bool> g_sharedOnce{false};
 // The portal is the way to the game (asking or streaming), as gameViewport
 // last found: the doors then take its picture or none
 std::atomic<bool> g_portalWay{false};
+// ...and the game's X11 window it found last, 0 for none or the portal (x11GameWindow)
+std::atomic<std::uint32_t> g_x11Game{0};
 
 // Whether the game has run long enough to have a window to pick - the
 // desktop's dialog lists the windows that are up when it opens. The process
@@ -684,11 +686,21 @@ std::optional<cv::Rect> ScreenCapture::gameViewport() {
     // The window's own coordinates either way: the picture IS the window
     const auto window = linuxCapture().gameWindow();
     if (throughPortal(window && window->named)) {
+        g_x11Game = 0;
         if (const auto size = portalCapture().frameSize()) return cv::Rect(0, 0, size->width, size->height);
         return std::nullopt;
     }
+    g_x11Game = window ? static_cast<std::uint32_t>(window->id) : 0;
     if (!window) return std::nullopt;
     return cv::Rect(0, 0, window->width, window->height);
+}
+
+std::uint32_t ScreenCapture::x11GameWindow() {
+    return g_x11Game;
+}
+
+bool ScreenCapture::portalWay() {
+    return g_portalWay;
 }
 
 void ScreenCapture::allowPortal(const std::filesystem::path& tokenFile, std::function<void()> shared) {

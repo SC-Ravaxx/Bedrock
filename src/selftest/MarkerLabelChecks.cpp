@@ -8,6 +8,8 @@
 #include "DxgiCapture.h"
 #include "MarkerLabelWindow.h"
 #include "MinerGUI.h"
+#else
+#include "MarkerLabelX11.h"
 #endif
 
 #include <chrono>
@@ -371,6 +373,221 @@ void checkMarkerLabel(bool& allPassed) {
                                    ", no game " + (noGame ? "IN" : "out") + ")");
         }
         if (started) Gdiplus::GdiplusShutdown(token);
+    }
+#else
+    // ---- Linux: the label's X11 window (MarkerLabelX11.h) - what its thread
+    //      sends the server, checked without one ----
+    {
+        namespace X = SCMiner::MarkerLabelX11;
+        // the picture as the shim's GDI+ paints it, as Windows' check has it
+        ML::Paint how;
+        how.fontPx = 18.0f;
+        how.scale = 1.0f;
+        how.cardAlpha = 235;   // the overlay's 92 %
+        how.dot = 0xFF00FF;    // Savrilium's magenta
+        const ML::Words words{L"Savrilium", "Savrilium"};
+        const ML::Picture plain = ML::paint(words, how);
+        how.rim = true;
+        const ML::Picture rimmed = ML::paint(words, how);
+        auto at = [](const ML::Picture& p, int x, int y) { return p.pixels[static_cast<size_t>(y) * p.width + x]; };
+        auto alpha = [](std::uint32_t px) { return static_cast<int>(px >> 24); };
+        auto red = [](std::uint32_t px) { return static_cast<int>((px >> 16) & 0xFF); };
+        auto green = [](std::uint32_t px) { return static_cast<int>((px >> 8) & 0xFF); };
+        auto blue = [](std::uint32_t px) { return static_cast<int>(px & 0xFF); };
+        bool look = plain.height == 28 && plain.width > 60 && rimmed.width == plain.width &&
+                    rimmed.height == plain.height &&
+                    plain.pixels.size() == static_cast<size_t>(plain.width) * plain.height;
+        std::string got = std::to_string(plain.width) + "x" + std::to_string(plain.height);
+        bool rimOnly = look;
+        if (look) {
+            const int mid = plain.height / 2;
+            const std::uint32_t corner = at(plain, 0, 0), card = at(plain, plain.width - 4, mid), dot = at(plain, 12, mid);
+            bool ink = false;
+            for (int y = 0; y < plain.height && !ink; y++) {
+                for (int x = 9 + 7 + 6; x < plain.width - 9 && !ink; x++) {
+                    const std::uint32_t px = at(plain, x, y);
+                    ink = alpha(px) == 255 && red(px) > 200 && green(px) > 200 && blue(px) > 200;
+                }
+            }
+            got += ", corner alpha " + std::to_string(alpha(corner)) + ", card alpha " + std::to_string(alpha(card)) +
+                   ", dot " + std::to_string(alpha(dot)) + "/" + std::to_string(red(dot)) + "," +
+                   std::to_string(green(dot)) + "," + std::to_string(blue(dot)) + (ink ? ", words opaque" : ", no ink");
+            look = alpha(corner) == 0 && std::abs(alpha(card) - 235) <= 2 && red(card) < 40 && alpha(dot) == 255 &&
+                   red(dot) > 240 && green(dot) < 20 && blue(dot) > 240 && ink;
+            int edgeRed = 0, plainRed = 0;
+            for (int x = 0; x < 3; x++) {
+                const std::uint32_t lit = at(rimmed, x, mid), unlit = at(plain, x, mid);
+                if (red(lit) > 150 && green(lit) < 130 && alpha(lit) > 150) edgeRed++;
+                if (red(unlit) > 100) plainRed++;
+            }
+            bool alike = true;
+            const int w = plain.width, h = plain.height;
+            for (int y = 3; y < h - 3 && alike; y++) {
+                for (int x = 3; x < w - 3 && alike; x++) {
+                    if ((x < 11 || x >= w - 11) && (y < 11 || y >= h - 11)) continue;
+                    alike = at(plain, x, y) == at(rimmed, x, y);
+                }
+            }
+            rimOnly = edgeRed > 0 && plainRed == 0 && alike;
+            got += "; red edge pixels " + std::to_string(edgeRed) + " lit, " + std::to_string(plainRed) + " unlit" +
+                   (alike ? ", inside alike" : ", inside DIFFERS");
+        }
+        allPassed &= check(look, "marker label (Linux): the picture painted through the shim's GDI+ is the overlay's "
+                                 "card at its opacity with clear rounded corners, the ore's dot and the words opaque (" +
+                                     got + ")");
+        allPassed &= check(rimOnly, "marker label (Linux): a lit rim is red on the card's edge and only there");
+
+        // the ARGB window's bytes (a compositor runs): premultiplied - no
+        // colour over its alpha, the corners clear - and the opaque card's
+        // the same colours taken out of it
+        bool premultiplied = look, opaqueSame = look;
+        std::string seen;
+        if (look) {
+            const std::vector<std::uint8_t> argb = X::argbBytes(plain), opaque = X::opaqueBytes(plain);
+            int over = 0, worst = 0;
+            for (size_t i = 0; i + 3 < argb.size(); i += 4) {
+                for (int k = 0; k < 3; k++) {
+                    if (argb[i + k] > argb[i + 3]) over++;
+                    if (argb[i + 3] > 0) {
+                        const int straight = (argb[i + k] * 255 + argb[i + 3] / 2) / argb[i + 3];
+                        worst = (std::max)(worst, std::abs((std::min)(255, straight) - opaque[i + k]));
+                    }
+                }
+            }
+            const std::uint32_t card = at(plain, plain.width - 4, plain.height / 2);
+            const size_t c = (static_cast<size_t>(plain.height / 2) * plain.width + plain.width - 4) * 4;
+            premultiplied = argb.size() == plain.pixels.size() * 4 && over == 0 && argb[0] == 0 && argb[1] == 0 &&
+                            argb[2] == 0 && argb[3] == 0 && argb[c] == blue(card) && argb[c + 1] == green(card) &&
+                            argb[c + 2] == red(card) && argb[c + 3] == alpha(card);
+            opaqueSame = opaque.size() == argb.size() && worst == 0 && opaque[c + 3] == 255 &&
+                         std::abs(opaque[c + 2] * alpha(card) / 255 - red(card)) <= 1;
+            seen = std::to_string(over) + " channels over their alpha, corner " + std::to_string(argb[3]) +
+                   ", the card's opaque red " + std::to_string(opaque[c + 2]) + " for " + std::to_string(red(card)) +
+                   " at alpha " + std::to_string(alpha(card));
+        }
+        allPassed &= check(premultiplied && opaqueSame,
+                           "marker label (Linux): the ARGB window gets the picture premultiplied (B, G, R, A; no "
+                           "colour over its alpha, the corners clear), the opaque card its colours out of the "
+                           "premultiplication (" + seen + ")");
+
+        // ...and without a compositor the card's rounded shape: SHAPE's
+        // rectangles cover exactly the pixels of alpha 128 and over
+        bool shaped = look;
+        std::string shapeSeen;
+        if (look) {
+            const std::vector<cv::Rect> rects = X::shapeOf(plain);
+            cv::Mat covered(plain.height, plain.width, CV_8U, cv::Scalar(0));
+            bool inside = true;
+            for (const cv::Rect& r : rects) {
+                inside &= (r & cv::Rect(0, 0, plain.width, plain.height)) == r;
+                covered(r & cv::Rect(0, 0, plain.width, plain.height)) += 1;
+            }
+            int wrong = 0, twice = 0;
+            for (int y = 0; y < plain.height; y++) {
+                for (int x = 0; x < plain.width; x++) {
+                    const bool want = alpha(at(plain, x, y)) >= X::SHAPE_ALPHA;
+                    const int n = covered.at<unsigned char>(y, x);
+                    if (n > 1) twice++;
+                    if ((n > 0) != want) wrong++;
+                }
+            }
+            shaped = inside && wrong == 0 && twice == 0 && !rects.empty() && rects.size() < 60 &&
+                     covered.at<unsigned char>(0, 0) == 0 && covered.at<unsigned char>(plain.height / 2, 2) == 1;
+            shapeSeen = std::to_string(rects.size()) + " rectangles, " + std::to_string(wrong) + " pixels wrong, " +
+                        std::to_string(twice) + " twice";
+        }
+        allPassed &= check(shaped, "marker label (Linux): without a compositor the opaque card is cut to its rounded "
+                                   "shape - SHAPE's rectangles cover the pixels of alpha 128 and over, nothing else (" +
+                                       shapeSeen + ")");
+
+        // the input region: no rectangle at all - every click goes through
+        const std::vector<cv::Rect> input = X::inputRegion();
+        const std::vector<std::uint8_t> request = X::shapeRectangles(0x2600001, X::SHAPE_INPUT, input);
+        std::uint16_t length = 0;
+        std::uint32_t target = 0;
+        if (request.size() >= 12) {
+            std::memcpy(&length, &request[2], 2);
+            std::memcpy(&target, &request[8], 4);
+        }
+        const std::vector<std::uint8_t> bounding =
+            X::shapeRectangles(0x2600001, X::SHAPE_BOUNDING, {cv::Rect(2, 0, 116, 1), cv::Rect(0, 1, 120, 26)});
+        allPassed &= check(input.empty() && request.size() == 16 && request[1] == 1 && length == 4 && request[4] == 0 &&
+                               request[5] == 2 && target == 0x2600001 && bounding.size() == 32 && bounding[5] == 0,
+                           "marker label (Linux): its input region is empty - SHAPE's Rectangles request (1) sets the "
+                           "input region (2) to no rectangle, 16 bytes; the card's shape is the bounding region (0) (" +
+                               std::to_string(input.size()) + " rectangles, " + std::to_string(request.size()) +
+                               " bytes, kind " + std::to_string(request.size() > 5 ? request[5] : -1) + ")");
+
+        // the stacking request: each move goes up over every other window too
+        const X::Configure move = X::moveAbove(cv::Point(-5, 700));
+        const X::Configure place = X::placeAbove(cv::Rect(2572, 489, 120, 28));
+        // ConfigureWindow's bits: x 1, y 2, width 4, height 8, stack mode 64; Above 0
+        const bool stacked = move.mask == (1 | 2 | 64) && move.values.size() == 3 &&
+                             move.values[0] == static_cast<std::uint32_t>(-5) && move.values[1] == 700 &&
+                             move.values[2] == 0 && place.mask == (1 | 2 | 4 | 8 | 64) && place.values.size() == 5 &&
+                             place.values[0] == 2572 && place.values[1] == 489 && place.values[2] == 120 &&
+                             place.values[3] == 28 && place.values[4] == 0;
+        allPassed &= check(stacked, "marker label (Linux): a move is a ConfigureWindow of x, y and stack mode Above - "
+                                    "over the game again with every move; shown, its size too (mask " +
+                                        std::to_string(move.mask) + " / " + std::to_string(place.mask) + ")");
+
+        // the place on the root: placeFor's place in the game window's own
+        // pixels, moved by where the window stands on the root
+        const cv::Rect window(0, 0, 5120, 1440);
+        const cv::Rect inWindow = ML::placeFor(cv::Rect(2500, 400, 64, 25), cv::Size(120, 28), window);
+        const cv::Rect onRoot = X::onRoot(inWindow, cv::Point(100, 50));
+        const cv::Rect leftScreen = X::onRoot(inWindow, cv::Point(-2560, 0));
+        const cv::Rect edge = X::onRoot(ML::placeFor(cv::Rect(5100, 1400, 64, 25), cv::Size(120, 28), window),
+                                        cv::Point(1920, 135));
+        allPassed &= check(inWindow == cv::Rect(2472, 439, 120, 28) && onRoot == cv::Rect(2572, 489, 120, 28) &&
+                               leftScreen == cv::Rect(-88, 439, 120, 28) && edge == cv::Rect(6920, 1493, 120, 28),
+                           "marker label (Linux): its place on the root is placeFor's in the game window's own pixels "
+                           "moved by where the window stands - also left of the root's origin, and kept inside the "
+                           "window, not the root (got " + rectText(onRoot) + ", " + rectText(leftScreen) + ", " +
+                               rectText(edge) + ")");
+
+        // in front: the game or one of Bedrock's own as the active window;
+        // not another program's, none, the game unmapped or none found
+        const std::uint32_t game = 0x2600001, own = 4242, other = 77;
+        const bool gameIn = X::gameInFront(game, game, true, 0, own);
+        const bool ownIn = X::gameInFront(0x3200005u, game, true, own, own);
+        const bool otherOut = !X::gameInFront(0x1a00003u, game, true, other, own);
+        const bool noneOut = !X::gameInFront(0u, game, true, 0, own);
+        const bool noManager = X::gameInFront(std::nullopt, game, true, 0, own);
+        const bool hiddenOut = !X::gameInFront(game, game, false, 0, own) && !X::gameInFront(std::nullopt, game, false, 0, own);
+        const bool noGameOut = !X::gameInFront(0x3200005u, 0, true, own, own);
+        allPassed &= check(gameIn && ownIn && otherOut && noneOut && noManager && hiddenOut && noGameOut,
+                           std::string("marker label (Linux): the game counts as in front while _NET_ACTIVE_WINDOW is "
+                                       "the game or a window of Bedrock's own process; not another program's, none, the "
+                                       "game unmapped (minimised) or no game; without a window manager naming one, "
+                                       "while the game is viewable (") +
+                               (gameIn ? "game in" : "game OUT") + (ownIn ? ", own in" : ", own OUT") +
+                               (otherOut ? ", other out" : ", other IN") + (noneOut ? ", none out" : ", none IN") +
+                               (noManager ? ", no manager in" : ", no manager OUT") +
+                               (hiddenOut ? ", hidden out" : ", hidden IN") + (noGameOut ? ", no game out" : ", no game IN") +
+                               ")");
+
+        // a new frame: X11 counts none - a grab the same as the last one
+        // where they overlap is the same frame, and takes no step
+        cv::Mat scene(200, 300, CV_8UC3);
+        cv::randu(scene, cv::Scalar::all(0), cv::Scalar::all(255));
+        const cv::Rect boxA(50, 40, 120, 80), boxB(60, 44, 120, 80), apart(200, 150, 60, 40);
+        cv::Mat later = scene.clone();
+        later.at<cv::Vec3b>(70, 120)[1] ^= 1;   // one pixel of the overlap one step brighter or darker
+        const bool sameHeld = !X::newFrame(scene(boxA), boxA, scene(boxA).clone(), boxA);
+        const bool sameMoved = !X::newFrame(scene(boxA), boxA, scene(boxB).clone(), boxB);
+        const bool onePixel = X::newFrame(scene(boxA), boxA, later(boxB).clone(), boxB);
+        const bool noOverlap = X::newFrame(scene(boxA), boxA, scene(apart).clone(), apart);
+        const bool first = X::newFrame(cv::Mat(), cv::Rect(), scene(boxA).clone(), boxA);
+        allPassed &= check(sameHeld && sameMoved && onePixel && noOverlap && first,
+                           std::string("marker label (Linux): a grab is a new frame where one pixel differs from the "
+                                       "last grab where both cover the game - the same frame grabbed again, in the "
+                                       "same box or a moved one, takes no step (") +
+                               (sameHeld ? "same held: no" : "same held: NEW") +
+                               (sameMoved ? ", same moved: no" : ", same moved: NEW") +
+                               (onePixel ? ", one pixel: new" : ", one pixel: NOT NEW") +
+                               (noOverlap ? ", apart: new" : ", apart: NOT NEW") + (first ? ", first: new" : ", first: NOT NEW") +
+                               ")");
     }
 #endif
 

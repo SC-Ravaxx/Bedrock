@@ -923,9 +923,14 @@ bool MinerGUI::openFromSettings(HWND owner, const SettingsHit& hit) {
 }
 
 // Settings > Overlay's box for the label under the game's signal marker
-// (Windows only): drafts, the owner sees them before a release
+// (Windows, and Linux for a game read through X11): drafts, the owner sees
+// them before a release
 const wchar_t* const MinerGUI::MARKER_LABEL_TICK = L"Ore under the signal marker";
 const wchar_t* const MinerGUI::MARKER_LABEL_LINE = L"In the game while scanning. Target ores blink red for 10 s";
+#ifndef _WIN32
+// ...the line while the game is read through the screen-cast portal (a DRAFT)
+const wchar_t* const MinerGUI::MARKER_LABEL_LINE_PORTAL = L"Not over a game on the Wayland desktop itself, only X11 or XWayland";
+#endif
 
 void MinerGUI::markerLabelClicked(const SettingsHit& hit, bool ticked, const MarkerLabelCallback& tell) {
     if (hit.kind == HIT_MARKER_LABEL && tell) tell(!ticked);
@@ -1456,7 +1461,7 @@ void MinerGUI::paintSettings(HDC hdc) {
 #ifdef _WIN32
             const float cardH = scaleF(238);   // with the boxes for screen captures and the marker label, Windows settings
 #else
-            const float cardH = scaleF(128);
+            const float cardH = scaleF(186);   // with the box for the marker label (Linux has no capture rule)
 #endif
             card(Gdiplus::RectF(leftX, otop, leftW, cardH));
             float oy = otop + scaleF(12);
@@ -1485,6 +1490,13 @@ void MinerGUI::paintSettings(HDC hdc) {
             oy += scaleF(52);
             tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), markerLabelTickOn_,
                     MARKER_LABEL_TICK, MARKER_LABEL_LINE, HIT_MARKER_LABEL, true);
+#else
+            // ...on Linux the label's box alone, where the label can be: a
+            // game read through X11 (MarkerLabelX11.h) - its line says when not
+            oy += scaleF(34);
+            tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), markerLabelTickOn_,
+                    MARKER_LABEL_TICK, markerLabelPortal_ ? MARKER_LABEL_LINE_PORTAL : MARKER_LABEL_LINE,
+                    HIT_MARKER_LABEL, true);
 #endif
         }
 

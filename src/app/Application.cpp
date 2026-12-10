@@ -4,6 +4,8 @@
 #include "AppInternal.h"
 #ifdef _WIN32
 #include "MarkerLabelWindow.h"
+#else
+#include "MarkerLabelX11.h"
 #endif
 #include "Crews.h"
 #include "Lang.h"
@@ -95,9 +97,7 @@ Application::Application() {
 
 Application::~Application() {
     stop();
-#ifdef _WIN32
-    markerLabel_.reset();   // its thread first: it reads the screen through screenCapture_
-#endif
+    markerLabel_.reset();   // its thread first: it reads the screen through screenCapture_ (Windows)
     // the stream's thread ends; the wallet's session has its last moment written
     if (telemetryFeed_) telemetryFeed_->stop();
     walletShipStop_->store(true);   // (the older logs' reading ends at its next line)
@@ -730,10 +730,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         serviceTargetSound();
         // ...and the aUEC balance from the game's own stream, for the Wallet page
         serviceWallet();
-#ifdef _WIN32
         // ...and the label under the game's marker: up while it may be, its rim on the beat
         tendMarkerLabel();
-#endif
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
         tendSessionRecording();
 #endif

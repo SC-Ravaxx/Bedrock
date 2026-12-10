@@ -14,12 +14,20 @@
 #include <opencv2/imgproc.hpp>
 
 #include "AppPaths.h"
+#include "MarkerLabelFiles.h"
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002   // (Windows 10 1803 on; older SDK headers lack it)
 #endif
 
 namespace SCMiner {
+
+// the diary's file and the rectangle text, shared with Linux's window (MarkerLabelFiles.h)
+using MarkerLabelFiles::rectText;
+#ifdef BEDROCK_DEV_TOOLS
+using MarkerLabelFiles::writeDiary;
+using MarkerLabelFiles::writeDiaryPictures;
+#endif
 
 namespace {
 
@@ -51,11 +59,6 @@ double seconds(std::chrono::steady_clock::time_point t) {
     return std::chrono::duration<double>(t.time_since_epoch()).count();
 }
 
-std::string rectText(const cv::Rect& r) {
-    return std::to_string(r.x) + "," + std::to_string(r.y) + " " + std::to_string(r.width) + "x" +
-           std::to_string(r.height);
-}
-
 // A window as the diary names it: its class, and whose it is
 std::string windowText(HWND w) {
     if (!w) return "none";
@@ -65,50 +68,6 @@ std::string windowText(HWND w) {
     GetWindowThreadProcessId(w, &process);
     return std::string(cls) + (process == GetCurrentProcessId() ? " (Bedrock's)" : " (another program's)");
 }
-
-#ifdef BEDROCK_DEV_TOOLS
-// The dev build's diary: debug/marker_label.txt, begun anew each session, the
-// time on every line. Only the label's thread writes it.
-void writeDiary(const std::string& line) {
-    static bool begun = false;
-    std::error_code ec;
-    const std::filesystem::path folder = AppPaths::data() / "debug";
-    std::filesystem::create_directories(folder, ec);
-    std::ofstream out(folder / "marker_label.txt", begun ? std::ios::app : std::ios::trunc);
-    if (!out) return;
-    if (!begun) {
-        begun = true;
-        out << "The marker label's diary: a line each time its state changes (dev builds only)\n";
-    }
-    const auto now = std::chrono::system_clock::now();
-    const std::time_t t = std::chrono::system_clock::to_time_t(now);
-    std::tm local{};
-    localtime_s(&local, &t);
-    char stamp[32];
-    std::snprintf(stamp, sizeof(stamp), "%02d:%02d:%02d.%03d", local.tm_hour, local.tm_min, local.tm_sec,
-                  static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch())
-                                       .count() % 1000));
-    out << stamp << " " << line << "\n";
-}
-
-// ...and two pictures for each of the first sightings, in a ring of
-// DIARY_PICTURES: the box as the screen showed it a moment after the label
-// went up (with "Show in screen captures" on, the label is in it), and the
-// plate's picture three times over with the ink found in it framed in green
-constexpr int DIARY_PICTURES = 20;
-std::string writeDiaryPictures(int n, const cv::Mat& seen, const cv::Mat& plate, const cv::Rect& ink) {
-    std::error_code ec;
-    const std::filesystem::path folder = AppPaths::data() / "debug" / "marker_label";
-    std::filesystem::create_directories(folder, ec);
-    const std::string k = std::to_string(n % DIARY_PICTURES);
-    cv::Mat big;
-    cv::resize(plate, big, cv::Size(), 3.0, 3.0, cv::INTER_NEAREST);
-    cv::rectangle(big, cv::Rect(ink.x * 3, ink.y * 3, ink.width * 3, ink.height * 3), cv::Scalar(0, 255, 0), 1);
-    const bool done = cv::imwrite((folder / ("seen_" + k + ".png")).string(), seen) &&
-                      cv::imwrite((folder / ("plate_" + k + ".png")).string(), big);
-    return done ? "debug/marker_label/seen_" + k + ".png, plate_" + k + ".png" : "pictures not written";
-}
-#endif
 
 }  // namespace
 
