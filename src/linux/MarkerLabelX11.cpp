@@ -462,8 +462,12 @@ struct MarkerLabelWindow::X {
 
     // The follower's box out of the game window's own pixmap, named for this
     // grab (LinuxCapture's way: a pixmap kept stops following the window),
-    // as BGR; empty when the window could not be read. `fresh`: the box shows
-    // another frame than the last grab did where the two overlap.
+    // as BGR; empty when the window could not be read. Where the window has
+    // no pixmap to name, the window itself, as LinuxCapture falls back - and
+    // its redirection is asked for again at the next grab: a game that came
+    // back under the id of the one before (the X server hands a new client
+    // the same ids) is another window. `fresh`: the box shows another frame
+    // than the last grab did where the two overlap.
     cv::Mat grab(std::uint32_t game, const cv::Rect& box, bool* fresh) {
         if (fresh) *fresh = false;
         if (!ok() || !composite || !game || box.width <= 0 || box.height <= 0) return {};
@@ -487,6 +491,18 @@ struct MarkerLabelWindow::X {
         xcb_generic_error_t* namingError = named ? xcb_request_check(c, xcb_void_cookie_t{named}) : nullptr;
         // an id the server never bound is not freed
         if (named && !namingError) xcb_free_pixmap(c, pixmap);
+        if (!named || namingError) {
+            redirected = 0;
+            if (reply) free(reply);
+            free(error);
+            error = nullptr;
+            reply = xcb_get_image_reply(
+                c,
+                xcb_get_image(c, XCB_IMAGE_FORMAT_Z_PIXMAP, game, static_cast<std::int16_t>(box.x),
+                              static_cast<std::int16_t>(box.y), static_cast<std::uint16_t>(box.width),
+                              static_cast<std::uint16_t>(box.height), ~0u),
+                &error);
+        }
         free(namingError);
         free(error);
         cv::Mat out;
