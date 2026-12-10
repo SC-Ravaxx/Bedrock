@@ -460,6 +460,11 @@ private:
     bool byGameData(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock);
     // ...and the look kept for the looks after it
     void keepDataLook(const FiveLook& look, bool read, bool given);
+    // Reader round 21: a clean look that gives no rock itself gives the rock
+    // of such a look found by colour before it, where its lines read that
+    // rock - the other picture byGameData asks of an earlier look, after it
+    // (see FiveSteadier.cpp); `now` its readings
+    bool byWeakLookBefore(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock);
     // The looks seen only by a look before's mass at the right edge
     // (FiveLook::edgeAgreed), kept unread - the newest three (add) - and the
     // second voice one of them lends the resistance (k 1) or the instability

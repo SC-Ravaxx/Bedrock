@@ -1050,6 +1050,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
     }
     if (!ok && dataRead && look.colourBelowBar && twoVoices_) ok = byGameData(look, now, r);
     if (!ok && twoVoices_ && voiceOfNextLook(look, waited, now, r)) ok = true;
+    if (!ok && !given && dataOn && byLabel_ && twoVoices_ && byWeakLookBefore(look, now, r)) ok = true;
     heldForVoice_ = given && !ok && !look.byColourOnly;
     // ...and never the game's zeros beside a mass of looks before (zerosBesideKeptMass)
     if (ok && zerosBesideKeptMass(r)) ok = false;
@@ -1587,6 +1588,121 @@ void FiveSteadier::keepDataLook(const FiveLook& look, bool read, bool given) {
     twoLooks_.counted++;
     data.erase(std::remove_if(data.begin(), data.end(), [&](const DataLook& o) { return twoLooks_.counted - o.look > within; }),
                data.end());
+}
+
+// Reader round 21 (class V, the short windows): a look found by colour under
+// the sure bar whose rock the game's data vouch for (each figure alike on two
+// cuts of its row, cutsAgree) gives nothing without an earlier look of the
+// rock - another picture (byGameData). On his session of 2 December 2026
+// (145519, 21_688, its values on the panel for 3.5 s before sunlit orange
+// gravel) such a look read 688 / +24% 1% / -35% 0.90 on two cuts each, the
+// next look was no look, and the one after it, a clean look, read 688, 1 %
+// and 0.90 by line but gave no rock itself (its tighter cut read the
+// resistance '+2461%', its row by label the instability without its sign):
+// the rock was never shown. The other picture may come after the look: a
+// clean look that gives no rock itself gives the rock of such a look before
+// it - at most as many looks back as byGameData looks (SCMINER_FIVE_DATA_LOOKS),
+// no clean look given since (keepDataLook), nothing given since the sums
+// started, one such rock only - where this look's line readings read its
+// mass, resistance and instability, each at least once and none of the three
+// otherwise (a reading that is no figure of its row - a resistance above
+// 100 % - reads none), no modifier other than the rock's; and as byGameData
+// holds the rock: a signed modifier or none on each row, the panel not too
+// small, not the rock given last at that mass with other figures, the volume
+// by label and the mass the volume times the composition, not the scan's
+// stand-in, and the evidence as for any clean look's rock (two voices each,
+// the look before one of them; no line reading one numeral off). The order of
+// the two pictures is all that differs from byGameData's (and from a clean
+// look's rock that a look found by colour after it agrees with,
+// byColourAgrees). Not in the Gatac Hyun's lettering (its readers' rules are
+// its own). SCMINER_FIVE_WEAK_BEFORE=0 (dev) turns it off.
+bool FiveSteadier::byWeakLookBefore(const FiveLook& look, const std::vector<Heard>& now, RockStats& rock) {
+    static const bool on = steadyEnv("SCMINER_FIVE_WEAK_BEFORE", 1) > 0;
+    if (!on || panelHyun() || given_ || !look.seen || look.byColourOnly || look.colourBelowBar) return false;
+    static const double smallest = steadyEnv("SCMINER_FIVE_SMALLEST", 0.74);
+    if (look.scale > 0 && look.scale < smallest) return false;
+    static const int within = (int)steadyEnv("SCMINER_FIVE_DATA_LOOKS", 6);
+    auto same = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    // (a reading that is no figure of its row reads none)
+    auto aFigure = [](const Heard& h) {
+        return !h.glyph && h.figure >= 0 && h.figure <= 2 && (h.figure != 1 || h.value <= 100.0f);
+    };
+    // the rock of a look found by colour before this one whose mass this
+    // look's lines read - one such rock only
+    const DataLook* found = nullptr;
+    for (const DataLook& o : twoLooks_.data) {
+        if (!o.weak || o.look >= twoLooks_.counted || twoLooks_.counted - o.look > within) continue;
+        float m = 0;
+        if (!fiveWhole(o.mass, m)) continue;
+        if (std::none_of(now.begin(), now.end(), [&](const Heard& h) { return aFigure(h) && h.figure == 0 && same(h.value, m); }))
+            continue;
+        if (found && !found->sameRock(o)) return false;
+        found = &o;
+    }
+    if (!found) return false;
+    const DataLook d = *found;
+    RockStats r;
+    r.deltasRead = true;
+    if (!fiveWhole(d.mass, r.mass) || !fivePercent(d.res, r.resistance) || !fiveTwoPlaces(d.inst, r.instability)) return false;
+    for (const std::string* modifier : {&d.resDelta, &d.instDelta}) {
+        if (!modifier->empty() && (*modifier)[0] == 'u') return false;
+    }
+    if ((!d.resDelta.empty() && !fiveDelta(d.resDelta, r.resistanceDelta)) ||
+        (!d.instDelta.empty() && !fiveDelta(d.instDelta, r.instabilityDelta)))
+        return false;
+    r.resistanceAdjusted = r.resistanceDelta != 0;
+    // this look's line readings: each figure at least once, none otherwise
+    const float value[3] = {r.mass, r.resistance, r.instability};
+    const float delta[3] = {0.0f, r.resistanceDelta, r.instabilityDelta};
+    bool read[3] = {false, false, false};
+    for (const Heard& h : now) {
+        if (!aFigure(h)) continue;
+        if (!same(h.value, value[h.figure])) return false;
+        if (h.modified && std::fabs(h.modifier - delta[h.figure]) > 0.5f) return false;
+        read[h.figure] = true;
+    }
+    if (!read[0] || !read[1] || !read[2]) return false;
+    // ...never the rock given last at that mass with other figures
+    if (lastGiven_[0] > 0 && !(std::fabs(lastGiven_[0] - r.mass) >= 0.001f) &&
+        (std::fabs(lastGiven_[1] - r.resistance) >= 0.001f || std::fabs(lastGiven_[2] - r.instability) >= 0.001f))
+        return false;
+    // the volume by label, read here where not yet (as byGameData)
+    FiveFigure& volume = last_.volume;
+    if (volume.labelMean < 0 && lines_ && lines_->ready() && !volume.labelRow.empty()) {
+        const TextLineReader::Line read = lines_->read(volume.labelRow);
+        volume.labelText = read.text;
+        volume.labelMean = (float)read.mean;
+        volume.labelLeast = (float)read.least;
+        size_t cut = (std::min)(volume.labelText.size(), (size_t)24);
+        while (cut > 0 && cut < volume.labelText.size() && (static_cast<unsigned char>(volume.labelText[cut]) & 0xC0) == 0x80) cut--;
+        lastRows_ += " bv'" + volume.labelText.substr(0, cut) + "'";
+    }
+    std::string text;
+    float scu = 0;
+    if (volume.labelMean < 0 || !lineVolumeLoose(volume.labelText, text) || !fiveVolume(text, scu) || scu <= 0) return false;
+    // not the scan's stand-in: the volume as the mass, 0 % and 0.00
+    if (r.resistance < 0.5f && r.instability < 0.005f && r.resistanceDelta == 0 && r.instabilityDelta == 0) {
+        for (const RockModel* model : {&ROCKS_USUAL, &ROCKS_V5}) {
+            if (std::fabs(r.mass - scu * model->kgPerScuAtDensityOne) <= (std::max)(1.5f, 0.006f * r.mass)) return false;
+        }
+    }
+    // the mass against the composition by line (as byGameData)
+    int fit = massFits(r.mass, scu);
+    std::vector<std::pair<float, std::string>> list = list_;
+    if (fit != 1) {
+        list = inertRest(last_.list);
+        if (list.empty()) list = twoLooks_.inertList;
+        fit = list.empty() ? -1 : fiveMassFits(r.mass, scu, list);
+    }
+    if (fit != 1 || std::all_of(list.begin(), list.end(), [](const auto& l) { return l.second == "Inert"; })) return false;
+    r.scu = scu;
+    // ...and the evidence, as for a clean look's rock
+    std::string why;
+    if (!evidence(r, agreeing(heard_, now, r), agreeing(now, now, r), why)) return false;
+    held_.clear();
+    labelled_ = "game data, a look by colour before";
+    rock = r;
+    return true;
 }
 
 // Reader round 14 of light-1201: on his session of 2 December 2026 (145519)

@@ -2567,6 +2567,100 @@ void checkFivePanel(bool& allPassed) {
                                    "game's data (got " +
                                        last.note() + ")");
             }();
+            // ...and the other picture after it (reader round 21,
+            // FiveSteadier::byWeakLookBefore): a look found by colour under
+            // the bar reads 18782 / 0% / -35% 28.80 alike on two cuts each and
+            // gives nothing alone; the next look, a clean one whose rows by
+            // label read 18782, 0% and the instability without its sign
+            // ('35%  28.80') - no rock of its own - gives the rock with -35 %.
+            // Not where that look reads the instability 28.88 (alone, or on a
+            // second cut beside 28.80), nor where a second cut reads another
+            // figure (13.47 - only the rule's own 'none otherwise' holds
+            // that one), nor where the look before read no sign on any cut,
+            // nor the clean look alone
+            // (in a lambda of its own: its steadiers' frame is freed after it)
+            [&] {
+                auto weakLook = [&](const std::string& inst, const std::string& tightInst) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    l.byColourOnly = true;
+                    l.colourBelowBar = true;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.93f;
+                        f.labelLeast = 0.80f;
+                    };
+                    row(l.mass, "18782");
+                    row(l.res, "0%");
+                    row(l.inst, inst);
+                    row(l.volume, "26.28 SCU");
+                    l.tight.assign(3, SCMiner::FiveLook::Tight());
+                    const std::string tightTexts[3] = {"18782", "0%", tightInst};
+                    for (size_t k = 0; k < 3; k++) {
+                        l.tight[k].text = tightTexts[k];
+                        l.tight[k].mean = 0.95f;
+                    }
+                    return listed(l, ironLines);
+                };
+                auto cleanLook = [&](const std::string& inst, const std::string& tightInst) {
+                    SCMiner::FiveLook l;
+                    l.seen = true;
+                    l.toneMapped = true;
+                    l.scale = 1.0;
+                    auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                        f.labelText = text;
+                        f.labelMean = 0.93f;
+                        f.labelLeast = 0.80f;
+                    };
+                    row(l.mass, "18782");
+                    row(l.res, "0%");
+                    row(l.inst, inst);
+                    row(l.volume, "26.28 SCU");
+                    if (!tightInst.empty()) {
+                        l.tight.assign(3, SCMiner::FiveLook::Tight());
+                        l.tight[2].text = tightInst;
+                        l.tight[2].mean = 0.95f;
+                    }
+                    return listed(l, ironLines);
+                };
+                const SCMiner::FiveLook signedBefore = weakLook("-35%  28.80", "-35%28.80");
+                const SCMiner::FiveLook noSignBefore = weakLook("35%  28.80", "35%28.80");
+                const SCMiner::FiveLook after = cleanLook("35%  28.80", "");
+                const SCMiner::FiveLook afterOther = cleanLook("35%  28.88", "");
+                const SCMiner::FiveLook afterBoth = cleanLook("35%  28.80", "35%28.88");
+                const SCMiner::FiveLook afterAnother = cleanLook("35%  28.80", "35%13.47");
+                SCMiner::FiveSteadier lent, alone, other, both, another, unsignedToo;
+                for (SCMiner::FiveSteadier* s : {&lent, &alone, &other, &both, &another, &unsignedToo}) {
+                    s->readByLabel(true);
+                    s->twoVoices(true);
+                }
+                SCMiner::RockStats r, lentR;
+                const bool lentFirst = lent.add(signedBefore, r);
+                const bool lentGiven = lent.add(after, lentR);
+                const bool aloneGiven = alone.add(after, r);
+                other.add(signedBefore, r);
+                const bool otherGiven = other.add(afterOther, r);
+                both.add(signedBefore, r);
+                const bool bothGiven = both.add(afterBoth, r);
+                another.add(signedBefore, r);
+                const bool anotherGiven = another.add(afterAnother, r);
+                unsignedToo.add(noSignBefore, r);
+                const bool unsignedGiven = unsignedToo.add(after, r);
+                allPassed &= check(!lentFirst && lentGiven && lentR.mass == 18782.0f && lentR.resistance == 0.0f &&
+                                       std::abs(lentR.instability - 28.80f) < 1e-3f && lentR.instabilityDelta == -35.0f &&
+                                       lent.note().find("a look by colour before") != std::string::npos && !aloneGiven &&
+                                       !otherGiven && !bothGiven && !anotherGiven && !unsignedGiven,
+                                   "5.0 panel, a look found by colour under the sure bar whose rock the game's data vouch "
+                                   "for (18782 / 0% / -35% 28.80 alike on two cuts) gives nothing alone; the next look, "
+                                   "a clean one reading 18782, 0% and the instability without its sign and giving no "
+                                   "rock itself, gives it with -35 % - not where it reads 28.88 (alone, or on a second "
+                                   "cut beside 28.80), nor where a second cut reads another figure (13.47), nor after a "
+                                   "look that read no sign, nor alone (got " +
+                                       lent.note() + "; " + alone.note() + "; " + other.note() + "; " + both.note() +
+                                       "; " + another.note() + "; " + unsignedToo.note() + ")");
+            }();
             // Two readings of each figure on one look (byTwoReadings),
             // where the rule above gives nothing: the mass's row by
             // label with a speck after it ("18782."), its own row
