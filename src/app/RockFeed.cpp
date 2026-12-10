@@ -460,14 +460,18 @@ void Application::lookForRock() {
         std::cout << "\n[rock] the panels are a " << id << "'s and the log has no seat: that fit" << std::endl;
     }
     readLoadoutOnHud(frame, panel);
-    rockLabelsOnly_ = !panel.found && panel.labels.x >= 0;
+    // (a look at a rock the 5.0 steadier holds whose panel it saw, weakly or
+    // under the sure bar, counts as one that found the labels while no rock is
+    // on view: fiveHeldLookAgain)
+    const bool heldAgain = fiveHeldLookAgain(panel, lastFiveLook(), fiveSteadier_.waiting(), rockSeen_);
+    rockLabelsOnly_ = (!panel.found && panel.labels.x >= 0) || heldAgain;
     rockQuickLooks_ = quick ? rockQuickLooks_ + 1 : 0;
     rockSettlingLooks_ = settling ? rockSettlingLooks_ + 1 : 0;
     rockSettling_ = false;
     // A 5.0 panel whose rock is not given yet is looked at again at once:
     // the scan round ends with this look (processScanWithGUI), and the next
     // look does not wait for the signature's scan (fivePanelWaits)
-    rockLookAgain_ = rockLabelsOnly_ && rockQuickLooks_ < quickMost && fivePanelWaits(panel);
+    rockLookAgain_ = rockLabelsOnly_ && rockQuickLooks_ < quickMost && (fivePanelWaits(panel) || heldAgain);
     // ...and its place kept for the glance (fiveSpotOf)
     if (const FiveSpot spot = fiveSpotOf(panel); spot.known) fiveSpot_ = spot;
     if (panel.found) glanceQuiet_ = 0;

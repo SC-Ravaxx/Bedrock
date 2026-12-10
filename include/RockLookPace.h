@@ -24,6 +24,22 @@ inline bool fivePanelWaits(const ScanPanel& panel) {
 // from this score up: the column where a panel stands (fivePanelWaits)
 inline constexpr double FIVE_GLANCE_BAR = 0.85;
 
+// A look at a rock the 5.0 steadier holds (waiting) whose panel this look saw
+// weakly - by colour under the sure bar or by the learned finder, whose labels
+// the app then drops (RockFeed.cpp) - or with its column under the sure bar
+// (reader round 22). Such a look waited for the rest of the scan round, a weak
+// one 0.7 s from its start, or 1.5 s once the view's misses were four: on the
+// yardstick's dense sets the app's schedule costs the 17 bright rocks 38 s
+// over their looks back to back, the 64 dark ones 7 s (sched22.py of the
+// round). The next look now comes at once, as after a held look whose labels
+// stood sure (fivePanelWaits), within the same twelve quick looks - only while
+// no rock is on view: a weak look is a miss of the view, and quicker misses
+// would take a rock on view off sooner than its eight (RockViewHold). With the
+// app's forgetting: bright rocks 87 -> 79 s, dark 87 -> 86 s, none later.
+inline bool fiveHeldLookAgain(const ScanPanel& panel, const FiveLook& look, bool waiting, bool rockOnView) {
+    return waiting && !rockOnView && panel.labelGlyph == FIVE_PANEL && look.seen && !panel.found;
+}
+
 // The place of a look's 5.0 panel whose labels stood sure, for the glance;
 // not known for any other look
 inline FiveSpot fiveSpotOf(const ScanPanel& panel) {

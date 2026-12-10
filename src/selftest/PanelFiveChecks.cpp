@@ -3184,6 +3184,42 @@ void checkFivePanel(bool& allPassed) {
                            "5.0 panel: labels sure and no rock given - looked at again at once; not a given rock, "
                            "a column at 0.6, a 4.10 panel, no labels");
     }();
+    // A look at a rock the 5.0 steadier holds whose panel it saw weakly (its
+    // labels dropped) or with its column under the sure bar is looked at again
+    // at once too while no rock is on view (fiveHeldLookAgain, reader round
+    // 22) - not where no rock is held, where a rock is on view (its eight
+    // misses keep their pace), where the look gave it, where the 5.0 reader
+    // saw no panel, nor on a 4.10 panel; fivePanelWaits left both looks waiting
+    [&] {
+        SCMiner::ScanPanel weak;
+        weak.labelGlyph = SCMiner::FIVE_PANEL;
+        weak.labels = cv::Point(-1, -1);
+        weak.confidence = 0.62;
+        SCMiner::FiveLook seen;
+        seen.seen = true;
+        seen.colourBelowBar = true;
+        SCMiner::ScanPanel under = weak, given = weak, older = weak;
+        under.labels = cv::Point(3110, 690);
+        under.confidence = 0.78;
+        given.found = true;
+        older.labelGlyph = 'M';
+        const SCMiner::FiveLook none;
+        const bool again =
+            SCMiner::fiveHeldLookAgain(weak, seen, true, false) && SCMiner::fiveHeldLookAgain(under, seen, true, false);
+        const bool onView =
+            !SCMiner::fiveHeldLookAgain(weak, seen, true, true) && !SCMiner::fiveHeldLookAgain(under, seen, true, true);
+        const bool notElse = !SCMiner::fiveHeldLookAgain(weak, seen, false, false) &&
+                             !SCMiner::fiveHeldLookAgain(given, seen, true, false) &&
+                             !SCMiner::fiveHeldLookAgain(weak, none, true, false) &&
+                             !SCMiner::fiveHeldLookAgain(older, seen, true, false);
+        const bool waitedBefore = !SCMiner::fivePanelWaits(weak) && !SCMiner::fivePanelWaits(under);
+        allPassed &= check(again && onView && notElse && waitedBefore,
+                           "5.0 panel: a held rock's look that saw its panel weakly or under the sure bar - looked at "
+                           "again at once while no rock is on view; not with a rock on view, without a held rock, a "
+                           "given rock, no 5.0 panel, a 4.10 panel (again " + std::to_string(again) + ", on view " +
+                               std::to_string(onView) + ", not else " + std::to_string(notElse) + ", waited before " +
+                               std::to_string(waitedBefore) + ")");
+    }();
     // The glance at a 5.0 panel's last place (glanceAtFiveSpot): on the
     // app's picture of a Torite rock it finds the label column where the
     // full look kept the spot, at the column's own score; a black screen
