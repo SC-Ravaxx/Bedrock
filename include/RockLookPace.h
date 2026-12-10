@@ -38,4 +38,23 @@ inline FiveSpot fiveSpotOf(const ScanPanel& panel) {
     return spot;
 }
 
+// The 5.0 steadier let go as the bench lets it go (reader round 22). The view
+// goes back after eight looks without the panel, counted since the last look
+// that read a rock (RockViewHold), and from then on, until a rock was given,
+// each look without the panel cleared the steadier with the view (rockGone):
+// a new rock lost what its looks had summed whenever one look between them
+// missed its panel or saw it only weakly (by colour under the sure bar, by the
+// learned finder: such a look's labels are dropped). The bench has let a rock
+// go only after eight looks in a row without the panel since 17 November
+// (DevTools.cpp, sequence mode), and every gate of the reader was measured so.
+// A look counts as the bench counts it: one with the panel's labels (a weak
+// look's are kept where it gave a rock, or where the ink's column stood
+// elsewhere) or one that gave a rock starts the count again.
+struct FiveUnseen {
+    int looks = 0;   // looks in a row without the panel
+    void look(bool labels, bool gave) { looks = labels || gave ? 0 : looks + 1; }
+    // ...and the steadier's rock goes with the view only from the eighth
+    bool letsGo() const { return looks >= 8; }
+};
+
 }  // namespace SCMiner

@@ -177,6 +177,27 @@ int runListSumCases(const char* cases, const std::string& outCsv) {
     return 0;
 }
 
+// SCMINER_BENCH_APP_MISSES=1 (dev, reader round 22): the steadier let go as
+// the app of a6c35f8 let it go (RockFeed.cpp, RockViewHold): the looks without
+// the panel counted since the last look that gave a rock - a look with its
+// labels leaves the count as it is - and from the eighth on each such look
+// clears the steadier with the view (rockGone). To measure what that cost
+// against the bench's own rule (eight looks in a row, `unseen` below), which
+// the app follows since (FiveUnseen).
+struct AppMisses {
+    const bool on = DEV_ENV("SCMINER_BENCH_APP_MISSES") != nullptr;
+    int misses = 0;
+    // after the look went to the steadier: true where the app cleared it there
+    bool clears(bool unseen, bool settled) {
+        if (!on) return false;
+        if (settled) {
+            misses = 0;
+            return false;
+        }
+        return unseen && ++misses >= 8;
+    }
+};
+
 }  // namespace
 
 int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, int shards) {
@@ -241,6 +262,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     const char* keepDir = DEV_ENV("BEDROCK_PANEL_KEEP");
     SCMiner::PanelKeep keep;
     int unseen = 0;   // looks in a row without the panel, for the steadier
+    AppMisses appMisses;   // (SCMINER_BENCH_APP_MISSES: as the app of a6c35f8)
     // the steadier reads by line the rows a rock still needs, as the app's does
     // (with the 5.0 model)
     steadier.readRowsWith(panelLinesFive());
@@ -298,8 +320,13 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 steadier.clear();
                 onView = SCMiner::RockStats();
             }
+            const bool appUnseen = !look.seen || (look.colourBelowBar && !look.inkElsewhere);
             settled = steadier.add(look, rock);
             if (settled && look.colourBelowBar) unseen = 0;
+            if (appMisses.clears(appUnseen, settled)) {
+                steadier.clear();
+                onView = SCMiner::RockStats();
+            }
             if (settled) {
                 onView = rock;
                 if (panelLinesFive() && p.oreRow.area() > 0) {

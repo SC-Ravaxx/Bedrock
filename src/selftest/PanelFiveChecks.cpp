@@ -3184,6 +3184,42 @@ void checkFivePanel(bool& allPassed) {
                            "5.0 panel: labels sure and no rock given - looked at again at once; not a given rock, "
                            "a column at 0.6, a 4.10 panel, no labels");
     }();
+    // The 5.0 steadier's rock goes with the view only from the eighth look in
+    // a row without the panel, as the bench lets it go (FiveUnseen, reader
+    // round 22): after a look that gave, seven looks without the panel, one
+    // with its labels and seven more - the view goes back at the eighth miss
+    // since the rock was read (RockViewHold), the steadier keeps its rock; the
+    // eighth in a row lets it go; a look that gave starts the count again
+    [&] {
+        SCMiner::FiveUnseen five;
+        SCMiner::RockViewHold view;
+        bool viewWent = false, letGo = false;
+        auto look = [&](bool labels, bool gave) {
+            five.look(labels, gave);
+            if (gave) {
+                view.read();
+            } else if (labels) {
+                view.seen();
+            } else if (view.missed()) {
+                viewWent = true;
+                letGo = letGo || five.letsGo();
+            }
+        };
+        look(true, true);
+        for (int i = 0; i < 7; i++) look(false, false);
+        look(true, false);
+        for (int i = 0; i < 7; i++) look(false, false);
+        const bool keptPastTheView = viewWent && !letGo;
+        look(false, false);
+        const bool eighthInARow = letGo;
+        look(false, true);
+        const bool gaveAgain = !five.letsGo();
+        allPassed &= check(keptPastTheView && eighthInARow && gaveAgain,
+                           "5.0 panel: the steadier's rock goes with the view only from the eighth look in a row "
+                           "without the panel (kept past the view's eighth miss " + std::to_string(keptPastTheView) +
+                               ", let go at the eighth in a row " + std::to_string(eighthInARow) +
+                               ", a look that gave starts again " + std::to_string(gaveAgain) + ")");
+    }();
     // The glance at a 5.0 panel's last place (glanceAtFiveSpot): on the
     // app's picture of a Torite rock it finds the label column where the
     // full look kept the spot, at the column's own score; a black screen
