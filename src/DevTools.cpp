@@ -184,11 +184,15 @@ int runListSumCases(const char* cases, const std::string& outCsv) {
 // look with its labels leaves the count as it is - and from the eighth on each
 // such look clears the steadier with the view (rockGone): =1. =2: only the
 // eighth clears it (the view going back), the looks after it as the bench.
+// =3: as =1, but only a look without any panel clears it - a look the reader
+// saw the panel on (by colour under the sure bar, by the learned finder) is
+// a miss of the view and leaves the steadier what it summed. =4: =3, and the
+// eighth (the view going back) clears it whatever the look.
 struct AppMisses {
     const char* const mode = DEV_ENV("SCMINER_BENCH_APP_MISSES");
     int misses = 0;
     // after the look went to the steadier: true where the app cleared it there
-    bool clears(bool unseen, bool settled) {
+    bool clears(bool unseen, bool settled, bool noPanel) {
         if (!mode) return false;
         if (settled) {
             misses = 0;
@@ -196,6 +200,8 @@ struct AppMisses {
         }
         if (!unseen) return false;
         ++misses;
+        if (std::string(mode) == "3") return misses >= 8 && noPanel;
+        if (std::string(mode) == "4") return misses == 8 || (misses > 8 && noPanel);
         return std::string(mode) == "2" ? misses == 8 : misses >= 8;
     }
 };
@@ -323,9 +329,10 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 onView = SCMiner::RockStats();
             }
             const bool appUnseen = !look.seen || (look.colourBelowBar && !look.inkElsewhere);
+            const bool appNoPanel = !look.seen;
             settled = steadier.add(look, rock);
             if (settled && look.colourBelowBar) unseen = 0;
-            if (appMisses.clears(appUnseen, settled)) {
+            if (appMisses.clears(appUnseen, settled, appNoPanel)) {
                 steadier.clear();
                 onView = SCMiner::RockStats();
             }
