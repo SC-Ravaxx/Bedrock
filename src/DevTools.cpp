@@ -177,24 +177,26 @@ int runListSumCases(const char* cases, const std::string& outCsv) {
     return 0;
 }
 
-// SCMINER_BENCH_APP_MISSES=1 (dev, reader round 22): the steadier let go as
-// the app of a6c35f8 let it go (RockFeed.cpp, RockViewHold): the looks without
-// the panel counted since the last look that gave a rock - a look with its
-// labels leaves the count as it is - and from the eighth on each such look
-// clears the steadier with the view (rockGone). To measure what that cost
-// against the bench's own rule (eight looks in a row, `unseen` below), which
-// the app follows since (FiveUnseen).
+// SCMINER_BENCH_APP_MISSES (dev, reader round 22): the steadier let go as the
+// app lets it go besides the bench's own rule (eight looks in a row without
+// the panel, `unseen` below). The app's view (RockFeed.cpp, RockViewHold)
+// counts the looks without the panel since the last look that gave a rock - a
+// look with its labels leaves the count as it is - and from the eighth on each
+// such look clears the steadier with the view (rockGone): =1. =2: only the
+// eighth clears it (the view going back), the looks after it as the bench.
 struct AppMisses {
-    const bool on = DEV_ENV("SCMINER_BENCH_APP_MISSES") != nullptr;
+    const char* const mode = DEV_ENV("SCMINER_BENCH_APP_MISSES");
     int misses = 0;
     // after the look went to the steadier: true where the app cleared it there
     bool clears(bool unseen, bool settled) {
-        if (!on) return false;
+        if (!mode) return false;
         if (settled) {
             misses = 0;
             return false;
         }
-        return unseen && ++misses >= 8;
+        if (!unseen) return false;
+        ++misses;
+        return std::string(mode) == "2" ? misses == 8 : misses >= 8;
     }
 };
 
@@ -262,7 +264,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     const char* keepDir = DEV_ENV("BEDROCK_PANEL_KEEP");
     SCMiner::PanelKeep keep;
     int unseen = 0;   // looks in a row without the panel, for the steadier
-    AppMisses appMisses;   // (SCMINER_BENCH_APP_MISSES: as the app of a6c35f8)
+    AppMisses appMisses;   // (SCMINER_BENCH_APP_MISSES: as the app lets it go)
     // the steadier reads by line the rows a rock still needs, as the app's does
     // (with the 5.0 model)
     steadier.readRowsWith(panelLinesFive());

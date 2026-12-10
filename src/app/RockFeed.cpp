@@ -251,15 +251,6 @@ bool Application::shipCanMine() const {
     return panelsWanted(seatShip(), seated());
 }
 
-namespace {
-// The looks in a row without a 5.0 panel, for its steadier's own hold
-// (FiveUnseen, reader round 22): one count for the app
-FiveUnseen& fiveUnseen() {
-    static FiveUnseen unseen;
-    return unseen;
-}
-}  // namespace
-
 // The rock in front of the ship, if the game is showing its figures: this
 // is what makes the window switch to the rock view.
 //
@@ -458,9 +449,6 @@ void Application::lookForRock() {
     noteLookPanel(panel);
 #endif
     if (panel.found || panel.labels.x >= 0) lastRockPanel_ = std::chrono::steady_clock::now();
-    // ...counted for the 5.0 steadier's rock, which goes with the view only
-    // from the eighth look in a row without the panel (FiveUnseen)
-    fiveUnseen().look(panel.labels.x >= 0, panel.found);
     // The app's own picture of the panel, for a bug report: one per rock, and
     // one of a panel seen and not read (PanelKeep.h)
     keepPanelPicture(frame, panel, toneMapped, now);
@@ -713,17 +701,7 @@ void Application::lookForRock() {
     // missed. Nobody scans a new rock inside twelve seconds, and a layout
     // that changes under the eye is worse than one that is late. A signature
     // read after a miss takes it back sooner - see RockViewHold.
-    // The 5.0 steadier keeps what it summed of a rock until the eighth look in
-    // a row without its panel, as the bench lets it go (FiveUnseen)
-    if (rockHold_.missed()) {
-        if (fiveUnseen().letsGo()) {
-            rockGone("");
-        } else {
-            const FiveSteadier five = fiveSteadier_;
-            rockGone("");
-            fiveSteadier_ = five;
-        }
-    }
+    if (rockHold_.missed()) rockGone("");
 }
 
 // The cut is written here, on the scan's own thread, once a rock at most: a
