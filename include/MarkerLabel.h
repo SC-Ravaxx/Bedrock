@@ -121,6 +121,71 @@ Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& p
 // MIN_SCORE - then the old picture stays.
 std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture);
 
+// The figures under the label still the ones it was put up for. The game's
+// marker under the aim changes its figures where it stands while the view
+// sweeps over other rocks: the pin and the plate stay, the follower matching
+// the whole plate keeps finding it, and the label kept the old ore until the
+// next accepted reading of the new value - on two recordings of 17 Nov
+// "Bexalite x4" stood 9 frames under 17,200, "Torite x3" 33 frames under 2,000.
+// figuresMatch: how alike the figures' row of the plate's picture (`row`, its
+// pixels) is to the same row of `view` (the box followed in) with the plate
+// found at `at` there - in whiteness (the least of blue, green and red: the
+// figures are white; the HUD's yellow bars across them, the orange pin and a
+// blue sky are not), TM_CCOEFF_NORMED of each row-high piece of the row (half
+// overlapping) within 2 px, the worst piece: one other glyph of five is
+// enough (3,200 and 7,200). 1 where the row is not known or not in the view.
+double figuresMatch(const cv::Mat& view, const cv::Point& at, const cv::Mat& picture, const cv::Rect& row);
+
+// Whether the figures changed, from the steps of one sighting. Bright ice
+// behind the marker's see-through plate, the aim's cross over it and a blur
+// pull a single step's match as low as another value's figures do, and a
+// label taken down stays down until the next accepted reading - so it takes
+// two found steps in a row: both under FIGURES_GONE; or both under
+// FIGURES_DROP and FIGURES_FALL under the median of the found steps before
+// them (at most FIGURES_RECENT; a glyph that changed: 3,200 and 7,200 match
+// 0.6 to 0.67, their own figures 0.8 and more); or three found steps in a row
+// under FIGURES_DROP, on average FIGURES_FALL_THREE under it (another glyph
+// matches the same on every step; ice and blur do not); or one under
+// FIGURES_LOST and the plate not found at the next step (the figures changed
+// so much that the plate went). One found step tells it alone after
+// FIGURES_MISSES steps that did not find the plate, under FIGURES_GONE (the
+// figures changed while the plate was lost), and as the first step of a
+// sighting of the value just taken down for its figures (begin).
+// Measured on 8 stretches of two recordings of 17 Nov (the label's round 4).
+constexpr double FIGURES_GONE = 0.50;
+constexpr double FIGURES_DROP = 0.68;
+constexpr double FIGURES_FALL = 0.15;
+constexpr double FIGURES_FALL_THREE = 0.13;
+constexpr double FIGURES_LOST = 0.56;
+constexpr int FIGURES_RECENT = 10;
+constexpr int FIGURES_MISSES = 2;
+class Figures {
+public:
+    // A sighting: nothing seen of its figures yet. `doubted`: of the value
+    // whose figures were just seen changing - a reading made before the change
+    // that reached the label after it: its first found step under
+    // FIGURES_GONE tells it alone
+    void begin(bool doubted = false);
+    // A step that found the plate, its figuresMatch: true when the figures
+    // changed - the label goes down
+    bool found(double match);
+    // A step that did not find the plate: true when the step before had the
+    // row under FIGURES_LOST
+    bool missed();
+    double last() const { return matches_.empty() ? 1.0 : matches_.back(); }
+
+private:
+    // the median of the found steps' matches before the last `n`, at most
+    // FIGURES_RECENT of them; -1 with fewer than 3
+    double levelBefore(int n) const;
+
+    std::vector<double> matches_;   // the found steps' matches, the last FIGURES_RECENT + 3
+    bool lastFound_ = false;        // the step before was a found one
+    int run_ = 0;                   // found steps in a row
+    int misses_ = 0;                // steps in a row that did not find the plate
+    bool doubted_ = false;          // see begin
+};
+
 // The pictures of one sighting: the one it began with, and the one the
 // follower matches now. A reading of the same value renews the second from
 // that reading's crop where the FIRST stands in it (renewIn). Measured

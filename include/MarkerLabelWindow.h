@@ -118,6 +118,7 @@ private:
     std::optional<cv::Rect> renewedAt_;   // ...and where a renewal put it (the follower had lost it lately)
     MarkerLabel::Pictures platePictures_;   // the sighting's picture and the one followed now
     cv::Rect ink_;                 // the marker as seen inside it (MarkerLabel::inkBox), from the sighting
+    cv::Rect row_;                 // ...and the figures' row in it (MarkerLabel::figuresMatch); empty: not known
     cv::Rect viewport_;
     std::vector<std::uint32_t> pixels_;
     cv::Size pictureSize_;
@@ -135,6 +136,8 @@ private:
     bool shown_ = false;
     cv::Rect at_;                  // where the window stands
     MarkerLabel::Follower follower_;   // searches only while the label is up
+    MarkerLabel::Figures figures_;     // ...and whether the figures under it are still the sighting's
+    int changedValue_ = 0;             // the value taken down last because its figures changed
     std::uint64_t lastFrame_ = 0;
     bool keptOut_ = false;
     std::chrono::microseconds tick_{16667};   // how often it steps (the display's rate)

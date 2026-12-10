@@ -11,6 +11,7 @@
 #endif
 
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <opencv2/imgproc.hpp>
 
@@ -398,6 +399,64 @@ void checkMarkerLabel(bool& allPassed) {
                                      "')");
     }
 
+    // ---- the figures changed: told from the steps of one sighting (MarkerLabel::Figures) ----
+    {
+        // the matches of a sighting's steps (figuresMatch); a negative one
+        // stands for a step that did not find the plate. The first step that
+        // says "changed" (its index), or -1
+        auto firstChange = [](std::initializer_list<double> steps, bool doubted = false) {
+            ML::Figures figures;
+            figures.begin(doubted);
+            int i = 0;
+            for (const double m : steps) {
+                if (m < 0.0 ? figures.missed() : figures.found(m)) return i;
+                i++;
+            }
+            return -1;
+        };
+        auto at = [](int step, int want) {
+            return "step " + std::to_string(step) + (step == want ? "" : " (not " + std::to_string(want) + ")");
+        };
+        // steady figures: ice behind the plate or the aim's cross over it
+        // pull single steps low (one after a miss too); a marker seen through
+        // clutter all along matches lower, never falling; the plate lost
+        // twice after good steps and found again well
+        const int dips = firstChange({0.9, 0.85, 0.45, 0.88, 0.9, 0.3, 0.86, 0.2, 0.9, -1.0, 0.4, 0.9});
+        const int cluttered = firstChange({0.62, 0.6, 0.65, 0.58, 0.63, 0.6, 0.61, 0.57, 0.64, 0.6, 0.62, 0.59});
+        const int lostSteady = firstChange({0.9, 0.87, 0.8, -1.0, -1.0, 0.85});
+        allPassed &= check(dips == -1 && cluttered == -1 && lostSteady == -1,
+                           "marker label: the figures stay the sighting's through single low steps, a marker seen "
+                           "through clutter all along and the plate lost twice after good steps (first change at " +
+                               std::to_string(dips) + ", " + std::to_string(cluttered) + ", " +
+                               std::to_string(lostSteady) + "; -1: none)");
+        const int gone = firstChange({0.9, 0.88, 0.4, 0.45, 0.3});
+        allPassed &= check(gone == 3, "marker label: other figures - two found steps under 0.50 tell at the second (" +
+                                          at(gone, 3) + ")");
+        // one glyph of five (3,200 to 7,200: 0.6-0.67) falling from the row's own level...
+        const int glyph = firstChange({0.85, 0.84, 0.88, 0.82, 0.86, 0.85, 0.63, 0.64, 0.62});
+        allPassed &= check(glyph == 7, "marker label: one glyph changed - two steps under 0.68, 0.15 under the row's "
+                                       "own level, tell at the second (" + at(glyph, 7) + ")");
+        // ...less than 0.15 under it: three steps that match the same
+        const int glyphLevel = firstChange({0.81, 0.8, 0.79, 0.82, 0.8, 0.81, 0.66, 0.665, 0.67});
+        allPassed &= check(glyphLevel == 8, "marker label: one glyph changed, 0.14 under the row's own level - three "
+                                            "steps under 0.68 tell at the third (" + at(glyphLevel, 8) + ")");
+        const int lost = firstChange({0.9, 0.87, 0.52, -1.0});
+        allPassed &= check(lost == 3, "marker label: a step under 0.56 and the plate gone at the next tell (" +
+                                          at(lost, 3) + ")");
+        const int lostTwice = firstChange({0.9, 0.88, -1.0, -1.0, 0.45});
+        allPassed &= check(lostTwice == 4, "marker label: the plate missed twice and found again under 0.50 tells at "
+                                           "once (" + at(lostTwice, 4) + ")");
+        // a reading of the value just taken down for its figures (made before
+        // the change, arriving after it): its first step tells it alone - and
+        // only its first
+        const int doubted = firstChange({0.3, 0.9}, true);
+        const int doubtedLater = firstChange({0.85, 0.3, 0.9}, true);
+        allPassed &= check(doubted == 0 && doubtedLater == -1,
+                           "marker label: a reading of the value just taken down for its figures - its first step "
+                           "under 0.50 tells (" + at(doubted, 0) + "), a later single one not (" +
+                               std::to_string(doubtedLater) + ")");
+    }
+
     // ---- following, on the markers of tests/ ----
     static const struct Marker {
         const char* file;
@@ -552,6 +611,55 @@ void checkMarkerLabel(bool& allPassed) {
                                    " read again 200 times at fractions of a pixel - each renewed picture is cut "
                                    "where the marker is (worst " + std::to_string(worst) + " px off, " +
                                    std::to_string(renewed) + " renewed)");
+        }
+        // the figures under the label (figuresMatch): the sighting's row found
+        // again where the plate is - moved, under a ground 45 brighter, with a
+        // bar of the HUD's yellow across them - and another marker's figures
+        // in its place, under the same pin and plate, taken for other figures
+        if (marker.digits.area() > 0) {
+            const Marker& other = MARKERS[&marker == &MARKERS[0] ? 1 : 0];
+            const cv::Mat otherPicture = testPicture(other.file, other.resource);
+            const cv::Rect digits = marker.digits + cv::Point(pad, pad);
+            const cv::Rect row = digits - last.tl();   // in the plate's picture
+            const cv::Rect box = ML::searchBox(last, false, all);
+            auto matchAt = [&](const cv::Mat& frame, const cv::Point& offset) {
+                return ML::figuresMatch(frame(box), last.tl() + offset - box.tl(), plate, row);
+            };
+            auto two = [](double x) {
+                char text[16];
+                std::snprintf(text, sizeof(text), "%.2f", x);
+                return std::string(text);
+            };
+            const double still = matchAt(moved(screen, 3, -2), cv::Point(3, -2));
+            cv::Mat lit;
+            screen.convertTo(lit, -1, 1.0, 45.0);
+            const double brighter = matchAt(lit, cv::Point(0, 0));
+            // (the HUD's yellow added to the scene, as its big "88" lay
+            // across 17,080 in round 3's rs frames)
+            cv::Mat crossed = screen.clone();
+            const int barTop = digits.y - 25;
+            cv::Mat bar =
+                crossed(cv::Rect(digits.x + digits.width - 6, barTop, 3, digits.y + digits.height / 2 - barTop));
+            cv::add(bar, cv::Scalar(0, 220, 255), bar);   // the HUD's yellow, BGR (as the ink's bright bar)
+            const double barred = matchAt(crossed, cv::Point(0, 0));
+            double changed = 1.0;
+            if (!otherPicture.empty()) {
+                cv::Mat swapped = screen.clone();
+                cv::Mat figures;
+                cv::resize(otherPicture(other.digits), figures, digits.size(), 0, 0, cv::INTER_AREA);
+                figures.copyTo(swapped(digits));
+                changed = matchAt(swapped, cv::Point(0, 0));
+            }
+            allPassed &= check(still >= ML::FIGURES_DROP && brighter >= ML::FIGURES_DROP && barred >= ML::FIGURES_DROP,
+                               std::string("marker label: tests/") + marker.file +
+                                   " - its own figures match its own: moved 3,-2 " + two(still) +
+                                   ", under a ground 45 brighter " + two(brighter) +
+                                   ", a bar of the HUD's yellow light across them " + two(barred) + " (" +
+                                   two(ML::FIGURES_DROP) + " and over: never a fall)");
+            allPassed &= check(changed < ML::FIGURES_GONE,
+                               std::string("marker label: tests/") + marker.file + " with " + other.file +
+                                   "'s figures in its row under the same pin and plate - other figures (" +
+                                   two(changed) + ", under " + two(ML::FIGURES_GONE) + ")");
         }
         // read again: the sighting's picture is found in the new reading's
         // crop and renewed there at its own size; not in a crop without it

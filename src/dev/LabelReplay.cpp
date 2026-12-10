@@ -8,6 +8,13 @@
 // place, the marker's (the plate the follower holds) and the follow step's ms.
 // Offline only as far as it goes: no live window around the reading, the
 // second reader where its model loads, and the fragment rule left out.
+// Each step also matches the figures' row against the sighting's (" row
+// <match>", MarkerLabel::figuresMatch) and takes the label down when they
+// changed (MarkerLabel::Figures), as the window does ("figures-changed");
+// SCMINER_LABEL_ROWCHECK=0 prints the match and leaves the label up.
+// SCMINER_LABEL_READOTHER=1: a look that read another value than the
+// label's - held back too - takes it down ("read-other"; measured, not the
+// app's rule).
 //
 // --labelreplay timing [w h n]: what one box grab at the follower's size costs
 // off this screen (the scan's own Desktop Duplication, no window), and the
@@ -71,6 +78,7 @@ struct Stats {
 struct Look {
     bool accepted = false;
     int value = 0;
+    int read = 0;      // the value read, held back or accepted (0: none)
     cv::Rect plate;    // on the screen
     cv::Mat picture;   // the plate, cut from this look's frame
     cv::Mat crop;      // the candidate's crop the reading came from...
@@ -162,6 +170,7 @@ public:
                 out.why = "out of range";
                 return out;
             }
+            out.read = shown;
             const bool exact = analyzer_.isKnownSignature(shown);
             const bool cleanUnknown = reading.unknown && !reading.repaired && !reading.pinSlid &&
                                       SCMiner::GlyphReader::strictlyGood(reading) && fromGlyphs;
@@ -281,6 +290,11 @@ int replay(const std::vector<std::string>& files) {
     int value = 0;
     ML::Pictures pictures;   // the sighting's picture and the one followed now, as MarkerLabelWindow keeps them
     cv::Rect ink;   // the marker as seen inside the plate's picture (MarkerLabel::inkBox)
+    cv::Rect row;   // the figures' row in the plate's picture (MarkerLabel::figuresMatch)
+    ML::Figures figures;   // ...and whether they changed since the sighting (MarkerLabel::Figures)
+    int changedValue = 0;  // the value taken down last because its figures changed
+    const bool rowCheck = !(DEV_ENV("SCMINER_LABEL_ROWCHECK") && std::atoi(DEV_ENV("SCMINER_LABEL_ROWCHECK")) == 0);
+    const bool readOther = DEV_ENV("SCMINER_LABEL_READOTHER") && std::atoi(DEV_ENV("SCMINER_LABEL_READOTHER")) == 1;
     std::deque<std::pair<int, Look>> pending;   // a look's result and the frame it reaches the label
     Stats stepMs;
     int frames = 0, up = 0, followed = 0, looks = 0, accepted = 0, sightings = 0;
@@ -309,7 +323,13 @@ int replay(const std::vector<std::string>& files) {
         while (!pending.empty() && pending.front().first <= static_cast<int>(i)) {
             const Look got = pending.front().second;
             pending.pop_front();
-            if (!got.accepted) continue;
+            if (!got.accepted) {
+                if (readOther && got.read != 0 && got.read != value && follower.up()) {
+                    follower.takeDown();
+                    event += " read-other " + std::to_string(got.read);
+                }
+                continue;
+            }
             const auto words = ML::wordsFor(reader.analyzer().analyzeSignature(got.value), false);
             if (!words) {
                 follower.takeDown();
@@ -338,6 +358,11 @@ int replay(const std::vector<std::string>& files) {
             }
             value = got.value;
             pictures.begin(got.picture);
+            figures.begin(got.value == changedValue);
+            changedValue = 0;
+            row = got.digits.area() > 0
+                      ? (got.digits - got.plate.tl()) & cv::Rect(0, 0, got.plate.width, got.plate.height)
+                      : cv::Rect();
             ink = ML::inkAbout(got.crop, got.plate - got.cropAt,
                                got.digits.area() > 0 ? got.digits - got.cropAt : cv::Rect());
             // the label's gap: the marker's ink to the card at 100 % (28 px tall)
@@ -358,13 +383,24 @@ int replay(const std::vector<std::string>& files) {
         if (const auto box = follower.searchNow(t, viewport)) {
             const auto t0 = Clock::now();
             const ML::Step step = ML::followStep(frame(*box), box->tl(), pictures.now(), follower.plate());
+            const double match =
+                step.found ? ML::figuresMatch(frame(*box), step.place.tl() - box->tl(), pictures.now(), row) : 1.0;
             ms = msSince(t0);
             stepMs.add(ms);
             follower.stepped(step, t);
+            // as the window: the figures changed under the marker - down, until the next accepted reading
+            const bool changed = step.found ? figures.found(match) : figures.missed();
+            if (changed && rowCheck) {
+                follower.takeDown();
+                changedValue = value;
+            }
             if (step.found) {
-                state = step.held ? "held" : "found";
+                state = changed && rowCheck ? "changed" : step.held ? "held" : "found";
                 followed++;
-                if (shotDue) {
+                std::ostringstream score;
+                score << std::fixed << std::setprecision(3) << match;
+                event += " row " + score.str() + (changed ? " figures-changed" : "");
+                if (shotDue && !(changed && rowCheck)) {
                     shotDue = false;
                     if (const auto words = ML::wordsFor(reader.analyzer().analyzeSignature(value), false)) {
                         const std::string base = std::string(shots) + "/label_" + name + "_" + std::to_string(value);
@@ -377,7 +413,8 @@ int replay(const std::vector<std::string>& files) {
                     }
                 }
             } else {
-                state = "missed";
+                state = changed && rowCheck ? "changed" : "missed";
+                if (changed) event += " figures-changed";
             }
         } else if (wasUp) {
             state = "lost";

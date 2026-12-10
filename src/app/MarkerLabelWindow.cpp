@@ -135,6 +135,8 @@ void MarkerLabelWindow::sighted(int value, const cv::Rect& plate, const cv::Mat&
             plate_ = cv::Rect(inCrop.tl() + cropAt, inCrop.size());
             platePictures_.begin(crop(inCrop));
             ink_ = MarkerLabel::inkAbout(crop, inCrop, digits.area() > 0 ? digits - cropAt : cv::Rect());
+            row_ = digits.area() > 0 ? (digits - cropAt - inCrop.tl()) & cv::Rect(0, 0, inCrop.width, inCrop.height)
+                                     : cv::Rect();
             upSince_.reset();
             newSighting_ = true;
         } else {
@@ -301,7 +303,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
     long long sighting = 0;
     int value = 0;
     std::string notAllowed, disarmed;   // (the diary's)
-    cv::Rect plate, viewport, ink;
+    cv::Rect plate, viewport, ink, row;
     std::optional<cv::Rect> renewedAt;
     cv::Mat picture;
     cv::Size size;
@@ -321,6 +323,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         viewport = viewport_;
         picture = platePictures_.now();
         ink = ink_;
+        row = row_;
         sighting = sighting_;
         value = value_;
         notAllowed = notAllowed_;
@@ -367,6 +370,9 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         // of a second): the first step looks three times as far, on whatever
         // frame is there
         follower_.sighted(plate, nowS);
+        // (a reading of the value just taken down for its figures: made before the change, most likely)
+        figures_.begin(value == changedValue_);
+        changedValue_ = 0;
         lastFrame_ = 0;
         sightedAt_ = plate;
         found_ = missed_ = emptyGrabs_ = 0;
@@ -401,6 +407,7 @@ void MarkerLabelWindow::tick(HWND hwnd) {
 
     // one step on a new frame, while the label is up (the follower says where)
     const std::optional<cv::Rect> box = inFront ? follower_.searchNow(nowS, viewport) : std::nullopt;
+    bool figuresChanged = false;   // the figures under the marker are not the sighting's (MarkerLabel::Figures)
     if (box) {
         std::uint64_t frame = 0;
         const auto t0 = std::chrono::steady_clock::now();
@@ -410,6 +417,9 @@ void MarkerLabelWindow::tick(HWND hwnd) {
         if (!view.empty() && view.size() == box->size() && frame != lastFrame_) {
             lastFrame_ = frame;
             const MarkerLabel::Step step = MarkerLabel::followStep(view, box->tl(), picture, follower_.plate());
+            figuresChanged = step.found ? figures_.found(MarkerLabel::figuresMatch(view, step.place.tl() - box->tl(),
+                                                                                   picture, row))
+                                        : figures_.missed();
             (step.found ? found_ : missed_)++;
             lastScore_ = step.score;
 #ifdef BEDROCK_DEV_TOOLS
@@ -430,6 +440,20 @@ void MarkerLabelWindow::tick(HWND hwnd) {
     {
         std::lock_guard<std::mutex> hold(lock_);
         cost_.ticks++;
+    }
+    if (figuresChanged) {
+        // the marker shows other figures where it stands: its label is not
+        // theirs - down at once, until the next accepted reading
+        note("down: the figures changed", [&] {
+            char score[16];
+            std::snprintf(score, sizeof(score), "%.2f", figures_.last());
+            return "the row's last match " + std::string(score) + ", the label was for " + std::to_string(value) +
+                   ", plate " + rectText(follower_.plate()) + ", the reading's " + rectText(sightedAt_);
+        });
+        follower_.takeDown();
+        changedValue_ = value;
+        down(true, "the figures changed");
+        return;
     }
 
     MarkerLabel::Conditions c;

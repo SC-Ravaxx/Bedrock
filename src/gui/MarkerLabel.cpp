@@ -214,5 +214,94 @@ std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture) {
     return cv::Rect(at, picture.size());
 }
 
+double figuresMatch(const cv::Mat& view, const cv::Point& at, const cv::Mat& picture, const cv::Rect& row) {
+    constexpr int slack = 2;
+    const cv::Rect inPicture = row & cv::Rect(0, 0, picture.cols, picture.rows);
+    if (view.empty() || picture.empty() || view.type() != picture.type() || view.channels() != 3 ||
+        inPicture.width < 6 || inPicture.height < 6) {
+        return 1.0;
+    }
+    const cv::Rect there(at.x + inPicture.x - slack, at.y + inPicture.y - slack, inPicture.width + 2 * slack,
+                         inPicture.height + 2 * slack);
+    if ((there & cv::Rect(0, 0, view.cols, view.rows)) != there) return 1.0;
+    auto whiteness = [](const cv::Mat& bgr) {
+        std::vector<cv::Mat> planes;
+        cv::split(bgr, planes);
+        cv::Mat least;
+        cv::min(planes[0], planes[1], least);
+        cv::min(least, planes[2], least);
+        return least;
+    };
+    const cv::Mat seen = whiteness(view(there)), sighted = whiteness(picture(inPicture));
+    // row-high pieces, half overlapping, each within the slack: the worst
+    const int piece = (std::min)(sighted.cols, (std::max)(6, sighted.rows));
+    double worst = 1.0;
+    for (int x = 0; x + piece <= sighted.cols; x += (std::max)(1, piece / 2)) {
+        cv::Mat corr;
+        cv::matchTemplate(seen(cv::Rect(x, 0, piece + 2 * slack, seen.rows)),
+                          sighted(cv::Rect(x, 0, piece, sighted.rows)), corr, cv::TM_CCOEFF_NORMED);
+        double best = 0.0;
+        cv::minMaxLoc(corr, nullptr, &best);
+        if (std::isfinite(best)) worst = (std::min)(worst, best);
+    }
+    return worst;
+}
+
+void Figures::begin(bool doubted) {
+    matches_.clear();
+    lastFound_ = false;
+    run_ = 0;
+    misses_ = 0;
+    doubted_ = doubted;
+}
+
+double Figures::levelBefore(int n) const {
+    const int before = static_cast<int>(matches_.size()) - n;
+    if (before < 3) return -1.0;
+    std::vector<double> level(matches_.begin() + (std::max)(0, before - FIGURES_RECENT), matches_.begin() + before);
+    std::sort(level.begin(), level.end());
+    const size_t mid = level.size() / 2;
+    return level.size() % 2 ? level[mid] : (level[mid - 1] + level[mid]) / 2.0;
+}
+
+bool Figures::found(double match) {
+    const bool first = matches_.empty();
+    const bool afterMisses = !first && misses_ >= FIGURES_MISSES;
+    const bool doubted = doubted_ && first;
+    matches_.push_back(match);
+    if (matches_.size() > static_cast<size_t>(FIGURES_RECENT + 3)) matches_.erase(matches_.begin());
+    run_ = lastFound_ ? run_ + 1 : 1;
+    lastFound_ = true;
+    misses_ = 0;
+    doubted_ = false;
+    const size_t n = matches_.size();
+    // one step: the plate found again after misses, or the first step of a doubted sighting
+    if ((afterMisses || doubted) && match < FIGURES_GONE) return true;
+    if (run_ >= 2) {
+        const double before = matches_[n - 2];
+        if (match < FIGURES_GONE && before < FIGURES_GONE) return true;
+        if (match < FIGURES_DROP && before < FIGURES_DROP) {
+            const double level = levelBefore(2);
+            if (level >= 0.0 && level - (match + before) / 2.0 >= FIGURES_FALL) return true;
+        }
+    }
+    if (run_ >= 3) {
+        const double third = matches_[n - 3], before = matches_[n - 2];
+        if (third < FIGURES_DROP && before < FIGURES_DROP && match < FIGURES_DROP) {
+            const double level = levelBefore(3);
+            if (level >= 0.0 && level - (third + before + match) / 3.0 >= FIGURES_FALL_THREE) return true;
+        }
+    }
+    return false;
+}
+
+bool Figures::missed() {
+    const bool changed = lastFound_ && !matches_.empty() && matches_.back() < FIGURES_LOST;
+    lastFound_ = false;
+    run_ = 0;
+    misses_++;
+    return changed;
+}
+
 }  // namespace MarkerLabel
 }  // namespace SCMiner
