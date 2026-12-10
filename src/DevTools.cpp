@@ -180,7 +180,7 @@ int runListSumCases(const char* cases, const std::string& outCsv) {
 // SCMINER_BENCH_APP_MISSES (dev, reader round 22): the steadier let go as the
 // app lets it go besides the bench's own rule (eight looks in a row without
 // the panel, `unseen` below). The app's view (RockFeed.cpp, RockViewHold)
-// counts the looks without the panel since the last look that gave a rock - a
+// counts the looks without the panel since the last look that read a rock - a
 // look with its labels leaves the count as it is - and from the eighth on each
 // such look clears the steadier with the view (rockGone): =1. =2: only the
 // eighth clears it (the view going back), the looks after it as the bench.
@@ -192,9 +192,9 @@ struct AppMisses {
     const char* const mode = DEV_ENV("SCMINER_BENCH_APP_MISSES");
     int misses = 0;
     // after the look went to the steadier: true where the app cleared it there
-    bool clears(bool unseen, bool settled, bool noPanel) {
+    bool clears(bool unseen, bool read, bool noPanel) {
         if (!mode) return false;
-        if (settled) {
+        if (read) {
             misses = 0;
             return false;
         }
@@ -330,9 +330,13 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             }
             const bool appUnseen = !look.seen || (look.colourBelowBar && !look.inkElsewhere);
             const bool appNoPanel = !look.seen;
+            // (the app's view starts its count again on a look that read a rock:
+            // one the steadier gave, or one sure of its three figures on its own
+            // and not by colour under the sure bar - RockViewHold::read)
+            const bool appRead = p.found && !look.colourBelowBar;
             settled = steadier.add(look, rock);
             if (settled && look.colourBelowBar) unseen = 0;
-            if (appMisses.clears(appUnseen, settled, appNoPanel)) {
+            if (appMisses.clears(appUnseen, settled || appRead, appNoPanel)) {
                 steadier.clear();
                 onView = SCMiner::RockStats();
             }
