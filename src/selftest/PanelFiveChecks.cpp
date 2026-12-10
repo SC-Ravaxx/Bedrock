@@ -3220,6 +3220,46 @@ void checkFivePanel(bool& allPassed) {
                                std::to_string(onView) + ", not else " + std::to_string(notElse) + ", waited before " +
                                std::to_string(waitedBefore) + ")");
     }();
+    // Past the view's eighth miss a look the 5.0 reader saw the panel on - its
+    // labels dropped, a miss of the view - leaves the steadier what it summed
+    // (fiveKeptOverMiss, reader round 22b); the eighth miss clears it whatever
+    // the look, a look without any panel after it too, so does one on a 4.10
+    // panel, and a look that read a rock starts the count again. The looks as
+    // the app takes them: RockViewHold, and rockGone's gone() on each miss
+    // from the eighth.
+    [&] {
+        SCMiner::ScanPanel none, weak;
+        weak.labelGlyph = SCMiner::FIVE_PANEL;
+        weak.confidence = 0.62;
+        SCMiner::ScanPanel older = weak;
+        older.labelGlyph = 'M';
+        SCMiner::FiveLook unseen, seen;
+        seen.seen = true;
+        seen.colourBelowBar = true;
+        SCMiner::RockViewHold hold;
+        // each look a miss of the view: '.' the view stays, 'c' the steadier
+        // cleared with the view going back, 'k' kept over it
+        auto miss = [&](const SCMiner::ScanPanel& panel, const SCMiner::FiveLook& look) {
+            if (!hold.missed()) return '.';
+            const bool kept = SCMiner::fiveKeptOverMiss(panel, look, hold.misses());
+            hold.gone();
+            return kept ? 'k' : 'c';
+        };
+        std::string got;
+        for (int i = 0; i < 10; i++) got += miss(weak, seen);
+        got += miss(none, unseen);
+        got += miss(weak, seen);
+        got += miss(older, seen);
+        got += miss(weak, seen);
+        hold.read();
+        for (int i = 0; i < 9; i++) got += miss(weak, seen);
+        got += miss(none, unseen);
+        const std::string want = ".......ckkckck.......ckc";
+        allPassed &= check(got == want,
+                           "5.0 panel: past the view's eighth miss a weak look keeps the steadier's sums; the eighth "
+                           "clears them whatever the look, a look without any panel and one on a 4.10 panel after it "
+                           "too, a rock read starts the count again (got " + got + ", want " + want + ")");
+    }();
     // The glance at a 5.0 panel's last place (glanceAtFiveSpot): on the
     // app's picture of a Torite rock it finds the label column where the
     // full look kept the spot, at the column's own score; a black screen

@@ -187,7 +187,8 @@ int runListSumCases(const char* cases, const std::string& outCsv) {
 // =3: as =1, but only a look without any panel clears it - a look the reader
 // saw the panel on (by colour under the sure bar, by the learned finder) is
 // a miss of the view and leaves the steadier what it summed. =4: =3, and the
-// eighth (the view going back) clears it whatever the look.
+// eighth (the view going back) clears it whatever the look - the app since
+// reader round 22b (fiveKeptOverMiss); =1 the app before it.
 struct AppMisses {
     const char* const mode = DEV_ENV("SCMINER_BENCH_APP_MISSES");
     int misses = 0;

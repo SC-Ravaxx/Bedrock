@@ -40,6 +40,22 @@ inline bool fiveHeldLookAgain(const ScanPanel& panel, const FiveLook& look, bool
     return waiting && !rockOnView && panel.labelGlyph == FIVE_PANEL && look.seen && !panel.found;
 }
 
+// The view goes back at its eighth miss (RockViewHold) with what was read of
+// the rock (rockGone), and each miss after it cleared the 5.0 steadier's sums
+// again until a look read a rock - a look that saw the panel weakly too (by
+// colour under the sure bar, by the learned finder: its labels dropped, a
+// miss of the view), so a new rock's clean looks were wiped by a weak one
+// between them, and the MOLE turret's looks by colour never came to two. Past
+// the eighth such a look now leaves the steadier its sums; a look without any
+// panel clears them, and the eighth itself clears them whatever the look. On
+// the 13 truth sets (reader round 22, the bench playing the app:
+// SCMINER_BENCH_APP_MISSES=4 against =1) 181 sightings of 204 against 175,
+// bright 40 of 51 against 34, none later or lost, no new wrong value or flip;
+// dark and mixed unchanged.
+inline bool fiveKeptOverMiss(const ScanPanel& panel, const FiveLook& look, int misses) {
+    return misses > RockViewHold::MISSES && panel.labelGlyph == FIVE_PANEL && look.seen;
+}
+
 // The place of a look's 5.0 panel whose labels stood sure, for the glance;
 // not known for any other look
 inline FiveSpot fiveSpotOf(const ScanPanel& panel) {

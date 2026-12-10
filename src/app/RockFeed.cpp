@@ -705,7 +705,17 @@ void Application::lookForRock() {
     // missed. Nobody scans a new rock inside twelve seconds, and a layout
     // that changes under the eye is worse than one that is late. A signature
     // read after a miss takes it back sooner - see RockViewHold.
-    if (rockHold_.missed()) rockGone("");
+    // Past the eighth, a look the 5.0 reader saw the panel on keeps what its
+    // steadier summed (fiveKeptOverMiss)
+    if (rockHold_.missed()) {
+        if (fiveKeptOverMiss(panel, lastFiveLook(), rockHold_.misses())) {
+            FiveSteadier five = std::move(fiveSteadier_);
+            rockGone("");
+            fiveSteadier_ = std::move(five);
+        } else {
+            rockGone("");
+        }
+    }
 }
 
 // The cut is written here, on the scan's own thread, once a rock at most: a
