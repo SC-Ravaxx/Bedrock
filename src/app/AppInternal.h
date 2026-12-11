@@ -235,6 +235,12 @@ void logRockList(const char* event, float jobMass, float rockMass, const RockCon
 // the rock on view at `viewMass`: only for its own mass, or that mass with
 // one figure misread (Application::readContentsOnHud)
 bool listStaysOn(float listMass, float viewMass);
+// ...and beside a mass one figure off its own only while the steadier has not
+// started its sums again since the list came (`listRestarts` against
+// `steadierRestarts`, FiveSteadier::restarts()): a new start and then another
+// mass given is another rock; its own mass keeps the list whatever the starts
+// (Application::readContentsOnHud)
+bool listStaysOnRock(float listMass, float viewMass, int listRestarts, int steadierRestarts);
 // Whether a look reads the list of a rock that has none on view: eight
 // readings running, then one every five seconds - and the second of two
 // readings (`secondOfTwo`: the last came back whole and new) at once

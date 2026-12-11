@@ -93,6 +93,51 @@ void checkAppServices(bool& allPassed) {
                            "App: a rock mined down from 1959 to 1700 kg has its list back on the first reading that "
                            "reads it whole, and keeps it with no more readings");
     }
+    // ---- the list on view beside a mass one figure off: a new start parts two rocks ----
+    {
+        allPassed &= check(App::listStaysOnRock(21460, 21464, 7, 7) && App::listStaysOnRock(166, 166, 6, 12) &&
+                               !App::listStaysOnRock(166, 168, 6, 12) && !App::listStaysOnRock(157, 152, 3, 4) &&
+                               !App::listStaysOnRock(1959, 1656, 6, 6) && !App::listStaysOnRock(0, 0, 0, 0),
+                           "App: the list on view stays beside a mass one figure off its own only while the steadier "
+                           "sums the same looks (21460 -> 21464 kg); given after a new start, 168 kg beside 166 kg's "
+                           "list and 152 kg beside 157 kg's are other rocks; its own mass keeps it whatever the starts");
+        // made-up looks, each reading taken as the app takes it: two rocks of
+        // one ore in a row (157 kg's list on view, 152 kg given after the
+        // steadier started again) and one rock seen twice (21460 kg misread as
+        // 21464 on the same sums, then given at 21460 after a new start)
+        struct View {
+            float listFor = 0;
+            int listRestarts = -1;
+            std::string shown, seen;
+            int readings = 0;
+        };
+        auto look = [](View& v, float mass, int restarts, const std::string& reading) {
+            if (App::listStaysOnRock(v.listFor, mass, v.listRestarts, restarts)) return;
+            v.listFor = 0;
+            v.readings++;
+            if (reading.empty()) return;
+            if (reading != v.seen) {
+                v.seen = reading;
+                return;
+            }
+            v.listFor = mass;
+            v.listRestarts = restarts;
+            v.shown = reading;
+        };
+        View pair{157, 3, "A", "A", 0};
+        look(pair, 152, 4, "B");
+        const bool offAtOnce = pair.listFor == 0 && pair.readings == 1;
+        look(pair, 152, 4, "B");
+        View twice{21460, 7, "A", "A", 0};
+        look(twice, 21464, 7, "");
+        look(twice, 21460, 8, "");
+        allPassed &= check(offAtOnce && pair.listFor == 152 && pair.shown == "B" && pair.readings == 2 &&
+                               twice.listFor == 21460 && twice.shown == "A" && twice.readings == 0,
+                           "App: 157 kg's list comes off on the first look at the 152 kg rock given after a new start, "
+                           "which reads its own list there and shows it on the second reading alike; one rock misread "
+                           "by a figure on the same sums, or back at its own mass after a new start, keeps its list "
+                           "with no reading");
+    }
     // ---- a list weighed by the look's own mass that says the rock on view's (light round 16) ----
     {
         const std::string tin = "Tin:100.00:340;", other = "Tin:44.13:537;-:55.86:0;";

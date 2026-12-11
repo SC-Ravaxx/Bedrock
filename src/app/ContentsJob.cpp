@@ -69,6 +69,24 @@ bool app_detail::listStaysOn(float listMass, float viewMass) {
     return sameMassRead(listMass, viewMass);
 }
 
+// One figure off is the same rock misread only while the steadier sums the
+// same looks: rocks of one ore and size lie side by side, and his Gatac Hyun
+// recording of 11 December 2026 met two such pairs on Nyx I, Agricium of 157
+// and 152 kg and of 166 and 168 kg. With the view holding 166 kg over the
+// looks of a rock between them, 168 kg was given after the steadier had
+// started its sums again, and 166 kg's list stayed beside it for ten looks
+// (the bench's own forgetting; the app's view had let 166 kg go). A list
+// stays beside a mass one figure off its own only while the steadier has not
+// started again since the list came; beside its own mass it stays whatever
+// the starts - a modifier come or gone starts the sums again on the rock.
+// Replayed over the 13 truth sets, their variants and that recording: 168
+// kg's own list on view instead, and a bank rock of 457 kg its own instead of
+// 455 kg's; no right list lost or later.
+bool app_detail::listStaysOnRock(float listMass, float viewMass, int listRestarts, int steadierRestarts) {
+    if (!listStaysOn(listMass, viewMass)) return false;
+    return std::lround(listMass) == std::lround(viewMass) || listRestarts == steadierRestarts;
+}
+
 // When a look reads the list of a rock that has none on view: on every look
 // for eight readings running, then every five seconds - a list over ground
 // too busy to read it against keeps several cores busy for nothing. Read at
@@ -351,6 +369,14 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // read, and on view - unless the panel shows the next rock (listAsked)
     float lookMass = rock.mass, lookScu = rock.scu;
     if (panel.labelGlyph != FIVE_PANEL || !fiveListWeighedBy(fiveSteadier_.lastLook(), lookMass, lookScu)) lookMass = 0;
+    // ...and the list of a rock given before the steadier started again comes
+    // off beside a mass one figure off its own: another rock (listStaysOnRock)
+    if (contentsFor_ > 0 && app_detail::listStaysOn(contentsFor_, rock.mass) &&
+        !app_detail::listStaysOnRock(contentsFor_, rock.mass, contentsForRestarts_, fiveSteadier_.restarts())) {
+        logRockList("off", contentsFor_, rock.mass, nullptr, contentsTries_, "one figure off after a new start");
+        contentsFor_ = 0;
+        gui_->setRockContents(RockContents());
+    }
     if (!app_detail::listAsked(contentsFor_, rock.mass, lookMass)) return;
     // Another mass than the list on view was read at: the list comes off,
     // and this look reads it again (listStaysOn)
@@ -674,6 +700,7 @@ void Application::showRockContents(const RockContents& read, const RockStats& ro
     const bool said = contentsFor_ > 0 && key == contentsShown_;
     if (!said) logRockList("shown", rock.mass, rock.mass, &read, contentsTries_, how);
     contentsFor_ = rock.mass;
+    contentsForRestarts_ = fiveSteadier_.restarts();
     contentsShown_ = key;
     contentsTries_ = 0;
     gui_->setRockContents(read);

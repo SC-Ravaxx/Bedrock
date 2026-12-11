@@ -464,6 +464,7 @@ private:
     float contentsSeenFor_ = 0;              // the rock on view when contentsSeen_ was read
     RockScans::ListReadings listReadings_;   // the lists read whole, a few rocks back (rock_scans.csv)
     float contentsFor_ = 0;                  // the mass of the rock the view's list is of; 0: it has none
+    int contentsForRestarts_ = -1;           // ...and the 5.0 steadier's restarts() when it came (listStaysOnRock)
     std::string contentsShown_;              // ...and the list itself, as one line
     float contentsWanted_ = 0;               // the rock a list is being read for
     std::string contentsWantedOre_;
