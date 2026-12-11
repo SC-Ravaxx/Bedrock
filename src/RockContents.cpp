@@ -1379,6 +1379,222 @@ bool fiveOwnMassTied(const FiveLook& look, float mass) {
     return std::all_of(values.begin(), values.end(), [&](float v) { return sameMassRead(v, mass); });
 }
 
+namespace {
+
+// One row of a 5.0 list as readFiveContents reads it by line: its share and
+// ore (fiveListByLine), its quality - the line's last word of three or four
+// numerals -, and whether it is a line of a list: the inert rest, or an ore
+// at one of its values
+struct ListRow {
+    bool valid = false;
+    float share = 0;
+    std::string ore;       // "Inert" for the inert rest
+    std::string quality;   // the line's last numerals, as read
+    int value = 0;
+    std::string text;
+};
+
+// The full-width signs a line may read with, as ASCII (as fiveListByLine
+// reads them)
+std::string plainSigns(std::string t) {
+    for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x85", '%'}, {"\xEF\xBC\x8E", '.'},
+                                      {"\xEF\xBC\x8C", ','}, {"\xE3\x80\x82", '.'}}) {
+        for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::strlen(wide), 1, plain);
+    }
+    return t;
+}
+
+ListRow listRowOf(const std::string& text) {
+    ListRow row;
+    row.text = text;
+    if (!fiveListByLine(text, row.share, row.ore)) {
+        row.ore.clear();
+        return row;
+    }
+    const size_t end = text.find_last_not_of(" ");
+    size_t from = end == std::string::npos ? std::string::npos : text.find_last_not_of("0123456789", end);
+    from = from == std::string::npos ? 0 : from + 1;
+    row.quality = end == std::string::npos ? std::string() : text.substr(from, end + 1 - from);
+    if (row.ore == "Inert") {
+        row.valid = true;
+    } else if (row.quality.size() >= 3 && row.quality.size() <= 4) {
+        row.value = std::atoi(row.quality.c_str());
+        row.valid = qualityOfOre(row.ore, row.value);
+    }
+    return row;
+}
+
+ListRow valued(const ListRow& row, int value) {
+    ListRow out = row;
+    out.value = value;
+    out.quality = std::to_string(value);
+    out.valid = true;
+    return out;
+}
+
+// The repairs of ONE row that is no line of a list as read, by the known
+// faults of the lettering: its stray point after the quality left out, the
+// one value of its ore a numeral more gives (where that numeral can be a 1),
+// each value of its ore one numeral off its quality - a row each, distinct by
+// the quality
+std::vector<ListRow> lineRepairs(const ListRow& row) {
+    std::map<int, ListRow> found;
+    if (row.valid || row.ore.empty() || row.ore == "Inert") return {};
+    // a point after the quality
+    std::string t = row.text;
+    bool point = false;
+    for (;;) {
+        const size_t end = t.find_last_not_of(" ");
+        if (end == std::string::npos || (t[end] != '.' && t[end] != ',')) break;
+        t.erase(end);
+        point = true;
+    }
+    if (point) {
+        const ListRow mended = listRowOf(t);
+        if (mended.valid) found.emplace(mended.value, mended);
+    }
+    // a numeral lost: the one value of the ore any numeral more gives, a 1 among them
+    if (row.quality.size() >= 2 && row.quality.size() <= 3) {
+        std::map<int, std::string> values;
+        for (size_t at = 0; at <= row.quality.size(); at++) {
+            for (char d = '0'; d <= '9'; d++) {
+                const std::string numerals = row.quality.substr(0, at) + d + row.quality.substr(at);
+                if (numerals[0] == '0') continue;
+                const int value = std::atoi(numerals.c_str());
+                if (qualityOfOre(row.ore, value)) values[value] += d;
+            }
+        }
+        if (values.size() == 1 && values.begin()->second.find('1') != std::string::npos)
+            found.emplace(values.begin()->first, valued(row, values.begin()->first));
+    }
+    // ...or a quality none of its ore's one numeral off one of them
+    if (row.quality.size() >= 3 && row.quality.size() <= 4) {
+        for (size_t at = 0; at < row.quality.size(); at++) {
+            for (char d = '0'; d <= '9'; d++) {
+                if (d == row.quality[at]) continue;
+                std::string numerals = row.quality;
+                numerals[at] = d;
+                if (numerals[0] == '0') continue;
+                const int value = std::atoi(numerals.c_str());
+                if (qualityOfOre(row.ore, value)) found.emplace(value, valued(row, value));
+            }
+        }
+    }
+    std::vector<ListRow> out;
+    for (const auto& entry : found) out.push_back(entry.second);
+    return out;
+}
+
+// The shares a 1 lost from a row's share gives (the list's sum says which)
+std::vector<float> sharesWithOne(const ListRow& row) {
+    std::vector<float> out;
+    const long hundredths = std::lround(row.share * 100);
+    std::string numerals = std::to_string(hundredths);
+    while (numerals.size() < 3) numerals = "0" + numerals;
+    for (size_t at = 0; at <= numerals.size(); at++) {
+        const std::string more = numerals.substr(0, at) + "1" + numerals.substr(at);
+        if (more.size() > 5) continue;
+        const double share = std::atoi(more.substr(0, more.size() - 2).c_str()) + std::atoi(more.substr(more.size() - 2).c_str()) / 100.0;
+        if (share <= 0 || share > 100.0 || std::lround(share * 100) == hundredths) continue;
+        out.push_back((float)share);
+    }
+    return out;
+}
+
+// A list of rows, as readFiveContents gives one: none where a row is no line
+// of a list, the shares do not add up to 99.96 to 100, or a check fails
+bool listOfRows(const std::vector<ListRow>& rows, const std::string& rockOre, float mass, float scu,
+                RockContents& out) {
+    out = RockContents();
+    double sum = 0;
+    for (const ListRow& row : rows) {
+        if (!row.valid) return false;
+        RockPartRead part;
+        part.shareText = row.text;
+        part.percent = row.share;
+        part.inert = row.ore == "Inert";
+        if (!part.inert) {
+            part.ore = row.ore;
+            part.qualityText = row.quality;
+            part.quality = row.value;
+        }
+        out.parts.push_back(part);
+        sum += row.share;
+    }
+    if (!sumIsTheRock(sum, rows.size()) || std::lround(sum * 100) < 9996) return false;
+    return fiveListFails(out, rockOre, mass, scu) == nullptr;
+}
+
+// The rest of the list's rows a look cut, after those `texts` holds, down to
+// the first that reads no line of a list - read for fiveListMended, not
+// counted as the reading's lines
+void readRestOfList(const std::vector<FiveFigure>& list, TextLineReader& lines, std::vector<std::string>& texts) {
+    for (size_t k = texts.size(); k < list.size(); k++) {
+        if (!texts.empty() && listSlotOf(texts.back()).empty) return;
+        std::string text = list[k].labelText;
+        if (list[k].labelMean < 0) {
+            if (list[k].labelRow.empty() || !lines.ready()) return;
+            text = lines.read(list[k].labelRow).text;
+        }
+        texts.push_back(text);
+    }
+}
+
+// A 5.0 list whose lines as read give none, mended by the known faults of
+// the Gatac Hyun's fringed lettering, whose thin 1 drops out tight against
+// its neighbour: each row that is no line of a list as read takes its ONE
+// fitting repair (lineRepairs) - a stray point after its quality ("516."),
+// a 1 dropped from it ("56": of 156, 516 and 561 only 516 is one of
+// Titanium's values, and no other numeral dropped gives one), a quality one
+// numeral off its ore's value ("267" for Aslarite's 287) - or the list none
+// at all; where the list still fails, a 1 dropped from ONE share ("7.85%"
+// for 71.85%) where one list alone passes so. `rows` are the texts of the
+// list's rows from the top, down to the first that reads no line of a list.
+// The mended list adds up to 99.96 to 100 and passes every check of a list,
+// the rock's mass against it as well (fiveListFails). `out` gets it, "5.0:
+// by line, a line mended".
+bool fiveListMended(const std::vector<std::string>& rows, const std::string& rockOre, float mass, float scu,
+                    RockContents& out) {
+    out = RockContents();
+    std::vector<ListRow> read;
+    for (const std::string& text : rows) {
+        if (listSlotOf(text).empty) break;   // the list's end
+        read.push_back(listRowOf(plainSigns(text)));
+    }
+    if (read.empty()) return false;
+    RockContents list;
+    if (listOfRows(read, rockOre, mass, scu, list)) return false;   // no fault to mend
+    std::vector<ListRow> mended = read;
+    bool repaired = false;
+    for (size_t i = 0; i < read.size(); i++) {
+        if (read[i].valid) continue;
+        const std::vector<ListRow> repairs = lineRepairs(read[i]);
+        if (repairs.size() != 1) return false;   // none, or two that fit: the row stays failed
+        mended[i] = repairs[0];
+        repaired = true;
+    }
+    if (repaired && listOfRows(mended, rockOre, mass, scu, list)) {
+        out = list;
+        out.note = "5.0: by line, a line mended";
+        return true;
+    }
+    std::map<std::string, RockContents> found;
+    for (size_t i = 0; i < read.size(); i++) {
+        if (!read[i].valid) continue;   // (a share of a row read so)
+        for (const float share : sharesWithOne(read[i])) {
+            std::vector<ListRow> more = mended;
+            more[i].share = share;
+            if (listOfRows(more, rockOre, mass, scu, list)) found[keyOfList(list)] = list;
+        }
+    }
+    if (found.size() != 1) return false;
+    out = found.begin()->second;
+    out.note = "5.0: by line, a line mended";
+    return true;
+}
+
+}  // namespace
+
 bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& rockOre, float mass, float scu,
                       TextLineReader& lines, RockContents& out, const FiveListMemory* kept) {
     out = RockContents();
@@ -1390,6 +1606,7 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
         return ok;
     };
     // each line as read goes into out.lines, for the rock's next looks
+    std::vector<std::string> texts;   // (and its text, for fiveListMended)
     auto readLine = [&](const FiveFigure& row, std::string& text) {
         text = row.labelText;
         if (row.labelMean < 0) {
@@ -1397,6 +1614,7 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
             text = lines.read(row.labelRow).text;
         }
         out.lines.push_back(listSlotOf(text));
+        texts.push_back(text);
         return true;
     };
     auto byLine = [&]() {
@@ -1434,16 +1652,31 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
         if (const char* fails = fiveListFails(out, rockOre, mass, scu)) return done(false, fails);
         return done(true, "5.0: by line");
     };
-    if (byLine() || !kept) return out.whole;
+    if (byLine()) return out.whole;
+    // Every line the look cut is read where the rock's other looks are a
+    // voice (kept), for its next looks as well; else the list's rows down to
+    // its end, for fiveListMended alone (the reading's lines as before)
+    if (kept) {
+        for (size_t k = out.lines.size(); k < list.size(); k++) {
+            std::string text;
+            if (!readLine(list[k], text)) break;
+        }
+    } else {
+        readRestOfList(list, lines, texts);
+    }
+    // A line failed by one known fault of the lettering: the list mended
+    // where one edit of one line fits (fiveListMended)
+    RockContents mended;
+    if (fiveListMended(texts, rockOre, mass, scu, mended)) {
+        mended.lines = out.lines;
+        out = mended;
+        return done(true, "5.0: by line, a line mended");
+    }
+    if (!kept) return out.whole;
     // The rock's other looks as a second voice, where the look's own lines
     // give no list (line bright round 4): on the bright looks of 145519 and
     // 232327, of 249 that gave no list 80 had every line parse and the list
     // break all the same - a share off the sum, a quality none of its ore's.
-    // Every line the look cut is read, for the rock's next looks as well.
-    for (size_t k = out.lines.size(); k < list.size(); k++) {
-        std::string text;
-        if (!readLine(list[k], text)) break;
-    }
     std::vector<std::vector<FiveListSlot>> readings((std::max)(kept->slots.size(), out.lines.size()));
     for (size_t k = 0; k < readings.size(); k++) {
         if (k < kept->slots.size()) readings[k] = kept->slots[k];

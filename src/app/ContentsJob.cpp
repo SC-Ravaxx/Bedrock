@@ -499,7 +499,9 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
                 // rock, in a job of its own: the next reading need not wait for it
                 if (alike && read.whole && read.note == "5.0: by line" && app_detail::listKeyOf(read) != seen) {
                     read.linesAlike = linesAlikeJob(read, mass, std::move(memory), std::move(before), own, model);
-                } else if (putAsked && !read.whole) {
+                } else if (putAsked && (!read.whole || read.note == "5.0: by line, a line mended")) {
+                    // (a list mended by one edit is put together as well, as
+                    // the reading that failed would be: fiveListMended)
                     read.putTogether = putTogetherJob(read, list, ore, mass, scu, std::move(memory), std::move(before),
                                                       putOwn, model);
                 }

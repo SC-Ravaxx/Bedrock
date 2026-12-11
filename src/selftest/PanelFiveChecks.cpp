@@ -980,13 +980,95 @@ void checkFivePanel(bool& allPassed) {
             [&] {
                 SCMiner::TextLineReader unread;
                 SCMiner::RockContents off;
-                // 520 is none of iron's values (325 521 664 ...): a numeral of 521 misread
+                // 500 is none of iron's values (325 521 664 ...): two numerals of 521 misread (one numeral
+                // off one value, as 520, is mended - fiveListMended)
                 const bool given = SCMiner::readFiveContents(
-                    fiveRows({"13.28% IRON(ORE) 520", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}), "Iron",
+                    fiveRows({"13.28% IRON(ORE) 500", "44.92% IRON (ORE) 325", "41.78% INERT MATERIALS 0"}), "Iron",
                     18782, 26.28f, unread, off);
                 allPassed &= check(!given && !off.whole,
                                    "5.0 composition by line: held where a quality is none of its ore's values (got " +
                                        off.note + ")");
+            }();
+            // A line that failed by one known fault of the Gatac Hyun's fringed
+            // lettering, whose thin 1 drops out tight against its neighbour, is
+            // mended where one edit of one line fits (fiveListMended): the real
+            // lines of his recording of 11 December 2026 (Nyx I, Aslarite) -
+            // the 57 kg rock's "56" for Titanium's 516 among shares whose
+            // points did not read, the 221 kg rock's "516.." and "508" for
+            // Agricium's 588, the 51 kg rock's "267" for Aslarite's 287, the
+            // 56 kg rock's "7.85%" for 71.85%, which the list's sum asks
+            [&] {
+                SCMiner::TextLineReader unread;
+                SCMiner::RockContents dropped, point, share;
+                const bool a = SCMiner::readFiveContents(
+                    fiveRows({"444%ASLARITE(RAW) 575", "7708% ASLARITE(AW) 287", "290%AGRICUM(ORE) 588",
+                              "2.38%  TTANUM(ORE)56", "13.18%INERTMATERIALS", ""}),
+                    "Aslarite", 57, 1.88f, unread, dropped);
+                const bool b = SCMiner::readFiveContents(
+                    fiveRows({"3.51% ASLARITE(RAW) 602", "68.63%ASLARITE(RAW) 287", "254% AGRICUM(ORE) 588",
+                              "4.50%TTANUM(ORE) 516..", "20.79% INERTMATERIALS", ""}),
+                    "Aslarite", 221, 7.46f, unread, point);
+                const bool d = SCMiner::readFiveContents(
+                    fiveRows({"6.13% ASLARITE(RAW) 575", "7.85%  ASLARITE(RAW) 287", "2.12% AGRICIUM(ORE) 588",
+                              "3.57%  TTANIUM(ORE) 516", "16.30%INERTMATERIAL0", ""}),
+                    "Aslarite", 56, 1.88f, unread, share);
+                bool qx = true;
+                std::string qxNotes;
+                {
+                    SCMiner::RockContents agricium, aslarite287;
+                    const bool c = SCMiner::readFiveContents(
+                        fiveRows({"3.51%ASLARITE(RAW) 602", "68.63%ASLARITE(RAW) 287", "254% AGRICUM(ORE) 508",
+                                  "4.50% TITANIUM(ORE) 516", "20.79% INERTMATERIAL 0", ""}),
+                        "Aslarite", 221, 7.46f, unread, agricium);
+                    const bool e = SCMiner::readFiveContents(
+                        fiveRows({"5.17% ASLARITE(RAW) 602", "60.15%ASLARITE(RAW) 267", "245% AGRICIUM(ORE) 588",
+                                  "2.01% TIANIUM(ORE) 516", "3019%INERTMATERIAE0", ""}),
+                        "Aslarite", 51, 1.88f, unread, aslarite287);
+                    qx = c && agricium.whole && agricium.parts.size() == 5 && agricium.parts[2].quality == 588 && e &&
+                         aslarite287.whole && aslarite287.parts.size() == 5 && aslarite287.parts[1].quality == 287;
+                    // ...and two rows of a look failed at once, each by one fault
+                    // (the 221 kg rock's "267" and "56", v_1559)
+                    SCMiner::RockContents two;
+                    const bool f = SCMiner::readFiveContents(
+                        fiveRows({"3.51%ASLARTE(RAW) 602", "68.63%ASLARTE(RAW) 267", "254%AGRICUM(ORE) 588",
+                                  "4.50% TITANUM(ORE) 56", "20.79%ERTMATERIAL", ""}),
+                        "Aslarite", 221, 7.46f, unread, two);
+                    qx = qx && f && two.whole && two.parts.size() == 5 && two.parts[1].quality == 287 &&
+                         two.parts[3].quality == 516 && std::abs(two.parts[4].percent - 20.79f) < 1e-3f;
+                    qxNotes = "; " + agricium.note + "; " + aslarite287.note + "; " + two.note;
+                }
+                const auto mended = [](const SCMiner::RockContents& r, size_t line, int quality, float percent) {
+                    return r.whole && r.note == "5.0: by line, a line mended" && r.parts.size() == 5 &&
+                           line < r.parts.size() && r.parts[line].quality == quality &&
+                           std::abs(r.parts[line].percent - percent) < 1e-3f;
+                };
+                allPassed &= check(a && mended(dropped, 3, 516, 2.38f) && std::abs(dropped.parts[0].percent - 4.44f) < 1e-3f &&
+                                       std::abs(dropped.parts[1].percent - 77.08f) < 1e-3f && b &&
+                                       mended(point, 3, 516, 4.50f) && d && mended(share, 1, 287, 71.85f) &&
+                                       share.lines.size() == 6 && qx,
+                                   "5.0 composition by line: a line failed by one known fault - a 1 dropped from a "
+                                   "quality or a share, a point after the quality, a quality one numeral off its "
+                                   "ore's value - is mended where one repair fits each failed line (got " + dropped.note + "; " +
+                                       point.note + "; " + share.note + qxNotes + ")");
+            }();
+            // ...and stays unmended where two edits would fit: Hephaestanite's
+            // 896 read "96" (a dropped 8 gives 896, a dropped 1 916; session
+            // 113146's 600 kg rock), and Copper's 652 read "852" (652 and
+            // 855 are both one numeral off; session 145519's 1,959 kg rock)
+            [&] {
+                SCMiner::TextLineReader unread;
+                SCMiner::RockContents two, three;
+                const bool a = SCMiner::readFiveContents(
+                    fiveRows({"4.12% RAWSLICON510", "3.53% AEPHAESTANITE(R 96", "59.70% EPHAESTANITE(R 330",
+                              "2.41% QUARTZ(RAW) 522", "30.22% INERTMATERIALS0", ""}),
+                    "Hephaestanite", 600, 18.36f, unread, two);
+                bool b = false;
+                b = SCMiner::readFiveContents(fiveRows({"6.28%TN(ORE)537", "6.29% COPPER (ORE) 852",
+                                                        "45.48% COPPER(ORE) 359", "4193% INERTMATERIALS 0", ""}),
+                                              "Copper", 1959, 27.51f, unread, three);
+                allPassed &= check(!a && !two.whole && !b && !three.whole,
+                                   "5.0 composition by line: a line two edits would mend stays unmended (got " +
+                                       two.note + "; " + three.note + ")");
             }();
             // The list weighed by the mass of the rock it is of (light round
             // 16): the panel shows the next rock (1,159 kg, its list right)
