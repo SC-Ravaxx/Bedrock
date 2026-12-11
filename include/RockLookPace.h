@@ -56,6 +56,20 @@ inline bool fiveKeptOverMiss(const ScanPanel& panel, const FiveLook& look, int m
     return misses > RockViewHold::MISSES && panel.labelGlyph == FIVE_PANEL && look.seen;
 }
 
+// ...by the look as the 5.0 steadier took it (reader round 22b): a look the
+// reader saw the panel on that the steadier took as no look - the learned
+// finder's look it does not read, one seen by a look before's mass only -
+// clears the sums as a look without any panel. Kept over the miss, such a
+// look's sums held a misread instability on the hold-out of reader round 22
+// (111830: a bright rock never given). On the 13 truth sets (the bench:
+// SCMINER_BENCH_APP_MISSES=5 against =1) 180 sightings of 204 against 175,
+// bright 39 of 51 against 34, none later or lost, no new wrong value or
+// flip; one bright sighting fewer than with such looks kept (=4: d232327
+// 02_1051, a MOLE turret's rock between the learned finder's looks).
+inline bool fiveKeptOverMiss(const ScanPanel& panel, const FiveSteadier& five, int misses) {
+    return fiveKeptOverMiss(panel, five.lastLook(), misses);
+}
+
 // The place of a look's 5.0 panel whose labels stood sure, for the glance;
 // not known for any other look
 inline FiveSpot fiveSpotOf(const ScanPanel& panel) {

@@ -3260,6 +3260,44 @@ void checkFivePanel(bool& allPassed) {
                            "clears them whatever the look, a look without any panel and one on a 4.10 panel after it "
                            "too, a rock read starts the count again (got " + got + ", want " + want + ")");
     }();
+    // ...and the look counts there as the 5.0 steadier took it
+    // (fiveKeptOverMiss with the steadier, reader round 22b): a look the
+    // reader saw the panel on that the steadier took as no look - by the
+    // learned finder and not read, seen by a look before's mass only - clears
+    // its sums as a look without any panel would. The looks as the app takes
+    // them: the steadier first, then the view's miss.
+    [&] {
+        SCMiner::ScanPanel weak;
+        weak.labelGlyph = SCMiner::FIVE_PANEL;
+        weak.confidence = 0.62;
+        SCMiner::FiveLook byColour, byModel, byEdge;
+        byColour.seen = byModel.seen = byEdge.seen = true;
+        byColour.colourBelowBar = byModel.colourBelowBar = true;
+        byModel.byModel = true;
+        byEdge.edgeAgreed = true;
+        SCMiner::FiveSteadier five;
+        SCMiner::RockViewHold hold;
+        // '.' the view stays, 'c' the steadier cleared, 'k' kept over the miss
+        auto miss = [&](const SCMiner::FiveLook& look) {
+            SCMiner::RockStats unused;
+            five.add(look, unused);
+            if (!hold.missed()) return '.';
+            const bool kept = SCMiner::fiveKeptOverMiss(weak, five, hold.misses());
+            hold.gone();
+            return kept ? 'k' : 'c';
+        };
+        std::string got;
+        for (int i = 0; i < 9; i++) got += miss(byColour);
+        got += miss(byModel);
+        got += miss(byColour);
+        got += miss(byEdge);
+        got += miss(byColour);
+        const std::string want = ".......ckckck";
+        allPassed &= check(got == want,
+                           "5.0 panel: past the view's eighth miss a look the steadier took as no look (the learned "
+                           "finder's unread, one seen by a look before's mass only) clears its sums as one without a "
+                           "panel; a weak look it took keeps them (got " + got + ", want " + want + ")");
+    }();
     // The glance at a 5.0 panel's last place (glanceAtFiveSpot): on the
     // app's picture of a Torite rock it finds the label column where the
     // full look kept the spot, at the column's own score; a black screen
