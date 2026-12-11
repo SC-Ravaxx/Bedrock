@@ -70,6 +70,17 @@ inline bool fiveKeptOverMiss(const ScanPanel& panel, const FiveSteadier& five, i
     return fiveKeptOverMiss(panel, five.lastLook(), misses);
 }
 
+// ...and one the steadier took as no look keeps them too where its sums hold
+// no two line readings of a figure one numeral apart (reader round 23): such
+// a contrary - 8.99 beside 8.39, the hold-out's 429 kg rock of reader round
+// 22 - holds the next look's rock on for good, sums read alike do not. The
+// MOLE turret's 1051 kg rock between the learned finder's looks (232327, the
+// dense set) comes to view again.
+inline bool fiveKeptOverMissAgreeing(const ScanPanel& panel, const FiveSteadier& five, int misses) {
+    return fiveKeptOverMiss(panel, five, misses) ||
+           (misses > RockViewHold::MISSES && panel.labelGlyph == FIVE_PANEL && !five.linesOneNumeralApart());
+}
+
 // The place of a look's 5.0 panel whose labels stood sure, for the glance;
 // not known for any other look
 inline FiveSpot fiveSpotOf(const ScanPanel& panel) {

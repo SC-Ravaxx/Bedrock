@@ -1916,6 +1916,34 @@ bool FiveSteadier::evidence(const RockStats& rock, const std::vector<Heard>& bef
     return true;
 }
 
+// Reader round 23: whether the sums' line readings (heard_, not the glyphs')
+// read a figure two ways one numeral apart at its length - the contrary
+// evidence() holds a rock on, on any look (8.99 beside 8.39). Kept over the
+// view's miss, such sums held the hold-out's 429 kg rock of reader round 22
+// for good; past the eighth miss they now go with a look the steadier took
+// as no look (fiveKeptOverMissAgreeing), sums read alike stay
+bool FiveSteadier::linesOneNumeralApart() const {
+    auto textOf = [](int k, float v) {
+        char t[32];
+        std::snprintf(t, sizeof(t), k == 0 ? "%.0f" : k == 1 ? "%.0f%%" : "%.2f", (double)v);
+        return std::string(t);
+    };
+    for (size_t a = 0; a < heard_.size(); a++) {
+        if (heard_[a].glyph) continue;
+        const std::string s = textOf(heard_[a].figure, heard_[a].value);
+        for (size_t b = a + 1; b < heard_.size(); b++) {
+            const Heard& h = heard_[b];
+            if (h.glyph || h.figure != heard_[a].figure || std::fabs(h.value - heard_[a].value) < 0.001f) continue;
+            const std::string t = textOf(h.figure, h.value);
+            if (t.size() != s.size()) continue;
+            int off = 0;
+            for (size_t i = 0; i < s.size(); i++) off += s[i] != t[i];
+            if (off == 1) return true;
+        }
+    }
+    return false;
+}
+
 // A new rock read by label alone (values round 19). On bright ground the
 // glyphs often read no mass at all, and the next rock's modifiers are often
 // the same words: nothing then starts the sums again - a shape or a glyph of

@@ -706,9 +706,10 @@ void Application::lookForRock() {
     // that changes under the eye is worse than one that is late. A signature
     // read after a miss takes it back sooner - see RockViewHold.
     // Past the eighth, a look the 5.0 steadier took keeps what it summed
-    // (fiveKeptOverMiss)
+    // (fiveKeptOverMiss), one it took as no look where the sums hold no
+    // contrary (fiveKeptOverMissAgreeing)
     if (rockHold_.missed()) {
-        if (fiveKeptOverMiss(panel, fiveSteadier_, rockHold_.misses())) {
+        if (fiveKeptOverMissAgreeing(panel, fiveSteadier_, rockHold_.misses())) {
             FiveSteadier five = std::move(fiveSteadier_);
             rockGone("");
             fiveSteadier_ = std::move(five);

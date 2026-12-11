@@ -252,6 +252,10 @@ public:
     const FiveLook& lastLook() const { return last_; }
     // How often the sums started again on another rock's look (the note's "N again")
     int restarts() const { return restarts_; }
+    // Whether two line readings of the sums read a figure one numeral apart
+    // at its length - a contrary the evidence holds the rock on for good
+    // ("the line read the instability 8.99 too"; reader round 23)
+    bool linesOneNumeralApart() const;
     // For the bench and the log: each figure as the sums read it, '?' after
     // one not settled
     std::string note() const;

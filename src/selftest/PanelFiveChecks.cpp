@@ -3298,6 +3298,69 @@ void checkFivePanel(bool& allPassed) {
                            "finder's unread, one seen by a look before's mass only) clears its sums as one without a "
                            "panel; a weak look it took keeps them (got " + got + ", want " + want + ")");
     }();
+    // ...but such a look keeps them where they hold no two line readings of
+    // a figure one numeral apart (fiveKeptOverMissAgreeing, reader round 23):
+    // past the eighth miss the learned finder's unread look and one seen by
+    // a look before's mass only keep the sums of a rock read alike (429 kg,
+    // 0 %, -35 % 8.39, by label), and clear sums that read its instability
+    // 8.99 on one look and 8.39 on the next; a look the steadier took keeps
+    // them all the same, the eighth miss and a look without any panel clear
+    [&] {
+        SCMiner::ScanPanel none, weak;
+        weak.labelGlyph = SCMiner::FIVE_PANEL;
+        weak.confidence = 0.62;
+        auto byLabels = [](const std::string& inst) {
+            SCMiner::FiveLook l;
+            l.seen = true;
+            l.toneMapped = true;
+            l.scale = 1.0;
+            auto row = [](SCMiner::FiveFigure& f, const std::string& text) {
+                f.labelText = text;
+                f.labelMean = 0.95f;
+                f.labelLeast = 0.80f;
+            };
+            row(l.mass, "429");
+            row(l.res, "0%");
+            row(l.inst, inst);
+            row(l.volume, "18.51 SCU");
+            return l;
+        };
+        SCMiner::FiveLook byColour, byModel, byEdge;
+        byColour.seen = byModel.seen = byEdge.seen = true;
+        byColour.colourBelowBar = byModel.colourBelowBar = true;
+        byModel.byModel = true;
+        byEdge.edgeAgreed = true;
+        SCMiner::FiveSteadier alike, apart;
+        for (SCMiner::FiveSteadier* s : {&alike, &apart}) {
+            s->readByLabel(true);
+            s->twoVoices(true);
+        }
+        SCMiner::RockStats unused;
+        alike.add(byLabels("-35% 8.39"), unused);
+        apart.add(byLabels("-35% 8.99"), unused);
+        apart.add(byLabels("-35% 8.39"), unused);
+        // the steadier first, then the view's miss: 'k' kept over it, 'c' cleared
+        auto at = [&](SCMiner::FiveSteadier& five, const SCMiner::ScanPanel& panel, const SCMiner::FiveLook& look,
+                      int misses) {
+            SCMiner::RockStats r;
+            five.add(look, r);
+            return SCMiner::fiveKeptOverMissAgreeing(panel, five, misses) ? 'k' : 'c';
+        };
+        std::string got;
+        got += at(alike, weak, byModel, 9);
+        got += at(alike, weak, byEdge, 10);
+        got += at(alike, weak, byModel, 8);
+        got += at(alike, none, SCMiner::FiveLook(), 11);
+        got += at(apart, weak, byModel, 9);
+        got += at(apart, weak, byEdge, 10);
+        got += at(apart, weak, byColour, 11);
+        const std::string want = "kkcccck";
+        allPassed &= check(got == want,
+                           "5.0 panel: past the view's eighth miss a look the steadier took as no look keeps sums read "
+                           "alike, and clears sums with two line readings of a figure one numeral apart; a look it "
+                           "took keeps them, the eighth miss and a look without any panel clear (got " + got +
+                               ", want " + want + ")");
+    }();
     // The glance at a 5.0 panel's last place (glanceAtFiveSpot): on the
     // app's picture of a Torite rock it finds the label column where the
     // full look kept the spot, at the column's own score; a black screen

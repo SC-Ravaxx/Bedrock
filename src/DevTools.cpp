@@ -189,7 +189,10 @@ int runListSumCases(const char* cases, const std::string& outCsv) {
 // a miss of the view and leaves the steadier what it summed. =4: =3, and the
 // eighth (the view going back) clears it whatever the look. =5: =4, by the
 // look as the steadier took it - the app since reader round 22b
-// (fiveKeptOverMiss); =1 the app before it.
+// (fiveKeptOverMiss); =1 the app before it. =6: =5, but a look the reader
+// saw the panel on that the steadier took as no look clears only where the
+// sums hold two line readings of a figure one numeral apart - the app since
+// reader round 23 (fiveKeptOverMissAgreeing).
 struct AppMisses {
     const char* const mode = DEV_ENV("SCMINER_BENCH_APP_MISSES");
     int misses = 0;
@@ -198,6 +201,7 @@ struct AppMisses {
     // no look (the learned finder's it does not read, an edge-agreed one)
     // clears as one without a panel
     bool five() const { return mode && std::string(mode) == "5"; }
+    bool six() const { return mode && std::string(mode) == "6"; }
     bool clears(bool unseen, bool read, bool noPanel) {
         if (!mode) return false;
         if (read) {
@@ -207,7 +211,8 @@ struct AppMisses {
         if (!unseen) return false;
         ++misses;
         if (std::string(mode) == "3") return misses >= 8 && noPanel;
-        if (std::string(mode) == "4" || std::string(mode) == "5") return misses == 8 || (misses > 8 && noPanel);
+        if (std::string(mode) == "4" || std::string(mode) == "5" || std::string(mode) == "6")
+            return misses == 8 || (misses > 8 && noPanel);
         return std::string(mode) == "2" ? misses == 8 : misses >= 8;
     }
 };
@@ -343,7 +348,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             settled = steadier.add(look, rock);
             if (settled && look.colourBelowBar) unseen = 0;
             const bool noLook = !steadier.lastLook().seen;
-            if (appMisses.clears(appUnseen, settled || appRead, appMisses.five() ? noLook : appNoPanel)) {
+            const bool noLookSix = appNoPanel || (noLook && steadier.linesOneNumeralApart());
+            if (appMisses.clears(appUnseen, settled || appRead,
+                                 appMisses.six() ? noLookSix : appMisses.five() ? noLook : appNoPanel)) {
                 steadier.clear();
                 onView = SCMiner::RockStats();
             }
