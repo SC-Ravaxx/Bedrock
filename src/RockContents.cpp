@@ -1144,6 +1144,11 @@ void FiveListMemory::add(const RockContents& read) {
     for (size_t k = 0; k < read.lines.size(); k++) slots[k].push_back(read.lines[k]);
 }
 
+void forgetRockLists(FiveListMemory& memory, FiveListSum& sum) {
+    memory = FiveListMemory();
+    sum = FiveListSum();
+}
+
 void FiveListVotes::add(float mass, const std::string& key) {
     if (mass <= 0 || key.empty()) return;
     for (Rock& rock : rocks) {

@@ -102,6 +102,15 @@ struct FiveListMemory {
     void add(const RockContents& read);
 };
 
+// The rock gone from the view (Application::clearRockView): its list memory
+// and its looks summed go with it, whatever the next rock weighs - forRock
+// alone keeps both for a rock one figure off, and that rock's looks would sum
+// with the last one's. The bench lets a rock go the same way: on his Gatac
+// Hyun recording of 11 December 2026 two Agricium rocks of 157 and 152 kg
+// came one after the other, the view gone between them, and the bench showed
+// 157 kg's summed list beside 152 kg where the app read 152 kg's own.
+void forgetRockLists(FiveListMemory& memory, FiveListSum& sum);
+
 // Every whole 5.0 list the view got, by the rock it was read for (its mass,
 // the last eight rocks'). A share misread alike on two looks passes every
 // check of a list and the second of two: in the hue copy of session 222823

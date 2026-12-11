@@ -204,6 +204,44 @@ void checkAppServices(bool& allPassed) {
                            "Summed list: the sum starts anew with the next rock (another mass on view, or the "
                            "steadier starting again) - two rocks in turn, the second's one look gives no list and "
                            "never the first rock's (got " + SCMiner::sumKeyOfChoice(next) + ")");
+        // ...and with the rock gone from the view (forgetRockLists, as the
+        // app's view and the bench let it go): two Agricium rocks in turn, 157
+        // and 152 kg - one figure apart, so forRock alone keeps the first one's
+        // sum and memory - and one rock seen twice: the next sum starts empty
+        // either way, and the next rock's look never gives the first one's list
+        {
+            const FiveListLook E = lookOf({{1511, -4.0}}, {}, 1510, 8489, "Agricium", 796);
+            SCMiner::FiveListSum first;
+            first.forRock(157, 1);
+            first.add(A);
+            first.add(B);
+            first.add(C);
+            const bool firstGiven = first.choose().given;
+            SCMiner::FiveListMemory memory;
+            memory.forRock(157, 1);
+            SCMiner::RockContents read;
+            read.lines.resize(2);
+            memory.add(read);
+            SCMiner::FiveListSum held = first;   // (forRock alone)
+            held.forRock(152, 1);
+            held.add(E);
+            const SCMiner::FiveListChoice heldGives = held.choose();
+            SCMiner::forgetRockLists(memory, first);
+            SCMiner::FiveListSum twice = first;
+            first.forRock(152, 1);
+            first.add(E);
+            const SCMiner::FiveListChoice second = first.choose();
+            twice.forRock(157, 1);
+            memory.forRock(152, 1);
+            allPassed &= check(firstGiven && heldGives.given && SCMiner::sumKeyOfChoice(heldGives) == right &&
+                                   !second.given && first.counted == 1 && SCMiner::sumKeyOfChoice(second) != right &&
+                                   twice.counted == 0 && twice.given == 0 && memory.slots.empty(),
+                               "Summed list: the rock gone from the view takes its sum and its list memory with it - "
+                               "157 kg's three looks give its list, the 152 kg rock after it (one figure off) sums its "
+                               "own look alone and never shows 157 kg's (forRock alone gave " +
+                                   SCMiner::sumKeyOfChoice(heldGives) + "), and 157 kg seen again starts anew (got " +
+                                   SCMiner::sumKeyOfChoice(second) + ")");
+        }
         // a look the schedule leaves out is read for the sum alone
         // (listSumAlone): the rock's eight tries spent and the next looks
         // within five seconds, A, B and C sum to its list; the schedule alone

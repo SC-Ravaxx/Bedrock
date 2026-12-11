@@ -314,6 +314,14 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // on: the sum does not change without looks) - a bench at the app's cost
     std::string doneKeyA, doneKeyB, doneNoteA;
     double doneLeadA = 0, doneLeadB = 0;
+    // ...and where its view lets the rock go, the bench forgets the rock's
+    // list memory and its sums as the app's view does (forgetRockLists,
+    // Application::clearRockView) - else they live on into the next rock of
+    // the same mass or one figure off
+    const auto viewGone = [&]() {
+        SCMiner::forgetRockLists(kept, summed);
+        summedB = SCMiner::FiveListSum();
+    };
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
@@ -338,6 +346,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             if (unseen == 8) {
                 steadier.clear();
                 onView = SCMiner::RockStats();
+                viewGone();
             }
             const bool appUnseen = !look.seen || (look.colourBelowBar && !look.inkElsewhere);
             const bool appNoPanel = !look.seen;
@@ -353,6 +362,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                                  appMisses.six() ? noLookSix : appMisses.five() ? noLook : appNoPanel)) {
                 steadier.clear();
                 onView = SCMiner::RockStats();
+                viewGone();
             }
             if (settled) {
                 onView = rock;
