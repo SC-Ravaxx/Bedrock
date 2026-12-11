@@ -1,15 +1,13 @@
 // The signature on show and its marker (ShownSignature.h).
 #include "ShownSignature.h"
 
-#include "MarkerLabel.h"
-
 namespace SCMiner {
 namespace ShownSignature {
 
 bool stays(const Evidence& e) {
     if (!e.live || !e.read) return true;
     if (e.lostSinceRead) return false;
-    return e.followed || e.sinceRead <= MarkerLabel::LOST_AFTER_S;
+    return e.followed || e.sinceRead <= NO_FOLLOWER_HOLD_S;
 }
 
 const char* why(const Evidence& e) {

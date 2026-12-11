@@ -894,8 +894,8 @@ void checkMarkerLabel(bool& allPassed) {
 // The signature on show goes with its marker (ShownSignature.h), on made-up
 // times: read - shown; the marker label's follower loses its marker - gone at
 // that moment; read again - shown again; with no follower on it (the label off
-// in Settings) the same, LOST_AFTER_S after the scan loop's last read; live off
-// and a typed value stay
+// in Settings) NO_FOLLOWER_HOLD_S after the scan loop's last read, not between
+// two reads; live off and a typed value stay
 void checkShownSignature(bool& allPassed) {
     namespace SS = SCMiner::ShownSignature;
     const double lost = SCMiner::MarkerLabel::LOST_AFTER_S;
@@ -922,24 +922,28 @@ void checkShownSignature(bool& allPassed) {
                                word(read) + ", " + word(followed) + ", " + word(lostNow) + ", " + word(again) + ")");
     }
     {
-        // the label off in Settings: no follower, the scan loop's reads alone
+        // the label off in Settings: no follower, the scan loop's reads alone;
+        // 1.5 s between two reads of a marker in view is common - no blank then
+        const double hold = SS::NO_FOLLOWER_HOLD_S;
         SS::Evidence e;
         e.live = e.read = true;
         e.sinceRead = 0.3;
         const bool soon = SS::stays(e);
-        e.sinceRead = lost;
+        e.sinceRead = 1.5;
+        const bool between = SS::stays(e);
+        e.sinceRead = hold;
         const bool atLimit = SS::stays(e);
-        e.sinceRead = lost + 0.01;
+        e.sinceRead = hold + 0.01;
         const bool past = SS::stays(e);
         e.sinceRead = 0.0;
         const bool again = SS::stays(e);
         char limit[16];
-        std::snprintf(limit, sizeof(limit), "%.2f", lost);
-        allPassed &= check(soon && atLimit && !past && again,
+        std::snprintf(limit, sizeof(limit), "%.2f", hold);
+        allPassed &= check(soon && between && hold > lost && atLimit && !past && again,
                            "signature on show with no follower on its marker (the label off in Settings): shown "
-                           "until the scan loop has not read it for " + std::string(limit) +
-                               " s, then gone; read again - shown (" + word(soon) + ", " + word(atLimit) + ", " +
-                               word(past) + ", " + word(again) + ")");
+                           "1.5 s after a read (between two reads), until the scan loop has not read it for " +
+                               std::string(limit) + " s, then gone; read again - shown (" + word(soon) + ", " +
+                               word(between) + ", " + word(atLimit) + ", " + word(past) + ", " + word(again) + ")");
     }
     {
         SS::Evidence off, typed;
