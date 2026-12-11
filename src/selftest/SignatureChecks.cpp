@@ -2,6 +2,7 @@
 // other monitors, places and Nyx I, the screen capture's masks and aim box, OCR, the
 // label locator, the report and where-to-find table, the HDR tone curve.
 #include "SelfTestSupport.h"
+#include "DuplicationRetry.h"
 #ifndef _WIN32
 #include "LinuxCapture.h"
 #include "PortalCapture.h"
@@ -1329,6 +1330,66 @@ void checkHdrToneCurve(bool& allPassed) {
         allPassed &= check(monotonic, "Tone curve never darkens as light increases");
     }
 #endif  // _WIN32: the HDR path is Desktop Duplication, which has no Linux side
+}
+
+// The Desktop Duplication asked for again after DuplicateOutput failed
+// (DuplicationRetry.h), with made-up HRESULTs and times: refused - GDI until
+// the wait is over, then asked again; a machine that always refuses - asked
+// 2, 4, 8, 16, 32 s apart and then once a minute; a display that cannot be
+// duplicated - never again
+void checkDuplicationRetry(bool& allPassed) {
+    using R = SCMiner::DuplicationRetry;
+    auto yes = [](bool b) { return std::string(b ? "yes" : "no"); };
+    {
+        R retry;
+        const bool atStart = retry.mayTry(100.0);
+        retry.failed(R::REFUSED, 100.0);
+        const bool meanwhile = !retry.mayTry(100.0) && !retry.mayTry(101.9);
+        const bool again = retry.mayTry(102.0);
+        retry.succeeded();
+        const bool afterSuccess = retry.mayTry(102.0);
+        retry.failed(R::REFUSED, 500.0);   // a refusal after the success: the first step again
+        const bool firstStep = !retry.mayTry(501.9) && retry.mayTry(502.0);
+        allPassed &= check(atStart && meanwhile && again && afterSuccess && firstStep && !retry.never(),
+                           "Desktop Duplication refused (E_ACCESSDENIED, a secure desktop): GDI for 2 s, then asked "
+                           "again; after a success the next refusal waits 2 s again (asked at the start " +
+                               yes(atStart) + ", GDI meanwhile " + yes(meanwhile) + ", asked again " + yes(again) +
+                               ", after the success " + yes(afterSuccess) + ", 2 s again " + yes(firstStep) + ")");
+    }
+    {
+        // every try refused at once
+        R retry;
+        std::vector<double> tries;
+        for (double t = 0.0; tries.size() < 9 && t < 1000.0; t += 0.25) {
+            if (!retry.mayTry(t)) continue;
+            tries.push_back(t);
+            retry.failed(R::REFUSED, t);
+        }
+        const double want[] = {2, 4, 8, 16, 32, 60, 60, 60};
+        bool spaced = tries.size() == 9;
+        std::string gaps;
+        for (size_t i = 1; i < tries.size(); i++) {
+            const double gap = tries[i] - tries[i - 1];
+            gaps += (i > 1 ? " " : "") + std::to_string(std::lround(gap));
+            if (i - 1 < 8 && std::abs(gap - want[i - 1]) > 0.01) spaced = false;
+        }
+        allPassed &= check(spaced, "Desktop Duplication on a machine that always refuses: asked again 2, 4, 8, 16, "
+                                   "32 s apart, then once a minute (" + std::to_string(tries.size()) +
+                                       " tries, gaps " + gaps + ")");
+    }
+    {
+        R unsupported, noFactory, busy;
+        unsupported.failed(R::UNSUPPORTED, 0.0);
+        noFactory.noFactory();
+        busy.failed(static_cast<std::int32_t>(0x887A0022u), 0.0);   // DXGI_ERROR_NOT_CURRENTLY_AVAILABLE
+        const bool never = !unsupported.mayTry(1e6) && unsupported.never() && !noFactory.mayTry(1e6);
+        const bool atOnce = busy.mayTry(0.0) && !busy.never();
+        const std::string text = SCMiner::hresultText(R::REFUSED) + " " + SCMiner::hresultText(R::UNSUPPORTED);
+        allPassed &= check(never && atOnce && text == "0x80070005 0x887A0004",
+                           "Desktop Duplication unsupported, or no DXGI factory: not asked again this run; another "
+                           "failure asked again at once, as before; the HRESULT as 0x and eight hex digits (never " +
+                               yes(never) + ", at once " + yes(atOnce) + ", " + text + ")");
+    }
 }
 
 }  // namespace selftest_detail

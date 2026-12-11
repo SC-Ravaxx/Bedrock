@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "DuplicationRetry.h"
+
 namespace SCMiner {
 
 // Grabs the screen through the Desktop Duplication API instead of GDI.
@@ -125,7 +127,7 @@ private:
     std::chrono::steady_clock::time_point askedAt_{};
     std::chrono::microseconds freshFor_{0};   // the follower's tick and margin (copyBox)
 
-    bool disabled_ = false;             // duplication refused; stop retrying
+    DuplicationRetry retry_;            // when DuplicateOutput is asked again after a refusal
     std::string lastError_;
 
     // Maps every possible half-float bit pattern straight to a display byte,

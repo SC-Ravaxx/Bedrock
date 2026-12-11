@@ -95,6 +95,7 @@ int runSelfTest() {
     checkRefineryTables(allPassed);
     checkPhone(allPassed);
     checkHdrToneCurve(allPassed);
+    checkDuplicationRetry(allPassed);
     checkPlugins(allPassed);
     checkGameSettingsFiles(allPassed);
     checkGameTelemetry(allPassed);

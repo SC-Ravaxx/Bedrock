@@ -130,9 +130,24 @@ int runHideCheck() {
 }
 #endif
 
+namespace {
+// The capture path as --grabtiming names it
+const char* grabPathName(SCMiner::ScreenCapture::Source source) {
+    switch (source) {
+        case SCMiner::ScreenCapture::Source::DxgiHdr: return "Desktop Duplication, HDR (float, tone mapped here)";
+        case SCMiner::ScreenCapture::Source::Dxgi: return "Desktop Duplication, SDR";
+        case SCMiner::ScreenCapture::Source::Gdi: return "GDI BitBlt (duplication unavailable)";
+        default: return "nothing captured";
+    }
+}
+}  // namespace
+
 // --grabtiming <w> <h> <times>: what one capture of a w x h piece of the
 // game's viewport (the screen's middle without the game) costs - the glance
-// captures its own small piece on every scan
+// captures its own small piece on every scan. A line for the first grab's
+// capture path and one at each change of it or of its note, with the grab and
+// its second: with SCMINER_DUPLICATION_REFUSE=<n> the first grabs come by GDI
+// and the duplication comes back after DuplicationRetry's waits
 int runGrabTiming(int w, int h, int times) {
     SCMiner::ScreenCapture capture;
     cv::Rect area(GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
@@ -144,9 +159,28 @@ int runGrabTiming(int w, int h, int times) {
     region.width = w;
     region.height = h;
     region.autoDetect = false;
+    const auto start = std::chrono::steady_clock::now();
+    auto path = SCMiner::ScreenCapture::Source::None;
+    std::string pathNote;
+    auto notePath = [&](int grab) {
+        if (capture.lastSource() == path && capture.captureNote() == pathNote) return;
+        path = capture.lastSource();
+        pathNote = capture.captureNote();
+        const std::streamsize keep = std::cout.precision();
+        std::cout << "grab " << grab << " at " << std::fixed << std::setprecision(2)
+                  << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() << " s: "
+                  << grabPathName(path)
+                  << (capture.captureNote().empty() ? std::string() : " - " + capture.captureNote()) << std::endl;
+        std::cout.unsetf(std::ios::floatfield);
+        std::cout.precision(keep);
+    };
     cv::Mat frame = capture.captureRegion(region);   // the first builds the duplication
+    notePath(0);
     const auto t0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < times; i++) frame = capture.captureRegion(region);
+    for (int i = 0; i < times; i++) {
+        frame = capture.captureRegion(region);
+        notePath(i + 1);
+    }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / times;
     std::cout << w << "x" << h << ": " << ms << " ms a grab, " << (frame.empty() ? "nothing came back" : "ok")
               << std::endl;

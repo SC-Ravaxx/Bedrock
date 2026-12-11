@@ -85,6 +85,11 @@ void Application::describeSetup(std::ostream& out) const {
         << GlyphReader::REFERENCE_VIEWPORT_HEIGHT << " px tall)\n";
     out << "capture path: " << sourceName(screenCapture_.lastSource()) << "\n";
     if (!screenCapture_.captureNote().empty()) out << "  duplication: " << screenCapture_.captureNote() << "\n";
+    if (capturePathChangeCount_ > static_cast<int>(capturePathChanges_.size())) {
+        out << "  changed " << capturePathChangeCount_ << " times this run, the last "
+            << capturePathChanges_.size() << ":\n";
+    }
+    for (const std::string& line : capturePathChanges_) out << "  " << line << "\n";
     if (!screenCapture_.rawStats().empty()) out << "  light: " << screenCapture_.rawStats() << "\n";
     if (!captureStats_.empty()) out << "  picture: " << captureStats_ << "\n";
     out << "templates: " << (glyphReader_.usesEmbeddedTemplates() ? "built in" : "from ./glyphs") << "\n";
@@ -153,6 +158,22 @@ void Application::writeSessionInfo() {
         if (out.is_open()) describeSetup(out);
     }
     mirrorConfigToDebug();
+}
+
+bool Application::noteCapturePath() {
+    const ScreenCapture::Source source = screenCapture_.lastSource();
+    if (source == ScreenCapture::Source::None) return false;
+    const std::string path = sourceName(source);
+    if (path == capturePath_) return false;
+    const bool first = capturePath_.empty();
+    std::string line = "changed " + timeStamp("%H:%M:%S") + ": " + capturePath_ + " -> " + path;
+    if (!screenCapture_.captureNote().empty()) line += " (" + screenCapture_.captureNote() + ")";
+    capturePath_ = path;
+    if (first) return false;   // the session's own line says it
+    capturePathChanges_.push_back(line);
+    if (capturePathChanges_.size() > CAPTURE_CHANGES_KEPT) capturePathChanges_.erase(capturePathChanges_.begin());
+    capturePathChangeCount_++;
+    return true;
 }
 
 void Application::mirrorConfigToDebug() const {

@@ -232,6 +232,7 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
 void checkRefineryTables(bool& allPassed);
 void checkPhone(bool& allPassed);
 void checkHdrToneCurve(bool& allPassed);
+void checkDuplicationRetry(bool& allPassed);
 void checkPlugins(bool& allPassed);
 void checkGameSettingsFiles(bool& allPassed);
 void checkGameTelemetry(bool& allPassed);

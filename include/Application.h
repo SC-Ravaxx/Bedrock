@@ -1282,6 +1282,15 @@ private:
     // whole report: settings, session, log and snapshots in one go
     void mirrorConfigToDebug() const;
     void noteCapture(const cv::Mat& image);
+    // The scan's capture path changing during the run - GDI while the
+    // duplication is refused (DuplicationRetry.h), duplication again after
+    // it - a line with the time for session.txt; true when one was added.
+    // The last CAPTURE_CHANGES_KEPT lines are kept, the count of all with them.
+    bool noteCapturePath();
+    static constexpr size_t CAPTURE_CHANGES_KEPT = 20;
+    std::string capturePath_;                  // the path the last noted scan took
+    std::vector<std::string> capturePathChanges_;
+    int capturePathChangeCount_ = 0;
 
     // The hard boundary the scan may never look outside: the region the user
     // marked, grown by the tracking margin, clipped to the game picture.

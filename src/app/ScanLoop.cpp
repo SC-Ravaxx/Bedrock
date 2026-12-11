@@ -200,6 +200,9 @@ void Application::processScanWithGUI() {
         saveRegionConfig();
         writeSessionInfo();
     }
+    // ...and again with a line when the capture path changed (the duplication
+    // refused for a while, and back)
+    if (noteCapturePath()) writeSessionInfo();
 
 
     // Show the overlay again outside of live mode

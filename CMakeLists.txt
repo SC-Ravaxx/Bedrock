@@ -278,6 +278,7 @@ set(CORE_SOURCES
     src/LaserRange.cpp
     src/RockContents.cpp
     src/RockScans.cpp
+    src/DuplicationRetry.cpp
     src/MissionBook.cpp
     src/Feedback.cpp
     src/Crews.cpp
@@ -476,6 +477,7 @@ set(SOURCES
 set(HEADERS
     include/ScreenCapture.h
     include/DxgiCapture.h
+    include/DuplicationRetry.h
     include/OCREngine.h
     include/GlyphReader.h
     include/TextLineReader.h

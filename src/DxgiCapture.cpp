@@ -1,7 +1,9 @@
 #include "DxgiCapture.h"
+#include "DevSwitch.h"
 #include "ToneMap.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 
 #pragma comment(lib, "d3d11.lib")
@@ -25,6 +27,24 @@ constexpr auto FOLLOWER_MARGIN = std::chrono::milliseconds(10);
 
 using ToneMap::encodeSrgb;
 using ToneMap::toneMap;
+
+// The clock DuplicationRetry counts on, in seconds
+double nowSeconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// SCMINER_DUPLICATION_REFUSE=<n> (dev builds): the first n DuplicateOutput
+// answers are E_ACCESSDENIED, as Windows answers while a secure desktop is up -
+// so --grabtiming shows GDI meanwhile and the duplication back after the wait
+bool refusedForCheck() {
+    static int left = [] {
+        const char* n = DEV_ENV("SCMINER_DUPLICATION_REFUSE");
+        return n ? std::atoi(n) : 0;
+    }();
+    if (left <= 0) return false;
+    left--;
+    return true;
+}
 
 }  // namespace
 
@@ -119,7 +139,7 @@ std::vector<unsigned char> DxgiCapture::makeToneCurve() {
 }
 
 bool DxgiCapture::ensureFor(const cv::Rect& region) {
-    if (disabled_) return false;
+    if (!retry_.mayTry(nowSeconds())) return false;
 
     const POINT centre{region.x + region.width / 2, region.y + region.height / 2};
     HMONITOR monitor = MonitorFromPoint(centre, MONITOR_DEFAULTTONEAREST);
@@ -131,7 +151,7 @@ bool DxgiCapture::ensureFor(const cv::Rect& region) {
     ComPtr<IDXGIFactory1> factory;
     if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) {
         lastError_ = "CreateDXGIFactory1 failed";
-        disabled_ = true;
+        retry_.noFactory();
         return false;
     }
 
@@ -180,12 +200,19 @@ bool DxgiCapture::ensureFor(const cv::Rect& region) {
                     hr = output1->DuplicateOutput(device_.Get(), &duplication_);
                 }
             }
+            if (refusedForCheck()) {
+                duplication_.Reset();
+                hr = E_ACCESSDENIED;
+            }
             if (FAILED(hr) || !duplication_) {
-                lastError_ = "DuplicateOutput failed (0x" + std::to_string(hr) + ")";
+                // GDI meanwhile. A refusal (a secure desktop) is asked again
+                // after a wait that doubles up to a minute; a display that
+                // cannot be duplicated at all is not asked again
+                // (DuplicationRetry.h)
+                retry_.failed(static_cast<std::int32_t>(hr), nowSeconds());
+                lastError_ = "DuplicateOutput failed (" + hresultText(static_cast<std::int32_t>(hr)) + ")" +
+                             retry_.after();
                 reset();
-                // A machine that will not duplicate at all should not be asked
-                // again on every scan; GDI still works there.
-                if (hr == E_ACCESSDENIED || hr == DXGI_ERROR_UNSUPPORTED) disabled_ = true;
                 return false;
             }
 
@@ -195,6 +222,7 @@ bool DxgiCapture::ensureFor(const cv::Rect& region) {
             hdr_ = (format_ == DXGI_FORMAT_R16G16B16A16_FLOAT);
             if (hdr_) buildToneCurve();
             lastError_.clear();
+            retry_.succeeded();
             return true;
         }
     }
