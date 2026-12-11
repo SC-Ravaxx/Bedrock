@@ -138,6 +138,15 @@ public:
     // the label is never in its picture
     void keepOutOfCaptures(bool) {}
     std::optional<std::chrono::steady_clock::time_point> upSince() const;
+    // For the signature on show (ShownSignature.h): the value whose marker the
+    // follower follows now (0: none), and the value whose marker it lost last -
+    // unseen for LOST_AFTER_S - and when
+    struct Following {
+        int value = 0;
+        int lost = 0;
+        std::chrono::steady_clock::time_point lostAt{};
+    };
+    Following following() const;
 
     struct Cost {
         long long steps = 0;
@@ -182,6 +191,7 @@ private:
     bool widenOnce_ = false;
     std::string notAllowed_;
     std::string disarmed_;
+    Following following_;          // (following())
 
     // ---- the thread's own ----
     bool shown_ = false;

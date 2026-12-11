@@ -6,6 +6,7 @@
 #include "AppInternal.h"
 
 #include "MarkerLabel.h"
+#include "ShownSignature.h"
 #ifdef _WIN32
 #include "MarkerLabelWindow.h"
 #else
@@ -125,6 +126,7 @@ void Application::tendMarkerLabel() {
     // Settings' line under its box: no label while the game is read through the portal
     if (gui_) gui_->setMarkerLabelPortal(ScreenCapture::portalWay());
 #endif
+    tendShownSignature();
     if (!markerLabel_ || !gui_) return;
     markerLabel_->allow(markerLabelAllowed(), gui_->signatureOnShow(),
                         markerLabelWhyNot(markerLabelOn_, liveModeActive_, gui_->rockInView()));
@@ -136,6 +138,30 @@ void Application::tendMarkerLabel() {
         since ? std::chrono::duration<double>(std::chrono::steady_clock::now() - *since).count() : 0.0;
     const bool rim = since.has_value() && MarkerLabel::rimOn(markerLabelWanted_, shownFor, gui_->pulseOn());
     if (since && rim != markerLabelRim_) paintMarkerLabel(rim, markerLabelDpi_ ? markerLabelDpi_ : dpiOfGame());
+}
+
+void Application::tendShownSignature() {
+    if (!gui_) return;
+    const int shown = gui_->signatureOnShow();
+    if (shown <= 0) return;
+    ShownSignature::Evidence e;
+    e.live = liveModeActive_;
+    e.read = signatureReadAt_.has_value();
+    if (signatureReadAt_) {
+        e.sinceRead = std::chrono::duration<double>(std::chrono::steady_clock::now() - *signatureReadAt_).count();
+    }
+    if (markerLabel_) {
+        const MarkerLabelWindow::Following f = markerLabel_->following();
+        e.followed = f.value == shown;
+        e.lostSinceRead = f.lost == shown && signatureReadAt_ && f.lostAt > *signatureReadAt_;
+    }
+    if (ShownSignature::stays(e)) return;
+    // gone with its marker: the overlay and the Scan page's card show their
+    // empty state, the recording 0, and the next reading shows it again
+    std::cout << "\n[signature " << shown << " taken off: " << ShownSignature::why(e) << "]" << std::flush;
+    if (lastRecognizedSignature_ == shown) lastRecognizedSignature_ = 0;
+    signatureReadAt_.reset();
+    gui_->updateResults(0, {}, -1.0, false);
 }
 
 }  // namespace SCMiner

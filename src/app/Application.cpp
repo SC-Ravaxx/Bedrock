@@ -475,6 +475,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         lastRecognizedSignature_ = signature;
         auto results = analyzer_.analyzeSignature(signature);
         gui_->updateResults(signature, results, -1.0, analyzer_.outOfPlace());
+        signatureReadAt_.reset();   // typed: no marker it goes with (ShownSignature.h)
         displayResultsCompact(results, signature);
     });
 
@@ -611,6 +612,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
                 lastRecognizedSignature_ = scannedValue;
                 auto results = analyzer_.analyzeSignature(scannedValue);
                 gui_->updateResults(scannedValue, results, ocrEngine_.getLastConfidence(), analyzer_.outOfPlace());
+                signatureReadAt_ = std::chrono::steady_clock::now();
                 displayResultsCompact(results, scannedValue);
             } else {
                 std::cout << "[OCR failed - check debug/region_apply.png]" << std::endl;

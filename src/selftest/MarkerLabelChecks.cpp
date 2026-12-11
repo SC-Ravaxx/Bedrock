@@ -4,6 +4,7 @@
 // by known offsets - and on one with the marker taken out.
 #include "SelfTestSupport.h"
 #include "MarkerLabel.h"
+#include "ShownSignature.h"
 #ifdef _WIN32
 #include "DxgiCapture.h"
 #include "MarkerLabelWindow.h"
@@ -887,6 +888,68 @@ void checkMarkerLabel(bool& allPassed) {
                                " read again is found 5,-3 off in the new crop at the sighting's size, and not in "
                                "one without it (got " + (renewed ? rectText(*renewed) : std::string("nothing")) +
                                (none ? ", found in the empty one" : "") + ")");
+    }
+}
+
+// The signature on show goes with its marker (ShownSignature.h), on made-up
+// times: read - shown; the marker label's follower loses its marker - gone at
+// that moment; read again - shown again; with no follower on it (the label off
+// in Settings) the same, LOST_AFTER_S after the scan loop's last read; live off
+// and a typed value stay
+void checkShownSignature(bool& allPassed) {
+    namespace SS = SCMiner::ShownSignature;
+    const double lost = SCMiner::MarkerLabel::LOST_AFTER_S;
+    auto word = [](bool b) { return std::string(b ? "shown" : "gone"); };
+    {
+        // the label on: read at 0 s, its marker followed, the scan loop silent
+        // for 3 s, a read at 3.2 s, the marker lost at 3.5 s, read anew at 4 s
+        SS::Evidence e;
+        e.live = e.read = true;
+        const bool read = SS::stays(e);
+        e.followed = true;
+        e.sinceRead = 3.0;
+        const bool followed = SS::stays(e);
+        e.followed = false;
+        e.lostSinceRead = true;
+        e.sinceRead = 0.3;
+        const bool lostNow = SS::stays(e);
+        e.lostSinceRead = false;
+        e.sinceRead = 0.0;
+        const bool again = SS::stays(e);
+        allPassed &= check(read && followed && !lostNow && again,
+                           "signature on show: read - shown; its marker followed by the marker label - shown; the "
+                           "follower loses the marker - gone at that moment, 0.3 s after a read; read again - shown (" +
+                               word(read) + ", " + word(followed) + ", " + word(lostNow) + ", " + word(again) + ")");
+    }
+    {
+        // the label off in Settings: no follower, the scan loop's reads alone
+        SS::Evidence e;
+        e.live = e.read = true;
+        e.sinceRead = 0.3;
+        const bool soon = SS::stays(e);
+        e.sinceRead = lost;
+        const bool atLimit = SS::stays(e);
+        e.sinceRead = lost + 0.01;
+        const bool past = SS::stays(e);
+        e.sinceRead = 0.0;
+        const bool again = SS::stays(e);
+        char limit[16];
+        std::snprintf(limit, sizeof(limit), "%.2f", lost);
+        allPassed &= check(soon && atLimit && !past && again,
+                           "signature on show with no follower on its marker (the label off in Settings): shown "
+                           "until the scan loop has not read it for " + std::string(limit) +
+                               " s, then gone; read again - shown (" + word(soon) + ", " + word(atLimit) + ", " +
+                               word(past) + ", " + word(again) + ")");
+    }
+    {
+        SS::Evidence off, typed;
+        off.read = true;
+        off.sinceRead = 600.0;
+        typed.live = true;
+        typed.sinceRead = 600.0;
+        allPassed &= check(SS::stays(off) && SS::stays(typed),
+                           "signature on show: with live off (single scans) and when typed in it stays - nothing "
+                           "looks at a marker for it (" + word(SS::stays(off)) + ", " + word(SS::stays(typed)) + ")");
     }
 }
 

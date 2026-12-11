@@ -603,6 +603,11 @@ std::optional<std::chrono::steady_clock::time_point> MarkerLabelWindow::upSince(
     return upSince_;
 }
 
+MarkerLabelWindow::Following MarkerLabelWindow::following() const {
+    std::lock_guard<std::mutex> hold(lock_);
+    return following_;
+}
+
 MarkerLabelWindow::Cost MarkerLabelWindow::cost() const {
     std::lock_guard<std::mutex> hold(lock_);
     return cost_;
@@ -689,6 +694,15 @@ void MarkerLabelWindow::tick(X& x) {
             pictureNew_ = false;
         }
     }
+    // what the follower follows as this tick ends, for the signature on show (following())
+    struct Publish {
+        MarkerLabelWindow& w;
+        int value;
+        ~Publish() {
+            std::lock_guard<std::mutex> hold(w.lock_);
+            w.following_.value = w.follower_.up() ? value : 0;
+        }
+    } publish{*this, value};
     if (pictureNew) {
         picture_.width = size.width;
         picture_.height = size.height;
@@ -828,6 +842,10 @@ void MarkerLabelWindow::tick(X& x) {
                        std::to_string(emptyGrabs_) + " grabs empty; last place " + rectText(follower_.plate()) +
                        ", the reading's " + rectText(sightedAt_);
             });
+            // the marker lost: the signature on show goes with it (following())
+            std::lock_guard<std::mutex> hold(lock_);
+            following_.lost = value;
+            following_.lostAt = now;
         }
         follower_.takeDown();
         down(true, why);

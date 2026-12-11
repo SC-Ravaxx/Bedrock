@@ -279,6 +279,7 @@ set(CORE_SOURCES
     src/RockContents.cpp
     src/RockScans.cpp
     src/DuplicationRetry.cpp
+    src/ShownSignature.cpp
     src/MissionBook.cpp
     src/Feedback.cpp
     src/Crews.cpp
@@ -478,6 +479,7 @@ set(HEADERS
     include/ScreenCapture.h
     include/DxgiCapture.h
     include/DuplicationRetry.h
+    include/ShownSignature.h
     include/OCREngine.h
     include/GlyphReader.h
     include/TextLineReader.h

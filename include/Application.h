@@ -1175,6 +1175,11 @@ private:
     void paintMarkerLabel(bool rim, unsigned dpi);
     // ...and each round of the main loop: up or down, the rim on the beat
     void tendMarkerLabel();
+    // MarkerLabelService.cpp: the signature on show goes with its marker
+    // (ShownSignature.h), looked at with tendMarkerLabel each round
+    void tendShownSignature();
+    // when the scan last read the value on show; none for a typed value
+    std::optional<std::chrono::steady_clock::time_point> signatureReadAt_;
 
     // Overlay window for visualizing the capture region
     HWND overlayHwnd_ = nullptr;

@@ -637,6 +637,10 @@ void Application::processScanWithGUI() {
         }
     }
 
+    // A read of the value on show - accepted or held back - says its marker is
+    // still there (ShownSignature.h)
+    if (gui_ && scannedValue == gui_->signatureOnShow()) signatureReadAt_ = readAt;
+
     // Consistency check: how often this exact value appears among the recent
     // readings. Misreads scatter across different wrong values, so seeing the
     // identical number more than once is what separates them.
@@ -791,6 +795,7 @@ void Application::processScanWithGUI() {
     if (gui_) {
         gui_->updateResults(scannedValue, results, confidence, analyzer_.outOfPlace());
     }
+    signatureReadAt_ = readAt;   // (ShownSignature.h)
     markerLabelSighted(scannedValue, takenFrom, winningImage, winningPlate, winningDigits);
 
     displayResultsCompact(results, scannedValue);

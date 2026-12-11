@@ -64,6 +64,15 @@ public:
     // Since when it is up for this sighting - the ten seconds of the red rim
     // count from there - or nothing while it is down
     std::optional<std::chrono::steady_clock::time_point> upSince() const;
+    // For the signature on show (ShownSignature.h): the value whose marker the
+    // follower follows now (0: none), and the value whose marker it lost last -
+    // unseen for LOST_AFTER_S - and when
+    struct Following {
+        int value = 0;
+        int lost = 0;
+        std::chrono::steady_clock::time_point lostAt{};
+    };
+    Following following() const;
 
     // What following has cost so far: steps taken (a new frame each), their
     // milliseconds (grab and match), the frames between them
@@ -131,6 +140,7 @@ private:
     bool widenOnce_ = false;       // a reading renewed the picture: the next step looks wider
     std::string notAllowed_;       // what keeps it from being allowed (the diary)
     std::string disarmed_;         // what took it down last (the diary)
+    Following following_;          // (following())
 
     // ---- the thread's own ----
     bool shown_ = false;

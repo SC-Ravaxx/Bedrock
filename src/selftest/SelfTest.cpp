@@ -91,6 +91,7 @@ int runSelfTest() {
     checkSignatureTable(allPassed, analyzer);
     checkLabelLocator(allPassed);
     checkMarkerLabel(allPassed);
+    checkShownSignature(allPassed);
     checkReportAndWhereToFind(allPassed, analyzer);
     checkRefineryTables(allPassed);
     checkPhone(allPassed);
