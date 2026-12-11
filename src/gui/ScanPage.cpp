@@ -606,8 +606,10 @@ int MinerGUI::drawResults(Gdiplus::Graphics& g, int cw, int yPos) {
                                        L"Check the scan region or scan again");
             g.DrawString(above.c_str(), -1, &infoFont, r, nullptr, &warnBrush);
         } else {
-            g.DrawString(tr(L"No scan yet - Switch Live on and aim at a deposit"), -1, &infoFont,
-                         Gdiplus::PointF(left, top + scaleF(30)), &dimBrush);
+            // Live on: the signature went with its marker (ShownSignature.h)
+            g.DrawString(liveModeActive_ ? tr(L"No signature in view - aim at a deposit")
+                                         : tr(L"No scan yet - Switch Live on and aim at a deposit"),
+                         -1, &infoFont, Gdiplus::PointF(left, top + scaleF(30)), &dimBrush);
         }
         return (int)std::lround(bottom) + scale(10);
     }
