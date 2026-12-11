@@ -193,6 +193,10 @@ struct AppMisses {
     const char* const mode = DEV_ENV("SCMINER_BENCH_APP_MISSES");
     int misses = 0;
     // after the look went to the steadier: true where the app cleared it there
+    // =5 (reader round 22b, a measurement): =4, but a look the steadier took as
+    // no look (the learned finder's it does not read, an edge-agreed one)
+    // clears as one without a panel
+    bool five() const { return mode && std::string(mode) == "5"; }
     bool clears(bool unseen, bool read, bool noPanel) {
         if (!mode) return false;
         if (read) {
@@ -202,7 +206,7 @@ struct AppMisses {
         if (!unseen) return false;
         ++misses;
         if (std::string(mode) == "3") return misses >= 8 && noPanel;
-        if (std::string(mode) == "4") return misses == 8 || (misses > 8 && noPanel);
+        if (std::string(mode) == "4" || std::string(mode) == "5") return misses == 8 || (misses > 8 && noPanel);
         return std::string(mode) == "2" ? misses == 8 : misses >= 8;
     }
 };
@@ -337,7 +341,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             const bool appRead = p.found && !look.colourBelowBar;
             settled = steadier.add(look, rock);
             if (settled && look.colourBelowBar) unseen = 0;
-            if (appMisses.clears(appUnseen, settled || appRead, appNoPanel)) {
+            const bool noLook = !steadier.lastLook().seen;
+            if (appMisses.clears(appUnseen, settled || appRead, appMisses.five() ? noLook : appNoPanel)) {
                 steadier.clear();
                 onView = SCMiner::RockStats();
             }
