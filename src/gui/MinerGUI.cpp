@@ -3,6 +3,7 @@
 // painting the page. Pages, cards and windows are in the other files of src/gui/.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "WindowSize.h"
 
 namespace SCMiner {
 
@@ -2099,7 +2100,7 @@ void MinerGUI::paintWindowBody(Gdiplus::Graphics& g, int cw, int ch) {
 
 void MinerGUI::setUiScale(int percent) {
     const int was = uiScale_;
-    uiScale_ = std::clamp(percent, 80, 250);
+    uiScale_ = std::clamp(percent, WindowSize::MIN, WindowSize::MAX);
     if (uiScale_ == was) return;
     createFonts();          // the control font is measured in scaled pixels too
     resizeForScale();
@@ -2115,13 +2116,8 @@ int MinerGUI::defaultUiScale() const {
 }
 
 void MinerGUI::stepUiScale(int direction) {
-    // The notches people actually want, rather than one percent at a time
-    static const int notches[] = {80, 90, 100, 110, 125, 150, 175, 200, 225, 250};
-    int at = 2;
-    for (int i = 0; i < (int)std::size(notches); i++) {
-        if (notches[i] == uiScale_) at = i;
-    }
-    setUiScale(notches[std::clamp(at + direction, 0, (int)std::size(notches) - 1)]);
+    // (from a figure the Settings' slider set between two notches, too)
+    setUiScale(WindowSize::nextNotch(uiScale_, direction));
 }
 
 void MinerGUI::resizeForScale() {

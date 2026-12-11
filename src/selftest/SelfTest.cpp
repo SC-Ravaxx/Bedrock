@@ -100,6 +100,7 @@ int runSelfTest() {
     checkGameTelemetry(allPassed);
     checkLauncherStart(allPassed);
     checkLanguageChoice(allPassed);
+    checkWindowSize(allPassed);
     checkMarkerLabelTick(allPassed);
     checkTranslateLink(allPassed);
     checkTelemetryFeed(allPassed);

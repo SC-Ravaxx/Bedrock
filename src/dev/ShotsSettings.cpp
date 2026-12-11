@@ -68,6 +68,12 @@ void ShotRun::shootSettings() {
         pump();
         shoot(gui.settingsHandle(), "settings.png", true);
         shoot(gui.windowHandle(), "main_settings_open.png");
+        // ...WINDOW SIZE's slider held at 150 %, as while it is dragged (the
+        // windows take the size when it is let go)
+        gui.windowSizeDragForShot(150);
+        pump();
+        shoot(gui.settingsHandle(), "settings_window_size.png", true);
+        gui.windowSizeDragForShot(0);
         gui.setLauncherStart(true, true, std::string());
         pump();
         shoot(gui.settingsHandle(), "settings_launcher_on.png", true);

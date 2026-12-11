@@ -1103,6 +1103,9 @@ public:
     void settingsColourForShot(int role, uint32_t rgb);   // ...a colour changed by hand
     void hideSettingsForShot();   // ...shut, and Bedrock's own colours back
     void settingsPageForShot(int page);   // ...at a page (SettingsPage)
+    // ...WINDOW SIZE's slider held at a size, as while it is dragged; 0 lets
+    // go of it without taking the size
+    void windowSizeDragForShot(int percent);
     // --screenshot and --selftest: the phone switched on, listening on this
     // machine alone and saying it is at `lanAddress` (so a picture of the
     // settings has an address in it that is the same every time)
@@ -3078,13 +3081,16 @@ private:
     bool settingsVisible_ = false;
     POINT hoverSettings_ = {-1, -1};
     std::vector<SettingsHit> settingsHits_;   // (SettingsHit: the kinds)
-    enum SettingsSlider { SLIDE_HUE, SLIDE_SATURATION, SLIDE_LIGHTNESS, SLIDE_OPACITY, SLIDE_TEXT, SLIDE_SIZE };
+    enum SettingsSlider { SLIDE_HUE, SLIDE_SATURATION, SLIDE_LIGHTNESS, SLIDE_OPACITY, SLIDE_TEXT, SLIDE_SIZE, SLIDE_WINDOW };
     int settingsRole_ = Colours::Legendary;   // the colour on the sliders
     // ...as the sliders have it: a grey has no hue of its own, and the one
     // it had is kept for when it is given colour again
     Colours::Hsl settingsHsl_;
     int settingsDrag_ = -1;                   // the slider being dragged
     Gdiplus::RectF settingsDragTrack_;
+    // WINDOW SIZE's slider while it is dragged: the size it is at, taken when
+    // it is let go (the Settings are one of the windows it sizes); 0 between drags
+    int windowSizeDragged_ = 0;
     bool settingsTyping_ = false;             // the hex field has the keys
     std::string settingsHex_;                 // ...and what has been typed into it
     int settingsVision_ = 0;                  // the preview, as seen with (Colours::Vision)

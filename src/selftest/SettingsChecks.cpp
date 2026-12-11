@@ -6,6 +6,7 @@
 #include "../gui/GuiInternal.h"
 #include "LabelSetting.h"
 #include "TypeSetting.h"
+#include "WindowSize.h"
 #include "GameTelemetry.h"
 #include "Lang.h"
 #include "LauncherStart.h"
@@ -205,6 +206,30 @@ void checkLanguageChoice(bool& allPassed) {
     allPassed &= check(kept && refused && L::configured() == was,
                        "Language chosen in Settings: kept for region_config.txt, the language in use unchanged; a "
                        "code that is no file name is English");
+}
+
+// Settings > General's WINDOW SIZE (WindowSize.h): Ctrl + and Ctrl - from notch
+// to notch, also from a size the slider set between two; the slider's ends and
+// steps, and every size where it is read back
+void checkWindowSize(bool& allPassed) {
+    namespace W = SCMiner::WindowSize;
+    allPassed &= check(W::nextNotch(100, 1) == 110 && W::nextNotch(100, -1) == 90 && W::nextNotch(125, 1) == 150 &&
+                           W::nextNotch(150, -1) == 125 && W::nextNotch(250, 1) == 250 && W::nextNotch(80, -1) == 80,
+                       "Window size: Ctrl + and Ctrl - step from notch to notch and stay at either end");
+    allPassed &= check(W::nextNotch(115, 1) == 125 && W::nextNotch(115, -1) == 110 && W::nextNotch(135, 1) == 150 &&
+                           W::nextNotch(135, -1) == 125 && W::nextNotch(240, 1) == 250 && W::nextNotch(85, -1) == 80,
+                       "Window size: from a size the slider set between two notches, Ctrl + and Ctrl - go to the next "
+                       "notch up or down");
+    bool steps = true, back = true;
+    for (int i = 0; i <= 200; i++) {
+        const int size = W::atSlider(i / 200.0);
+        steps = steps && size >= W::MIN && size <= W::MAX && size % W::STEP == 0;
+    }
+    for (int size = W::MIN; size <= W::MAX; size += W::STEP) back = back && W::atSlider(W::onSlider(size)) == size;
+    allPassed &= check(W::atSlider(0.0) == 80 && W::atSlider(1.0) == 250 && W::atSlider(-0.5) == 80 &&
+                           W::atSlider(2.0) == 250 && steps && back && W::onSlider(30) == 0.0 && W::onSlider(400) == 1.0,
+                       "Window size: the slider runs from 80 to 250 % in steps of 5, and every size sits on it where "
+                       "it is read back");
 }
 
 // Settings > Overlay's box for the label under the game's signal marker: its

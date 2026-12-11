@@ -2,6 +2,7 @@
 // overlay and main window samples, and the window's messages.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "WindowSize.h"
 
 namespace SCMiner {
 
@@ -290,6 +291,9 @@ void MinerGUI::slideSettings(int slider, float x, const Gdiplus::RectF& track) {
     } else if (slider == SLIDE_SIZE) {
         const double v = OVERLAY_ZOOM_MIN + t * (OVERLAY_ZOOM_MAX - OVERLAY_ZOOM_MIN);
         setOverlayZoom((float)(std::round(v * 20.0) / 20.0), false);
+    } else if (slider == SLIDE_WINDOW) {
+        // shown on the slider while it moves, taken when it is let go
+        windowSizeDragged_ = WindowSize::atSlider(t);
     }
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
 }
@@ -313,6 +317,9 @@ void MinerGUI::stepSettingsSlider(int slider, int notches) {
         setOverlayText(overlayText_ + 0.05f * notches);
     } else if (slider == SLIDE_SIZE) {
         setOverlayZoom(overlayZoom_ + 0.05f * notches);
+    } else if (slider == SLIDE_WINDOW) {
+        // a notch of Ctrl + and Ctrl - for each of the wheel's
+        for (int n = 0; n < (notches < 0 ? -notches : notches); n++) stepUiScale(notches > 0 ? 1 : -1);
     }
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
 }
@@ -394,6 +401,7 @@ void MinerGUI::toggleSettings() {
         endSettingsTyping(false);
         if (settingsDrag_ >= 0) {
             settingsDrag_ = -1;
+            windowSizeDragged_ = 0;   // (a size still being dragged is not taken)
             ReleaseCapture();
         }
         KillTimer(settings_, TIMER_SETTINGS_PULSE);
@@ -431,6 +439,12 @@ void MinerGUI::hideSettingsForShot() {
 
 void MinerGUI::settingsPageForShot(int page) {
     settingsPage_ = std::clamp(page, 0, (int)PAGE_COUNT - 1);
+    if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+}
+
+void MinerGUI::windowSizeDragForShot(int percent) {
+    settingsDrag_ = percent > 0 ? SLIDE_WINDOW : -1;
+    windowSizeDragged_ = percent > 0 ? std::clamp(percent, WindowSize::MIN, WindowSize::MAX) : 0;
     if (settings_) InvalidateRect(settings_, nullptr, FALSE);
 }
 
@@ -1029,11 +1043,14 @@ void MinerGUI::paintSettings(HDC hdc) {
         // A slider: its name, the track - a strip of what it would make, in
         // slices - the knob, and the figure. `paint` gives the colour along
         // the track; without it the track is plain and filled to the knob.
-        const auto slider = [&](int which, const wchar_t* label, float sy, double at, const std::wstring& value,
-                                const std::function<Gdiplus::Color(double)>& paint, const Gdiplus::Color& knob) {
-            const float labelW = scaleF(80), valueW = scaleF(52);
-            g.DrawString(label, -1, &labelFont, Gdiplus::PointF(ix, sy + scaleF(3)), &dimBrush);
-            const Gdiplus::RectF track(ix + labelW, sy + scaleF(7), iw - labelW - valueW, scaleF(8));
+        // sliderIn lays one into any width (WINDOW SIZE's, without a name);
+        // slider into the left cards' at the name column of the overlay's.
+        const auto sliderIn = [&](float x0, float w0, float labelW, int which, const wchar_t* label, float sy, double at,
+                                  const std::wstring& value, const std::function<Gdiplus::Color(double)>& paint,
+                                  const Gdiplus::Color& knob) {
+            const float valueW = scaleF(52);
+            if (label && *label) g.DrawString(label, -1, &labelFont, Gdiplus::PointF(x0, sy + scaleF(3)), &dimBrush);
+            const Gdiplus::RectF track(x0 + labelW, sy + scaleF(7), w0 - labelW - valueW, scaleF(8));
             const float r = track.Height / 2;
             const float knobX = track.X + (float)std::clamp(at, 0.0, 1.0) * track.Width;
             // a pill drawn slice by slice, each as tall as the pill is there
@@ -1057,11 +1074,15 @@ void MinerGUI::paintSettings(HDC hdc) {
             g.FillEllipse(&fill, knobX - kr, track.Y + r - kr, 2 * kr, 2 * kr);
             Gdiplus::Pen ring(COL_TEXT, scaleF(1.6f));
             g.DrawEllipse(&ring, knobX - kr, track.Y + r - kr, 2 * kr, 2 * kr);
-            g.DrawString(value.c_str(), -1, &valueFont, Gdiplus::RectF(ix, sy + scaleF(2), iw, scaleF(18)), &rightAlign,
+            g.DrawString(value.c_str(), -1, &valueFont, Gdiplus::RectF(x0, sy + scaleF(2), w0, scaleF(18)), &rightAlign,
                          &textBrush);
             // what takes the click: the track and a little round it, so the
             // knob at either end is easy to catch
             settingsHits_.push_back({grab, 4, which});
+        };
+        const auto slider = [&](int which, const wchar_t* label, float sy, double at, const std::wstring& value,
+                                const std::function<Gdiplus::Color(double)>& paint, const Gdiplus::Color& knob) {
+            sliderIn(ix, iw, scaleF(80), which, label, sy, at, value, paint, knob);
         };
 
         // A box to tick in a row of its own: its words, and under them a line
@@ -1209,29 +1230,26 @@ void MinerGUI::paintSettings(HDC hdc) {
                 Gdiplus::SolidBrush rule(tint(hot ? COL_TEXT_DIM : COL_TEXT_FAINT, 120));
                 if (to > from) g.FillRectangle(&rule, from, ly + scaleF(14), to - from, scaleF(1));
             }
-            // the size of Bedrock's windows: what Ctrl + and Ctrl - set
+            // the size of Bedrock's windows: what Ctrl + and Ctrl - set, on a
+            // slider as the overlay's sizes are; a size it is dragged to is
+            // taken when it is let go - the Settings are one of the windows
+            // it sizes, and would move under the pointer
             {
                 const float y2 = top;
                 card(Gdiplus::RectF(col2X, y2, colW, scaleF(84)));
                 cardHead(col2X, y2, colW, tr(L"WINDOW SIZE"), tr(L"Ctrl + and Ctrl - in the main window"));
-                const float by = y2 + scaleF(40);
-                // (the signs as big as the figure between them)
-                Gdiplus::Font sizeFont(&numeralFamily(), fontPixels(scaleF(15)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-                const Gdiplus::RectF minus(col2X + scaleF(16), by, scaleF(30), scaleF(26));
-                drawButton(g, minus, L"\u2212", sizeFont, ButtonKind::Secondary, isHot(hoverSettings_, minus),
-                           scaleF(R_CONTROL));
-                settingsHits_.push_back({minus, 13, -1});
+                const int shownSize = windowSizeDragged_ > 0 ? windowSizeDragged_ : uiScale_;
+                // Default at the right, its room kept while it is not shown,
+                // so the track stays where it is when it comes and goes
+                const wchar_t* words = tr(L"Default");
+                const float backW = widthOf(words, chipFont) + scaleF(24);
+                const float sy = y2 + scaleF(42);
                 wchar_t figure[16];
-                std::swprintf(figure, 16, L"%d %%", uiScale_);
-                const Gdiplus::RectF shown(minus.GetRight(), by, scaleF(66), scaleF(26));
-                g.DrawString(figure, -1, &sizeFont, shown, &centred, &textBrush);
-                const Gdiplus::RectF plus(shown.GetRight(), by, scaleF(30), scaleF(26));
-                drawButton(g, plus, L"+", sizeFont, ButtonKind::Secondary, isHot(hoverSettings_, plus), scaleF(R_CONTROL));
-                settingsHits_.push_back({plus, 13, 1});
-                if (uiScale_ != defaultUiScale()) {
-                    const wchar_t* words = tr(L"Default");
-                    const Gdiplus::RectF back(plus.GetRight() + scaleF(10), by, widthOf(words, chipFont) + scaleF(24),
-                                              scaleF(26));
+                std::swprintf(figure, 16, L"%d %%", shownSize);
+                sliderIn(col2X + scaleF(16), colW - scaleF(32) - backW - scaleF(12), 0.0f, SLIDE_WINDOW, nullptr, sy,
+                         WindowSize::onSlider(shownSize), figure, nullptr, COL_TEXT);
+                if (shownSize != defaultUiScale()) {
+                    const Gdiplus::RectF back(col2X + colW - scaleF(16) - backW, sy - scaleF(2), backW, scaleF(26));
                     drawButton(g, back, words, chipFont, ButtonKind::Ghost, isHot(hoverSettings_, back), scaleF(R_CONTROL));
                     settingsHits_.push_back({back, 13, 0});
                 }
@@ -1670,8 +1688,17 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
     const auto letGo = [&]() {
         const int was = settingsDrag_;
         settingsDrag_ = -1;
-        if (was <= SLIDE_LIGHTNESS) saveColours();
-        else if (!headless_) saveWindowPlace();
+        if (was <= SLIDE_LIGHTNESS) {
+            saveColours();
+        } else if (was == SLIDE_WINDOW) {
+            // the size it was dragged to, now for every window (the app
+            // keeps it: uiScaleCallback_)
+            const int size = windowSizeDragged_;
+            windowSizeDragged_ = 0;
+            if (size > 0) setUiScale(size);
+        } else if (!headless_) {
+            saveWindowPlace();
+        }
         InvalidateRect(hwnd, nullptr, FALSE);
     };
     switch (uMsg) {
@@ -1760,9 +1787,9 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         if (refinery_) InvalidateRect(refinery_, nullptr, FALSE);
                         break;
                     case 13:
-                        // (the Settings measured again with the rest: resizeForScale)
-                        if (hit.value == 0) setUiScale(defaultUiScale());
-                        else stepUiScale(hit.value);
+                        // WINDOW SIZE's Default (the Settings measured again
+                        // with the rest: resizeForScale)
+                        setUiScale(defaultUiScale());
                         break;
                     case 22:
                         openFromSettings(hwnd, hit);
