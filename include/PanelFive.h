@@ -127,6 +127,10 @@ struct FiveLook {
     // third time, each on two cuts stretched to twice their width - from 160
     // units and from 180 - in that order (mass x2, mass f2, res x2, ...)
     std::vector<Tight> third;
+    // Where the laser's modifiers end (the layout's deltaEnd) and the
+    // instability's row tops, in the pixels of that row's cut by label
+    // (inst.labelRow): the place of its modifier's sign (fiveMinusBefore)
+    cv::Point2d instDeltaAt{-1, -1};
 };
 
 // A 5.0 panel on the screen. False when there is none, and the 4.10 readers
@@ -161,6 +165,13 @@ double glanceAtFiveSpot(const FiveSpot& spot, const cv::Mat& window, int frameRo
 // elsewhere of round 12 stood 10 pixels away and more (234 looks on the
 // benches, all but 2 over 120), those within 6 pixels 0.020-0.035 apart
 bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double screen);
+// Whether a row cut by label (FiveFigure::labelRow, BGR) shows a minus - a
+// short level bar at its numerals' mid-height - in the sign's place of a
+// two-digit modifier ending at `at`.x (the layout's deltaEnd; `at`.y the
+// row's top; pixels of the cut, `s` pixels per unit): the second voice for
+// a sign the line reader dropped (reader round 24). False where it cannot
+// tell; never a plus.
+bool fiveMinusBefore(const cv::Mat& labelRow, double s, cv::Point2d at);
 // Whether the MASS row read by line at the panel's right edge, the line not
 // sure of it (massByLine wants 0.90), is the mass the line read there sure on
 // a look before: the same whole number, 1 to 3 looks before, that look's label

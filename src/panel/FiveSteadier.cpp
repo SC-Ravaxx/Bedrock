@@ -94,6 +94,20 @@ std::string unsignedBefore(const std::string& before) {
     return "u" + m[1].str();
 }
 
+// Reader round 24: the instability modifier's sign where the row's cuts read
+// its numerals without one ("35%" of '35%7.02', or "u35%" as unsignedBefore
+// gives them): "-35%" where the minus' own pixels show in the look's row by
+// label (fiveMinusBefore; two digits only - the bar's place is measured for
+// them), empty otherwise - the sign then stays another look's
+// (modifiersMeet, twoLooksMeet). Never a plus, never against a sign read
+std::string minusOf(const std::string& numerals, const FiveLook& look) {
+    const std::string n = !numerals.empty() && numerals[0] == 'u' ? numerals.substr(1) : numerals;
+    static const std::regex two("[0-9]{2}%");
+    if (!std::regex_match(n, two) || !fiveMinusBefore(look.inst.labelRow, look.scale, look.instDeltaAt))
+        return std::string();
+    return "-" + n;
+}
+
 // A new start of the sums by label (massByLabelAnother) at the mass given
 // last (lastGiven, kept over restarts) is no new rock for the list (values
 // round 19c): the list sums go by the view's mass and restarts() (ContentsJob,
@@ -556,6 +570,7 @@ bool FiveSteadier::labelLook(const FiveLook& look, LabelLook& out) const {
         if (!rowFigure(rows[k]->labelText, kinds[k], value, modifier, &before, false)) return false;
         if (!(k == RES ? fivePercent(value, x) : fiveTwoPlaces(value, x))) return false;
         float delta = 0;
+        if (modifier.empty() && k == INST) modifier = minusOf(unsignedBefore(before), last_);
         if (modifier.empty() && panelHyun()) modifier = unsignedBefore(before);
         if (!modifier.empty() ? modifier[0] != 'u' && !fiveDelta(modifier, delta)
                               : before.find_first_of("0123456789%+-") != std::string::npos)
@@ -1478,7 +1493,8 @@ bool FiveSteadier::cutsAgree(int k, bool readMore, std::string& value, std::stri
         // kept so ("u35%"), byGameData takes the sign from another look of
         // the rock whose cuts read it (modifiersMeet)
         if (unsignedOne.empty()) return false;
-        modifier = "u" + unsignedOne;
+        const std::string minus = k == INST ? minusOf(unsignedOne, last_) : std::string();
+        modifier = !minus.empty() ? minus : "u" + unsignedOne;
         return true;
     }
     if (!unsignedOne.empty() && unsignedOne != numeralsOf(signedOne)) return false;
