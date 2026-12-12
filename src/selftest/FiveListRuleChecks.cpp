@@ -222,18 +222,19 @@ void checkFiveListRule(bool& allPassed) {
     [&] {
         FiveListReads look = looked(3, TIN, TIN_MASS);
         look.tight.resize(2);
-        look.tight[1] = {"54.00% TIN(ORE)340", 0.95f, 0.72f};
+        look.rows[1].ms = 41.0f;
+        look.tight[1] = {"54.00% TIN(ORE)340", 0.95f, 0.72f, 38.5f};
         look.summed = {listOf(TIN), 12.5, 2};
         const std::string line = SCMiner::fiveListJson(look);
         const std::string start = "{\"st\":3,\"cn\":1,\"m\":870,\"rows\":[{\"t\":\"14.68% TIN(ORE)537\",\"m\":0.9700,"
                                   "\"l\":0.8100},";
-        const std::string second = "{\"t\":\"54.00% TIN(ORE)340\",\"m\":0.9700,\"l\":0.8100,\"tt\":\"54.00% TIN(ORE)340\","
-                                   "\"tm\":0.9500,\"tl\":0.7200}";
+        const std::string second = "{\"t\":\"54.00% TIN(ORE)340\",\"m\":0.9700,\"l\":0.8100,\"ms\":41.0,"
+                                   "\"tt\":\"54.00% TIN(ORE)340\",\"tm\":0.9500,\"tl\":0.7200,\"tms\":38.5}";
         const std::string sum = std::string("\"sum\":{\"k\":\"") + TIN_KEY + "\",\"lead\":12.500,\"n\":2}";
         const bool written = line.rfind(start, 0) == 0 && line.find(second) != std::string::npos &&
                              line.find(sum) != std::string::npos && line.find("\"one\":") == std::string::npos;
         allPassed &= check(written, "5.0 list: the bench's log line is written from the look's reads as the rule "
-                                    "takes them (got " + line.substr(0, 70) + ")");
+                                    "takes them, with what each read took (got " + line.substr(0, 70) + ")");
     }();
 }
 

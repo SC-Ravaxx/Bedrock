@@ -375,9 +375,10 @@ private:
     // ...and what turns its gives into the rock's figures as mined - with the laser's modifier (FiveAsMined.h)
     FiveAsMined fiveAsMined_;
     // ...and that tally's list (FiveListRule.h): the rule of the tally's stretch in today's list logic's place. A
-    // look's rows are read in a job of their own - the figures do not wait for them - and taken in the looks' order
+    // look's rows are read in a job of their own - the figures never wait for them: a look taken while the reader is
+    // on an earlier look's rows counts without its own - and reach the rule in the looks' order
     void fiveListLook(int frameRows, float givenMass);
-    void takeFiveListLook(bool wait);
+    void takeFiveListLook();
     void showFiveList();
     FiveListRule fiveListRule_;
     FiveListView fiveListView_;
@@ -387,7 +388,8 @@ private:
         FiveListStretchSum sum;
     };
     std::future<FiveListJob> fiveListJob_;    // a look's rows being read...
-    FiveListReads fiveListAsked_;             // ...and that look as the tally left it
+    FiveListReads fiveListAsked_;             // ...that look as the tally left it...
+    std::vector<FiveListReads> fiveListBehind_;   // ...and the looks taken since, for the rule after it
     float fiveListMass_ = 0;                  // the mass of the rock the tally gave last
     std::string fiveListShown_;               // the rule's list on view, as one line; empty: none
     int rockUnsettled_ = 0;       // looks in a row that found a panel and settled nothing

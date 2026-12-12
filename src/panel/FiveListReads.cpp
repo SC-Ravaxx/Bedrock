@@ -18,9 +18,14 @@ namespace {
 // The most a lead is written as: a sum with no other list that adds up leads without end
 constexpr double LEAD_MOST = 999.0;
 
+double msSince(std::chrono::steady_clock::time_point then) {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - then).count();
+}
+
 FiveListRowRead readRow(const cv::Mat& cut, TextLineReader& lines) {
+    const auto started = std::chrono::steady_clock::now();
     const TextLineReader::Line read = lines.read(cut);
-    return {read.text, (float)read.mean, (float)read.least};
+    return {read.text, (float)read.mean, (float)read.least, (float)msSince(started)};
 }
 
 // A row's cut by label three units tighter above and below - another cut and, as the reader brings every row to
@@ -40,10 +45,6 @@ FiveListSummed summedOf(const FiveListChoice& choice) {
     }
     out.lead = (std::max)(-LEAD_MOST, (std::min)(LEAD_MOST, choice.lead));
     return out;
-}
-
-double msSince(std::chrono::steady_clock::time_point then) {
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - then).count();
 }
 
 }  // namespace
@@ -66,7 +67,7 @@ void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<Fiv
         }
     }
     out.rowsMs = msSince(started);
-    if (!sum) return;
+    if (!sum && !forLog) return;
     const auto summing = std::chrono::steady_clock::now();
     const FiveListLook look = fiveListLookOf(list, words, lines);
     if (forLog) {
@@ -74,9 +75,11 @@ void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<Fiv
         one.add(look);
         out.alone = summedOf(one.choose());
     }
-    if (sum->stretch != out.stretch) *sum = FiveListStretchSum{out.stretch, FiveListSum()};
-    sum->sum.add(look);
-    out.summed = summedOf(sum->sum.choose());
+    if (sum) {
+        if (sum->stretch != out.stretch) *sum = FiveListStretchSum{out.stretch, FiveListSum()};
+        sum->sum.add(look);
+        out.summed = summedOf(sum->sum.choose());
+    }
     out.sumMs = msSince(summing);
 }
 
@@ -89,6 +92,13 @@ std::string fiveListJson(const FiveListReads& reads) {
         }
         return q + "\"";
     };
+    // what a read took, where the row was read here
+    auto took = [](const char* name, float ms) {
+        char part[48];
+        if (ms < 0) return std::string();
+        std::snprintf(part, sizeof(part), ",\"%s\":%.1f", name, ms);
+        return std::string(part);
+    };
     char nums[96];
     std::snprintf(nums, sizeof(nums), "{\"st\":%d,\"cn\":%d,\"m\":%d,\"rows\":[", reads.stretch, reads.counted ? 1 : 0,
                   reads.mass);
@@ -96,11 +106,11 @@ std::string fiveListJson(const FiveListReads& reads) {
     for (size_t i = 0; i < reads.rows.size(); i++) {
         const FiveListRowRead& row = reads.rows[i];
         std::snprintf(nums, sizeof(nums), ",\"m\":%.4f,\"l\":%.4f", row.mean, row.least);
-        out += std::string(i ? "," : "") + "{\"t\":" + text(row.text) + nums;
+        out += std::string(i ? "," : "") + "{\"t\":" + text(row.text) + nums + took("ms", row.ms);
         if (i < reads.tight.size() && reads.tight[i].mean >= 0) {
             const FiveListRowRead& tight = reads.tight[i];
             std::snprintf(nums, sizeof(nums), ",\"tm\":%.4f,\"tl\":%.4f", tight.mean, tight.least);
-            out += ",\"tt\":" + text(tight.text) + nums;
+            out += ",\"tt\":" + text(tight.text) + nums + took("tms", tight.ms);
         }
         out += "}";
     }

@@ -270,7 +270,7 @@ void Application::lookForRock() {
     // reading starts off it
     const bool listAgain = collectRockContents();
     // ...and where the plain tally decides, the rows read for the look before (fiveListLook)
-    if (fiveTallyDecides()) takeFiveListLook(false);
+    if (fiveTallyDecides()) takeFiveListLook();
     // While a panel is up its figures settle over several looks, so it is
     // looked at twice as often then; with none on screen, every second and a
     // half is enough to notice one come up. A panel whose labels are up and

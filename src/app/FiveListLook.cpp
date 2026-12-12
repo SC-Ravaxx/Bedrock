@@ -1,14 +1,15 @@
-// The 5.0 panel's list where the plain tally decides (SCMINER_FIVE_TALLY): each look's list rows, read in a job of
+// The 5.0 panel's list where the plain tally decides (SCMINER_FIVE_TALLY): a look's list rows, read in a job of
 // their own, go to the rule of the tally's stretch (FiveListRule.h), and its list shows beside the rock the tally
-// gave - in the place of the contents job's readings and rules (ContentsJob.cpp).
+// gave - in the place of the contents job's readings and rules (ContentsJob.cpp). The figures never wait for the
+// rows: a look taken while the reader is on an earlier look's counts without its own.
 #include "AppInternal.h"
 
 namespace SCMiner {
 
-// A 5.0 look the tally took (`givenMass`: the mass of the rock it gave, 0 for none). The look before's rows are
-// taken first - looks reach the rule in the order taken -, then this look's are read where the rule asks for them
+// A 5.0 look the tally took (`givenMass`: the mass of the rock it gave, 0 for none): its rows are read where the
+// rule asks for them and the reader is through with the look before's
 void Application::fiveListLook(int frameRows, float givenMass) {
-    takeFiveListLook(true);
+    takeFiveListLook();
     FiveListReads look;
     look.stretch = fiveTally_.stretch();
     look.counted = fiveTally_.counted();
@@ -17,6 +18,10 @@ void Application::fiveListLook(int frameRows, float givenMass) {
         fiveListView_.given(look.stretch);
         fiveListMass_ = givenMass;
         showFiveList();   // (another stretch's list leaves with its rock now, not when this look's rows are read)
+    }
+    if (fiveListJob_.valid()) {
+        fiveListBehind_.push_back(look);   // (looks reach the rule in the order taken)
+        return;
     }
     TextLineReader* const lines = fiveReader();
     const FiveLook& five = fiveSteadier_.lastLook();
@@ -39,10 +44,11 @@ void Application::fiveListLook(int frameRows, float givenMass) {
     showFiveList();
 }
 
-// The rows read for the look before, where their job is done (`wait`: once it is), to the rule, and the list on view
-void Application::takeFiveListLook(bool wait) {
+// The rows read for an earlier look, once their job is done, to the rule - after them the looks taken since - and
+// the list on view
+void Application::takeFiveListLook() {
     if (fiveListJob_.valid()) {
-        if (!wait && fiveListJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        if (fiveListJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         // (as the contents job's: an exception in the job is a look without its rows)
         FiveListReads look = fiveListAsked_;
         try {
@@ -53,6 +59,8 @@ void Application::takeFiveListLook(bool wait) {
             std::cerr << "[rock] list reading failed: " << e.what() << std::endl;
         }
         fiveListRule_.add(look);
+        for (const FiveListReads& behind : fiveListBehind_) fiveListRule_.add(behind);
+        fiveListBehind_.clear();
     }
     showFiveList();
 }

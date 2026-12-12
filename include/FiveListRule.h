@@ -39,10 +39,11 @@ struct FiveListEntry {
 using FiveList = std::vector<FiveListEntry>;
 
 // One row of the list as the line reader read it on one cut: its text, its characters' mean and least certainty
-// (-1 where the cut was not read)
+// (-1 where the cut was not read) and the ms the read took (-1 where the row came read with its look)
 struct FiveListRowRead {
     std::string text;
     float mean = -1, least = -1;
+    float ms = -1;
 };
 // What looks summed give (FiveListSum): the likeliest list that adds up, its lead, the looks counted (0: not summed)
 struct FiveListSummed {
