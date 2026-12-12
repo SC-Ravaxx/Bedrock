@@ -220,6 +220,10 @@ void fiveHarvestFile(const std::string& file) {
 }
 
 std::string fiveLookJson(const FiveLook& look) {
+    return fiveLookJson(look, fiveReadsOf(look));
+}
+
+std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
     std::ostringstream out;
     out.setf(std::ios::fixed);
     out.precision(4);
@@ -231,9 +235,13 @@ std::string fiveLookJson(const FiveLook& look) {
         }
         return q + "\"";
     };
-    auto figure = [&](const char* name, const FiveFigure& f) {
-        out << ",\"" << name << "\":{\"seen\":" << f.seen << ",\"sure\":" << f.sure << ",\"whole\":" << f.whole
-            << ",\"text\":" << text(f.text) << ",\"p\":[";
+    // (`row`: the figure's reads as the tally takes them; null for the modifiers, no rows of the tally, which are
+    // written as the look has them - as is the rest of the line)
+    auto figure = [&](const char* name, const FiveFigure& f, const FiveRowReads* row) {
+        const FiveLineRead line = row ? row->line : FiveLineRead{f.lineText, f.lineMean};
+        const FiveLineRead label = row ? row->label : FiveLineRead{f.labelText, f.labelMean};
+        out << ",\"" << name << "\":{\"seen\":" << (row ? row->seen : f.seen) << ",\"sure\":" << f.sure << ",\"whole\":"
+            << (row ? row->whole : f.whole) << ",\"text\":" << text(row ? row->text : f.text) << ",\"p\":[";
         for (size_t i = 0; i < f.places.size(); i++) {
             const FivePlace& p = f.places[i];
             out << (i ? "," : "") << "{\"g\":" << text(p.glyphs) << ",\"c\":" << p.counters << ",\"s\":[";
@@ -243,21 +251,22 @@ std::string fiveLookJson(const FiveLook& look) {
             out << "]}";
         }
         out << "]";
-        if (f.lineMean >= 0) out << ",\"lt\":" << text(f.lineText) << ",\"lm\":" << f.lineMean << ",\"ll\":" << f.lineLeast;
-        if (f.labelMean >= 0)
-            out << ",\"bt\":" << text(f.labelText) << ",\"bm\":" << f.labelMean << ",\"bl\":" << f.labelLeast;
+        if (line.certainty >= 0)
+            out << ",\"lt\":" << text(line.text) << ",\"lm\":" << line.certainty << ",\"ll\":" << f.lineLeast;
+        if (label.certainty >= 0)
+            out << ",\"bt\":" << text(label.text) << ",\"bm\":" << label.certainty << ",\"bl\":" << f.labelLeast;
         out << "}";
     };
-    out << "{\"seen\":" << look.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
+    out << "{\"seen\":" << reads.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
         << ",\"rw\":" << look.resWords << ",\"iw\":" << look.instWords;
     if (look.byColourOnly) out << ",\"bc\":1";
     if (look.byModel) out << ",\"bym\":1";
-    figure("mass", look.mass);
-    figure("res", look.res);
-    figure("inst", look.inst);
-    figure("volume", look.volume);
-    figure("resDelta", look.resDelta);
-    figure("instDelta", look.instDelta);
+    figure("mass", look.mass, &reads.rows[FiveReads::MASS]);
+    figure("res", look.res, &reads.rows[FiveReads::RES]);
+    figure("inst", look.inst, &reads.rows[FiveReads::INST]);
+    figure("volume", look.volume, &reads.rows[FiveReads::VOLUME]);
+    figure("resDelta", look.resDelta, nullptr);
+    figure("instDelta", look.instDelta, nullptr);
     // the figures' rows on the tighter cut, where read (byTwoReadings, or
     // for the bench SCMINER_FIVE_LABEL_TWICE)
     {
@@ -266,10 +275,11 @@ std::string fiveLookJson(const FiveLook& look) {
         twice.precision(4);
         bool any = false;
         static const char* names[3] = {"mass", "res", "inst"};
-        for (size_t k = 0; k < look.tight.size() && k < 3; k++) {
-            const FiveLook::Tight& t = look.tight[k];
-            if (t.mean < 0) continue;
-            twice << (any ? "," : "") << "\"" << names[k] << "\":{\"t\":" << text(t.text) << ",\"m\":" << t.mean << "}";
+        for (size_t k = 0; k < 3; k++) {
+            const FiveLineRead& t = reads.rows[k].twice;
+            if (t.certainty < 0) continue;
+            twice << (any ? "," : "") << "\"" << names[k] << "\":{\"t\":" << text(t.text) << ",\"m\":" << t.certainty
+                  << "}";
             any = true;
         }
         if (any) out << ",\"twice\":{" << twice.str() << "}";
@@ -285,10 +295,13 @@ std::string fiveLookJson(const FiveLook& look) {
         for (int k = 0; k < 3; k++) {
             bool anyCut = false;
             for (int v = 0; v < 2; v++) {
-                const FiveLook::Tight& t = look.third[(size_t)(k * 2 + v)];
-                if (t.mean < 0) continue;
+                // (the cut from 180 units is the tally's read; the one from 160 the look's alone)
+                const FiveLook::Tight& cut = look.third[(size_t)(k * 2 + v)];
+                const FiveLineRead t = v == 1 ? reads.rows[k].third : FiveLineRead{cut.text, cut.mean};
+                if (t.certainty < 0) continue;
                 if (!anyCut) out << (anyFigure ? "," : "") << "\"" << names[k] << "\":{";
-                out << (anyCut ? "," : "") << "\"" << cuts[v] << "\":" << text(t.text) << ",\"" << cuts[v] << "m\":" << t.mean;
+                out << (anyCut ? "," : "") << "\"" << cuts[v] << "\":" << text(t.text) << ",\"" << cuts[v]
+                    << "m\":" << t.certainty;
                 anyCut = anyFigure = true;
             }
             if (anyCut) out << "}";

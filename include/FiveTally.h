@@ -1,0 +1,117 @@
+#pragma once
+// The 5.0 panel's figures decided by ONE tally of the line reader's reads, beside the FiveSteadier and in its place
+// where SCMINER_FIVE_TALLY is set. The spec is simple_replay.py's tally(); this is its port, line for line.
+//
+// A READ of a row is a line read - the row's own cut, its cut by label, the tighter cut, the stretched cut - sure at
+// FIVE_TALLY_SURE whose text, every space taken out, fits the row's form (MASS 1-5 numerals; RESISTANCE [+-NN%]NN%;
+// INSTABILITY [+-NN%]N.NN; the volume N.NN before SCU), and one more where the glyph reader reads the value a line
+// read of the same look reads. Per row the tally counts the reads of each value since its last restart. A row is
+// SETTLED on its leading value; the rock is GIVEN on a look that reads one of its three settled figures, never the
+// game's placeholder, with the volume where that is settled and the modifiers most of the figures' reads carry.
+// It RESTARTS where two rows contradict their leaders in one look, where one row does so twice running with the same
+// value, and after FIVE_TALLY_NO_READ_LOOKS looks without a read. Looks come in the order they are taken: no clock,
+// no picture and no reader in here.
+
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace SCMiner {
+
+struct RockStats;
+
+// The tally's constants, each as measured on 267 sightings with truth (simple_1212\NOTES_simple.md, replay_w56_v2.out)
+// A line read counts from this certainty: at it the reader is right on 96.9-100 % of its masses, 94.6-100 % of its
+// resistances and 88.6-100 % of its instabilities (13 sets, by cut and light), and its misreads come at every one
+inline constexpr double FIVE_TALLY_SURE = 0.90;
+// A row is settled by two reads alike: 248 sightings set at a median of 0.92 s, by three 230 at 1.49 s...
+inline constexpr int FIVE_TALLY_READS = 2;
+// ...of one look or more: a look's cuts are reads of their own (one look alone sets 201 of 204 at 0.76 s)...
+inline constexpr int FIVE_TALLY_LOOKS = 1;
+// ...its leader three times the runner-up's reads (15 misread looks, all the reader's dropped thin 1)
+inline constexpr int FIVE_TALLY_LEAD = 3;
+// Looks in a row without a read after which the rock is let go: against a time gap misread looks 16 -> 15, flips
+// 7 -> 5, 248 set either way
+inline constexpr int FIVE_TALLY_NO_READ_LOOKS = 4;
+
+// One line read of a row: its text and the reader's mean certainty, -1 where the cut was not read
+struct FiveLineRead {
+    std::string text;
+    float certainty = -1;
+};
+// A row of one look as the tally takes it
+struct FiveRowReads {
+    bool seen = false, whole = false;   // the glyph reader's figure: a word stands there, its text fills the format
+    std::string text;                   // ...and its text
+    FiveLineRead line;                  // the row's own cut (the log's lt / lm)
+    FiveLineRead label;                 // its cut by label (bt / bm)
+    FiveLineRead twice;                 // the tighter cut (twice.<row>.t / m); never the volume's
+    FiveLineRead third;                 // the stretched cut from 180 units (third.<row>.f2 / f2m); never the volume's
+};
+// One look's reads, filled once after FiveSteadier::add (fiveReadsOf, PanelFive.h): the bench's log line is written
+// from it (<csv>.looks.jsonl) and the tally reads it - what the log says is what the tally saw
+struct FiveReads {
+    enum { MASS, RES, INST, VOLUME, ROWS };
+    bool seen = false;                  // the panel's labels were found
+    FiveRowReads rows[ROWS];
+};
+
+class FiveTally {
+public:
+    // One look. True where the rock is given: `rock` then holds its mass, resistance and instability, the modifiers
+    // and the volume where its row is settled (0 where not: the volume never holds the rock back)
+    bool add(const FiveReads& look, RockStats& rock);
+    // The reader starts over: every count gone
+    void clear();
+
+private:
+    // one value of a row: its reads since the last restart and the looks they came from
+    struct Count {
+        int value = 0;
+        int reads = 0;
+        int looks = 0;
+    };
+    // a modifier line reads carried in front of a value of the resistance or the instability
+    struct Modifier {
+        int value = 0;
+        int modifier = 0;
+        int reads = 0;
+    };
+    // what one look reads: per row the values, one entry a read, and the modifiers its line reads carry
+    struct Look {
+        std::vector<int> values[FiveReads::ROWS];
+        std::vector<std::pair<int, int>> modifiers[2];   // (value, modifier): the resistance's, the instability's
+        bool none() const;
+    };
+    static Look readsOf(const FiveReads& look);
+    // the value with the most reads, the one read first among equals
+    static size_t leaderOf(const std::vector<Count>& counts);
+    // whether the look's reads start the tally again: two rows without their leading value, or one row the second
+    // look running with the same value (its first read's)
+    bool contradicts(const Look& now);
+    void restart();
+    void count(const Look& now);
+    // a row's leading value where it is settled; false where it is not
+    bool settled(int row, int& value) const;
+    // the modifier most line reads of a row's value carried (0: none of them carried one)
+    int modifierOf(int row, int value) const;
+    // the rock where its three figures are settled, are not the placeholder and the look reads one of them
+    bool given(const Look& now, RockStats& rock) const;
+
+    // In the order first read: among values (modifiers) read equally often the one read first leads
+    std::vector<Count> counts_[FiveReads::ROWS];
+    std::vector<Modifier> modifiers_[2];
+    // the value a row contradicted its leader with on the look before; unset where it did not
+    struct Pending {
+        bool set = false;
+        int value = 0;
+    };
+    Pending pending_[3];
+    int idle_ = 0;   // looks in a row without a read
+};
+
+// Whether the tally gives the 5.0 panel's rock in the steadier's place: SCMINER_FIVE_TALLY=1 (dev builds), read once
+bool fiveTallyDecides();
+
+}  // namespace SCMiner

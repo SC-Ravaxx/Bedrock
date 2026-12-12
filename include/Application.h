@@ -368,6 +368,9 @@ private:
     // ...and the 5.0 panel's looks read as one, for a rock no single look is
     // sure of (FiveSteadier)
     FiveSteadier fiveSteadier_;
+    // ...and, where SCMINER_FIVE_TALLY is set, the plain tally that gives the rock in its place (FiveTally.h). It
+    // lets a rock go by its own rules: the view going back (rockGone) leaves it its counts
+    FiveTally fiveTally_;
     int rockUnsettled_ = 0;       // looks in a row that found a panel and settled nothing
     RockScans::LookCheck rockCheck_;  // figures no rock can have wait, as unsettled ones do
     RockScans::MassCheck massCheck_;  // a line or face look's mass a numeral off the view's waits for a second

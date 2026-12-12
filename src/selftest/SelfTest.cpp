@@ -80,6 +80,7 @@ int runSelfTest() {
     checkShapeReader(allPassed);
     checkLooksAsOne(allPassed);
     checkReadAhead(allPassed);
+    checkFiveTally(allPassed);
     checkBreakModel(allPassed);
     checkQualitySlider(allPassed);
     checkMissionBook(allPassed);

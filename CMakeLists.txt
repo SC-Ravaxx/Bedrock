@@ -271,6 +271,8 @@ set(CORE_SOURCES
     src/panel/FiveListSum.cpp
     src/panel/FiveList.cpp
     src/panel/FiveSteadier.cpp
+    src/panel/FiveTally.cpp
+    src/panel/FiveTallyReads.cpp
     src/panel/FiveBench.cpp
     src/panel/FiveModel.cpp
     src/panel/FiveTurret.cpp
@@ -473,6 +475,7 @@ set(SOURCES
     src/selftest/MarkerLabelChecks.cpp
     src/selftest/LangChecks.cpp
     src/selftest/ReadAheadChecks.cpp
+    src/selftest/FiveTallyChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -510,6 +513,7 @@ set(HEADERS
     include/GaugeDigits.h
     include/RockContents.h
     include/PanelFive.h
+    include/FiveTally.h
     include/PanelFiveModel.h
     include/PanelFiveShapes.h
     include/PanelKeep.h
@@ -824,6 +828,7 @@ else()
             src/selftest/MarkerLabelChecks.cpp
             src/selftest/LangChecks.cpp
             src/selftest/ReadAheadChecks.cpp
+            src/selftest/FiveTallyChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

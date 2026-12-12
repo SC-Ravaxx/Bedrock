@@ -21,6 +21,8 @@
 // how severe it is, not whether a laser is in it; a rock under one SCU has
 // its volume with an SI prefix (754.38m SCU is 0.75438 SCU).
 
+#include "FiveTally.h"
+
 #include <opencv2/core.hpp>
 
 #include <array>
@@ -194,7 +196,12 @@ bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, 
 // (readPanelFive: a look under the sure bar with no word at its right edge)
 bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::string& before, const FiveSpot& there,
                     int looksSince, double screen);
-// For the bench: a look as one line of JSON
+// A look's reads as the tally takes them (FiveTally.h): of the look as the steadier took it, with the rows it read
+// (FiveSteadier::lastLook)
+FiveReads fiveReadsOf(const FiveLook& look);
+// For the bench: a look as one line of JSON, the reads the tally takes written from `reads` (fiveReadsOf(look)
+// where not given)
+std::string fiveLookJson(const FiveLook& look, const FiveReads& reads);
 std::string fiveLookJson(const FiveLook& look);
 
 // A figure as the second reader read its row (FiveFigure::lineText), taken

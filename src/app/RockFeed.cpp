@@ -422,7 +422,13 @@ void Application::lookForRock() {
         // ...and gives a rock only on independent evidence: the cuts of one row
         // are one voice (FiveSteadier::add, NOTES_five_glyph round 10)
         fiveSteadier_.twoVoices(true);
-        const bool steady = fiveSteadier_.add(lastFiveLook(), settled);
+        bool steady = fiveSteadier_.add(lastFiveLook(), settled);
+        // SCMINER_FIVE_TALLY (dev): the plain tally of the look's reads gives the rock in the steadier's place
+        // (FiveTally.h), and a look sure on its own is taken only as the tally gives it
+        if (fiveTallyDecides()) {
+            steady = fiveTally_.add(fiveReadsOf(fiveSteadier_.lastLook()), settled);
+            panel.found = false;
+        }
         noteFiveLookForList(frame.rows);   // (the list's looks before the figures: fiveListLinesAlike)
         panel.note += "; " + fiveSteadier_.note();
         // A look seen by colour only below the sure bar (FiveLook::colourBelowBar)
@@ -663,6 +669,7 @@ void Application::lookForRock() {
                     rockReadings_.clear();
                     rockSteadier_.clear();
                     fiveSteadier_.clear();
+                    fiveTally_.clear();
                     rockUnsettled_ = 0;
                     shownRock_ = {};
                     otherMass_ = 0;

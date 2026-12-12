@@ -259,6 +259,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // row, not every n-th.
     const bool sequence = DEV_ENV("SCMINER_FIVE_SEQUENCE") != nullptr;
     SCMiner::FiveSteadier steadier;
+    // SCMINER_FIVE_TALLY=1: the look's rock - the steady_* columns, the rock on view - is the plain tally's of the
+    // look's reads (FiveTally.h); the steadier still takes every look, asks for its reads and is let go as before
+    SCMiner::FiveTally tally;
     std::ofstream looks;
     size_t from = 0, to = files.size();
     if (sequence) {
@@ -335,6 +338,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         // rows it still needs by line: part of the look's time
         SCMiner::RockStats rock;
         bool settled = false;
+        SCMiner::FiveReads reads;   // the look's reads as the log writes them
         if (sequence) {
             // the app lets a rock go after 8 looks without the panel
             // (RockViewHold) and clears the steadier with it
@@ -365,6 +369,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 onView = SCMiner::RockStats();
                 viewGone();
             }
+            reads = SCMiner::fiveReadsOf(steadier.lastLook());
+            if (SCMiner::fiveTallyDecides()) settled = tally.add(reads, rock);
             if (settled) {
                 onView = rock;
                 if (panelLinesFive() && p.oreRow.area() > 0) {
@@ -410,7 +416,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         if (sequence) {
             // the look as the steadier took it, with the rows it read
             looks << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()
-                  << "\",\"look\":" << SCMiner::fiveLookJson(steadier.lastLook()) << "}\n";
+                  << "\",\"look\":" << SCMiner::fiveLookJson(steadier.lastLook(), reads) << "}\n";
             char steady[200];
             std::snprintf(steady, sizeof(steady), "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f", settled ? 1 : 0, rock.mass,
                           rock.resistance, rock.instability, rock.resistanceDelta, rock.instabilityDelta, rock.scu);
