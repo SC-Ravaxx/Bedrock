@@ -535,4 +535,157 @@ bool fiveMinusBefore(const cv::Mat& labelRow, double s, cv::Point2d at) {
     return up >= 0 && up < off && down >= 0 && down < off && left >= 0 && left < off;
 }
 
+// Reader round 32 (12 December 2026): fiveMinusBefore's twin for the plus.
+// On sunlit ground the line reader drops the modifiers' plus as it drops the
+// minus ('24%51%' for +24% 51%), or reads it as a numeral ('424%1%', '724%63%'
+// for +24%): the plus stands on the panel all the same. Its own pixels in the
+// row cut by label, as fiveMinusBefore reads the minus' - the same inks (each
+// of the brightest, the dimmest and the three channels less its opening; the
+// one whose numerals stand clearest over the empty row left of the modifier,
+// N at least twice E, N 12 or more), the same height (the numerals' centroid
+// + 0.9 units) -, and a plus is: the run of columns between dE - 40 and
+// dE - 28.5 nearest dE - 33.25 whose ink 1.25 units about that height
+// reaches max(N / 2, 1.15 E), 4 to 9.5 units long, from dE - 39 on; its own
+// row's column peaks 0.6 N or more; an upright arm through its middle (the
+// best of its middle column and one either side) inked unbroken at least 1.6
+// units above and 1.6 below that row (a minus' 1.1 at most); the bar's
+// columns more than 1.5 units from its middle clean (under max(N / 2,
+// 1.15 E)) 2 to 3.6 units above and below it - no numeral's bowl or stem, no
+// box -, and its rows clean (under max(0.35 N, E)) 1 to 3.5 units left of it. Replica over round 24's crops
+// of the 13 truth sets' rows by label (round32\plus32.py v4): seen on 730 of
+// 1020 rows whose modifier has a plus, on none of 1088 with a minus and none
+// of 1165 with no modifier
+bool fivePlusBefore(const cv::Mat& labelRow, double s, cv::Point2d at) {
+    if (labelRow.empty() || labelRow.type() != CV_8UC3 || s <= 0 || at.x <= 0 || at.y < 0) return false;
+    const int w = labelRow.cols, h = labelRow.rows;
+    auto ix = [&](double u) { return (int)std::floor(at.x + u * s + 0.5); };
+    auto iy = [&](double v) { return (int)std::floor(at.y + v * s + 0.5); };
+    auto near = [](double v) { return (int)std::floor(v + 0.5); };
+    auto whole = [](double v) { return (int)std::floor(v + 0.5); };
+    const int xa = (std::max)(0, ix(-21)), xb = (std::min)(w, ix(-1) + 1);
+    const int ya = (std::max)(0, iy(-1)), yb = (std::min)(h, iy(12) + 1);
+    const int ga = (std::max)(0, ix(-70)), gb = (std::min)(w, ix(-40) + 1);
+    if (xb - xa < 4 || yb - ya < 4 || gb - ga < 4) return false;
+    auto percentile = [](const cv::Mat& m, double q) {
+        std::vector<float> v;
+        v.reserve(m.total());
+        for (int y = 0; y < m.rows; y++) v.insert(v.end(), m.ptr<float>(y), m.ptr<float>(y) + m.cols);
+        std::sort(v.begin(), v.end());
+        const double pos = q * (double)(v.size() - 1);
+        const size_t lo = (size_t)pos;
+        return lo + 1 < v.size() ? v[lo] + (v[lo + 1] - v[lo]) * (pos - (double)lo) : (double)v[lo];
+    };
+    std::vector<cv::Mat> planes;
+    cv::split(labelRow, planes);
+    const cv::Mat chans[5] = {cv::max(cv::max(planes[0], planes[1]), planes[2]),
+                              cv::min(cv::min(planes[0], planes[1]), planes[2]), planes[0], planes[1], planes[2]};
+    const int k = (std::max)(9, (int)std::lround(15 * s) | 1);
+    const cv::Mat square = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k));
+    cv::Mat ink;
+    double N = 0, E = 0, clearest = -1;
+    for (const cv::Mat& c : chans) {
+        cv::Mat ground, diff, f;
+        cv::morphologyEx(c, ground, cv::MORPH_OPEN, square);
+        cv::subtract(c, ground, diff);
+        diff.convertTo(f, CV_32F);
+        const double n = percentile(f(cv::Rect(xa, ya, xb - xa, yb - ya)), 0.90);
+        const double e = percentile(f(cv::Rect(ga, 0, gb - ga, h)), 0.98);
+        if (n / (std::max)(e, 4.0) > clearest) {
+            clearest = n / (std::max)(e, 4.0);
+            ink = f;
+            N = n;
+            E = e;
+        }
+    }
+    if (N < 12 || clearest < 2.0) return false;
+    const double on = (std::max)(0.5 * N, 1.15 * E), off = (std::max)(0.35 * N, E);
+    auto at_ = [&](int y, int x) { return (double)ink.at<float>(y, x); };
+    double mass = 0, moment = 0;
+    for (int y = ya; y < yb; y++) {
+        for (int x = xa; x < xb; x++) {
+            if (at_(y, x) >= on) {
+                mass += at_(y, x);
+                moment += at_(y, x) * y;
+            }
+        }
+    }
+    if (mass <= 0) return false;
+    const double yc = moment / mass + 0.9 * s;
+    const int ma = (std::max)(0, near(yc - 1.25 * s)), mb = (std::min)(h, near(yc + 1.25 * s) + 1);
+    if (mb <= ma) return false;
+    std::vector<double> mid((size_t)w, 0.0);
+    for (int x = 0; x < w; x++) {
+        for (int y = ma; y < mb; y++) mid[(size_t)x] = (std::max)(mid[(size_t)x], at_(y, x));
+    }
+    // the bar: the run nearest the plus' centre
+    const int sa = (std::max)(0, ix(-40)), sb = (std::min)(w, ix(-28.5) + 1);
+    const double want = at.x - 33.25 * s;
+    int a = -1, b = -1;
+    for (int x = sa; x < sb;) {
+        if (mid[(size_t)x] < on) {
+            x++;
+            continue;
+        }
+        int y = x;
+        while (y + 1 < sb && mid[(size_t)y + 1] >= on) y++;
+        if (a < 0 || std::fabs((x + y) / 2.0 - want) < std::fabs((a + b) / 2.0 - want)) {
+            a = x;
+            b = y;
+        }
+        x = y + 1;
+    }
+    if (a < 0) return false;
+    const double length = (b - a + 1) / s;
+    if (length < 4.0 || length > 9.5 || (a - at.x) / s < -39.0) return false;
+    // its own row and its strength there
+    const int r0 = (std::max)(0, near(yc - 2.5 * s)), r1 = (std::min)(h, near(yc + 2.5 * s) + 1);
+    if (r1 <= r0) return false;
+    int row = r0;
+    double best = -1;
+    for (int y = r0; y < r1; y++) {
+        double sum = 0;
+        for (int x = a; x <= b; x++) sum += at_(y, x);
+        if (sum / (b - a + 1) > best) {
+            best = sum / (b - a + 1);
+            row = y;
+        }
+    }
+    double strength = 0;
+    for (int x = a; x <= b; x++) {
+        double peak = 0;
+        for (int y = (std::max)(0, row - 1); y < (std::min)(h, row + 2); y++) peak = (std::max)(peak, at_(y, x));
+        strength += peak;
+    }
+    if (strength / (b - a + 1) < 0.6 * N) return false;
+    // the upright arm through its middle, unbroken above and below its row
+    const int cc = near((a + b) / 2.0);
+    double up = 0, down = 0;
+    for (int x = cc - 1; x <= cc + 1; x++) {
+        if (x < 0 || x >= w) continue;
+        int top = row, bottom = row;
+        while (top - 1 >= 0 && at_(top - 1, x) >= on) top--;
+        while (bottom + 1 < h && at_(bottom + 1, x) >= on) bottom++;
+        const double u = (row - top) / s, d = (bottom - row) / s;
+        if ((std::min)(u, d) > (std::min)(up, down)) {
+            up = u;
+            down = d;
+        }
+    }
+    if (up < 1.6 || down < 1.6) return false;
+    // clean away from the arm above and below the bar, and left of it
+    auto most = [&](int y0, int y1, int x0, int x1) {   // [y0, y1) x [x0, x1), -1 where empty
+        double m = -1;
+        for (int y = (std::max)(0, y0); y < (std::min)(h, y1); y++) {
+            for (int x = (std::max)(0, x0); x < (std::min)(w, x1); x++) m = (std::max)(m, at_(y, x));
+        }
+        return m;
+    };
+    const int gap = (std::max)(1, whole(1.5 * s));
+    const int ua = near(row - 3.6 * s), ub = near(row - 2.0 * s) + 1, da = near(row + 2.0 * s), db = near(row + 3.6 * s) + 1;
+    const double ends = (std::max)((std::max)(most(ua, ub, a, cc - gap), most(ua, ub, cc + gap + 1, b + 1)),
+                                   (std::max)(most(da, db, a, cc - gap), most(da, db, cc + gap + 1, b + 1)));
+    const double left = most(near(row - 1.25 * s), near(row + 1.25 * s) + 1, a - whole(3.5 * s), a - whole(1.0 * s));
+    return ends >= 0 && ends < on && left >= 0 && left < off;
+}
+
 }  // namespace SCMiner

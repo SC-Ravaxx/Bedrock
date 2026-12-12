@@ -787,6 +787,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         seen.toneMapped = panelToneMapped();
         seen.scale = s;
         seen.instDeltaAt = cv::Point2d(-1, -1);
+        seen.resDeltaAt = cv::Point2d(-1, -1);
         seen.mass = taken(mass, WHOLE);
         seen.res = taken(res, PERCENT);
         seen.inst = taken(inst, TWO_PLACES);
@@ -833,6 +834,10 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             if (!seen.inst.labelRow.empty())
                 seen.instDeltaAt = cv::Point2d(L + lay.deltaEnd * s - (std::max)(0, X(102)),
                                                T + 2 * ROW_PITCH * s - (std::max)(0, Y(2 * ROW_PITCH - 5)));
+            // ...and the resistance's, for its modifier's plus (fivePlusBefore)
+            if (!seen.res.labelRow.empty())
+                seen.resDeltaAt = cv::Point2d(L + lay.deltaEnd * s - (std::max)(0, X(102)),
+                                              T + ROW_PITCH * s - (std::max)(0, Y(ROW_PITCH - 5)));
             // ...and those three rows cut three units tighter above and below
             // - another cut and, as the reader brings every row to one height,
             // another scale - for a second reading where one look needs it

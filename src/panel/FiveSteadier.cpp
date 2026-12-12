@@ -108,6 +108,42 @@ std::string minusOf(const std::string& numerals, const FiveLook& look) {
     return "-" + n;
 }
 
+// Reader round 32: minusOf's twin for the plus - a modifier whose row's cuts
+// read its numerals without a sign ("24%" of '24%51%', "u24%"), or with the
+// plus read as a numeral in front of them ("424%" of '424%1%', "724%" of
+// '724%63%': the reader makes 4, 7 or 1 of a plus on sunlit ground): "+24%"
+// where the plus' own pixels show in the look's row by label
+// (fivePlusBefore; the resistance's row, or the instability's), empty
+// otherwise - the sign then stays another look's. Never a minus, never
+// against a sign read
+std::string plusOf(const std::string& numerals, const FiveLook& look, bool resistance) {
+    const std::string n = !numerals.empty() && numerals[0] == 'u' ? numerals.substr(1) : numerals;
+    static const std::regex two("[0-9]{2}%"), plusAsNumeral("[147]([0-9]{2}%)");
+    std::smatch m;
+    std::string digits;
+    if (std::regex_match(n, two))
+        digits = n;
+    else if (std::regex_match(n, m, plusAsNumeral))
+        digits = m[1].str();
+    else
+        return std::string();
+    const FiveFigure& row = resistance ? look.res : look.inst;
+    if (!fivePlusBefore(row.labelRow, look.scale, resistance ? look.resDeltaAt : look.instDeltaAt)) return std::string();
+    return "+" + digits;
+}
+
+// Reader round 32, a measurement (dev SCMINER_FIVE_MODEL_READ=1, off by
+// default): a look found by the learned finder only is read as a look by
+// colour under the sure bar - its cuts by line, the game's data its voice
+// (dataLook, byGameData) - while its rock is not given, instead of no look
+bool modelLooksRead(bool given) {
+    static const bool on = [] {
+        const char* set = DEV_ENV("SCMINER_FIVE_MODEL_READ");
+        return set && std::atoi(set) != 0;
+    }();
+    return on && !given;
+}
+
 // A new start of the sums by label (massByLabelAnother) at the mass given
 // last (lastGiven, kept over restarts) is no new rock for the list (values
 // round 19c): the list sums go by the view's mass and restarts() (ContentsJob,
@@ -571,6 +607,7 @@ bool FiveSteadier::labelLook(const FiveLook& look, LabelLook& out) const {
         if (!(k == RES ? fivePercent(value, x) : fiveTwoPlaces(value, x))) return false;
         float delta = 0;
         if (modifier.empty() && k == INST) modifier = minusOf(unsignedBefore(before), last_);
+        if (modifier.empty()) modifier = plusOf(unsignedBefore(before), last_, k == RES);
         if (modifier.empty() && panelHyun()) modifier = unsignedBefore(before);
         if (!modifier.empty() ? modifier[0] != 'u' && !fiveDelta(modifier, delta)
                               : before.find_first_of("0123456789%+-") != std::string::npos)
@@ -1013,7 +1050,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         return std::any_of(heard_.begin(), heard_.end(), [&](const Heard& h) { return !h.byColour && h.figure == k; });
     };
     if (look.seen && look.byModel && look.colourBelowBar &&
-        (!waits || given_ || !heardClean(0) || !heardClean(1) || !heardClean(2))) {
+        (!waits || given_ || !heardClean(0) || !heardClean(1) || !heardClean(2)) && !modelLooksRead(given_)) {
         RockStats none;
         addLook(FiveLook(), none);
         return false;
@@ -1494,7 +1531,8 @@ bool FiveSteadier::cutsAgree(int k, bool readMore, std::string& value, std::stri
         // the rock whose cuts read it (modifiersMeet)
         if (unsignedOne.empty()) return false;
         const std::string minus = k == INST ? minusOf(unsignedOne, last_) : std::string();
-        modifier = !minus.empty() ? minus : "u" + unsignedOne;
+        const std::string plus = minus.empty() ? plusOf(unsignedOne, last_, k == RES) : std::string();
+        modifier = !minus.empty() ? minus : !plus.empty() ? plus : "u" + unsignedOne;
         return true;
     }
     if (!unsignedOne.empty() && unsignedOne != numeralsOf(signedOne)) return false;

@@ -131,6 +131,9 @@ struct FiveLook {
     // instability's row tops, in the pixels of that row's cut by label
     // (inst.labelRow): the place of its modifier's sign (fiveMinusBefore)
     cv::Point2d instDeltaAt{-1, -1};
+    // ...and the same for the resistance's row (res.labelRow), for its
+    // modifier's plus (fivePlusBefore)
+    cv::Point2d resDeltaAt{-1, -1};
 };
 
 // A 5.0 panel on the screen. False when there is none, and the 4.10 readers
@@ -172,6 +175,10 @@ bool fiveInkAtColourPlace(const FiveSpot& ink, const FiveSpot& colour, double sc
 // a sign the line reader dropped (reader round 24). False where it cannot
 // tell; never a plus.
 bool fiveMinusBefore(const cv::Mat& labelRow, double s, cv::Point2d at);
+// Its twin for a plus - a level bar with an upright arm through its middle,
+// in the sign's place of a modifier ending at `at`.x (reader round 32). False
+// where it cannot tell; never a minus.
+bool fivePlusBefore(const cv::Mat& labelRow, double s, cv::Point2d at);
 // Whether the MASS row read by line at the panel's right edge, the line not
 // sure of it (massByLine wants 0.90), is the mass the line read there sure on
 // a look before: the same whole number, 1 to 3 looks before, that look's label

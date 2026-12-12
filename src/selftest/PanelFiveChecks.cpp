@@ -3927,6 +3927,57 @@ void checkFivePanel(bool& allPassed) {
                                std::to_string(none) + std::to_string(faint) + std::to_string(fainter) + std::to_string(dash) +
                                std::to_string(streak) + std::to_string(plus) + std::to_string(plus2) + ")");
     }();
+
+    // Reader round 32: the modifiers' plus by its own pixels (fivePlusBefore)
+    // on made-up rows cut by label as the minus' above: a plus - a level bar
+    // dE - 36.5 .. dE - 29.5 at the numerals' mid-height and an upright arm
+    // through its middle from 2.7 to 9.7 units - seen at 1x and 2x and faint
+    // (0.7); not where none stands, too faint (0.4), a minus, a streak
+    // through the sign's place, or a bar with an upright at its end (a 4)
+    [&] {
+        auto rowOf = [](double s, double plus, int clutter) {
+            const cv::Point2d at((173.5 - 102) * s, 5 * s);
+            cv::Mat row((int)std::lround(22 * s), (int)std::lround(142 * s), CV_8UC3, cv::Scalar(20, 25, 30));
+            auto bar = [&](double u0, double v0, double u1, double v1, double share) {
+                const cv::Scalar ground(20, 25, 30), ink(235, 235, 240);
+                cv::rectangle(row, cv::Point((int)std::lround(at.x + u0 * s), (int)std::lround(at.y + v0 * s)),
+                              cv::Point((int)std::lround(at.x + u1 * s) - 1, (int)std::lround(at.y + v1 * s) - 1),
+                              ground + (ink - ground) * share, cv::FILLED);
+            };
+            static const double digits[11][4] = {{-28.5, 0, -21.5, 1.8},   {-27.5, 4.4, -21.5, 6.2}, {-28.5, 8.7, -21.5, 10.5},
+                                                 {-23.3, 0, -21.5, 10.5},  {-19.5, 0, -12.5, 1.8},   {-19.5, 0, -17.7, 6.2},
+                                                 {-19.5, 4.4, -12.5, 6.2}, {-14.3, 4.4, -12.5, 10.5}, {-19.5, 8.7, -12.5, 10.5},
+                                                 {-11, 0, -8, 3},          {-4, 7.5, -1, 10.5}};   // '3', '5', '%'
+            for (const auto& b : digits) bar(b[0], b[1], b[2], b[3], 1.0);
+            cv::line(row, cv::Point((int)std::lround(at.x - 2 * s), (int)std::lround(at.y)),
+                     cv::Point((int)std::lround(at.x - 10 * s), (int)std::lround(at.y + 10.5 * s)), cv::Scalar(235, 235, 240),
+                     (std::max)(1, (int)std::lround(1.8 * s)));
+            if (plus > 0) {
+                bar(-36.5, 5.3, -29.5, 7.1, plus);
+                bar(-33.9, 2.7, -32.1, 9.7, plus);
+            }
+            if (clutter == 1) bar(-33.5, 5.3, -29.5, 7.1, 1.0);                // a minus
+            if (clutter == 2) bar(-46, 5.3, -29.5, 7.1, 1.0);                  // a streak through the sign's place
+            if (clutter == 3) {                                                // a bar with an upright at its end
+                bar(-36.5, 5.3, -29.5, 7.1, 1.0);
+                bar(-31.3, 0, -29.5, 10.5, 1.0);
+            }
+            return std::make_pair(row, at);
+        };
+        auto seen = [&](double s, double plus, int clutter) {
+            const auto [row, at] = rowOf(s, plus, clutter);
+            return SCMiner::fivePlusBefore(row, s, at);
+        };
+        const bool plus = seen(1.0, 1.0, 0), plus2 = seen(2.0, 1.0, 0), none = seen(1.0, 0, 0), faint = seen(1.0, 0.7, 0),
+                   fainter = seen(1.0, 0.4, 0), minus = seen(1.0, 0, 1), minus2 = seen(2.0, 0, 1), streak = seen(1.0, 0, 2),
+                   four = seen(1.0, 0, 3);
+        allPassed &= check(plus && plus2 && !none && faint && !fainter && !minus && !minus2 && !streak && !four,
+                           "5.0 panel's modifiers: the plus by its own pixels - seen at 1x and 2x and faint (0.7), not "
+                           "where none stands, too faint (0.4), a minus, a streak through the sign's place or a bar with "
+                           "an upright at its end (got " + std::to_string(plus) + std::to_string(plus2) +
+                               std::to_string(none) + std::to_string(faint) + std::to_string(fainter) + std::to_string(minus) +
+                               std::to_string(minus2) + std::to_string(streak) + std::to_string(four) + ")");
+    }();
 }
 
 }  // namespace selftest_detail
