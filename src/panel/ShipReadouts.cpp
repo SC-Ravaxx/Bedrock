@@ -224,7 +224,7 @@ bool writtenAsUiText(const std::string& line) {
     for (size_t i = 0; i < t.size();) {
         size_t j = i + 1;
         if (digit(i)) {
-            while (figure(j)) ++j;
+            j = i + run(i);
             const bool joined = groupBefore(i, j - i) || groupAfter(j, j - i);
             if (!joined && static_cast<int>(j - i) >= UI_TEXT_FIGURES) return true;
         } else if (letter(i)) {
