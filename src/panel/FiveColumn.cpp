@@ -688,4 +688,238 @@ bool fivePlusBefore(const cv::Mat& labelRow, double s, cv::Point2d at) {
     return ends >= 0 && ends < on && left >= 0 && left < off;
 }
 
+// fiveThinOne's measures in units of the lettering, set on its replica (round31\voice31.py) over every given look
+// of the ten Gatac Hyun sets: a 1 put in where none stands on 0 of 7,001 figures, a dropped 1 back on 105 of 644
+namespace {
+
+constexpr double THIN_CUT_FROM = 102.0;    // the row is cut from the labels' 102 units (readPanelFive)
+constexpr double THIN_GROUND_FROM = 104;   // the ground: the empty row 104 - 136 units...
+constexpr double THIN_GROUND_TO = 136;
+constexpr double THIN_GROUND_Q = 0.98;     // ...its 98th percentile E
+constexpr double THIN_GROUND_FLOOR = 4.0;
+constexpr double THIN_INK_LEFT = 20;       // the figure: 20 units left of its end to 1 past it...
+constexpr double THIN_INK_BELOW = 12;      // ...from 1 unit above the row's top to 12 below
+constexpr double THIN_INK_Q = 0.90;        // its 90th percentile N
+constexpr double THIN_INK_MIN = 12;        // N at least, and at least twice E:
+constexpr double THIN_CLEAR_MIN = 2.0;
+constexpr double THIN_OPEN = 15;           // the opening's square: 15 units, 9 pixels at least
+constexpr int THIN_OPEN_MIN = 9;
+constexpr double THIN_LIT_N = 0.5;         // lit: max(N / 2, 1.15 E)
+constexpr double THIN_LIT_E = 1.15;
+constexpr double THIN_FAINT = 0.6;         // faint: 0.6 of lit (a 7's bar, a 0's joins)
+constexpr double THIN_ROWS_FROM = 1.5;     // the figure's rows 1.5 to 10.5 units below its top, halves at 6
+constexpr double THIN_ROWS_MID = 6;
+constexpr double THIN_ROWS_TO = 10.5;
+constexpr int THIN_ROWS_MIN = 4;
+constexpr double THIN_MASS_FROM = 104.0;   // figures from 104 (mass) or 176 units (instability), to 236.5
+constexpr double THIN_INST_FROM = 176.0;
+constexpr double THIN_FIGURES_TO = 236.5;
+constexpr double THIN_COLUMN = 0.4;        // a column of the figure: 0.4 of its rows lit
+constexpr double THIN_POINT_TO = 12.5;     // a point: lit 10.5 to 12.5 units below the top
+constexpr double THIN_TOP_FROM = 0.5;      // the top: 0.5 units above it to 2 below
+constexpr double THIN_TOP_TO = 2.0;
+constexpr double THIN_END_LEFT = 5;        // last piece: ends <= 5 units left of the figures' end, starts <= 2 right
+constexpr double THIN_END_RIGHT = 2;
+constexpr double THIN_GAP = 4.5;           // pieces of one figure: gaps under 4.5 units, 8 with a point in the gap
+constexpr double THIN_POINT_GAP = 8.0;
+constexpr double THIN_ABOVE_FROM = 2.5;    // clean above (2.5 to 0.8 units over the top) and below (12.8 to 14.5)
+constexpr double THIN_ABOVE_TO = 0.8;
+constexpr double THIN_BELOW_FROM = 12.8;
+constexpr double THIN_BELOW_TO = 14.5;
+constexpr double THIN_CLEAN_MAX = 0.25;    // ...where at most 0.25 of it is lit
+constexpr double THIN_ARM_FROM = 4;        // a 4's arm: rows 4 to 9 units below the top
+constexpr double THIN_ARM_TO = 9;
+constexpr double THIN_ZERO_GAP = 4.5;      // a 0's sides: joined at top and bottom across 4.5 units at most
+constexpr double THIN_WIDTH = 3.6;         // a 1: 3.6 units wide at most...
+constexpr double THIN_STEM = 0.85;         // ...lit on 0.85 of each half's rows
+constexpr double THIN_SEVEN_BAR = 3.0;     // no 7's bar over 3 units
+constexpr double THIN_FOUR_ARM = 2.5;      // no 4's arm over 2.5 units
+constexpr double THIN_MAYBE_STEM = 0.6;    // a narrow piece lit so that is no 1 leaves it open
+
+}  // namespace
+
+// A thin 1 the line reader dropped beside its neighbour in the Gatac Hyun's lettering, read by its own pixels
+// (213016: 51 read '5' on 20 of 43 looks, 11.31 '1.31' on 9 of 28 by label); never a 1 that is not there
+bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, const std::string& shorter,
+                 const std::string& longer) {
+    if (labelRow.empty() || labelRow.type() != CV_8UC3 || s <= 0 || end.x <= 0 || end.y < 0) return false;
+    bool oneMore = false;
+    if (longer.size() == shorter.size() + 1) {
+        for (size_t p = 0; p < longer.size() && !oneMore; p++)
+            oneMore = longer[p] == '1' && longer.substr(0, p) + longer.substr(p + 1) == shorter;
+    }
+    if (!oneMore) return false;
+    // the texts as pieces: each 1 an I, any other numeral a W (a run of them one), the point nothing
+    auto patternOf = [](const std::string& t) {
+        std::string out;
+        for (char c : t) {
+            if (c == '.') continue;
+            if (c < '0' || c > '9') return std::string();
+            const char p = c == '1' ? 'I' : 'W';
+            if (p == 'W' && !out.empty() && out.back() == 'W') continue;
+            out += p;
+        }
+        return out;
+    };
+    const std::string want = patternOf(longer), other = patternOf(shorter);
+    if (want.empty() || other.empty() || want == other) return false;
+    const int w = labelRow.cols, h = labelRow.rows;
+    // whole pixels as the replica rounds them (a half to the even one), the
+    // measures to the hundredth as it took them
+    auto px = [](double v) { return (int)std::nearbyint(v); };
+    auto hundredths = [](double v) { return std::nearbyint(v * 100.0) / 100.0; };
+    const double xe = end.x, yt = end.y;
+    auto ux = [&](double u) { return (u - THIN_CUT_FROM) * s; };
+    const int ga = (std::max)(0, px(ux(THIN_GROUND_FROM))), gb = (std::min)(w, px(ux(THIN_GROUND_TO)));
+    const int na = (std::max)(0, px(xe - THIN_INK_LEFT * s)), nb = (std::min)(w, px(xe + s) + 1);
+    const int ya = (std::max)(0, px(yt - s)), yb = (std::min)(h, px(yt + THIN_INK_BELOW * s) + 1);
+    if (gb - ga < 1 || nb - na < 1 || yb - ya < 1) return false;
+    auto percentile = [](const cv::Mat& m, double q) {
+        std::vector<float> v;
+        v.reserve(m.total());
+        for (int y = 0; y < m.rows; y++) v.insert(v.end(), m.ptr<float>(y), m.ptr<float>(y) + m.cols);
+        std::sort(v.begin(), v.end());
+        const double pos = q * (double)(v.size() - 1);
+        const size_t lo = (size_t)pos;
+        return lo + 1 < v.size() ? v[lo] + (v[lo + 1] - v[lo]) * (pos - (double)lo) : (double)v[lo];
+    };
+    std::vector<cv::Mat> planes;
+    cv::split(labelRow, planes);
+    const cv::Mat chans[5] = {cv::max(cv::max(planes[0], planes[1]), planes[2]),
+                              cv::min(cv::min(planes[0], planes[1]), planes[2]), planes[0], planes[1], planes[2]};
+    const int k = (std::max)(THIN_OPEN_MIN, px(THIN_OPEN * s) | 1);
+    const cv::Mat square = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k));
+    cv::Mat ink, green;
+    double N = 0, E = 0, clearest = -1, gN = 0, gE = 0, gq = -1;
+    for (int c = 0; c < 5; c++) {
+        cv::Mat ground, diff, f;
+        cv::morphologyEx(chans[c], ground, cv::MORPH_OPEN, square);
+        cv::subtract(chans[c], ground, diff);
+        diff.convertTo(f, CV_32F);
+        const double n = percentile(f(cv::Rect(na, ya, nb - na, yb - ya)), THIN_INK_Q);
+        const double e = percentile(f(cv::Rect(ga, 0, gb - ga, h)), THIN_GROUND_Q);
+        const double q = n / (std::max)(e, THIN_GROUND_FLOOR);
+        if (q > clearest) {
+            clearest = q;
+            ink = f;
+            N = n;
+            E = e;
+        }
+        if (c == 3) {
+            green = f;
+            gN = n;
+            gE = e;
+            gq = q;
+        }
+    }
+    // the green - the fringe's core - where the figure stands clear in it
+    if (gN >= THIN_INK_MIN && gq >= THIN_CLEAR_MIN) {
+        ink = green;
+        N = gN;
+        E = gE;
+        clearest = gq;
+    }
+    if (N < THIN_INK_MIN || clearest < THIN_CLEAR_MIN) return false;
+    const double on = (std::max)(THIN_LIT_N * N, THIN_LIT_E * E), soft = THIN_FAINT * on;
+    auto lit = [&](int y, int x) { return ink.at<float>(y, x) >= on; };
+    auto faint = [&](int y, int x) { return ink.at<float>(y, x) >= soft; };
+    const int r0 = (std::max)(0, px(yt + THIN_ROWS_FROM * s)), rm = px(yt + THIN_ROWS_MID * s),
+              r1 = (std::min)(h, px(yt + THIN_ROWS_TO * s) + 1);
+    if (r1 - r0 < THIN_ROWS_MIN || rm <= r0 || rm >= r1) return false;
+    std::vector<double> cov((size_t)w), up((size_t)w), lo((size_t)w);
+    for (int x = 0; x < w; x++) {
+        int a = 0, b = 0;
+        for (int y = r0; y < rm; y++) a += lit(y, x);
+        for (int y = rm; y < r1; y++) b += lit(y, x);
+        cov[(size_t)x] = (double)(a + b) / (r1 - r0);
+        up[(size_t)x] = (double)a / (rm - r0);
+        lo[(size_t)x] = (double)b / (r1 - rm);
+    }
+    const int xa = (std::max)(0, (int)std::floor(ux(mass ? THIN_MASS_FROM : THIN_INST_FROM))),
+              xb = (std::min)(w, (int)std::ceil(ux(THIN_FIGURES_TO)));
+    std::vector<std::pair<int, int>> pieces;
+    for (int x = xa; x < xb; x++) {
+        if (cov[(size_t)x] < THIN_COLUMN) continue;
+        if (!pieces.empty() && x == pieces.back().second + 1) pieces.back().second = x;
+        else pieces.emplace_back(x, x);
+    }
+    const int ba = (std::max)(0, px(yt + THIN_ROWS_TO * s)), bb = (std::min)(h, px(yt + THIN_POINT_TO * s) + 1);
+    const int ta = (std::max)(0, px(yt - THIN_TOP_FROM * s)), tb = (std::min)(h, px(yt + THIN_TOP_TO * s) + 1);
+    auto anyIn = [&](int y0, int y1, int x, bool weak) {
+        for (int y = y0; y < y1; y++) {
+            if (weak ? faint(y, x) : lit(y, x)) return true;
+        }
+        return false;
+    };
+    // the word at the figures' end, leftwards while the gaps stay short (a point's gap longer)
+    std::vector<std::pair<int, int>> word;
+    for (auto p = pieces.rbegin(); p != pieces.rend(); ++p) {
+        if (word.empty()) {
+            if (p->second >= xe - THIN_END_LEFT * s && p->first <= xe + THIN_END_RIGHT * s) word.push_back(*p);
+            continue;
+        }
+        const int gap = word.back().first - p->second - 1;
+        bool point = false;
+        for (int x = p->second + 1; x < word.back().first && !point && bb > ba; x++) point = anyIn(ba, bb, x, false);
+        if (gap <= THIN_GAP * s || (point && gap <= THIN_POINT_GAP * s)) word.push_back(*p);
+        else break;
+    }
+    if (word.empty()) return false;
+    std::reverse(word.begin(), word.end());
+    const int aa = (std::max)(0, px(yt - THIN_ABOVE_FROM * s)), ab = (std::max)(0, px(yt - THIN_ABOVE_TO * s));
+    const int da = (std::min)(h, px(yt + THIN_BELOW_FROM * s)), db = (std::min)(h, px(yt + THIN_BELOW_TO * s) + 1);
+    const int m0 = (std::max)(0, px(yt + THIN_ARM_FROM * s)), m1 = (std::min)(h, px(yt + THIN_ARM_TO * s) + 1);
+    struct Piece {
+        double width = 0, stem = 0, over = 0, arm = 0;
+        bool clean = true, zero = false;
+    };
+    std::vector<Piece> got(word.size());
+    for (size_t i = 0; i < word.size(); i++) {
+        const int x0 = word[i].first, x1 = word[i].second;
+        Piece& p = got[i];
+        p.width = hundredths((x1 - x0 + 1) / s);
+        for (int x = x0; x <= x1; x++) p.stem = (std::max)(p.stem, (std::min)(up[(size_t)x], lo[(size_t)x]));
+        p.stem = hundredths(p.stem);
+        for (const auto& band : {std::make_pair(aa, ab), std::make_pair(da, db)}) {
+            if (band.second <= band.first) continue;
+            int n = 0;
+            for (int y = band.first; y < band.second; y++) {
+                for (int x = x0; x <= x1; x++) n += lit(y, x);
+            }
+            if ((double)n / ((band.second - band.first) * (x1 - x0 + 1)) > THIN_CLEAN_MAX) p.clean = false;
+        }
+        int over = 0;   // a 7's bar: the top lit left of the stem over empty columns
+        for (int x = x0 - 1; x >= 0 && tb > ta && anyIn(ta, tb, x, true) && cov[(size_t)x] < THIN_COLUMN; x--) over++;
+        int arm = 0;    // a 4's arm: a row at mid-height lit from the stem leftwards
+        for (int y = m0; y < m1; y++) {
+            int n = 0;
+            for (int x = x0 - 1; x >= 0 && lit(y, x); x--) n++;
+            arm = (std::max)(arm, n);
+        }
+        p.over = hundredths(over / s);
+        p.arm = hundredths(arm / s);
+    }
+    // the sides of a 0: two pieces joined at the top and the bottom across a short gap
+    for (size_t i = 0; i + 1 < word.size(); i++) {
+        const int g0 = word[i].second + 1, g1 = word[i + 1].first - 1;
+        if (g1 < g0 || g1 - g0 + 1 > THIN_ZERO_GAP * s) continue;
+        bool top = tb > ta, bottom = bb > ba;
+        for (int x = g0; x <= g1 && (top || bottom); x++) {
+            top = top && anyIn(ta, tb, x, true);
+            bottom = bottom && anyIn(ba, bb, x, true);
+        }
+        if (top && bottom) got[i].zero = got[i + 1].zero = true;
+    }
+    std::string seen;
+    for (const Piece& p : got) {
+        const bool one = p.width <= THIN_WIDTH && p.stem >= THIN_STEM && p.clean && !p.zero &&
+                         p.over <= THIN_SEVEN_BAR && p.arm <= THIN_FOUR_ARM;
+        if (!one && p.width <= THIN_WIDTH && p.stem >= THIN_MAYBE_STEM && !p.zero) return false;   // a missed 1?
+        const char c = one ? 'I' : 'W';
+        if (c == 'W' && !seen.empty() && seen.back() == 'W') continue;
+        seen += c;
+    }
+    return seen == want;
+}
+
 }  // namespace SCMiner

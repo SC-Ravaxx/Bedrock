@@ -97,6 +97,11 @@ SELFTEST_READOUTS_MARKER_TAPE RCDATA "../tests/ship_readouts_marker_tape.png"
 SELFTEST_UI_TEXT_TOOLTIP RCDATA "../tests/ui_text_tooltip_150000.png"
 SELFTEST_UI_TEXT_COUNTER RCDATA "../tests/ui_text_counter_8000.png"
 SELFTEST_UI_TEXT_PRICE RCDATA "../tests/ui_text_price_248.png"
+// ...and three rows of the Gatac Hyun's figures cut by label out of his recording
+// (213016): its thin 1 by its own pixels (fiveThinOne)
+SELFTEST_FIVE_THIN_ONE_MASS51 RCDATA "../tests/five_thin_one_mass51.png"
+SELFTEST_FIVE_THIN_ONE_INST1060 RCDATA "../tests/five_thin_one_inst1060.png"
+SELFTEST_FIVE_THIN_ONE_INST1131 RCDATA "../tests/five_thin_one_inst1131.png"
 // A commodity terminal's BUY list at 1080, its column of cards alone: the
 // Datarunner's pieces take each card whole, its row of boxes with it
 SELFTEST_DATARUNNER_BUY RCDATA "../tests/datarunner/buy_cards_1080.png"

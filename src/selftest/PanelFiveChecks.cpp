@@ -3978,6 +3978,30 @@ void checkFivePanel(bool& allPassed) {
                                std::to_string(none) + std::to_string(faint) + std::to_string(fainter) + std::to_string(minus) +
                                std::to_string(minus2) + std::to_string(streak) + std::to_string(four) + ")");
     }();
+    // fiveThinOne on rows cut by label out of 213016 (look 303: 51 read '5', 10.60; look 1593: 11.31): 51 over 5 and
+    // 11.31 over 1.31 seen; 511, 151, 111.31 and 110.60 not
+    [&] {
+        const cv::Mat m51 = testPicture("five_thin_one_mass51.png", L"SELFTEST_FIVE_THIN_ONE_MASS51"),
+                      i1060 = testPicture("five_thin_one_inst1060.png", L"SELFTEST_FIVE_THIN_ONE_INST1060"),
+                      i1131 = testPicture("five_thin_one_inst1131.png", L"SELFTEST_FIVE_THIN_ONE_INST1131");
+        // (each cut's size, where the figures end and the row's top in it, as
+        // readPanelFive's note gave them: 'column at L,T xS')
+        auto seen = [](const cv::Mat& row, double s, double xe, double yt, bool mass, const char* shorter,
+                       const char* longer) {
+            return SCMiner::fiveThinOne(row, s, cv::Point2d(xe, yt), mass, shorter, longer);
+        };
+        const bool m = seen(m51, 0.9, 118, 4, true, "5", "51"), m511 = seen(m51, 0.9, 118, 4, true, "51", "511"),
+                   m151 = seen(m51, 0.9, 118, 4, true, "51", "151"),
+                   i = seen(i1131, 0.887, 117, 5, false, "1.31", "11.31"),
+                   i111 = seen(i1131, 0.887, 117, 5, false, "11.31", "111.31"),
+                   i110 = seen(i1060, 0.9, 118, 5, false, "10.60", "110.60");
+        allPassed &= check(!m51.empty() && !i1060.empty() && !i1131.empty() && m && !m511 && !m151 && i && !i111 && !i110,
+                           "5.0 panel's thin 1 in the Gatac Hyun's lettering by its own pixels: 51 over 5 and 11.31 over "
+                           "1.31 on rows cut by label out of his recording, never 511 or 151 over 51, 111.31 over 11.31 "
+                           "or 110.60 over 10.60 (got " +
+                               std::to_string(m) + std::to_string(m511) + std::to_string(m151) + std::to_string(i) +
+                               std::to_string(i111) + std::to_string(i110) + ")");
+    }();
 }
 
 }  // namespace selftest_detail

@@ -179,6 +179,10 @@ bool fiveMinusBefore(const cv::Mat& labelRow, double s, cv::Point2d at);
 // in the sign's place of a modifier ending at `at`.x (reader round 32). False
 // where it cannot tell; never a minus.
 bool fivePlusBefore(const cv::Mat& labelRow, double s, cv::Point2d at);
+// Whether a row cut by label shows `longer` where the line read `shorter`, the same less one numeral 1 (`end`: the
+// figures' end and the row's top in the cut, whole pixels); false where it shows `shorter` or cannot tell
+bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, const std::string& shorter,
+                 const std::string& longer);
 // Whether the MASS row read by line at the panel's right edge, the line not
 // sure of it (massByLine wants 0.90), is the mass the line read there sure on
 // a look before: the same whole number, 1 to 3 looks before, that look's label
@@ -350,6 +354,9 @@ private:
     // Whether a mass and volume fit the rock's composition (fiveMassFits),
     // its list read again where a kept one does not fit
     int massFits(float mass, float scu);
+    // The Gatac Hyun's mass or instability by label (k) with the 1 the line dropped, where the rock's tally or the
+    // own row reads it and the row's pixels show it (fiveThinOne); never a 1 taken out
+    void thinOne(int k);
     // The rock of the last look's rows by label alone, where its composition
     // vouches for the mass (see add); false where it does not
     bool byOneLook(const FiveLook& look, RockStats& rock);

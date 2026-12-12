@@ -209,6 +209,36 @@ int FiveSteadier::massFits(float mass, float scu) {
     return fit;
 }
 
+// The row by label reads the tally's or the own row's figure with one 1 more where its pixels show it, noted "bm+1'51'"
+// (213016: 02_51's 5 wrong '5' gone, 13_55 given at 5.24 s; the replica's false 1s: 0 of 7,001 figures)
+void FiveSteadier::thinOne(int k) {
+    constexpr double CUT_ABOVE_TOP = 5.0;     // readPanelFive cuts the rows by label 5 units above their tops
+    constexpr double PAST_MODIFIERS = 60.0;   // the figures end 60 units right of the modifiers' (233.5 - 173.5)
+    if (!panelHyun() || (k != MASS && k != INST)) return;
+    FiveFigure& row = k == MASS ? last_.mass : last_.inst;
+    const double s = last_.scale;
+    if (row.labelMean < 0 || row.labelRow.empty() || last_.instDeltaAt.x <= 0 || s <= 0) return;
+    const FiveRow kind = k == MASS ? FiveRow::MASS : FiveRow::INST;
+    std::string value, modifier;
+    if (!lineFigure(row.labelText, kind, value, modifier, nullptr)) return;
+    std::string t = row.labelText;
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    if (t.size() < value.size() || t.compare(t.size() - value.size(), value.size(), value) != 0) return;
+    std::vector<std::string> others;
+    for (const LineText& l : labels_[k]) others.push_back(l.text);
+    std::string own, ownModifier;
+    if (row.lineMean >= 0 && lineFigure(row.lineText, kind, own, ownModifier, nullptr)) others.push_back(own);
+    // the figures' end and the row's top in its cut, whole pixels as the replica rounds them
+    const cv::Point2d end(std::floor(last_.instDeltaAt.x + PAST_MODIFIERS * s + 0.5),
+                          k == INST ? std::floor(last_.instDeltaAt.y + 0.5) : -std::floor(0.5 - CUT_ABOVE_TOP * s));
+    for (const std::string& o : others) {
+        if (!fiveThinOne(row.labelRow, s, end, k == MASS, value, o)) continue;
+        row.labelText = t.substr(0, t.size() - value.size()) + o;
+        lastRows_ += std::string(" ") + (k == MASS ? "bm" : "bi") + "+1'" + o + "'";
+        return;
+    }
+}
+
 bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
     static const char* tags[] = {"bm", "br", "bi", "bv"};
     FiveFigure* rows[4] = {&last_.mass, &last_.res, &last_.inst, &last_.volume};
@@ -227,6 +257,7 @@ bool FiveSteadier::byOneLook(const FiveLook& look, RockStats& rock) {
             size_t cut = (std::min)(row.labelText.size(), (size_t)24);
             while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
             lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+            thinOne(k);
         }
         if (row.labelMean < 0 || !rowFigure(row.labelText, kinds[k], value[k], modifier[k], &before[k], false)) return false;
         if (!(k == MASS ? fiveWhole(value[k], x[k]) : k == RES ? fivePercent(value[k], x[k])
@@ -327,6 +358,7 @@ bool FiveSteadier::byTwoReadings(const FiveLook& look, RockStats& rock) {
             row.labelMean = (float)read.mean;
             row.labelLeast = (float)read.least;
             note(tags[k], row.labelText);
+            thinOne(k);
         }
         return row.labelMean < 0 ? Reading() : parse(k, row.labelText);
     };
@@ -2200,6 +2232,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
                 size_t cut = (std::min)(row.labelText.size(), (size_t)24);
                 while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
                 lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+                thinOne(k);
             }
             std::string v, modifier;
             float x = 0;
@@ -2510,6 +2543,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
                 size_t cut = (std::min)(row.labelText.size(), (size_t)24);
                 while (cut > 0 && cut < row.labelText.size() && (static_cast<unsigned char>(row.labelText[cut]) & 0xC0) == 0x80) cut--;
                 lastRows_ += std::string(" ") + tags[k] + "'" + row.labelText.substr(0, cut) + "'";
+                thinOne(k);
             }
             std::string v, modifier;
             float x = 0;
