@@ -106,6 +106,38 @@ cv::Rect searchBox(const cv::Rect& last, bool widened, const cv::Rect& bounds) {
     return box;
 }
 
+namespace {
+
+// The bright strokes thinner than STROKE_PX: the whiteness (the least of
+// blue, green and red) less its grey opening
+cv::Mat strokesOf(const cv::Mat& bgr) {
+    std::vector<cv::Mat> planes;
+    cv::split(bgr, planes);
+    cv::Mat least, strokes;
+    cv::min(planes[0], planes[1], least);
+    cv::min(least, planes[2], least);
+    cv::morphologyEx(least, strokes, cv::MORPH_TOPHAT,
+                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size(STROKE_PX, STROKE_PX)));
+    return strokes;
+}
+
+// The plate's strokes matched over the box's: `corr`, `best` and `at` taken
+// over when they reach MIN_SCORE
+bool strokesMatch(const cv::Mat& box, const cv::Mat& plate, cv::Mat& corr, double& best, cv::Point& at) {
+    cv::Mat strokeCorr;
+    cv::matchTemplate(strokesOf(box), strokesOf(plate), strokeCorr, cv::TM_CCOEFF_NORMED);
+    double strokeBest = 0.0;
+    cv::Point strokeAt;
+    cv::minMaxLoc(strokeCorr, nullptr, &strokeBest, nullptr, &strokeAt);
+    if (!(strokeBest >= MIN_SCORE)) return false;
+    corr = strokeCorr;
+    best = strokeBest;
+    at = strokeAt;
+    return true;
+}
+
+}  // namespace
+
 Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& plate, const cv::Rect& last) {
     Step step;
     step.place = last;
@@ -119,7 +151,9 @@ Step followStep(const cv::Mat& box, const cv::Point& boxOrigin, const cv::Mat& p
     cv::Point at;
     cv::minMaxLoc(corr, nullptr, &best, nullptr, &at);
     step.score = best;
-    if (!(best >= MIN_SCORE)) return step;   // (a flat box answers NaN)
+    // (a flat box answers NaN); under MIN_SCORE the strokes alone (see the header)
+    if (!(best >= MIN_SCORE) && !strokesMatch(box, plate, corr, best, at)) return step;
+    step.score = best;
     step.found = true;
     cv::Point chosen = at;
     // Within a pixel of the last place and no clearly better there: the last

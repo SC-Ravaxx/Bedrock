@@ -79,6 +79,11 @@ SELFTEST_FIVE_MARKER_6000 RCDATA "../tests/five_marker_6000.png"
 SELFTEST_FIVE_QUEUE_CUT RCDATA "../tests/five_queue_cut_100000.png"
 SELFTEST_FIVE_MARKER_7200 RCDATA "../tests/five_marker_7200_stop.png"
 SELFTEST_FIVE_MARKER_17080 RCDATA "../tests/five_marker_17080_stop.png"
+// A far 1,920 in flight (the recording of 11 December 2026): the reading's plate,
+// the next picture with the ridge and the sky behind it, the same place with it gone
+SELFTEST_LABEL_FAR_READING RCDATA "../tests/label_far_1920_reading.png"
+SELFTEST_LABEL_FAR_RIDGE RCDATA "../tests/label_far_1920_ridge.png"
+SELFTEST_LABEL_FAR_GONE RCDATA "../tests/label_far_1920_gone.png"
 // A commodity terminal's BUY list at 1080, its column of cards alone: the
 // Datarunner's pieces take each card whole, its row of boxes with it
 SELFTEST_DATARUNNER_BUY RCDATA "../tests/datarunner/buy_cards_1080.png"

@@ -104,7 +104,16 @@ cv::Rect searchBox(const cv::Rect& last, bool widened, const cv::Rect& bounds);
 // last place that is not better than the last place by HOLD_MARGIN keeps the
 // last place, so two equal places do not take turns. Integer pixels, nothing
 // smoothed.
+// Where the picture does not match at MIN_SCORE, its bright strokes alone
+// may: the plate is see-through, and its picture carries what stood behind it
+// at the reading. A far marker over a mountain's face, the ridge and the sky
+// sliding behind it at 215 m/s (the recording of 11 Dec, 1,920 at 21:36:38 and
+// 21:38:03), matched 0.37-0.48 while it stood there; its strokes - the
+// whiteness less its grey opening by STROKE_PX: the figures and the pin
+// without the wider sky and ground - 0.64-0.84, and 0.25-0.39 on the pictures
+// where the game had taken the marker away.
 constexpr double MIN_SCORE = 0.65;
+constexpr int STROKE_PX = 5;
 constexpr double HOLD_MARGIN = 0.02;
 struct Step {
     bool found = false;

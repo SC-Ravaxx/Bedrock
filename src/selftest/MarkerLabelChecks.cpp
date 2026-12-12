@@ -889,6 +889,28 @@ void checkMarkerLabel(bool& allPassed) {
                                "one without it (got " + (renewed ? rectText(*renewed) : std::string("nothing")) +
                                (none ? ", found in the empty one" : "") + ")");
     }
+    // A far 1,920 over a mountain's face (21:36:37.5 on the recording of 11 Dec), the next picture 0.7 s later with
+    // the ridge and the sky behind its see-through plate: found 2 px left and 7 px up, where it stands; 0.66 s
+    // later the game had taken it away - not found
+    {
+        const cv::Mat reading = testPicture("label_far_1920_reading.png", L"SELFTEST_LABEL_FAR_READING");
+        const cv::Mat ridge = testPicture("label_far_1920_ridge.png", L"SELFTEST_LABEL_FAR_RIDGE");
+        const cv::Mat gone = testPicture("label_far_1920_gone.png", L"SELFTEST_LABEL_FAR_GONE");
+        if (reading.empty() || ridge.empty() || gone.empty()) {
+            allPassed &= check(false, "marker label: tests/label_far_1920_*.png are beside the build or inside the exe");
+        } else {
+            const cv::Rect last(36, 36, reading.cols, reading.rows);
+            const cv::Rect box = ML::searchBox(last, false, cv::Rect(0, 0, ridge.cols, ridge.rows));
+            const ML::Step there = ML::followStep(ridge(box), box.tl(), reading, last);
+            const ML::Step away = ML::followStep(gone(box), box.tl(), reading, last);
+            allPassed &= check(there.found && std::abs(there.place.x - 34) <= 2 && std::abs(there.place.y - 29) <= 2,
+                               "marker label: a far marker with the ridge and the sky behind its plate now is followed "
+                               "by its strokes (" + (there.found ? rectText(there.place) : std::string("lost")) +
+                                   ", score " + std::to_string(there.score).substr(0, 4) + ")");
+            allPassed &= check(!away.found, "marker label: the same place with the marker gone is not taken for it "
+                                            "(score " + std::to_string(away.score).substr(0, 4) + ")");
+        }
+    }
 }
 
 // The signature on show goes with its marker (ShownSignature.h), on made-up
