@@ -554,6 +554,65 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                "look reads the same, and takes the same mass and another rock's at once");
         }
 
+        // A 5.0 look whose mass is one numeral off the rock held is another
+        // rock where its instability is off too by more than a misread, and
+        // its resistance or SCU as well, each with the same modifier printed:
+        // his Hyun recording of 11 December 2026 on Nyx I, 51 kg after 56 kg
+        // and 46 kg after another 56 kg - the view held the 56 over them for
+        // 5 and 7 s - and 707 kg after 727 kg on 2 December, both at 1 %
+        {
+            using namespace SCMiner::RockScans;
+            auto five = [](float mass, float resistance, float instability) {
+                SCMiner::RockStats r;
+                r.mass = mass;
+                r.resistance = resistance;
+                r.instability = instability;
+                r.scu = 1.88f;
+                r.deltasRead = true;
+                r.resistanceDelta = 25;
+                r.instabilityDelta = -35;
+                r.resistanceAdjusted = true;
+                return r;
+            };
+            const SCMiner::RockStats r56 = five(56, 60, 11.46f), r51 = five(51, 57, 10.60f);
+            SCMiner::RockStats r727 = five(727, 1, 1.26f), r707 = five(707, 1, 1.07f);
+            r727.scu = 23.92f;
+            r707.scu = 20.96f;
+            r707.resistanceDelta = 24;
+            const bool pairs = anotherRock(r56, r51) && anotherRock(r51, r56) &&
+                               anotherRock(five(56, 62, 12.89f), five(46, 47, 7.08f)) && anotherRock(r727, r707);
+            // a misread stays the rock: the mass alone off, the resistance or
+            // the instability the same, or both one numeral off themselves
+            const bool misreads = !anotherRock(r56, five(58, 60, 11.46f)) && !anotherRock(r56, five(51, 60, 10.60f)) &&
+                                  !anotherRock(r56, five(51, 57, 11.46f)) && !anotherRock(r56, five(51, 61, 11.40f));
+            // ...and the scan's placeholder (no instability yet) one numeral
+            // off, whatever its SCU and resistance
+            SCMiner::RockStats placeholder = five(58, 0, 0);
+            placeholder.scu = 4.43f;
+            const bool notYet = !anotherRock(r56, placeholder);
+            // another modifier printed (a laser, a module), or figures without
+            // them (4.10's): not asked
+            SCMiner::RockStats module = r51;
+            module.resistanceDelta = 10;
+            module.instabilityDelta = -20;
+            SCMiner::RockStats older = r51;
+            older.deltasRead = false;
+            const bool unasked = !anotherRock(r56, module) && !anotherRock(r56, older);
+            // the view takes the 51 at once; the 51's misread 5 (its 1 dropped)
+            // still waits for a second look, after the 56 as after the 51
+            MassCheck view, dropped, dropped56;
+            const bool atOnce = view.takes(r56, r51);
+            SCMiner::RockStats five5 = r51;
+            five5.mass = 5;
+            five5.scu = 0;
+            const bool waits = !dropped.takes(r51, five5) && !dropped56.takes(r56, five5) && dropped56.takes(r56, five5);
+            allPassed &= check(pairs && misreads && notYet && unasked && atOnce && waits,
+                               "a 5.0 look whose mass is one numeral off the rock held is another rock when its "
+                               "instability is off too, and its resistance or SCU, each beyond a misread with the same "
+                               "modifier (51 kg at 57 % and 10.60 after 56 kg at 60 % and 11.46); the view takes it at "
+                               "once, and a mass off alone or with one figure stays a misread");
+        }
+
         // ...and the report that shares them with the service
         // (server/refinery/README.md, "Rock scans")
         {

@@ -94,6 +94,11 @@ bool oneNumeralApart(float a, float b, int places);
 // MOLE's turret, 15,223 kg showed with the SCU of the 12,229 kg rock before
 // it, and of his 1,079 looks of 17 September 2026 by the face reader, 16
 // showed figures no look had read together.
+//
+// A mass one numeral off is another rock too where the instability differs by
+// more than a misread and the resistance or the SCU does as well, on a 5.0
+// panel with the same modifiers (51 kg at 57 % and 10.60 after 56 kg at 60 %
+// and 11.46).
 bool anotherRock(const RockStats& held, const RockStats& look);
 // ...its last rule alone: the look's mass more than a quarter off the held
 // one. The app's rock view, its list and the loadout check go by it too.
@@ -119,7 +124,9 @@ bool numeralOff(float a, float b);
 // window the view takes the middle of, so the look after one stood alone,
 // and the view showed those masses and lost the SCU with them. The other
 // figures are not asked: the instability the shapes settled for that rock
-// was 513.11 for 513.44, so they could not tell the same rock either.
+// was 513.11 for 513.44, so they could not tell the same rock either - but
+// for a 5.0 panel's mass one numeral other whose instability and resistance
+// or SCU differ too, which is another rock (anotherRock) and taken at once.
 class MassCheck {
 public:
     // Whether the view takes the look now, the view showing `shown`

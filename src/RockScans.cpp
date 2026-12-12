@@ -115,9 +115,42 @@ bool massFarOff(float held, float look) {
     return std::fabs(look - held) > held * 0.25f;
 }
 
+// A mass one numeral off the held rock's (oneNumeralApart, 51 and 56 kg) is
+// another rock all the same where its other figures differ too: the
+// instability by more than a misread, and the resistance or the SCU as well.
+// Only between a 5.0 panel's figures - the steadier gives each on two voices -
+// and each figure only where the modifier printed beside it is the same on
+// both: a laser or a module that changes a modifier changes that figure of one
+// rock. A placeholder's instability of 0 is no reading. His Hyun recording of
+// 11 December 2026 on Nyx I: 51 kg at 57 % and 10.60 on the look after 56 kg
+// at 60 % and 11.46, and 46 kg at 47 % and 7.08 after another 56 kg at 62 %
+// and 12.89 - the view held the 56 over them for 5.3 and 7.0 s, gave it again
+// three times and showed the 51's misread 5 kg for 13 s; and the session of
+// 2 December 2026, 707 kg at 1.07 and 20.96 SCU after 727 kg at 1.26 and
+// 23.92 SCU, both at 1 % - the view held the 727 over it.
+static bool oneNumeralOffRock(const RockStats& held, const RockStats& look) {
+    if (!held.deltasRead || !look.deltasRead) return false;
+    if (held.mass <= 0 || look.mass <= 0 || std::fabs(held.mass - look.mass) <= 1.0f) return false;
+    if (!oneNumeralApart(held.mass, look.mass, 0)) return false;
+    if (held.instability <= 0 || look.instability <= 0 || held.instabilityDelta != look.instabilityDelta) return false;
+    if (std::fabs(held.instability - look.instability) <= 0.011f ||
+        oneNumeralApart(held.instability, look.instability, 2)) {
+        return false;
+    }
+    const bool scu = held.scu > 0 && look.scu > 0 && std::fabs(held.scu - look.scu) > 0.011f &&
+                     !oneNumeralApart(held.scu, look.scu, 2);
+    const bool resistance = held.resistance >= 0 && look.resistance >= 0 &&
+                            held.resistanceDelta == look.resistanceDelta &&
+                            held.resistanceAdjusted == look.resistanceAdjusted &&
+                            std::fabs(held.resistance - look.resistance) > 0.5f &&
+                            !oneNumeralApart(held.resistance + 1000, look.resistance + 1000, 0);
+    return scu || resistance;
+}
+
 bool anotherRock(const RockStats& held, const RockStats& look) {
     if (held.mass <= 0 || look.mass <= 0) return false;
-    if (std::fabs(held.mass - look.mass) <= 1.0f || oneNumeralApart(held.mass, look.mass, 0)) return false;
+    if (std::fabs(held.mass - look.mass) <= 1.0f) return false;
+    if (oneNumeralApart(held.mass, look.mass, 0)) return oneNumeralOffRock(held, look);
     // ...and another figure: each where both have it
     const bool scus = held.scu > 0 && look.scu > 0;
     const bool instabilities = held.instability > 0 && look.instability > 0;
@@ -159,7 +192,8 @@ bool numeralOff(float a, float b) {
 }
 
 bool MassCheck::takes(const RockStats& shown, const RockStats& look) {
-    if (!numeralOff(shown.mass, look.mass)) {
+    // (one numeral off with the other figures off too: another rock - oneNumeralOffRock)
+    if (!numeralOff(shown.mass, look.mass) || oneNumeralOffRock(shown, look)) {
         waiting_ = 0;
         return true;
     }
