@@ -45,6 +45,7 @@
 #include "GlyphReader.h"
 #include "HudEvidence.h"
 #include "MarkerLabel.h"
+#include "ShipReadouts.h"
 #include "ScreenCapture.h"
 #include "SignatureAnalyzer.h"
 #include "TextLineReader.h"
@@ -135,6 +136,8 @@ public:
             auto value = glyphs_.read(crop, &reading, isSignature, &known, isSum, row.area() > 0 ? &row : nullptr,
                                       secondChances-- > 0);
             if (!value) continue;
+            // the ship's own emission readouts are no marker (ShipReadouts.h)
+            if (SCMiner::amongShipReadouts(search, reading.digitBox + label.tl())) continue;
             std::string exactName;
             int exactCount = 0;
             const bool single = analyzer_.isExactMatch(*value, exactName, exactCount);

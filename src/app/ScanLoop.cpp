@@ -1,6 +1,7 @@
 // The live scan's round (processScanWithGUI): capture, find, read and show a
 // signature, the second reader's looks, and logScan's line in debug/scan_log.csv.
 #include "AppInternal.h"
+#include "ShipReadouts.h"
 
 namespace SCMiner {
 
@@ -306,9 +307,15 @@ void Application::processScanWithGUI() {
         auto isSum = [this](int v) { return analyzer_.isKnownSignature(v); };
         // where the ship is: Nyx I's own rocks read other values
         const std::vector<int> known = analyzer_.knownSignatures();
-        if (auto glyphValue = glyphReader_.read(candidate.image, &glyphReading, isSignature, &known, isSum,
-                                                candidate.row.area() > 0 ? &candidate.row : nullptr,
-                                                secondChancesLeft-- > 0)) {
+        auto glyphValue = glyphReader_.read(candidate.image, &glyphReading, isSignature, &known, isSum,
+                                            candidate.row.area() > 0 ? &candidate.row : nullptr,
+                                            secondChancesLeft-- > 0);
+        // The ship's own emission readouts are no marker (ShipReadouts.h)
+        if (glyphReading.digitBox.area() > 0 &&
+            amongShipReadouts(candidate.source, glyphReading.digitBox + candidate.origin)) {
+            continue;
+        }
+        if (glyphValue) {
             std::string glyphName;
             int glyphCluster = 0;
             // A reading that needed a hesitant glyph resolved has to be

@@ -3,6 +3,7 @@
 // label locator, the report and where-to-find table, the HDR tone curve.
 #include "SelfTestSupport.h"
 #include "DuplicationRetry.h"
+#include "ShipReadouts.h"
 #ifndef _WIN32
 #include "LinuxCapture.h"
 #include "PortalCapture.h"
@@ -1063,6 +1064,43 @@ void checkLabelLocator(bool& allPassed) {
         cv::Mat empty(900, 2400, CV_8UC3, cv::Scalar(18, 14, 10));
         allPassed &= check(capture.locateSignatureLabels(empty).empty(),
                            "Locator reports nothing on an empty scene");
+    }
+    // The ship's own emission readouts are no marker (ShipReadouts.h): the NAV HUD's EM plate between its IR and
+    // CS plates with the ship rolled (the recording of 11 Dec 2026), a cockpit radar's IR 2,000 beside its EM -
+    // and not a scan marker's 2,000 of the same flight nor a marker's 11,700 among cyan asteroid specks (19 Nov),
+    // nor a marker's 1,920 whose figures the heading tape's "200" follows 6.4 heights left, 0.19 off their line.
+    // Each picture is the function's whole room about the figures.
+    {
+        struct Readout {
+            const char* file;
+            const wchar_t* resource;
+            cv::Rect digits;
+            bool among;
+            const char* what;
+        };
+        const Readout READOUTS[] = {
+            {"ship_readouts_nav.png", L"SELFTEST_READOUTS_NAV", cv::Rect(169, 52, 49, 16), true,
+             "the NAV HUD's EM 10,534 between its IR and CS plates, rolled,"},
+            {"ship_readouts_radar.png", L"SELFTEST_READOUTS_RADAR", cv::Rect(137, 42, 46, 13), true,
+             "a radar screen's IR 2,000 beside its EM 4,844"},
+            {"ship_readouts_marker_2000.png", L"SELFTEST_READOUTS_MARKER_2000", cv::Rect(159, 49, 48, 15), false,
+             "a scan marker's 2,000 above the heading tape"},
+            {"ship_readouts_marker_specks.png", L"SELFTEST_READOUTS_MARKER_SPECKS", cv::Rect(137, 42, 38, 13), false,
+             "a scan marker's 11,700 among cyan specks"},
+            {"ship_readouts_marker_tape.png", L"SELFTEST_READOUTS_MARKER_TAPE", cv::Rect(159, 49, 40, 15), false,
+             "a scan marker's 1,920 with the heading tape's 200 below its line"},
+        };
+        for (const Readout& r : READOUTS) {
+            const cv::Mat picture = testPicture(r.file, r.resource);
+            if (picture.empty()) {
+                allPassed &= check(false, std::string("tests/") + r.file + " is beside the build or inside the exe");
+                continue;
+            }
+            const bool among = SCMiner::amongShipReadouts(picture, r.digits);
+            allPassed &= check(among == r.among, std::string("the ship's own readouts: ") + r.what +
+                                                     (r.among ? " is one of them" : " is none of them") +
+                                                     " (tests/" + r.file + ")");
+        }
     }
 }
 

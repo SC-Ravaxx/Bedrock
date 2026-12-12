@@ -8,6 +8,7 @@
 #include "FileTimes.h"
 #include "LaserRange.h"
 #include "GlyphReader.h"
+#include "ShipReadouts.h"
 #include "OCREngine.h"
 #include "PanelFive.h"
 #include "PanelKeep.h"
@@ -850,6 +851,9 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
             auto glyphValue = reader.read(crop, &reading, isSignature, &known, isSum,
                                           rowHint.area() > 0 ? &rowHint : nullptr,
                                           nearestLeft-- > 0);
+            // The ship's own emission readouts are no marker (ShipReadouts.h)
+            const bool readout =
+                reading.digitBox.area() > 0 && SCMiner::amongShipReadouts(search, reading.digitBox + label.tl());
             readMs += msSince(readStart);
             // SCMINER_PIPE_CANDS=1: every candidate as the reader saw it, one line each, in
             // the frame's pixels - for laying another recogniser over the very same crops
@@ -877,8 +881,10 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
                               << (label.y + area.y + reading.plate.y) << " " << reading.plate.width << "x"
                               << reading.plate.height;
                 }
+                if (readout) std::cout << " readouts";
                 std::cout << std::endl;
             }
+            if (readout) continue;
             if (glyphValue) {
                 // A structurally clean row that spells no table value: what the
                 // table filter alone is holding back. Counted to know what

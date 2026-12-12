@@ -108,6 +108,11 @@ BEDROCK_BLOB(bedrock_blob_selftest_label_far_ridge, BEDROCK_TESTS_DIR "/label_fa
 BEDROCK_BLOB(bedrock_blob_selftest_label_far_gone, BEDROCK_TESTS_DIR "/label_far_1920_gone.png")
 BEDROCK_BLOB(bedrock_blob_selftest_label_far_figures_reading, BEDROCK_TESTS_DIR "/label_far_1920_figures_reading.png")
 BEDROCK_BLOB(bedrock_blob_selftest_label_far_figures_slope, BEDROCK_TESTS_DIR "/label_far_1920_figures_slope.png")
+BEDROCK_BLOB(bedrock_blob_selftest_readouts_nav, BEDROCK_TESTS_DIR "/ship_readouts_nav.png")
+BEDROCK_BLOB(bedrock_blob_selftest_readouts_radar, BEDROCK_TESTS_DIR "/ship_readouts_radar.png")
+BEDROCK_BLOB(bedrock_blob_selftest_readouts_marker_2000, BEDROCK_TESTS_DIR "/ship_readouts_marker_2000.png")
+BEDROCK_BLOB(bedrock_blob_selftest_readouts_marker_specks, BEDROCK_TESTS_DIR "/ship_readouts_marker_specks.png")
+BEDROCK_BLOB(bedrock_blob_selftest_readouts_marker_tape, BEDROCK_TESTS_DIR "/ship_readouts_marker_tape.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy, BEDROCK_TESTS_DIR "/datarunner/buy_cards_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_two_lines, BEDROCK_TESTS_DIR "/datarunner/buy_card_two_lines_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_lmv_long_name, BEDROCK_TESTS_DIR "/datarunner/lmv_long_name_1440.png")
@@ -264,6 +269,15 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_label_far_figures_reading_end},
         {"SELFTEST_LABEL_FAR_FIGURES_SLOPE", bedrock_blob_selftest_label_far_figures_slope_start,
          bedrock_blob_selftest_label_far_figures_slope_end},
+        {"SELFTEST_READOUTS_NAV", bedrock_blob_selftest_readouts_nav_start, bedrock_blob_selftest_readouts_nav_end},
+        {"SELFTEST_READOUTS_RADAR", bedrock_blob_selftest_readouts_radar_start,
+         bedrock_blob_selftest_readouts_radar_end},
+        {"SELFTEST_READOUTS_MARKER_2000", bedrock_blob_selftest_readouts_marker_2000_start,
+         bedrock_blob_selftest_readouts_marker_2000_end},
+        {"SELFTEST_READOUTS_MARKER_SPECKS", bedrock_blob_selftest_readouts_marker_specks_start,
+         bedrock_blob_selftest_readouts_marker_specks_end},
+        {"SELFTEST_READOUTS_MARKER_TAPE", bedrock_blob_selftest_readouts_marker_tape_start,
+         bedrock_blob_selftest_readouts_marker_tape_end},
         {"SELFTEST_DATARUNNER_BUY", bedrock_blob_selftest_datarunner_buy_start, bedrock_blob_selftest_datarunner_buy_end},
         {"SELFTEST_DATARUNNER_BUY_TWO_LINES", bedrock_blob_selftest_datarunner_buy_two_lines_start,
          bedrock_blob_selftest_datarunner_buy_two_lines_end},

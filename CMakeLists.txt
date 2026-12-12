@@ -246,6 +246,7 @@ set(CORE_SOURCES
     src/panel/GlyphSegment.cpp
     src/panel/GlyphPins.cpp
     src/panel/GlyphTemplates.cpp
+    src/panel/ShipReadouts.cpp
     src/EmbeddedData.cpp
     src/TextLineReader.cpp
     src/SignatureAnalyzer.cpp
