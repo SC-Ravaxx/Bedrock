@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 #include <opencv2/imgproc.hpp>
 
@@ -176,6 +177,64 @@ bool amongShipReadouts(const cv::Mat& picture, const cv::Rect& digits) {
     std::stable_sort(right.begin(), right.end(), [](const Piece* a, const Piece* b) { return a->x0 < b->x0; });
     std::stable_sort(left.begin(), left.end(), [](const Piece* a, const Piece* b) { return a->x1 > b->x1; });
     return rowBeside(right, true, h, dx1, 1.2, 5.5) || rowBeside(left, false, h, dx0, 1.2, 7.0);
+}
+
+bool writtenAsUiText(const std::string& line) {
+    std::string t;   // the full-width comma and full stop of the reader's alphabet as ',' and '.'
+    for (size_t i = 0; i < line.size(); ++i) {
+        const bool wide = line.compare(i, 2, "\xEF\xBC") == 0 && i + 2 < line.size();
+        if (wide && (line[i + 2] == '\x8C' || line[i + 2] == '\x8E')) {
+            t += line[i + 2] == '\x8C' ? ',' : '.';
+            i += 2;
+        } else {
+            t += line[i];
+        }
+    }
+    // the reader's letters for figures as TextLineReader::signatureIn takes them: o O for 0, l I | for 1
+    auto figureLetter = [](char c) { return c == 'o' || c == 'O' || c == 'l' || c == 'I' || c == '|'; };
+    auto digit = [&](size_t i) { return i < t.size() && t[i] >= '0' && t[i] <= '9'; };
+    auto figure = [&](size_t i) { return digit(i) || (i < t.size() && figureLetter(t[i])); };
+    auto letter = [&](size_t i) {
+        return i < t.size() && ((t[i] >= 'a' && t[i] <= 'z') || (t[i] >= 'A' && t[i] <= 'Z'));
+    };
+    auto joins = [&](size_t i) { return i < t.size() && (t[i] == ',' || t[i] == '.' || t[i] == ':'); };
+    // ...or a separator misread as up to UI_TEXT_MARKS signs, no space, before its group of three figures
+    constexpr size_t THOUSANDS = 3;
+    const size_t marks = static_cast<size_t>(UI_TEXT_MARKS);
+    auto mark = [&](size_t i) { return i < t.size() && t[i] != ' ' && !figure(i); };
+    auto run = [&](size_t i) {
+        size_t j = i;
+        while (figure(j)) ++j;
+        return j - i;
+    };
+    auto groupAfter = [&](size_t j, size_t length) {   // the figures [j - length, j) with a group after them
+        if (joins(j) && figure(j + 1)) return true;
+        for (size_t k = j; length <= THOUSANDS && k < j + marks && mark(k); ++k) {
+            if (run(k + 1) == THOUSANDS) return true;
+        }
+        return false;
+    };
+    auto groupBefore = [&](size_t i, size_t length) {   // the figures [i, i + length) with a group before them
+        if (i >= 2 && joins(i - 1) && figure(i - 2)) return true;
+        for (size_t k = 1; length == THOUSANDS && k <= marks && k < i && mark(i - k); ++k) {
+            if (figure(i - k - 1)) return true;
+        }
+        return false;
+    };
+    for (size_t i = 0; i < t.size();) {
+        size_t j = i + 1;
+        if (digit(i)) {
+            while (figure(j)) ++j;
+            const bool joined = groupBefore(i, j - i) || groupAfter(j, j - i);
+            if (!joined && static_cast<int>(j - i) >= UI_TEXT_FIGURES) return true;
+        } else if (letter(i)) {
+            int letters = figureLetter(t[i]) ? 0 : 1;
+            for (; letter(j); ++j) letters += figureLetter(t[j]) ? 0 : 1;
+            if (letters >= UI_TEXT_LETTERS) return true;
+        }
+        i = j;
+    }
+    return false;
 }
 
 }  // namespace SCMiner

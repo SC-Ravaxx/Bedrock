@@ -2,6 +2,7 @@
 #pragma once
 
 #include <opencv2/core.hpp>
+#include <string>
 
 namespace SCMiner {
 
@@ -42,5 +43,12 @@ constexpr double READOUT_TALL = 0.2;
 constexpr double READOUT_SPAN = 1.5;
 constexpr double READOUT_HUE = 30.0;
 bool amongShipReadouts(const cv::Mat& picture, const cv::Rect& digits);
+
+// UI text is no signature: the second reader's line over the figures holds a bare number or a word - a tooltip's
+// "150000", a price's "248", "OUTPUT"; none of 481 real markers' lines (5a5f17a's bench) nor the 8 label clips' did.
+constexpr int UI_TEXT_FIGURES = 3;   // a marker shows nothing under 1,000 and sets 1,000 and up apart
+constexpr int UI_TEXT_LETTERS = 2;   // other than o O l I (figures to the reader); a pin read as a letter is one
+constexpr int UI_TEXT_MARKS = 2;     // a comma misread as signs before its three figures: "7,.200", "17k980" (clips)
+bool writtenAsUiText(const std::string& line);
 
 }  // namespace SCMiner

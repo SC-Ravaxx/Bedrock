@@ -113,6 +113,9 @@ BEDROCK_BLOB(bedrock_blob_selftest_readouts_radar, BEDROCK_TESTS_DIR "/ship_read
 BEDROCK_BLOB(bedrock_blob_selftest_readouts_marker_2000, BEDROCK_TESTS_DIR "/ship_readouts_marker_2000.png")
 BEDROCK_BLOB(bedrock_blob_selftest_readouts_marker_specks, BEDROCK_TESTS_DIR "/ship_readouts_marker_specks.png")
 BEDROCK_BLOB(bedrock_blob_selftest_readouts_marker_tape, BEDROCK_TESTS_DIR "/ship_readouts_marker_tape.png")
+BEDROCK_BLOB(bedrock_blob_selftest_ui_text_tooltip, BEDROCK_TESTS_DIR "/ui_text_tooltip_150000.png")
+BEDROCK_BLOB(bedrock_blob_selftest_ui_text_counter, BEDROCK_TESTS_DIR "/ui_text_counter_8000.png")
+BEDROCK_BLOB(bedrock_blob_selftest_ui_text_price, BEDROCK_TESTS_DIR "/ui_text_price_248.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy, BEDROCK_TESTS_DIR "/datarunner/buy_cards_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_two_lines, BEDROCK_TESTS_DIR "/datarunner/buy_card_two_lines_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_lmv_long_name, BEDROCK_TESTS_DIR "/datarunner/lmv_long_name_1440.png")
@@ -278,6 +281,11 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_readouts_marker_specks_end},
         {"SELFTEST_READOUTS_MARKER_TAPE", bedrock_blob_selftest_readouts_marker_tape_start,
          bedrock_blob_selftest_readouts_marker_tape_end},
+        {"SELFTEST_UI_TEXT_TOOLTIP", bedrock_blob_selftest_ui_text_tooltip_start,
+         bedrock_blob_selftest_ui_text_tooltip_end},
+        {"SELFTEST_UI_TEXT_COUNTER", bedrock_blob_selftest_ui_text_counter_start,
+         bedrock_blob_selftest_ui_text_counter_end},
+        {"SELFTEST_UI_TEXT_PRICE", bedrock_blob_selftest_ui_text_price_start, bedrock_blob_selftest_ui_text_price_end},
         {"SELFTEST_DATARUNNER_BUY", bedrock_blob_selftest_datarunner_buy_start, bedrock_blob_selftest_datarunner_buy_end},
         {"SELFTEST_DATARUNNER_BUY_TWO_LINES", bedrock_blob_selftest_datarunner_buy_two_lines_start,
          bedrock_blob_selftest_datarunner_buy_two_lines_end},

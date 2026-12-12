@@ -1102,6 +1102,64 @@ void checkLabelLocator(bool& allPassed) {
                                                      " (tests/" + r.file + ")");
         }
     }
+    // UI text is no signature (ShipReadouts.h): an inventory tooltip, a counter and a price of 11 Dec 2026 as the
+    // second reader reads their rows (the glyph reader's boxes of that evening), and not the scan markers above
+    allPassed &= [&] {
+        SCMiner::TextLineReader lines;
+        if (!lines.loadEmbedded()) return check(false, "UI text: the second reader's model loads");
+        SCMiner::SignatureAnalyzer table;
+        const auto known = [&table](int v) { return table.explainsExactly(v); };
+        const struct {
+            const char* file;
+            const wchar_t* resource;
+            int value;
+            cv::Rect digits;
+            bool ui;
+            const char* what;
+        } ROWS[] = {
+            {"ui_text_tooltip_150000.png", L"SELFTEST_UI_TEXT_TOOLTIP", 150000, cv::Rect(36, 18, 53, 12), true,
+             "an inventory tooltip's capacity 150000"},
+            {"ui_text_counter_8000.png", L"SELFTEST_UI_TEXT_COUNTER", 8000, cv::Rect(21, 16, 53, 11), true,
+             "a counter's 8000/8000"},
+            {"ui_text_price_248.png", L"SELFTEST_UI_TEXT_PRICE", 4240, cv::Rect(57, 28, 67, 19), true,
+             "a price's 248 behind the currency sign, read as 4240"},
+            {"ship_readouts_marker_2000.png", L"SELFTEST_READOUTS_MARKER_2000", 2000, cv::Rect(159, 49, 48, 15), false,
+             "a scan marker's 2,000"},
+            {"ship_readouts_marker_specks.png", L"SELFTEST_READOUTS_MARKER_SPECKS", 11700, cv::Rect(137, 42, 38, 13),
+             false, "a scan marker's 11,700"},
+            {"ship_readouts_marker_tape.png", L"SELFTEST_READOUTS_MARKER_TAPE", 1920, cv::Rect(159, 49, 40, 15), false,
+             "a scan marker's 1,920"},
+        };
+        bool ok = true;
+        for (const auto& r : ROWS) {
+            const cv::Mat picture = testPicture(r.file, r.resource);
+            if (picture.empty()) {
+                ok &= check(false, std::string("tests/") + r.file + " is beside the build or inside the exe");
+                continue;
+            }
+            SCMiner::GlyphReader::Reading reading;
+            reading.value = r.value;
+            reading.digitBox = r.digits;
+            reading.glyphCount = static_cast<int>(std::to_string(r.value).size());
+            const auto opinion = lines.judge(picture, cv::Point(0, 0), reading, r.value, known);
+            ok &= check(SCMiner::writtenAsUiText(opinion.line.text) == r.ui,
+                        std::string("UI text: ") + r.what + (r.ui ? " is UI text" : " is not") + " (the line '" +
+                            opinion.line.text + "', tests/" + r.file + ")");
+        }
+        // ...and as lines: the HUD's texts the glyphs read (5a5f17a's bench) against real markers' lines
+        std::string wrong;
+        for (const char* text : {"150000", "0/8000", "\xCE\xB1 248", "OUTPUT", "TORQU", "ER(ORE)", "8OOO"}) {
+            if (!SCMiner::writtenAsUiText(text)) wrong += std::string(" '") + text + "'";
+        }
+        for (const char* text : {"2,000", "Q7,200", "2. 7.200", "2 3,400", "15,B00", "2,000l", "2,0o0", "Il,700",
+                                 "0 17,080", "86\xEF\xBC\x8C" "000", "21,500", "7,.200", "17k980", ""}) {
+            if (SCMiner::writtenAsUiText(text)) wrong += std::string(" '") + text + "'";
+        }
+        ok &= check(wrong.empty(), "UI text: a bare number of three figures or more, or a word, is UI text; a marker's "
+                                   "line with its pin or a figure read as a letter is not" +
+                                       (wrong.empty() ? std::string() : " (wrong:" + wrong + ")"));
+        return ok;
+    }();
 }
 
 void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer) {

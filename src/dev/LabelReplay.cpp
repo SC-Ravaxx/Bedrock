@@ -158,7 +158,7 @@ public:
             if (linesReady_) {
                 const auto opinion = lines_.judge(search, label.tl(), reading, *value, lineKnown);
                 using Verdict = SCMiner::TextLineReader::Verdict;
-                if (opinion.verdict == Verdict::Refutes) continue;
+                if (opinion.verdict == Verdict::Refutes || SCMiner::writtenAsUiText(opinion.line.text)) continue;
                 if (opinion.verdict == Verdict::Agrees) {
                     bothAgreed = true;
                     voice.line = true;

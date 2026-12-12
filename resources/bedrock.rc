@@ -93,6 +93,10 @@ SELFTEST_READOUTS_RADAR RCDATA "../tests/ship_readouts_radar.png"
 SELFTEST_READOUTS_MARKER_2000 RCDATA "../tests/ship_readouts_marker_2000.png"
 SELFTEST_READOUTS_MARKER_SPECKS RCDATA "../tests/ship_readouts_marker_specks.png"
 SELFTEST_READOUTS_MARKER_TAPE RCDATA "../tests/ship_readouts_marker_tape.png"
+// UI text the readers took for a signature on 11 Dec 2026: a tooltip, a counter, a price (ShipReadouts.h)
+SELFTEST_UI_TEXT_TOOLTIP RCDATA "../tests/ui_text_tooltip_150000.png"
+SELFTEST_UI_TEXT_COUNTER RCDATA "../tests/ui_text_counter_8000.png"
+SELFTEST_UI_TEXT_PRICE RCDATA "../tests/ui_text_price_248.png"
 // A commodity terminal's BUY list at 1080, its column of cards alone: the
 // Datarunner's pieces take each card whole, its row of boxes with it
 SELFTEST_DATARUNNER_BUY RCDATA "../tests/datarunner/buy_cards_1080.png"

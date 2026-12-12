@@ -361,7 +361,11 @@ void Application::processScanWithGUI() {
                 // ...and where it reads the row written as no signature is -
                 // decimals, a longer group (Refutes) - the row is no marker's,
                 // and the next candidate has its turn
-                if (opinion && opinion->verdict == TextLineReader::Verdict::Refutes) continue;
+                // ...as does a row it reads as UI text (ShipReadouts.h)
+                if (opinion && (opinion->verdict == TextLineReader::Verdict::Refutes ||
+                                writtenAsUiText(opinion->line.text))) {
+                    continue;
+                }
                 recognizedValue = *glyphValue;
                 confidence = glyphReading.weakest;
                 // A two-ore sum is rarer than a single signature and is only

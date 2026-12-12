@@ -944,7 +944,9 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
                         // As live: a row the second reader reads written as no
                         // signature is no marker's, and the next candidate has
                         // its turn (Application::processScanWithGUI)
-                        if (opinion.verdict == SCMiner::TextLineReader::Verdict::Refutes) {
+                        // ...as is a row it reads as UI text (ShipReadouts.h)
+                        if (opinion.verdict == SCMiner::TextLineReader::Verdict::Refutes ||
+                            SCMiner::writtenAsUiText(opinion.line.text)) {
                             std::ostringstream r;
                             r << " refuted " << *glyphValue << " at " << (label.x + area.x) << "," << (label.y + area.y)
                               << detail;
