@@ -1,11 +1,45 @@
 // The reads of one 5.0 look for the tally (FiveTally.h): its rows' cuts as the steadier left them after its look
-// (FiveSteadier::lastLook) - what the bench's log line carries, and all the tally sees.
+// (FiveSteadier::lastLook) - what the bench's log line carries, and all the tally sees - and, where the tally
+// decides, the figure each read of the mass and the instability counts for by its row's own pixels.
 
 #include "PanelFive.h"
 
+#include "ScanPanel.h"
+
+#include <map>
+
 namespace SCMiner {
 
-FiveReads fiveReadsOf(const FiveLook& look) {
+namespace {
+
+// The figure a line read of the mass or the instability (k) counts for where its row's pixels show its figure with
+// one thin 1 more (fiveThinOne on the row cut by label, a 1 tried at every place; the Gatac Hyun's lettering): that
+// figure, "?" where more than one place fits; empty where they show the read's own figure or cannot tell
+// (the seven Hyun sets, 2,884 looks: 35 reads changed - 14 to the rock's figure, 21 to the placeholder's 211 kg, none
+// to another; a163256's 171 kg read '17' stays: on bright stones fiveThinOne takes its pieces for a 0's sides)
+std::string figureByPixels(const FiveLook& look, int k, const std::string& text) {
+    if (!panelHyun() || (k != FiveReads::MASS && k != FiveReads::INST)) return std::string();
+    const bool mass = k == FiveReads::MASS;
+    const FiveFigure& row = mass ? look.mass : look.inst;
+    const cv::Point2d end = fiveThinOneEnd(look, mass);
+    std::string figure;
+    if (row.labelRow.empty() || end.x <= 0 || !fiveTallyFigure(k, text, figure)) return std::string();
+    std::string shown, tried;
+    for (size_t at = 0; at <= figure.size(); at++) {
+        const std::string longer = figure.substr(0, at) + "1" + figure.substr(at);
+        std::string whole;
+        if (longer == tried || !fiveTallyFigure(k, longer, whole)) continue;
+        tried = longer;
+        if (!fiveThinOne(row.labelRow, look.scale, end, mass, figure, longer)) continue;
+        if (!shown.empty()) return "?";
+        shown = longer;
+    }
+    return shown;
+}
+
+}  // namespace
+
+FiveReads fiveReadsOf(const FiveLook& look, bool byPixels) {
     FiveReads out;
     out.seen = look.seen;
     const FiveFigure* rows[FiveReads::ROWS] = {&look.mass, &look.res, &look.inst, &look.volume};
@@ -22,6 +56,14 @@ FiveReads fiveReadsOf(const FiveLook& look) {
             r.twice = {look.tight[k].text, look.tight[k].mean};
         if (k < 3 && look.third.size() == 6 && look.third[k * 2 + 1].mean >= 0)
             r.third = {look.third[k * 2 + 1].text, look.third[k * 2 + 1].mean};
+        if (!byPixels) continue;
+        std::map<std::string, std::string> asked;   // (a row's cuts mostly read one text: its pixels are asked once)
+        for (FiveLineRead* read : {&r.line, &r.label, &r.twice, &r.third}) {
+            if (read->certainty < 0) continue;
+            auto known = asked.find(read->text);
+            if (known == asked.end()) known = asked.emplace(read->text, figureByPixels(look, (int)k, read->text)).first;
+            read->byPixels = known->second;
+        }
     }
     return out;
 }

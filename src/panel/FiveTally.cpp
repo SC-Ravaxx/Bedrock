@@ -21,6 +21,7 @@ struct Figure {
     int value = 0;
     bool modified = false;
     int modifier = 0;
+    std::string numerals;   // the figure as written, where it fits
 };
 
 // how many numerals stand in a row from `at` on
@@ -57,11 +58,13 @@ Figure figureOf(int row, const std::string& text, bool byGlyphs) {
         const size_t n = numeralsAt(t, 0);
         f.fits = n >= 1 && n <= 5 && n == t.size();
         if (f.fits) f.value = numberAt(t, 0, n);
+        if (f.fits) f.numerals = t;
         return f;
     }
     if (row == FiveReads::VOLUME) {
         if (byGlyphs) {
             f.fits = twoPlacesAt(t, 0, 4, f.value);
+            if (f.fits) f.numerals = t;
             return f;
         }
         // (the label's letters may stand before it: the last four numerals before the point at most)
@@ -72,6 +75,7 @@ Figure figureOf(int row, const std::string& text, bool byGlyphs) {
         size_t from = point;
         while (from > 0 && point - from < 4 && t[from - 1] >= '0' && t[from - 1] <= '9') from--;
         f.fits = twoPlacesAt(t, from, 4, f.value);
+        if (f.fits) f.numerals = t.substr(from);
         return f;
     }
     size_t at = 0;
@@ -86,8 +90,10 @@ Figure figureOf(int row, const std::string& text, bool byGlyphs) {
         const size_t n = numeralsAt(t, at);
         f.fits = n >= 1 && n <= 3 && at + n + 1 == t.size() && t[at + n] == '%';
         if (f.fits) f.value = numberAt(t, at, n);
+        if (f.fits) f.numerals = t.substr(at, n);
     } else {
         f.fits = twoPlacesAt(t, at, 3, f.value);
+        if (f.fits) f.numerals = t.substr(at);
     }
     return f;
 }
@@ -111,8 +117,14 @@ FiveTally::Look FiveTally::readsOf(const FiveReads& look) {
         std::vector<int>& values = out.values[k];
         for (const FiveLineRead* read : {&row.line, &row.label, &row.twice, &row.third}) {
             if (read->text.empty() || !sure(read->certainty)) continue;
-            const Figure f = figureOf(k, read->text, false);
+            Figure f = figureOf(k, read->text, false);
             if (!f.fits) continue;
+            // the figure the row's pixels show counts in the read's place; a read they leave open counts for nothing
+            if (!read->byPixels.empty()) {
+                const Figure shown = figureOf(k, read->byPixels, false);
+                if (!shown.fits) continue;
+                f.value = shown.value;
+            }
             values.push_back(f.value);
             if (f.modified) out.modifiers[k - FiveReads::RES].emplace_back(f.value, f.modifier);
         }
@@ -245,6 +257,12 @@ bool FiveTally::add(const FiveReads& look, RockStats& rock) {
     if (contradicts(now)) restart();
     count(now);
     return given(now, rock);
+}
+
+bool fiveTallyFigure(int row, const std::string& text, std::string& figure) {
+    const Figure f = figureOf(row, text, false);
+    if (f.fits) figure = f.numerals;
+    return f.fits;
 }
 
 bool fiveTallyDecides() {

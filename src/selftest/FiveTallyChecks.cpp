@@ -1,11 +1,13 @@
 // The self-test of the plain tally that decides a 5.0 panel's figures (FiveTally.h; the spec: simple_replay.py's
 // tally()), with made-up looks: what a read is, when a row is settled and the rock given, the modifiers and the
-// volume that come with it, the three restarts, and the log line written from the reads the tally takes.
+// volume that come with it, the three restarts, the log line written from the reads the tally takes, and the figure
+// a read counts for by its row's pixels (rows cut out of the Gatac Hyun recording 213016).
 #include "SelfTestSupport.h"
 
 #include "FiveTally.h"
 #include "MiningAdvice.h"
 #include "PanelFive.h"
+#include "ScanPanel.h"
 
 #include <cmath>
 #include <cstdio>
@@ -236,7 +238,7 @@ void checkFiveTally(bool& allPassed) {
         look.third.resize(6);
         look.third[1].text = "2322";
         look.third[1].mean = 0.91f;
-        FiveReads reads = SCMiner::fiveReadsOf(look);
+        FiveReads reads = SCMiner::fiveReadsOf(look, false);
         const SCMiner::FiveRowReads& mass = reads.rows[FiveReads::MASS];
         const SCMiner::FiveRowReads& res = reads.rows[FiveReads::RES];
         const bool taken = reads.seen && mass.seen && mass.whole && mass.text == "2322" && mass.line.text == "2322" &&
@@ -253,6 +255,67 @@ void checkFiveTally(bool& allPassed) {
         allPassed &= check(taken && same && written,
                            "5.0 look's reads for the tally are its rows' cuts as read, and the bench's log line is "
                            "written from them (got " + line.substr(0, 60) + ")");
+    }();
+    // The thin 1: a read counts for the figure its row's pixels show
+    [&] {
+        auto shownAs = [](FiveReads look, int row, const char* figure) {
+            look.rows[row].label.byPixels = look.rows[row].twice.byPixels = figure;
+            return look;
+        };
+        FiveTally counted, open;
+        RockStats a, b, c;
+        const FiveReads thin = shownAs(lookedTwice("17", ROCK_RES, "-35% 7.82"), FiveReads::MASS, "171");
+        const bool one = counted.add(shownAs(thin, FiveReads::INST, "17.82"), a);
+        const bool withOne = one && a.mass == 171 && about(a.instability, 17.82) && a.instabilityDelta == -35;
+        const bool unclear = open.add(shownAs(lookedTwice("17", ROCK_RES, ROCK_INST), FiveReads::MASS, "?"), b);
+        const bool after = open.add(lookedTwice("171", ROCK_RES, ROCK_INST), c);
+        allPassed &= check(withOne && !unclear && after && c.mass == 171,
+                           "5.0 tally: a line read counts for the figure its row's pixels show, with its own "
+                           "modifier, and for nothing where they leave it open (got " + shown(one, a) + "; " +
+                               shown(unclear, b) + ", then " + shown(after, c) + ")");
+    }();
+    [&] {
+        const PanelSwitches restore;
+        const cv::Mat m51 = testPicture("five_thin_one_mass51.png", L"SELFTEST_FIVE_THIN_ONE_MASS51"),
+                      i1131 = testPicture("five_thin_one_inst1131.png", L"SELFTEST_FIVE_THIN_ONE_INST1131");
+        // (each cut's size and where the modifiers end in it: the figures then end where PanelFiveChecks.cpp's
+        // fiveThinOne check has them, at 118 and 117)
+        auto lookOf = [](const cv::Mat& row, bool mass, double s, double modifiersEnd, const char* text) {
+            SCMiner::FiveLook look;
+            look.seen = true;
+            look.scale = s;
+            look.instDeltaAt = cv::Point2d(modifiersEnd, 5);
+            SCMiner::FiveFigure& f = mass ? look.mass : look.inst;
+            f.labelRow = row;
+            f.labelText = f.lineText = text;
+            f.labelMean = f.lineMean = SURE;
+            return look;
+        };
+        auto byPixels = [](const SCMiner::FiveLook& look, bool mass) {
+            const FiveReads reads = SCMiner::fiveReadsOf(look, true);
+            const SCMiner::FiveRowReads& r = reads.rows[mass ? FiveReads::MASS : FiveReads::INST];
+            return r.label.byPixels == r.line.byPixels ? r.label.byPixels : std::string("two answers");
+        };
+        SCMiner::setPanelHyun(true);
+        const SCMiner::FiveLook five = lookOf(m51, true, 0.9, 64, "5");
+        const std::string m = byPixels(five, true), whole = byPixels(lookOf(m51, true, 0.9, 64, "51"), true),
+                          i = byPixels(lookOf(i1131, false, 0.887, 63.5, "-35% 1.31"), false),
+                          wholeInst = byPixels(lookOf(i1131, false, 0.887, 63.5, "-35% 11.31"), false);
+        const std::string line = SCMiner::fiveLookJson(five, SCMiner::fiveReadsOf(five, true));
+        const bool logged = line.find("\"l1\":\"51\"") != std::string::npos &&
+                            line.find("\"b1\":\"51\"") != std::string::npos &&
+                            SCMiner::fiveLookJson(five).find("1\":\"51\"") == std::string::npos;
+        const bool unasked = SCMiner::fiveReadsOf(five, false).rows[FiveReads::MASS].label.byPixels.empty();
+        SCMiner::setPanelHyun(false);
+        const std::string own = byPixels(five, true);
+        allPassed &= check(!m51.empty() && !i1131.empty() && m == "51" && whole.empty() && i == "11.31" &&
+                               wholeInst.empty() && logged && unasked && own.empty(),
+                           "5.0 look's reads for the tally: in the Gatac Hyun's lettering a read of the mass or the "
+                           "instability counts for the figure with the thin 1 its row's pixels show - 51 over '5', "
+                           "11.31 over '1.31' on rows cut out of his recording, logged beside the read -, and as read "
+                           "where they show its own figure, in the game's own lettering or unasked (got '" + m +
+                               "' '" + whole + "' '" + i + "' '" + wholeInst + "' " + std::to_string(logged) +
+                               std::to_string(unasked) + " '" + own + "')");
     }();
 }
 

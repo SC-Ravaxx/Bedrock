@@ -369,7 +369,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 onView = SCMiner::RockStats();
                 viewGone();
             }
-            reads = SCMiner::fiveReadsOf(steadier.lastLook());
+            reads = SCMiner::fiveReadsOf(steadier.lastLook(), SCMiner::fiveTallyDecides());
             if (SCMiner::fiveTallyDecides()) settled = tally.add(reads, rock);
             if (settled) {
                 onView = rock;

@@ -212,8 +212,6 @@ int FiveSteadier::massFits(float mass, float scu) {
 // The row by label reads the tally's or the own row's figure with one 1 more where its pixels show it, noted "bm+1'51'"
 // (213016: 02_51's 5 wrong '5' gone, 13_55 given at 5.24 s; the replica's false 1s: 0 of 7,001 figures)
 void FiveSteadier::thinOne(int k) {
-    constexpr double CUT_ABOVE_TOP = 5.0;     // readPanelFive cuts the rows by label 5 units above their tops
-    constexpr double PAST_MODIFIERS = 60.0;   // the figures end 60 units right of the modifiers' (233.5 - 173.5)
     if (!panelHyun() || (k != MASS && k != INST)) return;
     FiveFigure& row = k == MASS ? last_.mass : last_.inst;
     const double s = last_.scale;
@@ -228,9 +226,7 @@ void FiveSteadier::thinOne(int k) {
     for (const LineText& l : labels_[k]) others.push_back(l.text);
     std::string own, ownModifier;
     if (row.lineMean >= 0 && lineFigure(row.lineText, kind, own, ownModifier, nullptr)) others.push_back(own);
-    // the figures' end and the row's top in its cut, whole pixels as the replica rounds them
-    const cv::Point2d end(std::floor(last_.instDeltaAt.x + PAST_MODIFIERS * s + 0.5),
-                          k == INST ? std::floor(last_.instDeltaAt.y + 0.5) : -std::floor(0.5 - CUT_ABOVE_TOP * s));
+    const cv::Point2d end = fiveThinOneEnd(last_, k == MASS);
     for (const std::string& o : others) {
         if (!fiveThinOne(row.labelRow, s, end, k == MASS, value, o)) continue;
         row.labelText = t.substr(0, t.size() - value.size()) + o;

@@ -10,7 +10,7 @@
 // game's placeholder, with the volume where that is settled and the modifiers most of the figures' reads carry.
 // It RESTARTS where two rows contradict their leaders in one look, where one row does so twice running with the same
 // value, and after FIVE_TALLY_NO_READ_LOOKS looks without a read. Looks come in the order they are taken: no clock,
-// no picture and no reader in here.
+// no picture and no reader in here. What a row's pixels say of a read comes with the read (FiveLineRead::byPixels).
 
 #include <cstddef>
 #include <string>
@@ -39,6 +39,10 @@ inline constexpr int FIVE_TALLY_NO_READ_LOOKS = 4;
 struct FiveLineRead {
     std::string text;
     float certainty = -1;
+    // The figure the read counts for where its row's pixels show another than it reads - the read's own with the
+    // thin 1 the line reader dropped (fiveReadsOf, PanelFive.h) -, "?" where more than one place fits: the read then
+    // counts for nothing. Empty: it counts as read. The log's l1 / b1 / t1 / f21 beside the read
+    std::string byPixels;
 };
 // A row of one look as the tally takes it
 struct FiveRowReads {
@@ -113,5 +117,8 @@ private:
 
 // Whether the tally gives the 5.0 panel's rock in the steadier's place: SCMINER_FIVE_TALLY=1 (dev builds), read once
 bool fiveTallyDecides();
+// The figure a line read of a row (FiveReads::MASS ...) reads, as written - "171", "7.66", without the modifier -,
+// where the read fits the row's form; false where it does not
+bool fiveTallyFigure(int row, const std::string& text, std::string& figure);
 
 }  // namespace SCMiner

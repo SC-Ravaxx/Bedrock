@@ -738,6 +738,16 @@ constexpr double THIN_MAYBE_STEM = 0.6;    // a narrow piece lit so that is no 1
 
 }  // namespace
 
+cv::Point2d fiveThinOneEnd(const FiveLook& look, bool mass) {
+    constexpr double CUT_ABOVE_TOP = 5.0;     // readPanelFive cuts the rows by label 5 units above their tops
+    constexpr double PAST_MODIFIERS = 60.0;   // the figures end 60 units right of the modifiers' (233.5 - 173.5)
+    const double s = look.scale;
+    if (look.instDeltaAt.x <= 0 || s <= 0) return cv::Point2d(-1, -1);
+    // whole pixels as the replica rounds them
+    return cv::Point2d(std::floor(look.instDeltaAt.x + PAST_MODIFIERS * s + 0.5),
+                       mass ? -std::floor(0.5 - CUT_ABOVE_TOP * s) : std::floor(look.instDeltaAt.y + 0.5));
+}
+
 // A thin 1 the line reader dropped beside its neighbour in the Gatac Hyun's lettering, read by its own pixels
 // (213016: 51 read '5' on 20 of 43 looks, 11.31 '1.31' on 9 of 28 by label); never a 1 that is not there
 bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, const std::string& shorter,

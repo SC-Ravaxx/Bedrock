@@ -220,7 +220,7 @@ void fiveHarvestFile(const std::string& file) {
 }
 
 std::string fiveLookJson(const FiveLook& look) {
-    return fiveLookJson(look, fiveReadsOf(look));
+    return fiveLookJson(look, fiveReadsOf(look, false));
 }
 
 std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
@@ -251,10 +251,13 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
             out << "]}";
         }
         out << "]";
+        // (l1 / b1, and t1 / f21 below: the figure a read counts for by its row's pixels, FiveLineRead::byPixels)
         if (line.certainty >= 0)
             out << ",\"lt\":" << text(line.text) << ",\"lm\":" << line.certainty << ",\"ll\":" << f.lineLeast;
+        if (!line.byPixels.empty()) out << ",\"l1\":" << text(line.byPixels);
         if (label.certainty >= 0)
             out << ",\"bt\":" << text(label.text) << ",\"bm\":" << label.certainty << ",\"bl\":" << f.labelLeast;
+        if (!label.byPixels.empty()) out << ",\"b1\":" << text(label.byPixels);
         out << "}";
     };
     out << "{\"seen\":" << reads.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
@@ -278,8 +281,9 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
         for (size_t k = 0; k < 3; k++) {
             const FiveLineRead& t = reads.rows[k].twice;
             if (t.certainty < 0) continue;
-            twice << (any ? "," : "") << "\"" << names[k] << "\":{\"t\":" << text(t.text) << ",\"m\":" << t.certainty
-                  << "}";
+            twice << (any ? "," : "") << "\"" << names[k] << "\":{\"t\":" << text(t.text) << ",\"m\":" << t.certainty;
+            if (!t.byPixels.empty()) twice << ",\"t1\":" << text(t.byPixels);
+            twice << "}";
             any = true;
         }
         if (any) out << ",\"twice\":{" << twice.str() << "}";
@@ -302,6 +306,7 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
                 if (!anyCut) out << (anyFigure ? "," : "") << "\"" << names[k] << "\":{";
                 out << (anyCut ? "," : "") << "\"" << cuts[v] << "\":" << text(t.text) << ",\"" << cuts[v]
                     << "m\":" << t.certainty;
+                if (!t.byPixels.empty()) out << ",\"" << cuts[v] << "1\":" << text(t.byPixels);
                 anyCut = anyFigure = true;
             }
             if (anyCut) out << "}";

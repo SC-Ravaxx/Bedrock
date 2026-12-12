@@ -185,6 +185,8 @@ bool fivePlusBefore(const cv::Mat& labelRow, double s, cv::Point2d at);
 // figures' end and the row's top in the cut, whole pixels); false where it shows `shorter` or cannot tell
 bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, const std::string& shorter,
                  const std::string& longer);
+// ...and `end` for a look's row cut by label, the mass's or the instability's; x <= 0 where the look does not place it
+cv::Point2d fiveThinOneEnd(const FiveLook& look, bool mass);
 // Whether the MASS row read by line at the panel's right edge, the line not
 // sure of it (massByLine wants 0.90), is the mass the line read there sure on
 // a look before: the same whole number, 1 to 3 looks before, that look's label
@@ -197,10 +199,12 @@ bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, 
 bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::string& before, const FiveSpot& there,
                     int looksSince, double screen);
 // A look's reads as the tally takes them (FiveTally.h): of the look as the steadier took it, with the rows it read
-// (FiveSteadier::lastLook)
-FiveReads fiveReadsOf(const FiveLook& look);
-// For the bench: a look as one line of JSON, the reads the tally takes written from `reads` (fiveReadsOf(look)
-// where not given)
+// (FiveSteadier::lastLook). `byPixels` (where the tally decides): each line read of the mass and the instability is
+// held against its row's pixels, and counts for the figure they show where the line dropped a thin 1
+// (FiveLineRead::byPixels)
+FiveReads fiveReadsOf(const FiveLook& look, bool byPixels);
+// For the bench: a look as one line of JSON, the reads the tally takes written from `reads` (fiveReadsOf(look,
+// false) where not given)
 std::string fiveLookJson(const FiveLook& look, const FiveReads& reads);
 std::string fiveLookJson(const FiveLook& look);
 
