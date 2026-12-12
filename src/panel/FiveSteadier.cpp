@@ -132,18 +132,6 @@ std::string plusOf(const std::string& numerals, const FiveLook& look, bool resis
     return "+" + digits;
 }
 
-// Reader round 32, a measurement (dev SCMINER_FIVE_MODEL_READ=1, off by
-// default): a look found by the learned finder only is read as a look by
-// colour under the sure bar - its cuts by line, the game's data its voice
-// (dataLook, byGameData) - while its rock is not given, instead of no look
-bool modelLooksRead(bool given) {
-    static const bool on = [] {
-        const char* set = DEV_ENV("SCMINER_FIVE_MODEL_READ");
-        return set && std::atoi(set) != 0;
-    }();
-    return on && !given;
-}
-
 // A new start of the sums by label (massByLabelAnother) at the mass given
 // last (lastGiven, kept over restarts) is no new rock for the list (values
 // round 19c): the list sums go by the view's mass and restarts() (ContentsJob,
@@ -1050,7 +1038,7 @@ bool FiveSteadier::add(const FiveLook& look, RockStats& rock) {
         return std::any_of(heard_.begin(), heard_.end(), [&](const Heard& h) { return !h.byColour && h.figure == k; });
     };
     if (look.seen && look.byModel && look.colourBelowBar &&
-        (!waits || given_ || !heardClean(0) || !heardClean(1) || !heardClean(2)) && !modelLooksRead(given_)) {
+        (!waits || given_ || !heardClean(0) || !heardClean(1) || !heardClean(2))) {
         RockStats none;
         addLook(FiveLook(), none);
         return false;
