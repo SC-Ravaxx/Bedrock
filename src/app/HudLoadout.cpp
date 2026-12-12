@@ -270,6 +270,8 @@ void Application::clearRockView() {
     contentsSecond_ = false;
     forgetFiveLooksBefore();
     forgetRockLists(contentsKept_, contentsSum_);
+    fiveListView_.gone();
+    fiveListShown_.clear();
 }
 
 }  // namespace SCMiner

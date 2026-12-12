@@ -179,11 +179,17 @@ void FiveTally::restart() {
     for (std::vector<Count>& counts : counts_) counts.clear();
     for (std::vector<Modifier>& modifiers : modifiers_) modifiers.clear();
     for (Pending& p : pending_) p = Pending();
+    stretch_++;
 }
 
 void FiveTally::clear() {
     restart();
     idle_ = 0;
+}
+
+int FiveTally::leadingMass() const {
+    const std::vector<Count>& masses = counts_[FiveReads::MASS];
+    return masses.empty() ? 0 : masses[leaderOf(masses)].value;
 }
 
 void FiveTally::count(const Look& now) {
@@ -288,13 +294,18 @@ bool FiveTally::realRockInShape(int mass) const {
 
 bool FiveTally::add(const FiveReads& look, RockStats& rock) {
     const Look now = readsOf(look);
+    counted_ = false;
     if (now.none()) {
         // (only the look that makes the row of looks without a read full restarts; the row counts no further)
         if (idle_ < FIVE_TALLY_NO_READ_LOOKS && ++idle_ == FIVE_TALLY_NO_READ_LOOKS) restart();
         return false;
     }
     idle_ = 0;
-    if (contradicts(now)) restart();
+    const bool startsAgain = contradicts(now);
+    if (startsAgain) restart();
+    // (the look counts for its stretch where it starts it or leaves no row off its leader)
+    counted_ = startsAgain ||
+               std::none_of(std::begin(pending_), std::end(pending_), [](const Pending& p) { return p.set; });
     count(now);
     learnPlaceholder();
     return given(now, rock);

@@ -219,6 +219,8 @@ void checkReadAhead(bool& allPassed);
 void checkFiveTally(bool& allPassed);
 // a rock's figures as mined, on the tally's gives (FiveAsMined.h; FiveAsMinedChecks.cpp)
 void checkFiveAsMined(bool& allPassed);
+// the plain rule of a 5.0 list in the tally's stretch (FiveListRule.h; FiveListRuleChecks.cpp)
+void checkFiveListRule(bool& allPassed);
 void checkBreakModel(bool& allPassed);
 // called by checkBreakModel, in the middle of its checks
 void checkFivePanel(bool& allPassed);

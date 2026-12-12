@@ -1,0 +1,240 @@
+// The self-test of the plain rule that decides a 5.0 panel's composition list in the stretch of the figures' tally
+// (FiveListRule.h; the spec: list_replay.py's list_reading() and list_rule()), with made-up looks: what a reading
+// is, when a stretch's list is settled, proved and kept, when it shows and leaves, what the tally says of a look,
+// and the log line written from the reads the rule takes.
+#include "SelfTestSupport.h"
+
+#include "FiveListRule.h"
+#include "FiveTally.h"
+#include "MiningAdvice.h"
+#include "RockContents.h"
+
+#include <string>
+#include <vector>
+
+namespace selftest_detail {
+
+namespace {
+
+using SCMiner::FiveList;
+using SCMiner::FiveListReads;
+using SCMiner::FiveListRule;
+using SCMiner::FiveListView;
+using SCMiner::fiveListKey;
+
+using Rows = std::vector<std::string>;
+
+// A rock of tin as its list's rows read by line (session 113146, 870 kg), the same with a share's last numeral
+// off inside the sum's window, and a rock of iron
+const Rows TIN = {"14.68% TIN(ORE)537", "54.00% TIN(ORE)340", "5.29% COPPER(ORE) 359", "26.01% INERTMATERIALS 0"};
+const Rows TIN_OFF = {"14.67% TIN(ORE)537", "54.00% TIN(ORE)340", "5.29% COPPER(ORE) 359", "26.01% INERTMATERIALS 0"};
+const Rows IRON = {"10.55% IRON (ORE) 664", "36.10% IRON (ORE) 325", "53.33% INERT MATERIALS 0"};
+const char* const TIN_KEY = "Tin:14.68:537;Tin:54.00:340;Copper:5.29:359;-:26.01:0;";
+const char* const IRON_KEY = "Iron:10.55:664;Iron:36.10:325;-:53.33:0;";
+constexpr int TIN_MASS = 870;
+
+std::vector<SCMiner::FiveListRowRead> read(const Rows& rows) {
+    std::vector<SCMiner::FiveListRowRead> out;
+    for (const std::string& text : rows) out.push_back({text, 0.97f, 0.81f});
+    return out;
+}
+
+FiveList listOf(const Rows& rows) {
+    return SCMiner::fiveListReading(read(rows));
+}
+
+// a look of a stretch the tally counted, its rows read (`mass`: the stretch's leading mass, 0 for none)
+FiveListReads looked(int stretch, const Rows& rows, int mass = 0) {
+    FiveListReads look;
+    look.stretch = stretch;
+    look.counted = true;
+    look.mass = mass;
+    look.rows = read(rows);
+    return look;
+}
+
+// ...its rows unread, its stretch's looks summed to a list at a lead
+FiveListReads summed(int stretch, const FiveList& list, double lead) {
+    FiveListReads look = looked(stretch, {"PA"});
+    look.summed.list = list;
+    look.summed.lead = lead;
+    look.summed.looks = 1;
+    return look;
+}
+
+std::string shown(const FiveList& list) {
+    return list.empty() ? std::string("nothing") : fiveListKey(list);
+}
+
+// a look whose rows by label and tighter cuts read the three figures, sure (as FiveTallyChecks.cpp's)
+SCMiner::FiveReads figures(const std::string& mass, const std::string& res, const std::string& inst) {
+    SCMiner::FiveReads look;
+    look.seen = true;
+    const std::string* texts[3] = {&mass, &res, &inst};
+    for (int k = 0; k < 3; k++) {
+        if (texts[k]->empty()) continue;
+        look.rows[k].label = {*texts[k], 0.98f};
+        look.rows[k].twice = look.rows[k].label;
+    }
+    return look;
+}
+
+}  // namespace
+
+void checkFiveListRule(bool& allPassed) {
+    // What a reading is
+    [&] {
+        const std::string whole = fiveListKey(listOf(TIN));
+        Rows under = TIN;
+        under.push_back("PA");
+        const bool walked = whole == TIN_KEY && fiveListKey(listOf(IRON)) == IRON_KEY &&
+                            fiveListKey(listOf(under)) == TIN_KEY;
+        allPassed &= check(walked, "5.0 list: a reading is the rows from the top until the shares add up, each a "
+                                   "share, a name and an ore's quality (got " + whole + ")");
+    }();
+    [&] {
+        Rows unread = TIN, apart = TIN, other = TIN, short3(TIN.begin(), TIN.begin() + 3);
+        unread[2] = "5.29% COPPER(ORE)";
+        apart[0] = "15.68% TIN(ORE)537";
+        other[1] = "54.00% TIN(ORE)348";
+        const bool none = listOf(unread).empty() && listOf(apart).empty() && listOf(other).empty() &&
+                          listOf(short3).empty();
+        allPassed &= check(none,
+                           "5.0 list: a row that does not read, shares that do not add up and a quality none of its "
+                           "ore's give no reading (got " + shown(listOf(unread)) + ", " + shown(listOf(apart)) + ", " +
+                               shown(listOf(other)) + ", " + shown(listOf(short3)) + ")");
+    }();
+    [&] {
+        const Rows standIn = {"100.00% INERTMATERIALS 0"};
+        FiveListRule read, bySum;
+        read.add(looked(1, standIn));
+        const FiveList twice = read.add(looked(1, standIn));
+        const FiveList sum = bySum.add(summed(1, {{"Inert", 10000, 0}}, 25.0));
+        allPassed &= check(twice.empty() && sum.empty(),
+                           "5.0 list: the scan's stand-in, the inert rest alone, never counts, read or summed (got " +
+                               shown(twice) + ", " + shown(sum) + ")");
+    }();
+    // When a stretch's list is settled
+    [&] {
+        FiveListRule rule;
+        const FiveList once = rule.add(looked(1, TIN));
+        const FiveList twice = rule.add(looked(1, TIN));
+        allPassed &= check(once.empty() && fiveListKey(twice) == TIN_KEY && !rule.proved(),
+                           "5.0 list: two readings alike in a stretch settle its list, one does not (got " +
+                               shown(once) + ", then " + shown(twice) + ")");
+    }();
+    [&] {
+        // the list twice beside another once holds it (3 x 1 > 2); with a third reading it leads threefold
+        FiveListRule rule;
+        rule.add(looked(1, TIN));
+        rule.add(looked(1, TIN_OFF));
+        const FiveList held = rule.add(looked(1, TIN));
+        const FiveList given = rule.add(looked(1, TIN));
+        allPassed &= check(held.empty() && fiveListKey(given) == TIN_KEY,
+                           "5.0 list: a runner-up above a third of the leader's readings holds the list, at a third "
+                           "it is given (got " + shown(held) + ", then " + shown(given) + ")");
+    }();
+    [&] {
+        FiveListRule another, uncounted;
+        another.add(looked(1, TIN));
+        const FiveList next = another.add(looked(2, TIN));
+        FiveListReads look = looked(1, TIN);
+        look.counted = false;
+        uncounted.add(look);
+        const FiveList none = uncounted.add(look);
+        allPassed &= check(next.empty() && none.empty(),
+                           "5.0 list: a new stretch starts with nothing counted, and a look the tally did not count "
+                           "is no reading (got " + shown(next) + ", " + shown(none) + ")");
+    }();
+    // The sum's proof
+    [&] {
+        FiveListRule atBar, under;
+        const FiveList proved = atBar.add(summed(1, listOf(TIN), 10.0));
+        const FiveList open = under.add(summed(1, listOf(TIN), 9.9));
+        allPassed &= check(fiveListKey(proved) == TIN_KEY && atBar.proved() && open.empty(),
+                           "5.0 list: the stretch's looks summed prove their list on one look at the sum's bar, "
+                           "under it they do not (got " + shown(proved) + ", " + shown(open) + ")");
+    }();
+    [&] {
+        FiveListRule rule;
+        rule.add(summed(1, listOf(TIN), 12.0));
+        const bool asksOn = rule.asks(1, true), asksNext = rule.asks(2, true);
+        FiveList after;
+        for (int look = 0; look < 3; look++) after = rule.add(looked(1, IRON));
+        FiveListRule open;
+        open.add(looked(1, TIN));
+        const bool asked = !asksOn && asksNext && open.asks(1, true) && !open.asks(1, false);
+        allPassed &= check(asked && fiveListKey(after) == TIN_KEY,
+                           "5.0 list: a stretch whose list is proved asks for no more rows and keeps it; an open one "
+                           "asks for those of the looks the tally counted (got " + shown(after) + ")");
+    }();
+    // The list kept for its rock's mass
+    [&] {
+        FiveListRule rule;
+        rule.add(looked(1, TIN, TIN_MASS));
+        rule.add(looked(1, TIN, TIN_MASS));
+        const FiveList other = rule.add(looked(2, TIN, TIN_MASS + 1));
+        const FiveList another = rule.add(looked(3, IRON, TIN_MASS));
+        const FiveList again = rule.add(looked(4, TIN, TIN_MASS));
+        allPassed &= check(other.empty() && another.empty() && fiveListKey(again) == TIN_KEY && rule.proved(),
+                           "5.0 list: a list once settled is kept for its rock's mass - one reading that says it "
+                           "again proves it, not for another mass and not another list (got " + shown(other) + ", " +
+                               shown(another) + ", then " + shown(again) + ")");
+    }();
+    // The list beside the rock on view
+    [&] {
+        FiveListView view;
+        const FiveList tin = listOf(TIN), iron = listOf(IRON);
+        view.given(1);
+        const std::string beside = shown(view.look(true, 1, tin));
+        const std::string lost = shown(view.look(true, 1, {}));
+        view.look(true, 1, tin);
+        const std::string before = shown(view.look(true, 2, iron));   // (the next stretch's rock is not given yet)
+        view.given(2);
+        const std::string left = shown(view.look(true, 2, {}));
+        const std::string next = shown(view.look(true, 2, iron));
+        view.gone();
+        const std::string gone = shown(view.look(false, 2, iron));
+        allPassed &= check(beside == TIN_KEY && lost == "nothing" && before == TIN_KEY && left == "nothing" &&
+                               next == IRON_KEY && gone == "nothing",
+                           "5.0 list: the stretch's list shows beside the rock the tally gave in it and leaves with "
+                           "it (got " + beside + ", " + lost + ", " + before + ", " + left + ", " + next + ", " + gone +
+                               ")");
+    }();
+    // What the tally says of a look
+    [&] {
+        SCMiner::FiveTally tally;
+        SCMiner::RockStats rock;
+        tally.add(figures("2322", "+25% 88%", "-35% 107.82"), rock);
+        const bool first = tally.stretch() == 0 && tally.counted() && tally.leadingMass() == 2322;
+        tally.add(figures("2382", "+25% 88%", "-35% 107.82"), rock);
+        const bool off = tally.stretch() == 0 && !tally.counted() && tally.leadingMass() == 2322;
+        tally.add(figures("815", "61%", "51.30"), rock);
+        const bool next = tally.stretch() == 1 && tally.counted() && tally.leadingMass() == 815;
+        for (int look = 0; look < SCMiner::FIVE_TALLY_NO_READ_LOOKS; look++) tally.add(SCMiner::FiveReads(), rock);
+        const bool let = tally.stretch() == 2 && !tally.counted() && tally.leadingMass() == 0;
+        allPassed &= check(first && off && next && let,
+                           "5.0 tally: it says each look's stretch, whether the look counted for it - one row off "
+                           "its leader does not - and the stretch's leading mass (stretch " +
+                               std::to_string(tally.stretch()) + ")");
+    }();
+    // The log line is written from the reads the rule takes
+    [&] {
+        FiveListReads look = looked(3, TIN, TIN_MASS);
+        look.tight.resize(2);
+        look.tight[1] = {"54.00% TIN(ORE)340", 0.95f, 0.72f};
+        look.summed = {listOf(TIN), 12.5, 2};
+        const std::string line = SCMiner::fiveListJson(look);
+        const std::string start = "{\"st\":3,\"cn\":1,\"m\":870,\"rows\":[{\"t\":\"14.68% TIN(ORE)537\",\"m\":0.9700,"
+                                  "\"l\":0.8100},";
+        const std::string second = "{\"t\":\"54.00% TIN(ORE)340\",\"m\":0.9700,\"l\":0.8100,\"tt\":\"54.00% TIN(ORE)340\","
+                                   "\"tm\":0.9500,\"tl\":0.7200}";
+        const std::string sum = std::string("\"sum\":{\"k\":\"") + TIN_KEY + "\",\"lead\":12.500,\"n\":2}";
+        const bool written = line.rfind(start, 0) == 0 && line.find(second) != std::string::npos &&
+                             line.find(sum) != std::string::npos && line.find("\"one\":") == std::string::npos;
+        allPassed &= check(written, "5.0 list: the bench's log line is written from the look's reads as the rule "
+                                    "takes them (got " + line.substr(0, 70) + ")");
+    }();
+}
+
+}  // namespace selftest_detail

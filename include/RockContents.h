@@ -25,6 +25,7 @@
 
 #include <opencv2/core.hpp>
 
+#include "FiveListRule.h"
 #include "FiveListSum.h"
 
 #include <cstddef>
@@ -259,6 +260,19 @@ void readFiveListSum(const std::vector<FiveFigure>& list, const std::vector<std:
 // ...the same for a look's lines read already (fiveListLookOf)
 void fiveListSumGives(const FiveListLook& look, const std::string& rockOre, float mass, float scu, FiveListSum& sum,
                       RockContents& out);
+// The looks of one stretch of the figures' tally summed for its list (FiveListRule.h): anew with every stretch
+struct FiveListStretchSum {
+    int stretch = -1;
+    FiveListSum sum;
+};
+// One look's list for the rule of the tally's stretch (FiveListRule.h), into `out`, which holds the tally's part
+// already: the rows a look cut (`list`, `words` and its `scale`: FiveLook's) read by line from the top - those
+// read before are taken as read - while the walk is open (fiveListWalkOpen), and with `sum` the look into its
+// stretch's sum and the list that gives. `forLog`: every row the look cut, each on its tighter cut as well, and
+// the look summed alone - the bench's log line (fiveListJson)
+void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<FiveListWords>& words, double scale,
+                      TextLineReader& lines, FiveListStretchSum* sum, bool forLog, FiveListReads& out);
+std::string fiveListJson(const FiveListReads& reads);
 // Whether a 5.0 look's own mass read - the value its readings of the mass
 // give most often - is that mass, or that mass with one figure misread: the
 // look shows the rock on view, and its list may go with that rock's

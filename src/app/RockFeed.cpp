@@ -269,6 +269,8 @@ void Application::lookForRock() {
     // first of two for the rock on view, the look comes now and the second
     // reading starts off it
     const bool listAgain = collectRockContents();
+    // ...and where the plain tally decides, the rows read for the look before (fiveListLook)
+    if (fiveTallyDecides()) takeFiveListLook(false);
     // While a panel is up its figures settle over several looks, so it is
     // looked at twice as often then; with none on screen, every second and a
     // half is enough to notice one come up. A panel whose labels are up and
@@ -431,6 +433,7 @@ void Application::lookForRock() {
             steady = fiveTally_.add(reads, settled);
             fiveAsMined_.add(reads, steady, settled);
             panel.found = false;
+            fiveListLook(frame.rows, steady ? settled.mass : 0.0f);   // (its list: the rule of the tally's stretch)
         }
         noteFiveLookForList(frame.rows);   // (the list's looks before the figures: fiveListLinesAlike)
         panel.note += "; " + fiveSteadier_.note();

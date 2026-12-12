@@ -80,6 +80,12 @@ public:
     // The reader starts over: every count gone. The placeholder's factor stays: it is the game's, learned from the
     // panel and the same for every rock while the panel is read (see placeholders_)
     void clear();
+    // What the list's rule goes by (FiveListRule.h): the stretch the last look belongs to - the count of the tally's
+    // restarts -, whether that look counted for it (it read a figure and left no row off its leader) and the
+    // stretch's leading mass then, 0 for none
+    int stretch() const { return stretch_; }
+    bool counted() const { return counted_; }
+    int leadingMass() const;
 
     // What the tally stands on after a look, for the bench's log (fiveTallyJson): per row its values counted since
     // the last restart in the order first read and its settled figure (-1: not settled); looks without a read in a
@@ -147,6 +153,8 @@ private:
         int value = 0;
     };
     Pending pending_[3];
+    int stretch_ = 0;        // restarts so far
+    bool counted_ = false;   // the last look counted for its stretch
     int idle_ = 0;       // looks in a row without a read
     int restarts_ = 0;   // (the bench's log: how often the counts were cleared)
     // The placeholder-shaped figures seen (mass; volume in hundredths) and the kilograms a SCU learned from them (0:

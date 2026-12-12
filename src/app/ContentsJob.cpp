@@ -360,6 +360,8 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // The job's lines share the reader's lock with the panel's (TextLineReader).
     TextLineReader* const lines = panel.labelGlyph == FIVE_PANEL ? fiveReader() : &textLines_;
     if (!gui_ || !lines || !lines->ready() || rock.mass <= 0) return;
+    // Where the plain tally decides, a 5.0 panel's list is the rule's of the tally's stretch (fiveListLook)
+    if (panel.labelGlyph == FIVE_PANEL && fiveTallyDecides()) return;
     // Under 900 lines the list's figures are a few pixels high: at 720 a
     // reading can pass every check with a figure wrong, twice running, where
     // from 1080 up none did across nine resolutions tested. No list rather

@@ -274,6 +274,8 @@ set(CORE_SOURCES
     src/panel/FiveTally.cpp
     src/panel/FiveTallyReads.cpp
     src/panel/FiveAsMined.cpp
+    src/panel/FiveListRule.cpp
+    src/panel/FiveListReads.cpp
     src/panel/FiveBench.cpp
     src/panel/FiveModel.cpp
     src/panel/FiveTurret.cpp
@@ -367,6 +369,7 @@ set(SOURCES
     src/app/ServiceSharing.cpp
     src/app/CommunityService.cpp
     src/app/ContentsJob.cpp
+    src/app/FiveListLook.cpp
     src/app/SignatureCapture.cpp
     src/app/ScanRecording.cpp
     src/app/GameLogFeed.cpp
@@ -478,6 +481,7 @@ set(SOURCES
     src/selftest/ReadAheadChecks.cpp
     src/selftest/FiveTallyChecks.cpp
     src/selftest/FiveAsMinedChecks.cpp
+    src/selftest/FiveListRuleChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -517,6 +521,7 @@ set(HEADERS
     include/PanelFive.h
     include/FiveTally.h
     include/FiveAsMined.h
+    include/FiveListRule.h
     include/PanelFiveModel.h
     include/PanelFiveShapes.h
     include/PanelKeep.h
@@ -723,6 +728,7 @@ else()
             src/app/ServiceSharing.cpp
             src/app/CommunityService.cpp
             src/app/ContentsJob.cpp
+            src/app/FiveListLook.cpp
             src/app/SignatureCapture.cpp
             src/app/ScanRecording.cpp
             src/app/GameLogFeed.cpp
@@ -833,6 +839,7 @@ else()
             src/selftest/ReadAheadChecks.cpp
             src/selftest/FiveTallyChecks.cpp
             src/selftest/FiveAsMinedChecks.cpp
+            src/selftest/FiveListRuleChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp
