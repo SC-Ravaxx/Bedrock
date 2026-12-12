@@ -106,6 +106,8 @@ BEDROCK_BLOB(bedrock_blob_selftest_five_marker_17080, BEDROCK_TESTS_DIR "/five_m
 BEDROCK_BLOB(bedrock_blob_selftest_label_far_reading, BEDROCK_TESTS_DIR "/label_far_1920_reading.png")
 BEDROCK_BLOB(bedrock_blob_selftest_label_far_ridge, BEDROCK_TESTS_DIR "/label_far_1920_ridge.png")
 BEDROCK_BLOB(bedrock_blob_selftest_label_far_gone, BEDROCK_TESTS_DIR "/label_far_1920_gone.png")
+BEDROCK_BLOB(bedrock_blob_selftest_label_far_figures_reading, BEDROCK_TESTS_DIR "/label_far_1920_figures_reading.png")
+BEDROCK_BLOB(bedrock_blob_selftest_label_far_figures_slope, BEDROCK_TESTS_DIR "/label_far_1920_figures_slope.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy, BEDROCK_TESTS_DIR "/datarunner/buy_cards_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_two_lines, BEDROCK_TESTS_DIR "/datarunner/buy_card_two_lines_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_lmv_long_name, BEDROCK_TESTS_DIR "/datarunner/lmv_long_name_1440.png")
@@ -258,6 +260,10 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_label_far_ridge_end},
         {"SELFTEST_LABEL_FAR_GONE", bedrock_blob_selftest_label_far_gone_start,
          bedrock_blob_selftest_label_far_gone_end},
+        {"SELFTEST_LABEL_FAR_FIGURES_READING", bedrock_blob_selftest_label_far_figures_reading_start,
+         bedrock_blob_selftest_label_far_figures_reading_end},
+        {"SELFTEST_LABEL_FAR_FIGURES_SLOPE", bedrock_blob_selftest_label_far_figures_slope_start,
+         bedrock_blob_selftest_label_far_figures_slope_end},
         {"SELFTEST_DATARUNNER_BUY", bedrock_blob_selftest_datarunner_buy_start, bedrock_blob_selftest_datarunner_buy_end},
         {"SELFTEST_DATARUNNER_BUY_TWO_LINES", bedrock_blob_selftest_datarunner_buy_two_lines_start,
          bedrock_blob_selftest_datarunner_buy_two_lines_end},

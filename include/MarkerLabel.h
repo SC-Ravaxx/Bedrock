@@ -144,6 +144,13 @@ std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture);
 // blue sky are not), TM_CCOEFF_NORMED of each row-high piece of the row (half
 // overlapping) within 2 px, the worst piece: one other glyph of five is
 // enough (3,200 and 7,200). 1 where the row is not known or not in the view.
+// The better of that and the same on the row's bright strokes (the whiteness
+// less its grey opening by STROKE_PX, as followStep's second look): the plate
+// is see-through, and a far 1,920 with a brighter slope sliding behind its
+// figures (21:36:36 on the recording of 11 Dec, at 215 m/s) matched 0.45-0.73
+// in whiteness while they stood there - the label went down as "the figures
+// changed"; their strokes matched 0.62-0.77. On round 4's 8 stretches the
+// label stays the same on every frame.
 double figuresMatch(const cv::Mat& view, const cv::Point& at, const cv::Mat& picture, const cv::Rect& row);
 
 // Whether the figures changed, from the steps of one sighting. Bright ice

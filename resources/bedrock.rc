@@ -84,6 +84,9 @@ SELFTEST_FIVE_MARKER_17080 RCDATA "../tests/five_marker_17080_stop.png"
 SELFTEST_LABEL_FAR_READING RCDATA "../tests/label_far_1920_reading.png"
 SELFTEST_LABEL_FAR_RIDGE RCDATA "../tests/label_far_1920_ridge.png"
 SELFTEST_LABEL_FAR_GONE RCDATA "../tests/label_far_1920_gone.png"
+// The same 1,920 1.3 s after its reading: the reading's plate, a brighter slope behind its figures
+SELFTEST_LABEL_FAR_FIGURES_READING RCDATA "../tests/label_far_1920_figures_reading.png"
+SELFTEST_LABEL_FAR_FIGURES_SLOPE RCDATA "../tests/label_far_1920_figures_slope.png"
 // A commodity terminal's BUY list at 1080, its column of cards alone: the
 // Datarunner's pieces take each card whole, its row of boxes with it
 SELFTEST_DATARUNNER_BUY RCDATA "../tests/datarunner/buy_cards_1080.png"

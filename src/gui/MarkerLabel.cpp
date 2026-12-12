@@ -248,6 +248,26 @@ std::optional<cv::Rect> renewIn(const cv::Mat& crop, const cv::Mat& picture) {
     return cv::Rect(at, picture.size());
 }
 
+namespace {
+
+// The worst of `sighted`'s row-high pieces (half overlapping), each matched
+// within `slack` px of its place in `seen` (TM_CCOEFF_NORMED)
+double worstPiece(const cv::Mat& seen, const cv::Mat& sighted, int slack) {
+    const int piece = (std::min)(sighted.cols, (std::max)(6, sighted.rows));
+    double worst = 1.0;
+    for (int x = 0; x + piece <= sighted.cols; x += (std::max)(1, piece / 2)) {
+        cv::Mat corr;
+        cv::matchTemplate(seen(cv::Rect(x, 0, piece + 2 * slack, seen.rows)),
+                          sighted(cv::Rect(x, 0, piece, sighted.rows)), corr, cv::TM_CCOEFF_NORMED);
+        double best = 0.0;
+        cv::minMaxLoc(corr, nullptr, &best);
+        if (std::isfinite(best)) worst = (std::min)(worst, best);
+    }
+    return worst;
+}
+
+}  // namespace
+
 double figuresMatch(const cv::Mat& view, const cv::Point& at, const cv::Mat& picture, const cv::Rect& row) {
     constexpr int slack = 2;
     const cv::Rect inPicture = row & cv::Rect(0, 0, picture.cols, picture.rows);
@@ -267,18 +287,10 @@ double figuresMatch(const cv::Mat& view, const cv::Point& at, const cv::Mat& pic
         return least;
     };
     const cv::Mat seen = whiteness(view(there)), sighted = whiteness(picture(inPicture));
-    // row-high pieces, half overlapping, each within the slack: the worst
-    const int piece = (std::min)(sighted.cols, (std::max)(6, sighted.rows));
-    double worst = 1.0;
-    for (int x = 0; x + piece <= sighted.cols; x += (std::max)(1, piece / 2)) {
-        cv::Mat corr;
-        cv::matchTemplate(seen(cv::Rect(x, 0, piece + 2 * slack, seen.rows)),
-                          sighted(cv::Rect(x, 0, piece, sighted.rows)), corr, cv::TM_CCOEFF_NORMED);
-        double best = 0.0;
-        cv::minMaxLoc(corr, nullptr, &best);
-        if (std::isfinite(best)) worst = (std::min)(worst, best);
-    }
-    return worst;
+    // row-high pieces, half overlapping, each within the slack: the worst - in
+    // whiteness or in the strokes, the better of the two (see the header)
+    const double white = worstPiece(seen, sighted, slack);
+    return (std::max)(white, worstPiece(strokesOf(view(there)), strokesOf(picture(inPicture)), slack));
 }
 
 void Figures::begin(bool doubted) {

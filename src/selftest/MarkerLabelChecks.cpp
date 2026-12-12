@@ -911,6 +911,31 @@ void checkMarkerLabel(bool& allPassed) {
                                             "(score " + std::to_string(away.score).substr(0, 4) + ")");
         }
     }
+    // The same 1,920 1.3 s after its reading (21:36:35.9 and 37.2), a brighter slope behind its see-through plate:
+    // followed from its place in the picture before, its own figures there matched 0.45 in whiteness - under
+    // FIGURES_LOST, the label went down as "the figures changed" while they stood there; their strokes 0.62
+    {
+        const cv::Mat reading =
+            testPicture("label_far_1920_figures_reading.png", L"SELFTEST_LABEL_FAR_FIGURES_READING");
+        const cv::Mat slope = testPicture("label_far_1920_figures_slope.png", L"SELFTEST_LABEL_FAR_FIGURES_SLOPE");
+        if (reading.empty() || slope.empty()) {
+            allPassed &= check(false, "marker label: tests/label_far_1920_figures_*.png are beside the build or "
+                                      "inside the exe");
+        } else {
+            const cv::Rect last(35, 40, reading.cols, reading.rows);   // the plate in the picture before
+            const cv::Rect box = ML::searchBox(last, false, cv::Rect(0, 0, slope.cols, slope.rows));
+            const ML::Step step = ML::followStep(slope(box), box.tl(), reading, last);
+            const cv::Rect row(54, 15, 40, 13);   // the figures in the reading's plate
+            const double match =
+                step.found ? ML::figuresMatch(slope(box), step.place.tl() - box.tl(), reading, row) : 0.0;
+            char text[48];
+            std::snprintf(text, sizeof(text), "figures %.2f, %.2f and over", match, ML::FIGURES_LOST);
+            allPassed &= check(step.found && std::abs(step.place.x - 36) <= 1 && std::abs(step.place.y - 36) <= 1 &&
+                                   match >= ML::FIGURES_LOST,
+                               "marker label: a far marker with a brighter slope behind its figures keeps them (" +
+                                   (step.found ? rectText(step.place) : std::string("lost")) + ", " + text + ")");
+        }
+    }
 }
 
 // The signature on show goes with its marker (ShownSignature.h), on made-up
