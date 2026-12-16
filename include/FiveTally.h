@@ -69,6 +69,15 @@ public:
     // The reader starts over: every count gone
     void clear();
 
+    // What one look reads: per row the values, one entry a read (the instability and the volume in hundredths), and
+    // the modifiers its line reads carry. FiveAsMined.h takes a look's reads the same way
+    struct Look {
+        std::vector<int> values[FiveReads::ROWS];
+        std::vector<std::pair<int, int>> modifiers[2];   // (value, modifier): the resistance's, the instability's
+        bool none() const;
+    };
+    static Look readsOf(const FiveReads& look);
+
 private:
     // one value of a row: its reads since the last restart and the looks they came from
     struct Count {
@@ -82,13 +91,6 @@ private:
         int modifier = 0;
         int reads = 0;
     };
-    // what one look reads: per row the values, one entry a read, and the modifiers its line reads carry
-    struct Look {
-        std::vector<int> values[FiveReads::ROWS];
-        std::vector<std::pair<int, int>> modifiers[2];   // (value, modifier): the resistance's, the instability's
-        bool none() const;
-    };
-    static Look readsOf(const FiveReads& look);
     // the value with the most reads, the one read first among equals
     static size_t leaderOf(const std::vector<Count>& counts);
     // whether the look's reads start the tally again: two rows without their leading value, or one row the second

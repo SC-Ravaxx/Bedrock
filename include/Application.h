@@ -11,6 +11,7 @@
 #include "MiningAdvice.h"
 #include "ScanPanel.h"
 #include "PanelFive.h"
+#include "FiveAsMined.h"
 #include "PanelKeep.h"
 #include <deque>
 #include <map>
@@ -371,6 +372,8 @@ private:
     // ...and, where SCMINER_FIVE_TALLY is set, the plain tally that gives the rock in its place (FiveTally.h). It
     // lets a rock go by its own rules: the view going back (rockGone) leaves it its counts
     FiveTally fiveTally_;
+    // ...and what turns its gives into the rock's figures as mined - with the laser's modifier (FiveAsMined.h)
+    FiveAsMined fiveAsMined_;
     int rockUnsettled_ = 0;       // looks in a row that found a panel and settled nothing
     RockScans::LookCheck rockCheck_;  // figures no rock can have wait, as unsettled ones do
     RockScans::MassCheck massCheck_;  // a line or face look's mass a numeral off the view's waits for a second

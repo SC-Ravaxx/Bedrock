@@ -81,6 +81,7 @@ int runSelfTest() {
     checkLooksAsOne(allPassed);
     checkReadAhead(allPassed);
     checkFiveTally(allPassed);
+    checkFiveAsMined(allPassed);
     checkBreakModel(allPassed);
     checkQualitySlider(allPassed);
     checkMissionBook(allPassed);

@@ -6,6 +6,7 @@
 #include "CsvText.h"
 #include "DevSwitch.h"
 #include "FileTimes.h"
+#include "FiveAsMined.h"
 #include "LaserRange.h"
 #include "GlyphReader.h"
 #include "ShipReadouts.h"
@@ -262,6 +263,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // SCMINER_FIVE_TALLY=1: the look's rock - the steady_* columns, the rock on view - is the plain tally's of the
     // look's reads (FiveTally.h); the steadier still takes every look, asks for its reads and is let go as before
     SCMiner::FiveTally tally;
+    // ...and its gives leave as the rock's figures as mined (FiveAsMined.h)
+    SCMiner::FiveAsMined asMined;
     std::ofstream looks;
     size_t from = 0, to = files.size();
     if (sequence) {
@@ -370,7 +373,10 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 viewGone();
             }
             reads = SCMiner::fiveReadsOf(steadier.lastLook(), SCMiner::fiveTallyDecides());
-            if (SCMiner::fiveTallyDecides()) settled = tally.add(reads, rock);
+            if (SCMiner::fiveTallyDecides()) {
+                settled = tally.add(reads, rock);
+                asMined.add(reads, settled, rock);
+            }
             if (settled) {
                 onView = rock;
                 if (panelLinesFive() && p.oreRow.area() > 0) {

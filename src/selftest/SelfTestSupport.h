@@ -217,6 +217,8 @@ void checkLooksAsOne(bool& allPassed);
 void checkReadAhead(bool& allPassed);
 // the plain tally of a 5.0 look's reads (FiveTally.h; FiveTallyChecks.cpp)
 void checkFiveTally(bool& allPassed);
+// a rock's figures as mined, on the tally's gives (FiveAsMined.h; FiveAsMinedChecks.cpp)
+void checkFiveAsMined(bool& allPassed);
 void checkBreakModel(bool& allPassed);
 // called by checkBreakModel, in the middle of its checks
 void checkFivePanel(bool& allPassed);

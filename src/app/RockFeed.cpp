@@ -424,9 +424,12 @@ void Application::lookForRock() {
         fiveSteadier_.twoVoices(true);
         bool steady = fiveSteadier_.add(lastFiveLook(), settled);
         // SCMINER_FIVE_TALLY (dev): the plain tally of the look's reads gives the rock in the steadier's place
-        // (FiveTally.h), and a look sure on its own is taken only as the tally gives it
+        // (FiveTally.h), as the rock's figures as mined (FiveAsMined.h), and a look sure on its own is taken only as
+        // the tally gives it
         if (fiveTallyDecides()) {
-            steady = fiveTally_.add(fiveReadsOf(fiveSteadier_.lastLook(), true), settled);
+            const FiveReads reads = fiveReadsOf(fiveSteadier_.lastLook(), true);
+            steady = fiveTally_.add(reads, settled);
+            fiveAsMined_.add(reads, steady, settled);
             panel.found = false;
         }
         noteFiveLookForList(frame.rows);   // (the list's looks before the figures: fiveListLinesAlike)
@@ -670,6 +673,7 @@ void Application::lookForRock() {
                     rockSteadier_.clear();
                     fiveSteadier_.clear();
                     fiveTally_.clear();
+                    fiveAsMined_.clear();
                     rockUnsettled_ = 0;
                     shownRock_ = {};
                     otherMass_ = 0;
