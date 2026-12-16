@@ -26,7 +26,8 @@ void Application::fiveListLook(int frameRows, float givenMass) {
     TextLineReader* const lines = fiveReader();
     const FiveLook& five = fiveSteadier_.lastLook();
     // (under 900 lines no list rather than a wrong one: readContentsOnHud)
-    if (lines && lines->ready() && five.seen && frameRows >= 900 && fiveListRule_.asks(look.stretch, look.counted)) {
+    if (lines && lines->ready() && five.seen && frameRows >= 900 &&
+        fiveListRule_.asks(look.stretch, look.counted, look.mass)) {
         try {
             fiveListAsked_ = look;
             fiveListJob_ = std::async(std::launch::async, [lines, look, list = five.list, words = five.listWords,

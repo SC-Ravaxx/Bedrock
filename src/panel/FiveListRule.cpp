@@ -117,8 +117,8 @@ RockContents fiveListContents(const FiveList& list) {
     return out;
 }
 
-bool FiveListRule::asks(int stretch, bool counted) const {
-    return counted && (stretch != stretch_ || proved_.empty());
+bool FiveListRule::asks(int stretch, bool counted, int mass) const {
+    return counted && mass > 0 && (stretch != stretch_ || mass != mass_ || proved_.empty());
 }
 
 void FiveListRule::count(const FiveList& reading) {
@@ -154,11 +154,12 @@ bool FiveListRule::provedBySum(const FiveListSummed& summed) {
 }
 
 const FiveList& FiveListRule::add(const FiveListReads& look) {
-    const bool asked = asks(look.stretch, look.counted);
-    if (look.stretch != stretch_) {
+    const bool asked = asks(look.stretch, look.counted, look.mass);
+    if (look.stretch != stretch_ || look.mass != mass_) {
         counts_.clear();
         proved_.clear();
         stretch_ = look.stretch;
+        mass_ = look.mass;
     }
     if (asked) {
         const FiveList reading = fiveListReading(look.rows);

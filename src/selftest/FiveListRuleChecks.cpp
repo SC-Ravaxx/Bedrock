@@ -44,7 +44,7 @@ FiveList listOf(const Rows& rows) {
 }
 
 // a look of a stretch the tally counted, its rows read (`mass`: the stretch's leading mass, 0 for none)
-FiveListReads looked(int stretch, const Rows& rows, int mass = 0) {
+FiveListReads looked(int stretch, const Rows& rows, int mass = TIN_MASS) {
     FiveListReads look;
     look.stretch = stretch;
     look.counted = true;
@@ -54,8 +54,8 @@ FiveListReads looked(int stretch, const Rows& rows, int mass = 0) {
 }
 
 // ...its rows unread, its stretch's looks summed to a list at a lead
-FiveListReads summed(int stretch, const FiveList& list, double lead) {
-    FiveListReads look = looked(stretch, {"PA"});
+FiveListReads summed(int stretch, const FiveList& list, double lead, int mass = TIN_MASS) {
+    FiveListReads look = looked(stretch, {"PA"}, mass);
     look.summed.list = list;
     look.summed.lead = lead;
     look.summed.looks = 1;
@@ -146,6 +146,21 @@ void checkFiveListRule(bool& allPassed) {
                            "5.0 list: a new stretch starts with nothing counted, and a look the tally did not count "
                            "is no reading (got " + shown(next) + ", " + shown(none) + ")");
     }();
+    [&] {
+        // the stretch's rock is its leading mass: the 507 kg rock's list, read and summed on a look of a stretch
+        // before any mass led, is not the 575 kg rock's that the stretch then has
+        FiveListRule massless, other;
+        massless.add(looked(1, TIN, 0));
+        const FiveList none = massless.add(summed(1, listOf(TIN), 12.0, 0));
+        const bool unasked = !massless.asks(1, true, 0) && massless.asks(1, true, TIN_MASS);
+        other.add(summed(1, listOf(TIN), 12.0, 507));
+        const FiveList next = other.add(looked(1, IRON, 575));
+        const FiveList back = other.add(looked(1, IRON, 507));
+        allPassed &= check(none.empty() && unasked && next.empty() && back.empty() && !other.proved(),
+                           "5.0 list: a stretch's list is its leading mass's - a look of a stretch with no mass "
+                           "leading is not asked, and another mass leading starts with nothing counted (got " +
+                               shown(none) + ", " + shown(next) + ", " + shown(back) + ")");
+    }();
     // The sum's proof
     [&] {
         FiveListRule atBar, under;
@@ -158,12 +173,12 @@ void checkFiveListRule(bool& allPassed) {
     [&] {
         FiveListRule rule;
         rule.add(summed(1, listOf(TIN), 12.0));
-        const bool asksOn = rule.asks(1, true), asksNext = rule.asks(2, true);
+        const bool asksOn = rule.asks(1, true, TIN_MASS), asksNext = rule.asks(2, true, TIN_MASS);
         FiveList after;
         for (int look = 0; look < 3; look++) after = rule.add(looked(1, IRON));
         FiveListRule open;
         open.add(looked(1, TIN));
-        const bool asked = !asksOn && asksNext && open.asks(1, true) && !open.asks(1, false);
+        const bool asked = !asksOn && asksNext && open.asks(1, true, TIN_MASS) && !open.asks(1, false, TIN_MASS);
         allPassed &= check(asked && fiveListKey(after) == TIN_KEY,
                            "5.0 list: a stretch whose list is proved asks for no more rows and keeps it; an open one "
                            "asks for those of the looks the tally counted (got " + shown(after) + ")");

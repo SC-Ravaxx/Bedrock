@@ -76,7 +76,9 @@ void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<Fiv
         out.alone = summedOf(one.choose());
     }
     if (sum) {
-        if (sum->stretch != out.stretch) *sum = FiveListStretchSum{out.stretch, FiveListSum()};
+        if (sum->stretch != out.stretch || sum->mass != out.mass) {
+            *sum = FiveListStretchSum{out.stretch, out.mass, FiveListSum()};
+        }
         sum->sum.add(look);
         out.summed = summedOf(sum->sum.choose());
     }

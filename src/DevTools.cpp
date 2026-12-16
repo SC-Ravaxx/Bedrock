@@ -574,7 +574,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                     listed.mass = tally.leadingMass();
                     if (settled) listView.given(listed.stretch);
                 }
-                const bool asked = tallied && listRule.asks(listed.stretch, listed.counted);
+                const bool asked = tallied && listRule.asks(listed.stretch, listed.counted, listed.mass);
                 // (under 900 lines no list rather than a wrong one, as the app)
                 if (look.seen && frame.rows >= 900 && panelLinesFive()) {
                     SCMiner::readFiveListLook(look.list, look.listWords, look.scale, *panelLinesFive(),

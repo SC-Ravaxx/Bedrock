@@ -260,9 +260,11 @@ void readFiveListSum(const std::vector<FiveFigure>& list, const std::vector<std:
 // ...the same for a look's lines read already (fiveListLookOf)
 void fiveListSumGives(const FiveListLook& look, const std::string& rockOre, float mass, float scu, FiveListSum& sum,
                       RockContents& out);
-// The looks of one stretch of the figures' tally summed for its list (FiveListRule.h): anew with every stretch
+// The looks of one rock of the figures' tally - a stretch and its leading mass - summed for its list
+// (FiveListRule.h): anew with every stretch and with another mass leading
 struct FiveListStretchSum {
     int stretch = -1;
+    int mass = 0;
     FiveListSum sum;
 };
 // One look's list for the rule of the tally's stretch (FiveListRule.h), into `out`, which holds the tally's part

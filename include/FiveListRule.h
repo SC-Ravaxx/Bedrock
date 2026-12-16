@@ -6,12 +6,13 @@
 // A READING is one look's list rows as the line reader read them, walked from the top until the shares add up to
 // the rock. It COUNTS where every row walked reads a share, a name and - an ore's - a quality, the shares add up,
 // every quality is one of its ore's values and the list is not the scan's stand-in (the inert rest alone) - on a
-// look the tally counted, for the stretch that look belongs to. The stretch's list is SETTLED on the reading most
-// of its looks gave, at FIVE_LIST_READINGS alike and FIVE_LIST_LEAD times the runner-up. The stretch's looks SUMMED
-// (FiveListSum) at their bar PROVE a list on one look. A list once settled or proved is KEPT for its rock's mass:
-// one reading that says it again proves it. A stretch whose list is proved asks for no more rows; a new stretch
-// starts with nothing counted. The list shows beside the rock the tally gave in its stretch and leaves with it
-// (FiveListView). Looks come in the order they are taken: no clock, no picture and no reader in here.
+// look the tally counted, for the ROCK that look's stretch has: the stretch and its leading mass. The rock's list
+// is SETTLED on the reading most of its looks gave, at FIVE_LIST_READINGS alike and FIVE_LIST_LEAD times the
+// runner-up. The rock's looks SUMMED (FiveListSum) at their bar PROVE a list on one look. A list once settled or
+// proved is KEPT for its rock's mass: one reading that says it again proves it. A rock whose list is proved asks
+// for no more rows; a new stretch, or another mass leading in it, starts with nothing counted, and a stretch with
+// no mass leading has no rock to count for. The list shows beside the rock the tally gave in its stretch and
+// leaves with it (FiveListView). Looks come in the order they are taken: no clock, no picture and no reader in here.
 
 #include <map>
 #include <string>
@@ -75,9 +76,10 @@ RockContents fiveListContents(const FiveList& list);
 
 class FiveListRule {
 public:
-    // Whether a look's rows are to be read: the tally counted it, and its stretch has no proved list yet
-    bool asks(int stretch, bool counted) const;
-    // One look. The list of its stretch: the proved one, else the settled one; empty for none
+    // Whether a look's rows are to be read: the tally counted it for a rock - its stretch has a leading mass -
+    // whose list is not proved yet
+    bool asks(int stretch, bool counted, int mass) const;
+    // One look. The list of its stretch's rock: the proved one, else the settled one; empty for none
     const FiveList& add(const FiveListReads& look);
     // ...as of the last look, and that look's stretch
     const FiveList& list() const { return list_; }
@@ -98,7 +100,12 @@ private:
     // whether the stretch's looks summed prove their list: at the sum's bar, and a list that counts
     static bool provedBySum(const FiveListSummed& summed);
 
+    // The rock the counts are for: a stretch of the tally and its leading mass. A stretch can hold looks of two
+    // rocks - started again after looks without a read while the old panel was still up, it read one figure there
+    // and the next rock's did not contradict it twice (session 113146, the 575 kg rock: the 507 kg rock's list,
+    // proved by that one look, stood beside it for 16 looks)
     int stretch_ = -1;
+    int mass_ = 0;
     std::vector<Count> counts_;       // in the order first read: among lists read equally often the first leads
     FiveList proved_;
     FiveList list_;                   // the stretch's list as of the last look
