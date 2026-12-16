@@ -1,18 +1,21 @@
 #pragma once
 // The 5.0 panel's composition list decided by ONE plain rule in the stretch of the figures' tally (FiveTally.h),
 // beside today's list logic and in its place where SCMINER_FIVE_TALLY is set. The spec is list_replay.py's
-// list_reading() and list_rule(); this is their port, line for line.
+// list_reading() and list_rule() and, for the order looks reach the rule in, list_order.py; this is their port,
+// line for line.
 //
-// A READING is one look's list rows as the line reader read them, walked from the top until the shares add up to
-// the rock. It COUNTS where every row walked reads a share, a name and - an ore's - a quality, the shares add up,
-// every quality is one of its ore's values and the list is not the scan's stand-in (the inert rest alone) - on a
+// A READING is one look's list rows as the line reader read them, walked from the top to the list's end: until the
+// shares add up to the rock and the row under them is no line. It COUNTS where every row walked reads a share, a
+// name and - an ore's - a quality, the shares add up, no line stands under the list that does not fit it, every
+// quality is one of its ore's values and the list is not the scan's stand-in (the inert rest alone) - on a
 // look the tally counted, for the ROCK that look's stretch has: the stretch and its leading mass. The rock's list
 // is SETTLED on the reading most of its looks gave, at FIVE_LIST_READINGS alike and FIVE_LIST_LEAD times the
-// runner-up. The rock's looks SUMMED (FiveListSum) at their bar PROVE a list on one look. A list once settled or
-// proved is KEPT for its rock's mass: one reading that says it again proves it. A rock whose list is proved asks
-// for no more rows; a new stretch, or another mass leading in it, starts with nothing counted, and a stretch with
-// no mass leading has no rock to count for. The list shows beside the rock the tally gave in its stretch and
-// leaves with it (FiveListView). Looks come in the order they are taken: no clock, no picture and no reader in here.
+// runner-up; a look whose rows give the same reading on TWO CUTS counts as two readings alike - it settles its
+// list on that look, it does not prove it. The list is PROVED where the rock's looks SUMMED (FiveListSum) reach
+// their bar. A list once settled or proved is KEPT for its rock's mass: one reading that says it again proves it. A rock whose list is proved asks for no more rows; a new stretch, or
+// another mass leading in it, starts with nothing counted, and a stretch with no mass leading has no rock to
+// count for. The list shows beside the rock the tally gave in its stretch and leaves with it (FiveListView).
+// Looks come in the order FiveListFeed gives them: no clock, no picture and no reader in here.
 
 #include <map>
 #include <string>
@@ -59,16 +62,22 @@ struct FiveListReads {
     bool counted = false;                 // ...whether the tally counted the look for it (FiveTally::counted)
     int mass = 0;                         // ...and the stretch's leading mass then, 0 for none
     std::vector<FiveListRowRead> rows;    // the list's rows from the top on their cut by label, as far as read
-    std::vector<FiveListRowRead> tight;   // ...and cut three units tighter above and below: the bench's log alone
-    FiveListSummed summed;                // the stretch's looks summed, this one among them
+    std::vector<FiveListRowRead> tight;   // ...and a reading's lines cut three units tighter above and below
+    FiveListSummed summed;                // the rock's looks summed, this one among them
     FiveListSummed alone;                 // ...and this look summed alone: the bench's log alone
     double rowsMs = 0, sumMs = 0;         // what the rows by line and the sums took
+    bool behind = false;                  // taken while an earlier look's rows were out: it counts without its own
+    double at = -1;                       // the second the look was taken, by the bench's clock: its log alone
 };
 
-// A look's reading: its rows walked from the top until the shares add up; empty where it does not count
+// A look's reading: its rows walked from the top to the list's end; empty where it does not count
 FiveList fiveListReading(const std::vector<FiveListRowRead>& rows);
-// Whether that walk needs the row under those read: each of them reads, their shares fall short of the rock
+// Whether that walk needs the row under those read: each of them reads, and their shares fall short of the rock
+// or the row under the list has not been read yet
 bool fiveListWalkOpen(const std::vector<FiveListRowRead>& rows);
+// The rows a look's job reads by line (readFiveListLook): those the walk needs and, of a reading, its lines again
+// on their tighter cut - what the bench's clock charges the job
+int fiveListRowsRead(const FiveListReads& look);
 // A list as the bench writes one: 'ore:share:quality;' a line, '-' for the inert rest
 std::string fiveListKey(const FiveList& list);
 // ...and as the rock view takes one
@@ -81,6 +90,11 @@ public:
     bool asks(int stretch, bool counted, int mass) const;
     // One look. The list of its stretch's rock: the proved one, else the settled one; empty for none
     const FiveList& add(const FiveListReads& look);
+    // The rock's looks summed in a job of their own: they prove their list where that rock is still the rule's
+    // and its list is not proved yet
+    const FiveList& prove(int stretch, int mass, const FiveListSummed& summed);
+    // Whether that rock is the rule's and its list not proved yet
+    bool open(int stretch, int mass) const;
     // ...as of the last look, and that look's stretch
     const FiveList& list() const { return list_; }
     int stretch() const { return stretch_; }
@@ -97,6 +111,8 @@ private:
     FiveList settled() const;
     // whether a reading says the list kept for the mass again: the same rock, seen again
     bool saysKept(const FiveList& reading, int mass) const;
+    // whether a reading's lines read the same on their tighter cut: two cuts alike within one look
+    static bool cutsAlike(const FiveList& reading, const std::vector<FiveListRowRead>& tight);
     // whether the stretch's looks summed prove their list: at the sum's bar, and a list that counts
     static bool provedBySum(const FiveListSummed& summed);
 
@@ -110,6 +126,32 @@ private:
     FiveList proved_;
     FiveList list_;                   // the stretch's list as of the last look
     std::map<int, FiveList> kept_;    // by the rock's mass, for the session
+};
+
+// The order looks reach the rule in where their rows are read in a job beside the figures - the app's, and the
+// bench's by its clock. One look's rows are out at a time: a look taken meanwhile counts without its own, after
+// that look. Where a rock has no list after a look's rows its looks are summed with that look - in a job of
+// their own, one at a time, so that the next look's rows never wait for a sum: its pass costs a look and more
+// (0.9 s where it ran, lists_1212), and in one job with the rows 444 of 3,116 looks counted without rows
+// (lists_cpp_1212 app6_2.out)
+class FiveListFeed {
+public:
+    // A look the tally took; `readable`: its rows can be read. True: they are to be read now and come back by
+    // rowsRead(). False: the look counted as it is, or waits behind the look whose rows are out
+    bool look(const FiveListReads& look, bool readable);
+    // The look whose rows were out, as read: it counts, and after it the looks taken since. True: its rock has no
+    // list yet and no sum is out - the rock's looks are to be summed with this one, and sumRead() brings what
+    // they give
+    bool rowsRead(const FiveListReads& look);
+    void sumRead(int stretch, int mass, const FiveListSummed& summed);
+    const FiveListRule& rule() const { return rule_; }
+    bool rowsOut() const { return rowsOut_; }
+
+private:
+    FiveListRule rule_;
+    bool rowsOut_ = false;
+    bool sumOut_ = false;
+    std::vector<FiveListReads> behind_;   // the looks taken while the rows were out, in their order
 };
 
 // The list beside the rock on view: the rule's list of the stretch the tally gave that rock in

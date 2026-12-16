@@ -227,6 +227,38 @@ struct AppMisses {
     }
 };
 
+// The bench's clock for the list's jobs, so that its seconds are the app's (FiveListFeed): the looks stand at the
+// seconds SCMINER_BENCH_LOOK_TIMES gives them ("file,seconds" a line: a recording's own), else 0.7 s apart, the
+// app's pace at a panel; a job takes what the list replays charge the app's - 31 ms a row read by line, 900 ms
+// the sum's pass (lists_1212: 898 ms where it ran)
+constexpr double BENCH_LOOK_S = 0.7;
+constexpr double BENCH_LIST_ROW_S = 0.031;
+constexpr double BENCH_LIST_SUM_S = 0.9;
+
+std::map<std::string, double> benchLookTimes(const char* path) {
+    std::map<std::string, double> at;
+    if (!path) return at;
+    std::ifstream in(path);
+    std::string line;
+    while (std::getline(in, line)) {
+        const size_t comma = line.find(',');
+        if (comma != std::string::npos) at[line.substr(0, comma)] = std::atof(line.c_str() + comma + 1);
+    }
+    return at;
+}
+
+// The list's two jobs as that clock runs them: a look's rows out until `rowsUntil`, with what its rock's looks
+// summed would give with it, and a sum out until `sumUntil`
+struct BenchListJobs {
+    bool rowsOut = false, sumOut = false;
+    double rowsUntil = 0, sumUntil = 0;
+    SCMiner::FiveListReads rows;           // the look whose rows are out, as read
+    SCMiner::FiveListStretchSum summing;   // its rock's sum with it...
+    SCMiner::FiveListSummed gives;         // ...and what that gives
+    int sumStretch = -1, sumMass = 0;      // the rock of the sum that is out...
+    SCMiner::FiveListSummed summed;        // ...and what it gives
+};
+
 }  // namespace
 
 int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, int shards) {
@@ -277,11 +309,17 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     SCMiner::FiveTally tally;
     // ...and its gives leave as the rock's figures as mined (FiveAsMined.h)
     SCMiner::FiveAsMined asMined;
-    // ...and its stretch's list by the plain rule (FiveListRule.h), beside the rock on view; every look's list rows
-    // - each cut, the stretch's looks summed - go to <out>.lists.jsonl, whatever decides
-    SCMiner::FiveListRule listRule;
+    // ...and its stretch's list by the plain rule (FiveListRule.h), beside the rock on view, in the app's order
+    // by the bench's clock (FiveListFeed, BenchListJobs); every look's list rows - each cut, the look summed alone
+    // - go to <out>.lists.jsonl, whatever decides
+    SCMiner::FiveListFeed listFeed;
     SCMiner::FiveListView listView;
     SCMiner::FiveListStretchSum listSum;
+    BenchListJobs listJobs;
+    const std::map<std::string, double> lookTimes = benchLookTimes(DEV_ENV("SCMINER_BENCH_LOOK_TIMES"));
+    double lookAt = -BENCH_LOOK_S;   // the look's second
+    std::string listShown;           // the list on view and the second it came
+    double listSince = 0;
     std::ofstream looks, lists;
     size_t from = 0, to = files.size();
     if (sequence) {
@@ -290,7 +328,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                ",sum,sum_lead,sum_given,sum_looks,sum_counted,sum_note,sum_near,sum_alone,sum_alone_lead,"
                "sumb,sumb_lead,sumb_looks,sumb_counted,sum_ms";
         out << ",list_stretch,list_asked,list_reading,list_rule,list_proved,list_view,list_view_mass,list_rows_ms,"
-               "list_sum_ms";
+               "list_sum_ms,list_behind,list_at,list_view_s";
         looks.open(outCsv + ".looks.jsonl", std::ios::trunc);
         lists.open(outCsv + ".lists.jsonl", std::ios::trunc);
         if (shards > 1) {
@@ -350,6 +388,39 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         summedB = SCMiner::FiveListSum();
         listView.gone();
     };
+    // The rule's list beside the rock on view as of the second `at`
+    const auto listShow = [&](double at) {
+        const SCMiner::FiveListRule& rule = listFeed.rule();
+        const std::string key = SCMiner::fiveListKey(listView.look(onView.mass > 0, rule.stretch(), rule.list()));
+        if (key == listShown) return;
+        listShown = key;
+        listSince = at;
+    };
+    // What the list's jobs have read by the second `now`, in the order they end, each to the rule at its second
+    // (Application::takeFiveListLook)
+    const auto listTake = [&](double now) {
+        for (;;) {
+            const bool rows = listJobs.rowsOut && listJobs.rowsUntil <= now;
+            const bool sum = listJobs.sumOut && listJobs.sumUntil <= now;
+            if (!rows && !sum) return;
+            if (sum && (!rows || listJobs.sumUntil <= listJobs.rowsUntil)) {
+                listJobs.sumOut = false;
+                listFeed.sumRead(listJobs.sumStretch, listJobs.sumMass, listJobs.summed);
+                listShow(listJobs.sumUntil);
+                continue;
+            }
+            listJobs.rowsOut = false;
+            if (listFeed.rowsRead(listJobs.rows)) {
+                listSum = listJobs.summing;
+                listJobs.sumOut = true;
+                listJobs.sumUntil = listJobs.rowsUntil + BENCH_LIST_SUM_S;
+                listJobs.sumStretch = listJobs.rows.stretch;
+                listJobs.sumMass = listJobs.rows.mass;
+                listJobs.summed = listJobs.gives;
+            }
+            listShow(listJobs.rowsUntil);
+        }
+    };
     for (size_t i = 0; i < files.size(); i++) {
         if (sequence ? (i < from || i >= to) : (shards > 1 && (int)(i % (size_t)shards) != shard)) continue;
         const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
@@ -365,6 +436,10 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         SCMiner::FiveReads reads;   // the look's reads as the log writes them
         bool unread = false;        // ...the panel seen, the steadier left the look unread (the full log's mark)
         if (sequence) {
+            // the bench's clock: this look's second, and what the list's jobs have read by then
+            const auto timed = lookTimes.find(std::filesystem::path(files[i]).filename().string());
+            lookAt = timed != lookTimes.end() ? timed->second : lookAt + BENCH_LOOK_S;
+            listTake(lookAt);
             // the app lets a rock go after 8 looks without the panel
             // (RockViewHold) and clears the steadier with it
             const SCMiner::FiveLook& look = SCMiner::lastFiveLook();
@@ -562,8 +637,10 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                               << "," << SCMiner::processCpuMs() - rc0 << "," << sumMs << "," << sumCpu << std::endl;
                 }
             }
-            // The list by the rule of the tally's stretch: the look's rows and sums read once into `listed`, the log
-            // line written from it and the rule fed with it; the rule's list beside the tally's rock on view
+            // The list by the rule of the tally's stretch, in the app's order: the look's rows and sums read once into
+            // `listed` and the log line written from it; the rule takes the look as the app's jobs bring it - one
+            // taken while an earlier look's rows are out counts without its own - and its list stands beside the
+            // tally's rock on view
             {
                 const bool tallied = SCMiner::fiveTallyDecides();
                 const SCMiner::FiveLook& look = steadier.lastLook();
@@ -572,29 +649,54 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                     listed.stretch = tally.stretch();
                     listed.counted = tally.counted();
                     listed.mass = tally.leadingMass();
+                    listed.at = lookAt;
+                    listed.behind = listFeed.rowsOut();
                     if (settled) listView.given(listed.stretch);
                 }
-                const bool asked = tallied && listRule.asks(listed.stretch, listed.counted, listed.mass);
+                // (its rock's sum with this look, should the sum's job come to run for it: where its rows are asked)
+                const bool sums = tallied && !listed.behind &&
+                                  listFeed.rule().asks(listed.stretch, listed.counted, listed.mass);
+                SCMiner::FiveListStretchSum summing;
+                if (sums) summing = listSum;
                 // (under 900 lines no list rather than a wrong one, as the app)
                 if (look.seen && frame.rows >= 900 && panelLinesFive()) {
                     SCMiner::readFiveListLook(look.list, look.listWords, look.scale, *panelLinesFive(),
-                                              asked ? &listSum : nullptr, true, listed);
+                                              sums ? &summing : nullptr, true, listed);
                 }
-                std::string ruled, viewed;
+                bool asked = false;
                 if (tallied) {
-                    ruled = SCMiner::fiveListKey(listRule.add(listed));
-                    viewed = SCMiner::fiveListKey(listView.look(onView.mass > 0, listed.stretch, listRule.list()));
+                    SCMiner::FiveListReads taken = listed;   // (the sum comes by its own job: listTake)
+                    taken.summed = SCMiner::FiveListSummed();
+                    asked = listFeed.look(taken, !taken.rows.empty());
+                    if (asked) {
+                        listJobs.rowsOut = true;
+                        listJobs.rowsUntil = lookAt + SCMiner::fiveListRowsRead(taken) * BENCH_LIST_ROW_S;
+                        listJobs.rows = std::move(taken);
+                        listJobs.summing = std::move(summing);
+                        listJobs.gives = listed.summed;
+                    }
+                    listShow(lookAt);
                 }
                 lists << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()
                       << "\",\"list\":" << SCMiner::fiveListJson(listed) << "}\n";
                 char nums[96];
                 std::snprintf(nums, sizeof(nums), ",%d,%d,", listed.stretch, asked ? 1 : 0);
                 out << nums << SCMiner::csvQuoted(SCMiner::fiveListKey(SCMiner::fiveListReading(listed.rows))) << ","
-                    << SCMiner::csvQuoted(ruled);
-                std::snprintf(nums, sizeof(nums), ",%d,", tallied && listRule.proved() ? 1 : 0);
-                out << nums << SCMiner::csvQuoted(viewed);
-                std::snprintf(nums, sizeof(nums), ",%.0f,%.1f,%.1f", onView.mass, listed.rowsMs, listed.sumMs);
+                    << SCMiner::csvQuoted(tallied ? SCMiner::fiveListKey(listFeed.rule().list()) : std::string());
+                std::snprintf(nums, sizeof(nums), ",%d,", tallied && listFeed.rule().proved() ? 1 : 0);
+                out << nums << SCMiner::csvQuoted(listShown);
+                std::snprintf(nums, sizeof(nums), ",%.0f,%.1f,%.1f,%d,", onView.mass, listed.rowsMs, listed.sumMs,
+                              listed.behind ? 1 : 0);
                 out << nums;
+                if (tallied) {
+                    std::snprintf(nums, sizeof(nums), "%.3f", lookAt);
+                    out << nums;
+                }
+                out << ",";
+                if (!listShown.empty()) {
+                    std::snprintf(nums, sizeof(nums), "%.3f", listSince);
+                    out << nums;
+                }
             }
         }
         out << std::endl;

@@ -1,6 +1,6 @@
 // FiveListRule: the plain rule that decides the 5.0 panel's composition list in the stretch of the figures' tally -
-// the port of list_replay.py's list_reading() and list_rule() (the spec), function for function. No picture, no
-// reader.
+// the port of list_replay.py's list_reading() and list_rule() (the spec), function for function - and
+// FiveListFeed, the order looks reach it in (list_order.py). No picture, no reader.
 
 #include "FiveListRule.h"
 
@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 
@@ -43,20 +44,25 @@ bool sumIsTheRock(int hundredths, size_t lines) {
     return hundredths >= 10000 - (int)lines && hundredths <= 10000;
 }
 
-// The walk of a look's rows from the top (readFiveContents' byLine): open while every row reads and the shares fall
-// short of the rock, done where they add up to it, none where a row does not read or they pass it
+// The walk of a look's rows from the top, to the list's end: the row under the lines whose shares add up is read as
+// well - a line that leaves them at the rock belongs to the list, a row that is no line ends it (session 105752,
+// the 7 kg rock: 34.72 + 65.27 and an inert rest of 0.00 - its first two rows, alike on two cuts, were no whole
+// list). Open while every row reads and the shares fall short or the row under them is not read yet; done where
+// that row is no line; none where a row does not read before the shares add up, where they pass the rock, and
+// where a line stands under the list that does not fit it. `whole`: the lines read so far add up to the rock
 enum class Walk { Open, Done, None };
 
-Walk walk(const std::vector<FiveListRowRead>& rows, FiveList& lines) {
+Walk walk(const std::vector<FiveListRowRead>& rows, FiveList& lines, bool& whole) {
     lines.clear();
+    whole = false;
     int sum = 0;
     for (const FiveListRowRead& row : rows) {
         FiveListEntry line;
-        if (!lineOf(row.text, line)) return Walk::None;
-        lines.push_back(line);
+        if (!lineOf(row.text, line)) return whole ? Walk::Done : Walk::None;
         sum += line.share;
-        if (sumIsTheRock(sum, lines.size())) return Walk::Done;
         if (sum > 10000) return Walk::None;
+        lines.push_back(line);
+        whole = sumIsTheRock(sum, lines.size());
     }
     return Walk::Open;
 }
@@ -82,13 +88,25 @@ bool holds(const FiveList& list) {
 
 FiveList fiveListReading(const std::vector<FiveListRowRead>& rows) {
     FiveList lines;
-    if (walk(rows, lines) != Walk::Done || !holds(lines)) lines.clear();
+    bool whole = false;
+    // (a list whose rows end with the look's last row is whole where its shares add up)
+    if (walk(rows, lines, whole) == Walk::None || !whole || !holds(lines)) lines.clear();
     return lines;
 }
 
 bool fiveListWalkOpen(const std::vector<FiveListRowRead>& rows) {
     FiveList lines;
-    return walk(rows, lines) == Walk::Open;
+    bool whole = false;
+    return walk(rows, lines, whole) == Walk::Open;
+}
+
+int fiveListRowsRead(const FiveListReads& look) {
+    std::vector<FiveListRowRead> walked;
+    for (const FiveListRowRead& row : look.rows) {
+        walked.push_back(row);
+        if (!fiveListWalkOpen(walked)) break;
+    }
+    return (int)(walked.size() + fiveListReading(walked).size());
 }
 
 std::string fiveListKey(const FiveList& list) {
@@ -147,6 +165,15 @@ bool FiveListRule::saysKept(const FiveList& reading, int mass) const {
     return mass > 0 && kept != kept_.end() && kept->second == reading;
 }
 
+// The tighter cut is another cut and, as the reader brings every row to one height, another scale - a second
+// reading of the look, not a proof: of 1,668 looks whose rows read alike on both cuts 2 named a list that was not
+// the rock's, the same numeral wrong on both (session 222823, the 4,628 kg rock: an inert rest of 7.95 for 7.93;
+// lists_cpp_1212 walk_diff_3.out)
+bool FiveListRule::cutsAlike(const FiveList& reading, const std::vector<FiveListRowRead>& tight) {
+    if (reading.empty() || tight.size() < reading.size()) return false;
+    return fiveListReading({tight.begin(), tight.begin() + (std::ptrdiff_t)reading.size()}) == reading;
+}
+
 // The bar is asked of the lead as the log prints it, to three places: the log then replays what was decided
 bool FiveListRule::provedBySum(const FiveListSummed& summed) {
     return summed.looks > 0 && !summed.list.empty() &&
@@ -154,7 +181,7 @@ bool FiveListRule::provedBySum(const FiveListSummed& summed) {
 }
 
 const FiveList& FiveListRule::add(const FiveListReads& look) {
-    const bool asked = asks(look.stretch, look.counted, look.mass);
+    const bool asked = !look.behind && asks(look.stretch, look.counted, look.mass);
     if (look.stretch != stretch_ || look.mass != mass_) {
         counts_.clear();
         proved_.clear();
@@ -166,12 +193,52 @@ const FiveList& FiveListRule::add(const FiveListReads& look) {
         if (!reading.empty()) {
             count(reading);
             if (saysKept(reading, look.mass)) proved_ = reading;
+            else if (cutsAlike(reading, look.tight)) count(reading);
         }
         if (provedBySum(look.summed)) proved_ = look.summed.list;
     }
     list_ = proved_.empty() ? settled() : proved_;
     if (!list_.empty() && look.mass > 0) kept_[look.mass] = list_;
     return list_;
+}
+
+bool FiveListRule::open(int stretch, int mass) const {
+    return stretch == stretch_ && mass == mass_ && mass > 0 && proved_.empty();
+}
+
+const FiveList& FiveListRule::prove(int stretch, int mass, const FiveListSummed& summed) {
+    if (open(stretch, mass) && provedBySum(summed)) {
+        proved_ = summed.list;
+        list_ = proved_;
+        kept_[mass] = list_;
+    }
+    return list_;
+}
+
+bool FiveListFeed::look(const FiveListReads& look, bool readable) {
+    if (rowsOut_) {
+        behind_.push_back(look);
+        behind_.back().behind = true;
+        return false;
+    }
+    rowsOut_ = readable && rule_.asks(look.stretch, look.counted, look.mass);
+    if (!rowsOut_) rule_.add(look);
+    return rowsOut_;
+}
+
+bool FiveListFeed::rowsRead(const FiveListReads& look) {
+    rowsOut_ = false;
+    rule_.add(look);
+    for (const FiveListReads& behind : behind_) rule_.add(behind);
+    behind_.clear();
+    const bool sums = !sumOut_ && !look.rows.empty() && rule_.open(look.stretch, look.mass) && rule_.list().empty();
+    if (sums) sumOut_ = true;
+    return sums;
+}
+
+void FiveListFeed::sumRead(int stretch, int mass, const FiveListSummed& summed) {
+    sumOut_ = false;
+    rule_.prove(stretch, mass, summed);
 }
 
 void FiveListView::gone() {

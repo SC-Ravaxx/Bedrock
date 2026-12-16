@@ -375,21 +375,27 @@ private:
     // ...and what turns its gives into the rock's figures as mined - with the laser's modifier (FiveAsMined.h)
     FiveAsMined fiveAsMined_;
     // ...and that tally's list (FiveListRule.h): the rule of the tally's stretch in today's list logic's place. A
-    // look's rows are read in a job of their own - the figures never wait for them: a look taken while the reader is
-    // on an earlier look's rows counts without its own - and reach the rule in the looks' order
+    // look's rows are read in a job of their own - the figures never wait for them - and reach the rule the moment
+    // they are read, in the order FiveListFeed keeps; a rock's looks are summed in a second job, so the rows never
+    // wait for a sum
     void fiveListLook(int frameRows, float givenMass);
     void takeFiveListLook();
+    void takeFiveListRows(const FiveListReads& look);
     void showFiveList();
-    FiveListRule fiveListRule_;
+    FiveListFeed fiveListFeed_;
     FiveListView fiveListView_;
-    FiveListStretchSum fiveListSum_;          // the stretch's looks summed
-    struct FiveListJob {
-        FiveListReads reads;
+    std::future<FiveListReads> fiveListJob_;  // a look's rows being read...
+    FiveListReads fiveListAsked_;             // ...that look as the tally left it...
+    std::vector<FiveFigure> fiveListCuts_;    // ...and its rows as cut, with their words, for the sum's job
+    std::vector<FiveListWords> fiveListWords_;
+    struct FiveListSumJob {
+        int stretch = -1;
+        int mass = 0;
+        FiveListSummed summed;
         FiveListStretchSum sum;
     };
-    std::future<FiveListJob> fiveListJob_;    // a look's rows being read...
-    FiveListReads fiveListAsked_;             // ...that look as the tally left it...
-    std::vector<FiveListReads> fiveListBehind_;   // ...and the looks taken since, for the rule after it
+    std::future<FiveListSumJob> fiveListSumJob_;   // a rock's looks being summed...
+    FiveListStretchSum fiveListSum_;          // ...and as summed so far
     float fiveListMass_ = 0;                  // the mass of the rock the tally gave last
     std::string fiveListShown_;               // the rule's list on view, as one line; empty: none
     int rockUnsettled_ = 0;       // looks in a row that found a panel and settled nothing

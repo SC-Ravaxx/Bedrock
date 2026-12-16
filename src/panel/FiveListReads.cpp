@@ -47,7 +47,19 @@ FiveListSummed summedOf(const FiveListChoice& choice) {
     return out;
 }
 
+// A look into its rock's sum - anew with another stretch or another mass leading - and what the sum then gives
+FiveListSummed summedWith(const FiveListLook& look, int stretch, int mass, FiveListStretchSum& sum) {
+    if (sum.stretch != stretch || sum.mass != mass) sum = FiveListStretchSum{stretch, mass, FiveListSum()};
+    sum.sum.add(look);
+    return summedOf(sum.sum.choose());
+}
+
 }  // namespace
+
+FiveListSummed sumFiveListLook(const std::vector<FiveFigure>& list, const std::vector<FiveListWords>& words,
+                               TextLineReader& lines, int stretch, int mass, FiveListStretchSum& sum) {
+    return summedWith(fiveListLookOf(list, words, lines), stretch, mass, sum);
+}
 
 void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<FiveListWords>& words, double scale,
                       TextLineReader& lines, FiveListStretchSum* sum, bool forLog, FiveListReads& out) {
@@ -59,12 +71,13 @@ void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<Fiv
             read = readRow(row.labelRow, lines);
         }
         out.rows.push_back(read);
-        if (forLog) {
-            const cv::Mat cut = tighter(row.labelRow, scale);
-            out.tight.push_back(cut.empty() || !lines.ready() ? FiveListRowRead() : readRow(cut, lines));
-        } else if (!fiveListWalkOpen(out.rows)) {
-            break;
-        }
+        if (!forLog && !fiveListWalkOpen(out.rows)) break;
+    }
+    // ...and a reading's lines on their tighter cut: two cuts alike prove it (FiveListRule)
+    const size_t twice = forLog ? out.rows.size() : fiveListReading(out.rows).size();
+    for (size_t r = 0; r < twice; r++) {
+        const cv::Mat cut = tighter(list[r].labelRow, scale);
+        out.tight.push_back(cut.empty() || !lines.ready() ? FiveListRowRead() : readRow(cut, lines));
     }
     out.rowsMs = msSince(started);
     if (!sum && !forLog) return;
@@ -75,13 +88,7 @@ void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<Fiv
         one.add(look);
         out.alone = summedOf(one.choose());
     }
-    if (sum) {
-        if (sum->stretch != out.stretch || sum->mass != out.mass) {
-            *sum = FiveListStretchSum{out.stretch, out.mass, FiveListSum()};
-        }
-        sum->sum.add(look);
-        out.summed = summedOf(sum->sum.choose());
-    }
+    if (sum) out.summed = summedWith(look, out.stretch, out.mass, *sum);
     out.sumMs = msSince(summing);
 }
 
@@ -102,9 +109,15 @@ std::string fiveListJson(const FiveListReads& reads) {
         return std::string(part);
     };
     char nums[96];
-    std::snprintf(nums, sizeof(nums), "{\"st\":%d,\"cn\":%d,\"m\":%d,\"rows\":[", reads.stretch, reads.counted ? 1 : 0,
-                  reads.mass);
+    std::snprintf(nums, sizeof(nums), "{\"st\":%d,\"cn\":%d,\"m\":%d", reads.stretch, reads.counted ? 1 : 0, reads.mass);
     std::string out = nums;
+    // the bench's clock: when the look was taken, and whether an earlier look's rows were out then
+    if (reads.at >= 0) {
+        std::snprintf(nums, sizeof(nums), ",\"at\":%.3f", reads.at);
+        out += nums;
+    }
+    if (reads.behind) out += ",\"bh\":1";
+    out += ",\"rows\":[";
     for (size_t i = 0; i < reads.rows.size(); i++) {
         const FiveListRowRead& row = reads.rows[i];
         std::snprintf(nums, sizeof(nums), ",\"m\":%.4f,\"l\":%.4f", row.mean, row.least);

@@ -723,6 +723,8 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         handRefineryOrdersToUex();
         serviceRefineryShare();
         tendRockScans();
+        // ...and a 5.0 list's rows the moment their job has read them, not at the next look (fiveListLook)
+        if (fiveTallyDecides()) takeFiveListLook();
         serviceRockShare();
         serviceFeedback();
         serviceCommunity();

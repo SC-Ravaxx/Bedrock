@@ -1,7 +1,7 @@
 // The self-test of the plain rule that decides a 5.0 panel's composition list in the stretch of the figures' tally
-// (FiveListRule.h; the spec: list_replay.py's list_reading() and list_rule()), with made-up looks: what a reading
-// is, when a stretch's list is settled, proved and kept, when it shows and leaves, what the tally says of a look,
-// and the log line written from the reads the rule takes.
+// (FiveListRule.h; the spec: list_replay.py's list_reading() and list_rule(), list_order.py), with made-up looks:
+// what a reading is, when a stretch's list is settled, proved and kept, the order looks reach the rule in, when the
+// list shows and leaves, what the tally says of a look, and the log line written from the reads the rule takes.
 #include "SelfTestSupport.h"
 
 #include "FiveListRule.h"
@@ -91,6 +91,19 @@ void checkFiveListRule(bool& allPassed) {
                             fiveListKey(listOf(under)) == TIN_KEY;
         allPassed &= check(walked, "5.0 list: a reading is the rows from the top until the shares add up, each a "
                                    "share, a name and an ore's quality (got " + whole + ")");
+    }();
+    [&] {
+        // the list's end is the row under the lines that add up: an inert rest of 0.00 belongs to the list (session
+        // 105752, the 7 kg rock), and a line there that does not fit says the rows above were not read right
+        const Rows rest = {"46.66% IRON (ORE) 664", "53.33% IRON (ORE) 325", "0.00%INERTMATERIALS0", "A"};
+        Rows unfit = TIN;
+        unfit.push_back("36.10% IRON (ORE) 325");
+        const std::string whole = shown(listOf(rest));
+        const bool open = SCMiner::fiveListWalkOpen(read({rest[0], rest[1]})) && !SCMiner::fiveListWalkOpen(read(rest));
+        allPassed &= check(whole == "Iron:46.66:664;Iron:53.33:325;-:0.00:0;" && open && listOf(unfit).empty(),
+                           "5.0 list: a reading goes to the list's end - a line under the lines that add up belongs "
+                           "to it where it fits, and makes it no reading where it does not (got " + whole + ", " +
+                               shown(listOf(unfit)) + ")");
     }();
     [&] {
         Rows unread = TIN, apart = TIN, other = TIN, short3(TIN.begin(), TIN.begin() + 3);
@@ -183,6 +196,93 @@ void checkFiveListRule(bool& allPassed) {
                            "5.0 list: a stretch whose list is proved asks for no more rows and keeps it; an open one "
                            "asks for those of the looks the tally counted (got " + shown(after) + ")");
     }();
+    // Two cuts alike within one look
+    [&] {
+        FiveListRule alike, apart, single, turned;
+        FiveListReads both = looked(1, TIN), off = looked(1, TIN), other = looked(1, TIN_OFF);
+        both.tight = read(TIN);
+        off.tight = read(TIN_OFF);
+        other.tight = read(TIN_OFF);
+        const FiveList settled = alike.add(both);
+        const bool open = !alike.proved();
+        alike.add(looked(1, TIN));
+        const FiveList held = apart.add(off);
+        const FiveList once = single.add(looked(1, TIN));
+        turned.add(other);
+        const FiveList undone = turned.add(both);
+        allPassed &= check(fiveListKey(settled) == TIN_KEY && open && alike.proved() && held.empty() && once.empty() &&
+                               undone.empty() && !turned.proved(),
+                           "5.0 list: a look's rows read alike on two cuts are two readings alike - they settle its "
+                           "list on that look and do not prove it: the next reading that says it proves it, and two "
+                           "cuts that say another list undo it (got " + shown(settled) + ", " + shown(held) + ", " +
+                               shown(once) + ", " + shown(undone) + ")");
+    }();
+    [&] {
+        Rows under = TIN, unread = TIN;
+        under.push_back("PA");
+        unread[1] = "PA";
+        const int reading = SCMiner::fiveListRowsRead(looked(1, under));
+        const int none = SCMiner::fiveListRowsRead(looked(1, unread));
+        allPassed &= check(reading == 9 && none == 2,
+                           "5.0 list: a look's job reads its rows down to the row under the list or to one that "
+                           "does not read, and a reading's lines again on their tighter cut (got " +
+                               std::to_string(reading) + ", " + std::to_string(none) + ")");
+    }();
+    // The sum in a job of its own
+    [&] {
+        FiveListRule rule;
+        rule.add(looked(1, {"PA"}));
+        const FiveList under = rule.prove(1, TIN_MASS, {listOf(TIN), 9.9, 2});
+        const FiveList elsewhere = rule.prove(2, TIN_MASS, {listOf(TIN), 12.0, 2});
+        const FiveList lighter = rule.prove(1, TIN_MASS + 1, {listOf(TIN), 12.0, 2});
+        const FiveList proved = rule.prove(1, TIN_MASS, {listOf(TIN), 12.0, 2});
+        const FiveList stands = rule.prove(1, TIN_MASS, {listOf(IRON), 12.0, 3});
+        allPassed &= check(under.empty() && elsewhere.empty() && lighter.empty() && fiveListKey(proved) == TIN_KEY &&
+                               fiveListKey(stands) == TIN_KEY && rule.proved(),
+                           "5.0 list: a rock's looks summed in a job of their own prove its list at the sum's bar - "
+                           "for the rock that is still the rule's, and not over a list proved before (got " +
+                               shown(under) + ", " + shown(elsewhere) + ", " + shown(lighter) + ", " + shown(proved) +
+                               ", " + shown(stands) + ")");
+    }();
+    // The order looks reach the rule in
+    [&] {
+        SCMiner::FiveListFeed feed;
+        const bool out = feed.look(looked(1, {}), true);
+        const bool waits = feed.look(looked(1, TIN), true);
+        const bool still = feed.rowsOut();
+        feed.rowsRead(looked(1, TIN));
+        const std::string one = shown(feed.rule().list());
+        const bool again = feed.look(looked(1, {}), true);
+        feed.rowsRead(looked(1, TIN));
+        const std::string two = shown(feed.rule().list());
+        allPassed &= check(out && !waits && still && one == "nothing" && again && two == TIN_KEY,
+                           "5.0 list: a look taken while an earlier look's rows are out counts without its own, "
+                           "after that look (got " + one + ", then " + two + ")");
+    }();
+    [&] {
+        SCMiner::FiveListFeed feed;
+        const Rows unread = {"14.68% TIN(ORE)537", "PA"};
+        feed.look(looked(1, {}), true);
+        const bool sums = feed.rowsRead(looked(1, unread));
+        const bool rowsGoOn = feed.look(looked(1, {}), true);
+        const bool second = feed.rowsRead(looked(1, unread));
+        feed.sumRead(1, TIN_MASS, {listOf(TIN), 12.0, 1});
+        const std::string proved = shown(feed.rule().list());
+        // (one reading is no list yet; a look alike on two cuts settles one, and a look without rows has none to sum)
+        SCMiner::FiveListFeed once, twice, rowless;
+        FiveListReads both = looked(1, TIN);
+        both.tight = read(TIN);
+        once.look(looked(1, {}), true);
+        twice.look(looked(1, {}), true);
+        rowless.look(looked(1, {}), true);
+        const bool oneReading = once.rowsRead(looked(1, TIN));
+        const bool settled = twice.rowsRead(both);
+        const bool none = rowless.rowsRead(looked(1, {}));
+        allPassed &= check(sums && rowsGoOn && !second && proved == TIN_KEY && oneReading && !settled && !none,
+                           "5.0 list: where a rock has no list after a look's rows its looks are summed in a job of "
+                           "their own, one sum at a time - the next look's rows do not wait for it (got " + proved +
+                               ")");
+    }();
     // The list kept for its rock's mass
     [&] {
         FiveListRule rule;
@@ -246,7 +346,13 @@ void checkFiveListRule(bool& allPassed) {
         const std::string second = "{\"t\":\"54.00% TIN(ORE)340\",\"m\":0.9700,\"l\":0.8100,\"ms\":41.0,"
                                    "\"tt\":\"54.00% TIN(ORE)340\",\"tm\":0.9500,\"tl\":0.7200,\"tms\":38.5}";
         const std::string sum = std::string("\"sum\":{\"k\":\"") + TIN_KEY + "\",\"lead\":12.500,\"n\":2}";
-        const bool written = line.rfind(start, 0) == 0 && line.find(second) != std::string::npos &&
+        // ...and by the bench's clock: when the look was taken, and that an earlier look's rows were out then
+        FiveListReads clocked = looked(3, TIN, TIN_MASS);
+        clocked.at = 12.34;
+        clocked.behind = true;
+        const bool timed = SCMiner::fiveListJson(clocked).rfind("{\"st\":3,\"cn\":1,\"m\":870,\"at\":12.340,\"bh\":1,"
+                                                                "\"rows\":[", 0) == 0;
+        const bool written = line.rfind(start, 0) == 0 && line.find(second) != std::string::npos && timed &&
                              line.find(sum) != std::string::npos && line.find("\"one\":") == std::string::npos;
         allPassed &= check(written, "5.0 list: the bench's log line is written from the look's reads as the rule "
                                     "takes them, with what each read took (got " + line.substr(0, 70) + ")");
