@@ -274,28 +274,28 @@ void checkFiveTally(bool& allPassed) {
                            "modifier, and for nothing where they leave it open (got " + shown(one, a) + "; " +
                                shown(unclear, b) + ", then " + shown(after, c) + ")");
     }();
+    // (a look of one row cut by label, read `text` by line and by label; where the modifiers end in the cut: the
+    // figures then end where PanelFiveChecks.cpp's fiveThinOne checks have them, at 118 and 117)
+    auto lookOf = [](const cv::Mat& row, bool mass, double s, double modifiersEnd, const char* text) {
+        SCMiner::FiveLook look;
+        look.seen = true;
+        look.scale = s;
+        look.instDeltaAt = cv::Point2d(modifiersEnd, 5);
+        SCMiner::FiveFigure& f = mass ? look.mass : look.inst;
+        f.labelRow = row;
+        f.labelText = f.lineText = text;
+        f.labelMean = f.lineMean = SURE;
+        return look;
+    };
+    auto byPixels = [](const SCMiner::FiveLook& look, bool mass) {
+        const FiveReads reads = SCMiner::fiveReadsOf(look, true);
+        const SCMiner::FiveRowReads& r = reads.rows[mass ? FiveReads::MASS : FiveReads::INST];
+        return r.label.byPixels == r.line.byPixels ? r.label.byPixels : std::string("two answers");
+    };
     [&] {
         const PanelSwitches restore;
         const cv::Mat m51 = testPicture("five_thin_one_mass51.png", L"SELFTEST_FIVE_THIN_ONE_MASS51"),
                       i1131 = testPicture("five_thin_one_inst1131.png", L"SELFTEST_FIVE_THIN_ONE_INST1131");
-        // (each cut's size and where the modifiers end in it: the figures then end where PanelFiveChecks.cpp's
-        // fiveThinOne check has them, at 118 and 117)
-        auto lookOf = [](const cv::Mat& row, bool mass, double s, double modifiersEnd, const char* text) {
-            SCMiner::FiveLook look;
-            look.seen = true;
-            look.scale = s;
-            look.instDeltaAt = cv::Point2d(modifiersEnd, 5);
-            SCMiner::FiveFigure& f = mass ? look.mass : look.inst;
-            f.labelRow = row;
-            f.labelText = f.lineText = text;
-            f.labelMean = f.lineMean = SURE;
-            return look;
-        };
-        auto byPixels = [](const SCMiner::FiveLook& look, bool mass) {
-            const FiveReads reads = SCMiner::fiveReadsOf(look, true);
-            const SCMiner::FiveRowReads& r = reads.rows[mass ? FiveReads::MASS : FiveReads::INST];
-            return r.label.byPixels == r.line.byPixels ? r.label.byPixels : std::string("two answers");
-        };
         SCMiner::setPanelHyun(true);
         const SCMiner::FiveLook five = lookOf(m51, true, 0.9, 64, "5");
         const std::string m = byPixels(five, true), whole = byPixels(lookOf(m51, true, 0.9, 64, "51"), true),
@@ -316,6 +316,25 @@ void checkFiveTally(bool& allPassed) {
                            "where they show its own figure, in the game's own lettering or unasked (got '" + m +
                                "' '" + whole + "' '" + i + "' '" + wholeInst + "' " + std::to_string(logged) +
                                std::to_string(unasked) + " '" + own + "')");
+    }();
+    [&] {
+        const PanelSwitches restore;
+        const cv::Mat m171 = testPicture("five_thin_one_mass171.png", L"SELFTEST_FIVE_THIN_ONE_MASS171"),
+                      glint = testPicture("five_thin_one_mass171_glint.png", L"SELFTEST_FIVE_THIN_ONE_MASS171_GLINT"),
+                      m166 = testPicture("five_thin_one_mass166.png", L"SELFTEST_FIVE_THIN_ONE_MASS166");
+        const double s = 0.78 + 0.06 + 0.06;   // (163256's rows at the scale readPanelFive's ladder has 0.9)
+        SCMiner::setPanelHyun(true);
+        const std::string bold = byPixels(lookOf(m171, true, s, 64, "17"), true),
+                          whole = byPixels(lookOf(m171, true, s, 64, "171"), true),
+                          overGlint = byPixels(lookOf(glint, true, s, 64, "17"), true),
+                          none = byPixels(lookOf(m166, true, s, 64, "166"), true);
+        SCMiner::setPanelHyun(false);
+        allPassed &= check(!m171.empty() && !glint.empty() && !m166.empty() && bold == "171" && whole.empty() &&
+                               overGlint == "?" && none.empty(),
+                           "5.0 look's reads for the tally on bright ground: the Gatac Hyun's 171 kg read '17' over "
+                           "sunlit stones counts for 171, and for nothing where a stone's glint under its last 1 "
+                           "leaves the row with a bar more than the read has 1s; read whole, and a 166, as read (got '" +
+                               bold + "' '" + whole + "' '" + overGlint + "' '" + none + "')");
     }();
 }
 

@@ -102,6 +102,10 @@ SELFTEST_UI_TEXT_PRICE RCDATA "../tests/ui_text_price_248.png"
 SELFTEST_FIVE_THIN_ONE_MASS51 RCDATA "../tests/five_thin_one_mass51.png"
 SELFTEST_FIVE_THIN_ONE_INST1060 RCDATA "../tests/five_thin_one_inst1060.png"
 SELFTEST_FIVE_THIN_ONE_INST1131 RCDATA "../tests/five_thin_one_inst1131.png"
+// ...and three of its mass out of 163256, bold over sunlit stones: 171, 171 over a stone's glint, 166 (fiveThinRow)
+SELFTEST_FIVE_THIN_ONE_MASS171 RCDATA "../tests/five_thin_one_mass171.png"
+SELFTEST_FIVE_THIN_ONE_MASS171_GLINT RCDATA "../tests/five_thin_one_mass171_glint.png"
+SELFTEST_FIVE_THIN_ONE_MASS166 RCDATA "../tests/five_thin_one_mass166.png"
 // A commodity terminal's BUY list at 1080, its column of cards alone: the
 // Datarunner's pieces take each card whole, its row of boxes with it
 SELFTEST_DATARUNNER_BUY RCDATA "../tests/datarunner/buy_cards_1080.png"

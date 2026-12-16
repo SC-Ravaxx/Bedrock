@@ -6,6 +6,7 @@
 
 #include "ScanPanel.h"
 
+#include <algorithm>
 #include <map>
 
 namespace SCMiner {
@@ -13,10 +14,9 @@ namespace SCMiner {
 namespace {
 
 // The figure a line read of the mass or the instability (k) counts for where its row's pixels show its figure with
-// one thin 1 more (fiveThinOne on the row cut by label, a 1 tried at every place; the Gatac Hyun's lettering): that
-// figure, "?" where more than one place fits; empty where they show the read's own figure or cannot tell
-// (the seven Hyun sets, 2,884 looks: 35 reads changed - 14 to the rock's figure, 21 to the placeholder's 211 kg, none
-// to another; a163256's 171 kg read '17' stays: on bright stones fiveThinOne takes its pieces for a 0's sides)
+// one thin 1 more (fiveThinRow on the row cut by label, a 1 tried at every place; the Gatac Hyun's lettering): that
+// figure; "?" where more than one place fits, or none and the row holds more bars than the read has 1s (163256's
+// 171 kg read '17' over a stone's glint); empty where they show the read's own figure or cannot tell
 std::string figureByPixels(const FiveLook& look, int k, const std::string& text) {
     if (!panelHyun() || (k != FiveReads::MASS && k != FiveReads::INST)) return std::string();
     const bool mass = k == FiveReads::MASS;
@@ -24,16 +24,18 @@ std::string figureByPixels(const FiveLook& look, int k, const std::string& text)
     const cv::Point2d end = fiveThinOneEnd(look, mass);
     std::string figure;
     if (row.labelRow.empty() || end.x <= 0 || !fiveTallyFigure(k, text, figure)) return std::string();
+    const FiveThinRow shows = fiveThinRow(row.labelRow, look.scale, end, mass);
     std::string shown, tried;
     for (size_t at = 0; at <= figure.size(); at++) {
         const std::string longer = figure.substr(0, at) + "1" + figure.substr(at);
         std::string whole;
         if (longer == tried || !fiveTallyFigure(k, longer, whole)) continue;
         tried = longer;
-        if (!fiveThinOne(row.labelRow, look.scale, end, mass, figure, longer)) continue;
+        if (!fiveThinOneIn(shows.seen, figure, longer)) continue;
         if (!shown.empty()) return "?";
         shown = longer;
     }
+    if (shown.empty() && shows.bars > (int)std::count(figure.begin(), figure.end(), '1')) return "?";
     return shown;
 }
 

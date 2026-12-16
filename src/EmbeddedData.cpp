@@ -119,6 +119,9 @@ BEDROCK_BLOB(bedrock_blob_selftest_ui_text_price, BEDROCK_TESTS_DIR "/ui_text_pr
 BEDROCK_BLOB(bedrock_blob_selftest_five_thin_one_mass51, BEDROCK_TESTS_DIR "/five_thin_one_mass51.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_thin_one_inst1060, BEDROCK_TESTS_DIR "/five_thin_one_inst1060.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_thin_one_inst1131, BEDROCK_TESTS_DIR "/five_thin_one_inst1131.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_thin_one_mass171, BEDROCK_TESTS_DIR "/five_thin_one_mass171.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_thin_one_mass171_glint, BEDROCK_TESTS_DIR "/five_thin_one_mass171_glint.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_thin_one_mass166, BEDROCK_TESTS_DIR "/five_thin_one_mass166.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy, BEDROCK_TESTS_DIR "/datarunner/buy_cards_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_buy_two_lines, BEDROCK_TESTS_DIR "/datarunner/buy_card_two_lines_1080.png")
 BEDROCK_BLOB(bedrock_blob_selftest_datarunner_lmv_long_name, BEDROCK_TESTS_DIR "/datarunner/lmv_long_name_1440.png")
@@ -295,6 +298,12 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_five_thin_one_inst1060_end},
         {"SELFTEST_FIVE_THIN_ONE_INST1131", bedrock_blob_selftest_five_thin_one_inst1131_start,
          bedrock_blob_selftest_five_thin_one_inst1131_end},
+        {"SELFTEST_FIVE_THIN_ONE_MASS171", bedrock_blob_selftest_five_thin_one_mass171_start,
+         bedrock_blob_selftest_five_thin_one_mass171_end},
+        {"SELFTEST_FIVE_THIN_ONE_MASS171_GLINT", bedrock_blob_selftest_five_thin_one_mass171_glint_start,
+         bedrock_blob_selftest_five_thin_one_mass171_glint_end},
+        {"SELFTEST_FIVE_THIN_ONE_MASS166", bedrock_blob_selftest_five_thin_one_mass166_start,
+         bedrock_blob_selftest_five_thin_one_mass166_end},
         {"SELFTEST_DATARUNNER_BUY", bedrock_blob_selftest_datarunner_buy_start, bedrock_blob_selftest_datarunner_buy_end},
         {"SELFTEST_DATARUNNER_BUY_TWO_LINES", bedrock_blob_selftest_datarunner_buy_two_lines_start,
          bedrock_blob_selftest_datarunner_buy_two_lines_end},

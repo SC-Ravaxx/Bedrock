@@ -185,6 +185,15 @@ bool fivePlusBefore(const cv::Mat& labelRow, double s, cv::Point2d at);
 // figures' end and the row's top in the cut, whole pixels); false where it shows `shorter` or cannot tell
 bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, const std::string& shorter,
                  const std::string& longer);
+// The same row as the tally asks it (figureByPixels), on bright ground and in bold lettering too: its figure's
+// pieces - each 1 an I, any other numeral a W, empty where it cannot tell - and how many stand as a 1's bar
+struct FiveThinRow {
+    std::string seen;
+    int bars = 0;
+};
+FiveThinRow fiveThinRow(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass);
+// ...and whether a row whose pieces read `seen` shows `longer` where the line read `shorter`
+bool fiveThinOneIn(const std::string& seen, const std::string& shorter, const std::string& longer);
 // ...and `end` for a look's row cut by label, the mass's or the instability's; x <= 0 where the look does not place it
 cv::Point2d fiveThinOneEnd(const FiveLook& look, bool mass);
 // Whether the MASS row read by line at the panel's right edge, the line not

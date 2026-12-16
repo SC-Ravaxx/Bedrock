@@ -735,6 +735,10 @@ constexpr double THIN_STEM = 0.85;         // ...lit on 0.85 of each half's rows
 constexpr double THIN_SEVEN_BAR = 3.0;     // no 7's bar over 3 units
 constexpr double THIN_FOUR_ARM = 2.5;      // no 4's arm over 2.5 units
 constexpr double THIN_MAYBE_STEM = 0.6;    // a narrow piece lit so that is no 1 leaves it open
+// ...and the tally's on any ground (fiveThinRow; every look of the seven Hyun sets beside round 31's rows, 4,607
+// figures: a 1 put in where none stands at 0 of 13,838 places, a dropped 1 back on 319 of 1,424 - 263 with the above)
+constexpr double THIN_BAR_WIDTH = 4.5;     // bold lettering: a 1 is a straight bar up to 4.5 units wide (163256: 4.4)...
+constexpr int THIN_BAR_PARTIAL = 1;        // ...all its columns but one lit in both halves (a 7's stroke there: 1 or 2 of 5)
 
 }  // namespace
 
@@ -748,31 +752,13 @@ cv::Point2d fiveThinOneEnd(const FiveLook& look, bool mass) {
                        mass ? -std::floor(0.5 - CUT_ABOVE_TOP * s) : std::floor(look.instDeltaAt.y + 0.5));
 }
 
-// A thin 1 the line reader dropped beside its neighbour in the Gatac Hyun's lettering, read by its own pixels
-// (213016: 51 read '5' on 20 of 43 looks, 11.31 '1.31' on 9 of 28 by label); never a 1 that is not there
-bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, const std::string& shorter,
-                 const std::string& longer) {
-    if (labelRow.empty() || labelRow.type() != CV_8UC3 || s <= 0 || end.x <= 0 || end.y < 0) return false;
-    bool oneMore = false;
-    if (longer.size() == shorter.size() + 1) {
-        for (size_t p = 0; p < longer.size() && !oneMore; p++)
-            oneMore = longer[p] == '1' && longer.substr(0, p) + longer.substr(p + 1) == shorter;
-    }
-    if (!oneMore) return false;
-    // the texts as pieces: each 1 an I, any other numeral a W (a run of them one), the point nothing
-    auto patternOf = [](const std::string& t) {
-        std::string out;
-        for (char c : t) {
-            if (c == '.') continue;
-            if (c < '0' || c > '9') return std::string();
-            const char p = c == '1' ? 'I' : 'W';
-            if (p == 'W' && !out.empty() && out.back() == 'W') continue;
-            out += p;
-        }
-        return out;
-    };
-    const std::string want = patternOf(longer), other = patternOf(shorter);
-    if (want.empty() || other.empty() || want == other) return false;
+namespace {
+
+// The pieces of a row's figure at the figures' end, as fiveThinOne reads them. `anyGround`: the tally's measures
+// (fiveThinRow) - the faint level kept over the ground's own level, a bold 1 a straight bar; else round 31's
+FiveThinRow thinRowOf(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, bool anyGround) {
+    FiveThinRow row;
+    if (labelRow.empty() || labelRow.type() != CV_8UC3 || s <= 0 || end.x <= 0 || end.y < 0) return row;
     const int w = labelRow.cols, h = labelRow.rows;
     // whole pixels as the replica rounds them (a half to the even one), the
     // measures to the hundredth as it took them
@@ -783,7 +769,7 @@ bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, 
     const int ga = (std::max)(0, px(ux(THIN_GROUND_FROM))), gb = (std::min)(w, px(ux(THIN_GROUND_TO)));
     const int na = (std::max)(0, px(xe - THIN_INK_LEFT * s)), nb = (std::min)(w, px(xe + s) + 1);
     const int ya = (std::max)(0, px(yt - s)), yb = (std::min)(h, px(yt + THIN_INK_BELOW * s) + 1);
-    if (gb - ga < 1 || nb - na < 1 || yb - ya < 1) return false;
+    if (gb - ga < 1 || nb - na < 1 || yb - ya < 1) return row;
     auto percentile = [](const cv::Mat& m, double q) {
         std::vector<float> v;
         v.reserve(m.total());
@@ -829,13 +815,15 @@ bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, 
         E = gE;
         clearest = gq;
     }
-    if (N < THIN_INK_MIN || clearest < THIN_CLEAR_MIN) return false;
-    const double on = (std::max)(THIN_LIT_N * N, THIN_LIT_E * E), soft = THIN_FAINT * on;
+    if (N < THIN_INK_MIN || clearest < THIN_CLEAR_MIN) return row;
+    // (on bright stones 0.6 of lit lies under the ground's own level and the ground joins the pieces: 163256's 171)
+    const double on = (std::max)(THIN_LIT_N * N, THIN_LIT_E * E),
+                 soft = anyGround ? (std::max)(THIN_FAINT * on, THIN_LIT_E * E) : THIN_FAINT * on;
     auto lit = [&](int y, int x) { return ink.at<float>(y, x) >= on; };
     auto faint = [&](int y, int x) { return ink.at<float>(y, x) >= soft; };
     const int r0 = (std::max)(0, px(yt + THIN_ROWS_FROM * s)), rm = px(yt + THIN_ROWS_MID * s),
               r1 = (std::min)(h, px(yt + THIN_ROWS_TO * s) + 1);
-    if (r1 - r0 < THIN_ROWS_MIN || rm <= r0 || rm >= r1) return false;
+    if (r1 - r0 < THIN_ROWS_MIN || rm <= r0 || rm >= r1) return row;
     std::vector<double> cov((size_t)w), up((size_t)w), lo((size_t)w);
     for (int x = 0; x < w; x++) {
         int a = 0, b = 0;
@@ -874,21 +862,27 @@ bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, 
         if (gap <= THIN_GAP * s || (point && gap <= THIN_POINT_GAP * s)) word.push_back(*p);
         else break;
     }
-    if (word.empty()) return false;
+    if (word.empty()) return row;
     std::reverse(word.begin(), word.end());
     const int aa = (std::max)(0, px(yt - THIN_ABOVE_FROM * s)), ab = (std::max)(0, px(yt - THIN_ABOVE_TO * s));
     const int da = (std::min)(h, px(yt + THIN_BELOW_FROM * s)), db = (std::min)(h, px(yt + THIN_BELOW_TO * s) + 1);
     const int m0 = (std::max)(0, px(yt + THIN_ARM_FROM * s)), m1 = (std::min)(h, px(yt + THIN_ARM_TO * s) + 1);
     struct Piece {
         double width = 0, stem = 0, over = 0, arm = 0;
-        bool clean = true, zero = false;
+        int columns = 0, full = 0;   // ...of them lit in both halves
+        bool clean = true, zero = false, arcs = false;
     };
     std::vector<Piece> got(word.size());
     for (size_t i = 0; i < word.size(); i++) {
         const int x0 = word[i].first, x1 = word[i].second;
         Piece& p = got[i];
         p.width = hundredths((x1 - x0 + 1) / s);
-        for (int x = x0; x <= x1; x++) p.stem = (std::max)(p.stem, (std::min)(up[(size_t)x], lo[(size_t)x]));
+        p.columns = x1 - x0 + 1;
+        for (int x = x0; x <= x1; x++) {
+            const double both = (std::min)(up[(size_t)x], lo[(size_t)x]);
+            p.stem = (std::max)(p.stem, both);
+            p.full += both >= THIN_STEM;
+        }
         p.stem = hundredths(p.stem);
         for (const auto& band : {std::make_pair(aa, ab), std::make_pair(da, db)}) {
             if (band.second <= band.first) continue;
@@ -918,18 +912,64 @@ bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, 
             top = top && anyIn(ta, tb, x, true);
             bottom = bottom && anyIn(ba, bb, x, true);
         }
-        if (top && bottom) got[i].zero = got[i + 1].zero = true;
+        if (!top || !bottom) continue;
+        got[i].zero = got[i + 1].zero = true;
+        // ...by ink lit like the strokes at both ends: a 0's own arcs (a 7's bar joins the 1 after it at the top alone)
+        bool arcs = true;
+        for (int x = g0; x <= g1 && arcs; x++) arcs = anyIn(ta, tb, x, false) && anyIn(ba, bb, x, false);
+        if (arcs) got[i].arcs = got[i + 1].arcs = true;
     }
-    std::string seen;
+    bool open = false;
     for (const Piece& p : got) {
-        const bool one = p.width <= THIN_WIDTH && p.stem >= THIN_STEM && p.clean && !p.zero &&
-                         p.over <= THIN_SEVEN_BAR && p.arm <= THIN_FOUR_ARM;
-        if (!one && p.width <= THIN_WIDTH && p.stem >= THIN_MAYBE_STEM && !p.zero) return false;   // a missed 1?
+        const bool bold = anyGround && p.width <= THIN_BAR_WIDTH && p.columns - p.full <= THIN_BAR_PARTIAL;
+        const bool bar = (p.width <= THIN_WIDTH || bold) && p.stem >= THIN_STEM && p.over <= THIN_SEVEN_BAR &&
+                         p.arm <= THIN_FOUR_ARM;
+        const bool one = bar && p.clean && !p.zero;
+        // (a bar whatever lies above and below it; joined like a 0's side only where no arcs join it)
+        if (bar && (!p.zero || !p.arcs)) row.bars++;
+        if (!one && p.width <= THIN_WIDTH && p.stem >= THIN_MAYBE_STEM && !p.zero) open = true;   // a missed 1?
         const char c = one ? 'I' : 'W';
-        if (c == 'W' && !seen.empty() && seen.back() == 'W') continue;
-        seen += c;
+        if (c == 'W' && !row.seen.empty() && row.seen.back() == 'W') continue;
+        row.seen += c;
     }
-    return seen == want;
+    if (open) row.seen.clear();
+    return row;
+}
+
+}  // namespace
+
+bool fiveThinOneIn(const std::string& seen, const std::string& shorter, const std::string& longer) {
+    bool oneMore = false;
+    if (longer.size() == shorter.size() + 1) {
+        for (size_t p = 0; p < longer.size() && !oneMore; p++)
+            oneMore = longer[p] == '1' && longer.substr(0, p) + longer.substr(p + 1) == shorter;
+    }
+    if (!oneMore) return false;
+    // the texts as pieces: each 1 an I, any other numeral a W (a run of them one), the point nothing
+    auto patternOf = [](const std::string& t) {
+        std::string out;
+        for (char c : t) {
+            if (c == '.') continue;
+            if (c < '0' || c > '9') return std::string();
+            const char p = c == '1' ? 'I' : 'W';
+            if (p == 'W' && !out.empty() && out.back() == 'W') continue;
+            out += p;
+        }
+        return out;
+    };
+    const std::string want = patternOf(longer), other = patternOf(shorter);
+    return !want.empty() && !other.empty() && want != other && seen == want;
+}
+
+// A thin 1 the line reader dropped beside its neighbour in the Gatac Hyun's lettering, read by its own pixels
+// (213016: 51 read '5' on 20 of 43 looks, 11.31 '1.31' on 9 of 28 by label); never a 1 that is not there
+bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, const std::string& shorter,
+                 const std::string& longer) {
+    return fiveThinOneIn(thinRowOf(labelRow, s, end, mass, false).seen, shorter, longer);
+}
+
+FiveThinRow fiveThinRow(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass) {
+    return thinRowOf(labelRow, s, end, mass, true);
 }
 
 }  // namespace SCMiner

@@ -4002,6 +4002,40 @@ void checkFivePanel(bool& allPassed) {
                                std::to_string(m) + std::to_string(m511) + std::to_string(m151) + std::to_string(i) +
                                std::to_string(i111) + std::to_string(i110) + ")");
     }();
+    // fiveThinRow, the tally's asking, on mass rows cut by label out of 163256 - bold lettering over grey stones in
+    // the sun (look 1010: 171 read '17'; look 984: a stone's glint under its last 1; look 978: 166)
+    [&] {
+        const cv::Mat m171 = testPicture("five_thin_one_mass171.png", L"SELFTEST_FIVE_THIN_ONE_MASS171"),
+                      glint = testPicture("five_thin_one_mass171_glint.png", L"SELFTEST_FIVE_THIN_ONE_MASS171_GLINT"),
+                      m166 = testPicture("five_thin_one_mass166.png", L"SELFTEST_FIVE_THIN_ONE_MASS166"),
+                      m51 = testPicture("five_thin_one_mass51.png", L"SELFTEST_FIVE_THIN_ONE_MASS51");
+        // (the scale as readPanelFive's ladder has 0.9, and with it the row's top where fiveThinOneEnd puts it)
+        const double s = 0.78 + 0.06 + 0.06;
+        const cv::Point2d end(118, 5);
+        const SCMiner::FiveThinRow bold = SCMiner::fiveThinRow(m171, s, end, true),
+                                   stone = SCMiner::fiveThinRow(glint, s, end, true),
+                                   none = SCMiner::fiveThinRow(m166, s, end, true),
+                                   thin = SCMiner::fiveThinRow(m51, 0.9, cv::Point2d(118, 4), true);
+        const bool seen171 = SCMiner::fiveThinOneIn(bold.seen, "17", "171"),
+                   seen117 = SCMiner::fiveThinOneIn(bold.seen, "17", "117"),
+                   overGlint = SCMiner::fiveThinOneIn(stone.seen, "17", "171") ||
+                               SCMiner::fiveThinOneIn(stone.seen, "17", "117"),
+                   in166 = SCMiner::fiveThinOneIn(none.seen, "166", "1166") ||
+                           SCMiner::fiveThinOneIn(none.seen, "166", "1616") ||
+                           SCMiner::fiveThinOneIn(none.seen, "166", "1661"),
+                   steadier = SCMiner::fiveThinOne(m171, s, end, true, "17", "171"),
+                   dark = SCMiner::fiveThinOneIn(thin.seen, "5", "51");
+        allPassed &= check(!m171.empty() && !glint.empty() && !m166.empty() && !m51.empty() && seen171 && !seen117 &&
+                               bold.bars == 2 && !overGlint && stone.bars == 2 && !in166 && none.bars == 0 &&
+                               !steadier && dark && thin.bars == 1,
+                           "5.0 panel's thin 1 as the tally asks it, bold over sunlit stones: 171 over 17 and never "
+                           "117, two bars; over a stone's glint two bars and no figure; no 1 and no bar in a 166; the "
+                           "steadier's asking says nothing there; in the dark 51 over 5 as before (got " +
+                               std::to_string(seen171) + std::to_string(seen117) + std::to_string(bold.bars) + " " +
+                               std::to_string(overGlint) + std::to_string(stone.bars) + " " + std::to_string(in166) +
+                               std::to_string(none.bars) + " " + std::to_string(steadier) + " " +
+                               std::to_string(dark) + std::to_string(thin.bars) + ")");
+    }();
 }
 
 }  // namespace selftest_detail
