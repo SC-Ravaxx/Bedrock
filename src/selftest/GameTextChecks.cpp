@@ -88,7 +88,7 @@ void checkGameTexts(bool& allPassed) {
                 "LingFamily_RecoverCargo_Easy_Title=Ling Shipment Recovery\r\n"
                 "Shubin_Industrial_ShipMining_Stanton_M_Solar_Title_001=Order\r\n"
                 "headhunters_EliminateSpecific_Asteroid_Generic_VE_title_001=Deep space hit\r\n"
-                "cfp_sabotage_generators_VE_title_001=Sabotage\r\n"
+                "cfp_bombingrun_E_title_001=Fuel stores\r\n"
                 "EckhartSecurity_Defend_E_Title_001=Secure Site\r\n"
                 "BHG_Certification_Easy_Title=Tracker Beginner's Permit Certification\r\n"
                 "TheCollector_Recipes_Title_VGLflightsuit=Flight suit\r\n"
@@ -115,7 +115,7 @@ void checkGameTexts(bool& allPassed) {
                                                    " <EM4>[BP") != std::string::npos &&
                                    withRoutes.find("=Deep space hit" + dot + "Easy" + dot + "50 STD <EM4>[BP]</EM4>\r\n") !=
                                        std::string::npos &&
-                                   withRoutes.find("=Sabotage" + dot + "Easy" + dot + "25 STD" + dot +
+                                   withRoutes.find("=Fuel stores" + dot + "Easy" + dot + "200 STD" + dot +
                                                    "50 AFF <EM4>[BP]</EM4>\r\n") != std::string::npos &&
                                    withRoutes.find("=Secure Site" + dot + "Normal" + dot + "500 SEC\r\n") !=
                                        std::string::npos &&
