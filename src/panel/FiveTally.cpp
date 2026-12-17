@@ -163,6 +163,7 @@ bool FiveTally::contradicts(const Look& now) {
 }
 
 void FiveTally::restart() {
+    restarts_++;
     for (std::vector<Count>& counts : counts_) counts.clear();
     for (std::vector<Modifier>& modifiers : modifiers_) modifiers.clear();
     for (Pending& p : pending_) p = Pending();
@@ -257,6 +258,18 @@ bool FiveTally::add(const FiveReads& look, RockStats& rock) {
     if (contradicts(now)) restart();
     count(now);
     return given(now, rock);
+}
+
+FiveTally::State FiveTally::state() const {
+    State out;
+    for (int k = 0; k < FiveReads::ROWS; k++) {
+        for (const Count& c : counts_[k]) out.counts[k].push_back({c.value, c.reads, c.looks});
+        int value = 0;
+        if (settled(k, value)) out.settled[k] = value;
+    }
+    out.idle = idle_;
+    out.restarts = restarts_;
+    return out;
 }
 
 bool fiveTallyFigure(int row, const std::string& text, std::string& figure) {

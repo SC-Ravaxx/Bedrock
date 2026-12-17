@@ -69,6 +69,20 @@ public:
     // The reader starts over: every count gone
     void clear();
 
+    // What the tally stands on after a look, for the bench's log (fiveTallyJson): per row its values counted since
+    // the last restart in the order first read and its settled figure (-1: not settled); looks without a read in a
+    // row; how often its counts were cleared
+    struct State {
+        struct Value {
+            int value = 0, reads = 0, looks = 0;
+        };
+        std::vector<Value> counts[FiveReads::ROWS];
+        int settled[FiveReads::ROWS] = {-1, -1, -1, -1};
+        int idle = 0;
+        int restarts = 0;
+    };
+    State state() const;
+
     // What one look reads: per row the values, one entry a read (the instability and the volume in hundredths), and
     // the modifiers its line reads carry. FiveAsMined.h takes a look's reads the same way
     struct Look {
@@ -114,7 +128,8 @@ private:
         int value = 0;
     };
     Pending pending_[3];
-    int idle_ = 0;   // looks in a row without a read
+    int idle_ = 0;       // looks in a row without a read
+    int restarts_ = 0;   // (the bench's log: how often the counts were cleared)
 };
 
 // Whether the tally gives the 5.0 panel's rock in the steadier's place: SCMINER_FIVE_TALLY=1 (dev builds), read once

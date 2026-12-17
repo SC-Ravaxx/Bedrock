@@ -18,12 +18,22 @@ namespace {
 // figure; "?" where more than one place fits, or none and the row holds more bars than the read has 1s (163256's
 // 171 kg read '17' over a stone's glint); empty where they show the read's own figure or cannot tell
 std::string figureByPixels(const FiveLook& look, int k, const std::string& text) {
-    if (!panelHyun() || (k != FiveReads::MASS && k != FiveReads::INST)) return std::string();
+    if (k != FiveReads::MASS && k != FiveReads::INST) return std::string();
+    const FiveThinAnswer answer = fiveThinAnswer(look, k, text);
+    return answer.figure == "=" ? std::string() : answer.figure;
+}
+
+}  // namespace
+
+FiveThinAnswer fiveThinAnswer(const FiveLook& look, int k, const std::string& text) {
+    if (!panelHyun()) return {std::string(), "hyun"};
     const bool mass = k == FiveReads::MASS;
     const FiveFigure& row = mass ? look.mass : look.inst;
     const cv::Point2d end = fiveThinOneEnd(look, mass);
     std::string figure;
-    if (row.labelRow.empty() || end.x <= 0 || !fiveTallyFigure(k, text, figure)) return std::string();
+    if (row.labelRow.empty()) return {std::string(), "row"};
+    if (end.x <= 0) return {std::string(), "end"};
+    if (!fiveTallyFigure(k, text, figure)) return {std::string(), "form"};
     const FiveThinRow shows = fiveThinRow(row.labelRow, look.scale, end, mass);
     std::string shown, tried;
     for (size_t at = 0; at <= figure.size(); at++) {
@@ -32,14 +42,14 @@ std::string figureByPixels(const FiveLook& look, int k, const std::string& text)
         if (longer == tried || !fiveTallyFigure(k, longer, whole)) continue;
         tried = longer;
         if (!fiveThinOneIn(shows.seen, figure, longer)) continue;
-        if (!shown.empty()) return "?";
+        if (!shown.empty()) return {"?", ""};
         shown = longer;
     }
-    if (shown.empty() && shows.bars > (int)std::count(figure.begin(), figure.end(), '1')) return "?";
-    return shown;
+    if (!shown.empty()) return {shown, ""};
+    if (shows.bars > (int)std::count(figure.begin(), figure.end(), '1')) return {"?", ""};
+    if (shows.seen.empty()) return {std::string(), shows.why};
+    return {"=", ""};
 }
-
-}  // namespace
 
 FiveReads fiveReadsOf(const FiveLook& look, bool byPixels) {
     FiveReads out;

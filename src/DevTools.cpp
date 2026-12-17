@@ -68,6 +68,14 @@ SCMiner::TextLineReader* panelLinesFive() {
     return loaded ? &lines : nullptr;
 }
 
+// The bench's full log reads every cut on a reader of its own (SCMiner::fiveCutsJson): never handed rows, it reads
+// each alone, and the app's reader - its read-ahead, what it keeps - goes on as the steadier asks it
+SCMiner::TextLineReader* logLinesFive() {
+    static SCMiner::TextLineReader lines;
+    static const bool loaded = lines.loadEmbedded(SCMiner::TextLineReader::Model::Five);
+    return loaded ? &lines : nullptr;
+}
+
 // What the app knew when it took a snapshot, from the .txt beside the PNG:
 //   game viewport: 5120x1440 at 0,0
 //   aim box: 2384,385 352x180 (auto), search margin 400
@@ -259,6 +267,10 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     // or not, go to <out>.looks.jsonl. A shard is then a run of frames in a
     // row, not every n-th.
     const bool sequence = DEV_ENV("SCMINER_FIVE_SEQUENCE") != nullptr;
+    // SCMINER_FIVE_LABEL_ROWS / _TWICE / _THIRD: the full log - each look's line also carries every cut of the
+    // figures' rows, read for the log alone (fiveCutsJson), and the tally's state (fiveTallyJson)
+    const bool fullLog = DEV_ENV("SCMINER_FIVE_LABEL_ROWS") != nullptr || DEV_ENV("SCMINER_FIVE_LABEL_TWICE") != nullptr ||
+                         DEV_ENV("SCMINER_FIVE_LABEL_THIRD") != nullptr;
     SCMiner::FiveSteadier steadier;
     // SCMINER_FIVE_TALLY=1: the look's rock - the steady_* columns, the rock on view - is the plain tally's of the
     // look's reads (FiveTally.h); the steadier still takes every look, asks for its reads and is let go as before
@@ -342,6 +354,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         SCMiner::RockStats rock;
         bool settled = false;
         SCMiner::FiveReads reads;   // the look's reads as the log writes them
+        bool unread = false;        // ...the panel seen, the steadier left the look unread (the full log's mark)
         if (sequence) {
             // the app lets a rock go after 8 looks without the panel
             // (RockViewHold) and clears the steadier with it
@@ -363,6 +376,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
             // and not by colour under the sure bar - RockViewHold::read)
             const bool appRead = p.found && !look.colourBelowBar;
             settled = steadier.add(look, rock);
+            unread = look.seen && !steadier.lastLook().seen;
             if (settled && look.colourBelowBar) unseen = 0;
             const bool noLook = !steadier.lastLook().seen;
             const bool noLookSix = appNoPanel || (noLook && steadier.linesOneNumeralApart());
@@ -422,7 +436,11 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         if (sequence) {
             // the look as the steadier took it, with the rows it read
             looks << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()
-                  << "\",\"look\":" << SCMiner::fiveLookJson(steadier.lastLook(), reads) << "}\n";
+                  << "\",\"look\":" << SCMiner::fiveLookJson(steadier.lastLook(), reads);
+            if (fullLog && SCMiner::lastFiveLook().seen && logLinesFive())
+                looks << ",\"cuts\":" << SCMiner::fiveCutsJson(SCMiner::lastFiveLook(), *logLinesFive(), unread);
+            if (fullLog && SCMiner::fiveTallyDecides()) looks << ",\"tally\":" << SCMiner::fiveTallyJson(tally, reads);
+            looks << "}\n";
             char steady[200];
             std::snprintf(steady, sizeof(steady), "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.2f", settled ? 1 : 0, rock.mass,
                           rock.resistance, rock.instability, rock.resistanceDelta, rock.instabilityDelta, rock.scu);

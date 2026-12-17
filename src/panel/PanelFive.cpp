@@ -806,20 +806,14 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         // past the figures' right edge (244, short of the marker the turret
         // sets after the mass at 246) - and the volume on its line where the
         // layout has it, for the steadier's reading by label
-        // (FiveSteadier::readByLabel). For the bench all four read here
-        // (SCMINER_FIVE_LABEL_ROWS).
+        // (FiveSteadier::readByLabel). The bench's full log reads every cut
+        // on a reader of its own (fiveCutsJson).
         if (lines && lines->ready() && !DEV_ENV("SCMINER_FIVE_NO_LINES")) {
-            static const bool readAll = DEV_ENV("SCMINER_FIVE_LABEL_ROWS") != nullptr;
             auto byLabel = [&](FiveFigure& into, double top, double from, double to) {
                 const cv::Rect box = cv::Rect(cv::Point(X(from), Y(top - 5)), cv::Point(X(to), Y(top + CAP + 5))) &
                                      cv::Rect(0, 0, bgr.cols, bgr.rows);
                 if (box.width < 8 || box.height < 6) return;
                 into.labelRow = bgr(box).clone();
-                if (!readAll) return;
-                const TextLineReader::Line read = lines->read(into.labelRow);
-                into.labelText = read.text;
-                into.labelMean = (float)read.mean;
-                into.labelLeast = (float)read.least;
             };
             byLabel(seen.mass, 0, 102, 244);
             if (edgeByLine && seen.mass.labelMean < 0) {
@@ -841,30 +835,21 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
             // ...and those three rows cut three units tighter above and below
             // - another cut and, as the reader brings every row to one height,
             // another scale - for a second reading where one look needs it
-            // (FiveSteadier::byTwoReadings); for the bench read here
-            // (SCMINER_FIVE_LABEL_TWICE)
-            static const bool twice = DEV_ENV("SCMINER_FIVE_LABEL_TWICE") != nullptr;
+            // (FiveSteadier::byTwoReadings)
             seen.tight.assign(3, FiveLook::Tight());
             for (int k = 0; k < 3; k++) {
                 const double top = k * ROW_PITCH;
                 const cv::Rect box = cv::Rect(cv::Point(X(102), Y(top - 2)), cv::Point(X(244), Y(top + CAP + 2))) &
                                      cv::Rect(0, 0, bgr.cols, bgr.rows);
                 if (box.width < 8 || box.height < 6) continue;
-                FiveLook::Tight& t = seen.tight[(size_t)k];
-                t.row = bgr(box).clone();
-                if (!twice || !readAll) continue;
-                const TextLineReader::Line again = lines->read(t.row);
-                t.text = again.text;
-                t.mean = (float)again.mean;
+                seen.tight[(size_t)k].row = bgr(box).clone();
             }
             // ...and a third time, on two cuts each stretched to twice its
             // width: the row's right part from 160 units and the figure's
             // own part from 180 - more of the reader's steps for each
             // numeral where both cuts above drop a narrow 0 ('%' for '0%'),
             // and the specks left of 180 left out. The second is read where
-            // two readings need a third voice (byTwoReadings); for the bench
-            // both are read here (SCMINER_FIVE_LABEL_THIRD)
-            static const bool third = DEV_ENV("SCMINER_FIVE_LABEL_THIRD") != nullptr;
+            // two readings need a third voice (byTwoReadings)
             seen.third.clear();
             {
                 static const double FROM[2] = {160, 180};
@@ -874,14 +859,8 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
                         const double top = k * ROW_PITCH;
                         const cv::Rect box = cv::Rect(cv::Point(X(FROM[v]), Y(top - 5)), cv::Point(X(244), Y(top + CAP + 5))) &
                                              cv::Rect(0, 0, bgr.cols, bgr.rows);
-                        if (box.width >= 8 && box.height >= 6) {
+                        if (box.width >= 8 && box.height >= 6)
                             cv::resize(bgr(box), t.row, cv::Size(), 2.0, 1.0, cv::INTER_CUBIC);
-                            if (third && readAll) {
-                                const TextLineReader::Line r3 = lines->read(t.row);
-                                t.text = r3.text;
-                                t.mean = (float)r3.mean;
-                            }
-                        }
                         seen.third.push_back(t);
                     }
                 }

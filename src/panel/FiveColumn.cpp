@@ -758,6 +758,7 @@ namespace {
 // (fiveThinRow) - the faint level kept over the ground's own level, a bold 1 a straight bar; else round 31's
 FiveThinRow thinRowOf(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, bool anyGround) {
     FiveThinRow row;
+    row.why = "cut";
     if (labelRow.empty() || labelRow.type() != CV_8UC3 || s <= 0 || end.x <= 0 || end.y < 0) return row;
     const int w = labelRow.cols, h = labelRow.rows;
     // whole pixels as the replica rounds them (a half to the even one), the
@@ -815,7 +816,10 @@ FiveThinRow thinRowOf(const cv::Mat& labelRow, double s, cv::Point2d end, bool m
         E = gE;
         clearest = gq;
     }
-    if (N < THIN_INK_MIN || clearest < THIN_CLEAR_MIN) return row;
+    if (N < THIN_INK_MIN || clearest < THIN_CLEAR_MIN) {
+        row.why = "ink";
+        return row;
+    }
     // (on bright stones 0.6 of lit lies under the ground's own level and the ground joins the pieces: 163256's 171)
     const double on = (std::max)(THIN_LIT_N * N, THIN_LIT_E * E),
                  soft = anyGround ? (std::max)(THIN_FAINT * on, THIN_LIT_E * E) : THIN_FAINT * on;
@@ -862,7 +866,11 @@ FiveThinRow thinRowOf(const cv::Mat& labelRow, double s, cv::Point2d end, bool m
         if (gap <= THIN_GAP * s || (point && gap <= THIN_POINT_GAP * s)) word.push_back(*p);
         else break;
     }
-    if (word.empty()) return row;
+    if (word.empty()) {
+        row.why = "word";
+        return row;
+    }
+    row.why = "";
     std::reverse(word.begin(), word.end());
     const int aa = (std::max)(0, px(yt - THIN_ABOVE_FROM * s)), ab = (std::max)(0, px(yt - THIN_ABOVE_TO * s));
     const int da = (std::min)(h, px(yt + THIN_BELOW_FROM * s)), db = (std::min)(h, px(yt + THIN_BELOW_TO * s) + 1);
@@ -932,7 +940,10 @@ FiveThinRow thinRowOf(const cv::Mat& labelRow, double s, cv::Point2d end, bool m
         if (c == 'W' && !row.seen.empty() && row.seen.back() == 'W') continue;
         row.seen += c;
     }
-    if (open) row.seen.clear();
+    if (open) {
+        row.seen.clear();
+        row.why = "open";
+    }
     return row;
 }
 

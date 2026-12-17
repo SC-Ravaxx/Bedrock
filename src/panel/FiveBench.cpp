@@ -21,6 +21,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <regex>
@@ -71,6 +72,16 @@ struct Drawing {
 };
 Drawing g_drawing;
 std::string g_file;      // the frame being read, for the bench
+
+// A text as a JSON string
+std::string jsonText(const std::string& t) {
+    std::string q = "\"";
+    for (char c : t) {
+        if (c == '"' || c == '\\') q += '\\';
+        q += c;
+    }
+    return q + "\"";
+}
 
 Drawing* drawing() {
     static const bool on = DEV_ENV("SCMINER_FIVE_DRAW") != nullptr;
@@ -227,24 +238,16 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
     std::ostringstream out;
     out.setf(std::ios::fixed);
     out.precision(4);
-    auto text = [](const std::string& t) {
-        std::string q = "\"";
-        for (char c : t) {
-            if (c == '"' || c == '\\') q += '\\';
-            q += c;
-        }
-        return q + "\"";
-    };
     // (`row`: the figure's reads as the tally takes them; null for the modifiers, no rows of the tally, which are
     // written as the look has them - as is the rest of the line)
     auto figure = [&](const char* name, const FiveFigure& f, const FiveRowReads* row) {
         const FiveLineRead line = row ? row->line : FiveLineRead{f.lineText, f.lineMean};
         const FiveLineRead label = row ? row->label : FiveLineRead{f.labelText, f.labelMean};
         out << ",\"" << name << "\":{\"seen\":" << (row ? row->seen : f.seen) << ",\"sure\":" << f.sure << ",\"whole\":"
-            << (row ? row->whole : f.whole) << ",\"text\":" << text(row ? row->text : f.text) << ",\"p\":[";
+            << (row ? row->whole : f.whole) << ",\"text\":" << jsonText(row ? row->text : f.text) << ",\"p\":[";
         for (size_t i = 0; i < f.places.size(); i++) {
             const FivePlace& p = f.places[i];
-            out << (i ? "," : "") << "{\"g\":" << text(p.glyphs) << ",\"c\":" << p.counters << ",\"s\":[";
+            out << (i ? "," : "") << "{\"g\":" << jsonText(p.glyphs) << ",\"c\":" << p.counters << ",\"s\":[";
             for (size_t k = 0; k < p.scores.size(); k++) out << (k ? "," : "") << p.scores[k];
             out << "],\"a\":[";
             for (size_t k = 0; k < p.apart.size(); k++) out << (k ? "," : "") << p.apart[k];
@@ -253,11 +256,11 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
         out << "]";
         // (l1 / b1, and t1 / f21 below: the figure a read counts for by its row's pixels, FiveLineRead::byPixels)
         if (line.certainty >= 0)
-            out << ",\"lt\":" << text(line.text) << ",\"lm\":" << line.certainty << ",\"ll\":" << f.lineLeast;
-        if (!line.byPixels.empty()) out << ",\"l1\":" << text(line.byPixels);
+            out << ",\"lt\":" << jsonText(line.text) << ",\"lm\":" << line.certainty << ",\"ll\":" << f.lineLeast;
+        if (!line.byPixels.empty()) out << ",\"l1\":" << jsonText(line.byPixels);
         if (label.certainty >= 0)
-            out << ",\"bt\":" << text(label.text) << ",\"bm\":" << label.certainty << ",\"bl\":" << f.labelLeast;
-        if (!label.byPixels.empty()) out << ",\"b1\":" << text(label.byPixels);
+            out << ",\"bt\":" << jsonText(label.text) << ",\"bm\":" << label.certainty << ",\"bl\":" << f.labelLeast;
+        if (!label.byPixels.empty()) out << ",\"b1\":" << jsonText(label.byPixels);
         out << "}";
     };
     out << "{\"seen\":" << reads.seen << ",\"tm\":" << look.toneMapped << ",\"scale\":" << look.scale
@@ -270,8 +273,7 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
     figure("volume", look.volume, &reads.rows[FiveReads::VOLUME]);
     figure("resDelta", look.resDelta, nullptr);
     figure("instDelta", look.instDelta, nullptr);
-    // the figures' rows on the tighter cut, where read (byTwoReadings, or
-    // for the bench SCMINER_FIVE_LABEL_TWICE)
+    // the figures' rows on the tighter cut, where read (byTwoReadings)
     {
         std::ostringstream twice;
         twice.setf(std::ios::fixed);
@@ -281,15 +283,14 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
         for (size_t k = 0; k < 3; k++) {
             const FiveLineRead& t = reads.rows[k].twice;
             if (t.certainty < 0) continue;
-            twice << (any ? "," : "") << "\"" << names[k] << "\":{\"t\":" << text(t.text) << ",\"m\":" << t.certainty;
-            if (!t.byPixels.empty()) twice << ",\"t1\":" << text(t.byPixels);
+            twice << (any ? "," : "") << "\"" << names[k] << "\":{\"t\":" << jsonText(t.text) << ",\"m\":" << t.certainty;
+            if (!t.byPixels.empty()) twice << ",\"t1\":" << jsonText(t.byPixels);
             twice << "}";
             any = true;
         }
         if (any) out << ",\"twice\":{" << twice.str() << "}";
     }
-    // the third readings, where read (byTwoReadings reads the second cut; for
-    // the bench SCMINER_FIVE_LABEL_THIRD reads both)
+    // the third readings, where read (byTwoReadings reads the second cut)
     if (look.third.size() == 6 &&
         std::any_of(look.third.begin(), look.third.end(), [](const FiveLook::Tight& t) { return t.mean >= 0; })) {
         static const char* names[3] = {"mass", "res", "inst"};
@@ -304,9 +305,9 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
                 const FiveLineRead t = v == 1 ? reads.rows[k].third : FiveLineRead{cut.text, cut.mean};
                 if (t.certainty < 0) continue;
                 if (!anyCut) out << (anyFigure ? "," : "") << "\"" << names[k] << "\":{";
-                out << (anyCut ? "," : "") << "\"" << cuts[v] << "\":" << text(t.text) << ",\"" << cuts[v]
+                out << (anyCut ? "," : "") << "\"" << cuts[v] << "\":" << jsonText(t.text) << ",\"" << cuts[v]
                     << "m\":" << t.certainty;
-                if (!t.byPixels.empty()) out << ",\"" << cuts[v] << "1\":" << text(t.byPixels);
+                if (!t.byPixels.empty()) out << ",\"" << cuts[v] << "1\":" << jsonText(t.byPixels);
                 anyCut = anyFigure = true;
             }
             if (anyCut) out << "}";
@@ -320,12 +321,99 @@ std::string fiveLookJson(const FiveLook& look, const FiveReads& reads) {
             const FiveFigure& f = look.list[i];
             out << (i ? "," : "") << "{";
             if (f.labelMean >= 0)
-                out << "\"bt\":" << text(f.labelText) << ",\"bm\":" << f.labelMean << ",\"bl\":" << f.labelLeast;
+                out << "\"bt\":" << jsonText(f.labelText) << ",\"bm\":" << f.labelMean << ",\"bl\":" << f.labelLeast;
             out << "}";
         }
         out << "]";
     }
     out << "}";
+    return out.str();
+}
+
+std::string fiveCutsJson(const FiveLook& look, TextLineReader& lines, bool unread) {
+    static const bool rows = DEV_ENV("SCMINER_FIVE_LABEL_ROWS") != nullptr;
+    static const bool twice = DEV_ENV("SCMINER_FIVE_LABEL_TWICE") != nullptr;
+    static const bool third = DEV_ENV("SCMINER_FIVE_LABEL_THIRD") != nullptr;
+    static const char* names[FiveReads::ROWS] = {"mass", "res", "inst", "volume"};
+    const FiveFigure* figures[FiveReads::ROWS] = {&look.mass, &look.res, &look.inst, &look.volume};
+    std::ostringstream out;
+    out.setf(std::ios::fixed);
+    out.precision(4);
+    out << "{";
+    if (unread)
+        out << "\"unread\":{\"bym\":" << look.byModel << ",\"cb\":" << look.colourBelowBar << ",\"ea\":"
+            << look.edgeAgreed << ",\"bc\":" << look.byColourOnly << "},";
+    out << "\"rows\":{";
+    bool anyRow = false;
+    for (int k = 0; k < FiveReads::ROWS; k++) {
+        // the row's cuts: its own (the glyph reader's box), by label, tighter, stretched from 160 and from 180 units
+        std::vector<std::pair<const char*, const cv::Mat*>> cuts;
+        if (rows) {
+            cuts.emplace_back("l", &figures[k]->row);
+            cuts.emplace_back("b", &figures[k]->labelRow);
+        }
+        if (k < FiveReads::VOLUME && twice && (size_t)k < look.tight.size())
+            cuts.emplace_back("tw", &look.tight[(size_t)k].row);
+        if (k < FiveReads::VOLUME && third && look.third.size() == 6) {
+            cuts.emplace_back("x2", &look.third[(size_t)k * 2].row);
+            cuts.emplace_back("f2", &look.third[(size_t)k * 2 + 1].row);
+        }
+        const bool thin = k == FiveReads::MASS || k == FiveReads::INST;
+        std::map<std::string, FiveThinAnswer> asked;   // (a row's cuts mostly read one text: its pixels asked once)
+        std::ostringstream row;
+        row.setf(std::ios::fixed);
+        bool anyCut = false;
+        for (const auto& [cut, picture] : cuts) {
+            if (picture->empty()) continue;
+            const TextLineReader::Line read = lines.read(*picture);
+            row << (anyCut ? "," : "") << "\"" << cut << "\":{\"t\":" << jsonText(read.text) << ",\"m\":"
+                << std::setprecision(4) << (float)read.mean << ",\"ms\":" << std::setprecision(1) << read.ms;
+            if (thin) {
+                auto known = asked.find(read.text);
+                if (known == asked.end()) known = asked.emplace(read.text, fiveThinAnswer(look, k, read.text)).first;
+                if (!known->second.figure.empty()) row << ",\"p1\":" << jsonText(known->second.figure);
+                else row << ",\"pw\":\"" << known->second.why << "\"";
+            }
+            row << "}";
+            anyCut = true;
+        }
+        if (!anyCut) continue;
+        out << (anyRow ? "," : "") << "\"" << names[k] << "\":{" << row.str() << "}";
+        anyRow = true;
+    }
+    out << "}}";
+    return out.str();
+}
+
+std::string fiveTallyJson(const FiveTally& tally, const FiveReads& heard) {
+    const FiveTally::Look look = FiveTally::readsOf(heard);
+    const FiveTally::State state = tally.state();
+    std::ostringstream out;
+    out << "{\"heard\":[";
+    for (int k = 0; k < FiveReads::ROWS; k++) {
+        out << (k ? ",[" : "[");
+        for (size_t i = 0; i < look.values[k].size(); i++) out << (i ? "," : "") << look.values[k][i];
+        out << "]";
+    }
+    out << "],\"mods\":[";
+    for (int m = 0; m < 2; m++) {
+        out << (m ? ",[" : "[");
+        for (size_t i = 0; i < look.modifiers[m].size(); i++)
+            out << (i ? ",[" : "[") << look.modifiers[m][i].first << "," << look.modifiers[m][i].second << "]";
+        out << "]";
+    }
+    out << "],\"settled\":[";
+    for (int k = 0; k < FiveReads::ROWS; k++) out << (k ? "," : "") << state.settled[k];
+    out << "],\"counts\":[";
+    for (int k = 0; k < FiveReads::ROWS; k++) {
+        out << (k ? ",[" : "[");
+        for (size_t i = 0; i < state.counts[k].size(); i++) {
+            const FiveTally::State::Value& v = state.counts[k][i];
+            out << (i ? ",[" : "[") << v.value << "," << v.reads << "," << v.looks << "]";
+        }
+        out << "]";
+    }
+    out << "],\"idle\":" << state.idle << ",\"rs\":" << state.restarts << "}";
     return out.str();
 }
 

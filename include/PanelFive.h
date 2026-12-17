@@ -66,8 +66,8 @@ struct FiveFigure {
     // ...the row as cut for it, read only where the rock still needs it
     // (FiveSteadier::add); empty where there is no second reader
     cv::Mat row;
-    // For the bench: the row read by line where its label stands, whatever
-    // the glyph reader found (SCMINER_FIVE_LABEL_ROWS); -1 where not read
+    // The row read by line where its label stands, whatever the glyph
+    // reader found (FiveSteadier::readByLabel); -1 where not read
     std::string labelText;
     float labelMean = -1, labelLeast = -1;
     // ...that row as cut, for the steadier's reading by label (readByLabel)
@@ -117,17 +117,16 @@ struct FiveLook {
     // labels cut three units tighter above and below - another cut and, as
     // the line reader brings every row to one height, another scale - for
     // a second reading on one look (FiveSteadier::byTwoReadings), read only
-    // there or for the bench (SCMINER_FIVE_LABEL_TWICE). Kept in a vector:
-    // the self-test's frame holds many looks.
+    // there. Kept in a vector: the self-test's frame holds many looks.
     struct Tight {
         cv::Mat row;
         std::string text;
         float mean = -1;    // -1 where not read
     };
     std::vector<Tight> tight;   // mass, resistance, instability, where cut
-    // for the bench (SCMINER_FIVE_LABEL_THIRD): the same three rows read a
-    // third time, each on two cuts stretched to twice their width - from 160
-    // units and from 180 - in that order (mass x2, mass f2, res x2, ...)
+    // The same three rows cut a third time, each stretched to twice its
+    // width - from 160 units and from 180 - in that order (mass x2, mass f2,
+    // res x2, ...); the second is read where two readings need a third voice
     std::vector<Tight> third;
     // Where the laser's modifiers end (the layout's deltaEnd) and the
     // instability's row tops, in the pixels of that row's cut by label
@@ -190,6 +189,9 @@ bool fiveThinOne(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass, 
 struct FiveThinRow {
     std::string seen;
     int bars = 0;
+    // ...where `seen` is empty, why: cut (no room for the measures), ink (no figure clear of the ground), word (none
+    // at the figures' end), open (a piece may be a 1 the measures missed)
+    const char* why = "";
 };
 FiveThinRow fiveThinRow(const cv::Mat& labelRow, double s, cv::Point2d end, bool mass);
 // ...and whether a row whose pieces read `seen` shows `longer` where the line read `shorter`
@@ -212,10 +214,29 @@ bool fiveEdgeAgreed(const std::string& text, const FiveSpot& here, const std::st
 // held against its row's pixels, and counts for the figure they show where the line dropped a thin 1
 // (FiveLineRead::byPixels)
 FiveReads fiveReadsOf(const FiveLook& look, bool byPixels);
+// The thin 1's answer for a line read of the mass or the instability (FiveReads::MASS, INST) as the tally takes it:
+// the figure the read counts for where the row's pixels show one 1 more, "?" where they leave it open, "=" where they
+// show no 1 more; empty where they cannot answer, and `why` then says why: hyun (not the Gatac Hyun's lettering - the
+// tally does not ask), row (the row not cut by label), end (the figures' end not placed), form (the read does not fit
+// the row's form) or FiveThinRow::why
+struct FiveThinAnswer {
+    std::string figure;
+    const char* why = "";
+};
+FiveThinAnswer fiveThinAnswer(const FiveLook& look, int row, const std::string& text);
 // For the bench: a look as one line of JSON, the reads the tally takes written from `reads` (fiveReadsOf(look,
 // false) where not given)
 std::string fiveLookJson(const FiveLook& look, const FiveReads& reads);
 std::string fiveLookJson(const FiveLook& look);
+// For the bench's full log (SCMINER_FIVE_LABEL_ROWS: each row's own cut and its cut by label; _TWICE: the tighter
+// cut; _THIRD: the two stretched ones): every cut of the four figures' rows as readPanelFive cut them, read on `lines`
+// - a reader of the log's own, so the app's reader and its read-ahead go on as the steadier asks them -, each read
+// with what it took and, for the mass and the instability, the thin 1's answer (fiveThinAnswer). `unread`: the
+// steadier left the look unread (the learned finder's weak look, a look kept for an edge's mass), its marks written
+std::string fiveCutsJson(const FiveLook& look, TextLineReader& lines, bool unread);
+// ...and what the tally heard of a look (FiveTally::readsOf, the instability and the volume in hundredths) and what
+// it stands on after it (FiveTally::state)
+std::string fiveTallyJson(const FiveTally& tally, const FiveReads& heard);
 
 // A figure as the second reader read its row (FiveFigure::lineText), taken
 // at the row's right end: the mass "2322", the resistance "88%" or the
