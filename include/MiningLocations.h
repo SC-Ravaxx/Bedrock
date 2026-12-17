@@ -16,11 +16,13 @@
 // lists (HUR-L1 ...) and the Terminus Ring alias come from scmdb's page.
 // Nyx I has no deposit presets: its ship rocks spawn by the ground
 // under them. Its rows come from the planet's ground map and its rock
-// distributions (PTU 13284307): note = the ground the ore spawns on,
+// distributions (PTU 13459838): note = the ground the ore spawns on,
 // chance = its share of all the planet's ship rocks, by the area of its
 // ground and the distributions' densities - not counted in the game. The
 // outposts to quantum to for an ore: GROUND_PLACES.
-// Its gems spawn in its 115 caves: note = caves, chance = the gem's
+// Its rocks that spawn by tag, on no ground, say the tag (loose rock) and
+// have no share (SHARE_UNKNOWN): the ground map does not say where it is.
+// Its gems spawn in its 119 caves: note = caves, chance = the gem's
 // share of the gem slots of the caves' modules, every cave counted alike.
 // The outposts with a cave nearest them: CAVE_PLACES.
 #include <string>
@@ -49,7 +51,7 @@ struct OreLocation {
 constexpr double SHARE_UNKNOWN = -1.0;
 inline bool shareKnown(const OreLocation& row) { return row.chance >= 0; }
 
-// 339 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: PTU 13284307
+// 340 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: PTU 13459838
 inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Agricium", MiningFamily::Ship, "Cellin", "Stanton", "moon", "", 28.5},
     {"Agricium", MiningFamily::Ship, "Daymar", "Stanton", "moon", "", 28.5},
@@ -126,6 +128,7 @@ inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Beryl", MiningFamily::Ship, "Aaron Halo", "Stanton", "belt", "all Mining Base locations", 18.0},
     {"Beryl", MiningFamily::Ship, "Lagrange D", "Stanton", "lagrange", "ARC-L3, CRU-L5, MIC-L4", 18.0},
     {"Beryl", MiningFamily::Ship, "Wala", "Stanton", "moon", "", 18.0},
+    {"Beryl", MiningFamily::Ship, "Nyx I", "Nyx", "planet", "loose rock", SHARE_UNKNOWN},
     {"Bexalite", MiningFamily::Ship, "Glaciem Ring", "Nyx", "belt", "", 18.0},
     {"Bexalite", MiningFamily::Ship, "Keeger Belt", "Nyx", "belt", "", 18.0},
     {"Bexalite", MiningFamily::Ship, "Lagrange E", "Stanton", "lagrange", "CRU-L1, CRU-L2, HUR-L3", 18.0},
@@ -448,42 +451,42 @@ struct GroundPlace {
     double share;           // the ore's part of the ship rocks within 20 km, 0..100
 };
 
-// 52 places, Nyx I: PTU 13284307
+// 52 places, Nyx I: PTU 13459838
 inline const std::vector<GroundPlace> GROUND_PLACES = {
     {"Agricium", "Nyx I", "Shubin Hub MGB-229", "Keern Region", 28.0},
-    {"Agricium", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 16.2},
-    {"Agricium", "Nyx I", "Covalex Center W9IG05", "Keern Region", 14.3},
+    {"Agricium", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 16.2},
+    {"Agricium", "Nyx I", "Covalex Center W9IG05", "Keern Region", 14.4},
     {"Agricium", "Nyx I", "Rayari Fakier Complex", "Keern Region", 11.7},
-    {"Agricium", "Nyx I", "Covalex Complex C7JN35", "Northern Reach", 10.1},
-    {"Aluminium", "Nyx I", "Breyer's Square", "Planters Claim", 44.2},
-    {"Aluminium", "Nyx I", "Claypool's Operations", "Planters Claim", 44.2},
-    {"Aluminium", "Nyx I", "Covalex Central K3LW79", "Planters Claim", 44.2},
+    {"Agricium", "Nyx I", "Covalex Central N0UY29", "Northern Reach", 10.1},
+    {"Aluminium", "Nyx I", "Burchard's Main Site", "Planters Claim", 44.2},
+    {"Aluminium", "Nyx I", "Covalex Complex U3QN17", "Planters Claim", 44.2},
     {"Aluminium", "Nyx I", "Dohm's Complex", "Planters Claim", 43.5},
+    {"Aluminium", "Nyx I", "Spooner's Operations", "Planters Claim", 44.2},
     {"Aluminium", "Nyx I", "Baltz's Main Site", "Eastern Expanse", 42.5},
     {"Aslarite", "Nyx I", "Martucci's Main Site", "Holcomb Territories", 100.0},
-    {"Aslarite", "Nyx I", "Ortega's Square", "Holcomb Territories", 88.6},
+    {"Aslarite", "Nyx I", "Nam's Hub", "Holcomb Territories", 88.0},
     {"Aslarite", "Nyx I", "Covalex Hub G7DD04", "Keern Region", 39.4},
     {"Aslarite", "Nyx I", "Covalex Main Site I2EE57", "Northern Reach", 39.4},
     {"Aslarite", "Nyx I", "Rayari Fakier Complex", "Keern Region", 29.4},
     {"Bexalite", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 12.6},
-    {"Bexalite", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 11.7},
-    {"Bexalite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 8.2},
-    {"Copper", "Nyx I", "Breyer's Square", "Planters Claim", 45.5},
-    {"Copper", "Nyx I", "Claypool's Operations", "Planters Claim", 45.5},
-    {"Copper", "Nyx I", "Covalex Central K3LW79", "Planters Claim", 45.5},
+    {"Bexalite", "Nyx I", "Shubin Hub EBN-082", "Western Expanse", 11.7},
+    {"Bexalite", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 8.2},
+    {"Copper", "Nyx I", "Burchard's Main Site", "Planters Claim", 45.5},
+    {"Copper", "Nyx I", "Covalex Complex U3QN17", "Planters Claim", 45.5},
     {"Copper", "Nyx I", "Dohm's Complex", "Planters Claim", 44.7},
+    {"Copper", "Nyx I", "Spooner's Operations", "Planters Claim", 45.5},
     {"Copper", "Nyx I", "Baltz's Main Site", "Eastern Expanse", 43.7},
     {"Gold", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 13.8},
-    {"Gold", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 12.8},
-    {"Gold", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 8.9},
+    {"Gold", "Nyx I", "Shubin Hub EBN-082", "Western Expanse", 12.8},
+    {"Gold", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 8.9},
     {"Hephaestanite", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 35.2},
-    {"Hephaestanite", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 32.7},
-    {"Hephaestanite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 22.8},
+    {"Hephaestanite", "Nyx I", "Shubin Hub EBN-082", "Western Expanse", 32.7},
+    {"Hephaestanite", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 22.8},
     {"Laranite", "Nyx I", "Shubin Hub MGB-229", "Keern Region", 28.0},
-    {"Laranite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 16.2},
-    {"Laranite", "Nyx I", "Covalex Center W9IG05", "Keern Region", 14.3},
+    {"Laranite", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 16.2},
+    {"Laranite", "Nyx I", "Covalex Center W9IG05", "Keern Region", 14.4},
     {"Laranite", "Nyx I", "Rayari Fakier Complex", "Keern Region", 11.7},
-    {"Laranite", "Nyx I", "Covalex Complex C7JN35", "Northern Reach", 10.1},
+    {"Laranite", "Nyx I", "Covalex Central N0UY29", "Northern Reach", 10.1},
     {"Savrilium", "Nyx I", "Covalex Hub G7DD04", "Keern Region", 9.9},
     {"Savrilium", "Nyx I", "Covalex Main Site I2EE57", "Northern Reach", 9.9},
     {"Savrilium", "Nyx I", "Covalex Complex L2EO13", "Fenwick Territories", 5.9},
@@ -495,13 +498,13 @@ inline const std::vector<GroundPlace> GROUND_PLACES = {
     {"Tin", "Nyx I", "Rayari Fakier Complex", "Keern Region", 30.0},
     {"Tin", "Nyx I", "Rayari Embleton Hub", "Eastern Expanse", 25.2},
     {"Titanium", "Nyx I", "Shubin Hub MGB-229", "Keern Region", 27.1},
-    {"Titanium", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 15.7},
+    {"Titanium", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 15.7},
     {"Titanium", "Nyx I", "Covalex Center W9IG05", "Keern Region", 13.9},
     {"Titanium", "Nyx I", "Rayari Fakier Complex", "Keern Region", 11.3},
-    {"Titanium", "Nyx I", "Covalex Complex C7JN35", "Northern Reach", 9.8},
+    {"Titanium", "Nyx I", "Covalex Central N0UY29", "Northern Reach", 9.8},
     {"Torite", "Nyx I", "Shubin Operations SIO-397", "Western Expanse", 18.5},
-    {"Torite", "Nyx I", "Shubin Center GIL-737", "Western Expanse", 17.1},
-    {"Torite", "Nyx I", "Shubin Center UQE-366", "Western Expanse", 12.0},
+    {"Torite", "Nyx I", "Shubin Hub EBN-082", "Western Expanse", 17.1},
+    {"Torite", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 12.0},
 };
 
 // The places for one ore on one planet, best first; none where the planet
@@ -524,13 +527,13 @@ struct CavePlace {
     double caveKm;          // to the nearest cave
 };
 
-// 5 places, Nyx I: PTU 13284307
+// 5 places, Nyx I: PTU 13459838
 inline const std::vector<CavePlace> CAVE_PLACES = {
-    {"Nyx I", "Shubin Center GIL-737", "Western Expanse", 0.6},
-    {"Nyx I", "Shubin Hub MGB-229", "Keern Region", 0.6},
-    {"Nyx I", "Covalex Central K3LW79", "Planters Claim", 3.1},
-    {"Nyx I", "Covalex Complex C7JN35", "Northern Reach", 3.7},
-    {"Nyx I", "Covalex Center W9IG05", "Keern Region", 4.1},
+    {"Nyx I", "Covalex Complex U3QN17", "Planters Claim", 2.1},
+    {"Nyx I", "Shubin Center FTK-723", "Fenwick Territories", 2.5},
+    {"Nyx I", "Covalex Center R1YW67", "Unified Autonomous Region", 2.7},
+    {"Nyx I", "Covalex Center W9IG05", "Keern Region", 2.9},
+    {"Nyx I", "Shubin Hub MGB-229", "Keern Region", 3.7},
 };
 
 // The places on one planet, nearest first; none where no caves were counted
