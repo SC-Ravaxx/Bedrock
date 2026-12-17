@@ -100,6 +100,47 @@ void checkFiveTally(bool& allPassed) {
         allPassed &= check(!given, "5.0 tally: the game's placeholder, 0 % and 0.00, is never given (got " +
                                        shown(given, r) + ")");
     }();
+    [&] {
+        // A real rock in the placeholder's shape, a145519's rows as read (bench full2): the game's placeholder at
+        // 18.36 SCU (241 kg) and at 16.09 SCU (211 kg) teach the tally the game's 13.12 kg a SCU; 15_251 reads
+        // 251 kg / 0 % / 0.00 at 7.71 SCU
+        const auto panel = [](const char* mass, const char* volume) {
+            FiveReads look = lookedTwice(mass, "0%", "0.00");
+            look.rows[FiveReads::VOLUME].line = {volume, SURE};
+            look.rows[FiveReads::VOLUME].label = {volume, SURE};
+            return look;
+        };
+        const FiveReads at1836 = panel("241", "18.36 SCU"), at1609 = panel("211", "16.09 SCU"),
+                        rock251 = panel("251", "7.71 SCU");
+        FiveTally tally, unlearned;
+        RockStats r, p, u;
+        bool placeholder = false, unlearnedGiven = false;
+        for (const FiveReads* look : {&at1836, &at1609, &at1609}) placeholder = tally.add(*look, p) || placeholder;
+        tally.clear();   // (the app: another rock whose figures cannot be read - the counts go, the factor stays)
+        const bool real = tally.add(rock251, r);
+        for (int look = 0; look < 2; look++) placeholder = tally.add(at1836, p) || placeholder;
+        for (int look = 0; look < 2; look++) unlearnedGiven = unlearned.add(rock251, u) || unlearnedGiven;
+        allPassed &= check(real && r.mass == 251 && r.resistance == 0 && about(r.instability, 0) && about(r.scu, 7.71),
+                           "5.0 tally: a rock in the placeholder's shape is given where its volume x the kilograms a "
+                           "SCU learned from two placeholders of the panel is not its mass - a145519's 15_251, 251 kg / "
+                           "0 % / 0.00 at 7.71 SCU, after its placeholders at 18.36 and 16.09 SCU (got " +
+                               shown(real, r) + ")");
+        allPassed &= check(!placeholder, "5.0 tally: the game's placeholder stays withheld while and after its "
+                                         "factor is learned - 241 kg at 18.36 SCU, 211 kg at 16.09 SCU, 241 kg again "
+                                         "after a restart (got " + shown(placeholder, p) + ")");
+        allPassed &= check(!unlearnedGiven, "5.0 tally: a rock in the placeholder's shape is withheld while no "
+                                            "placeholder taught the factor (got " + shown(unlearnedGiven, u) + ")");
+    }();
+    [&] {
+        FiveReads look = lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST);
+        look.rows[FiveReads::VOLUME].line = {"0.00 SCU", SURE};
+        look.rows[FiveReads::VOLUME].label = {"15.46 SCU", SURE};
+        const FiveTally::Look reads = FiveTally::readsOf(look);
+        const std::vector<int>& volume = reads.values[FiveReads::VOLUME];
+        allPassed &= check(volume.size() == 1 && volume[0] == 1546,
+                           "5.0 tally: '0.00 SCU', the empty panel's volume, counts for nothing beside a read of "
+                           "15.46 SCU (got " + std::to_string(volume.size()) + " volume reads)");
+    }();
     // What a read is
     [&] {
         FiveTally tally;

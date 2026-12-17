@@ -7,7 +7,9 @@
 // INSTABILITY [+-NN%]N.NN; the volume N.NN before SCU), and one more where the glyph reader reads the value a line
 // read of the same look reads. Per row the tally counts the reads of each value since its last restart. A row is
 // SETTLED on its leading value; the rock is GIVEN on a look that reads one of its three settled figures, never the
-// game's placeholder, with the volume where that is settled and the modifiers most of the figures' reads carry.
+// game's placeholder, with the volume where that is settled and the modifiers most of the figures' reads carry. The
+// placeholder prints 0 % and 0.00 at a mass of its volume x the game's kilograms a SCU, which the tally learns from
+// the panel's own placeholders: a rock that reads 0 % and 0.00 at another mass is given. '0.00 SCU' is no volume.
 // It RESTARTS where two rows contradict their leaders in one look, where one row does so twice running with the same
 // value, and after FIVE_TALLY_NO_READ_LOOKS looks without a read. Looks come in the order they are taken: no clock,
 // no picture and no reader in here. What a row's pixels say of a read comes with the read (FiveLineRead::byPixels).
@@ -34,6 +36,15 @@ inline constexpr int FIVE_TALLY_LEAD = 3;
 // Looks in a row without a read after which the rock is let go: against a time gap misread looks 16 -> 15, flips
 // 7 -> 5, 248 set either way
 inline constexpr int FIVE_TALLY_NO_READ_LOOKS = 4;
+// The game's placeholder while it scans: 0 % and 0.00 at a mass of its volume x one factor - 13.107-13.127 kg a SCU
+// on the 18 sets (log2_1217\out\trace251_l2.txt) -, and a real rock may read 0 % and 0.00 (a145519 15_251: 251 kg at
+// 7.71 SCU). The tally learns the factor from two placeholder-shaped settled figures of different volumes whose
+// kilograms a SCU agree within this share...
+inline constexpr double FIVE_TALLY_PLACEHOLDER_SAME = 0.01;
+// ...and takes a rock in the placeholder's shape for the placeholder where its settled volume x that factor is its
+// mass within 1 kg (the print's rounding) and this share of it (the factor's spread above)
+inline constexpr double FIVE_TALLY_PLACEHOLDER_FIT_KG = 1.0;
+inline constexpr double FIVE_TALLY_PLACEHOLDER_FIT_SHARE = 0.01;
 
 // One line read of a row: its text and the reader's mean certainty, -1 where the cut was not read
 struct FiveLineRead {
@@ -66,7 +77,8 @@ public:
     // One look. True where the rock is given: `rock` then holds its mass, resistance and instability, the modifiers
     // and the volume where its row is settled (0 where not: the volume never holds the rock back)
     bool add(const FiveReads& look, RockStats& rock);
-    // The reader starts over: every count gone
+    // The reader starts over: every count gone. The placeholder's factor stays: it is the game's, learned from the
+    // panel and the same for every rock while the panel is read (see placeholders_)
     void clear();
 
     // What the tally stands on after a look, for the bench's log (fiveTallyJson): per row its values counted since
@@ -80,6 +92,7 @@ public:
         int settled[FiveReads::ROWS] = {-1, -1, -1, -1};
         int idle = 0;
         int restarts = 0;
+        double kgPerScu = 0;   // the placeholder's kilograms a SCU learned from the panel (0: not yet)
     };
     State state() const;
 
@@ -118,6 +131,12 @@ private:
     int modifierOf(int row, int value) const;
     // the rock where its three figures are settled, are not the placeholder and the look reads one of them
     bool given(const Look& now, RockStats& rock) const;
+    // after a look: settled figures in the placeholder's shape with a settled volume are noted, and from two of
+    // different volumes whose kilograms a SCU agree the placeholder's factor is learned (once)
+    void learnPlaceholder();
+    // whether a rock in the placeholder's shape is a real rock: the factor is learned, its volume settled, and the
+    // volume x the factor is not its mass
+    bool realRockInShape(int mass) const;
 
     // In the order first read: among values (modifiers) read equally often the one read first leads
     std::vector<Count> counts_[FiveReads::ROWS];
@@ -130,6 +149,15 @@ private:
     Pending pending_[3];
     int idle_ = 0;       // looks in a row without a read
     int restarts_ = 0;   // (the bench's log: how often the counts were cleared)
+    // The placeholder-shaped figures seen (mass; volume in hundredths) and the kilograms a SCU learned from them (0:
+    // not yet). Neither restart() nor clear() forgets them - a rock's new start must not withhold the next real rock
+    // in the placeholder's shape again: they live as long as the tally, which is as long as the panel is read (the
+    // app's Application::fiveTally_, the bench's tally of one set)
+    struct Placeholder {
+        int mass = 0, volume = 0;
+    };
+    std::vector<Placeholder> placeholders_;
+    double kgPerScu_ = 0;
 };
 
 // Whether the tally gives the 5.0 panel's rock in the steadier's place: SCMINER_FIVE_TALLY=1 (dev builds), read once

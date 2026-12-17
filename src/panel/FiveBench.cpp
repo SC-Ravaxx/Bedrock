@@ -413,7 +413,10 @@ std::string fiveTallyJson(const FiveTally& tally, const FiveReads& heard) {
         }
         out << "]";
     }
-    out << "],\"idle\":" << state.idle << ",\"rs\":" << state.restarts << "}";
+    out << "],\"idle\":" << state.idle << ",\"rs\":" << state.restarts;
+    char kg[24];
+    std::snprintf(kg, sizeof(kg), "%.3f", state.kgPerScu);
+    out << ",\"kg\":" << kg << "}";
     return out.str();
 }
 

@@ -103,6 +103,17 @@ bool sure(float certainty) {
     return std::lround((double)certainty * 10000.0) >= std::lround(FIVE_TALLY_SURE * 10000.0);
 }
 
+// '0.00 SCU' is the empty panel's volume - the game prints it before a rock's figures (a145519: its three reads held
+// 15_251's 7.71 SCU unsettled) -, never a rock's: a volume read of it counts for nothing
+bool emptyPanelVolume(int row, int value) {
+    return row == FiveReads::VOLUME && value == 0;
+}
+
+// the figures of the game's placeholder while it scans: 0 % and 0.00
+bool placeholderShape(const int figure[3]) {
+    return figure[FiveReads::RES] == 0 && figure[FiveReads::INST] == 0;
+}
+
 }  // namespace
 
 bool FiveTally::Look::none() const {
@@ -125,6 +136,7 @@ FiveTally::Look FiveTally::readsOf(const FiveReads& look) {
                 if (!shown.fits) continue;
                 f.value = shown.value;
             }
+            if (emptyPanelVolume(k, f.value)) continue;
             values.push_back(f.value);
             if (f.modified) out.modifiers[k - FiveReads::RES].emplace_back(f.value, f.modifier);
         }
@@ -226,8 +238,7 @@ bool FiveTally::given(const Look& now, RockStats& rock) const {
     for (int k = 0; k < 3; k++) {
         if (!settled(k, figure[k])) return false;
     }
-    // the game's placeholder while it scans: 0 % and 0.00
-    if (figure[FiveReads::RES] == 0 && figure[FiveReads::INST] == 0) return false;
+    if (placeholderShape(figure) && !realRockInShape(figure[FiveReads::MASS])) return false;
     bool read = false;
     for (int k = 0; k < 3; k++) {
         read = read || std::find(now.values[k].begin(), now.values[k].end(), figure[k]) != now.values[k].end();
@@ -247,6 +258,34 @@ bool FiveTally::given(const Look& now, RockStats& rock) const {
     return true;
 }
 
+void FiveTally::learnPlaceholder() {
+    int figure[3] = {0, 0, 0}, volume = 0;
+    for (int k = 0; k < 3; k++) {
+        if (!settled(k, figure[k])) return;
+    }
+    if (!placeholderShape(figure) || !settled(FiveReads::VOLUME, volume) || volume == 0) return;
+    const int mass = figure[FiveReads::MASS];
+    for (const Placeholder& p : placeholders_) {
+        if (p.mass == mass && p.volume == volume) return;
+    }
+    const double kgPerScu = mass / (volume / 100.0);
+    for (size_t i = 0; i < placeholders_.size() && kgPerScu_ == 0; i++) {
+        const double other = placeholders_[i].mass / (placeholders_[i].volume / 100.0);
+        if (placeholders_[i].volume != volume &&
+            std::fabs(other - kgPerScu) <= FIVE_TALLY_PLACEHOLDER_SAME * (std::min)(other, kgPerScu))
+            kgPerScu_ = (other + kgPerScu) / 2.0;
+    }
+    placeholders_.push_back({mass, volume});
+}
+
+bool FiveTally::realRockInShape(int mass) const {
+    int volume = 0;
+    if (kgPerScu_ == 0 || !settled(FiveReads::VOLUME, volume) || volume == 0) return false;
+    const double scu = volume / 100.0;
+    return std::fabs(mass - kgPerScu_ * scu) >
+           FIVE_TALLY_PLACEHOLDER_FIT_KG + FIVE_TALLY_PLACEHOLDER_FIT_SHARE * kgPerScu_ * scu;
+}
+
 bool FiveTally::add(const FiveReads& look, RockStats& rock) {
     const Look now = readsOf(look);
     if (now.none()) {
@@ -257,6 +296,7 @@ bool FiveTally::add(const FiveReads& look, RockStats& rock) {
     idle_ = 0;
     if (contradicts(now)) restart();
     count(now);
+    learnPlaceholder();
     return given(now, rock);
 }
 
@@ -269,6 +309,7 @@ FiveTally::State FiveTally::state() const {
     }
     out.idle = idle_;
     out.restarts = restarts_;
+    out.kgPerScu = kgPerScu_;
     return out;
 }
 
