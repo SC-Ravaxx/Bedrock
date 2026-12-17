@@ -853,8 +853,10 @@ void MinerGUI::paintCraftingDetail(Gdiplus::Graphics& g, int cw, int ch) {
             size_t drawn = 0;
             for (size_t i = 0; i < places.size() && i < 3; i++) {
                 std::wstringstream one;
-                one << toW(places[i].location) << L"   " << std::fixed << std::setprecision(0)
-                    << places[i].chance << L" %";
+                one << toW(places[i].location);
+                if (shareKnown(places[i])) {   // (a rock on loose rock has no share)
+                    one << L"   " << std::fixed << std::setprecision(0) << places[i].chance << L" %";
+                }
                 const std::wstring t = one.str();
                 const std::wstring behind = toW(places[i].note);
                 Gdiplus::RectF w, bw;

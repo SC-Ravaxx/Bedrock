@@ -1048,9 +1048,11 @@ int MinerGUI::drawLocationCard(Gdiplus::Graphics& g, int cw, int yPos, int ch) {
         const Gdiplus::Color bar = getMineralColor(byFamily ? std::string(row.mineral) : oreName);
         const Gdiplus::RectF groove(left + scaleF(10), y + thisH - scaleF(7), rowW - scaleF(20), scaleF(3));
         fillRoundRect(g, groove, groove.Height / 2, hot ? COL_CARD : COL_CARD_HI);
-        const float fillW = (std::max)(groove.Width * (float)(row.chance / 100.0), groove.Height);
-        fillRoundRect(g, Gdiplus::RectF(groove.X, groove.Y, (std::min)(fillW, groove.Width), groove.Height),
-                      groove.Height / 2, tint(bar, dimmed ? 90 : 220));
+        if (shareKnown(row)) {   // (a rock on loose rock has no share: the groove stays empty)
+            const float fillW = (std::max)(groove.Width * (float)(row.chance / 100.0), groove.Height);
+            fillRoundRect(g, Gdiplus::RectF(groove.X, groove.Y, (std::min)(fillW, groove.Width), groove.Height),
+                          groove.Height / 2, tint(bar, dimmed ? 90 : 220));
+        }
 
         Gdiplus::SolidBrush* nameBrush = dimmed ? &faintBrush : &textBrush;
         const float textX = left + scaleF(8);
@@ -1081,12 +1083,14 @@ int MinerGUI::drawLocationCard(Gdiplus::Graphics& g, int cw, int yPos, int ch) {
             }
         }
 
-        std::wstringstream pct;
-        pct << std::fixed << std::setprecision(1) << row.chance << L" %";
-        Gdiplus::StringFormat rightAlign;
-        rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
-        Gdiplus::RectF pctRect(left, y + scaleF(7), rowW - scaleF(8), scaleF(16));
-        g.DrawString(pct.str().c_str(), -1, &pctFont, pctRect, &rightAlign, nameBrush);
+        if (shareKnown(row)) {
+            std::wstringstream pct;
+            pct << std::fixed << std::setprecision(1) << row.chance << L" %";
+            Gdiplus::StringFormat rightAlign;
+            rightAlign.SetAlignment(Gdiplus::StringAlignmentFar);
+            Gdiplus::RectF pctRect(left, y + scaleF(7), rowW - scaleF(8), scaleF(16));
+            g.DrawString(pct.str().c_str(), -1, &pctFont, pctRect, &rightAlign, nameBrush);
+        }
 
         y += thisH + rowGap;
     }

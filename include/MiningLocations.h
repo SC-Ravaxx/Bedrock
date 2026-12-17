@@ -41,8 +41,13 @@ struct OreLocation {
     const char* note;       // the places behind a generic name, if scmdb lists them; on a planet
                             // whose rocks spawn by the ground, that ground;
                             // "caves" for the gems of its caves
-    double chance;          // 0..100
+    double chance;          // 0..100, or SHARE_UNKNOWN
 };
+
+// A rock that spawns by tag, on no ground (Nyx I's Beryl on loose rock, 5.0
+// RC1), has no share: the ground map does not say where the tag is
+constexpr double SHARE_UNKNOWN = -1.0;
+inline bool shareKnown(const OreLocation& row) { return row.chance >= 0; }
 
 // 339 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: PTU 13284307
 inline const std::vector<OreLocation> ORE_LOCATIONS = {

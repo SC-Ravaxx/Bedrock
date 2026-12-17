@@ -1216,7 +1216,10 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
                                               std::to_string(unlisted) + " missing)");
         // Nyx I (5.0) has no deposit presets: its ship ores, from its ground
         // map, are those of its own rocks (PLACE_SIGNATURES), each with the
-        // ground it spawns on, and their shares make up all its rocks
+        // ground it spawns on, and their shares make up all its rocks. A rock
+        // that spawns by tag, on no ground (5.0 RC1, 13459838: Beryl, nyx1.ale
+        // "LooseRock" like the boulders), has its row on loose rock without a
+        // share
         std::vector<std::string> ownRocks, nyxRows;
         for (const auto& own : SCMiner::PLACE_SIGNATURES) {
             if (own.location == "Nyx I") ownRocks.push_back(own.mineral);
@@ -1225,15 +1228,17 @@ void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& anal
         bool grounded = true;
         for (const auto& row : SCMiner::oresAt("Nyx I", SCMiner::MiningFamily::Ship)) {
             nyxRows.push_back(row.mineral);
-            nyxShares += row.chance;
             const std::string note = row.note;
-            grounded &= note.size() > 7 && note.compare(note.size() - 7, 7, " ground") == 0 &&
+            const bool onGround = note.size() > 7 && note.compare(note.size() - 7, 7, " ground") == 0;
+            if (SCMiner::shareKnown(row)) nyxShares += row.chance;
+            grounded &= (onGround ? SCMiner::shareKnown(row) : note == "loose rock" && !SCMiner::shareKnown(row)) &&
                         std::strcmp(row.system, "Nyx") == 0 && std::strcmp(row.kind, "planet") == 0;
         }
         std::sort(ownRocks.begin(), ownRocks.end());
         std::sort(nyxRows.begin(), nyxRows.end());
         allPassed &= check(!ownRocks.empty() && nyxRows == ownRocks && grounded && nyxShares > 99.0 && nyxShares < 101.0,
-                           "Nyx I lists the ship ores of its own rocks, each on its ground, their shares all its rocks (" +
+                           "Nyx I lists the ship ores of its own rocks, each on its ground with its share or on loose "
+                           "rock without one, the shares all its rocks (" +
                                std::to_string(nyxRows.size()) + " of " + std::to_string(ownRocks.size()) + ", " +
                                std::to_string((int)(nyxShares * 10) / 10) + "." + std::to_string((int)(nyxShares * 10) % 10) +
                                " %)");

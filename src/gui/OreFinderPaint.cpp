@@ -909,10 +909,13 @@ void MinerGUI::paintPlanner(HDC hdc) {
                                      &trimmed, &cautionBrush);
                     }
                 }
-                std::wstringstream pct;
-                pct << std::fixed << std::setprecision(1) << row.chance << L" %";
-                Gdiplus::RectF pctRect(rx, ry + scaleF(3), rw, prowH);
-                g.DrawString(pct.str().c_str(), -1, &pctFont, pctRect, &rightAlign, &textBrush);
+                // (a rock on loose rock has no share to show: SHARE_UNKNOWN)
+                if (shareKnown(row)) {
+                    std::wstringstream pct;
+                    pct << std::fixed << std::setprecision(1) << row.chance << L" %";
+                    Gdiplus::RectF pctRect(rx, ry + scaleF(3), rw, prowH);
+                    g.DrawString(pct.str().c_str(), -1, &pctFont, pctRect, &rightAlign, &textBrush);
+                }
                 // No rule under the row: the figure on the right says the same thing,
                 // and a stack of part-width lines reads as a fence. The row under the
                 // pointer lifts instead.

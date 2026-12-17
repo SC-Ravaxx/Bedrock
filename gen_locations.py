@@ -10,7 +10,7 @@ import json, io, sys, collections, datetime
 # the starmap), near: the ship rocks within 5 km, wide: within 20 km. Where the
 # planet's gems spawn in its caves, also caves {count, family {gem: FPS|ROC},
 # planet_share {gem: 0..1}} and, on a quantum target, cave_km: to the nearest
-# cave.
+# cave. Its ship rocks that spawn by tag, on no ground: loose {ore: [tag sets]}.
 src = sys.argv[1]; out = sys.argv[2]
 ground_src = sys.argv[3] if len(sys.argv) > 3 else None
 d = json.load(io.open(src, encoding="utf-8"))
@@ -76,6 +76,10 @@ for alias, system, kind, source, note in ALIASES:
 # in a region not named yet, then the one with more of it close by.
 GROUND_WORDS = {"arid_01": "arid", "semi_arid_01": "semi-arid", "balanced_01": "balanced",
                 "limestone_02": "limestone", "granite_01": "granite", "granite_02": "granite"}
+# A ship rock that spawns by tag, on no ground (5.0 RC1 13459838: Beryl on
+# "LooseRock", where the planet's boulders lie): its row says the tag and has
+# no share - the ground map does not say where a tag is (SHARE_UNKNOWN).
+TAG_WORDS = {"LooseRock": "loose rock"}
 SPELLING = {"Aluminum": "Aluminium"}   # the game's entity names; the tables spell it this way
 GROUND_PLACES_PER_ORE = 5
 ground = json.load(io.open(ground_src, encoding="utf-8")) if ground_src else None
@@ -101,6 +105,12 @@ if ground:
             left.remove(best)
             named[best["region"]] += 1
             ground_places.append((name, ground["planet"], best["name"], best["region"], 100.0 * best["wide"][ore]))
+    for ore, tags in sorted(ground.get("loose", {}).items()):
+        name = SPELLING.get(ore, ore)
+        if name not in ship_minerals:
+            sys.exit("%s on %s is no ship ore of the tables" % (name, ground["planet"]))
+        rows.append((name, "Ship", ground["planet"], ground["system"], "planet", " / ".join(TAG_WORDS[t] for t in tags),
+                     None))
 # ...and its gems, where they spawn in its caves (Nyx I): a row for each, note
 # "caves", chance = its share of the gem slots of the caves, every cave alike.
 # CAVE_PLACES: the quantum targets with a cave nearest them, within 20 km.
@@ -116,8 +126,9 @@ if ground and ground.get("caves"):
     near = sorted((p for p in ground["places"] if p["travel"] and p.get("cave_km", CAVE_KM + 1) <= CAVE_KM),
                   key=lambda p: (p["cave_km"], p["name"]))
     cave_places = [(ground["planet"], p["name"], p["region"], p["cave_km"]) for p in near[:CAVE_PLACES_SHOWN]]
-rows.sort(key=lambda r: (r[0], r[1], -r[6], r[2]))
+rows.sort(key=lambda r: (r[0], r[1], -r[6] if r[6] is not None else 1.0, r[2]))   # (no share: last)
 def esc(s): return s.replace("\\", "\\\\").replace('"', '\\"')
+def pct(p): return "no share" if p is None else f"{p:.1f}%"
 lines = []
 lines.append("#pragma once")
 lines.append("// Where each mineral is found, and how likely a rock there is to carry it.")
@@ -142,6 +153,9 @@ if ground:
     lines.append("// chance = its share of all the planet's ship rocks, by the area of its")
     lines.append("// ground and the distributions' densities - not counted in the game. The")
     lines.append("// outposts to quantum to for an ore: GROUND_PLACES.")
+    if ground.get("loose"):
+        lines.append("// Its rocks that spawn by tag, on no ground, say the tag (loose rock) and")
+        lines.append("// have no share (SHARE_UNKNOWN): the ground map does not say where it is.")
     if ground.get("caves"):
         lines.append(f"// Its gems spawn in its {ground['caves']['count']} caves: note = caves, chance = the gem's")
         lines.append("// share of the gem slots of the caves' modules, every cave counted alike.")
@@ -164,15 +178,21 @@ lines.append("    const char* kind;       // planet / moon / belt / lagrange / c
 lines.append("    const char* note;       // the places behind a generic name, if scmdb lists them; on a planet")
 lines.append("                            // whose rocks spawn by the ground, that ground;")
 lines.append("                            // \"caves\" for the gems of its caves")
-lines.append("    double chance;          // 0..100")
+lines.append("    double chance;          // 0..100, or SHARE_UNKNOWN")
 lines.append("};")
+lines.append("")
+lines.append("// A rock that spawns by tag, on no ground (Nyx I's Beryl on loose rock, 5.0")
+lines.append("// RC1), has no share: the ground map does not say where the tag is")
+lines.append("constexpr double SHARE_UNKNOWN = -1.0;")
+lines.append("inline bool shareKnown(const OreLocation& row) { return row.chance >= 0; }")
 lines.append("")
 nlocs = len(d["locations"]) + (1 if ground else 0)
 lines.append(f"// {len(rows)} rows, {nlocs} locations, game build {d['version']}" +
              (f"; {ground['planet']}: {ground['label']}" if ground else ""))
 lines.append("inline const std::vector<OreLocation> ORE_LOCATIONS = {")
 for m, fam, loc, sysn, kind, note, p in rows:
-    lines.append(f'    {{"{esc(m)}", MiningFamily::{fam}, "{esc(loc)}", "{sysn}", "{kind}", "{esc(note)}", {p:.1f}}},')
+    share = "SHARE_UNKNOWN" if p is None else f"{p:.1f}"
+    lines.append(f'    {{"{esc(m)}", MiningFamily::{fam}, "{esc(loc)}", "{sysn}", "{kind}", "{esc(note)}", {share}}},')
 lines.append("};")
 lines.append("")
 lines.append("// Every location where the mineral occurs in this family, best chance first")
@@ -335,13 +355,13 @@ print(f"{out}: {len(rows)} rows")
 # Spot checks
 for m in ("Quantainium", "Bexalite", "Gold", "Iron"):
     ship = [r for r in rows if r[0] == m and r[1] == "Ship"][:5]
-    print(f"  {m}: " + "; ".join(f"{r[2]} ({r[3]}) {r[6]:.1f}%" for r in ship))
+    print(f"  {m}: " + "; ".join(f"{r[2]} ({r[3]}) {pct(r[6])}" for r in ship))
 mins = sorted({r[0] for r in rows if r[1] == "Ship"}); print("  Schiffserze:", len(mins), mins)
 print("  ROC:", sorted({r[0] for r in rows if r[1] == "ROC"})); print("  FPS:", sorted({r[0] for r in rows if r[1] == "FPS"}))
 if ground:
     for m in sorted({g[0] for g in ground_places} | {r[0] for r in rows if r[2] == ground["planet"]}):
         row = next(r for r in rows if r[0] == m and r[2] == ground["planet"])
-        print(f"  {ground['planet']} {m}: {row[5]} {row[6]:.1f}% | " +
+        print(f"  {ground['planet']} {m}: {row[5]} {pct(row[6])} | " +
               "; ".join(f"{g[2]} ({g[3]}) {g[4]:.1f}%" for g in ground_places if g[0] == m))
     if cave_places:
         print(f"  {ground['planet']} by a cave: " + "; ".join(f"{c[1]} ({c[2]}) {c[3]:.1f} km" for c in cave_places))
