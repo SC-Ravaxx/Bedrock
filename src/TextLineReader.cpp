@@ -248,6 +248,13 @@ struct TextLineReader::Impl {
     std::string modelFile;
     // the rows a look reads together, read side by side (expectRows)
     ReadAhead ahead;
+
+    // A net to read on beside others: the reader's own where it is free, else a copy of the model (loaded the
+    // first time it is needed); none where every one is busy. `lock` is held on it until the caller frees it
+    cv::dnn::Net* takeNet(std::mutex*& lock);
+    // The net's output (steps x classes) for each picture, side by side on up to `nets` nets, each worker on a
+    // net of its own; what no net was free for runs on the reader's own net after them, one after another
+    std::vector<cv::Mat> sideBySide(const std::vector<cv::Mat>& pictures, size_t nets);
 };
 
 TextLineReader::TextLineReader() : impl_(std::make_unique<Impl>()) {}
@@ -494,47 +501,7 @@ bool TextLineReader::readAhead(const cv::Mat& input, Line& out) {
     // thread each)
     std::vector<Line> read(rows.size());
     std::vector<char> done(rows.size(), 0);
-    auto takeNet = [&](std::mutex*& lock) -> cv::dnn::Net* {
-        if (impl_->running.try_lock()) {
-            lock = &impl_->running;
-            return &impl_->net;
-        }
-        ReadAhead::Net* net = nullptr;
-        {
-            std::lock_guard<std::mutex> hold(a.netsLock);
-            for (std::unique_ptr<ReadAhead::Net>& n : a.nets) {
-                if (!n->failed && n->running.try_lock()) {
-                    net = n.get();
-                    break;
-                }
-            }
-            if (!net && a.nets.size() < ReadAhead::NETS && impl_->modelData) {
-                a.nets.push_back(std::make_unique<ReadAhead::Net>());
-                net = a.nets.back().get();
-                net->running.lock();
-            }
-        }
-        if (!net) return nullptr;
-        if (!net->ready) {
-            try {
-                net->net = cv::dnn::readNetFromONNX(reinterpret_cast<const char*>(impl_->modelData), impl_->modelSize);
-                if (!net->net.empty()) {
-                    net->net.setPreferableBackend(cv::dnn::DNN_BACKEND_OPENCV);
-                    net->net.setPreferableTarget(cv::dnn::DNN_TARGET_CPU);
-                    net->ready = true;
-                }
-            } catch (const cv::Exception& e) {
-                std::cerr << "[textline] a copy of the model could not be built: " << e.what() << std::endl;
-            }
-            if (!net->ready) {
-                net->failed = true;
-                net->running.unlock();
-                return nullptr;
-            }
-        }
-        lock = &net->running;
-        return &net->net;
-    };
+    auto takeNet = [&](std::mutex*& lock) { return impl_->takeNet(lock); };
     // a net to each worker, each taking the next row not taken yet (more rows
     // than nets: the nets read on)
     std::atomic<size_t> next{0};
@@ -569,6 +536,87 @@ bool TextLineReader::readAhead(const cv::Mat& input, Line& out) {
     return found;
 }
 
+cv::dnn::Net* TextLineReader::Impl::takeNet(std::mutex*& lock) {
+    if (running.try_lock()) {
+        lock = &running;
+        return &net;
+    }
+    ReadAhead::Net* copy = nullptr;
+    {
+        std::lock_guard<std::mutex> hold(ahead.netsLock);
+        for (std::unique_ptr<ReadAhead::Net>& n : ahead.nets) {
+            if (!n->failed && n->running.try_lock()) {
+                copy = n.get();
+                break;
+            }
+        }
+        if (!copy && ahead.nets.size() < ReadAhead::NETS && modelData) {
+            ahead.nets.push_back(std::make_unique<ReadAhead::Net>());
+            copy = ahead.nets.back().get();
+            copy->running.lock();
+        }
+    }
+    if (!copy) return nullptr;
+    if (!copy->ready) {
+        try {
+            copy->net = cv::dnn::readNetFromONNX(reinterpret_cast<const char*>(modelData), modelSize);
+            if (!copy->net.empty()) {
+                copy->net.setPreferableBackend(cv::dnn::DNN_BACKEND_OPENCV);
+                copy->net.setPreferableTarget(cv::dnn::DNN_TARGET_CPU);
+                copy->ready = true;
+            }
+        } catch (const cv::Exception& e) {
+            std::cerr << "[textline] a copy of the model could not be built: " << e.what() << std::endl;
+        }
+        if (!copy->ready) {
+            copy->failed = true;
+            copy->running.unlock();
+            return nullptr;
+        }
+    }
+    lock = &copy->running;
+    return &copy->net;
+}
+
+std::vector<cv::Mat> TextLineReader::Impl::sideBySide(const std::vector<cv::Mat>& pictures, size_t nets) {
+    std::vector<cv::Mat> out(pictures.size());
+    // a picture through a net: its output, copied out of the net's own memory
+    auto pass = [&](cv::dnn::Net& on, const cv::Mat& blob, size_t k) {
+        on.setInput(blob);
+        const cv::Mat o = on.forward();   // 1 x steps x classes
+        out[k] = cv::Mat(o.size[1], o.size[2], CV_32F, const_cast<float*>(o.ptr<float>())).clone();
+    };
+    // a worker to a net, each taking the next picture not taken yet (an OpenCV
+    // loop met inside another runs on the thread it is met on: one thread each)
+    std::atomic<size_t> next{0};
+    const size_t workers = (std::min)(pictures.size(), nets);
+    if (workers > 1) {
+        cv::parallel_for_(cv::Range(0, (int)workers), [&](const cv::Range& range) {
+            for (int w = range.start; w < range.end; w++) {
+                std::mutex* lock = nullptr;
+                cv::dnn::Net* on = takeNet(lock);
+                if (!on) continue;   // the others read on
+                std::lock_guard<std::mutex> held(*lock, std::adopt_lock);
+                for (size_t k = next++; k < pictures.size(); k = next++) {
+                    if (pictures[k].empty()) continue;
+                    try {
+                        pass(*on, lineBlob(pictures[k]), k);
+                    } catch (const cv::Exception& e) {
+                        std::cerr << "[textline] a reading side by side failed: " << e.what() << std::endl;
+                    }
+                }
+            }
+        }, (double)workers);
+    }
+    for (size_t k = next++; k < pictures.size(); k = next++) {
+        if (pictures[k].empty()) continue;
+        const cv::Mat blob = lineBlob(pictures[k]);
+        std::lock_guard<std::mutex> one(running);
+        pass(net, blob, k);
+    }
+    return out;
+}
+
 cv::Mat TextLineReader::probabilities(const cv::Mat& input) {
     if (!impl_->ready || input.empty()) return cv::Mat();
     const cv::Mat blob = lineBlob(input);
@@ -578,11 +626,23 @@ cv::Mat TextLineReader::probabilities(const cv::Mat& input) {
     return cv::Mat(out.size[1], out.size[2], CV_32F, const_cast<float*>(out.ptr<float>())).clone();
 }
 
-std::vector<cv::Mat> TextLineReader::probabilities(const std::vector<cv::Mat>& pictures) {
+std::vector<cv::Mat> TextLineReader::probabilities(const std::vector<cv::Mat>& pictures, size_t nets) {
     // One pass a picture: the net's ONNX graph has its batch of one in a
-    // reshape, so several pictures cannot go through in one pass
-    std::vector<cv::Mat> out;
-    for (const cv::Mat& p : pictures) out.push_back(probabilities(p));
+    // reshape, so several pictures cannot go through in one pass - side by
+    // side on nets of their own they can
+    if (!impl_->ready) return std::vector<cv::Mat>(pictures.size());
+    return impl_->sideBySide(pictures, nets);
+}
+
+std::vector<TextLineReader::Line> TextLineReader::readSideBySide(const std::vector<cv::Mat>& pictures, size_t nets) {
+    const auto start = std::chrono::steady_clock::now();
+    const std::vector<cv::Mat> read = probabilities(pictures, nets);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    std::vector<Line> out;
+    for (const cv::Mat& p : read) {
+        out.push_back(decode(p));
+        out.back().ms = ms / (double)read.size();
+    }
     return out;
 }
 

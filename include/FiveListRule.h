@@ -19,6 +19,7 @@
 // Looks come in the order FiveListFeed gives them: no clock, no picture and no reader in here.
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -130,20 +131,24 @@ private:
 };
 
 // The order looks reach the rule in where their rows are read in a job beside the figures - the app's, and the
-// bench's by its clock. One look's rows are out at a time: a look taken meanwhile counts without its own, after
-// that look. Where a rock has no list after a look's rows its looks are summed with that look - in a job of
-// their own, one at a time, so that the next look's rows never wait for a sum: its pass costs a look and more
-// (0.9 s where it ran, lists_1212), and in one job with the rows 444 of 3,116 looks counted without rows
-// (lists_cpp_1212 app6_2.out)
+// bench's by its clock. One look's rows are out at a time: of the looks taken meanwhile the newest whose rows can be
+// read is kept to be read next, the others count without their own, after that look. Where a rock has no list after
+// a look's rows its looks are summed with that look - in a job of their own, one at a time, so that the next look's
+// rows never wait for a sum: its pass costs a look and more (0.9 s where it ran, lists_1212), and in one job with the
+// rows 444 of 3,116 looks counted without rows (lists_cpp_1212 app6_2.out)
 class FiveListFeed {
 public:
     // A look the tally took; `readable`: its rows can be read. True: they are to be read now and come back by
-    // rowsRead(). False: the look counted as it is, or waits behind the look whose rows are out
+    // rowsRead(). False: the look counted as it is, or waits behind the look whose rows are out - kept to be read
+    // next where its rows can be read (nextRows), the look kept before it then counting without its own
     bool look(const FiveListReads& look, bool readable);
-    // The look whose rows were out, as read: it counts, and after it the looks taken since. True: its rock has no
-    // list yet and no sum is out - the rock's looks are to be summed with this one, and sumRead() brings what
-    // they give
+    // The look whose rows were out, as read: it counts, and after it the looks taken since without their rows. True:
+    // its rock has no list yet and no sum is out - the rock's looks are to be summed with this one, and sumRead()
+    // brings what they give
     bool rowsRead(const FiveListReads& look);
+    // After rowsRead: the look kept to be read next, where the rule still asks for its rows - true: `look` is it, and
+    // its rows are to be read now and come back by rowsRead(); false: none was kept, or it counted without its rows
+    bool nextRows(FiveListReads& look);
     void sumRead(int stretch, int mass, const FiveListSummed& summed);
     const FiveListRule& rule() const { return rule_; }
     bool rowsOut() const { return rowsOut_; }
@@ -152,7 +157,8 @@ private:
     FiveListRule rule_;
     bool rowsOut_ = false;
     bool sumOut_ = false;
-    std::vector<FiveListReads> behind_;   // the looks taken while the rows were out, in their order
+    std::vector<FiveListReads> behind_;   // the looks taken while the rows were out that count without their rows
+    std::optional<FiveListReads> next_;   // ...and the newest whose rows can be read, kept to be read next
 };
 
 // The list beside the rock on view: the rule's list of the stretch the tally gave that rock in

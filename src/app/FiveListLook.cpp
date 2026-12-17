@@ -1,13 +1,15 @@
 // The 5.0 panel's list where the plain tally decides (SCMINER_FIVE_TALLY): a look's list rows, read in a job of
 // their own, go to the rule of the tally's stretch (FiveListRule.h), and its list shows beside the rock the tally
 // gave - in the place of the contents job's readings and rules (ContentsJob.cpp). The figures never wait for the
-// rows, and the rows never wait for a sum: FiveListFeed keeps the order the looks count in.
+// rows, and the rows never wait for a sum: FiveListFeed keeps the order the looks count in, and the look to be read
+// next while a look's rows are out.
 #include "AppInternal.h"
 
 namespace SCMiner {
 
 // A 5.0 look the tally took (`givenMass`: the mass of the rock it gave, 0 for none): its rows are read where the
-// rule asks for them and the reader is through with the look before's
+// rule asks for them and the reader is through with the look before's - else, where its rows can be read, it is
+// kept to be read next
 void Application::fiveListLook(int frameRows, float givenMass) {
     takeFiveListLook();
     FiveListReads look;
@@ -22,18 +24,32 @@ void Application::fiveListLook(int frameRows, float givenMass) {
     const FiveLook& five = fiveSteadier_.lastLook();
     // (under 900 lines no list rather than a wrong one: readContentsOnHud)
     const bool readable = lines && lines->ready() && five.seen && frameRows >= 900;
+    FiveListCuts cuts{five.list, five.listWords, five.scale};
+    const bool waits = fiveListFeed_.rowsOut();
     if (!fiveListFeed_.look(look, readable)) {
+        if (waits && readable) fiveListNext_ = std::move(cuts);   // (kept to be read next: FiveListFeed::look)
         showFiveList();   // (another stretch's list leaves with its rock now, not when a look's rows are read)
         return;
     }
+    readFiveListRows(look, std::move(cuts));
+}
+
+// A look's rows read in a job of their own, side by side on the reader's nets (readFiveListLook)
+void Application::readFiveListRows(FiveListReads look, FiveListCuts cuts) {
     fiveListAsked_ = look;
-    fiveListCuts_ = five.list;
-    fiveListWords_ = five.listWords;
+    fiveListCuts_ = std::move(cuts);
+    TextLineReader* const lines = fiveReader();
+    if (!lines) {
+        takeFiveListRows(look);   // no reader: the look counts without its rows
+        showFiveList();
+        return;
+    }
     try {
-        fiveListJob_ = std::async(std::launch::async, [lines, look, list = five.list, scale = five.scale]() mutable {
-            readFiveListLook(list, {}, scale, *lines, nullptr, false, look);
-            return look;
-        });
+        fiveListJob_ = std::async(std::launch::async,
+                                  [lines, look, list = fiveListCuts_.list, scale = fiveListCuts_.scale]() mutable {
+                                      readFiveListLook(list, {}, scale, *lines, nullptr, false, look);
+                                      return look;
+                                  });
         showFiveList();
     } catch (const std::system_error&) {
         takeFiveListRows(look);   // no thread to be had: the look counts without its rows
@@ -71,14 +87,20 @@ void Application::takeFiveListLook() {
 }
 
 // A look's rows as read, to the rule; where its rock has no list after them the rock's looks are summed with this
-// one, in the sum's own job
+// one, in the sum's own job - and the look kept meanwhile has its rows read next
 void Application::takeFiveListRows(const FiveListReads& look) {
-    if (!fiveListFeed_.rowsRead(look)) return;
+    if (fiveListFeed_.rowsRead(look)) sumFiveListRock(look);
+    FiveListReads next;
+    if (fiveListFeed_.nextRows(next)) readFiveListRows(next, std::move(fiveListNext_));
+}
+
+// The rock's looks summed with the look whose rows were read last, in a job of their own
+void Application::sumFiveListRock(const FiveListReads& look) {
     try {
         if (TextLineReader* const lines = fiveReader()) {
             fiveListSumJob_ = std::async(std::launch::async,
                                          [lines, stretch = look.stretch, mass = look.mass,
-                                          list = std::move(fiveListCuts_), words = std::move(fiveListWords_),
+                                          list = std::move(fiveListCuts_.list), words = std::move(fiveListCuts_.words),
                                           sum = fiveListSum_]() mutable {
                                              FiveListSumJob job{stretch, mass, FiveListSummed(), std::move(sum)};
                                              job.summed = sumFiveListLook(list, words, *lines, stretch, mass, job.sum);

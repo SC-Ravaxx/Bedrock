@@ -229,11 +229,22 @@ struct AppMisses {
 
 // The bench's clock for the list's jobs, so that its seconds are the app's (FiveListFeed): the looks stand at the
 // seconds SCMINER_BENCH_LOOK_TIMES gives them ("file,seconds" a line: a recording's own), else 0.7 s apart, the
-// app's pace at a panel; a job takes what the list replays charge the app's - 31 ms a row read by line, 900 ms
-// the sum's pass (lists_1212: 898 ms where it ran)
+// app's pace at a panel; a job takes what the app's own code took on FIVE_LIST_NETS nets, measured at Idle with
+// OpenCV at the app's 6 threads (lists_cpp_1212 nets8.out, 160 looks): a look's rows 157 ms in 1.7 passes alone - the
+// rows' job runs as a look ends - and a sum 636 ms beside the next look's figures, where the sum's job runs (381 ms
+// alone)
 constexpr double BENCH_LOOK_S = 0.7;
-constexpr double BENCH_LIST_ROW_S = 0.031;
-constexpr double BENCH_LIST_SUM_S = 0.9;
+constexpr double BENCH_LIST_ROWS_S = 0.081;
+constexpr double BENCH_LIST_SUM_S = 0.636;
+
+// What a look's rows' job takes by that clock: the rows its walk reads, FIVE_LIST_NETS side by side a pass
+double benchRowsS(const SCMiner::FiveListReads& look) {
+    const int nets = (int)SCMiner::FIVE_LIST_NETS;
+    return (SCMiner::fiveListRowsRead(look) + nets - 1) / nets * BENCH_LIST_ROWS_S;
+}
+// (a look kept to be read next has its rock's sum had when it is taken: right while no sum can start between - one
+// that starts at the rows before is still out when the kept look's rows are read, the longest of them two passes)
+static_assert(BENCH_LIST_SUM_S > 2 * BENCH_LIST_ROWS_S, "a sum outlasts a look's rows");
 
 std::map<std::string, double> benchLookTimes(const char* path) {
     std::map<std::string, double> at;
@@ -257,6 +268,8 @@ struct BenchListJobs {
     SCMiner::FiveListSummed gives;         // ...and what that gives
     int sumStretch = -1, sumMass = 0;      // the rock of the sum that is out...
     SCMiner::FiveListSummed summed;        // ...and what it gives
+    SCMiner::FiveListStretchSum nextSumming;   // the look kept to be read next (FiveListFeed::nextRows): its rock's
+    SCMiner::FiveListSummed nextGives;         // sum with it, and what that gives
 };
 
 }  // namespace
@@ -418,7 +431,18 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 listJobs.sumMass = listJobs.rows.mass;
                 listJobs.summed = listJobs.gives;
             }
-            listShow(listJobs.rowsUntil);
+            // (the look kept meanwhile has its rows read next: its sum was had when it was taken - no other sum can
+            // start before its rows are read, as one is out from the rows before until after them)
+            const double read = listJobs.rowsUntil;
+            SCMiner::FiveListReads next;
+            if (listFeed.nextRows(next)) {
+                listJobs.rowsOut = true;
+                listJobs.rowsUntil = read + benchRowsS(next);
+                listJobs.rows = std::move(next);
+                listJobs.summing = std::move(listJobs.nextSumming);
+                listJobs.gives = listJobs.nextGives;
+            }
+            listShow(read);
         }
     };
     for (size_t i = 0; i < files.size(); i++) {
@@ -653,9 +677,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                     listed.behind = listFeed.rowsOut();
                     if (settled) listView.given(listed.stretch);
                 }
-                // (its rock's sum with this look, should the sum's job come to run for it: where its rows are asked)
-                const bool sums = tallied && !listed.behind &&
-                                  listFeed.rule().asks(listed.stretch, listed.counted, listed.mass);
+                // (its rock's sum with this look, should the sum's job come to run for it: where its rows are asked -
+                // now, or once the rows out are read where it is kept to be read next)
+                const bool sums = tallied && listFeed.rule().asks(listed.stretch, listed.counted, listed.mass);
                 SCMiner::FiveListStretchSum summing;
                 if (sums) summing = listSum;
                 // (under 900 lines no list rather than a wrong one, as the app)
@@ -670,10 +694,13 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                     asked = listFeed.look(taken, !taken.rows.empty());
                     if (asked) {
                         listJobs.rowsOut = true;
-                        listJobs.rowsUntil = lookAt + SCMiner::fiveListRowsRead(taken) * BENCH_LIST_ROW_S;
+                        listJobs.rowsUntil = lookAt + benchRowsS(taken);
                         listJobs.rows = std::move(taken);
                         listJobs.summing = std::move(summing);
                         listJobs.gives = listed.summed;
+                    } else if (listed.behind && !taken.rows.empty()) {
+                        listJobs.nextSumming = std::move(summing);   // (kept to be read next: FiveListFeed::look)
+                        listJobs.nextGives = listed.summed;
                     }
                     listShow(lookAt);
                 }

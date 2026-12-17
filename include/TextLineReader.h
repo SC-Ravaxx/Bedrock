@@ -86,8 +86,12 @@ public:
     // character), steps x classes in CV_32F, the picture prepared as read()
     // prepares it. Empty when the reader is not ready.
     cv::Mat probabilities(const cv::Mat& bgr);
-    // ...of several pictures, as many out as in, in order
-    std::vector<cv::Mat> probabilities(const std::vector<cv::Mat>& pictures);
+    // ...of several pictures, as many out as in, in order: side by side on up to `nets` nets - the reader's own and
+    // the copies of the model reading ahead loads (expectRows), each picture the very same as read alone
+    std::vector<cv::Mat> probabilities(const std::vector<cv::Mat>& pictures, size_t nets = 1);
+    // Several pictures each read as one line of text, side by side as probabilities() reads them (a line's ms: its
+    // share of their time)
+    std::vector<Line> readSideBySide(const std::vector<cv::Mat>& pictures, size_t nets);
     // What read() makes of probabilities: the likeliest class at every step,
     // repeats merged, blanks dropped (its text, mean and least certainty)
     Line decode(const cv::Mat& probabilities) const;

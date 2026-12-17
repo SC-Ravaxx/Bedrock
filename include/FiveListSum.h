@@ -36,6 +36,13 @@ constexpr double FIVE_LIST_SUM_BAR = 10.0;
 // A line whose share's cut is likelier no lettering than any share by this
 // much is no line of the list on that look: its name and quality are not read
 constexpr double FIVE_LIST_EMPTY = 8.0;
+// The nets a look's list is read on side by side - its rows in the rows' job, its words in the sum's: the reader's
+// own and reading ahead's copies of the model (TextLineReader::probabilities). Measured in the app's own code at
+// Idle, OpenCV at the app's 6 threads, 160 looks each in ABBA order (lists_cpp_1212 nets8.out): a sum 608 / 576 /
+// 381 ms alone on 1 / 2 / 4 nets (CPU 1,717 / 1,070 / 1,157 ms), 787 / 736 / 636 ms beside the next look's figures,
+// and those figures 705 / 822 / 480 ms a look (median) beside it; a look's rows 286 / 289 / 157 ms (CPU 847 / 504 /
+// 519 ms). The copies are reading ahead's, made at the first look whatever this is: 4 nets add no memory
+constexpr size_t FIVE_LIST_NETS = 4;
 
 // Where a list line's three words stand in its whole-line cut
 // (FiveFigure::labelRow): share, name and quality, each [from, to) in the

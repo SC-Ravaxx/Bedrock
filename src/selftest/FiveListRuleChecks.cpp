@@ -255,20 +255,31 @@ void checkFiveListRule(bool& allPassed) {
                                shown(under) + ", " + shown(elsewhere) + ", " + shown(lighter) + ", " + shown(proved) +
                                ", " + shown(stands) + ")");
     }();
-    // The order looks reach the rule in
+    // The order looks reach the rule in: one look's rows out at a time; of the looks taken meanwhile the newest whose
+    // rows can be read is read next, the others count without their own, after that look
     [&] {
         SCMiner::FiveListFeed feed;
         const bool out = feed.look(looked(1, {}), true);
-        const bool waits = feed.look(looked(1, TIN), true);
-        const bool still = feed.rowsOut();
+        const bool waits = !feed.look(looked(1, {}), true) && !feed.look(looked(1, {}), false) &&
+                           !feed.look(looked(1, {}), true) && feed.rowsOut();
         feed.rowsRead(looked(1, TIN));
         const std::string one = shown(feed.rule().list());
-        const bool again = feed.look(looked(1, {}), true);
+        FiveListReads next;
+        const bool readNext = feed.nextRows(next) && feed.rowsOut();
+        const bool once = !feed.nextRows(next);
         feed.rowsRead(looked(1, TIN));
         const std::string two = shown(feed.rule().list());
-        allPassed &= check(out && !waits && still && one == "nothing" && again && two == TIN_KEY,
-                           "5.0 list: a look taken while an earlier look's rows are out counts without its own, "
-                           "after that look (got " + one + ", then " + two + ")");
+        // (a look kept while its rock's list is proved meanwhile counts without its rows)
+        SCMiner::FiveListFeed proved;
+        proved.look(looked(1, {}), true);
+        proved.look(looked(1, {}), true);
+        proved.rowsRead(looked(1, TIN));
+        proved.sumRead(1, TIN_MASS, {listOf(TIN), 12.0, 1});
+        const bool notRead = !proved.nextRows(next) && !proved.rowsOut() && shown(proved.rule().list()) == TIN_KEY;
+        allPassed &= check(out && waits && one == "nothing" && readNext && once && two == TIN_KEY && notRead,
+                           "5.0 list: of the looks taken while a look's rows are out the newest whose rows can be read "
+                           "is read next, the others count without theirs; one whose rock's list was proved meanwhile "
+                           "is not read (got " + one + ", then " + two + ")");
     }();
     [&] {
         SCMiner::FiveListFeed feed;

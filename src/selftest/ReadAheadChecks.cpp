@@ -7,6 +7,7 @@
 // (findColumn) finding the column the matches one after the other find.
 #include "SelfTestSupport.h"
 
+#include "FiveListSum.h"
 #include "PanelFive.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
@@ -95,6 +96,30 @@ void checkReadAhead(bool& allPassed) {
         allPassed &= check(seen && own >= 5 && ownAlike && last.sideBySide > after.sideBySide,
                            "5.0 look's own rows and tighter cuts read side by side as the reader alone reads them (got " +
                                std::to_string(own) + " rows, side by side " + std::to_string(last.sideBySide) + ")");
+        // A list read side by side (FIVE_LIST_NETS, the rows' job and the sum's): every picture on its net gives
+        // the probabilities one net gives it one after another, to the last bit, and the line read alone
+        std::vector<cv::Mat> listRows;
+        for (const SCMiner::FiveFigure& row : l.list) {
+            if (!row.labelRow.empty()) listRows.push_back(row.labelRow);
+        }
+        for (const cv::Mat& row : rows) {
+            if (!row.empty()) listRows.push_back(row);
+        }
+        for (const cv::Mat& row : more) {
+            if (!row.empty()) listRows.push_back(row);
+        }
+        const std::vector<cv::Mat> one = alone.probabilities(listRows, 1);
+        const std::vector<cv::Mat> nets = alone.probabilities(listRows, SCMiner::FIVE_LIST_NETS);
+        const std::vector<SCMiner::TextLineReader::Line> lines = alone.readSideBySide(listRows, SCMiner::FIVE_LIST_NETS);
+        bool sideAlike = seen && listRows.size() > SCMiner::FIVE_LIST_NETS && one.size() == listRows.size() &&
+                         nets.size() == listRows.size() && lines.size() == listRows.size();
+        for (size_t k = 0; sideAlike && k < listRows.size(); k++) {
+            sideAlike = !one[k].empty() && one[k].size() == nets[k].size() &&
+                        cv::norm(one[k], nets[k], cv::NORM_INF) == 0.0 && same(lines[k], alone.read(listRows[k]));
+        }
+        allPassed &= check(sideAlike, "5.0 list: " + std::to_string(listRows.size()) + " rows read side by side on " +
+                                          std::to_string(SCMiner::FIVE_LIST_NETS) +
+                                          " nets give each the probabilities and the line one net gives them alone");
     }();
     // The label column over the whole band, its nine sizes and then its five
     // fine ones matched side by side (findColumn), against the same search

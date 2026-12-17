@@ -422,31 +422,43 @@ FiveListLook fiveListLookOf(const std::vector<FiveFigure>& list, const std::vect
     size_t count = 0;
     while (count < list.size() && count < 7 && count < words.size() && !list[count].labelRow.empty()) count++;
     if (count == 0) return look;
-    // each line's share, from the top: a line whose share's cut holds no
+    // each line's share, from the top, as many lines side by side as the list
+    // is read on nets (FIVE_LIST_NETS): a line whose share's cut holds no
     // lettering at all - no lettering likelier than any share by
     // FIVE_LIST_EMPTY - is no line of the list on this look, nor is any under
     // it (the panel lists from the top): that line counts as no lettering, the
-    // lines under it are not read, and its name and quality are not read
+    // lines under it are not counted, and its name and quality are not read
     // either (the probe reads them all; a list cannot use them)
+    const size_t nets = FIVE_LIST_NETS;
     std::vector<size_t> lettered;
-    for (size_t r = 0; r < count; r++) {
+    bool ended = false;
+    for (size_t from = 0; from < count && !ended; from += nets) {
+        const size_t to = (std::min)(count, from + nets);
         auto t0 = now();
-        const cv::Mat shareP = lines.probabilities(wordOf(list[r].labelRow, words[r][0], words[r][1]));
+        std::vector<cv::Mat> cuts;
+        for (size_t r = from; r < to; r++) cuts.push_back(wordOf(list[r].labelRow, words[r][0], words[r][1]));
+        const std::vector<cv::Mat> shares = lines.probabilities(cuts, nets);
         netMs += since(t0);
         passes++;
-        look.rows.emplace_back();
-        FiveListLook::Row& out = look.rows.back();
-        t0 = now();
-        out.share = fiveShareLikelihoods(shareP, lines);
-        treeMs += since(t0);
-        if (out.share.empty()) return FiveListLook();
-        out.nothing = 0;
-        for (int t = 0; t < shareP.rows; t++) out.nothing += lnOf(shareP.at<float>(t, 0));
-        double best = NEG;
-        for (int h = 1; h <= 10000; h++) best = (std::max)(best, out.share[h]);
-        if (profile) std::printf("listsum_row,%d,%.2f\n", (int)r, out.nothing - best);
-        if (out.nothing - best >= FIVE_LIST_EMPTY) break;
-        lettered.push_back(r);
+        for (size_t r = from; r < to; r++) {
+            const cv::Mat& shareP = shares[r - from];
+            look.rows.emplace_back();
+            FiveListLook::Row& out = look.rows.back();
+            t0 = now();
+            out.share = fiveShareLikelihoods(shareP, lines);
+            treeMs += since(t0);
+            if (out.share.empty()) return FiveListLook();
+            out.nothing = 0;
+            for (int t = 0; t < shareP.rows; t++) out.nothing += lnOf(shareP.at<float>(t, 0));
+            double best = NEG;
+            for (int h = 1; h <= 10000; h++) best = (std::max)(best, out.share[h]);
+            if (profile) std::printf("listsum_row,%d,%.2f\n", (int)r, out.nothing - best);
+            if (out.nothing - best >= FIVE_LIST_EMPTY) {
+                ended = true;
+                break;
+            }
+            lettered.push_back(r);
+        }
     }
     // ...and the names and qualities of the lines with lettering in one more
     if (!lettered.empty()) {
@@ -456,7 +468,7 @@ FiveListLook fiveListLookOf(const std::vector<FiveFigure>& list, const std::vect
             words2.push_back(wordOf(list[r].labelRow, words[r][2], words[r][3]));
             words2.push_back(wordOf(list[r].labelRow, words[r][4], words[r][5]));
         }
-        const std::vector<cv::Mat> p2 = lines.probabilities(words2);
+        const std::vector<cv::Mat> p2 = lines.probabilities(words2, nets);
         netMs += since(t0);
         passes++;
         t0 = now();

@@ -64,14 +64,31 @@ FiveListSummed sumFiveListLook(const std::vector<FiveFigure>& list, const std::v
 void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<FiveListWords>& words, double scale,
                       TextLineReader& lines, FiveListStretchSum* sum, bool forLog, FiveListReads& out) {
     const auto started = std::chrono::steady_clock::now();
-    for (const FiveFigure& row : list) {
-        FiveListRowRead read{row.labelText, row.labelMean, row.labelLeast};
-        if (row.labelMean < 0) {
-            if (row.labelRow.empty() || !lines.ready()) break;
-            read = readRow(row.labelRow, lines);
+    // the rows from the top as far as they can be read - those the look did not read already, as many side by side
+    // as the list is read on nets (FIVE_LIST_NETS) - and, for the rule, while its walk needs them
+    const size_t nets = FIVE_LIST_NETS;
+    bool walked = false;
+    for (size_t from = 0; from < list.size() && !walked; from += nets) {
+        const size_t to = (std::min)(list.size(), from + nets);
+        std::vector<cv::Mat> cuts;
+        size_t end = from;
+        for (; end < to; end++) {
+            if (list[end].labelMean >= 0) continue;
+            if (list[end].labelRow.empty() || !lines.ready()) break;
+            cuts.push_back(list[end].labelRow);
         }
-        out.rows.push_back(read);
-        if (!forLog && !fiveListWalkOpen(out.rows)) break;
+        const std::vector<TextLineReader::Line> read = lines.readSideBySide(cuts, nets);
+        size_t k = 0;
+        for (size_t r = from; r < end && !walked; r++) {
+            FiveListRowRead row{list[r].labelText, list[r].labelMean, list[r].labelLeast};
+            if (list[r].labelMean < 0) {
+                const TextLineReader::Line& line = read[k++];
+                row = {line.text, (float)line.mean, (float)line.least, (float)line.ms};
+            }
+            out.rows.push_back(row);
+            walked = !forLog && !fiveListWalkOpen(out.rows);
+        }
+        if (end < to) break;   // (a row that cannot be read ends them)
     }
     // ...and, for the bench's log, every row on its tighter cut: the rule takes one cut a look (FiveListRule)
     if (forLog) {

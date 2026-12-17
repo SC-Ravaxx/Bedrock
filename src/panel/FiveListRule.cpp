@@ -208,11 +208,32 @@ const FiveList& FiveListRule::prove(int stretch, int mass, const FiveListSummed&
 
 bool FiveListFeed::look(const FiveListReads& look, bool readable) {
     if (rowsOut_) {
-        behind_.push_back(look);
-        behind_.back().behind = true;
+        // the look kept before this one counts without its rows, in its order; this one is kept where its rows can
+        // be read
+        if (next_) {
+            behind_.push_back(std::move(*next_));
+            behind_.back().behind = true;
+            next_.reset();
+        }
+        if (readable) {
+            next_ = look;
+            next_->behind = false;
+        } else {
+            behind_.push_back(look);
+            behind_.back().behind = true;
+        }
         return false;
     }
     rowsOut_ = readable && rule_.asks(look.stretch, look.counted, look.mass);
+    if (!rowsOut_) rule_.add(look);
+    return rowsOut_;
+}
+
+bool FiveListFeed::nextRows(FiveListReads& look) {
+    if (rowsOut_ || !next_) return false;
+    look = std::move(*next_);
+    next_.reset();
+    rowsOut_ = rule_.asks(look.stretch, look.counted, look.mass);
     if (!rowsOut_) rule_.add(look);
     return rowsOut_;
 }

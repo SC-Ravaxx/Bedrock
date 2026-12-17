@@ -384,10 +384,18 @@ private:
     void showFiveList();
     FiveListFeed fiveListFeed_;
     FiveListView fiveListView_;
+    // A look's rows as cut, with their words and scale: to read its rows and, after them, to sum it
+    struct FiveListCuts {
+        std::vector<FiveFigure> list;
+        std::vector<FiveListWords> words;
+        double scale = 1.0;
+    };
+    void readFiveListRows(FiveListReads look, FiveListCuts cuts);
+    void sumFiveListRock(const FiveListReads& look);
     std::future<FiveListReads> fiveListJob_;  // a look's rows being read...
     FiveListReads fiveListAsked_;             // ...that look as the tally left it...
-    std::vector<FiveFigure> fiveListCuts_;    // ...and its rows as cut, with their words, for the sum's job
-    std::vector<FiveListWords> fiveListWords_;
+    FiveListCuts fiveListCuts_;               // ...and as cut, for the sum's job
+    FiveListCuts fiveListNext_;               // the look kept to be read next (FiveListFeed::nextRows), as cut
     struct FiveListSumJob {
         int stretch = -1;
         int mass = 0;
