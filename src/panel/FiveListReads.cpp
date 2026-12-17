@@ -73,11 +73,12 @@ void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<Fiv
         out.rows.push_back(read);
         if (!forLog && !fiveListWalkOpen(out.rows)) break;
     }
-    // ...and a reading's lines on their tighter cut: two cuts alike prove it (FiveListRule)
-    const size_t twice = forLog ? out.rows.size() : fiveListReading(out.rows).size();
-    for (size_t r = 0; r < twice; r++) {
-        const cv::Mat cut = tighter(list[r].labelRow, scale);
-        out.tight.push_back(cut.empty() || !lines.ready() ? FiveListRowRead() : readRow(cut, lines));
+    // ...and, for the bench's log, every row on its tighter cut: the rule takes one cut a look (FiveListRule)
+    if (forLog) {
+        for (size_t r = 0; r < out.rows.size(); r++) {
+            const cv::Mat cut = tighter(list[r].labelRow, scale);
+            out.tight.push_back(cut.empty() || !lines.ready() ? FiveListRowRead() : readRow(cut, lines));
+        }
     }
     out.rowsMs = msSince(started);
     if (!sum && !forLog) return;

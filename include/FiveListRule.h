@@ -10,9 +10,10 @@
 // quality is one of its ore's values and the list is not the scan's stand-in (the inert rest alone) - on a
 // look the tally counted, for the ROCK that look's stretch has: the stretch and its leading mass. The rock's list
 // is SETTLED on the reading most of its looks gave, at FIVE_LIST_READINGS alike and FIVE_LIST_LEAD times the
-// runner-up; a look whose rows give the same reading on TWO CUTS counts as two readings alike - it settles its
-// list on that look, it does not prove it. The list is PROVED where the rock's looks SUMMED (FiveListSum) reach
-// their bar. A list once settled or proved is KEPT for its rock's mass: one reading that says it again proves it. A rock whose list is proved asks for no more rows; a new stretch, or
+// runner-up. A look is ONE reading whatever cuts of its rows read alike: two cuts of one look share their pixels,
+// they are one voice. The list is PROVED where the rock's looks SUMMED (FiveListSum) reach their bar. A list once
+// settled or proved is KEPT for its rock's mass: one reading that says it again proves it. A rock whose list is
+// proved asks for no more rows; a new stretch, or
 // another mass leading in it, starts with nothing counted, and a stretch with no mass leading has no rock to
 // count for. The list shows beside the rock the tally gave in its stretch and leaves with it (FiveListView).
 // Looks come in the order FiveListFeed gives them: no clock, no picture and no reader in here.
@@ -26,8 +27,10 @@ namespace SCMiner {
 struct RockContents;
 
 // The rule's constants, as measured on 188 sightings with a list to judge (lists_1212\NOTES_lists.md)
-// A list is settled by two readings alike: one reading that passes every check showed a wrong list on 10 looks of
-// 3 rocks (a share's last numeral off inside the sum's window); two alike, with the sum and the kept list, on none...
+// A list is settled by two readings alike, of two looks: one reading that passes every check showed a wrong list on
+// 10 looks of 3 rocks (a share's last numeral off inside the sum's window); two alike, with the sum and the kept
+// list, on none. Two cuts of ONE look alike are no second reading: of 2,282 such looks on 16 sets 3 read a numeral
+// wrong on both cuts (session 222823, the 4,628 kg rock: the inert rest 7.95 for 7.93; lists_cpp_1212 class7.out)...
 inline constexpr int FIVE_LIST_READINGS = 2;
 // ...its leader three times the runner-up's readings, the figures' own number (FIVE_TALLY_LEAD)
 inline constexpr int FIVE_LIST_LEAD = 3;
@@ -62,7 +65,7 @@ struct FiveListReads {
     bool counted = false;                 // ...whether the tally counted the look for it (FiveTally::counted)
     int mass = 0;                         // ...and the stretch's leading mass then, 0 for none
     std::vector<FiveListRowRead> rows;    // the list's rows from the top on their cut by label, as far as read
-    std::vector<FiveListRowRead> tight;   // ...and a reading's lines cut three units tighter above and below
+    std::vector<FiveListRowRead> tight;   // ...and, for the bench's log alone, each cut three units tighter
     FiveListSummed summed;                // the rock's looks summed, this one among them
     FiveListSummed alone;                 // ...and this look summed alone: the bench's log alone
     double rowsMs = 0, sumMs = 0;         // what the rows by line and the sums took
@@ -75,8 +78,8 @@ FiveList fiveListReading(const std::vector<FiveListRowRead>& rows);
 // Whether that walk needs the row under those read: each of them reads, and their shares fall short of the rock
 // or the row under the list has not been read yet
 bool fiveListWalkOpen(const std::vector<FiveListRowRead>& rows);
-// The rows a look's job reads by line (readFiveListLook): those the walk needs and, of a reading, its lines again
-// on their tighter cut - what the bench's clock charges the job
+// The rows a look's job reads by line (readFiveListLook): those the walk needs, on one cut - what the bench's clock
+// charges the job
 int fiveListRowsRead(const FiveListReads& look);
 // A list as the bench writes one: 'ore:share:quality;' a line, '-' for the inert rest
 std::string fiveListKey(const FiveList& list);
@@ -111,8 +114,6 @@ private:
     FiveList settled() const;
     // whether a reading says the list kept for the mass again: the same rock, seen again
     bool saysKept(const FiveList& reading, int mass) const;
-    // whether a reading's lines read the same on their tighter cut: two cuts alike within one look
-    static bool cutsAlike(const FiveList& reading, const std::vector<FiveListRowRead>& tight);
     // whether the stretch's looks summed prove their list: at the sum's bar, and a list that counts
     static bool provedBySum(const FiveListSummed& summed);
 

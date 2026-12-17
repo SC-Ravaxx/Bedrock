@@ -269,10 +269,9 @@ struct FiveListStretchSum {
 };
 // One look's list for the rule of the tally's stretch (FiveListRule.h), into `out`, which holds the tally's part
 // already: the rows a look cut (`list`, `words` and its `scale`: FiveLook's) read by line from the top - those
-// read before are taken as read - while the walk is open (fiveListWalkOpen), a reading's lines again on their
-// tighter cut, and with `sum` the look into its rock's sum and the list that gives. `forLog`: every
-// row the look cut, each on its tighter cut as well, and the look summed alone - the bench's log line
-// (fiveListJson)
+// read before are taken as read - while the walk is open (fiveListWalkOpen), on one cut, and with `sum` the look
+// into its rock's sum and the list that gives. `forLog`: every row the look cut, each on its tighter cut as well,
+// and the look summed alone - the bench's log line (fiveListJson)
 void readFiveListLook(const std::vector<FiveFigure>& list, const std::vector<FiveListWords>& words, double scale,
                       TextLineReader& lines, FiveListStretchSum* sum, bool forLog, FiveListReads& out);
 // A look's rows as cut into their rock's sum (`sum`: anew with another stretch or mass) and what the sum then

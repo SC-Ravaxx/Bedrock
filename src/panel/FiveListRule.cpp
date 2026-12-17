@@ -106,7 +106,7 @@ int fiveListRowsRead(const FiveListReads& look) {
         walked.push_back(row);
         if (!fiveListWalkOpen(walked)) break;
     }
-    return (int)(walked.size() + fiveListReading(walked).size());
+    return (int)walked.size();
 }
 
 std::string fiveListKey(const FiveList& list) {
@@ -165,15 +165,6 @@ bool FiveListRule::saysKept(const FiveList& reading, int mass) const {
     return mass > 0 && kept != kept_.end() && kept->second == reading;
 }
 
-// The tighter cut is another cut and, as the reader brings every row to one height, another scale - a second
-// reading of the look, not a proof: of 1,668 looks whose rows read alike on both cuts 2 named a list that was not
-// the rock's, the same numeral wrong on both (session 222823, the 4,628 kg rock: an inert rest of 7.95 for 7.93;
-// lists_cpp_1212 walk_diff_3.out)
-bool FiveListRule::cutsAlike(const FiveList& reading, const std::vector<FiveListRowRead>& tight) {
-    if (reading.empty() || tight.size() < reading.size()) return false;
-    return fiveListReading({tight.begin(), tight.begin() + (std::ptrdiff_t)reading.size()}) == reading;
-}
-
 // The bar is asked of the lead as the log prints it, to three places: the log then replays what was decided
 bool FiveListRule::provedBySum(const FiveListSummed& summed) {
     return summed.looks > 0 && !summed.list.empty() &&
@@ -190,10 +181,10 @@ const FiveList& FiveListRule::add(const FiveListReads& look) {
     }
     if (asked) {
         const FiveList reading = fiveListReading(look.rows);
+        // (one reading a look: its rows read alike on another cut are the same pixels - the same voice)
         if (!reading.empty()) {
             count(reading);
             if (saysKept(reading, look.mass)) proved_ = reading;
-            else if (cutsAlike(reading, look.tight)) count(reading);
         }
         if (provedBySum(look.summed)) proved_ = look.summed.list;
     }
