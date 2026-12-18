@@ -3,8 +3,9 @@
     python tools/make_release.py [notes.txt] ["one line the app shows"]
 
 Takes the version from include/resource.h, the exe from build-release/Release,
-and the runtime DLLs from the newest package already in dist/ - topped up
-from the exe's own build folder with whatever else its imports name. Writes
+and the DLLs its imports name: from the exe's own build folder where that has
+them, the rest - Microsoft's runtime - from the newest package already in
+dist/. Writes
 
     dist/Bedrock_<date>_v<x.y.z>.zip   what people download
     dist/bedrock-latest.txt            what the app fetches
@@ -17,7 +18,7 @@ The package deliberately holds NO player data: the app keeps all of that in
 %LOCALAPPDATA%\\Bedrock. It DOES hold LICENSE and THIRD-PARTY-NOTICES.txt,
 which the libraries it ships require to travel with them.
 """
-import datetime, hashlib, io, os, re, shutil, sys, zipfile
+import datetime, filecmp, hashlib, io, os, re, shutil, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # BEDROCK_DIST=<folder> packs somewhere else - a trial run beside a copy of
@@ -212,6 +213,18 @@ build_dir = os.path.dirname(EXE)
 system32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
 in_package = {f.lower(): f for f in os.listdir(out)}
 in_build = {f.lower(): f for f in os.listdir(build_dir) if f.lower().endswith(".dll")}
+# Where the build folder has a DLL too, its copy goes in: vcpkg put it there for
+# this exe, which was linked and self-tested against it. The last package's can
+# be an older build - the 3.0.5 package's OpenCV still pulled in libtiff and
+# libwebp, which OpenCV without TIFF and WebP left out, notices and all.
+renewed = []
+for key, packed in sorted(in_package.items()):
+    if key in in_build and not filecmp.cmp(os.path.join(build_dir, in_build[key]), os.path.join(out, packed),
+                                           shallow=False):
+        shutil.copy2(os.path.join(build_dir, in_build[key]), os.path.join(out, packed))
+        renewed.append(packed)
+if renewed:
+    print("renewed : %s  (this build's, not the last package's)" % ", ".join(renewed))
 todo, seen, taken, missing = ["Bedrock.exe"], set(), [], []
 while todo:
     for dll in pe_imports(os.path.join(out, todo.pop())):
@@ -287,16 +300,24 @@ notes = notes.rstrip("\r\n") + ("\r\n\r\nBuilt from commit %s\r\n"
 notes = notes.replace("\r\n", "\n").replace("\n", "\r\n")
 io.open(os.path.join(out, "VERSION.txt"), "w", newline="").write(notes)
 
-# --- does the package actually run? ---------------------------------------
-# Not a substitute for starting it, but it catches a package built from a
-# folder that had no DLLs to give.
-packed_dlls = dll_count(out)
-if packed_dlls < 15:
+# --- the DLLs are the ones the notices are for ------------------------------
+# THIRD-PARTY-NOTICES.txt names every DLL it covers (tools/gen_third_party_notices.py).
+# A DLL without its notice may not be handed out, and one the notices name but
+# the package lacks means it was packed from a folder that had none to give.
+notices = io.open(os.path.join(ROOT, "THIRD-PARTY-NOTICES.txt"), encoding="utf-8").read()
+named_part = notices.split("WHAT IS IN THE PACKAGE", 1)[-1].split("=" * 20, 1)[0]
+named = {dll.lower() for dll in re.findall(r"^ {4}(\S+\.dll) ", named_part, re.M | re.I)}
+in_zip = sorted(f for f in os.listdir(out) if f.lower().endswith(".dll"))
+unnamed = [f for f in in_zip if f.lower() not in named]
+absent = sorted(named - {f.lower() for f in in_zip})
+if unnamed or absent:
     shutil.rmtree(staging, ignore_errors=True)
-    raise SystemExit("only %d DLLs in the package (expected around 21) - "
-                     "the folder they were taken from was %s" % (packed_dlls, source))
+    raise SystemExit("the package's DLLs are not the ones THIRD-PARTY-NOTICES.txt names - without a notice: %s; "
+                     "named but not packed: %s (DLLs from %s)"
+                     % (", ".join(unnamed) or "none", ", ".join(absent) or "none", dlls_from))
+packed_dlls = len(in_zip)
 
-# --- ...and does it do its work there? --------------------------------------
+# --- does the package do its work? ------------------------------------------
 # The self-test, run from a copy of the package folder - the one place that is
 # what a player gets: no tessdata, no tests/, no glyphs folder, nothing of the
 # build tree beside the exe. A skipped check fails too: the scan panel checks
