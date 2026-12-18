@@ -111,6 +111,20 @@ Getting started
     with a name gets a voice channel (Join voice). Report takes a crew off
     your list and tells the server. Feedback sends me a message, with your
     debug folder if you tick "Attach debug folder".
+12. GAME TELEMETRY, in the settings: Star Citizen 5.0 shares live game data
+    with apps on your PC, if you let it. Bedrock needs it for the Wallet, and
+    it tells the scan at once which ship and seat you're in. The game has it
+    off by default: turn it on under Settings, Star Citizen, and Bedrock sets
+    it in the game's settings, after a backup of them. The game asks apps for
+    a passphrase; Bedrock reads it from the game's settings. If the game
+    turns it down, copy the Game Telemetry Passphrase from the game's options
+    into the Passphrase field under Settings, Star Citizen.
+13. WALLET, in the sidebar: your aUEC, live from the game. Your balance and
+    every change, with what it was - a contract, a purchase or a sale, a
+    refinery order, an insurance claim. By day, with what you made per hour
+    played. On your phone too. Needs Game Telemetry.
+14. LANGUAGES, in the settings: Bedrock in German and Simplified Chinese.
+    The language you choose applies from the next start.
 
 Refinery (key R)
 ----------------
