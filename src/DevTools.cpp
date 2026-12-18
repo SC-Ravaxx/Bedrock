@@ -317,8 +317,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     const bool fullLog = DEV_ENV("SCMINER_FIVE_LABEL_ROWS") != nullptr || DEV_ENV("SCMINER_FIVE_LABEL_TWICE") != nullptr ||
                          DEV_ENV("SCMINER_FIVE_LABEL_THIRD") != nullptr;
     SCMiner::FiveSteadier steadier;
-    // SCMINER_FIVE_TALLY=1: the look's rock - the steady_* columns, the rock on view - is the plain tally's of the
-    // look's reads (FiveTally.h); the steadier still takes every look, asks for its reads and is let go as before
+    // Unless SCMINER_FIVE_TALLY=0: the look's rock - the steady_* columns, the rock on view - is the plain tally's of
+    // the look's reads (FiveTally.h); the steadier still takes every look, asks for its reads and is let go as before
     SCMiner::FiveTally tally;
     // ...and its gives leave as the rock's figures as mined (FiveAsMined.h)
     SCMiner::FiveAsMined asMined;

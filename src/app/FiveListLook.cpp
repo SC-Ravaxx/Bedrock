@@ -1,4 +1,4 @@
-// The 5.0 panel's list where the plain tally decides (SCMINER_FIVE_TALLY): a look's list rows, read in a job of
+// The 5.0 panel's list where the plain tally decides (fiveTallyDecides): a look's list rows, read in a job of
 // their own, go to the rule of the tally's stretch (FiveListRule.h), and its list shows beside the rock the tally
 // gave - in the place of the contents job's readings and rules (ContentsJob.cpp). The figures never wait for the
 // rows, and the rows never wait for a sum: FiveListFeed keeps the order the looks count in, and the look to be read

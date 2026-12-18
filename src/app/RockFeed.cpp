@@ -425,9 +425,9 @@ void Application::lookForRock() {
         // are one voice (FiveSteadier::add, NOTES_five_glyph round 10)
         fiveSteadier_.twoVoices(true);
         bool steady = fiveSteadier_.add(lastFiveLook(), settled);
-        // SCMINER_FIVE_TALLY (dev): the plain tally of the look's reads gives the rock in the steadier's place
-        // (FiveTally.h), as the rock's figures as mined (FiveAsMined.h), and a look sure on its own is taken only as
-        // the tally gives it
+        // Where the tally decides (fiveTallyDecides): the plain tally of the look's reads gives the rock in the
+        // steadier's place (FiveTally.h), as the rock's figures as mined (FiveAsMined.h), and a look sure on its own
+        // is taken only as the tally gives it
         if (fiveTallyDecides()) {
             const FiveReads reads = fiveReadsOf(fiveSteadier_.lastLook(), true);
             steady = fiveTally_.add(reads, settled);

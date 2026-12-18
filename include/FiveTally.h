@@ -1,6 +1,6 @@
 #pragma once
 // The 5.0 panel's figures decided by ONE tally of the line reader's reads, beside the FiveSteadier and in its place
-// where SCMINER_FIVE_TALLY is set. The spec is simple_replay.py's tally(); this is its port, line for line.
+// (fiveTallyDecides). The spec is simple_replay.py's tally(); this is its port, line for line.
 //
 // A READ of a row is a line read - the row's own cut, its cut by label, the tighter cut, the stretched cut - sure at
 // FIVE_TALLY_SURE whose text, every space taken out, fits the row's form (MASS 1-5 numerals; RESISTANCE [+-NN%]NN%;
@@ -168,7 +168,8 @@ private:
     double kgPerScu_ = 0;
 };
 
-// Whether the tally gives the 5.0 panel's rock in the steadier's place: SCMINER_FIVE_TALLY=1 (dev builds), read once
+// Whether the tally gives the 5.0 panel's rock in the steadier's place: yes, unless a dev build has
+// SCMINER_FIVE_TALLY=0; read once
 bool fiveTallyDecides();
 // The figure a line read of a row (FiveReads::MASS ...) reads, as written - "171", "7.66", without the modifier -,
 // where the read fits the row's form; false where it does not

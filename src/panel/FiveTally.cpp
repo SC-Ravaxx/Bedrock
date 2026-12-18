@@ -333,7 +333,7 @@ bool fiveTallyFigure(int row, const std::string& text, std::string& figure) {
 bool fiveTallyDecides() {
     static const bool on = [] {
         const char* set = DEV_ENV("SCMINER_FIVE_TALLY");
-        return set && std::atoi(set) > 0;
+        return !set || std::atoi(set) > 0;
     }();
     return on;
 }

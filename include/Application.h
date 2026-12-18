@@ -369,7 +369,7 @@ private:
     // ...and the 5.0 panel's looks read as one, for a rock no single look is
     // sure of (FiveSteadier)
     FiveSteadier fiveSteadier_;
-    // ...and, where SCMINER_FIVE_TALLY is set, the plain tally that gives the rock in its place (FiveTally.h). It
+    // ...and the plain tally that gives the rock in its place (FiveTally.h, fiveTallyDecides). It
     // lets a rock go by its own rules: the view going back (rockGone) leaves it its counts
     FiveTally fiveTally_;
     // ...and what turns its gives into the rock's figures as mined - with the laser's modifier (FiveAsMined.h)

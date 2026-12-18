@@ -1,6 +1,6 @@
 #pragma once
 // The 5.0 panel's composition list decided by ONE plain rule in the stretch of the figures' tally (FiveTally.h),
-// beside today's list logic and in its place where SCMINER_FIVE_TALLY is set. The spec is list_replay.py's
+// beside today's list logic and in its place where the tally decides (fiveTallyDecides). The spec is list_replay.py's
 // list_reading() and list_rule() and, for the order looks reach the rule in, list_order.py; this is their port,
 // line for line.
 //
