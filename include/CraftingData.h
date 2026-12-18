@@ -323,7 +323,7 @@ inline const CraftMaterial CRAFT_MATERIALS[] = {
     {"Aphorite", "Aphorite", true, 32, "", {348, 523, 686, 717, 861, 916, 975, 1000}},
     {"Aslarite", "Aslarite", false, 875, "", {287, 575, 602, 741, 854, 927, 963, 1000}},
     {"Beradom", "Beradom", true, 34, "", {287, 578, 656, 723, 881, 937, 969, 1000}},
-    {"Beryl", "Beryl", false, 33, "", {324, 547, 677, 717, 860, 937, 955, 1000}},
+    {"Beryl", "Beryl", false, 33, "", {287, 575, 602, 741, 854, 927, 963, 1000}},
     {"Bexalite", "Bexalite", false, 25, "", {302, 597, 632, 756, 875, 941, 959, 1000}},
     {"Borase", "Borase", false, 83, "", {359, 584, 676, 743, 892, 903, 976, 1000}},
     {"Carinite", "Carinite", true, 8, "", {273, 554, 647, 716, 880, 909, 959, 1000}},

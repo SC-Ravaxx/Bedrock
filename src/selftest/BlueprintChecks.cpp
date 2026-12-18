@@ -657,8 +657,9 @@ void checkCraftingCards(bool& allPassed) {
         allPassed &= check(avgOf("Lumin V SMG", {{"Riccite", 965}, {"Copper", 958}, {"Aphorite", 523}}) == 815,
                            "Lumin V SMG from Riccite 965, Copper 958 and Aphorite 523 comes out at Avg. Q 815");
         // A quantum drive is taken for its speed and fuel, not its Integrity
-        allPassed &= check(avgOf("Agni", {{"Agricium", 588}, {"Tungsten", 964}, {"Beryl", 955}}) == 906,
-                           "Agni with speed 964 and fuel 955 at Integrity 588 comes out at Avg. Q 906");
+        // (Beryl at 963: its band from 950 as the game gives Beryl, Aslarite's)
+        allPassed &= check(avgOf("Agni", {{"Agricium", 588}, {"Tungsten", 964}, {"Beryl", 963}}) == 910,
+                           "Agni with speed 964 and fuel 963 at Integrity 588 comes out at Avg. Q 910");
         // ...and what each slot counts, as the i beside the quality lists
         // it: Gold and Carinite share the Parallax's damage by how far each
         // moves it, 1 and 2 of its 3

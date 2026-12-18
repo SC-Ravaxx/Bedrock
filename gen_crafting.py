@@ -125,8 +125,9 @@ LOCATION_NAME = {"Aluminum": "Aluminium", "Saldynium (Ore)": "Saldynium", "Press
 # ...and the quality bands a refined material keeps are those of what it is
 # refined from, filed under the mined name: a rock's ice is the game's Raw
 # Ice (mining/mineableelements/ice_raw.xml, quantization_rawice.xml), as the
-# rock view has it (gen_mining_hardware.py, BAND_STEM)
-BAND_NAME = {"Pressurized Ice": "Raw Ice"}
+# rock view has it (gen_mining_hardware.py, BAND_STEM); Beryl takes
+# Aslarite's, which the game's resource type points at (the same place)
+BAND_NAME = {"Pressurized Ice": "Raw Ice", "Beryl": "Aslarite"}
 
 
 def material_bands(name):

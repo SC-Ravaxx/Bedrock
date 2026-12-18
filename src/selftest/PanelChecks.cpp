@@ -270,6 +270,20 @@ void checkCompositionList(bool& allPassed) {
                            "...unless the rock's other lines or its weight leave one: Hephaestanite's bulk at 330 "
                            "beside its Quartz at 522, or the heavier way to name two lines at 330 (got " +
                                partsAs(heph) + " | " + partsAs(both) + ")");
+        // two Beryl rocks as his panel listed them on 18 December 2026 (5.0
+        // PTU 13461600, Nyx I): their Beryl at 854, 575 and 287 - Aslarite's
+        // values, which the game gives Beryl
+        RockContents beryl, beryl2;
+        beryl.parts = {{"", false, 7.82f, 854}, {"", false, 85.53f, 287}, {"", true, 6.63f, 0}};
+        beryl2.parts = {{"", false, 11.31f, 575}, {"", false, 65.48f, 287}, {"", true, 23.2f, 0}};
+        const bool berylNamed =
+            SCMiner::nameContentsByRock("Beryl", beryl) && SCMiner::contentsHold(beryl) &&
+            SCMiner::contentsFitRock("Beryl", beryl) &&
+            partsAre(beryl, {{"Beryl", 7.82f, 854}, {"Beryl", 85.53f, 287}, {"", 6.63f, 0}}) &&
+            SCMiner::nameContentsByRock("Beryl", beryl2) && SCMiner::contentsHold(beryl2) &&
+            partsAre(beryl2, {{"Beryl", 11.31f, 575}, {"Beryl", 65.48f, 287}, {"", 23.2f, 0}});
+        allPassed &= check(berylNamed, "a Beryl rock's list reads at the values the game gives Beryl, Aslarite's (got " +
+                                           partsAs(beryl) + ")");
 
         auto holds = [](std::vector<SCMiner::RockPartRead> parts) {
             RockContents c;

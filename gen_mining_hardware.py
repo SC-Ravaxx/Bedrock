@@ -479,9 +479,13 @@ ELEMENTS = elements()
 SHIP = constants()
 ROLLS = rolls()
 ROCKS = rocks()
-# ...and the bands of every ore a rock is made of, by the name the rocks use
+# ...and the bands of every ore a rock is made of, by the name the rocks use -
+# or by the file the game's resource type points at, where that is another.
+# The resource types are not in the extract (Game2.dcb's ResourceType
+# records): in 5.0 PTU 13459838 Beryl's point at Aslarite's bands, and a
+# Beryl rock's scan panel shows Aslarite's values (854, 287, 575).
 _quantized = quality_bands()
-BAND_STEM = {"aluminium": "aluminum", "ice": "rawice"}
+BAND_STEM = {"aluminium": "aluminum", "ice": "rawice", "beryl": "aslarite"}
 ORE_BANDS = {}
 BAND_EDGES = []
 for _parts in ROCKS.values():
