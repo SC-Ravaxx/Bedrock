@@ -28,6 +28,11 @@ executable and start it. The app tells you when a newer version is out.
 - **Sound for target ores:** Settings › General: Play a sound for target
   ores - a ping when the signature scan finds an ore you are looking for.
   Choose sound takes a WAV or MP3 of your own, 5 seconds at most.
+- **Ore under the signal marker:** while you scan, Bedrock writes the ore
+  under the game's signal marker - Bexalite ×3 under 10,800 - and the name
+  moves with the marker as you look around; target ores blink red for 10
+  seconds. On by default: Settings › Overlay › Ore under the signal marker.
+  On Linux it needs the game under X11 or XWayland.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
   would help. The overlay shows the same over the game.
@@ -63,7 +68,10 @@ executable and start it. The app tells you when a newer version is out.
   your PC, if you let it. Bedrock needs it for the Wallet, and it tells the
   scan at once which ship and seat you're in. The game has it off by
   default: turn it on under Settings › Star Citizen, and Bedrock sets it in
-  the game's settings, after a backup of them.
+  the game's settings, after a backup of them. The game asks apps for a
+  passphrase; Bedrock reads it from the game's settings. If the game turns
+  it down, copy the Game Telemetry Passphrase from the game's options into
+  the Passphrase field under Settings › Star Citizen.
 - **Refinery jobs to UEX (optional):** connect your UEX account and Bedrock
   adds the refinery jobs you start to it. Off unless you agree.
 - **UEX Datarunner (optional):** at a commodity terminal, Bedrock reads the

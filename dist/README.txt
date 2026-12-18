@@ -42,6 +42,11 @@ Getting started
    "Salvage" - there is no salvage on a body and no harvestable in space.
    (The three system buttons are gone with it: the log says which system you
    are in, and better than a button you forget to press.)
+   While LIVE runs, the ore also stands right under the game's signal marker
+   - "Bexalite x3" under 10,800 - and moves with it as you look around;
+   target ores blink red for 10 seconds. In Settings, Overlay, untick "Ore
+   under the signal marker" to turn it off. On Linux it needs the game under
+   X11 or XWayland, the usual way with Proton or Wine.
 5. TARGET ORES, under LOCATION, is the list of ores you want to be told
    about. Open it, type a few letters to narrow the list, click as many ores
    as you like. A match then blinks red and carries the word TARGET, so
