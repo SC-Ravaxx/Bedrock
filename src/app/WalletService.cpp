@@ -1,6 +1,7 @@
 // The Wallet page's figures: Game Telemetry's stream read on a thread of its
-// own (TelemetryFeed.h), the aUEC balance it tells kept in sessions in
-// wallet.txt (Wallet.h), and what the page is to say while there is none.
+// own (TelemetryFeed.h) - with the passphrase the game keeps in its settings
+// -, the aUEC balance it tells kept in sessions in wallet.txt (Wallet.h), and
+// what the page is to say while there is none.
 #include "AppInternal.h"
 #include "AppPaths.h"
 #include "GameFiles.h"
@@ -64,6 +65,28 @@ void Application::serviceWalletShips() {
     for (const auto& [entitlement, cls] : walletLog_.ships().ships()) out << entitlement << ' ' << cls << '\n';
 }
 
+// Game Telemetry's passphrase (5.0 PTU 13359551 on): the game takes no call
+// without it, makes one once the option is on and keeps it in the channel's
+// settings file. Read there - the channel whose log Bedrock reads - as often
+// as the stream is tried while it does not come: the player can have a new
+// one made, and the game drops its apps then.
+void Application::serviceTelemetryPassphrase(const Telemetry::Feed::State& state) {
+    if (state.turnedDown && !telemetryTurnedDownSaid_) {
+        std::cout << "\nGame Telemetry: the game turns the call down - no passphrase in its settings, or an old one"
+                  << std::endl;
+    }
+    telemetryTurnedDownSaid_ = state.turnedDown;
+    const auto now = std::chrono::steady_clock::now();
+    if (state.connected || library_.gameLog().empty() ||
+        now - lastPassphraseLook_ < std::chrono::milliseconds(Telemetry::AGAIN_MS)) {
+        return;
+    }
+    lastPassphraseLook_ = now;
+    GameFiles::Channel channel;
+    channel.folder = library_.gameLog().parent_path();
+    telemetryFeed_->setPassphrase(GameTelemetry::passphrase(channel));
+}
+
 void Application::serviceWallet() {
     if (!gui_) return;
     const auto now = std::chrono::steady_clock::now();
@@ -75,10 +98,12 @@ void Application::serviceWallet() {
         wallet_ = std::make_unique<Wallet>(AppPaths::data() / "wallet.txt");
         wallet_->load();
         telemetryFeed_ = std::make_unique<Telemetry::Feed>();
+        serviceTelemetryPassphrase(Telemetry::Feed::State());   // (for its first call)
         telemetryFeed_->start();
         changed = true;
     }
     const Telemetry::Feed::State state = telemetryFeed_->look();
+    serviceTelemetryPassphrase(state);
     takeTelemetrySeat(state);
     if (state.connected && state.connectedAt != walletStreamAt_) {
         // a stream come up: the game it is from - its process's start - and

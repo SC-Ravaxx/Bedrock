@@ -12,6 +12,7 @@
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
@@ -26,6 +27,8 @@
 #include <atomic>
 #include <chrono>
 #include <ctime>
+#include <map>
+#include <string>
 #include <thread>
 
 namespace selftest_detail {
@@ -66,6 +69,116 @@ std::string grpcMessage(const std::string& m) {
 }
 
 std::string be32(uint32_t n) { return std::string{(char)(n >> 24), (char)(n >> 16), (char)(n >> 8), (char)n}; }
+
+// The call's headers as Bedrock writes them (Telemetry::opening): each a
+// literal with a new name (RFC 7541 6.2.2), its lengths on seven bits and on
+// (5.1)
+std::map<std::string, std::string> headersOf(const std::string& opening) {
+    std::map<std::string, std::string> out;
+    size_t at = 24;   // (the preface)
+    while (at + 9 <= opening.size()) {
+        const size_t length = ((size_t)(unsigned char)opening[at] << 16) |
+                              ((size_t)(unsigned char)opening[at + 1] << 8) | (size_t)(unsigned char)opening[at + 2];
+        const bool headers = opening[at + 3] == 1;
+        const std::string block = opening.substr(at + 9, length);
+        at += 9 + length;
+        if (!headers) continue;
+        size_t i = 0;
+        const auto number = [&](size_t& n) {
+            if (i >= block.size()) return false;
+            n = (unsigned char)block[i++] & 0x7F;
+            for (int shift = 0; n >= 127 && i < block.size(); shift += 7) {
+                const unsigned char b = (unsigned char)block[i++];
+                n += (size_t)(b & 0x7F) << shift;
+                if (!(b & 0x80)) return true;
+            }
+            return n < 127;
+        };
+        size_t n = 0, v = 0;
+        while (i < block.size() && block[i++] == '\0' && number(n) && i + n <= block.size()) {
+            const std::string name = block.substr(i, n);
+            i += n;
+            if (!number(v) || i + v > block.size()) break;
+            out[name] = block.substr(i, v);
+            i += v;
+        }
+    }
+    return out;
+}
+
+// ---- a server on this machine, for the stream's tests ----
+#ifdef _WIN32
+using Sock = SOCKET;
+const Sock NO_SOCK = INVALID_SOCKET;
+void shut(Sock s) { closesocket(s); }
+#else
+using Sock = int;
+const Sock NO_SOCK = -1;
+void shut(Sock s) { ::close(s); }
+#endif
+
+// Listening on a free port of 127.0.0.1, which `port` gets; NO_SOCK where it
+// could not
+Sock listenHere(int& port) {
+#ifdef _WIN32
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
+    const Sock server = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (server == NO_SOCK) return NO_SOCK;
+    sockaddr_in at{};
+    at.sin_family = AF_INET;
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t size = sizeof(at);
+    if (bind(server, reinterpret_cast<sockaddr*>(&at), sizeof(at)) != 0 || listen(server, 1) != 0 ||
+        getsockname(server, reinterpret_cast<sockaddr*>(&at), &size) != 0) {
+        shut(server);
+        return NO_SOCK;
+    }
+    port = (int)ntohs(at.sin_port);
+    return server;
+}
+
+// Whether `s` has something within `ms`: bytes, its end, or - listening - a
+// call
+bool readyWithin(Sock s, int ms) {
+    fd_set ready;
+    FD_ZERO(&ready);
+    FD_SET(s, &ready);
+    timeval wait{};
+    wait.tv_sec = ms / 1000;
+    wait.tv_usec = (ms % 1000) * 1000;
+    return select((int)s + 1, &ready, nullptr, nullptr, &wait) > 0;
+}
+
+// A client's call read to its end: the one empty message that ends it
+// (Telemetry::opening)
+std::string callOf(Sock c) {
+    const std::string last = SCMiner::Telemetry::frameOf(0, 1, 1, std::string(5, '\0'));
+    std::string got;
+    char buffer[4096];
+    while ((got.size() < last.size() || got.compare(got.size() - last.size(), last.size(), last) != 0) &&
+           readyWithin(c, 2000)) {
+        const int n = (int)recv(c, buffer, (int)sizeof buffer, 0);
+        if (n <= 0) break;
+        got.append(buffer, (size_t)n);
+    }
+    return got;
+}
+
+// A call closed as a server closes it: nothing more sent, what the client
+// still sends read to its end - else a reset could take the answer with it
+void closeGently(Sock c) {
+#ifdef _WIN32
+    shutdown(c, SD_SEND);
+#else
+    shutdown(c, SHUT_WR);
+#endif
+    char buffer[4096];
+    while (readyWithin(c, 1000) && recv(c, buffer, (int)sizeof buffer, 0) > 0) {
+    }
+    shut(c);
+}
 
 }  // namespace
 
@@ -137,33 +250,32 @@ void checkTelemetryFeed(bool& allPassed) {
                                o.compare(o.size() - last.size(), last.size(), last) == 0,
                            "Game Telemetry's stream: the call opened as gRPC has it - the preface, the service's path, "
                            "one empty message ending it");
+        // the game's passphrase with the call: 128 characters too, its length
+        // past one byte as HPACK writes it
+        const std::string longest(128, 'q');
+        const auto with = headersOf(T::opening("127.0.0.1:2942", "otter-lamp-quartz"));
+        const auto withLongest = headersOf(T::opening("127.0.0.1:2942", longest));
+        const auto without = headersOf(o);
+        allPassed &= check(with.count("authorization") && with.at("authorization") == "Bearer otter-lamp-quartz" &&
+                               withLongest.count("authorization") &&
+                               withLongest.at("authorization") == "Bearer " + longest && withLongest.size() == 8 &&
+                               without.size() == 7 && !without.count("authorization") &&
+                               without.count(":path") &&
+                               without.at(":path") == "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream",
+                           "Game Telemetry's stream: the game's passphrase sent with the call as \"authorization: Bearer\" "
+                           "- 128 characters too -; without one, none");
     }
 
     // ---- the stream from a server on this machine: up, read, gone ----
     {
-#ifdef _WIN32
-        WSADATA wsa;
-        WSAStartup(MAKEWORD(2, 2), &wsa);
-        using Sock = SOCKET;
-        const Sock NONE = INVALID_SOCKET;
-        const auto shut = [](Sock s) { closesocket(s); };
-#else
-        using Sock = int;
-        const Sock NONE = -1;
-        const auto shut = [](Sock s) { ::close(s); };
-#endif
-        const Sock server = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        sockaddr_in at{};
-        at.sin_family = AF_INET;
-        at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        socklen_t size = sizeof(at);
-        const bool listening = server != NONE && bind(server, reinterpret_cast<sockaddr*>(&at), sizeof(at)) == 0 &&
-                               listen(server, 1) == 0 && getsockname(server, reinterpret_cast<sockaddr*>(&at), &size) == 0;
+        int port = 1;
+        const Sock server = listenHere(port);
+        const bool listening = server != NO_SOCK;
         std::atomic<bool> asked{false};
         std::thread game([&] {
             if (!listening) return;
             const Sock c = accept(server, nullptr, nullptr);
-            if (c == NONE) return;
+            if (c == NO_SOCK) return;
             // the call, then the answer: settings, headers, a message - and a
             // moment later gone, as the game when it closes
             std::string got;
@@ -180,7 +292,7 @@ void checkTelemetryFeed(bool& allPassed) {
             std::this_thread::sleep_for(std::chrono::milliseconds(700));
             shut(c);
         });
-        T::Feed feed(listening ? (int)ntohs(at.sin_port) : 1);
+        T::Feed feed(port);
         feed.start();
         T::Feed::State seen;
         bool up = false, down = false;
@@ -201,13 +313,62 @@ void checkTelemetryFeed(bool& allPassed) {
         feed.stop();
         const auto stopped = std::chrono::steady_clock::now() - stopping;
         game.join();
-        if (server != NONE) shut(server);
+        if (listening) shut(server);
         allPassed &= check(listening && asked && up && seen.messages >= 1 && seen.last.vehicleClass == "ANVL_Terrapin_Medic" &&
                                down,
                            "Game Telemetry's stream: Bedrock's own client reads a server's stream on this machine, and "
                            "sees it go");
         allPassed &= check(stopped < std::chrono::seconds(2),
                            "Game Telemetry's stream: its thread ends at once when Bedrock closes, waiting to try again");
+    }
+    // ---- the game's passphrase (5.0 PTU 13359551 on): a call without it
+    // ends at once, its trailers alone (grpc-status 16, unauthenticated) ----
+    {
+        int port = 1;
+        const Sock server = listenHere(port);
+        std::atomic<int> turned{0};
+        std::atomic<bool> served{false};
+        std::thread game([&] {
+            const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            while (server != NO_SOCK && !served && std::chrono::steady_clock::now() < until) {
+                if (!readyWithin(server, 100)) continue;
+                const Sock c = accept(server, nullptr, nullptr);
+                if (c == NO_SOCK) continue;
+                const bool right = callOf(c).find("Bearer new-pass-word") != std::string::npos;
+                const std::string answer =
+                    right ? T::frameOf(4, 0, 0) + T::frameOf(1, 4, 1, std::string("\x88", 1)) +
+                                T::frameOf(0, 0, 1, grpcMessage(ship))
+                          : T::frameOf(4, 0, 0) + T::frameOf(1, 5, 1, std::string("\x88\x40\x0bgrpc-status\x02" "16", 17));
+                send(c, answer.data(), (int)answer.size(), 0);
+                if (right) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                    served = true;
+                } else {
+                    turned++;
+                }
+                closeGently(c);
+            }
+        });
+        T::Feed feed(port, 50);
+        feed.setPassphrase("old-pass-word");
+        feed.start();
+        bool down = false, up = false;
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!up && std::chrono::steady_clock::now() < until) {
+            const T::Feed::State s = feed.look();
+            if (s.turnedDown && !down) {
+                down = true;
+                feed.setPassphrase("new-pass-word");
+            }
+            up = down && s.connected && !s.turnedDown && s.last.uec == 1234567;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        feed.stop();
+        game.join();
+        if (server != NO_SOCK) shut(server);
+        allPassed &= check(server != NO_SOCK && down && turned >= 1 && up,
+                           "Game Telemetry's stream: the game's passphrase sent with the call - turned down with an old "
+                           "one, the stream read once the new one is set");
     }
     {
         // Whether the game's server came up, off its log (5.0 PTU, 21 Nov

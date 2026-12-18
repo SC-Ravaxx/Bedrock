@@ -53,6 +53,9 @@ std::vector<std::string> names(const std::filesystem::path& user);
 // Names, sizes and times: a text that changes when a file does
 std::string stamp(const std::filesystem::path& user);
 Set read(const std::filesystem::path& user);
+// ...one of them by its name, as names() gives it; false where it cannot be
+// read
+bool readOne(const std::filesystem::path& user, const std::string& rel, File& out);
 // When client\0's keybinds were written, Unix ms; 0 without
 long long played(const std::filesystem::path& user);
 // Files written into a user folder, each whole or not at all; a file kept

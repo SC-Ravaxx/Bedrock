@@ -8,6 +8,10 @@
 //
 // What the game sends, and what it does not (nothing of mining: no laser, no
 // scan, no rock), is in the notes of 20 Nov 2026 (5.0 PTU 13238477).
+//
+// Since 5.0 PTU 13359551 the game takes a call only with the passphrase it
+// keeps in its settings (GameTelemetry::passphrase), sent as
+// "authorization: Bearer <passphrase>"; without it the call ends at once.
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
@@ -21,6 +25,8 @@ namespace SCMiner {
 namespace Telemetry {
 
 constexpr int PORT = 2942;
+// A stream that is not up is tried again this often
+constexpr int AGAIN_MS = 3000;
 
 // What a message of the stream says, of what Bedrock uses
 struct Frame {
@@ -41,8 +47,9 @@ bool decode(const std::string& message, Frame& out);
 // A frame: its type, flags, stream and payload
 std::string frameOf(int type, int flags, unsigned stream, const std::string& payload = std::string());
 // The connection's start and the call: the preface, settings, the call's
-// headers and its one empty message
-std::string opening(const std::string& authority);
+// headers - the passphrase among them, where there is one - and its one
+// empty message
+std::string opening(const std::string& authority, const std::string& passphrase = std::string());
 // What arrives, taken apart as it comes: the messages of the call's DATA put
 // together however they are cut, and what is owed in answer - settings and
 // pings acknowledged, the window given back for what was read
@@ -69,8 +76,9 @@ public:
         long long connectedAt = 0;   // Unix seconds the stream came up
         Frame last;                  // the newest message
         std::vector<int> events;     // the events since the last look
+        bool turnedDown = false;     // the game ended the last call before a message: no passphrase, or a wrong one
     };
-    explicit Feed(int port = PORT);
+    explicit Feed(int port = PORT, int againMs = AGAIN_MS);
     ~Feed();
     Feed(const Feed&) = delete;
     Feed& operator=(const Feed&) = delete;
@@ -78,11 +86,15 @@ public:
     void stop();
     // How it stands, and the events gathered since the last look
     State look();
+    // The game's passphrase, sent from the next call on; "" none
+    void setPassphrase(const std::string& passphrase);
 
 private:
     void run();
     bool pause(int ms);   // false: stopping
     int port_;
+    int againMs_;
+    std::string passphrase_;
     std::thread thread_;
     std::atomic<bool> stopping_{false};
     std::mutex mutex_;

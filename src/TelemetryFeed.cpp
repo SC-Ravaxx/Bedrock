@@ -80,10 +80,19 @@ uint32_t be32At(const std::string& s, size_t at) {
            ((uint32_t)(unsigned char)s[at + 2] << 8) | (uint32_t)(unsigned char)s[at + 3];
 }
 
+// HPACK (RFC 7541 5.1): a length on seven bits - from 127 on, what is over
+// it in the bytes after, seven bits each, the lowest first
+std::string length7(size_t n) {
+    if (n < 127) return std::string(1, (char)n);
+    std::string out(1, (char)127);
+    for (n -= 127; n >= 128; n >>= 7) out += (char)(0x80 | (n & 0x7F));
+    return out + (char)n;
+}
+
 // HPACK (RFC 7541 6.2.2): a header written out whole, its name new, not
 // indexed, no Huffman
 std::string literal(const std::string& name, const std::string& value) {
-    return std::string(1, '\0') + (char)name.size() + name + (char)value.size() + value;
+    return std::string(1, '\0') + length7(name.size()) + name + length7(value.size()) + value;
 }
 
 // ---- protobuf's wire format, as much as reading needs ----
@@ -305,11 +314,12 @@ std::string frameOf(int type, int flags, unsigned stream, const std::string& pay
     return out + be32(stream & 0x7FFFFFFFu) + payload;
 }
 
-std::string opening(const std::string& authority) {
-    const std::string headers = literal(":method", "POST") + literal(":scheme", "http") +
-                                literal(":path", "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream") +
-                                literal(":authority", authority) + literal("content-type", "application/grpc") +
-                                literal("te", "trailers") + literal("user-agent", "Bedrock");
+std::string opening(const std::string& authority, const std::string& passphrase) {
+    std::string headers = literal(":method", "POST") + literal(":scheme", "http") +
+                          literal(":path", "/sc.game.telemetry.v1.GameTelemetryService/TelemetryStream") +
+                          literal(":authority", authority) + literal("content-type", "application/grpc") +
+                          literal("te", "trailers") + literal("user-agent", "Bedrock");
+    if (!passphrase.empty()) headers += literal("authorization", "Bearer " + passphrase);
     // the request's one message: not compressed, empty (TelemetryStreamRequest has no fields)
     const std::string message(5, '\0');
     return std::string("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n") + frameOf(SETTINGS, 0, 0) +
@@ -404,7 +414,7 @@ bool Reader::take(const char* data, size_t size) {
     return !over_;
 }
 
-Feed::Feed(int port) : port_(port) {}
+Feed::Feed(int port, int againMs) : port_(port), againMs_(againMs) {}
 
 Feed::~Feed() { stop(); }
 
@@ -430,6 +440,11 @@ Feed::State Feed::look() {
     return out;
 }
 
+void Feed::setPassphrase(const std::string& passphrase) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    passphrase_ = passphrase;
+}
+
 bool Feed::pause(int ms) {
     std::unique_lock<std::mutex> lock(mutex_);
     wake_.wait_for(lock, std::chrono::milliseconds(ms), [this] { return stopping_.load(); });
@@ -441,11 +456,17 @@ void Feed::run() {
     while (!stopping_) {
         const Socket s = connectTo(port_, 1000);
         if (s == NO_SOCKET) {
-            if (!pause(3000)) break;
+            if (!pause(againMs_)) break;
             continue;
         }
-        bool fine = sendAll(s, opening("127.0.0.1:" + std::to_string(port_)));
+        std::string passphrase;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            passphrase = passphrase_;
+        }
+        bool fine = sendAll(s, opening("127.0.0.1:" + std::to_string(port_), passphrase));
         Reader reader;
+        bool ended = false, fed = false;   // the game ended the call; a message came
         auto heard = std::chrono::steady_clock::now();
         std::vector<char> chunk(1 << 16);
         while (fine && !stopping_) {
@@ -457,6 +478,7 @@ void Feed::run() {
             const int n = (int)recv(s, chunk.data(), (int)chunk.size(), 0);
             if (n <= 0) break;
             fine = reader.take(chunk.data(), (size_t)n);
+            if (!fine) ended = true;
             if (!reader.reply.empty()) {
                 if (!sendAll(s, reader.reply)) fine = false;
                 reader.reply.clear();
@@ -477,6 +499,7 @@ void Feed::run() {
             }
             reader.messages.clear();
             if (!any) continue;
+            fed = true;
             std::lock_guard<std::mutex> lock(mutex_);
             if (!state_.connected) {
                 state_.connected = true;
@@ -485,13 +508,17 @@ void Feed::run() {
             state_.messages += count;
             state_.last = std::move(newest);
             state_.events.insert(state_.events.end(), events.begin(), events.end());
+            state_.turnedDown = false;
         }
         closeSocket(s);
         {
             std::lock_guard<std::mutex> lock(mutex_);
             state_.connected = false;
+            // (the call ended before a message: turned down - as the game does
+            // without its passphrase, or with an old one)
+            if (ended && !fed) state_.turnedDown = true;
         }
-        if (!pause(3000)) break;
+        if (!pause(againMs_)) break;
     }
 }
 

@@ -720,6 +720,11 @@ private:
     // (WalletService.cpp)
     void serviceWallet();
     std::unique_ptr<Telemetry::Feed> telemetryFeed_;
+    // ...the passphrase the game asks of it, out of the settings of the
+    // channel whose log Bedrock reads
+    void serviceTelemetryPassphrase(const Telemetry::Feed::State& state);
+    std::chrono::steady_clock::time_point lastPassphraseLook_{};
+    bool telemetryTurnedDownSaid_ = false;
     // ...whether the game's server came up at all, off its log (the lines
     // from PluginService.cpp), and what the Settings were told of it
     Telemetry::Startup telemetryStartup_;

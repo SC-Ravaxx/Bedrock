@@ -29,6 +29,12 @@ constexpr const char* OPTION = "GameTelemetryEnabled";
 constexpr const char* ACCESS = "LocalServicesExternal";
 // What says a game has the option: its console variable, in the game's exe
 constexpr const char* EXE_MARK = "server.game.telemetry.enabled";
+// The passphrase the game's server asks of its clients (5.0 PTU 13359551
+// on): the game makes one while the option is on and keeps it in the
+// settings file. A client sends at most this many characters, printable
+// ASCII without a space at either end (the option's help in the exe).
+constexpr const char* PASSPHRASE = "GameTelemetryPassphrase";
+constexpr size_t PASSPHRASE_MOST = 128;
 
 // An attribute's value in the settings file's text; false where it has none
 bool valueOf(const std::string& xml, const std::string& name, std::string& value);
@@ -39,6 +45,9 @@ std::string withValue(const std::string& xml, const std::string& name, const std
 // Whether a game's exe has the option (EXE_MARK in it). Read `piece` bytes
 // at a time.
 bool exeHasOption(const std::filesystem::path& exe, size_t piece = 8u << 20);
+// The passphrase in a settings file's text, XML's escapes undone; "" where
+// it has none, or none a client could send
+std::string passphraseIn(const std::string& xml);
 
 // A channel, as the Settings show it
 struct Channel {
@@ -60,6 +69,8 @@ std::vector<Channel> look(const std::filesystem::path& gameFolder, Cache& cache)
 // `why` where not.
 bool apply(const GameFiles::Channel& channel, bool on, const std::filesystem::path& backupRoot, bool gameRunning,
            std::string& why);
+// A channel's passphrase, as its settings file has it now ("" none)
+std::string passphrase(const GameFiles::Channel& channel);
 
 }  // namespace GameTelemetry
 }  // namespace SCMiner

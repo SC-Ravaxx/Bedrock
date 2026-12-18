@@ -768,13 +768,17 @@ std::string stamp(const fs::path& user) {
 Set read(const fs::path& user) {
     Set set;
     for (const std::string& rel : names(user)) {
-        const fs::path p = placeOf(user, rel);
         File f;
-        if (!readShared(p, f.data)) continue;   // gone between listing and reading
-        f.time = writeTimeOf(p);
-        set[rel] = std::move(f);
+        if (readOne(user, rel, f)) set[rel] = std::move(f);   // (else gone between listing and reading)
     }
     return set;
+}
+
+bool readOne(const fs::path& user, const std::string& rel, File& out) {
+    const fs::path p = placeOf(user, rel);
+    if (!readShared(p, out.data)) return false;
+    out.time = writeTimeOf(p);
+    return true;
 }
 
 long long played(const fs::path& user) {

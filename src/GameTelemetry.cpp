@@ -1,5 +1,6 @@
 // The game's telemetry option in a channel's attributes.xml: read, and written
-// with a backup of the channel's files first.
+// with a backup of the channel's files first; the passphrase the game keeps
+// there, read.
 #include "GameTelemetry.h"
 #include "Lang.h"
 
@@ -7,6 +8,8 @@
 #include <cstring>
 #include <fstream>
 #include <functional>
+#include <iterator>
+#include <string_view>
 #include <system_error>
 
 namespace SCMiner {
@@ -41,6 +44,33 @@ bool valueAt(const std::string& xml, const std::string& name, size_t& from, size
     return true;
 }
 
+// An attribute's value as text: XML's five escapes undone; false where it
+// has another
+bool unescaped(const std::string& value, std::string& text) {
+    static const std::pair<std::string_view, char> ESCAPES[] = {
+        {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&apos;", '\''}};
+    text.clear();
+    for (size_t i = 0; i < value.size();) {
+        if (value[i] != '&') {
+            text += value[i++];
+            continue;
+        }
+        const auto* e = std::find_if(std::begin(ESCAPES), std::end(ESCAPES),
+                                     [&](const auto& x) { return value.compare(i, x.first.size(), x.first) == 0; });
+        if (e == std::end(ESCAPES)) return false;
+        text += e->second;
+        i += e->first.size();
+    }
+    return true;
+}
+
+// Whether a client could send it, as the option's help in the exe has it
+bool sendable(const std::string& passphrase) {
+    return !passphrase.empty() && passphrase.size() <= PASSPHRASE_MOST && passphrase.front() != ' ' &&
+           passphrase.back() != ' ' &&
+           std::all_of(passphrase.begin(), passphrase.end(), [](char c) { return c >= 0x20 && c <= 0x7E; });
+}
+
 }  // namespace
 
 bool valueOf(const std::string& xml, const std::string& name, std::string& value) {
@@ -48,6 +78,11 @@ bool valueOf(const std::string& xml, const std::string& name, std::string& value
     if (!valueAt(xml, name, from, length)) return false;
     value = xml.substr(from, length);
     return true;
+}
+
+std::string passphraseIn(const std::string& xml) {
+    std::string value, text;
+    return valueOf(xml, PASSPHRASE, value) && unescaped(value, text) && sendable(text) ? text : std::string();
 }
 
 std::string withValue(const std::string& xml, const std::string& name, const std::string& value) {
@@ -158,6 +193,11 @@ bool apply(const GameFiles::Channel& channel, bool on, const fs::path& backupRoo
     info.detail = info.summary;
     if (GameFiles::writeBackup(backupRoot, channel.name, channel.user(), files, info, why).empty()) return false;
     return GameFiles::write(channel.user(), {{SETTINGS_FILE, now}}, why) >= 0;
+}
+
+std::string passphrase(const GameFiles::Channel& channel) {
+    GameFiles::File settings;
+    return GameFiles::readOne(channel.user(), SETTINGS_FILE, settings) ? passphraseIn(settings.data) : std::string();
 }
 
 }  // namespace GameTelemetry

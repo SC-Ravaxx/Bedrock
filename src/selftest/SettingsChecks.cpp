@@ -53,6 +53,18 @@ void checkGameTelemetry(bool& allPassed) {
                                T::withValue("", T::OPTION, "1").empty(),
                            "Game Telemetry: a name after all the others goes last, with the file's own line ends; "
                            "anything that is not a settings file is left alone");
+        // the passphrase the game made (5.0 PTU 13461600 keeps it so)
+        const auto with = [&](const std::string& passphrase) { return T::withValue(game, T::PASSPHRASE, passphrase); };
+        const std::string longest(T::PASSPHRASE_MOST, 'q');
+        allPassed &= check(T::passphraseIn(with("otter-lamp-quartz")) == "otter-lamp-quartz" &&
+                               T::passphraseIn(with("a&amp;b&quot;c&lt;d&gt;e&apos;f")) == "a&b\"c<d>e'f" &&
+                               T::passphraseIn(with(longest)) == longest && T::passphraseIn(with(longest + "q")).empty() &&
+                               T::passphraseIn(with(" otter")).empty() && T::passphraseIn(with("otter\tlamp")).empty() &&
+                               T::passphraseIn(with("otter&nbsp;lamp")).empty() && T::passphraseIn(with("")).empty() &&
+                               T::passphraseIn(game).empty(),
+                           "Game Telemetry: the passphrase the game made read out of its settings file, XML's escapes "
+                           "undone; none, or one no client could send - over 128 characters, a space at an end, not "
+                           "printable ASCII -, is none");
     }
     // ---- the game's exe: whether it has the option, read in pieces ----
     namespace fs = std::filesystem;
@@ -131,6 +143,16 @@ void checkGameTelemetry(bool& allPassed) {
         seen = T::look(game / "PTU", cache);
         allPassed &= check(seen.size() == 2 && seen[0].hasOption && seen[0].on && seen[0].external,
                            "Game Telemetry: a game updated is read again; the access for other PCs is seen");
+
+        // the passphrase the game made, in a channel's own settings file
+        writeFile(ptuFile, T::withValue(readFile(ptuFile), T::PASSPHRASE, "otter-lamp-quartz"));
+        const G::Channel* live = nullptr;
+        for (const G::Channel& c : channels) {
+            if (c.name == "LIVE") live = &c;
+        }
+        allPassed &= check(ptu && T::passphrase(*ptu) == "otter-lamp-quartz" && live && T::passphrase(*live).empty(),
+                           "Game Telemetry: a channel's passphrase read out of its own settings file - the PTU's; "
+                           "LIVE's has none");
     }
 }
 
