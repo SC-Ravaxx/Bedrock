@@ -111,6 +111,26 @@ void ShotRun::shootSettings() {
             shoot(gui.settingsHandle(), "settings_game_three.png", true);
         }
         gui.setGameTelemetry({live, ptu}, true, -1, false, std::string());
+        // ...a passphrase of the player's own: the field clicked and typed
+        // into, and then - Enter - kept, the game turning the call down
+        {
+            pump();
+            const Gdiplus::RectF field = gui.passphraseFieldForShot();
+            const LPARAM middle = MAKELPARAM((int)(field.X + field.Width / 2), (int)(field.Y + field.Height / 2));
+            SendMessageW(gui.settingsHandle(), WM_LBUTTONDOWN, 0, middle);
+            SendMessageW(gui.settingsHandle(), WM_LBUTTONUP, 0, middle);
+            for (const wchar_t c : std::wstring(L"otter-lamp-quartz")) {
+                SendMessageW(gui.settingsHandle(), WM_CHAR, (WPARAM)c, 0);
+            }
+            pump();
+            shoot(gui.settingsHandle(), "settings_game_passphrase.png", true);
+            SendMessageW(gui.settingsHandle(), WM_KEYDOWN, VK_RETURN, 0);
+            gui.setGameTelemetryTurnedDown("PTU");
+            pump();
+            shoot(gui.settingsHandle(), "settings_game_turned_down.png", true);
+            gui.setGameTelemetryTurnedDown(std::string());
+            gui.setTelemetryPassphrase(std::string());
+        }
         // ...the colours
         gui.settingsPageForShot(MinerGUI::PAGE_COLOURS);
         pump();

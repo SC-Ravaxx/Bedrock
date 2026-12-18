@@ -5,6 +5,15 @@
 #include <fstream>
 #include <iterator>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <wincrypt.h>
+#pragma comment(lib, "crypt32.lib")
+#endif
+
 namespace SCMiner {
 namespace WholeFile {
 
@@ -33,6 +42,51 @@ bool write(const std::filesystem::path& file, std::string_view text) {
     out.write(text.data(), static_cast<std::streamsize>(text.size()));
     out.close();
     return !out.fail();
+}
+
+bool writeSealed(const std::filesystem::path& file, const std::string& secret) {
+    std::string sealed;
+#ifdef _WIN32
+    DATA_BLOB in{(DWORD)secret.size(), (BYTE*)const_cast<char*>(secret.data())};
+    DATA_BLOB out{};
+    if (!CryptProtectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return false;
+    sealed.assign((const char*)out.pbData, out.cbData);
+    LocalFree(out.pbData);
+#else
+    sealed = secret;
+#endif
+    std::filesystem::path fresh = file;
+    fresh += ".new";
+    {
+        std::ofstream written(fresh, std::ios::binary | std::ios::trunc);
+        if (!written.is_open()) return false;
+        written.write(sealed.data(), (std::streamsize)sealed.size());
+        if (!written) return false;
+    }
+    std::error_code ec;
+#ifndef _WIN32
+    // the owner alone may read it
+    std::filesystem::permissions(fresh, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+                                 std::filesystem::perm_options::replace, ec);
+#endif
+    std::filesystem::rename(fresh, file, ec);
+    return !ec;
+}
+
+std::string readSealed(const std::filesystem::path& file) {
+    std::string sealed;
+    if (!read(file, sealed) || sealed.empty()) return "";
+#ifdef _WIN32
+    DATA_BLOB in{(DWORD)sealed.size(), (BYTE*)sealed.data()};
+    DATA_BLOB out{};
+    if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return "";
+    std::string secret((const char*)out.pbData, out.cbData);
+    SecureZeroMemory(out.pbData, out.cbData);
+    LocalFree(out.pbData);
+    return secret;
+#else
+    return sealed;
+#endif
 }
 
 }  // namespace WholeFile

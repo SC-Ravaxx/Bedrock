@@ -456,6 +456,11 @@ void Feed::run() {
     while (!stopping_) {
         const Socket s = connectTo(port_, 1000);
         if (s == NO_SOCKET) {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                state_.turnedDown = false;
+                state_.turnedDownWith.clear();
+            }
             if (!pause(againMs_)) break;
             continue;
         }
@@ -509,6 +514,7 @@ void Feed::run() {
             state_.last = std::move(newest);
             state_.events.insert(state_.events.end(), events.begin(), events.end());
             state_.turnedDown = false;
+            state_.turnedDownWith.clear();
         }
         closeSocket(s);
         {
@@ -516,7 +522,10 @@ void Feed::run() {
             state_.connected = false;
             // (the call ended before a message: turned down - as the game does
             // without its passphrase, or with an old one)
-            if (ended && !fed) state_.turnedDown = true;
+            if (ended && !fed) {
+                state_.turnedDown = true;
+                state_.turnedDownWith = passphrase;
+            }
         }
         if (!pause(againMs_)) break;
     }

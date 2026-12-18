@@ -1,6 +1,7 @@
 // The self-test of backups: the player's data out and back in, Blackbox's backups of
 // the game's files, and the game's settings files.
 #include "SelfTestSupport.h"
+#include "GameTelemetry.h"
 
 #include <ctime>
 
@@ -62,9 +63,10 @@ void checkBackup(bool& allPassed) {
                                !DB::carried("previous/2026-09-30 2015/craft_list.txt"),
                            "a backup carries the lists and a note's pictures, not a copy of the "
                            "game's texts, a loose picture or debug\\");
-        allPassed &= check(!DB::carried("install_id.txt") && !DB::carried("uex_key.dat"),
-                           "...nor the install's own number or the UEX key: a backup restored elsewhere is another "
-                           "install");
+        allPassed &= check(!DB::carried("install_id.txt") && !DB::carried("uex_key.dat") &&
+                               !DB::carried(SCMiner::GameTelemetry::TYPED_FILE),
+                           "...nor the install's own number, the UEX key or Game Telemetry's passphrase typed into "
+                           "the Settings: a backup restored elsewhere is another install");
     }
 
     // --- ...and the round trip over a real folder, which is where the

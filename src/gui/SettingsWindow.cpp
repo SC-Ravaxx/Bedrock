@@ -399,6 +399,7 @@ void MinerGUI::toggleSettings() {
         InvalidateRect(settings_, nullptr, TRUE);
     } else {
         endSettingsTyping(false);
+        endPassphraseTyping(true);
         if (settingsDrag_ >= 0) {
             settingsDrag_ = -1;
             windowSizeDragged_ = 0;   // (a size still being dragged is not taken)
@@ -1269,19 +1270,19 @@ void MinerGUI::paintSettings(HDC hdc) {
 
         // ---- Star Citizen: what Bedrock may change in the game's files ----
         if (settingsPage_ == PAGE_GAME) {
-            // Game Telemetry, ticked for every channel whose game has it
+            // Game Telemetry, ticked for every channel whose game has it - and
+            // under the channels a passphrase of the player's own for it
             {
                 bool any = false;
                 for (const GameTelemetry::Channel& c : telemetryChannels_) any = any || c.hasOption;
                 const int lines = telemetryKnown_ && !telemetryChannels_.empty() ? (int)telemetryChannels_.size() : 1;
-                const float h = scaleF(38) + scaleF(46) + scaleF(10) + lines * scaleF(22) +
-                                (telemetryNote_.empty() ? 0.0f : scaleF(22)) + scaleF(8);
-                card(Gdiplus::RectF(leftX, top, colW, h));
+                const float ly = top + scaleF(38) + scaleF(46) + scaleF(10);
+                const float passY = ly + lines * scaleF(22) + (telemetryNote_.empty() ? 0.0f : scaleF(22));
+                card(Gdiplus::RectF(leftX, top, colW, passY + scaleF(64) - top));
                 cardHead(leftX, top, colW, tr(L"GAME TELEMETRY"), tr(L"Changed while Star Citizen is closed"));
                 tickRow(Gdiplus::RectF(leftX + scaleF(12), top + scaleF(38), colW - scaleF(24), scaleF(46)),
                         telemetryTicked(telemetryChannels_, telemetryWanted_), tr(L"Game Telemetry"),
                         tr(L"Live game data for apps on this PC: ship, seat, health, aUEC"), 14, any);
-                float ly = top + scaleF(38) + scaleF(46) + scaleF(10);
                 // the states after the widest channel's name
                 std::vector<std::wstring> names;
                 for (const GameTelemetry::Channel& c : telemetryChannels_) names.push_back(toW(c.name));
@@ -1297,7 +1298,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                     g.DrawString(toW(c.name).c_str(), -1, &smallFont, Gdiplus::PointF(leftX + scaleF(16), cy + scaleF(3)),
                                  &faintBrush);
                     const bool waits = telemetryWanted_ >= 0 && c.hasOption && c.on != (telemetryWanted_ == 1);
-                    std::wstring first, rest;
+                    std::wstring first, rest, turnedDown;
                     Gdiplus::Color firstInk = COL_TEXT_DIM, restInk = COL_TEXT;
                     if (!c.hasOption) {
                         first = tr(L"Not in this game version");
@@ -1316,6 +1317,8 @@ void MinerGUI::paintSettings(HDC hdc) {
                         first = tr(L"On");
                         firstInk = COL_GREEN;
                         rest = c.external ? tr(L"  \u00B7  Other PCs too") : tr(L"  \u00B7  Local only");
+                        // ...and the running game turned Bedrock's call down
+                        if (c.name == telemetryTurnedDownChannel_) turnedDown = tr(L"  \u00B7  Passphrase refused");
                     } else {
                         first = tr(L"Off");
                     }
@@ -1328,6 +1331,13 @@ void MinerGUI::paintSettings(HDC hdc) {
                                      Gdiplus::RectF(valueX + widthOf(first, rowFont), cy, valueW, scaleF(18)), &oneLine,
                                      &restBrush);
                     }
+                    if (!turnedDown.empty()) {
+                        Gdiplus::SolidBrush red(COL_RED);
+                        g.DrawString(turnedDown.c_str(), -1, &rowFont,
+                                     Gdiplus::RectF(valueX + widthOf(first, rowFont) + widthOf(rest, rowFont), cy,
+                                                    valueW, scaleF(18)),
+                                     &oneLine, &red);
+                    }
                 }
                 if (!telemetryNote_.empty()) {
                     Gdiplus::SolidBrush red(COL_RED);
@@ -1336,6 +1346,7 @@ void MinerGUI::paintSettings(HDC hdc) {
                                                 scaleF(16)),
                                  &oneLine, &red);
                 }
+                drawPassphraseField(g, leftX + scaleF(12), passY, colW - scaleF(24));
             }
             // the game's texts: the boxes of the Blueprints window
             {
@@ -1727,6 +1738,8 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 if (!hit.rect.Contains(px, py)) continue;
                 // a click anywhere but in the hex field lets go of what was typed
                 if (hit.kind != 2) endSettingsTyping(false);
+                // ...and anywhere but in the passphrase's field keeps what was typed there
+                if (hit.kind != HIT_PASSPHRASE) endPassphraseTyping(true);
                 switch (hit.kind) {
                     case 0:
                         chooseColourSet(hit.value);
@@ -1830,11 +1843,15 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     case HIT_MARKER_LABEL:
                         markerLabelClicked(hit, markerLabelTickOn_, onMarkerLabel_);
                         break;
+                    case HIT_PASSPHRASE:
+                        passphraseClick(hwnd, px);
+                        break;
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
             endSettingsTyping(false);
+            endPassphraseTyping(true);
             return 0;
         }
         case WM_LBUTTONUP:
@@ -1859,6 +1876,12 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
             return 0;
         }
         case WM_CHAR: {
+            // the passphrase's field takes what is typed, Ctrl+V's character
+            // included (its paste is a key: passphraseKey)
+            if (passphraseTyping_) {
+                passphraseChar(hwnd, wParam);
+                return 0;
+            }
             wchar_t c = (wchar_t)wParam;
             if (c == 0x16) {
                 // Ctrl+V: a colour's figure off the clipboard, for the colour
@@ -1887,6 +1910,7 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
             return 0;
         }
         case WM_KEYDOWN:
+            if (passphraseTyping_ && passphraseKey(hwnd, wParam)) return 0;
             if (settingsTyping_) {
                 if (wParam == VK_RETURN) endSettingsTyping(true);
                 else if (wParam == VK_ESCAPE) endSettingsTyping(false);
@@ -1900,6 +1924,11 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
         case WM_TIMER:
             if (wParam == TIMER_SETTINGS_PULSE) {
                 settingsPulse_ = !settingsPulse_;
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (wParam == TIMER_PASSPHRASE_CARET) {
+                passphraseCaretOn_ = !passphraseCaretOn_;
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }

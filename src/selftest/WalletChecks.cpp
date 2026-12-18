@@ -353,22 +353,68 @@ void checkTelemetryFeed(bool& allPassed) {
         feed.setPassphrase("old-pass-word");
         feed.start();
         bool down = false, up = false;
+        std::string downWith = "-";
         const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while (!up && std::chrono::steady_clock::now() < until) {
             const T::Feed::State s = feed.look();
             if (s.turnedDown && !down) {
                 down = true;
+                downWith = s.turnedDownWith;
                 feed.setPassphrase("new-pass-word");
             }
-            up = down && s.connected && !s.turnedDown && s.last.uec == 1234567;
+            up = down && s.connected && !s.turnedDown && s.turnedDownWith.empty() && s.last.uec == 1234567;
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         feed.stop();
         game.join();
         if (server != NO_SOCK) shut(server);
-        allPassed &= check(server != NO_SOCK && down && turned >= 1 && up,
+        allPassed &= check(server != NO_SOCK && down && downWith == "old-pass-word" && turned >= 1 && up,
                            "Game Telemetry's stream: the game's passphrase sent with the call - turned down with an old "
-                           "one, the stream read once the new one is set");
+                           "one, which the stream says, and read once the new one is set");
+    }
+    // ...and a call that finds no game - it closed - says nothing of the
+    // one turned down before it
+    {
+        int port = 1;
+        Sock server = listenHere(port);
+        std::atomic<bool> answered{false};
+        std::thread game([&] {
+            const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            while (server != NO_SOCK && std::chrono::steady_clock::now() < until) {
+                if (!readyWithin(server, 100)) continue;
+                const Sock c = accept(server, nullptr, nullptr);
+                if (c == NO_SOCK) continue;
+                callOf(c);
+                const std::string answer =
+                    T::frameOf(4, 0, 0) + T::frameOf(1, 5, 1, std::string("\x88\x40\x0bgrpc-status\x02" "16", 17));
+                send(c, answer.data(), (int)answer.size(), 0);
+                closeGently(c);
+                answered = true;
+                return;
+            }
+        });
+        T::Feed feed(port, 50);
+        feed.setPassphrase("old-pass-word");
+        feed.start();
+        bool down = false, forgotten = false;
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(8);
+        while (!forgotten && std::chrono::steady_clock::now() < until) {
+            const T::Feed::State s = feed.look();
+            if (!down && s.turnedDown && s.turnedDownWith == "old-pass-word") {
+                down = true;
+                game.join();
+                shut(server);   // the game closed
+                server = NO_SOCK;
+            }
+            forgotten = down && !s.turnedDown && s.turnedDownWith.empty();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        feed.stop();
+        if (game.joinable()) game.join();
+        if (server != NO_SOCK) shut(server);
+        allPassed &= check(answered && down && forgotten,
+                           "Game Telemetry's stream: a call turned down is no longer said once a call finds no game - "
+                           "it closed");
     }
     {
         // Whether the game's server came up, off its log (5.0 PTU, 21 Nov

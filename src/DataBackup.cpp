@@ -2,6 +2,7 @@
 #include "Lang.h"
 
 #include "GameFiles.h"
+#include "GameTelemetry.h"
 #include "WholeFile.h"
 
 #include <algorithm>
@@ -76,8 +77,9 @@ bool carried(const std::string& path) {
     if (slash != std::string::npos) return true;
     if (top.rfind("game_text_", 0) == 0) return false;
     // the player's UEX secret key goes nowhere but where it was put - a
-    // backup is a file people hand around
-    if (top == "uex_key.dat") return false;
+    // backup is a file people hand around -, nor does Game Telemetry's
+    // passphrase typed into the Settings
+    if (top == "uex_key.dat" || top == GameTelemetry::TYPED_FILE) return false;
     // ...and the install's own number stays with the install: a backup
     // restored on another PC is another install
     if (top == "install_id.txt") return false;

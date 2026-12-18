@@ -612,7 +612,7 @@ bool MinerGUI::processMessages() {
             // without this a stray letter opens another window in the
             // middle of entering a figure.
             const bool inAmount = (refineryTyping_ >= 0 && msg.hwnd == refinery_) ||
-                                  (settingsTyping_ && msg.hwnd == settings_);
+                                  ((settingsTyping_ || passphraseTyping_) && msg.hwnd == settings_);
 
             if (!inEdit && !inAmount) {
                 switch (msg.wParam) {

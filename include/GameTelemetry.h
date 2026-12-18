@@ -35,6 +35,10 @@ constexpr const char* EXE_MARK = "server.game.telemetry.enabled";
 // ASCII without a space at either end (the option's help in the exe).
 constexpr const char* PASSPHRASE = "GameTelemetryPassphrase";
 constexpr size_t PASSPHRASE_MOST = 128;
+// ...and one the player typed into Bedrock's Settings, for when the game's
+// will not do (passphraseToSend): kept beside the player's data, sealed
+// (WholeFile::writeSealed) - never in a backup, the debug folder or a log
+constexpr const char* TYPED_FILE = "telemetry_passphrase.dat";
 
 // An attribute's value in the settings file's text; false where it has none
 bool valueOf(const std::string& xml, const std::string& name, std::string& value);
@@ -48,6 +52,15 @@ bool exeHasOption(const std::filesystem::path& exe, size_t piece = 8u << 20);
 // The passphrase in a settings file's text, XML's escapes undone; "" where
 // it has none, or none a client could send
 std::string passphraseIn(const std::string& xml);
+// Whether a client could send it, as the option's help in the exe has it
+bool sendable(const std::string& passphrase);
+// The passphrase for the next call: the game's own; the one typed into the
+// Settings once the game turned its own down - or the call without one,
+// where it has none -, and the game's again once that one is turned down too
+// (the game may have made a new one meanwhile). One typed that no client
+// could send is none.
+std::string passphraseToSend(const std::string& game, const std::string& typed, bool turnedDown,
+                             const std::string& turnedDownWith);
 
 // A channel, as the Settings show it
 struct Channel {

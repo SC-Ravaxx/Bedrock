@@ -64,14 +64,13 @@ bool unescaped(const std::string& value, std::string& text) {
     return true;
 }
 
-// Whether a client could send it, as the option's help in the exe has it
+}  // namespace
+
 bool sendable(const std::string& passphrase) {
     return !passphrase.empty() && passphrase.size() <= PASSPHRASE_MOST && passphrase.front() != ' ' &&
            passphrase.back() != ' ' &&
            std::all_of(passphrase.begin(), passphrase.end(), [](char c) { return c >= 0x20 && c <= 0x7E; });
 }
-
-}  // namespace
 
 bool valueOf(const std::string& xml, const std::string& name, std::string& value) {
     size_t from = 0, length = 0;
@@ -83,6 +82,11 @@ bool valueOf(const std::string& xml, const std::string& name, std::string& value
 std::string passphraseIn(const std::string& xml) {
     std::string value, text;
     return valueOf(xml, PASSPHRASE, value) && unescaped(value, text) && sendable(text) ? text : std::string();
+}
+
+std::string passphraseToSend(const std::string& game, const std::string& typed, bool turnedDown,
+                             const std::string& turnedDownWith) {
+    return sendable(typed) && turnedDown && turnedDownWith == game ? typed : game;
 }
 
 std::string withValue(const std::string& xml, const std::string& name, const std::string& value) {

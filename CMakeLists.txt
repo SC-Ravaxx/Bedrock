@@ -422,6 +422,7 @@ set(SOURCES
     src/gui/NewsWindow.cpp
     src/gui/SettingsWindow.cpp
     src/gui/TargetSound.cpp
+    src/gui/TelemetryPassphrase.cpp
     src/gui/PhoneView.cpp
     src/gui/PhonePages.cpp
     src/gui/RailDrag.cpp
@@ -780,6 +781,7 @@ else()
             src/gui/NewsWindow.cpp
             src/gui/SettingsWindow.cpp
             src/gui/TargetSound.cpp
+            src/gui/TelemetryPassphrase.cpp
             src/gui/PhoneView.cpp
             src/gui/PhonePages.cpp
             src/gui/RailDrag.cpp

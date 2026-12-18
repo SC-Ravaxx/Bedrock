@@ -78,6 +78,7 @@ constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
 #define TIMER_CREWS        17   // the Community page's crews, asked for every minute
 #define TIMER_CREW_CARET   18   // the post form's caret, blinking
 #define TIMER_CREW_COPIED  19   // a crew's name or handle copied: "Copied" a moment, then its words again
+#define TIMER_PASSPHRASE_CARET 20   // the Settings' passphrase field's caret, blinking
 #ifndef WM_APP
 #define WM_APP 0x8000   // (the Linux shim has none)
 #endif

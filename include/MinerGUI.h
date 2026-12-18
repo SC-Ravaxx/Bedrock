@@ -884,6 +884,15 @@ public:
     // ...and the running game's server not started, as its log says: the
     // log's channel and the port it could not open (0 none)
     void setGameTelemetryRefused(const std::string& channel, int port);
+    // ...and the log's channel where the game turned Bedrock's call down ("" none)
+    void setGameTelemetryTurnedDown(const std::string& channel);
+    // ...and the passphrase of the player's own its field keeps ("" none;
+    // TelemetryPassphrase.cpp), told as the field is let go of
+    using TelemetryPassphraseCallback = std::function<void(const std::string& passphrase)>;
+    void setTelemetryPassphraseCallback(TelemetryPassphraseCallback callback) {
+        onTelemetryPassphrase_ = std::move(callback);
+    }
+    void setTelemetryPassphrase(const std::string& passphrase);
     // The Settings' pages, down the window's left
     enum SettingsPage { PAGE_GENERAL, PAGE_COLOURS, PAGE_OVERLAY, PAGE_PHONE, PAGE_GAME, PAGE_COUNT };
     // The Star Citizen page in view: the app looks at the channels then
@@ -1106,6 +1115,8 @@ public:
     // ...WINDOW SIZE's slider held at a size, as while it is dragged; 0 lets
     // go of it without taking the size
     void windowSizeDragForShot(int percent);
+    // ...the Star Citizen page's passphrase field, where it was last drawn
+    Gdiplus::RectF passphraseFieldForShot() const { return passphraseRect_; }
     // --screenshot and --selftest: the phone switched on, listening on this
     // machine alone and saying it is at `lanAddress` (so a picture of the
     // settings has an address in it that is the same every time)
@@ -3127,7 +3138,27 @@ private:
     std::string telemetryNote_;
     std::string telemetryRefusedChannel_;     // (setGameTelemetryRefused)
     int telemetryRefusedPort_ = 0;
+    std::string telemetryTurnedDownChannel_;  // (setGameTelemetryTurnedDown)
     GameTelemetryCallback onGameTelemetry_;
+    // ...and its field for a passphrase of the player's own
+    // (TelemetryPassphrase.cpp): what is kept, the field while it has the
+    // keys - its text moved left as far as keeps the caret in view -, and
+    // where it was last drawn
+    std::string telemetryPassphrase_;
+    TelemetryPassphraseCallback onTelemetryPassphrase_;
+    TextField passphraseField_{false, GameTelemetry::PASSPHRASE_MOST};
+    bool passphraseTyping_ = false;
+    bool passphraseCaretOn_ = true;
+    char32_t passphraseHalf_ = 0;             // the first half of a character typed in two (fieldChar)
+    float passphraseShift_ = 0.0f;
+    Gdiplus::RectF passphraseRect_;
+    static constexpr int HIT_PASSPHRASE = 24;
+    void drawPassphraseField(Gdiplus::Graphics& g, float x, float y, float w);
+    void passphraseClick(HWND hwnd, float px);
+    bool passphraseKey(HWND hwnd, WPARAM key);
+    void passphraseChar(HWND hwnd, WPARAM typed);
+    void passphraseTouched(HWND hwnd);
+    void endPassphraseTyping(bool keep);
     bool settingsPulse_ = false;              // the preview's own beat
     // What colours.txt says, and the colours in use from it
     Colours::Settings colours_ = Colours::defaults();

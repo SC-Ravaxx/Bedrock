@@ -1,10 +1,12 @@
 // The Settings window's boxes that reach outside Bedrock: Game Telemetry in
-// the game's own settings files (GameTelemetry), Bedrock opened with the
-// RSI Launcher (LauncherStart), and the language for the next start.
+// the game's own settings files (GameTelemetry) and a passphrase of the
+// player's own for it, Bedrock opened with the RSI Launcher (LauncherStart),
+// and the language for the next start.
 #include "AppInternal.h"
 #include "Lang.h"
 #include "LauncherStart.h"
 #include "LabelSetting.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 
@@ -19,6 +21,11 @@ void Application::setupSettings() {
     gui_->setLauncherStartCallback([this](bool on) { setLauncherStart(on); });
     gui_->setGameTelemetryCallback([this](bool on) { setGameTelemetryWanted(on); });
     pushGameTelemetry();
+    // ...and the passphrase of the player's own its field keeps, for when
+    // the game's will not do (serviceTelemetryPassphrase)
+    telemetryTyped_ = WholeFile::readSealed(AppPaths::data() / GameTelemetry::TYPED_FILE);
+    gui_->setTelemetryPassphrase(telemetryTyped_);
+    gui_->setTelemetryPassphraseCallback([this](const std::string& passphrase) { setTelemetryPassphrase(passphrase); });
     // the General page's languages: a choice is written to region_config.txt
     // and read at the next start (the fonts and the windows' titles are set
     // as Bedrock starts); the language in use stays until then
@@ -61,6 +68,27 @@ void Application::pushGameTelemetry() {
         gui_->setGameTelemetry(telemetryChannels_, telemetryLooked_, telemetryWanted_, telemetryGameRunning_,
                                telemetryNote_);
     }
+}
+
+// A passphrase typed into the Star Citizen page, or the one there taken out:
+// kept sealed beside the player's data and in play from the next call that
+// needs it. The console says that, never what it is.
+void Application::setTelemetryPassphrase(const std::string& passphrase) {
+    telemetryTyped_ = passphrase;
+    const std::filesystem::path file = AppPaths::data() / GameTelemetry::TYPED_FILE;
+    bool kept = true;
+    if (passphrase.empty()) {
+        std::error_code ec;
+        std::filesystem::remove(file, ec);
+        kept = !ec;
+    } else {
+        kept = WholeFile::writeSealed(file, passphrase);
+    }
+    std::cout << "\nGame Telemetry: "
+              << (passphrase.empty() ? "no passphrase of the player's own"
+                                     : "a passphrase of the player's own, for when the game turns its own down")
+              << (kept ? "" : " - not written") << std::endl;
+    lastPassphraseLook_ = {};
 }
 
 // A look at the channels while the Star Citizen page is open - every few

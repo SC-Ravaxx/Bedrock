@@ -76,7 +76,11 @@ public:
         long long connectedAt = 0;   // Unix seconds the stream came up
         Frame last;                  // the newest message
         std::vector<int> events;     // the events since the last look
-        bool turnedDown = false;     // the game ended the last call before a message: no passphrase, or a wrong one
+        // The game ended the last call before a message - as it does without
+        // its passphrase, or with an old one -, and the passphrase that call
+        // sent ("" none). A call that finds no game - it closed - clears both.
+        bool turnedDown = false;
+        std::string turnedDownWith;
     };
     explicit Feed(int port = PORT, int againMs = AGAIN_MS);
     ~Feed();

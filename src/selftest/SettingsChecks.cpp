@@ -10,6 +10,7 @@
 #include "GameTelemetry.h"
 #include "Lang.h"
 #include "LauncherStart.h"
+#include "WholeFile.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -65,6 +66,23 @@ void checkGameTelemetry(bool& allPassed) {
                            "Game Telemetry: the passphrase the game made read out of its settings file, XML's escapes "
                            "undone; none, or one no client could send - over 128 characters, a space at an end, not "
                            "printable ASCII -, is none");
+        // ...and which goes with a call: the game's own; one typed into the
+        // Settings once the game turned its own down - or the call without
+        // one, where it has none -; the game's again once the typed one is
+        // turned down too, or the game has made a new one
+        allPassed &= check(T::passphraseToSend("game-one", "typed-one", false, "") == "game-one" &&
+                               T::passphraseToSend("game-one", "typed-one", true, "game-one") == "typed-one" &&
+                               T::passphraseToSend("game-one", "typed-one", true, "typed-one") == "game-one" &&
+                               T::passphraseToSend("game-two", "typed-one", true, "game-one") == "game-two" &&
+                               T::passphraseToSend("", "typed-one", false, "").empty() &&
+                               T::passphraseToSend("", "typed-one", true, "") == "typed-one" &&
+                               T::passphraseToSend("game-one", "", true, "game-one") == "game-one" &&
+                               T::passphraseToSend("game-one", "typed one ", true, "game-one") == "game-one" &&
+                               T::passphraseToSend("game-one", "typed-\xC3\xBC", true, "game-one") == "game-one",
+                           "Game Telemetry: the passphrase a call sends - the game's own; the one typed into the "
+                           "Settings once the game turned that down, or the call without one; the game's again once "
+                           "the typed one is turned down too, or the game has a new one; a typed one no client could "
+                           "send, never");
     }
     // ---- the game's exe: whether it has the option, read in pieces ----
     namespace fs = std::filesystem;
@@ -79,6 +97,26 @@ void checkGameTelemetry(bool& allPassed) {
                                !T::exeHasOption(root / "nothing.exe"),
                            "Game Telemetry: a game's exe has the option where its console variable is in it - found "
                            "across the seam of two pieces too");
+    }
+    // ---- a passphrase typed into the Settings, kept sealed ----
+    {
+        const fs::path kept = root / T::TYPED_FILE;
+        const bool written = SCMiner::WholeFile::writeSealed(kept, "otter-lamp-quartz");
+        std::string bytes;
+        SCMiner::WholeFile::read(kept, bytes);
+#ifdef _WIN32
+        const bool sealed = !bytes.empty() && bytes.find("otter-lamp-quartz") == std::string::npos;
+#else
+        const bool sealed = (fs::status(kept).permissions() & (fs::perms::group_all | fs::perms::others_all)) ==
+                            fs::perms::none;
+#endif
+        fs::path fresh = kept;
+        fresh += ".new";
+        allPassed &= check(written && sealed && SCMiner::WholeFile::readSealed(kept) == "otter-lamp-quartz" &&
+                               !fs::exists(fresh) && SCMiner::WholeFile::readSealed(root / "none.dat").empty(),
+                           "Game Telemetry: a passphrase typed into the Settings kept sealed - not as it is in its "
+                           "file under Windows, its owner's alone under Linux -, and read back as it was; none where "
+                           "there is no file");
     }
     // ---- a game folder: the channels looked at, the option written ----
     {

@@ -69,22 +69,33 @@ void Application::serviceWalletShips() {
 // without it, makes one once the option is on and keeps it in the channel's
 // settings file. Read there - the channel whose log Bedrock reads - as often
 // as the stream is tried while it does not come: the player can have a new
-// one made, and the game drops its apps then.
+// one made, and the game drops its apps then. Where the game turns it down,
+// or Bedrock finds none, the one the player typed into the Settings goes
+// (GameTelemetry::passphraseToSend).
 void Application::serviceTelemetryPassphrase(const Telemetry::Feed::State& state) {
     if (state.turnedDown && !telemetryTurnedDownSaid_) {
-        std::cout << "\nGame Telemetry: the game turns the call down - no passphrase in its settings, or an old one"
-                  << std::endl;
+        std::cout << "\nGame Telemetry: the game turns the call down - no passphrase, or an old one" << std::endl;
     }
     telemetryTurnedDownSaid_ = state.turnedDown;
-    const auto now = std::chrono::steady_clock::now();
-    if (state.connected || library_.gameLog().empty() ||
-        now - lastPassphraseLook_ < std::chrono::milliseconds(Telemetry::AGAIN_MS)) {
-        return;
+    // ...and the Star Citizen page says so beside the log's channel
+    const std::string turnedDown =
+        state.turnedDown && !library_.gameLog().empty() ? library_.gameLog().parent_path().filename().string()
+                                                        : std::string();
+    if (gui_ && turnedDown != telemetryTurnedDownShown_) {
+        telemetryTurnedDownShown_ = turnedDown;
+        gui_->setGameTelemetryTurnedDown(turnedDown);
     }
+    const auto now = std::chrono::steady_clock::now();
+    if (state.connected || now - lastPassphraseLook_ < std::chrono::milliseconds(Telemetry::AGAIN_MS)) return;
     lastPassphraseLook_ = now;
-    GameFiles::Channel channel;
-    channel.folder = library_.gameLog().parent_path();
-    telemetryFeed_->setPassphrase(GameTelemetry::passphrase(channel));
+    std::string game;
+    if (!library_.gameLog().empty()) {
+        GameFiles::Channel channel;
+        channel.folder = library_.gameLog().parent_path();
+        game = GameTelemetry::passphrase(channel);
+    }
+    telemetryFeed_->setPassphrase(
+        GameTelemetry::passphraseToSend(game, telemetryTyped_, state.turnedDown, state.turnedDownWith));
 }
 
 void Application::serviceWallet() {

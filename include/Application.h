@@ -721,10 +721,16 @@ private:
     void serviceWallet();
     std::unique_ptr<Telemetry::Feed> telemetryFeed_;
     // ...the passphrase the game asks of it, out of the settings of the
-    // channel whose log Bedrock reads
+    // channel whose log Bedrock reads - or the one the player typed into the
+    // Star Citizen page, where the game turns that down (TYPED_FILE; set
+    // from the field there, SettingsService.cpp) -, and the channel the page
+    // was told the game turned the call down in ("" none)
     void serviceTelemetryPassphrase(const Telemetry::Feed::State& state);
+    void setTelemetryPassphrase(const std::string& passphrase);
     std::chrono::steady_clock::time_point lastPassphraseLook_{};
     bool telemetryTurnedDownSaid_ = false;
+    std::string telemetryTyped_;
+    std::string telemetryTurnedDownShown_;
     // ...whether the game's server came up at all, off its log (the lines
     // from PluginService.cpp), and what the Settings were told of it
     Telemetry::Startup telemetryStartup_;
