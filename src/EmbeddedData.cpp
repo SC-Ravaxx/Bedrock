@@ -60,6 +60,7 @@ BEDROCK_BLOB(bedrock_blob_selftest_prospector_short, BEDROCK_TESTS_DIR "/scanpan
 BEDROCK_BLOB(bedrock_blob_selftest_five_golem, BEDROCK_TESTS_DIR "/scanpanel/panel5_golem.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_mole, BEDROCK_TESTS_DIR "/scanpanel/panel5_mole_pilot.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_turret, BEDROCK_TESTS_DIR "/scanpanel/panel5_turret.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_turret_1218, BEDROCK_TESTS_DIR "/scanpanel/panel5_turret_1218.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_torite, BEDROCK_TESTS_DIR "/scanpanel/panel5_torite.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_golem_app, BEDROCK_TESTS_DIR "/scanpanel/panel5_golem_app.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_mole_811, BEDROCK_TESTS_DIR "/scanpanel/panel5_mole_075811.png")
@@ -197,6 +198,8 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"SELFTEST_FIVE_GOLEM", bedrock_blob_selftest_five_golem_start, bedrock_blob_selftest_five_golem_end},
         {"SELFTEST_FIVE_MOLE", bedrock_blob_selftest_five_mole_start, bedrock_blob_selftest_five_mole_end},
         {"SELFTEST_FIVE_TURRET", bedrock_blob_selftest_five_turret_start, bedrock_blob_selftest_five_turret_end},
+        {"SELFTEST_FIVE_TURRET_1218", bedrock_blob_selftest_five_turret_1218_start,
+         bedrock_blob_selftest_five_turret_1218_end},
         {"SELFTEST_FIVE_TORITE", bedrock_blob_selftest_five_torite_start, bedrock_blob_selftest_five_torite_end},
         {"SELFTEST_FIVE_GOLEM_APP", bedrock_blob_selftest_five_golem_app_start,
          bedrock_blob_selftest_five_golem_app_end},

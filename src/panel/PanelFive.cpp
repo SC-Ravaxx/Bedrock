@@ -447,7 +447,9 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     if (byColour) panel.note += " by colour";
     panel.note += model.note;
     panel.note += turret.note;
-    if (!model.taken && (column.score < bar || !fits(column))) return false;
+    // (the turret's row in its labels' colour stands on the label words the
+    // line reader read there, under the turret's bar too: turretByColour)
+    if (!model.taken && !turret.taken && (column.score < bar || !fits(column))) return false;
     // ...seen only so where the ink alone would not have shown the panel
     // there, or by the model (weak unless SCMINER_FIVE_MODEL_FULL takes it clean)
     const bool weakModel = model.taken && !model.clean;

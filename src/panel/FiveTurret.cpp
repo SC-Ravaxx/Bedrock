@@ -34,14 +34,25 @@ namespace five_detail {
 // colour (colourInkOf, refineColumnAt). Taken where it stands at the
 // turret's bar there and the line reader reads two of MASS, RESISTANCE and
 // INSTABILITY beside it (labelWordsAt: at a panel's sure columns 2 or 3 on
-// 300 of 300 looks, one row off 0 of 60). So the colour comes from the
-// panel itself, never from a table per ship, and the place from the
-// turret's row as the ink found it. A look seen so is weak (readPanelFive:
-// as one by colour under the sure bar, FiveLook::colourBelowBar) - it
-// agrees, or gives a rock where the game's data vouch for it, never alone.
+// 300 of 300 looks, one row off 0 of 60), or where it stands at
+// TURRET_THREE_WORDS_BAR and the line reader reads all three. So the colour
+// comes from the panel itself, never from a table per ship, and the place
+// from the turret's row as the ink found it. A look seen so is weak
+// (readPanelFive: as one by colour under the sure bar,
+// FiveLook::colourBelowBar) - it agrees, or gives a rock where the game's
+// data vouch for it, never alone.
 // SCMINER_FIVE_NO_TURRET_COLOUR=1: never (the bench, for comparing);
 // SCMINER_FIVE_TURRET_PROBE=1: everything measured into the note, nothing
 // taken (the bench's replica).
+//
+// The turret's row over sunlit rock (5.0 PTU 13461600, his snapshot of 18
+// December 2026, 110630): its labels pale (248/220/200; 249/154/93 on the
+// grass of 1 December), the column at 0.64 in the ink and in that colour,
+// and the line reader read all three label words there. Off the panel the
+// colour column stayed at 0.37 to 0.64 over the 500 looks of 1 December
+// (turret round 1); the two at 0.62 and 0.64 read no label word.
+constexpr double TURRET_THREE_WORDS_BAR = 0.6;
+
 TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& underneath, double screen,
                           const cv::Rect& turretBand, double floorBar, double turretBar, TextLineReader& lines) {
     TurretLook look;
@@ -72,7 +83,7 @@ TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& 
                       colour[0], there.score, there.labels.x, there.labels.y, there.scale);
         look.note += note;
     }
-    if (there.score < (probe ? 0.6 : turretBar) || !turretRow(there.labels, bgr.size())) return look;
+    if (there.score < TURRET_THREE_WORDS_BAR || !turretRow(there.labels, bgr.size())) return look;
     std::string texts;
     const int words = labelWordsAt(bgr, there.labels, there.scale, lines, probe ? &texts : nullptr);
     if (probe) {
@@ -80,7 +91,7 @@ TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& 
         look.note += note;
         return look;
     }
-    if (words < 2) return look;
+    if (words < (there.score >= turretBar ? 2 : 3)) return look;
     look.taken = true;
     look.column = there;
     std::snprintf(note, sizeof(note), "; turret by colour (ink %.2f) words %d", underneath.score, words);

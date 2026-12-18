@@ -188,6 +188,32 @@ void checkFivePanel(bool& allPassed) {
                                        byColour.note.substr(0, 150) + " / " + inGrassColour.note.substr(0, 60) + " / " +
                                        grassAlone.note.substr(0, 60) + ")");
             }
+            // His turret snapshot of 18 December 2026 (5.0 PTU 13461600,
+            // 110630, HDR desktop, tone mapped): the row over sunlit rock,
+            // its labels pale, a Torite rock of 51 kg, 31%, 8.38, 1.65 SCU.
+            // The ink alone and the labels' own colour stand at 0.64 there,
+            // under the turret's bar, and the line reader reads all three
+            // label words: a weak look at the place. (The figures and the
+            // list come by line over the looks, as in the app: --panelbench.)
+            {
+                const cv::Mat cut = testPicture("scanpanel/panel5_turret_1218.png", L"SELFTEST_FIVE_TURRET_1218");
+                const PanelSwitches keep;
+                SCMiner::setPanelToneMapped(true);
+                const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, 2300, 1090);
+                SCMiner::TextLineReader* const lines = panelLinesFive();
+                SCMiner::ScanPanel byInk, byWords;
+                const bool inkSees = !cut.empty() && SCMiner::readPanelFive(screen, byInk, nullptr);
+                const bool wordsSee =
+                    !cut.empty() && lines && lines->ready() && SCMiner::readPanelFive(screen, byWords, lines);
+                const SCMiner::FiveLook weak = SCMiner::lastFiveLook();
+                allPassed &= check(!inkSees && wordsSee && std::abs(byWords.labels.x - 2389) <= 6 &&
+                                       std::abs(byWords.labels.y - 1179) <= 6 && weak.seen && weak.colourBelowBar &&
+                                       byWords.note.find("turret by colour") != std::string::npos,
+                                   "5.0 panel on the MOLE turret's row over sunlit rock: under the turret's bar, "
+                                   "taken where the line reader reads all three label words, a weak look; the ink "
+                                   "alone gives none (got " + byInk.note.substr(0, 60) + " / " +
+                                       byWords.note.substr(0, 150) + ")");
+            }
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
             // mapped): 4975, 24%, 168.58, 15.04 SCU. The resistance reads
