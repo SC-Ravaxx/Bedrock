@@ -129,13 +129,11 @@ std::wstring toW(const std::string& s) {
 }
 
 std::wstring formatNumber(long long value) {
-    std::wstring s = std::to_wstring(value);
-    int insertPos = static_cast<int>(s.length()) - 3;
-    while (insertPos > 0) {
-        s.insert(insertPos, L",");
-        insertPos -= 3;
-    }
-    return s;
+    std::wstring digits = std::to_wstring(value);
+    const bool negative = digits[0] == L'-';
+    if (negative) digits.erase(0, 1);
+    for (int at = (int)digits.size() - 3; at > 0; at -= 3) digits.insert((size_t)at, L",");
+    return negative ? L"-" + digits : digits;
 }
 
 void addRoundRect(Gdiplus::GraphicsPath& path, const Gdiplus::RectF& r, float radius) {

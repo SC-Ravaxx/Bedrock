@@ -264,6 +264,7 @@ void checkCargoPack(bool& allPassed);
 void checkSessionRecording(bool& allPassed);
 void checkTypedCaret(bool& allPassed);
 void checkHalfPixelType(bool& allPassed);
+void checkFormatNumber(bool& allPassed);
 void checkStateColumn(bool& allPassed);
 void checkTourLinks(bool& allPassed);
 void checkSystemWideKeys(bool& allPassed);

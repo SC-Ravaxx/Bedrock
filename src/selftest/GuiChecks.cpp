@@ -4,6 +4,7 @@
 // half pixel, the overlay in screen captures, and the system-wide keys handed to the
 // desktop's portal on Linux.
 #include "SelfTestSupport.h"
+#include "../gui/GuiInternal.h"
 #ifndef _WIN32
 #include "PortalHotkeys.h"
 #include "Win32Shim.h"   // MOD_ and VK_
@@ -11,6 +12,8 @@
 #include "RailOrder.h"
 #include "TypeSetting.h"
 #include "TypedLine.h"
+
+#include <climits>
 
 namespace selftest_detail {
 
@@ -850,6 +853,18 @@ void checkHalfPixelType(bool& allPassed) {
 #else
     (void)allPassed;
 #endif
+}
+
+// formatNumber (GuiInternal.cpp): the digits grouped by three, then the sign - a negative whose digits were a
+// multiple of three came out "-,126,000" (C2 found it)
+void checkFormatNumber(bool& allPassed) {
+    using SCMiner::formatNumber;
+    allPassed &= check(formatNumber(0) == L"0" && formatNumber(999) == L"999" && formatNumber(1000) == L"1,000" &&
+                           formatNumber(-1) == L"-1" && formatNumber(-999) == L"-999" &&
+                           formatNumber(-126000) == L"-126,000" && formatNumber(-1000000) == L"-1,000,000" &&
+                           formatNumber(LLONG_MIN + 1) == L"-9,223,372,036,854,775,807",
+                       "a number's digits grouped by three, then its sign - 0, 999, 1,000, -1, -999, -126,000, "
+                       "-1,000,000 and the smallest long long but one");
 }
 
 void checkTourLinks(bool& allPassed) {

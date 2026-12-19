@@ -125,6 +125,7 @@ int runSelfTest() {
     checkSessionRecording(allPassed);
     checkTypedCaret(allPassed);
     checkHalfPixelType(allPassed);
+    checkFormatNumber(allPassed);
     checkStateColumn(allPassed);
     checkTourLinks(allPassed);
     checkSystemWideKeys(allPassed);

@@ -151,6 +151,7 @@ std::wstring shownW(const std::string& english);
 // kinds of signature ("ROC Deposit", "FPS Minable", "Salvage") - looked up
 std::wstring groupNameW(const std::string& name);
 
+// 1,234,567: the digits grouped by three, then the sign ("-126,000")
 std::wstring formatNumber(long long value);
 
 void addRoundRect(Gdiplus::GraphicsPath& path, const Gdiplus::RectF& r, float radius);
