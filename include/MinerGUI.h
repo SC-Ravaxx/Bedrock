@@ -940,6 +940,10 @@ public:
     // The part of a scroll view from `viewTop` to `viewBottom` a line from `top` to `bottom` shows in: the view, its
     // edge pulled before the line where it would cut it - whole or not at all (wholeLineClip). Public for the self-test.
     static std::pair<float, float> wholeLineSpan(float viewTop, float viewBottom, float top, float bottom);
+    // What one Esc closes on the Wallet page: the open thing shown - a change's panel where the day shown holds the
+    // change, BY ACTIVITY's row on Summary (tab 1); another tab's or day's stays open. Public for the self-test.
+    enum class WalletEsc { Nothing, Panel, Activity };
+    static WalletEsc walletEscCloses(int tab, const WalletDay* dayShown, long long panelAt, int activityOpen);
     // The savings goal's picker (WalletGoalCard.cpp): UEX's ship prices as the
     // app fetched them - null while none came - and why not ("" when all went
     // well); the goal's price follows them. Wanted while the picker is up on
@@ -2200,7 +2204,6 @@ private:
     void pressWalletChange(int kind, int value);
     void setWalletKindHere(long long at, const std::string& kind);
     void exportWalletCsv();
-    bool closeWalletPanel();   // Esc: true where it closed the panel
     // The SPLIT panel (WalletSplitPanel.cpp): among how many - kept while Bedrock runs -, the refinery bill taken off
     // first (ticked again for each change opened), "Copied" said on its button for a moment (TIMER_WALLET_COPIED)
     int walletSplitPlayers_ = SPLIT_PLAYERS_MIN;
@@ -2215,6 +2218,10 @@ private:
     // The day the balance is from: the one going on, else the last (also
     // while the game loads, and with Game Telemetry off); -1 none (WalletPage.cpp)
     int walletCurrent() const;
+    // ...the day whose course and changes the page shows (the Day tab's, History's pick; -1 none), and Esc on the
+    // page: the open thing shown closed (walletEscCloses) - false where there was none
+    int walletShownDay() const;
+    bool closeWalletShown();
     // The Summary's period (WalletPeriod: Today, the last 7 or 30 days, all),
     // kept while the app runs; the row that picks it under the tabs (hit kind
     // 10, the period) - the y under it -, and the chart of its days, a card
@@ -2233,8 +2240,6 @@ private:
     float walletActivityHeight(const ActivitySums& sums) const;
     float drawWalletActivity(Gdiplus::Graphics& g, const Gdiplus::RectF& at, const ActivitySums& sums,
                              const Gdiplus::RectF& view);
-    // ...the row opened closed again (Esc's, the page up); false where none was
-    bool closeWalletActivity();
     // The page's clip for a line from `top` to `bottom`: the view, pulled
     // before the line where its edge would cut it (drawn whole or not at all) - and that clip, for its hits
     static Gdiplus::RectF wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float top, float bottom);

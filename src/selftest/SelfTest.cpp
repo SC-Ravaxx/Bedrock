@@ -122,6 +122,7 @@ int runSelfTest() {
     checkWalletSaleLiveOnly(allPassed);
     checkWalletGoal(allPassed);
     checkWalletWholeLines(allPassed);
+    checkWalletEsc(allPassed);
     checkRailOrder(allPassed);
     checkCargoPack(allPassed);
     checkSessionRecording(allPassed);

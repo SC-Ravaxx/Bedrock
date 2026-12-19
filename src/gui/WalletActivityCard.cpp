@@ -282,13 +282,6 @@ Gdiplus::RectF MinerGUI::wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::Rect
     return clip;
 }
 
-bool MinerGUI::closeWalletActivity() {
-    if (walletActivityOpen_ < 0 || !walletPage_ || !railShown()) return false;
-    walletActivityOpen_ = -1;
-    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
-    return true;
-}
-
 void MinerGUI::walletActivityForShot(int activity) {
     walletActivityOpen_ = activity >= 0 && activity < WALLET_ACTIVITIES ? activity : -1;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);

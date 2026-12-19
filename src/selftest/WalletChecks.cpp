@@ -2210,4 +2210,28 @@ void checkWalletWholeLines(bool& allPassed) {
                        "the foot and at the head; one inside, cut by a pixel or less, or wholly outside keeps the view");
 }
 
+// One Esc on the Wallet page (MinerGUI::walletEscCloses): the open thing of what is shown - a change's panel on the
+// day shown, BY ACTIVITY's row on Summary; what another tab or day holds open stays
+void checkWalletEsc(bool& allPassed) {
+    using namespace SCMiner;
+    using Esc = MinerGUI::WalletEsc;
+    Wallet::Change sold, fined;   // (made up: a sale today, a fine the day before)
+    sold.at = 1766160000;
+    fined.at = 1766073600;
+    WalletDay today, yesterday;
+    today.changes = {sold};
+    yesterday.changes = {fined};
+    const bool day = MinerGUI::walletEscCloses(0, &today, sold.at, 2) == Esc::Panel &&
+                     MinerGUI::walletEscCloses(0, &today, 0, 2) == Esc::Nothing;
+    const bool summary = MinerGUI::walletEscCloses(1, nullptr, sold.at, 2) == Esc::Activity &&
+                         MinerGUI::walletEscCloses(1, nullptr, sold.at, -1) == Esc::Nothing;
+    const bool history = MinerGUI::walletEscCloses(2, &yesterday, fined.at, 2) == Esc::Panel &&
+                         MinerGUI::walletEscCloses(2, &yesterday, sold.at, -1) == Esc::Nothing &&
+                         MinerGUI::walletEscCloses(2, nullptr, fined.at, 2) == Esc::Nothing;
+    allPassed &= check(day && summary && history,
+                       "Wallet page: one Esc closes the open thing of what is shown - a change's panel on the day "
+                       "shown, BY ACTIVITY's row on Summary; a panel left open on another tab or day, or Summary's "
+                       "row on another tab, stays");
+}
+
 }  // namespace selftest_detail

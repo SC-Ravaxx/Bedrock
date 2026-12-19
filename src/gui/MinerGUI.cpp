@@ -691,10 +691,9 @@ bool MinerGUI::processMessages() {
                             showLoadout(false);
                             continue;
                         }
-                        // ...and a Wallet change's panel, KIND or SPLIT (WalletChange.cpp)
-                        if (closeWalletPanel()) continue;
-                        // ...then the Summary's open BY ACTIVITY row (WalletActivityCard.cpp)
-                        if (closeWalletActivity()) continue;
+                        // ...and the Wallet page's open thing shown: a change's panel, KIND or SPLIT, or
+                        // the Summary's BY ACTIVITY row (walletEscCloses)
+                        if (closeWalletShown()) continue;
                         break;
                     case 'B':
                         toggleCrafting();

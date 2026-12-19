@@ -147,6 +147,38 @@ int MinerGUI::walletCurrent() const {
     return count > 0 ? count - 1 : -1;
 }
 
+// On the Day tab the day going on, else the last one; on History the day picked there
+int MinerGUI::walletShownDay() const {
+    const int count = (int)walletDays_.size(), current = walletCurrent();
+    if (walletTab_ == 1) return -1;
+    if (walletTab_ == 2) return walletPick_ >= 0 && walletPick_ < count && walletPick_ != current ? walletPick_ : -1;
+    return current >= 0 ? current : count - 1;
+}
+
+MinerGUI::WalletEsc MinerGUI::walletEscCloses(int tab, const WalletDay* dayShown, long long panelAt, int activityOpen) {
+    if (dayShown && panelAt != 0) {
+        for (const Wallet::Change& c : dayShown->changes) {
+            if (c.at == panelAt) return WalletEsc::Panel;
+        }
+    }
+    if (tab == 1 && activityOpen >= 0) return WalletEsc::Activity;
+    return WalletEsc::Nothing;
+}
+
+// (the goal's picker, in the tabs' place, takes its own Esc: walletGoalKey)
+bool MinerGUI::closeWalletShown() {
+    if (!walletPage_ || !railShown() || walletGoalPickerUp()) return false;
+    const int day = walletShownDay();
+    const WalletDay* shown = day >= 0 ? &walletDays_[(size_t)day] : nullptr;
+    switch (walletEscCloses(walletTab_, shown, walletOpen_, walletActivityOpen_)) {
+        case WalletEsc::Panel: walletOpen_ = 0; break;
+        case WalletEsc::Activity: walletActivityOpen_ = -1; break;
+        case WalletEsc::Nothing: return false;
+    }
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+    return true;
+}
+
 std::wstring MinerGUI::railWalletWord(Gdiplus::Color& ink, bool& figure) const {
     ink = Gdiplus::Color(0, 0, 0, 0);
     figure = false;
@@ -453,8 +485,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const bool history = walletTab_ == 2;
     const bool summary = walletTab_ == 1;
     const bool picked = history && walletPick_ >= 0 && walletPick_ < count && walletPick_ != current;
-    // the Day tab: the day going on, else the last one
-    const int shown = summary ? -1 : history ? (picked ? walletPick_ : -1) : (current >= 0 ? current : count - 1);
+    const int shown = walletShownDay();
     // ...each card naming its day: TODAY while the game runs, else as seen now
     const auto nameOf = [&](int i, bool going) {
         return going ? std::wstring(tr(L"TODAY")) : dayName(days[(size_t)i].from(), wallet_.now);

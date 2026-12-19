@@ -211,13 +211,6 @@ void MinerGUI::exportWalletCsv() {
     WholeFile::write(std::filesystem::path(path), walletCsv(wallet_.sessions));
 }
 
-bool MinerGUI::closeWalletPanel() {
-    if (walletOpen_ == 0 || !walletPage_ || !railShown()) return false;
-    walletOpen_ = 0;
-    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
-    return true;
-}
-
 void MinerGUI::walletOpenForShot(long long at) {
     walletOpen_ = at;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
