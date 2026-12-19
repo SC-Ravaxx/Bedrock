@@ -9,6 +9,7 @@
 #include "DevSwitch.h"
 #include "MinerGUI.h"
 #include "Wallet.h"
+#include "WalletActivity.h"
 #include "RefineryOrders.h"
 #include "UexPrices.h"
 
@@ -376,6 +377,135 @@ void ShotRun::shootWalletPeriods() {
         shootPhone(PhoneServer::View::Wallet, 1170, "phone_wallet_summary_7.png");
         // (its own tab and period back as they were)
         tap(10, 0, "Today");
+        tap(3, 0, "Day");
+        gui.phoneOffForShot();
+    }
+    gui.walletPeriodForShot(0);
+    view.mode = V::Closed;
+    view.sessions.clear();
+    gui.setWallet(view);
+    gui.railPickForShot(MinerGUI::RailItem::Scan);
+    pump();
+}
+
+namespace {
+
+// A session's time by activity, made up: one span after the other from its
+// start, `minutes` each
+struct Spent {
+    int minutes;
+    WalletActivity activity;
+    const char* ship;
+};
+
+Wallet::Session timed(Wallet::Session s, const std::vector<Spent>& spent) {
+    long long from = s.from;
+    for (const Spent& p : spent) {
+        Wallet::Span span;
+        span.from = from;
+        span.to = from + p.minutes * 60LL;
+        span.activity = p.activity;
+        span.ship = p.ship ? p.ship : "";
+        s.spans.push_back(span);
+        from = span.to;
+    }
+    return s;
+}
+
+// Days of play to 20 November, made up: three in early November before the
+// time was recorded (amounts only), then the last week's four with their time
+// - mining in a Prospector and a MOLE, a hauling contract, a trade run, a
+// gathering order - adding up to the approved mockup's week (+858,062 in
+// 12 h 50 min; Mining +626,580 in 6 h 40 min)
+std::vector<Wallet::Session> activityDays() {
+    using A = WalletActivity;
+    const char* const ARC = " \xC2\xB7 ARC-L1 Wide Forest Station";
+    const auto label = [](const char* what, const char* where) { return std::string(what) + where; };
+    const std::string refine = label("Refinery order", ARC);
+    const std::string quant = label("Sold 35 SCU Quantainium", ARC), taranite = label("Sold 24 SCU Taranite", ARC),
+                      bexalite = label("Sold 12 SCU Bexalite", ARC), gold = label("Sold 2 SCU Gold", ARC);
+    const std::string bought = "Bought 96 SCU Medical Supplies \xC2\xB7 Area18 TDD",
+                      sold = "Sold 96 SCU Medical Supplies \xC2\xB7 Lorville TDD";
+    std::vector<Wallet::Session> days;
+    long long balance = 3120000;
+    const auto add = [&](Wallet::Session s) {
+        balance = s.last();
+        days.push_back(std::move(s));
+    };
+    add(session(3, 19, 10, 21, 40, balance,
+                {{20, -9800, refine.c_str()}, {120, 214560, taranite.c_str()}, {140, 25000, "Contract: Crash the Party"}}));
+    add(session(6, 20, 0, 21, 30, balance,
+                {{15, -4230, "Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each"}, {70, 18400, gold.c_str()}}));
+    add(session(9, 18, 30, 21, 0, balance, {{100, 128240, "Contract: Large Multi-Pickup Supply Run"}}));
+    add(timed(session(17, 17, 40, 21, 30, balance, {{20, -12600, refine.c_str()}, {200, 312880, quant.c_str()}}),
+              {{230, A::Mining, "MISC Prospector"}}));
+    add(timed(session(18, 19, 0, 22, 0, balance,
+                      {{40, 128240, "Contract: Large Multi-Pickup Supply Run"},
+                       {130, -4230, "Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each"},
+                       {150, -16338, "Insurance claim \xC2\xB7 Anvil F7C-M Super Hornet Mk II"}}),
+              {{125, A::Contracts, nullptr}, {55, A::Other, nullptr}}));
+    add(timed(session(19, 20, 10, 23, 0, balance,
+                      {{10, -172800, bought.c_str()}, {110, 280410, sold.c_str()}, {140, -7650, "Bought P4-AR Rifle"}}),
+              {{110, A::Trading, nullptr}, {60, A::Other, nullptr}}));
+    add(timed(session(20, 17, 31, 20, 41, balance,
+                      {{12, -12000, "Insurance claim \xC2\xB7 Argo MOLE"},
+                       {60, -12260, refine.c_str()},
+                       {140, 214560, taranite.c_str()},
+                       {150, 117600, bexalite.c_str()},
+                       {165, 18400, "Contract: Med. Purchase Order: Ship Mined Ore"},
+                       {175, 25000, "Contract: Crash the Party"},
+                       {185, -1150, nullptr}}),
+              {{20, A::Other, nullptr}, {170, A::Mining, "Argo MOLE"}}));
+    return days;
+}
+
+}  // namespace
+
+void ShotRun::shootWalletActivity() {
+    using V = MinerGUI::WalletView;
+    // Summary by activity: the last 7 days, Mining opened, Trading opened;
+    // today; the last 30 days (the early November days' amounts without
+    // time); and on a phone, a row opened by a tap
+    V view;
+    view.mode = V::Live;
+    view.sessions = activityDays();
+    view.now = at(20, 20, 41);
+    gui.setWallet(view);
+    gui.walletPageForShot(1, -1);
+    gui.walletPeriodForShot(1);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_activity.png");
+    gui.walletActivityForShot((int)WalletActivity::Mining);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_activity_mining.png");
+    gui.walletActivityForShot((int)WalletActivity::Trading);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_activity_trading.png");
+    gui.walletActivityForShot(-1);
+    gui.walletPeriodForShot(0);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_activity_today.png");
+    gui.walletPeriodForShot(2);
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_activity_30.png");
+    if (gui.phoneForShot("192.168.178.20")) {
+        int x = 0, y = 0;
+        const auto tap = [&](int kind, int value, const char* what) {
+            gui.phonePictureForShot(PhoneServer::View::Wallet, 1170);
+            if (!gui.walletSpotForShot(kind, value, x, y)) {
+                std::cout << "phone_wallet_activity.png: no " << what << " to tap" << std::endl;
+                return;
+            }
+            std::cout << "phone tap on " << what << " at " << x << "," << y << std::endl;
+            gui.phoneTapForShot(PhoneServer::View::Wallet, x, y);
+            pump();
+        };
+        tap(3, 1, "Summary");
+        tap(10, 0, "Today");
+        tap(30, (int)WalletActivity::Mining, "Mining");
+        shootPhone(PhoneServer::View::Wallet, 1170, "phone_wallet_activity.png");
+        // (its own row, tab and period back as they were)
+        tap(30, (int)WalletActivity::Mining, "Mining");
         tap(3, 0, "Day");
         gui.phoneOffForShot();
     }

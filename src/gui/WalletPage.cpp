@@ -10,6 +10,7 @@
 #include "RefineryWorth.h"
 #include "WalletKinds.h"
 #include "WalletPeriods.h"
+#include "WalletActivity.h"
 
 #include <algorithm>
 #include <cmath>
@@ -229,6 +230,10 @@ void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
                 // a period of Summary's (WalletPeriods.h)
                 walletPeriod_ = h.value;
                 walletScroll_ = 0.0f;
+                break;
+            case 30:
+                // a row of BY ACTIVITY opened, or closed again (WalletActivityCard.cpp)
+                walletActivityOpen_ = walletActivityOpen_ == h.value ? -1 : h.value;
                 break;
             case 2:
                 // Game Telemetry, in the Settings (at the PC: not from a phone)
@@ -457,6 +462,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const bool periods = summed >= 0 && period != WalletPeriod::Today;
     const WalletPeriodSums sums = summed >= 0 ? walletPeriodSums(period, days, wallet_.now, live) : WalletPeriodSums{};
     const WalletKinds kinds = walletKinds(sums.changes);
+    const ActivitySums activity = summed >= 0 ? walletActivitySums(sums) : ActivitySums{};
     const std::vector<std::pair<std::string, long long>>& earned = kinds.earned;
     const std::vector<std::pair<std::string, long long>>& spent = kinds.spent;
     const auto sideH = [&](size_t rows) { return scaleF(40) + (float)(std::max)((size_t)1, rows) * rowStep; };
@@ -470,7 +476,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     float contentH = scaleF(24);   // a line saying there is nothing
     if (summed >= 0) {
         contentH = scaleF(84) + gap + sideH(earned.size()) + gap + sideH(spent.size()) +
-                   (periods ? scaleF(BARS_CARD_H) + gap : 0.0f);
+                   (periods ? scaleF(BARS_CARD_H) + gap : 0.0f) + walletActivityHeight(activity);
     } else if (shown >= 0) {
         contentH = chartH + gap + changesH(days[(size_t)shown]);
     } else if (history && !earlier.empty()) {
@@ -683,19 +689,23 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             drawWalletBars(g, chart, sums);
             y = chart.GetBottom() + gap;
         }
+        y = drawWalletActivity(g, Gdiplus::RectF(cardX, y, cardW, 0.0f), activity, view);
         const auto side = [&](const wchar_t* title, const std::vector<std::pair<std::string, long long>>& rows) {
             const Gdiplus::RectF card(cardX, y, cardW, sideH(rows.size()));
             mainscanCard(g, card, px);
             long long sum = 0;
             for (const auto& r : rows) sum += r.second;
+            wholeLineClip(g, view, y + scaleF(9), y + scaleF(27));
             g.DrawString(title, -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
             g.DrawString(signedUec(sum).c_str(), -1, &figureFont, Gdiplus::RectF(left, y + scaleF(9), wide, scaleF(18)),
                          &rightLine, deltaBrush(sum));
             float ry = y + scaleF(38);
+            wholeLineClip(g, view, ry, ry + scaleF(20));
             if (rows.empty()) {
                 g.DrawString(tr(L"Nothing"), -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
             }
             for (const auto& r : rows) {
+                wholeLineClip(g, view, ry, ry + scaleF(20));
                 const float rowBase = ry + fontAscent(deltaFont);
                 g.DrawString(shownW(r.first).c_str(), -1, &bodyFont,
                              Gdiplus::PointF(left + scaleF(8), std::round(rowBase - fontAscent(bodyFont))),
@@ -704,6 +714,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                              &rightLine, deltaBrush(r.second));
                 ry += rowStep;
             }
+            g.SetClip(view);
             y = card.GetBottom() + gap;
         };
         side(tr(L"EARNED"), earned);

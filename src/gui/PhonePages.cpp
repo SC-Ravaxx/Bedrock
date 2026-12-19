@@ -17,6 +17,7 @@ void MinerGUI::phonePageSwap(int which) {
         std::swap(walletPick_, phonePage_.walletPick);
         std::swap(walletScroll_, phonePage_.walletScroll);
         std::swap(walletPeriod_, phonePage_.walletPeriod);
+        std::swap(walletActivityOpen_, phonePage_.walletActivity);
         std::swap(walletHits_, phonePage_.walletHits);
     } else {
         std::swap(pluginShown_, phonePage_.plugin);

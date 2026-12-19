@@ -33,6 +33,7 @@ struct WalletPeriodSums {
     long long played = 0;                  // seconds in the game
     int daysPlayed = 0;
     std::vector<Wallet::Change> changes;   // its changes, oldest first
+    std::vector<size_t> dayIndexes;        // its wallet days' places in `days`, oldest first
 };
 
 // The period as seen at `now` (Unix seconds): Week today and the 6 days before

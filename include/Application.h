@@ -802,6 +802,12 @@ private:
     std::future<std::vector<std::pair<std::string, std::string>>> walletShipScan_;
     std::shared_ptr<std::atomic<bool>> walletShipStop_ = std::make_shared<std::atomic<bool>>(false);
     std::chrono::steady_clock::time_point lastWalletLook_{}, lastWalletPush_{}, lastWalletGameLook_{};
+    // ...and the time of play by activity: while a session is open, a look
+    // at the player every WALLET_ACTIVITY_LOOK_S (WalletActivityService.cpp) -
+    // a span ends at most that late after the player moved on to another
+    void serviceWalletActivity(bool open, long long now);
+    static constexpr int WALLET_ACTIVITY_LOOK_S = 5;
+    std::chrono::steady_clock::time_point lastActivityLook_{};
     // ...and its General page: Bedrock opened with the RSI Launcher
     // (LauncherStart) - nothing kept of it but Windows' own list
     void setLauncherStart(bool on);

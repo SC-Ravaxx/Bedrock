@@ -77,6 +77,7 @@ struct FrostCache {
 class MinerGUI;
 struct OreLocation;   // MiningLocations.h
 struct WalletPeriodSums;   // WalletPeriods.h
+struct ActivitySums;       // WalletActivity.h
 
 // Global instance for the window procedure
 inline MinerGUI* g_guiInstance = nullptr;
@@ -923,6 +924,9 @@ public:
     // ...the Summary's period picked (0 Today, 1 the last 7 days, 2 the last
     // 30, 3 all: WalletPeriod)
     void walletPeriodForShot(int period);
+    // ...a row of the card BY ACTIVITY opened (WalletActivity: 0 Mining, 1
+    // Contracts, 2 Trading, 3 Other), -1 none
+    void walletActivityForShot(int activity);
     // Where the phone's Wallet view has the hit of `kind` and `value`
     // (WalletHit), in the pixels of the picture last drawn of it; false none
     bool walletSpotForShot(int kind, int value, int& x, int& y);
@@ -2186,6 +2190,22 @@ private:
     int walletPeriod_ = 0;
     float drawWalletPeriodRow(Gdiplus::Graphics& g, float x, float y, float h);
     void drawWalletBars(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const WalletPeriodSums& sums);
+    // Summary's card BY ACTIVITY, under the head card on Today and under the
+    // days' on the others (WalletActivityCard.cpp): the period's money by
+    // activity and the time recorded, a row opened at a time (hit kind 30, the
+    // activity; walletActivityOpen_ a WalletActivity, -1 none). The period's
+    // sums, the room the card takes (the gap under it too; 0 without a row),
+    // and the card drawn at `at` (its x, width and top) - the y under it
+    int walletActivityOpen_ = -1;
+    ActivitySums walletActivitySums(const WalletPeriodSums& sums) const;
+    float walletActivityHeight(const ActivitySums& sums) const;
+    float drawWalletActivity(Gdiplus::Graphics& g, const Gdiplus::RectF& at, const ActivitySums& sums,
+                             const Gdiplus::RectF& view);
+    // ...the row opened closed again (Esc's); false where none was open
+    bool closeWalletActivity();
+    // The page's clip for a line from `top` to `bottom`: the view, pulled
+    // before the line where its edge would cut it (drawn whole or not at all)
+    static void wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float top, float bottom);
     // ...and what the rail says under the Wallet's icon: the balance in
     // short, green where the day has brought aUEC in, red where it has
     // cost; "Wallet" while there is none. `figure` where it is the balance.
@@ -3278,6 +3298,7 @@ private:
         int walletTab = 0, walletPick = -1;
         float walletScroll = 0.0f;
         int walletPeriod = 0;
+        int walletActivity = -1;
         std::vector<WalletHit> walletHits;
         std::string plugin;          // the plugin it shows; "" none
         float pluginScroll = 0.0f;

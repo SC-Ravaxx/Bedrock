@@ -12,6 +12,8 @@
 
 namespace SCMiner {
 
+enum class WalletActivity;   // WalletActivity.h
+
 class Wallet {
 public:
     // LIVE's, and HOTFIX's; another channel's carries its name
@@ -29,12 +31,20 @@ public:
         std::string what;        // what made it (WalletLog.h); "" not known
         SaleCheck sale;          // a sale's, against UEX when it was labelled (SaleCheck.h)
     };
+    // A stretch of the time of play spent on one activity, a "T" line
+    // (WalletActivity.h)
+    struct Span {
+        long long from = 0, to = 0;   // Unix seconds
+        WalletActivity activity{};
+        std::string ship;             // mining's: the ship's name; else ""
+    };
     struct Session {
         long long game = 0;      // the game's start (its process), Unix seconds; 0 not known
         long long from = 0;      // first seen
         long long to = 0;        // last seen
         long long first = 0;     // the balance it started with
         std::vector<Change> changes;
+        std::vector<Span> spans;   // its time by activity, oldest first; none before it was recorded
         long long last() const { return changes.empty() ? first : changes.back().balance; }
         long long total() const { return last() - first; }
     };
@@ -59,6 +69,10 @@ public:
     bool labelInSession(long long at, const std::string& what);
     void flush();
     const std::vector<Session>& sessions() const { return sessions_; }
+    // The player busy with `activity` at `now`, in `ship` (mining's, else
+    // ""): the last session's span of it goes on, or one begins where the last
+    // ended - written as a T line once it ends, and by flush (WalletActivity.cpp)
+    void doing(long long now, WalletActivity activity, const std::string& ship);
 
     // Without the game's start, a session goes on where it was seen less
     // than this ago
@@ -70,6 +84,9 @@ private:
     std::filesystem::path file_;
     std::vector<Session> sessions_;
     long long writtenTo_ = 0;   // the session's end as the file has it
+    void loadSpan(const std::string& line);   // a "T" line (WalletActivity.cpp)
+    void writeSpan();                         // ...the last span, where the file does not have it so far
+    long long spanWritten_ = 0;   // the last span's end as the file has it; 0 none
 };
 
 // A wallet.txt from before the channels were kept apart, split once: a

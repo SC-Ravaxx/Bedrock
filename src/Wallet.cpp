@@ -35,6 +35,11 @@ void Wallet::load() {
         std::istringstream words(line);
         char kind = 0;
         words >> kind;
+        if (kind == 'T') {
+            // "T <from> <to> <activity> <ship>" its time by activity (WalletActivity.h)
+            loadSpan(line);
+            continue;
+        }
         if (kind == 'S') {
             Session s;
             if (!(words >> s.game >> s.from >> s.first)) continue;
@@ -72,6 +77,7 @@ bool Wallet::seen(long long balance, long long now, long long game) {
     const bool same = current && (game != 0 ? current->game == game
                                             : current->game == 0 && now - current->to < SAME_SESSION_GAP);
     if (!same) {
+        writeSpan();   // (the last session's time, before the new one's line)
         Session s;
         s.game = game;
         s.from = s.to = now;
@@ -118,6 +124,7 @@ void Wallet::still(long long now) {
 }
 
 void Wallet::flush() {
+    writeSpan();
     if (sessions_.empty() || sessions_.back().to == writtenTo_) return;
     write("E " + std::to_string(sessions_.back().to));
     writtenTo_ = sessions_.back().to;

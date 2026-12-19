@@ -151,6 +151,7 @@ void Application::serviceWallet() {
         // the page has a balance once one has held in this stream
         live = walletTaken_;
     }
+    serviceWalletActivity(live, secondsNow);
     if (!state.connected && walletStreamAt_ != 0 && walletMode_ == (int)MinerGUI::WalletView::Live) {
         std::cout << "\nGame Telemetry: the game's stream is down" << std::endl;
         wallet_->flush();

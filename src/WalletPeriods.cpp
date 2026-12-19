@@ -66,6 +66,7 @@ WalletPeriodSums walletPeriodSums(WalletPeriod period, const std::vector<WalletD
         out.played = bar.played;
         out.daysPlayed = 1;
         out.changes = day.changes;
+        out.dayIndexes.push_back(days.size() - 1);
         return out;
     }
     // the window's days, oldest first, a noon each
@@ -94,6 +95,7 @@ WalletPeriodSums walletPeriodSums(WalletPeriod period, const std::vector<WalletD
         out.total += days[i].total();
         out.played += played;
         out.changes.insert(out.changes.end(), days[i].changes.begin(), days[i].changes.end());
+        out.dayIndexes.push_back(i);
     }
     return out;
 }

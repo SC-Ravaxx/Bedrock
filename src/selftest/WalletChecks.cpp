@@ -28,6 +28,7 @@
 #include "WalletLog.h"
 #include "TelemetrySeat.h"
 #include "WalletPeriods.h"
+#include "WalletActivity.h"
 #include "Portability.h"
 #include "SaleCheck.h"
 #include "UexPrices.h"
@@ -1640,6 +1641,236 @@ void checkWalletSplitCarriesLabels(bool& allPassed) {
                            "file - a kind set later on an earlier PTU session's change and its sale's line, on the "
                            "first split and on one after the mark; LIVE's stay, a kind set on a change before the "
                            "mark too");
+}
+
+void checkWalletActivity(bool& allPassed) {
+    using SCMiner::ActivityRow;
+    using SCMiner::ActivitySums;
+    using SCMiner::Wallet;
+    using SCMiner::WalletGoods;
+    using A = SCMiner::WalletActivity;
+    using SCMiner::activityNow;
+    {
+        const bool ok = activityNow(true, -1, "MISC_Prospector", true, true) == A::Mining &&
+                        activityNow(false, -1, "MISC_Prospector", true, true) == A::Trading &&
+                        activityNow(true, -1, "DRAK_Caterpillar", true, false) == A::Contracts &&
+                        activityNow(false, -1, "", false, false) == A::Other;
+        allPassed &= check(ok, "Wallet by activity: a moment goes to one - the seat of a ship that mines before goods "
+                               "bought on board, goods on board before a contract running, else Other");
+    }
+    {
+        const bool ok = activityNow(false, 1, "ARGO_MOLE", false, false) == A::Mining &&
+                        activityNow(true, -1, "GRIN_ROC_DS", false, false) == A::Mining &&
+                        activityNow(true, -1, "Greycat ROC", false, false) == A::Mining &&
+                        activityNow(true, -1, "DRAK_Golem_Teach", false, false) == A::Mining &&
+                        activityNow(true, -1, "ANVL_Asgard", false, false) == A::Other &&
+                        activityNow(false, -1, "ARGO_MOLE", false, false) == A::Other;
+        allPassed &= check(ok, "Wallet by activity: Mining in the pilot's seat or a MOLE turret's of a ship that mines, "
+                               "the ROC's too - not in the seat of a ship that does not mine, nor aboard a MOLE out of "
+                               "its seats");
+    }
+    const long long T0 = 1795000000;
+    struct Made {
+        int minute;
+        long long delta;
+        const char* what;
+    };
+    const auto session = [](long long from, long long to, long long first, const std::vector<Made>& made) {
+        Wallet::Session s;
+        s.from = from;
+        s.to = to;
+        s.first = first;
+        long long balance = first;
+        for (const Made& m : made) {
+            Wallet::Change c;
+            c.at = from + m.minute * 60LL;
+            c.delta = m.delta;
+            balance += m.delta;
+            c.balance = balance;
+            c.what = m.what ? m.what : "";
+            s.changes.push_back(c);
+        }
+        return s;
+    };
+    const auto takenOf = [](const WalletGoods& goods, long long at) {
+        const auto found = goods.taken.find(at);
+        return found == goods.taken.end() ? std::vector<double>{-1.0} : found->second;
+    };
+    const char* const BUY30 = "Bought 30 SCU Agricium \xC2\xB7 Area18 TDD";
+    {
+        // two buys, a sale of more than the first, an ore sold that was not
+        // bought; then the rest of the second buy sold, and more than it
+        std::vector<Wallet::Session> wallet = {session(T0, T0 + 3 * 3600, 900000,
+                                                       {{10, -90000, BUY30},
+                                                        {20, -60000, "Bought 20 SCU Agricium \xC2\xB7 Area18 TDD"},
+                                                        {60, 160000, "Sold 40 SCU Agricium \xC2\xB7 Lorville"},
+                                                        {70, 312880, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1"}})};
+        const WalletGoods before = SCMiner::walletGoods(wallet, T0 + 2 * 3600);
+        wallet[0].changes.push_back(session(T0, T0, 0, {{80, 60000, "Sold 15 SCU Agricium \xC2\xB7 Lorville"}}).changes[0]);
+        const WalletGoods after = SCMiner::walletGoods(wallet, T0 + 2 * 3600);
+        const bool ok = takenOf(before, T0 + 3600) == std::vector<double>{40.0} &&
+                        takenOf(before, T0 + 4200) == std::vector<double>{0.0} && before.onBoard &&
+                        takenOf(after, T0 + 4800) == std::vector<double>{10.0} && !after.onBoard;
+        allPassed &= check(ok, "Wallet goods on board: a sale takes from the buys of its commodity, a sale of part "
+                               "leaves the rest on board, an ore not bought takes nothing");
+    }
+    {
+        const std::vector<Wallet::Session> claimed = {session(T0, T0 + 3600, 900000,
+                                                              {{10, -90000, BUY30},
+                                                               {30, -26500, "Insurance claim \xC2\xB7 Drake Caterpillar"},
+                                                               {50, 120000, "Sold 30 SCU Agricium \xC2\xB7 Lorville"}})};
+        const WalletGoods goods = SCMiner::walletGoods(claimed, T0 + 3600);
+        const std::vector<Wallet::Session> unclaimed = {session(T0, T0 + 3600, 900000, {{10, -90000, BUY30}})};
+        const bool ok = takenOf(goods, T0 + 3000) == std::vector<double>{0.0} && !goods.onBoard &&
+                        SCMiner::walletGoods(unclaimed, T0 + 3600).onBoard;
+        allPassed &= check(ok, "Wallet goods on board: an insurance claim takes all goods bought before it off board");
+    }
+    {
+        // 30 SCU bought an hour in, 20 three hours later, 25 sold: the first
+        // buy's (the oldest) - its rest is off board four hours of play after
+        // it, the second's four hours after it across a day without play
+        const long long T1 = T0 + 30 * 3600;
+        const std::vector<Wallet::Session> wallet = {
+            session(T0, T0 + 5 * 3600, 900000,
+                    {{60, -90000, BUY30},
+                     {240, -60000, "Bought 20 SCU Agricium \xC2\xB7 Area18 TDD"},
+                     {270, 100000, "Sold 25 SCU Agricium \xC2\xB7 Lorville"}}),
+            session(T1, T1 + 4 * 3600, 850000, {})};
+        const std::vector<Wallet::Session> first = {wallet[0]};
+        const bool ok = SCMiner::walletGoods(first, T0 + 5 * 3600).onBoard &&
+                        SCMiner::walletGoods(wallet, T1 + 150 * 60).onBoard &&
+                        !SCMiner::walletGoods(wallet, T1 + 181 * 60).onBoard;
+        allPassed &= check(ok, "Wallet goods on board: first in first out, each buy for four hours of play at most - "
+                               "the time the game ran, not the days between");
+    }
+    // A period of every kind of change: its money by activity
+    const std::vector<Wallet::Session> period = {
+        session(T0, T0 + 4 * 3600, 900000,
+                {{5, 312880, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1"},
+                 {10, 214560, "Sold 24 SCU Taranite (Raw) \xC2\xB7 CRU-L1"},
+                 {15, 45000, "Contract: Lrg. Purchase Order: Ship Mined Ore"},
+                 {20, -12600, "Refinery order \xC2\xB7 ARC-L1"},
+                 {25, -12260, "Refinery order \xC2\xB7 ARC-L1"},
+                 {30, -38500, "Bought Helix II Mining Laser"},
+                 {35, -12000, "Insurance claim \xC2\xB7 Argo MOLE"},
+                 {40, -90000, BUY30},
+                 {45, 200000, "Sold 40 SCU Agricium \xC2\xB7 Lorville"},
+                 {50, 3600, "Sold 12 SCU Recycled Material Composite \xC2\xB7 Lorville"},
+                 {55, 25000, "Contract: Crash the Party"},
+                 {60, 36400, "Contract: Covalex Hauling"},
+                 {65, 36400, "Contract: Covalex Hauling"},
+                 {70, -26500, "Insurance claim \xC2\xB7 Drake Caterpillar"},
+                 {75, -4230, "Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each"},
+                 {80, -1150, nullptr},
+                 {85, 100000, "Sold 10 SCU Gold, Sold 10 SCU Bexalite, Sold 10 SCU Beryl \xC2\xB7 ARC-L1"}})};
+    const WalletGoods goods = SCMiner::walletGoods(period, T0 + 4 * 3600);
+    const ActivitySums sums = SCMiner::activitySums({&period[0]}, goods);
+    const auto row = [](const std::vector<ActivityRow>& rows, size_t i, const std::string& name, long long aUec) {
+        return i < rows.size() && rows[i].name == name && rows[i].aUec == aUec;
+    };
+    {
+        // ore: Quantainium, Taranite, Gold + Bexalite + Beryl (100,000 over
+        // their SCU), and the 10 SCU of Agricium sold beyond the 30 bought
+        const long long ore = 312880 + 214560 + 100000 + 50000;
+        const bool ok = sums.aUec[(int)A::Mining] == ore + 45000 - 12600 - 12260 - 38500 - 12000 &&
+                        sums.oreSold.size() == 6 && row(sums.oreSold, 0, "Quantainium", 312880) &&
+                        sums.oreSold[0].scu == 35.0 && row(sums.oreSold, 1, "Taranite (Raw)", 214560) &&
+                        row(sums.oreSold, 2, "Agricium", 50000) && sums.oreSold[2].scu == 10.0 &&
+                        sums.orders.size() == 1 && row(sums.orders, 0, "Lrg. Purchase Order: Ship Mined Ore", 45000) &&
+                        sums.costs.size() == 3 && row(sums.costs, 0, "Mining gear", -38500) &&
+                        row(sums.costs, 1, "Refinery", -24860) && sums.costs[1].count == 2 &&
+                        row(sums.costs, 2, "Insurance claim", -12000) && sums.costs[2].detail == "Argo MOLE";
+        allPassed &= check(ok, "Wallet by activity, Mining's money: ore sold that was not bought, raw or refined, a "
+                               "gathering order's reward, less refinery orders, mining gear and claims of ships that "
+                               "mine");
+    }
+    {
+        const bool ok = sums.aUec[(int)A::Trading] == -90000 + 150000 && sums.bought.size() == 1 &&
+                        row(sums.bought, 0, "Agricium", -90000) && sums.sold.size() == 1 &&
+                        row(sums.sold, 0, "Agricium", 150000) && sums.sold[0].scu == 30.0;
+        allPassed &= check(ok, "Wallet by activity, Trading's money: goods bought, and of a sale the part bought "
+                               "before by its SCU");
+    }
+    {
+        long long all = 0;
+        for (const Wallet::Change& c : period[0].changes) all += c.delta;
+        const long long four = sums.aUec[0] + sums.aUec[1] + sums.aUec[2] + sums.aUec[3];
+        const bool ok = sums.aUec[(int)A::Contracts] == 25000 + 72800 && sums.contracts.size() == 2 &&
+                        row(sums.contracts, 0, "Covalex Hauling", 72800) && row(sums.contracts, 1, "Crash the Party", 25000) &&
+                        sums.aUec[(int)A::Other] == 3600 - 26500 - 4230 - 1150 && sums.earned.size() == 1 &&
+                        row(sums.earned, 0, "Commodities", 3600) && sums.spent.size() == 3 &&
+                        row(sums.spent, 0, "Insurance claims", -26500) && row(sums.spent, 1, "Ammunition", -4230) &&
+                        row(sums.spent, 2, "Not known", -1150) && four == all && all == period[0].total();
+        allPassed &= check(ok, "Wallet by activity: every other contract's reward Contracts', the rest Other's (a sale "
+                               "neither bought nor ore, a claim of a ship that does not mine) - the four the period's "
+                               "total");
+    }
+    {
+        // a session with its time recorded, one played before: an hour's
+        // worth only of the first
+        Wallet::Session timed = session(T0, T0 + 2 * 3600, 900000, {{30, 200000, "Sold 20 SCU Quantainium \xC2\xB7 ARC-L1"}});
+        timed.spans.push_back({T0, T0 + 2 * 3600, A::Mining, "MISC Prospector"});
+        const Wallet::Session before =
+            session(T0 - 86400, T0 - 86400 + 3600, 400000, {{30, 500000, "Sold 50 SCU Quantainium \xC2\xB7 ARC-L1"}});
+        const std::vector<Wallet::Session> both = {before, timed};
+        const ActivitySums mixed = SCMiner::activitySums({&both[0], &both[1]}, SCMiner::walletGoods(both, T0 + 7200));
+        const ActivitySums old = SCMiner::activitySums({&both[0]}, SCMiner::walletGoods(both, T0 + 7200));
+        long long perHour = 0, oldPerHour = 0;
+        const bool ok = mixed.aUec[(int)A::Mining] == 700000 && mixed.seconds[(int)A::Mining] == 7200 && mixed.timed &&
+                        SCMiner::activityAnHour(mixed, A::Mining, perHour) && perHour == 100000 &&
+                        mixed.ships.size() == 1 && mixed.ships[0].name == "MISC Prospector" &&
+                        mixed.ships[0].seconds == 7200 && !old.timed &&
+                        !SCMiner::activityAnHour(old, A::Mining, oldPerHour) && old.aUec[(int)A::Mining] == 500000;
+        allPassed &= check(ok, "Wallet by activity: aUEC an hour only of the sessions with time recorded - a period of "
+                               "both shows all its money, an hour's worth of the recorded alone");
+    }
+    {
+        namespace fs = std::filesystem;
+        const TempFolder temp("bedrock_selftest_walletactivity");
+        const fs::path file = temp.path() / "wallet.txt";
+        const long long GAME = T0 - 300;
+        Wallet w(file);
+        w.load();
+        w.seen(500000, T0, GAME);
+        w.doing(T0 + 5, A::Mining, "Argo MOLE");
+        w.doing(T0 + 60, A::Mining, "Argo MOLE");
+        w.flush();
+        w.doing(T0 + 120, A::Mining, "Argo MOLE");
+        w.doing(T0 + 125, A::Trading, "Argo MOLE");
+        w.seen(512000, T0 + 130, GAME);
+        w.doing(T0 + 180, A::Trading, "");
+        w.flush();
+        const auto spansAre = [&](const std::vector<Wallet::Span>& spans) {
+            return spans.size() == 2 && spans[0].from == T0 && spans[0].to == T0 + 120 && spans[0].activity == A::Mining &&
+                   spans[0].ship == "Argo MOLE" && spans[1].from == T0 + 120 && spans[1].to == T0 + 180 &&
+                   spans[1].activity == A::Trading && spans[1].ship.empty();
+        };
+        const bool kept = w.sessions().size() == 1 && spansAre(w.sessions()[0].spans);
+        const std::string text = readFile(file);
+        const std::string t0 = std::to_string(T0);
+        const bool written = text.find("T " + t0 + " " + std::to_string(T0 + 60) + " mining Argo MOLE\n") != std::string::npos &&
+                             text.find("T " + t0 + " " + std::to_string(T0 + 120) + " mining Argo MOLE\n") != std::string::npos &&
+                             text.find("T " + std::to_string(T0 + 120) + " " + std::to_string(T0 + 180) + " trading\n") !=
+                                 std::string::npos;
+        Wallet again(file);
+        again.load();
+        const bool reloaded = again.sessions().size() == 1 && spansAre(again.sessions()[0].spans) &&
+                              again.sessions()[0].changes.size() == 1 && again.sessions()[0].changes[0].delta == 12000;
+        // a line of a kind a build does not know is passed over - as one
+        // before this build passes over the T lines
+        {
+            std::ofstream out(file, std::ios::binary | std::ios::app);
+            out << "Z " << T0 + 190 << " a kind of line to come\n";
+        }
+        Wallet later(file);
+        later.load();
+        const bool passed = later.sessions().size() == 1 && spansAre(later.sessions()[0].spans) &&
+                            later.sessions()[0].changes.size() == 1 && later.sessions()[0].to == again.sessions()[0].to;
+        allPassed &= check(kept && written && reloaded && passed,
+                           "Wallet by activity: the time as T lines - a span from the session's start, written as it "
+                           "grows and when it ends, read back as one, the ship for mining alone; a kind of line not "
+                           "known passed over");
+    }
 }
 
 }  // namespace selftest_detail

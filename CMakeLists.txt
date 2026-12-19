@@ -338,6 +338,7 @@ set(CORE_SOURCES
     src/CargoPack.cpp
     src/Wallet.cpp
     src/WalletPeriods.cpp
+    src/WalletActivity.cpp
     src/WalletLog.cpp
     src/WalletLogDetail.h
     src/ShipBook.cpp
@@ -386,6 +387,7 @@ set(SOURCES
     src/app/SettingsService.cpp
     src/app/TargetPingService.cpp
     src/app/WalletService.cpp
+    src/app/WalletActivityService.cpp
     src/app/TelemetrySeatService.cpp
     src/app/MarkerLabelService.cpp
     src/app/MarkerLabelWindow.cpp
@@ -434,6 +436,7 @@ set(SOURCES
     src/gui/CommunityPage.cpp
     src/gui/CrewForm.cpp
     src/gui/LinkForm.cpp
+    src/gui/WalletActivityCard.cpp
     src/gui/WalletPage.cpp
     src/gui/WalletChange.cpp
     src/gui/PluginsPage.cpp
@@ -583,6 +586,7 @@ set(HEADERS
     include/CargoGridData.h
     include/Wallet.h
     include/WalletPeriods.h
+    include/WalletActivity.h
     include/WalletLog.h
     include/ShipBook.h
     include/RefineryWorth.h
@@ -751,6 +755,7 @@ else()
             src/app/SettingsService.cpp
             src/app/TargetPingService.cpp
             src/app/WalletService.cpp
+            src/app/WalletActivityService.cpp
             src/app/TelemetrySeatService.cpp
             src/app/MarkerLabelService.cpp
             src/app/MarkerLabelFiles.cpp
@@ -798,6 +803,7 @@ else()
             src/gui/CommunityPage.cpp
             src/gui/CrewForm.cpp
             src/gui/LinkForm.cpp
+            src/gui/WalletActivityCard.cpp
             src/gui/WalletPage.cpp
             src/gui/WalletChange.cpp
             src/gui/PluginsPage.cpp
