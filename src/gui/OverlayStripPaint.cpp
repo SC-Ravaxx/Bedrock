@@ -179,22 +179,29 @@ POINT MinerGUI::stripSideAt(POINT restAt, int restW, int height) {
 }
 
 // A drag ended: the strip to the side of the screen's edge the overlay is nearer now. On a flip the rest stays where
-// it was dropped and the window grows on the other side, kept on its screen.
+// it was dropped and the window grows on the other side, kept on its screen - decided once more where that move
+// brought another screen's DPI (S::settleAgain).
 void MinerGUI::settleOverlayStrip() {
     if (!overlayMode_ || !hwnd_ || headless_) return;
-    RECT win = {};
-    if (!GetWindowRect(hwnd_, &win)) return;
-    const RECT rest = overlayRest(win);
-    const S::Box screen = screenAt({(rest.left + rest.right) / 2, rest.top + scale(12)});
-    if (screen.width() <= 0) return;
-    const S::Settled settled = S::settle(asBox(win), stripSide_, overlayStripPx(), screen);
-    if (settled.side == stripSide_) return;
-    stripSide_ = settled.side;
-    const POINT at = overlayOnMonitor({settled.window.left, settled.window.top}, settled.window.width(),
-                                      (int)(win.bottom - win.top));
-    SetWindowPos(hwnd_, nullptr, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    layoutControls();
-    InvalidateRect(hwnd_, nullptr, FALSE);
+    const auto flip = [this] {
+        RECT win = {};
+        if (!GetWindowRect(hwnd_, &win)) return false;
+        const RECT rest = overlayRest(win);
+        const S::Box screen = screenAt({(rest.left + rest.right) / 2, rest.top + scale(12)});
+        if (screen.width() <= 0) return false;
+        const S::Settled settled = S::settle(asBox(win), stripSide_, overlayStripPx(), screen);
+        if (settled.side == stripSide_) return false;
+        stripSide_ = settled.side;
+        const POINT at = overlayOnMonitor({settled.window.left, settled.window.top}, settled.window.width(),
+                                          (int)(win.bottom - win.top));
+        SetWindowPos(hwnd_, nullptr, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        layoutControls();
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        return true;
+    };
+    const int was = (int)dpi_;
+    const bool flipped = flip();
+    if (S::settleAgain(flipped, was, (int)dpi_)) flip();
 }
 
 // Settings > Overlay: off, the overlay takes clicks while the game is in front too

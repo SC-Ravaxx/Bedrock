@@ -43,6 +43,10 @@ Settled settle(const Box& window, Side now, int strip, const Box& screen) {
     return {side, moved};
 }
 
+bool settleAgain(bool flipped, int dpiBefore, int dpiAfter) {
+    return flipped && dpiAfter != dpiBefore;
+}
+
 float scanLeft(const Layout& l) {
     return l.side == Side::Left ? l.stripW : 0.0f;
 }

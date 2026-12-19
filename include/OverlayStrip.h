@@ -42,6 +42,11 @@ struct Settled {
 };
 Settled settle(const Box& window, Side now, int strip, const Box& screen);
 
+// ...decided once more where the flip's SetWindowPos brought another screen's DPI: that DPI's rect (the new size at
+// the old corner, kept on its screen - OverlayScreens::atNewDpi) can carry the rest across its screen's middle (the
+// desk model in GuiChecks.cpp: 1023 of 92,160 drops across a border ended on the far side, 19 Dec 2026)
+bool settleAgain(bool flipped, int dpiBefore, int dpiAfter);
+
 // The strip at 100 % (column E of the mockup): 36 wide, a box 28 square every 34, the first 6 under the top, round by 7
 constexpr float WIDTH = 36, PITCH = 34, TOP = 6, BOX = 28, RADIUS = 7;
 // ...and the Refinery's count over the flask's upper right: its right edge 15 right of the box's middle, its top 12
