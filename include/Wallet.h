@@ -80,8 +80,11 @@ private:
 // line up to the next S line, in their order, of whatever kind; a label goes
 // with the session that holds its change, as load() reads it. LIVE's and
 // HOTFIX's sessions, and a game not known, stay. Only where one goes: the
-// file as it was kept in BEFORE_CHANNELS_FILE (once), and wallet.txt written
-// anew, ended with CHANNELS_SPLIT so it is not split again. How many went
+// file as it was kept in BEFORE_CHANNELS_FILE (on the first split), and
+// wallet.txt written anew, ended with CHANNELS_SPLIT. A file split before is
+// read after its last CHANNELS_SPLIT alone, the lines up to it kept as they
+// are: an older Bedrock on the same data folder adds every channel's sessions
+// after it. How many went
 int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::filesystem::path& channelFolder);
 // ...a log is named a few seconds after its game's process started (13:06:35,
 // the log "13 06 37"): two minutes leave room

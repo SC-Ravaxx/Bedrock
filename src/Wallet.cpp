@@ -147,6 +147,22 @@ std::vector<std::string> linesOf(const std::string& text) {
     return lines;
 }
 
+// Where the lines after a file's last CHANNELS_SPLIT line begin; 0 where it
+// has none
+size_t pastLastMark(const std::string& text) {
+    const std::string mark = Wallet::CHANNELS_SPLIT;
+    size_t past = 0;
+    for (size_t from = 0; from < text.size();) {
+        size_t end = text.find('\n', from);
+        if (end == std::string::npos) end = text.size();
+        const size_t length = end - from - (end > from && text[end - 1] == '\r' ? 1 : 0);
+        const size_t next = (std::min)(end + 1, text.size());
+        if (text.compare(from, length, mark) == 0) past = next;
+        from = next;
+    }
+    return past;
+}
+
 }  // namespace
 
 int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::filesystem::path& channelFolder) {
@@ -154,8 +170,9 @@ int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::fil
     const fs::path file = dataFolder / Wallet::FILE_NAME;
     std::string text;
     if (!WholeFile::read(file, text)) return 0;
-    const std::vector<std::string> lines = linesOf(text);
-    if (std::find(lines.begin(), lines.end(), Wallet::CHANNELS_SPLIT) != lines.end()) return 0;
+    // a split before: what is up to its last mark stays as it is
+    const std::string head = text.substr(0, pastLastMark(text));
+    const std::vector<std::string> lines = linesOf(text.substr(head.size()));
     // when each channel's logs started (Unix seconds), and the name its files
     // carry ("" LIVE's)
     std::vector<std::pair<long long, std::string>> starts;
@@ -205,11 +222,11 @@ int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::fil
         if (!sessions.empty()) lineChannel[i] = sessions.back().channel;
     }
     if (moved == 0) return 0;
-    // the file as it was, once; then each channel's lines to the end of its
-    // file, and what stays written anew
+    // the file as it was, on the first split alone; then each channel's lines
+    // to the end of its file, and what stays written anew
     std::error_code ec;
     const fs::path before = dataFolder / Wallet::BEFORE_CHANNELS_FILE;
-    if (!fs::exists(before, ec) && !WholeFile::write(before, text)) return 0;
+    if (head.empty() && !fs::exists(before, ec) && !WholeFile::write(before, text)) return 0;
     std::map<std::string, std::string> parts;   // channel -> its lines
     for (size_t i = 0; i < lines.size(); i++) parts[lineChannel[i]] += lines[i] + "\n";
     for (const auto& [channel, part] : parts) {
@@ -220,7 +237,7 @@ int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::fil
         if (!had.empty() && had.back() != '\n') had += '\n';
         if (!WholeFile::replace(target, had + part)) return 0;
     }
-    if (!WholeFile::replace(file, parts[""] + Wallet::CHANNELS_SPLIT + "\n")) return 0;
+    if (!WholeFile::replace(file, head + parts[""] + Wallet::CHANNELS_SPLIT + "\n")) return 0;
     return moved;
 }
 

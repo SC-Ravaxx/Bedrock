@@ -1007,16 +1007,12 @@ void checkWalletChannels(bool& allPassed) {
                                "any log stay; labels go with their changes");
     }
     {
-        // once: a second run moves nothing, not even the PTU's session an
-        // older build wrote after the split; without the mark the file is
+        // once: a second run moves nothing; without the mark the file is
         // split again, and the file of before is not written over
         const std::string ptuAfter = readFile(ptuFile);
         const int again = SCMiner::splitWalletByChannel(data, live);
         const std::string late = line("S", at(25, 8, 59, 58), at(25, 9, 5, 0), "2499700") + line("E", at(25, 10, 0, 0));
         const std::string split = readFile(data / "wallet.txt");
-        writeFile(data / "wallet.txt", split + late);
-        const int marked = SCMiner::splitWalletByChannel(data, live);
-        const std::string stays = readFile(data / "wallet.txt");
         const std::string mark = std::string(Wallet::CHANNELS_SPLIT) + "\n";
         writeFile(data / "wallet.txt", split.substr(0, split.size() - mark.size()) + late);
         const int unmarked = SCMiner::splitWalletByChannel(data, live);
@@ -1024,12 +1020,58 @@ void checkWalletChannels(bool& allPassed) {
         const fs::path liveOnly = temp.path() / "live_only";
         writeFile(liveOnly / "wallet.txt", liveFirst);
         const int none = SCMiner::splitWalletByChannel(liveOnly, live);
-        const bool ok = again == 0 && marked == 0 && stays == split + late && unmarked == 1 &&
-                        readFile(ptuFile) == ptuAfter + late && readFile(backup) == before && none == 0 &&
-                        readFile(liveOnly / "wallet.txt") == liveFirst &&
+        const bool ok = again == 0 && unmarked == 1 && readFile(ptuFile) == ptuAfter + late &&
+                        readFile(backup) == before && none == 0 && readFile(liveOnly / "wallet.txt") == liveFirst &&
                         !fs::exists(liveOnly / Wallet::BEFORE_CHANNELS_FILE, ec);
         allPassed &= check(ok, "Wallet: the split runs once - its file ends with \"# channels\", a second run moves "
                                "nothing; the file as it was is kept once, and only where something moved");
+    }
+    {
+        // An older Bedrock on the same data folder adds every channel's
+        // sessions after the mark: the next run moves the PTU's. Only what
+        // follows the last mark is read - the lines up to it stay as they
+        // are, though a log found since names a session there - and the file
+        // of before is the first split's alone (put away, it stays away)
+        const fs::path older = temp.path() / "older";
+        const fs::path olderFile = older / "wallet.txt", olderPtu = older / "wallet_PTU.txt";
+        const fs::path olderBackup = older / Wallet::BEFORE_CHANNELS_FILE;
+        writeFile(olderFile, before);
+        const int first = SCMiner::splitWalletByChannel(older, live);
+        const std::string head = readFile(olderFile), ptuHad = readFile(olderPtu);
+        const bool backupFirst = readFile(olderBackup) == before;
+        fs::remove(olderBackup, ec);
+        keptLog(ptu, 13200001, 24, 10, 0, 1);   // the game of `offLog`
+        keptLog(live, 13100003, 26, 20, 0, 0);
+        const std::string ptuLate = line("S", at(25, 8, 59, 58), at(25, 9, 5, 0), "2499700") +
+                                    line("C", at(25, 9, 30, 0), "2507900") +
+                                    line("L", at(25, 9, 30, 0), "Sold 1 SCU Gold") + line("E", at(25, 10, 0, 0));
+        const std::string oldLabel = line("L", at(23, 19, 15, 0), "Bought ORC-mkX Helmet");
+        const std::string liveLate = line("S", at(26, 19, 59, 58), at(26, 20, 5, 0), "98000") +
+                                     line("C", at(26, 20, 30, 0), "96500") + line("E", at(26, 21, 0, 0));
+        writeFile(olderFile, head + ptuLate + oldLabel + liveLate);
+        const int moved = SCMiner::splitWalletByChannel(older, live);
+        const std::string after = readFile(olderFile);
+        Wallet liveWallet(olderFile);
+        liveWallet.load();
+        const auto& l = liveWallet.sessions();
+        // ...and a run after it writes nothing, not even the same bytes
+        const auto hourAgo = fs::file_time_type::clock::now() - std::chrono::hours(1);
+        fs::last_write_time(olderFile, hourAgo, ec);
+        fs::last_write_time(olderPtu, hourAgo, ec);
+        const auto fileTime = fs::last_write_time(olderFile, ec), ptuTime = fs::last_write_time(olderPtu, ec);
+        const std::string ptuAfter = readFile(olderPtu);
+        const int again = SCMiner::splitWalletByChannel(older, live);
+        const std::string mark = std::string(Wallet::CHANNELS_SPLIT) + "\n";
+        const bool ok = first == 2 && backupFirst && moved == 1 && after == head + oldLabel + liveLate + mark &&
+                        ptuAfter == ptuHad + ptuLate && !fs::exists(olderBackup, ec) && l.size() == 5 &&
+                        l[2].changes.size() == 1 && l[2].changes[0].what == "Bought ORC-mkX Helmet" && again == 0 &&
+                        readFile(olderFile) == after && readFile(olderPtu) == ptuAfter &&
+                        fs::last_write_time(olderFile, ec) == fileTime && fs::last_write_time(olderPtu, ec) == ptuTime;
+        allPassed &= check(ok, "Wallet: what an older Bedrock adds after the split moves on the next start - only the "
+                               "lines after the last \"# channels\" are read: the PTU's session to the end of "
+                               "wallet_PTU.txt, LIVE's and a label for a change before the mark stay; the lines up to "
+                               "the mark stay as they were, the file as it was is the first split's alone, and a run "
+                               "after it writes nothing");
     }
     {
         // The running game's channel, not the log followed: the PTU's exe
