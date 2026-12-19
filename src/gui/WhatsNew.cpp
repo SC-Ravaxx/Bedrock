@@ -144,6 +144,17 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     // however softly put, turns that into a collection. The jar sits behind the
     // ? button and along the foot of the main window. Plain words, like a patch
     // note.
+    version(L"3.1.1", L"19 December");
+    note(L"Languages: Chinese now also covers the texts new in 3.1.");
+    note(L"Thanks to Stiyl-Magnus!");
+    gap(6);
+    note(L"Wallet: A purchase right after Bedrock starts no longer shows the item\u2019s");
+    note(L"internal name, like lbco_rifle_energy_01_mag.");
+    note(L"Earlier entries get the name too.");
+    gap(6);
+    note(L"Plugins: Wikelo 1.0.2 has the trades new in Star Citizen 5.0.");
+    note(L"Update it under Plugins.");
+    gap(10);
     version(L"3.1.0", tr(L"19 December"));
     group(tr(L"NEW"));
     item(tr(L"Star Citizen 5.0"));
