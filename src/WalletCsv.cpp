@@ -35,7 +35,7 @@ std::string walletCsv(const std::vector<Wallet::Session>& sessions, CsvClock clo
     std::string out = "\xEF\xBB\xBF" "Date,Time,Change,Balance,Kind,What\r\n";
     for (const Wallet::Change* c : changes) {
         const std::tm at = clock(c->at);
-        char when[32];
+        char when[72];   // (six ints at their widest, as GCC's format check counts)
         std::snprintf(when, sizeof when, "%04d-%02d-%02d,%02d:%02d:%02d", at.tm_year + 1900, at.tm_mon + 1, at.tm_mday,
                       at.tm_hour, at.tm_min, at.tm_sec);
         out += std::string(when) + "," + std::to_string(c->delta) + "," + std::to_string(c->balance) + "," +
