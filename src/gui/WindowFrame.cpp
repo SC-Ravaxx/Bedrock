@@ -325,7 +325,8 @@ void railBadge(Gdiplus::Graphics& g, float right, float top, int count, const Gd
     const Gdiplus::RectF pill(right - w, top, w, h);
     if (ring.GetA() > 0) {
         const float r = 2.0f * s;
-        fillRoundRect(g, Gdiplus::RectF(pill.X - r, pill.Y - r, pill.Width + 2 * r, pill.Height + 2 * r), h / 2 + r, ring);
+        fillRoundRect(g, Gdiplus::RectF(pill.X - r, pill.Y - r, pill.Width + 2 * r, pill.Height + 2 * r), h / 2 + r,
+                      ring);
     }
     fillRoundRect(g, pill, h / 2, face);
     // the numeral centred by its own outline, as the Refinery button's is

@@ -82,7 +82,8 @@ void checkOverlayStrip(bool& allPassed) {
                        "Overlay strip: on the side of the nearer screen edge - right half right, left half left - at "
                        "100/150/200 %, zoom 0.6/1/2, screens 1920/2560/3840 wide at x 0, 1920 and -2560, flush at "
                        "either edge and between (" + std::to_string(tried) + " places)");
-    allPassed &= check(middle, "Overlay strip: the overlay's rest exactly in the screen's middle keeps the side it has");
+    allPassed &= check(middle,
+                       "Overlay strip: the overlay's rest exactly in the screen's middle keeps the side it has");
     allPassed &= check(again, "Overlay strip: after a flip the rule gives the same side again, the window where it is");
     allPassed &= check(onScreen && stays,
                        "Overlay strip: after a flip the window stays on its screen; the rest stays where it was "

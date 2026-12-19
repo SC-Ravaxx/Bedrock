@@ -1898,7 +1898,8 @@ private:
     HWND stripWindow(OverlayStrip::Item item) const;
     bool stripWindowOpen(OverlayStrip::Item item) const;
     void openStripWindow(OverlayStrip::Item item);
-    POINT stripSideAt(POINT restAt, int restW, int height);   // opening: the side for the rest there, the window's corner
+    // At opening: the side for the overlay's rest at `restAt`, and the window's corner with the strip there
+    POINT stripSideAt(POINT restAt, int restW, int height);
     void settleOverlayStrip();                 // ...and when a drag ends
     // Ctrl+Alt+B, global: Bedrock's open windows in front of the game; pressed again, the game in front of them
     static constexpr int HOTKEY_WINDOWS = 4;

@@ -1488,7 +1488,7 @@ void MinerGUI::paintSettings(HDC hdc) {
         if (settingsPage_ == PAGE_OVERLAY) {
             const float otop = top;
 #ifdef _WIN32
-            const float cardH = scaleF(290);   // with the boxes for captures, the marker label and clicks: Windows settings
+            const float cardH = scaleF(290);   // the boxes for captures, the marker label and clicks (Windows)
 #else
             const float cardH = scaleF(186);   // with the box for the marker label (Linux has no capture rule)
 #endif
