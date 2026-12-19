@@ -948,9 +948,6 @@ void checkWalletChannels(bool& allPassed) {
         fs::create_directories(channel / "logbackups", ec);
         writeFile(channel / "Data.p4k", "");
     }
-    const auto keptLog = [](const fs::path& channel, long long build, int day, int h, int m, int s) {
-        writeFile(channel / "logbackups" / ("Game" + buildStamp(build, day, h, m, s) + ".log"), "");
-    };
     keptLog(live, 13100001, 18, 20, 15, 2);
     keptLog(ptu, 13200001, 20, 13, 6, 37);
     keptLog(ptu, 13200001, 24, 10, 3, 0);
@@ -1340,7 +1337,6 @@ void checkWalletPeriods(bool& allPassed) {
                                "first");
     }
 }
-
 
 // The Wallet's changes up close: kinds set by hand, the CSV export, sales held against UEX's best price in their
 // system (WalletKinds.h, WalletCsv.h, SaleCheck.h). Balances and prices made up.

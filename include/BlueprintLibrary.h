@@ -170,7 +170,7 @@ public:
     const std::string& channel() const { return channel_; }      // "LIVE", "LIVE + HOTFIX", "PTU"...
     // LIVE's library - "LIVE + HOTFIX" is LIVE's too - or one of no known channel
     bool live() const { return channel_.empty() || channel_.rfind("LIVE", 0) == 0; }
-    const std::string& fileName() const { return fileName_; }
+    std::string fileName() const { return channelFile(FILE_NAME); }
 
     // One step of work: the next unread backup, or whatever Game.log has
     // grown by. True when the library changed.
@@ -325,8 +325,7 @@ private:
     std::string archiveName() const;
     std::filesystem::path gameLog_;
     std::string channel_;
-    std::string fileName_ = FILE_NAME;
-    std::string fileChannel_;                      // ...the name its files carry (AppPaths::fileChannel; "" LIVE's)
+    std::string fileChannel_;                      // the name its files carry (AppPaths::fileChannel; "" LIVE's)
     std::vector<std::filesystem::path> folders_;   // the channel folders that make up this library
     std::vector<std::filesystem::path> extraLogs_; // the other folder's Game.log, read once per start
     struct Pending {

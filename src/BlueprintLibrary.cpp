@@ -435,7 +435,7 @@ void BlueprintLibrary::load() {
     tradesRead_ = false;
     checkingLogs_ = false;
     foreignLines_.clear();
-    std::ifstream in(AppPaths::file(fileName_.c_str()));
+    std::ifstream in(AppPaths::file(fileName().c_str()));
     std::string line;
     while (std::getline(in, line)) {
         while (!line.empty() && line.back() == '\r') line.pop_back();
@@ -584,7 +584,7 @@ void BlueprintLibrary::flushArchive() {
 }
 
 void BlueprintLibrary::save() {
-    std::ofstream out(AppPaths::file(fileName_.c_str()), std::ios::trunc);
+    std::ofstream out(AppPaths::file(fileName().c_str()), std::ios::trunc);
     if (!out.is_open()) return;
     out << "# Bedrock blueprint library - what the game's log said you received, plus what you ticked by hand.\n";
     out << "# One line per blueprint: state, when, name, source. Delete the file to rebuild it from the logs.\n";
@@ -667,10 +667,9 @@ void BlueprintLibrary::setGameLog(const std::filesystem::path& gameLog) {
         // PTU, EPTU, TECH-PREVIEW: a copy of the character, kept apart
         channel_ = name;
     }
-    const std::string file = AppPaths::channelFile(FILE_NAME, name);
-    if (file != fileName_) {
-        fileName_ = file;
-        fileChannel_ = AppPaths::fileChannel(name);
+    const std::string channel = AppPaths::fileChannel(name);
+    if (channel != fileChannel_) {
+        fileChannel_ = channel;
         load();
     }
     // A 3.6.0 file knew one folder only: that watermark is this folder's

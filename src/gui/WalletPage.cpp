@@ -9,7 +9,6 @@
 #include "Lang.h"
 #include "RefineryWorth.h"
 #include "WalletKinds.h"
-#include "WalletLog.h"
 #include "WalletPeriods.h"
 
 #include <algorithm>
@@ -17,7 +16,6 @@
 #include <cstdio>
 #include <ctime>
 #include <cwchar>
-#include <map>
 #include <utility>
 #include <vector>
 

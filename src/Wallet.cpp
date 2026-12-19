@@ -133,8 +133,9 @@ void Wallet::write(const std::string& line) {
 
 namespace {
 
-// A file's lines, without their ends
-std::vector<std::string> linesOf(const std::string& text) {
+// A file's lines, without their ends ('\n', a '\r' before it); `next`, where
+// given, gets where the line after each begins
+std::vector<std::string> linesOf(const std::string& text, std::vector<size_t>* next = nullptr) {
     std::vector<std::string> lines;
     for (size_t from = 0; from < text.size();) {
         size_t end = text.find('\n', from);
@@ -142,7 +143,8 @@ std::vector<std::string> linesOf(const std::string& text) {
         std::string line = text.substr(from, end - from);
         if (!line.empty() && line.back() == '\r') line.pop_back();
         lines.push_back(std::move(line));
-        from = end + 1;
+        from = (std::min)(end + 1, text.size());
+        if (next) next->push_back(from);
     }
     return lines;
 }
@@ -150,15 +152,11 @@ std::vector<std::string> linesOf(const std::string& text) {
 // Where the lines after a file's last CHANNELS_SPLIT line begin; 0 where it
 // has none
 size_t pastLastMark(const std::string& text) {
-    const std::string mark = Wallet::CHANNELS_SPLIT;
+    std::vector<size_t> next;
+    const std::vector<std::string> lines = linesOf(text, &next);
     size_t past = 0;
-    for (size_t from = 0; from < text.size();) {
-        size_t end = text.find('\n', from);
-        if (end == std::string::npos) end = text.size();
-        const size_t length = end - from - (end > from && text[end - 1] == '\r' ? 1 : 0);
-        const size_t next = (std::min)(end + 1, text.size());
-        if (text.compare(from, length, mark) == 0) past = next;
-        from = next;
+    for (size_t i = 0; i < lines.size(); i++) {
+        if (lines[i] == Wallet::CHANNELS_SPLIT) past = next[i];
     }
     return past;
 }

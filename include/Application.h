@@ -752,9 +752,10 @@ private:
     bool walletGameRunning_ = false;          // as last looked, while the game's stream is not up
     // The wallet of the channel in `folder` in view ("" none known: LIVE's):
     // its file loaded where it is another than the one in memory, that one
-    // flushed first - and the first time a channel is known, a wallet.txt
-    // from before the channels were apart split (splitWalletByChannel). True
-    // where another was loaded
+    // flushed first - and the first time a channel is known, wallet.txt split
+    // by channel (splitWalletByChannel: what it held from before the channels
+    // were apart, what an older Bedrock added after the split). True where
+    // another was loaded
     bool showWalletOf(const std::filesystem::path& folder);
     std::filesystem::path walletFolder_;      // the folder of the wallet shown...
     std::filesystem::path walletFile_;        // ...its file...
