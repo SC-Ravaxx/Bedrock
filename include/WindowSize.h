@@ -35,6 +35,16 @@ inline int nextNotch(int percent, int direction) {
     return percent;
 }
 
+// The size Bedrock starts at on a screen `height` pixels tall, before anyone
+// sets one. A screen Windows scales already (more than 96 DPI) gets 100; an
+// unscaled one more as it is taller.
+inline int defaultFor(unsigned dpi, int height) {
+    if (dpi > 96) return 100;
+    if (height >= 2000) return 150;   // 4K and taller
+    if (height >= 1300) return 125;   // 1440p, ultrawides included
+    return 100;
+}
+
 // The figure at a point of the slider: 0 its left end, 1 its right
 inline int atSlider(double t) {
     const double along = std::clamp(t, 0.0, 1.0) * (MAX - MIN) / STEP;

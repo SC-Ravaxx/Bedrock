@@ -290,6 +290,14 @@ void checkWindowSize(bool& allPassed) {
                            W::atSlider(2.0) == 250 && steps && back && W::onSlider(30) == 0.0 && W::onSlider(400) == 1.0,
                        "Window size: the slider runs from 80 to 250 % in steps of 5, and every size sits on it where "
                        "it is read back");
+    // The size before anyone sets one, by the screen Bedrock is on: a 1080 px
+    // screen gets 100 % also beside a 1440 px main screen (MinerGUI::defaultUiScale)
+    allPassed &= check(W::defaultFor(96, 1080) == 100 && W::defaultFor(96, 1299) == 100 && W::defaultFor(96, 1440) == 125 &&
+                           W::defaultFor(96, 1999) == 125 && W::defaultFor(96, 2160) == 150,
+                       "Window size: a screen Windows does not scale starts at 100 % below 1300 px, 125 % below 2000, "
+                       "150 % above");
+    allPassed &= check(W::defaultFor(144, 2160) == 100 && W::defaultFor(120, 1440) == 100,
+                       "Window size: ...and a screen Windows scales itself at 100 %");
 }
 
 // Settings > Overlay's box for the label under the game's signal marker: its

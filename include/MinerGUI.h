@@ -3008,8 +3008,11 @@ private:
     UiScaleCallback uiScaleCallback_;
     void stepUiScale(int direction);   // one notch bigger or smaller
     // The zoom a screen is given before anyone sets one: more on a tall
-    // screen Windows has not been told to scale (Ctrl+0, and the Settings)
+    // screen Windows has not been told to scale (Ctrl+0, and the Settings).
+    // The screen is the one Bedrock is on, not the main screen: a 1080 px
+    // screen beside a 1440 px main one gets 100 %.
     int defaultUiScale() const;
+    HMONITOR startScreen() const;   // ...before the window is up: where it was last closed
     void resizeForScale();             // the windows follow the zoom
     bool isOwned(int blueprint) const {
         return blueprint >= 0 && blueprint < (int)owned_.size() && !owned_[blueprint].empty();
@@ -3091,6 +3094,10 @@ private:
     void saveWindowPlace() const;
     // Puts it back there if that is still on a screen; returns how to show it
     int restoreWindowPlace();
+    // The full window's rectangle kept there (workspace coordinates): false
+    // without the file or one of its four sides
+    bool keptWindowRect(RECT& normal) const;
+    static HMONITOR keptScreen(const RECT& normal);   // ...the screen it is on, if still there
     bool placeRestored_ = false;
     std::vector<std::string> lookingFor_;   // ore names as MiningData spells them
     bool lookingOpen_ = false;              // the panel is down over the window

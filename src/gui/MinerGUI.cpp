@@ -367,11 +367,29 @@ void MinerGUI::saveWindowPlace() const {
     out << "overlay_clicks_through=" << (overlayClicksThrough_ ? 1 : 0) << std::endl;
 }
 
+bool MinerGUI::keptWindowRect(RECT& normal) const {
+    std::ifstream in(AppPaths::file(WINDOW_FILE));
+    if (!in.is_open()) return false;
+    int seen = 0;
+    std::string line;
+    while (std::getline(in, line)) {
+        const size_t eq = line.find('=');
+        if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+        const std::string key = line.substr(0, eq);
+        const long value = std::strtol(line.c_str() + eq + 1, nullptr, 10);
+        if (key == "left") { normal.left = value; seen |= 1; }
+        else if (key == "top") { normal.top = value; seen |= 2; }
+        else if (key == "right") { normal.right = value; seen |= 4; }
+        else if (key == "bottom") { normal.bottom = value; seen |= 8; }
+    }
+    return seen == 15;
+}
+
 int MinerGUI::restoreWindowPlace() {
     std::ifstream in(AppPaths::file(WINDOW_FILE));
     if (!in.is_open()) return SW_SHOW;
     RECT normal = {0, 0, 0, 0};
-    int seen = 0, overlaySeen = 0;
+    int overlaySeen = 0;
     bool maximised = false;
     bool rail = false;
     POINT overlayAt = {};
@@ -381,11 +399,7 @@ int MinerGUI::restoreWindowPlace() {
         if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
         const std::string key = line.substr(0, eq);
         const long value = std::strtol(line.c_str() + eq + 1, nullptr, 10);
-        if (key == "left") { normal.left = value; seen++; }
-        else if (key == "top") { normal.top = value; seen++; }
-        else if (key == "right") { normal.right = value; seen++; }
-        else if (key == "bottom") { normal.bottom = value; seen++; }
-        else if (key == "maximised") maximised = value != 0;
+        if (key == "maximised") maximised = value != 0;
         else if (key == "rail") rail = value != 0;
         else if (key == "overlay_left") { overlayAt.x = value; overlaySeen++; }
         else if (key == "overlay_top") { overlayAt.y = value; overlaySeen++; }
@@ -401,23 +415,14 @@ int MinerGUI::restoreWindowPlace() {
         overlayPlace_ = overlayAt;
         overlayPlaceKnown_ = true;
     }
-    if (seen < 4 || normal.right - normal.left < 100 || normal.bottom - normal.top < 100) {
+    if (!keptWindowRect(normal) || normal.right - normal.left < 100 || normal.bottom - normal.top < 100) {
         return SW_SHOW;
     }
     // A window kept before the rail was there: as much wider as the rail,
     // so the page keeps the width it had
     if (!rail) normal.right += scale(RAIL_W);
 
-    // Only onto a screen that is still there. A monitor switched off, a
-    // headset session over, a desk rearranged - and a window put back where it
-    // was would open where nobody can reach it. What has to be on a screen is
-    // the top edge, because that is what a window is dragged by.
-    RECT work = {};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-    RECT onScreen = normal;
-    OffsetRect(&onScreen, work.left, work.top);
-    const POINT grip = {(onScreen.left + onScreen.right) / 2, onScreen.top + 12};
-    if (!MonitorFromPoint(grip, MONITOR_DEFAULTTONULL)) return SW_SHOW;
+    if (!keptScreen(normal)) return SW_SHOW;
 
     WINDOWPLACEMENT wp = {sizeof(wp)};
     if (!GetWindowPlacement(hwnd_, &wp)) return SW_SHOW;
@@ -2136,11 +2141,35 @@ void MinerGUI::setUiScale(int percent) {
 }
 
 int MinerGUI::defaultUiScale() const {
-    if (GetDpiForSystem() > 96) return 100;
-    const int height = GetSystemMetrics(SM_CYSCREEN);
-    if (height >= 2000) return 150;   // 4K and taller
-    if (height >= 1300) return 125;   // 1440p, ultrawides included
-    return 100;
+    const HMONITOR screen = hwnd_ ? MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST) : startScreen();
+    MONITORINFO mi = {sizeof(mi)};
+    const int height = (screen && GetMonitorInfoW(screen, &mi)) ? (int)(mi.rcMonitor.bottom - mi.rcMonitor.top)
+                                                               : GetSystemMetrics(SM_CYSCREEN);
+    return WindowSize::defaultFor(GetDpiForSystem(), height);
+}
+
+// The screen the main window opens on: where it was last closed, while that
+// screen is there - else the main screen
+HMONITOR MinerGUI::startScreen() const {
+    RECT kept{};
+    if (keptWindowRect(kept)) {
+        if (HMONITOR screen = keptScreen(kept)) return screen;
+    }
+    return MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+}
+
+// The screen a kept place is on, or none. Only a screen that is still there
+// counts: a monitor switched off, a headset session over, a desk rearranged -
+// and a window put back where it was would open where nobody can reach it.
+// What has to be on a screen is the top edge, because that is what a window
+// is dragged by.
+HMONITOR MinerGUI::keptScreen(const RECT& normal) {
+    RECT work = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    RECT onScreen = normal;
+    OffsetRect(&onScreen, work.left, work.top);
+    const POINT grip = {(onScreen.left + onScreen.right) / 2, onScreen.top + 12};
+    return MonitorFromPoint(grip, MONITOR_DEFAULTTONULL);
 }
 
 void MinerGUI::stepUiScale(int direction) {
