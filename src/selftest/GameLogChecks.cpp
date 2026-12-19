@@ -98,7 +98,7 @@ void checkGameLogPlaces(bool& allPassed) {
         fs::last_write_time(root / "TECH-PREVIEW" / "Game.log", now - std::chrono::hours(20), ec);
         fs::last_write_time(ptuLog, now - std::chrono::hours(10), ec);
         fs::last_write_time(liveLog, now, ec);
-        const std::chrono::seconds slack(30);
+        const std::chrono::seconds slack = P::WRITTEN_SINCE_SLACK;
         const fs::path sincePtu = P::writtenSince(ptuLog, slack);
         const fs::path sinceLive = P::writtenSince(liveLog, slack);
         // LIVE's written ten seconds after the PTU's: within the slack
@@ -126,7 +126,7 @@ void checkGameLogPlaces(bool& allPassed) {
         const auto now = fs::file_time_type::clock::now();
         fs::last_write_time(liveLog, now - std::chrono::hours(2), ec);
         fs::last_write_time(ptuLog, now - std::chrono::hours(2), ec);
-        const std::chrono::seconds slack(30);
+        const std::chrono::seconds slack = P::WRITTEN_SINCE_SLACK;
         const fs::path equal = P::runningGameLog(liveLog, {}, slack);
         fs::last_write_time(ptuLog, now, ec);
         const fs::path newer = P::runningGameLog(liveLog, {}, slack);

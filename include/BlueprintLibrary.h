@@ -326,6 +326,7 @@ private:
     std::filesystem::path gameLog_;
     std::string channel_;
     std::string fileName_ = FILE_NAME;
+    std::string fileChannel_;                      // ...the name its files carry (AppPaths::fileChannel; "" LIVE's)
     std::vector<std::filesystem::path> folders_;   // the channel folders that make up this library
     std::vector<std::filesystem::path> extraLogs_; // the other folder's Game.log, read once per start
     struct Pending {

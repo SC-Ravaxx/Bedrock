@@ -651,7 +651,6 @@ void BlueprintLibrary::setGameLog(const std::filesystem::path& gameLog) {
     std::string name = folder.filename().string();
     for (auto& c : name) c = (char)std::toupper((unsigned char)c);
     folders_.push_back(folder);
-    std::string file = FILE_NAME;
     if (name == "LIVE" || name == "HOTFIX") {
         // One server, one character: the other folder's logs belong to the
         // same library. A junction (the usual case) is the same folder and
@@ -667,10 +666,11 @@ void BlueprintLibrary::setGameLog(const std::filesystem::path& gameLog) {
     } else {
         // PTU, EPTU, TECH-PREVIEW: a copy of the character, kept apart
         channel_ = name;
-        file = "owned_blueprints_" + name + ".txt";
     }
+    const std::string file = AppPaths::channelFile(FILE_NAME, name);
     if (file != fileName_) {
         fileName_ = file;
+        fileChannel_ = AppPaths::fileChannel(name);
         load();
     }
     // A 3.6.0 file knew one folder only: that watermark is this folder's
@@ -923,17 +923,7 @@ bool BlueprintLibrary::keepRankEvent(const RankEvent& e) {
 }
 
 std::string BlueprintLibrary::channelFile(const char* base) const {
-    std::string suffix;
-    if (fileName_ != FILE_NAME) {
-        const size_t under = fileName_.find('_', 6);      // owned_blueprints_PTU.txt
-        const size_t dot = fileName_.rfind('.');
-        if (under != std::string::npos && dot != std::string::npos && dot > under) {
-            suffix = fileName_.substr(under, dot - under);
-        }
-    }
-    const std::string name = base;
-    const size_t dot = name.rfind('.');
-    return name.substr(0, dot) + suffix + name.substr(dot);
+    return AppPaths::channelFile(base, fileChannel_);
 }
 
 // The contracts kept, and the ranks set, of this channel

@@ -51,6 +51,9 @@ std::filesystem::path locate(const Clues& clues);
 // not the running game's. A folder that is `log`'s own under another name (a
 // junction: HOTFIX to LIVE) is passed over.
 std::filesystem::path writtenSince(const std::filesystem::path& log, std::chrono::seconds slack);
+// ...Bedrock's slack: logs half a minute apart or less count as alike (a
+// margin, not measured; followRunningGame looks every half minute as well)
+constexpr std::chrono::seconds WRITTEN_SINCE_SLACK{30};
 
 // The Game.log the running game writes where it is not `followed`, else empty.
 // The running game's exe decides (`exes`, gameExes()): the log beside the

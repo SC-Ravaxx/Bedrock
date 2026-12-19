@@ -280,7 +280,8 @@ void Application::watchLogLeftBehind() {
     const auto now = std::chrono::steady_clock::now();
     if (now - logSinceChecked_ < std::chrono::seconds(2)) return;
     logSinceChecked_ = now;
-    const std::filesystem::path since = GameLogPlaces::writtenSince(gameState_.gameLog(), std::chrono::seconds(30));
+    const std::filesystem::path since =
+        GameLogPlaces::writtenSince(gameState_.gameLog(), GameLogPlaces::WRITTEN_SINCE_SLACK);
     if (since == logWrittenSince_) return;
     logWrittenSince_ = since;
     if (since.empty()) {
@@ -299,7 +300,7 @@ void Application::followRunningGame(std::chrono::steady_clock::time_point now) {
     if (followed.empty()) return;   // looked for every half minute in pollLibrary
     if (!gameLogOverride_.empty() && followed == GameLogPlaces::fromUtf8(gameLogOverride_)) return;
     const std::filesystem::path running =
-        GameLogPlaces::runningGameLog(followed, GameLogPlaces::gameExes(), std::chrono::seconds(30));
+        GameLogPlaces::runningGameLog(followed, GameLogPlaces::gameExes(), GameLogPlaces::WRITTEN_SINCE_SLACK);
     if (running.empty()) return;
     std::cout << "\n[game log] the running game writes " << running.string() << ", not " << followed.string()
               << " - following it" << std::endl;

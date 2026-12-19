@@ -1085,7 +1085,7 @@ void checkWalletChannels(bool& allPassed) {
         const auto now = fs::file_time_type::clock::now();
         fs::last_write_time(ptuLog, now - std::chrono::hours(2), ec);
         fs::last_write_time(liveLog, now, ec);
-        const std::chrono::seconds slack(30);
+        const std::chrono::seconds slack = P::WRITTEN_SINCE_SLACK;
         const fs::path ptuExe = root / "PTU" / "Bin64" / "StarCitizen.exe";
         const fs::path byExe = P::runningChannel(liveLog, {ptuExe}, slack);
         const fs::path followed = P::runningChannel(liveLog, {}, slack);

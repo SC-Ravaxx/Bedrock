@@ -44,7 +44,7 @@ bool write(const std::filesystem::path& file, std::string_view text) {
     return !out.fail();
 }
 
-bool replace(const std::filesystem::path& file, std::string_view text) {
+bool replace(const std::filesystem::path& file, std::string_view text, bool ownerOnly) {
     std::filesystem::path fresh = file;
     fresh += ".new";
     std::error_code ec;
@@ -52,6 +52,14 @@ bool replace(const std::filesystem::path& file, std::string_view text) {
         std::filesystem::remove(fresh, ec);
         return false;
     }
+#ifndef _WIN32
+    if (ownerOnly) {
+        std::filesystem::permissions(fresh, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+                                     std::filesystem::perm_options::replace, ec);
+    }
+#else
+    (void)ownerOnly;
+#endif
     std::filesystem::rename(fresh, file, ec);
     return !ec;
 }
@@ -67,22 +75,7 @@ bool writeSealed(const std::filesystem::path& file, const std::string& secret) {
 #else
     sealed = secret;
 #endif
-    std::filesystem::path fresh = file;
-    fresh += ".new";
-    {
-        std::ofstream written(fresh, std::ios::binary | std::ios::trunc);
-        if (!written.is_open()) return false;
-        written.write(sealed.data(), (std::streamsize)sealed.size());
-        if (!written) return false;
-    }
-    std::error_code ec;
-#ifndef _WIN32
-    // the owner alone may read it
-    std::filesystem::permissions(fresh, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-                                 std::filesystem::perm_options::replace, ec);
-#endif
-    std::filesystem::rename(fresh, file, ec);
-    return !ec;
+    return replace(file, sealed, true);
 }
 
 std::string readSealed(const std::filesystem::path& file) {

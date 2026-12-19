@@ -131,8 +131,8 @@ void Application::serviceWallet() {
     // (that turns to it up to 30 s later); no balance is taken before it is
     // known. Without a stream, the followed log's wallet is shown
     if (state.connected && walletStreamFolder_.empty()) {
-        walletStreamFolder_ =
-            GameLogPlaces::runningChannel(library_.gameLog(), GameLogPlaces::gameExes(), std::chrono::seconds(30));
+        walletStreamFolder_ = GameLogPlaces::runningChannel(library_.gameLog(), GameLogPlaces::gameExes(),
+                                                            GameLogPlaces::WRITTEN_SINCE_SLACK);
     }
     const bool channelKnown = state.connected && !walletStreamFolder_.empty();
     changed |= showWalletOf(channelKnown ? walletStreamFolder_ : library_.gameLog().parent_path());

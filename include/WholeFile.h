@@ -24,13 +24,13 @@ std::string readUpTo(const std::filesystem::path& file, std::size_t limit);
 // not written - the flush at the close included, where a full disk shows
 bool write(const std::filesystem::path& file, std::string_view text);
 // ...written beside it first and then put in its place: a reader never meets
-// it half written, and where it cannot be written the file stays as it was
-bool replace(const std::filesystem::path& file, std::string_view text);
+// it half written, and where it cannot be written the file stays as it was.
+// `ownerOnly`: under Linux its owner's alone to read before it is in place
+bool replace(const std::filesystem::path& file, std::string_view text, bool ownerOnly = false);
 
 // A secret as the whole file, sealed to the Windows account with DPAPI
-// (under Linux as it is, the file readable by its owner alone). Written
-// beside it first and then put in its place: a file half written is never
-// read.
+// (under Linux as it is, the file readable by its owner alone), put in
+// place as replace() does: a file half written is never read.
 bool writeSealed(const std::filesystem::path& file, const std::string& secret);
 // ...read back and opened; "" where there is none, or it does not open
 std::string readSealed(const std::filesystem::path& file);

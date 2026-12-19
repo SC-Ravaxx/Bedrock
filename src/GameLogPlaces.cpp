@@ -30,6 +30,16 @@ std::filesystem::path besideExe(const std::filesystem::path& exe) {
     return exe.parent_path().parent_path() / "Game.log";
 }
 
+// The Game.log beside the first of `exes` that has one; empty where none has
+static std::filesystem::path firstExeLog(const std::vector<std::filesystem::path>& exes) {
+    std::error_code ec;
+    for (const std::filesystem::path& exe : exes) {
+        const std::filesystem::path log = besideExe(exe);
+        if (std::filesystem::exists(log, ec)) return log;
+    }
+    return {};
+}
+
 #ifdef _WIN32
 // The exe a process runs, as far as it lets that be read
 static std::filesystem::path imageOf(DWORD pid) {
@@ -124,10 +134,8 @@ std::filesystem::path locate(const Clues& clues) {
         const std::filesystem::path pinned = fromUtf8(clues.pinned);
         if (there(pinned)) return pinned;
     }
-    for (const std::filesystem::path& exe : clues.exes) {
-        const std::filesystem::path log = besideExe(exe);
-        if (there(log)) return log;
-    }
+    const std::filesystem::path running = firstExeLog(clues.exes);
+    if (!running.empty()) return running;
     if (!clues.launcherLogs.empty()) {
         const std::filesystem::path folder = launchedFrom(clues.launcherLogs);
         if (!folder.empty() && there(folder / "Game.log")) return folder / "Game.log";
@@ -165,24 +173,16 @@ std::filesystem::path writtenSince(const std::filesystem::path& log, std::chrono
 std::filesystem::path runningGameLog(const std::filesystem::path& followed,
                                      const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack) {
     if (followed.empty()) return {};
+    const std::filesystem::path log = firstExeLog(exes);
+    if (log.empty()) return writtenSince(followed, slack);
     std::error_code ec;
-    for (const std::filesystem::path& exe : exes) {
-        const std::filesystem::path log = besideExe(exe);
-        if (!std::filesystem::exists(log, ec)) continue;
-        std::error_code e;
-        if (std::filesystem::equivalent(log.parent_path(), followed.parent_path(), e)) return {};
-        return log;
-    }
-    return writtenSince(followed, slack);
+    return std::filesystem::equivalent(log.parent_path(), followed.parent_path(), ec) ? std::filesystem::path() : log;
 }
 
 std::filesystem::path runningChannel(const std::filesystem::path& followed,
                                      const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack) {
-    std::error_code ec;
-    for (const std::filesystem::path& exe : exes) {
-        const std::filesystem::path log = besideExe(exe);
-        if (std::filesystem::exists(log, ec)) return log.parent_path();
-    }
+    const std::filesystem::path log = firstExeLog(exes);
+    if (!log.empty()) return log.parent_path();
     if (followed.empty()) return {};
     const std::filesystem::path since = writtenSince(followed, slack);
     return (since.empty() ? followed : since).parent_path();
