@@ -897,6 +897,21 @@ private:
     bool uexShopsTried_ = false;
     std::chrono::steady_clock::time_point uexShopsTriedAt_{};
     static constexpr int UEX_SHOPS_HOURS = 12;
+    // UEX's ship prices for the Wallet's savings goal (WalletGoal.h), asked
+    // while its picker is up on Ship; kept in uex\ like UEX's other lists
+public:
+    struct GoalShipsOutcome {
+        std::shared_ptr<const std::vector<GoalItem>> ships;   // null where there is nothing to show
+        std::string note;                                     // why not, or why not fresh; "" when all went well
+    };
+    static GoalShipsOutcome loadUexShipPrices(const std::filesystem::path& folder);
+private:
+    void serviceWalletGoalShips();
+    std::future<GoalShipsOutcome> goalShipsJob_;
+    bool goalShipsAsked_ = false;
+    bool goalShipsCame_ = false;     // a list has come
+    bool goalShipsFailed_ = false;   // ...the last ask brought none
+    std::chrono::steady_clock::time_point goalShipsAskedAt_{};
     // Reporting to UEX (UexReports.h), opt-in: uexreport= in
     // region_config.txt is 0, or the Unix second the player agreed. What goes
     // is the player's refinery jobs, to their own account there. The key is

@@ -427,6 +427,57 @@ void Application::serviceUexShops() {
     uexShopsJob_ = std::async(std::launch::async, [folder]() { return loadUexShops(folder); });
 }
 
+// UEX's ship prices are fetched again at most this often: a ship's price moves
+// with a patch, not within an evening
+static constexpr long long UEX_SHIP_PRICES_HOURS = 1;
+
+// UEX's ship purchase prices for the Wallet's savings goal, off the UI thread:
+// the list kept in uex\ while it is younger than UEX_SHIP_PRICES_HOURS, else
+// UEX's (a twentieth of a megabyte on 19 Dec 2026); the one kept, however
+// old, where UEX cannot be asked
+Application::GoalShipsOutcome Application::loadUexShipPrices(const std::filesystem::path& folder) {
+    GoalShipsOutcome out;
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    std::string why;
+    const std::string list = uexListCached(folder / "vehicles_purchases_prices.json", "vehicles_purchases_prices_all",
+                                           UEX_SHIP_PRICES_HOURS * 3600, why);
+    auto ships = std::make_shared<std::vector<GoalItem>>();
+    if (list.empty() || !readUexShipPrices(list, *ships, why)) {
+        out.note = why.empty() ? std::string(TR_NOOP("UEX sent nothing")) : why;
+        return out;
+    }
+    out.ships = ships;
+    out.note = why;   // not fetched: the one kept was read
+    return out;
+}
+
+// Collects the ship prices that have come, and asks for them while the
+// goal's picker is up on Ship: once, and again after UEX_SHIP_PRICES_HOURS -
+// after a failure every UEX_RETRY_MINUTES
+void Application::serviceWalletGoalShips() {
+    if (!gui_) return;
+    if (goalShipsJob_.valid() && goalShipsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        GoalShipsOutcome done = goalShipsJob_.get();
+        std::cout << "\nUEX ship prices: " << (done.ships ? std::to_string(done.ships->size()) + " ships" : std::string("none"))
+                  << (done.note.empty() ? "" : " - " + done.note) << std::endl;
+        // (a list that came stays where a later ask brings none)
+        goalShipsFailed_ = !done.ships;
+        if (done.ships || !goalShipsCame_) gui_->setWalletGoalShips(done.ships, done.note);
+        goalShipsCame_ = goalShipsCame_ || done.ships;
+    }
+    if (!uexWanted_ || goalShipsJob_.valid() || !gui_->walletGoalShipsWanted()) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (goalShipsAsked_ && now - goalShipsAskedAt_ < (goalShipsFailed_ ? std::chrono::minutes(UEX_RETRY_MINUTES)
+                                                                       : std::chrono::minutes(UEX_SHIP_PRICES_HOURS * 60))) {
+        return;
+    }
+    goalShipsAsked_ = true;
+    goalShipsAskedAt_ = now;
+    const std::filesystem::path folder = AppPaths::data() / "uex";
+    goalShipsJob_ = std::async(std::launch::async, [folder]() { return loadUexShipPrices(folder); });
+}
+
 // UEX's ids for what is reported, off the UI thread: its terminals,
 // commodities and refining methods, each kept a week
 std::shared_ptr<UexDirectory> Application::loadUexDirectory(const std::filesystem::path& folder) {

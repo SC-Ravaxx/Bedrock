@@ -22,6 +22,7 @@
 #include "GameTelemetry.h"
 #include "Wallet.h"
 #include "WalletSplit.h"
+#include "WalletGoal.h"
 #include "PhoneServer.h"
 #include "MiningData.h"
 #include "MarkerLabel.h"
@@ -171,6 +172,7 @@ public:
     void setGearShops(std::shared_ptr<const UexShops> shops, const std::string& note) {
         gearShops_ = std::move(shops);
         gearShopsNote_ = note;
+        refreshWalletGoalGear();
         if (gearPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     }
     // Where the player is, for the order of those shops (nearestFirst): the
@@ -935,6 +937,16 @@ public:
     void walletOpenForShot(long long at);
     // ...the SPLIT panel among `players`, its button saying "Copied" or not
     void walletSplitForShot(int players, bool copied);
+    // The savings goal's picker (WalletGoalCard.cpp): UEX's ship prices as the
+    // app fetched them - null while none came - and why not ("" when all went
+    // well); the goal's price follows them. Wanted while the picker is up on
+    // Ship at the PC.
+    void setWalletGoalShips(std::shared_ptr<const std::vector<GoalItem>> ships, const std::string& note);
+    bool walletGoalShipsWanted() const;
+    // ...for a picture: the goal, not kept; the picker up on a tab (0 Ship,
+    // 1 Gear, 2 Amount) with `typed` in its field, or down
+    void walletGoalForShot(const WalletGoal& goal);
+    void walletGoalPickForShot(bool open, int tab, const std::wstring& typed);
     // A kind set by hand on a change (WalletKinds.h), for the app to keep
     using WalletKindCallback = std::function<void(long long at, const std::string& kind)>;
     void setWalletKindCallback(WalletKindCallback callback) { onWalletKind_ = std::move(callback); }
@@ -2223,6 +2235,32 @@ private:
     // The page's clip for a line from `top` to `bottom`: the view, pulled
     // before the line where its edge would cut it (drawn whole or not at all)
     static void wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float top, float bottom);
+    // The savings goal (WalletGoalCard.cpp, WalletGoal.h): the goal kept in
+    // WALLET_GOAL_FILE; its row in the balance card (hit kind 45) and the
+    // picker in the page's place under the card - up, its tab, what is typed,
+    // the rows drawn (hit kinds 46-48); UEX's ships, and the gear shops the
+    // goal's price was last taken from
+    WalletGoal walletGoal_;
+    bool walletGoalOpen_ = false;
+    int walletGoalTab_ = 0;
+    std::wstring walletGoalTyped_;
+    std::vector<GoalItem> walletGoalRows_;
+    std::shared_ptr<const std::vector<GoalItem>> walletGoalShips_;
+    std::string walletGoalShipsNote_;
+    std::shared_ptr<const UexShops> walletGoalGearFrom_;
+    void loadWalletGoal();
+    void keepWalletGoal(const WalletGoal& goal);
+    void refreshWalletGoalGear();
+    bool walletGoalPickerUp() const;
+    bool walletGoalTyping() const;   // the picker has the keys
+    float walletGoalRowHeight();     // what the row adds to the balance card
+    void drawWalletGoalRow(Gdiplus::Graphics& g, float left, float right, float top, long long balance);
+    void drawWalletGoalPicker(Gdiplus::Graphics& g, float cardX, float cardW, float top, int ch, long long balance);
+    void openWalletGoalPicker(bool open);
+    void pressWalletGoal(int kind, int value);
+    void pickWalletGoal(const GoalItem& item);
+    void walletGoalChar(HWND hwnd, wchar_t c);
+    bool walletGoalKey(HWND hwnd, WPARAM key);
     // ...and what the rail says under the Wallet's icon: the balance in
     // short, green where the day has brought aUEC in, red where it has
     // cost; "Wallet" while there is none. `figure` where it is the balance.

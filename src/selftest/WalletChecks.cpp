@@ -33,8 +33,10 @@
 #include "SaleCheck.h"
 #include "UexPrices.h"
 #include "WalletCsv.h"
+#include "WalletGoal.h"
 #include "WalletKinds.h"
 #include "WalletSplit.h"
+#include "WhereToBuy.h"
 
 #include <atomic>
 #include <chrono>
@@ -1990,6 +1992,202 @@ void checkWalletSaleLiveOnly(bool& allPassed) {
                            salePillIn(ptu, under).empty(),
                        "Wallet: a sale is held against UEX's prices, LIVE's economy, in LIVE's wallet alone - a "
                        "LIVE sale gets its check and pill, a PTU one neither");
+}
+
+// The Wallet's savings goal (WalletGoal.h): how far the balance is towards it, its file, a sum typed, UEX's ship
+// prices, the picker's lists, LIVE's wallet alone. Prices and balances made up.
+void checkWalletGoal(bool& allPassed) {
+    using namespace SCMiner;
+    namespace fs = std::filesystem;
+    {
+        const bool ok = goalShare(986062, 1476000) == 67 && goalShare(1475000, 1476000) == 99 &&
+                        goalShare(1476000, 1476000) == 100 && goalShare(2000000, 1476000) == 100 &&
+                        goalShare(0, 1476000) == 0 && goalShare(5000, 0) == 0;
+        allPassed &= check(ok, "Wallet goal: the share of its price the balance holds - whole per cent, 99 just short "
+                               "of it, 100 once reached and above");
+    }
+    {
+        const bool ok = goalHours(986062, 1476000, 66862) == 7 && goalHours(1470000, 1476000, 66862) == 1 &&
+                        goalHours(986062, 1476000, 0) == -1 && goalHours(986062, 1476000, -16107) == -1 &&
+                        goalHours(1476000, 1476000, 66862) == -1 && goalHours(2000000, 1476000, 66862) == -1;
+        allPassed &= check(ok, "Wallet goal: the hours left at the aUEC an hour - rounded, one at least; none at a "
+                               "rate of 0 or below, once reached, above it");
+    }
+    {
+        // the last 7 days' pace: 150,000 in 3 h; a day before them; a change
+        // in a session of no length - no time played
+        const auto local = [](int day, int hour) {
+            std::tm t{};
+            t.tm_year = 2026 - 1900;
+            t.tm_mon = 10;
+            t.tm_mday = day;
+            t.tm_hour = hour;
+            t.tm_isdst = -1;
+            return (long long)std::mktime(&t);
+        };
+        const auto session = [](long long from, long long to, long long first, long long delta) {
+            Wallet::Session s;
+            s.from = from;
+            s.to = to;
+            s.first = first;
+            Wallet::Change c;
+            c.at = from;
+            c.delta = delta;
+            c.balance = first + delta;
+            s.changes.push_back(c);
+            return s;
+        };
+        const long long now = local(20, 20);
+        const std::vector<WalletDay> days = walletDays({session(local(2, 19), local(2, 23), 0, 900000),
+                                                        session(local(17, 19), local(17, 21), 900000, 100000),
+                                                        session(local(19, 20), local(19, 21), 1000000, 50000)});
+        const std::vector<WalletDay> none = walletDays({session(local(2, 19), local(2, 23), 0, 900000),
+                                                        session(local(18, 20), local(18, 20), 900000, 20000)});
+        const long long pace = goalPerHour(walletPeriodSums(WalletPeriod::Week, days, now, false));
+        const long long idle = goalPerHour(walletPeriodSums(WalletPeriod::Week, none, now, false));
+        const bool ok = pace == 50000 && idle == 0 && goalHours(100000, 400000, pace) == 6 &&
+                        goalHours(100000, 400000, idle) == -1;
+        allPassed &= check(ok, "Wallet goal: the pace is the last 7 days' aUEC an hour, their total over their time "
+                               "in the game - none where no time was played in them");
+    }
+    {
+        const TempFolder temp("bedrock_selftest_wallet_goal");
+        fs::create_directories(temp.path());
+        const fs::path file = temp.path() / WALLET_GOAL_FILE;
+        WalletGoal ship, gear, sum;
+        ship.kind = GoalKind::Ship;
+        ship.name = "Drake Golem";
+        ship.price = 1476000;
+        ship.uexId = 251;
+        gear.kind = GoalKind::Gear;
+        gear.name = "Helix II Mining Laser";
+        gear.price = 108000;
+        sum.kind = GoalKind::Amount;
+        sum.price = 1500000;
+        const auto same = [](const WalletGoal& a, const WalletGoal& b) {
+            return a.kind == b.kind && a.name == b.name && a.price == b.price && a.uexId == b.uexId;
+        };
+        bool ok = !readWalletGoal(file).set();
+        for (const WalletGoal& goal : {ship, gear, sum}) {
+            ok &= writeWalletGoal(file, goal) && same(readWalletGoal(file), goal) &&
+                  readFile(file).find('\r') == std::string::npos;
+        }
+        for (const char* bad : {"kind ship\nname Drake Golem\n", "kind boat\nname Drake Golem\nprice 1476000\n",
+                                "kind ship\nprice 1476000\nuex 251\n", "kind amount\nprice lots\n"}) {
+            writeFile(file, bad);
+            ok &= !readWalletGoal(file).set();
+        }
+        writeFile(file, "# by hand\r\nkind amount\r\nprice 250000\r\n");
+        ok &= readWalletGoal(file).price == 250000 && readWalletGoal(file).kind == GoalKind::Amount;
+        ok &= writeWalletGoal(file, WalletGoal()) && !fs::exists(file);
+        allPassed &= check(ok, "Wallet goal file: a ship with its UEX id, an item, a sum written and read back the "
+                               "same, in LF; none where it is missing; a bad one - no price, an unknown kind, a ship "
+                               "without a name - no goal; no goal removes it");
+    }
+    {
+        const bool ok = parseGoalAmount("1,476,000") == 1476000 && parseGoalAmount("1476000") == 1476000 &&
+                        parseGoalAmount("1.476.000") == 1476000 && parseGoalAmount("1 476 000") == 1476000 &&
+                        parseGoalAmount("1,476,000 aUEC") == 1476000 && parseGoalAmount("1.5m") == 1500000 &&
+                        parseGoalAmount("1,5m") == 1500000 && parseGoalAmount("2 mil") == 2000000 &&
+                        parseGoalAmount("250k") == 250000 && parseGoalAmount("12.5K") == 12500 &&
+                        parseGoalAmount("") == 0 && parseGoalAmount("0") == 0 && parseGoalAmount("lots") == 0 &&
+                        parseGoalAmount("1.5") == 0 && parseGoalAmount("14,76,000") == 0 &&
+                        parseGoalAmount("1.2.3m") == 0 && parseGoalAmount("-5000") == 0 &&
+                        parseGoalAmount("3000000000") == 0 && parseGoalAmount("m") == 0;
+        allPassed &= check(ok, "Wallet goal amount: 1,476,000, 1476000, 1.476.000, 1 476 000, with aUEC after it; "
+                               "1.5m, 1,5m, 2 mil, 250k - none for nothing, 0, words, 1.5, groups not of three, two "
+                               "points, a minus, more than 2 billion");
+    }
+    {
+        // UEX's answer, made up from the fields it sent on 19 Dec 2026
+        const auto row = [](int id, int vehicle, int terminal, long long price, const char* name, const char* shop) {
+            return "{\"id\":" + std::to_string(id) + ",\"id_vehicle\":" + std::to_string(vehicle) +
+                   ",\"id_terminal\":" + std::to_string(terminal) + ",\"price_buy\":" + std::to_string(price) +
+                   ",\"date_added\":1755382472,\"date_modified\":1794520587,\"vehicle_name\":\"" + name +
+                   "\",\"terminal_name\":\"" + shop + "\"}";
+        };
+        const std::string answer = "{\"status\":\"ok\",\"http_code\":200,\"data\":[" +
+                                   row(328, 251, 149, 1476000, "Drake Golem", "New Deal Lorville") + "," +
+                                   row(362, 251, 791, 1550000, "Drake Golem", "Teach's Levski") + "," +
+                                   row(12, 168, 791, 181000, "Greycat ROC", "Teach's Levski") + "," +
+                                   row(11, 168, 149, 172000, "Greycat ROC", "New Deal Lorville") + "," +
+                                   row(40, 999, 149, 0, "Unpriced Hull", "New Deal Lorville") + "],\"message\":\"\"}";
+        std::vector<GoalItem> ships, refused;
+        std::string why;
+        bool ok = readUexShipPrices(answer, ships, why) && ships.size() == 2;
+        for (const GoalItem& s : ships) {
+            ok &= (s.uexId == 251 && s.name == "Drake Golem" && s.price == 1476000) ||
+                  (s.uexId == 168 && s.name == "Greycat ROC" && s.price == 172000);
+        }
+        ok &= !readUexShipPrices("{\"status\":\"error\",\"message\":\"nope\"}", refused, why) &&
+              !readUexShipPrices("<html>", refused, why) && refused.empty();
+        allPassed &= check(ok, "UEX ship prices: each ship once, at its cheapest shop; one without a price left out; "
+                               "an answer not ok or not JSON refused (fields as UEX sent them on 19 Dec 2026)");
+    }
+    {
+        const std::vector<GoalItem> six = {{"Argo MOLE", 5130000, 122},       {"Drake Golem", 1476000, 251},
+                                           {"Greycat ROC", 172000, 168},      {"Argo RAFT", 1610000, 151},
+                                           {"MISC Prospector", 2061000, 148}, {"Drake Vulture", 1610000, 201}};
+        const auto names = [](const std::vector<GoalItem>& list) {
+            std::string s;
+            for (const GoalItem& item : list) s += item.name + ";";
+            return s;
+        };
+        bool ok = names(goalItemsShown(six, "")) ==
+                      "Greycat ROC;Drake Golem;Argo RAFT;Drake Vulture;MISC Prospector;Argo MOLE;" &&
+                  names(goalItemsShown(six, "drake")) == "Drake Golem;Drake Vulture;" &&
+                  names(goalItemsShown(six, "ARGO mo")) == "Argo MOLE;" && goalItemsShown(six, "hull").empty();
+        // the Gear page's items at the cheapest of their shops; one not of
+        // its lists, and those no shop sells, not there
+        UexShops shops;
+        std::string why;
+        ok &= shops.read("{\"status\":\"ok\",\"data\":["
+                         "{\"item_name\":\"Helix II Mining Laser\",\"price_buy\":108000,\"terminal_name\":\"Refinery "
+                         "Shop - ARC-L1\",\"star_system_name\":\"Stanton\",\"date_modified\":1794096000},"
+                         "{\"item_name\":\"Helix II Mining Laser\",\"price_buy\":99000,\"terminal_name\":\"Dumper's "
+                         "Depot - Area 18\",\"star_system_name\":\"Stanton\",\"date_modified\":1794096000},"
+                         "{\"item_name\":\"BoreMax\",\"price_buy\":32000,\"terminal_name\":\"Refinery Shop - "
+                         "ARC-L1\",\"star_system_name\":\"Stanton\",\"date_modified\":1794096000},"
+                         "{\"item_name\":\"Not Mining Gear\",\"price_buy\":5,\"terminal_name\":\"Refinery Shop - "
+                         "ARC-L1\",\"star_system_name\":\"Stanton\",\"date_modified\":1794096000}]}",
+                         why);
+        ok &= names(goalItemsShown(gearGoalItems(shops), "")) == "BoreMax;Helix II Mining Laser;" &&
+              goalItemsShown(gearGoalItems(shops), "helix").at(0).price == 99000;
+        allPassed &= check(ok, "Wallet goal lists: cheapest first, equal prices by name; what is typed keeps the "
+                               "names holding every word, any case; the Gear page's items at their cheapest shop, "
+                               "those no shop sells left out");
+    }
+    {
+        WalletGoal ship;
+        ship.kind = GoalKind::Ship;
+        ship.name = "Drake Golem";
+        ship.price = 1476000;
+        ship.uexId = 251;
+        WalletGoal gone = ship, gear, sum;
+        gone.uexId = 777;
+        gone.name = "Retired Hull";
+        gear.kind = GoalKind::Gear;
+        gear.name = "Helix II Mining Laser";
+        gear.price = 108000;
+        sum.kind = GoalKind::Amount;
+        sum.price = 1500000;
+        std::vector<GoalItem> fresh = {{"Drake Golem", 1399000, 251}, {"Greycat ROC", 172000, 168}};
+        bool ok = refreshGoalPrice(ship, GoalKind::Ship, fresh) && ship.price == 1399000 &&
+                  !refreshGoalPrice(ship, GoalKind::Ship, fresh);
+        fresh[0].name = "Golem";   // UEX's new name: still the ship of its id
+        ok &= refreshGoalPrice(ship, GoalKind::Ship, fresh) && ship.name == "Golem" && ship.price == 1399000;
+        ok &= !refreshGoalPrice(gear, GoalKind::Ship, fresh) &&
+              refreshGoalPrice(gear, GoalKind::Gear, {{"Helix II Mining Laser", 99000, 0}}) && gear.price == 99000;
+        ok &= !refreshGoalPrice(sum, GoalKind::Amount, {{"", 5, 0}}) && sum.price == 1500000;
+        ok &= !refreshGoalPrice(gone, GoalKind::Ship, fresh) && gone.price == 1476000;
+        allPassed &= check(ok, "Wallet goal price from a list fetched anew: a ship's by its UEX id (with a new name), "
+                               "an item's by its name; a sum keeps its own, a goal not in the list the price it had");
+    }
+    {
+        const bool ok = walletGoalShown("") && !walletGoalShown("PTU") && !walletGoalShown("EPTU") &&
+                        !walletGoalShown("TECH-PREVIEW");
+        allPassed &= check(ok, "Wallet goal: shown with LIVE's wallet alone, not with PTU's or another channel's");
+    }
 }
 
 }  // namespace selftest_detail

@@ -375,6 +375,7 @@ void Application::pollLibrary() {
     serviceDatarunner();
     serviceUexMarket();
     serviceUexShops();
+    serviceWalletGoalShips();
     // The same log, read for where the player is and what they fly
     if (gameState_.gameLog() != library_.gameLog()) {
         gameState_.setGameLog(library_.gameLog());

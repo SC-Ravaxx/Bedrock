@@ -120,6 +120,7 @@ int runSelfTest() {
     checkWalletActivity(allPassed);
     checkWalletSplit(allPassed);
     checkWalletSaleLiveOnly(allPassed);
+    checkWalletGoal(allPassed);
     checkRailOrder(allPassed);
     checkCargoPack(allPassed);
     checkSessionRecording(allPassed);

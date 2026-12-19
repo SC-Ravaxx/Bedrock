@@ -280,6 +280,7 @@ bool MinerGUI::initialize(HINSTANCE hInstance) {
     layoutControls();
     loadCart();   // what was on the shopping list when the app was last shut
     loadLookingFor();   // ...and which ores were being watched for
+    loadWalletGoal();   // ...and what the Wallet is saving towards
     loadLoadout();      // ...and what the ship was carrying
     // ...and the phone, back on if it was on - not for a picture of the
     // window, which would ask Windows for the network
@@ -589,7 +590,8 @@ bool MinerGUI::processMessages() {
         const bool typingHere = (lookingOpen_ || datarunnerOpen_ ||
                                  editShipTakesKeys(loadoutOpen_, craftedEditing_, nameEditing_, modulePicker_,
                                                    laserPickerOpen_) ||
-                                 (pluginPageUp() && !pluginTyping_.empty()) || feedbackTyping() || crewTyping()) &&
+                                 (pluginPageUp() && !pluginTyping_.empty()) || feedbackTyping() || crewTyping() ||
+                                 walletGoalTyping()) &&
             msg.hwnd == hwnd_ &&
             (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP ||
              msg.message == WM_CHAR || msg.message == WM_SYSKEYDOWN);
@@ -1037,6 +1039,11 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 crewChar(hwnd, wParam);
                 return 0;
             }
+            // ...and the Wallet goal's picker, in its field (WalletGoalCard.cpp)
+            if (walletGoalTyping()) {
+                walletGoalChar(hwnd, (wchar_t)wParam);
+                return 0;
+            }
             // The Datarunner's card: a figure typed into a value, letters
             // narrowing a list, Esc letting go of either - or of the card
             if (datarunnerOpen_) {
@@ -1134,6 +1141,8 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 crewKey(hwnd, wParam);
                 return 0;
             }
+            // ...and the Wallet goal's picker: Esc closes it, Enter sets what was typed for
+            if (walletGoalTyping() && walletGoalKey(hwnd, wParam)) return 0;
             if (loadoutOpen_ && (modulePicker_ >= 0 || laserPickerOpen_) && wParam == VK_ESCAPE) {
                 if (modulePicker_ >= 0) {
                     modulePicker_ = -1;

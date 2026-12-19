@@ -170,6 +170,7 @@ void MinerGUI::showWalletPage() {
         walletScroll_ = 0.0f;
         walletTab_ = 0;
         walletPick_ = -1;
+        walletGoalOpen_ = false;
     }
     walletPage_ = true;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
@@ -199,6 +200,12 @@ void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
         if ((h.kind >= 20 && h.kind < 30) || (h.kind >= 40 && h.kind < 45)) {
             // a change's panel - KIND, SPLIT -, Export CSV (WalletChange.cpp, WalletSplitPanel.cpp)
             pressWalletChange(h.kind, h.value);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return;
+        }
+        if (h.kind >= 45 && h.kind < 50) {
+            // the savings goal's row and its picker (WalletGoalCard.cpp)
+            pressWalletGoal(h.kind, h.value);
             InvalidateRect(hwnd, nullptr, FALSE);
             return;
         }
@@ -318,8 +325,10 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     if (current >= 0) {
         const WalletDay& s = days[(size_t)current];
         const bool withWorth = worth.aUec > 0;
-        const Gdiplus::RectF card(cardX, y, cardW, scaleF(withWorth ? 128.0f : 100.0f));
+        const float goalTop = y + scaleF(withWorth ? 128.0f : 100.0f);   // the savings goal's row (WalletGoalCard.cpp)
+        const Gdiplus::RectF card(cardX, y, cardW, goalTop - y + walletGoalRowHeight());
         mainscanCard(g, card, px);
+        if (card.GetBottom() > goalTop) drawWalletGoalRow(g, left, right, goalTop, s.last());
         if (withWorth) {
             hairline(g, left, std::round(y + scaleF(98)) + 0.5f, right);
             const float base = std::round(y + scaleF(106) + fontAscent(figureFont));
@@ -408,6 +417,13 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             walletHits_.push_back({b, 2, 0});
         }
         y = card.GetBottom();
+    }
+
+    // ---- the savings goal's picker, in the place of the tabs and what is
+    // under them (WalletGoalCard.cpp) ----
+    if (walletGoalPickerUp()) {
+        drawWalletGoalPicker(g, cardX, cardW, std::round(y + scaleF(12)), ch, days[(size_t)current].last());
+        return;
     }
 
     // ---- the tabs: the day, its summary, and History - the days before it ----

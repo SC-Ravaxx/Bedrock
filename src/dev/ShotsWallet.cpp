@@ -10,6 +10,8 @@
 #include "MinerGUI.h"
 #include "Wallet.h"
 #include "WalletActivity.h"
+#include "WalletGoal.h"
+#include "WhereToBuy.h"
 #include "RefineryOrders.h"
 #include "UexPrices.h"
 
@@ -20,6 +22,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -149,6 +152,77 @@ void shootWalletSplit(ShotRun& run, const std::vector<Wallet::Session>& standard
     run.gui.setWallet(view);
 }
 
+// The savings goal (WalletGoalCard.cpp) on the standard day: the mockup's Drake Golem set, also on a phone; the
+// picker on Ship, Gear and Amount; a goal the balance has passed; none. UEX's answers made up from the fields it
+// sends (ships: 19 Dec 2026), two shops a ship. Afterwards no goal, no ships, the gear shops as they were.
+void shootWalletGoal(ShotRun& run) {
+    const std::tuple<int, const char*, long long> SHIPS[] = {
+        {168, "Greycat ROC", 172000},       {251, "Drake Golem", 1476000},  {148, "MISC Prospector", 2061000},
+        {122, "Argo MOLE", 5130000},        {201, "Drake Vulture", 2296000}, {151, "Argo RAFT", 1610000}};
+    std::string rows;
+    int row = 0;
+    for (const auto& [id, name, price] : SHIPS) {
+        for (const auto& [shop, more] : {std::pair<const char*, long long>{"New Deal Lorville", 0},
+                                         std::pair<const char*, long long>{"Teach's Levski", 104000}}) {
+            rows += std::string(rows.empty() ? "" : ",") + "{\"id\":" + std::to_string(++row) +
+                    ",\"id_vehicle\":" + std::to_string(id) + ",\"id_terminal\":149,\"price_buy\":" +
+                    std::to_string(price + more) + ",\"date_added\":1755382472,\"date_modified\":1794520587," +
+                    "\"vehicle_name\":\"" + name + "\",\"terminal_name\":\"" + shop + "\"}";
+        }
+    }
+    auto ships = std::make_shared<std::vector<GoalItem>>();
+    std::string why;
+    if (!readUexShipPrices("{\"status\":\"ok\",\"http_code\":200,\"data\":[" + rows + "],\"message\":\"\"}", *ships, why)) {
+        std::cout << "wallet goal ships: " << why << std::endl;
+    }
+    // ...and the Gear page's shops for a few of its items
+    std::string items;
+    for (const auto& [item, price] : std::vector<std::pair<const char*, int>>{
+             {"Helix II Mining Laser", 108000}, {"Arbor MH2 Mining Laser", 74250}, {"Surge Module", 61800},
+             {"Rieger-C3 Module", 48400}, {"FLTR-XL Module", 35200}, {"BoreMax", 24600}, {"OptiMax", 18900}}) {
+        items += std::string(items.empty() ? "" : ",") + "{\"item_name\":\"" + item + "\",\"price_buy\":" +
+                 std::to_string(price) + ",\"terminal_name\":\"Refinery Shop - ARC-L1\",\"star_system_name\":" +
+                 "\"Stanton\",\"date_modified\":1794096000}";
+    }
+    auto gear = std::make_shared<UexShops>();
+    if (!gear->read("{\"status\":\"ok\",\"data\":[" + items + "]}", why)) std::cout << "wallet goal gear: " << why << std::endl;
+    const std::shared_ptr<const UexShops> gearBefore = run.gui.gearShopsForShot();
+    run.gui.setGearShops(gear, "");
+    run.gui.setWalletGoalShips(ships, "");
+
+    WalletGoal golem;
+    golem.kind = GoalKind::Ship;
+    golem.name = "Drake Golem";
+    golem.price = 1476000;
+    golem.uexId = 251;
+    run.gui.walletGoalForShot(golem);
+    run.gui.walletPageForShot(0, -1);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_goal.png");
+    run.shootPhone(SCMiner::PhoneServer::View::Wallet, 1170, "phone_wallet_goal.png");
+    const std::pair<int, const wchar_t*> PICKS[] = {{0, L""}, {1, L""}, {2, L"1.5m"}};
+    const char* const PICK_NAMES[] = {"main_page_wallet_goal_pick.png", "main_page_wallet_goal_gear.png",
+                                      "main_page_wallet_goal_amount.png"};
+    for (size_t i = 0; i < 3; i++) {
+        run.gui.walletGoalPickForShot(true, PICKS[i].first, PICKS[i].second);
+        run.pump();
+        run.shoot(run.gui.windowHandle(), PICK_NAMES[i]);
+    }
+    run.gui.walletGoalPickForShot(false, 0, L"");
+    WalletGoal roc = golem;
+    roc.name = "Greycat ROC";
+    roc.price = 172000;
+    roc.uexId = 168;
+    run.gui.walletGoalForShot(roc);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_goal_reached.png");
+    run.gui.walletGoalForShot(WalletGoal());
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_goal_none.png");
+    run.gui.setWalletGoalShips(nullptr, "");
+    run.gui.setGearShops(gearBefore, "");
+}
+
 }  // namespace
 
 void ShotRun::shootWallet() {
@@ -246,6 +320,8 @@ void ShotRun::shootWallet() {
     // the changes up close: kinds by hand, sales checked, an income split among the crew
     shootWalletLabels(*this, sessions, now);
     shootWalletSplit(*this, sessions, now);
+    // the savings goal
+    shootWalletGoal(*this);
     // the game closed: the last day
     put(V::Closed, sessions, now);
     gui.walletPageForShot(0, -1);
