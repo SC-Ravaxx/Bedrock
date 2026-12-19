@@ -1,5 +1,5 @@
 {
- "game": "4.10.2-LIVE",
+ "game": "5.0.0-LIVE",
  "trades": [
   {
    "id": "TheCollector_OrbArm",
@@ -1289,7 +1289,7 @@
    ],
    "gives": [
     {
-     "name": "RSI Zeus Mk II CL",
+     "name": "RSI Zeus Mk II CL Wikelo Work Special",
      "amount": 1
     }
    ]
@@ -2302,7 +2302,7 @@
    "description": "Wikelo very excited. Have idea for new material. But making it is most tricky. Very complicated. Need help fabricating a test sample. I give you blueprint, you make, bring to me, and I will trade. Give you extra special L-22 Wolf. Very powerful, very wolf.",
    "wants": [
     {
-     "name": "Metamaterial Test #146",
+     "name": "Metamaterial Test #152",
      "amount": 1
     }
    ],
@@ -2319,13 +2319,122 @@
    "description": "Clipper does a bunch of things good, but Wikelo think what if it did more fight? Then it still do all things, but now do one thing better. Good yes? I give you blueprint, you make my new metamaterial, bring to me, and I will trade.",
    "wants": [
     {
-     "name": "Metamaterial Test #152",
+     "name": "Metamaterial Test #146",
      "amount": 1
     }
    ],
    "gives": [
     {
      "name": "Drake Clipper Wikelo War Special",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "TheCollector_Vehicle_Pitbull",
+   "title": "Pitbull No Bark",
+   "description": "Wikelo know pitbull one time. Very loud. Even for Banu ears. Always barking. When Wikelo meet Drake Pitbull think I should make this one no bark. Extra stealth now. I can trade for the ship blueprint.",
+   "wants": [
+    {
+     "name": "Metamaterial Test #173",
+     "amount": 1
+    }
+   ],
+   "gives": [
+    {
+     "name": "Drake Pitbull Wikelo Sneak Special",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "TheCollector_Vehicle_IroncladBase",
+   "title": "Ironclad Work Harder",
+   "description": "Ironclad a good ship. But even good ship can be better. Wikelo know just how to make. Bring what Wikelo want and I trade better Ironclad blueprint to you.",
+   "wants": [
+    {
+     "name": "Metamaterial Test #146",
+     "amount": 15
+    },
+    {
+     "name": "Metamaterial Test #173",
+     "amount": 7
+    },
+    {
+     "name": "Metamaterial Test #188",
+     "amount": 3
+    }
+   ],
+   "gives": [
+    {
+     "name": "Drake Ironclad Wikelo Work Special",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "TheCollector_Vehicle_IroncladAssault",
+   "title": "Ironclad Fight Better",
+   "description": "Ironclad a good ship. Assault fight very hard. Wikelo know how to make it fight harder. Wikelo very good at job. Bring me what I want and the blueprint can be for trade.",
+   "wants": [
+    {
+     "name": "Metamaterial Test #152",
+     "amount": 12
+    },
+    {
+     "name": "Metamaterial Test #173",
+     "amount": 7
+    },
+    {
+     "name": "Metamaterial Test #188",
+     "amount": 10
+    }
+   ],
+   "gives": [
+    {
+     "name": "Drake Ironclad Assault Wikelo War Special",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "TheCollector_Vehicle_Tiburon",
+   "title": "Tiburon? You want?",
+   "description": "Human company make new version of Hammerhead ship. Not sure what name Tiburon mean, but very impressive. Very big gun. Wikelo study very well. Know all about. Can give you blueprint of skin and make for you.\n\nWe can trade. Bring me and I give to you.",
+   "wants": [
+    {
+     "name": "Metamaterial Test #173",
+     "amount": 11
+    },
+    {
+     "name": "Metamaterial Test #188",
+     "amount": 11
+    }
+   ],
+   "gives": [
+    {
+     "name": "Aegis Tiburon Wikelo War Special",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "TheCollector_Vehicle_Starlite",
+   "title": "Starlite Shine Brighter",
+   "description": "When no fuel, MISC Starlite bring more. That is a very good thing. Big hero ship, yes? Wikelo make it help better. Big, big hero ship now. Give you blueprint for trade.",
+   "wants": [
+    {
+     "name": "Metamaterial Test #146",
+     "amount": 1
+    },
+    {
+     "name": "Metamaterial Test #152",
+     "amount": 1
+    }
+   ],
+   "gives": [
+    {
+     "name": "MISC Starlite Wikelo Work Special",
      "amount": 1
     }
    ]
