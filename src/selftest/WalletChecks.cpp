@@ -1483,6 +1483,28 @@ void checkWalletLabels(bool& allPassed) {
         allPassed &= check(ok, "Wallet: a sale's check made when its change is labelled - the sale found by its amount and "
                                "words - kept in the wallet file and read back with its change");
     }
+    {
+        // a kind set on a change of an earlier session (a day opened from History), and one of the open session
+        const fs::path two = temp.path() / "two.txt";
+        bool ok = true;
+        {
+            Wallet w(two);
+            ok &= w.seen(500000, T0, GAME) && w.seen(498850, T0 + 60, GAME) && w.seen(497000, T0 + 7200, GAME + 1) &&
+                  w.seen(496000, T0 + 7260, GAME + 1);
+            ok &= setKindByHand(w, T0 + 60, "Fines") && setKindByHand(w, T0 + 7260, "Medical");
+        }
+        const std::string text = readFile(two);
+        const size_t second = text.find("\nS " + std::to_string(GAME + 1) + " ");
+        const size_t fines = text.find("\nL " + std::to_string(T0 + 60) + " Fines\n");
+        const size_t medical = text.find("\nL " + std::to_string(T0 + 7260) + " Medical\n");
+        Wallet again(two);
+        again.load();
+        ok &= second != std::string::npos && fines != std::string::npos && fines < second && medical != std::string::npos &&
+              medical > second && again.sessions().size() == 2 && again.sessions()[0].changes.at(0).what == "Fines" &&
+              again.sessions()[1].changes.at(0).what == "Medical" && !fs::exists(temp.path() / "two.txt.new");
+        allPassed &= check(ok, "Wallet: a kind set on a change of an earlier session is written among that session's "
+                               "lines, from its S line to the next, as the wallet's split into channels moves them");
+    }
 }
 
 }  // namespace selftest_detail

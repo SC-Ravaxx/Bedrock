@@ -55,6 +55,8 @@ public:
     // ...and where it was a sale, its check against UEX then (SaleCheck.cpp);
     // false where no change was at that moment or it was not checked
     bool keepSale(long long at, const SaleCheck& check);
+    // A label for a change of any session, its line among that session's lines in the file (WalletKinds.cpp)
+    bool labelInSession(long long at, const std::string& what);
     void flush();
     const std::vector<Session>& sessions() const { return sessions_; }
 
