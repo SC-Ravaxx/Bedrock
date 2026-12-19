@@ -116,6 +116,7 @@ int runSelfTest() {
     checkWalletKinds(allPassed);
     checkWalletPeriods(allPassed);
     checkWalletLabels(allPassed);
+    checkWalletSplitCarriesLabels(allPassed);
     checkRailOrder(allPassed);
     checkCargoPack(allPassed);
     checkSessionRecording(allPassed);

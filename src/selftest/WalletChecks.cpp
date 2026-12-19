@@ -910,6 +910,11 @@ std::string buildStamp(long long build, int day, int hour, int minute, int secon
     return text;
 }
 
+// An empty log in a channel's logbackups, named as the game names them
+void keptLog(const std::filesystem::path& channel, long long build, int day, int hour, int minute, int second) {
+    writeFile(channel / "logbackups" / ("Game" + buildStamp(build, day, hour, minute, second) + ".log"), "");
+}
+
 }  // namespace
 
 void checkWalletChannels(bool& allPassed) {
@@ -1545,6 +1550,100 @@ void checkWalletLabels(bool& allPassed) {
         allPassed &= check(ok, "Wallet: a kind set on a change of an earlier session is written among that session's "
                                "lines, from its S line to the next, as the wallet's split into channels moves them");
     }
+}
+
+// Where the Wallet's branches meet: a kind set by hand on an earlier session's change and a sale's check are lines of
+// their session's block (its S line to the next), so the split into channels moves them with it; LIVE's stay
+void checkWalletSplitCarriesLabels(bool& allPassed) {
+    using namespace SCMiner;
+    namespace fs = std::filesystem;
+    const TempFolder temp("bedrock_selftest_wallet_split_labels");
+    std::error_code ec;
+    const fs::path live = temp.path() / "StarCitizen" / "LIVE", ptu = temp.path() / "StarCitizen" / "PTU";
+    for (const fs::path& channel : {live, ptu}) {
+        fs::create_directories(channel / "logbackups", ec);
+        writeFile(channel / "Data.p4k", "");
+    }
+    // LIVE's evening, the PTU's afternoon, LIVE's again; after the split an older Bedrock's PTU morning and LIVE
+    // evening - each game started two seconds before its log's name
+    keptLog(live, 13100001, 18, 20, 15, 2);
+    keptLog(ptu, 13200001, 20, 13, 6, 37);
+    keptLog(live, 13100002, 23, 19, 0, 0);
+    keptLog(ptu, 13200002, 25, 9, 0, 0);
+    keptLog(live, 13100003, 26, 19, 0, 0);
+    const long long liveGame = novemberAt(18, 20, 15, 0), ptuGame = novemberAt(20, 13, 6, 35),
+                    laterGame = novemberAt(23, 18, 59, 58), olderPtuGame = novemberAt(25, 8, 59, 58),
+                    olderLiveGame = novemberAt(26, 18, 59, 58);
+    // a session: its first balance five minutes into the game, a sale a minute later labelled and checked at once, a
+    // change the log does not explain a minute after that (balances made up)
+    const std::string sold = "Sold 2 SCU Gold \xC2\xB7 ARC-L1 Wide Forest Station";
+    const auto play = [&sold](Wallet& w, long long game, long long balance, const SaleCheck& check) {
+        return w.seen(balance, game + 300, game) && w.seen(balance + 18400, game + 360, game) &&
+               w.label(game + 360, sold) && w.keepSale(game + 360, check) && w.seen(balance + 17250, game + 420, game);
+    };
+    const auto unexplained = [](long long game) { return game + 420; };
+    const SaleCheck under = {4, "Stanton", "CRU-L1"}, best = {0, "Stanton", "ARC-L1"};
+    // a session's block in a file's text, its S line to the next
+    const auto blockOf = [](const std::string& text, long long game) {
+        const size_t from = text.find("\nS " + std::to_string(game) + " ");
+        const size_t to = from == std::string::npos ? from : text.find("\nS ", from + 1);
+        return std::make_pair(from + 1, to + 1);
+    };
+    const fs::path data = temp.path() / "data", file = data / Wallet::FILE_NAME, ptuFile = data / "wallet_PTU.txt";
+    fs::create_directories(data, ec);
+    const std::string mark = std::string(Wallet::CHANNELS_SPLIT) + "\n";
+    bool ok = true;
+    {
+        // the kinds set by hand while LIVE's later session runs: on the PTU session's change, LIVE's first, its own
+        Wallet w(file);
+        ok &= play(w, liveGame, 100000, best) && play(w, ptuGame, 2500000, under) && play(w, laterGame, 117250, best);
+        ok &= setKindByHand(w, unexplained(ptuGame), "Fines") && setKindByHand(w, unexplained(liveGame), "Medical") &&
+              setKindByHand(w, unexplained(laterGame), "Food and drink");
+    }
+    const std::string first = readFile(file);
+    const auto [ptuFrom, ptuTo] = blockOf(first, ptuGame);
+    const std::string ptuBlock = first.substr(ptuFrom, ptuTo - ptuFrom);
+    ok &= ptuFrom > 0 && ptuTo > ptuFrom &&
+          ptuBlock.find("\nL " + std::to_string(unexplained(ptuGame)) + " Fines\n") != std::string::npos &&
+          ptuBlock.find("\nP " + std::to_string(ptuGame + 360) + " ") != std::string::npos;
+    ok &= splitWalletByChannel(data, live) == 1 && readFile(ptuFile) == ptuBlock &&
+          readFile(file) == first.substr(0, ptuFrom) + first.substr(ptuTo) + mark;
+    // An older Bedrock adds a PTU morning and a LIVE evening after the mark; this one sets kinds while that evening
+    // runs - on the PTU morning's change, and on LIVE's change before the mark (its line goes after the mark)
+    const std::string head = readFile(file), ptuHad = readFile(ptuFile);
+    {
+        Wallet older(file);
+        ok &= play(older, olderPtuGame, 2517250, under) && play(older, olderLiveGame, 134500, best);
+    }
+    {
+        Wallet w(file);
+        w.load();
+        ok &= setKindByHand(w, unexplained(olderPtuGame), "Transfers") &&
+              setKindByHand(w, unexplained(laterGame), "Other");
+    }
+    const std::string second = readFile(file);
+    const auto [olderFrom, olderTo] = blockOf(second, olderPtuGame);
+    const std::string olderBlock = second.substr(olderFrom, olderTo - olderFrom);
+    ok &= second.compare(0, head.size(), head) == 0 && olderFrom > head.size() && olderTo > olderFrom &&
+          olderBlock.find("\nL " + std::to_string(unexplained(olderPtuGame)) + " Transfers\n") != std::string::npos;
+    ok &= splitWalletByChannel(data, live) == 1 && readFile(ptuFile) == ptuHad + olderBlock &&
+          readFile(file) == second.substr(0, olderFrom) + second.substr(olderTo) + mark;
+    // ...each file read back: every change with its label, kind and check
+    Wallet liveWallet(file), ptuWallet(ptuFile);
+    liveWallet.load();
+    ptuWallet.load();
+    const auto reads = [&sold](const Wallet::Session& s, const SaleCheck& check, const std::string& kind) {
+        return s.changes.size() == 2 && s.changes[0].what == sold && s.changes[0].sale.under == check.under &&
+               s.changes[0].sale.terminal == check.terminal && s.changes[1].what == kind;
+    };
+    const auto& l = liveWallet.sessions();
+    const auto& p = ptuWallet.sessions();
+    ok &= p.size() == 2 && reads(p[0], under, "Fines") && reads(p[1], under, "Transfers") && l.size() == 3 &&
+          reads(l[0], best, "Medical") && reads(l[1], best, "Other") && reads(l[2], best, "");
+    allPassed &= check(ok, "Wallet: a session's kinds set by hand and its sale checks move with it into its channel's "
+                           "file - a kind set later on an earlier PTU session's change and its sale's line, on the "
+                           "first split and on one after the mark; LIVE's stay, a kind set on a change before the "
+                           "mark too");
 }
 
 }  // namespace selftest_detail
