@@ -52,7 +52,8 @@ public:
     bool line(std::string_view text);
     // The newest last, EVENTS_KEPT at most
     const std::deque<MoneyEvent>& events() const { return events_; }
-    // ...and with each claim's ship, where it is known: "Insurance claim · Anvil F8C Lightning"
+    // ...and with each claim's ship, where it is known: "Insurance claim · Anvil F8C Lightning";
+    // a purchase read before the game's texts were known with its item's name now (renamed)
     std::vector<MoneyEvent> named();
     // Which ship each entitlement is; and how often it learned one (for what
     // was named before to be named again)
@@ -60,8 +61,12 @@ public:
     int shipsLearned() const { return shipsLearned_; }
     void learned() { shipsLearned_++; }
     // Where the game's English texts are (Bedrock's copy, game_text_<channel>.ini),
-    // for a purchase's name; read once, when a name is first wanted
+    // for a purchase's name; read once, when a name is first wanted - where the
+    // file is not there yet, again the next time
     void setTexts(const std::filesystem::path& ini);
+    const std::filesystem::path& texts() const { return texts_; }
+    // The texts read (where setTexts names a file that is there)
+    bool namesKnown();
 
     // A purchase's or a sale's line at a shop as events: the price as all of
     // it - and, for several, as one piece's -, each with what one cost;
@@ -70,6 +75,10 @@ public:
     // An item's name: a mining laser's, module's or gadget's as Bedrock's
     // tables have it, else the game's (setTexts), else its class
     std::string itemName(const std::string& itemClass);
+    // A purchase's or a sale's words with the item's name where they hold its
+    // class ("Bought 1,000 × lbco_rifle_energy_01_mag · 30 each" -> "Bought
+    // 1,000 × Skarnov Rifle Battery (30 cap) · 30 each"); any others as they are
+    std::string renamed(const std::string& what);
 
     static constexpr size_t EVENTS_KEPT = 200;
 
@@ -86,6 +95,13 @@ private:
     ShipBook ships_;
     int shipsLearned_ = 0;
 };
+
+class Wallet;
+
+// The Wallet's labels that hold an item's class where its name belongs - a
+// purchase read before Bedrock knew where the game's texts are kept the
+// class -, each with the name now, in the file too; how many it changed
+int renameItems(Wallet& wallet, WalletLog& log);
 
 // A deal at a commodity terminal as an event
 MoneyEvent eventOf(const Trade& trade);

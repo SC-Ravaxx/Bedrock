@@ -153,6 +153,14 @@ void Application::serviceWallet() {
     serviceWalletShips();
     if (!wallet_->sessions().empty() && now - lastWalletLabel_ >= std::chrono::seconds(2)) {
         lastWalletLabel_ = now;
+        // the game's texts of the log's channel, for the items' names - and the
+        // labels that hold an item's class where its name belongs, named once
+        // for these texts
+        if (!library_.gameLog().empty()) walletLog_.setTexts(GameTexts::keptText(library_.gameLog().parent_path()));
+        if (walletLog_.texts() != walletRenamedWith_ && walletLog_.namesKnown()) {
+            walletRenamedWith_ = walletLog_.texts();
+            changed |= renameItems(*wallet_, walletLog_) > 0;
+        }
         const bool starting = secondsNow - walletStartedAt_ < 180;
         // a ship learned since: the session's claims named again
         const bool shipsNew = walletLog_.shipsLearned() != walletShipsNamed_;
@@ -165,7 +173,6 @@ void Application::serviceWallet() {
             }
         }
         if (!open.empty()) {
-            if (!library_.gameLog().empty()) walletLog_.setTexts(GameTexts::keptText(library_.gameLog().parent_path()));
             std::vector<MoneyEvent> events = walletLog_.named();
             for (const Trade& t : library_.trades().trades()) {
                 if (t.refused) continue;

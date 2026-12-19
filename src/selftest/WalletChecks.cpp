@@ -671,6 +671,57 @@ void checkWalletLog(bool& allPassed) {
                            "taken as all of it, or as one piece's where the balance moved by that times the count");
     }
 
+    // ---- the game's name for a purchase read before Bedrock knew where the
+    // game's texts are, for texts written after they were first wanted, and
+    // for a label that was written with the class ----
+    {
+        const std::string battery =
+            "<2026-11-20T12:30:00.000Z> [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending "
+            "SShopBuyRequest - playerId[100000000001] shopId[100000000002] shopName[SCShop_Levski_CargoOffice_ITEM] "
+            "kioskId[100000000003] client_price[30000.000000] itemClassGUID[00000000-0000-0000-0000-000000000009] "
+            "itemName[lbco_rifle_energy_01_mag] quantity[1000]  [Team_CoreGameplayFeatures][Shops][UI]";
+        const std::string texts = "item_Namelbco_rifle_energy_01_mag=Skarnov Rifle Battery (30 cap)\r\n";
+        const std::string named = "Bought 1,000 \xC3\x97 Skarnov Rifle Battery (30 cap) \xC2\xB7 30 each";
+        const std::string unnamed = "Bought 1,000 \xC3\x97 lbco_rifle_energy_01_mag \xC2\xB7 30 each";
+        writeFile(root / "game_text_EARLY.ini", texts);
+        WalletLog early;
+        early.line(battery);
+        const bool classFirst = early.events().size() == 2 && early.events()[0].what == unnamed;
+        early.setTexts(root / "game_text_EARLY.ini");
+        const std::vector<MoneyEvent> labelled = early.named();
+        allPassed &= check(classFirst && labelled.size() == 2 && labelled[0].what == named &&
+                               labelled[1].what == "Bought 1,000 \xC3\x97 Skarnov Rifle Battery (30 cap) \xC2\xB7 30,000 each",
+                           "Wallet: a purchase read before Bedrock knew where the game's texts are gets the game's name "
+                           "when its change is labelled, not its class");
+
+        WalletLog notYet;
+        notYet.setTexts(root / "game_text_LATER.ini");
+        const bool classBefore = notYet.itemName("lbco_rifle_energy_01_mag") == "lbco_rifle_energy_01_mag";
+        writeFile(root / "game_text_LATER.ini", texts);
+        allPassed &= check(classBefore && notYet.itemName("lbco_rifle_energy_01_mag") == "Skarnov Rifle Battery (30 cap)",
+                           "Wallet: the game's texts not there yet when a name is first wanted are read once they are");
+
+        writeFile(root / "wallet_renamed.txt",
+                  "S 0 1795000000 500000\n"
+                  "C 1795000100 470000\nL 1795000100 " + unnamed + "\n"
+                  "C 1795000200 440000\nL 1795000200 Bought 1,000 \xC3\x97 some_ammo_01 \xC2\xB7 30 each\n"
+                  "C 1795000300 410000\nL 1795000300 " + named + "\n"
+                  "C 1795000400 520000\nL 1795000400 Sold 120 SCU Laranite \xC2\xB7 Shubin Mining SAL-5\n");
+        Wallet stored(root / "wallet_renamed.txt");
+        stored.load();
+        const int renamedCount = renameItems(stored, early);
+        Wallet again(root / "wallet_renamed.txt");
+        again.load();
+        const std::vector<Wallet::Change> changes =
+            again.sessions().size() == 1 ? again.sessions()[0].changes : std::vector<Wallet::Change>();
+        allPassed &= check(renamedCount == 1 && changes.size() == 4 && changes[0].what == named &&
+                               changes[1].what == "Bought 1,000 \xC3\x97 some_ammo_01 \xC2\xB7 30 each" &&
+                               changes[2].what == named &&
+                               changes[3].what == "Sold 120 SCU Laranite \xC2\xB7 Shubin Mining SAL-5",
+                           "Wallet: a label written with an item's class gets the game's name, in the file too - a class "
+                           "the texts do not know, a name and a commodity's deal stay as they are");
+    }
+
     // ---- which ship a claim was for: its entitlement, the ship delivered
     // for it, and that ship's class once the log names it ----
     {

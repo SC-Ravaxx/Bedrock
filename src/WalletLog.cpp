@@ -8,6 +8,7 @@
 #include "Lang.h"
 #include "MiningHardware.h"
 #include "TextTools.h"
+#include "Wallet.h"
 #include "WalletLogDetail.h"
 
 #include <algorithm>
@@ -17,6 +18,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <initializer_list>
+#include <utility>
 
 namespace SCMiner {
 
@@ -96,9 +98,11 @@ void WalletLog::setTexts(const std::filesystem::path& ini) {
 
 void WalletLog::readTexts() {
     if (textsRead_ || texts_.empty()) return;
-    // the game's names, item_Name<class>=... and vehicle_Name<class>=..., once
-    textsRead_ = true;
+    // the game's names, item_Name<class>=... and vehicle_Name<class>=..., once - where
+    // the file is not there yet (Bedrock writes it as it starts), the next time
     std::ifstream in(texts_, std::ios::binary);
+    if (!in) return;
+    textsRead_ = true;
     std::string line;
     while (std::getline(in, line)) {
         const bool item = line.compare(0, 9, "item_Name") == 0;
@@ -117,13 +121,16 @@ void WalletLog::readTexts() {
     }
 }
 
+bool WalletLog::namesKnown() {
+    readTexts();
+    return textsRead_;
+}
+
 std::vector<MoneyEvent> WalletLog::named() {
     std::vector<MoneyEvent> out(events_.begin(), events_.end());
-    bool any = false;
-    for (const MoneyEvent& e : out) any |= !e.ship.empty();
-    if (!any) return out;
     readTexts();
     for (MoneyEvent& e : out) {
+        e.what = renamed(e.what);   // (read before the texts were known)
         if (e.ship.empty()) continue;
         const std::string cls = ships_.classOf(e.ship);
         if (!cls.empty()) e.what += " \xC2\xB7 " + shipName(cls, vehicles_);
@@ -146,6 +153,38 @@ std::string WalletLog::itemName(const std::string& itemClass) {
     readTexts();
     const auto found = names_.find(cls);
     return found != names_.end() ? found->second : itemClass;
+}
+
+// "Bought 1,000 × <item> · 30 each", "Sold <item>": the item between the verb
+// (and the count) and the first " · ", or the end
+std::string WalletLog::renamed(const std::string& what) {
+    static const std::string TIMES = " \xC3\x97 ", DOT = " \xC2\xB7 ";
+    for (const std::string verb : {"Bought ", "Sold "}) {
+        if (what.compare(0, verb.size(), verb) != 0) continue;
+        size_t from = verb.size();
+        const size_t dot = what.find(DOT, from);
+        const size_t times = what.find(TIMES, from);
+        if (times != std::string::npos && times < dot) from = times + TIMES.size();
+        const size_t to = dot == std::string::npos ? what.size() : dot;
+        const std::string item = what.substr(from, to - from);
+        const std::string name = itemName(item);
+        return name == item ? what : what.substr(0, from) + name + what.substr(to);
+    }
+    return what;
+}
+
+int renameItems(Wallet& wallet, WalletLog& log) {
+    std::vector<std::pair<long long, std::string>> renamed;
+    for (const Wallet::Session& s : wallet.sessions()) {
+        for (const Wallet::Change& c : s.changes) {
+            if (c.what.empty()) continue;
+            std::string what = log.renamed(c.what);
+            if (what != c.what) renamed.emplace_back(c.at, std::move(what));
+        }
+    }
+    int n = 0;
+    for (const auto& [at, what] : renamed) n += wallet.label(at, what) ? 1 : 0;
+    return n;
 }
 
 bool WalletLog::purchase(std::string_view line, std::vector<MoneyEvent>& out) {

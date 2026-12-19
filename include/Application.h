@@ -748,6 +748,7 @@ private:
     WalletLog walletLog_;
     std::chrono::steady_clock::time_point lastWalletLabel_{};
     long long walletStartedAt_ = 0;           // Unix seconds the wallet was first looked after
+    std::filesystem::path walletRenamedWith_;   // the game's texts the labels were last named with (renameItems)
     // Where Game Telemetry puts the player (TelemetrySeatService.cpp): the
     // pilot's seat and the ship before the log's word, the MOLE turret's
     // head, the scan slower on foot
