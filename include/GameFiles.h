@@ -47,8 +47,8 @@ struct Channel {
 // The channels beside `gameFolder` - one of them, as Bedrock reads its
 // Game.log: LIVE, HOTFIX, PTU, EPTU, TECH-PREVIEW, then others by name
 std::vector<Channel> channels(const std::filesystem::path& gameFolder);
-// The name of the channel `folder` is, in capitals: that of the channel it is a link to (a junction HOTFIX -> LIVE
-// is LIVE), else its own; "" for none
+// The name of the channel `folder` is, in capitals: that of the channel it
+// is a link to (a junction HOTFIX -> LIVE is LIVE), else its own; "" for none
 std::string channelOf(const std::filesystem::path& folder);
 
 // The files under a user folder (a channel's, or a backup's), sorted
@@ -88,10 +88,10 @@ struct LogStart {
 };
 std::vector<LogStart> logStarts(const std::filesystem::path& channelFolder);
 // The versions of a channel, oldest first. Each build's first start comes
-// from its logs' (logStarts); its name from the launcher's logs in `launcherLogs`,
-// which write builds as "4.10.3-live.13165946". A version starts with its
-// first build: its hotfixes, and its builds that come back after another
-// version's (the PTU goes back and forth), are that version.
+// from its logs' (logStarts); its name from the launcher's logs in
+// `launcherLogs`, which write builds as "4.10.3-live.13165946". A version
+// starts with its first build: its hotfixes, and its builds that come back
+// after another version's (the PTU goes back and forth), are that version.
 std::vector<Version> versions(const std::filesystem::path& channelFolder, const std::filesystem::path& launcherLogs);
 // The launcher's logs: %APPDATA%\rsilauncher\logs; under Linux the Wine
 // prefix's around `gameFolder`; empty where there are none

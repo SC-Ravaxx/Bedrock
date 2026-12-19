@@ -944,8 +944,8 @@ void checkWalletChannels(bool& allPassed) {
     keptLog(ptu, 13200001, 24, 10, 3, 0);
     keptLog(ptu, 13200002, 25, 9, 0, 0);
     // (the logs written last: their names in their first lines)
-    writeFile(ptu / "Game.log", "<2026-11-22T17:00:05.000Z> BackupNameAttachment=\"" + buildStamp(13200002, 22, 18, 0, 0) +
-                                    "\"  -- used by backup system\n");
+    writeFile(ptu / "Game.log", "<2026-11-22T17:00:05.000Z> BackupNameAttachment=\"" +
+                                    buildStamp(13200002, 22, 18, 0, 0) + "\"  -- used by backup system\n");
     writeFile(live / "Game.log", "<2026-11-23T18:00:04.000Z> BackupNameAttachment=\"" +
                                      buildStamp(13100002, 23, 19, 0, 0) + "\"  -- used by backup system\n");
     const auto at = [](int day, int h, int m, int s) { return std::to_string(novemberAt(day, h, m, s)); };
@@ -959,7 +959,8 @@ void checkWalletChannels(bool& allPassed) {
     // ...the PTU's (a kind of line not known to this build goes with it; a
     // label for LIVE's change, written meanwhile, stays with that)...
     const std::string ptuFirst = line("S", at(20, 13, 6, 35), at(20, 13, 10, 0), "2500000") +
-                                 line("C", at(20, 13, 20, 0), "2512300") + line("L", at(20, 13, 20, 0), "Sold 2 SCU Gold") +
+                                 line("C", at(20, 13, 20, 0), "2512300") +
+                                 line("L", at(20, 13, 20, 0), "Sold 2 SCU Gold") +
                                  line("X", at(20, 13, 20, 0), "Mining");
     const std::string liveLabel = line("L", at(18, 20, 30, 0), "Contract: Crash the Party");
     const std::string ptuFirstEnd = line("E", at(20, 14, 0, 0));
@@ -989,14 +990,14 @@ void checkWalletChannels(bool& allPassed) {
         const bool ok = moved == 2 &&
                         readFile(data / "wallet.txt") == liveFirst + liveLabel + unknown + liveSecond + offLog + mark &&
                         readFile(ptuFile) == ptuFirst + ptuFirstEnd + ptuSecond + ptuLabel && l.size() == 4 &&
-                        l[0].changes.size() == 1 && l[0].changes[0].what == "Contract: Crash the Party" && p.size() == 2 &&
-                        p[0].changes.size() == 1 && p[0].changes[0].what == "Sold 2 SCU Gold" &&
+                        l[0].changes.size() == 1 && l[0].changes[0].what == "Contract: Crash the Party" &&
+                        p.size() == 2 && p[0].changes.size() == 1 && p[0].changes[0].what == "Sold 2 SCU Gold" &&
                         p[1].changes.size() == 1 && p[1].changes[0].what == "Refinery order" &&
                         p[1].first == 2512300 && readFile(backup) == before;
-        allPassed &= check(ok, "Wallet: a wallet.txt from before the channels split by the logs' starts - a PTU session "
-                               "moves with all its lines in their order, a kind not known too (by a kept log's name, "
-                               "by Game.log's first line); LIVE's, a game not known and one three minutes off any log "
-                               "stay; labels go with their changes");
+        allPassed &= check(ok, "Wallet: a wallet.txt from before the channels split by the logs' starts - a PTU "
+                               "session moves with all its lines in their order, a kind not known too (by a kept log's "
+                               "name, by Game.log's first line); LIVE's, a game not known and one three minutes off "
+                               "any log stay; labels go with their changes");
     }
     {
         // once: a second run moves nothing, not even the PTU's session an
@@ -1044,8 +1045,8 @@ void checkWalletChannels(bool& allPassed) {
         fs::last_write_time(ptuLog, now + std::chrono::minutes(5), ec);
         const fs::path since = P::runningChannel(liveLog, {}, slack);
         const auto same = [&](const fs::path& a, const fs::path& b) { return !a.empty() && fs::equivalent(a, b, ec); };
-        const bool ok = same(byExe, root / "PTU") && same(followed, root / "LIVE") && same(nothingFollowed, root / "PTU") &&
-                        none.empty() && same(since, root / "PTU") &&
+        const bool ok = same(byExe, root / "PTU") && same(followed, root / "LIVE") &&
+                        same(nothingFollowed, root / "PTU") && none.empty() && same(since, root / "PTU") &&
                         channelFile(Wallet::FILE_NAME, SCMiner::GameFiles::channelOf(byExe)) == "wallet_PTU.txt";
         allPassed &= check(ok, "Wallet: a balance is of the running game's channel - the PTU's exe while LIVE's log is "
                                "followed -; without an exe of the log written since, else of the one followed; with "

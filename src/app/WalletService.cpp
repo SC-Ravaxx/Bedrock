@@ -270,7 +270,9 @@ bool Application::showWalletOf(const std::filesystem::path& folder) {
     if (!walletSplitTried_ && !folder.empty()) {
         walletSplitTried_ = true;
         const int moved = splitWalletByChannel(AppPaths::data(), folder);
-        if (moved > 0) std::cout << "\nWallet: " << moved << " session(s) of other channels moved to theirs" << std::endl;
+        if (moved > 0) {
+            std::cout << "\nWallet: " << moved << " session(s) of other channels moved to theirs" << std::endl;
+        }
         split = moved > 0;
     }
     const std::string channel = GameFiles::channelOf(folder);
