@@ -63,6 +63,7 @@ int runSelfTest() {
     checkNotes(allPassed);
     checkOverlayInCaptures(allPassed);
     checkOverlayScreens(allPassed);
+    checkOverlayStrip(allPassed);
     checkBlueprintsSubtitle(allPassed);
     // --- Analyzer ---
     SCMiner::SignatureAnalyzer analyzer;

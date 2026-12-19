@@ -440,6 +440,12 @@ const std::vector<std::vector<int>>& poolGroups();
 
 float grindAscent(Gdiplus::Graphics& g, const Gdiplus::Font& font);
 
+// The rail's icon for `item` on a grid 20 units square from x, y, a unit `s` px, and a count's pill with its right
+// edge at `right`, ringed in `ring` where it lies over an icon (WindowFrame.cpp; the overlay's strip draws them too)
+void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float y, float s, const Gdiplus::Color& ink);
+void railBadge(Gdiplus::Graphics& g, float right, float top, int count, const Gdiplus::Color& face, float s,
+               const Gdiplus::Color& ring = Gdiplus::Color(0, 0, 0, 0));
+
 bool putOnClipboard(HWND owner, const std::wstring& text);
 
 }  // namespace gui_detail

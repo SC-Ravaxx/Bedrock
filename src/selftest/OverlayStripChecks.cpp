@@ -1,0 +1,145 @@
+// The self-test of the overlay's strip of Bedrock's windows (OverlayStrip.h): its side by the nearer screen edge, a
+// flip kept on the screen, the icons' hit test, the open windows' look, and the switch for clicks through the overlay.
+#include "SelfTestSupport.h"
+#include "OverlayStrip.h"
+
+namespace selftest_detail {
+
+namespace {
+
+namespace S = SCMiner::OverlayStrip;
+
+// A pixel count at a Window size as MinerGUI::scale makes it (96 DPI), and at the overlay's zoom as overlayZoomed
+int scaled(int pixels, int percent) {
+    return (int)std::lround(pixels * percent / 100.0);
+}
+int zoomed(int pixels, float zoom) {
+    return (int)std::lround(pixels * zoom);
+}
+
+}  // namespace
+
+void checkOverlayStrip(bool& allPassed) {
+    const int percents[] = {100, 150, 200};
+    const float zooms[] = {0.6f, 1.0f, 2.0f};
+    const int widths[] = {1920, 2560, 3840};
+    const int lefts[] = {0, 1920, -2560};   // the first screen, a second one right of it, one left of it
+    const S::Side sides[] = {S::Side::Left, S::Side::Right};
+
+    // The side, for the overlay flush at either edge of its screen and at 39 places between, its strip on either
+    // side as it stands; places whose rest has its middle exactly on the screen's are the next check's
+    bool halves = true, middle = true, again = true, onScreen = true, stays = true;
+    int tried = 0;
+    for (int percent : percents) {
+        for (float zoom : zooms) {
+            const int rest = zoomed(scaled(400, percent), zoom), strip = zoomed(scaled((int)S::WIDTH, percent), zoom);
+            for (int width : widths) {
+                for (int left : lefts) {
+                    const S::Box screen{left, 0, left + width, 1440};
+                    const int total = rest + strip;
+                    if (total > width) continue;
+                    for (int i = 0; i <= 40; i++) {
+                        const int x = screen.left + (width - total) * i / 40;
+                        for (S::Side now : sides) {
+                            const S::Box window{x, 100, x + total, 400};
+                            const S::Box before = S::restOf(window, now, strip);
+                            const long long rest2 = (long long)before.left + before.right;
+                            const long long screen2 = (long long)screen.left + screen.right;
+                            if (rest2 == screen2) continue;
+                            tried++;
+                            const S::Settled got = S::settle(window, now, strip, screen);
+                            halves &= got.side == (rest2 > screen2 ? S::Side::Right : S::Side::Left);
+                            onScreen &= got.window.left >= screen.left && got.window.right <= screen.right &&
+                                        got.window.width() == total && got.window.top == window.top &&
+                                        got.window.bottom == window.bottom;
+                            // the rest where it was dropped - unless the window round it there runs off the screen:
+                            // then flush at that edge, the rest moved in by no more than the strip
+                            const S::Box after = S::restOf(got.window, got.side, strip);
+                            const S::Box round = S::windowOf(before, got.side, strip);
+                            const bool fits = round.left >= screen.left && round.right <= screen.right;
+                            const bool flush = got.window.left == screen.left || got.window.right == screen.right;
+                            stays &= fits ? after == before
+                                          : flush && std::abs(after.left - before.left) <= strip &&
+                                                after.width() == before.width();
+                            const S::Settled next = S::settle(got.window, got.side, strip, screen);
+                            again &= next.side == got.side && next.window == got.window;
+                        }
+                    }
+                    // ...and the rest's middle exactly on the screen's: the side it has, either way
+                    for (S::Side now : sides) {
+                        const int even = rest - rest % 2;
+                        const int at = (screen.left + screen.right - even) / 2;
+                        const S::Box centred{at, 100, at + even, 400};
+                        const S::Box window = S::windowOf(centred, now, strip);
+                        const S::Settled got = S::settle(window, now, strip, screen);
+                        middle &= S::sideFor(centred, screen, now) == now && got.side == now && got.window == window;
+                    }
+                }
+            }
+        }
+    }
+    allPassed &= check(halves && tried > 3000,
+                       "Overlay strip: on the side of the nearer screen edge - right half right, left half left - at "
+                       "100/150/200 %, zoom 0.6/1/2, screens 1920/2560/3840 wide at x 0, 1920 and -2560, flush at "
+                       "either edge and between (" + std::to_string(tried) + " places)");
+    allPassed &= check(middle, "Overlay strip: the overlay's rest exactly in the screen's middle keeps the side it has");
+    allPassed &= check(again, "Overlay strip: after a flip the rule gives the same side again, the window where it is");
+    allPassed &= check(onScreen && stays,
+                       "Overlay strip: after a flip the window stays on its screen; the rest stays where it was "
+                       "dropped unless flush at the edge, then in by at most the strip's width");
+
+    // Each icon's box its window, in the rail's order; between the boxes, beside them and on the scan part nothing
+    bool hits = S::ITEMS == std::array<S::Item, 5>{S::Item::Refinery, S::Item::Finder, S::Item::Blueprints,
+                                                   S::Item::Missions, S::Item::Notes};
+    for (int percent : percents) {
+        for (float zoom : zooms) {
+            for (S::Side side : sides) {
+                // as MinerGUI::stripLayout lays out the overlay as it sizes it
+                const int strip = zoomed(scaled((int)S::WIDTH, percent), zoom);
+                S::Layout l;
+                l.side = side;
+                l.unit = percent / 100.0f;
+                l.stripW = strip / zoom;
+                l.scanW = (zoomed(scaled(400, percent), zoom) + strip) / zoom - l.stripW;
+                const float u = l.unit;
+                const S::Area ground = S::ground(l, 212 * u);
+                for (int k = 0; k < (int)S::ITEMS.size(); k++) {
+                    const S::Area b = S::boxOf(l, k);
+                    const float mx = b.x + b.w / 2, my = b.y + b.h / 2;
+                    hits &= S::itemAt(l, mx, my) == k && S::itemAt(l, b.x + 1, b.y + 1) == k &&
+                            S::itemAt(l, b.x + b.w - 1, b.y + b.h - 1) == k;
+                    hits &= S::itemAt(l, mx, b.y + b.h + 2 * u) == -1 && S::itemAt(l, mx, b.y - 2 * u) == -1;
+                    hits &= S::itemAt(l, b.x - 2 * u, my) == -1 && S::itemAt(l, b.x + b.w + 2 * u, my) == -1;
+                    hits &= b.x > ground.x && b.x + b.w < ground.x + ground.w && b.y + b.h < ground.y + ground.h;
+                }
+                hits &= S::itemAt(l, S::scanLeft(l) + l.scanW / 2, 20 * u) == -1;
+                hits &= side == S::Side::Left ? ground.x + ground.w <= S::scanLeft(l) + 1
+                                              : ground.x >= l.scanW - 1 && S::scanLeft(l) == 0;
+            }
+        }
+    }
+    allPassed &= check(hits, "Overlay strip: each icon's box gives its window, Refinery to Notes in the rail's order; "
+                             "between the boxes and beside them nothing - on either side, 100/150/200 %, zoom 0.6/1/2");
+
+    // The open windows on the selected look; the pointer lights a shut one, not an open one
+    using L = S::Look;
+    const std::array<bool, 5> open = {true, false, true, false, false};   // the Refinery and Blueprints
+    const bool looks = S::looksOf(open, 1) == std::array<L, 5>{L::Open, L::Hot, L::Open, L::Plain, L::Plain} &&
+                       S::looksOf(open, 0) == std::array<L, 5>{L::Open, L::Plain, L::Open, L::Plain, L::Plain} &&
+                       S::looksOf({}, -1) == std::array<L, 5>{L::Plain, L::Plain, L::Plain, L::Plain, L::Plain};
+    allPassed &= check(looks, "Overlay strip: the open windows' boxes on the selected look, a shut one under the "
+                              "pointer lit, the others plain");
+
+    // The switch: off, never through; on, as before - while the overlay is up and Bedrock is not in front
+    bool through = true;
+    for (bool overlay : {false, true}) {
+        for (bool front : {false, true}) {
+            through &= !S::clickThrough(overlay, front, false);
+            through &= S::clickThrough(overlay, front, true) == (overlay && !front);
+        }
+    }
+    allPassed &= check(through, "Overlay: clicks go through it to the game - switched off never, on as before (while "
+                                "it is up and Bedrock is not in front)");
+}
+
+}  // namespace selftest_detail

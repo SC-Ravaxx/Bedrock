@@ -1,0 +1,82 @@
+// The overlay's strip of Bedrock's windows (the owner's choice E, 19 Dec 2026, a player's wish): the rail's icons in
+// a thin column along the side of the overlay nearer its screen's edge; a click brings an open window in front of the
+// game or opens a closed one. The rule, the layout and the looks, free of Win32; the painting and the clicks are
+// MinerGUI's (src/gui/OverlayStripPaint.cpp).
+#pragma once
+
+#include <array>
+
+namespace SCMiner {
+namespace OverlayStrip {
+
+// The windows, in the rail's order
+enum class Item { Refinery, Finder, Blueprints, Missions, Notes };
+constexpr std::array<Item, 5> ITEMS = {Item::Refinery, Item::Finder, Item::Blueprints, Item::Missions, Item::Notes};
+
+enum class Side { Left, Right };
+
+// A rectangle in screen pixels, its right and bottom ends outside it (as Win32's RECT)
+struct Box {
+    int left = 0, top = 0, right = 0, bottom = 0;
+    int width() const { return right - left; }
+    bool operator==(const Box& o) const {
+        return left == o.left && top == o.top && right == o.right && bottom == o.bottom;
+    }
+};
+
+// The side for the overlay without its strip (`rest`) on `screen`: in the screen's right half the right, in its left
+// half the left - the edge it is nearer. The exact middle keeps `now`; the rest's middle does not move when the strip
+// changes sides, so the side cannot flip back and forth.
+Side sideFor(const Box& rest, const Box& screen, Side now);
+
+// The overlay without its strip, `strip` px wide on `side`; and the window round such a rest
+Box restOf(const Box& window, Side side, int strip);
+Box windowOf(const Box& rest, Side side, int strip);
+
+// Where the overlay stands once a drag ends: the side for its rest, and on a flip the window round the rest where it
+// was dropped, the strip on the other side - moved across onto `screen` as overlayOnMonitor does it (flush at an
+// edge, so the rest moves in by the strip's width)
+struct Settled {
+    Side side;
+    Box window;
+};
+Settled settle(const Box& window, Side now, int strip, const Box& screen);
+
+// The strip at 100 % (column E of the mockup): 36 wide, a box 28 square every 34, the first 6 under the top, round by 7
+constexpr float WIDTH = 36, PITCH = 34, TOP = 6, BOX = 28, RADIUS = 7;
+// ...and the Refinery's count over the flask's upper right: its right edge 15 right of the box's middle, its top 12
+// above it (the mockup's badge_box.py)
+constexpr float BADGE_RIGHT = 15, BADGE_ABOVE = 12;
+
+// A rectangle in the overlay's own pixels (drawn at its zoom)
+struct Area {
+    float x = 0, y = 0, w = 0, h = 0;
+    bool contains(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
+};
+
+// The overlay in its own pixels: the scan part `scanW` wide, as it is without the strip, and the strip `stripW` on
+// `side`; `unit` is a pixel at the overlay's scale (DPI x Window size)
+struct Layout {
+    Side side = Side::Right;
+    float scanW = 0, stripW = 0, unit = 1;
+};
+// ...where the scan part starts: right of the strip on the left
+float scanLeft(const Layout& l);
+// ...the strip's ground, `height` tall: from the frame on its side to the scan part, whose edge line it covers - no
+// line between the two, the frame round both
+Area ground(const Layout& l, float height);
+// ...the box of the `k`th item, and the item at a point: -1 between the boxes and off the strip
+Area boxOf(const Layout& l, int k);
+int itemAt(const Layout& l, float x, float y);
+
+// How an item is drawn: an open window on the box the rail gives the page shown, its icon in the text's ink; under
+// the pointer the rail's hover box and ink; else the rail's ink alone
+enum class Look { Plain, Hot, Open };
+std::array<Look, ITEMS.size()> looksOf(const std::array<bool, ITEMS.size()>& open, int hot);
+
+// Whether the overlay lets clicks through to the game: while it is up and Bedrock is not in front - unless the player
+// switched that off in Settings > Overlay ("Clicks go through to the game")
+bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn);
+
+}  // namespace OverlayStrip
+}  // namespace SCMiner

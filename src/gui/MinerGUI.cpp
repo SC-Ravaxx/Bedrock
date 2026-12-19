@@ -43,6 +43,7 @@ MinerGUI::~MinerGUI() {
         // a half-tidied shutdown is how the other half gets overlooked
         if (keepHotkey_) UnregisterHotKey(hwnd_, HOTKEY_KEEP_RECORDING);
         if (snapshotHotkey_) UnregisterHotKey(hwnd_, HOTKEY_SNAPSHOT);
+        if (windowsHotkey_) UnregisterHotKey(hwnd_, HOTKEY_WINDOWS);
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
         if (sessionHotkey_) UnregisterHotKey(hwnd_, HOTKEY_SESSION_RECORDING);
 #endif
@@ -340,6 +341,7 @@ void MinerGUI::saveWindowPlace() const {
     bool overlayKnown = overlayPlaceKnown_;
     RECT now = {};
     if (overlayMode_ && GetWindowRect(hwnd_, &now)) {
+        now = overlayRest(now);
         overlayAt = {now.left, now.top};
         overlayKnown = true;
     }
@@ -362,6 +364,7 @@ void MinerGUI::saveWindowPlace() const {
     out << "overlay_text=" << (int)std::lround(overlayText_ * 100) << std::endl;
     out << "overlay_opacity=" << overlayOpacity_ << std::endl;
     out << "overlay_in_captures=" << (overlayInCaptures_ ? 1 : 0) << std::endl;
+    out << "overlay_clicks_through=" << (overlayClicksThrough_ ? 1 : 0) << std::endl;
 }
 
 int MinerGUI::restoreWindowPlace() {
@@ -391,6 +394,7 @@ int MinerGUI::restoreWindowPlace() {
         else if (key == "overlay_text") overlayText_ = std::clamp(value / 100.0f, OVERLAY_TEXT_MIN, OVERLAY_TEXT_MAX);
         else if (key == "overlay_opacity") overlayOpacity_ = std::clamp((int)value, OVERLAY_OPACITY_MIN, 100);
         else if (key == "overlay_in_captures") overlayInCaptures_ = value != 0;
+        else if (key == "overlay_clicks_through") overlayClicksThrough_ = value != 0;
     }
     // the overlay's place is checked against the screens when it opens
     if (overlaySeen == 2) {
@@ -455,6 +459,7 @@ void MinerGUI::clearHover(HWND hwnd, POINT& slot) {
 
 bool MinerGUI::processMessages() {
     ensureHotkeys();
+    ensureWindowsHotkey();
     MSG msg;
     while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
         if (msg.message == WM_QUIT) {
@@ -470,6 +475,10 @@ bool MinerGUI::processMessages() {
         }
         if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_SNAPSHOT) {
             if (snapshotCallback_) snapshotCallback_();
+            continue;
+        }
+        if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_WINDOWS) {
+            windowsInFront();
             continue;
         }
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
@@ -894,6 +903,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             if (gripDragging_) {
                 // the size it was left at, kept; the fit takes its height on
                 gripDragging_ = false;
+                settleOverlayStrip();
                 keepOverlayPlace();
                 saveWindowPlace();
                 InvalidateRect(hwnd, nullptr, FALSE);
@@ -1374,6 +1384,8 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                     SetCapture(hwnd);
                     return 0;
                 }
+                // ...and the strip's icons, each bringing its window in front
+                if (pressOverlayStrip(px, py)) return 0;
                 // ...except the update chip. It is the one thing this mode
                 // draws that a click is meant to reach, so it is answered
                 // here, above the guard that sends the rest of the window's
@@ -1772,6 +1784,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                     ScreenToClient(hwnd, &at);   // NCHITTEST speaks in screen coordinates
                     // ...and the grip, which a drag grows or shrinks it by
                     if (overGrip(at.x, at.y)) return HTCLIENT;
+                    if (overlayStripItem(at.x, at.y) >= 0) return HTCLIENT;   // ...and the strip's icons
                     if (updateHit_.Width > 0 &&
                         updateHit_.Contains(at.x / overlayZoom_, at.y / overlayZoom_)) {
                         return HTCLIENT;
@@ -1794,6 +1807,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         case WM_EXITSIZEMOVE:
             // the overlay dragged somewhere: that is its place from now on
             if (overlayMode_) {
+                settleOverlayStrip();
                 keepOverlayPlace();
                 saveWindowPlace();
             }
@@ -1958,7 +1972,7 @@ void MinerGUI::onPaint(HDC hdc) {
             const Gdiplus::GraphicsState plain = g.Save();
             g.ScaleTransform(overlayZoom_, overlayZoom_);
             const float lw = cw / overlayZoom_, lh = ch / overlayZoom_;
-            drawCompact(g, (int)std::lround(lw), (int)std::lround(lh));
+            drawOverlayPane(g, lw, lh);
             drawOverlayGrip(g, lw, lh);
             g.Restore(plain);
         } else {
@@ -2165,7 +2179,7 @@ void MinerGUI::resizeForScale() {
     };
     // The compact view as toggleOverlayMode makes it; the full window from
     // the two constants.
-    resize(hwnd_, overlayMode_ ? overlayZoomed(OVERLAY_WIDTH) : WINDOW_WIDTH + RAIL_W,
+    resize(hwnd_, overlayMode_ ? overlayZoomed(OVERLAY_WIDTH + (int)OverlayStrip::WIDTH) : WINDOW_WIDTH + RAIL_W,
            overlayMode_ ? overlayZoomed(overlayHeight()) : WINDOW_HEIGHT);
     resize(planner_, PLANNER_WIDTH, PLANNER_HEIGHT);
     resize(crafting_, CRAFTING_WIDTH, CRAFTING_HEIGHT);

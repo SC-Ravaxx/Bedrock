@@ -26,13 +26,13 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     // what is behind is frosted by the caller before this is drawn
 
     const float M = (float)scale(MARGIN);
-    // As tall as its own contents: the name, five groups, fifteen rows, the
+    // As tall as its own contents: the name, five groups, sixteen rows, the
     // rule and its label, five notes and the line at the foot. The counts
     // must follow what is drawn below, or the last line sits on the edge.
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
-    const int keyRows = 16;   // Ctrl+Alt+R below
+    const int keyRows = 17;   // Ctrl+Alt+R below
 #else
-    const int keyRows = 15;
+    const int keyRows = 16;
 #endif
     const float wanted = scaleF(48 + 5 * 26 + keyRows * 27 + 42 + 5 * 18 + 30);
     Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
@@ -99,6 +99,7 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
 
     group(tr(L"GLOBAL, ALSO IN GAME"));
     row(tr(L"Ctrl+Alt+S"), nullptr, tr(L"Bug report snapshot, saved to debug\\"));
+    row(tr(L"Ctrl+Alt+B"), nullptr, tr(L"Open windows in front of the game, again back to it"));
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     row(L"Ctrl+Alt+R", nullptr, L"Session recording on / off (dev build)");
 #endif

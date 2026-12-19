@@ -1488,7 +1488,7 @@ void MinerGUI::paintSettings(HDC hdc) {
         if (settingsPage_ == PAGE_OVERLAY) {
             const float otop = top;
 #ifdef _WIN32
-            const float cardH = scaleF(238);   // with the boxes for screen captures and the marker label, Windows settings
+            const float cardH = scaleF(290);   // with the boxes for captures, the marker label and clicks: Windows settings
 #else
             const float cardH = scaleF(186);   // with the box for the marker label (Linux has no capture rule)
 #endif
@@ -1519,6 +1519,12 @@ void MinerGUI::paintSettings(HDC hdc) {
             oy += scaleF(52);
             tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), markerLabelTickOn_,
                     MARKER_LABEL_TICK, MARKER_LABEL_LINE, HIT_MARKER_LABEL, true);
+            // ...and whether clicks go through it to the game while that is in front (updateClickThrough): drafts
+            oy += scaleF(52);
+            tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), overlayClicksThrough_,
+                    tr(L"Clicks go through to the game"),
+                    tr(L"While the game is in front. Off: the overlay's buttons work without Alt-Tab"),
+                    HIT_CLICKS_THROUGH, true);
 #else
             // ...on Linux the label's box alone, where the label can be: a
             // game read through X11 (MarkerLabelX11.h) - its line says when not
@@ -1842,6 +1848,9 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         break;
                     case HIT_MARKER_LABEL:
                         markerLabelClicked(hit, markerLabelTickOn_, onMarkerLabel_);
+                        break;
+                    case HIT_CLICKS_THROUGH:
+                        setOverlayClicksThrough(!overlayClicksThrough_);
                         break;
                     case HIT_PASSPHRASE:
                         passphraseClick(hwnd, px);

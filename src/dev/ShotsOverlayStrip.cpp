@@ -1,0 +1,49 @@
+// Shots of the overlay's strip of Bedrock's windows (OverlayStrip.h): on the right of an overlay in a screen's right
+// half, the Refinery and Blueprints open and the Refinery's count on its flask, then on the left; and the keys' card
+// with Ctrl+Alt+B. The icons are pressed the way the mouse does it, and the run's log says what answered.
+#include "ShotRun.h"
+#include "RefineryOrders.h"
+
+#include <iostream>
+
+namespace SCMiner::dev_detail {
+
+void ShotRun::shootOverlayStrip() {
+    using R = SCMiner::MinerGUI::RailItem;
+    // two work orders done: the count the rail shows on the Refinery
+    std::vector<SCMiner::RefineryOrder> orders(2);
+    for (size_t i = 0; i < orders.size(); i++) {
+        orders[i].station = "ARC-L1 Wide Forest Station";
+        orders[i].number = (int)i + 1;
+    }
+    gui.setRefineryOrders(orders);
+    gui.toggleOverlayMode();
+    pump();
+    // the Refinery and Blueprints opened by their icons, as on the player's stream
+    std::cout << "overlay strip, Refinery: " << gui.pressOverlayStripForShot(0) << std::endl;
+    std::cout << "overlay strip, Blueprints: " << gui.pressOverlayStripForShot(2) << std::endl;
+    pump();
+    shoot(gui.windowHandle(), "overlay_strip_right.png");
+    // ...an open one pressed again: in front, not shut
+    std::cout << "overlay strip, Refinery again: " << gui.pressOverlayStripForShot(0) << std::endl;
+    gui.overlayStripSideForShot(true);
+    pump();
+    shoot(gui.windowHandle(), "overlay_strip_left.png");
+    std::cout << "overlay strip on the left, Notes: " << gui.pressOverlayStripForShot(4) << std::endl;
+    // the windows shut as the rail shuts them, the strip back on the right, the full window
+    gui.railPickForShot(R::Refinery);
+    gui.railPickForShot(R::Blueprints);
+    gui.railPickForShot(R::Notes);
+    gui.overlayStripSideForShot(false);
+    gui.toggleOverlayMode();
+    gui.setRefineryOrders({});
+    pump();
+    // the keys' card, Ctrl+Alt+B among the keys that work in the game
+    gui.showKeysForShot(true);
+    pump();
+    shoot(gui.windowHandle(), "keys.png");
+    gui.showKeysForShot(false);
+    pump();
+}
+
+}  // namespace SCMiner::dev_detail

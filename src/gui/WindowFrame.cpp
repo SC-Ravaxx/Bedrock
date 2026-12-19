@@ -146,6 +146,10 @@ bool drawPluginIcon(Gdiplus::Graphics& g, const std::string& icon, float x, floa
     return false;
 }
 
+}  // namespace
+
+namespace gui_detail {
+
 // The rail's icons: lines on a 20 by 20 grid, its top left at x, y, one
 // unit `s` pixels - a scope for the scan, a flask for the refinery, a lens
 // for the Ore Finder, a laser head for the gear, a sheet for the blueprints,
@@ -307,8 +311,10 @@ void drawRailIcon(Gdiplus::Graphics& g, MinerGUI::RailItem item, float x, float 
 }
 
 // A count on the rail, at the top right of its item: a pill of `face` with
-// the figure in the ink that reads on it, its right edge at `right`
-void railBadge(Gdiplus::Graphics& g, float right, float top, int count, const Gdiplus::Color& face, float s) {
+// the figure in the ink that reads on it, its right edge at `right`; where it
+// lies over an icon, a ring of `ring` round it parts the two
+void railBadge(Gdiplus::Graphics& g, float right, float top, int count, const Gdiplus::Color& face, float s,
+               const Gdiplus::Color& ring) {
     const std::wstring n = std::to_wstring(count);
     Gdiplus::GraphicsPath numeral;
     numeral.AddString(n.c_str(), -1, &numeralFamily(), Gdiplus::FontStyleBold, Type::MICRO.px * s, Gdiplus::PointF(0, 0),
@@ -317,6 +323,10 @@ void railBadge(Gdiplus::Graphics& g, float right, float top, int count, const Gd
     numeral.GetBounds(&outline);
     const float h = 15.0f * s, w = (std::max)(h, outline.Width + 10.0f * s);
     const Gdiplus::RectF pill(right - w, top, w, h);
+    if (ring.GetA() > 0) {
+        const float r = 2.0f * s;
+        fillRoundRect(g, Gdiplus::RectF(pill.X - r, pill.Y - r, pill.Width + 2 * r, pill.Height + 2 * r), h / 2 + r, ring);
+    }
     fillRoundRect(g, pill, h / 2, face);
     // the numeral centred by its own outline, as the Refinery button's is
     Gdiplus::Matrix into;
@@ -327,7 +337,7 @@ void railBadge(Gdiplus::Graphics& g, float right, float top, int count, const Gd
     g.FillPath(&ink, &numeral);
 }
 
-}  // namespace
+}  // namespace gui_detail
 
 void MinerGUI::createFonts() {
     if (controlFont_) DeleteObject(controlFont_);
@@ -409,7 +419,7 @@ void MinerGUI::layoutControls() {
         for (HWND h : fullOnly) ShowWindow(h, SW_HIDE);
         // (Rows is placed by placeOreRowsButton, which also says whether it
         // is up at all)
-        for (const ButtonPlace& place : buttonPlaces(true, rc.right, rc.bottom, overlayZoom_)) {
+        for (const ButtonPlace& place : buttonPlaces(true, overlayScanRight(), rc.bottom, overlayZoom_)) {
             if (place.button != btnOreRows_) move(place, 0);
         }
         placeOreRowsButton();

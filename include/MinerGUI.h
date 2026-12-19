@@ -41,6 +41,7 @@
 #include "Feedback.h"
 #include "Crews.h"
 #include "TextField.h"
+#include "OverlayStrip.h"
 
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "dwmapi.lib")
@@ -1406,6 +1407,11 @@ public:
     void setOverlayZoomForShot(float zoom);   // ...and the overlay grown or shrunk by its grip
     void setOverlayTextForShot(float text);   // ...or only its text bigger or smaller
     void setOverlayOpacityForShot(int percent);   // ...or how much of the game shows through it
+    // ...and its strip of Bedrock's windows on its left (true) or right; a click on the `k`th item as the mouse makes
+    // it, said as the hit test and the window answered (OverlayStripPaint.cpp)
+    void overlayStripSideForShot(bool left);
+    std::string pressOverlayStripForShot(int k);
+    void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its Ctrl+Alt+B
     void openUexWelcomeForShot(int step);   // ...and the first start's offer over the main window, the same steps
     // ...and its UEX tab on an ore - or on a ground family, at one of its
     // gems; nullptr leaves it
@@ -1874,6 +1880,33 @@ private:
     float gripFromZoom_ = 1.0f;
     RECT gripFromRect_{};
     int overlayHeight() const;                      // unscaled: taller where there is a ship to name
+    // ---- the strip of Bedrock's windows along the overlay's side (OverlayStrip.h, OverlayStripPaint.cpp) ----
+    // On the side of the screen's edge the overlay is nearer: decided when it opens and when a drag ends
+    OverlayStrip::Side stripSide_ = OverlayStrip::Side::Right;
+    // Settings > Overlay, "Clicks go through to the game" while the game is in front: on, as before; window.txt
+    bool overlayClicksThrough_ = true;
+    static constexpr int HIT_CLICKS_THROUGH = 30;   // its box (paintSettings)
+    void setOverlayClicksThrough(bool on);
+    int overlayStripPx() const;                // the strip's width in the window's pixels, at the overlay's size
+    int overlayScanRight() const;              // ...where the scan part ends: LIVE, Full and Rows at its edge
+    RECT overlayRest(const RECT& window) const;   // the overlay's rectangle without the strip
+    OverlayStrip::Layout stripLayout(float width) const;   // in the overlay's own pixels; `width` the window's
+    void drawOverlayPane(Gdiplus::Graphics& g, float width, float height);
+    void drawOverlayStrip(Gdiplus::Graphics& g, const OverlayStrip::Layout& l, float height);
+    int overlayStripItem(int clientX, int clientY) const;   // the item under a point, -1 for none
+    bool pressOverlayStrip(int clientX, int clientY);
+    HWND stripWindow(OverlayStrip::Item item) const;
+    bool stripWindowOpen(OverlayStrip::Item item) const;
+    void openStripWindow(OverlayStrip::Item item);
+    POINT stripSideAt(POINT restAt, int restW, int height);   // opening: the side for the rest there, the window's corner
+    void settleOverlayStrip();                 // ...and when a drag ends
+    // Ctrl+Alt+B, global: Bedrock's open windows in front of the game; pressed again, the game in front of them
+    static constexpr int HOTKEY_WINDOWS = 4;
+    bool windowsHotkey_ = false;
+    std::chrono::steady_clock::time_point lastWindowsHotkeyTry_{};
+    HWND gameInFront_ = nullptr;               // the window they were brought in front of
+    void ensureWindowsHotkey();
+    void windowsInFront();
 
     // The rock view's answer, worked out once and drawn by the full window
     // and the compact overlay alike - see rockVerdict()

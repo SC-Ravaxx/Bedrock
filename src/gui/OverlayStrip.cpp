@@ -1,0 +1,83 @@
+// The overlay's strip of Bedrock's windows: its side, its layout and its looks (OverlayStrip.h)
+#include "OverlayStrip.h"
+
+namespace SCMiner {
+namespace OverlayStrip {
+
+Side sideFor(const Box& rest, const Box& screen, Side now) {
+    // (twice the middles, so an odd width has no half pixel to round)
+    const long long rest2 = (long long)rest.left + rest.right, screen2 = (long long)screen.left + screen.right;
+    if (rest2 > screen2) return Side::Right;
+    if (rest2 < screen2) return Side::Left;
+    return now;
+}
+
+Box restOf(const Box& window, Side side, int strip) {
+    Box rest = window;
+    if (side == Side::Left) rest.left += strip;
+    else rest.right -= strip;
+    return rest;
+}
+
+Box windowOf(const Box& rest, Side side, int strip) {
+    Box window = rest;
+    if (side == Side::Left) window.left -= strip;
+    else window.right += strip;
+    return window;
+}
+
+Settled settle(const Box& window, Side now, int strip, const Box& screen) {
+    const Box rest = restOf(window, now, strip);
+    const Side side = sideFor(rest, screen, now);
+    if (side == now) return {now, window};
+    Box moved = windowOf(rest, side, strip);
+    const int w = moved.width();
+    if (moved.right > screen.right) {
+        moved.left = screen.right - w;
+        moved.right = screen.right;
+    }
+    if (moved.left < screen.left) {
+        moved.left = screen.left;
+        moved.right = screen.left + w;
+    }
+    return {side, moved};
+}
+
+float scanLeft(const Layout& l) {
+    return l.side == Side::Left ? l.stripW : 0.0f;
+}
+
+Area ground(const Layout& l, float height) {
+    // the frame is a pixel of the overlay's own; on the right the ground starts on the scan part's last column, its
+    // edge line, as on the left it ends on the first
+    const float x = l.side == Side::Left ? 1.0f : l.scanW - 1.0f;
+    return {x, 1.0f, l.stripW, height - 2.0f};
+}
+
+Area boxOf(const Layout& l, int k) {
+    const float middle = ground(l, 0.0f).x + l.stripW / 2.0f;
+    const float size = BOX * l.unit;
+    return {middle - size / 2.0f, (TOP + PITCH * (float)k) * l.unit, size, size};
+}
+
+int itemAt(const Layout& l, float x, float y) {
+    for (int k = 0; k < (int)ITEMS.size(); k++) {
+        if (boxOf(l, k).contains(x, y)) return k;
+    }
+    return -1;
+}
+
+std::array<Look, ITEMS.size()> looksOf(const std::array<bool, ITEMS.size()>& open, int hot) {
+    std::array<Look, ITEMS.size()> looks{};
+    for (size_t k = 0; k < ITEMS.size(); k++) {
+        looks[k] = open[k] ? Look::Open : (int)k == hot ? Look::Hot : Look::Plain;
+    }
+    return looks;
+}
+
+bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn) {
+    return overlay && !bedrockInFront && switchOn;
+}
+
+}  // namespace OverlayStrip
+}  // namespace SCMiner

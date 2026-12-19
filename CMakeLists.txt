@@ -335,6 +335,7 @@ set(CORE_SOURCES
     src/TelemetryFeed.cpp
     src/TelemetrySeat.cpp
     src/RailOrder.cpp
+    src/gui/OverlayStrip.cpp
     src/CargoPack.cpp
     src/Wallet.cpp
     src/WalletPeriods.cpp
@@ -399,6 +400,7 @@ set(SOURCES
     src/gui/TypedLine.cpp
     src/gui/FieldKeys.cpp
     src/gui/Overlay.cpp
+    src/gui/OverlayStripPaint.cpp
     src/gui/WindowFrame.cpp
     src/gui/ScanPage.cpp
     src/gui/RockHeads.cpp
@@ -451,6 +453,7 @@ set(SOURCES
     src/dev/ShotRun.cpp
     src/dev/ShotsPlugins.cpp
     src/dev/ShotsMainWindow.cpp
+    src/dev/ShotsOverlayStrip.cpp
     src/dev/ShotsSettings.cpp
     src/dev/ShotsWallet.cpp
     src/dev/ShotsRockView.cpp
@@ -471,6 +474,7 @@ set(SOURCES
     src/selftest/GameLogChecks.cpp
     src/selftest/GameTextChecks.cpp
     src/selftest/GuiChecks.cpp
+    src/selftest/OverlayStripChecks.cpp
     src/selftest/LaserRangeChecks.cpp
     src/selftest/LoadoutChecks.cpp
     src/selftest/OrdersAndScansChecks.cpp
@@ -587,6 +591,7 @@ set(HEADERS
     include/TelemetrySeat.h
     include/RailOrder.h
     include/OverlayScreens.h
+    include/OverlayStrip.h
     include/CargoPack.h
     include/CargoGridData.h
     include/Wallet.h
@@ -771,6 +776,7 @@ else()
             src/gui/TypedLine.cpp
             src/gui/FieldKeys.cpp
             src/gui/Overlay.cpp
+            src/gui/OverlayStripPaint.cpp
             src/gui/WindowFrame.cpp
             src/gui/ScanPage.cpp
             src/gui/RockHeads.cpp
@@ -823,6 +829,7 @@ else()
             src/dev/ShotRun.cpp
             src/dev/ShotsPlugins.cpp
             src/dev/ShotsMainWindow.cpp
+            src/dev/ShotsOverlayStrip.cpp
             src/dev/ShotsSettings.cpp
             src/dev/ShotsWallet.cpp
             src/dev/ShotsRockView.cpp
@@ -843,6 +850,7 @@ else()
             src/selftest/GameLogChecks.cpp
             src/selftest/GameTextChecks.cpp
             src/selftest/GuiChecks.cpp
+            src/selftest/OverlayStripChecks.cpp
             src/selftest/LaserRangeChecks.cpp
             src/selftest/LoadoutChecks.cpp
             src/selftest/OrdersAndScansChecks.cpp
