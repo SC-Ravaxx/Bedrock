@@ -148,7 +148,7 @@ inline const std::vector<MineralSignature> MINERAL_SIGNATURES = {
 // of the planet's rocks and the named places on its ground are worked out
 // from the planet's ground map (ORE_LOCATIONS, GROUND_PLACES); the files give
 // no cluster sizes, and the ore's rarity limit is kept (not checked in game).
-// Source: 5.0.0-PTU 13459838, ObjectContainers/PU/system/nyx/nyx1.socpak
+// Source: 5.0.0-LIVE 13468618, ObjectContainers/PU/system/nyx/nyx1.socpak
 // (nyx1.ale, resourceDistributions) and entities/mineable/*_v5.xml.
 struct PlaceSignature {
     std::string location;   // the place's ore location, as GamePlaces names it

@@ -16,7 +16,7 @@
 // lists (HUR-L1 ...) and the Terminus Ring alias come from scmdb's page.
 // Nyx I has no deposit presets: its ship rocks spawn by the ground
 // under them. Its rows come from the planet's ground map and its rock
-// distributions (PTU 13459838): note = the ground the ore spawns on,
+// distributions (LIVE 13468618): note = the ground the ore spawns on,
 // chance = its share of all the planet's ship rocks, by the area of its
 // ground and the distributions' densities - not counted in the game. The
 // outposts to quantum to for an ore: GROUND_PLACES.
@@ -51,7 +51,7 @@ struct OreLocation {
 constexpr double SHARE_UNKNOWN = -1.0;
 inline bool shareKnown(const OreLocation& row) { return row.chance >= 0; }
 
-// 340 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: PTU 13459838
+// 340 rows, 51 locations, game build 4.10.2-live.12913470; Nyx I: LIVE 13468618
 inline const std::vector<OreLocation> ORE_LOCATIONS = {
     {"Agricium", MiningFamily::Ship, "Cellin", "Stanton", "moon", "", 28.5},
     {"Agricium", MiningFamily::Ship, "Daymar", "Stanton", "moon", "", 28.5},
@@ -451,7 +451,7 @@ struct GroundPlace {
     double share;           // the ore's part of the ship rocks within 20 km, 0..100
 };
 
-// 52 places, Nyx I: PTU 13459838
+// 52 places, Nyx I: LIVE 13468618
 inline const std::vector<GroundPlace> GROUND_PLACES = {
     {"Agricium", "Nyx I", "Shubin Hub MGB-229", "Keern Region", 28.0},
     {"Agricium", "Nyx I", "Shubin Complex FOE-759", "Western Expanse", 16.2},
@@ -527,7 +527,7 @@ struct CavePlace {
     double caveKm;          // to the nearest cave
 };
 
-// 5 places, Nyx I: PTU 13459838
+// 5 places, Nyx I: LIVE 13468618
 inline const std::vector<CavePlace> CAVE_PLACES = {
     {"Nyx I", "Covalex Complex U3QN17", "Planters Claim", 2.1},
     {"Nyx I", "Shubin Center FTK-723", "Fenwick Territories", 2.5},
