@@ -9,6 +9,7 @@
 #include "PortalHotkeys.h"
 #include "Win32Shim.h"   // MOD_ and VK_
 #endif
+#include "PageScroll.h"
 #include "RailOrder.h"
 #include "OverlayScreens.h"
 #include "OverlayStrip.h"
@@ -1383,6 +1384,44 @@ void checkOverlayScreens(bool& allPassed) {
                        "...and its strip ends on the side of the nearer screen edge, also where the flip's move "
                        "brought another screen's DPI and that moved the overlay across the screen's middle (" +
                            std::to_string(strip.farSide) + " on the far side)");
+}
+
+// A tool window on a screen with less room than its page (PageScroll.h).
+// The figures are a player's: Blueprints at 125 % is 1250 px of page and,
+// with the frame, 1281 px of window; his 1080 px screen leaves 1032 above the
+// taskbar, and the client then 1001.
+void checkPageScroll(bool& allPassed) {
+    namespace P = SCMiner::PageScroll;
+    allPassed &= check(P::openHeight(1281, 0, 1032) == 1032, "a tool window opens no taller than its screen's work area");
+    allPassed &= check(P::openHeight(1281, 0, 1392) == 1281, "...and at its whole page where that fits");
+    allPassed &= check(P::openHeight(1281, 900, 1392) == 900 && P::openHeight(1281, 1500, 1392) == 1281,
+                       "...at the height the player dragged it to, never past the page");
+    allPassed &= check(P::maxTop(1250, 1001) == 249 && P::maxTop(1000, 1001) == 0,
+                       "a page scrolls as far as it reaches past the window, and not at all when it fits");
+    allPassed &= check(P::clampTop(-5, 1250, 1001) == 0 && P::clampTop(400, 1250, 1001) == 249,
+                       "...and never off either end");
+    {
+        // track: the client less 4 px at either end
+        const P::Thumb atTop = P::thumbOf(993, 1250, 1001, 0, 28);
+        const P::Thumb atEnd = P::thumbOf(993, 1250, 1001, 249, 28);
+        allPassed &= check(atTop.y == 0 && atTop.h == 795 && atEnd.y + atEnd.h == 993,
+                           "the thumb is the share of the page in view, at the top and at the end of the track (got " +
+                               std::to_string(atTop.h) + " px from " + std::to_string(atTop.y) + ", end at " +
+                               std::to_string(atEnd.y + atEnd.h) + ")");
+        allPassed &= check(P::thumbOf(492, 10000, 500, 0, 28).h == 28, "...never shorter than the least thumb");
+        allPassed &= check(P::thumbOf(993, 1000, 1001, 0, 28).h == 993, "...and the whole track for a page that fits");
+        bool back = true;
+        for (int top = 0; top <= 249; top += 7) {
+            const P::Thumb t = P::thumbOf(993, 1250, 1001, top, 28);
+            back &= std::abs(P::topForThumb(t.y, 993, t.h, 1250, 1001) - top) <= 1;
+        }
+        allPassed &= check(back && P::topForThumb(9999, 993, 795, 1250, 1001) == 249 &&
+                               P::topForThumb(-50, 993, 795, 1250, 1001) == 0,
+                           "the thumb dragged puts the page where the thumb shows it, ends included");
+    }
+    allPassed &= check(P::stepTowards(0, true, 2500, 1001, 40) == 961 && P::stepTowards(961, false, 2500, 1001, 40) == 0 &&
+                           P::stepTowards(961, true, 2500, 1001, 40) == 1499,
+                       "a click beside the thumb moves the page a window's height less 40 px, kept on the page");
 }
 
 }  // namespace selftest_detail

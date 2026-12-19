@@ -105,19 +105,18 @@ MinerGUI::SuitWords MinerGUI::suitWordsAt(const std::string& place) {
 // the Lagrange point or the planet before the trip.
 // ---------------------------------------------------------------------------
 LRESULT CALLBACK MinerGUI::PlannerProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (g_guiInstance) return g_guiInstance->handlePlannerMessage(hwnd, uMsg, wParam, lParam);
+    if (g_guiInstance) return g_guiInstance->toolMessage(hwnd, uMsg, wParam, lParam, &MinerGUI::handlePlannerMessage);
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
 bool MinerGUI::createPlanner() {
     if (planner_) return true;
-    RECT desired = {0, 0, scale(PLANNER_WIDTH), scale(PLANNER_HEIGHT)};
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    // no taller than the screen the main window is on (ToolWindows.cpp)
+    const DWORD style = TOOL_STYLE | WS_CLIPCHILDREN;
+    const SIZE size = toolWindowSize(style, PLANNER_WIDTH, PLANNER_HEIGHT, 0, workAreaOf(hwnd_));
     // Owned by the main window: it stays in front of it and minimises with it
     planner_ = CreateWindowExW(0, L"SCMinerPlanner", tr(L"Bedrock \u00B7 Ore Finder"),
-                               style, CW_USEDEFAULT, CW_USEDEFAULT,
-                               desired.right - desired.left, desired.bottom - desired.top,
+                               style, CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy,
                                hwnd_, nullptr, hInstance_, nullptr);
     if (!planner_) {
         std::cerr << "[GUI] planner window failed: " << GetLastError() << std::endl;
@@ -125,6 +124,7 @@ bool MinerGUI::createPlanner() {
     }
     BOOL darkMode = TRUE;
     DwmSetWindowAttribute(planner_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    addToolPage(planner_, PLANNER_WIDTH, PLANNER_HEIGHT);
     placePlanner();
     return true;
 }
@@ -136,19 +136,19 @@ void MinerGUI::placePlanner() {
                      SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         return;
     }
-    RECT main, mine;
+    RECT main;
     GetWindowRect(hwnd_, &main);
-    GetWindowRect(planner_, &mine);
-    const int w = mine.right - mine.left, h = mine.bottom - mine.top;
     MONITORINFO mi = {};
     mi.cbSize = sizeof(mi);
     GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi);
+    const SIZE size = fittedToolSize(planner_, mi.rcWork);
+    const int w = size.cx, h = size.cy;
     int x = main.left - w - scale(8);
     if (x < mi.rcWork.left) x = main.right + scale(8);
     if (x + w > mi.rcWork.right) x = (std::max)((int)mi.rcWork.left, (int)mi.rcWork.right - w);
     int y = main.top;
     if (y + h > mi.rcWork.bottom) y = (std::max)((int)mi.rcWork.top, (int)mi.rcWork.bottom - h);
-    SetWindowPos(planner_, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(planner_, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void MinerGUI::paintPlannerTo(HDC hdc) {
@@ -196,6 +196,8 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
             // when it is longer than its card; the painting keeps it in
             // range. Not under the UEX card, nor on the market tab.
             if (uexCard_.step) return 0;
+            // The page first, where the window is shorter than it
+            if (scrollPage(hwnd, GET_WHEEL_DELTA_WPARAM(wParam))) return 0;
             const int notches = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
             // ...and over the list of places on the left, that one: three
             // rows a notch, as Windows scrolls a list

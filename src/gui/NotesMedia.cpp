@@ -377,12 +377,11 @@ void MinerGUI::drawMediaRail(Gdiplus::Graphics& g, float x, float top, float bot
 
 bool MinerGUI::createShot() {
     if (shot_) return true;
-    RECT desired = {0, 0, scale(SHOT_WIDTH), scale(SHOT_HEIGHT)};
+    // no taller than the screen it opens on (ToolWindows.cpp)
     const DWORD style = WS_OVERLAPPEDWINDOW;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    const SIZE size = toolWindowSize(style, SHOT_WIDTH, SHOT_HEIGHT, 0, workAreaOf(notes_ ? notes_ : hwnd_));
     shot_ = CreateWindowExW(0, L"BedrockShot", tr(L"Bedrock · Picture"), style,
-                            CW_USEDEFAULT, CW_USEDEFAULT,
-                            desired.right - desired.left, desired.bottom - desired.top,
+                            CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy,
                             notes_ ? notes_ : hwnd_, nullptr, hInstance_, nullptr);
     if (!shot_) {
         std::cerr << "[GUI] picture window failed: " << GetLastError() << std::endl;

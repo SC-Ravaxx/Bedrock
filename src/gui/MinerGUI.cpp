@@ -2181,11 +2181,10 @@ void MinerGUI::resizeForScale() {
     // the two constants.
     resize(hwnd_, overlayMode_ ? overlayZoomed(OVERLAY_WIDTH + (int)OverlayStrip::WIDTH) : WINDOW_WIDTH + RAIL_W,
            overlayMode_ ? overlayZoomed(overlayHeight()) : WINDOW_HEIGHT);
-    resize(planner_, PLANNER_WIDTH, PLANNER_HEIGHT);
-    resize(crafting_, CRAFTING_WIDTH, CRAFTING_HEIGHT);
     resize(notes_, NOTES_WIDTH, NOTES_HEIGHT);
-    // ...and the Settings, where the zoom is set as well
-    resize(settings_, SETTINGS_WIDTH, SETTINGS_HEIGHT);
+    // ...and every tool window that exists, the Settings among them, where
+    // the zoom is set as well
+    refitToolPages();
     layoutControls();
     layoutNotes();
 }

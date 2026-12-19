@@ -439,6 +439,7 @@ struct SYSTEMTIME {
 #define WM_MBUTTONUP 0x0208
 #define WM_MOUSEWHEEL 0x020A
 #define WM_CAPTURECHANGED 0x0215
+#define WM_ENTERSIZEMOVE 0x0231   // never sent here either
 #define WM_EXITSIZEMOVE 0x0232   // never sent here: a Qt window is moved by the window manager
 #define WM_DROPFILES 0x0233
 #define WM_MOUSELEAVE 0x02A3
@@ -696,6 +697,7 @@ struct SYSTEMTIME {
 #define HTBOTTOM 15
 #define HTBOTTOMLEFT 16
 #define HTBOTTOMRIGHT 17
+#define HTBORDER 18
 #define HTCLOSE 20
 #define MA_ACTIVATE 1
 #define MA_ACTIVATEANDEAT 2

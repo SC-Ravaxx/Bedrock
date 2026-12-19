@@ -402,6 +402,7 @@ set(SOURCES
     src/gui/Overlay.cpp
     src/gui/OverlayStripPaint.cpp
     src/gui/WindowFrame.cpp
+    src/gui/ToolWindows.cpp
     src/gui/ScanPage.cpp
     src/gui/RockHeads.cpp
     src/gui/RockView.cpp
@@ -558,6 +559,7 @@ set(HEADERS
     include/DebugZip.h
     include/TextField.h
     include/TypedLine.h
+    include/PageScroll.h
     include/FieldKeys.h
     include/TypeSetting.h
     include/RefineryTerminal.h
@@ -778,6 +780,7 @@ else()
             src/gui/Overlay.cpp
             src/gui/OverlayStripPaint.cpp
             src/gui/WindowFrame.cpp
+            src/gui/ToolWindows.cpp
             src/gui/ScanPage.cpp
             src/gui/RockHeads.cpp
             src/gui/RockView.cpp

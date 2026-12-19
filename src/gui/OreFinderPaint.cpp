@@ -6,9 +6,8 @@
 namespace SCMiner {
 
 void MinerGUI::paintPlanner(HDC hdc) {
-    RECT rc;
-    GetClientRect(planner_, &rc);
-    const int cw = rc.right, ch = rc.bottom;
+    const PageView paged = pageView(planner_);
+    const int cw = paged.width, ch = paged.pageH;
 
     HDC memDC = CreateCompatibleDC(hdc);
     HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
@@ -1186,7 +1185,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
         if (uexCard_.step) drawUexCard(g, cw, ch, uexCard_, hoverPlan_);
         else uexCard_.hits.clear();
     }
-    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);

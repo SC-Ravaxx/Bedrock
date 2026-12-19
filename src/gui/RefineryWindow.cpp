@@ -71,7 +71,7 @@ void MinerGUI::keepRefineryBadge() {
 // "no modifier listed" is what the data says, and zero would be a claim.
 // ---------------------------------------------------------------------------
 LRESULT CALLBACK MinerGUI::RefineryProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (g_guiInstance) return g_guiInstance->handleRefineryMessage(hwnd, uMsg, wParam, lParam);
+    if (g_guiInstance) return g_guiInstance->toolMessage(hwnd, uMsg, wParam, lParam, &MinerGUI::handleRefineryMessage);
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
@@ -164,12 +164,11 @@ void MinerGUI::refineryTypeCancel() {
 
 bool MinerGUI::createRefinery() {
     if (refinery_) return true;
-    RECT desired = {0, 0, scale(REFINERY_WIDTH), scale(REFINERY_HEIGHT)};
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    // no taller than the screen the main window is on (ToolWindows.cpp)
+    const DWORD style = TOOL_STYLE | WS_CLIPCHILDREN;
+    const SIZE size = toolWindowSize(style, REFINERY_WIDTH, REFINERY_HEIGHT, 0, workAreaOf(hwnd_));
     refinery_ = CreateWindowExW(0, L"BedrockRefinery", tr(L"Bedrock · Refinery"),
-                                style, CW_USEDEFAULT, CW_USEDEFAULT,
-                                desired.right - desired.left, desired.bottom - desired.top,
+                                style, CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy,
                                 hwnd_, nullptr, hInstance_, nullptr);
     if (!refinery_) {
         std::cerr << "[GUI] refinery window failed: " << GetLastError() << std::endl;
@@ -177,6 +176,7 @@ bool MinerGUI::createRefinery() {
     }
     BOOL darkMode = TRUE;
     DwmSetWindowAttribute(refinery_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    addToolPage(refinery_, REFINERY_WIDTH, REFINERY_HEIGHT);
     placeRefinery();
     return true;
 }
@@ -188,19 +188,19 @@ void MinerGUI::placeRefinery() {
                      SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         return;
     }
-    RECT main, mine;
+    RECT main;
     GetWindowRect(hwnd_, &main);
-    GetWindowRect(refinery_, &mine);
-    const int w = mine.right - mine.left, h = mine.bottom - mine.top;
     MONITORINFO mi = {};
     mi.cbSize = sizeof(mi);
     GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi);
+    const SIZE size = fittedToolSize(refinery_, mi.rcWork);
+    const int w = size.cx, h = size.cy;
     int x = main.right + scale(8);
     if (x + w > mi.rcWork.right) x = main.left - w - scale(8);
     if (x < mi.rcWork.left) x = (int)mi.rcWork.left;
     int y = main.top;
     if (y + h > mi.rcWork.bottom) y = (std::max)((int)mi.rcWork.top, (int)mi.rcWork.bottom - h);
-    SetWindowPos(refinery_, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(refinery_, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // The work orders the refinery's terminal showed (Application::lookForRefinery):
@@ -564,6 +564,8 @@ LRESULT MinerGUI::handleRefineryMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
             // orders, where there are more than the window has room for (the
             // painting keeps it in range). Not under the dropped method list.
             if (refineryMethodOpen_) return 0;
+            // The page first, where the window is shorter than it
+            if (scrollPage(hwnd, GET_WHEEL_DELTA_WPARAM(wParam))) return 0;
             const int notches = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
             int& first = refineryOrdersView_ ? refineryOrdersScroll_ : refineryScroll_;
             first = (std::max)(0, first - notches);
@@ -752,9 +754,8 @@ LRESULT MinerGUI::handleRefineryMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
 }
 
 void MinerGUI::paintRefinery(HDC hdc) {
-    RECT rc;
-    GetClientRect(refinery_, &rc);
-    const int cw = rc.right, ch = rc.bottom;
+    const PageView paged = pageView(refinery_);
+    const int cw = paged.width, ch = paged.pageH;
 
     HDC memDC = CreateCompatibleDC(hdc);
     HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
@@ -1415,7 +1416,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
             }
         }
     }
-    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);

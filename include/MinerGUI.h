@@ -1350,6 +1350,9 @@ public:
     void paintCraftingTo(HDC hdc);
     void paintGrindTo(HDC hdc);
     HWND craftingHandle() const { return crafting_; }
+    // --screenshot only: a tool window `designH` tall (unscaled; 0 = as it
+    // opens), its page at the end or at the top - a screen with less room
+    void toolHeightForShot(HWND hwnd, int designH, bool atEnd);
     HWND grindHandle() const { return grind_; }
     HWND shotHandle() const { return shot_; }
     void paintShotTo(HDC hdc);
@@ -2961,6 +2964,8 @@ private:
     // holds two chips and the list of them drops below it when asked for.
     bool craftFactionPick_ = false;
     bool craftByComponent_ = false;  // which list the left column shows
+    int craftFilterScroll_ = 0;      // ...its first entry shown under "All"
+    Gdiplus::RectF craftFilterList_;  // ...and where it is: the wheel walks it there
     int craftScroll_ = 0;            // first blueprint row shown
     TextField craftSearch_{false, 40};   // typed filter: item, type, material, outfit or contract
     char32_t craftHalf_ = 0;             // ...the first half of a character typed in two
@@ -3578,6 +3583,62 @@ private:
 
     static constexpr int CRAFTING_WIDTH = 880;
     static constexpr int CRAFTING_HEIGHT = 1000;
+
+    // ---- Tool windows on any screen (src/gui/ToolWindows.cpp) ----
+    // Blueprints, Ore Finder, Refinery, Missions, Settings and the news open
+    // no taller than the work area of their screen and take a new height by
+    // an edge, never a new width. A window shorter than the page it draws
+    // scrolls the page under a bar on its right edge (PageScroll.h).
+    struct ToolPage {
+        HWND hwnd = nullptr;
+        int designW = 0, designH = 0;   // the client the page is drawn for, unscaled
+        int chosenH = 0;                // outer height the player dragged it to; 0 = the whole page
+        int sizingFrom = 0;             // outer height when a drag of an edge began
+        int top = 0;                    // the page row at the window's top edge
+        bool barHot = false;            // the pointer on the bar
+        int grabbedAt = -1;             // the thumb held: where in it, from its top; -1 = not held
+    };
+    std::vector<ToolPage> toolPages_;
+    struct PageView {
+        HWND hwnd = nullptr;
+        int width = 0;   // the client's width
+        int viewH = 0;   // the client's height
+        int pageH = 0;   // the height the page is laid out at, never less than viewH
+        int top = 0;     // the page row at the window's top edge
+    };
+    struct PageBar {
+        int trackTop = 0, trackH = 0;   // window pixels
+        int thumbY = 0, thumbH = 0;     // from the track's top
+    };
+    using MessageHandler = LRESULT (MinerGUI::*)(HWND, UINT, WPARAM, LPARAM);
+    static constexpr DWORD TOOL_STYLE = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+    void addToolPage(HWND hwnd, int designW, int designH);
+    ToolPage* toolPageOf(HWND hwnd);
+    RECT workAreaOf(HWND hwnd) const;
+    SIZE outerSize(DWORD style, int clientW, int clientH) const;
+    // The outer size a window of this style opens at: the page of designW x
+    // designH (unscaled), or the height the player chose, within `work`
+    SIZE toolWindowSize(DWORD style, int designW, int designH, int chosenH, const RECT& work) const;
+    int unseenFrameBelow() const;   // the frame's transparent rows under a window
+    SIZE fittedToolSize(HWND hwnd, const RECT& work);
+    void refitToolPages();   // after a zoom step
+    // The least height a window's page is laid out at: below it, the page scrolls
+    int leastPageHeight(HWND hwnd);
+    PageView pageView(HWND hwnd);
+    PageBar pageBar(const PageView& view) const;
+    // The painted page onto the window: the part in view, the bar over it
+    void showPage(HDC hdc, HDC memDC, const PageView& view);
+    // The wheel for the page: false when the page did not move - it fits the
+    // window, or is at its end that way - and a list of the window may have it
+    bool scrollPage(HWND hwnd, int wheelDelta);
+    void pointAgain(HWND hwnd);
+    void invalidatePageRect(HWND hwnd, RECT rect);
+    bool onPageBar(HWND hwnd, POINT at);
+    void pressPageBar(HWND hwnd, ToolPage& page, int y);
+    void dragPageBar(HWND hwnd, ToolPage& page, int y);
+    // Every tool window's procedure starts here: the size limits, the bar,
+    // and the pointer's window coordinates made page coordinates for `handler`
+    LRESULT toolMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, MessageHandler handler);
 
     // Capture region controls
     // The aim box is always the automatic one, so it is shown, not typed

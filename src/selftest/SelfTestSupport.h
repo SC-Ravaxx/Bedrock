@@ -248,6 +248,7 @@ void checkGameTelemetry(bool& allPassed);
 void checkLauncherStart(bool& allPassed);
 void checkLanguageChoice(bool& allPassed);
 void checkWindowSize(bool& allPassed);
+void checkPageScroll(bool& allPassed);
 void checkMarkerLabelTick(bool& allPassed);
 void checkTelemetryFeed(bool& allPassed);
 void checkWallet(bool& allPassed);

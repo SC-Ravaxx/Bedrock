@@ -14,18 +14,17 @@ namespace SCMiner {
 // ---------------------------------------------------------------------------
 bool MinerGUI::createNews() {
     if (news_) return true;
-    RECT desired = {0, 0, scale(NEWS_WIDTH), scale(NEWS_HEIGHT)};
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    news_ = CreateWindowExW(0, L"BedrockNews", tr(L"Bedrock 2.5"), style, CW_USEDEFAULT, CW_USEDEFAULT,
-                            desired.right - desired.left, desired.bottom - desired.top, hwnd_, nullptr,
-                            hInstance_, nullptr);
+    // no taller than the screen the main window is on (ToolWindows.cpp)
+    const SIZE size = toolWindowSize(TOOL_STYLE, NEWS_WIDTH, NEWS_HEIGHT, 0, workAreaOf(hwnd_));
+    news_ = CreateWindowExW(0, L"BedrockNews", tr(L"Bedrock 2.5"), TOOL_STYLE, CW_USEDEFAULT, CW_USEDEFAULT,
+                            size.cx, size.cy, hwnd_, nullptr, hInstance_, nullptr);
     if (!news_) {
         std::cerr << "[GUI] news window failed: " << GetLastError() << std::endl;
         return false;
     }
     BOOL darkMode = TRUE;
     DwmSetWindowAttribute(news_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    addToolPage(news_, NEWS_WIDTH, NEWS_HEIGHT);
     return true;
 }
 
@@ -44,15 +43,14 @@ void MinerGUI::openNews(bool thanks, bool tour) {
     if (headless_) {
         SetWindowPos(news_, HWND_BOTTOM, -32000, -30000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     } else {
-        // in the middle of the screen the main window is on
+        // in the middle of the screen the main window is on, no taller than it
         MONITORINFO mi = {sizeof(mi)};
-        RECT wr{};
-        GetWindowRect(news_, &wr);
         if (GetMonitorInfoW(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi)) {
-            const int w = wr.right - wr.left, h = wr.bottom - wr.top;
-            SetWindowPos(news_, nullptr, mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - w) / 2,
-                         mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - h) / 2, 0, 0,
-                         SWP_NOSIZE | SWP_NOZORDER);
+            const SIZE size = fittedToolSize(news_, mi.rcWork);
+            const int w = size.cx, h = size.cy;
+            const int x = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - w) / 2;
+            const int y = mi.rcWork.top + (std::max)(0, (int)((mi.rcWork.bottom - mi.rcWork.top) - h) / 2);
+            SetWindowPos(news_, nullptr, x, y, w, h, SWP_NOZORDER);
         }
     }
     ShowWindow(news_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
@@ -267,9 +265,8 @@ void MinerGUI::paintNews(HDC hdc) {
         paintTour(hdc);
         return;
     }
-    RECT rc;
-    GetClientRect(news_, &rc);
-    const int cw = rc.right, ch = rc.bottom;
+    const PageView paged = pageView(news_);
+    const int cw = paged.width, ch = paged.pageH;
     HDC memDC = CreateCompatibleDC(hdc);
     HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
     HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
@@ -533,14 +530,14 @@ void MinerGUI::paintNews(HDC hdc) {
                          &leftMid, &faintBrush);
         }
     }
-    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);
 }
 
 LRESULT CALLBACK MinerGUI::NewsProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (g_guiInstance) return g_guiInstance->handleNewsMessage(hwnd, uMsg, wParam, lParam);
+    if (g_guiInstance) return g_guiInstance->toolMessage(hwnd, uMsg, wParam, lParam, &MinerGUI::handleNewsMessage);
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
@@ -557,6 +554,9 @@ LRESULT MinerGUI::handleNewsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
             return 1;
         case WM_SIZE:
             InvalidateRect(hwnd, nullptr, TRUE);
+            return 0;
+        case WM_MOUSEWHEEL:
+            scrollPage(hwnd, GET_WHEEL_DELTA_WPARAM(wParam));   // the page, where the window is shorter
             return 0;
         case WM_MOUSEMOVE:
             // the tour's buttons and dots light under the pointer: drawn
@@ -710,9 +710,8 @@ void MinerGUI::pressTour(const TourHit& hit) {
 }
 
 void MinerGUI::paintTour(HDC hdc) {
-    RECT rc;
-    GetClientRect(news_, &rc);
-    const int cw = rc.right, ch = rc.bottom;
+    const PageView paged = pageView(news_);
+    const int cw = paged.width, ch = paged.pageH;
     HDC memDC = CreateCompatibleDC(hdc);
     HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
     HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
@@ -724,7 +723,7 @@ void MinerGUI::paintTour(HDC hdc) {
         g.FillRectangle(&bg, 0, 0, cw, ch);
         drawTour(g, cw, ch);
     }
-    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);

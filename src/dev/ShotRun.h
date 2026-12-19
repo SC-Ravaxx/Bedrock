@@ -56,6 +56,10 @@ struct ShotRun {
     void shootNotes();                         // ShotsNotes.cpp
 };
 
+// A tool window's client on a 1080 px screen at 125 %: 1001 px under its
+// title, 800 unscaled - the pictures of a window shorter than its page
+constexpr int SHORT_TOOL_H = 800;
+
 // UEX's marketplace for an ore, as the rock view and the Ore Finder are shown
 // it (ShotRun.cpp)
 std::shared_ptr<const std::vector<SCMiner::UexListing>> shotListings(const std::string& ore, long long now);

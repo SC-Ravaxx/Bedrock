@@ -341,18 +341,17 @@ void MinerGUI::endSettingsTyping(bool apply) {
 
 bool MinerGUI::createSettings() {
     if (settings_) return true;
-    RECT desired = {0, 0, scale(SETTINGS_WIDTH), scale(SETTINGS_HEIGHT)};
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
-    settings_ = CreateWindowExW(0, L"BedrockSettings", tr(L"Bedrock \u00B7 Settings"), style, CW_USEDEFAULT, CW_USEDEFAULT,
-                                desired.right - desired.left, desired.bottom - desired.top, hwnd_, nullptr, hInstance_,
-                                nullptr);
+    // no taller than the screen the main window is on (ToolWindows.cpp)
+    const SIZE size = toolWindowSize(TOOL_STYLE, SETTINGS_WIDTH, SETTINGS_HEIGHT, 0, workAreaOf(hwnd_));
+    settings_ = CreateWindowExW(0, L"BedrockSettings", tr(L"Bedrock \u00B7 Settings"), TOOL_STYLE, CW_USEDEFAULT,
+                                CW_USEDEFAULT, size.cx, size.cy, hwnd_, nullptr, hInstance_, nullptr);
     if (!settings_) {
         std::cerr << "[GUI] settings window failed: " << GetLastError() << std::endl;
         return false;
     }
     BOOL darkMode = TRUE;
     DwmSetWindowAttribute(settings_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    addToolPage(settings_, SETTINGS_WIDTH, SETTINGS_HEIGHT);
     return true;
 }
 
@@ -363,12 +362,12 @@ void MinerGUI::placeSettings() {
         SetWindowPos(settings_, HWND_BOTTOM, -32000, -30000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         return;
     }
-    RECT main{}, mine{};
+    RECT main{};
     GetWindowRect(hwnd_, &main);
-    GetWindowRect(settings_, &mine);
-    const int w = mine.right - mine.left, h = mine.bottom - mine.top;
     MONITORINFO mi = {sizeof(mi)};
     if (!GetMonitorInfoW(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    const SIZE size = fittedToolSize(settings_, mi.rcWork);
+    const int w = size.cx, h = size.cy;
     int x = main.right + scale(8);
     if (x + w > mi.rcWork.right) x = main.left - w - scale(8);
     if (x < mi.rcWork.left) x = (int)mi.rcWork.right - w;
@@ -376,7 +375,7 @@ void MinerGUI::placeSettings() {
     int y = main.top;
     if (y + h > mi.rcWork.bottom) y = (int)mi.rcWork.bottom - h;
     y = (std::max)((int)mi.rcWork.top, y);
-    SetWindowPos(settings_, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    SetWindowPos(settings_, nullptr, x, y, w, h, SWP_NOZORDER);
 }
 
 void MinerGUI::toggleSettings() {
@@ -959,9 +958,8 @@ float MinerGUI::overlayTickWordsRoom(float unit) {
 }
 
 void MinerGUI::paintSettings(HDC hdc) {
-    RECT rc;
-    GetClientRect(settings_, &rc);
-    const int cw = rc.right, ch = rc.bottom;
+    const PageView paged = pageView(settings_);
+    const int cw = paged.width, ch = paged.pageH;
     if (cw <= 0 || ch <= 0) return;
 
     HDC memDC = CreateCompatibleDC(hdc);
@@ -1688,14 +1686,14 @@ void MinerGUI::paintSettings(HDC hdc) {
             }
         }
     }
-    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);
 }
 
 LRESULT CALLBACK MinerGUI::SettingsProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (g_guiInstance) return g_guiInstance->handleSettingsMessage(hwnd, uMsg, wParam, lParam);
+    if (g_guiInstance) return g_guiInstance->toolMessage(hwnd, uMsg, wParam, lParam, &MinerGUI::handleSettingsMessage);
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
@@ -1882,6 +1880,7 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     return 0;
                 }
             }
+            scrollPage(hwnd, GET_WHEEL_DELTA_WPARAM(wParam));   // off a slider: the page
             return 0;
         }
         case WM_CHAR: {

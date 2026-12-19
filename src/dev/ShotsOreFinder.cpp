@@ -150,6 +150,12 @@ void ShotRun::shootOreFinder() {
     gui.openOreForShot();
     pump();
     if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner.png", true);
+    // ...in a window as short as a 1080 px screen leaves it at 125 %,
+    // scrolled to the page's end
+    gui.toolHeightForShot(gui.plannerHandle(), SHORT_TOOL_H, true);
+    pump();
+    if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_short_end.png", true);
+    gui.toolHeightForShot(gui.plannerHandle(), 0, false);
     // ...the ore that fetches most picked itself
     gui.openOreForShot("Quantainium");
     pump();

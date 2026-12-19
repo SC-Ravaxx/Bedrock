@@ -57,12 +57,11 @@ LRESULT CALLBACK MinerGUI::NotesProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
 bool MinerGUI::createNotes() {
     if (notes_) return true;
-    RECT desired = {0, 0, scale(NOTES_WIDTH), scale(NOTES_HEIGHT)};
+    // no taller than the screen the main window is on (ToolWindows.cpp)
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_SIZEBOX | WS_CLIPCHILDREN;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    const SIZE size = toolWindowSize(style, NOTES_WIDTH, NOTES_HEIGHT, 0, workAreaOf(hwnd_));
     notes_ = CreateWindowExW(0, L"SCMinerNotes", tr(L"Bedrock · Notes"),
-                             style, CW_USEDEFAULT, CW_USEDEFAULT,
-                             desired.right - desired.left, desired.bottom - desired.top,
+                             style, CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy,
                              hwnd_, nullptr, hInstance_, nullptr);
     if (!notes_) {
         std::cerr << "[GUI] notes window failed: " << GetLastError() << std::endl;

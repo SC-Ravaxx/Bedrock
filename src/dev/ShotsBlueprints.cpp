@@ -86,6 +86,12 @@ void ShotRun::shootBlueprints() {
     gui.toggleCrafting();
     pump();
     if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints.png", true);
+    // ...in a window as short as a 1080 px screen leaves it at 125 %: the
+    // lists fit themselves to it
+    gui.toolHeightForShot(gui.craftingHandle(), SHORT_TOOL_H, false);
+    pump();
+    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprints_short.png", true);
+    gui.toolHeightForShot(gui.craftingHandle(), 0, false);
     // ...with the boxes for the game's texts ticked, and what a write said
     gui.setGameTexts(true, "in the game from its next start (written 20:31)");
     gui.setGameNames(true);
@@ -116,6 +122,14 @@ void ShotRun::shootBlueprints() {
     gui.openBlueprintForShot();
     pump();
     if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_detail.png", true);
+    // ...in the short window: the recipe scrolls, at its top and at its end
+    gui.toolHeightForShot(gui.craftingHandle(), SHORT_TOOL_H, false);
+    pump();
+    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_detail_short.png", true);
+    gui.toolHeightForShot(gui.craftingHandle(), SHORT_TOOL_H, true);
+    pump();
+    if (gui.craftingHandle()) shoot(gui.craftingHandle(), "blueprint_detail_short_end.png", true);
+    gui.toolHeightForShot(gui.craftingHandle(), 0, false);
     // ...and the list once more, switched to the component filter
     gui.showComponentsForShot();
     pump();

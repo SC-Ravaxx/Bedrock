@@ -202,6 +202,11 @@ void dropShadow(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius, flo
 
 Gdiplus::Color tint(const Gdiplus::Color& c, int alpha);
 
+// A scroll bar as the What's new card has it: the track only just there, the
+// part in view clearly on it, brighter while held or under the pointer.
+// thumbAt is measured from the track's top.
+void scrollBar(Gdiplus::Graphics& g, const Gdiplus::RectF& track, float thumbAt, float thumbH, bool held = false);
+
 Gdiplus::Color inkOn(const Gdiplus::Color& face);
 
 void selectionFrame(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius,

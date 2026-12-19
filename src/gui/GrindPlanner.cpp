@@ -396,12 +396,11 @@ void MinerGUI::drawGrindWarning(Gdiplus::Graphics& g, int cw, int ch) {
 
 bool MinerGUI::createGrind() {
     if (grind_) return true;
-    RECT desired = {0, 0, scale(GRIND_WIDTH), scale(GRIND_HEIGHT)};
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    // no taller than the screen the main window is on (ToolWindows.cpp)
+    const DWORD style = TOOL_STYLE | WS_CLIPCHILDREN;
+    const SIZE size = toolWindowSize(style, GRIND_WIDTH, GRIND_HEIGHT, 0, workAreaOf(hwnd_));
     grind_ = CreateWindowExW(0, L"BedrockGrind", tr(L"Bedrock · Missions"),
-                             style, CW_USEDEFAULT, CW_USEDEFAULT,
-                             desired.right - desired.left, desired.bottom - desired.top,
+                             style, CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy,
                              hwnd_, nullptr, hInstance_, nullptr);
     if (!grind_) {
         std::cerr << "[GUI] grind planner window failed: " << GetLastError() << std::endl;
@@ -409,6 +408,7 @@ bool MinerGUI::createGrind() {
     }
     BOOL darkMode = TRUE;
     DwmSetWindowAttribute(grind_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    addToolPage(grind_, GRIND_WIDTH, GRIND_HEIGHT);
     placeGrind();
     return true;
 }
@@ -422,19 +422,19 @@ void MinerGUI::placeGrind() {
     // Beside the Blueprints window when that is up, since the two are read
     // together; beside the main window otherwise
     HWND anchor = (crafting_ && craftingVisible_) ? crafting_ : hwnd_;
-    RECT host, mine;
+    RECT host;
     GetWindowRect(anchor, &host);
-    GetWindowRect(grind_, &mine);
-    const int w = mine.right - mine.left, h = mine.bottom - mine.top;
     MONITORINFO mi = {};
     mi.cbSize = sizeof(mi);
     GetMonitorInfo(MonitorFromWindow(anchor, MONITOR_DEFAULTTONEAREST), &mi);
+    const SIZE size = fittedToolSize(grind_, mi.rcWork);
+    const int w = size.cx, h = size.cy;
     int x = host.right + scale(8);
     if (x + w > mi.rcWork.right) x = host.left - w - scale(8);
     if (x < mi.rcWork.left) x = (int)mi.rcWork.left;
     int y = host.top;
     if (y + h > mi.rcWork.bottom) y = (std::max)((int)mi.rcWork.top, (int)mi.rcWork.bottom - h);
-    SetWindowPos(grind_, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(grind_, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void MinerGUI::toggleGrind() {
@@ -531,9 +531,8 @@ void MinerGUI::openGrindForGroup(int group, int source) {
 }
 
 void MinerGUI::paintGrind(HDC hdc) {
-    RECT rc;
-    GetClientRect(grind_, &rc);
-    const int cw = rc.right, ch = rc.bottom;
+    const PageView paged = pageView(grind_);
+    const int cw = paged.width, ch = paged.pageH;
     HDC memDC = CreateCompatibleDC(hdc);
     HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
     HBITMAP oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
@@ -579,7 +578,7 @@ void MinerGUI::paintGrind(HDC hdc) {
             drawGrindWarning(g, cw, ch);
         }
     }
-    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);
@@ -653,7 +652,7 @@ void MinerGUI::paintGrindRankMenu(Gdiplus::Graphics& g, int cw) {
 }
 
 LRESULT CALLBACK MinerGUI::GrindProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (g_guiInstance) return g_guiInstance->handleGrindMessage(hwnd, uMsg, wParam, lParam);
+    if (g_guiInstance) return g_guiInstance->toolMessage(hwnd, uMsg, wParam, lParam, &MinerGUI::handleGrindMessage);
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
@@ -675,6 +674,8 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         case WM_ERASEBKGND:
             return 1;
         case WM_MOUSEWHEEL: {
+            // The page first, where the window is shorter than it
+            if (scrollPage(hwnd, GET_WHEEL_DELTA_WPARAM(wParam))) return 0;
             const int notches = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
             if (missionsTab_ == 0) dbScroll_ = (std::max)(0, dbScroll_ - notches);
             else grindScroll_ = (std::max)(0, grindScroll_ - notches);

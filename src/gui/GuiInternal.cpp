@@ -346,6 +346,13 @@ Gdiplus::Color tint(const Gdiplus::Color& c, int alpha) {
     return Gdiplus::Color((BYTE)alpha, c.GetR(), c.GetG(), c.GetB());
 }
 
+void scrollBar(Gdiplus::Graphics& g, const Gdiplus::RectF& track, float thumbAt, float thumbH, bool held) {
+    const float radius = track.Width / 2.0f;
+    fillRoundRect(g, track, radius, tint(COL_TEXT, 18));
+    fillRoundRect(g, Gdiplus::RectF(track.X, track.Y + thumbAt, track.Width, thumbH), radius,
+                  tint(COL_TEXT, held ? 130 : 80));
+}
+
 // What words or a tick are drawn in on a face of colour: the background's
 // near-black on a light one, as on Bedrock's own, and the text's white on a
 // face somebody made dark

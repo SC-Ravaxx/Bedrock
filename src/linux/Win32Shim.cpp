@@ -307,6 +307,11 @@ void sendMinMax(HWND h) {
     const int minW = std::max(0, (int)mmi.ptMinTrackSize.x - f.left - f.right);
     const int minH = std::max(0, (int)mmi.ptMinTrackSize.y - f.top - f.bottom);
     if (minW > 0 || minH > 0) h->w()->setMinimumSize(minW, minH);
+    // ...and the most, where the window names one (a tool window's width)
+    if (mmi.ptMaxTrackSize.x < 30000 || mmi.ptMaxTrackSize.y < 30000) {
+        h->w()->setMaximumSize(std::max(minW, (int)mmi.ptMaxTrackSize.x - f.left - f.right),
+                               std::max(minH, (int)mmi.ptMaxTrackSize.y - f.top - f.bottom));
+    }
 }
 
 void sendMinMax(HWND h);

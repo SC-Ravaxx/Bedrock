@@ -65,18 +65,17 @@ static bool hasEveryWord(int b, const std::vector<std::wstring>& words) {
 }  // namespace
 
 LRESULT CALLBACK MinerGUI::CraftingProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (g_guiInstance) return g_guiInstance->handleCraftingMessage(hwnd, uMsg, wParam, lParam);
+    if (g_guiInstance) return g_guiInstance->toolMessage(hwnd, uMsg, wParam, lParam, &MinerGUI::handleCraftingMessage);
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
 bool MinerGUI::createCrafting() {
     if (crafting_) return true;
-    RECT desired = {0, 0, scale(CRAFTING_WIDTH), scale(CRAFTING_HEIGHT)};
-    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
-    AdjustWindowRectExForDpi(&desired, style, FALSE, 0, dpi_);
+    // no taller than the screen the main window is on (ToolWindows.cpp)
+    const DWORD style = TOOL_STYLE | WS_CLIPCHILDREN;
+    const SIZE size = toolWindowSize(style, CRAFTING_WIDTH, CRAFTING_HEIGHT, 0, workAreaOf(hwnd_));
     crafting_ = CreateWindowExW(0, L"SCMinerCrafting", tr(L"Bedrock \u00B7 Blueprints"),
-                                style, CW_USEDEFAULT, CW_USEDEFAULT,
-                                desired.right - desired.left, desired.bottom - desired.top,
+                                style, CW_USEDEFAULT, CW_USEDEFAULT, size.cx, size.cy,
                                 hwnd_, nullptr, hInstance_, nullptr);
     if (!crafting_) {
         std::cerr << "[GUI] blueprint window failed: " << GetLastError() << std::endl;
@@ -84,6 +83,7 @@ bool MinerGUI::createCrafting() {
     }
     BOOL darkMode = TRUE;
     DwmSetWindowAttribute(crafting_, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
+    addToolPage(crafting_, CRAFTING_WIDTH, CRAFTING_HEIGHT);
     placeCrafting();
     return true;
 }
@@ -94,19 +94,19 @@ void MinerGUI::placeCrafting() {
                      SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         return;
     }
-    RECT main, mine;
+    RECT main;
     GetWindowRect(hwnd_, &main);
-    GetWindowRect(crafting_, &mine);
-    const int w = mine.right - mine.left, h = mine.bottom - mine.top;
     MONITORINFO mi = {};
     mi.cbSize = sizeof(mi);
     GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi);
+    const SIZE size = fittedToolSize(crafting_, mi.rcWork);
+    const int w = size.cx, h = size.cy;
     // To the right of the main window, so it can stand beside the ore finder
     int x = main.right + scale(8);
     if (x + w > mi.rcWork.right) x = (std::max)((int)mi.rcWork.left, (int)main.left - w - scale(8));
     int y = main.top;
     if (y + h > mi.rcWork.bottom) y = (std::max)((int)mi.rcWork.top, (int)mi.rcWork.bottom - h);
-    SetWindowPos(crafting_, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(crafting_, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void MinerGUI::toggleCrafting() {
@@ -783,6 +783,7 @@ void MinerGUI::openContractForShot(bool unfold) {
 void MinerGUI::showComponentsForShot() {
     craftOpen_ = -1;
     craftByComponent_ = true;
+    craftFilterScroll_ = 0;
     craftMaterial_ = -1;
     craftType_ = -1;
     for (int t = 0; t < CRAFT_TYPE_COUNT; t++) {
@@ -793,9 +794,8 @@ void MinerGUI::showComponentsForShot() {
 }
 
 void MinerGUI::paintCrafting(HDC hdc) {
-    RECT rc;
-    GetClientRect(crafting_, &rc);
-    const int cw = rc.right, ch = rc.bottom;
+    const PageView paged = pageView(crafting_);
+    const int cw = paged.width, ch = paged.pageH;
 
     HDC memDC = CreateCompatibleDC(hdc);
     HBITMAP memBitmap = CreateCompatibleBitmap(hdc, cw, ch);
@@ -851,7 +851,7 @@ void MinerGUI::paintCrafting(HDC hdc) {
             hoverCraft_ = hover;
         }
     }
-    BitBlt(hdc, 0, 0, cw, ch, memDC, 0, 0, SRCCOPY);
+    showPage(hdc, memDC, paged);
     SelectObject(memDC, oldBitmap);
     DeleteObject(memBitmap);
     DeleteDC(memDC);
@@ -996,7 +996,7 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 // just the strip the search box lives in, not the whole window
                 RECT box = {scale(MARGIN), scale(58),
                             scale(MARGIN) + scale(CRAFTING_WIDTH) - 2 * scale(MARGIN), scale(94)};
-                InvalidateRect(hwnd, &box, TRUE);
+                invalidatePageRect(hwnd, box);
             }
             return 0;
         case WM_LBUTTONDOWN: {
@@ -1097,6 +1097,7 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                     craftScroll_ = 0;
                     cartOpen_ = false;
                 } else if (hit.kind == 6) {
+                    if (craftByComponent_ != (hit.value == 1)) craftFilterScroll_ = 0;   // the other list from its top
                     craftByComponent_ = (hit.value == 1);
                     craftScroll_ = 0;
                 } else if (hit.kind == 7) {
@@ -1246,6 +1247,9 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
             craftDragOnMark_ = false;
             return 0;
         case WM_MOUSEWHEEL: {
+            // The page first, where the window is shorter than it; then the
+            // lists
+            if (scrollPage(hwnd, GET_WHEEL_DELTA_WPARAM(wParam))) return 0;
             if (craftOpen_ >= 0) {
                 // In an open recipe the wheel walks its contract list
                 const int step = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
@@ -1255,6 +1259,15 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 return 0;
             }
             const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            // ...over the materials (or components) on the left, that list:
+            // three rows a notch, as Windows scrolls a list
+            POINT at = {(LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam)};
+            ScreenToClient(hwnd, &at);
+            if (craftFilterList_.Contains((float)at.x, (float)at.y)) {
+                craftFilterScroll_ = (std::max)(0, craftFilterScroll_ - (delta / WHEEL_DELTA) * 3);
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
             craftScroll_ -= (delta / WHEEL_DELTA) * 3;
             if (craftScroll_ < 0) craftScroll_ = 0;
             InvalidateRect(hwnd, nullptr, TRUE);

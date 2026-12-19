@@ -38,6 +38,49 @@ void drawToggle(Gdiplus::Graphics& g, const Gdiplus::RectF& r, const wchar_t* la
     g.DrawString(label, -1, &font, Gdiplus::RectF(tx, r.Y, r.GetRight() - tx, r.Height), &middleLeft, &brush);
 }
 
+// One entry of the left column under "All"
+struct FilterEntry {
+    enum Kind { Material, Heading, Type } kind;
+    int index;      // the material, the group or the type
+    bool grouped;   // a type under one of the three headings
+    float height;   // its row, with the air under a group's last
+};
+
+// The left column's entries: every material, most recipes first, or the
+// component types under their three groups, then those no group names
+std::vector<FilterEntry> filterEntries(bool byComponent, float rowH, float headH, float groupGap) {
+    std::vector<FilterEntry> entries;
+    if (!byComponent) {
+        std::vector<int> mats(CRAFT_MATERIAL_COUNT);
+        for (int i = 0; i < CRAFT_MATERIAL_COUNT; i++) mats[i] = i;
+        std::sort(mats.begin(), mats.end(), [](int a, int b) {
+            if (CRAFT_MATERIALS[a].blueprints != CRAFT_MATERIALS[b].blueprints) {
+                return CRAFT_MATERIALS[a].blueprints > CRAFT_MATERIALS[b].blueprints;
+            }
+            return std::string(CRAFT_MATERIALS[a].name) < std::string(CRAFT_MATERIALS[b].name);
+        });
+        for (int i : mats) entries.push_back({FilterEntry::Material, i, false, rowH});
+        return entries;
+    }
+    std::vector<bool> placed(CRAFT_TYPE_COUNT, false);
+    for (int gi = 0; gi < 3; gi++) {
+        const MinerGUI::TypeGroup& group = MinerGUI::typeGroups()[gi];
+        entries.push_back({FilterEntry::Heading, gi, false, headH});
+        for (int i = 0; i < group.count; i++) {
+            for (int t = 0; t < CRAFT_TYPE_COUNT; t++) {
+                if (placed[t] || std::string(CRAFT_TYPES[t]) != group.names[i]) continue;
+                placed[t] = true;
+                entries.push_back({FilterEntry::Type, t, true, rowH});
+            }
+        }
+        entries.back().height += groupGap;
+    }
+    for (int t = 0; t < CRAFT_TYPE_COUNT; t++) {
+        if (!placed[t]) entries.push_back({FilterEntry::Type, t, false, rowH});
+    }
+    return entries;
+}
+
 }  // namespace
 
 // ---- the list: search on top, materials left, recipes right --------------
@@ -290,78 +333,83 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     if (!craftByComponent_) {
         filterRow(tr(L"All materials"), 0, -1, craftMaterial_ < 0,
                   std::to_wstring(CRAFT_BLUEPRINT_COUNT), COL_TEXT_FAINT, false);
-        y += scaleF(4);
-        std::vector<int> mats(CRAFT_MATERIAL_COUNT);
-        for (int i = 0; i < CRAFT_MATERIAL_COUNT; i++) mats[i] = i;
-        std::sort(mats.begin(), mats.end(), [](int a, int b) {
-            if (CRAFT_MATERIALS[a].blueprints != CRAFT_MATERIALS[b].blueprints) {
-                return CRAFT_MATERIALS[a].blueprints > CRAFT_MATERIALS[b].blueprints;
-            }
-            return std::string(CRAFT_MATERIALS[a].name) < std::string(CRAFT_MATERIALS[b].name);
-        });
-        for (int i : mats) {
-            if (y + mrowH > (float)ch - scaleF(44)) break;
-            const std::wstring name = toW(CRAFT_MATERIALS[i].name);
-            filterRow(name.c_str(), 0, i, craftMaterial_ == i, std::to_wstring(CRAFT_MATERIALS[i].blueprints),
-                      getMineralColor(CRAFT_MATERIALS[i].name), true);
-        }
     } else {
-        // How many recipes each type has, counted once
-        std::vector<int> perType(CRAFT_TYPE_COUNT, 0);
-        for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) perType[CRAFT_BLUEPRINTS[b].type]++;
-
         filterRow(tr(L"All components"), 7, -1, craftType_ < 0 && craftGroup_ < 0,
                   std::to_wstring(CRAFT_BLUEPRINT_COUNT), COL_TEXT_FAINT, false);
-        y += scaleF(4);
+    }
+    y += scaleF(4);
 
-        std::vector<bool> shown(CRAFT_TYPE_COUNT, false);
-        for (int gi = 0; gi < 3; gi++) {
-            const TypeGroup& group = typeGroups()[gi];
-            if (y + mrowH * 2 > (float)ch - scaleF(44)) break;
+    // Under "All" the materials, or the component types under their three
+    // groups. Where the column is shorter than the list - 43 materials need
+    // 817 px, and the column has 805 at the window's full height - the wheel
+    // walks it (craftFilterScroll_) and a bar beside it shows where.
+    const std::vector<FilterEntry> entries = filterEntries(craftByComponent_, mrowH, scaleF(18), scaleF(4));
+    const float top = y;
+    const float room = (float)ch - scaleF(44) - top;
+    // how many fit from `first` on, never a heading last with none of its rows
+    auto fitFrom = [&](int first) {
+        float h = 0;
+        int n = 0;
+        for (int i = first; i < (int)entries.size() && h + entries[(size_t)i].height <= room; i++, n++) {
+            h += entries[(size_t)i].height;
+        }
+        if (n > 1 && entries[(size_t)(first + n - 1)].kind == FilterEntry::Heading) n--;
+        return n;
+    };
+    int lastFirst = 0;   // the first entry in view with the list's end in view
+    while (lastFirst < (int)entries.size() && lastFirst + fitFrom(lastFirst) < (int)entries.size()) lastFirst++;
+    craftFilterScroll_ = std::clamp(craftFilterScroll_, 0, lastFirst);
+    const int first = craftFilterScroll_;
+    const int shown = entries.empty() ? 0 : fitFrom(first);
+    craftFilterList_ = Gdiplus::RectF(0, top, M + leftW + scaleF(9), room);
+    std::vector<int> perType(CRAFT_TYPE_COUNT, 0);   // how many recipes each type has, counted once
+    if (craftByComponent_) {
+        for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) perType[CRAFT_BLUEPRINTS[b].type]++;
+    }
+    for (int e = first; e < first + shown; e++) {
+        const FilterEntry& entry = entries[(size_t)e];
+        const float rowTop = y;
+        if (entry.kind == FilterEntry::Material) {
+            const std::wstring name = toW(CRAFT_MATERIALS[entry.index].name);
+            filterRow(name.c_str(), 0, entry.index, craftMaterial_ == entry.index,
+                      std::to_wstring(CRAFT_MATERIALS[entry.index].blueprints),
+                      getMineralColor(CRAFT_MATERIALS[entry.index].name), true);
+        } else if (entry.kind == FilterEntry::Heading) {
             // The heading is a filter of its own: the whole group at once,
             // which is the only way to ask for "armour" rather than "helmets"
-            {
-                int inGroup = 0;
-                for (int t = 0; t < CRAFT_TYPE_COUNT; t++) {
-                    if (typeInGroup(t, gi)) inGroup += perType[t];
-                }
-                const bool on = (craftGroup_ == gi);
-                Gdiplus::RectF head(M, y, leftW, scaleF(17));
-                const bool hot = isHot(hoverCraft_, head);
-                if (on) selectionFrame(g, head, scaleF(R_CONTROL));
-                else if (hot) fillRoundRect(g, head, scaleF(R_CONTROL), COL_HOVER);
-                g.DrawString(tr(group.title), -1, &smallFont,
-                             Gdiplus::PointF(M + scaleF(8), y + scaleF(3)),
-                             on ? &accentBrush : (hot ? &dimBrush : &faintBrush));
-                Gdiplus::RectF cnt(M, y + scaleF(3), leftW - scaleF(8), scaleF(14));
-                g.DrawString(std::to_wstring(inGroup).c_str(), -1, &subFont, cnt, &rightAlign,
-                             on ? &accentBrush : &faintBrush);
-                craftHits_.push_back({head, 24, gi});
+            const int gi = entry.index;
+            int inGroup = 0;
+            for (int t = 0; t < CRAFT_TYPE_COUNT; t++) {
+                if (typeInGroup(t, gi)) inGroup += perType[t];
             }
-            y += scaleF(18);
-            for (int i = 0; i < group.count; i++) {
-                for (int t = 0; t < CRAFT_TYPE_COUNT; t++) {
-                    if (shown[t] || std::string(CRAFT_TYPES[t]) != group.names[i]) continue;
-                    shown[t] = true;
-                    if (y + mrowH > (float)ch - scaleF(44)) break;
-                    // "Helmet (Armor)" reads better as plain "Helmet" under a
-                    // heading that already says Armor
-                    std::string plain = CRAFT_TYPES[t];
-                    const size_t bracket = plain.find(" (");
-                    if (bracket != std::string::npos) plain = plain.substr(0, bracket);
-                    filterRow(toW(plain).c_str(), 7, t, craftType_ == t, std::to_wstring(perType[t]),
-                              COL_ACCENT, false);
-                }
-            }
-            y += scaleF(4);
+            const bool on = (craftGroup_ == gi);
+            Gdiplus::RectF head(M, y, leftW, scaleF(17));
+            const bool hot = isHot(hoverCraft_, head);
+            if (on) selectionFrame(g, head, scaleF(R_CONTROL));
+            else if (hot) fillRoundRect(g, head, scaleF(R_CONTROL), COL_HOVER);
+            g.DrawString(tr(typeGroups()[gi].title), -1, &smallFont,
+                         Gdiplus::PointF(M + scaleF(8), y + scaleF(3)),
+                         on ? &accentBrush : (hot ? &dimBrush : &faintBrush));
+            Gdiplus::RectF cnt(M, y + scaleF(3), leftW - scaleF(8), scaleF(14));
+            g.DrawString(std::to_wstring(inGroup).c_str(), -1, &subFont, cnt, &rightAlign,
+                         on ? &accentBrush : &faintBrush);
+            craftHits_.push_back({head, 24, gi});
+        } else {
+            // "Helmet (Armor)" reads better as plain "Helmet" under a
+            // heading that already says Armor
+            const int t = entry.index;
+            std::string plain = CRAFT_TYPES[t];
+            const size_t bracket = plain.find(" (");
+            if (entry.grouped && bracket != std::string::npos) plain = plain.substr(0, bracket);
+            filterRow(toW(plain).c_str(), 7, t, craftType_ == t, std::to_wstring(perType[t]),
+                      entry.grouped ? COL_ACCENT : COL_TEXT_FAINT, false);
         }
-        (void)0;
-        // Anything the three groups do not name
-        for (int t = 0; t < CRAFT_TYPE_COUNT; t++) {
-            if (shown[t] || y + mrowH > (float)ch - scaleF(44)) continue;
-            filterRow(toW(CRAFT_TYPES[t]).c_str(), 7, t, craftType_ == t, std::to_wstring(perType[t]),
-                      COL_TEXT_FAINT, false);
-        }
+        y = rowTop + entry.height;
+    }
+    if (lastFirst > 0) {
+        const float thumb = (std::max)(scaleF(28), room * (float)shown / (float)entries.size());
+        scrollBar(g, Gdiplus::RectF(M + leftW + scaleF(4), top, scaleF(3), room),
+                  (room - thumb) * (float)first / (float)lastFirst, thumb);
     }
 
     // ---- right: the recipes ----
