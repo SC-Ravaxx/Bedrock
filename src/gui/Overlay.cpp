@@ -3,6 +3,7 @@
 // drawing that stands over the game (drawCompact*). Not the main window's pages.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "OverlayScreens.h"
 
 namespace SCMiner {
 
@@ -175,12 +176,7 @@ POINT MinerGUI::overlayOnMonitor(POINT at, int width, int height) const {
     MONITORINFO mi = {};
     mi.cbSize = sizeof(mi);
     if (!monitor || !GetMonitorInfo(monitor, &mi)) return at;
-    const RECT& screen = mi.rcMonitor;
-    if (at.x + width > screen.right) at.x = screen.right - width;
-    if (at.x < screen.left) at.x = screen.left;
-    if (at.y + height > screen.bottom) at.y = screen.bottom - height;
-    if (at.y < screen.top) at.y = screen.top;
-    return at;
+    return OverlayScreens::wholeOn(at, width, height, mi.rcMonitor);
 }
 
 // The overlay's height, when whether there is a ship to name changes while
@@ -263,12 +259,29 @@ void MinerGUI::fitOverlay() {
     mi.cbSize = sizeof(mi);
     POINT at = {win.left, win.top};
     if (GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi)) {
-        const RECT& screen = mi.rcMonitor;
-        if (win.left + win.right > screen.left + screen.right) at.x = win.right - w;
-        if (win.top + win.bottom > screen.top + screen.bottom) at.y = win.bottom - h;
+        at = OverlayScreens::towardsMiddle(win, w, h, mi.rcMonitor);
     }
     at = overlayOnMonitor(at, w, h);
     SetWindowPos(hwnd_, nullptr, at.x, at.y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// The rect WM_DPICHANGED puts the overlay at: Windows' own, unless that would
+// hand the DPI straight back (OverlayScreens::atNewDpi)
+RECT MinerGUI::overlayAtNewDpi(const RECT& suggested) const {
+#ifdef _WIN32
+    const auto screenOf = [](HMONITOR monitor) {
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof(mi);
+        GetMonitorInfo(monitor, &mi);
+        return mi.rcMonitor;
+    };
+    return OverlayScreens::atNewDpi(suggested, screenOf(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST)),
+                                    [&](const RECT& rect) {
+                                        return screenOf(MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST));
+                                    });
+#else
+    return suggested;   // (one DPI for every window in the Linux build)
+#endif
 }
 
 int MinerGUI::overlayZoomed(int pixels) const {

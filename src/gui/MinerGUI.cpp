@@ -1898,10 +1898,8 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         case WM_DPICHANGED: {
             dpi_ = HIWORD(wParam);
             const RECT* suggested = reinterpret_cast<RECT*>(lParam);
-            SetWindowPos(hwnd, nullptr,
-                         suggested->left, suggested->top,
-                         suggested->right - suggested->left,
-                         suggested->bottom - suggested->top,
+            const RECT to = overlayMode_ ? overlayAtNewDpi(*suggested) : *suggested;
+            SetWindowPos(hwnd, nullptr, to.left, to.top, to.right - to.left, to.bottom - to.top,
                          SWP_NOZORDER | SWP_NOACTIVATE);
             createFonts();
             layoutControls();

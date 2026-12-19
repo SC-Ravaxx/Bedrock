@@ -586,6 +586,7 @@ set(HEADERS
     include/TelemetryFeed.h
     include/TelemetrySeat.h
     include/RailOrder.h
+    include/OverlayScreens.h
     include/CargoPack.h
     include/CargoGridData.h
     include/Wallet.h

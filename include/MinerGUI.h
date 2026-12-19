@@ -1453,6 +1453,7 @@ private:
     // ...the overlay whole on the screen its top edge is on, and its height
     // kept to whether there is a ship to name (see overlayHeight)
     POINT overlayOnMonitor(POINT at, int width, int height) const;
+    RECT overlayAtNewDpi(const RECT& suggested) const;   // WM_DPICHANGED's rect for it
     void keepOverlayHeight();
 
     // GDI+ token
