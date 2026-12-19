@@ -2190,4 +2190,24 @@ void checkWalletGoal(bool& allPassed) {
     }
 }
 
+// The Wallet page's lists at its scroll views' edges (MinerGUI::wholeLineSpan): a line the edge would cut by more than
+// a pixel is left out whole; one inside, cut by a pixel or less, or wholly outside keeps the view
+void checkWalletWholeLines(bool& allPassed) {
+    using SCMiner::MinerGUI;
+    // a view from 100 to 400, lines 20 px tall
+    const auto spanOf = [](float top) { return MinerGUI::wholeLineSpan(100.0f, 400.0f, top, top + 20.0f); };
+    const auto is = [](const std::pair<float, float>& span, float from, float to) {
+        return span.first == from && span.second == to;
+    };
+    const bool inside = is(spanOf(100.0f), 100.0f, 400.0f) && is(spanOf(240.0f), 100.0f, 400.0f) &&
+                        is(spanOf(380.0f), 100.0f, 400.0f);
+    const bool foot = is(spanOf(385.5f), 100.0f, 385.0f) && is(spanOf(399.0f), 100.0f, 399.0f);
+    const bool head = is(spanOf(85.0f), 105.0f, 400.0f) && is(spanOf(81.5f), 102.0f, 400.0f);
+    const bool tolerated = is(spanOf(380.8f), 100.0f, 400.0f) && is(spanOf(99.2f), 100.0f, 400.0f);
+    const bool outside = is(spanOf(410.0f), 100.0f, 400.0f) && is(spanOf(60.0f), 100.0f, 400.0f);
+    allPassed &= check(inside && foot && head && tolerated && outside,
+                       "Wallet page: a line its scroll view's edge would cut by more than a pixel is left out whole, at "
+                       "the foot and at the head; one inside, cut by a pixel or less, or wholly outside keeps the view");
+}
+
 }  // namespace selftest_detail

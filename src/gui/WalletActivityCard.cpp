@@ -268,11 +268,18 @@ float MinerGUI::drawWalletActivity(Gdiplus::Graphics& g, const Gdiplus::RectF& a
     return card.GetBottom() + scaleF(12);
 }
 
-void MinerGUI::wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float top, float bottom) {
-    float y0 = view.Y, y1 = view.GetBottom();
+std::pair<float, float> MinerGUI::wholeLineSpan(float viewTop, float viewBottom, float top, float bottom) {
+    float y0 = viewTop, y1 = viewBottom;
     if (bottom - y1 > CUT_TOLERATED && top < y1) y1 = (std::max)(y0, std::floor(top));
     if (y0 - top > CUT_TOLERATED && bottom > y0) y0 = (std::min)(y1, std::ceil(bottom));
-    g.SetClip(Gdiplus::RectF(view.X, y0, view.Width, y1 - y0));
+    return {y0, y1};
+}
+
+Gdiplus::RectF MinerGUI::wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float top, float bottom) {
+    const auto [y0, y1] = wholeLineSpan(view.Y, view.GetBottom(), top, bottom);
+    const Gdiplus::RectF clip(view.X, y0, view.Width, y1 - y0);
+    g.SetClip(clip);
+    return clip;
 }
 
 bool MinerGUI::closeWalletActivity() {

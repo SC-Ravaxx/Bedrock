@@ -208,6 +208,26 @@ void shootWalletGoal(ShotRun& run) {
         run.pump();
         run.shoot(run.gui.windowHandle(), PICK_NAMES[i]);
     }
+    // ...a ship list as long as UEX's (made-up prices), scrolled to its end: the rows whole at the view's edges
+    {
+        const char* const MORE[] = {"Aegis Avenger Titan", "Anvil Arrow", "Argo MPUV Cargo",
+                                    "Crusader Mercury Star Runner", "Drake Cutlass Black", "Drake Corsair",
+                                    "MISC Freelancer", "MISC Hull A", "Origin 300i", "RSI Aurora MR",
+                                    "RSI Constellation Andromeda", "Anvil Carrack", "Aegis Hammerhead",
+                                    "Crusader C2 Hercules", "Drake Caterpillar", "MISC Reliant Kore", "Origin 400i",
+                                    "RSI Zeus Mk II ES", "Anvil Valkyrie", "Aegis Vanguard Warden", "Crusader Spirit C1",
+                                    "Drake Buccaneer", "MISC Starfarer", "Origin 600i Explorer"};
+        auto many = std::make_shared<std::vector<GoalItem>>(*ships);
+        for (int k = 0; k < (int)(sizeof(MORE) / sizeof(MORE[0])); k++) {
+            many->push_back({MORE[k], 2400000 + 350000LL * k, 300 + k});
+        }
+        run.gui.setWalletGoalShips(many, "");
+        run.gui.walletGoalPickForShot(true, 0, L"");
+        run.gui.walletPageForShot(0, -1, 100000.0f);   // (held to the list's end when drawn)
+        run.pump();
+        run.shoot(run.gui.windowHandle(), "main_page_wallet_goal_pick_end.png");
+        run.gui.setWalletGoalShips(ships, "");
+    }
     run.gui.walletGoalPickForShot(false, 0, L"");
     WalletGoal roc = golem;
     roc.name = "Greycat ROC";

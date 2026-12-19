@@ -937,6 +937,9 @@ public:
     void walletOpenForShot(long long at);
     // ...the SPLIT panel among `players`, its button saying "Copied" or not
     void walletSplitForShot(int players, bool copied);
+    // The part of a scroll view from `viewTop` to `viewBottom` a line from `top` to `bottom` shows in: the view, its
+    // edge pulled before the line where it would cut it - whole or not at all (wholeLineClip). Public for the self-test.
+    static std::pair<float, float> wholeLineSpan(float viewTop, float viewBottom, float top, float bottom);
     // The savings goal's picker (WalletGoalCard.cpp): UEX's ship prices as the
     // app fetched them - null while none came - and why not ("" when all went
     // well); the goal's price follows them. Wanted while the picker is up on
@@ -2233,8 +2236,8 @@ private:
     // ...the row opened closed again (Esc's, the page up); false where none was
     bool closeWalletActivity();
     // The page's clip for a line from `top` to `bottom`: the view, pulled
-    // before the line where its edge would cut it (drawn whole or not at all)
-    static void wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float top, float bottom);
+    // before the line where its edge would cut it (drawn whole or not at all) - and that clip, for its hits
+    static Gdiplus::RectF wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, float top, float bottom);
     // The savings goal (WalletGoalCard.cpp, WalletGoal.h): the goal kept in
     // WALLET_GOAL_FILE; its row in the balance card (hit kind 45) and the
     // picker in the page's place under the card - up, its tab, what is typed,

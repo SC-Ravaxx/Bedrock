@@ -115,6 +115,9 @@ float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, fl
     centre.SetLineAlignment(Gdiplus::StringAlignmentCenter);
     centre.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
     const float base = std::round(top + scaleF(KIND_BASE));
+    // its line and each chip whole or not at all at the view's edges (wholeLineClip), a chip's click with it
+    const float lineTop = std::round(base - fontAscent(smallFont));
+    wholeLineClip(g, view, lineTop, lineTop + scaleF(16));
     g.DrawString(tr(L"KIND"), -1, &labelFont, Gdiplus::PointF(left + scaleF(8), std::round(base - fontAscent(labelFont))),
                  &faintBrush);
     g.DrawString(tr(L"Not in the game's log"), -1, &smallFont,
@@ -124,12 +127,14 @@ float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, fl
     const float radius = scaleF(R_CONTROL - 1.0f);
     for (int k = 0; k < HAND_KIND_COUNT; k++) {
         const Gdiplus::RectF& r = chips[(size_t)k];
-        const bool hot = isHot(hoverMain_, r) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
+        const Gdiplus::RectF shown = wholeLineClip(g, view, r.Y, r.GetBottom());
+        const bool hot = isHot(hoverMain_, r) && shown.Contains((float)hoverMain_.x, (float)hoverMain_.y);
         fillRoundRect(g, r, radius, COL_CARD_HI);
         Gdiplus::SolidBrush ink(choiceFace(g, r, radius, c.what == HAND_KINDS[k], hot, false));
         g.DrawString(shownW(HAND_KINDS[k]).c_str(), -1, &chipFont, r, &centre, &ink);
-        walletHit(r, view, HIT_KIND, k);
+        walletHit(r, shown, HIT_KIND, k);
     }
+    g.SetClip(view);
     return chips.back().GetBottom() - top + scaleF(KIND_END);
 }
 

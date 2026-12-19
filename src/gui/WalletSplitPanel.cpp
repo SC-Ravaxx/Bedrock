@@ -54,16 +54,21 @@ float MinerGUI::drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, f
     Gdiplus::StringFormat centred;
     centred.SetAlignment(Gdiplus::StringAlignmentCenter);
     centred.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    // each line whole or not at all at the view's edges (wholeLineClip), its clicks with it
+    Gdiplus::RectF shown = view;
     const auto seen = [&](const Gdiplus::RectF& r) {
-        return isHot(hoverMain_, r) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
+        return isHot(hoverMain_, r) && shown.Contains((float)hoverMain_.x, (float)hoverMain_.y);
     };
     const float inkX = left + scaleF(9);   // where the rows' words begin
     // (the share's figures end where the balances' above them do)
     const float inkRight = right - lineLead(figureFont);
+    const float labelTop = std::round(top + scaleF(SPLIT_BASE) - fontAscent(labelFont));
+    wholeLineClip(g, view, labelTop, labelTop + scaleF(14));
     drawOnBaseline(g, tr(L"SPLIT"), labelFont, faint, inkX, std::round(top + scaleF(SPLIT_BASE)));
 
     // among how many: - 2 +, players
     const float stepY = top + scaleF(STEP_TOP), stepBase = std::round(top + scaleF(STEP_BASE));
+    shown = wholeLineClip(g, view, stepY, stepY + scaleF(STEP_H));
     const std::wstring among = tr(L"Among");
     drawOnBaseline(g, among, bodyFont, dim, inkX, stepBase);
     const Gdiplus::RectF fewer(inkX + inkWidth(g, among, bodyFont) + scaleF(WORD_GAP), stepY, scaleF(STEP_W),
@@ -73,7 +78,7 @@ float MinerGUI::drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, f
     const auto stepper = [&](const Gdiplus::RectF& r, const wchar_t* sign, int step, int hitKind) {
         if (splitPlayers(walletSplitPlayers_, step) != walletSplitPlayers_) {
             drawButton(g, r, sign, buttonFont, ButtonKind::Secondary, seen(r), scaleF(R_CONTROL));
-            walletHit(r, view, hitKind, 0);
+            walletHit(r, shown, hitKind, 0);
             return;
         }
         // at the end of the range: the sign faint, no hit
@@ -110,13 +115,14 @@ float MinerGUI::drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, f
         const float rowX = box.X - scaleF(4);
         const Gdiplus::RectF row(rowX, box.Y - scaleF(5), amountX + inkWidth(g, amount, figureFont) + scaleF(4) - rowX,
                                  box.Height + scaleF(10));
+        shown = wholeLineClip(g, view, row.Y, row.GetBottom());
         const bool hot = seen(row);
         const Gdiplus::PointF tick[3] = {
             {scaleF(2.7f), scaleF(6.0f)}, {scaleF(4.9f), scaleF(8.7f)}, {scaleF(9.3f), scaleF(3.3f)}};
         drawTickBox(g, box, scaleF(3), walletSplitBill_, hot, hot ? COL_ACCENT_HI : COL_ACCENT, scaleF(1.8f), tick);
         drawOnBaseline(g, words, bodyFont, hot ? text : dim, wordsX, base);
         drawOnBaseline(g, amount, figureFont, red, amountX, base);
-        walletHit(row, view, HIT_BILL, 0);
+        walletHit(row, shown, HIT_BILL, 0);
         copyY += scaleF(BILL_ROW);
     }
 
@@ -124,9 +130,11 @@ float MinerGUI::drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, f
     const std::wstring copyWords = fill(tr(L"Copy {0}"), {figure});
     const float copyW = (std::max)(lineWidth(g, copyWords, buttonFont), lineWidth(g, tr(L"Copied"), buttonFont));
     const Gdiplus::RectF copy(left + scaleF(8), copyY, copyW + scaleF(28), scaleF(COPY_H));
+    shown = wholeLineClip(g, view, copy.Y, copy.GetBottom());
     drawButton(g, copy, walletCopied_ ? tr(L"Copied") : copyWords.c_str(), buttonFont, ButtonKind::Secondary,
                seen(copy), scaleF(R_CONTROL));
-    walletHit(copy, view, HIT_COPY, 0);
+    walletHit(copy, shown, HIT_COPY, 0);
+    g.SetClip(view);
     return walletSplitRoom(bill != nullptr);
 }
 

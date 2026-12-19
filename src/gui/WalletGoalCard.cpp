@@ -244,10 +244,12 @@ void MinerGUI::drawWalletGoalPicker(Gdiplus::Graphics& g, float cardX, float car
     const Gdiplus::GraphicsState unclipped = g.Save();
     g.SetClip(view);
     float y = top + scaleF(PICK_ROWS) - walletScroll_;
+    // each line whole or not at all at the view's edges (wholeLineClip): a row's two lines and price together
     if (!status.empty()) {
-        g.DrawString(status.c_str(), -1, &smallFont,
-                     Gdiplus::RectF(left, std::round(y + scaleF(PICK_NAME) - fontAscent(smallFont)), wide, scaleF(16)),
-                     &oneLine, &faintBrush);
+        const float statusTop = std::round(y + scaleF(PICK_NAME) - fontAscent(smallFont));
+        wholeLineClip(g, view, statusTop, statusTop + scaleF(16));
+        g.DrawString(status.c_str(), -1, &smallFont, Gdiplus::RectF(left, statusTop, wide, scaleF(16)), &oneLine,
+                     &faintBrush);
     }
     for (size_t i = 0; i < walletGoalRows_.size(); i++, y += scaleF(PICK_STEP)) {
         const GoalItem& item = walletGoalRows_[i];
@@ -255,7 +257,9 @@ void MinerGUI::drawWalletGoalPicker(Gdiplus::Graphics& g, float cardX, float car
         if (row.GetBottom() < view.Y || row.Y > view.GetBottom()) continue;
         const bool picked = isGoalItem(walletGoal_, kind, item);
         const bool hot = isHot(hoverMain_, row) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
+        g.SetClip(view);
         choiceFace(g, row, scaleF(R_CONTROL), picked, hot, false);
+        wholeLineClip(g, view, row.Y, row.GetBottom());
         Gdiplus::SolidBrush& ink = picked ? accentBrush : textBrush;
         const float nameBase = std::round(y + scaleF(PICK_NAME)), priceBase = std::round(y + scaleF(PICK_PRICE));
         const std::wstring price = kind == GoalKind::Amount ? std::wstring() : formatNumber((int)item.price);
@@ -276,8 +280,9 @@ void MinerGUI::drawWalletGoalPicker(Gdiplus::Graphics& g, float cardX, float car
     }
     if (foot) {
         const std::wstring words = std::wstring(tr(L"UEX prices")) + L"  \u00B7  " + tr(L"cheapest shop");
-        g.DrawString(words.c_str(), -1, &smallFont,
-                     Gdiplus::PointF(left, std::round(y + scaleF(PICK_FOOT) - fontAscent(smallFont))), &faintBrush);
+        const float footTop = std::round(y + scaleF(PICK_FOOT) - fontAscent(smallFont));
+        wholeLineClip(g, view, footTop, footTop + scaleF(16));
+        g.DrawString(words.c_str(), -1, &smallFont, Gdiplus::PointF(left, footTop), &faintBrush);
     }
     g.Restore(unclipped);
 }

@@ -625,11 +625,15 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         // after - and under them, where it is known, what made it ----
         const Gdiplus::RectF list(cardX, y, cardW, changesH(s));
         mainscanCard(g, list, px);
+        // each line of the list whole or not at all at the view's edges (wholeLineClip)
+        wholeLineClip(g, view, y + scaleF(9), y + scaleF(27));
         g.DrawString(tr(L"CHANGES"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         float ry = y + scaleF(38);
         if (s.changes.empty()) {
+            wholeLineClip(g, view, ry, ry + scaleF(20));
             g.DrawString(tr(L"No change yet"), -1, &bodyFont, Gdiplus::PointF(left + scaleF(8), ry + scaleF(2)), &faintBrush);
         }
+        g.SetClip(view);
         const float deltaRight = right - scaleF(156);
         for (auto c = s.changes.rbegin(); c != s.changes.rend(); ++c) {
             const float rowH = rowStep + (c->what.empty() ? 0.0f : whatH);
@@ -639,6 +643,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                 drawWalletRow(g, *c,
                               Gdiplus::RectF(cardX + scaleF(6), base - scaleF(22), cardW - scaleF(12), rowH + scaleF(2)),
                               view);
+                wholeLineClip(g, view, ry, ry + scaleF(20));
                 g.DrawString(clockOf(c->at).c_str(), -1, &bodyFont,
                              Gdiplus::PointF(left + scaleF(8), std::round(base - fontAscent(bodyFont))), &dimBrush);
                 g.DrawString(signedUec(c->delta).c_str(), -1, &deltaFont,
@@ -649,11 +654,13 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                              &rightLine, &dimBrush);
                 if (!c->what.empty()) {
                     const float whatY = std::round(base + scaleF(5));
+                    wholeLineClip(g, view, whatY, whatY + scaleF(16));
                     const float pillW = drawSalePill(g, *c, right, whatY + fontAscent(smallFont));
                     g.DrawString(walletWhatW(c->what).c_str(), -1, &smallFont,
                                  Gdiplus::RectF(left + scaleF(8), whatY, wide - scaleF(8) - pillW, scaleF(16)),
                                  &oneLine, &faintBrush);
                 }
+                g.SetClip(view);
             }
             ry += rowH;
             ry += drawWalletPanel(g, *c, left, right, ry - scaleF(6), view);
@@ -733,13 +740,16 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     if (history && shown < 0 && !earlier.empty()) {
         const Gdiplus::RectF list(cardX, y, cardW, contentH);
         mainscanCard(g, list, px);
+        wholeLineClip(g, view, y + scaleF(9), y + scaleF(27));
         g.DrawString(current >= 0 ? tr(L"EARLIER DAYS") : tr(L"DAYS"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
                      &faintBrush);
         float ry = y + scaleF(38);
         for (const int i : earlier) {
             const WalletDay& s = days[(size_t)i];
             const Gdiplus::RectF row(cardX + scaleF(6), ry - scaleF(5), cardW - scaleF(12), rowStep - scaleF(2));
+            g.SetClip(view);
             if (seen(row)) fillRoundRect(g, row, scaleF(R_CONTROL), COL_HOVER);
+            wholeLineClip(g, view, ry, ry + scaleF(20));
             // the day and its times on the total's baseline
             const float textY = std::round(ry + fontAscent(deltaFont) - fontAscent(bodyFont));
             const std::wstring day = dayOf(s.from());
