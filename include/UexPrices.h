@@ -41,6 +41,10 @@ struct UexCommodityLine {
     bool illegal = false;       // UEX's commodity list marks it illegal (is_illegal)
 };
 
+// UEX's commodity prices are asked for again once this old - the Ore Finder's, the plugins', and those a sale in the
+// Wallet waits for (SaleCheck.h)
+inline constexpr int UEX_PRICES_MINUTES = 30;
+
 // What the refined ores fetch at the terminals: UEX's price list
 // (commodities_prices_all) read against its terminal list (terminals), for
 // the places. uexcorp.space is community-run, its prices players' reports.

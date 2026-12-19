@@ -12,6 +12,7 @@
 #include "WalletLog.h"
 #include "WhereToBuy.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cwctype>
@@ -33,6 +34,9 @@ std::string oneLine(std::string text) {
     }
     return text;
 }
+
+// UEX's prices this young are the ones a sale is held against; with older ones or none it waits for new ones
+bool pricesYoung(long long pricesAge) { return pricesAge >= 0 && pricesAge < UEX_PRICES_MINUTES * 60; }
 
 }  // namespace
 
@@ -87,6 +91,30 @@ bool keepSaleCheck(Wallet& wallet, long long at, long long delta, const std::str
     return sale && wallet.keepSale(at, checkSale(*sale, prices));
 }
 
+std::vector<long long> salesUnchecked(const Wallet& wallet, const std::vector<Trade>& trades) {
+    std::vector<long long> out;
+    if (wallet.sessions().empty()) return out;
+    for (const Wallet::Change& c : wallet.sessions().back().changes) {
+        if (!c.what.empty() && !c.sale.known() && saleBehind(c.at, c.delta, c.what, trades)) out.push_back(c.at);
+    }
+    return out;
+}
+
+bool checkSalesWaiting(Wallet& wallet, std::vector<long long>& waiting, const std::vector<Trade>& trades,
+                       const UexPrices& prices, long long pricesAge) {
+    if (!pricesYoung(pricesAge)) return false;
+    std::vector<Wallet::Change> due;
+    for (const Wallet::Session& s : wallet.sessions()) {
+        for (const Wallet::Change& c : s.changes) {
+            if (std::find(waiting.begin(), waiting.end(), c.at) != waiting.end()) due.push_back(c);
+        }
+    }
+    waiting.clear();
+    bool kept = false;
+    for (const Wallet::Change& c : due) kept |= keepSaleCheck(wallet, c.at, c.delta, c.what, trades, prices);
+    return kept;
+}
+
 std::string saleLine(const SaleCheck& check) {
     return std::to_string(check.under) + " " + oneLine(check.system) + DOT + oneLine(check.terminal);
 }
@@ -119,6 +147,10 @@ bool saleCheckFor(const std::string& channel) { return channel.empty(); }
 
 std::wstring salePillIn(const std::string& channel, const SaleCheck& check) {
     return saleCheckFor(channel) ? salePillWords(check) : std::wstring();
+}
+
+bool walletWantsUexPrices(const std::string& channel, bool saleWaiting, long long pricesAge, bool uexOn) {
+    return saleCheckFor(channel) && saleWaiting && uexOn && !pricesYoung(pricesAge);
 }
 
 bool Wallet::keepSale(long long at, const SaleCheck& check) {

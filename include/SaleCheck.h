@@ -33,6 +33,13 @@ const Trade* saleBehind(long long at, long long delta, const std::string& what, 
 // ...checked and kept with the change; true where the wallet got a check
 bool keepSaleCheck(Wallet& wallet, long long at, long long delta, const std::string& what,
                    const std::vector<Trade>& trades, const UexPrices& prices);
+// The changes of the wallet's open session (its last) that a sale labelled and that have no check yet: they wait
+// for UEX's prices. An earlier session's sales stay as they are
+std::vector<long long> salesUnchecked(const Wallet& wallet, const std::vector<Trade>& trades);
+// ...each held against `prices` once they are younger than UEX_PRICES_MINUTES (`pricesAge` seconds), then let go
+// (`waiting` emptied): a check kept where UEX knows the sale's best; true where the wallet got one
+bool checkSalesWaiting(Wallet& wallet, std::vector<long long>& waiting, const std::vector<Trade>& trades,
+                       const UexPrices& prices, long long pricesAge);
 
 // A check as the rest of its line in wallet.txt, after "P <at> " - "4 Stanton
 // · CRU-L1" -, and back; false for a line broken off
@@ -47,5 +54,8 @@ std::wstring salePillWords(const SaleCheck& check);
 bool saleCheckFor(const std::string& channel);
 // ...the pill's words in the wallet of `channel`: "" in another channel's
 std::wstring salePillIn(const std::string& channel, const SaleCheck& check);
+// LIVE's wallet asks for UEX's commodity prices while a sale of its open session waits for its check - under the
+// Ore Finder's rules: UEX on, and none younger than UEX_PRICES_MINUTES there (`pricesAge` seconds, -1 none)
+bool walletWantsUexPrices(const std::string& channel, bool saleWaiting, long long pricesAge, bool uexOn);
 
 }  // namespace SCMiner

@@ -178,13 +178,23 @@ void Application::serviceWallet() {
         const bool shipsNew = walletLog_.shipsLearned() != walletShipsNamed_;
         walletShipsNamed_ = walletLog_.shipsLearned();
         const long long sessionFrom = wallet_->sessions().back().from;
+        // The open session's sales that wait for their check against UEX's prices, in LIVE's wallet (SaleCheck.h):
+        // found when the session is new here, then each one labelled below
+        if (sessionFrom != walletSalesOf_) {
+            walletSalesOf_ = sessionFrom;
+            walletSalesWaiting_.clear();
+            if (saleCheckFor(walletChannel_)) {
+                walletSalesWaiting_ = salesUnchecked(*wallet_, library_.trades().trades());
+            }
+        }
         std::vector<std::pair<long long, long long>> open;   // when, how much
         for (const Wallet::Change& c : wallet_->sessions().back().changes) {
             if (labelWanted(c.what, c.at, secondsNow, starting, shipsNew)) open.emplace_back(c.at, c.delta);
         }
         if (!open.empty()) {
+            const std::vector<Trade> trades = library_.trades().trades();
             std::vector<MoneyEvent> events = walletLog_.named();
-            for (const Trade& t : library_.trades().trades()) {
+            for (const Trade& t : trades) {
                 if (t.refused) continue;
                 MoneyEvent e = eventOf(t);
                 if (e.ms >= (sessionFrom - 60) * 1000) events.push_back(std::move(e));
@@ -196,11 +206,16 @@ void Application::serviceWallet() {
             for (const auto& [at, delta] : open) {
                 const std::string what = whatMade(at, delta, events);
                 if (!what.empty()) changed |= wallet_->label(at, what);
-                // ...a sale's price held against UEX's best in its system now, in LIVE's wallet (SaleCheck.h)
-                if (!what.empty() && uexPrices_ && saleCheckFor(walletChannel_)) {
-                    changed |= keepSaleCheck(*wallet_, at, delta, what, library_.trades().trades(), *uexPrices_);
+                // ...a sale's price to be held against UEX's best in its system, in LIVE's wallet (SaleCheck.h)
+                if (!what.empty() && saleCheckFor(walletChannel_) && saleBehind(at, delta, what, trades)) {
+                    walletSalesWaiting_.push_back(at);
                 }
             }
+        }
+        // ...each held against UEX's prices once young ones are there - a wait has serviceUex fetch them
+        if (uexPrices_ && !walletSalesWaiting_.empty()) {
+            changed |= checkSalesWaiting(*wallet_, walletSalesWaiting_, library_.trades().trades(), *uexPrices_,
+                                         secondsNow - uexFetchedAt_);
         }
     }
 

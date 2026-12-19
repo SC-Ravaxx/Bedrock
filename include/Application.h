@@ -767,6 +767,10 @@ private:
     std::chrono::steady_clock::time_point lastWalletLabel_{};
     long long walletStartedAt_ = 0;           // Unix seconds the wallet was first looked after
     std::filesystem::path walletRenamedWith_;   // the game's texts the labels were last named with (renameItems)
+    // The open session's sales in LIVE's wallet that wait for their check against UEX's prices (SaleCheck.h): found
+    // when the session is new here, then each one labelled - a wait has serviceUex fetch the prices
+    std::vector<long long> walletSalesWaiting_;
+    long long walletSalesOf_ = 0;   // the session they are of: its start (`from`)
     // Where Game Telemetry puts the player (TelemetrySeatService.cpp): the
     // pilot's seat and the ship before the log's word, the MOLE turret's
     // head, the scan slower on foot
@@ -868,9 +872,7 @@ private:
     std::string uexNote_;
     bool uexTried_ = false;
     std::chrono::steady_clock::time_point uexTriedAt_{};
-    static constexpr int UEX_PRICES_MINUTES = 30;
-    // ...and after a failure, again only after this long, and only while
-    // the Ore Finder is still open
+    // After a failure UEX is asked again only after this long, and only while still wanted
     static constexpr int UEX_RETRY_MINUTES = 10;
     // The shops that sell the mining gear (WhereToBuy.h): UEX's items_prices
     // of category 28 (gadgets), 29 (laser heads) and 30 (modules), kept in
@@ -1307,7 +1309,7 @@ private:
     void applyGadget();              // a gadget stuck on a rock, or taken off it
     void serviceGameTexts();         // starts an owed write, collects a finished one
     void gameTextsChosen();          // either box changed: the file written anew, or taken away
-    void serviceUex();               // asks UEX when the Ore Finder wants prices, collects the answer
+    void serviceUex();               // asks UEX while the Ore Finder, plugins or Wallet want prices; collects them
 
 public:
     // Callback for overlay movement (called from OverlayProc)

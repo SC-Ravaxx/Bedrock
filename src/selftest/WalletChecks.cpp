@@ -38,6 +38,7 @@
 #include "WalletSplit.h"
 #include "WhereToBuy.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -2232,6 +2233,97 @@ void checkWalletEsc(bool& allPassed) {
                        "Wallet page: one Esc closes the open thing of what is shown - a change's panel on the day "
                        "shown, BY ACTIVITY's row on Summary; a panel left open on another tab or day, or Summary's "
                        "row on another tab, stays");
+}
+
+// A sale in LIVE's wallet that waits for its check has UEX's prices fetched, under the Ore Finder's rules
+// (walletWantsUexPrices), and gets its check once young ones come - its session's alone. Prices and balances made up.
+void checkWalletSaleFetch(bool& allPassed) {
+    using namespace SCMiner;
+    namespace fs = std::filesystem;
+    const std::string live = AppPaths::fileChannel("LIVE"), ptu = AppPaths::fileChannel("PTU");
+    const long long OLD = UEX_PRICES_MINUTES * 60;
+    const bool wants = walletWantsUexPrices(live, true, -1, true) && walletWantsUexPrices(live, true, OLD, true);
+    const bool young = !walletWantsUexPrices(live, true, OLD - 1, true) && !walletWantsUexPrices(live, true, 0, true);
+    const bool others = !walletWantsUexPrices(ptu, true, -1, true) && !walletWantsUexPrices(live, true, -1, false) &&
+                        !walletWantsUexPrices(live, false, -1, true);
+    allPassed &= check(wants && young && others,
+                       "Wallet: a sale waiting for its check in LIVE's wallet has UEX's prices fetched where there are "
+                       "none or they are half an hour old - not for PTU's, not while younger ones are there, not with "
+                       "UEX off, not with no sale waiting");
+
+    // UEX's prices as they come once fetched: one station's
+    const long long now = 1797711245;
+    UexPrices prices;
+    {
+        const std::string terminals =
+            "{\"status\":\"ok\",\"data\":[{\"id\":1,\"star_system_name\":\"Stanton\",\"space_station_name\":"
+            "\"ARC-L1 Wide Forest Station\",\"nickname\":\"ARC-L1\"}]}";
+        const std::vector<std::pair<const char*, int>> sells = {{"Gold", 9600}, {"Quantainium", 8940}};
+        std::string rows;
+        for (const auto& [commodity, price] : sells) {
+            if (!rows.empty()) rows += ",";
+            rows += std::string("{\"id_terminal\":1,\"terminal_name\":\"Admin - ARC-L1\",\"commodity_name\":\"") +
+                    commodity + "\",\"price_sell\":" + std::to_string(price) +
+                    ",\"status_sell\":3,\"date_modified\":" + std::to_string(now - 86400) + "}";
+        }
+        std::string why;
+        prices.read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, now, why);
+    }
+    // a gold sale in an earlier session and a quantainium sale in the open one, both labelled before the prices came
+    const auto sale = [](const char* stamp, const char* resource, double scu, double total) {
+        Trade t;
+        t.stamp = stamp;
+        t.sold = true;
+        t.resource = resource;
+        t.scu = scu;
+        t.total = total;
+        t.place = "ARC-L1 Wide Forest Station";
+        return t;
+    };
+    const char* GOLD = "21825507-7923-4683-9bf3-9cfe316940e3";
+    const char* QUANTAINIUM = "bde5a2c8-2ef4-46ac-9403-2fcb79e4016c";
+    const std::vector<Trade> trades = {sale("2026-12-18T20:10:00.000", GOLD, 2, 18400),
+                                       sale("2026-12-19T19:31:59.000", QUANTAINIUM, 35, 312880)};
+    const long long goldAt = TradeBook::millisOf("2026-12-18T20:10:00.000") / 1000 + 1;
+    const long long quantAt = TradeBook::millisOf("2026-12-19T19:31:59.000") / 1000 + 1;
+    const long long GAME = 1797600000;
+    const TempFolder temp("bedrock_selftest_wallet_sale_fetch");
+    const fs::path file = temp.path() / "wallet.txt";
+    Wallet w(file);
+    bool made = w.seen(400000, goldAt - 600, GAME) && w.seen(418400, goldAt, GAME) &&
+                w.label(goldAt, "Sold 2 SCU Gold \xC2\xB7 ARC-L1 Wide Forest Station");
+    made &= w.seen(500000, quantAt - 600, GAME + 1) && w.seen(812880, quantAt, GAME + 1) &&
+            w.label(quantAt, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station");
+    // what WalletService does: the waiting sales found, then held against the prices on each update
+    std::vector<long long> waiting = salesUnchecked(w, trades);
+    const std::vector<long long> found = waiting;
+    const bool notYet = !checkSalesWaiting(w, waiting, trades, prices, OLD);   // only half an hour old ones there
+    const bool waited = std::count(waiting.begin(), waiting.end(), quantAt) == 1;
+    const bool arrived = checkSalesWaiting(w, waiting, trades, prices, 60);
+    const bool emptied = waiting.empty();
+    const bool second = checkSalesWaiting(w, waiting, trades, prices, 60) || !salesUnchecked(w, trades).empty();
+    const std::string text = readFile(file);
+    const auto lines = [&text](long long at) {
+        const std::string mark = "\nP " + std::to_string(at) + " ";
+        int n = 0;
+        for (size_t p = text.find(mark); p != std::string::npos; p = text.find(mark, p + 1)) n++;
+        return n;
+    };
+    Wallet again(file);
+    again.load();
+    const bool loaded = again.sessions().size() == 2 && again.sessions()[0].changes.size() == 1 &&
+                        again.sessions()[1].changes.size() == 1;
+    const SaleCheck want = checkSale(trades[1], prices);
+    const bool keptRight = loaded && want.known() && again.sessions()[1].changes[0].sale.under == want.under &&
+                           again.sessions()[1].changes[0].sale.terminal == want.terminal;
+    const bool waitedFor = std::count(found.begin(), found.end(), quantAt) == 1 && notYet && waited;
+    allPassed &= check(made && waitedFor && arrived && emptied && !second && lines(quantAt) == 1 && keptRight,
+                       "Wallet: a sale labelled before UEX's prices came gets its check once they come, exactly once - "
+                       "not from prices half an hour old, and the next update writes no second line");
+    allPassed &= check(made && loaded && std::count(found.begin(), found.end(), goldAt) == 0 && lines(goldAt) == 0 &&
+                           !again.sessions()[0].changes[0].sale.known(),
+                       "Wallet: a sale of an earlier session stays without a check when UEX's prices come - only the "
+                       "open session's sales wait for theirs");
 }
 
 }  // namespace selftest_detail

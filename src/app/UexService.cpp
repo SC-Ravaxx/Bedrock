@@ -2,6 +2,7 @@
 // account. The Datarunner is in DatarunnerService.cpp.
 #include "AppInternal.h"
 #include "Lang.h"
+#include "SaleCheck.h"
 #include "WholeFile.h"
 
 namespace SCMiner {
@@ -138,8 +139,8 @@ Application::UexOutcome Application::loadUex(const std::filesystem::path& folder
     return out;
 }
 
-// Collects an answer that has come, and asks when the Ore Finder is open and
-// its prices are half an hour old - or there are none yet
+// Collects an answer that has come, and asks when the Ore Finder is open, a plugin wants them or a sale in LIVE's
+// wallet waits for its check (SaleCheck.h) - and the prices are half an hour old, or there are none yet
 void Application::serviceUex() {
     if (!gui_) return;
     if (!uexPushed_) {
@@ -165,8 +166,9 @@ void Application::serviceUex() {
     // ...and to the plugins that read them (hauling)
     if (plugins_) plugins_->setUex(uexWanted_ ? uexPrices_ : nullptr, uexFetchedAt_, uexWanted_ ? uexVehicles_ : nullptr);
     const bool pluginsWant = plugins_ && plugins_->wantsUex(gui_->pluginPagesOpen());
-    if (!uexWanted_ || uexJob_.valid() || !(gui_->plannerOpen() || pluginsWant)) return;
     const long long age = uexPrices_ ? (long long)std::time(nullptr) - uexFetchedAt_ : -1;
+    const bool walletWants = walletWantsUexPrices(walletChannel_, !walletSalesWaiting_.empty(), age, uexWanted_);
+    if (!uexWanted_ || uexJob_.valid() || !(gui_->plannerOpen() || pluginsWant || walletWants)) return;
     if (uexPrices_ && age >= 0 && age < UEX_PRICES_MINUTES * 60) return;
     const auto now = std::chrono::steady_clock::now();
     if (uexTried_ && now - uexTriedAt_ < std::chrono::minutes(uexNote_.empty() ? 1 : UEX_RETRY_MINUTES)) return;
