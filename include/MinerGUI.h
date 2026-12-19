@@ -2158,10 +2158,8 @@ private:
     void leaveWalletPage();
     void drawWalletPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressWallet(HWND hwnd, float px, float py);
-    // The Day tab's changes up close (WalletChange.cpp): the change whose KIND
-    // panel is open (its moment; 0 none), the rows that take a click (their
-    // moments, by the hit's value), where a kind set there goes; the pieces
-    // the page draws with them, and Export CSV beside the tabs
+    // The Day tab's changes up close (WalletChange.cpp): the change whose KIND panel is open (0 none), the rows'
+    // moments by the hit's value, where a kind set there goes, and the pieces the page draws
     long long walletKindOpen_ = 0;
     std::vector<long long> walletRowsAt_;
     WalletKindCallback onWalletKind_;

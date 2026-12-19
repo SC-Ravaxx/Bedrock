@@ -1,9 +1,6 @@
 #pragma once
-// The kinds a player gives a change of the Wallet by hand where the game's log
-// does not say what made it (the KIND panel under a change on the Day tab).
-// The kind is kept as the change's label - an L line of wallet.txt, as the
-// log's reasons are -, so a reload keeps it, older builds show it as its label
-// and walletKindOf counts it as itself in the Summary.
+// The kinds a player gives a change the game's log does not explain (the KIND panel), kept as the change's label
+// (an L line), so a reload keeps it, older builds show it and walletKindOf counts it as itself.
 #include "Lang.h"
 
 #include <string>
@@ -26,11 +23,8 @@ bool kindByHand(const std::string& what);
 // Sets the kind of the change at `at` (Unix seconds) - one of HAND_KINDS, on
 // such a change only; false where nothing changed
 bool setKindByHand(Wallet& wallet, long long at, const std::string& kind);
-// Whether the automatic labelling (whatMade, in the app's wallet service) is
-// to name a change labelled `what`, made at `at`: one without a label for three
-// minutes after it - every one of the session's while Bedrock has just started
-// (`starting`: the log is read from its start then) -, and a claim once a ship
-// is learned (`shipsNew`). Any other label stays, a kind set by hand too.
+// Whether the automatic labelling is to name a change labelled `what` made at `at`: an empty one for three minutes
+// (the whole session while `starting`), a claim once a ship is learned; a kind set by hand stays.
 bool labelWanted(const std::string& what, long long at, long long now, bool starting, bool shipsNew);
 
 }  // namespace SCMiner

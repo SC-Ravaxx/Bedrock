@@ -1,6 +1,5 @@
-// A sale held against UEX's best price in its system (SaleCheck.h): which
-// sale labelled a change, its check, and the check kept in wallet.txt - the
-// Wallet's own lines for it are here too (Wallet::keepSale, Wallet::loadSale).
+// A sale held against UEX's best price in its system (SaleCheck.h): the sale behind a change, its check, and the
+// Wallet's own lines for it (Wallet::keepSale, Wallet::loadSale).
 #include "SaleCheck.h"
 
 #include "GamePlaces.h"

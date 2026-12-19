@@ -66,10 +66,8 @@ Wallet::Session session(int day, int fromH, int fromM, int toH, int toM, long lo
     return s;
 }
 
-// The Day tab's changes up close: the KIND panel open on the change the log
-// does not explain, the same change with a kind set, and the sales checked
-// against UEX - one the best in its system, one under it; the day as it was
-// afterwards
+// The Day tab's changes up close: the KIND panel open on the unknown change, a kind set, the sales checked against
+// UEX (one the best, one under it); the standard day afterwards
 void shootWalletLabels(ShotRun& run, const std::vector<Wallet::Session>& standard, long long now) {
     using V = MinerGUI::WalletView;
     std::vector<Wallet::Session> sessions = standard;

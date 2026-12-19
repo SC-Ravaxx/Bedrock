@@ -1,11 +1,6 @@
 #pragma once
-// The Wallet's changes as a CSV file for a spreadsheet (the page's Export
-// CSV): UTF-8 with a byte order mark - Excel reads it as UTF-8 then -, the
-// header "Date,Time,Change,Balance,Kind,What" and a row per change, the oldest
-// first: its date and time on the player's clock (2026-12-19, 20:14:05), the
-// change and the balance after it as plain integers, its kind (walletKindOf)
-// and what made it (its label). Fields quoted as RFC 4180 has it, each line
-// ended by CR LF.
+// The Wallet's changes as CSV (Export CSV): UTF-8 with BOM (Excel takes it as UTF-8 then), a row per change oldest
+// first, local date and time, plain integers, walletKindOf and the label, RFC 4180 quoting, CR LF.
 #include "Wallet.h"
 
 #include <ctime>

@@ -12,9 +12,8 @@ namespace SCMiner {
 
 namespace {
 
-// How long after a change the log may still tell what made it: a shop's or a
-// claim's line comes within seconds, a refinery order's bill once its terminal
-// has been read (WalletService's labelling, every two seconds)
+// How long after a change the log may still tell what made it: a shop's or a claim's line comes within seconds,
+// a refinery bill once its terminal is read (WalletService labels every two seconds)
 constexpr long long LABEL_WITHIN = 180;
 
 }  // namespace

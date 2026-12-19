@@ -1,10 +1,6 @@
 #pragma once
-// A sale at a commodity terminal held against the best price UEX's players
-// report for its commodity in the sale's star system, at the moment the
-// Wallet labels the change the sale made (the app's wallet service): "BEST IN
-// STANTON", "4 % UNDER CRU-L1" on the change's label line. Kept with the
-// change in wallet.txt as of that moment - the line "P <at> <under> <system>
-// · <terminal>", which older builds pass over -, not checked again later.
+// A commodity sale held against UEX's best price in its system when its change is labelled ("BEST IN STANTON",
+// "4 % UNDER CRU-L1"); kept as "P <at> <under> <system> · <terminal>" in wallet.txt, older builds pass over it.
 #include <string>
 #include <vector>
 
@@ -28,13 +24,11 @@ inline constexpr double SALE_SLACK = 0.02;
 // The star system of a deal's place as TradeBook keeps it - a station, a town,
 // "Pyro Gateway (Stanton)", the system alone; "" where it does not say
 std::string saleSystem(const std::string& place);
-// A sale (`trade`, sold) against UEX's best sell price for its commodity in
-// its system; not checked where it is no sale, its system is not known or UEX
-// knows no buyer for it there
+// A sale (`trade`, sold) against UEX's best sell price for its commodity in its system; not checked where it is
+// no sale, its system is not known or UEX knows no buyer there
 SaleCheck checkSale(const Trade& trade, const UexPrices& prices);
-// The sale whose event (eventOf) labelled the change of `delta` at `at` (Unix
-// seconds) `what`: its amount the change's, its words the label's start, the
-// nearest in time within whatMade's half minute; nullptr for none
+// The sale whose event labelled the change of `delta` at `at` `what`: its amount the change's, its words the
+// label's start, the nearest within whatMade's half minute; nullptr for none
 const Trade* saleBehind(long long at, long long delta, const std::string& what, const std::vector<Trade>& trades);
 // ...checked and kept with the change; true where the wallet got a check
 bool keepSaleCheck(Wallet& wallet, long long at, long long delta, const std::string& what,

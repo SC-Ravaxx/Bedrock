@@ -1,10 +1,5 @@
-// The Day tab's changes up close (WalletPage.cpp draws the tab): a change the
-// game's log does not explain - or one whose kind was set by hand - opens a
-// KIND panel under it on a click, its chips the kinds of WalletKinds.h, the one
-// set amber; a sale checked against UEX carries a pill on its label line
-// (SaleCheck.h); beside the tabs, Export CSV saves every change of the wallet
-// shown (WalletCsv.h). The panel and the export are the PC's: the phone's page
-// shows the pills alone.
+// The Day tab's changes up close: the KIND panel under a change the log does not explain, the sale pills on label
+// lines, Export CSV beside the tabs. Panel and export are the PC's; the phone's page shows the pills alone.
 #include "GuiInternal.h"
 #include "Lang.h"
 #include "SaleCheck.h"
@@ -24,9 +19,8 @@ namespace {
 // The page's hit kinds 20-29 (WalletHit): a change's row, a kind's chip, Export CSV
 constexpr int HIT_CHANGE = 20, HIT_KIND = 21, HIT_EXPORT = 22;
 
-// The KIND panel's measures at 100 %, as the approved mockup has them: the
-// label's baseline under the panel's top, the chips' first row, a chip's
-// height and the room around one, the room under the last row
+// The KIND panel's measures at 100 %, from the approved mockup: the label's baseline, the chips' first row, a
+// chip's height, the gap and padding around one, the room under the last row
 constexpr float KIND_BASE = 16.0f, KIND_CHIPS = 26.0f, CHIP_H = 26.0f, CHIP_GAP = 6.0f, CHIP_PAD = 18.0f,
                 KIND_END = 12.0f;
 constexpr int KINDS_FIRST_ROW = 4;   // the kinds in the panel's first row of chips
@@ -56,9 +50,8 @@ void MinerGUI::drawWalletRow(Gdiplus::Graphics& g, const Wallet::Change& c, cons
     walletRowsAt_.push_back(c.at);
 }
 
-// Where the kinds' chips go under a panel's top: the first four in a row, the
-// other three under them, as the approved mockup lays them out; a chip that
-// does not fit beside the one before it (a longer language) starts a row
+// Where the chips go under a panel's top: four in the first row, three under them, as the approved mockup; a chip
+// that does not fit beside the one before it (a longer language) starts a row
 std::vector<Gdiplus::RectF> MinerGUI::walletKindChips(Gdiplus::Graphics& g, const Gdiplus::Font& font, float left,
                                                       float right, float top) {
     std::vector<Gdiplus::RectF> chips;
@@ -86,9 +79,8 @@ float MinerGUI::walletKindRoom(Gdiplus::Graphics& g, const WalletDay& day, float
     return 0.0f;
 }
 
-// The KIND panel under the open change, `top` where it begins: the label and
-// why it is asked on one baseline, then the chips; its height (0 under any
-// other change)
+// The KIND panel under the open change from `top`: the label and why it is asked on one baseline, then the chips;
+// its height (0 under any other change)
 float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
                                const Gdiplus::RectF& view) {
     if (phonePainting_ || c.at != walletKindOpen_ || !kindByHand(c.what)) return 0.0f;

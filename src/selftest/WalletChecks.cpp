@@ -1295,9 +1295,8 @@ void checkWalletPeriods(bool& allPassed) {
 }
 
 
-// The Wallet's changes up close: a kind set by hand where the log says
-// nothing, the CSV export, a sale held against UEX's best price in its system
-// (WalletKinds.h, WalletCsv.h, SaleCheck.h). Balances and prices made up.
+// The Wallet's changes up close: kinds set by hand, the CSV export, sales held against UEX's best price in their
+// system (WalletKinds.h, WalletCsv.h, SaleCheck.h). Balances and prices made up.
 void checkWalletLabels(bool& allPassed) {
     using namespace SCMiner;
     namespace fs = std::filesystem;
@@ -1352,9 +1351,8 @@ void checkWalletLabels(bool& allPassed) {
                            "Wallet: a kind set by hand counts as itself in the Summary - each of the seven");
     }
     {
-        // two days, the later one first in the list; a label with the middle
-        // dot and the times sign, one with quotes and a comma, a kind set by
-        // hand, a change of no known kind
+        // two days, the later first in the list; labels with the middle dot and the times sign, with quotes and a
+        // comma, a kind set by hand, none
         const auto change = [](long long at, long long delta, long long balance, const char* what) {
             Wallet::Change c;
             c.at = at;
