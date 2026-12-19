@@ -613,7 +613,7 @@ bool MinerGUI::processMessages() {
         // Window-level hotkeys (skip when typing into an edit control)
 
         if (!typingHere && msg.message == WM_KEYDOWN &&
-            (msg.hwnd == hwnd_ || GetParent(msg.hwnd) == hwnd_)) {
+            shortcutsTake(msg.hwnd, hwnd_)) {
             // The first start's UEX offer has the keys while it is up: Esc
             // skips it, and no other key opens anything behind it
             if (uexWelcome_.step) {
@@ -738,6 +738,12 @@ bool MinerGUI::processMessages() {
         DispatchMessage(&msg);
     }
     return isOpen_;
+}
+
+// GetParent gives a child window's parent and a popup's owner - not the owner of an overlapped window, which each
+// tool window is
+bool MinerGUI::shortcutsTake(HWND target, HWND mainWindow) {
+    return target == mainWindow || GetParent(target) == mainWindow;
 }
 
 bool MinerGUI::isOpen() const {

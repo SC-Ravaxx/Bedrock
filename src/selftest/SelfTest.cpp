@@ -136,6 +136,7 @@ int runSelfTest() {
     checkStateColumn(allPassed);
     checkTourLinks(allPassed);
     checkSystemWideKeys(allPassed);
+    checkToolWindowKeys(allPassed);
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);
     checkCommunity(allPassed);

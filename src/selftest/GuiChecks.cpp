@@ -953,6 +953,34 @@ void checkStateColumn(bool& allPassed) {
 #endif
 }
 
+void checkToolWindowKeys(bool& allPassed) {
+    // On Linux an "o" typed into the Blueprints search switched to the overlay and a "q" closed Bedrock: the shim's
+    // GetParent gave every window's owner (a player, 19 Dec 2026). The windows are made as Bedrock makes them - the
+    // tool window overlapped, owned by the main window - and never shown.
+    using SCMiner::MinerGUI;
+    const wchar_t* const cls = L"BedrockSelfTestKeys";
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = cls;
+    RegisterClassExW(&wc);
+    HWND bedrock = CreateWindowExW(0, cls, L"", WS_OVERLAPPED | WS_CAPTION, -32000, -32000, 200, 100, nullptr,
+                                   nullptr, wc.hInstance, nullptr);
+    HWND control = CreateWindowExW(0, cls, L"", WS_CHILD, 0, 0, 20, 10, bedrock, nullptr, wc.hInstance, nullptr);
+    HWND tool = CreateWindowExW(0, cls, L"", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, -32000, -32000, 200, 100,
+                                bedrock, nullptr, wc.hInstance, nullptr);
+    const bool mainTakes = bedrock && control && MinerGUI::shortcutsTake(bedrock, bedrock) &&
+                           MinerGUI::shortcutsTake(control, bedrock);
+    const bool toolKeeps = tool && !MinerGUI::shortcutsTake(tool, bedrock);
+    if (tool) DestroyWindow(tool);
+    if (bedrock) DestroyWindow(bedrock);
+    UnregisterClassW(cls, wc.hInstance);
+    allPassed &= check(mainTakes && toolKeeps, "the letter shortcuts take a key from the main window and its "
+                                               "controls, never from a tool window: an \"o\" typed into the "
+                                               "Blueprints search is the search's");
+}
+
 void checkSystemWideKeys(bool& allPassed) {
     // --- The system-wide keys through the desktop's portal on Linux, for a
     //     game on the Wayland desktop itself (PortalHotkeys.h): what the

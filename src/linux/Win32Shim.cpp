@@ -969,7 +969,9 @@ BOOL IsWindowVisible(HWND hwnd) { return hwnd && hwnd->alive() && hwnd->w()->isV
 BOOL IsWindow(HWND hwnd) { return hwnd && hwnd->alive(); }
 BOOL IsIconic(HWND hwnd) { return hwnd && hwnd->alive() && hwnd->w()->isMinimized(); }
 BOOL IsZoomed(HWND hwnd) { return hwnd && hwnd->alive() && hwnd->w()->isMaximized(); }
-HWND GetParent(HWND hwnd) { return hwnd ? hwnd->parent : nullptr; }
+// As Win32's: a child window's parent, a popup's owner, and nothing for an overlapped window with an owner (each tool
+// window) - else the main window's letter shortcuts took the keys typed into a tool window's search
+HWND GetParent(HWND hwnd) { return hwnd && (hwnd->style & (WS_CHILD | WS_POPUP)) ? hwnd->parent : nullptr; }
 
 int GetClassNameW(HWND hwnd, LPWSTR out, int max) {
     if (!hwnd || !out || max <= 0) return 0;
