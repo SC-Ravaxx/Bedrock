@@ -6,6 +6,7 @@
 #include "GuiInternal.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace SCMiner {
@@ -15,6 +16,7 @@ void MinerGUI::phonePageSwap(int which) {
         std::swap(walletTab_, phonePage_.walletTab);
         std::swap(walletPick_, phonePage_.walletPick);
         std::swap(walletScroll_, phonePage_.walletScroll);
+        std::swap(walletPeriod_, phonePage_.walletPeriod);
         std::swap(walletHits_, phonePage_.walletHits);
     } else {
         std::swap(pluginShown_, phonePage_.plugin);
@@ -92,6 +94,19 @@ void MinerGUI::phonePageTap(PhoneServer::View view, float ux, float uy, float sc
     // the PC's page drawn anew where it shows the same plugin, its state changed
     if (which == 2 && pluginPage_ && pluginShown_ == phonePage_.plugin) refreshPluginView(false);
     phoneDirty_ = true;
+}
+
+// (phonePicture draws the view at the picture's own size: its hits are in
+// the picture's pixels)
+bool MinerGUI::walletSpotForShot(int kind, int value, int& x, int& y) {
+    if (phoneDrawn_[(int)PhoneServer::View::Wallet].k <= 0.0f) return false;
+    for (const WalletHit& h : phonePage_.walletHits) {
+        if (h.kind != kind || h.value != value) continue;
+        x = (int)std::lround(h.rect.X + h.rect.Width / 2);
+        y = (int)std::lround(h.rect.Y + h.rect.Height / 2);
+        return true;
+    }
+    return false;
 }
 
 }  // namespace SCMiner

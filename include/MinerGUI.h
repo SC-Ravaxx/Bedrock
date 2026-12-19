@@ -76,6 +76,7 @@ struct FrostCache {
 // Forward declaration
 class MinerGUI;
 struct OreLocation;   // MiningLocations.h
+struct WalletPeriodSums;   // WalletPeriods.h
 
 // Global instance for the window procedure
 inline MinerGUI* g_guiInstance = nullptr;
@@ -919,6 +920,12 @@ public:
     // ...for a picture: the page up on a tab (0 the day, 1 Summary, 2 History), an
     // earlier day picked there (-1 none), scrolled so far down
     void walletPageForShot(int tab, int day, float scroll = 0.0f);
+    // ...the Summary's period picked (0 Today, 1 the last 7 days, 2 the last
+    // 30, 3 all: WalletPeriod)
+    void walletPeriodForShot(int period);
+    // Where the phone's Wallet view has the hit of `kind` and `value`
+    // (WalletHit), in the pixels of the picture last drawn of it; false none
+    bool walletSpotForShot(int kind, int value, int& x, int& y);
 
     // Callback when live mode is toggled
     using LiveModeCallback = std::function<void(bool)>;
@@ -2149,6 +2156,13 @@ private:
     // The day the balance is from: the one going on, else the last (also
     // while the game loads, and with Game Telemetry off); -1 none (WalletPage.cpp)
     int walletCurrent() const;
+    // The Summary's period (WalletPeriod: Today, the last 7 or 30 days, all),
+    // kept while the app runs; the row that picks it under the tabs (hit kind
+    // 10, the period) - the y under it -, and the chart of its days, a card
+    // at `card` (WalletPage.cpp)
+    int walletPeriod_ = 0;
+    float drawWalletPeriodRow(Gdiplus::Graphics& g, float x, float y, float h);
+    void drawWalletBars(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const WalletPeriodSums& sums);
     // ...and what the rail says under the Wallet's icon: the balance in
     // short, green where the day has brought aUEC in, red where it has
     // cost; "Wallet" while there is none. `figure` where it is the balance.
@@ -3240,6 +3254,7 @@ private:
     struct PhonePage {
         int walletTab = 0, walletPick = -1;
         float walletScroll = 0.0f;
+        int walletPeriod = 0;
         std::vector<WalletHit> walletHits;
         std::string plugin;          // the plugin it shows; "" none
         float pluginScroll = 0.0f;

@@ -114,6 +114,7 @@ int runSelfTest() {
     checkWalletLog(allPassed);
     checkTelemetrySeat(allPassed);
     checkWalletKinds(allPassed);
+    checkWalletPeriods(allPassed);
     checkRailOrder(allPassed);
     checkCargoPack(allPassed);
     checkSessionRecording(allPassed);

@@ -27,6 +27,8 @@
 #include "RefineryWorth.h"
 #include "WalletLog.h"
 #include "TelemetrySeat.h"
+#include "WalletPeriods.h"
+#include "Portability.h"
 
 #include <atomic>
 #include <chrono>
@@ -1107,6 +1109,184 @@ void checkTelemetrySeat(bool& allPassed) {
                     walking.ship.empty() && floating.onFoot && !gone.known && other.turret == -1 && !other.pilot;
     allPassed &= check(ok, "Game Telemetry's seat for the scan: a pilot's seat and the ship, a MOLE's turrets as the "
                            "fit's heads (left 1, front 2, right 3), on foot or floating; nothing without the stream");
+}
+
+// The Wallet's Summary over periods (WalletPeriods.h): the last 7 and 30
+// days and all, by local date across summer time; days without play, a
+// session past midnight, the day going on; weeks from Monday; the best and the
+// worst; an hour's worth; the kinds over a period
+void checkWalletPeriods(bool& allPassed) {
+    using SCMiner::Wallet;
+    using SCMiner::WalletBar;
+    using SCMiner::WalletPeriod;
+    using SCMiner::WalletPeriodSums;
+    // a local time of 2026, whatever the zone - and whether a moment is the
+    // noon of such a day
+    const auto local = [](int month, int day, int hour, int minute) {
+        std::tm t{};
+        t.tm_year = 2026 - 1900;
+        t.tm_mon = month - 1;
+        t.tm_mday = day;
+        t.tm_hour = hour;
+        t.tm_min = minute;
+        t.tm_isdst = -1;
+        return (long long)std::mktime(&t);
+    };
+    const auto noonOf = [](long long t, int month, int day) {
+        const std::time_t at = (std::time_t)t;
+        std::tm tm{};
+        localtime_s(&tm, &at);
+        return tm.tm_year == 2026 - 1900 && tm.tm_mon == month - 1 && tm.tm_mday == day && tm.tm_hour == 12 &&
+               tm.tm_min == 0 && tm.tm_sec == 0;
+    };
+    // ...each bar the noon of the day after the one before it
+    const auto noons = [](const std::vector<WalletBar>& bars) {
+        for (size_t i = 0; i < bars.size(); i++) {
+            if (i > 0 && SCMiner::noonAfter(bars[i - 1].at, 1) != bars[i].at) return false;
+            const std::time_t at = (std::time_t)bars[i].at;
+            std::tm tm{};
+            localtime_s(&tm, &at);
+            if (tm.tm_hour != 12 || tm.tm_min != 0) return false;
+        }
+        return !bars.empty();
+    };
+    struct Made {
+        int minute;
+        long long delta;
+        const char* what;
+    };
+    const auto session = [](long long from, long long to, long long first, const std::vector<Made>& made) {
+        Wallet::Session s;
+        s.from = from;
+        s.to = to;
+        s.first = first;
+        long long balance = first;
+        for (const Made& m : made) {
+            Wallet::Change c;
+            c.at = from + m.minute * 60LL;
+            c.delta = m.delta;
+            balance += m.delta;
+            c.balance = balance;
+            c.what = m.what ? m.what : "";
+            s.changes.push_back(c);
+        }
+        return s;
+    };
+    const char* const GOLD = "Sold 2 SCU Gold \xC2\xB7 Levski";
+    // the 12th; the 17th; the 18th on past midnight, a change on the 19th
+    // after it; the 20th going on at 20:00
+    const std::vector<SCMiner::WalletDay> days = SCMiner::walletDays({
+        session(local(11, 12, 20, 0), local(11, 12, 21, 0), 100000, {{30, 5000, GOLD}}),
+        session(local(11, 17, 19, 0), local(11, 17, 20, 30), 105000,
+                {{40, 200000, "Sold 35 SCU Quantainium \xC2\xB7 Levski"}, {60, -42600, "Refinery order \xC2\xB7 Levski"}}),
+        session(local(11, 18, 21, 0), local(11, 19, 0, 30), 262400,
+                {{170, -30000, "Insurance claim \xC2\xB7 Argo MOLE"}, {190, 10000, "Contract: Crash the Party"}}),
+        session(local(11, 20, 18, 0), local(11, 20, 19, 0), 242400, {{20, 40000, GOLD}}),
+    });
+    const long long now = local(11, 20, 20, 0);
+    const WalletPeriodSums week = SCMiner::walletPeriodSums(WalletPeriod::Week, days, now, true);
+    {
+        const auto& d = week.days;
+        const bool ok = days.size() == 4 && d.size() == 7 && noonOf(d[0].at, 11, 14) && noonOf(d[6].at, 11, 20) &&
+                        d[0].daysPlayed == 0 && d[0].total == 0 && d[1].daysPlayed == 0 && d[2].daysPlayed == 0 &&
+                        d[3].daysPlayed == 1 && d[3].total == 157400 && d[3].played == 90 * 60 && d[4].daysPlayed == 1 &&
+                        d[4].total == -20000 && d[4].played == 210 * 60 && d[5].daysPlayed == 0 && d[5].total == 0 &&
+                        d[6].total == 40000 && d[6].played == 120 * 60 && week.total == 177400 &&
+                        week.played == (90 + 210 + 120) * 60 && week.daysPlayed == 3 && week.changes.size() == 5;
+        allPassed &= check(ok, "Wallet over the last 7 days: today and the 6 days before it, a day without play an empty "
+                               "day; a session past midnight its evening's, the day going on in the game to now");
+    }
+    {
+        const WalletPeriodSums today = SCMiner::walletPeriodSums(WalletPeriod::Today, days, now, true);
+        const WalletPeriodSums closed = SCMiner::walletPeriodSums(WalletPeriod::Today, days, now, false);
+        const bool ok = today.days.size() == 1 && noonOf(today.days[0].at, 11, 20) && today.total == 40000 &&
+                        today.played == 7200 && today.changes.size() == 1 && closed.played == 3600 &&
+                        SCMiner::walletPeriodSums(WalletPeriod::Today, {}, now, true).days.empty();
+        allPassed &= check(ok, "Wallet Summary's Today: the last day alone - its time in the game to now while it goes on");
+    }
+    {
+        const WalletPeriodSums month = SCMiner::walletPeriodSums(WalletPeriod::Month, days, now, true);
+        const WalletPeriodSums all = SCMiner::walletPeriodSums(WalletPeriod::All, days, now, true);
+        const bool ok = month.days.size() == 30 && noonOf(month.days[0].at, 10, 22) && noonOf(month.days[3].at, 10, 25) &&
+                        noonOf(month.days[4].at, 10, 26) && noonOf(month.days[29].at, 11, 20) && noons(month.days) &&
+                        month.daysPlayed == 4 && month.total == 182400 && all.days.size() == 9 &&
+                        noonOf(all.days[0].at, 11, 12) && noonOf(all.days[8].at, 11, 20) && noons(all.days) &&
+                        all.total == 182400 && all.daysPlayed == 4 &&
+                        SCMiner::walletPeriodSums(WalletPeriod::All, {}, now, true).days.empty();
+        allPassed &= check(ok, "Wallet over the last 30 days - to today across the change from summer time - and over "
+                               "all, from the wallet's first day to today");
+    }
+    {
+        // nothing played: the 7 days to the night after the change to summer
+        // time, and to a morning after the change back
+        const WalletPeriodSums march = SCMiner::walletPeriodSums(WalletPeriod::Week, {}, local(4, 1, 0, 30), false);
+        const WalletPeriodSums october = SCMiner::walletPeriodSums(WalletPeriod::Week, {}, local(10, 28, 9, 0), false);
+        const bool ok = march.days.size() == 7 && noonOf(march.days[0].at, 3, 26) && noonOf(march.days[3].at, 3, 29) &&
+                        noonOf(march.days[6].at, 4, 1) && noons(march.days) && march.total == 0 &&
+                        march.daysPlayed == 0 && october.days.size() == 7 && noonOf(october.days[0].at, 10, 22) &&
+                        noonOf(october.days[3].at, 10, 25) && noonOf(october.days[6].at, 10, 28) &&
+                        noons(october.days) && noonOf(SCMiner::noonAfter(local(3, 28, 23, 30), 1), 3, 29) &&
+                        noonOf(SCMiner::noonAfter(local(10, 26, 0, 30), -1), 10, 25);
+        allPassed &= check(ok, "Wallet periods across summer time: the 7 days to 1 April and to 28 October 2026 are 7 "
+                               "calendar days, each day at its noon - stepped by date, not by 86,400 s");
+    }
+    {
+        // a Wednesday, a Sunday, a Monday; a Sunday later; the Friday of now
+        const std::vector<SCMiner::WalletDay> spread = SCMiner::walletDays({
+            session(local(10, 7, 20, 0), local(10, 7, 21, 0), 1000, {{10, 1000, GOLD}}),
+            session(local(10, 11, 20, 0), local(10, 11, 21, 0), 2000, {{10, 2000, GOLD}}),
+            session(local(10, 12, 20, 0), local(10, 12, 21, 0), 4000, {{10, 4000, GOLD}}),
+            session(local(11, 8, 20, 0), local(11, 8, 21, 0), 8000, {{10, 8000, GOLD}}),
+            session(local(11, 20, 18, 0), local(11, 20, 19, 0), 16000, {{10, -16000, nullptr}}),
+        });
+        const WalletPeriodSums all = SCMiner::walletPeriodSums(WalletPeriod::All, spread, now, false);
+        bool weeks = false, monthWeeks = true, thirtyWeeks = true;
+        const std::vector<WalletBar> bars = SCMiner::walletBars(WalletPeriod::All, all.days, weeks);
+        const WalletPeriodSums month = SCMiner::walletPeriodSums(WalletPeriod::Month, spread, now, false);
+        SCMiner::walletBars(WalletPeriod::Month, month.days, monthWeeks);
+        SCMiner::walletBars(WalletPeriod::All, month.days, thirtyWeeks);
+        const int mondays[7][2] = {{10, 5}, {10, 12}, {10, 19}, {10, 26}, {11, 2}, {11, 9}, {11, 16}};
+        const long long totals[7] = {3000, 4000, 0, 0, 8000, 0, -16000};
+        const int played[7] = {2, 1, 0, 0, 1, 0, 1};
+        bool ok = all.days.size() == 45 && weeks && !monthWeeks && !thirtyWeeks && bars.size() == 7;
+        for (size_t i = 0; ok && i < 7; i++) {
+            ok = noonOf(bars[i].at, mondays[i][0], mondays[i][1]) && bars[i].total == totals[i] &&
+                 bars[i].daysPlayed == played[i];
+        }
+        allPassed &= check(ok, "Wallet: all over more than 30 days by week, Monday to Sunday - the first week's Monday "
+                               "before the wallet's first day, a Sunday's play its week's; 30 days still by day");
+    }
+    {
+        const auto bar = [](long long total, int played) {
+            WalletBar b;
+            b.total = total;
+            b.daysPlayed = played;
+            return b;
+        };
+        const std::vector<WalletBar> lost = {bar(0, 0), bar(-5000, 1), bar(-2000, 1), bar(0, 0)};
+        const std::vector<WalletBar> won = {bar(0, 0), bar(3000, 1), bar(1000, 1), bar(3000, 1)};
+        const std::vector<WalletBar> none = {bar(0, 0), bar(0, 0)};
+        const bool ok = SCMiner::walletBest(lost) == 2 && SCMiner::walletWorst(lost) == 1 &&
+                        SCMiner::walletBest(won) == 1 && SCMiner::walletWorst(won) == 2 &&
+                        SCMiner::walletBest(none) == -1 && SCMiner::walletWorst(none) == -1 &&
+                        SCMiner::walletBest(week.days) == 3 && SCMiner::walletWorst(week.days) == 4;
+        allPassed &= check(ok, "Wallet: the best and the worst day among those with play - a day without play neither, "
+                               "the first of equals");
+    }
+    {
+        using SCMiner::aUecAnHour;
+        const bool ok = aUecAnHour(858062, (12 * 60 + 50) * 60) == 66862 && aUecAnHour(177400, 25200) == 25343 &&
+                        aUecAnHour(-27650, 6180) == -16107 && aUecAnHour(-1000, 0) == -60000 && aUecAnHour(0, 3600) == 0;
+        allPassed &= check(ok, "Wallet: aUEC an hour of the hours in the game, a minute at least, rounded");
+    }
+    {
+        const SCMiner::WalletKinds kinds = SCMiner::walletKinds(week.changes);
+        using Rows = std::vector<std::pair<std::string, long long>>;
+        const bool ok = kinds.earned == Rows{{"Commodities", 200000 + 40000}, {"Contracts", 10000}} &&
+                        kinds.spent == Rows{{"Refinery", -42600}, {"Insurance claims", -30000}};
+        allPassed &= check(ok, "Wallet: what the last 7 days earned and spent by kind - their changes alone, the most "
+                               "first");
+    }
 }
 
 }  // namespace selftest_detail

@@ -16,6 +16,7 @@
 #include <opencv2/opencv.hpp>
 
 #include <ctime>
+#include <iostream>
 #include <memory>
 #include <string>
 #include <utility>
@@ -235,6 +236,110 @@ void ShotRun::shootWallet() {
     put(V::Closed, {}, now);
     gui.setRefineryOrders({});
     gui.setUexPrices(true, nullptr, 0, "");
+    gui.railPickForShot(MinerGUI::RailItem::Scan);
+    pump();
+}
+
+namespace {
+
+// Forty days of play to 20 November, made up: evenings with gaps between
+// them, two days that cost (cargo bought and the ship lost; gear), a big day
+// of Quantainium; the last week's days as the standard pictures have them.
+// Days before November are November's days below 1 (0 the 31st of October).
+std::vector<Wallet::Session> fortyDays() {
+    const char* const ORE = "Sold 24 SCU Taranite \xC2\xB7 CRU-L1 Ambitious Dream Station";
+    const char* const GOLD = "Sold 2 SCU Gold \xC2\xB7 ARC-L1 Wide Forest Station";
+    const char* const QUANT = "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station";
+    const char* const REFINE = "Refinery order \xC2\xB7 ARC-L1 Wide Forest Station";
+    const char* const CONTRACT = "Contract: Crash the Party";
+    const char* const AMMO = "Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each";
+    const char* const GEAR = "Bought FLTR-XL Module";
+    struct Evening {
+        int day, fromH, fromM, toH, toM;
+        std::vector<Made> made;
+    };
+    const std::vector<Evening> evenings = {
+        {-19, 19, 30, 22, 10, {{20, -9800, REFINE}, {95, 142600, ORE}, {120, -4230, AMMO}}},
+        {-17, 20, 5, 21, 40, {{30, 25000, CONTRACT}, {70, 18400, GOLD}}},
+        {-14, 14, 10, 18, 25, {{25, -12600, REFINE}, {180, 214560, ORE}, {200, -16900, GEAR}}},
+        {-13, 19, 0, 20, 15, {{40, 18400, GOLD}, {60, -1150, nullptr}}},
+        {-9, 19, 40, 23, 5, {{30, -24860, REFINE}, {150, 312880, QUANT}, {190, 25000, CONTRACT}}},
+        {-8, 20, 0, 21, 10, {{20, -4230, AMMO}, {60, 96400, ORE}}},
+        {-5, 18, 30, 21, 50, {{20, -12600, REFINE}, {160, 188300, ORE}}},
+        {-3, 19, 15, 20, 40, {{50, 25000, CONTRACT}, {70, -4230, AMMO}}},
+        {-1, 19, 0, 21, 30, {{25, -48000, "Insurance claim \xC2\xB7 Argo MOLE"}, {60, -38500, GEAR}, {90, -4230, AMMO},
+                             {140, 6230, GOLD}}},
+        {1, 15, 20, 19, 45, {{30, -24860, REFINE}, {200, 312880, QUANT}, {240, 143700, ORE}}},
+        {4, 20, 30, 22, 0, {{40, 25000, CONTRACT}, {70, -9800, REFINE}}},
+        {6, 13, 0, 22, 40, {{40, -37200, REFINE}, {300, 625760, QUANT}, {520, 646100, QUANT}, {560, 25000, CONTRACT}}},
+        {7, 19, 0, 20, 0, {{20, -4230, AMMO}}},
+        {9, 18, 0, 20, 30, {{30, -285900, "Bought 96 SCU Agricium \xC2\xB7 Area18 TDD"},
+                            {110, -26500, "Insurance claim \xC2\xB7 Drake Caterpillar"}}},
+        {11, 19, 45, 23, 20, {{30, -12600, REFINE}, {190, 214560, ORE}}},
+        {12, 20, 10, 21, 0, {{35, 18400, GOLD}}},
+        {17, 17, 40, 20, 45, {{35, -2400, AMMO}, {80, 186400, ORE}, {150, 36400, CONTRACT}}},
+        {18, 19, 2, 20, 0, {{12, -84000, GEAR}, {40, -4950, AMMO}}},
+        {18, 21, 35, 22, 20, {{20, 61300, ORE}}},
+        {19, 20, 10, 24, 41, {{42, 128240, ORE}, {65, -2340, AMMO}, {141, 286400, QUANT}, {250, -61300, REFINE}}},
+        {20, 13, 10, 14, 5, {{25, 18400, GOLD}}},
+        {20, 18, 5, 20, 41, {{16, -4230, AMMO}, {42, -12600, REFINE}, {87, 312880, QUANT}, {113, 25000, CONTRACT},
+                             {121, -16338, "Insurance claim \xC2\xB7 Anvil F7C-M Super Hornet Mk II"},
+                             {124, -7650, "Bought P4-AR Rifle"}, {129, -1150, nullptr}}},
+    };
+    std::vector<Wallet::Session> sessions;
+    long long balance = 412000;
+    for (const Evening& e : evenings) {
+        sessions.push_back(session(e.day, e.fromH, e.fromM, e.toH, e.toM, balance, e.made));
+        balance = sessions.back().last();
+    }
+    return sessions;
+}
+
+}  // namespace
+
+void ShotRun::shootWalletPeriods() {
+    using V = MinerGUI::WalletView;
+    // Summary over the last 7 days (as the standard pictures' week), the
+    // last 30 - across the change from summer time - and all forty, by week
+    V view;
+    view.mode = V::Live;
+    view.sessions = fortyDays();
+    view.now = at(20, 20, 41);
+    gui.setWallet(view);
+    gui.walletPageForShot(1, -1);
+    const char* const NAMES[] = {"main_page_wallet_summary_7.png", "main_page_wallet_summary_30.png",
+                                 "main_page_wallet_summary_all.png"};
+    for (int period = 1; period <= 3; period++) {
+        gui.walletPeriodForShot(period);
+        pump();
+        shoot(gui.windowHandle(), NAMES[period - 1]);
+    }
+    // ...and on a phone, a period of its own: a tap on Summary, then on
+    // 7 days (the PC's page stays on All)
+    if (gui.phoneForShot("192.168.178.20")) {
+        int x = 0, y = 0;
+        const auto tap = [&](int kind, int value, const char* what) {
+            gui.phonePictureForShot(PhoneServer::View::Wallet, 1170);
+            if (!gui.walletSpotForShot(kind, value, x, y)) {
+                std::cout << "phone_wallet_summary_7.png: no " << what << " to tap" << std::endl;
+                return;
+            }
+            std::cout << "phone tap on " << what << " at " << x << "," << y << std::endl;
+            gui.phoneTapForShot(PhoneServer::View::Wallet, x, y);
+            pump();
+        };
+        tap(3, 1, "Summary");
+        tap(10, 1, "7 days");
+        shootPhone(PhoneServer::View::Wallet, 1170, "phone_wallet_summary_7.png");
+        // (its own tab and period back as they were)
+        tap(10, 0, "Today");
+        tap(3, 0, "Day");
+        gui.phoneOffForShot();
+    }
+    gui.walletPeriodForShot(0);
+    view.mode = V::Closed;
+    view.sessions.clear();
+    gui.setWallet(view);
     gui.railPickForShot(MinerGUI::RailItem::Scan);
     pump();
 }

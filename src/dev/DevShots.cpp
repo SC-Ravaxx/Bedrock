@@ -182,6 +182,7 @@ int runScreenshots(const std::string& dir) {
         }
         if (std::string(only) == "wallet") {
             run.shootWallet();
+            run.shootWalletPeriods();
             return 0;
         }
         // =news the news window's: 2.5, 2.0, the thank-you and the tour
@@ -198,6 +199,7 @@ int runScreenshots(const std::string& dir) {
     run.shootMainWindow();
     run.shootSettings();
     run.shootWallet();
+    run.shootWalletPeriods();
     run.shootOverlay();
     run.shootOtherPlaces();
     run.shootRockView();

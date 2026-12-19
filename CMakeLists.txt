@@ -337,6 +337,7 @@ set(CORE_SOURCES
     src/RailOrder.cpp
     src/CargoPack.cpp
     src/Wallet.cpp
+    src/WalletPeriods.cpp
     src/WalletLog.cpp
     src/WalletLogDetail.h
     src/ShipBook.cpp
@@ -577,6 +578,7 @@ set(HEADERS
     include/CargoPack.h
     include/CargoGridData.h
     include/Wallet.h
+    include/WalletPeriods.h
     include/WalletLog.h
     include/ShipBook.h
     include/RefineryWorth.h

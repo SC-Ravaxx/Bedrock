@@ -253,6 +253,7 @@ void checkWalletChannels(bool& allPassed);
 void checkWalletLog(bool& allPassed);
 void checkTelemetrySeat(bool& allPassed);
 void checkWalletKinds(bool& allPassed);
+void checkWalletPeriods(bool& allPassed);
 void checkRailOrder(bool& allPassed);
 void checkCargoPack(bool& allPassed);
 void checkSessionRecording(bool& allPassed);

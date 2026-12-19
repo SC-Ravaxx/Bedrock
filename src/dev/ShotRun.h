@@ -38,6 +38,7 @@ struct ShotRun {
     void shootMainWindow();                    // ShotsMainWindow.cpp
     void shootSettings();                      // ShotsSettings.cpp
     void shootWallet();                        // ShotsWallet.cpp
+    void shootWalletPeriods();                 // ShotsWallet.cpp
     void shootOverlay();                       // ShotsMainWindow.cpp
     void shootOtherPlaces();                   // ShotsMainWindow.cpp
     void shootRockView();                      // ShotsRockView.cpp

@@ -9,6 +9,7 @@
 #include "Lang.h"
 #include "RefineryWorth.h"
 #include "WalletLog.h"
+#include "WalletPeriods.h"
 
 #include <algorithm>
 #include <cmath>
@@ -194,6 +195,11 @@ void MinerGUI::walletPageForShot(int tab, int day, float scroll) {
     walletScroll_ = scroll;   // (held to the page's length when drawn)
 }
 
+void MinerGUI::walletPeriodForShot(int period) {
+    walletPeriod_ = std::clamp(period, 0, 3);
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
     for (const WalletHit& h : walletHits_) {
         if (!h.rect.Contains(px, py)) continue;
@@ -213,6 +219,11 @@ void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
                 walletPick_ = -1;
                 walletScroll_ = 0.0f;
                 break;
+            case 10:
+                // a period of Summary's (WalletPeriods.h)
+                walletPeriod_ = h.value;
+                walletScroll_ = 0.0f;
+                break;
             case 2:
                 // Game Telemetry, in the Settings (at the PC: not from a phone)
                 if (phoneTapping_) return;
@@ -225,6 +236,39 @@ void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
         return;
     }
 }
+
+namespace {
+
+// The DAYS card as the approved mockup has it, at 100 %: its height, the
+// tallest bar's top, the line bars stand on where no day lost, the deepest
+// red bar's bottom (its figure then still above the dates), the dates' baseline
+constexpr float BARS_CARD_H = 150.0f, BAR_TOP = 46.0f, BAR_ZERO = 104.0f, BAR_BOTTOM = 110.0f, BAR_DATES = 136.0f;
+
+const wchar_t* periodName(WalletPeriod period) {
+    if (period == WalletPeriod::Week) return tr(L"LAST 7 DAYS");
+    if (period == WalletPeriod::Month) return tr(L"LAST 30 DAYS");
+    return tr(L"ALL DAYS");
+}
+
+// A period's first and last date and its days of play: "14 - 20 Nov, 4 days"
+std::wstring periodDates(const WalletPeriodSums& sums) {
+    std::wstring dates;
+    if (!sums.days.empty()) {
+        const long long first = sums.days.front().at, last = sums.days.back().at;
+        const std::tm a = localOf(first), b = localOf(last);
+        if (sums.days.size() == 1) dates = dayOf(first);
+        else if (a.tm_year == b.tm_year && a.tm_mon == b.tm_mon) dates = std::to_wstring(a.tm_mday) + L" \u2013 " + dayOf(last);
+        else dates = dayOf(first) + L" \u2013 " + dayOf(last);
+        dates += L"  \u00B7  ";
+    }
+    return dates + (sums.daysPlayed == 1 ? std::wstring(tr(L"1 day")) : fill(tr(L"{0} days"), {std::to_wstring(sums.daysPlayed)}));
+}
+
+// A bar's figure: in full below a hundred thousand, then short as on the
+// rail: +220 k
+std::wstring barFigure(long long v) { return (v > 0 ? L"+" : L"") + shortAuec(v); }
+
+}  // namespace
 
 void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
@@ -378,7 +422,9 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
 
     // ---- under them, scrolled as one: a day's course and changes, or
     // History's list ----
-    const float viewTop = std::round(segY + segH + scaleF(12));
+    const float viewTop = walletTab_ == 1 && count > 0
+                              ? drawWalletPeriodRow(g, left - scaleF(2), std::round(segY + segH + scaleF(12)), segH)
+                              : std::round(segY + segH + scaleF(12));
     const Gdiplus::RectF view(cardX - scaleF(2), viewTop, cardW + scaleF(4), (std::max)(0.0f, (float)ch - scaleF(12) - viewTop));
     std::vector<int> earlier;   // newest first
     for (int i = count - 1; i >= 0; i--) {
@@ -396,21 +442,16 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const float chartH = scaleF(176);
     const float rowStep = scaleF(30);
     const float gap = scaleF(12);
-    // Summary: the day going on, else the last one - what it earned and
-    // spent, kind by kind, the most first
+    // Summary: the day going on, else the last one - or the last 7 or 30
+    // days, or all (WalletPeriods.h) - what it earned and spent, kind by
+    // kind, the most first
     const int summed = summary ? (current >= 0 ? current : count - 1) : -1;
-    std::vector<std::pair<std::string, long long>> earned, spent;
-    if (summed >= 0) {
-        std::map<std::string, long long> in, out;
-        for (const Wallet::Change& c : days[(size_t)summed].changes) {
-            (c.delta > 0 ? in : out)[walletKindOf(c.what)] += c.delta;
-        }
-        earned.assign(in.begin(), in.end());
-        spent.assign(out.begin(), out.end());
-        const auto most = [](const auto& a, const auto& b) { return std::llabs(a.second) > std::llabs(b.second); };
-        std::sort(earned.begin(), earned.end(), most);
-        std::sort(spent.begin(), spent.end(), most);
-    }
+    const WalletPeriod period = (WalletPeriod)std::clamp(walletPeriod_, 0, 3);
+    const bool periods = summed >= 0 && period != WalletPeriod::Today;
+    const WalletPeriodSums sums = summed >= 0 ? walletPeriodSums(period, days, wallet_.now, live) : WalletPeriodSums{};
+    const WalletKinds kinds = walletKinds(sums.changes);
+    const std::vector<std::pair<std::string, long long>>& earned = kinds.earned;
+    const std::vector<std::pair<std::string, long long>>& spent = kinds.spent;
     const auto sideH = [&](size_t rows) { return scaleF(40) + (float)(std::max)((size_t)1, rows) * rowStep; };
     // a change's row, a line taller where it says what made it
     const float whatH = scaleF(15);
@@ -421,7 +462,8 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     };
     float contentH = scaleF(24);   // a line saying there is nothing
     if (summed >= 0) {
-        contentH = scaleF(84) + gap + sideH(earned.size()) + gap + sideH(spent.size());
+        contentH = scaleF(84) + gap + sideH(earned.size()) + gap + sideH(spent.size()) +
+                   (periods ? scaleF(BARS_CARD_H) + gap : 0.0f);
     } else if (shown >= 0) {
         contentH = chartH + gap + changesH(days[(size_t)shown]);
     } else if (history && !earlier.empty()) {
@@ -599,18 +641,19 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const bool going = live && summed == current;
         const long long end = going ? (std::max)(wallet_.now, s.to()) : s.to();
         // an hour's worth: of the hours in the game, not the ones between
-        const long long seconds = (std::max)(60LL, s.played(end));
+        const long long seconds = periods ? sums.played : (std::max)(60LL, s.played(end));
         const Gdiplus::RectF head(cardX, y, cardW, scaleF(84));
         mainscanCard(g, head, px);
-        const std::wstring name = nameOf(summed, going);
+        const std::wstring name = periods ? std::wstring(periodName(period)) : nameOf(summed, going);
         g.DrawString(name.c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
         wchar_t lasted[48];
         printInto(lasted, 48, tr(L"%lld h %02lld min played"), seconds / 3600, seconds / 60 % 60);
-        const std::wstring when = clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(tr(L"now")) : clockOf(end)) +
+        const std::wstring when = (periods ? periodDates(sums)
+                                           : clockOf(s.from()) + L" \u2013 " + (going ? std::wstring(tr(L"now")) : clockOf(end))) +
                                   L"  \u00B7  " + lasted;
         g.DrawString(when.c_str(), -1, &smallFont, Gdiplus::RectF(left, y + scaleF(11), wide, scaleF(16)), &rightLine,
                      &faintBrush);
-        const long long hourly = (long long)std::llround((double)s.total() * 3600.0 / (double)seconds);
+        const long long hourly = aUecAnHour(sums.total, seconds);
         const float base = std::round(y + scaleF(38) + fontAscent(sideFont));
         const std::wstring perHour = signedUec(hourly);
         g.DrawString(perHour.c_str(), -1, &sideFont, Gdiplus::PointF(left - scaleF(2), std::round(base - fontAscent(sideFont))),
@@ -618,10 +661,15 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         g.DrawString(tr(L"aUEC an hour"), -1, &bodyFont,
                      Gdiplus::PointF(left - scaleF(2) + lineWidth(g, perHour, sideFont), std::round(base - fontAscent(bodyFont))),
                      &dimBrush);
-        g.DrawString((signedUec(s.total()) + tr(L" in all")).c_str(), -1, &figureFont,
+        g.DrawString((signedUec(sums.total) + tr(L" in all")).c_str(), -1, &figureFont,
                      Gdiplus::RectF(left, std::round(base - fontAscent(figureFont)), wide, scaleF(18)), &rightLine,
-                     deltaBrush(s.total()));
+                     deltaBrush(sums.total));
         y = head.GetBottom() + gap;
+        if (periods) {
+            const Gdiplus::RectF chart(cardX, y, cardW, scaleF(BARS_CARD_H));
+            drawWalletBars(g, chart, sums);
+            y = chart.GetBottom() + gap;
+        }
         const auto side = [&](const wchar_t* title, const std::vector<std::pair<std::string, long long>>& rows) {
             const Gdiplus::RectF card(cardX, y, cardW, sideH(rows.size()));
             mainscanCard(g, card, px);
@@ -676,6 +724,145 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         }
     }
     g.Restore(unclipped);
+}
+
+// Summary's periods, under the tabs and drawn as they are: Today, the last 7
+// days, the last 30, all (WalletPeriods.h); gives the y under the row
+float MinerGUI::drawWalletPeriodRow(Gdiplus::Graphics& g, float x, float y, float h) {
+    Gdiplus::Font buttonFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY + 1), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    std::vector<Segment> segs(4);
+    segs[0].text = tr(L"Today");
+    segs[1].text = tr(L"7 days");
+    segs[2].text = tr(L"30 days");
+    segs[3].text = tr(L"All");
+    segs[(size_t)std::clamp(walletPeriod_, 0, 3)].on = true;
+    const std::vector<Gdiplus::RectF> places =
+        drawSegmented(g, x, y, h, segs, buttonFont, figureFont, scaleF(10), scaleF(1.0f), hoverMain_);
+    for (size_t k = 0; k < places.size(); k++) walletHits_.push_back({places[k], 10, (int)k});
+    return std::round(y + h + scaleF(12));
+}
+
+// A period's days as bars (WEEKS: its weeks, where All spans more than 30
+// days), green up and red down from one line on one scale, a flat mark where
+// nothing came of a day; the best in the head. Where the figures and dates do
+// not fit under every bar: only the best's and the worst's figures, and the
+// first, the middle and the last date
+void MinerGUI::drawWalletBars(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const WalletPeriodSums& sums) {
+    Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font figureFont(&numeralFamily(), scaleF(Type::BODY + 1), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font tickFont(&numeralFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT), greenBrush(COL_GREEN), redBrush(COL_RED);
+    Gdiplus::StringFormat rightLine;
+    rightLine.SetAlignment(Gdiplus::StringAlignmentFar);
+    rightLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    const float px = scaleF(1.0f);
+    const float left = card.X + scaleF(12), right = card.GetRight() - scaleF(12), wide = right - left;
+    mainscanCard(g, card, px);
+    bool weeks = false;
+    const std::vector<WalletBar> bars = walletBars((WalletPeriod)std::clamp(walletPeriod_, 0, 3), sums.days, weeks);
+    if (bars.empty()) return;
+    g.DrawString(weeks ? tr(L"WEEKS") : tr(L"DAYS"), -1, &labelFont, Gdiplus::PointF(left, card.Y + scaleF(12)), &faintBrush);
+    const int best = walletBest(bars), worst = walletWorst(bars);
+    if (best >= 0) {
+        // "Best", its day and its figure, on one baseline right in the head
+        const WalletBar& b = bars[(size_t)best];
+        const std::wstring figure = signedUec(b.total);
+        const float base = std::round(card.Y + scaleF(9) + fontAscent(figureFont));
+        g.DrawString(figure.c_str(), -1, &figureFont,
+                     Gdiplus::RectF(left, std::round(base - fontAscent(figureFont)), wide, scaleF(18)), &rightLine,
+                     b.total > 0 ? &greenBrush : b.total < 0 ? &redBrush : &dimBrush);
+        const std::wstring words = std::wstring(tr(L"Best")) + L"  \u00B7  " +
+                                   (weeks ? fill(tr(L"week of {0}"), {dayOf(b.at)}) : dayOf(b.at));
+        g.DrawString(words.c_str(), -1, &smallFont,
+                     Gdiplus::RectF(left, std::round(base - fontAscent(smallFont)), wide - lineWidth(g, figure, figureFont),
+                                    scaleF(16)),
+                     &rightLine, &faintBrush);
+    }
+    // one scale for the bars up and down: the line at BAR_ZERO, higher where
+    // the days that lost need the room below it
+    long long up = 0, down = 0;
+    for (const WalletBar& b : bars) {
+        up = (std::max)(up, b.total);
+        down = (std::max)(down, -b.total);
+    }
+    const float top = card.Y + scaleF(BAR_TOP), bottom = card.Y + scaleF(BAR_BOTTOM);
+    float zero = card.Y + scaleF(BAR_ZERO);
+    double perAuec = 0.0;
+    if (up + down > 0) {
+        perAuec = (double)(bottom - top - px) / (double)(up + down);
+        if (top + (float)(perAuec * (double)up) > zero) {
+            perAuec = (double)(zero - top) / (double)up;
+            if (down > 0) perAuec = (std::min)(perAuec, (double)(bottom - zero - px) / (double)down);
+        } else {
+            zero = top + (float)(perAuec * (double)up);
+        }
+    }
+    zero = std::round(zero);
+    hairline(g, left, zero, right);
+    const float col = wide / (float)bars.size();
+    const float barW = (std::min)(scaleF(28), std::round(col * 0.6f)), markW = (std::min)(scaleF(12), barW);
+    // a figure over each bar and a date under it where each fits its column
+    std::vector<std::wstring> figures(bars.size()), dates(bars.size());
+    float widest = 0.0f;
+    for (size_t i = 0; i < bars.size(); i++) {
+        dates[i] = dayOf(bars[i].at);
+        widest = (std::max)(widest, lineWidth(g, dates[i], smallFont));
+        if (bars[i].total == 0) continue;
+        figures[i] = barFigure(bars[i].total);
+        widest = (std::max)(widest, lineWidth(g, figures[i], tickFont));
+    }
+    const bool every = widest <= col;
+    const auto centre = [&](size_t i) { return left + col * ((float)i + 0.5f); };
+    const auto height = [&](const WalletBar& b) {
+        return (std::max)(scaleF(3), (float)(perAuec * (double)std::llabs(b.total)));
+    };
+    for (size_t i = 0; i < bars.size(); i++) {
+        const WalletBar& b = bars[i];
+        const float cx = centre(i);
+        if (b.total == 0) {
+            fillRoundRect(g, Gdiplus::RectF(std::round(cx - markW / 2), zero - px, markW, scaleF(3)), px, COL_CARD_HI);
+        } else {
+            const float h = height(b);
+            fillRoundRect(g, Gdiplus::RectF(std::round(cx - barW / 2), b.total > 0 ? zero - h : zero + px, barW, h),
+                          scaleF(2), b.total > 0 ? COL_GREEN : COL_RED);
+        }
+    }
+    // a text centred on `cx`, on the baseline `base`, kept inside the card;
+    // where it went
+    const auto place = [&](const std::wstring& text, const Gdiplus::Font& font, float cx, float base) {
+        const float w = lineWidth(g, text, font);
+        const float x = (std::max)(left, (std::min)(cx - w / 2, right - w));
+        return Gdiplus::RectF(std::round(x), std::round(base - fontAscent(font)), w, fontAscent(font));
+    };
+    const auto figurePlace = [&](size_t i) {
+        const WalletBar& b = bars[i];
+        const float base = b.total > 0 ? zero - height(b) - scaleF(5) : zero + px + height(b) + scaleF(13);
+        return place(figures[i], tickFont, centre(i), base);
+    };
+    for (size_t i = 0; i < bars.size(); i++) {
+        if (!every && i != 0 && i != bars.size() / 2 && i + 1 != bars.size()) continue;
+        const Gdiplus::RectF at = place(dates[i], smallFont, centre(i), card.Y + scaleF(BAR_DATES));
+        g.DrawString(dates[i].c_str(), -1, &smallFont, Gdiplus::PointF(at.X, at.Y), &faintBrush);
+    }
+    // the figures over the bars up and under those down: each where all fit,
+    // else the best's and the worst's - the worst's not where it would sit on
+    // the best's
+    std::vector<size_t> figured;
+    if (every) {
+        for (size_t i = 0; i < bars.size(); i++) figured.push_back(i);
+    } else if (best >= 0) {
+        figured.push_back((size_t)best);
+        const Gdiplus::RectF a = figurePlace((size_t)best), b = figurePlace((size_t)worst);
+        const bool apart = b.X >= a.GetRight() || a.X >= b.GetRight() || b.Y >= a.GetBottom() || a.Y >= b.GetBottom();
+        if (worst != best && apart) figured.push_back((size_t)worst);
+    }
+    for (const size_t i : figured) {
+        if (bars[i].total == 0) continue;
+        const Gdiplus::RectF at = figurePlace(i);
+        g.DrawString(figures[i].c_str(), -1, &tickFont, Gdiplus::PointF(at.X, at.Y), &dimBrush);
+    }
 }
 
 }  // namespace SCMiner
