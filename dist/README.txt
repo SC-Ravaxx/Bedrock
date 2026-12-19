@@ -56,13 +56,18 @@ Getting started
 6. OVERLAY puts the compact view over the game - it opens where you last
    put it, and dragging its bottom-right corner makes it bigger or smaller.
    In the overlay, Ctrl+plus and Ctrl+minus make only its text bigger or
-   smaller, and Ctrl+0 sets it back.
-   On Windows, clicks go through the overlay to the game; to use its buttons,
-   move it or resize it, Alt-Tab to Bedrock first. In the main window, the
-   sidebar on the left opens the Ore Finder (F), the Blueprints (B), the
-   Missions (G), the Refinery (R) and your Notes (N), and Gear: the laser
-   heads, modules and gadgets your ship takes, with the nearest shops that
-   sell them.
+   smaller, and Ctrl+0 sets it back. Along its side, the one nearer the
+   screen's edge, are the Refinery, Ore Finder, Blueprints, Missions and
+   Notes: a click brings an open window in front of the game or opens a
+   closed one. Ctrl+Alt+B brings Bedrock's open windows in front of the
+   game, and pressed again goes back to the game.
+   On Windows, clicks go through the overlay to the game while the game is
+   in front: to use its buttons, press Ctrl+Alt+B or Alt-Tab first, or
+   untick "Clicks go through to the game" in Settings, Overlay. In the main
+   window, the sidebar on the left opens the Ore Finder (F), the Blueprints
+   (B), the Missions (G), the Refinery (R) and your Notes (N), and Gear: the
+   laser heads, modules and gadgets your ship takes, with the nearest shops
+   that sell them.
 7. SHIP, next to LOCATION, holds the ships you mine with and what they carry -
    heads, modules, crafted bonus - which is what the rock view works with.
    You can save several, also more than one of the same type, each under its
@@ -119,10 +124,23 @@ Getting started
     a passphrase; Bedrock reads it from the game's settings. If the game
     turns it down, copy the Game Telemetry Passphrase from the game's options
     into the Passphrase field under Settings, Star Citizen.
-13. WALLET, in the sidebar: your aUEC, live from the game. Your balance and
-    every change, with what it was - a contract, a purchase or a sale, a
-    refinery order, an insurance claim. By day, with what you made per hour
-    played. On your phone too. Needs Game Telemetry.
+13. WALLET, in the sidebar: your aUEC, live from the game, with a wallet of
+    its own for each game channel - on the PTU, PTU stands beside BALANCE.
+    Your balance and every change, with what it was - a contract, a
+    purchase or a sale, a refinery order, an insurance claim. By day, with
+    what you made per hour played. Summary covers Today, 7 days, 30 days or
+    All; BY ACTIVITY there splits your money into Mining, Contracts, Trading
+    and Other, with the time played and aUEC an hour, and a click on a row
+    shows what is in it. On the Day tab, click a change the game's log
+    doesn't explain to give it its kind, or an income to split it among 2
+    to 20 players - the matching refinery order taken off first; Copy puts
+    one share on the clipboard. Beside a sale stands how it compares with
+    UEX's best price in its system, BEST IN STANTON or 4 % UNDER CRU-L1.
+    Export CSV saves every change to a CSV file. Click "Set a goal" under
+    your balance for a ship, gear or an amount of aUEC: the Wallet shows how
+    far along you are and about how many hours it takes at what you made an
+    hour in the last 7 days. The sale check and the goal are in LIVE's
+    wallet only. On your phone too. Needs Game Telemetry.
 14. LANGUAGES, in the settings: Bedrock in German and Simplified Chinese.
     The language you choose applies from the next start.
 
@@ -448,13 +466,18 @@ Keys: L = live on/off, F = Ore Finder, R = Refinery, B = Blueprints,
 G = Missions, N = Notes, O = Overlay, Esc = close the current window,
 Q = quit, +/- = scan rate. F1 lists them all.
 Ctrl+Alt+S (works in game too) = snapshot for a bug report, see below.
+Ctrl+Alt+B (works in game too) = Bedrock's open windows in front of the
+game; again, back to the game.
 
 What the app writes to disk
 ---------------------------
 Your settings (region_config.txt, with the Discord name you last
 posted a crew with), your blueprint library
 (owned_blueprints.txt, with the log lines it came from), your own notes under
-notes\, your refinery work orders (refinery_orders.txt), the sound you chose
+notes\, your refinery work orders (refinery_orders.txt), your wallet
+(wallet.txt; wallet_PTU.txt for the PTU's and so on for the other game
+channels, and wallet_before_channels.txt, the wallet as it was before LIVE
+and PTU went apart), your savings goal (wallet_goal.txt), the sound you chose
 for target ores (target_sound.wav, a copy of your file), a handful of small
 files that remember your choices (the place set by hand, the ores you look
 for, the loadout, the shopping list, the window, the colours, the phone's
@@ -516,12 +539,13 @@ Seven network requests of its own, and three more only if you switch them on:
   UEX's lists of terminals, vehicles and commodities (once a week). While
   Hauling is open, it downloads the same. For the Gear page, from the start,
   it downloads UEX's prices of the laser heads, modules and gadgets (at most
-  every 12 hours). The UEX market tab loads the player listings for the
-  selected ore, and the rock view checks them when a rock contains ore of
-  quality 900 or higher (each ore at most every 10 minutes). These requests
-  include Bedrock's version, the platform and Bedrock's UEX app token, which
-  identifies the app, not you. The lists are cached in the uex folder. Set
-  uex=0 in region_config.txt to turn this off.
+  every 12 hours). While the Wallet's goal lists ships, it downloads UEX's
+  ship prices (at most every hour). The UEX market tab loads the player
+  listings for the selected ore, and the rock view checks them when a rock
+  contains ore of quality 900 or higher (each ore at most every 10
+  minutes). These requests include Bedrock's version, the platform and
+  Bedrock's UEX app token, which identifies the app, not you. The lists are
+  cached in the uex folder. Set uex=0 in region_config.txt to turn this off.
 - Refinery workloads (on unless you untick "Share refinery workloads" in
   the Refinery window): when you use a refinery terminal on LIVE, Bedrock
   sends Bedrock's server (the-forsaken.org) what it read there: the

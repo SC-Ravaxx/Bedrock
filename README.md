@@ -35,7 +35,12 @@ executable and start it. The app tells you when a newer version is out.
   On Linux it needs the game under X11 or XWayland.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
-  would help. The overlay shows the same over the game.
+  would help. The overlay shows the same over the game. Along its side are
+  the icons of Bedrock's windows: a click brings an open one in front of the
+  game or opens a closed one; Ctrl+Alt+B brings the open ones in front and,
+  pressed again, goes back to the game. On Windows, clicks go through the
+  overlay to the game; untick Settings › Overlay › Clicks go through to the
+  game, and its buttons work without Alt-Tab.
 - **Ore Finder:** where an ore is found, what a rock of it usually holds, and
   where refined ore sells best right now (prices players report on
   [UEX](https://uexcorp.space)), next to your own trades from the game log.
@@ -61,9 +66,15 @@ executable and start it. The app tells you when a newer version is out.
   Missions window opens under Blueprints in the sidebar, or with G; the
   Grind Planner is its second tab.
 - **Wallet:** your aUEC, live from the game, on a page of its own in the
-  sidebar: your balance and every change, with what it was - a contract, a
-  purchase or a sale, a refinery order, an insurance claim. By day, with
-  what you made per hour played. On your phone too. Needs Game Telemetry.
+  sidebar, LIVE and PTU apart: your balance and every change, with what it
+  was - a contract, a purchase or a sale, a refinery order, an insurance
+  claim. By day, with what you made per hour played, and a summary of
+  today, 7 or 30 days or all, by activity: mining, contracts, trading. A
+  sale is held against UEX's best price in its system, an income splits
+  among the crew, a change the game's log doesn't explain takes the kind
+  you pick, and Export CSV saves them all. A goal - a ship, gear or a sum -
+  shows how far along you are and about how many hours it takes. On your
+  phone too. Needs Game Telemetry.
 - **Game Telemetry:** Star Citizen 5.0 shares live game data with apps on
   your PC, if you let it. Bedrock needs it for the Wallet, and it tells the
   scan at once which ship and seat you're in. The game has it off by
@@ -126,7 +137,8 @@ language file into the game folder, the way language packs do.
 Network: an update check, the plugin list and the plugins you install
 (official builds only), UEX's public price lists (commodity prices and UEX's
 lists of terminals, vehicles and commodities while the Ore Finder or Hauling
-is open; gear prices from the start, at most every 12 hours),
+is open; gear prices from the start, at most every 12 hours; ship prices
+while the Wallet's goal lists ships, at most every hour),
 refinery workloads to and from Bedrock's server and the rocks you scan to it
 (official builds only; untick "Share refinery workloads" in the Refinery
 window or "Share rock scans" in Settings to stop sending - what is sent is
