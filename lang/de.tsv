@@ -2965,6 +2965,9 @@ An opened contract shows the ones before and after it, rank by rank. The Mission
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 A contract without blueprints, opened	Ein Auftrag ohne Blueprints, geöffnet
 
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Fabricator	
+
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Hauling	
 
@@ -3007,6 +3010,9 @@ Each picture that goes to UEX is one look at the terminal, whole – no longer p
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 A row goes only where the picture shows it whole, and no picture is made while a window lies over the terminal.	Eine Zeile geht nur dorthin, wo das Bild sie vollständig zeigt, und es wird kein Bild gemacht, solange ein Fenster über dem Terminal liegt.
 
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Languages	
+
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 It reads 5.0’s terminals. A visit to a terminal is one card with one Send for all its pictures, and sure pictures can go to UEX without a click – a switch of its own, off by default.	Es liest die Terminals von 5.0. Ein Besuch an einem Terminal ist eine Karte mit einem Senden für alle ihre Bilder, und sichere Bilder können ohne Klick an UEX gehen – mit eigenem Schalter, standardmäßig aus.
 
@@ -3036,6 +3042,12 @@ Plugins	Plugins
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 Plugins can now use UEX’s prices, your wallet, your ship and its cargo grids – Hauling does.	Plugins können jetzt UEX-Preise, die Geldbörse, das Schiff und seine Frachtgitter nutzen – Hauling tut es.
+
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Sound for target ores	
+
+# src/gui/NewsWindow.cpp  MinerGUI::drawTour; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Linux on Wayland	
 
 # src/gui/NewsWindow.cpp  MinerGUI::drawTour
 See all changes	Alle Änderungen ansehen
@@ -4100,6 +4112,9 @@ NO MATCH LISTED AT\s	KEIN TREFFER GELISTET BEI\s
 Signature not matching known values - Probable misread  ·  Check the scan region or scan again	Signatur passt zu keinem bekannten Wert - Wahrscheinlich falsch gelesen  ·  Scanbereich prüfen oder neu scannen
 
 # src/gui/ScanPage.cpp  MinerGUI::drawResults
+No signature in view - aim at a deposit	Keine Signatur in Sicht - auf ein Vorkommen zielen
+
+# src/gui/ScanPage.cpp  MinerGUI::drawResults
 No scan yet - Switch Live on and aim at a deposit	Noch kein Scan - Live einschalten und auf ein Vorkommen zielen
 
 # src/gui/ScanPage.cpp  MinerGUI::drawResults
@@ -4381,6 +4396,9 @@ Changed while Star Citizen is closed	Wird geändert, während Star Citizen gesch
 Live game data for apps on this PC: ship, seat, health, aUEC	Live-Spieldaten für Apps auf diesem PC: Schiff, Sitz, Gesundheit, aUEC
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
+\s ·  Passphrase refused	\s ·  Passphrase abgelehnt
+
+# src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
 Not changed -\s	Nicht geändert -\s
 
 # src/gui/SettingsWindow.cpp  MinerGUI::paintSettings
@@ -4520,6 +4538,12 @@ Not a WAV or MP3 file	Keine WAV- oder MP3-Datei
 
 # src/gui/TargetSound.cpp  MinerGUI::drawTargetSoundRow
 Too long - {0} seconds at most	Zu lang - höchstens {0} Sekunden
+
+# src/gui/TelemetryPassphrase.cpp  MinerGUI::drawPassphraseField
+PASSPHRASE	PASSPHRASE
+
+# src/gui/TelemetryPassphrase.cpp  MinerGUI::drawPassphraseField
+Read from the game	Aus dem Spiel gelesen
 
 # src/gui/UexCard.cpp  MinerGUI::drawUexCard
 Send refinery jobs to UEX?	Raffinerieaufträge an UEX senden?
@@ -4825,6 +4849,30 @@ What’s new	Neuigkeiten
 Version {0}  ·  Changes since your previous version	Version {0}  ·  Änderungen seit der vorigen Version
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+19 December	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Languages: Chinese now also covers the texts new in 3.1.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Thanks to Stiyl-Magnus!	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Wallet: A purchase right after Bedrock starts no longer shows the item’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+internal name, like lbco_rifle_energy_01_mag.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Earlier entries get the name too.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Plugins: Wikelo 1.0.2 has the trades new in Star Citizen 5.0.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Update it under Plugins.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 22 November	
 Thanks to philchuang for the reworked Edit ship card!	
 
@@ -4839,6 +4887,282 @@ the readers get better with it. The Golem is fixed there too.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 NEW	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock reads 5.0’s new mining HUD. Every reader is new for it: the rock	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+panel with mass, resistance, instability and what the rock is made of, the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+signatures, the laser’s range and your loadout. A text reader of Bedrock’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+own, trained on 5.0’s lettering, reads the panel line by line.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+In the Prospector, the MOLE from its pilot seat and its turrets, the Golem	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and the Gatac Hyun. And it knows Nyx I’s rocks, new in 5.0, with	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+signatures of their own, and when you’re at a People’s Service Station or	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+in one of Nyx I’s settlements.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+In 5.0 the Golem takes only the Pitman head, and Bedrock offers no other.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+In 5.0 the Pitman fits the Prospector and the Hyun too.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Ore under the signal marker	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+While you scan, Bedrock writes the ore under the game’s signal marker –	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bexalite ×3 under 10,800 – and the name moves with the marker as you	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+look around. Target ores blink red for 10 seconds. It’s on by default:	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Settings › Overlay › Ore under the signal marker.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+On Linux it needs the game under X11 or XWayland, the usual way with	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Proton or Wine.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Star Citizen 5.0 shares live game data with apps on your PC, if you let it.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock needs it for the Wallet, and it tells the scan at once which ship	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and seat you’re in, the MOLE’s turrets included.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The game has it off by default. Turn it on under Settings › Star Citizen, and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock sets it in the game’s settings, after a backup of them. While Star	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Citizen is running, it’s done the moment you close the game. If the game	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+can’t start it, the page says so and which port is blocked.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The game asks apps for a passphrase, and Bedrock reads it from the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+game’s settings. If the game turns it down, copy the Game Telemetry	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Passphrase from the game’s options into the Passphrase field under	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Settings › Star Citizen.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Your aUEC, live from the game, on a page of its own in the sidebar: your	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+balance and every change, with what it was – a contract, a purchase or a	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+sale with how many and the price of one, a refinery order, an insurance	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+claim and the ship it was for.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+By day, with what you made per hour played, a summary of where your	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+money came from and went, and what your refinery orders are worth. On	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+your phone too. Needs Game Telemetry.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Feedback at the foot of the sidebar is now Community: the Bedrock	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Discord, and the crews looking for players right now, with their ship, place	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and time zone. Post your crew adds yours – your in-game name from the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+game’s log, your Discord name, a crew name and a line about your plans.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+It shows in Bedrock and in #crew-finder on the Discord until you remove	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+it or close Bedrock.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Type /link in the Discord and enter its code under Link account: your crew	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+then shows a check and your rep, and a named crew gets a voice channel,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Join voice. Feedback is the page’s second tab.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Every contract in the game – now the ones without blueprints too. Look	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+up any contract you see on the board: who offers it, the rank it needs, the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+standing it brings, where it runs and its briefing. And its cooldowns: how	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+long you’re blocked after completing or abandoning it, and when it’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+offered again.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+An opened contract shows the ones before and after it, rank by rank. The	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Missions window opens under Blueprints in the sidebar, or with G; the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Grind Planner is its second tab.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+At a fabricator kiosk, with the Owned filter on, point at a blueprint:	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock reads its name and marks it owned in your library – at stations	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+and aboard ships. The foot of the main window counts the new ones, and	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the blueprint says Seen at the fabricator with the date.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+A new plugin: what to carry where. Pick your ship and the money you	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+want to spend: Hauling shows the five routes that pay most at UEX’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+prices, through the jump points too – where to buy, where to sell, what it	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+costs and what it makes. Or pick one commodity and see where it’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+cheapest and where it pays most.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+It knows each ship’s cargo grids and the boxes that really fit: a Freelancer	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+MAX takes 120 SCU as 2 × 32, 8 × 4 and 12 × 2 SCU boxes. Install it	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+under Plugins in the sidebar.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Settings › General: Play a sound for target ores – a ping when the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+signature scan finds an ore you are looking for. Choose sound takes a	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+WAV or MP3 of your own, 5 seconds at most.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock in German and Simplified Chinese: choose the language in	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Settings, it applies from the next start. The Chinese translation is by	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Stiyl-Magnus – thank you!	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Translate Bedrock into your language: the file to start from and the steps	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+are in the translations folder on Bedrock’s GitHub.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Star Citizen reads its texts from a language file, once, when it starts.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock writes that file when it shows your blueprints in the game’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+contracts, or class and grade in component names. After every patch the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+file has to be written anew before the game starts, or the game shows its	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+texts as they were before the patch.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Tick Start Bedrock with the RSI Launcher under Settings › General.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Windows then starts Bedrock at sign-in, without a window, and it opens	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+with the launcher: it’s running while the launcher patches and writes the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+file anew once the patch is through.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Drag the tools and plugins into the order you like – the ones you use	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+most at the top. Bedrock keeps your order. Plugins have icons of their	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+own, and each a Show box under Plugins, for the ones you’d rather not	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+see there. Plugins is now at the foot of the sidebar, over Community.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Star Citizen running on the Wayland desktop itself – Wine’s Wayland	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+driver, or Proton with PROTON_ENABLE_WAYLAND=1 – is read through	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the desktop’s screen sharing: the first time, the desktop asks which	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+window or screen to share. Ctrl+Alt+S then goes through the desktop’s	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+shortcuts. A game under XWayland, the usual way, is read as before. Not	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+yet tried with the game itself: if you play on Wayland, tell us in #help on	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+the Bedrock Discord whether it works – with your desktop and GPU.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Gatac Hyun	
@@ -4857,6 +5181,102 @@ pick yours under Edit ship if you fly another.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 IMPROVED	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+UEX now gets the terminal as you saw it. Each picture that goes to UEX is	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+one look at the terminal, whole – no longer pieced together from parts of	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+several looks. The people at UEX who check them can put their reading	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+glasses away.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+A row goes only where the picture shows it whole, and no picture is made	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+while a window lies over the terminal.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+It reads 5.0’s terminals, at the People’s Service Stations too. All pictures of	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+a visit to a terminal go with one Send. Sure pictures can go to UEX	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+without a click: tick Send without a click in the Ore Finder, under UEX	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Datarunner. It’s off by default.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Nyx I: each ore with the ground it lies on and the outposts you can	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+quantum to where it’s most common, its cave gems with the outposts	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+nearest a cave – worked out from the game’s files. The ore that sells	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+highest no longer blinks in the list.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Under each station’s yield, its percent: the station’s modifier for one	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+material, what it makes of your whole hold for several. Green for the best	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+station to red for the worst, the same in every system’s tab.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The eight blueprints every player starts with count as owned: Known from	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+start. The search takes each word on its own, in any order – defiance	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+tactical finds the Defiance Tactical pieces – in Missions and the Grind	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Planner too. Every letter goes into it: B no longer closes the window, Esc	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+does. Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+Z work in the searches.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Plugins can now use UEX’s prices, your wallet, your ship and its cargo	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+grids – Hauling does. Plugins in the sidebar counts the plugins that have	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+an update.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blackbox	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blackbox 1.2.0: each backup says why it is kept – weekly, monthly, the last	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+of a game version or kept by you. Changes shows what changed over	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+time, every restore shows what it would change first, and Restore last	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+backup undoes the last change. Backup / restore data now takes all	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blackbox backups along.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Window size is a slider now, 80 to 250 %.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 The laser head is a list to pick from, and the card shows its stats on their	
@@ -4878,6 +5298,75 @@ doesn’t fit the volume the panel shows.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 FIXED	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Typing	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+In the fields you type in – the searches, Feedback, a ship’s name – the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+caret ran ahead of the text, further with every space. It stands where you	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+type now. At 125 % some bold labels had a gap inside a word, M ESSAGE;	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+they’re even now.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock looked for the game through its window, so not while Star	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Citizen was minimised, and missed a game folder with a bracket or an	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+umlaut in its name. It finds the log in both cases now and remembers it.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Reading the screen	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+A Windows prompt or Ctrl+Alt+Del at the wrong moment could leave	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock on its fallback way of reading the screen for the rest of the	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+session – on an HDR display it then read no signatures. It switches back	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+by itself now.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Blueprints filters	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+A filter picked for one kind of item, Competition on shields, stayed on	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+when you picked a kind without it, and the list came up empty. A new	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+pick on the left sets such filters back to Any.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Refinery yields	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+MIC-L2 refined Quartz 5 % too well and HUR-L2 Corundum 1 % too	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+poorly: Bedrock took both from Regolith, which lists neither modifier.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Every yield now comes from the game’s own table.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+debug\\rock_readings.csv grew by about a megabyte an hour of mining,	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+without end. Past 20 MB it starts over now.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Salvage work orders (CMAT) didn’t show up: the terminal leaves their	
@@ -5050,6 +5539,15 @@ as you open it.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 CHANGED	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+The overlay now shows in screen captures, in OBS, Discord or Virtual	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Desktop; Bedrock still doesn’t read the game under it. To keep it out	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+while the scan runs, untick Show in screen captures in Settings › Overlay.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Scanning	
@@ -5350,6 +5848,21 @@ The crafted bonus value no longer breaks in two at 110 % display scale.
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Linux	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+On a Wayland desktop the AppImage had no system-wide keys:	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Ctrl+Alt+S did nothing while the game had the focus. It works now.	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Bedrock could also go on reading an old picture of the game after its	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+window was minimised, took the RSI Launcher for the game, and read no	
+
+# src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
+Datarunner terminal on Linux.	
 
 # src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard
 Bedrock now also reads the older game logs in logbackups: blueprints	
