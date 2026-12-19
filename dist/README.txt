@@ -537,7 +537,8 @@ Seven network requests of its own, and three more only if you switch them on:
 - Prices from UEX: while the Ore Finder is open, Bedrock downloads the
   commodity price list from uexcorp.space (at most every 30 minutes) and
   UEX's lists of terminals, vehicles and commodities (once a week). While
-  Hauling is open, it downloads the same. For the Gear page, from the start,
+  Hauling is open, or a sale in LIVE's wallet waits for its check against
+  UEX's prices, it downloads the same. For the Gear page, from the start,
   it downloads UEX's prices of the laser heads, modules and gadgets (at most
   every 12 hours). While the Wallet's goal lists ships, it downloads UEX's
   ship prices (at most every hour). The UEX market tab loads the player

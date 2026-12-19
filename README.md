@@ -137,8 +137,9 @@ language file into the game folder, the way language packs do.
 Network: an update check, the plugin list and the plugins you install
 (official builds only), UEX's public price lists (commodity prices and UEX's
 lists of terminals, vehicles and commodities while the Ore Finder or Hauling
-is open; gear prices from the start, at most every 12 hours; ship prices
-while the Wallet's goal lists ships, at most every hour),
+is open or a sale in LIVE's wallet waits for its check against UEX's prices;
+gear prices from the start, at most every 12 hours; ship prices while the
+Wallet's goal lists ships, at most every hour),
 refinery workloads to and from Bedrock's server and the rocks you scan to it
 (official builds only; untick "Share refinery workloads" in the Refinery
 window or "Share rock scans" in Settings to stop sending - what is sent is
