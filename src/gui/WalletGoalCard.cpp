@@ -49,7 +49,7 @@ int tabOfKind(GoalKind kind) { return kind == GoalKind::Gear ? 1 : kind == GoalK
 // A goal's or a row's name: UEX's, or for a sum the sum in aUEC
 std::wstring goalNameW(const std::string& name, long long price) {
     if (!name.empty()) return toW(name);
-    return formatNumber((int)price) + L" " + tr(L"aUEC");
+    return formatNumber(price) + L" " + tr(L"aUEC");
 }
 
 std::wstring shareW(int share) { return fill(tr(L"{0} %"), {std::to_wstring(share)}); }
@@ -127,7 +127,7 @@ void MinerGUI::drawWalletGoalRow(Gdiplus::Graphics& g, float left, float right, 
     const long long perHour = goalPerHour(walletPeriodSums(WalletPeriod::Week, walletDays_, wallet_.now, live));
     std::wstring howFar = shareW(goalShare(balance, price));
     if (const long long hours = goalHours(balance, price, perHour); hours > 0) {
-        howFar += L"  \u00B7  " + fill(tr(L"about {0} h"), {formatNumber((int)(std::min)(hours, GOAL_MOST))});
+        howFar += L"  \u00B7  " + fill(tr(L"about {0} h"), {formatNumber((std::min)(hours, GOAL_MOST))});
     }
     const float howFarW = lineWidth(g, howFar, smallFont);
     g.DrawString(howFar.c_str(), -1, &smallFont, Gdiplus::RectF(left, smallY, right - left, scaleF(16)), &rightLine,
@@ -262,7 +262,7 @@ void MinerGUI::drawWalletGoalPicker(Gdiplus::Graphics& g, float cardX, float car
         wholeLineClip(g, view, row.Y, row.GetBottom());
         Gdiplus::SolidBrush& ink = picked ? accentBrush : textBrush;
         const float nameBase = std::round(y + scaleF(PICK_NAME)), priceBase = std::round(y + scaleF(PICK_PRICE));
-        const std::wstring price = kind == GoalKind::Amount ? std::wstring() : formatNumber((int)item.price);
+        const std::wstring price = kind == GoalKind::Amount ? std::wstring() : formatNumber(item.price);
         const float priceW = price.empty() ? 0.0f : lineWidth(g, price, priceFont);
         g.DrawString(goalNameW(item.name, item.price).c_str(), -1, &bodyFont,
                      Gdiplus::RectF(left + scaleF(8), nameBase - fontAscent(bodyFont), wide - scaleF(16) - priceW,

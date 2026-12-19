@@ -56,8 +56,8 @@ long long goalHours(long long balance, long long price, long long perHour);
 // '.' is the decimal point ("1.5m", "1,5m", "250k", "2 mil"). A trailing
 // "aUEC" is let through. At most GOAL_MOST.
 long long parseGoalAmount(const std::string& typed);
-// ...the most a goal can be: an int still holds it for the page's figures,
-// and the dearest ship UEX listed cost 65,356,200 (19 Dec 2026)
+// ...the most a goal can be, far past the dearest ship UEX listed: 65,356,200
+// (19 Dec 2026)
 constexpr long long GOAL_MOST = 2000000000;
 
 // A choice in the picker's list: a ship or an item at its cheapest shop

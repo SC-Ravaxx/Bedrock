@@ -1041,7 +1041,8 @@ public:
         const int steps = (std::max)(1, (int)(std::max)(std::abs(to.x - from.x), std::abs(to.y - from.y)) / STEP_PX);
         int most = 0;
         for (int i = 1; i <= steps && !runaway_; i++) {
-            most = (std::max)(most, moveTo({from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps}));
+            most = (std::max)(most, moveTo({from.x + (to.x - from.x) * i / steps,
+                                            from.y + (to.y - from.y) * i / steps}));
         }
         if (strip_ && !runaway_) most = (std::max)(most, letGo());
         return most;
@@ -1085,8 +1086,10 @@ private:
         const DeskScreen* best = &screens_[0];
         long long nearest = -1;
         for (const DeskScreen& s : screens_) {
-            const long long dx = p.x < s.rect.left ? s.rect.left - p.x : (p.x >= s.rect.right ? p.x - s.rect.right + 1 : 0);
-            const long long dy = p.y < s.rect.top ? s.rect.top - p.y : (p.y >= s.rect.bottom ? p.y - s.rect.bottom + 1 : 0);
+            const long long dx = p.x < s.rect.left ? s.rect.left - p.x
+                                                   : (p.x >= s.rect.right ? p.x - s.rect.right + 1 : 0);
+            const long long dy = p.y < s.rect.top ? s.rect.top - p.y
+                                                  : (p.y >= s.rect.bottom ? p.y - s.rect.bottom + 1 : 0);
             if (nearest < 0 || dx * dx + dy * dy < nearest) {
                 nearest = dx * dx + dy * dy;
                 best = &s;
@@ -1363,7 +1366,8 @@ void checkOverlayScreens(bool& allPassed) {
                        std::string("the overlay dragged from a 4K screen to a second one beside, above or below it and "
                                    "back, every pair of 100 to 200 %, settles after every move") + settledLine(plain));
     allPassed &= check(plain.drags == 5120 && plain.astray == 0,
-                       "...and ends with the DPI of the screen that holds the larger part of it, the overlay's own the same");
+                       "...and ends with the DPI of the screen that holds the larger part of it, the overlay's own "
+                       "the same");
 
     // ...as wide as it is since the strip of Bedrock's windows came, on either side, and let go also across the border:
     // there a flip of the strip moves it by SetWindowPos, and another screen's DPI can come inside that

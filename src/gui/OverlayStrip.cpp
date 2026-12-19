@@ -1,6 +1,8 @@
 // The overlay's strip of Bedrock's windows: its side, its layout and its looks (OverlayStrip.h)
 #include "OverlayStrip.h"
 
+#include <cstddef>
+
 namespace SCMiner {
 namespace OverlayStrip {
 
