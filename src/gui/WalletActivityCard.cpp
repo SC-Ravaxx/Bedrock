@@ -282,7 +282,7 @@ void MinerGUI::wholeLineClip(Gdiplus::Graphics& g, const Gdiplus::RectF& view, f
 }
 
 bool MinerGUI::closeWalletActivity() {
-    if (walletActivityOpen_ < 0) return false;
+    if (walletActivityOpen_ < 0 || !walletPage_ || !railShown()) return false;
     walletActivityOpen_ = -1;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     return true;

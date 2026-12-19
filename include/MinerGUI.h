@@ -2218,7 +2218,7 @@ private:
     float walletActivityHeight(const ActivitySums& sums) const;
     float drawWalletActivity(Gdiplus::Graphics& g, const Gdiplus::RectF& at, const ActivitySums& sums,
                              const Gdiplus::RectF& view);
-    // ...the row opened closed again (Esc's); false where none was open
+    // ...the row opened closed again (Esc's, the page up); false where none was
     bool closeWalletActivity();
     // The page's clip for a line from `top` to `bottom`: the view, pulled
     // before the line where its edge would cut it (drawn whole or not at all)
