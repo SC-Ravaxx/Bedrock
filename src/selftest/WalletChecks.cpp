@@ -1550,8 +1550,8 @@ void checkWalletLabels(bool& allPassed) {
     }
 }
 
-// Where the Wallet's branches meet: a kind set by hand on an earlier session's change and a sale's check are lines of
-// their session's block (its S line to the next), so the split into channels moves them with it; LIVE's stay
+// Where the Wallet's branches meet: a kind set by hand on an earlier session's change, a sale's check and the time by
+// activity are lines of their session's block (its S line to the next), so the split into channels moves them with it
 void checkWalletSplitCarriesLabels(bool& allPassed) {
     using namespace SCMiner;
     namespace fs = std::filesystem;
@@ -1592,9 +1592,15 @@ void checkWalletSplitCarriesLabels(bool& allPassed) {
     const std::string mark = std::string(Wallet::CHANNELS_SPLIT) + "\n";
     bool ok = true;
     {
-        // the kinds set by hand while LIVE's later session runs: on the PTU session's change, LIVE's first, its own
+        // LIVE's evening in a mining ship, the PTU's afternoon trading: each one's time a T line, written into its
+        // session's block as the next session starts
         Wallet w(file);
-        ok &= play(w, liveGame, 100000, best) && play(w, ptuGame, 2500000, under) && play(w, laterGame, 117250, best);
+        ok &= play(w, liveGame, 100000, best);
+        w.doing(liveGame + 480, WalletActivity::Mining, "Argo MOLE");
+        ok &= play(w, ptuGame, 2500000, under);
+        w.doing(ptuGame + 480, WalletActivity::Trading, "");
+        ok &= play(w, laterGame, 117250, best);
+        // the kinds set by hand while LIVE's later session runs: on the PTU session's change, LIVE's first, its own
         ok &= setKindByHand(w, unexplained(ptuGame), "Fines") && setKindByHand(w, unexplained(liveGame), "Medical") &&
               setKindByHand(w, unexplained(laterGame), "Food and drink");
     }
@@ -1603,7 +1609,9 @@ void checkWalletSplitCarriesLabels(bool& allPassed) {
     const std::string ptuBlock = first.substr(ptuFrom, ptuTo - ptuFrom);
     ok &= ptuFrom > 0 && ptuTo > ptuFrom &&
           ptuBlock.find("\nL " + std::to_string(unexplained(ptuGame)) + " Fines\n") != std::string::npos &&
-          ptuBlock.find("\nP " + std::to_string(ptuGame + 360) + " ") != std::string::npos;
+          ptuBlock.find("\nP " + std::to_string(ptuGame + 360) + " ") != std::string::npos &&
+          ptuBlock.find("\nT " + std::to_string(ptuGame + 300) + " ") != std::string::npos &&
+          first.find("\nT " + std::to_string(liveGame + 300) + " ") < ptuFrom;
     ok &= splitWalletByChannel(data, live) == 1 && readFile(ptuFile) == ptuBlock &&
           readFile(file) == first.substr(0, ptuFrom) + first.substr(ptuTo) + mark;
     // An older Bedrock adds a PTU morning and a LIVE evening after the mark; this one sets kinds while that evening
@@ -1638,10 +1646,16 @@ void checkWalletSplitCarriesLabels(bool& allPassed) {
     const auto& p = ptuWallet.sessions();
     ok &= p.size() == 2 && reads(p[0], under, "Fines") && reads(p[1], under, "Transfers") && l.size() == 3 &&
           reads(l[0], best, "Medical") && reads(l[1], best, "Other") && reads(l[2], best, "");
-    allPassed &= check(ok, "Wallet: a session's kinds set by hand and its sale checks move with it into its channel's "
-                           "file - a kind set later on an earlier PTU session's change and its sale's line, on the "
-                           "first split and on one after the mark; LIVE's stay, a kind set on a change before the "
-                           "mark too");
+    // ...and each one's time: the PTU afternoon's trading in the PTU's file, LIVE's evening mined in LIVE's
+    const auto spent = [](const Wallet::Session& s, WalletActivity activity, const std::string& ship) {
+        return s.spans.size() == 1 && s.spans[0].activity == activity && s.spans[0].ship == ship;
+    };
+    ok &= p.size() == 2 && l.size() == 3 && spent(p[0], WalletActivity::Trading, "") && p[1].spans.empty() &&
+          spent(l[0], WalletActivity::Mining, "Argo MOLE") && l[1].spans.empty() && l[2].spans.empty();
+    allPassed &= check(ok, "Wallet: a session's kinds set by hand, its sale checks and its T lines move with it "
+                           "into its channel's file - a kind set later on an earlier PTU session's change, its "
+                           "sale's line and its time on the first split, a kind and a sale on one after the mark; "
+                           "LIVE's stay, its time and a kind set on a change before the mark too");
 }
 
 void checkWalletActivity(bool& allPassed) {
