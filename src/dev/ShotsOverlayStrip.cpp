@@ -42,6 +42,10 @@ void ShotRun::shootOverlayStrip() {
     gui.showKeysForShot(true);
     pump();
     shoot(gui.windowHandle(), "keys.png");
+    // ...and at the end of its list, on a screen too short for all of it (the same picture where it fits)
+    gui.scrollKeysForShot(100000);
+    pump();
+    shoot(gui.windowHandle(), "keys_end.png");
     gui.showKeysForShot(false);
     pump();
 }

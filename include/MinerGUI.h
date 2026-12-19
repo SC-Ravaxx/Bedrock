@@ -1418,6 +1418,7 @@ public:
     void overlayStripSideForShot(bool left);
     std::string pressOverlayStripForShot(int k);
     void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its Ctrl+Alt+B
+    void scrollKeysForShot(int by) { scrollKeys(by); }   // ...and its list moved, on a window too short for it
     void openUexWelcomeForShot(int step);   // ...and the first start's offer over the main window, the same steps
     // ...and its UEX tab on an ore - or on a ground family, at one of its
     // gems; nullptr leaves it
@@ -2007,8 +2008,15 @@ private:
     HWND btnRefinery_ = nullptr;
     HWND btnAbout_ = nullptr;
     HWND btnSettings_ = nullptr;   // the gear, left of the ?
-    // The keys, on a card over the window.
+    // The keys, on a card over the window. Where the window is too short for
+    // the whole card (125 % on a 1080 px screen), its list scrolls inside it
+    // as What's New's does: how far, and how tall the list and its view came
+    // out the last time the card was drawn.
     bool keysOpen_ = false;
+    int keysTop_ = 0;
+    int keysListH_ = 0;
+    int keysViewH_ = 0;
+    void scrollKeys(int by);
     // The card that asks whether to back the player's data up or put a
     // backup back. It stays open after either, because it is the one place
     // with room to say how it went.
@@ -2068,6 +2076,10 @@ private:
     float whatsNewContent_ = 0.0f;
     float whatsNewView_ = 0.0f;
     void scrollWhatsNew(float by);
+    // How far Up, Down, Page Up, Page Down, Home and End move the list of a
+    // card that scrolls (What's New, the keys): a line, a view less a line,
+    // all of it
+    float cardScrollStep(WPARAM key, float view, float list) const;
     void showWhatsNew(bool on);
     void drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch);
 

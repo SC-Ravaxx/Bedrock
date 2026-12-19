@@ -179,7 +179,8 @@ const Gdiplus::FontFamily& lightNumeralFamily();
 enum class Face { Numeral, Text, Mark, LightNumeral };
 std::vector<std::wstring> facesFor(const std::string& languageCode, Face face);
 
-void hairline(Gdiplus::Graphics& g, float x1, float y, float x2);
+// A rule in the border colour; `share` of it near the edge of a list that scrolls (edgeFade)
+void hairline(Gdiplus::Graphics& g, float x1, float y, float x2, float share = 1.0f);
 
 float fontAscent(const Gdiplus::Font& font);
 
@@ -206,6 +207,14 @@ Gdiplus::Color tint(const Gdiplus::Color& c, int alpha);
 // part in view clearly on it, brighter while held or under the pointer.
 // thumbAt is measured from the track's top.
 void scrollBar(Gdiplus::Graphics& g, const Gdiplus::RectF& track, float thumbAt, float thumbH, bool held = false);
+
+// How much of a line is left to see in a list that scrolls inside a card (What's New, the keys): where there is
+// more beyond an edge, a line fades over `run` as it comes up to it, measured from its outer edge, so it has gone
+// before the edge could cut it. 1 all of it, 0 nothing.
+float edgeFade(float top, float height, float viewTop, float viewBottom, bool moreAbove, bool moreBelow, float run);
+
+// ...and a colour with that share of its alpha
+Gdiplus::Color fadedBy(const Gdiplus::Color& c, float share);
 
 Gdiplus::Color inkOn(const Gdiplus::Color& face);
 

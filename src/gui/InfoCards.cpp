@@ -2,8 +2,17 @@
 // card and the About card, and showing the backup and keys cards.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "PageScroll.h"
 
 namespace SCMiner {
+
+// The keys card's name above its list and the line at its foot below it, in
+// unscaled pixels: where the window is too short for the card, the list
+// between them scrolls, and its lines fade over KEYS_FADE at an edge with more
+// beyond, as What's New's do
+constexpr int KEYS_HEAD = 48;
+constexpr int KEYS_FOOT = 30;
+constexpr int KEYS_FADE = 40;
 
 // The keys, on a card instead of along the bottom edge. Grouped by what a
 // hand is doing at the time, not alphabetically: what to open, what the
@@ -15,7 +24,6 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font textFont(&textFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font subFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT);
-    Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::StringFormat centred;
     centred.SetAlignment(Gdiplus::StringAlignmentCenter);
@@ -29,12 +37,15 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     // As tall as its own contents: the name, five groups, sixteen rows, the
     // rule and its label, five notes and the line at the foot. The counts
     // must follow what is drawn below, or the last line sits on the edge.
+    // Where the window is shorter, the list between the name and the foot
+    // scrolls (keysTop_).
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     const int keyRows = 17;   // Ctrl+Alt+R below
 #else
     const int keyRows = 16;
 #endif
-    const float wanted = scaleF(48 + 5 * 26 + keyRows * 27 + 42 + 5 * 18 + 30);
+    const int list = 5 * 26 + keyRows * 27 + 42 + 5 * 18;
+    const float wanted = scaleF(KEYS_HEAD + list + KEYS_FOOT);
     Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
                         (std::min)(wanted, (float)ch - (float)scale(104)));
     glassSheet(g, card, scaleF(R_CARD), scaleF(18));
@@ -47,6 +58,21 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
                  Gdiplus::RectF(left, y + scaleF(8), right - left, scaleF(16)), &rightAlign, &faintBrush);
     y += scaleF(34);
 
+    // The list, from here to the foot: moved by the scroll in whole pixels,
+    // and a list that fits but for a rounding has nothing to scroll
+    const float viewTop = y;
+    const float viewBottom = card.GetBottom() - scaleF(KEYS_FOOT);
+    keysViewH_ = (int)std::lround(viewBottom - viewTop);
+    keysListH_ = keysViewH_ + (std::max)(0, (int)std::lround(scaleF(list) - (viewBottom - viewTop)));
+    keysTop_ = PageScroll::clampTop(keysTop_, keysListH_, keysViewH_);
+    const bool moreAbove = keysTop_ > 0;
+    const bool moreBelow = keysTop_ < PageScroll::maxTop(keysListH_, keysViewH_);
+    y -= (float)keysTop_;
+    // ...and how much of a line from y down `height` is left to see there
+    auto shown = [&](float height) {
+        return edgeFade(y, height, viewTop, viewBottom, moreAbove, moreBelow, scaleF(KEYS_FADE));
+    };
+
     // One row: the key on a cap, what it does beside it. The cap is a key -
     // a face with a darker lip under it - in the words' own colour: amber is
     // for what is chosen, and fifteen amber caps would make the card shout.
@@ -54,28 +80,40 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     // not.
     const float descX = left + scaleF(96);
     auto row = [&](const wchar_t* key, const wchar_t* name, const wchar_t* what) {
-        Gdiplus::RectF w;
-        g.MeasureString(key, -1, &keyFont, Gdiplus::PointF(0, 0), &w);
-        const float capW = (std::max)(w.Width + scaleF(14), scaleF(30));
-        const Gdiplus::RectF cap(left, y, capW, scaleF(21));
-        fillRoundRect(g, Gdiplus::RectF(cap.X, cap.Y + scaleF(2), cap.Width, cap.Height), scaleF(R_CONTROL),
-                      tint(COL_BG, 230));
-        fillRoundRect(g, cap, scaleF(R_CONTROL), COL_HOVER);
-        strokeRoundRect(g, cap, scaleF(R_CONTROL), tint(COL_TEXT, 26));
-        g.DrawString(key, -1, &keyFont, cap, &centred, &textBrush);
-        float x = descX;
-        if (name) {
-            Gdiplus::RectF nameW;
-            g.MeasureString(name, -1, &textFont, Gdiplus::PointF(0, 0), &nameW);
-            g.DrawString(name, -1, &textFont, Gdiplus::PointF(x, y + scaleF(2)), &textBrush);
-            x += nameW.Width;
+        const float k = shown(scaleF(23));   // the cap and the lip under it
+        if (k > 0.0f) {
+            Gdiplus::SolidBrush bright(fadedBy(COL_TEXT, k));
+            Gdiplus::SolidBrush dim(fadedBy(COL_TEXT_DIM, k));
+            Gdiplus::RectF w;
+            g.MeasureString(key, -1, &keyFont, Gdiplus::PointF(0, 0), &w);
+            const float capW = (std::max)(w.Width + scaleF(14), scaleF(30));
+            const Gdiplus::RectF cap(left, y, capW, scaleF(21));
+            fillRoundRect(g, Gdiplus::RectF(cap.X, cap.Y + scaleF(2), cap.Width, cap.Height), scaleF(R_CONTROL),
+                          fadedBy(tint(COL_BG, 230), k));
+            fillRoundRect(g, cap, scaleF(R_CONTROL), fadedBy(COL_HOVER, k));
+            strokeRoundRect(g, cap, scaleF(R_CONTROL), fadedBy(tint(COL_TEXT, 26), k));
+            g.DrawString(key, -1, &keyFont, cap, &centred, &bright);
+            float x = descX;
+            if (name) {
+                Gdiplus::RectF nameW;
+                g.MeasureString(name, -1, &textFont, Gdiplus::PointF(0, 0), &nameW);
+                g.DrawString(name, -1, &textFont, Gdiplus::PointF(x, y + scaleF(2)), &bright);
+                x += nameW.Width;
+            }
+            g.DrawString(what, -1, &textFont, Gdiplus::PointF(x, y + scaleF(2)), name ? &dim : &bright);
         }
-        g.DrawString(what, -1, &textFont, Gdiplus::PointF(x, y + scaleF(2)), name ? &dimBrush : &textBrush);
         y += scaleF(27);
+    };
+    // A group's name, and the label over the notes at the end
+    auto label = [&](const wchar_t* name) {
+        const float k = shown(scaleF(14));
+        if (k <= 0.0f) return;
+        Gdiplus::SolidBrush faint(fadedBy(COL_TEXT_FAINT, k));
+        g.DrawString(name, -1, &groupFont, Gdiplus::PointF(left, y), &faint);
     };
     auto group = [&](const wchar_t* name) {
         y += scaleF(8);
-        g.DrawString(name, -1, &groupFont, Gdiplus::PointF(left, y), &faintBrush);
+        label(name);
         y += scaleF(18);
     };
 
@@ -111,9 +149,9 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     // The things that are only true inside one window, said once here rather
     // than in four footers
     y += scaleF(10);
-    hairline(g, left, y, right);
+    hairline(g, left, y, right, shown(1.0f));
     y += scaleF(12);
-    g.DrawString(tr(L"IN WINDOWS"), -1, &groupFont, Gdiplus::PointF(left, y), &faintBrush);
+    label(tr(L"IN WINDOWS"));
     y += scaleF(20);
     // ...the window in the column of the keys, what it does in the column
     // of what they do. A window with several lines is named on the first of
@@ -128,12 +166,24 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     };
     const wchar_t* named = nullptr;
     for (const auto& line : notes) {
-        if (!named || wcscmp(named, line.window) != 0) {
-            g.DrawString(line.window, -1, &subFont, Gdiplus::PointF(left, y), &textBrush);
-            named = line.window;
+        const bool first = !named || wcscmp(named, line.window) != 0;
+        named = line.window;
+        const float k = shown(scaleF(15));
+        if (k > 0.0f) {
+            Gdiplus::SolidBrush bright(fadedBy(COL_TEXT, k));
+            Gdiplus::SolidBrush dim(fadedBy(COL_TEXT_DIM, k));
+            if (first) g.DrawString(line.window, -1, &subFont, Gdiplus::PointF(left, y), &bright);
+            g.DrawString(line.what, -1, &subFont, Gdiplus::PointF(descX, y), &dim);
         }
-        g.DrawString(line.what, -1, &subFont, Gdiplus::PointF(descX, y), &dimBrush);
         y += scaleF(18);
+    }
+
+    // A bar down the right of the card while there is more than fits, as
+    // What's New has
+    if (keysListH_ > keysViewH_) {
+        const PageScroll::Thumb thumb = PageScroll::thumbOf(keysViewH_, keysListH_, keysViewH_, keysTop_, scale(28));
+        scrollBar(g, Gdiplus::RectF(card.GetRight() - scaleF(9), viewTop, scaleF(3), (float)keysViewH_),
+                  (float)thumb.y, (float)thumb.h);
     }
 
     g.DrawString(tr(L"Game data 5.0"), -1, &subFont,
@@ -294,11 +344,30 @@ void MinerGUI::showBackup(bool on) {
 void MinerGUI::showKeys(bool on) {
     if (on) closeOtherSheets(keysOpen_);
     keysOpen_ = on;
+    if (on) keysTop_ = 0;
     // Every button on the main window, out of the way and back again. A card
     // drawn by the parent cannot cover a child window, so the card and the
     // buttons take turns.
     buttonsUnderCard(on);
     if (hwnd_) InvalidateRect(hwnd_, nullptr, TRUE);
+}
+
+// The wheel, and the keys that mean the same thing, while the card is up
+void MinerGUI::scrollKeys(int by) {
+    keysTop_ = PageScroll::clampTop(keysTop_ + by, keysListH_, keysViewH_);
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, TRUE);
+}
+
+float MinerGUI::cardScrollStep(WPARAM key, float view, float list) const {
+    switch (key) {
+        case VK_HOME: return -list;
+        case VK_END: return list;
+        case VK_NEXT: return view - scaleF(24);
+        case VK_PRIOR: return -(view - scaleF(24));
+        case VK_DOWN: return scaleF(40);
+        case VK_UP: return -scaleF(40);
+        default: return 0.0f;
+    }
 }
 
 }  // namespace SCMiner

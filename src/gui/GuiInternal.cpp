@@ -268,8 +268,8 @@ const Gdiplus::FontFamily& lightNumeralFamily() {
 
 // A one-pixel line lies on a row of pixels, not across two: pixel centres
 // sit at the half (prepareGraphics), so the line is drawn half a pixel down
-void hairline(Gdiplus::Graphics& g, float x1, float y, float x2) {
-    Gdiplus::Pen pen(COL_BORDER, 1.0f);
+void hairline(Gdiplus::Graphics& g, float x1, float y, float x2, float share) {
+    Gdiplus::Pen pen(fadedBy(COL_BORDER, share), 1.0f);
     g.DrawLine(&pen, x1, y + 0.5f, x2, y + 0.5f);
 }
 
@@ -352,6 +352,15 @@ void scrollBar(Gdiplus::Graphics& g, const Gdiplus::RectF& track, float thumbAt,
     fillRoundRect(g, Gdiplus::RectF(track.X, track.Y + thumbAt, track.Width, thumbH), radius,
                   tint(COL_TEXT, held ? 130 : 80));
 }
+
+float edgeFade(float top, float height, float viewTop, float viewBottom, bool moreAbove, bool moreBelow, float run) {
+    float k = 1.0f;
+    if (moreAbove) k = (std::min)(k, (top - viewTop) / run);
+    if (moreBelow) k = (std::min)(k, (viewBottom - (top + height)) / run);
+    return std::clamp(k, 0.0f, 1.0f);
+}
+
+Gdiplus::Color fadedBy(const Gdiplus::Color& c, float share) { return tint(c, (int)((float)c.GetA() * share)); }
 
 // What words or a tick are drawn in on a face of colour: the background's
 // near-black on a light one, as on Bedrock's own, and the text's white on a

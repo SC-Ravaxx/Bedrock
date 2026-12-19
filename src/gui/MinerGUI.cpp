@@ -674,15 +674,15 @@ bool MinerGUI::processMessages() {
                     case VK_PRIOR:
                     case VK_HOME:
                     case VK_END:
-                        // The keys that mean the same as the wheel, while the
-                        // card is up; they do their usual work otherwise
+                        // The keys that mean the same as the wheel, while a
+                        // card that scrolls is up; they do their usual work
+                        // otherwise
                         if (whatsNewOpen_) {
-                            const float page = whatsNewView_ - scaleF(24);
-                            if (msg.wParam == VK_HOME) scrollWhatsNew(-whatsNewContent_);
-                            else if (msg.wParam == VK_END) scrollWhatsNew(whatsNewContent_);
-                            else if (msg.wParam == VK_NEXT) scrollWhatsNew(page);
-                            else if (msg.wParam == VK_PRIOR) scrollWhatsNew(-page);
-                            else scrollWhatsNew(msg.wParam == VK_DOWN ? scaleF(40) : -scaleF(40));
+                            scrollWhatsNew(cardScrollStep(msg.wParam, whatsNewView_, whatsNewContent_));
+                            continue;
+                        }
+                        if (keysOpen_) {
+                            scrollKeys((int)cardScrollStep(msg.wParam, (float)keysViewH_, (float)keysListH_));
                             continue;
                         }
                         break;
@@ -1194,9 +1194,9 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
         case WM_MOUSEWHEEL:
             // The module list, while it is down: the wheel moves its rows,
-            // one a notch. Elsewhere the wheel reads the what's-new
-            // card, or scrolls the Datarunner's card, a plugin's page, the
-            // Gear page's list.
+            // one a notch. Elsewhere the wheel reads the what's-new or the
+            // keys card, or scrolls the Datarunner's card, a plugin's page,
+            // the Gear page's list.
             if (loadoutOpen_ && modulePicker_ >= 0) {
                 moduleListScroll_ -= GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
                 if (moduleListScroll_ < 0) moduleListScroll_ = 0;
@@ -1204,8 +1204,10 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
-            if (whatsNewOpen_) {
-                scrollWhatsNew(-GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA * scaleF(56));
+            if (whatsNewOpen_ || keysOpen_) {
+                const float by = -GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA * scaleF(56);
+                if (whatsNewOpen_) scrollWhatsNew(by);
+                else scrollKeys((int)std::lround(by));
                 return 0;
             }
             if (datarunnerOpen_) {

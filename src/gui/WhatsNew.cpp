@@ -88,11 +88,7 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     const bool moreBelow = whatsNewContent_ <= 0.0f || whatsNewContent_ - whatsNewScroll_ > whatsNewView_ + 1.0f;
     const float fadeRun = scaleF(40);
     auto faded = [&](const Gdiplus::Color& c, float lineHeight) {
-        float k = 1.0f;
-        if (moreAbove) k = (std::min)(k, (y - viewTop) / fadeRun);
-        if (moreBelow) k = (std::min)(k, (viewBottom - (y + lineHeight)) / fadeRun);
-        k = std::clamp(k, 0.0f, 1.0f);
-        return tint(c, (int)((float)c.GetA() * k));
+        return fadedBy(c, edgeFade(y, lineHeight, viewTop, viewBottom, moreAbove, moreBelow, fadeRun));
     };
 
     // The four kinds of line the list is written from. A release adds
