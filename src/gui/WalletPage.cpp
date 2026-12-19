@@ -306,6 +306,9 @@ std::wstring periodDates(const WalletPeriodSums& sums) {
     return dates + (sums.daysPlayed == 1 ? std::wstring(tr(L"1 day")) : fill(tr(L"{0} days"), {std::to_wstring(sums.daysPlayed)}));
 }
 
+// The Summary's period picked (walletPeriod_), within WalletPeriod's four
+WalletPeriod periodPicked(int period) { return (WalletPeriod)std::clamp(period, 0, (int)WalletPeriod::All); }
+
 // A bar's figure: in full below a hundred thousand, then short as on the
 // rail: +220 k
 std::wstring barFigure(long long v) { return (v > 0 ? L"+" : L"") + shortAuec(v); }
@@ -484,8 +487,8 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     }
     const bool history = walletTab_ == 2;
     const bool summary = walletTab_ == 1;
-    const bool picked = history && walletPick_ >= 0 && walletPick_ < count && walletPick_ != current;
     const int shown = walletShownDay();
+    const bool picked = history && shown >= 0;
     // ...each card naming its day: TODAY while the game runs, else as seen now
     const auto nameOf = [&](int i, bool going) {
         return going ? std::wstring(tr(L"TODAY")) : dayName(days[(size_t)i].from(), wallet_.now);
@@ -497,7 +500,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     // days, or all (WalletPeriods.h) - what it earned and spent, kind by
     // kind, the most first
     const int summed = summary ? (current >= 0 ? current : count - 1) : -1;
-    const WalletPeriod period = (WalletPeriod)std::clamp(walletPeriod_, 0, 3);
+    const WalletPeriod period = periodPicked(walletPeriod_);
     const bool periods = summed >= 0 && period != WalletPeriod::Today;
     const WalletPeriodSums sums = summed >= 0 ? walletPeriodSums(period, days, wallet_.now, live) : WalletPeriodSums{};
     const WalletKinds kinds = walletKinds(sums.changes);
@@ -809,7 +812,7 @@ float MinerGUI::drawWalletPeriodRow(Gdiplus::Graphics& g, float x, float y, floa
     segs[1].text = tr(L"7 days");
     segs[2].text = tr(L"30 days");
     segs[3].text = tr(L"All");
-    segs[(size_t)std::clamp(walletPeriod_, 0, 3)].on = true;
+    segs[(size_t)periodPicked(walletPeriod_)].on = true;
     const std::vector<Gdiplus::RectF> places =
         drawSegmented(g, x, y, h, segs, buttonFont, figureFont, scaleF(10), scaleF(1.0f), hoverMain_);
     for (size_t k = 0; k < places.size(); k++) walletHits_.push_back({places[k], 10, (int)k});
@@ -834,7 +837,7 @@ void MinerGUI::drawWalletBars(Gdiplus::Graphics& g, const Gdiplus::RectF& card, 
     const float left = card.X + scaleF(12), right = card.GetRight() - scaleF(12), wide = right - left;
     mainscanCard(g, card, px);
     bool weeks = false;
-    const std::vector<WalletBar> bars = walletBars((WalletPeriod)std::clamp(walletPeriod_, 0, 3), sums.days, weeks);
+    const std::vector<WalletBar> bars = walletBars(periodPicked(walletPeriod_), sums.days, weeks);
     if (bars.empty()) return;
     g.DrawString(weeks ? tr(L"WEEKS") : tr(L"DAYS"), -1, &labelFont, Gdiplus::PointF(left, card.Y + scaleF(12)), &faintBrush);
     const int best = walletBest(bars), worst = walletWorst(bars);

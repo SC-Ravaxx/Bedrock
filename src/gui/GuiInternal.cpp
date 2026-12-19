@@ -128,6 +128,18 @@ std::wstring toW(const std::string& s) {
     return out;
 }
 
+std::wstring datedFileName(const std::wstring& stem, const std::wstring& ending) {
+    std::wstring name = stem;
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    if (localtime_s(&local, &now) == 0) {
+        wchar_t when[16] = {};
+        wcsftime(when, 16, L" %Y-%m-%d", &local);
+        name += when;
+    }
+    return name + ending;
+}
+
 std::wstring formatNumber(long long value) {
     std::wstring digits = std::to_wstring(value);
     const bool negative = digits[0] == L'-';

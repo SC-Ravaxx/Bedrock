@@ -191,17 +191,7 @@ void MinerGUI::setWalletKindHere(long long at, const std::string& kind) {
 // Every change of the wallet shown, all days, into a file the player names
 void MinerGUI::exportWalletCsv() {
     if (headless_) return;
-    std::wstring suggested = tr(L"Bedrock wallet");
-    {
-        const std::time_t now = std::time(nullptr);
-        std::tm local{};
-        if (localtime_s(&local, &now) == 0) {
-            wchar_t when[16] = {};
-            wcsftime(when, 16, L" %Y-%m-%d", &local);
-            suggested += when;
-        }
-    }
-    suggested += L".csv";
+    const std::wstring suggested = datedFileName(tr(L"Bedrock wallet"), L".csv");
     const std::wstring path =
         askForDataFile(hwnd_, true, suggested,
                        dialogFilter({{tr(L"CSV file (*.csv)"), L"*.csv"}, {tr(L"All files"), L"*.*"}}).c_str(),

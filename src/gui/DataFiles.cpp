@@ -298,18 +298,8 @@ void MinerGUI::backUpData() {
     const auto blackbox = SCMiner::DataBackup::collectBlackbox(SCMiner::GameFiles::where().root);
     const int backups = SCMiner::DataBackup::blackboxBackups(blackbox);
     entries.insert(entries.end(), blackbox.begin(), blackbox.end());
-    std::wstring suggested = tr(L"Bedrock data");
-    {
-        const std::time_t now = std::time(nullptr);
-        std::tm local{};
-        if (localtime_s(&local, &now) == 0) {
-            wchar_t when[16] = {};
-            wcsftime(when, 16, L" %Y-%m-%d", &local);
-            suggested += when;
-        }
-    }
     // Not .txt: see DataBackup.h - an editor that saves it breaks it
-    suggested += L".bedrock";
+    const std::wstring suggested = datedFileName(tr(L"Bedrock data"), L".bedrock");
     const std::wstring path =
         askForDataFile(hwnd_, true, suggested,
                        dialogFilter({{tr(L"Bedrock backup (*.bedrock)"), L"*.bedrock"}, {tr(L"All files"), L"*.*"}}).c_str(),

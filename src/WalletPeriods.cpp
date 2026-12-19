@@ -15,6 +15,9 @@ namespace SCMiner {
 
 namespace {
 
+// All's days are stepped one date at a time: ten years of them at most
+constexpr int ALL_DAYS_MOST = 3660;
+
 std::tm localOf(long long t) {
     const std::time_t at = (std::time_t)t;
     std::tm out{};
@@ -72,8 +75,7 @@ WalletPeriodSums walletPeriodSums(WalletPeriod period, const std::vector<WalletD
     // the window's days, oldest first, a noon each
     if (period == WalletPeriod::All) {
         const long long last = (std::max)(dateOf(now), dateOf(days.back().from()));
-        // (stepped one date at a time; ten years of them at most)
-        for (int k = 0; k < 3660; k++) {
+        for (int k = 0; k < ALL_DAYS_MOST; k++) {
             const long long at = noonAfter(days.front().from(), k);
             if (dateOf(at) > last) break;
             out.days.push_back(WalletBar{at});
