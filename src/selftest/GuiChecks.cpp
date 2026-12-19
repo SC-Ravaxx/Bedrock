@@ -1002,10 +1002,7 @@ namespace {
 namespace OverlayScreens = SCMiner::OverlayScreens;
 
 // ---- The overlay dragged across the border of two screens of different scale ----
-// Windows' side as documented and seen: the window has the DPI of the screen that holds the larger
-// part of it; a drag changes it once the window scaled round the cursor lies mostly there; a move by
-// SetWindowPos changes it at once, inside that SetWindowPos, with the new size at the old top left
-// corner (Stack Overflow 42867637). The overlay's: fitOverlay and the WM_DPICHANGED case.
+// Windows' side as documented and seen; the overlay's through OverlayScreens, sized as fitOverlay sizes it
 struct DeskScreen {
     RECT rect;
     int dpi;
@@ -1024,12 +1021,12 @@ public:
         pump();
     }
 
-    // taken at `from` and dragged to `to` in steps of 9 px, the cursor staying at the same part of the
-    // window (WM_GETDPISCALEDSIZE's remarks); the most fits one step took to settle
+    // taken at `from` and dragged to `to`, the cursor staying at the same part of the window
+    // (WM_GETDPISCALEDSIZE's remarks); the most fits one step took to settle
     int drag(POINT from, POINT to) {
         grabX_ = (double)(from.x - window_.left) / (window_.right - window_.left);
         grabY_ = (double)(from.y - window_.top) / (window_.bottom - window_.top);
-        const int steps = (std::max)(1, (int)(std::max)(std::abs(to.x - from.x), std::abs(to.y - from.y)) / 9);
+        const int steps = (std::max)(1, (int)(std::max)(std::abs(to.x - from.x), std::abs(to.y - from.y)) / STEP_PX);
         int most = 0;
         for (int i = 1; i <= steps && !runaway_; i++) {
             most = (std::max)(most, moveTo({from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps}));
@@ -1037,7 +1034,7 @@ public:
         return most;
     }
 
-    const DeskScreen& largerPart(const RECT& r) const {   // MonitorFromRect: the first of equals
+    const DeskScreen& largerPart(const RECT& r) const {   // MonitorFromRect, the DPI's screen: the first of equals
         const DeskScreen* best = nullptr;
         long long most = 0;
         for (const DeskScreen& s : screens_) {
@@ -1057,8 +1054,11 @@ public:
     bool runaway() const { return runaway_; }
 
 private:
-    static constexpr int BASE = 212;          // overlayHeight() with a ship to name
-    static constexpr int NESTED_MOST = 16;    // deeper: the change that never ends
+    static constexpr int WIDTH = 400;           // MinerGUI::OVERLAY_WIDTH
+    static constexpr int BASE = 212;            // overlayHeight() with a ship to name
+    static constexpr long long SHRINK_MS = 2500;   // FIT_SHRINK_MS: shorter once it wanted less this long
+    static constexpr int STEP_PX = 9, MOVE_MS = 16;   // a drag: a mouse move a frame
+    static constexpr int NESTED_MOST = 16;      // deeper: the change that never ends
 
     const DeskScreen& screenAt(POINT p) const {   // MonitorFromPoint: under it, else the nearest
         const DeskScreen* best = &screens_[0];
@@ -1074,7 +1074,7 @@ private:
         return *best;
     }
     int scale(int value) const { return MulDiv(value, dpi_ * uiScale_, 9600); }
-    int width() const { return (int)std::lround(scale(400) * zoom_); }   // OVERLAY_WIDTH
+    int width() const { return (int)std::lround(scale(WIDTH) * zoom_); }
     // what the unseen paint wants: a little over the base, a pixel or two off the straight
     // line at some DPIs as measured text is
     int wantedHeight() const {
@@ -1084,9 +1084,10 @@ private:
         return (int)std::lround((std::max)(scale(BASE), (std::min)(most, content)) * zoom_);
     }
 
-    // one mouse move of the drag: under the cursor at its size, and Windows' DPI rule
+    // a drag: under the cursor at its size; the DPI changes once the window scaled round the
+    // cursor lies mostly on the new screen
     int moveTo(POINT cursor) {
-        now_ += 16;
+        now_ += MOVE_MS;
         const auto under = [&](int w, int h) -> RECT {
             const LONG x = cursor.x - (LONG)std::lround(w * grabX_), y = cursor.y - (LONG)std::lround(h * grabY_);
             return {x, y, x + w, y + h};
@@ -1135,8 +1136,8 @@ private:
         if (wantH < curH) {
             if (smallerSince_ < 0) {
                 smallerSince_ = now_;
-                timerAt_ = now_ + 2600;
-            } else if (now_ - smallerSince_ >= 2500) {   // FIT_SHRINK_MS
+                timerAt_ = now_ + SHRINK_MS + 100;
+            } else if (now_ - smallerSince_ >= SHRINK_MS) {
                 h = wantH;
                 smallerSince_ = -1;
             }
@@ -1151,7 +1152,8 @@ private:
         return true;
     }
 
-    // SetWindowPos from the overlay's code: another screen's DPI comes inside it
+    // SetWindowPos from the overlay's code: another screen's DPI comes at once, inside it, with the new
+    // size at the old top left corner (Stack Overflow 42867637)
     void setWindowPos(const RECT& to) {
         window_ = to;
         invalid_ = true;
