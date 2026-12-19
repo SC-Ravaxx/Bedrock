@@ -42,4 +42,10 @@ bool readSaleLine(const std::string& rest, SaleCheck& out);
 // The pill's words: "BEST IN STANTON", "4 % UNDER CRU-L1"; "" not checked
 std::wstring salePillWords(const SaleCheck& check);
 
+// UEX's prices are LIVE's economy: a sale is held against them - its P line written, its pill drawn - in LIVE's
+// wallet alone (`channel` as AppPaths::fileChannel names it, "" LIVE's); a PTU sale against them says nothing
+bool saleCheckFor(const std::string& channel);
+// ...the pill's words in the wallet of `channel`: "" in another channel's
+std::wstring salePillIn(const std::string& channel, const SaleCheck& check);
+
 }  // namespace SCMiner

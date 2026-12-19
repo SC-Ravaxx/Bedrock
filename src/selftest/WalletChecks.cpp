@@ -1977,4 +1977,19 @@ void checkWalletSplit(bool& allPassed) {
                        "transfer field takes");
 }
 
+// Where the channels meet the sale check: UEX's prices are LIVE's economy, so a sale is checked and its pill drawn in
+// LIVE's wallet alone - what WalletService asks before a check is kept, and what the page draws
+void checkWalletSaleLiveOnly(bool& allPassed) {
+    using namespace SCMiner;
+    const SaleCheck best = {0, "Stanton", "ARC-L1"}, under = {4, "Stanton", "CRU-L1"};
+    const std::string live = AppPaths::fileChannel("LIVE"), hotfix = AppPaths::fileChannel("HOTFIX"),
+                      ptu = AppPaths::fileChannel("PTU"), preview = AppPaths::fileChannel("TECH-PREVIEW");
+    allPassed &= check(saleCheckFor(live) && saleCheckFor(hotfix) && !saleCheckFor(ptu) && !saleCheckFor(preview) &&
+                           salePillIn(live, best) == L"BEST IN STANTON" &&
+                           salePillIn(live, under) == L"4 % UNDER CRU-L1" && salePillIn(ptu, best).empty() &&
+                           salePillIn(ptu, under).empty(),
+                       "Wallet: a sale is held against UEX's prices, LIVE's economy, in LIVE's wallet alone - a "
+                       "LIVE sale gets its check and pill, a PTU one neither");
+}
+
 }  // namespace selftest_detail

@@ -134,9 +134,10 @@ float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, fl
 }
 
 // A sale's check on its label line, at the line's right end: green at the
-// best, yellow under it; how much of the line it takes (0 for none)
+// best, yellow under it; how much of the line it takes (0 for none, and in
+// another channel's wallet than LIVE's)
 float MinerGUI::drawSalePill(Gdiplus::Graphics& g, const Wallet::Change& c, float right, float baseline) {
-    const std::wstring words = salePillWords(c.sale);
+    const std::wstring words = salePillIn(wallet_.channel, c.sale);
     if (words.empty()) return 0.0f;
     Gdiplus::Font pillFont(&markFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     const Gdiplus::Color colour = c.sale.under == 0 ? COL_GREEN : COL_YELLOW;

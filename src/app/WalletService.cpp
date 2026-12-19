@@ -196,8 +196,8 @@ void Application::serviceWallet() {
             for (const auto& [at, delta] : open) {
                 const std::string what = whatMade(at, delta, events);
                 if (!what.empty()) changed |= wallet_->label(at, what);
-                // ...a sale's price held against UEX's best in its system now (SaleCheck.h)
-                if (!what.empty() && uexPrices_) {
+                // ...a sale's price held against UEX's best in its system now, in LIVE's wallet (SaleCheck.h)
+                if (!what.empty() && uexPrices_ && saleCheckFor(walletChannel_)) {
                     changed |= keepSaleCheck(*wallet_, at, delta, what, library_.trades().trades(), *uexPrices_);
                 }
             }

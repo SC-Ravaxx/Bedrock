@@ -115,6 +115,12 @@ std::wstring salePillWords(const SaleCheck& check) {
     return fill(tr(L"{0} % UNDER {1}"), {std::to_wstring(check.under), capitals(check.terminal)});
 }
 
+bool saleCheckFor(const std::string& channel) { return channel.empty(); }
+
+std::wstring salePillIn(const std::string& channel, const SaleCheck& check) {
+    return saleCheckFor(channel) ? salePillWords(check) : std::wstring();
+}
+
 bool Wallet::keepSale(long long at, const SaleCheck& check) {
     if (!check.known()) return false;
     for (auto s = sessions_.rbegin(); s != sessions_.rend(); ++s) {
