@@ -304,6 +304,9 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
     // marked as a selection, its count in amber. "All", which is no pick at
     // all, is marked in plain ink instead, so amber in this list always
     // means it is narrowed.
+    Gdiplus::StringFormat trimmed;
+    trimmed.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    trimmed.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
     auto filterRow = [&](const wchar_t* label, int kind, int index, bool chosen, const std::wstring& right,
                          const Gdiplus::Color& chipColor, bool hasChip) {
         Gdiplus::RectF row(M, y, leftW, mrowH);
@@ -322,7 +325,11 @@ void MinerGUI::paintCraftingList(Gdiplus::Graphics& g, int cw, int ch) {
             Gdiplus::SolidBrush chip(chipColor);
             g.FillEllipse(&chip, M + scaleF(10), y + mrowH / 2 - scaleF(3), scaleF(6), scaleF(6));
         }
-        g.DrawString(label, -1, &rowFont, Gdiplus::PointF(M + scaleF(22), y + scaleF(1)),
+        // the name ends before the count, a long one on "..." as the Ore
+        // Finder's places do (Recycled Material Composite ran into its 10)
+        const float nx = M + scaleF(22);
+        const float nameW = M + leftW - scaleF(8) - lineWidth(g, right, numFont) - scaleF(6) - nx;
+        g.DrawString(label, -1, &rowFont, Gdiplus::RectF(nx, y + scaleF(1), nameW, mrowH), &trimmed,
                      (chosen || hot) ? &textBrush : &dimBrush);
         Gdiplus::RectF num(M, y + scaleF(3), leftW - scaleF(8), mrowH);
         g.DrawString(right.c_str(), -1, &numFont, num, &rightAlign, narrows ? &accentBrush : &faintBrush);
