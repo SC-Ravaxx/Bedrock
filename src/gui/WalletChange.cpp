@@ -29,6 +29,7 @@ constexpr int HIT_CHANGE = 20, HIT_KIND = 21, HIT_EXPORT = 22;
 // height and the room around one, the room under the last row
 constexpr float KIND_BASE = 16.0f, KIND_CHIPS = 26.0f, CHIP_H = 26.0f, CHIP_GAP = 6.0f, CHIP_PAD = 18.0f,
                 KIND_END = 12.0f;
+constexpr int KINDS_FIRST_ROW = 4;   // the kinds in the panel's first row of chips
 
 }  // namespace
 
@@ -55,16 +56,17 @@ void MinerGUI::drawWalletRow(Gdiplus::Graphics& g, const Wallet::Change& c, cons
     walletRowsAt_.push_back(c.at);
 }
 
-// Where the kinds' chips go under a panel's top: in rows as they fit between
-// `left` and `right`
+// Where the kinds' chips go under a panel's top: the first four in a row, the
+// other three under them, as the approved mockup lays them out; a chip that
+// does not fit beside the one before it (a longer language) starts a row
 std::vector<Gdiplus::RectF> MinerGUI::walletKindChips(Gdiplus::Graphics& g, const Gdiplus::Font& font, float left,
                                                       float right, float top) {
     std::vector<Gdiplus::RectF> chips;
     const float x0 = left + scaleF(10);
     float x = x0, y = top + scaleF(KIND_CHIPS);
-    for (const char* kind : HAND_KINDS) {
-        const float w = lineWidth(g, shownW(kind), font) + scaleF(CHIP_PAD);
-        if (x > x0 && x + w > right) {
+    for (int k = 0; k < HAND_KIND_COUNT; k++) {
+        const float w = lineWidth(g, shownW(HAND_KINDS[k]), font) + scaleF(CHIP_PAD);
+        if (x > x0 && (k == KINDS_FIRST_ROW || x + w > right)) {
             x = x0;
             y += scaleF(CHIP_H + CHIP_GAP);
         }
