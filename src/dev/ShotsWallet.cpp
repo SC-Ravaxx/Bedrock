@@ -208,7 +208,8 @@ void shootWalletGoal(ShotRun& run) {
         run.pump();
         run.shoot(run.gui.windowHandle(), PICK_NAMES[i]);
     }
-    // ...a ship list as long as UEX's (made-up prices), scrolled to its end: the rows whole at the view's edges
+    // ...a ship list as long as UEX's (made-up prices), at its top and scrolled to its end: the rows whole at the
+    // view's edges
     {
         const char* const MORE[] = {"Aegis Avenger Titan", "Anvil Arrow", "Argo MPUV Cargo",
                                     "Crusader Mercury Star Runner", "Drake Cutlass Black", "Drake Corsair",
@@ -223,6 +224,8 @@ void shootWalletGoal(ShotRun& run) {
         }
         run.gui.setWalletGoalShips(many, "");
         run.gui.walletGoalPickForShot(true, 0, L"");
+        run.pump();
+        run.shoot(run.gui.windowHandle(), "main_page_wallet_goal_pick_long.png");
         run.gui.walletPageForShot(0, -1, 100000.0f);   // (held to the list's end when drawn)
         run.pump();
         run.shoot(run.gui.windowHandle(), "main_page_wallet_goal_pick_end.png");
