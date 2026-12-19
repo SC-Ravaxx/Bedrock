@@ -66,6 +66,43 @@ Wallet::Session session(int day, int fromH, int fromM, int toH, int toM, long lo
     return s;
 }
 
+// The Day tab's changes up close: the KIND panel open on the change the log
+// does not explain, the same change with a kind set, and the sales checked
+// against UEX - one the best in its system, one under it; the day as it was
+// afterwards
+void shootWalletLabels(ShotRun& run, const std::vector<Wallet::Session>& standard, long long now) {
+    using V = MinerGUI::WalletView;
+    std::vector<Wallet::Session> sessions = standard;
+    const auto put = [&](const std::vector<Wallet::Session>& list) {
+        V view;
+        view.mode = V::Live;
+        view.sessions = list;
+        view.now = now;
+        run.gui.setWallet(view);
+    };
+    Wallet::Change& unknown = sessions.back().changes.back();   // the evening's last: nothing in the log
+    put(sessions);
+    run.gui.walletPageForShot(0, -1);
+    run.gui.walletKindForShot(unknown.at);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_kind.png");
+    unknown.what = "Fuel and repair";
+    put(sessions);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_kind_set.png");
+    run.gui.walletKindForShot(0);
+    for (Wallet::Session& s : sessions) {
+        for (Wallet::Change& c : s.changes) {
+            if (c.what.rfind("Sold 35 SCU Quantainium", 0) == 0) c.sale = {0, "Stanton", "ARC-L1"};
+            if (c.what.rfind("Sold 2 SCU Gold", 0) == 0) c.sale = {4, "Stanton", "CRU-L1"};
+        }
+    }
+    put(sessions);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_sale_check.png");
+    put(standard);
+}
+
 }  // namespace
 
 void ShotRun::shootWallet() {
@@ -160,6 +197,8 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(2, 2);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_midnight.png");
+    // the changes up close: kinds by hand, sales checked
+    shootWalletLabels(*this, sessions, now);
     // the game closed: the last day
     put(V::Closed, sessions, now);
     gui.walletPageForShot(0, -1);

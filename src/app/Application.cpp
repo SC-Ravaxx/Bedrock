@@ -11,6 +11,7 @@
 #include "Lang.h"
 #include "LauncherStart.h"
 #include "RailOrder.h"
+#include "WalletKinds.h"
 
 namespace SCMiner {
 
@@ -416,6 +417,10 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     // Send does, and what the page says goes along
     gui_->setFeedbackCallback([this](const std::string& text, const std::string& name, bool debugFolder) {
         sendFeedback(text, name, debugFolder);
+    });
+    // ...and the Wallet page's kinds set by hand on its changes (WalletKinds.h)
+    gui_->setWalletKindCallback([this](long long at, const std::string& kind) {
+        if (wallet_) setKindByHand(*wallet_, at, kind);
     });
     serviceFeedback();
     // ...and the Community page's crews, under the same condition

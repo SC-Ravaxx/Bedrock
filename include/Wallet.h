@@ -4,6 +4,8 @@
 // started again meanwhile goes on with the same - and each change in them.
 // wallet.txt in the data folder: a line for each thing that happened, only
 // ever added to.
+#include "SaleCheck.h"
+
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -25,6 +27,7 @@ public:
         long long balance = 0;   // after it
         long long delta = 0;
         std::string what;        // what made it (WalletLog.h); "" not known
+        SaleCheck sale;          // a sale's, against UEX when it was labelled (SaleCheck.h)
     };
     struct Session {
         long long game = 0;      // the game's start (its process), Unix seconds; 0 not known
@@ -49,6 +52,9 @@ public:
     // What made the change at `at`, once it is known; false where no change
     // was at that moment, or it says so already
     bool label(long long at, const std::string& what);
+    // ...and where it was a sale, its check against UEX then (SaleCheck.cpp);
+    // false where no change was at that moment or it was not checked
+    bool keepSale(long long at, const SaleCheck& check);
     void flush();
     const std::vector<Session>& sessions() const { return sessions_; }
 
@@ -58,6 +64,7 @@ public:
 
 private:
     void write(const std::string& line);
+    void loadSale(const std::string& line);   // a "P" line (SaleCheck.cpp)
     std::filesystem::path file_;
     std::vector<Session> sessions_;
     long long writtenTo_ = 0;   // the session's end as the file has it

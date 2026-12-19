@@ -8,6 +8,7 @@
 #include "GuiInternal.h"
 #include "Lang.h"
 #include "RefineryWorth.h"
+#include "WalletKinds.h"
 #include "WalletLog.h"
 #include "WalletPeriods.h"
 
@@ -30,6 +31,7 @@ namespace {
 // together again from its whole sentence. A line of no known kind is shown as
 // it is; in English every line comes out as it went in.
 std::wstring walletWhatW(const std::string& what) {
+    if (isHandKind(what)) return shownW(what);   // a kind set by hand (WalletChange.cpp)
     static const std::string EACH = " \xC2\xB7 ", TIMES = " \xC3\x97 ", TAIL = " each";
     const size_t dot = what.rfind(EACH);
     if (dot != std::string::npos && what.size() > dot + EACH.size() + TAIL.size() &&
@@ -203,6 +205,12 @@ void MinerGUI::walletPeriodForShot(int period) {
 void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
     for (const WalletHit& h : walletHits_) {
         if (!h.rect.Contains(px, py)) continue;
+        if (h.kind >= 20 && h.kind < 30) {
+            // a change's KIND panel, Export CSV (WalletChange.cpp)
+            pressWalletChange(h.kind, h.value);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return;
+        }
         switch (h.kind) {
             case 0:
                 // a day of History's list: its course and changes
@@ -419,6 +427,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             drawSegmented(g, left - scaleF(2), segY, segH, segs, buttonFont, figureFont, scaleF(10), px, hoverMain_);
         for (size_t k = 0; k < places.size(); k++) walletHits_.push_back({places[k], 3, (int)k});
     }
+    drawWalletExport(g, cardX + cardW, segY, segH, buttonFont);
 
     // ---- under them, scrolled as one: a day's course and changes, or
     // History's list ----
@@ -458,7 +467,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const auto changesH = [&](const WalletDay& s) {
         float h = scaleF(44) + scaleF(6) + (s.changes.empty() ? rowStep : 0.0f);
         for (const Wallet::Change& c : s.changes) h += rowStep + (c.what.empty() ? 0.0f : whatH);
-        return h;
+        return h + walletKindRoom(g, s, left, right);
     };
     float contentH = scaleF(24);   // a line saying there is nothing
     if (summed >= 0) {
@@ -615,6 +624,9 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             if (ry + rowH >= view.Y && ry <= view.GetBottom()) {
                 // when, how much, the balance after: on the amount's baseline
                 const float base = ry + fontAscent(deltaFont);
+                drawWalletRow(g, *c,
+                              Gdiplus::RectF(cardX + scaleF(6), base - scaleF(22), cardW - scaleF(12), rowH + scaleF(2)),
+                              view);
                 g.DrawString(clockOf(c->at).c_str(), -1, &bodyFont,
                              Gdiplus::PointF(left + scaleF(8), std::round(base - fontAscent(bodyFont))), &dimBrush);
                 g.DrawString(signedUec(c->delta).c_str(), -1, &deltaFont,
@@ -624,12 +636,15 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                                             scaleF(18)),
                              &rightLine, &dimBrush);
                 if (!c->what.empty()) {
+                    const float whatY = std::round(base + scaleF(5));
+                    const float pillW = drawSalePill(g, *c, right, whatY + fontAscent(smallFont));
                     g.DrawString(walletWhatW(c->what).c_str(), -1, &smallFont,
-                                 Gdiplus::RectF(left + scaleF(8), std::round(base + scaleF(5)), wide - scaleF(8), scaleF(16)),
+                                 Gdiplus::RectF(left + scaleF(8), whatY, wide - scaleF(8) - pillW, scaleF(16)),
                                  &oneLine, &faintBrush);
                 }
             }
             ry += rowH;
+            ry += drawWalletKind(g, *c, left, right, ry - scaleF(6), view);
         }
         y = list.GetBottom() + gap;
     }

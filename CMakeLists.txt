@@ -342,6 +342,9 @@ set(CORE_SOURCES
     src/WalletLogDetail.h
     src/ShipBook.cpp
     src/RefineryWorth.cpp
+    src/WalletKinds.cpp
+    src/SaleCheck.cpp
+    src/WalletCsv.cpp
     src/ProcessCpu.cpp
     ${PLUGIN_RUNTIME_SOURCES}
 )
@@ -432,6 +435,7 @@ set(SOURCES
     src/gui/CrewForm.cpp
     src/gui/LinkForm.cpp
     src/gui/WalletPage.cpp
+    src/gui/WalletChange.cpp
     src/gui/PluginsPage.cpp
     src/Https.cpp
     src/Updater.cpp
@@ -582,6 +586,9 @@ set(HEADERS
     include/WalletLog.h
     include/ShipBook.h
     include/RefineryWorth.h
+    include/WalletKinds.h
+    include/SaleCheck.h
+    include/WalletCsv.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h
@@ -792,6 +799,7 @@ else()
             src/gui/CrewForm.cpp
             src/gui/LinkForm.cpp
             src/gui/WalletPage.cpp
+            src/gui/WalletChange.cpp
             src/gui/PluginsPage.cpp
             src/Https.cpp
             src/Updater.cpp

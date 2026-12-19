@@ -23,6 +23,7 @@ namespace {
 
 struct Place {
     std::string system, place;
+    std::string nickname;   // the terminal's short name
 };
 
 // "Stanton  ·  Crusader": the system and the body the terminal is on or by -
@@ -40,6 +41,7 @@ Place placeOf(const JsonValue& terminal) {
     if (body.empty() && terminal.textOr("space_station_name").empty()) body = terminal.textOr("orbit_name");
     out.place = out.system;
     if (!body.empty() && body != out.system) out.place += (out.place.empty() ? "" : "  \xC2\xB7  ") + body;
+    out.nickname = terminal.textOr("nickname");
     return out;
 }
 
@@ -144,6 +146,7 @@ bool UexPrices::read(const std::string& pricesJson, const std::string& terminals
         if (place != places.end()) {
             offer.system = place->second.system;
             offer.place = place->second.place;
+            offer.nickname = place->second.nickname;
         }
         {
             // the line itself, both ways

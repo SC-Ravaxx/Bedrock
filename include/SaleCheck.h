@@ -1,0 +1,51 @@
+#pragma once
+// A sale at a commodity terminal held against the best price UEX's players
+// report for its commodity in the sale's star system, at the moment the
+// Wallet labels the change the sale made (the app's wallet service): "BEST IN
+// STANTON", "4 % UNDER CRU-L1" on the change's label line. Kept with the
+// change in wallet.txt as of that moment - the line "P <at> <under> <system>
+// · <terminal>", which older builds pass over -, not checked again later.
+#include <string>
+#include <vector>
+
+namespace SCMiner {
+
+class UexPrices;
+class Wallet;
+struct Trade;
+
+struct SaleCheck {
+    int under = -1;          // whole per cent below the best; 0 the best or as good (SALE_SLACK); -1 not checked
+    std::string system;      // the sale's star system, as UEX names it: "Stanton"
+    std::string terminal;    // the best terminal's short name, as UEX gives it: "CRU-L1"
+    bool known() const { return under >= 0; }
+};
+
+// UEX's prices are what players report, and they lag the game's: a sale this
+// close below the best reported counts as the best
+inline constexpr double SALE_SLACK = 0.02;
+
+// The star system of a deal's place as TradeBook keeps it - a station, a town,
+// "Pyro Gateway (Stanton)", the system alone; "" where it does not say
+std::string saleSystem(const std::string& place);
+// A sale (`trade`, sold) against UEX's best sell price for its commodity in
+// its system; not checked where it is no sale, its system is not known or UEX
+// knows no buyer for it there
+SaleCheck checkSale(const Trade& trade, const UexPrices& prices);
+// The sale whose event (eventOf) labelled the change of `delta` at `at` (Unix
+// seconds) `what`: its amount the change's, its words the label's start, the
+// nearest in time within whatMade's half minute; nullptr for none
+const Trade* saleBehind(long long at, long long delta, const std::string& what, const std::vector<Trade>& trades);
+// ...checked and kept with the change; true where the wallet got a check
+bool keepSaleCheck(Wallet& wallet, long long at, long long delta, const std::string& what,
+                   const std::vector<Trade>& trades, const UexPrices& prices);
+
+// A check as the rest of its line in wallet.txt, after "P <at> " - "4 Stanton
+// · CRU-L1" -, and back; false for a line broken off
+std::string saleLine(const SaleCheck& check);
+bool readSaleLine(const std::string& rest, SaleCheck& out);
+
+// The pill's words: "BEST IN STANTON", "4 % UNDER CRU-L1"; "" not checked
+std::wstring salePillWords(const SaleCheck& check);
+
+}  // namespace SCMiner

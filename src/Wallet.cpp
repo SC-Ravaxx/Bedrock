@@ -23,7 +23,7 @@ Wallet::Wallet(std::filesystem::path file) : file_(std::move(file)) {}
 
 // The lines: "S <game> <from> <balance>" a session started, "C <at>
 // <balance>" a change in it, "E <to>" it was still seen then, "L <at>
-// <what>" what made the change at that moment
+// <what>" what made the change at that moment, "P <at> ..." its sale's check
 void Wallet::load() {
     sessions_.clear();
     writtenTo_ = 0;
@@ -60,6 +60,8 @@ void Wallet::load() {
                 c->what = what;
                 break;
             }
+        } else if (kind == 'P') {
+            loadSale(line);
         }
     }
     if (!sessions_.empty()) writtenTo_ = sessions_.back().to;

@@ -9,6 +9,7 @@
 #include "MiningHardware.h"
 #include "TextTools.h"
 #include "Wallet.h"
+#include "WalletKinds.h"
 #include "WalletLogDetail.h"
 
 #include <algorithm>
@@ -302,6 +303,7 @@ bool eventOf(const RefineryOrder& order, MoneyEvent& out) {
 
 std::string walletKindOf(const std::string& what) {
     if (what.empty()) return TR_NOOP("Not known");
+    if (isHandKind(what)) return what;   // set by hand: the kind itself
     const auto starts = [&](const char* head) { return what.rfind(head, 0) == 0; };
     if (starts("Contract")) return TR_NOOP("Contracts");
     if (starts("Insurance claim")) return TR_NOOP("Insurance claims");

@@ -29,6 +29,10 @@
 #include "TelemetrySeat.h"
 #include "WalletPeriods.h"
 #include "Portability.h"
+#include "SaleCheck.h"
+#include "UexPrices.h"
+#include "WalletCsv.h"
+#include "WalletKinds.h"
 
 #include <atomic>
 #include <chrono>
@@ -38,6 +42,7 @@
 #include <map>
 #include <string>
 #include <thread>
+#include <tuple>
 
 namespace selftest_detail {
 
@@ -1286,6 +1291,197 @@ void checkWalletPeriods(bool& allPassed) {
                         kinds.spent == Rows{{"Refinery", -42600}, {"Insurance claims", -30000}};
         allPassed &= check(ok, "Wallet: what the last 7 days earned and spent by kind - their changes alone, the most "
                                "first");
+    }
+}
+
+
+// The Wallet's changes up close: a kind set by hand where the log says
+// nothing, the CSV export, a sale held against UEX's best price in its system
+// (WalletKinds.h, WalletCsv.h, SaleCheck.h). Balances and prices made up.
+void checkWalletLabels(bool& allPassed) {
+    using namespace SCMiner;
+    namespace fs = std::filesystem;
+    const TempFolder temp("bedrock_selftest_wallet_labels");
+    const fs::path file = temp.path() / "wallet.txt";
+    const long long GAME = 1797600000, T0 = 1797600100;
+    const std::string SOLD = "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station";
+    {
+        // a change the log does not explain, and one it named
+        Wallet w(file);
+        w.load();
+        bool ok = w.seen(500000, T0, GAME) && w.seen(498850, T0 + 60, GAME) && w.seen(811730, T0 + 120, GAME);
+        ok &= w.label(T0 + 120, SOLD);
+        ok &= setKindByHand(w, T0 + 60, "Fuel and repair");
+        ok &= !setKindByHand(w, T0 + 120, "Fines");          // the log said what it was
+        ok &= !setKindByHand(w, T0 + 60, "Groceries");       // no kind of the panel's
+        Wallet again(file);
+        again.load();
+        const auto& c = again.sessions().at(0).changes;
+        ok &= c.size() == 2 && c[0].what == "Fuel and repair" && c[1].what == SOLD;
+        // ...set again to another kind, as the panel lets it
+        ok &= setKindByHand(again, T0 + 60, "Fines");
+        Wallet third(file);
+        third.load();
+        allPassed &= check(ok && third.sessions().at(0).changes[0].what == "Fines" && kindByHand("") &&
+                               kindByHand("Other") && !kindByHand(SOLD),
+                           "Wallet: a kind set by hand on a change the log does not explain - kept over a reload and "
+                           "set again; never on a change the log named, never a word that is no kind");
+    }
+    {
+        const bool ok = labelWanted("", T0, T0 + 179, false, false) && !labelWanted("", T0, T0 + 180, false, false) &&
+                        labelWanted("", T0, T0 + 4000, true, false) &&
+                        labelWanted("Insurance claim", T0, T0 + 4000, false, true) &&
+                        !labelWanted("Insurance claim", T0, T0 + 10, false, false) &&
+                        !labelWanted("Fuel and repair", T0, T0 + 10, true, true) && !labelWanted(SOLD, T0, T0 + 10, true, true);
+        allPassed &= check(ok, "Wallet: the automatic labelling names a change without a label - three minutes after it, "
+                               "the whole session while Bedrock starts - and a claim once a ship is learned; a kind set by "
+                               "hand it never names again");
+    }
+    {
+        bool own = true;
+        for (const char* kind : HAND_KINDS) own &= walletKindOf(kind) == kind && isHandKind(kind);
+        // the Summary's sum by kind, over a day with a kind set by hand
+        Wallet w(file);
+        w.load();
+        std::map<std::string, long long> spent;
+        for (const Wallet::Change& c : w.sessions().at(0).changes) {
+            if (c.delta < 0) spent[walletKindOf(c.what)] += c.delta;
+        }
+        allPassed &= check(own && HAND_KIND_COUNT == 7 && spent.size() == 1 && spent["Fines"] == -1150 &&
+                               walletKindOf("Medical supplies") == "Items",
+                           "Wallet: a kind set by hand counts as itself in the Summary - each of the seven");
+    }
+    {
+        // two days, the later one first in the list; a label with the middle
+        // dot and the times sign, one with quotes and a comma, a kind set by
+        // hand, a change of no known kind
+        const auto change = [](long long at, long long delta, long long balance, const char* what) {
+            Wallet::Change c;
+            c.at = at;
+            c.delta = delta;
+            c.balance = balance;
+            c.what = what;
+            return c;
+        };
+        Wallet::Session day19, day18;
+        day19.changes = {change(1797687341, 18400, 704320, "Sold 2 SCU Gold \xC2\xB7 ARC-L1 Wide Forest Station"),
+                         change(1797708720, -16338, 687982, "Fuel and repair"),
+                         change(1797710970, 25000, 712982, "Contract: \"Crash, the Party\""),
+                         change(1797711245, -1150, 711832, "")};
+        day18.changes = {
+            change(1797638399, -4230, 685920, "Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each")};
+        const auto utc = [](long long at) {
+            const std::time_t t = (std::time_t)at;
+            std::tm out{};
+            gmtime_s(&out, &t);
+            return out;
+        };
+        const std::string want =
+            "\xEF\xBB\xBF"
+            "Date,Time,Change,Balance,Kind,What\r\n"
+            "2026-12-18,23:59:59,-4230,685920,Ammunition,Bought 30 \xC3\x97 P8-ARM Rifle Magazine (30 cap) \xC2\xB7 141 each\r\n"
+            "2026-12-19,13:35:41,18400,704320,Commodities,Sold 2 SCU Gold \xC2\xB7 ARC-L1 Wide Forest Station\r\n"
+            "2026-12-19,19:32:00,-16338,687982,Fuel and repair,Fuel and repair\r\n"
+            "2026-12-19,20:09:30,25000,712982,Contracts,\"Contract: \"\"Crash, the Party\"\"\"\r\n"
+            "2026-12-19,20:14:05,-1150,711832,Not known,\r\n";
+        allPassed &= check(walletCsv({day19, day18}, utc) == want && csvField("a\nb") == "\"a\nb\"" && csvField("plain") == "plain",
+                           "Wallet: the CSV export byte for byte - a BOM, the header, a row per change oldest first, "
+                           "plain integers, the kind, quotes and commas as RFC 4180 has them, CR LF");
+    }
+    // ---- a sale held against UEX's best price in its system ----
+    const long long now = 1797711245;
+    UexPrices prices;
+    {
+        const std::string terminals =
+            "{\"status\":\"ok\",\"data\":["
+            "{\"id\":1,\"star_system_name\":\"Stanton\",\"space_station_name\":\"ARC-L1 Wide Forest Station\",\"nickname\":\"ARC-L1\"},"
+            "{\"id\":2,\"star_system_name\":\"Stanton\",\"space_station_name\":\"CRU-L1 Ambitious Dream Station\",\"nickname\":\"CRU-L1\"},"
+            "{\"id\":3,\"star_system_name\":\"Pyro\",\"space_station_name\":\"Ruin Station\",\"nickname\":\"Ruin Station\"}]}";
+        std::string rows;
+        for (const auto& [terminal, commodity, price] : std::vector<std::tuple<int, const char*, int>>{
+                 {1, "Quantainium", 8940}, {1, "Gold", 9200}, {2, "Gold", 9600}, {3, "Gold", 9900}}) {
+            if (!rows.empty()) rows += ",";
+            rows += "{\"id_terminal\":" + std::to_string(terminal) + ",\"terminal_name\":\"Admin - " +
+                    (terminal == 2 ? "CRU-L1" : terminal == 1 ? "ARC-L1" : "Ruin Station") + "\",\"commodity_name\":\"" +
+                    commodity + "\",\"price_sell\":" + std::to_string(price) + ",\"status_sell\":3,\"date_modified\":" +
+                    std::to_string(now - 86400) + "}";
+        }
+        std::string why;
+        prices.read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, now, why);
+    }
+    const auto sale = [](const char* stamp, const char* resource, double scu, double total, const char* place) {
+        Trade t;
+        t.stamp = stamp;
+        t.sold = true;
+        t.resource = resource;
+        t.scu = scu;
+        t.total = total;
+        t.place = place;
+        return t;
+    };
+    const char* QUANTAINIUM = "bde5a2c8-2ef4-46ac-9403-2fcb79e4016c";
+    const char* GOLD = "21825507-7923-4683-9bf3-9cfe316940e3";
+    {
+        const SaleCheck best = checkSale(sale("2026-12-19T19:32:00.000", QUANTAINIUM, 35, 312880, "ARC-L1 Wide Forest Station"), prices);
+        const SaleCheck under = checkSale(sale("2026-12-19T13:35:41.000", GOLD, 2, 18400, "ARC-L1 Wide Forest Station"), prices);
+        const SaleCheck close = checkSale(sale("2026-12-19T13:36:00.000", GOLD, 10, 94200, "ARC-L1 Wide Forest Station"), prices);
+        const SaleCheck pyro = checkSale(sale("2026-12-19T13:37:00.000", GOLD, 1, 9000, "Ruin Station"), prices);
+        allPassed &= check(best.under == 0 && best.system == "Stanton" && salePillWords(best) == L"BEST IN STANTON" &&
+                               close.under == 0,
+                           "Wallet: a sale within 2 % of UEX's best price in its system, or above it, is the best there "
+                           "- BEST IN STANTON");
+        allPassed &= check(under.under == 4 && under.terminal == "CRU-L1" && salePillWords(under) == L"4 % UNDER CRU-L1" &&
+                               checkSale(sale("2026-12-19T13:38:00.000", GOLD, 10, 94000, "ARC-L1"), prices).under == 2 &&
+                               pyro.under == 9 && pyro.system == "Pyro" && pyro.terminal == "Ruin Station",
+                           "Wallet: a sale under UEX's best in its system says by how much, rounded, and where the best "
+                           "is, by UEX's short name of the terminal - 4 % UNDER CRU-L1; Pyro's prices for a sale in Pyro");
+        const SaleCheck noPrice = checkSale(sale("2026-12-19T13:39:00.000", QUANTAINIUM, 1, 9000, "Ruin Station"), prices);
+        const SaleCheck nowhere = checkSale(sale("2026-12-19T13:40:00.000", GOLD, 1, 9000, ""), prices);
+        const SaleCheck unknown = checkSale(sale("2026-12-19T13:41:00.000", GOLD, 1, 9000, "Somewhere Else"), prices);
+        Trade bought = sale("2026-12-19T13:42:00.000", GOLD, 1, 9000, "ARC-L1 Wide Forest Station");
+        bought.sold = false;
+        allPassed &= check(!noPrice.known() && !nowhere.known() && !unknown.known() && !checkSale(bought, prices).known() &&
+                               salePillWords(noPrice).empty(),
+                           "Wallet: no check of a sale without a UEX price in its system, or where its system is not "
+                           "known, nor of a purchase");
+    }
+    {
+        // the sale that labelled a change, checked and kept with it; read back
+        const std::vector<Trade> trades = {
+            sale("2026-12-19T13:35:40.000", GOLD, 2, 18400, "ARC-L1 Wide Forest Station"),
+            sale("2026-12-19T19:31:59.000", QUANTAINIUM, 35, 312880, "ARC-L1 Wide Forest Station")};
+        const long long goldAt = TradeBook::millisOf("2026-12-19T13:35:40.000") / 1000 + 1;
+        const long long quantAt = TradeBook::millisOf("2026-12-19T19:31:59.000") / 1000 + 1;
+        const std::string goldWhat = "Sold 2 SCU Gold \xC2\xB7 ARC-L1 Wide Forest Station";
+        const fs::path sales = temp.path() / "sales.txt";
+        const SaleCheck goldCheck = checkSale(trades[0], prices), quantCheck = checkSale(trades[1], prices);
+        const auto same = [](const SaleCheck& a, const SaleCheck& b) {
+            return a.under == b.under && a.system == b.system && a.terminal == b.terminal;
+        };
+        bool ok = goldCheck.known() && quantCheck.known();
+        {
+            Wallet w(sales);
+            ok &= w.seen(400000, goldAt - 600, GAME) && w.seen(418400, goldAt, GAME) && w.seen(731280, quantAt, GAME) &&
+                  w.seen(730130, quantAt + 60, GAME);
+            ok &= w.label(goldAt, goldWhat) && keepSaleCheck(w, goldAt, 18400, goldWhat, trades, prices);
+            const std::string quantWhat = "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station";
+            ok &= w.label(quantAt, quantWhat) && keepSaleCheck(w, quantAt, 312880, quantWhat, trades, prices);
+            // not a sale's change, nor a sale of another amount
+            ok &= !keepSaleCheck(w, quantAt + 60, -1150, "", trades, prices) &&
+                  saleBehind(goldAt, 18000, goldWhat, trades) == nullptr && saleBehind(goldAt, 18400, goldWhat, trades) == &trades[0];
+        }
+        Wallet w(sales);
+        w.load();
+        const auto& c = w.sessions().at(0).changes;
+        ok &= c.size() == 3 && same(c[0].sale, goldCheck) && same(c[1].sale, quantCheck) && !c[2].sale.known() &&
+              c[0].what == goldWhat;
+        const std::string text = readFile(sales);
+        ok &= text.find("\nP " + std::to_string(goldAt) + " " + saleLine(goldCheck) + "\n") != std::string::npos &&
+              saleLine({4, "Stanton", "CRU-L1"}) == "4 Stanton \xC2\xB7 CRU-L1";
+        SaleCheck broken;
+        ok &= !readSaleLine("x Stanton \xC2\xB7 CRU-L1", broken) && !readSaleLine("4 Stanton", broken);
+        allPassed &= check(ok, "Wallet: a sale's check made when its change is labelled - the sale found by its amount and "
+                               "words - kept in the wallet file and read back with its change");
     }
 }
 

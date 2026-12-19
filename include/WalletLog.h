@@ -118,7 +118,7 @@ std::string whatMade(long long at, long long delta, const std::vector<MoneyEvent
 // What kind of thing a change was, by what made it (whatMade's words), for
 // the Wallet's summary: "Commodities", "Refinery", "Contracts", "Insurance
 // claims", "Ammunition", "Weapons", "Armor", "Medical", "Mining gear",
-// "Items"; "Not known" where nothing was said
+// "Items"; "Not known" where nothing was said; a kind set by hand itself (WalletKinds.h)
 std::string walletKindOf(const std::string& what);
 
 }  // namespace SCMiner

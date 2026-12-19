@@ -10,6 +10,7 @@ namespace SCMiner {
 // from cheapestBuy, one that sells it
 struct UexOffer {
     std::string terminal;    // "TDD Orison"
+    std::string nickname;    // its short name, as UEX's terminal list has it: "CRU-L1"; "" not said
     std::string place;       // "Stanton  ·  Crusader", the Ore Finder's separator
     std::string system;      // "Stanton"
     double price = 0;        // aUEC it pays for one SCU (asks, from cheapestBuy)

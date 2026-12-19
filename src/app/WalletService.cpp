@@ -6,6 +6,8 @@
 #include "AppPaths.h"
 #include "GameFiles.h"
 #include "GameLogPlaces.h"
+#include "SaleCheck.h"
+#include "WalletKinds.h"
 
 #include <algorithm>
 #include <cctype>
@@ -177,9 +179,7 @@ void Application::serviceWallet() {
         const long long sessionFrom = wallet_->sessions().back().from;
         std::vector<std::pair<long long, long long>> open;   // when, how much
         for (const Wallet::Change& c : wallet_->sessions().back().changes) {
-            if ((c.what.empty() && (starting || secondsNow - c.at < 180)) || (shipsNew && c.what == "Insurance claim")) {
-                open.emplace_back(c.at, c.delta);
-            }
+            if (labelWanted(c.what, c.at, secondsNow, starting, shipsNew)) open.emplace_back(c.at, c.delta);
         }
         if (!open.empty()) {
             std::vector<MoneyEvent> events = walletLog_.named();
@@ -195,6 +195,10 @@ void Application::serviceWallet() {
             for (const auto& [at, delta] : open) {
                 const std::string what = whatMade(at, delta, events);
                 if (!what.empty()) changed |= wallet_->label(at, what);
+                // ...a sale's price held against UEX's best in its system now (SaleCheck.h)
+                if (!what.empty() && uexPrices_) {
+                    changed |= keepSaleCheck(*wallet_, at, delta, what, library_.trades().trades(), *uexPrices_);
+                }
             }
         }
     }

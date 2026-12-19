@@ -689,6 +689,8 @@ bool MinerGUI::processMessages() {
                             showLoadout(false);
                             continue;
                         }
+                        // ...and a Wallet change's KIND panel (WalletChange.cpp)
+                        if (closeWalletKind()) continue;
                         break;
                     case 'B':
                         toggleCrafting();
