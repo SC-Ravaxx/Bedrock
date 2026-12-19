@@ -6,12 +6,12 @@
 #include "WalletCsv.h"
 #include "WalletKinds.h"
 #include "WalletSplit.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
 
 namespace SCMiner {
 
@@ -202,9 +202,8 @@ void MinerGUI::exportWalletCsv() {
                        dialogFilter({{tr(L"CSV file (*.csv)"), L"*.csv"}, {tr(L"All files"), L"*.*"}}).c_str(),
                        tr(L"Export CSV"), L"csv");
     if (path.empty()) return;   // thought better of it
-    const std::string text = walletCsv(wallet_.sessions);
-    std::ofstream out(std::filesystem::path(path), std::ios::binary | std::ios::trunc);
-    out.write(text.data(), (std::streamsize)text.size());
+    // (a write that fails says nothing, as before)
+    WholeFile::write(std::filesystem::path(path), walletCsv(wallet_.sessions));
 }
 
 bool MinerGUI::closeWalletPanel() {

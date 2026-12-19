@@ -136,6 +136,14 @@ std::wstring formatNumber(long long value) {
     return negative ? L"-" + digits : digits;
 }
 
+std::wstring aUec(long long v) {
+    std::wstring s = std::to_wstring(v < 0 ? -v : v);
+    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, L",");
+    return (v < 0 ? L"\u2212" : L"") + s;
+}
+
+std::wstring signedUec(long long v) { return (v > 0 ? L"+" : L"") + aUec(v); }
+
 void addRoundRect(Gdiplus::GraphicsPath& path, const Gdiplus::RectF& r, float radius) {
     float d = radius * 2.0f;
     path.AddArc(r.X, r.Y, d, d, 180, 90);
@@ -287,6 +295,18 @@ void strokeRoundRect(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius
                  (std::max)(0.5f, radius - in));
     Gdiplus::Pen pen(stroke, width);
     g.DrawPath(&pen, &path);
+}
+
+void drawTickBox(Gdiplus::Graphics& g, const Gdiplus::RectF& box, float radius, bool ticked, bool hot,
+                 const Gdiplus::Color& fill, float pen, const Gdiplus::PointF (&tick)[3]) {
+    if (!ticked) {
+        strokeRoundRect(g, box, radius, hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
+        return;
+    }
+    fillRoundRect(g, box, radius, fill);
+    Gdiplus::Pen ink(COL_ACCENT_INK, pen);
+    g.DrawLine(&ink, box.X + tick[0].X, box.Y + tick[0].Y, box.X + tick[1].X, box.Y + tick[1].Y);
+    g.DrawLine(&ink, box.X + tick[1].X, box.Y + tick[1].Y, box.X + tick[2].X, box.Y + tick[2].Y);
 }
 
 // Cards stand off the window by their tone alone. In the overlay, over the

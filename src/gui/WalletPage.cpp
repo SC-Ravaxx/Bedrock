@@ -70,14 +70,6 @@ std::wstring walletWhatW(const std::string& what) {
     return fill(tr(L"Bought {0}"), {toW(rest)});
 }
 
-std::wstring aUec(long long v) {
-    std::wstring s = std::to_wstring(v < 0 ? -v : v);
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, L",");
-    return (v < 0 ? L"\u2212" : L"") + s;
-}
-
-std::wstring signedUec(long long v) { return (v > 0 ? L"+" : L"") + aUec(v); }
-
 // The balance card's label, and the channel the wallet is of where it is not
 // LIVE's ("BALANCE  \u00B7  PTU")
 std::wstring balanceLabel(const std::string& channel) {

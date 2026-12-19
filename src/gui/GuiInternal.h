@@ -80,6 +80,7 @@ constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
 #define TIMER_CREW_COPIED  19   // a crew's name or handle copied: "Copied" a moment, then its words again
 #define TIMER_PASSPHRASE_CARET 20   // the Settings' passphrase field's caret, blinking
 #define TIMER_WALLET_COPIED 21  // a Wallet share copied: "Copied" a moment, then Copy again
+constexpr UINT COPIED_MS = 2000;   // how long a name, a handle or a share copied says "Copied"
 #ifndef WM_APP
 #define WM_APP 0x8000   // (the Linux shim has none)
 #endif
@@ -153,6 +154,9 @@ std::wstring groupNameW(const std::string& name);
 
 // 1,234,567: the digits grouped by three, then the sign ("-126,000")
 std::wstring formatNumber(long long value);
+// The Wallet's aUEC: 1,234,567, a minus sign (U+2212) before a loss; signedUec puts a + before a gain
+std::wstring aUec(long long v);
+std::wstring signedUec(long long v);
 
 void addRoundRect(Gdiplus::GraphicsPath& path, const Gdiplus::RectF& r, float radius);
 
@@ -182,6 +186,11 @@ void fillRoundRect(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius,
 
 void strokeRoundRect(Gdiplus::Graphics& g, const Gdiplus::RectF& r, float radius,
                      const Gdiplus::Color& stroke, float width = 1.0f);
+
+// A tick box (the Feedback page's, the SPLIT panel's): ticked, filled in `fill` with a tick `pen` wide through
+// `tick`'s three points (from the box's corner); else its edge alone, faint unless `hot`
+void drawTickBox(Gdiplus::Graphics& g, const Gdiplus::RectF& box, float radius, bool ticked, bool hot,
+                 const Gdiplus::Color& fill, float pen, const Gdiplus::PointF (&tick)[3]);
 
 extern bool g_cardHairline;
 

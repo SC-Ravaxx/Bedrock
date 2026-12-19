@@ -23,8 +23,6 @@ constexpr float BILL_TOP = 64.0f, BILL_BOX = 12.0f, BILL_BASE = 75.0f, BILL_ROW 
 // ...across: a stepper's button, the count between them, the gaps there and to the words, the bill's words after
 // its box, "each" before the share
 constexpr float STEP_W = 26.0f, COUNT_W = 34.0f, STEP_GAP = 4.0f, WORD_GAP = 10.0f, BILL_WORDS = 20.0f, EACH_GAP = 8.0f;
-// How long Copy says "Copied", as the Community page's
-constexpr UINT COPIED_MS = 2000;
 
 // A text's ink, as wide as GDI+ draws it: its measure less the sixth of an em kept clear either side
 float inkWidth(Gdiplus::Graphics& g, const std::wstring& words, const Gdiplus::Font& font) {
@@ -113,14 +111,9 @@ float MinerGUI::drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, f
         const Gdiplus::RectF row(rowX, box.Y - scaleF(5), amountX + inkWidth(g, amount, figureFont) + scaleF(4) - rowX,
                                  box.Height + scaleF(10));
         const bool hot = seen(row);
-        if (walletSplitBill_) {
-            fillRoundRect(g, box, scaleF(3), hot ? COL_ACCENT_HI : COL_ACCENT);
-            Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.8f));
-            g.DrawLine(&tick, box.X + scaleF(2.7f), box.Y + scaleF(6.0f), box.X + scaleF(4.9f), box.Y + scaleF(8.7f));
-            g.DrawLine(&tick, box.X + scaleF(4.9f), box.Y + scaleF(8.7f), box.X + scaleF(9.3f), box.Y + scaleF(3.3f));
-        } else {
-            strokeRoundRect(g, box, scaleF(3), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
-        }
+        const Gdiplus::PointF tick[3] = {
+            {scaleF(2.7f), scaleF(6.0f)}, {scaleF(4.9f), scaleF(8.7f)}, {scaleF(9.3f), scaleF(3.3f)}};
+        drawTickBox(g, box, scaleF(3), walletSplitBill_, hot, hot ? COL_ACCENT_HI : COL_ACCENT, scaleF(1.8f), tick);
         drawOnBaseline(g, words, bodyFont, hot ? text : dim, wordsX, base);
         drawOnBaseline(g, amount, figureFont, red, amountX, base);
         walletHit(row, view, HIT_BILL, 0);

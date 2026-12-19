@@ -40,14 +40,6 @@ const wchar_t* activityName(WalletActivity activity) {
     return tr(L"Other");
 }
 
-std::wstring aUecW(long long v) {
-    std::wstring s = std::to_wstring(v < 0 ? -v : v);
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, L",");
-    return (v < 0 ? L"\u2212" : L"") + s;
-}
-
-std::wstring signedW(long long v) { return (v > 0 ? L"+" : L"") + aUecW(v); }
-
 // 6 h 40 min, 2 h 05 min, 20 min: a time played as the mockup has it (the
 // time's existing keys)
 std::wstring hoursW(long long seconds) {
@@ -89,7 +81,9 @@ struct Section {
     std::vector<Line> lines;
 };
 
-Line moneyLine(std::wstring left, long long aUec) { return {std::move(left), signedW(aUec), aUec > 0 ? 1 : aUec < 0 ? -1 : 0}; }
+Line moneyLine(std::wstring left, long long money) {
+    return {std::move(left), signedUec(money), money > 0 ? 1 : money < 0 ? -1 : 0};
+}
 
 // What an opened row shows, section by section - only those with lines
 std::vector<Section> sectionsOf(WalletActivity activity, const ActivitySums& sums) {
@@ -239,14 +233,14 @@ float MinerGUI::drawWalletActivity(Gdiplus::Graphics& g, const Gdiplus::RectF& a
         const long long money = sums.aUec[(int)a];
         whole(ry + scaleF(13), sumFont);
         drawOnBaseline(g, activityName(a), bodyFont, textBrush, nameX, ry + scaleF(12));
-        drawOnBaselineRight(g, signedW(money), sumFont, toneBrush(money > 0 ? 1 : money < 0 ? -1 : 0), left, sumRight,
+        drawOnBaselineRight(g, signedUec(money), sumFont, toneBrush(money > 0 ? 1 : money < 0 ? -1 : 0), left, sumRight,
                             ry + scaleF(13));
         if (!sections.empty() && !open) drawOnBaselineRight(g, L"\u203A", markFont, faintBrush, left, markRight, ry + scaleF(13));
         // the time recorded, and what an hour of it brought (Other: the time alone)
         long long perHour = 0;
         if (activityAnHour(sums, a, perHour)) {
             std::wstring words = hoursW(sums.seconds[(int)a]);
-            if (a != WalletActivity::Other) words += L"  \u00B7  " + aUecW(perHour) + L" " + tr(L"an hour");
+            if (a != WalletActivity::Other) words += L"  \u00B7  " + aUec(perHour) + L" " + tr(L"an hour");
             whole(ry + scaleF(28), smallFont);
             drawOnBaseline(g, words, smallFont, faintBrush, nameX, ry + scaleF(28));
         }

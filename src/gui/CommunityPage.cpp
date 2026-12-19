@@ -54,7 +54,6 @@ void discordMark(Gdiplus::Graphics& g, float x, float y, float size, const Gdipl
 }
 
 constexpr float CREW_GAP = 10.0f;   // between two crews' cards
-constexpr UINT COPIED_MS = 2000;    // how long a copied name says "Copied"
 constexpr float TITLE_ROW = 20.0f;  // a named crew's title over its handle's row
 
 // A check mark `size` pixels square from (x, y), in `ink`: a linked

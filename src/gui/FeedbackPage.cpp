@@ -600,14 +600,9 @@ void MinerGUI::drawFeedbackPage(Gdiplus::Graphics& g, int cw, int ch) {
         const bool hot = fbState_ != FeedbackState::Sending && isHot(hoverMain_, fbTickRect_);
         drawButton(g, fbTickRect_, L"", buttonFont, ButtonKind::Secondary, hot, radius);
         const Gdiplus::RectF box(fbTickRect_.X + boxPad, fbTickRect_.Y + (fbTickRect_.Height - boxS) / 2.0f, boxS, boxS);
-        if (fbAttach_) {
-            fillRoundRect(g, box, scaleF(2), COL_ACCENT);
-            Gdiplus::Pen tick(COL_ACCENT_INK, scaleF(1.8f));
-            g.DrawLine(&tick, box.X + scaleF(2.5f), box.Y + scaleF(5.5f), box.X + scaleF(4.5f), box.Y + scaleF(8));
-            g.DrawLine(&tick, box.X + scaleF(4.5f), box.Y + scaleF(8), box.X + scaleF(8.5f), box.Y + scaleF(3));
-        } else {
-            strokeRoundRect(g, box, scaleF(2), hot ? COL_TEXT_DIM : COL_TEXT_FAINT);
-        }
+        const Gdiplus::PointF tick[3] = {
+            {scaleF(2.5f), scaleF(5.5f)}, {scaleF(4.5f), scaleF(8)}, {scaleF(8.5f), scaleF(3)}};
+        drawTickBox(g, box, scaleF(2), fbAttach_, hot, COL_ACCENT, scaleF(1.8f), tick);
         Gdiplus::StringFormat middleLeft;
         middleLeft.SetLineAlignment(Gdiplus::StringAlignmentCenter);
         middleLeft.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
