@@ -128,7 +128,7 @@ std::wstring toW(const std::string& s) {
     return out;
 }
 
-std::wstring formatNumber(int value) {
+std::wstring formatNumber(long long value) {
     std::wstring s = std::to_wstring(value);
     int insertPos = static_cast<int>(s.length()) - 3;
     while (insertPos > 0) {

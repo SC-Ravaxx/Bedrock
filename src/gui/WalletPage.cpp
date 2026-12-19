@@ -204,8 +204,8 @@ void MinerGUI::walletPeriodForShot(int period) {
 void MinerGUI::pressWallet(HWND hwnd, float px, float py) {
     for (const WalletHit& h : walletHits_) {
         if (!h.rect.Contains(px, py)) continue;
-        if (h.kind >= 20 && h.kind < 30) {
-            // a change's KIND panel, Export CSV (WalletChange.cpp)
+        if ((h.kind >= 20 && h.kind < 30) || (h.kind >= 40 && h.kind < 45)) {
+            // a change's panel - KIND, SPLIT -, Export CSV (WalletChange.cpp, WalletSplitPanel.cpp)
             pressWalletChange(h.kind, h.value);
             InvalidateRect(hwnd, nullptr, FALSE);
             return;
@@ -471,7 +471,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
     const auto changesH = [&](const WalletDay& s) {
         float h = scaleF(44) + scaleF(6) + (s.changes.empty() ? rowStep : 0.0f);
         for (const Wallet::Change& c : s.changes) h += rowStep + (c.what.empty() ? 0.0f : whatH);
-        return h + walletKindRoom(g, s, left, right);
+        return h + walletPanelRoom(g, s, left, right);
     };
     float contentH = scaleF(24);   // a line saying there is nothing
     if (summed >= 0) {
@@ -648,7 +648,7 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
                 }
             }
             ry += rowH;
-            ry += drawWalletKind(g, *c, left, right, ry - scaleF(6), view);
+            ry += drawWalletPanel(g, *c, left, right, ry - scaleF(6), view);
         }
         y = list.GetBottom() + gap;
     }

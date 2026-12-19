@@ -21,6 +21,7 @@
 #include "ColourScheme.h"
 #include "GameTelemetry.h"
 #include "Wallet.h"
+#include "WalletSplit.h"
 #include "PhoneServer.h"
 #include "MiningData.h"
 #include "MarkerLabel.h"
@@ -930,8 +931,10 @@ public:
     // Where the phone's Wallet view has the hit of `kind` and `value`
     // (WalletHit), in the pixels of the picture last drawn of it; false none
     bool walletSpotForShot(int kind, int value, int& x, int& y);
-    // ...the KIND panel open under the change made at `at` (Unix seconds; 0 none)
-    void walletKindForShot(long long at);
+    // ...the panel open under the change made at `at` (Unix seconds; 0 none): KIND or SPLIT, by what it is
+    void walletOpenForShot(long long at);
+    // ...the SPLIT panel among `players`, its button saying "Copied" or not
+    void walletSplitForShot(int players, bool copied);
     // A kind set by hand on a change (WalletKinds.h), for the app to keep
     using WalletKindCallback = std::function<void(long long at, const std::string& kind)>;
     void setWalletKindCallback(WalletKindCallback callback) { onWalletKind_ = std::move(callback); }
@@ -2162,24 +2165,38 @@ private:
     void leaveWalletPage();
     void drawWalletPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressWallet(HWND hwnd, float px, float py);
-    // The Day tab's changes up close (WalletChange.cpp): the change whose KIND panel is open (0 none), the rows'
-    // moments by the hit's value, where a kind set there goes, and the pieces the page draws
-    long long walletKindOpen_ = 0;
+    // The Day tab's changes up close (WalletChange.cpp): the change whose panel is open (0 none) - KIND or SPLIT, by
+    // what it is (changePanel) -, the rows' moments by the hit's value, where a kind set there goes, the pieces drawn
+    long long walletOpen_ = 0;
     std::vector<long long> walletRowsAt_;
     WalletKindCallback onWalletKind_;
+    bool walletHit(const Gdiplus::RectF& r, const Gdiplus::RectF& view, int kind, int value);
     void drawWalletExport(Gdiplus::Graphics& g, float right, float y, float h, const Gdiplus::Font& font);
     void drawWalletRow(Gdiplus::Graphics& g, const Wallet::Change& c, const Gdiplus::RectF& row,
                        const Gdiplus::RectF& view);
     std::vector<Gdiplus::RectF> walletKindChips(Gdiplus::Graphics& g, const Gdiplus::Font& font, float left, float right,
                                                 float top);
-    float walletKindRoom(Gdiplus::Graphics& g, const WalletDay& day, float left, float right);
+    float walletPanelRoom(Gdiplus::Graphics& g, const WalletDay& day, float left, float right);
+    float drawWalletPanel(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
+                          const Gdiplus::RectF& view);
     float drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
                          const Gdiplus::RectF& view);
     float drawSalePill(Gdiplus::Graphics& g, const Wallet::Change& c, float right, float baseline);
     void pressWalletChange(int kind, int value);
     void setWalletKindHere(long long at, const std::string& kind);
     void exportWalletCsv();
-    bool closeWalletKind();   // Esc: true where it closed the panel
+    bool closeWalletPanel();   // Esc: true where it closed the panel
+    // The SPLIT panel (WalletSplitPanel.cpp): among how many - kept while Bedrock runs -, the refinery bill taken off
+    // first (ticked again for each change opened), "Copied" said on its button for a moment (TIMER_WALLET_COPIED)
+    int walletSplitPlayers_ = SPLIT_PLAYERS_MIN;
+    bool walletSplitBill_ = true;
+    bool walletCopied_ = false;
+    float walletSplitRoom(bool withBill) const;
+    long long walletShareOf(const Wallet::Change& income) const;
+    float drawWalletSplit(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
+                          const Gdiplus::RectF& view);
+    void pressWalletSplit(int kind);
+    void walletCopiedEnd();
     // The day the balance is from: the one going on, else the last (also
     // while the game loads, and with Game Telemetry off); -1 none (WalletPage.cpp)
     int walletCurrent() const;

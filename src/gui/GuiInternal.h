@@ -79,6 +79,7 @@ constexpr int ORE_ROWS_BUTTON_W = 40;   // the overlay's Rows/Line switch
 #define TIMER_CREW_CARET   18   // the post form's caret, blinking
 #define TIMER_CREW_COPIED  19   // a crew's name or handle copied: "Copied" a moment, then its words again
 #define TIMER_PASSPHRASE_CARET 20   // the Settings' passphrase field's caret, blinking
+#define TIMER_WALLET_COPIED 21  // a Wallet share copied: "Copied" a moment, then Copy again
 #ifndef WM_APP
 #define WM_APP 0x8000   // (the Linux shim has none)
 #endif
@@ -150,7 +151,7 @@ std::wstring shownW(const std::string& english);
 // kinds of signature ("ROC Deposit", "FPS Minable", "Salvage") - looked up
 std::wstring groupNameW(const std::string& name);
 
-std::wstring formatNumber(int value);
+std::wstring formatNumber(long long value);
 
 void addRoundRect(Gdiplus::GraphicsPath& path, const Gdiplus::RectF& r, float radius);
 

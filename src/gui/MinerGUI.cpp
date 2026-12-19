@@ -689,8 +689,8 @@ bool MinerGUI::processMessages() {
                             showLoadout(false);
                             continue;
                         }
-                        // ...and a Wallet change's KIND panel (WalletChange.cpp)
-                        if (closeWalletKind()) continue;
+                        // ...and a Wallet change's panel, KIND or SPLIT (WalletChange.cpp)
+                        if (closeWalletPanel()) continue;
                         break;
                     case 'B':
                         toggleCrafting();
@@ -1821,6 +1821,10 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 crewCopied_ = 0;
                 crewCopiedId_.clear();
                 InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (wParam == TIMER_WALLET_COPIED) {
+                walletCopiedEnd();   // ...and the Wallet's SPLIT panel's (WalletSplitPanel.cpp)
                 return 0;
             }
             if (wParam == TIMER_CREW_CARET) {

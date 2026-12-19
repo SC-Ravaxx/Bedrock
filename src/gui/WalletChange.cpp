@@ -1,10 +1,11 @@
-// The Day tab's changes up close: the KIND panel under a change the log does not explain, the sale pills on label
-// lines, Export CSV beside the tabs. Panel and export are the PC's; the phone's page shows the pills alone.
+// The Day tab's changes up close: the panel under a change (KIND here, SPLIT in WalletSplitPanel.cpp), the sale pills
+// on label lines, Export CSV beside the tabs. Panels and export are the PC's; the phone's page shows the pills alone.
 #include "GuiInternal.h"
 #include "Lang.h"
 #include "SaleCheck.h"
 #include "WalletCsv.h"
 #include "WalletKinds.h"
+#include "WalletSplit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,17 +38,22 @@ void MinerGUI::drawWalletExport(Gdiplus::Graphics& g, float right, float y, floa
     walletHits_.push_back({b, HIT_EXPORT, 0});
 }
 
-// A change that opens the KIND panel: a step up under the pointer, on CARD_HI
-// while its panel is open, and a click on it opens or closes the panel
+// A hit on the page's scrolled view, the part of `r` inside it; false where none of it is
+bool MinerGUI::walletHit(const Gdiplus::RectF& r, const Gdiplus::RectF& view, int kind, int value) {
+    const float y0 = (std::max)(r.Y, view.Y), y1 = (std::min)(r.GetBottom(), view.GetBottom());
+    if (y1 - y0 < 1.0f) return false;
+    walletHits_.push_back({Gdiplus::RectF(r.X, y0, r.Width, y1 - y0), kind, value});
+    return true;
+}
+
+// A change that opens a panel (changePanel): a step up under the pointer, on
+// CARD_HI while its panel is open, and a click on it opens or closes the panel
 void MinerGUI::drawWalletRow(Gdiplus::Graphics& g, const Wallet::Change& c, const Gdiplus::RectF& row,
                              const Gdiplus::RectF& view) {
-    if (phonePainting_ || !kindByHand(c.what)) return;
+    if (phonePainting_ || changePanel(c) == ChangePanel::None) return;
     const bool hot = isHot(hoverMain_, row) && view.Contains((float)hoverMain_.x, (float)hoverMain_.y);
-    if (hot || c.at == walletKindOpen_) fillRoundRect(g, row, scaleF(R_CONTROL), hot ? COL_HOVER : COL_CARD_HI);
-    const float y0 = (std::max)(row.Y, view.Y), y1 = (std::min)(row.GetBottom(), view.GetBottom());
-    if (y1 - y0 < 1.0f) return;
-    walletHits_.push_back({Gdiplus::RectF(row.X, y0, row.Width, y1 - y0), HIT_CHANGE, (int)walletRowsAt_.size()});
-    walletRowsAt_.push_back(c.at);
+    if (hot || c.at == walletOpen_) fillRoundRect(g, row, scaleF(R_CONTROL), hot ? COL_HOVER : COL_CARD_HI);
+    if (walletHit(row, view, HIT_CHANGE, (int)walletRowsAt_.size())) walletRowsAt_.push_back(c.at);
 }
 
 // Where the chips go under a panel's top: four in the first row, three under them, as the approved mockup; a chip
@@ -69,21 +75,34 @@ std::vector<Gdiplus::RectF> MinerGUI::walletKindChips(Gdiplus::Graphics& g, cons
     return chips;
 }
 
-float MinerGUI::walletKindRoom(Gdiplus::Graphics& g, const WalletDay& day, float left, float right) {
-    if (phonePainting_ || walletKindOpen_ == 0) return 0.0f;
+// How much the open change's panel adds to the day's list: KIND's chips or SPLIT's rows (0 none, and on the phone)
+float MinerGUI::walletPanelRoom(Gdiplus::Graphics& g, const WalletDay& day, float left, float right) {
+    if (phonePainting_ || walletOpen_ == 0) return 0.0f;
     for (const Wallet::Change& c : day.changes) {
-        if (c.at != walletKindOpen_ || !kindByHand(c.what)) continue;
+        if (c.at != walletOpen_) continue;
+        if (changePanel(c) == ChangePanel::Split) {
+            return walletSplitRoom(refineryBillFor(c, wallet_.sessions) != nullptr);
+        }
+        if (changePanel(c) != ChangePanel::Kind) return 0.0f;
         Gdiplus::Font chipFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         return walletKindChips(g, chipFont, left, right, 0.0f).back().GetBottom() + scaleF(KIND_END);
     }
     return 0.0f;
 }
 
+// The panel under the open change from `top`, by what the change is; its height (0 under any other change)
+float MinerGUI::drawWalletPanel(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
+                                const Gdiplus::RectF& view) {
+    if (phonePainting_ || c.at != walletOpen_) return 0.0f;
+    if (changePanel(c) == ChangePanel::Split) return drawWalletSplit(g, c, left, right, top, view);
+    return drawWalletKind(g, c, left, right, top, view);
+}
+
 // The KIND panel under the open change from `top`: the label and why it is asked on one baseline, then the chips;
 // its height (0 under any other change)
 float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, float left, float right, float top,
                                const Gdiplus::RectF& view) {
-    if (phonePainting_ || c.at != walletKindOpen_ || !kindByHand(c.what)) return 0.0f;
+    if (phonePainting_ || c.at != walletOpen_ || !kindByHand(c.what)) return 0.0f;
     Gdiplus::Font labelFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font smallFont(&textFamily(), scaleF(Type::SMALL), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font chipFont(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
@@ -109,8 +128,7 @@ float MinerGUI::drawWalletKind(Gdiplus::Graphics& g, const Wallet::Change& c, fl
         fillRoundRect(g, r, radius, COL_CARD_HI);
         Gdiplus::SolidBrush ink(choiceFace(g, r, radius, c.what == HAND_KINDS[k], hot, false));
         g.DrawString(shownW(HAND_KINDS[k]).c_str(), -1, &chipFont, r, &centre, &ink);
-        const float y0 = (std::max)(r.Y, view.Y), y1 = (std::min)(r.GetBottom(), view.GetBottom());
-        if (y1 - y0 >= 1.0f) walletHits_.push_back({Gdiplus::RectF(r.X, y0, r.Width, y1 - y0), HIT_KIND, k});
+        walletHit(r, view, HIT_KIND, k);
     }
     return chips.back().GetBottom() - top + scaleF(KIND_END);
 }
@@ -141,9 +159,13 @@ void MinerGUI::pressWalletChange(int kind, int value) {
         exportWalletCsv();
     } else if (kind == HIT_CHANGE && value >= 0 && value < (int)walletRowsAt_.size()) {
         const long long at = walletRowsAt_[(size_t)value];
-        walletKindOpen_ = walletKindOpen_ == at ? 0 : at;
-    } else if (kind == HIT_KIND && walletKindOpen_ != 0 && value >= 0 && value < HAND_KIND_COUNT) {
-        setWalletKindHere(walletKindOpen_, HAND_KINDS[value]);
+        walletOpen_ = walletOpen_ == at ? 0 : at;
+        walletSplitBill_ = true;   // (SPLIT opens with its bill ticked)
+        walletCopied_ = false;
+    } else if (kind == HIT_KIND && walletOpen_ != 0 && value >= 0 && value < HAND_KIND_COUNT) {
+        setWalletKindHere(walletOpen_, HAND_KINDS[value]);
+    } else {
+        pressWalletSplit(kind);   // the SPLIT panel's (WalletSplitPanel.cpp)
     }
 }
 
@@ -184,15 +206,15 @@ void MinerGUI::exportWalletCsv() {
     out.write(text.data(), (std::streamsize)text.size());
 }
 
-bool MinerGUI::closeWalletKind() {
-    if (walletKindOpen_ == 0 || !walletPage_ || !railShown()) return false;
-    walletKindOpen_ = 0;
+bool MinerGUI::closeWalletPanel() {
+    if (walletOpen_ == 0 || !walletPage_ || !railShown()) return false;
+    walletOpen_ = 0;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
     return true;
 }
 
-void MinerGUI::walletKindForShot(long long at) {
-    walletKindOpen_ = at;
+void MinerGUI::walletOpenForShot(long long at) {
+    walletOpen_ = at;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 

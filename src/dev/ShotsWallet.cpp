@@ -67,16 +67,21 @@ Wallet::Session session(int day, int fromH, int fromM, int toH, int toM, long lo
     return s;
 }
 
+// The standard day without its first session: a panel open under the evening's changes would push that session's sale
+// onto the window's edge, its figures cut there - which the text check takes for a fault
+std::vector<Wallet::Session> withoutAfternoon(const std::vector<Wallet::Session>& standard) {
+    std::vector<Wallet::Session> sessions = standard;
+    std::erase_if(sessions, [](const Wallet::Session& s) {
+        return s.changes.size() == 1 && s.changes[0].what.rfind("Sold 2 SCU Gold", 0) == 0;
+    });
+    return sessions;
+}
+
 // The Day tab's changes up close: the KIND panel open on the unknown change, a kind set, the sales checked against
 // UEX (one the best, one under it); the standard day afterwards
 void shootWalletLabels(ShotRun& run, const std::vector<Wallet::Session>& standard, long long now) {
     using V = MinerGUI::WalletView;
-    std::vector<Wallet::Session> sessions = standard;
-    // (the two KIND pictures without the day's first session: the panel would push its sale onto the window's
-    // edge, its figures cut there - which the text check takes for a fault)
-    std::erase_if(sessions, [](const Wallet::Session& s) {
-        return s.changes.size() == 1 && s.changes[0].what.rfind("Sold 2 SCU Gold", 0) == 0;
-    });
+    std::vector<Wallet::Session> sessions = withoutAfternoon(standard);
     const auto put = [&](const std::vector<Wallet::Session>& list) {
         V view;
         view.mode = V::Live;
@@ -87,14 +92,14 @@ void shootWalletLabels(ShotRun& run, const std::vector<Wallet::Session>& standar
     Wallet::Change& unknown = sessions.back().changes.back();   // the evening's last: nothing in the log
     put(sessions);
     run.gui.walletPageForShot(0, -1);
-    run.gui.walletKindForShot(unknown.at);
+    run.gui.walletOpenForShot(unknown.at);
     run.pump();
     run.shoot(run.gui.windowHandle(), "main_page_wallet_kind.png");
     unknown.what = "Fuel and repair";
     put(sessions);
     run.pump();
     run.shoot(run.gui.windowHandle(), "main_page_wallet_kind_set.png");
-    run.gui.walletKindForShot(0);
+    run.gui.walletOpenForShot(0);
     sessions = standard;   // (the whole day again, the kind set above undone)
     for (Wallet::Session& s : sessions) {
         for (Wallet::Change& c : s.changes) {
@@ -106,6 +111,42 @@ void shootWalletLabels(ShotRun& run, const std::vector<Wallet::Session>& standar
     run.pump();
     run.shoot(run.gui.windowHandle(), "main_page_wallet_sale_check.png");
     put(standard);
+}
+
+// The SPLIT panel: the evening's sale open among three, its station's refinery bill ticked off first (the approved
+// mockup); Copy pressed; a contract's reward open, no bill to take off. The standard day afterwards.
+void shootWalletSplit(ShotRun& run, const std::vector<Wallet::Session>& standard, long long now) {
+    MinerGUI::WalletView view;
+    view.mode = MinerGUI::WalletView::Live;
+    view.sessions = withoutAfternoon(standard);
+    view.now = now;
+    for (Wallet::Change& c : view.sessions.back().changes) {
+        // (the sale's check against UEX, as the mockup shows it)
+        if (c.what.rfind("Sold 35 SCU Quantainium", 0) == 0) c.sale = {0, "Stanton", "ARC-L1"};
+    }
+    run.gui.setWallet(view);
+    const auto atOf = [&](const char* head) {
+        for (const Wallet::Change& c : view.sessions.back().changes) {
+            if (c.what.rfind(head, 0) == 0) return c.at;
+        }
+        return 0LL;
+    };
+    run.gui.walletPageForShot(0, -1);
+    run.gui.walletOpenForShot(atOf("Sold 35 SCU Quantainium"));
+    run.gui.walletSplitForShot(3, false);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_split.png");
+    run.gui.walletSplitForShot(3, true);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_split_copied.png");
+    run.gui.walletOpenForShot(atOf("Contract: Crash the Party"));
+    run.gui.walletSplitForShot(3, false);
+    run.pump();
+    run.shoot(run.gui.windowHandle(), "main_page_wallet_split_nobill.png");
+    run.gui.walletOpenForShot(0);
+    run.gui.walletSplitForShot(SPLIT_PLAYERS_MIN, false);
+    view.sessions = standard;
+    run.gui.setWallet(view);
 }
 
 }  // namespace
@@ -202,8 +243,9 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(2, 2);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet_midnight.png");
-    // the changes up close: kinds by hand, sales checked
+    // the changes up close: kinds by hand, sales checked, an income split among the crew
     shootWalletLabels(*this, sessions, now);
+    shootWalletSplit(*this, sessions, now);
     // the game closed: the last day
     put(V::Closed, sessions, now);
     gui.walletPageForShot(0, -1);

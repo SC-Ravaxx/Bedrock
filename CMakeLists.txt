@@ -346,6 +346,7 @@ set(CORE_SOURCES
     src/WalletKinds.cpp
     src/SaleCheck.cpp
     src/WalletCsv.cpp
+    src/WalletSplit.cpp
     src/ProcessCpu.cpp
     ${PLUGIN_RUNTIME_SOURCES}
 )
@@ -439,6 +440,7 @@ set(SOURCES
     src/gui/WalletActivityCard.cpp
     src/gui/WalletPage.cpp
     src/gui/WalletChange.cpp
+    src/gui/WalletSplitPanel.cpp
     src/gui/PluginsPage.cpp
     src/Https.cpp
     src/Updater.cpp
@@ -593,6 +595,7 @@ set(HEADERS
     include/WalletKinds.h
     include/SaleCheck.h
     include/WalletCsv.h
+    include/WalletSplit.h
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h
@@ -806,6 +809,7 @@ else()
             src/gui/WalletActivityCard.cpp
             src/gui/WalletPage.cpp
             src/gui/WalletChange.cpp
+            src/gui/WalletSplitPanel.cpp
             src/gui/PluginsPage.cpp
             src/Https.cpp
             src/Updater.cpp

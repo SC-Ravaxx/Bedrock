@@ -257,6 +257,7 @@ void checkWalletPeriods(bool& allPassed);
 void checkWalletLabels(bool& allPassed);
 void checkWalletSplitCarriesLabels(bool& allPassed);
 void checkWalletActivity(bool& allPassed);
+void checkWalletSplit(bool& allPassed);
 void checkRailOrder(bool& allPassed);
 void checkCargoPack(bool& allPassed);
 void checkSessionRecording(bool& allPassed);

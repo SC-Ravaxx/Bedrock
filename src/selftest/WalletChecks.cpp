@@ -34,6 +34,7 @@
 #include "UexPrices.h"
 #include "WalletCsv.h"
 #include "WalletKinds.h"
+#include "WalletSplit.h"
 
 #include <atomic>
 #include <chrono>
@@ -1871,6 +1872,95 @@ void checkWalletActivity(bool& allPassed) {
                            "grows and when it ends, read back as one, the ship for mining alone; a kind of line not "
                            "known passed over");
     }
+}
+
+// An income split among the crew (WalletSplit.h): which panel a change opens, the refinery bill that goes with an
+// income, the share and the digits Copy puts on the clipboard. Amounts made up.
+void checkWalletSplit(bool& allPassed) {
+    using namespace SCMiner;
+    const std::string DOT = " \xC2\xB7 ", ARC = "ARC-L1 Wide Forest Station";
+    const long long DAY = 24 * 3600, T0 = 1797708720;
+    const auto change = [](long long at, long long delta, const std::string& what) {
+        Wallet::Change c;
+        c.at = at;
+        c.delta = delta;
+        c.what = what;
+        return c;
+    };
+    const auto oneDay = [](std::vector<Wallet::Change> changes) {
+        std::vector<Wallet::Session> days(1);
+        days[0].changes = std::move(changes);
+        return days;
+    };
+    const Wallet::Change sale = change(T0, 312880, "Sold 35 SCU Quantainium" + DOT + ARC);
+    {
+        const bool ok = changePanel(change(T0, 25000, "")) == ChangePanel::Kind &&
+                        changePanel(change(T0, -1150, "")) == ChangePanel::Kind &&
+                        changePanel(change(T0, 5000, "Transfers")) == ChangePanel::Kind &&
+                        changePanel(sale) == ChangePanel::Split &&
+                        changePanel(change(T0, 25000, "Contract: Crash the Party")) == ChangePanel::Split &&
+                        changePanel(change(T0, -7650, "Bought P4-AR Rifle")) == ChangePanel::None;
+        allPassed &= check(ok, "Wallet: a change opens KIND where the log does not say what made it - an income too - "
+                               "or a kind was set by hand, SPLIT where the log named an income, nothing where it "
+                               "named a spend");
+    }
+    // ---- the refinery bill that goes with an income ----
+    const std::string REFINED = "Refinery order" + DOT + ARC;
+    {
+        // one the day before, one 45 minutes before, one after the sale
+        std::vector<Wallet::Session> days(2);
+        days[0].changes = {change(T0 - DAY - 5400, -9800, REFINED)};
+        days[1].changes = {change(T0 - 2700, -12600, REFINED), sale, change(T0 + 480, -7000, REFINED)};
+        const Wallet::Change* bill = refineryBillFor(sale, days);
+        allPassed &= check(bill && bill->at == T0 - 2700,
+                           "Wallet: the refinery bill that goes with an income is the latest one of its station "
+                           "before it - not an earlier one, none after it");
+    }
+    {
+        const std::string CRU = "CRU-L1 Ambitious Dream Station";
+        const std::vector<Wallet::Session> days =
+            oneDay({change(T0 - 2700, -12600, REFINED), change(T0 - 1920, -5200, "Refinery order" + DOT + CRU), sale});
+        const Wallet::Change* bill = refineryBillFor(sale, days);
+        allPassed &= check(bill && bill->at == T0 - 2700 &&
+                               !refineryBillFor(change(T0, 9000, "Sold 1 SCU Gold" + DOT + "Ruin Station"), days),
+                           "Wallet: a refinery bill of another station never goes with an income");
+    }
+    {
+        const auto billed = [&](long long before) {
+            return refineryBillFor(sale, oneDay({change(T0 - before, -9800, REFINED), sale})) != nullptr;
+        };
+        allPassed &= check(billed(SPLIT_BILL_WITHIN) && !billed(SPLIT_BILL_WITHIN + 1) && SPLIT_BILL_WITHIN == 7 * DAY,
+                           "Wallet: a refinery bill goes with an income of its station for 7 days, not a second "
+                           "longer");
+    }
+    {
+        // a contract's reward, a refinery order before it whose place the log did not say
+        const Wallet::Change reward = change(T0, 25000, "Contract: Crash the Party");
+        const std::vector<Wallet::Session> days =
+            oneDay({change(T0 - 2700, -12600, REFINED), change(T0 - 600, -3000, "Refinery order"), reward});
+        allPassed &= check(!refineryBillFor(reward, days), "Wallet: no refinery bill goes with an income whose label "
+                                                           "names no place - a contract's reward");
+    }
+    {
+        const Wallet::Change* bill =
+            refineryBillFor(sale, oneDay({change(T0 - 2700, -12600, "Refinery order" + DOT + "ARC-L1"), sale}));
+        allPassed &= check(bill && bill->delta == -12600, "Wallet: a refinery bill's station and an income's are one "
+                                                          "by where they stand - ARC-L1 is ARC-L1 Wide Forest Station");
+    }
+    // ---- the share, the players, the digits ----
+    allPassed &= check(splitShare(312880, -12600, 3) == 100093 && splitShare(312880, 0, 3) == 104293 &&
+                           splitShare(10000, -12600, 3) == 0,
+                       "Wallet: an income's share - its refinery bill taken off while ticked, 0 where the bill is "
+                       "bigger than the income");
+    allPassed &= check(splitShare(101, 0, 3) == 33 && splitShare(300280, 0, 2) == 150140 &&
+                           splitShare(300280, 0, 20) == 15014,
+                       "Wallet: an income's share is rounded down - among 2 players and among 20");
+    allPassed &= check(SPLIT_PLAYERS_MIN == 2 && SPLIT_PLAYERS_MAX == 20 && splitPlayers(2, -1) == 2 &&
+                           splitPlayers(2, 1) == 3 && splitPlayers(19, 1) == 20 && splitPlayers(20, 1) == 20,
+                       "Wallet: the players an income is split among step from 2 to 20, never past either");
+    allPassed &= check(splitDigits(99760) == L"99760" && splitDigits(1234567) == L"1234567" && splitDigits(0) == L"0",
+                       "Wallet: Copy puts a share on the clipboard as digits alone - 99760, what the game's "
+                       "transfer field takes");
 }
 
 }  // namespace selftest_detail
