@@ -60,4 +60,13 @@ std::filesystem::path writtenSince(const std::filesystem::path& log, std::chrono
 std::filesystem::path runningGameLog(const std::filesystem::path& followed,
                                      const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack);
 
+// The channel folder of the game running now, for what its Game Telemetry
+// tells (the Wallet's balance): its exe's where a log is beside it (`exes`,
+// gameExes()), else that of another channel's log written since `followed`
+// (writtenSince: no exe to be read), else `followed`'s; empty where none is
+// known. Not the log Bedrock follows alone: that turns to the running game's
+// up to half a minute later (Application::followRunningGame)
+std::filesystem::path runningChannel(const std::filesystem::path& followed,
+                                     const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack);
+
 }  // namespace SCMiner::GameLogPlaces

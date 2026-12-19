@@ -571,6 +571,13 @@ private:
     void takeRefineryScreen(const RefineryScreen& read, const std::string& station, long long taken);
     void pushRefineryOrders();
     RefineryOrderBook refineryOrders_;
+    // The orders of the channel whose log Bedrock follows - the one followed
+    // when an order is read off a terminal (RefineryOrderBook::fileFor): its
+    // file loaded where the log is another channel's. Saved as they change,
+    // so nothing waits to be written when the channel does
+    void followRefineryChannel();
+    std::filesystem::path refineryOrdersLog_;   // the log the orders' file was chosen for...
+    std::string refineryOrdersFile_;            // ...and that file, in the data folder ("" none read yet)
     std::future<RefineryScreen> refineryJob_;   // a reading under way
     std::string refineryJobStation_;            // ...where
     long long refineryJobTaken_ = 0;            // ...and when its picture was taken (UTC)
@@ -634,7 +641,6 @@ private:
     // no terminal is in reach - in a MOLE's turret the log has nobody in a
     // seat, and its cockpit's orange light can take a terminal's shape
     std::chrono::steady_clock::time_point lastRockPanel_{};
-    static constexpr const char* REFINERY_ORDERS_FILE = "refinery_orders.txt";
     static constexpr const char* PLACE_OVERRIDE_FILE = "place.txt";
     void loadPlaceOverride();
     void setPlaceOverride(const std::string& placeName);
@@ -740,9 +746,20 @@ private:
     Settle walletSettle_{WALLET_SETTLE_MS};   // a balance held three seconds is one
     long long walletGame_ = 0;                // the game's start, for the stream that came up...
     long long walletStreamAt_ = 0;            // ...then
+    std::filesystem::path walletStreamFolder_;   // ...and its channel's folder, once known (runningChannel)
     bool walletTaken_ = false;                // a balance has held in this stream
     int walletMode_ = -1;                     // the page's as last sent
     bool walletGameRunning_ = false;          // as last looked, while the game's stream is not up
+    // The wallet of the channel in `folder` in view ("" none known: LIVE's):
+    // its file loaded where it is another than the one in memory, that one
+    // flushed first - and the first time a channel is known, a wallet.txt
+    // from before the channels were apart split (splitWalletByChannel). True
+    // where another was loaded
+    bool showWalletOf(const std::filesystem::path& folder);
+    std::filesystem::path walletFolder_;      // the folder of the wallet shown...
+    std::filesystem::path walletFile_;        // ...its file...
+    std::string walletChannel_;               // ...and the name it carries (AppPaths::fileChannel; "" LIVE's)
+    bool walletSplitTried_ = false;
     // What moved the aUEC, from the live log (fed with the plugins'), for
     // the changes to say what made them
     WalletLog walletLog_;

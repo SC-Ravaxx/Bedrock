@@ -728,6 +728,16 @@ std::vector<Channel> channels(const fs::path& gameFolder) {
     return out;
 }
 
+std::string channelOf(const fs::path& folder) {
+    if (folder.empty()) return {};
+    const std::string own = textOf(folder.filename());
+    for (const Channel& c : channels(folder)) {
+        const auto named = [&](const std::string& name) { return sameText(name, own); };
+        if (named(c.name) || std::any_of(c.aliases.begin(), c.aliases.end(), named)) return recased(c.name, true);
+    }
+    return recased(own, true);
+}
+
 std::vector<std::string> names(const fs::path& user) {
     std::vector<std::string> out;
     std::error_code ec;
@@ -876,19 +886,13 @@ void versionNames(const std::string& text, std::map<long long, std::string>& nam
 
 }  // namespace
 
-std::vector<Version> versions(const fs::path& channelFolder, const fs::path& launcherLogs) {
-    // each build's first start: the logs kept (the game's own, not the shader
-    // cache's PSOCacheGen), and the one being written
-    std::map<long long, long long> first;
-    const auto started = [&](long long build, long long ms) {
-        const auto it = first.find(build);
-        if (it == first.end() || ms < it->second) first[build] = ms;
-    };
+std::vector<LogStart> logStarts(const fs::path& channelFolder) {
+    std::vector<LogStart> out;
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(channelFolder / "logbackups", ec)) {
         const std::string name = textOf(e.path().filename());
-        long long build = 0, ms = 0;
-        if (name.rfind("Game Build(", 0) == 0 && buildStamp(name, 5, build, ms)) started(build, ms);
+        LogStart start;
+        if (name.rfind("Game Build(", 0) == 0 && buildStamp(name, 5, start.build, start.ms)) out.push_back(start);
     }
     {
         std::ifstream in(channelFolder / "Game.log", std::ios::binary);
@@ -897,8 +901,20 @@ std::vector<Version> versions(const fs::path& channelFolder, const fs::path& lau
         head.resize(static_cast<size_t>(in.gcount()));
         const size_t line = head.find('\n');
         const size_t at = head.find("Build(");
-        long long build = 0, ms = 0;
-        if (at != std::string::npos && at < line && buildStamp(head, at, build, ms)) started(build, ms);
+        LogStart start;
+        if (at != std::string::npos && at < line && buildStamp(head, at, start.build, start.ms)) out.push_back(start);
+    }
+    std::sort(out.begin(), out.end(), [](const LogStart& a, const LogStart& b) { return a.ms < b.ms; });
+    return out;
+}
+
+std::vector<Version> versions(const fs::path& channelFolder, const fs::path& launcherLogs) {
+    // each build's first start: the logs kept (the game's own, not the shader
+    // cache's PSOCacheGen), and the one being written
+    std::map<long long, long long> first;
+    for (const LogStart& start : logStarts(channelFolder)) {
+        const auto it = first.find(start.build);
+        if (it == first.end() || start.ms < it->second) first[start.build] = start.ms;
     }
     // ...and what each build is, by the launcher's logs (read again only when
     // one changed: a few MB each)

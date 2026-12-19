@@ -1,6 +1,8 @@
 // The player's refinery work orders - see RefineryOrders.h.
 #include "RefineryOrders.h"
 
+#include "AppPaths.h"
+#include "GameFiles.h"
 #include "RefineryData.h"
 #include "TextTools.h"
 
@@ -733,6 +735,10 @@ bool RefineryOrderBook::load(const std::filesystem::path& file) {
     }
     orders_ = read;
     return true;
+}
+
+std::string RefineryOrderBook::fileFor(const std::filesystem::path& gameLog) {
+    return AppPaths::channelFile(FILE_NAME, GameFiles::channelOf(gameLog.parent_path()));
 }
 
 }  // namespace SCMiner

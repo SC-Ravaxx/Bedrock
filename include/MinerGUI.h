@@ -911,6 +911,7 @@ public:
         int port = 0;
         std::vector<Wallet::Session> sessions;   // oldest first; while Live the last is the one going on
         long long now = 0;                       // Unix seconds, where a live session's chart ends
+        std::string channel;                     // the channel the wallet is of, where not LIVE's ("PTU")
     };
     void setWallet(WalletView view);
     // The page in view: the app sends it more often then

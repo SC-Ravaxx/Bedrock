@@ -249,6 +249,7 @@ void checkWindowSize(bool& allPassed);
 void checkMarkerLabelTick(bool& allPassed);
 void checkTelemetryFeed(bool& allPassed);
 void checkWallet(bool& allPassed);
+void checkWalletChannels(bool& allPassed);
 void checkWalletLog(bool& allPassed);
 void checkTelemetrySeat(bool& allPassed);
 void checkWalletKinds(bool& allPassed);

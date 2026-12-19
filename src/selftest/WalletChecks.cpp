@@ -18,6 +18,10 @@
 #endif
 
 #include "SelfTestSupport.h"
+#include "AppPaths.h"
+#include "GameFiles.h"
+#include "GameLogPlaces.h"
+#include "RefineryOrders.h"
 #include "TelemetryFeed.h"
 #include "Wallet.h"
 #include "RefineryWorth.h"
@@ -26,7 +30,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <ctime>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <thread>
@@ -871,6 +877,190 @@ void checkWalletLog(bool& allPassed) {
         allPassed &= check(read && worth.aUec == 530400 + 11480 + 30000 && worth.orders == 3,
                            "Wallet: the open refinery orders' worth - each part's yield at the best price in its "
                            "refinery's system, the best anywhere where none there buys it; inert material nothing");
+    }
+}
+
+namespace {
+
+// A local time in November 2026 as Unix seconds, whatever the run's time zone
+// - the time the game's log names carry
+long long novemberAt(int day, int hour, int minute, int second) {
+    std::tm t{};
+    t.tm_year = 2026 - 1900;
+    t.tm_mon = 10;
+    t.tm_mday = day;
+    t.tm_hour = hour;
+    t.tm_min = minute;
+    t.tm_sec = second;
+    t.tm_isdst = -1;
+    return (long long)std::mktime(&t);
+}
+
+// " Build(13200001) 20 Nov 26 (13 06 37)": a log's name, as the game writes it
+std::string buildStamp(long long build, int day, int hour, int minute, int second) {
+    char text[64];
+    std::snprintf(text, sizeof text, " Build(%lld) %02d Nov 26 (%02d %02d %02d)", build, day, hour, minute, second);
+    return text;
+}
+
+}  // namespace
+
+void checkWalletChannels(bool& allPassed) {
+    using SCMiner::Wallet;
+    using SCMiner::AppPaths::channelFile;
+    using SCMiner::AppPaths::fileChannel;
+    namespace fs = std::filesystem;
+    namespace P = SCMiner::GameLogPlaces;
+    const TempFolder temp("bedrock_selftest_wallet_channels");
+    std::error_code ec;
+    {
+        const bool named = channelFile(Wallet::FILE_NAME, "LIVE") == "wallet.txt" &&
+                           channelFile(Wallet::FILE_NAME, "HOTFIX") == "wallet.txt" &&
+                           channelFile(Wallet::FILE_NAME, "PTU") == "wallet_PTU.txt" &&
+                           channelFile(Wallet::FILE_NAME, "EPTU") == "wallet_EPTU.txt" &&
+                           channelFile(Wallet::FILE_NAME, "TECH-PREVIEW") == "wallet_TECH-PREVIEW.txt" &&
+                           channelFile(Wallet::FILE_NAME, "ptu") == "wallet_PTU.txt" &&
+                           channelFile(Wallet::FILE_NAME, "") == "wallet.txt" && fileChannel("LIVE").empty() &&
+                           fileChannel("Hotfix").empty() && fileChannel("").empty() && fileChannel("ptu") == "PTU" &&
+                           SCMiner::GameFiles::channelOf(temp.path() / "StarCitizen" / "eptu") == "EPTU" &&
+                           SCMiner::GameFiles::channelOf({}).empty();
+        allPassed &= check(named, "Wallet: a file per channel - wallet.txt for LIVE and HOTFIX (and no channel known), "
+                                  "wallet_PTU.txt, wallet_EPTU.txt, wallet_TECH-PREVIEW.txt; the channel's name beside "
+                                  "the balance only where the wallet is not LIVE's");
+    }
+
+    // A wallet.txt of before: LIVE's and the PTU's sessions in one file
+    const fs::path game = temp.path() / "StarCitizen";
+    const fs::path live = game / "LIVE", ptu = game / "PTU";
+    for (const fs::path& channel : {live, ptu}) {
+        fs::create_directories(channel / "logbackups", ec);
+        writeFile(channel / "Data.p4k", "");
+    }
+    const auto keptLog = [](const fs::path& channel, long long build, int day, int h, int m, int s) {
+        writeFile(channel / "logbackups" / ("Game" + buildStamp(build, day, h, m, s) + ".log"), "");
+    };
+    keptLog(live, 13100001, 18, 20, 15, 2);
+    keptLog(ptu, 13200001, 20, 13, 6, 37);
+    keptLog(ptu, 13200001, 24, 10, 3, 0);
+    keptLog(ptu, 13200002, 25, 9, 0, 0);
+    // (the logs written last: their names in their first lines)
+    writeFile(ptu / "Game.log", "<2026-11-22T17:00:05.000Z> BackupNameAttachment=\"" + buildStamp(13200002, 22, 18, 0, 0) +
+                                    "\"  -- used by backup system\n");
+    writeFile(live / "Game.log", "<2026-11-23T18:00:04.000Z> BackupNameAttachment=\"" +
+                                     buildStamp(13100002, 23, 19, 0, 0) + "\"  -- used by backup system\n");
+    const auto at = [](int day, int h, int m, int s) { return std::to_string(novemberAt(day, h, m, s)); };
+    const auto line = [](const std::string& kind, const std::string& a, const std::string& b = "",
+                         const std::string& c = "") {
+        return kind + " " + a + (b.empty() ? "" : " " + b) + (c.empty() ? "" : " " + c) + "\n";
+    };
+    // LIVE's evening (its game started two seconds before its log's name)...
+    const std::string liveFirst = line("S", at(18, 20, 15, 0), at(18, 20, 20, 0), "100000") +
+                                  line("C", at(18, 20, 30, 0), "104250") + line("E", at(18, 21, 0, 0));
+    // ...the PTU's (a kind of line not known to this build goes with it; a
+    // label for LIVE's change, written meanwhile, stays with that)...
+    const std::string ptuFirst = line("S", at(20, 13, 6, 35), at(20, 13, 10, 0), "2500000") +
+                                 line("C", at(20, 13, 20, 0), "2512300") + line("L", at(20, 13, 20, 0), "Sold 2 SCU Gold") +
+                                 line("X", at(20, 13, 20, 0), "Mining");
+    const std::string liveLabel = line("L", at(18, 20, 30, 0), "Contract: Crash the Party");
+    const std::string ptuFirstEnd = line("E", at(20, 14, 0, 0));
+    // ...one with no game known, the PTU's again (by its Game.log), LIVE's
+    // again, a label for the PTU's change written in LIVE's, and a game
+    // three minutes off the PTU's log
+    const std::string unknown = line("S", "0", at(21, 10, 0, 0), "104250") + line("E", at(21, 11, 0, 0));
+    const std::string ptuSecond = line("S", at(22, 17, 59, 58), at(22, 18, 5, 0), "2512300") +
+                                  line("C", at(22, 18, 30, 0), "2499700") + line("E", at(22, 19, 0, 0));
+    const std::string liveSecond = line("S", at(23, 18, 59, 57), at(23, 19, 5, 0), "104250") +
+                                   line("C", at(23, 19, 15, 0), "98000") + line("E", at(23, 20, 0, 0));
+    const std::string ptuLabel = line("L", at(22, 18, 30, 0), "Refinery order");
+    const std::string offLog = line("S", at(24, 10, 0, 0), at(24, 10, 5, 0), "98000") + line("E", at(24, 11, 0, 0));
+    const std::string before = liveFirst + ptuFirst + liveLabel + ptuFirstEnd + unknown + ptuSecond + liveSecond +
+                               ptuLabel + offLog;
+    const fs::path data = temp.path() / "data";
+    writeFile(data / "wallet.txt", before);
+    const fs::path ptuFile = data / "wallet_PTU.txt", backup = data / Wallet::BEFORE_CHANNELS_FILE;
+    {
+        const int moved = SCMiner::splitWalletByChannel(data, live);
+        const std::string mark = std::string(Wallet::CHANNELS_SPLIT) + "\n";
+        Wallet liveWallet(data / "wallet.txt"), ptuWallet(ptuFile);
+        liveWallet.load();
+        ptuWallet.load();
+        const auto& l = liveWallet.sessions();
+        const auto& p = ptuWallet.sessions();
+        const bool ok = moved == 2 &&
+                        readFile(data / "wallet.txt") == liveFirst + liveLabel + unknown + liveSecond + offLog + mark &&
+                        readFile(ptuFile) == ptuFirst + ptuFirstEnd + ptuSecond + ptuLabel && l.size() == 4 &&
+                        l[0].changes.size() == 1 && l[0].changes[0].what == "Contract: Crash the Party" && p.size() == 2 &&
+                        p[0].changes.size() == 1 && p[0].changes[0].what == "Sold 2 SCU Gold" &&
+                        p[1].changes.size() == 1 && p[1].changes[0].what == "Refinery order" &&
+                        p[1].first == 2512300 && readFile(backup) == before;
+        allPassed &= check(ok, "Wallet: a wallet.txt from before the channels split by the logs' starts - a PTU session "
+                               "moves with all its lines in their order, a kind not known too (by a kept log's name, "
+                               "by Game.log's first line); LIVE's, a game not known and one three minutes off any log "
+                               "stay; labels go with their changes");
+    }
+    {
+        // once: a second run moves nothing, not even the PTU's session an
+        // older build wrote after the split; without the mark the file is
+        // split again, and the file of before is not written over
+        const std::string ptuAfter = readFile(ptuFile);
+        const int again = SCMiner::splitWalletByChannel(data, live);
+        const std::string late = line("S", at(25, 8, 59, 58), at(25, 9, 5, 0), "2499700") + line("E", at(25, 10, 0, 0));
+        const std::string split = readFile(data / "wallet.txt");
+        writeFile(data / "wallet.txt", split + late);
+        const int marked = SCMiner::splitWalletByChannel(data, live);
+        const std::string stays = readFile(data / "wallet.txt");
+        const std::string mark = std::string(Wallet::CHANNELS_SPLIT) + "\n";
+        writeFile(data / "wallet.txt", split.substr(0, split.size() - mark.size()) + late);
+        const int unmarked = SCMiner::splitWalletByChannel(data, live);
+        // ...and where nothing moves, nothing is written
+        const fs::path liveOnly = temp.path() / "live_only";
+        writeFile(liveOnly / "wallet.txt", liveFirst);
+        const int none = SCMiner::splitWalletByChannel(liveOnly, live);
+        const bool ok = again == 0 && marked == 0 && stays == split + late && unmarked == 1 &&
+                        readFile(ptuFile) == ptuAfter + late && readFile(backup) == before && none == 0 &&
+                        readFile(liveOnly / "wallet.txt") == liveFirst &&
+                        !fs::exists(liveOnly / Wallet::BEFORE_CHANNELS_FILE, ec);
+        allPassed &= check(ok, "Wallet: the split runs once - its file ends with \"# channels\", a second run moves "
+                               "nothing; the file as it was is kept once, and only where something moved");
+    }
+    {
+        // The running game's channel, not the log followed: the PTU's exe
+        // while Bedrock still follows LIVE's newer log
+        const fs::path root = temp.path() / "Run" / "StarCitizen";
+        fs::create_directories(root / "LIVE" / "Bin64", ec);
+        fs::create_directories(root / "PTU" / "Bin64", ec);
+        const fs::path liveLog = root / "LIVE" / "Game.log", ptuLog = root / "PTU" / "Game.log";
+        writeFile(liveLog, "<LIVE>\n");
+        writeFile(ptuLog, "<PTU>\n");
+        const auto now = fs::file_time_type::clock::now();
+        fs::last_write_time(ptuLog, now - std::chrono::hours(2), ec);
+        fs::last_write_time(liveLog, now, ec);
+        const std::chrono::seconds slack(30);
+        const fs::path ptuExe = root / "PTU" / "Bin64" / "StarCitizen.exe";
+        const fs::path byExe = P::runningChannel(liveLog, {ptuExe}, slack);
+        const fs::path followed = P::runningChannel(liveLog, {}, slack);
+        const fs::path nothingFollowed = P::runningChannel({}, {ptuExe}, slack);
+        const fs::path none = P::runningChannel({}, {}, slack);
+        fs::last_write_time(ptuLog, now + std::chrono::minutes(5), ec);
+        const fs::path since = P::runningChannel(liveLog, {}, slack);
+        const auto same = [&](const fs::path& a, const fs::path& b) { return !a.empty() && fs::equivalent(a, b, ec); };
+        const bool ok = same(byExe, root / "PTU") && same(followed, root / "LIVE") && same(nothingFollowed, root / "PTU") &&
+                        none.empty() && same(since, root / "PTU") &&
+                        channelFile(Wallet::FILE_NAME, SCMiner::GameFiles::channelOf(byExe)) == "wallet_PTU.txt";
+        allPassed &= check(ok, "Wallet: a balance is of the running game's channel - the PTU's exe while LIVE's log is "
+                               "followed -; without an exe of the log written since, else of the one followed; with "
+                               "none followed the exe's");
+    }
+    {
+        using SCMiner::RefineryOrderBook;
+        const fs::path root = temp.path() / "Orders" / "StarCitizen";
+        const bool ok = RefineryOrderBook::fileFor(root / "LIVE" / "Game.log") == "refinery_orders.txt" &&
+                        RefineryOrderBook::fileFor(root / "PTU" / "Game.log") == "refinery_orders_PTU.txt" &&
+                        RefineryOrderBook::fileFor(root / "tech-preview" / "Game.log") ==
+                            "refinery_orders_TECH-PREVIEW.txt" &&
+                        RefineryOrderBook::fileFor({}) == "refinery_orders.txt";
+        allPassed &= check(ok, "Refinery: the orders kept per channel of the log followed - refinery_orders.txt for "
+                               "LIVE's, refinery_orders_PTU.txt for the PTU's");
     }
 }
 

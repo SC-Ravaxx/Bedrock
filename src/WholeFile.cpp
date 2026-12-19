@@ -44,6 +44,18 @@ bool write(const std::filesystem::path& file, std::string_view text) {
     return !out.fail();
 }
 
+bool replace(const std::filesystem::path& file, std::string_view text) {
+    std::filesystem::path fresh = file;
+    fresh += ".new";
+    std::error_code ec;
+    if (!write(fresh, text)) {
+        std::filesystem::remove(fresh, ec);
+        return false;
+    }
+    std::filesystem::rename(fresh, file, ec);
+    return !ec;
+}
+
 bool writeSealed(const std::filesystem::path& file, const std::string& secret) {
     std::string sealed;
 #ifdef _WIN32

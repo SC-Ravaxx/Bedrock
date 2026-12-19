@@ -110,6 +110,7 @@ int runSelfTest() {
     checkTranslateLink(allPassed);
     checkTelemetryFeed(allPassed);
     checkWallet(allPassed);
+    checkWalletChannels(allPassed);
     checkWalletLog(allPassed);
     checkTelemetrySeat(allPassed);
     checkWalletKinds(allPassed);

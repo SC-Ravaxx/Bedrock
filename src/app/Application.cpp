@@ -634,15 +634,15 @@ void Application::runWithGUI(HINSTANCE hInstance) {
     gui_->setTrackingStatus(autoTrack_, false, signatureRegion_.x, signatureRegion_.y);
     updateOverlayPosition();
 
-    // The work orders read off refinery terminals before, and the window's
-    // "Collected" taking one off the list
-    refineryOrders_.load(AppPaths::file(REFINERY_ORDERS_FILE));
+    // The work orders read off refinery terminals before - the followed log's
+    // channel's -, and the window's "Collected" taking one off the list
+    followRefineryChannel();
     gui_->setRefineryOrderDoneCallback([this](const RefineryOrder& done) {
         const auto& all = refineryOrders_.orders();
         for (size_t i = 0; i < all.size(); i++) {
             if (all[i].station == done.station && all[i].number == done.number && all[i].due == done.due) {
                 refineryOrders_.remove(i);
-                refineryOrders_.save(AppPaths::file(REFINERY_ORDERS_FILE));
+                refineryOrders_.save(refineryOrdersFile_);
                 std::cout << "\n[refinery] " << done.station << ": work order " << done.number << " collected" << std::endl;
                 break;
             }

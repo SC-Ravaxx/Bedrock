@@ -1,14 +1,21 @@
 // The aUEC balance kept in sessions (Wallet.h): wallet.txt read and written,
 // a balance seen taken as a session's start or a change, and a balance held
-// three seconds (Settle). Not here: reading the game (TelemetryFeed.cpp).
+// three seconds (Settle); a wallet.txt from before the channels were apart
+// split by channel. Not here: reading the game (TelemetryFeed.cpp).
 #include "Wallet.h"
+#include "AppPaths.h"
+#include "GameFiles.h"
 #include "Lang.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <ctime>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 namespace SCMiner {
 
@@ -120,6 +127,99 @@ void Wallet::write(const std::string& line) {
     if (file_.has_parent_path()) std::filesystem::create_directories(file_.parent_path(), ec);
     std::ofstream out(file_, std::ios::binary | std::ios::app);
     out << line << "\n";
+}
+
+namespace {
+
+// A file's lines, without their ends
+std::vector<std::string> linesOf(const std::string& text) {
+    std::vector<std::string> lines;
+    for (size_t from = 0; from < text.size();) {
+        size_t end = text.find('\n', from);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(from, end - from);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        lines.push_back(std::move(line));
+        from = end + 1;
+    }
+    return lines;
+}
+
+}  // namespace
+
+int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::filesystem::path& channelFolder) {
+    namespace fs = std::filesystem;
+    const fs::path file = dataFolder / Wallet::FILE_NAME;
+    std::string text;
+    if (!WholeFile::read(file, text)) return 0;
+    const std::vector<std::string> lines = linesOf(text);
+    if (std::find(lines.begin(), lines.end(), Wallet::CHANNELS_SPLIT) != lines.end()) return 0;
+    // when each channel's logs started (Unix seconds), and the name its files
+    // carry ("" LIVE's)
+    std::vector<std::pair<long long, std::string>> starts;
+    for (const GameFiles::Channel& c : GameFiles::channels(channelFolder)) {
+        for (const GameFiles::LogStart& s : GameFiles::logStarts(c.folder)) {
+            starts.emplace_back(s.ms / 1000, AppPaths::fileChannel(c.name));
+        }
+    }
+    const auto channelOfGame = [&](long long game) {
+        std::string channel;
+        long long nearest = CHANNEL_SPLIT_TOLERANCE + 1;
+        for (const auto& [at, name] : starts) {
+            const long long off = at > game ? at - game : game - at;
+            if (game != 0 && off < nearest) {
+                nearest = off;
+                channel = name;
+            }
+        }
+        return channel;
+    };
+    // each line to its session's channel, read as load() reads it: an L line
+    // to the session that holds its change
+    struct Read {
+        std::string channel;
+        std::vector<long long> changes;
+    };
+    std::vector<Read> sessions;
+    std::vector<std::string> lineChannel(lines.size());
+    int moved = 0;
+    for (size_t i = 0; i < lines.size(); i++) {
+        std::istringstream words(lines[i]);
+        char kind = 0;
+        long long a = 0, b = 0, c = 0;
+        words >> kind;
+        if (kind == 'S' && words >> a >> b >> c) {
+            sessions.push_back({channelOfGame(a), {}});
+            moved += sessions.back().channel.empty() ? 0 : 1;
+        } else if (kind == 'C' && !sessions.empty() && words >> a >> b) {
+            sessions.back().changes.push_back(a);
+        } else if (kind == 'L' && words >> a) {
+            const auto holds = std::find_if(sessions.rbegin(), sessions.rend(), [&](const Read& s) {
+                return std::find(s.changes.begin(), s.changes.end(), a) != s.changes.end();
+            });
+            if (holds != sessions.rend()) lineChannel[i] = holds->channel;
+            continue;
+        }
+        if (!sessions.empty()) lineChannel[i] = sessions.back().channel;
+    }
+    if (moved == 0) return 0;
+    // the file as it was, once; then each channel's lines to the end of its
+    // file, and what stays written anew
+    std::error_code ec;
+    const fs::path before = dataFolder / Wallet::BEFORE_CHANNELS_FILE;
+    if (!fs::exists(before, ec) && !WholeFile::write(before, text)) return 0;
+    std::map<std::string, std::string> parts;   // channel -> its lines
+    for (size_t i = 0; i < lines.size(); i++) parts[lineChannel[i]] += lines[i] + "\n";
+    for (const auto& [channel, part] : parts) {
+        if (channel.empty()) continue;
+        const fs::path target = dataFolder / AppPaths::channelFile(Wallet::FILE_NAME, channel);
+        std::string had;
+        WholeFile::read(target, had);
+        if (!had.empty() && had.back() != '\n') had += '\n';
+        if (!WholeFile::replace(target, had + part)) return 0;
+    }
+    if (!WholeFile::replace(file, parts[""] + Wallet::CHANNELS_SPLIT + "\n")) return 0;
+    return moved;
 }
 
 namespace {

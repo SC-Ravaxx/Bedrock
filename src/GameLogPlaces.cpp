@@ -176,4 +176,16 @@ std::filesystem::path runningGameLog(const std::filesystem::path& followed,
     return writtenSince(followed, slack);
 }
 
+std::filesystem::path runningChannel(const std::filesystem::path& followed,
+                                     const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack) {
+    std::error_code ec;
+    for (const std::filesystem::path& exe : exes) {
+        const std::filesystem::path log = besideExe(exe);
+        if (std::filesystem::exists(log, ec)) return log.parent_path();
+    }
+    if (followed.empty()) return {};
+    const std::filesystem::path since = writtenSince(followed, slack);
+    return (since.empty() ? followed : since).parent_path();
+}
+
 }  // namespace SCMiner::GameLogPlaces

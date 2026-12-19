@@ -1,8 +1,9 @@
 // Shots of the Wallet page: the balance while the game runs, with the
-// day's course and changes; History, an earlier day looked at there and
-// one past midnight; the game closed; Game Telemetry off; the game loading;
-// nothing yet; a day of many changes, at the top and scrolled to its end;
-// and the rail's balance in red on the scan page. The figures are made up.
+// day's course and changes, and on the PTU; History, an earlier day looked
+// at there and one past midnight; the game closed; Game Telemetry off; the
+// game loading; nothing yet; a day of many changes, at the top and scrolled
+// to its end; and the rail's balance in red on the scan page. The figures
+// are made up.
 #if defined(BEDROCK_DEV_TOOLS) || !defined(_WIN32)
 
 #include "DevSwitch.h"
@@ -129,6 +130,18 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(0, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet.png");
+    // ...the PTU's wallet: its channel beside the label
+    {
+        V view;
+        view.mode = V::Live;
+        view.sessions = sessions;
+        view.now = now;
+        view.channel = "PTU";
+        gui.setWallet(view);
+    }
+    pump();
+    shoot(gui.windowHandle(), "main_page_wallet_ptu.png");
+    put(V::Live, sessions, now);
     // Summary: the evening by kind, and an hour's worth
     gui.walletPageForShot(1, -1);
     pump();

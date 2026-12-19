@@ -100,6 +100,11 @@ public:
 
     bool load(const std::filesystem::path& file);
     bool save(const std::filesystem::path& file) const;
+    // LIVE's and HOTFIX's orders; another channel's carry its name
+    static constexpr const char* FILE_NAME = "refinery_orders.txt";
+    // ...the file of the orders read while Bedrock follows `gameLog`: that
+    // log's channel's (AppPaths::channelFile), refinery_orders_PTU.txt on the PTU
+    static std::string fileFor(const std::filesystem::path& gameLog);
 
     // Whether two readings of a panel are of the same order: number and
     // parts alike, and done at the same moment give or take `slack` seconds

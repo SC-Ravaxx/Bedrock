@@ -4,6 +4,7 @@
 #include <windows.h>
 #endif
 
+#include <cctype>
 #include <cstdlib>
 
 namespace SCMiner {
@@ -96,6 +97,19 @@ const std::filesystem::path& data() {
 
 std::string file(const char* name) {
     return (data() / name).string();
+}
+
+std::string fileChannel(const std::string& channel) {
+    std::string name = channel;
+    for (char& c : name) c = (char)std::toupper((unsigned char)c);
+    return name == "LIVE" || name == "HOTFIX" ? std::string() : name;
+}
+
+std::string channelFile(const std::string& base, const std::string& channel) {
+    const std::string name = fileChannel(channel);
+    if (name.empty()) return base;
+    const size_t dot = base.rfind('.');
+    return dot == std::string::npos ? base + "_" + name : base.substr(0, dot) + "_" + name + base.substr(dot);
 }
 
 int migrateFromProgramFolder() {

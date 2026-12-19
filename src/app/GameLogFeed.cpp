@@ -330,8 +330,10 @@ void Application::pollLibrary() {
         // The game may have started since - look again every half minute
         followGameLog();
     }
-    // ...and a game started since in another channel than the one followed
+    // ...and a game started since in another channel than the one followed,
+    // with that channel's refinery orders
     followRunningGame(now);
+    followRefineryChannel();
     const bool changed = library_.poll();
     if (changed || !libraryPushed_) pushLibrary();
     // ...and what was traded at the terminals, out of the same logs

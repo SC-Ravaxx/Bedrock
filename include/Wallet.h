@@ -12,6 +12,14 @@ namespace SCMiner {
 
 class Wallet {
 public:
+    // LIVE's, and HOTFIX's; another channel's carries its name
+    // (AppPaths::channelFile: wallet_PTU.txt)
+    static constexpr const char* FILE_NAME = "wallet.txt";
+    // A wallet.txt split by channel keeps what it held before in this, and
+    // ends with this line (load passes over it)
+    static constexpr const char* BEFORE_CHANNELS_FILE = "wallet_before_channels.txt";
+    static constexpr const char* CHANNELS_SPLIT = "# channels";
+
     struct Change {
         long long at = 0;        // Unix seconds
         long long balance = 0;   // after it
@@ -54,6 +62,21 @@ private:
     std::vector<Session> sessions_;
     long long writtenTo_ = 0;   // the session's end as the file has it
 };
+
+// A wallet.txt from before the channels were kept apart, split once: a
+// session whose game started with a log of another channel - its S line's
+// `game` against the starts of the logs of the channels beside
+// `channelFolder` (GameFiles::logStarts), the nearest within
+// CHANNEL_SPLIT_TOLERANCE - goes to the end of that channel's file with every
+// line up to the next S line, in their order, of whatever kind; a label goes
+// with the session that holds its change, as load() reads it. LIVE's and
+// HOTFIX's sessions, and a game not known, stay. Only where one goes: the
+// file as it was kept in BEFORE_CHANNELS_FILE (once), and wallet.txt written
+// anew, ended with CHANNELS_SPLIT so it is not split again. How many went
+int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::filesystem::path& channelFolder);
+// ...a log is named a few seconds after its game's process started (13:06:35,
+// the log "13 06 37"): two minutes leave room
+constexpr long long CHANNEL_SPLIT_TOLERANCE = 120;
 
 // The sessions by day, as the Wallet page shows them: a session counts to
 // the day it began on - one going on past midnight stays that day's - and so

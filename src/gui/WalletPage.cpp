@@ -76,6 +76,13 @@ std::wstring aUec(long long v) {
 
 std::wstring signedUec(long long v) { return (v > 0 ? L"+" : L"") + aUec(v); }
 
+// The balance card's label, and the channel the wallet is of where it is not
+// LIVE's ("BALANCE  \u00B7  PTU")
+std::wstring balanceLabel(const std::string& channel) {
+    const std::wstring balance = tr(L"BALANCE");
+    return channel.empty() ? balance : balance + L"  \u00B7  " + toW(channel);
+}
+
 std::tm localOf(long long t) {
     const std::time_t at = (std::time_t)t;
     std::tm out{};
@@ -283,7 +290,8 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(tr(L"In all"), -1, &smallFont, Gdiplus::RectF(left, smallY, wide - allW, scaleF(16)), &rightLine,
                          &faintBrush);
         }
-        g.DrawString(tr(L"BALANCE"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        g.DrawString(balanceLabel(wallet_.channel).c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
+                     &faintBrush);
         const std::wstring figure = aUec(s.last());
         const float figureX = left - scaleF(4);
         g.DrawString(figure.c_str(), -1, &heroFont, Gdiplus::PointF(figureX, y + scaleF(30)), &accentBrush);
@@ -332,7 +340,8 @@ void MinerGUI::drawWalletPage(Gdiplus::Graphics& g, int cw, int ch) {
         const bool button = !waiting && !refused;
         const Gdiplus::RectF card(cardX, y, cardW, scaleF(button ? 126.0f : 90.0f));
         mainscanCard(g, card, px);
-        g.DrawString(tr(L"BALANCE"), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)), &faintBrush);
+        g.DrawString(balanceLabel(wallet_.channel).c_str(), -1, &labelFont, Gdiplus::PointF(left, y + scaleF(12)),
+                     &faintBrush);
         const std::wstring head = off       ? tr(L"Game Telemetry is off")
                                   : refused ? tr(L"Game Telemetry could not start")
                                   : waiting ? tr(L"Waiting for Star Citizen")

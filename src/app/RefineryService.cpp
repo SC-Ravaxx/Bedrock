@@ -88,7 +88,7 @@ void Application::takeRefineryScreen(const RefineryScreen& read, const std::stri
     const bool changed = refineryOrders_.take(station, read, taken);
     keepRefineryNotes(refineryOrders_.takeNotes());
     if (!changed) return;
-    refineryOrders_.save(AppPaths::file(REFINERY_ORDERS_FILE));
+    refineryOrders_.save(refineryOrdersFile_);
     if (refineryOrders_.orders().size() < had) {
         std::cout << "\n[refinery] " << station << ": " << (had - refineryOrders_.orders().size())
                   << " work order(s) collected" << std::endl;
@@ -267,7 +267,7 @@ void Application::handRefineryOrdersToUex() {
         keepRefineryNotes({"work order " + std::to_string(order.number) + " at " + order.station + " goes to UEX" +
                            (uexReportSince_ > 0 ? "" : " - but reporting is off")});
     }
-    if (handed) refineryOrders_.save(AppPaths::file(REFINERY_ORDERS_FILE));
+    if (handed) refineryOrders_.save(refineryOrdersFile_);
 }
 
 void Application::keepRefineryNotes(const std::vector<std::string>& lines) {
@@ -293,6 +293,18 @@ void Application::keepRefineryNotes(const std::vector<std::string>& lines) {
 
 void Application::pushRefineryOrders() {
     if (gui_) gui_->setRefineryOrders(refineryOrders_.sorted());
+}
+
+void Application::followRefineryChannel() {
+    if (!refineryOrdersFile_.empty() && library_.gameLog() == refineryOrdersLog_) return;
+    refineryOrdersLog_ = library_.gameLog();
+    const std::string file = AppPaths::file(RefineryOrderBook::fileFor(refineryOrdersLog_).c_str());
+    if (file == refineryOrdersFile_) return;
+    refineryOrdersFile_ = file;
+    // (a book of its own: load() keeps what it holds where there is no file)
+    refineryOrders_ = RefineryOrderBook();
+    refineryOrders_.load(refineryOrdersFile_);
+    pushRefineryOrders();
 }
 
 }  // namespace SCMiner

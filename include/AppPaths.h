@@ -34,6 +34,15 @@ void useDataFolder(const std::filesystem::path& folder);
 // data() / name as a string, for the many callers that open files by name
 std::string file(const char* name);
 
+// A file Bedrock keeps per game channel, by the rule of the blueprints' ranks
+// (BlueprintLibrary::channelFile): LIVE and HOTFIX - one server, one
+// character - and a channel not known share `base` ("wallet.txt"), any other
+// adds its name ("wallet_PTU.txt")
+std::string channelFile(const std::string& base, const std::string& channel);
+// ...the name a channel's files carry: "" for LIVE, HOTFIX and none, else the
+// channel's in capitals ("PTU")
+std::string fileChannel(const std::string& channel);
+
 // Once, when the data folder is new: anything an older version left beside
 // the exe is COPIED across. Copied, never moved - a half-finished migration
 // must not be able to destroy the only copy of someone's library.

@@ -1,10 +1,11 @@
 // The Wallet page's figures: Game Telemetry's stream read on a thread of its
 // own (TelemetryFeed.h) - with the passphrase the game keeps in its settings
-// -, the aUEC balance it tells kept in sessions in wallet.txt (Wallet.h), and
-// what the page is to say while there is none.
+// -, the aUEC balance it tells kept in sessions in its channel's wallet file
+// (Wallet.h), and what the page is to say while there is none.
 #include "AppInternal.h"
 #include "AppPaths.h"
 #include "GameFiles.h"
+#include "GameLogPlaces.h"
 
 #include <algorithm>
 #include <cctype>
@@ -105,9 +106,7 @@ void Application::serviceWallet() {
     lastWalletLook_ = now;
     const long long secondsNow = (long long)std::time(nullptr);
     bool changed = false;
-    if (!wallet_) {
-        wallet_ = std::make_unique<Wallet>(AppPaths::data() / "wallet.txt");
-        wallet_->load();
+    if (!telemetryFeed_) {
         telemetryFeed_ = std::make_unique<Telemetry::Feed>();
         serviceTelemetryPassphrase(Telemetry::Feed::State());   // (for its first call)
         telemetryFeed_->start();
@@ -117,16 +116,26 @@ void Application::serviceWallet() {
     serviceTelemetryPassphrase(state);
     takeTelemetrySeat(state);
     if (state.connected && state.connectedAt != walletStreamAt_) {
-        // a stream come up: the game it is from - its process's start - and
-        // a balance held anew
+        // a stream come up: the game it is from - its process's start, and
+        // its channel below - and a balance held anew
         walletStreamAt_ = state.connectedAt;
         walletGame_ = GameFiles::gameStarted();
+        walletStreamFolder_.clear();
         walletSettle_ = Settle(WALLET_SETTLE_MS);
         walletTaken_ = false;
         std::cout << "\nGame Telemetry: the game's stream is up" << std::endl;
     }
+    // The channel a balance is of: the running game's, not the log followed
+    // (that turns to it up to 30 s later); no balance is taken before it is
+    // known. Without a stream, the followed log's wallet is shown
+    if (state.connected && walletStreamFolder_.empty()) {
+        walletStreamFolder_ =
+            GameLogPlaces::runningChannel(library_.gameLog(), GameLogPlaces::gameExes(), std::chrono::seconds(30));
+    }
+    const bool channelKnown = state.connected && !walletStreamFolder_.empty();
+    changed |= showWalletOf(channelKnown ? walletStreamFolder_ : library_.gameLog().parent_path());
     bool live = false;
-    if (state.connected && state.last.actor && state.last.uec > 0) {
+    if (channelKnown && state.last.actor && state.last.uec > 0) {
         const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
         long long held = 0;
         if (walletSettle_.hold(state.last.uec, ms, held)) {
@@ -249,8 +258,32 @@ void Application::serviceWallet() {
         view.sessions = wallet_->sessions();
         view.now = secondsNow;
         view.port = telemetryStartup_.refusedPort();
+        view.channel = walletChannel_;
         gui_->setWallet(std::move(view));
     }
+}
+
+bool Application::showWalletOf(const std::filesystem::path& folder) {
+    if (wallet_ && folder == walletFolder_) return false;
+    walletFolder_ = folder;
+    bool split = false;
+    if (!walletSplitTried_ && !folder.empty()) {
+        walletSplitTried_ = true;
+        const int moved = splitWalletByChannel(AppPaths::data(), folder);
+        if (moved > 0) std::cout << "\nWallet: " << moved << " session(s) of other channels moved to theirs" << std::endl;
+        split = moved > 0;
+    }
+    const std::string channel = GameFiles::channelOf(folder);
+    const std::filesystem::path file = AppPaths::data() / AppPaths::channelFile(Wallet::FILE_NAME, channel);
+    if (wallet_ && file == walletFile_ && !split) return false;
+    if (wallet_) wallet_->flush();
+    wallet_ = std::make_unique<Wallet>(file);
+    wallet_->load();
+    walletFile_ = file;
+    walletChannel_ = AppPaths::fileChannel(channel);
+    // (the labels named for the game's texts anew: renameItems)
+    walletRenamedWith_.clear();
+    return true;
 }
 
 }  // namespace SCMiner

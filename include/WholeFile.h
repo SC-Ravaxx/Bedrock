@@ -23,6 +23,9 @@ std::string readUpTo(const std::filesystem::path& file, std::size_t limit);
 // `text` as the whole file; false where it does not open or a byte of it is
 // not written - the flush at the close included, where a full disk shows
 bool write(const std::filesystem::path& file, std::string_view text);
+// ...written beside it first and then put in its place: a reader never meets
+// it half written, and where it cannot be written the file stays as it was
+bool replace(const std::filesystem::path& file, std::string_view text);
 
 // A secret as the whole file, sealed to the Windows account with DPAPI
 // (under Linux as it is, the file readable by its owner alone). Written
