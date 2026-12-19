@@ -52,7 +52,8 @@ long long noonAfter(long long t, int n) {
 WalletPeriodSums walletPeriodSums(WalletPeriod period, const std::vector<WalletDay>& days, long long now,
                                   bool goingOn) {
     WalletPeriodSums out;
-    if (days.empty() && period != WalletPeriod::Week && period != WalletPeriod::Month) return out;
+    // (Today and All start at a day of the wallet; the 7 and 30 days at now)
+    if (days.empty() && (period == WalletPeriod::Today || period == WalletPeriod::All)) return out;
     if (period == WalletPeriod::Today) {
         const WalletDay& day = days.back();
         WalletBar bar;
