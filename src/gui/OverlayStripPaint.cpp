@@ -46,6 +46,20 @@ S::Box asBox(const RECT& r) {
     return {(int)r.left, (int)r.top, (int)r.right, (int)r.bottom};
 }
 
+// A press on the strip, for the pointer's log: "strip: Missions opened, game in front"
+std::string stripNote(S::Item item, S::Press press, bool fromGame) {
+    const char* name = "";
+    switch (item) {
+        case S::Item::Refinery: name = "Refinery"; break;
+        case S::Item::Finder: name = "Ore Finder"; break;
+        case S::Item::Blueprints: name = "Blueprints"; break;
+        case S::Item::Missions: name = "Missions"; break;
+        case S::Item::Notes: name = "Notes"; break;
+    }
+    const char* done = press == S::Press::Open ? " opened" : press == S::Press::Close ? " shut" : " restored";
+    return std::string("strip: ") + name + done + (fromGame ? ", game in front" : "");
+}
+
 // The screen a point is on, else the nearest - as overlayOnMonitor finds the overlay's; empty where none answers
 S::Box screenAt(POINT p) {
     MONITORINFO mi = {};
@@ -142,14 +156,20 @@ int MinerGUI::overlayStripItem(int clientX, int clientY) const {
 
 // A click on an icon (S::pressOf): its window opened where it is shut and shut where it is open, as the rail's click
 // and its key (F R B G N) do it, and restored where it was minimised - over the game without its keys where the click
-// came from the game. False off the icons: there the overlay drags.
+// came from the game. False off the icons: there the overlay drags, but not over the game (S::dragsOverlay). Noted
+// for the pointer's log, with the window in front.
 bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
+    const bool fromGame = inFront() == S::Front::Game;
     const int k = overlayStripItem(clientX, clientY);
-    if (k < 0) return false;
+    if (k < 0) {
+        if (fromGame) noteCursorLog("strip: pressed off the icons, game in front");
+        return false;
+    }
     const S::Item item = S::ITEMS[(size_t)k];
     const HWND window = stripWindow(item);
     const bool open = stripWindowOpen(item);
-    if (S::pressOf(open, open && IsIconic(window)) == S::Press::Restore) {
+    const S::Press press = S::pressOf(open, open && IsIconic(window));
+    if (press == S::Press::Restore) {
         if (!bringUpOverGame(window)) {
             ShowWindow(window, SW_RESTORE);
             SetForegroundWindow(window);
@@ -157,6 +177,7 @@ bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
     } else {
         toggleStripWindow(item);
     }
+    noteCursorLog(stripNote(item, press, fromGame));
     InvalidateRect(hwnd_, nullptr, FALSE);
     return true;
 }
@@ -189,18 +210,18 @@ void MinerGUI::toggleStripWindow(S::Item item) {
     }
 }
 
-bool MinerGUI::gameIsInFront() const {
+S::Front MinerGUI::inFront() const {
 #ifdef _WIN32
-    return !headless_ && frontNow() == S::Front::Game;
+    return headless_ ? S::Front::None : frontNow();
 #else
-    return false;
+    return S::Front::None;
 #endif
 }
 
 // With the game in front a click on the strip leaves it there (WM_MOUSEACTIVATE), and so does the window it brings up:
 // shown or restored without the keys, and put in front of the game
 bool MinerGUI::bringUpOverGame(HWND window) {
-    if (!gameIsInFront()) return false;
+    if (inFront() != S::Front::Game) return false;
     ShowWindow(window, SW_SHOWNOACTIVATE);
     SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     return true;
@@ -273,11 +294,11 @@ void MinerGUI::ensureWindowsHotkey() {
     static bool complained = false;
     if (windowsHotkey_ && complained) {
         std::cout << "[GUI] Delete is available again" << std::endl;
-        noteWindowsKey("windows key: held again");
+        noteCursorLog("windows key: held again");
         complained = false;
     } else if (!windowsHotkey_ && !complained) {
         std::cerr << "[GUI] Delete is taken by another program - still asking" << std::endl;
-        noteWindowsKey("windows key: taken by another program");
+        noteCursorLog("windows key: taken by another program");
         complained = true;
     }
 }
@@ -296,7 +317,7 @@ void MinerGUI::windowsInFront() {
     }
     gameInFront_ = GetForegroundWindow();
     if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
-    noteWindowsKey(takeFront());
+    noteCursorLog(takeFront());
     for (const S::Item item : S::ITEMS) {
         if (!stripWindowOpen(item)) continue;
         const HWND window = stripWindow(item);
@@ -318,17 +339,26 @@ const char* MinerGUI::takeFront() {
     return frontNow() == S::Front::Bedrock ? "windows key: in front (joined)" : "windows key: refused";
 }
 
-bool MinerGUI::overlayLetsClicksThrough(bool now) const {
+// Taking a click from the game - the game's pointer on the strip - the overlay is WS_EX_NOACTIVATE besides answering
+// WM_MOUSEACTIVATE with MA_NOACTIVATE: in the pointer's log of 20 Dec 2026 Bedrock came in front 0.2 s after the strip
+// took the game's pointer, twice, the pointer on an icon at the last look before one of them. Alt-Tab leaves such a
+// window out, while the game's pointer is on the strip.
+LONG_PTR MinerGUI::overlayExStyle(LONG_PTR now) const {
     const S::Front front = frontNow();
-    return S::clickThrough(overlayMode_, front, overlayClicksThrough_, stripTakesPointer(front), now);
+    const bool taken = stripTakesPointer(front);
+    const bool through =
+        S::clickThrough(overlayMode_, front, overlayClicksThrough_, taken, (now & WS_EX_TRANSPARENT) != 0);
+    const LONG_PTR clicks = through ? (now | WS_EX_TRANSPARENT) : (now & ~WS_EX_TRANSPARENT);
+    return taken ? (clicks | WS_EX_NOACTIVATE) : (clicks & ~WS_EX_NOACTIVATE);
 }
 
-// The pointer as Windows shows it - with a picture, on the strip's columns of the window - for S::pointerTakesStrip
+// The pointer as Windows shows it - with a picture, on the strip's columns of the window - for S::pointerTakesStrip.
+// No strip but the overlay's.
 bool MinerGUI::stripTakesPointer(S::Front front) const {
     CURSORINFO pointer = {};
     pointer.cbSize = sizeof(pointer);
     RECT window = {};
-    if (!hwnd_ || !GetCursorInfo(&pointer) || !GetWindowRect(hwnd_, &window)) return false;
+    if (!overlayMode_ || !hwnd_ || !GetCursorInfo(&pointer) || !GetWindowRect(hwnd_, &window)) return false;
     const S::Box strip = S::stripOf(asBox(window), stripSide_, overlayStripPx());
     const bool shows = (pointer.flags & CURSOR_SHOWING) != 0 && pointer.hCursor != nullptr;
     return S::pointerTakesStrip(front, shows, strip.contains(pointer.ptScreenPos.x, pointer.ptScreenPos.y));

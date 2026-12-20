@@ -42,6 +42,7 @@
 #include "Crews.h"
 #include "TextField.h"
 #include "OverlayStrip.h"
+#include "HeldKeys.h"
 
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "dwmapi.lib")
@@ -1012,11 +1013,9 @@ public:
     // while a session records; "" when none does
     void setRecordingLabel(const std::wstring& label);
 #endif
-#ifdef _WIN32
-    // What the windows key did, for the pointer's log of dev builds (CursorLog::Logger::note): another program holds
-    // it, a press brought Bedrock in front, or Windows refused it
-    void setWindowsKeyNote(std::function<void(const char*)> note) { windowsKeyNote_ = std::move(note); }
-#endif
+    // What the windows key and the overlay's strip did, for the pointer's log of dev builds (CursorLog::Logger::note):
+    // another program holds the key, a press brought Bedrock in front or Windows refused it; a press on the strip
+    void setCursorLogNote(std::function<void(const char*)> note) { cursorLogNote_ = std::move(note); }
 
     // The player's blueprint library: one stamp per blueprint ("" = not
     // owned) and a note on where that knowledge comes from
@@ -1459,6 +1458,7 @@ private:
     bool pulseOn_ = false;      // Blinking state of the LIVE indicator
     bool overlayMode_ = false;  // compact topmost overlay
     bool appActive_ = true;     // one of Bedrock's windows is the one in front (WM_ACTIVATEAPP)
+    HeldKeys heldKeys_;         // ...and which keys it saw pressed since
     bool overlayOreRows_ = true;   // a rock's ores one to a row in the overlay
     // ...its size: what the unseen paint wanted, and since when it wants less
     static constexpr int FIT_SHRINK_MS = 2500;
@@ -1918,10 +1918,14 @@ private:
     HWND stripWindow(OverlayStrip::Item item) const;
     bool stripWindowOpen(OverlayStrip::Item item) const;
     void toggleStripWindow(OverlayStrip::Item item);
-    // The game in front (never in pictures; the Linux build is never told), and a window of the strip brought up over
-    // it without taking its keys - false where the game is not in front
-    bool gameIsInFront() const;
+    // What is in front (OverlayStrip::Front; nothing in pictures, and the Linux build is never told), and a window of
+    // the strip brought up over the game without taking its keys - false where the game is not in front
+    OverlayStrip::Front inFront() const;
     bool bringUpOverGame(HWND window);
+    std::function<void(const char*)> cursorLogNote_;   // setCursorLogNote
+    void noteCursorLog(const std::string& word) const {
+        if (cursorLogNote_) cursorLogNote_(word.c_str());
+    }
     // At opening: the side for the overlay's rest at `restAt`, and the window's corner with the strip there
     POINT stripSideAt(POINT restAt, int restW, int height);
     void settleOverlayStrip();                 // ...and when a drag ends
@@ -1938,14 +1942,11 @@ private:
     void ensureWindowsHotkey();
     void windowsInFront();
     const char* takeFront();                   // Bedrock in front from the game; how it went
-    std::function<void(const char*)> windowsKeyNote_;
-    void noteWindowsKey(const char* word) const {
-        if (windowsKeyNote_) windowsKeyNote_(word);
-    }
     void drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const;
-    // The overlay's clicks through to the game or taken (OverlayStrip::clickThrough), `now` as they go now; and the
-    // game's pointer on the strip (OverlayStrip::pointerTakesStrip)
-    bool overlayLetsClicksThrough(bool now) const;
+    // The overlay's extended style as the window in front and the game's pointer want it, `now` as it is: its clicks
+    // through to the game or taken (OverlayStrip::clickThrough), and one taken from the game never bringing it in
+    // front; and the game's pointer on the strip (OverlayStrip::pointerTakesStrip)
+    LONG_PTR overlayExStyle(LONG_PTR now) const;
     bool stripTakesPointer(OverlayStrip::Front front) const;
 #endif
 

@@ -98,6 +98,10 @@ bool clickThrough(bool overlay, Front front, bool switchOn, bool stripTaken, boo
     return front == Front::Game;
 }
 
+bool dragsOverlay(Front front) {
+    return front != Front::Game;
+}
+
 bool framed(bool overlay, bool bedrockInFront) {
     return overlay && bedrockInFront;
 }

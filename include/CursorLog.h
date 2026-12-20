@@ -69,7 +69,8 @@ public:
     void setOverlay(bool on, bool stripLeft, int stripPx);
     void setSeat(int seat);
     // A line at the next look with `word` for its why, from the window's thread: what the windows key did (another
-    // program holds it, a press brought Bedrock in front or was refused) - where the player says it does nothing
+    // program holds it, a press brought Bedrock in front or was refused) - where the player says it does nothing - and
+    // a press on the overlay's strip
     void note(const std::string& word);
 
 private:

@@ -401,6 +401,7 @@ set(SOURCES
     src/gui/GuiInternal.cpp
     src/gui/TypedLine.cpp
     src/gui/FieldKeys.cpp
+    src/gui/HeldKeys.cpp
     src/gui/Overlay.cpp
     src/gui/OverlayStripPaint.cpp
     src/gui/WindowFrame.cpp
@@ -565,6 +566,7 @@ set(HEADERS
     include/TypedLine.h
     include/PageScroll.h
     include/FieldKeys.h
+    include/HeldKeys.h
     include/TypeSetting.h
     include/RefineryTerminal.h
     include/FabricatorKiosk.h
@@ -781,6 +783,7 @@ else()
             src/gui/GuiInternal.cpp
             src/gui/TypedLine.cpp
             src/gui/FieldKeys.cpp
+            src/gui/HeldKeys.cpp
             src/gui/Overlay.cpp
             src/gui/OverlayStripPaint.cpp
             src/gui/WindowFrame.cpp

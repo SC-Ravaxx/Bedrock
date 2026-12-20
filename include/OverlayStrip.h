@@ -98,6 +98,12 @@ bool pointerTakesStrip(Front front, bool shows, bool onStrip);
 // the game") or the game's pointer takes the strip. Between two windows it stays as it is (`now`).
 bool clickThrough(bool overlay, Front front, bool switchOn, bool stripTaken, bool now);
 
+// Whether a press on the overlay where there is nothing to press drags it (Windows' own drag, by the caption): not
+// with the game in front. Windows brings a window in front as such a press starts the drag, whatever
+// WM_MOUSEACTIVATE says, and the game's keys go with it (20 Dec 2026: his F, held for the game's pointer, then reached
+// Bedrock and opened its Ore Finder).
+bool dragsOverlay(Front front);
+
 // Whether the overlay wears the accent frame: while it is up and Bedrock is in front - its clicks and keys are
 // Bedrock's then, whichever way it came there (the windows key, Alt-Tab, a click); with the game in front it looks as
 // it always did

@@ -1,7 +1,9 @@
 // The self-test of the overlay's strip of Bedrock's windows (OverlayStrip.h): its side by the nearer screen edge, a
-// flip kept on the screen, the icons' hit test, the open windows' look, and the switch for clicks through the overlay.
+// flip kept on the screen, the icons' hit test, the open windows' look, and the switch for clicks through the overlay;
+// and the keys held in the game when Bedrock gets them (HeldKeys.h).
 #include "SelfTestSupport.h"
 #include "OverlayStrip.h"
+#include "HeldKeys.h"
 
 namespace selftest_detail {
 
@@ -161,6 +163,28 @@ void checkOverlayStrip(bool& allPassed) {
                          !onRight.contains(559, 120) && !onRight.contains(600, 120);
     allPassed &= check(columns, "Overlay strip: its columns of the window on the left and on the right, next to the "
                                 "rest, the rest's first column outside it");
+
+    // Over the game nothing on the overlay drags it: Windows would bring Bedrock in front as the drag starts. With
+    // anything else in front it drags as before.
+    allPassed &= check(!S::dragsOverlay(F::Game) && S::dragsOverlay(F::Bedrock) && S::dragsOverlay(F::Other) &&
+                           S::dragsOverlay(F::None),
+                       "Overlay: nothing on it drags it while the game is in front - with Bedrock, another program "
+                       "or no window in front it drags as before");
+
+    // A key held down in the game - its F, held for the game's pointer - is not Bedrock's when Bedrock gets the keys:
+    // its repeats go nowhere, its release goes through. One pressed in Bedrock is, repeats and all, till the keys go
+    // elsewhere.
+    constexpr LPARAM FIRST = 0, AGAIN = (LPARAM)1 << 30;
+    SCMiner::HeldKeys keys;
+    const bool fromGame = !keys.ours(WM_KEYDOWN, 'F', AGAIN) && keys.ours(WM_KEYUP, 'F', AGAIN);
+    const bool pressedHere =
+        keys.ours(WM_KEYDOWN, 'F', FIRST) && keys.ours(WM_KEYDOWN, 'F', AGAIN) && keys.ours(WM_CHAR, 'f', AGAIN);
+    keys.forget();
+    const bool forgotten = !keys.ours(WM_KEYDOWN, 'F', AGAIN) && !keys.ours(WM_SYSKEYDOWN, VK_MENU, AGAIN) &&
+                           keys.ours(WM_SYSKEYDOWN, VK_MENU, FIRST);
+    allPassed &= check(fromGame && pressedHere && forgotten,
+                       "Keys: one held down in the game is not Bedrock's when it gets the keys - its repeats go "
+                       "nowhere - while one pressed in Bedrock is, repeats and all, till the keys go elsewhere");
 
     // The accent frame: on the overlay while Bedrock is in front, nowhere else
     allPassed &= check(S::framed(true, true) && !S::framed(true, false) && !S::framed(false, true),

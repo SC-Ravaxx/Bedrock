@@ -28,7 +28,7 @@ void Application::tendCursorLog() {
             return !out.fail();
         };
         cursorLog_.start(gui_->windowHandle(), std::move(hooks));
-        gui_->setWindowsKeyNote([this](const char* word) { cursorLog_.note(word); });
+        gui_->setCursorLogNote([this](const char* word) { cursorLog_.note(word); });
     }
     cursorLog_.setOverlay(gui_->isOverlayMode(), gui_->overlayStripOnLeft(), gui_->overlayStripWidth());
     const int seat = !telemetrySeat_.known ? 0 : telemetrySeat_.onFoot ? 1 : telemetrySeat_.pilot ? 2 : 3;

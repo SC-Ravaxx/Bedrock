@@ -499,6 +499,9 @@ bool MinerGUI::processMessages() {
             continue;
         }
 #endif
+        // A key held down in another program when Bedrock got the keys - the game's F, held for its pointer while the
+        // strip is clicked - is that program's (HeldKeys.h)
+        if (!heldKeys_.ours(msg.message, msg.wParam, msg.lParam)) continue;
 
         // Ctrl+V inside the notebook, when what is on the clipboard is a
         // PICTURE. Text paste is left alone - that is the rich edit control's
@@ -1801,7 +1804,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         case WM_MOUSEACTIVATE:
             // With the game in front a click on the overlay - on the strip, under the game's pointer - leaves the game
             // in front (OverlayStrip::pointerTakesStrip), as the window it brings up does (bringUpOverGame)
-            if (overlayMode_ && gameIsInFront()) return MA_NOACTIVATE;
+            if (overlayMode_ && inFront() == OverlayStrip::Front::Game) return MA_NOACTIVATE;
             break;
 
         case WM_NCHITTEST: {
@@ -1821,7 +1824,8 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                         updateHit_.Contains(at.x / overlayZoom_, at.y / overlayZoom_)) {
                         return HTCLIENT;
                     }
-                    return HTCAPTION;
+                    // ...and over the game nothing drags it (OverlayStrip::dragsOverlay)
+                    return OverlayStrip::dragsOverlay(inFront()) ? HTCAPTION : HTCLIENT;
                 }
                 return hit;
             }
