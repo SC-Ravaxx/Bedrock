@@ -83,5 +83,11 @@ std::array<Look, ITEMS.size()> looksOf(const std::array<bool, ITEMS.size()>& ope
 // switched that off in Settings > Overlay ("Clicks go through to the game")
 bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn);
 
+// What is in front: no window (between two), the game, Bedrock, another program
+enum class Front { None, Game, Bedrock, Other };
+// Whether the windows key (Insert) is Bedrock's: while the game or Bedrock is in front; for another program it is
+// that program's key; between two windows it stays as it is
+bool holdsWindowsKey(Front front, bool held);
+
 }  // namespace OverlayStrip
 }  // namespace SCMiner

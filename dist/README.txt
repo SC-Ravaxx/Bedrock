@@ -59,10 +59,10 @@ Getting started
    smaller, and Ctrl+0 sets it back. Along its side, the one nearer the
    screen's edge, are the Refinery, Ore Finder, Blueprints, Missions and
    Notes: a click brings an open window in front of the game or opens a
-   closed one. Ctrl+Alt+B brings Bedrock's open windows in front of the
-   game, and pressed again goes back to the game.
+   closed one. The Insert key brings Bedrock's open windows in front of
+   the game, and pressed again goes back to the game.
    On Windows, clicks go through the overlay to the game while the game is
-   in front: to use its buttons, press Ctrl+Alt+B or Alt-Tab first, or
+   in front: to use its buttons, press Insert or Alt-Tab first, or
    untick "Clicks go through to the game" in Settings, Overlay. In the main
    window, the sidebar on the left opens the Ore Finder (F), the Blueprints
    (B), the Missions (G), the Refinery (R) and your Notes (N), and Gear: the
@@ -466,8 +466,8 @@ Keys: L = live on/off, F = Ore Finder, R = Refinery, B = Blueprints,
 G = Missions, N = Notes, O = Overlay, Esc = close the current window,
 Q = quit, +/- = scan rate. F1 lists them all.
 Ctrl+Alt+S (works in game too) = snapshot for a bug report, see below.
-Ctrl+Alt+B (works in game too) = Bedrock's open windows in front of the
-game; again, back to the game.
+Insert (works in game too) = Bedrock's open windows in front of the game;
+again, back to the game.
 
 What the app writes to disk
 ---------------------------

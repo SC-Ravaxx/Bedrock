@@ -1421,7 +1421,7 @@ public:
     // it, said as the hit test and the window answered (OverlayStripPaint.cpp)
     void overlayStripSideForShot(bool left);
     std::string pressOverlayStripForShot(int k);
-    void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its Ctrl+Alt+B
+    void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its windows key
     void scrollKeysForShot(int by) { scrollKeys(by); }   // ...and its list moved, on a window too short for it
     void openUexWelcomeForShot(int step);   // ...and the first start's offer over the main window, the same steps
     // ...and its UEX tab on an ore - or on a ground family, at one of its
@@ -1912,10 +1912,11 @@ private:
     // At opening: the side for the overlay's rest at `restAt`, and the window's corner with the strip there
     POINT stripSideAt(POINT restAt, int restW, int height);
     void settleOverlayStrip();                 // ...and when a drag ends
-    // Ctrl+Alt+B, global: Bedrock's open windows in front of the game; pressed again, the game in front of them
+    // The windows key (Insert), while the game or Bedrock is in front: Bedrock's open windows in front of the game;
+    // pressed again, the game in front of them
     static constexpr int HOTKEY_WINDOWS = 4;
     bool windowsHotkey_ = false;
-    std::chrono::steady_clock::time_point lastWindowsHotkeyTry_{};
+    std::chrono::steady_clock::time_point windowsHotkeyRefused_{};   // when another program last held it
     HWND gameInFront_ = nullptr;               // the window they were brought in front of
     void ensureWindowsHotkey();
     void windowsInFront();

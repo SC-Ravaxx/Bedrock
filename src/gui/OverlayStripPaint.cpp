@@ -1,8 +1,10 @@
 // The overlay's strip of Bedrock's windows (OverlayStrip.h): drawn along the overlay's side, its icons' clicks, its
 // side kept to the nearer screen edge; the switch that keeps the overlay from passing clicks through to the game; and
-// Ctrl+Alt+B, which brings Bedrock's open windows in front of the game and back.
+// the windows key, Insert, which brings Bedrock's open windows in front of the game and back.
 #include "GuiInternal.h"
 #include "Lang.h"
+
+#include <cwchar>
 
 namespace SCMiner {
 
@@ -10,8 +12,27 @@ namespace {
 
 namespace S = OverlayStrip;
 
-// Ctrl+Alt+B asked for again while another program holds it, as often as ensureHotkeys asks for Ctrl+Alt+S
+// The windows key: Insert, which Star Citizen 5.0 binds to nothing (defaultProfile.xml, 19 Dec 2026). Ctrl+Alt+B laid
+// the player down - the game's Prone is Left Ctrl, and a Ctrl combination hands the game its Ctrl first
+constexpr UINT WINDOWS_KEY = VK_INSERT;
+// ...asked for again while another program holds it, as often as ensureHotkeys asks for Ctrl+Alt+S
 constexpr auto HOTKEY_RETRY = std::chrono::seconds(5);
+// Star Citizen's window
+constexpr const wchar_t* GAME_CLASS = L"CryENGINE";
+
+#ifdef _WIN32
+// What is in front, for the windows key
+S::Front frontNow() {
+    const HWND front = GetForegroundWindow();
+    if (!front) return S::Front::None;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(front, &pid);
+    if (pid == GetCurrentProcessId()) return S::Front::Bedrock;
+    wchar_t name[16] = {};
+    GetClassNameW(front, name, 16);
+    return std::wcscmp(name, GAME_CLASS) == 0 ? S::Front::Game : S::Front::Other;
+}
+#endif
 
 MinerGUI::RailItem railItemOf(S::Item item) {
     switch (item) {
@@ -213,33 +234,46 @@ void MinerGUI::setOverlayClicksThrough(bool on) {
     if (!headless_) saveWindowPlace();
 }
 
-// Takes Ctrl+Alt+B as ensureHotkeys takes Ctrl+Alt+S: asked for again while another program holds it, and said once
-// on each change. Pictures and self-tests take no key from the desktop.
+// Takes the windows key while the game or Bedrock is in front and gives it back for any other program (on Windows;
+// X11 and the desktop's portal hold a key for good, and asking the portal again would ask the player). Asked for again
+// while another program holds it, as ensureHotkeys asks for Ctrl+Alt+S, and said once on each change. Pictures and
+// self-tests take no key from the desktop.
 void MinerGUI::ensureWindowsHotkey() {
-    if (!hwnd_ || headless_ || windowsHotkey_) return;
+    if (!hwnd_ || headless_) return;
+#ifdef _WIN32
+    const bool wanted = S::holdsWindowsKey(frontNow(), windowsHotkey_);
+#else
+    const bool wanted = true;
+#endif
+    if (!wanted) {
+        if (windowsHotkey_) UnregisterHotKey(hwnd_, HOTKEY_WINDOWS);
+        windowsHotkey_ = false;
+        return;
+    }
+    if (windowsHotkey_) return;
     const auto now = std::chrono::steady_clock::now();
-    if (lastWindowsHotkeyTry_.time_since_epoch().count() != 0 && now - lastWindowsHotkeyTry_ < HOTKEY_RETRY) return;
-    lastWindowsHotkeyTry_ = now;
-    windowsHotkey_ = RegisterHotKey(hwnd_, HOTKEY_WINDOWS, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'B') != 0;
+    if (windowsHotkeyRefused_.time_since_epoch().count() != 0 && now - windowsHotkeyRefused_ < HOTKEY_RETRY) return;
+    windowsHotkey_ = RegisterHotKey(hwnd_, HOTKEY_WINDOWS, MOD_NOREPEAT, WINDOWS_KEY) != 0;
+    windowsHotkeyRefused_ = windowsHotkey_ ? std::chrono::steady_clock::time_point{} : now;
     static bool complained = false;
     if (windowsHotkey_ && complained) {
-        std::cout << "[GUI] Ctrl+Alt+B is available again" << std::endl;
+        std::cout << "[GUI] Insert is available again" << std::endl;
         complained = false;
     } else if (!windowsHotkey_ && !complained) {
-        std::cerr << "[GUI] Ctrl+Alt+B is taken by another program - still asking" << std::endl;
+        std::cerr << "[GUI] Insert is taken by another program - still asking" << std::endl;
         complained = true;
     }
 }
 
-// Ctrl+Alt+B, in the game as anywhere: Bedrock's open windows in front of the game - the overlay or the full window,
-// and each window of the strip that is open, restored where minimised. Pressed again with Bedrock in front, the
-// window they were brought in front of comes back in front of them.
+// The windows key, in the game as in Bedrock: Bedrock's open windows in front of the game - the overlay or the full
+// window, and each window of the strip that is open, restored where minimised. Pressed again with Bedrock in front,
+// the window they were brought in front of comes back in front of them.
 void MinerGUI::windowsInFront() {
     if (!hwnd_) return;
     if (appActive_) {
         HWND game = gameInFront_ && IsWindow(gameInFront_) ? gameInFront_ : nullptr;
 #ifdef _WIN32
-        if (!game) game = FindWindowW(L"CryENGINE", nullptr);   // Star Citizen's, Bedrock brought up some other way
+        if (!game) game = FindWindowW(GAME_CLASS, nullptr);   // Bedrock brought up some other way
 #endif
         if (game) SetForegroundWindow(game);
         return;

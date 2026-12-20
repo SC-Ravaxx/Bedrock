@@ -141,6 +141,15 @@ void checkOverlayStrip(bool& allPassed) {
     }
     allPassed &= check(through, "Overlay: clicks go through it to the game - switched off never, on as before (while "
                                 "it is up and Bedrock is not in front)");
+
+    // The windows key: Bedrock's while the game or Bedrock is in front, another program's own; between two windows
+    // as it is
+    using F = S::Front;
+    const bool key = S::holdsWindowsKey(F::Game, false) && S::holdsWindowsKey(F::Bedrock, false) &&
+                     !S::holdsWindowsKey(F::Other, true) && S::holdsWindowsKey(F::None, true) &&
+                     !S::holdsWindowsKey(F::None, false);
+    allPassed &= check(key, "Overlay: Insert is Bedrock's while the game or Bedrock is in front, never for another "
+                            "program, and between two windows it stays as it is");
 }
 
 }  // namespace selftest_detail

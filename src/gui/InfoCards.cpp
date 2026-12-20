@@ -137,7 +137,7 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
 
     group(tr(L"GLOBAL, ALSO IN GAME"));
     row(tr(L"Ctrl+Alt+S"), nullptr, tr(L"Bug report snapshot, saved to debug\\"));
-    row(tr(L"Ctrl+Alt+B"), nullptr, tr(L"Open windows in front of the game, again back to it"));
+    row(tr(L"Insert"), nullptr, tr(L"Open windows in front of the game, again back to it"));
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     row(L"Ctrl+Alt+R", nullptr, L"Session recording on / off (dev build)");
 #endif

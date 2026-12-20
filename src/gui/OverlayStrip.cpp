@@ -85,5 +85,15 @@ bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn) {
     return overlay && !bedrockInFront && switchOn;
 }
 
+bool holdsWindowsKey(Front front, bool held) {
+    switch (front) {
+        case Front::Game:
+        case Front::Bedrock: return true;
+        case Front::Other: return false;
+        case Front::None: break;
+    }
+    return held;
+}
+
 }  // namespace OverlayStrip
 }  // namespace SCMiner
