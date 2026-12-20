@@ -39,7 +39,7 @@ void ShotRun::shootOverlayStrip() {
     gui.overlayStripSideForShot(true);
     pump();
     shoot(gui.windowHandle(), "overlay_strip_left.png");
-    std::cout << "overlay strip on the left, Notes: " << gui.pressOverlayStripForShot(4) << std::endl;
+    std::cout << "overlay strip on the left, Notes: " << gui.pressOverlayStripForShot(5) << std::endl;
     // ...an open one pressed again: shut
     std::cout << "overlay strip, Refinery again: " << gui.pressOverlayStripForShot(0) << std::endl;
     // the others shut as the rail shuts them, the strip back on the right, the full window

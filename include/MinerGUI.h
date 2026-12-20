@@ -924,8 +924,8 @@ public:
         std::string channel;                     // the channel the wallet is of, where not LIVE's ("PTU")
     };
     void setWallet(WalletView view);
-    // The page in view: the app sends it more often then
-    bool walletPageShown() const { return walletPageUp(); }
+    // The page in view - or its window (WalletWindow.cpp): the app sends it more often then
+    bool walletPageShown() const { return walletPageUp() || walletWindowUp(); }
     // ...for a picture: the page up on a tab (0 the day, 1 Summary, 2 History), an
     // earlier day picked there (-1 none), scrolled so far down
     void walletPageForShot(int tab, int day, float scroll = 0.0f);
@@ -942,6 +942,14 @@ public:
     void walletOpenForShot(long long at);
     // ...the SPLIT panel among `players`, its button saying "Copied" or not
     void walletSplitForShot(int players, bool copied);
+    // ...the Wallet window (WalletWindow.cpp) opened or shut as its icon on the overlay's strip does it; the window,
+    // and the window painted into `hdc`
+    void walletWindowForShot(bool open);
+    HWND walletWindowHandle() const { return walletWindow_; }
+    void paintWalletWindowTo(HDC hdc);
+    // ...and no ship to name (the overlay at its least: fitTitle() empty) for `fit` -1, the fit `fit` named again
+    // else; gives the fit named before
+    int fitShownForShot(int fit);
     // The part of a scroll view from `viewTop` to `viewBottom` a line from `top` to `bottom` shows in: the view, its
     // edge pulled before the line where it would cut it - whole or not at all (wholeLineClip). Public for the self-test.
     static std::pair<float, float> wholeLineSpan(float viewTop, float viewBottom, float top, float bottom);
@@ -2293,6 +2301,8 @@ private:
     std::vector<WalletHit> walletHits_;
     void showWalletPage();
     void leaveWalletPage();
+    void walletFreshLook();   // a fresh look: the day going on, at the top, the goal's picker down
+    void scrollWallet(int wheelDelta);   // what is under the balance, a notch of the wheel (WM_MOUSEWHEEL's delta)
     void drawWalletPage(Gdiplus::Graphics& g, int cw, int ch);
     void pressWallet(HWND hwnd, float px, float py);
     // The Day tab's changes up close (WalletChange.cpp): the change whose panel is open (0 none) - KIND or SPLIT, by
@@ -2333,6 +2343,7 @@ private:
     // page: the open thing shown closed (walletEscCloses) - false where there was none
     int walletShownDay() const;
     bool closeWalletShown();
+    bool closeWalletOpen();   // ...the open thing shown closed, wherever the Wallet shows (false: none)
     // The Summary's period (WalletPeriod: Today, the last 7 or 30 days, all),
     // kept while the app runs; the row that picks it under the tabs (hit kind
     // 10, the period) - the y under it -, and the chart of its days, a card
@@ -3012,6 +3023,31 @@ private:
     LRESULT handlePluginsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     static constexpr int GRIND_WIDTH = 900;
     static constexpr int GRIND_HEIGHT = 780;
+
+    // The Wallet window (WalletWindow.cpp): the Wallet page in a tool window of its own, which the overlay's strip
+    // opens. It shows the page's state - tab, day, scroll, the panel open, the goal's picker; what takes a click in it,
+    // its rows' moments and its pointer are its own, swapped in while it is drawn or clicked (walletWindowSwap).
+    HWND walletWindow_ = nullptr;
+    bool walletWindowVisible_ = false;
+    POINT hoverWallet_ = {-1, -1};
+    std::vector<WalletHit> walletWindowHits_;
+    std::vector<long long> walletWindowRowsAt_;
+    // The least height the page is laid out at, unscaled - the balance card with the refinery's worth and the goal,
+    // the tabs, a day's chart (57 + 167 + 52 + 176 + 12): a shorter window scrolls the page, a taller one its list
+    static constexpr int WALLET_PAGE_LEAST = 464;
+    static bool registerWalletClass(HINSTANCE instance, const WNDCLASSEXW& like);
+    bool createWalletWindow();
+    void placeWalletWindow();
+    void toggleWalletWindow();
+    bool walletWindowUp() const { return walletWindow_ && walletWindowVisible_; }
+    void walletWindowRepaint();   // drawn again where it is open: a change of what it shows
+    void walletShownAgain();      // ...and the page too where it is up: a change made in the window
+    void walletWindowSwap();      // its hits, rows and pointer in the page's place, and back
+    void paintWalletWindow(HDC hdc);
+    void drawWalletWindowHead(Gdiplus::Graphics& g);
+    void walletWindowEsc(HWND hwnd);
+    static LRESULT CALLBACK WalletProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+    LRESULT handleWalletMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
     // Blueprints window
     HWND crafting_ = nullptr;

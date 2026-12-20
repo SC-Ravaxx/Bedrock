@@ -77,4 +77,19 @@ void ShotRun::shootStripWindow() {
     pump();
 }
 
+// The card and the strip's window on a desk as they stand by default, the strip beside the card on the right
+// (OverlayStrip::beside): the pictures of what the strip shows
+void ShotRun::shootStripDesk(const std::string& name) {
+    bool ok = true, stripOk = true;
+    const cv::Mat strip = grab(gui.stripWindowHandle(), false, stripOk);
+    const cv::Mat card = grab(gui.windowHandle(), false, ok);
+    if (strip.empty() || card.empty()) {
+        std::cout << name << ": no window" << std::endl;
+        return;
+    }
+    const S::Box cardAt{0, 0, card.cols, card.rows};
+    save(onDesk(card, cardAt, strip, S::beside(cardAt, S::Side::Right, strip.cols, strip.rows, SCREEN)), name,
+         ok && stripOk);
+}
+
 }  // namespace SCMiner::dev_detail

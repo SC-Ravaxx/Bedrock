@@ -201,6 +201,7 @@ int runScreenshots(const std::string& dir) {
             run.shootOverlay();
             run.shootOverlayStrip();
             run.shootStripWindow();
+            run.shootStripWallet();
             return 0;
         }
     }
@@ -212,6 +213,7 @@ int runScreenshots(const std::string& dir) {
     run.shootOverlay();
     run.shootOverlayStrip();
     run.shootStripWindow();
+    run.shootStripWallet();
     run.shootOtherPlaces();
     run.shootRockView();
     run.shootMainCards();

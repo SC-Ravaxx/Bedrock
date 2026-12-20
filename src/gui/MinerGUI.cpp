@@ -172,6 +172,8 @@ bool MinerGUI::initialize(HINSTANCE hInstance) {
         std::cerr << "[GUI] RegisterClassEx (grind) failed! Error: " << GetLastError() << std::endl;
         return false;
     }
+    // ...the Wallet's (WalletWindow.cpp)...
+    if (!registerWalletClass(hInstance_, wc)) return false;
 
     // ...the refinery table's...
     UnregisterClassW(L"BedrockRefinery", hInstance_);
@@ -1267,8 +1269,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             }
             // ...and on the Wallet page what is under its balance
             if (walletPageUp() && !(keysOpen_ || aboutOpen_ || backupOpen_ || uexWelcome_.step)) {
-                walletScroll_ = (std::max)(0.0f, walletScroll_ - GET_WHEEL_DELTA_WPARAM(wParam) / (float)WHEEL_DELTA *
-                                                                   scaleF(56));
+                scrollWallet(GET_WHEEL_DELTA_WPARAM(wParam));
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }

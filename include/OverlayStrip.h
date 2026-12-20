@@ -13,8 +13,9 @@ namespace SCMiner {
 namespace OverlayStrip {
 
 // The windows, in the rail's order
-enum class Item { Refinery, Finder, Blueprints, Missions, Notes };
-constexpr std::array<Item, 5> ITEMS = {Item::Refinery, Item::Finder, Item::Blueprints, Item::Missions, Item::Notes};
+enum class Item { Refinery, Finder, Blueprints, Missions, Wallet, Notes };
+constexpr std::array<Item, 6> ITEMS = {Item::Refinery, Item::Finder, Item::Blueprints,
+                                       Item::Missions, Item::Wallet, Item::Notes};
 
 enum class Side { Left, Right };
 

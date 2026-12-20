@@ -137,6 +137,7 @@ void MinerGUI::setWallet(WalletView view) {
     if (walletPick_ >= (int)walletDays_.size()) walletPick_ = -1;
     // (the rail shows the balance on every page)
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+    walletWindowRepaint();
 }
 
 // The day the balance at the top is of: the one going on, else the last one
@@ -167,16 +168,20 @@ MinerGUI::WalletEsc MinerGUI::walletEscCloses(int tab, const WalletDay* dayShown
 
 // (the goal's picker, in the tabs' place, takes its own Esc: walletGoalKey)
 bool MinerGUI::closeWalletShown() {
-    if (!walletPage_ || !railShown() || walletGoalPickerUp()) return false;
+    if (!walletPage_ || !railShown() || walletGoalPickerUp() || !closeWalletOpen()) return false;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+    return true;
+}
+
+bool MinerGUI::closeWalletOpen() {
     const int day = walletShownDay();
     const WalletDay* shown = day >= 0 ? &walletDays_[(size_t)day] : nullptr;
     switch (walletEscCloses(walletTab_, shown, walletOpen_, walletActivityOpen_)) {
-        case WalletEsc::Panel: walletOpen_ = 0; break;
-        case WalletEsc::Activity: walletActivityOpen_ = -1; break;
-        case WalletEsc::Nothing: return false;
+        case WalletEsc::Panel: walletOpen_ = 0; return true;
+        case WalletEsc::Activity: walletActivityOpen_ = -1; return true;
+        case WalletEsc::Nothing: break;
     }
-    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
-    return true;
+    return false;
 }
 
 std::wstring MinerGUI::railWalletWord(Gdiplus::Color& ink, bool& figure) const {
@@ -197,15 +202,20 @@ void MinerGUI::showWalletPage() {
     pluginPage_ = false;
     gearPage_ = false;   // (one page at a time)
     leaveCommunityPage();
-    if (!walletPage_) {
-        // a fresh look: the day going on, at the top
-        walletScroll_ = 0.0f;
-        walletTab_ = 0;
-        walletPick_ = -1;
-        walletGoalOpen_ = false;
-    }
+    if (!walletPage_) walletFreshLook();
     walletPage_ = true;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MinerGUI::walletFreshLook() {
+    walletScroll_ = 0.0f;
+    walletTab_ = 0;
+    walletPick_ = -1;
+    walletGoalOpen_ = false;
+}
+
+void MinerGUI::scrollWallet(int wheelDelta) {
+    walletScroll_ = (std::max)(0.0f, walletScroll_ - wheelDelta / (float)WHEEL_DELTA * scaleF(56));
 }
 
 void MinerGUI::leaveWalletPage() {

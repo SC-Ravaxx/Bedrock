@@ -150,6 +150,7 @@ cv::Mat ShotRun::grab(HWND target, bool direct, bool& ok) {
     else if (direct && target == gui.craftingHandle()) gui.paintCraftingTo(mem);
     else if (direct && target == gui.refineryHandle()) gui.paintRefineryTo(mem);
     else if (direct && target == gui.grindHandle()) gui.paintGrindTo(mem);
+    else if (direct && target == gui.walletWindowHandle()) gui.paintWalletWindowTo(mem);
     else if (direct && target == gui.shotHandle()) gui.paintShotTo(mem);
     else if (direct && target == gui.newsHandle()) gui.paintNewsTo(mem);
     else if (direct && target == gui.settingsHandle()) gui.paintSettingsTo(mem);

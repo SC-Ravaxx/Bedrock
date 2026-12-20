@@ -68,6 +68,7 @@ void MinerGUI::setWalletGoalShips(std::shared_ptr<const std::vector<GoalItem>> s
     walletGoalShipsNote_ = note;
     if (walletGoalShips_ && refreshGoalPrice(walletGoal_, GoalKind::Ship, *walletGoalShips_)) keepWalletGoal(walletGoal_);
     if (walletPage_ && hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+    walletWindowRepaint();
 }
 
 void MinerGUI::refreshWalletGoalGear() {
@@ -81,7 +82,7 @@ bool MinerGUI::walletGoalPickerUp() const {
 }
 
 bool MinerGUI::walletGoalShipsWanted() const {
-    return walletPage_ && railShown() && walletGoalPickerUp() && walletGoalTab_ == 0;
+    return ((walletPage_ && railShown()) || walletWindowUp()) && walletGoalPickerUp() && walletGoalTab_ == 0;
 }
 
 bool MinerGUI::walletGoalTyping() const {

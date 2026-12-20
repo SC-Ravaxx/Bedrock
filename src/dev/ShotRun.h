@@ -32,6 +32,8 @@ struct ShotRun {
     void save(const cv::Mat& bgr, const std::string& name, bool ok);
     void shoot(HWND target, const std::string& name, bool direct = false);
     void shootPhone(SCMiner::PhoneServer::View view, int devicePixels, const std::string& name);
+    // ShotsStripWindow.cpp: the overlay's card and its strip's window on a desk, the strip beside the card
+    void shootStripDesk(const std::string& name);
 
     // The run, in the order runScreenshots calls it
     int shootPluginsAlone(const char* from);   // ShotsPlugins.cpp - a run of its own
@@ -43,6 +45,8 @@ struct ShotRun {
     void shootOverlay();                       // ShotsMainWindow.cpp
     void shootOverlayStrip();                  // ShotsOverlayStrip.cpp
     void shootStripWindow();                   // ShotsStripWindow.cpp
+    void shootStripWallet();                   // ShotsStripWallet.cpp
+    void shootWalletWindow();                  // ShotsStripWallet.cpp - in shootWallet, on its standard day
     void shootOtherPlaces();                   // ShotsMainWindow.cpp
     void shootRockView();                      // ShotsRockView.cpp
     void shootMainCards();                     // ShotsMainWindow.cpp

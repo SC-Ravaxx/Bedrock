@@ -454,6 +454,7 @@ set(SOURCES
     src/gui/WalletChange.cpp
     src/gui/WalletSplitPanel.cpp
     src/gui/WalletGoalCard.cpp
+    src/gui/WalletWindow.cpp
     src/gui/PluginsPage.cpp
     src/Https.cpp
     src/Updater.cpp
@@ -464,6 +465,7 @@ set(SOURCES
     src/dev/ShotsMainWindow.cpp
     src/dev/ShotsOverlayStrip.cpp
     src/dev/ShotsStripWindow.cpp
+    src/dev/ShotsStripWallet.cpp
     src/dev/ShotsSettings.cpp
     src/dev/ShotsWallet.cpp
     src/dev/ShotsRockView.cpp
@@ -842,6 +844,7 @@ else()
             src/gui/WalletChange.cpp
             src/gui/WalletSplitPanel.cpp
             src/gui/WalletGoalCard.cpp
+            src/gui/WalletWindow.cpp
             src/gui/PluginsPage.cpp
             src/Https.cpp
             src/Updater.cpp
@@ -852,6 +855,7 @@ else()
             src/dev/ShotsMainWindow.cpp
             src/dev/ShotsOverlayStrip.cpp
             src/dev/ShotsStripWindow.cpp
+            src/dev/ShotsStripWallet.cpp
             src/dev/ShotsSettings.cpp
             src/dev/ShotsWallet.cpp
             src/dev/ShotsRockView.cpp

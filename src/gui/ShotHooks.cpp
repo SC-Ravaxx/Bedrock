@@ -7,6 +7,14 @@ namespace SCMiner {
 
 void MinerGUI::setLookingOpenForShot(bool open) { setLookingOpen(open); }
 
+int MinerGUI::fitShownForShot(int fit) {
+    const int was = fit_;
+    fit_ = fit >= 0 && fit < (int)fits_.size() ? fit : -1;
+    ship_ = fit_ >= 0 ? fits_[(size_t)fit_].ship : nullptr;
+    keepOverlayHeight();
+    return was;
+}
+
 void MinerGUI::setPulseForShot(bool on) {
     // The 600 ms timer would flip it back mid-pump; a picture needs it still
     if (on) KillTimer(hwnd_, 1);

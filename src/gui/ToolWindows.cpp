@@ -167,6 +167,7 @@ int MinerGUI::leastPageHeight(HWND hwnd) {
     const ToolPage* page = toolPageOf(hwnd);
     if (!page) return 0;
     if (hwnd == crafting_ && craftOpen_ < 0) return scale(CRAFT_LIST_LEAST);
+    if (hwnd == walletWindow_) return scale(WALLET_PAGE_LEAST);
     return scale(page->designH);
 }
 

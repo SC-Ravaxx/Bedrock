@@ -45,6 +45,7 @@ MinerGUI::RailItem railItemOf(S::Item item) {
         case S::Item::Finder: return MinerGUI::RailItem::Finder;
         case S::Item::Blueprints: return MinerGUI::RailItem::Blueprints;
         case S::Item::Missions: return MinerGUI::RailItem::Missions;
+        case S::Item::Wallet: return MinerGUI::RailItem::Wallet;
         case S::Item::Notes: return MinerGUI::RailItem::Notes;
     }
     return MinerGUI::RailItem::Refinery;
@@ -62,6 +63,7 @@ std::string stripNote(S::Item item, S::Press press, bool fromGame) {
         case S::Item::Finder: name = "Ore Finder"; break;
         case S::Item::Blueprints: name = "Blueprints"; break;
         case S::Item::Missions: name = "Missions"; break;
+        case S::Item::Wallet: name = "Wallet"; break;
         case S::Item::Notes: name = "Notes"; break;
     }
     const char* done = press == S::Press::Open ? " opened" : press == S::Press::Close ? " shut" : " restored";
@@ -218,6 +220,7 @@ HWND MinerGUI::stripWindow(S::Item item) const {
         case S::Item::Finder: return planner_;
         case S::Item::Blueprints: return crafting_;
         case S::Item::Missions: return grind_;
+        case S::Item::Wallet: return walletWindow_;
         case S::Item::Notes: return notes_;
     }
     return nullptr;
@@ -236,6 +239,7 @@ void MinerGUI::toggleStripWindow(S::Item item) {
         case S::Item::Finder: togglePlanner(); break;
         case S::Item::Blueprints: toggleCrafting(); break;
         case S::Item::Missions: toggleGrind(); break;
+        case S::Item::Wallet: toggleWalletWindow(); break;
         case S::Item::Notes: toggleNotes(); break;
     }
 }

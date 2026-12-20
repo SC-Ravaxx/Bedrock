@@ -286,6 +286,7 @@ void checkOverlayStrip(bool& allPassed);
 // ...and the overlay on Linux as on Windows (LinuxWindows.h; no checks on Windows)
 void checkLinuxOverlay(bool& allPassed);
 void checkOverlayStripWindow(bool& allPassed);
+void checkOverlayStripWallet(bool& allPassed);   // the Wallet on the strip, its six icons whole in its window
 // AppChecks.cpp: the app's shared helpers (src/app)
 void checkAppServices(bool& allPassed);
 // CommunityChecks.cpp: the Community page's core (Crews.h)

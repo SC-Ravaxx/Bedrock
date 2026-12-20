@@ -93,8 +93,8 @@ void checkOverlayStrip(bool& allPassed) {
                        "dropped unless flush at the edge, then in by at most the strip's width");
 
     // Each icon's box its window, in the rail's order; between the boxes, beside them and on the scan part nothing
-    bool hits = S::ITEMS == std::array<S::Item, 5>{S::Item::Refinery, S::Item::Finder, S::Item::Blueprints,
-                                                   S::Item::Missions, S::Item::Notes};
+    bool hits = S::ITEMS == std::array<S::Item, 6>{S::Item::Refinery, S::Item::Finder, S::Item::Blueprints,
+                                                   S::Item::Missions, S::Item::Wallet, S::Item::Notes};
     for (int percent : percents) {
         for (float zoom : zooms) {
             for (S::Side side : sides) {
@@ -127,10 +127,11 @@ void checkOverlayStrip(bool& allPassed) {
 
     // The open windows on the selected look; the pointer lights a shut one, not an open one
     using L = S::Look;
-    const std::array<bool, 5> open = {true, false, true, false, false};   // the Refinery and Blueprints
-    const bool looks = S::looksOf(open, 1) == std::array<L, 5>{L::Open, L::Hot, L::Open, L::Plain, L::Plain} &&
-                       S::looksOf(open, 0) == std::array<L, 5>{L::Open, L::Plain, L::Open, L::Plain, L::Plain} &&
-                       S::looksOf({}, -1) == std::array<L, 5>{L::Plain, L::Plain, L::Plain, L::Plain, L::Plain};
+    const std::array<bool, 6> open = {true, false, true, false, false, false};   // the Refinery and Blueprints
+    const bool looks =
+        S::looksOf(open, 1) == std::array<L, 6>{L::Open, L::Hot, L::Open, L::Plain, L::Plain, L::Plain} &&
+        S::looksOf(open, 0) == std::array<L, 6>{L::Open, L::Plain, L::Open, L::Plain, L::Plain, L::Plain} &&
+        S::looksOf({}, -1) == std::array<L, 6>{L::Plain, L::Plain, L::Plain, L::Plain, L::Plain, L::Plain};
     allPassed &= check(looks, "Overlay strip: the open windows' boxes on the selected look, a shut one under the "
                               "pointer lit, the others plain");
 
@@ -366,6 +367,59 @@ void checkOverlayStripWindow(bool& allPassed) {
                           !S::keptPlace({-500, 100, -464, 300}, {first, second});
     allPassed &= check(restored, "Overlay strip window: its place kept from the last run comes back on the screen that "
                                  "holds its middle, whole on it - with that screen gone, beside the card again");
+}
+
+void checkOverlayStripWallet(bool& allPassed) {
+    const auto at = [](S::Item item) {
+        for (size_t k = 0; k < S::ITEMS.size(); k++) {
+            if (S::ITEMS[k] == item) return (int)k;
+        }
+        return -1;
+    };
+    const int wallet = at(S::Item::Wallet);
+    allPassed &= check(S::ITEMS.size() == 6 && wallet == at(S::Item::Missions) + 1 &&
+                           at(S::Item::Notes) == wallet + 1 && S::ITEMS.back() == S::Item::Notes,
+                       "Overlay strip: six icons, the Wallet between Missions and Notes as on the rail");
+
+    // Every icon whole in the strip's own window, which takes its height from its icons and the grip under them
+    // (OverlayStrip::windowHeight: 234 at 100 %) - whatever the card's height: the card holds no strip, and the 178 it
+    // opens at with no ship to name and the ores on one line needs nothing from it. At five icons' height the sixth
+    // would run into the grip's place. At a Window size and the grip's zoom as MinerGUI sizes the window.
+    const int percents[] = {100, 110, 125, 150, 200};
+    const float zooms[] = {0.6f, 1.0f, 2.0f};
+    const size_t n = S::ITEMS.size();
+    bool whole = S::windowHeight(n) == 234.0f, cut = true;
+    for (int percent : percents) {
+        for (float zoom : zooms) {
+            const float u = percent / 100.0f;
+            const auto heightOf = [&](size_t items) {
+                return zoomed(scaled((int)std::lround(S::windowHeight(items)), percent), zoom) / zoom;
+            };
+            const S::Layout l = S::alone(zoomed(scaled((int)S::WIDTH, percent), zoom) / zoom, u);
+            const S::Area ground = S::ground(l, heightOf(n));
+            for (int k = 0; k < (int)n; k++) {
+                const S::Area b = S::boxOf(l, k);
+                whole &= b.y > ground.y && b.y + b.h <= ground.y + ground.h &&
+                         S::itemAt(l, b.x + b.w / 2, b.y + b.h / 2) == k;
+            }
+            const S::Area last = S::boxOf(l, (int)n - 1), grip = S::gripOf(l, n);
+            whole &= grip.y >= last.y + last.h && grip.y + grip.h <= ground.y + ground.h;
+            cut &= last.y + last.h > heightOf(n - 1) - (S::GRIP + S::TOP) * u;
+        }
+    }
+    allPassed &= check(whole && cut, "Overlay strip: six icons whole in the strip's own window - 234 at 100 % with "
+                                     "the grip, whatever the card's height - at 100-200 %, zoom 0.6/1/2; at five "
+                                     "icons' height the sixth runs into the grip");
+
+    // The Wallet's icon: a press opens its window, which shows open on the icon's box, and the next shuts it
+    using L = S::Look;
+    std::array<bool, S::ITEMS.size()> open{};
+    open[(size_t)wallet] = true;
+    allPassed &= check(S::pressOf(false, false) == S::Press::Open && S::looksOf(open, wallet)[(size_t)wallet] ==
+                           L::Open && S::looksOf({}, wallet)[(size_t)wallet] == L::Hot &&
+                           S::pressOf(true, false) == S::Press::Close,
+                       "Overlay strip: a press on the Wallet's icon opens its window, its box on the open look "
+                       "while it is open, and the next press shuts it");
 }
 
 }  // namespace selftest_detail

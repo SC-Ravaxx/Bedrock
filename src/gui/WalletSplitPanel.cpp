@@ -162,6 +162,7 @@ void MinerGUI::walletCopiedEnd() {
     if (hwnd_) KillTimer(hwnd_, TIMER_WALLET_COPIED);
     walletCopied_ = false;
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+    walletWindowRepaint();
 }
 
 void MinerGUI::walletSplitForShot(int players, bool copied) {

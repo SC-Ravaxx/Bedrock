@@ -311,6 +311,7 @@ void ShotRun::shootWallet() {
     gui.walletPageForShot(0, -1);
     pump();
     shoot(gui.windowHandle(), "main_page_wallet.png");
+    shootWalletWindow();
     // ...the PTU's wallet: its channel beside the label
     {
         V view;
