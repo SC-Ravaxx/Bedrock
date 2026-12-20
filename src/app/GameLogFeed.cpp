@@ -9,7 +9,8 @@ namespace SCMiner {
 
 std::filesystem::path Application::locateGameLog() const {
     // In the order GameLogPlaces::locate takes them: pinned by hand, the
-    // running game's exe (off the process list, so a minimised game counts),
+    // running game's exe (off the process list, so a minimised game counts;
+    // Linux: its log, off /proc),
     // the launcher's word on where it last started the game (log.log, else
     // log.old.log), the Wine prefixes, and the log found the last time
     GameLogPlaces::Clues clues;
@@ -21,6 +22,7 @@ std::filesystem::path Application::locateGameLog() const {
     const DWORD length = GetEnvironmentVariableW(L"APPDATA", appdata, 1024);
     if (length > 0 && length < 1024) clues.launcherLogs = std::filesystem::path(appdata) / "rsilauncher" / "logs";
 #else
+    clues.logs = GameLogPlaces::gameLogs();
     // Linux: the game runs in a Wine prefix, and the prefix is wherever
     // Steam, Lutris or Bottles put it. The usual places, and of the logs
     // found the one written to last - the one the running game writes.
@@ -300,7 +302,8 @@ void Application::followRunningGame(std::chrono::steady_clock::time_point now) {
     if (followed.empty()) return;   // looked for every half minute in pollLibrary
     if (!gameLogOverride_.empty() && followed == GameLogPlaces::fromUtf8(gameLogOverride_)) return;
     const std::filesystem::path running =
-        GameLogPlaces::runningGameLog(followed, GameLogPlaces::gameExes(), GameLogPlaces::WRITTEN_SINCE_SLACK);
+        GameLogPlaces::runningGameLog(followed, GameLogPlaces::gameExes(), GameLogPlaces::WRITTEN_SINCE_SLACK,
+                                      GameLogPlaces::gameLogs());
     if (running.empty()) return;
     std::cout << "\n[game log] the running game writes " << running.string() << ", not " << followed.string()
               << " - following it" << std::endl;

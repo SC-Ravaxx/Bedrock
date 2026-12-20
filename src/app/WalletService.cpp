@@ -132,7 +132,8 @@ void Application::serviceWallet() {
     // known. Without a stream, the followed log's wallet is shown
     if (state.connected && walletStreamFolder_.empty()) {
         walletStreamFolder_ = GameLogPlaces::runningChannel(library_.gameLog(), GameLogPlaces::gameExes(),
-                                                            GameLogPlaces::WRITTEN_SINCE_SLACK);
+                                                            GameLogPlaces::WRITTEN_SINCE_SLACK,
+                                                            GameLogPlaces::gameLogs());
     }
     const bool channelKnown = state.connected && !walletStreamFolder_.empty();
     changed |= showWalletOf(channelKnown ? walletStreamFolder_ : library_.gameLog().parent_path());

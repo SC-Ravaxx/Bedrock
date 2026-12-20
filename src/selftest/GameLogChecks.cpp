@@ -195,6 +195,141 @@ void checkGameLogPlaces(bool& allPassed) {
 #endif
 }
 
+// Where Game.log is under Linux, through the running game itself (GameLogPlaces::procGameLogs): the log a process
+// named StarCitizen.exe has open, else the one beside its exe - its command line's first word in its own Wine
+// prefix. On a made-up /proc tree, where there are symlinks; the Windows path's place in a prefix and the clue order
+// with such logs on both.
+void checkGameLogOffProc(bool& allPassed) {
+    namespace P = SCMiner::GameLogPlaces;
+    namespace fs = std::filesystem;
+    {
+        const std::string prefix = "/home/player/Games/star citizen";
+        const std::string game = "\\Roberts Space Industries\\StarCitizen\\LIVE\\Bin64\\StarCitizen.exe";
+        const std::string unixGame = "/Roberts Space Industries/StarCitizen/LIVE/Bin64/StarCitizen.exe";
+        allPassed &= check(P::inWinePrefix(prefix, "C:\\Program Files" + game) ==
+                                   prefix + "/dosdevices/c:/Program Files" + unixGame &&
+                               P::inWinePrefix(prefix + "/", "d:\\Games" + game) == prefix + "/dosdevices/d:/Games" +
+                                   unixGame &&
+                               P::inWinePrefix(prefix, "/opt/sc" + unixGame) == "/opt/sc" + unixGame &&
+                               P::inWinePrefix(prefix, "StarCitizen.exe").empty() &&
+                               P::inWinePrefix("", "C:\\Program Files" + game).empty(),
+                           "a Windows path of the game's lies in its Wine prefix behind the drive's link in "
+                           "dosdevices, C: as c:; a unix path stays as it is, one without a drive or a prefix has no "
+                           "place");
+    }
+    const TempFolder temp("bedrock-gamelog-proc-selftest");
+    std::error_code ec;
+    {
+        const fs::path root = temp.path() / "Clues" / "StarCitizen";
+        const fs::path liveLog = root / "LIVE" / "Game.log", ptuLog = root / "PTU" / "Game.log";
+        writeFile(liveLog, "<LIVE>\n");
+        writeFile(ptuLog, "<PTU>\n");
+        P::Clues clues;
+        clues.logs = {temp.path() / "gone" / "Game.log", ptuLog};
+        clues.foundBefore = P::toUtf8(liveLog);
+        const fs::path byLog = P::locate(clues);
+        clues.pinned = P::toUtf8(liveLog);
+        const fs::path pinned = P::locate(clues);
+        const std::chrono::seconds slack(30);
+        const fs::path switched = P::runningGameLog(liveLog, {}, slack, {ptuLog});
+        const fs::path liveExe = root / "LIVE" / "Bin64" / "StarCitizen.exe";
+        const fs::path stays = P::runningGameLog(ptuLog, {liveExe}, slack, {ptuLog});
+        allPassed &= check(byLog == ptuLog && pinned == liveLog && !switched.empty() &&
+                               fs::equivalent(switched, ptuLog, ec) && stays.empty(),
+                           "the running game's logs off /proc count where its exes do: after gamelog=, before the log "
+                           "found the last time, one that is gone passed over; the channel followed gives way to "
+                           "theirs, and stays when it is theirs");
+    }
+#ifndef _WIN32
+    {
+        // a process as /proc shows it: its name, its command line and environment (each word ending in a NUL), its
+        // open files as links in fd/
+        const auto process = [&](const fs::path& proc, const std::string& pid, const std::string& comm,
+                                 const std::vector<std::string>& words, const std::vector<std::string>& environment,
+                                 const std::vector<fs::path>& open) {
+            const fs::path dir = proc / pid;
+            fs::create_directories(dir / "fd", ec);
+            writeFile(dir / "comm", comm + "\n");
+            std::string line, env;
+            for (const std::string& word : words) line += word + '\0';
+            for (const std::string& word : environment) env += word + '\0';
+            writeFile(dir / "cmdline", line);
+            writeFile(dir / "environ", env);
+            for (size_t i = 0; i < open.size(); i++) fs::create_symlink(open[i], dir / "fd" / std::to_string(i), ec);
+        };
+        // a channel's folder: the exe in Bin64 and its log
+        const auto install = [&](const fs::path& channel) {
+            writeFile(channel / "Bin64" / "StarCitizen.exe", "MZ");
+            writeFile(channel / "Game.log", "<" + P::toUtf8(channel.filename()) + ">\n");
+            return channel / "Game.log";
+        };
+        // a Wine prefix with C: in drive_c and D: on a disk elsewhere, the default prefix ~/.wine of a HOME, and two
+        // installs in no prefix at all
+        const fs::path prefix = temp.path() / "prefix", games = temp.path() / "mnt" / "games";
+        const fs::path home = temp.path() / "home", wine = home / ".wine";
+        for (const fs::path& p : {prefix, wine}) {
+            fs::create_directories(p / "dosdevices", ec);
+            fs::create_directories(p / "drive_c", ec);
+            fs::create_symlink("../drive_c", p / "dosdevices" / "c:", ec);
+        }
+        fs::create_directories(games, ec);
+        fs::create_symlink(games, prefix / "dosdevices" / "d:", ec);
+        const fs::path rsi = fs::path("drive_c") / "Program Files" / "Roberts Space Industries" / "StarCitizen";
+        const fs::path liveLog = install(prefix / rsi / "LIVE");
+        const fs::path ptuLog = install(games / "StarCitizen" / "PTU");
+        const fs::path eptuLog = install(wine / rsi / "EPTU");
+        const fs::path oddLog = install(temp.path() / "odd place" / "LIVE");
+        const fs::path unixLog = install(temp.path() / "unix games" / "StarCitizen" / "HOTFIX");
+        const std::string inPrefix = "WINEPREFIX=" + P::toUtf8(prefix);
+        const std::string live = "\\Roberts Space Industries\\StarCitizen\\LIVE\\Bin64\\StarCitizen.exe";
+        const auto found = [&](const std::vector<fs::path>& logs, const std::vector<fs::path>& expected) {
+            bool all = logs.size() == expected.size();
+            for (const fs::path& log : expected) {
+                bool in = false;
+                for (const fs::path& f : logs) in = in || fs::equivalent(f, log, ec);
+                all = all && in;
+            }
+            return all;
+        };
+        {
+            const fs::path proc = temp.path() / "proc-open";
+            process(proc, "4242", "StarCitizen.exe", {"C:\\Program Files" + live, "-no_login_dialog"}, {inPrefix},
+                    {"/dev/null", oddLog, "socket:[4711]"});
+            process(proc, "77", "bash", {"/bin/bash"}, {inPrefix}, {ptuLog});
+            allPassed &= check(found(P::procGameLogs(proc), {oddLog}),
+                               "under Linux the Game.log a process named StarCitizen.exe has open is the game's, "
+                               "wherever it lies and before the one beside its exe; a process of another name with a "
+                               "log open is no game");
+        }
+        {
+            const fs::path proc = temp.path() / "proc-exe";
+            process(proc, "100", "StarCitizen.exe", {"C:\\PROGRAM FILES" + live}, {"HOME=/nowhere", inPrefix},
+                    {"/dev/null"});
+            process(proc, "200", "StarCitizen.exe", {"D:\\StarCitizen\\PTU\\Bin64\\StarCitizen.exe"}, {inPrefix}, {});
+            process(proc, "300", "StarCitizen.exe",
+                    {"C:\\Program Files\\Roberts Space Industries\\StarCitizen\\EPTU\\Bin64\\StarCitizen.exe"},
+                    {"HOME=" + P::toUtf8(home)}, {});
+            allPassed &= check(found(P::procGameLogs(proc), {liveLog, ptuLog, eptuLog}),
+                               "else the game's log is the one beside the exe its command line names, in its own Wine "
+                               "prefix - WINEPREFIX, else ~/.wine of its HOME: C: through dosdevices, D: to a disk "
+                               "elsewhere, a name in another case as Wine finds it");
+        }
+        {
+            const fs::path proc = temp.path() / "proc-links";
+            const fs::path backup = temp.path() / "odd place" / "LIVE" / "logbackups" / "Game Build(13468618) 01.log";
+            writeFile(backup, "<backup>\n");
+            process(proc, "600", "StarCitizen.exe", {P::toUtf8(unixLog.parent_path() / "Bin64" / "StarCitizen.exe")},
+                    {}, {backup, P::toUtf8(oddLog) + " (deleted)"});
+            process(proc, "700", "StarCitizen.exe", {"C:\\Program Files" + live}, {}, {});
+            allPassed &= check(found(P::procGameLogs(proc), {unixLog}),
+                               "an open file that is not Game.log - a backup, a log deleted - counts for nothing; a "
+                               "command line with a unix path needs no prefix, one with a Windows path and no prefix "
+                               "to read leads nowhere");
+        }
+    }
+#endif
+}
+
 void checkGenerationOffHead(bool& allPassed) {
     // --- Which game a channel runs, off its Game.log's own head, the way the
     //     app sets its readers each round (RockFeed: the panel; GameLogFeed:

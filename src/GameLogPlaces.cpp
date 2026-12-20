@@ -1,8 +1,10 @@
 // Where Star Citizen's Game.log is: see GameLogPlaces.h.
 #include "GameLogPlaces.h"
+#include "GameFiles.h"
 #include "TextField.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <fstream>
 
@@ -38,6 +40,16 @@ static std::filesystem::path firstExeLog(const std::vector<std::filesystem::path
         if (std::filesystem::exists(log, ec)) return log;
     }
     return {};
+}
+
+// ...the running game's own logs first (off /proc, Linux: gameLogs), the first that is there
+static std::filesystem::path firstRunningLog(const std::vector<std::filesystem::path>& logs,
+                                             const std::vector<std::filesystem::path>& exes) {
+    std::error_code ec;
+    for (const std::filesystem::path& log : logs) {
+        if (std::filesystem::exists(log, ec)) return log;
+    }
+    return firstExeLog(exes);
 }
 
 #ifdef _WIN32
@@ -96,6 +108,94 @@ std::vector<std::filesystem::path> gameExes() {
     return exes;
 }
 
+std::string inWinePrefix(const std::string& prefix, const std::string& windowsPath) {
+    if (!windowsPath.empty() && windowsPath[0] == '/') return windowsPath;
+    if (windowsPath.size() < 3 || windowsPath[1] != ':' || (windowsPath[2] != '\\' && windowsPath[2] != '/')) return {};
+    const char letter = static_cast<char>(std::tolower(static_cast<unsigned char>(windowsPath[0])));
+    if (letter < 'a' || letter > 'z' || prefix.empty()) return {};
+    std::string unixPath = prefix;
+    while (unixPath.size() > 1 && unixPath.back() == '/') unixPath.pop_back();
+    unixPath += std::string("/dosdevices/") + letter + ':';
+    for (size_t i = 2; i < windowsPath.size(); i++) unixPath += windowsPath[i] == '\\' ? '/' : windowsPath[i];
+    return unixPath;
+}
+
+// The name Wine gives the game's process: its exe's, cut to the kernel's 15 letters
+static constexpr const char* GAME_PROCESS = "StarCitizen.exe";
+
+// The words of a /proc file that ends each with a NUL (cmdline, environ); none where it cannot be read
+static std::vector<std::string> nulSeparated(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::vector<std::string> words;
+    for (std::string word; std::getline(in, word, '\0');) words.push_back(word);
+    return words;
+}
+
+// `name`'s value in an environment of NAME=value words; empty where it is not set
+static std::string valueOf(const std::vector<std::string>& environment, const std::string& name) {
+    for (const std::string& word : environment) {
+        if (word.size() > name.size() && word[name.size()] == '=' && word.compare(0, name.size(), name) == 0) {
+            return word.substr(name.size() + 1);
+        }
+    }
+    return {};
+}
+
+// The file a unix path names as Wine opens it: each name in the case its folder has it in where the exact one is
+// missing (GameFiles::child), the links (dosdevices) resolved; empty where there is none
+static std::filesystem::path asWineOpens(const std::string& unixPath) {
+    if (unixPath.empty()) return {};
+    const std::filesystem::path given = fromUtf8(unixPath);
+    std::filesystem::path file = given.root_path();
+    for (const std::filesystem::path& name : given.relative_path()) file = GameFiles::child(file, toUtf8(name));
+    std::error_code ec;
+    const std::filesystem::path real = std::filesystem::canonical(file, ec);
+    return ec ? std::filesystem::path() : real;
+}
+
+// The Game.log one process of the game writes: the one it has open, else the one beside its exe in its own prefix
+static std::filesystem::path logOfProcess(const std::filesystem::path& process) {
+    std::error_code ec;
+    std::filesystem::directory_iterator it(process / "fd", ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        std::error_code e;
+        const std::filesystem::path target = std::filesystem::read_symlink(it->path(), e);
+        if (!e && target.is_absolute() && target.filename() == "Game.log") return target;
+    }
+    const std::vector<std::string> words = nulSeparated(process / "cmdline");
+    if (words.empty()) return {};
+    const std::vector<std::string> environment = nulSeparated(process / "environ");
+    std::string prefix = valueOf(environment, "WINEPREFIX");
+    if (prefix.empty() && !valueOf(environment, "HOME").empty()) prefix = valueOf(environment, "HOME") + "/.wine";
+    const std::filesystem::path exe = asWineOpens(inWinePrefix(prefix, words.front()));
+    return exe.empty() ? std::filesystem::path() : besideExe(exe);
+}
+
+std::vector<std::filesystem::path> procGameLogs(const std::filesystem::path& proc) {
+    std::vector<std::filesystem::path> logs;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(proc, ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        const std::string pid = toUtf8(it->path().filename());
+        if (pid.empty() || pid.find_first_not_of("0123456789") != std::string::npos) continue;
+        std::ifstream in(it->path() / "comm");
+        std::string comm;
+        std::getline(in, comm);
+        if (comm != GAME_PROCESS) continue;
+        const std::filesystem::path log = logOfProcess(it->path());
+        if (!log.empty() && std::find(logs.begin(), logs.end(), log) == logs.end()) logs.push_back(log);
+    }
+    return logs;
+}
+
+std::vector<std::filesystem::path> gameLogs() {
+#ifdef _WIN32
+    return {};
+#else
+    return procGameLogs("/proc");
+#endif
+}
+
 // The folder of the last launch one launcher log names. The log is JSON, one
 // object a line, so the backslashes come doubled; the folder runs to the
 // line's last ")" - a folder may hold one of its own, "D:\Games (SSD)\...".
@@ -134,7 +234,7 @@ std::filesystem::path locate(const Clues& clues) {
         const std::filesystem::path pinned = fromUtf8(clues.pinned);
         if (there(pinned)) return pinned;
     }
-    const std::filesystem::path running = firstExeLog(clues.exes);
+    const std::filesystem::path running = firstRunningLog(clues.logs, clues.exes);
     if (!running.empty()) return running;
     if (!clues.launcherLogs.empty()) {
         const std::filesystem::path folder = launchedFrom(clues.launcherLogs);
@@ -171,17 +271,19 @@ std::filesystem::path writtenSince(const std::filesystem::path& log, std::chrono
 }
 
 std::filesystem::path runningGameLog(const std::filesystem::path& followed,
-                                     const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack) {
+                                     const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack,
+                                     const std::vector<std::filesystem::path>& logs) {
     if (followed.empty()) return {};
-    const std::filesystem::path log = firstExeLog(exes);
+    const std::filesystem::path log = firstRunningLog(logs, exes);
     if (log.empty()) return writtenSince(followed, slack);
     std::error_code ec;
     return std::filesystem::equivalent(log.parent_path(), followed.parent_path(), ec) ? std::filesystem::path() : log;
 }
 
 std::filesystem::path runningChannel(const std::filesystem::path& followed,
-                                     const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack) {
-    const std::filesystem::path log = firstExeLog(exes);
+                                     const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack,
+                                     const std::vector<std::filesystem::path>& logs) {
+    const std::filesystem::path log = firstRunningLog(logs, exes);
     if (!log.empty()) return log.parent_path();
     if (followed.empty()) return {};
     const std::filesystem::path since = writtenSince(followed, slack);
