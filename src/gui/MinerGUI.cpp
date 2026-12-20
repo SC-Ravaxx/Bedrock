@@ -468,6 +468,7 @@ bool MinerGUI::processMessages() {
     ensureHotkeys();
 #ifdef _WIN32
     ensureWindowsHotkey();
+    if (overlayMode_) updateClickThrough();   // the game's pointer and the window in front say nothing of a change
 #endif
     MSG msg;
     while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -1795,6 +1796,12 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
         case WM_ACTIVATEAPP:
             frontChanged(wParam != 0);
+            break;
+
+        case WM_MOUSEACTIVATE:
+            // With the game in front a click on the overlay - on the strip, under the game's pointer - leaves the game
+            // in front (OverlayStrip::pointerTakesStrip), as the window it brings up does (bringUpOverGame)
+            if (overlayMode_ && gameIsInFront()) return MA_NOACTIVATE;
             break;
 
         case WM_NCHITTEST: {

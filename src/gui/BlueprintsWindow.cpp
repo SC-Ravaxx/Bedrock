@@ -134,7 +134,7 @@ void MinerGUI::toggleCrafting() {
         caretOn_ = true;
         SetTimer(crafting_, TIMER_CARET, GetCaretBlinkTime(), nullptr);
         placeCrafting();
-        ShowWindow(crafting_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
+        if (!bringUpOverGame(crafting_)) ShowWindow(crafting_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
         InvalidateRect(crafting_, nullptr, TRUE);
     } else {
         ShowWindow(crafting_, SW_HIDE);

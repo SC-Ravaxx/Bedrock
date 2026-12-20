@@ -19,6 +19,7 @@ enum class Side { Left, Right };
 struct Box {
     int left = 0, top = 0, right = 0, bottom = 0;
     int width() const { return right - left; }
+    bool contains(int x, int y) const { return x >= left && y >= top && x < right && y < bottom; }
     bool operator==(const Box& o) const {
         return left == o.left && top == o.top && right == o.right && bottom == o.bottom;
     }
@@ -29,8 +30,9 @@ struct Box {
 // changes sides, so the side cannot flip back and forth.
 Side sideFor(const Box& rest, const Box& screen, Side now);
 
-// The overlay without its strip, `strip` px wide on `side`; and the window round such a rest
+// The overlay without its strip, `strip` px wide on `side`; the strip alone; and the window round such a rest
 Box restOf(const Box& window, Side side, int strip);
+Box stripOf(const Box& window, Side side, int strip);
 Box windowOf(const Box& rest, Side side, int strip);
 
 // Where the overlay stands once a drag ends: the side for its rest, and on a flip the window round the rest where it
@@ -82,9 +84,19 @@ int itemAt(const Layout& l, float x, float y);
 enum class Look { Plain, Hot, Open };
 std::array<Look, ITEMS.size()> looksOf(const std::array<bool, ITEMS.size()>& open, int hot);
 
-// Whether the overlay lets clicks through to the game: while it is up and Bedrock is not in front - unless the player
-// switched that off in Settings > Overlay ("Clicks go through to the game")
-bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn);
+// What is in front: no window (between two), the game, Bedrock, another program
+enum class Front { None, Game, Bedrock, Other };
+
+// Whether the game's pointer takes the strip: the game is in front and shows the Windows pointer on it - its own, in
+// the mobiGlas or at an interaction (the pointer's log, 20 Dec 2026: shown 15 % of 2 h 15 min with the game in front)
+// - so a click there is meant for the strip. A hidden one lies on the overlay now and then while the player looks
+// round (19 s on the strip in that time) and takes nothing.
+bool pointerTakesStrip(Front front, bool shows, bool onStrip);
+
+// Whether the overlay lets clicks through to the game: while it is up and the game is in front - over another program
+// it takes them as any window does - unless the player switched that off in Settings > Overlay ("Clicks go through to
+// the game") or the game's pointer takes the strip. Between two windows it stays as it is (`now`).
+bool clickThrough(bool overlay, Front front, bool switchOn, bool stripTaken, bool now);
 
 // Whether the overlay wears the accent frame: while it is up and Bedrock is in front - its clicks and keys are
 // Bedrock's then, whichever way it came there (the windows key, Alt-Tab, a click); with the game in front it looks as
@@ -95,8 +107,6 @@ bool framed(bool overlay, bool bedrockInFront);
 enum class Press { Open, Close, Restore };
 Press pressOf(bool open, bool minimised);
 
-// What is in front: no window (between two), the game, Bedrock, another program
-enum class Front { None, Game, Bedrock, Other };
 // Whether Bedrock holds the windows key (Delete) for the whole desktop: only while the game is in front. In Bedrock
 // it is a key of the main window's, so a field that has the caret keeps its Delete; for another program it is that
 // program's; between two windows it stays as it is

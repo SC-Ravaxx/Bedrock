@@ -141,6 +141,16 @@ void Logger::setSeat(int seat) {
     seat_ = seat;
 }
 
+void Logger::note(const std::string& word) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    notes_.push_back(word);
+}
+
+std::vector<std::string> Logger::takeNotes() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::exchange(notes_, {});
+}
+
 bool Logger::pause(long long ms) {
     std::unique_lock<std::mutex> lock(mutex_);
     return !wake_.wait_for(lock, std::chrono::milliseconds(ms), [this] { return stopping_.load(); });
@@ -210,11 +220,13 @@ void Logger::run() {
                 lastLine = Clock::now();
             }
         }
+        const std::vector<std::string> notes = takeNotes();
         if (gameUp) {
             const Look look = take();
             const Why why = whyALine(last, look, msSince(lastLine));
-            if (why != Why::None) {
-                lines_ += lineOf(now(), look, wordFor(why)) + "\n";
+            for (const std::string& word : notes) lines_ += lineOf(now(), look, word.c_str()) + "\n";
+            if (notes.empty() && why != Why::None) lines_ += lineOf(now(), look, wordFor(why)) + "\n";
+            if (!notes.empty() || why != Why::None) {
                 last = look;
                 lastLine = Clock::now();
             }

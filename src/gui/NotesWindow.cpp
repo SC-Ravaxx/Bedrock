@@ -154,12 +154,15 @@ void MinerGUI::toggleNotes() {
             noteIndex_ = -1;
         }
         placeNotes();
-        ShowWindow(notes_, SW_SHOW);
-        SetForegroundWindow(notes_);
+        // Over the game it comes up without the keys (bringUpOverGame).
         // With no note open the window itself listens, so that the first
         // letter can start one; with a note open the caret belongs in it.
-        if (noteIndex_ < 0) SetFocus(notes_);
-        else if (notesEdit_ && !headless_) SetFocus(notesEdit_);
+        if (!bringUpOverGame(notes_)) {
+            ShowWindow(notes_, SW_SHOW);
+            SetForegroundWindow(notes_);
+            if (noteIndex_ < 0) SetFocus(notes_);
+            else if (notesEdit_ && !headless_) SetFocus(notesEdit_);
+        }
         layoutNotes();
         InvalidateRect(notes_, nullptr, TRUE);
     } else {

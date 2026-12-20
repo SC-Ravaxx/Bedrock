@@ -21,6 +21,13 @@ Box restOf(const Box& window, Side side, int strip) {
     return rest;
 }
 
+Box stripOf(const Box& window, Side side, int strip) {
+    Box alone = window;
+    if (side == Side::Left) alone.right = window.left + strip;
+    else alone.left = window.right - strip;
+    return alone;
+}
+
 Box windowOf(const Box& rest, Side side, int strip) {
     Box window = rest;
     if (side == Side::Left) window.left -= strip;
@@ -81,8 +88,14 @@ std::array<Look, ITEMS.size()> looksOf(const std::array<bool, ITEMS.size()>& ope
     return looks;
 }
 
-bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn) {
-    return overlay && !bedrockInFront && switchOn;
+bool pointerTakesStrip(Front front, bool shows, bool onStrip) {
+    return front == Front::Game && shows && onStrip;
+}
+
+bool clickThrough(bool overlay, Front front, bool switchOn, bool stripTaken, bool now) {
+    if (!overlay || !switchOn || stripTaken) return false;
+    if (front == Front::None) return now;
+    return front == Front::Game;
 }
 
 bool framed(bool overlay, bool bedrockInFront) {

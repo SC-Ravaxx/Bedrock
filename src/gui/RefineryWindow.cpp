@@ -458,7 +458,7 @@ void MinerGUI::toggleRefinery() {
         refineryOrdersScroll_ = 0;
         refineryQrOrder_.clear();
         placeRefinery();
-        ShowWindow(refinery_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
+        if (!bringUpOverGame(refinery_)) ShowWindow(refinery_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
         InvalidateRect(refinery_, nullptr, TRUE);
     } else {
         refineryMethodOpen_ = false;

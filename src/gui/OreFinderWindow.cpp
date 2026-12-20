@@ -167,7 +167,7 @@ void MinerGUI::togglePlanner() {
         // since it last was
         if (plannerByPlace_ && presetPlannerPlaces()) settlePlannerPlace();
         placePlanner();
-        ShowWindow(planner_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
+        if (!bringUpOverGame(planner_)) ShowWindow(planner_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
         InvalidateRect(planner_, nullptr, TRUE);
     } else {
         ShowWindow(planner_, SW_HIDE);

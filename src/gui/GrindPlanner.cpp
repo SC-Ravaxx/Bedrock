@@ -445,7 +445,7 @@ void MinerGUI::toggleGrind() {
         grindScroll_ = 0;
         grindRankMenu_ = -1;
         placeGrind();
-        ShowWindow(grind_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
+        if (!bringUpOverGame(grind_)) ShowWindow(grind_, headless_ ? SW_SHOWNOACTIVATE : SW_SHOW);
         InvalidateRect(grind_, nullptr, TRUE);
     } else {
         ShowWindow(grind_, SW_HIDE);

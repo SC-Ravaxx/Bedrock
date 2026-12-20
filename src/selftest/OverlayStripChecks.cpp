@@ -131,16 +131,36 @@ void checkOverlayStrip(bool& allPassed) {
     allPassed &= check(looks, "Overlay strip: the open windows' boxes on the selected look, a shut one under the "
                               "pointer lit, the others plain");
 
-    // The switch: off, never through; on, as before - while the overlay is up and Bedrock is not in front
-    bool through = true;
-    for (bool overlay : {false, true}) {
-        for (bool front : {false, true}) {
-            through &= !S::clickThrough(overlay, front, false);
-            through &= S::clickThrough(overlay, front, true) == (overlay && !front);
-        }
-    }
-    allPassed &= check(through, "Overlay: clicks go through it to the game - switched off never, on as before (while "
-                                "it is up and Bedrock is not in front)");
+    // The clicks: through to the game only while the overlay is up and the game is in front - not over Bedrock or
+    // another program, never switched off, nor while the game's pointer takes the strip; between two windows as before
+    using F = S::Front;
+    const bool through =
+        S::clickThrough(true, F::Game, true, false, false) && !S::clickThrough(true, F::Bedrock, true, false, true) &&
+        !S::clickThrough(true, F::Other, true, false, true) && !S::clickThrough(false, F::Game, true, false, true) &&
+        !S::clickThrough(true, F::Game, false, false, true) && !S::clickThrough(true, F::Game, true, true, true) &&
+        S::clickThrough(true, F::None, true, false, true) && !S::clickThrough(true, F::None, true, false, false);
+    allPassed &= check(through, "Overlay: clicks go through it to the game only while the game is in front - not over "
+                                "Bedrock or another program, never switched off, nor where the game's pointer takes "
+                                "the strip - and between two windows as before");
+
+    // The game's pointer takes the strip where it shows on it with the game in front; hidden, beside it or with
+    // another window in front it takes nothing
+    const bool takes = S::pointerTakesStrip(F::Game, true, true) && !S::pointerTakesStrip(F::Game, false, true) &&
+                       !S::pointerTakesStrip(F::Game, true, false) && !S::pointerTakesStrip(F::Bedrock, true, true) &&
+                       !S::pointerTakesStrip(F::Other, true, true) && !S::pointerTakesStrip(F::None, true, true);
+    allPassed &= check(takes, "Overlay strip: the game's pointer takes it where it shows on it with the game in "
+                              "front - hidden, beside it or with another window in front it takes nothing");
+
+    // The strip's columns of the window on either side, next to the rest
+    const S::Box window{100, 50, 600, 300};
+    const S::Box onLeft = S::stripOf(window, S::Side::Left, 40), onRight = S::stripOf(window, S::Side::Right, 40);
+    const bool columns = onLeft == S::Box{100, 50, 140, 300} && onRight == S::Box{560, 50, 600, 300} &&
+                         onLeft.right == S::restOf(window, S::Side::Left, 40).left &&
+                         onRight.left == S::restOf(window, S::Side::Right, 40).right && onLeft.contains(100, 50) &&
+                         onLeft.contains(139, 299) && !onLeft.contains(140, 120) && onRight.contains(560, 120) &&
+                         !onRight.contains(559, 120) && !onRight.contains(600, 120);
+    allPassed &= check(columns, "Overlay strip: its columns of the window on the left and on the right, next to the "
+                                "rest, the rest's first column outside it");
 
     // The accent frame: on the overlay while Bedrock is in front, nowhere else
     allPassed &= check(S::framed(true, true) && !S::framed(true, false) && !S::framed(false, true),
@@ -156,7 +176,6 @@ void checkOverlayStrip(bool& allPassed) {
 
     // The windows key: the desktop's only while the game is in front - over Bedrock its fields keep it, another
     // program has its own; between two windows as it is
-    using F = S::Front;
     const bool key = S::holdsWindowsKey(F::Game, false) && !S::holdsWindowsKey(F::Bedrock, true) &&
                      !S::holdsWindowsKey(F::Other, true) && S::holdsWindowsKey(F::None, true) &&
                      !S::holdsWindowsKey(F::None, false);

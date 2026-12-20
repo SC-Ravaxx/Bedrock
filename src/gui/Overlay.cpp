@@ -424,16 +424,20 @@ void MinerGUI::setOverlayZoomForShot(float zoom) {
 
 // A click meant for the game that landed on the overlay took the game out of
 // focus - the overlay is a window of its own, and the whole of it a handle to
-// drag it by (andydsm, 20 October 2026). So while Bedrock is not the window
-// in front, the overlay is layered and transparent to the mouse: every click
-// goes through to the game under it. Alt-Tab to Bedrock, and it takes clicks
-// again - LIVE, Full, Rows and dragging it. Windows only: the Linux build
-// keeps it as it was. Settings > Overlay can switch it off (OverlayStrip.h).
+// drag it by (andydsm, 20 October 2026). So while the game is in front, the
+// overlay is layered and transparent to the mouse: every click goes through
+// to the game under it - but where the game shows its pointer on the strip,
+// which then takes the click and leaves the game in front (WM_MOUSEACTIVATE).
+// Alt-Tab to Bedrock, or another program in front, and it takes clicks again -
+// LIVE, Full, Rows and dragging it. Asked again on every round of the window's
+// loop: neither the game's pointer nor another program's window says when it
+// changes. Windows only: the Linux build keeps it as it was. Settings > Overlay
+// can switch it off (OverlayStrip.h).
 void MinerGUI::updateClickThrough() {
 #ifdef _WIN32
     if (!hwnd_) return;
-    const bool through = OverlayStrip::clickThrough(overlayMode_, appActive_, overlayClicksThrough_);
     const LONG_PTR ex = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
+    const bool through = overlayLetsClicksThrough((ex & WS_EX_TRANSPARENT) != 0);
     const LONG_PTR want = through ? (ex | WS_EX_TRANSPARENT) : (ex & ~WS_EX_TRANSPARENT);
     if (want != ex) SetWindowLongPtr(hwnd_, GWL_EXSTYLE, want);
 #endif

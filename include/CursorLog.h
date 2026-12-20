@@ -10,6 +10,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace SCMiner {
 namespace CursorLog {
@@ -67,12 +68,16 @@ public:
     bool running() const { return thread_.joinable(); }
     void setOverlay(bool on, bool stripLeft, int stripPx);
     void setSeat(int seat);
+    // A line at the next look with `word` for its why, from the window's thread: what the windows key did (another
+    // program holds it, a press brought Bedrock in front or was refused) - where the player says it does nothing
+    void note(const std::string& word);
 
 private:
     void run();
     bool pause(long long ms);   // false: stopping
     Look take();
     void flush();
+    std::vector<std::string> takeNotes();
 
     void* window_ = nullptr;
     Hooks hooks_;
@@ -83,6 +88,7 @@ private:
     std::atomic<bool> stopping_{false};
     std::mutex mutex_;
     std::condition_variable wake_;
+    std::vector<std::string> notes_;   // noted, not yet written (mutex_)
     std::atomic<bool> overlayOn_{false};
     std::atomic<bool> stripLeft_{false};
     std::atomic<int> stripPx_{0};

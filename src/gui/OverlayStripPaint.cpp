@@ -18,7 +18,7 @@ constexpr auto HOTKEY_RETRY = std::chrono::seconds(5);
 // Star Citizen's window
 constexpr const wchar_t* GAME_CLASS = L"CryENGINE";
 
-// What is in front, for the windows key
+// What is in front, for the windows key and the overlay's clicks
 S::Front frontNow() {
     const HWND front = GetForegroundWindow();
     if (!front) return S::Front::None;
@@ -141,7 +141,8 @@ int MinerGUI::overlayStripItem(int clientX, int clientY) const {
 }
 
 // A click on an icon (S::pressOf): its window opened where it is shut and shut where it is open, as the rail's click
-// and its key (F R B G N) do it, and restored where it was minimised. False off the icons: there the overlay drags.
+// and its key (F R B G N) do it, and restored where it was minimised - over the game without its keys where the click
+// came from the game. False off the icons: there the overlay drags.
 bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
     const int k = overlayStripItem(clientX, clientY);
     if (k < 0) return false;
@@ -149,8 +150,10 @@ bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
     const HWND window = stripWindow(item);
     const bool open = stripWindowOpen(item);
     if (S::pressOf(open, open && IsIconic(window)) == S::Press::Restore) {
-        ShowWindow(window, SW_RESTORE);
-        SetForegroundWindow(window);
+        if (!bringUpOverGame(window)) {
+            ShowWindow(window, SW_RESTORE);
+            SetForegroundWindow(window);
+        }
     } else {
         toggleStripWindow(item);
     }
@@ -184,6 +187,23 @@ void MinerGUI::toggleStripWindow(S::Item item) {
         case S::Item::Missions: toggleGrind(); break;
         case S::Item::Notes: toggleNotes(); break;
     }
+}
+
+bool MinerGUI::gameIsInFront() const {
+#ifdef _WIN32
+    return !headless_ && frontNow() == S::Front::Game;
+#else
+    return false;
+#endif
+}
+
+// With the game in front a click on the strip leaves it there (WM_MOUSEACTIVATE), and so does the window it brings up:
+// shown or restored without the keys, and put in front of the game
+bool MinerGUI::bringUpOverGame(HWND window) {
+    if (!gameIsInFront()) return false;
+    ShowWindow(window, SW_SHOWNOACTIVATE);
+    SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    return true;
 }
 
 // Opening: the side for the overlay's rest at `restAt` on the screen its middle is on, and the window's corner with
@@ -253,9 +273,11 @@ void MinerGUI::ensureWindowsHotkey() {
     static bool complained = false;
     if (windowsHotkey_ && complained) {
         std::cout << "[GUI] Delete is available again" << std::endl;
+        noteWindowsKey("windows key: held again");
         complained = false;
     } else if (!windowsHotkey_ && !complained) {
         std::cerr << "[GUI] Delete is taken by another program - still asking" << std::endl;
+        noteWindowsKey("windows key: taken by another program");
         complained = true;
     }
 }
@@ -274,13 +296,42 @@ void MinerGUI::windowsInFront() {
     }
     gameInFront_ = GetForegroundWindow();
     if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
-    SetForegroundWindow(hwnd_);
+    noteWindowsKey(takeFront());
     for (const S::Item item : S::ITEMS) {
         if (!stripWindowOpen(item)) continue;
         const HWND window = stripWindow(item);
         if (IsIconic(window)) ShowWindow(window, SW_SHOWNOACTIVATE);
         SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
+}
+
+// Bedrock's main window in front, from the game. Windows may refuse that to a program not in front (the foreground
+// lock), even on its own key; then the way window managers take it: Bedrock's input joined to that of the window in
+// front for the one call, and parted again. Says how it went, for the pointer's log.
+const char* MinerGUI::takeFront() {
+    if (SetForegroundWindow(hwnd_) && frontNow() == S::Front::Bedrock) return "windows key: in front";
+    const DWORD ours = GetCurrentThreadId();
+    const DWORD theirs = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+    if (theirs == 0 || theirs == ours || !AttachThreadInput(ours, theirs, TRUE)) return "windows key: refused";
+    SetForegroundWindow(hwnd_);
+    AttachThreadInput(ours, theirs, FALSE);
+    return frontNow() == S::Front::Bedrock ? "windows key: in front (joined)" : "windows key: refused";
+}
+
+bool MinerGUI::overlayLetsClicksThrough(bool now) const {
+    const S::Front front = frontNow();
+    return S::clickThrough(overlayMode_, front, overlayClicksThrough_, stripTakesPointer(front), now);
+}
+
+// The pointer as Windows shows it - with a picture, on the strip's columns of the window - for S::pointerTakesStrip
+bool MinerGUI::stripTakesPointer(S::Front front) const {
+    CURSORINFO pointer = {};
+    pointer.cbSize = sizeof(pointer);
+    RECT window = {};
+    if (!hwnd_ || !GetCursorInfo(&pointer) || !GetWindowRect(hwnd_, &window)) return false;
+    const S::Box strip = S::stripOf(asBox(window), stripSide_, overlayStripPx());
+    const bool shows = (pointer.flags & CURSOR_SHOWING) != 0 && pointer.hCursor != nullptr;
+    return S::pointerTakesStrip(front, shows, strip.contains(pointer.ptScreenPos.x, pointer.ptScreenPos.y));
 }
 
 // The accent round the whole overlay while Bedrock is in front (S::framed), drawn last, over the grip's corner.
