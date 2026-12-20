@@ -1627,7 +1627,6 @@ BOOL RegisterHotKey(HWND hwnd, int id, UINT modifiers, UINT vk) {
     if (vk >= 'A' && vk <= 'Z') key = Qt::Key_A + (vk - 'A');
     else if (vk >= '0' && vk <= '9') key = Qt::Key_0 + (vk - '0');
     else if (vk >= VK_F1 && vk <= VK_F12) key = Qt::Key_F1 + (vk - VK_F1);
-    else if (vk == VK_INSERT) key = Qt::Key_Insert;
     else return FALSE;
     auto* s = new QShortcut(QKeySequence(QKeyCombination(mods, (Qt::Key)key)), owner);
     s->setContext(Qt::ApplicationShortcut);

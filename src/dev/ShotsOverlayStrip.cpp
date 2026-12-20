@@ -1,6 +1,6 @@
 // Shots of the overlay's strip of Bedrock's windows (OverlayStrip.h): on the right of an overlay in a screen's right
 // half, the Refinery and Blueprints open and the Refinery's count on its flask, then on the left; and the keys' card
-// with Insert. The icons are pressed the way the mouse does it - a second press shuts a window - and the run's log
+// with Delete. The icons are pressed the way the mouse does it - a second press shuts a window - and the run's log
 // says what answered.
 #include "ShotRun.h"
 #include "RefineryOrders.h"
@@ -38,7 +38,7 @@ void ShotRun::shootOverlayStrip() {
     gui.toggleOverlayMode();
     gui.setRefineryOrders({});
     pump();
-    // the keys' card, Insert among the keys that work in the game
+    // the keys' card, Delete among the keys that work in the game
     gui.showKeysForShot(true);
     pump();
     shoot(gui.windowHandle(), "keys.png");

@@ -146,7 +146,6 @@ xcb_keysym_t keysymFor(UINT vk) {
         case VK_ESCAPE: return XK_Escape;
         case VK_SNAPSHOT: return XK_Print;
         case VK_PAUSE: return XK_Pause;
-        case VK_INSERT: return XK_Insert;
         default: return 0;
     }
 }

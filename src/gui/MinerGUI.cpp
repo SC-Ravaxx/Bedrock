@@ -43,7 +43,9 @@ MinerGUI::~MinerGUI() {
         // a half-tidied shutdown is how the other half gets overlooked
         if (keepHotkey_) UnregisterHotKey(hwnd_, HOTKEY_KEEP_RECORDING);
         if (snapshotHotkey_) UnregisterHotKey(hwnd_, HOTKEY_SNAPSHOT);
+#ifdef _WIN32
         if (windowsHotkey_) UnregisterHotKey(hwnd_, HOTKEY_WINDOWS);
+#endif
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
         if (sessionHotkey_) UnregisterHotKey(hwnd_, HOTKEY_SESSION_RECORDING);
 #endif
@@ -464,7 +466,9 @@ void MinerGUI::clearHover(HWND hwnd, POINT& slot) {
 
 bool MinerGUI::processMessages() {
     ensureHotkeys();
+#ifdef _WIN32
     ensureWindowsHotkey();
+#endif
     MSG msg;
     while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
         if (msg.message == WM_QUIT) {
@@ -482,10 +486,12 @@ bool MinerGUI::processMessages() {
             if (snapshotCallback_) snapshotCallback_();
             continue;
         }
+#ifdef _WIN32
         if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_WINDOWS) {
             windowsInFront();
             continue;
         }
+#endif
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
         if (msg.message == WM_HOTKEY && msg.wParam == HOTKEY_SESSION_RECORDING) {
             if (sessionRecordingCallback_) sessionRecordingCallback_();
@@ -643,6 +649,13 @@ bool MinerGUI::processMessages() {
                     case VK_F1:
                         showKeys(!keysOpen_);
                         continue;
+#ifdef _WIN32
+                    // The windows key, here a key of the main window's: the desktop's is held only while the game
+                    // is in front, so the tools' fields keep their Delete
+                    case WINDOWS_KEY:
+                        windowsInFront();
+                        continue;
+#endif
                     // ...in the overlay its text alone: its size is the
                     // grip's, so the two are each the player's to set
                     case VK_OEM_PLUS:

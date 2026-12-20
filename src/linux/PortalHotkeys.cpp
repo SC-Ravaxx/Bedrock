@@ -44,7 +44,6 @@ struct Known {
 const Known kKnown[] = {
     {MOD_CONTROL | MOD_ALT, 'S', "snapshot", "Bug report snapshot"},
     {MOD_CONTROL | MOD_ALT, 'K', "keep-recording", "Keep the last minutes of the scan recording"},
-    {0, VK_INSERT, "windows", "Open windows in front of the game, again back to it"},
 };
 
 const Known* known(const PortalHotkeys::Key& key) {
@@ -75,7 +74,6 @@ std::string PortalHotkeys::trigger(unsigned modifiers, unsigned vk) {
             case VK_ESCAPE: key = "Escape"; break;
             case VK_SNAPSHOT: key = "Print"; break;
             case VK_PAUSE: key = "Pause"; break;
-            case VK_INSERT: key = "Insert"; break;
             default: return {};
         }
     }

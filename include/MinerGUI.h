@@ -1912,14 +1912,19 @@ private:
     // At opening: the side for the overlay's rest at `restAt`, and the window's corner with the strip there
     POINT stripSideAt(POINT restAt, int restW, int height);
     void settleOverlayStrip();                 // ...and when a drag ends
-    // The windows key (Insert), while the game or Bedrock is in front: Bedrock's open windows in front of the game;
-    // pressed again, the game in front of them
+#ifdef _WIN32
+    // The windows key: Bedrock's open windows in front of the game; pressed again in the main window, the game in
+    // front of them. Delete: Star Citizen 5.0 binds it to nothing (defaultProfile.xml of LIVE 13468618), and
+    // keyboards without a numpad or Insert (75 %) have it. Ctrl+Alt+B laid the player down - the game's Prone is Left
+    // Ctrl, and a Ctrl combination hands the game its Ctrl first
+    static constexpr UINT WINDOWS_KEY = VK_DELETE;
     static constexpr int HOTKEY_WINDOWS = 4;
     bool windowsHotkey_ = false;
     std::chrono::steady_clock::time_point windowsHotkeyRefused_{};   // when another program last held it
     HWND gameInFront_ = nullptr;               // the window they were brought in front of
     void ensureWindowsHotkey();
     void windowsInFront();
+#endif
 
     // The rock view's answer, worked out once and drawn by the full window
     // and the compact overlay alike - see rockVerdict()

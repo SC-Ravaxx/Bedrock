@@ -992,8 +992,6 @@ void checkSystemWideKeys(bool& allPassed) {
     allPassed &= check(PortalHotkeys::trigger(snapshot.modifiers, snapshot.vk) == "CTRL+ALT+s" &&
                            PortalHotkeys::trigger(MOD_SHIFT | MOD_WIN, VK_F1 + 4) == "SHIFT+LOGO+F5" &&
                            PortalHotkeys::trigger(MOD_CONTROL, VK_SNAPSHOT) == "CTRL+Print" &&
-                           PortalHotkeys::trigger(0, VK_INSERT) == "Insert" &&
-                           PortalHotkeys::shortcutId({4, MOD_NOREPEAT, VK_INSERT}) == "windows" &&
                            PortalHotkeys::trigger(MOD_CONTROL, 0xBA).empty() &&
                            PortalHotkeys::shortcutId(snapshot) == "snapshot" &&
                            PortalHotkeys::shortcutId(keep) == "keep-recording" &&

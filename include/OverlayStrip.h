@@ -89,8 +89,9 @@ Press pressOf(bool open, bool minimised);
 
 // What is in front: no window (between two), the game, Bedrock, another program
 enum class Front { None, Game, Bedrock, Other };
-// Whether the windows key (Insert) is Bedrock's: while the game or Bedrock is in front; for another program it is
-// that program's key; between two windows it stays as it is
+// Whether Bedrock holds the windows key (Delete) for the whole desktop: only while the game is in front. In Bedrock
+// it is a key of the main window's, so a field that has the caret keeps its Delete; for another program it is that
+// program's; between two windows it stays as it is
 bool holdsWindowsKey(Front front, bool held);
 
 }  // namespace OverlayStrip

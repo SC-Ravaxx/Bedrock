@@ -149,14 +149,15 @@ void checkOverlayStrip(bool& allPassed) {
                        "Overlay strip: a click on an icon opens its window, a second click closes it, and a "
                        "minimised one comes back");
 
-    // The windows key: Bedrock's while the game or Bedrock is in front, another program's own; between two windows
-    // as it is
+    // The windows key: the desktop's only while the game is in front - over Bedrock its fields keep it, another
+    // program has its own; between two windows as it is
     using F = S::Front;
-    const bool key = S::holdsWindowsKey(F::Game, false) && S::holdsWindowsKey(F::Bedrock, false) &&
+    const bool key = S::holdsWindowsKey(F::Game, false) && !S::holdsWindowsKey(F::Bedrock, true) &&
                      !S::holdsWindowsKey(F::Other, true) && S::holdsWindowsKey(F::None, true) &&
                      !S::holdsWindowsKey(F::None, false);
-    allPassed &= check(key, "Overlay: Insert is Bedrock's while the game or Bedrock is in front, never for another "
-                            "program, and between two windows it stays as it is");
+    allPassed &= check(key, "Overlay: Bedrock holds Delete for the desktop only while the game is in front - not "
+                            "over Bedrock, whose fields keep it, nor another program - and between two windows it "
+                            "stays as it is");
 }
 
 }  // namespace selftest_detail

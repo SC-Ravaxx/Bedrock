@@ -92,8 +92,8 @@ Press pressOf(bool open, bool minimised) {
 
 bool holdsWindowsKey(Front front, bool held) {
     switch (front) {
-        case Front::Game:
-        case Front::Bedrock: return true;
+        case Front::Game: return true;
+        case Front::Bedrock:
         case Front::Other: return false;
         case Front::None: break;
     }

@@ -58,12 +58,12 @@ Getting started
    In the overlay, Ctrl+plus and Ctrl+minus make only its text bigger or
    smaller, and Ctrl+0 sets it back. Along its side, the one nearer the
    screen's edge, are the Refinery, Ore Finder, Blueprints, Missions and
-   Notes: a click opens the window and a second click closes it. The
-   Insert key brings Bedrock's open windows in front of the game, and
-   pressed again goes back to the game.
+   Notes: a click opens the window and a second click closes it.
    On Windows, clicks go through the overlay to the game while the game is
-   in front: to use its buttons, press Insert or Alt-Tab first, or
-   untick "Clicks go through to the game" in Settings, Overlay. In the main
+   in front: to use its buttons, press Delete or Alt-Tab first, or
+   untick "Clicks go through to the game" in Settings, Overlay. Delete
+   brings Bedrock's open windows in front of the game, and pressed again in
+   the overlay goes back to the game. In the main
    window, the sidebar on the left opens the Ore Finder (F), the Blueprints
    (B), the Missions (G), the Refinery (R) and your Notes (N), and Gear: the
    laser heads, modules and gadgets your ship takes, with the nearest shops
@@ -466,8 +466,8 @@ Keys: L = live on/off, F = Ore Finder, R = Refinery, B = Blueprints,
 G = Missions, N = Notes, O = Overlay, Esc = close the current window,
 Q = quit, +/- = scan rate. F1 lists them all.
 Ctrl+Alt+S (works in game too) = snapshot for a bug report, see below.
-Insert (works in game too) = Bedrock's open windows in front of the game;
-again, back to the game.
+Delete (Windows, works in game too) = Bedrock's open windows in front of
+the game; again, back to the game.
 
 What the app writes to disk
 ---------------------------
