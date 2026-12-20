@@ -6,6 +6,8 @@
 #include "LinuxWindows.h"
 
 #include <cwchar>
+#include <optional>
+#include <vector>
 
 namespace SCMiner {
 
@@ -74,6 +76,22 @@ S::Box screenAt(POINT p) {
     return asBox(mi.rcMonitor);
 }
 
+// The screens there are now
+std::vector<S::Box> screensNow() {
+    std::vector<S::Box> screens;
+    EnumDisplayMonitors(
+        nullptr, nullptr,
+        [](HMONITOR monitor, HDC, LPRECT, LPARAM list) -> BOOL {
+            MONITORINFO mi = {};
+            mi.cbSize = sizeof(mi);
+            auto* screens = reinterpret_cast<std::vector<S::Box>*>(list);
+            if (GetMonitorInfo(monitor, &mi)) screens->push_back(asBox(mi.rcMonitor));
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&screens));
+    return screens;
+}
+
 }  // namespace
 
 int MinerGUI::overlayStripPx() const {
@@ -85,7 +103,7 @@ int MinerGUI::stripWindowH() const {
 }
 
 int MinerGUI::dockedStripPx() const {
-    return overlayStripPx();
+    return stripPlaced_ ? 0 : overlayStripPx();
 }
 
 int MinerGUI::dockedLeftPx() const {
@@ -238,12 +256,24 @@ POINT MinerGUI::stripSideAt(POINT restAt, int restW, int height) {
 // ...the card's corner: the card and the strip's column beside it kept whole on their screen as one, as the window
 // round both was before the strip had a window of its own
 POINT MinerGUI::overlayOpensAt(POINT restAt, int width, int height) {
+    restoreStripPlace();
     const POINT both = overlayOnMonitor(stripSideAt(restAt, width, height), width + dockedStripPx(), height);
     return {both.x + dockedLeftPx(), both.y};
 }
 
-// The strip's window beside the card (S::beside), at the size the overlay's scale gives it. Pictures are taken off
-// every screen.
+// ...and the strip's own place where a screen still holds it (S::keptPlace); else none, and it stands beside the
+// card again
+void MinerGUI::restoreStripPlace() {
+    if (!stripPlaced_ || headless_) return;
+    const int w = overlayStripPx(), h = stripWindowH();
+    const S::Box kept{(int)stripPlace_.x, (int)stripPlace_.y, (int)stripPlace_.x + w, (int)stripPlace_.y + h};
+    const auto back = S::keptPlace(kept, screensNow());
+    stripPlaced_ = back.has_value();
+    if (back) stripPlace_ = {back->left, back->top};
+}
+
+// The strip's window where it stands (S::placeOf): at its own place, whole on that screen - where it stands is its
+// place then -, or beside the card; at the size the overlay's scale gives it. Pictures are taken off every screen.
 void MinerGUI::placeStripWindow() {
     if (!strip_ || !hwnd_ || !overlayMode_) return;
     const int w = overlayStripPx(), h = stripWindowH();
@@ -253,16 +283,23 @@ void MinerGUI::placeStripWindow() {
     }
     RECT card = {};
     if (!GetWindowRect(hwnd_, &card)) return;
+    std::optional<S::Box> own;
+    S::Box ownScreen;
+    if (stripPlaced_) {
+        own = S::Box{(int)stripPlace_.x, (int)stripPlace_.y, (int)stripPlace_.x + w, (int)stripPlace_.y + h};
+        ownScreen = screenAt({stripPlace_.x + w / 2, stripPlace_.y + h / 2});
+    }
     const S::Box cardScreen = screenAt({(card.left + card.right) / 2, card.top + scale(12)});
-    const S::Box to = S::beside(asBox(card), stripSide_, w, h, cardScreen);
+    const S::Box to = S::placeOf(own, ownScreen, asBox(card), stripSide_, w, h, cardScreen);
+    if (own) stripPlace_ = {to.left, to.top};
     SetWindowPos(strip_, nullptr, to.left, to.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // A drag ended: the strip to the side of the screen's edge the overlay is nearer now. On a flip the card stays where
 // it was dropped and the strip goes to its other side, the two kept on their screen - decided once more where that
-// move brought another screen's DPI (S::settleAgain).
+// move brought another screen's DPI (S::settleAgain). A strip with a place of its own has no side.
 void MinerGUI::settleOverlayStrip() {
-    if (!overlayMode_ || !hwnd_ || headless_) return;
+    if (!overlayMode_ || !hwnd_ || headless_ || stripPlaced_) return;
     const auto flip = [this] {
         RECT card = {};
         if (!GetWindowRect(hwnd_, &card)) return false;

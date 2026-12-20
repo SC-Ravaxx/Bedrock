@@ -6,6 +6,8 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
+#include <vector>
 
 namespace SCMiner {
 namespace OverlayStrip {
@@ -140,6 +142,15 @@ Area gripOf(const Layout& l, size_t items);
 // The strip's window beside the overlay's `card`, its place till it is dragged to one of its own: on `side`, flush
 // with the card's edge and level with its top, whole on `screen`
 Box beside(const Box& card, Side side, int width, int height, const Box& screen);
+
+// Where the window stands: at `own`, a place of its own, where it has one - the card's drags, fits and side flips
+// leave it there -, whole on `ownScreen`; else beside the card, on `cardScreen`
+Box placeOf(const std::optional<Box>& own, const Box& ownScreen, const Box& card, Side side, int width, int height,
+            const Box& cardScreen);
+
+// Its own place as window.txt kept it, back on the screen that holds its middle now and whole on it; on none of
+// `screens` (one gone since) none - it stands beside the card again
+std::optional<Box> keptPlace(const Box& kept, const std::vector<Box>& screens);
 
 }  // namespace OverlayStrip
 }  // namespace SCMiner

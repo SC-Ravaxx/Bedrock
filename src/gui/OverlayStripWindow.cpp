@@ -1,6 +1,7 @@
 // The overlay's strip of Bedrock's windows in a window of its own (OverlayStrip.h): topmost over the game with the
 // overlay's opacity, never activated - a click from the game leaves the game in front with its keys -, beside the
-// overlay's card. What it draws, where it stands and what a click does are OverlayStripPaint.cpp's.
+// overlay's card or at a place of its own. What it draws, where it stands and what a click does are
+// OverlayStripPaint.cpp's.
 #include "GuiInternal.h"
 
 namespace SCMiner {

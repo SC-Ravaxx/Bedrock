@@ -318,6 +318,35 @@ void checkOverlayStripWindow(bool& allPassed) {
     }
     allPassed &= check(beside, "Overlay strip window: beside the card on its side, flush and level with its top, "
                                "moved up at the screen's foot, whole on its screen");
+
+    // With a place of its own it stays there whatever the card does - dragged, flipped, grown -; without one it goes
+    // with the card
+    const S::Box screen{0, 0, 2560, 1440};
+    const S::Box own{200, 900, 236, 1100};
+    const S::Box cardA{1000, 100, 1400, 312}, cardB{2000, 700, 2400, 946};
+    const bool stays =
+        S::placeOf(own, screen, cardA, S::Side::Right, 36, 200, screen) == own &&
+        S::placeOf(own, screen, cardB, S::Side::Left, 36, 200, screen) == own &&
+        S::placeOf(std::nullopt, {}, cardA, S::Side::Right, 36, 200, screen) ==
+            S::beside(cardA, S::Side::Right, 36, 200, screen) &&
+        S::placeOf(std::nullopt, {}, cardB, S::Side::Left, 36, 200, screen) ==
+            S::beside(cardB, S::Side::Left, 36, 200, screen) &&
+        S::placeOf(S::Box{2550, 1400, 2586, 1600}, screen, cardA, S::Side::Right, 36, 200, screen) ==
+            S::Box{2524, 1240, 2560, 1440};
+    allPassed &= check(stays, "Overlay strip window: with a place of its own it stays there - whole on its screen - "
+                              "whatever the card does; without one it goes beside the card");
+
+    // Its place kept in window.txt, at the next start: back on the screen that holds its middle, whole on it; a screen
+    // gone, none - beside the card again
+    const S::Box first{0, 0, 2560, 1440}, second{2560, 0, 4480, 1080}, smaller{2560, 0, 3840, 720};
+    const S::Box kept{3000, 500, 3036, 700};
+    const auto back = S::keptPlace(kept, {first, second});
+    const auto gone = S::keptPlace(kept, {first});
+    const auto shrunk = S::keptPlace({3700, 600, 3736, 800}, {first, smaller});
+    const bool restored = back && *back == kept && !gone && shrunk && *shrunk == S::Box{3700, 520, 3736, 720} &&
+                          !S::keptPlace({-500, 100, -464, 300}, {first, second});
+    allPassed &= check(restored, "Overlay strip window: its place kept from the last run comes back on the screen that "
+                                 "holds its middle, whole on it - with that screen gone, beside the card again");
 }
 
 }  // namespace selftest_detail

@@ -366,6 +366,11 @@ void MinerGUI::saveWindowPlace() const {
     out << "overlay_opacity=" << overlayOpacity_ << std::endl;
     out << "overlay_in_captures=" << (overlayInCaptures_ ? 1 : 0) << std::endl;
     out << "overlay_clicks_through=" << (overlayClicksThrough_ ? 1 : 0) << std::endl;
+    // ...and its strip's own place (none: beside the overlay)
+    if (stripPlaced_) {
+        out << "strip_left=" << stripPlace_.x << std::endl;
+        out << "strip_top=" << stripPlace_.y << std::endl;
+    }
 }
 
 bool MinerGUI::keptWindowRect(RECT& normal) const {
@@ -390,10 +395,10 @@ int MinerGUI::restoreWindowPlace() {
     std::ifstream in(AppPaths::file(WINDOW_FILE));
     if (!in.is_open()) return SW_SHOW;
     RECT normal = {0, 0, 0, 0};
-    int overlaySeen = 0;
+    int overlaySeen = 0, stripSeen = 0;
     bool maximised = false;
     bool rail = false;
-    POINT overlayAt = {};
+    POINT overlayAt = {}, stripAt = {};
     std::string line;
     while (std::getline(in, line)) {
         const size_t eq = line.find('=');
@@ -410,11 +415,18 @@ int MinerGUI::restoreWindowPlace() {
         else if (key == "overlay_opacity") overlayOpacity_ = std::clamp((int)value, OVERLAY_OPACITY_MIN, 100);
         else if (key == "overlay_in_captures") overlayInCaptures_ = value != 0;
         else if (key == "overlay_clicks_through") overlayClicksThrough_ = value != 0;
+        else if (key == "strip_left") { stripAt.x = value; stripSeen++; }
+        else if (key == "strip_top") { stripAt.y = value; stripSeen++; }
     }
     // the overlay's place is checked against the screens when it opens
     if (overlaySeen == 2) {
         overlayPlace_ = overlayAt;
         overlayPlaceKnown_ = true;
+    }
+    // ...and so is its strip's (restoreStripPlace)
+    if (stripSeen == 2) {
+        stripPlace_ = stripAt;
+        stripPlaced_ = true;
     }
     if (!keptWindowRect(normal) || normal.right - normal.left < 100 || normal.bottom - normal.top < 100) {
         return SW_SHOW;

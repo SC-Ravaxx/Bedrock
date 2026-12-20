@@ -1901,20 +1901,24 @@ private:
     // ---- the strip of Bedrock's windows beside the overlay (OverlayStrip.h, OverlayStripPaint.cpp) ----
     // On the side of the screen's edge the overlay is nearer: decided when it opens and when a drag ends
     OverlayStrip::Side stripSide_ = OverlayStrip::Side::Right;
-    // ...in a window of its own (OverlayStripWindow.cpp): topmost, never activated, beside the card
+    // ...in a window of its own (OverlayStripWindow.cpp): topmost, never activated, beside the card or at a place of
+    // its own - kept in window.txt (strip_left, strip_top) and back where a screen holds it
     HWND strip_ = nullptr;
+    bool stripPlaced_ = false;                 // at a place of its own: the card's moves leave it there
+    POINT stripPlace_ = {};                    // ...its top left corner there, on the screen
     POINT stripHover_ = {-1, -1};              // the pointer over it, in its pixels
     static LRESULT CALLBACK StripProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleStripMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     void paintStripWindow(HWND hwnd, HDC hdc);
     void showStripWindow(bool shown);          // with the overlay: made the first time, placed, shown; hidden with it
     int stripWindowH() const;                  // its height in the window's pixels, at the overlay's size
-    // The strip's column beside the card, as the card is placed with it: its width, and of that the part on the
-    // card's left
+    // The strip's column beside the card, as the card is placed with it: its width while the strip stands there,
+    // none once it has a place of its own; and of that, the part on the card's left
     int dockedStripPx() const;
     int dockedLeftPx() const;
     POINT overlayOpensAt(POINT restAt, int width, int height);   // the card's corner as the overlay opens
-    void placeStripWindow();                   // beside the card, at the overlay's size
+    void restoreStripPlace();                  // ...the strip's own place, where a screen still holds it
+    void placeStripWindow();                   // at its own place or beside the card, at the overlay's size
     void drawStripGrip(Gdiplus::Graphics& g, const OverlayStrip::Layout& l) const;
     // Settings > Overlay, "Clicks go through to the game" while the game is in front: on, as before; window.txt
     bool overlayClicksThrough_ = true;

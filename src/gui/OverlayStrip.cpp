@@ -156,5 +156,19 @@ Box beside(const Box& card, Side side, int width, int height, const Box& screen)
     return wholeOnScreen({left, card.top, left + width, card.top + height}, screen);
 }
 
+Box placeOf(const std::optional<Box>& own, const Box& ownScreen, const Box& card, Side side, int width, int height,
+            const Box& cardScreen) {
+    if (own) return wholeOnScreen({own->left, own->top, own->left + width, own->top + height}, ownScreen);
+    return beside(card, side, width, height, cardScreen);
+}
+
+std::optional<Box> keptPlace(const Box& kept, const std::vector<Box>& screens) {
+    const int x = kept.left + kept.width() / 2, y = kept.top + kept.height() / 2;
+    for (const Box& screen : screens) {
+        if (screen.contains(x, y)) return wholeOnScreen(kept, screen);
+    }
+    return std::nullopt;
+}
+
 }  // namespace OverlayStrip
 }  // namespace SCMiner
