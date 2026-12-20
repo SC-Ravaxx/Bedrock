@@ -58,9 +58,9 @@ Getting started
    In the overlay, Ctrl+plus and Ctrl+minus make only its text bigger or
    smaller, and Ctrl+0 sets it back. Along its side, the one nearer the
    screen's edge, are the Refinery, Ore Finder, Blueprints, Missions and
-   Notes: a click brings an open window in front of the game or opens a
-   closed one. The Insert key brings Bedrock's open windows in front of
-   the game, and pressed again goes back to the game.
+   Notes: a click opens the window and a second click closes it. The
+   Insert key brings Bedrock's open windows in front of the game, and
+   pressed again goes back to the game.
    On Windows, clicks go through the overlay to the game while the game is
    in front: to use its buttons, press Insert or Alt-Tab first, or
    untick "Clicks go through to the game" in Settings, Overlay. In the main

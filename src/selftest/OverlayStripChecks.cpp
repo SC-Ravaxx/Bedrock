@@ -142,6 +142,13 @@ void checkOverlayStrip(bool& allPassed) {
     allPassed &= check(through, "Overlay: clicks go through it to the game - switched off never, on as before (while "
                                 "it is up and Bedrock is not in front)");
 
+    // A click on an icon: a shut window opens, an open one closes, a minimised one comes back
+    using P = S::Press;
+    allPassed &= check(S::pressOf(false, false) == P::Open && S::pressOf(true, false) == P::Close &&
+                           S::pressOf(true, true) == P::Restore,
+                       "Overlay strip: a click on an icon opens its window, a second click closes it, and a "
+                       "minimised one comes back");
+
     // The windows key: Bedrock's while the game or Bedrock is in front, another program's own; between two windows
     // as it is
     using F = S::Front;

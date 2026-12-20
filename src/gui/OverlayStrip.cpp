@@ -85,6 +85,11 @@ bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn) {
     return overlay && !bedrockInFront && switchOn;
 }
 
+Press pressOf(bool open, bool minimised) {
+    if (!open) return Press::Open;
+    return minimised ? Press::Restore : Press::Close;
+}
+
 bool holdsWindowsKey(Front front, bool held) {
     switch (front) {
         case Front::Game:

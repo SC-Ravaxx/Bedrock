@@ -143,18 +143,19 @@ int MinerGUI::overlayStripItem(int clientX, int clientY) const {
     return S::itemAt(stripLayout(rc.right / overlayZoom_), clientX / overlayZoom_, clientY / overlayZoom_);
 }
 
-// A click on an icon: its window in front of the game - restored where it was minimised - or opened where it is
-// shut, as the rail's click and its key (F R B G N) open it. False off the icons: there the overlay drags.
+// A click on an icon (S::pressOf): its window opened where it is shut and shut where it is open, as the rail's click
+// and its key (F R B G N) do it, and restored where it was minimised. False off the icons: there the overlay drags.
 bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
     const int k = overlayStripItem(clientX, clientY);
     if (k < 0) return false;
     const S::Item item = S::ITEMS[(size_t)k];
-    if (stripWindowOpen(item)) {
-        HWND window = stripWindow(item);
-        if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
+    const HWND window = stripWindow(item);
+    const bool open = stripWindowOpen(item);
+    if (S::pressOf(open, open && IsIconic(window)) == S::Press::Restore) {
+        ShowWindow(window, SW_RESTORE);
         SetForegroundWindow(window);
     } else {
-        openStripWindow(item);
+        toggleStripWindow(item);
     }
     InvalidateRect(hwnd_, nullptr, FALSE);
     return true;
@@ -177,7 +178,8 @@ bool MinerGUI::stripWindowOpen(S::Item item) const {
     return window && IsWindow(window) && IsWindowVisible(window);
 }
 
-void MinerGUI::openStripWindow(S::Item item) {
+// Opened where shut, shut where open: the window's own toggle, as its key in the main window
+void MinerGUI::toggleStripWindow(S::Item item) {
     switch (item) {
         case S::Item::Refinery: toggleRefinery(); break;
         case S::Item::Finder: togglePlanner(); break;

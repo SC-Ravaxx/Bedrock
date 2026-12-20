@@ -156,10 +156,9 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     gap(6);
     item(tr(L"Overlay"));
     note(tr(L"Along the overlay\u2019s side, the one nearer the screen\u2019s edge, are the icons"));
-    note(tr(L"of the Refinery, Ore Finder, Blueprints, Missions and Notes: a click brings"));
-    note(tr(L"an open window in front of the game or opens a closed one. Press Insert"));
-    note(tr(L"to bring Bedrock\u2019s open windows in front of the game, and again to go"));
-    note(tr(L"back to the game."));
+    note(tr(L"of the Refinery, Ore Finder, Blueprints, Missions and Notes: a click opens"));
+    note(tr(L"the window, a second click closes it. Press Insert to bring Bedrock\u2019s open"));
+    note(tr(L"windows in front of the game, and again to go back to the game."));
     note(tr(L"On Windows, clicks on the overlay go through to the game while the"));
     note(tr(L"game is in front, as before. Untick Settings \u203A Overlay \u203A Clicks go through"));
     note(tr(L"to the game, and the overlay\u2019s buttons and icons work without Alt-Tab."));

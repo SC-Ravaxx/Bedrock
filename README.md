@@ -36,11 +36,11 @@ executable and start it. The app tells you when a newer version is out.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
   would help. The overlay shows the same over the game. Along its side are
-  the icons of Bedrock's windows: a click brings an open one in front of the
-  game or opens a closed one; the Insert key brings the open ones in front
-  and, pressed again, goes back to the game. On Windows, clicks go through
-  the overlay to the game; untick Settings › Overlay › Clicks go through to
-  the game, and its buttons work without Alt-Tab.
+  the icons of Bedrock's windows: a click opens one and a second click
+  closes it; the Insert key brings the open ones in front of the game and,
+  pressed again, goes back to the game. On Windows, clicks go through the
+  overlay to the game; untick Settings › Overlay › Clicks go through to the
+  game, and its buttons work without Alt-Tab.
 - **Ore Finder:** where an ore is found, what a rock of it usually holds, and
   where refined ore sells best right now (prices players report on
   [UEX](https://uexcorp.space)), next to your own trades from the game log.

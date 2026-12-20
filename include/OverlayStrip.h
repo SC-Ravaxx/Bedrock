@@ -1,7 +1,7 @@
 // The overlay's strip of Bedrock's windows (the owner's choice E, 19 Dec 2026, a player's wish): the rail's icons in
-// a thin column along the side of the overlay nearer its screen's edge; a click brings an open window in front of the
-// game or opens a closed one. The rule, the layout and the looks, free of Win32; the painting and the clicks are
-// MinerGUI's (src/gui/OverlayStripPaint.cpp).
+// a thin column along the side of the overlay nearer its screen's edge; a click opens a window and a second click
+// closes it. The rule, the layout and the looks, free of Win32; the painting and the clicks are MinerGUI's
+// (src/gui/OverlayStripPaint.cpp).
 #pragma once
 
 #include <array>
@@ -82,6 +82,10 @@ std::array<Look, ITEMS.size()> looksOf(const std::array<bool, ITEMS.size()>& ope
 // Whether the overlay lets clicks through to the game: while it is up and Bedrock is not in front - unless the player
 // switched that off in Settings > Overlay ("Clicks go through to the game")
 bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn);
+
+// What a click on an item's icon does: a shut window opens, an open one closes, a minimised one comes back
+enum class Press { Open, Close, Restore };
+Press pressOf(bool open, bool minimised);
 
 // What is in front: no window (between two), the game, Bedrock, another program
 enum class Front { None, Game, Bedrock, Other };
