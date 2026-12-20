@@ -166,29 +166,31 @@ bool MinerGUI::familyInSystem(int family, const std::string& system) {
     return false;
 }
 
-// The 27 item types the game hands out, in the three groups a player thinks
-// in: what hangs on the ship, what they wear, what they shoot. The list on
-// the left is written from this, and so is the group filter - clicking a
-// heading asks for the whole of it, which is what "only armour" means.
+// The item types the game hands out, by the names gen_crafting.py gives them, in
+// the three groups a player thinks in: what hangs on the ship, what they wear,
+// what they carry in their hands. The list on the left is written from this,
+// and so is the group filter - clicking a heading asks for the whole of it,
+// which is what "only armour" means. The self-test holds each type under one.
 
 namespace {
 
 const char* const GROUP_SHIP[] = {"Shield", "Power Plant", "Cooler", "Quantum Drive", "Radar",
-                                  "Weapon Gun", "Weapon Mining", "Mining Modifier",
-                                  "Salvage Modifier", "Salvage Head", "Tractor Beam",
-                                  "Docking Collar", "Container", "Cargo"};
+                                  "Weapon Gun", "Mining Laser", "Mining Modifier",
+                                  "Salvage Modifier", "Tractor Beam", "Fuel Nozzle", "Container"};
 const char* const GROUP_ARMOR[] = {"Helmet (Armor)", "Torso (Armor)", "Arms (Armor)",
                                    "Legs (Armor)", "Backpack (Armor)", "Undersuit (Armor)",
-                                   "Jacket", "Shirt", "Legs", "Shoes"};
-const char* const GROUP_GUNS[] = {"FPS Weapon", "Weapon Attachment"};
+                                   "Jacket", "Shirt", "Trousers", "Shoes"};
+// Gadget: the mining gadgets set on a rock by hand; Misc: the two-handed
+// carryables (Probe, TH-01 Propulsor, the Metamaterial Tests)
+const char* const GROUP_HANDHELD[] = {"FPS Weapon", "Weapon Attachment", "Gadget", "Misc"};
 
 }  // namespace
 
 const MinerGUI::TypeGroup* MinerGUI::typeGroups() {
     static const TypeGroup groups[3] = {
-        {tr(L"SHIP"), GROUP_SHIP, (int)(sizeof(GROUP_SHIP) / sizeof(GROUP_SHIP[0]))},
+        {TR_NOOP(L"SHIP"), GROUP_SHIP, (int)(sizeof(GROUP_SHIP) / sizeof(GROUP_SHIP[0]))},
         {TR_NOOP(L"ARMOR & CLOTHING"), GROUP_ARMOR, (int)(sizeof(GROUP_ARMOR) / sizeof(GROUP_ARMOR[0]))},
-        {TR_NOOP(L"HANDHELD"), GROUP_GUNS, (int)(sizeof(GROUP_GUNS) / sizeof(GROUP_GUNS[0]))},
+        {TR_NOOP(L"HANDHELD"), GROUP_HANDHELD, (int)(sizeof(GROUP_HANDHELD) / sizeof(GROUP_HANDHELD[0]))},
     };
     return groups;
 }

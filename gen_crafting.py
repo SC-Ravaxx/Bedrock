@@ -161,10 +161,22 @@ material_index = {n: i for i, n in enumerate(material_names)}
 # (refuelling nozzles - the game has no craftable docking collar), and the
 # four "Salvage Head" entries are BP_CRAFT_*_TractorBeam_* and belong with the
 # other eight tractor beams. Checked against every key in the dump.
+# The Pioneer's S4 cooler (BP_CRAFT_COOL_S04_CNOU_Pioneer) names an item no
+# record of 5.0 has; its key says Cooler, as on the other 74 _COOL_ keys.
 KEY_TYPE = [
     ("Nozzle_FuelGiver", "Fuel Nozzle"),
     ("TractorBeam", "Tractor Beam"),
+    ("_COOL_", "Cooler"),
 ]
+
+# Where the item gives no size, the key's _S04_ does: on all 328 keys that
+# carry one it is the item's own size (5.0)
+KEY_SIZE = re.compile(r"_S(\d\d)_")
+
+
+def key_size(key):
+    m = KEY_SIZE.search(key + "_")
+    return int(m.group(1)) if m else -1
 
 
 def type_label(b):
@@ -384,6 +396,8 @@ for b in sorted(blueprints, key=lambda x: (x["_type"], x["output_name"])):
         size = int(size)
     except (TypeError, ValueError):
         size = -1
+    if size < 0:
+        size = key_size(b.get("key") or "")
     cls = (item.get("class") or "").strip()
     if cls.lower() in ("none", "null"):
         cls = ""

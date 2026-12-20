@@ -1059,4 +1059,46 @@ void checkQualitySlider(bool& allPassed) {
     }
 }
 
+// The headings of the Blueprints list hold every component type of the data, each under one only. A type no list
+// named stood under the last heading: fuel nozzles, mining lasers and trousers under HANDHELD in 3.1.1
+void checkComponentGroups(bool& allPassed) {
+    using G = SCMiner::MinerGUI;
+    const auto typeOf = [](const char* name) {
+        for (int t = 0; t < SCMiner::CRAFT_TYPE_COUNT; t++) {
+            if (std::string(SCMiner::CRAFT_TYPES[t]) == name) return t;
+        }
+        return -1;
+    };
+    std::string homeless, stale;
+    for (int t = 0; t < SCMiner::CRAFT_TYPE_COUNT; t++) {
+        int under = 0;
+        for (int g = 0; g < 3; g++) under += G::typeInGroup(t, g) ? 1 : 0;
+        if (under != 1) homeless += std::string(" ") + SCMiner::CRAFT_TYPES[t];
+    }
+    int ship = -1, clothing = -1, handheld = -1;
+    for (int g = 0; g < 3; g++) {
+        const auto& group = G::typeGroups()[g];
+        for (int i = 0; i < group.count; i++) {
+            if (typeOf(group.names[i]) < 0) stale += std::string(" ") + group.names[i];
+        }
+        const std::wstring title = group.title;
+        if (title == L"SHIP") ship = g;
+        if (title == L"ARMOR & CLOTHING") clothing = g;
+        if (title == L"HANDHELD") handheld = g;
+    }
+    allPassed &= check(homeless.empty(), "every component type of the blueprints is under exactly one heading" +
+                                             (homeless.empty() ? std::string() : " - not:" + homeless));
+    allPassed &= check(stale.empty(), "...and every name under a heading is a type the blueprints have" +
+                                          (stale.empty() ? std::string() : " - not:" + stale));
+    const auto under = [&](const char* type, int group) { return group >= 0 && G::typeInGroup(typeOf(type), group); };
+    allPassed &= check(under("Fuel Nozzle", ship) && under("Mining Laser", ship) && under("Trousers", clothing) &&
+                           under("Gadget", handheld),
+                       "fuel nozzles and mining lasers are under SHIP, trousers under ARMOR & CLOTHING, the mining "
+                       "gadgets under HANDHELD");
+    const int pioneer = rowOf("BP_CRAFT_COOL_S04_CNOU_Pioneer");
+    allPassed &= check(pioneer >= 0 && SCMiner::CRAFT_BLUEPRINTS[pioneer].type == typeOf("Cooler") &&
+                           SCMiner::CRAFT_BLUEPRINTS[pioneer].size == 4,
+                       "the Pioneer's cooler, whose item the game files lack, is an S4 cooler by its key");
+}
+
 }  // namespace selftest_detail

@@ -93,6 +93,7 @@ int runSelfTest() {
     checkBreakModel(allPassed);
     checkQualitySlider(allPassed);
     checkMissionBook(allPassed);
+    checkComponentGroups(allPassed);
     checkSignaturesInSpace(allPassed);
     checkNyxSignatures(allPassed);
     checkCaptureMasking(allPassed);
