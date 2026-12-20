@@ -772,18 +772,42 @@ def requirement_of(block, handler_faction, handler_scope):
 _mined_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resource_guids.json")
 mined_names = json.load(io.open(_mined_path, encoding="utf-8")) if os.path.exists(_mined_path) else {}
 
+# What is carried home rather than mined - a Valakkar pearl, in both hands -
+# goes by its own record, records/entities/scitem/carryables/**:
+#   <EntityClassDefinition.Carryable_2H_FL_Vlk_Pearl_Irradiated_Super_01 ... __ref="GUID">
+#     <Localization Name="@items_commodities_valakkarpearl_apex_irradiated_tier1" ...
+# ("Irradiated Valakkar Pearl (Grade AAA)"). It names an order's variants
+# (wanted_goods); the order's rows stay with the mined materials.
+carried_names = {}       # entity class GUID -> its name in the game
+for path in walk(os.path.join("entities", "scitem", "carryables")):
+    text = read(path)
+    ref = re.search(r'__ref="([0-9a-f-]{36})"', text)
+    key = re.search(r'<Localization Name="@([^"]+)"', text)
+    name = " ".join(titles.get(key.group(1).lower(), "").split()) if key else ""
+    if ref and name:
+        carried_names[ref.group(1)] = name
+
+
+def gathering(head):
+    """Whether a contract is built on a gathering template: one of the
+    ItemResourceGathering ones, or a trade of Wikelo's"""
+    tm = re.search(r'template="([0-9a-f-]{36})"', head)
+    return bool(tm) and template_names.get(tm.group(1), "").startswith(("ItemResourceGathering", "TheCollector_"))
+
+
+def hauling_body(block):
+    """A contract's <haulingOrderContent>, "" for none"""
+    start = block.find("<haulingOrderContent>")
+    end = block.find("</haulingOrderContent>", start)
+    return block[start:end] if start >= 0 and end >= 0 else ""
+
 
 def order_of(block, head):
     """{"rows": [[material, least, most, "SCU" or ""]], "choice": any one of
     them will do} for a gathering order, None for every other contract."""
-    tm = re.search(r'template="([0-9a-f-]{36})"', head)
-    if not tm or not template_names.get(tm.group(1), "").startswith(("ItemResourceGathering", "TheCollector_")):
+    body = hauling_body(block) if gathering(head) else ""
+    if not body:
         return None
-    start = block.find("<haulingOrderContent>")
-    end = block.find("</haulingOrderContent>", start)
-    if start < 0 or end < 0:
-        return None
-    body = block[start:end]
     rows = collections.OrderedDict()
     for m in re.finditer(r'<HaulingOrderContent_(Resource|EntityClass) (?:resource|entityClass)="([0-9a-f-]{36})"([^>]*)>',
                          body):
@@ -913,17 +937,65 @@ def handler_parts(text):
     return [text[start:marks[i + 1] if i + 1 < len(marks) else len(text)] for i, start in enumerate(marks)]
 
 
+def handler_head(part):
+    """A handler's own text, ahead of its first contract"""
+    first = re.search(r"<(?:Career)?Contract\s", part)
+    return part[:first.start()] if first else part
+
+
 def handler_strings(part):
     """The title and briefing keys a handler gives every contract under it
     that names none of its own: its <contractParams>, ahead of its first
     contract - Adagio's salvage claims, the Bounty Hunters Guild's rehires,
     Tar Pits' cover-ups. A contract's own win over them, they over the
     template's (no contract in the files has both of the last two)."""
-    first = re.search(r"<(?:Career)?Contract\s", part)
-    head = part[:first.start()] if first else part
+    head = handler_head(part)
     title = re.search(r'<ContractStringParam param="Title" value="@?([^"\s]+)"', head)
     desc = re.search(r'<ContractStringParam param="Description" value="@?([^"\s]+)"', head)
     return (title.group(1) if title else ""), (desc.group(1) if desc else "")
+
+
+AVAILABILITY = re.compile(r'hideInMobiGlas="(\d)"\s+missionBoardAvailability="(\w+)"')
+
+
+def offered_on(block, head):
+    """Where the player takes the contract up: "mobiglas" - in the mobiGlas;
+    "board" - only at a guild's board (hidden in the mobiGlas,
+    missionBoardAvailability Career: the game's "Guild Contracts", on the map
+    "Merc. Contracts" and the like); "notice" - only at a notice board; "" -
+    some other way (a chain, a person). The contract's own availability
+    first, else its handler's (`head`, handler_head)"""
+    m = AVAILABILITY.search(block) or AVAILABILITY.search(head)
+    if not m:
+        return ""
+    if m.group(1) == "0":
+        return "mobiglas"
+    return {"Career": "board", "Notice": "notice"}.get(m.group(2), "")
+
+
+DANGER = re.compile(r'<MissionProperty[^>]*extendedTextToken="Danger"[^>]*>(.*?)</MissionProperty>', re.S)
+
+
+def danger_keys(block, head):
+    """The keys of the words the game puts in for ~mission(Danger) - a
+    bounty's risk in its title and under RISK ASSESSMENT (hurston_danger_007:
+    "High-Risk Target"): the options of the contract's Danger property, else
+    its handler's"""
+    m = DANGER.search(block) or DANGER.search(head)
+    return list(dict.fromkeys(re.findall(r'textId="@([^"\s]+)"', m.group(1)))) if m else []
+
+
+def wanted_goods(block, head):
+    """What a gathering order asks for, by name: the mined materials of its
+    rows (order_of: Pouchweed, or Bexalite and Hephaestanite) and what is
+    carried home (carried_names: Irradiated Valakkar Pearl (Grade AAA)) -
+    the contract's own words for its variants"""
+    order = order_of(block, head)
+    names = [row[0] for row in order["rows"]] if order else []
+    if gathering(head):
+        names += [carried_names[guid] for guid in re.findall(r'entityClass="([0-9a-f-]{36})"', hauling_body(block))
+                  if guid in carried_names]
+    return list(dict.fromkeys(names))
 
 
 # ---- contracts -----------------------------------------------------------
@@ -942,9 +1014,9 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
     if "BlueprintRewards" not in text:
         # cut at the handlers first: a contract's block would run on into the
         # next handler's own strings and take them for its
-        _blocks = [(b, handler_strings(p)) for p in handler_parts(text)
+        _blocks = [(b, handler_strings(p), handler_head(p)) for p in handler_parts(text)
                    for b in re.split(r"(?=<(?:Career)?Contract\s)", p)]
-        for _blk, (_ht, _hd) in _blocks:
+        for _blk, (_ht, _hd), _hh in _blocks:
             if not re.match(r"<(?:Career)?Contract\s", _blk):
                 continue
             _head = _blk[:_blk.find(">") + 1]
@@ -965,6 +1037,8 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                                 "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', _blk) or [None, ""])[1], ""),
                                 "bp": "blueprintPool" in _blk, "unreleased": 'notForRelease="1"' in _head,
                                 "rep": reputation_of(_blk),
+                                "offered": offered_on(_blk, _hh), "danger": danger_keys(_blk, _hh),
+                                "wants": wanted_goods(_blk, _head),
                                 **{k: v for k, v in contract_facts(_blk).items() if k in ("score", "level", "ships", "from", "to")}})
     if "BlueprintRewards" not in text:
         continue
@@ -985,6 +1059,7 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
     for part in parts:
         # the title and briefing it gives contracts that name none
         h_title_key, h_desc_key = handler_strings(part)
+        h_head = handler_head(part)
         handler_faction = ""
         hm = re.search(r'factionReputation="([0-9a-f-]{36})"', part)
         if hm:
@@ -1058,6 +1133,8 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                                 "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', block) or [None, ""])[1], ""),
                                 "bp": "blueprintPool" in block, "unreleased": 'notForRelease="1"' in _head,
                                 "rep": reputation_of(block),
+                                "offered": offered_on(block, h_head), "danger": danger_keys(block, h_head),
+                                "wants": wanted_goods(block, _head),
                                 **{k: v for k, v in contract_facts(block).items() if k in ("score", "level", "ships", "from", "to")}})
             if "blueprintPool" not in block:
                 continue

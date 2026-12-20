@@ -103,6 +103,7 @@ def real_key(key):
 # --- what the game data says ------------------------------------------------
 bp_records = json.load(open(bp_path, encoding="utf-8"))
 all_records = [r for r in json.load(open(all_path, encoding="utf-8")) if not r.get("unreleased")]
+facts_of = {r["contract"]: r for r in all_records if r.get("contract")}   # "generator/debug" -> its facts
 blueprints = {b["tag"]: b for b in json.load(open(names_path, encoding="utf-8"))}
 
 usage = defaultdict(lambda: {"bp": 0, "none": 0})   # per title or description key
@@ -317,6 +318,61 @@ def contract_words(group, everyone):
 
 LABEL_MAX = 36     # a group's label, so that its line stays whole in the mobiGlas panel
 
+OFFERED_WORDS = {"board": "Board", "mobiglas": "mobiGlas", "notice": "Notice board"}
+PLACES = ("Planet", "Space")
+# How a group names a part its contracts differ in: the goods as a list, the
+# way one order lists its own ('Quantainium · Riccite · Stileron'), the rest
+# as alternatives ('HRT/VHRT')
+PART_JOINS = (" · ", "/", "/", "/")
+GRADE = re.compile(r"\s*\(Grade \w+\)$")     # 'Irradiated Valakkar Pearl (Grade AAA)': one thing to a player
+
+
+def risk_word(key):
+    """A bounty's risk as its title and briefing show it (~mission(Danger)),
+    short the way players write it: 'Very High-Risk Target' is VHRT; the
+    plain words of other contracts ('High') are 'High risk'"""
+    text = game.get(real_key(key), "").strip()
+    if text.endswith("Target"):
+        return "".join(w[0] for w in re.split(r"[\s-]+", text) if w)
+    return text + " risk" if text else ""
+
+
+def seen_parts(r):
+    """What the player sees of a contract, in the order a label names it:
+    what it asks for, where it is taken up (a guild's board or the mobiGlas),
+    its risk, and whether its target is on a planet or in space (the
+    contract's name: the game names neither in a title)"""
+    facts = facts_of.get(r.get("contract"), {})
+    tokens = set(re.split(r"[_/]", r["debug"]))
+    return [" · ".join(dict.fromkeys(GRADE.sub("", w) for w in facts.get("wants", []))),
+            OFFERED_WORDS.get(facts.get("offered", ""), ""),
+            "/".join(dict.fromkeys(w for w in (risk_word(k) for k in facts.get("danger", [])) if w)),
+            next((p for p in PLACES if p in tokens), "")]
+
+
+def seen_labels(groups):
+    """Labels out of seen_parts, each part named only where groups would
+    share a label without it: 'Board · HRT · Planet', 'mobiGlas · VLRT',
+    'Pouchweed'. None where groups still share one, or one runs long"""
+    parts = []
+    for g in groups:
+        per_part = zip(*[seen_parts(r) for r in g])
+        parts.append([join.join(sorted(set(values) - {""})) for join, values in zip(PART_JOINS, per_part)])
+    labels = [[] for _ in groups]
+    for f in range(len(parts[0])):
+        sharing = defaultdict(list)          # the label so far -> the groups with it
+        for i, label in enumerate(labels):
+            sharing[tuple(label)].append(i)
+        for members in sharing.values():
+            if len(members) > 1 and len({parts[i][f] for i in members}) > 1:
+                for i in members:
+                    if parts[i][f]:
+                        labels[i].append(parts[i][f])
+    texts = [" · ".join(label) for label in labels]
+    if any(not t or len(t) > LABEL_MAX for t in texts) or len(set(texts)) < len(texts):
+        return None
+    return texts
+
 
 def token_labels(groups):
     """The words of the contracts' own names that only one group has - the
@@ -338,9 +394,9 @@ def token_labels(groups):
 
 def variant_labels(groups):
     """(header phrase, one label per group) for lists that depend on the
-    variant: the Pyro region, the system, the title, the rank - whatever the
-    game data shows to set the groups of contracts apart - or the words of
-    the contract names"""
+    variant: the Pyro region, the system, the title, the rank, what the player
+    sees of each (seen_labels) - whatever the game data shows to set the
+    groups of contracts apart - or the words of the contract names"""
     regions = [{m for r in g for m in re.findall(r"Pyro_Region([A-D])", r["debug"])} for g in groups]
     if disjoint(regions):
         return "Depends on region", [" · ".join(p for x in sorted(s) for p in REGION_PLACES[x]) for s in regions]
@@ -354,6 +410,9 @@ def variant_labels(groups):
     if disjoint(ranks):
         order = [r["standing"] for g in groups for r in g]
         return "Depends on rank", [ranks_phrase(sorted(s, key=order.index)) for s in ranks]
+    seen = seen_labels(groups)
+    if seen:
+        return "Depends on variant", seen
     tokens = token_labels(groups)
     if tokens:
         return "Depends on contract", tokens
@@ -400,7 +459,22 @@ def pool_words(name, others):
     own = [w for w in words(name) if w not in everyone and w not in GENERIC]
     text = " ".join({"Med": "Medium", "Plus": "+"}.get(w, w) for w in own)
     text = re.sub(r"\b(%s) (?=%s\b)" % ("|".join(SYSTEMS), "|".join(SYSTEMS)), r"\1 · ", text)   # 'Pyro · Nyx'
-    return re.sub(r"(\d+) to (\d+)", r"\1–\2", text).replace(" +", "+")
+    text = re.sub(r"(\d+) to (\d+)", r"\1–\2", text).replace(" +", "+")
+    return text[:1].upper() + text[1:]          # 'arms' of kap_combat_heavy_arms: 'Arms'
+
+
+# The words of pool names a player knows: systems, difficulty, rank, the parts
+# of an armor set. The others are the game's own names for its lists ('NYX
+# Missionboard 32', 'RDC Generic') and never make a label
+PLAIN_POOL_WORDS = set(SYSTEMS) | {"Easy", "Normal", "Medium", "Hard", "Very", "Extreme", "Rank",
+                                   "Helmet", "Core", "Arms", "Legs", "Backpack"}
+
+
+def plain(label):
+    """Whether a label of a pool name's words (pool_words) says only what a
+    player knows (PLAIN_POOL_WORDS, and figures)"""
+    words = re.findall(r"[A-Za-z]+|\d+", label)
+    return bool(words) and all(w in PLAIN_POOL_WORDS or w.isdigit() for w in words)
 
 
 def distinct_labels(labels, names, context):
@@ -410,6 +484,7 @@ def distinct_labels(labels, names, context):
     if len(set(labels)) == len(labels):
         return labels
     words = [pool_words(name, context) for name in names]
+    words = [w if plain(w) else "" for w in words]
     out = [w if w and labels.count(label) > 1 else label for label, w in zip(labels, words)]
     if len(set(out)) == len(out):
         return out
@@ -487,7 +562,7 @@ def block_from_data(key, records):
             inner = [""]
             if len(ps) > 1:
                 inner = [pool_words(p, ps) for p in ps]
-                if not all(inner) or len(set(inner)) < len(inner):
+                if not all(plain(x) for x in inner) or len(set(inner)) < len(inner):
                     inner = distinct_labels([kinds_label(pools[p]["tags"]) for p in ps], ps, ps)
             for p, extra in zip(ps, inner):
                 groups.append((vlabel + (" · " + extra if extra else ""), pools[p]["tags"], pools[p]["chance"]))
