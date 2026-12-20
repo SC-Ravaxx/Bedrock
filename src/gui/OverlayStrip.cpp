@@ -85,6 +85,10 @@ bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn) {
     return overlay && !bedrockInFront && switchOn;
 }
 
+bool framed(bool overlay, bool bedrockInFront) {
+    return overlay && bedrockInFront;
+}
+
 Press pressOf(bool open, bool minimised) {
     if (!open) return Press::Open;
     return minimised ? Press::Restore : Press::Close;

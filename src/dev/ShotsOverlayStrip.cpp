@@ -1,7 +1,7 @@
 // Shots of the overlay's strip of Bedrock's windows (OverlayStrip.h): on the right of an overlay in a screen's right
-// half, the Refinery and Blueprints open and the Refinery's count on its flask, then on the left; and the keys' card
-// with Delete. The icons are pressed the way the mouse does it - a second press shuts a window - and the run's log
-// says what answered.
+// half, the Refinery and Blueprints open and the Refinery's count on its flask, on Windows once more with Bedrock in
+// front (the accent frame), then on the left; and the keys' card with Delete. The icons are pressed the way the mouse
+// does it - a second press shuts a window - and the run's log says what answered.
 #include "ShotRun.h"
 #include "RefineryOrders.h"
 
@@ -24,7 +24,18 @@ void ShotRun::shootOverlayStrip() {
     std::cout << "overlay strip, Refinery: " << gui.pressOverlayStripForShot(0) << std::endl;
     std::cout << "overlay strip, Blueprints: " << gui.pressOverlayStripForShot(2) << std::endl;
     pump();
+#ifdef _WIN32
+    // the game in front, as mostly, then Bedrock: the accent round it (Linux is never told what is in front)
+    gui.overlayInFrontForShot(false);
+    pump();
+#endif
     shoot(gui.windowHandle(), "overlay_strip_right.png");
+#ifdef _WIN32
+    gui.overlayInFrontForShot(true);
+    pump();
+    shoot(gui.windowHandle(), "overlay_strip_front.png");
+    gui.overlayInFrontForShot(false);
+#endif
     gui.overlayStripSideForShot(true);
     pump();
     shoot(gui.windowHandle(), "overlay_strip_left.png");

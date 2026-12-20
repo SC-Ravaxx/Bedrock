@@ -439,6 +439,12 @@ void MinerGUI::updateClickThrough() {
 #endif
 }
 
+void MinerGUI::frontChanged(bool inFront) {
+    appActive_ = inFront;
+    updateClickThrough();
+    if (hwnd_ && overlayMode_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 // An update, where somebody playing can see it: the strip that says so
 // lives in the footer, and the compact mode has no footer, so a player
 // who keeps the overlay up while flying would never be told.

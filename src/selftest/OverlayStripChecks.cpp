@@ -142,6 +142,11 @@ void checkOverlayStrip(bool& allPassed) {
     allPassed &= check(through, "Overlay: clicks go through it to the game - switched off never, on as before (while "
                                 "it is up and Bedrock is not in front)");
 
+    // The accent frame: on the overlay while Bedrock is in front, nowhere else
+    allPassed &= check(S::framed(true, true) && !S::framed(true, false) && !S::framed(false, true),
+                       "Overlay: the accent frame shows while Bedrock is in front, never with the game in front nor "
+                       "on the full window");
+
     // A click on an icon: a shut window opens, an open one closes, a minimised one comes back
     using P = S::Press;
     allPassed &= check(S::pressOf(false, false) == P::Open && S::pressOf(true, false) == P::Close &&

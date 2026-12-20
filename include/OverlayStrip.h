@@ -52,6 +52,9 @@ constexpr float WIDTH = 36, PITCH = 34, TOP = 6, BOX = 28, RADIUS = 7;
 // ...and the Refinery's count over the flask's upper right: its right edge 15 right of the box's middle, its top 12
 // above it (the mockup's badge_box.py)
 constexpr float BADGE_RIGHT = 15, BADGE_ABOVE = 12;
+// The accent frame round the whole overlay while Bedrock is in front (framed): 2 wide at 100 %, as in the draft
+// chosen on 20 Dec 2026 - inside the 4 the strip's boxes keep from its edges
+constexpr float FRAME = 2;
 
 // A rectangle in the overlay's own pixels (drawn at its zoom)
 struct Area {
@@ -82,6 +85,11 @@ std::array<Look, ITEMS.size()> looksOf(const std::array<bool, ITEMS.size()>& ope
 // Whether the overlay lets clicks through to the game: while it is up and Bedrock is not in front - unless the player
 // switched that off in Settings > Overlay ("Clicks go through to the game")
 bool clickThrough(bool overlay, bool bedrockInFront, bool switchOn);
+
+// Whether the overlay wears the accent frame: while it is up and Bedrock is in front - its clicks and keys are
+// Bedrock's then, whichever way it came there (the windows key, Alt-Tab, a click); with the game in front it looks as
+// it always did
+bool framed(bool overlay, bool bedrockInFront);
 
 // What a click on an item's icon does: a shut window opens, an open one closes, a minimised one comes back
 enum class Press { Open, Close, Restore };

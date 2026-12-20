@@ -282,6 +282,18 @@ void MinerGUI::windowsInFront() {
         SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 }
+
+// The accent round the whole overlay while Bedrock is in front (S::framed), drawn last, over the grip's corner.
+// Windows only, as the clicks that go through: the Linux build is never told which window is in front.
+void MinerGUI::drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const {
+    if (!S::framed(overlayMode_, appActive_)) return;
+    const float t = scaleF(S::FRAME);
+    Gdiplus::SolidBrush accent(COL_ACCENT);
+    g.FillRectangle(&accent, 0.0f, 0.0f, width, t);
+    g.FillRectangle(&accent, 0.0f, height - t, width, t);
+    g.FillRectangle(&accent, 0.0f, 0.0f, t, height);
+    g.FillRectangle(&accent, width - t, 0.0f, t, height);
+}
 #endif
 
 void MinerGUI::overlayStripSideForShot(bool left) {

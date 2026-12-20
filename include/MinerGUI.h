@@ -1215,6 +1215,9 @@ public:
     // ...and every click through it to the game while Bedrock is not the
     // window in front; Alt-Tab to Bedrock, and it takes clicks again
     void updateClickThrough();
+    // Bedrock come in front or gone from it (WM_ACTIVATEAPP): the clicks through to the game follow it, and the
+    // overlay's accent frame (OverlayStrip::framed)
+    void frontChanged(bool inFront);
     // A rock's ores in the overlay: one to a row (true, the overlay two rows
     // taller) or all on one line; kept in window.txt
     void setOverlayOreRows(bool rows);
@@ -1420,6 +1423,7 @@ public:
     // ...and its strip of Bedrock's windows on its left (true) or right; a click on the `k`th item as the mouse makes
     // it, said as the hit test and the window answered (OverlayStripPaint.cpp)
     void overlayStripSideForShot(bool left);
+    void overlayInFrontForShot(bool inFront) { frontChanged(inFront); }   // as WM_ACTIVATEAPP says it
     std::string pressOverlayStripForShot(int k);
     void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its windows key
     void scrollKeysForShot(int by) { scrollKeys(by); }   // ...and its list moved, on a window too short for it
@@ -1924,6 +1928,7 @@ private:
     HWND gameInFront_ = nullptr;               // the window they were brought in front of
     void ensureWindowsHotkey();
     void windowsInFront();
+    void drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const;
 #endif
 
     // The rock view's answer, worked out once and drawn by the full window

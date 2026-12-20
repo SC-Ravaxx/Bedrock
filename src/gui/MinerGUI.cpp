@@ -1794,8 +1794,7 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         }
 
         case WM_ACTIVATEAPP:
-            appActive_ = wParam != 0;
-            updateClickThrough();
+            frontChanged(wParam != 0);
             break;
 
         case WM_NCHITTEST: {
@@ -2000,6 +1999,9 @@ void MinerGUI::onPaint(HDC hdc) {
             const float lw = cw / overlayZoom_, lh = ch / overlayZoom_;
             drawOverlayPane(g, lw, lh);
             drawOverlayGrip(g, lw, lh);
+#ifdef _WIN32
+            drawOverlayFrame(g, lw, lh);
+#endif
             g.Restore(plain);
         } else {
             // The rail down the left, and the page right of it drawn as it
