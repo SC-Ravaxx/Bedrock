@@ -128,6 +128,8 @@ public:
     static std::uint32_t x11GameWindow();
     // ...and whether the screen-cast portal is the way to the game now
     static bool portalWay();
+    // ...or why not (PortalCapture::why), for the session file
+    static std::string portalNote();
 #endif
 
     // Which path the last capture actually used, for diagnostics: callers

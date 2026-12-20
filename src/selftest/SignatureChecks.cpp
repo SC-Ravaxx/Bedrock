@@ -573,6 +573,30 @@ void checkCaptureMasking(bool& allPassed) {
                            "command line - the launcher is not the game, StarCitizen.exe still is");
     }
 
+    // A window X11 shows no picture of, or one that says nothing of itself, is
+    // never taken for the game: XGetImage fails on an InputOnly window, and on a
+    // KDE Plasma Wayland desktop one as big as both screens, with neither name
+    // nor class, was the one big window while the game was no X11 window at all
+    {
+        using SCMiner::LinuxCapture;
+        LinuxCapture::WindowInfo anonymous;
+        anonymous.width = 5120;
+        anonymous.height = 1440;
+        anonymous.viable = true;
+        LinuxCapture::WindowInfo steam = anonymous;
+        steam.wmClass = "steam";
+        LinuxCapture::WindowInfo tiny = steam;
+        tiny.viable = false;
+        allPassed &= check(!LinuxCapture::mayShowGame(true, true, 5120, 1440) &&
+                               LinuxCapture::mayShowGame(false, true, 5120, 1440) &&
+                               !LinuxCapture::mayShowGame(false, false, 5120, 1440) &&
+                               !LinuxCapture::mayShowGame(false, true, 199, 1440) &&
+                               !LinuxCapture::fairGuess(anonymous) && LinuxCapture::fairGuess(steam) &&
+                               !LinuxCapture::fairGuess(tiny),
+                           "a window taken for the game on Linux shows a picture (not InputOnly), and as the one big "
+                           "window it says what it is - by a title, a class or a process");
+    }
+
     // The screen-cast portal's part without a desktop (a game on the Wayland
     // desktop itself, out of X11's sight)
     {
@@ -621,6 +645,19 @@ void checkCaptureMasking(bool& allPassed) {
                                !PortalCapture::wanted(true, true, true) && !PortalCapture::wanted(true, false, false),
                            "the desktop is asked for the game's window only on a Wayland desktop, with no X11 "
                            "window that names itself the game's, once the game has been up a while");
+        using Asked = PortalCapture::State;
+        const auto says = [](const std::string& line, const char* words) {
+            return line.find(words) != std::string::npos;
+        };
+        allPassed &= check(says(PortalCapture::why(false, false, true, Asked::Idle, ""), "no Wayland desktop") &&
+                               says(PortalCapture::why(true, true, true, Asked::Idle, ""), "has an X11 window") &&
+                               says(PortalCapture::why(true, false, false, Asked::Idle, ""), "StarCitizen.exe") &&
+                               PortalCapture::why(true, false, true, Asked::Refused, "") ==
+                                   "refused in the desktop's dialog" &&
+                               PortalCapture::why(true, false, true, Asked::Failed, "no PipeWire") ==
+                                   "failed - no PipeWire",
+                           "the session file says why the desktop's screen-cast portal is not asked, or how far it "
+                           "got");
         const auto kept = std::filesystem::temp_directory_path() / "bedrock_selftest_portal_token.txt";
         const bool wrote = PortalCapture::writeToken(kept, "5f0c-restore");
         const bool readBack = PortalCapture::readToken(kept) == "5f0c-restore";

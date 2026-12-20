@@ -92,6 +92,9 @@ void Application::describeSetup(std::ostream& out) const {
     for (const std::string& line : capturePathChanges_) out << "  " << line << "\n";
     if (!screenCapture_.rawStats().empty()) out << "  light: " << screenCapture_.rawStats() << "\n";
     if (!captureStats_.empty()) out << "  picture: " << captureStats_ << "\n";
+#ifndef _WIN32
+    out << "  portal: " << ScreenCapture::portalNote() << "\n";
+#endif
     out << "templates: " << (glyphReader_.usesEmbeddedTemplates() ? "built in" : "from ./glyphs") << "\n";
     out << "game log: "
         << (library_.gameLog().empty()

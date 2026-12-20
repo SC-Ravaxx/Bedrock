@@ -76,6 +76,10 @@ public:
     // window that names itself the game's, and the game running long enough
     // to have a window to pick
     static bool wanted(bool wayland, bool x11GameNamed, bool gameUpLongEnough);
+    // The session file's word on the portal: why it is not the way to the
+    // game, or how far it got
+    static std::string why(bool wayland, bool x11GameNamed, bool gameUpLongEnough, State state,
+                           const std::string& error);
     // The restore token kept in `file` (first line), and keeping one
     static std::string readToken(const std::filesystem::path& file);
     static bool writeToken(const std::filesystem::path& file, const std::string& token);

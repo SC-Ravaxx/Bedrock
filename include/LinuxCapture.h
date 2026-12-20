@@ -64,6 +64,17 @@ public:
     // Every mapped window of a usable size, outermost first.
     std::vector<WindowInfo> windows();
 
+    // Whether a window could show the game: viewable, 200x150 at the least, and
+    // one that shows anything - an InputOnly window only takes input, and
+    // XGetImage fails on it
+    static bool mayShowGame(bool inputOnly, bool viewable, int width, int height);
+    // Whether the one window big enough may be taken for the game (gameWindow,
+    // step 4): one that says what it is, by a title, a class or a process. A
+    // window without any is the desktop's own: on a KDE Plasma Wayland desktop
+    // whose game was no X11 window, one as big as both screens together, with
+    // neither name nor class, was the only big window, and XGetImage failed on it
+    static bool fairGuess(const WindowInfo& w);
+
     // The game's window. Tried in this order, because each step is a weaker
     // claim than the one before it:
     //   1. what setWindow() was told to use, if it is still there

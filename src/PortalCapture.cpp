@@ -93,6 +93,21 @@ bool PortalCapture::wanted(bool wayland, bool x11GameNamed, bool gameUpLongEnoug
     return wayland && !x11GameNamed && gameUpLongEnough;
 }
 
+std::string PortalCapture::why(bool wayland, bool x11GameNamed, bool gameUpLongEnough, State state,
+                               const std::string& error) {
+    if (!wayland) return "not used - no Wayland desktop (WAYLAND_DISPLAY unset)";
+    if (x11GameNamed) return "not used - the game has an X11 window";
+    if (!gameUpLongEnough) return "not used - no StarCitizen.exe running for 10 s";
+    switch (state) {
+        case State::Idle: break;
+        case State::Asking: return "asking the desktop to share the game's window";
+        case State::Streaming: return "the desktop shares the game's window";
+        case State::Refused: return "refused in the desktop's dialog";
+        case State::Failed: return "failed - " + (error.empty() ? std::string("no reason given") : error);
+    }
+    return "about to ask the desktop";
+}
+
 std::string PortalCapture::readToken(const std::filesystem::path& file) {
     if (file.empty()) return {};
     std::ifstream in(file);

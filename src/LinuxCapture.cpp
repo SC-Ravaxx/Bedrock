@@ -175,8 +175,7 @@ std::vector<LinuxCapture::WindowInfo> LinuxCapture::windows() {
 
         XWindowAttributes wa;
         if (!XGetWindowAttributes(d, w, &wa)) continue;
-        if (wa.map_state != IsViewable) continue;
-        if (wa.width < 200 || wa.height < 150) continue;
+        if (!mayShowGame(wa.c_class == InputOnly, wa.map_state == IsViewable, wa.width, wa.height)) continue;
 
         WindowInfo info;
         info.id = w;
@@ -203,6 +202,14 @@ std::vector<LinuxCapture::WindowInfo> LinuxCapture::windows() {
     return found;
 }
 
+bool LinuxCapture::mayShowGame(bool inputOnly, bool viewable, int width, int height) {
+    return !inputOnly && viewable && width >= 200 && height >= 150;
+}
+
+bool LinuxCapture::fairGuess(const WindowInfo& w) {
+    return w.viable && (!w.title.empty() || !w.wmClass.empty() || !w.process.empty());
+}
+
 std::optional<LinuxCapture::WindowInfo> LinuxCapture::gameWindow() {
     const std::vector<WindowInfo> all = windows();
     if (all.empty()) return std::nullopt;
@@ -225,12 +232,12 @@ std::optional<LinuxCapture::WindowInfo> LinuxCapture::gameWindow() {
         if (w.viable && (looksLikeGame(w.title) || looksLikeGame(w.wmClass))) return named(w);
 
     // Nothing named itself. If exactly one window is large enough to be a
-    // game, it is a fair guess - and a wrong guess here is visible at once,
-    // because the reader finds no marker in it.
-    std::vector<WindowInfo> viable;
+    // game and says what it is, it is a fair guess - and a wrong guess here
+    // is visible at once, because the reader finds no marker in it.
+    std::vector<WindowInfo> guesses;
     for (const auto& w : all)
-        if (w.viable) viable.push_back(w);
-    if (viable.size() == 1) return viable.front();
+        if (fairGuess(w)) guesses.push_back(w);
+    if (guesses.size() == 1) return guesses.front();
 
     return std::nullopt;
 }

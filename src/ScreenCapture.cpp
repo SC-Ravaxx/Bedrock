@@ -511,6 +511,8 @@ std::atomic<bool> g_sharedOnce{false};
 std::atomic<bool> g_portalWay{false};
 // ...and the game's X11 window it found last, 0 for none or the portal (x11GameWindow)
 std::atomic<std::uint32_t> g_x11Game{0};
+// ...and whether that window named itself the game's (portalNote)
+std::atomic<bool> g_x11GameNamed{false};
 
 // Whether the game has run long enough to have a window to pick - the
 // desktop's dialog lists the windows that are up when it opens. The process
@@ -535,6 +537,7 @@ bool gameUpLongEnough() {
 // player refused or that failed leaves the way to X11 until the game
 // starts again.
 bool throughPortal(bool x11GameNamed) {
+    g_x11GameNamed = x11GameNamed;
     bool way = false;
     if (g_portalAllowed) {
         if (PortalCapture::wanted(PortalCapture::waylandSession(), x11GameNamed, gameUpLongEnough())) {
@@ -701,6 +704,12 @@ std::uint32_t ScreenCapture::x11GameWindow() {
 
 bool ScreenCapture::portalWay() {
     return g_portalWay;
+}
+
+std::string ScreenCapture::portalNote() {
+    if (!g_portalAllowed) return "not used - pictures and self-tests never ask the desktop";
+    return PortalCapture::why(PortalCapture::waylandSession(), g_x11GameNamed, gameUpLongEnough(),
+                              portalCapture().state(), portalCapture().lastError());
 }
 
 void ScreenCapture::allowPortal(const std::filesystem::path& tokenFile, std::function<void()> shared) {
