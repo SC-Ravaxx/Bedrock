@@ -41,6 +41,7 @@
 #include "FabricatorWatch.h"
 #include "FrameRecorder.h"
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
+#include "CursorLog.h"
 #include "SessionRecorder.h"
 #endif
 #include "UexPrices.h"
@@ -169,6 +170,10 @@ private:
     void recordAim();
     // What every picture carries: the signature on view, the game, ship, place
     void fillSessionReading(SessionRecorder::Reading& reading) const;
+    // The pointer's log while the game runs (CursorLog.h), what the overlay strip's clicks are decided on:
+    // started with the window, told each round what the overlay is and where the player sits
+    CursorLog::Logger cursorLog_;
+    void tendCursorLog();
 #endif
     // region_config.txt: live=0 starts idle. A fresh install scans right
     // away - the one thing the app is for, and one button less to miss

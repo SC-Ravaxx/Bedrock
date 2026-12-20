@@ -269,6 +269,7 @@ void checkWalletSaleFetch(bool& allPassed);
 void checkRailOrder(bool& allPassed);
 void checkCargoPack(bool& allPassed);
 void checkSessionRecording(bool& allPassed);
+void checkCursorLog(bool& allPassed);
 void checkTypedCaret(bool& allPassed);
 void checkHalfPixelType(bool& allPassed);
 void checkFormatNumber(bool& allPassed);

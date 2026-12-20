@@ -1201,6 +1201,10 @@ public:
     // Compact always-on-top overlay mode (for use while the game is running)
     void toggleOverlayMode();
     bool isOverlayMode() const { return overlayMode_; }
+    // ...its strip of Bedrock's windows: on the left (true) or the right, its width in the window's pixels (0 out
+    // of the overlay)
+    bool overlayStripOnLeft() const { return stripSide_ == OverlayStrip::Side::Left; }
+    int overlayStripWidth() const { return overlayMode_ ? overlayStripPx() : 0; }
     // The overlay in screen captures (OBS, Discord, Virtual Desktop) unless
     // "Show in screen captures" is off, and then out of them while the scan
     // runs; the rule, and the setting on a new install (on)

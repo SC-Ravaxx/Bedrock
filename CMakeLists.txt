@@ -365,6 +365,7 @@ set(SOURCES
     src/dev/FabricatorMargins.cpp
     src/dev/PingTools.cpp
     src/dev/LabelReplay.cpp
+    src/dev/CursorLog.cpp
     src/ScreenCapture.cpp
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp
@@ -380,6 +381,7 @@ set(SOURCES
     src/app/FiveListLook.cpp
     src/app/SignatureCapture.cpp
     src/app/ScanRecording.cpp
+    src/app/CursorLogService.cpp
     src/app/GameLogFeed.cpp
     src/app/RefineryService.cpp
     src/app/FabricatorService.cpp
@@ -485,6 +487,7 @@ set(SOURCES
     src/selftest/PlacesChecks.cpp
     src/selftest/PluginChecks.cpp
     src/selftest/RecordingChecks.cpp
+    src/selftest/CursorLogChecks.cpp
     src/selftest/RefineryChecks.cpp
     src/selftest/FabricatorChecks.cpp
     src/selftest/SignatureChecks.cpp
@@ -514,6 +517,7 @@ set(HEADERS
     include/ProcessCpu.h
     include/FrameRecorder.h
     include/SessionRecorder.h
+    include/CursorLog.h
     include/SignatureAnalyzer.h
     include/Application.h
     include/MiningData.h
@@ -863,6 +867,7 @@ else()
             src/selftest/PlacesChecks.cpp
             src/selftest/PluginChecks.cpp
             src/selftest/RecordingChecks.cpp
+            src/selftest/CursorLogChecks.cpp
             src/selftest/RefineryChecks.cpp
             src/selftest/FabricatorChecks.cpp
             src/selftest/SignatureChecks.cpp

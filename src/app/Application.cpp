@@ -743,6 +743,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         tendMarkerLabel();
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
         tendSessionRecording();
+        tendCursorLog();
 #endif
 
         // Live mode
@@ -777,6 +778,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     // A session recording ends with the app: every file finished, so each plays
     stopSessionRecording("exit", false);
+    cursorLog_.stop();
 #endif
     // the player's crew off the Community page's list as Bedrock closes
     removeCrewAtClose();

@@ -130,6 +130,7 @@ int runSelfTest() {
     checkRailOrder(allPassed);
     checkCargoPack(allPassed);
     checkSessionRecording(allPassed);
+    checkCursorLog(allPassed);
     checkTypedCaret(allPassed);
     checkHalfPixelType(allPassed);
     checkFormatNumber(allPassed);
