@@ -29,7 +29,10 @@
 
 #include <pipewire/pipewire.h>
 #include <spa/buffer/meta.h>
-#include <spa/param/buffers.h>
+// the buffers' and metas' keys: param.h's own in the PipeWire of the
+// package's build root (0.3.48, Ubuntu 22.04), buffers.h's in newer ones
+// (1.6), which param.h includes
+#include <spa/param/param.h>
 #include <spa/param/format-utils.h>
 #include <spa/param/video/format-utils.h>
 #include <spa/pod/builder.h>

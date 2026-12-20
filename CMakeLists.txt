@@ -125,6 +125,10 @@ else()
     # the headers the build reads the game through X11 alone.
     pkg_check_modules(DBUS QUIET dbus-1)
     pkg_check_modules(PIPEWIRE QUIET libpipewire-0.3)
+    # A Linux package has to read a game on the Wayland desktop:
+    # tools/linux/build_package.sh turns this on, and a build root without
+    # the headers then stops instead of packing a build that never asks
+    option(BEDROCK_REQUIRE_PORTAL "Stop when the screen-cast portal cannot be built" OFF)
 endif()
 
 # Include directories
@@ -726,6 +730,10 @@ else()
         target_include_directories(bedrock_capture PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
         target_link_libraries(bedrock_capture PUBLIC ${DBUS_LIBRARIES} ${CMAKE_DL_LIBS})
         target_link_directories(bedrock_capture PUBLIC ${DBUS_LIBRARY_DIRS})
+    elseif(BEDROCK_REQUIRE_PORTAL)
+        message(FATAL_ERROR "dbus-1 or libpipewire-0.3 headers not found - without the screen-cast portal "
+                            "the package cannot read a game on the Wayland desktop (tools/linux/jammy_setup.sh "
+                            "installs them)")
     else()
         message(STATUS "dbus-1 or libpipewire-0.3 headers not found - no screen-cast portal")
     endif()

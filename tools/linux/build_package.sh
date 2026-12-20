@@ -13,7 +13,7 @@ BUILD=${BEDROCK_BUILD:-/work/bedrock}
 OUT=${1:-$BUILD}
 export QMAKE=/usr/bin/qmake6
 mkdir -p "$BUILD"
-cmake -S "$SRC" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S "$SRC" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBEDROCK_REQUIRE_PORTAL=ON \
     -DOpenCV_DIR=/opt/opencv-static/lib/cmake/opencv4 -DBEDROCK_UPDATE_URL="${BEDROCK_UPDATE_URL:-}" \
     -DBEDROCK_REFINERY_URL="${BEDROCK_REFINERY_URL:-}" > "$BUILD/configure.log" 2>&1 \
     || { tail -30 "$BUILD/configure.log"; exit 1; }
