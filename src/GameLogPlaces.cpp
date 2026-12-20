@@ -166,7 +166,8 @@ static std::filesystem::path logOfProcess(const std::filesystem::path& process) 
     if (words.empty()) return {};
     const std::vector<std::string> environment = nulSeparated(process / "environ");
     std::string prefix = valueOf(environment, "WINEPREFIX");
-    if (prefix.empty() && !valueOf(environment, "HOME").empty()) prefix = valueOf(environment, "HOME") + "/.wine";
+    const std::string home = valueOf(environment, "HOME");
+    if (prefix.empty() && !home.empty()) prefix = home + "/.wine";
     const std::filesystem::path exe = asWineOpens(inWinePrefix(prefix, words.front()));
     return exe.empty() ? std::filesystem::path() : besideExe(exe);
 }

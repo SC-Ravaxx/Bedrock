@@ -72,9 +72,9 @@ constexpr std::chrono::seconds WRITTEN_SINCE_SLACK{30};
 // The Game.log the running game writes where it is not `followed`, else empty.
 // The running game decides - its logs off /proc (`logs`, gameLogs()), then its
 // exes (`exes`, gameExes()): the first log of them, or beside them, that is
-// there, unless that is `followed` itself (in a folder
-// that is `followed`'s under another name too). With none, the newest log of
-// another channel beside `followed`'s written since (writtenSince).
+// there, unless that is `followed` itself (in a folder that is `followed`'s
+// under another name too). With none, the newest log of another channel
+// beside `followed`'s written since (writtenSince).
 std::filesystem::path runningGameLog(const std::filesystem::path& followed,
                                      const std::vector<std::filesystem::path>& exes, std::chrono::seconds slack,
                                      const std::vector<std::filesystem::path>& logs = {});

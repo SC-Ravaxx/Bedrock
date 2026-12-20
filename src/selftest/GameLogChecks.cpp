@@ -206,13 +206,14 @@ void checkGameLogOffProc(bool& allPassed) {
         const std::string prefix = "/home/player/Games/star citizen";
         const std::string game = "\\Roberts Space Industries\\StarCitizen\\LIVE\\Bin64\\StarCitizen.exe";
         const std::string unixGame = "/Roberts Space Industries/StarCitizen/LIVE/Bin64/StarCitizen.exe";
-        allPassed &= check(P::inWinePrefix(prefix, "C:\\Program Files" + game) ==
-                                   prefix + "/dosdevices/c:/Program Files" + unixGame &&
-                               P::inWinePrefix(prefix + "/", "d:\\Games" + game) == prefix + "/dosdevices/d:/Games" +
-                                   unixGame &&
-                               P::inWinePrefix(prefix, "/opt/sc" + unixGame) == "/opt/sc" + unixGame &&
-                               P::inWinePrefix(prefix, "StarCitizen.exe").empty() &&
-                               P::inWinePrefix("", "C:\\Program Files" + game).empty(),
+        const bool onC =
+            P::inWinePrefix(prefix, "C:\\Program Files" + game) == prefix + "/dosdevices/c:/Program Files" + unixGame;
+        const bool onD =
+            P::inWinePrefix(prefix + "/", "d:\\Games" + game) == prefix + "/dosdevices/d:/Games" + unixGame;
+        const bool asUnix = P::inWinePrefix(prefix, "/opt/sc" + unixGame) == "/opt/sc" + unixGame;
+        const bool nowhere = P::inWinePrefix(prefix, "StarCitizen.exe").empty() &&
+                             P::inWinePrefix("", "C:\\Program Files" + game).empty();
+        allPassed &= check(onC && onD && asUnix && nowhere,
                            "a Windows path of the game's lies in its Wine prefix behind the drive's link in "
                            "dosdevices, C: as c:; a unix path stays as it is, one without a drive or a prefix has no "
                            "place");
@@ -250,10 +251,10 @@ void checkGameLogOffProc(bool& allPassed) {
             const fs::path dir = proc / pid;
             fs::create_directories(dir / "fd", ec);
             writeFile(dir / "comm", comm + "\n");
-            std::string line, env;
-            for (const std::string& word : words) line += word + '\0';
+            std::string cmdline, env;
+            for (const std::string& word : words) cmdline += word + '\0';
             for (const std::string& word : environment) env += word + '\0';
-            writeFile(dir / "cmdline", line);
+            writeFile(dir / "cmdline", cmdline);
             writeFile(dir / "environ", env);
             for (size_t i = 0; i < open.size(); i++) fs::create_symlink(open[i], dir / "fd" / std::to_string(i), ec);
         };
