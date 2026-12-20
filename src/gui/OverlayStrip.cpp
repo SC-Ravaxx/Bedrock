@@ -1,5 +1,6 @@
 // The overlay's strip of Bedrock's windows: its side, its layout and its looks (OverlayStrip.h)
 #include "OverlayStrip.h"
+#include "OverlayScreens.h"
 
 #include <cstddef>
 
@@ -119,6 +120,40 @@ bool holdsWindowsKey(Front front, bool held) {
         case Front::None: break;
     }
     return held;
+}
+
+namespace {
+
+// `box` moved onto `screen` as little as it takes to lie whole on it, as the overlay keeps itself on its screen
+Box wholeOnScreen(const Box& box, const Box& screen) {
+    const POINT at = OverlayScreens::wholeOn({box.left, box.top}, box.width(), box.height(),
+                                             {screen.left, screen.top, screen.right, screen.bottom});
+    return {(int)at.x, (int)at.y, (int)at.x + box.width(), (int)at.y + box.height()};
+}
+
+}  // namespace
+
+float windowHeight(size_t items) {
+    return TOP + PITCH * (float)items + GRIP + TOP;
+}
+
+Layout alone(float width, float unit) {
+    Layout l;
+    l.side = Side::Left;
+    l.scanW = 0.0f;
+    l.stripW = width - 2.0f;
+    l.unit = unit;
+    return l;
+}
+
+Area gripOf(const Layout& l, size_t items) {
+    const Area below = boxOf(l, (int)items);   // where one more icon's box would be
+    return {below.x, below.y, below.w, GRIP * l.unit};
+}
+
+Box beside(const Box& card, Side side, int width, int height, const Box& screen) {
+    const int left = side == Side::Left ? card.left - width : card.right;
+    return wholeOnScreen({left, card.top, left + width, card.top + height}, screen);
 }
 
 }  // namespace OverlayStrip

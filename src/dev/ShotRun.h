@@ -42,6 +42,7 @@ struct ShotRun {
     void shootWalletActivity();                // ShotsWallet.cpp
     void shootOverlay();                       // ShotsMainWindow.cpp
     void shootOverlayStrip();                  // ShotsOverlayStrip.cpp
+    void shootStripWindow();                   // ShotsStripWindow.cpp
     void shootOtherPlaces();                   // ShotsMainWindow.cpp
     void shootRockView();                      // ShotsRockView.cpp
     void shootMainCards();                     // ShotsMainWindow.cpp

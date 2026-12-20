@@ -31,9 +31,12 @@ struct Look {
     bool shows() const { return (flags & 1) != 0 && shape != 0; }
 };
 
-// What of the overlay a point is on: the window `left top right bottom` (right and bottom outside it), its strip
-// `stripPx` wide on the left or the right. 0 none, 1 the overlay, 2 the strip.
-int overOf(int x, int y, int left, int top, int right, int bottom, bool stripLeft, int stripPx);
+// What of the overlay a point is on: its card `overlay`, or the strip's window `strip`, which stands over the card
+// where the two meet (empty where it is not up); the right and bottom edges outside. 0 none, 1 the card, 2 the strip.
+struct Area {
+    int left = 0, top = 0, right = 0, bottom = 0;
+};
+int overOf(int x, int y, const Area& overlay, const Area& strip);
 
 constexpr long long LOOK_MS = 50;      // 20 looks a second
 constexpr long long MOVE_MS = 200;     // a pointer that shows or lies over the overlay: a line for its moves this often
@@ -66,7 +69,7 @@ public:
     void start(void* window, Hooks hooks);
     void stop();
     bool running() const { return thread_.joinable(); }
-    void setOverlay(bool on, bool stripLeft, int stripPx);
+    void setOverlay(bool on, void* strip);   // `strip` the window of the overlay's strip
     void setSeat(int seat);
     // A line at the next look with `word` for its why, from the window's thread: what the windows key did (another
     // program holds it, a press brought Bedrock in front or was refused) - where the player says it does nothing - and
@@ -91,8 +94,7 @@ private:
     std::condition_variable wake_;
     std::vector<std::string> notes_;   // noted, not yet written (mutex_)
     std::atomic<bool> overlayOn_{false};
-    std::atomic<bool> stripLeft_{false};
-    std::atomic<int> stripPx_{0};
+    std::atomic<void*> strip_{nullptr};
     std::atomic<int> seat_{0};
 };
 

@@ -285,6 +285,7 @@ void checkCoreHelpers(bool& allPassed);
 void checkOverlayStrip(bool& allPassed);
 // ...and the overlay on Linux as on Windows (LinuxWindows.h; no checks on Windows)
 void checkLinuxOverlay(bool& allPassed);
+void checkOverlayStripWindow(bool& allPassed);
 // AppChecks.cpp: the app's shared helpers (src/app)
 void checkAppServices(bool& allPassed);
 // CommunityChecks.cpp: the Community page's core (Crews.h)

@@ -30,7 +30,7 @@ void Application::tendCursorLog() {
         cursorLog_.start(gui_->windowHandle(), std::move(hooks));
         gui_->setCursorLogNote([this](const char* word) { cursorLog_.note(word); });
     }
-    cursorLog_.setOverlay(gui_->isOverlayMode(), gui_->overlayStripOnLeft(), gui_->overlayStripWidth());
+    cursorLog_.setOverlay(gui_->isOverlayMode(), gui_->stripWindowHandle());
     const int seat = !telemetrySeat_.known ? 0 : telemetrySeat_.onFoot ? 1 : telemetrySeat_.pilot ? 2 : 3;
     cursorLog_.setSeat(seat);
 }

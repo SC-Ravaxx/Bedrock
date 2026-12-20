@@ -343,7 +343,6 @@ void MinerGUI::saveWindowPlace() const {
     bool overlayKnown = overlayPlaceKnown_;
     RECT now = {};
     if (overlayMode_ && GetWindowRect(hwnd_, &now)) {
-        now = overlayRest(now);
         overlayAt = {now.left, now.top};
         overlayKnown = true;
     }
@@ -783,11 +782,10 @@ bool MinerGUI::keptOutOfCaptures(bool overlayMode, bool scanning, bool inCapture
 
 void MinerGUI::keepOutOfCaptures() {
 #ifdef _WIN32
-    if (hwnd_) {
-        SetWindowDisplayAffinity(hwnd_, keptOutOfCaptures(overlayMode_, liveModeActive_, overlayInCaptures_)
-                                            ? WDA_EXCLUDEFROMCAPTURE
-                                            : WDA_NONE);
-    }
+    const DWORD affinity =
+        keptOutOfCaptures(overlayMode_, liveModeActive_, overlayInCaptures_) ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE;
+    if (hwnd_) SetWindowDisplayAffinity(hwnd_, affinity);
+    if (strip_) SetWindowDisplayAffinity(strip_, affinity);   // ...and its strip, which was part of it
 #endif
 }
 
@@ -1414,8 +1412,6 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                     SetCapture(hwnd);
                     return 0;
                 }
-                // ...and the strip's icons, each bringing its window in front
-                if (pressOverlayStrip(px, py)) return 0;
                 // ...except the update chip. It is the one thing this mode
                 // draws that a click is meant to reach, so it is answered
                 // here, above the guard that sends the rest of the window's
@@ -1819,7 +1815,6 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                     ScreenToClient(hwnd, &at);   // NCHITTEST speaks in screen coordinates
                     // ...and the grip, which a drag grows or shrinks it by
                     if (overGrip(at.x, at.y)) return HTCLIENT;
-                    if (overlayStripItem(at.x, at.y) >= 0) return HTCLIENT;   // ...and the strip's icons
                     if (updateHit_.Width > 0 &&
                         updateHit_.Contains(at.x / overlayZoom_, at.y / overlayZoom_)) {
                         return HTCLIENT;
@@ -1920,6 +1915,10 @@ LRESULT MinerGUI::handleMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             return 0;
         }
 
+        case WM_MOVE:
+            if (overlayMode_) placeStripWindow();   // the strip's window beside the card goes with it
+            break;
+
         case WM_SIZE:
             if (hwnd_) {
                 layoutControls();
@@ -2008,10 +2007,12 @@ void MinerGUI::onPaint(HDC hdc) {
             const Gdiplus::GraphicsState plain = g.Save();
             g.ScaleTransform(overlayZoom_, overlayZoom_);
             const float lw = cw / overlayZoom_, lh = ch / overlayZoom_;
-            drawOverlayPane(g, lw, lh);
+            drawCompact(g, (int)std::lround(lw), (int)std::lround(lh));
             drawOverlayGrip(g, lw, lh);
             drawOverlayFrame(g, lw, lh);
             g.Restore(plain);
+            // the strip's window shows what the card does - the windows open, the Refinery's count, Bedrock in front
+            if (strip_) InvalidateRect(strip_, nullptr, FALSE);
         } else {
             // The rail down the left, and the page right of it drawn as it
             // always was, moved over by the rail - the pointer with it

@@ -420,10 +420,11 @@ void MinerGUI::layoutControls() {
         for (HWND h : fullOnly) ShowWindow(h, SW_HIDE);
         // (Rows is placed by placeOreRowsButton, which also says whether it
         // is up at all)
-        for (const ButtonPlace& place : buttonPlaces(true, overlayScanRight(), rc.bottom, overlayZoom_)) {
+        for (const ButtonPlace& place : buttonPlaces(true, rc.right, rc.bottom, overlayZoom_)) {
             if (place.button != btnOreRows_) move(place, 0);
         }
         placeOreRowsButton();
+        placeStripWindow();   // ...and its strip's window, at the overlay's size beside it
         return;
     }
 

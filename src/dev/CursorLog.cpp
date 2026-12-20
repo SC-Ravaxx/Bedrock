@@ -81,10 +81,10 @@ const char* wordFor(Why why) {
 
 const char* const HEADER = "time,flags,shape,x,y,front,clip,overlay,over,through,buttons,seat,why";
 
-int overOf(int x, int y, int left, int top, int right, int bottom, bool stripLeft, int stripPx) {
-    if (x < left || x >= right || y < top || y >= bottom) return 0;
-    const bool inStrip = stripPx > 0 && (stripLeft ? x < left + stripPx : x >= right - stripPx);
-    return inStrip ? 2 : 1;
+int overOf(int x, int y, const Area& overlay, const Area& strip) {
+    const auto in = [x, y](const Area& a) { return x >= a.left && x < a.right && y >= a.top && y < a.bottom; };
+    if (in(strip)) return 2;
+    return in(overlay) ? 1 : 0;
 }
 
 Why whyALine(const Look& last, const Look& now, long long sinceMs) {
@@ -131,10 +131,9 @@ void Logger::stop() {
     thread_.join();
 }
 
-void Logger::setOverlay(bool on, bool stripLeft, int stripPx) {
+void Logger::setOverlay(bool on, void* strip) {
     overlayOn_ = on;
-    stripLeft_ = stripLeft;
-    stripPx_ = stripPx;
+    strip_ = strip;
 }
 
 void Logger::setSeat(int seat) {
@@ -178,10 +177,13 @@ Look Logger::take() {
     look.clip = clipOf();
     look.overlay = overlayOn_;
     const HWND window = static_cast<HWND>(window_);
-    RECT rect{};
+    const HWND strip = static_cast<HWND>(strip_.load());
+    RECT rect{}, stripRect{};
     if (look.overlay && window && IsWindowVisible(window) && GetWindowRect(window, &rect)) {
-        look.over = overOf(look.x, look.y, rect.left, rect.top, rect.right, rect.bottom, stripLeft_, stripPx_);
-        look.through = (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0;
+        if (!strip || !IsWindowVisible(strip) || !GetWindowRect(strip, &stripRect)) stripRect = {};
+        look.over = overOf(look.x, look.y, {rect.left, rect.top, rect.right, rect.bottom},
+                           {stripRect.left, stripRect.top, stripRect.right, stripRect.bottom});
+        look.through = (GetWindowLongPtrW(look.over == 2 ? strip : window, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0;
     }
     if (look.over != 0) {
         const bool left = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;

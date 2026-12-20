@@ -65,6 +65,7 @@ int runSelfTest() {
     checkOverlayScreens(allPassed);
     checkOverlayStrip(allPassed);
     checkLinuxOverlay(allPassed);
+    checkOverlayStripWindow(allPassed);
     checkBlueprintsSubtitle(allPassed);
     // --- Analyzer ---
     SCMiner::SignatureAnalyzer analyzer;

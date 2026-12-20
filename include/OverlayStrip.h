@@ -5,6 +5,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 
 namespace SCMiner {
 namespace OverlayStrip {
@@ -19,6 +20,7 @@ enum class Side { Left, Right };
 struct Box {
     int left = 0, top = 0, right = 0, bottom = 0;
     int width() const { return right - left; }
+    int height() const { return bottom - top; }
     bool contains(int x, int y) const { return x >= left && y >= top && x < right && y < bottom; }
     bool operator==(const Box& o) const {
         return left == o.left && top == o.top && right == o.right && bottom == o.bottom;
@@ -117,6 +119,27 @@ Press pressOf(bool open, bool minimised);
 // it is a key of the main window's, so a field that has the caret keeps its Delete; for another program it is that
 // program's; between two windows it stays as it is
 bool holdsWindowsKey(Front front, bool held);
+
+// ---- The strip in a window of its own (his word 20 Dec 2026: "mach die overlay leiste auch verschiebbar"; the
+// draft's B): beside the overlay's card till its grip drags it to a place of its own, the card staying put ----
+
+// The grip under the icons, the draft's six dots (overlay_wallet_leiste_entwurf.png, panel B): a box GRIP tall under
+// the last icon's, its dots GRIP_DOT across in two columns of three, GRIP_PITCH apart
+constexpr float GRIP = 18, GRIP_DOT = 2.5f, GRIP_PITCH = 6;
+
+// The strip's window at 100 % with `items` icons: as wide as the strip, and the margin, the icons, the grip and the
+// margin again tall - a sixth icon makes it taller by itself
+float windowHeight(size_t items);
+
+// The strip's window in its own pixels, `width` wide: its ground inside the window's rim, its boxes in the middle -
+// laid out as a strip on the left of no scan part, two columns narrower than the window
+Layout alone(float width, float unit);
+// ...the grip's box under the last of `items` icons, as wide as their boxes: a press there drags the window
+Area gripOf(const Layout& l, size_t items);
+
+// The strip's window beside the overlay's `card`, its place till it is dragged to one of its own: on `side`, flush
+// with the card's edge and level with its top, whole on `screen`
+Box beside(const Box& card, Side side, int width, int height, const Box& screen);
 
 }  // namespace OverlayStrip
 }  // namespace SCMiner

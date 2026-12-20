@@ -254,4 +254,70 @@ void checkLinuxOverlay(bool& allPassed) {
 #endif
 }
 
+// The strip in a window of its own: its size, its grip and its place
+void checkOverlayStripWindow(bool& allPassed) {
+    const int percents[] = {100, 110, 125, 150, 200};
+    const float zooms[] = {0.6f, 1.0f, 2.0f};
+    const size_t n = S::ITEMS.size();
+
+    // Its height from its icons - a sixth makes it taller by itself; the boxes in the window's middle, clear of the
+    // accent frame; the grip under the last box with the icons' gap between, as wide as a box, no icon's, and the
+    // margin under it - at 100-200 % and zoom 0.6-2, as MinerGUI sizes the window
+    bool tall = S::windowHeight(5) == 200.0f && S::windowHeight(6) == 234.0f &&
+                S::windowHeight(n) == S::TOP + S::PITCH * (float)n + S::GRIP + S::TOP;
+    bool grip = true;
+    for (int percent : percents) {
+        for (float zoom : zooms) {
+            const float u = percent / 100.0f;
+            const float w = zoomed(scaled((int)S::WIDTH, percent), zoom) / zoom;
+            const float h = zoomed(scaled((int)std::lround(S::windowHeight(n)), percent), zoom) / zoom;
+            const S::Layout l = S::alone(w, u);
+            for (size_t k = 0; k < n; k++) {
+                const S::Area b = S::boxOf(l, (int)k);
+                tall &= std::abs(b.x + b.w / 2 - w / 2) < 0.01f && b.x >= S::FRAME * u &&
+                        b.x + b.w <= w - S::FRAME * u;
+            }
+            const S::Area last = S::boxOf(l, (int)n - 1), g = S::gripOf(l, n);
+            const float mx = g.x + g.w / 2, my = g.y + g.h / 2;
+            grip &= std::abs(g.y - (last.y + last.h + (S::PITCH - S::BOX) * u)) < 0.01f && g.x == last.x &&
+                    g.w == last.w && g.contains(mx, my) && !g.contains(mx, last.y + last.h / 2) &&
+                    S::itemAt(l, mx, my) == -1 && g.y + g.h + S::TOP * u <= h + 1.0f &&
+                    g.y + g.h + S::TOP * u >= h - 1.0f;
+        }
+    }
+    allPassed &= check(tall, "Overlay strip window: as tall as its icons and the grip - " + std::to_string(n) +
+                                 " icons " + std::to_string((int)S::windowHeight(n)) + " px at 100 %, a sixth 34 "
+                                 "more - its boxes in its middle, clear of the accent frame, at 100-200 %, zoom 0.6-2");
+    allPassed &= check(grip, "Overlay strip window: the grip's box under the last icon's, the icons' gap between, as "
+                             "wide as a box, no icon's, the margin under it");
+
+    // Beside the card: flush on its side and level with its top, whole on its screen - moved up where the card stands
+    // at the screen's foot - for cards all over screens at x 0, 1920 and -2560, room for it beside them (the card and
+    // its column are kept on the screen as one: stripSideAt, settle)
+    const int lefts[] = {0, 1920, -2560};
+    const S::Side sides[] = {S::Side::Left, S::Side::Right};
+    bool beside = S::beside({1000, 100, 1400, 312}, S::Side::Right, 36, 200, {0, 0, 2560, 1440}) ==
+                      S::Box{1400, 100, 1436, 300} &&
+                  S::beside({1000, 100, 1400, 312}, S::Side::Left, 36, 200, {0, 0, 2560, 1440}) ==
+                      S::Box{964, 100, 1000, 300} &&
+                  S::beside({1000, 1262, 1400, 1440}, S::Side::Right, 36, 200, {0, 0, 2560, 1440}) ==
+                      S::Box{1400, 1240, 1436, 1440};
+    for (int left : lefts) {
+        const S::Box screen{left, 0, left + 1920, 1080};
+        for (int x = screen.left + 45; x + 400 + 45 <= screen.right; x += 97) {
+            for (int y = 0; y + 178 <= 1080; y += 61) {
+                const S::Box card{x, y, x + 400, y + 178};
+                for (S::Side side : sides) {
+                    const S::Box got = S::beside(card, side, 45, 250, screen);
+                    const bool flush = side == S::Side::Right ? got.left == card.right : got.right == card.left;
+                    beside &= flush && got.width() == 45 && got.height() == 250 && got.top >= 0 &&
+                              got.bottom <= 1080 && (got.top == card.top || got.bottom == 1080);
+                }
+            }
+        }
+    }
+    allPassed &= check(beside, "Overlay strip window: beside the card on its side, flush and level with its top, "
+                               "moved up at the screen's foot, whole on its screen");
+}
+
 }  // namespace selftest_detail

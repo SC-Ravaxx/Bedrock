@@ -45,10 +45,8 @@ void MinerGUI::toggleOverlayMode() {
         const int width = overlayZoomed(scale(OVERLAY_WIDTH)), height = overlayZoomed(scale(overlayHeight()));
         POINT at = {restoreRect_.left, restoreRect_.top};
         if (overlayPlaceKnown_ && overlayPlaceOnScreen(overlayPlace_, width)) at = overlayPlace_;
-        at = stripSideAt(at, width, height);
-        at = overlayOnMonitor(at, width + overlayStripPx(), height);
-        SetWindowPos(hwnd_, HWND_TOPMOST, at.x, at.y, width + overlayStripPx(), height,
-                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        at = overlayOpensAt(at, width, height);
+        SetWindowPos(hwnd_, HWND_TOPMOST, at.x, at.y, width, height, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         // through to the game at once where it went to the overlay without
         // Bedrock in front
 #ifdef _WIN32
@@ -80,6 +78,7 @@ void MinerGUI::toggleOverlayMode() {
         SetWindowPos(hwnd_, HWND_BOTTOM, -32000, -32000, 0, 0,
                      SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
+    showStripWindow(overlayMode_);
 
     layoutControls();
     // Focus may sit on a control that was just hidden - reclaim it so the
@@ -122,7 +121,7 @@ void MinerGUI::placeOreRowsButton() {
     was.resize((size_t)(std::max)(0, GetWindowTextW(btnOreRows_, was.data(), (int)was.size())));
     if (was != word) SetWindowTextW(btnOreRows_, word);
     // ...left of the grip in the corner, at the overlay's size (buttonPlaces)
-    for (const ButtonPlace& place : buttonPlaces(true, overlayScanRight(), rc.bottom, overlayZoom_)) {
+    for (const ButtonPlace& place : buttonPlaces(true, rc.right, rc.bottom, overlayZoom_)) {
         if (place.button != btnOreRows_) continue;
         MoveWindow(btnOreRows_, place.rect.left, place.rect.top, place.rect.right - place.rect.left,
                    place.rect.bottom - place.rect.top, TRUE);
@@ -146,7 +145,6 @@ void MinerGUI::keepOverlayPlace() {
     if (!hwnd_ || headless_ || !overlayMode_) return;
     RECT now = {};
     if (!GetWindowRect(hwnd_, &now)) return;
-    now = overlayRest(now);
     overlayPlace_ = {now.left, now.top};
     // Kept for the overlay at its own size: grown, it grows towards the middle
     // of its screen (fitOverlay), and the place it opens at next time is the
@@ -237,7 +235,7 @@ void MinerGUI::fitOverlay() {
     const int curW = win.right - win.left, curH = win.bottom - win.top;
     // the width is the overlay's own, whatever it shows; only the height
     // fits - both at the size it was grown or shrunk to
-    const int w = overlayZoomed(scale(OVERLAY_WIDTH)) + overlayStripPx();
+    const int w = overlayZoomed(scale(OVERLAY_WIDTH));
     const int wantH = overlayZoomed(
         (std::max)(scale(overlayHeight()), (std::min)(overlayMaxHeight(), (int)std::ceil(fitWantH_))));
     int h = (std::max)(curH, wantH);
@@ -259,15 +257,18 @@ void MinerGUI::fitOverlay() {
         SetWindowPos(hwnd_, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         return;
     }
-    // towards the middle of its screen: the edge nearer the screen's stays
+    // towards the middle of its screen: the edge nearer the screen's stays - the card and the strip's column beside
+    // it as one, as the window round both was placed
+    const int both = w + dockedStripPx();
     MONITORINFO mi = {};
     mi.cbSize = sizeof(mi);
-    POINT at = {win.left, win.top};
+    POINT at = {win.left - dockedLeftPx(), win.top};
     if (GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi)) {
-        at = OverlayScreens::towardsMiddle(win, w, h, mi.rcMonitor);
+        const RECT was = {at.x, win.top, at.x + curW + dockedStripPx(), win.bottom};
+        at = OverlayScreens::towardsMiddle(was, both, h, mi.rcMonitor);
     }
-    at = overlayOnMonitor(at, w, h);
-    SetWindowPos(hwnd_, nullptr, at.x, at.y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    at = overlayOnMonitor(at, both, h);
+    SetWindowPos(hwnd_, nullptr, at.x + dockedLeftPx(), at.y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // The rect WM_DPICHANGED puts the overlay at: Windows' own, unless that would
@@ -329,7 +330,7 @@ void MinerGUI::dragOverlayGrip() {
     overlayZoom_ = zoom;
     // what it shows now, at the new size: the fit takes the height on from
     // there once the drag is over
-    const int w = overlayZoomed(scale(OVERLAY_WIDTH)) + overlayStripPx();
+    const int w = overlayZoomed(scale(OVERLAY_WIDTH));
     const int h = (int)std::lround(h0 / gripFromZoom_ * zoom);
     SetWindowPos(hwnd_, nullptr, gripFromRect_.left, gripFromRect_.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
     layoutControls();
@@ -363,7 +364,7 @@ void MinerGUI::setOverlayZoom(float zoom, bool keep) {
     if (std::abs(zoom - overlayZoom_) < 0.005f) return;
     overlayZoom_ = zoom;
     if (overlayMode_ && hwnd_) {
-        SetWindowPos(hwnd_, nullptr, 0, 0, overlayZoomed(scale(OVERLAY_WIDTH)) + overlayStripPx(),
+        SetWindowPos(hwnd_, nullptr, 0, 0, overlayZoomed(scale(OVERLAY_WIDTH)),
                      overlayZoomed(scale(overlayHeight())), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         layoutControls();
         fitSmallerSince_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(FIT_SHRINK_MS);
@@ -388,6 +389,7 @@ void MinerGUI::setOverlayOpacity(int percent, bool keep) {
     if (percent == overlayOpacity_) return;
     overlayOpacity_ = percent;
     if (overlayMode_ && hwnd_) SetLayeredWindowAttributes(hwnd_, 0, overlayAlpha(), LWA_ALPHA);
+    if (overlayMode_ && strip_) SetLayeredWindowAttributes(strip_, 0, overlayAlpha(), LWA_ALPHA);
     if (settings_ && settingsVisible_) InvalidateRect(settings_, nullptr, FALSE);
     if (keep && !headless_) saveWindowPlace();
 }
@@ -418,7 +420,7 @@ void MinerGUI::setOverlayOpacityForShot(int percent) { setOverlayOpacity(percent
 void MinerGUI::setOverlayZoomForShot(float zoom) {
     overlayZoom_ = std::clamp(zoom, OVERLAY_ZOOM_MIN, OVERLAY_ZOOM_MAX);
     if (!hwnd_ || !overlayMode_) return;
-    SetWindowPos(hwnd_, nullptr, 0, 0, overlayZoomed(scale(OVERLAY_WIDTH)) + overlayStripPx(),
+    SetWindowPos(hwnd_, nullptr, 0, 0, overlayZoomed(scale(OVERLAY_WIDTH)),
                  overlayZoomed(scale(overlayHeight())), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     layoutControls();
     InvalidateRect(hwnd_, nullptr, FALSE);
@@ -440,8 +442,9 @@ void MinerGUI::setOverlayZoomForShot(float zoom) {
 void MinerGUI::updateClickThrough() {
     if (!hwnd_) return;
     const LONG_PTR ex = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
-    const LONG_PTR want = overlayExStyle(ex);
+    const LONG_PTR want = overlayExStyle(ex, false);
     if (want != ex) SetWindowLongPtr(hwnd_, GWL_EXSTYLE, want);
+    updateStripClickThrough();
 }
 
 void MinerGUI::frontChanged(bool inFront) {

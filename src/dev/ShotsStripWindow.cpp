@@ -1,0 +1,70 @@
+// Shots of the overlay's strip in a window of its own (OverlayStripWindow.cpp): the window alone, and on a desk the
+// way it stands - beside the overlay's card on the right and on the left (OverlayStrip::beside). The pictures are the
+// two windows' own, set on the desk where the rules put them.
+#include "ShotRun.h"
+#include "OverlayStrip.h"
+#include "RefineryOrders.h"
+
+#include <algorithm>
+#include <iostream>
+
+namespace SCMiner::dev_detail {
+
+namespace {
+
+namespace S = SCMiner::OverlayStrip;
+
+// The desk under the windows: the draft's page (overlay_wallet_leiste_entwurf.png, luminance 25)
+const cv::Scalar DESK(25, 25, 25);
+// A screen for the rules, large enough that neither window touches its edges
+const S::Box SCREEN{-4000, -4000, 4000, 4000};
+
+// `card` and `strip` on a desk, at their places on SCREEN, the desk as large as both take
+cv::Mat onDesk(const cv::Mat& card, const S::Box& cardAt, const cv::Mat& strip, const S::Box& stripAt) {
+    const int left = std::min(cardAt.left, stripAt.left), top = std::min(cardAt.top, stripAt.top);
+    const int right = std::max(cardAt.right, stripAt.right), bottom = std::max(cardAt.bottom, stripAt.bottom);
+    cv::Mat desk(bottom - top, right - left, card.type(), DESK);
+    card.copyTo(desk(cv::Rect(cardAt.left - left, cardAt.top - top, card.cols, card.rows)));
+    strip.copyTo(desk(cv::Rect(stripAt.left - left, stripAt.top - top, strip.cols, strip.rows)));
+    return desk;
+}
+
+}  // namespace
+
+void ShotRun::shootStripWindow() {
+    using R = SCMiner::MinerGUI::RailItem;
+    // the Refinery's count and the Refinery and Blueprints open, as on the strip's own pictures
+    std::vector<SCMiner::RefineryOrder> orders(2);
+    for (size_t i = 0; i < orders.size(); i++) {
+        orders[i].station = "ARC-L1 Wide Forest Station";
+        orders[i].number = (int)i + 1;
+    }
+    gui.setRefineryOrders(orders);
+    gui.toggleOverlayMode();
+    pump();
+    gui.pressOverlayStripForShot(0);
+    gui.pressOverlayStripForShot(2);
+    pump();
+    const HWND strip = gui.stripWindowHandle();
+    bool ok = true, stripOk = true;
+    const cv::Mat alone = grab(strip, false, stripOk);
+    const cv::Mat card = grab(gui.windowHandle(), false, ok);
+    if (alone.empty() || card.empty()) {
+        std::cout << "strip window: no window" << std::endl;
+    } else {
+        save(alone, "strip_window.png", stripOk);
+        const S::Box cardAt{0, 0, card.cols, card.rows};
+        const S::Box right = S::beside(cardAt, S::Side::Right, alone.cols, alone.rows, SCREEN);
+        save(onDesk(card, cardAt, alone, right), "strip_desk_right.png", ok && stripOk);
+        save(onDesk(card, cardAt, alone, S::beside(cardAt, S::Side::Left, alone.cols, alone.rows, SCREEN)),
+             "strip_desk_left.png", ok && stripOk);
+    }
+    // the windows shut again, the full window
+    gui.pressOverlayStripForShot(0);
+    gui.railPickForShot(R::Blueprints);
+    gui.toggleOverlayMode();
+    gui.setRefineryOrders({});
+    pump();
+}
+
+}  // namespace SCMiner::dev_detail

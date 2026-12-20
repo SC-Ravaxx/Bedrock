@@ -1205,10 +1205,8 @@ public:
     // Compact always-on-top overlay mode (for use while the game is running)
     void toggleOverlayMode();
     bool isOverlayMode() const { return overlayMode_; }
-    // ...its strip of Bedrock's windows: on the left (true) or the right, its width in the window's pixels (0 out
-    // of the overlay)
-    bool overlayStripOnLeft() const { return stripSide_ == OverlayStrip::Side::Left; }
-    int overlayStripWidth() const { return overlayMode_ ? overlayStripPx() : 0; }
+    // ...its strip of Bedrock's windows, a window of its own (for the pointer's log and the pictures)
+    HWND stripWindowHandle() const { return strip_; }
     // The overlay in screen captures (OBS, Discord, Virtual Desktop) unless
     // "Show in screen captures" is off, and then out of them while the scan
     // runs; the rule, and the setting on a new install (on)
@@ -1900,20 +1898,32 @@ private:
     float gripFromZoom_ = 1.0f;
     RECT gripFromRect_{};
     int overlayHeight() const;                      // unscaled: taller where there is a ship to name
-    // ---- the strip of Bedrock's windows along the overlay's side (OverlayStrip.h, OverlayStripPaint.cpp) ----
+    // ---- the strip of Bedrock's windows beside the overlay (OverlayStrip.h, OverlayStripPaint.cpp) ----
     // On the side of the screen's edge the overlay is nearer: decided when it opens and when a drag ends
     OverlayStrip::Side stripSide_ = OverlayStrip::Side::Right;
+    // ...in a window of its own (OverlayStripWindow.cpp): topmost, never activated, beside the card
+    HWND strip_ = nullptr;
+    POINT stripHover_ = {-1, -1};              // the pointer over it, in its pixels
+    static LRESULT CALLBACK StripProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+    LRESULT handleStripMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+    void paintStripWindow(HWND hwnd, HDC hdc);
+    void showStripWindow(bool shown);          // with the overlay: made the first time, placed, shown; hidden with it
+    int stripWindowH() const;                  // its height in the window's pixels, at the overlay's size
+    // The strip's column beside the card, as the card is placed with it: its width, and of that the part on the
+    // card's left
+    int dockedStripPx() const;
+    int dockedLeftPx() const;
+    POINT overlayOpensAt(POINT restAt, int width, int height);   // the card's corner as the overlay opens
+    void placeStripWindow();                   // beside the card, at the overlay's size
+    void drawStripGrip(Gdiplus::Graphics& g, const OverlayStrip::Layout& l) const;
     // Settings > Overlay, "Clicks go through to the game" while the game is in front: on, as before; window.txt
     bool overlayClicksThrough_ = true;
     static constexpr int HIT_CLICKS_THROUGH = 30;   // its box (paintSettings)
     void setOverlayClicksThrough(bool on);
     int overlayStripPx() const;                // the strip's width in the window's pixels, at the overlay's size
-    int overlayScanRight() const;              // ...where the scan part ends: LIVE, Full and Rows at its edge
-    RECT overlayRest(const RECT& window) const;   // the overlay's rectangle without the strip
-    OverlayStrip::Layout stripLayout(float width) const;   // in the overlay's own pixels; `width` the window's
-    void drawOverlayPane(Gdiplus::Graphics& g, float width, float height);
-    void drawOverlayStrip(Gdiplus::Graphics& g, const OverlayStrip::Layout& l, float height);
-    int overlayStripItem(int clientX, int clientY) const;   // the item under a point, -1 for none
+    OverlayStrip::Layout stripLayout(float width) const;   // its window in the overlay's own pixels, `width` wide
+    void drawOverlayStrip(Gdiplus::Graphics& g, float width, float height);
+    int overlayStripItem(int clientX, int clientY) const;   // the item under a point of its window, -1 for none
     bool pressOverlayStrip(int clientX, int clientY);
     HWND stripWindow(OverlayStrip::Item item) const;
     bool stripWindowOpen(OverlayStrip::Item item) const;
@@ -1944,10 +1954,11 @@ private:
     const char* takeFront();                   // Bedrock in front from the game; how it went
 #endif
     void drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const;
-    // The overlay's extended style as the window in front and the game's pointer want it, `now` as it is: its clicks
-    // through to the game or taken (OverlayStrip::clickThrough), and one taken from the game never bringing it in
-    // front; and the game's pointer on the strip (OverlayStrip::pointerTakesStrip)
-    LONG_PTR overlayExStyle(LONG_PTR now) const;
+    // The overlay's extended style as the window in front wants it, `now` as it is: its clicks through to the game or
+    // taken (OverlayStrip::clickThrough) - `taken` where the game's pointer shows on the strip's window
+    // (OverlayStrip::pointerTakesStrip) -; and the strip's window's style so, never activated
+    LONG_PTR overlayExStyle(LONG_PTR now, bool taken) const;
+    void updateStripClickThrough();
     bool stripTakesPointer(OverlayStrip::Front front) const;
 
     // The rock view's answer, worked out once and drawn by the full window

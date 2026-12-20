@@ -1,6 +1,6 @@
-// The overlay's strip of Bedrock's windows (OverlayStrip.h): drawn along the overlay's side, its icons' clicks, its
-// side kept to the nearer screen edge; the switch that keeps the overlay from passing clicks through to the game; and,
-// on Windows, the windows key, Delete, which brings Bedrock's open windows in front of the game and back.
+// The overlay's strip of Bedrock's windows (OverlayStrip.h): drawn in a window of its own (OverlayStripWindow.cpp),
+// its icons' clicks, its place; the switch that keeps the overlay from passing clicks through to the game; and, on
+// Windows, the windows key, Delete, which brings Bedrock's open windows in front of the game and back.
 #include "GuiInternal.h"
 #include "Lang.h"
 #include "LinuxWindows.h"
@@ -80,57 +80,36 @@ int MinerGUI::overlayStripPx() const {
     return overlayZoomed(scale((int)S::WIDTH));
 }
 
-int MinerGUI::overlayScanRight() const {
-    RECT rc = {};
-    if (hwnd_) GetClientRect(hwnd_, &rc);
-    return (int)rc.right - (stripSide_ == S::Side::Right ? overlayStripPx() : 0);
+int MinerGUI::stripWindowH() const {
+    return overlayZoomed(scale((int)std::lround(S::windowHeight(S::ITEMS.size()))));
 }
 
-RECT MinerGUI::overlayRest(const RECT& window) const {
-    const S::Box rest = S::restOf(asBox(window), stripSide_, overlayStripPx());
-    return {rest.left, rest.top, rest.right, rest.bottom};
+int MinerGUI::dockedStripPx() const {
+    return overlayStripPx();
+}
+
+int MinerGUI::dockedLeftPx() const {
+    return stripSide_ == S::Side::Left ? dockedStripPx() : 0;
 }
 
 S::Layout MinerGUI::stripLayout(float width) const {
-    S::Layout l;
-    l.side = stripSide_;
-    l.stripW = overlayStripPx() / overlayZoom_;
-    l.scanW = width - l.stripW;
-    l.unit = scaleF(1.0f);
-    return l;
+    return S::alone(width, scaleF(1.0f));
 }
 
-// The overlay in its own pixels: the scan part as it always was - moved right by the strip where that is on the
-// left - and the strip
-void MinerGUI::drawOverlayPane(Gdiplus::Graphics& g, float width, float height) {
+// The strip's window: the rail's darker ground in a rim as the card has one, and the rail's icons - an open window's
+// on the box the rail gives the page shown, the one under the pointer as the rail lights it - and the grip under them
+void MinerGUI::drawOverlayStrip(Gdiplus::Graphics& g, float width, float height) {
     const S::Layout l = stripLayout(width);
-    const float x = S::scanLeft(l);
-    const Gdiplus::GraphicsState plain = g.Save();
-    g.TranslateTransform(x, 0.0f);
-    drawCompact(g, (int)std::lround(l.scanW), (int)std::lround(height));
-    g.Restore(plain);
-    // (the update chip is placed in the scan part's pixels; its clicks are tested in the window's)
-    if (updateHit_.Width > 0) updateHit_.X += x;
-    drawOverlayStrip(g, l, height);
-}
-
-// The strip: the rail's darker ground, the frame round it as round the rest, and the rail's icons - an open window's
-// on the box the rail gives the page shown, the one under the pointer as the rail lights it
-void MinerGUI::drawOverlayStrip(Gdiplus::Graphics& g, const S::Layout& l, float height) {
-    const S::Area ground = S::ground(l, height);
     Gdiplus::SolidBrush railBrush(COL_RAIL);
-    g.FillRectangle(&railBrush, ground.x, ground.y, ground.w, ground.h);
-    {
-        const float from = l.side == S::Side::Left ? 0.0f : l.scanW;
-        const float edge = l.side == S::Side::Left ? 0.0f : l.scanW + l.stripW - 1.0f;
-        Gdiplus::SolidBrush rim(COL_GLASS_RIM);
-        g.FillRectangle(&rim, from, 0.0f, l.stripW, 1.0f);
-        g.FillRectangle(&rim, from, height - 1.0f, l.stripW, 1.0f);
-        g.FillRectangle(&rim, edge, 0.0f, 1.0f, height);
-    }
+    g.FillRectangle(&railBrush, 0.0f, 0.0f, width, height);
+    Gdiplus::SolidBrush rim(COL_GLASS_RIM);
+    g.FillRectangle(&rim, 0.0f, 0.0f, width, 1.0f);
+    g.FillRectangle(&rim, 0.0f, height - 1.0f, width, 1.0f);
+    g.FillRectangle(&rim, 0.0f, 0.0f, 1.0f, height);
+    g.FillRectangle(&rim, width - 1.0f, 0.0f, 1.0f, height);
     std::array<bool, S::ITEMS.size()> open{};
     for (size_t k = 0; k < open.size(); k++) open[k] = stripWindowOpen(S::ITEMS[k]);
-    const int hot = hoverMain_.x >= 0 ? S::itemAt(l, hoverMain_.x / overlayZoom_, hoverMain_.y / overlayZoom_) : -1;
+    const int hot = stripHover_.x >= 0 ? S::itemAt(l, stripHover_.x / overlayZoom_, stripHover_.y / overlayZoom_) : -1;
     const auto looks = S::looksOf(open, hot);
     const float s = l.unit;
     for (size_t k = 0; k < looks.size(); k++) {
@@ -151,19 +130,34 @@ void MinerGUI::drawOverlayStrip(Gdiplus::Graphics& g, const S::Layout& l, float 
                       COL_GREEN, s, under);
         }
     }
+    drawStripGrip(g, l);
+}
+
+// The grip under the icons, the draft's six dots in the icons' plain ink
+void MinerGUI::drawStripGrip(Gdiplus::Graphics& g, const S::Layout& l) const {
+    const S::Area grip = S::gripOf(l, S::ITEMS.size());
+    const float s = l.unit;
+    Gdiplus::SolidBrush ink(COL_TEXT_DIM);
+    const float dot = S::GRIP_DOT * s, pitch = S::GRIP_PITCH * s;
+    const float middleX = grip.x + grip.w / 2, middleY = grip.y + grip.h / 2;
+    for (int column = 0; column < 2; column++) {
+        for (int row = 0; row < 3; row++) {
+            const float x = middleX + ((float)column - 0.5f) * pitch, y = middleY + (float)(row - 1) * pitch;
+            g.FillEllipse(&ink, x - dot / 2, y - dot / 2, dot, dot);
+        }
+    }
 }
 
 int MinerGUI::overlayStripItem(int clientX, int clientY) const {
-    if (!overlayMode_ || !hwnd_) return -1;
+    if (!overlayMode_ || !strip_) return -1;
     RECT rc = {};
-    GetClientRect(hwnd_, &rc);
+    GetClientRect(strip_, &rc);
     return S::itemAt(stripLayout(rc.right / overlayZoom_), clientX / overlayZoom_, clientY / overlayZoom_);
 }
 
 // A click on an icon (S::pressOf): its window opened where it is shut and shut where it is open, as the rail's click
 // and its key (F R B G N) do it, and restored where it was minimised - over the game without its keys where the click
-// came from the game. False off the icons: there the overlay drags, but not over the game (S::dragsOverlay). Noted
-// for the pointer's log, with the window in front.
+// came from the game. False off the icons. Noted for the pointer's log, with the window in front.
 bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
     const bool fromGame = inFront() == S::Front::Game;
     const int k = overlayStripItem(clientX, clientY);
@@ -184,7 +178,7 @@ bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
         toggleStripWindow(item);
     }
     noteCursorLog(stripNote(item, press, fromGame));
-    InvalidateRect(hwnd_, nullptr, FALSE);
+    InvalidateRect(strip_, nullptr, FALSE);
     return true;
 }
 
@@ -229,35 +223,59 @@ bool MinerGUI::bringUpOverGame(HWND window) {
     return true;
 }
 
-// Opening: the side for the overlay's rest at `restAt` on the screen its middle is on, and the window's corner with
-// the strip there. Pictures are taken off every screen: theirs is the side the shot sets.
+// Opening: the side for the overlay's rest at `restAt` on the screen its middle is on, and the corner of the card with
+// the strip's column beside it (dockedStripPx). Pictures are taken off every screen: theirs is the side the shot sets.
 POINT MinerGUI::stripSideAt(POINT restAt, int restW, int height) {
     const S::Box rest{(int)restAt.x, (int)restAt.y, (int)restAt.x + restW, (int)restAt.y + height};
     if (!headless_) {
         const S::Box screen = screenAt({restAt.x + restW / 2, restAt.y + scale(12)});
         if (screen.width() > 0) stripSide_ = S::sideFor(rest, screen, stripSide_);
     }
-    const S::Box window = S::windowOf(rest, stripSide_, overlayStripPx());
+    const S::Box window = S::windowOf(rest, stripSide_, dockedStripPx());
     return {window.left, window.top};
 }
 
-// A drag ended: the strip to the side of the screen's edge the overlay is nearer now. On a flip the rest stays where
-// it was dropped and the window grows on the other side, kept on its screen - decided once more where that move
-// brought another screen's DPI (S::settleAgain).
+// ...the card's corner: the card and the strip's column beside it kept whole on their screen as one, as the window
+// round both was before the strip had a window of its own
+POINT MinerGUI::overlayOpensAt(POINT restAt, int width, int height) {
+    const POINT both = overlayOnMonitor(stripSideAt(restAt, width, height), width + dockedStripPx(), height);
+    return {both.x + dockedLeftPx(), both.y};
+}
+
+// The strip's window beside the card (S::beside), at the size the overlay's scale gives it. Pictures are taken off
+// every screen.
+void MinerGUI::placeStripWindow() {
+    if (!strip_ || !hwnd_ || !overlayMode_) return;
+    const int w = overlayStripPx(), h = stripWindowH();
+    if (headless_) {
+        SetWindowPos(strip_, nullptr, -32000, -32000, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        return;
+    }
+    RECT card = {};
+    if (!GetWindowRect(hwnd_, &card)) return;
+    const S::Box cardScreen = screenAt({(card.left + card.right) / 2, card.top + scale(12)});
+    const S::Box to = S::beside(asBox(card), stripSide_, w, h, cardScreen);
+    SetWindowPos(strip_, nullptr, to.left, to.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// A drag ended: the strip to the side of the screen's edge the overlay is nearer now. On a flip the card stays where
+// it was dropped and the strip goes to its other side, the two kept on their screen - decided once more where that
+// move brought another screen's DPI (S::settleAgain).
 void MinerGUI::settleOverlayStrip() {
     if (!overlayMode_ || !hwnd_ || headless_) return;
     const auto flip = [this] {
-        RECT win = {};
-        if (!GetWindowRect(hwnd_, &win)) return false;
-        const RECT rest = overlayRest(win);
-        const S::Box screen = screenAt({(rest.left + rest.right) / 2, rest.top + scale(12)});
+        RECT card = {};
+        if (!GetWindowRect(hwnd_, &card)) return false;
+        const S::Box screen = screenAt({(card.left + card.right) / 2, card.top + scale(12)});
         if (screen.width() <= 0) return false;
-        const S::Settled settled = S::settle(asBox(win), stripSide_, overlayStripPx(), screen);
+        const S::Box both = S::windowOf(asBox(card), stripSide_, overlayStripPx());
+        const S::Settled settled = S::settle(both, stripSide_, overlayStripPx(), screen);
         if (settled.side == stripSide_) return false;
         stripSide_ = settled.side;
         const POINT at = overlayOnMonitor({settled.window.left, settled.window.top}, settled.window.width(),
-                                          (int)(win.bottom - win.top));
-        SetWindowPos(hwnd_, nullptr, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                                          (int)(card.bottom - card.top));
+        SetWindowPos(hwnd_, nullptr, at.x + dockedLeftPx(), at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        placeStripWindow();
         layoutControls();
         InvalidateRect(hwnd_, nullptr, FALSE);
         return true;
@@ -342,41 +360,51 @@ const char* MinerGUI::takeFront() {
 }
 #endif
 
-// Taking a click from the game - the game's pointer on the strip - the overlay is WS_EX_NOACTIVATE besides answering
-// WM_MOUSEACTIVATE with MA_NOACTIVATE: in the pointer's log of 20 Dec 2026 Bedrock came in front 0.2 s after the strip
-// took the game's pointer, twice, the pointer on an icon at the last look before one of them. Alt-Tab leaves such a
-// window out, while the game's pointer is on the strip.
-LONG_PTR MinerGUI::overlayExStyle(LONG_PTR now) const {
-    const S::Front front = frontNow();
-    const bool taken = stripTakesPointer(front);
+// Clicks through to the game or taken (S::clickThrough), `taken` where the game's pointer takes the strip's window
+// (stripTakesPointer): the card, which no longer holds the strip, never takes the game's pointer
+LONG_PTR MinerGUI::overlayExStyle(LONG_PTR now, bool taken) const {
     const bool through =
-        S::clickThrough(overlayMode_, front, overlayClicksThrough_, taken, (now & WS_EX_TRANSPARENT) != 0);
-    const LONG_PTR clicks = through ? (now | WS_EX_TRANSPARENT) : (now & ~WS_EX_TRANSPARENT);
-    return taken ? (clicks | WS_EX_NOACTIVATE) : (clicks & ~WS_EX_NOACTIVATE);
+        S::clickThrough(overlayMode_, frontNow(), overlayClicksThrough_, taken, (now & WS_EX_TRANSPARENT) != 0);
+    return through ? (now | WS_EX_TRANSPARENT) : (now & ~WS_EX_TRANSPARENT);
 }
 
-// The pointer as Windows shows it - with a picture, on the strip's columns of the window - for S::pointerTakesStrip.
-// No strip but the overlay's. On Linux the X cursor's picture (LinuxWindows::pointerNow), asked only with the game in
-// front: while the strip takes the pointer the picture is Bedrock's own, so it keeps it until the pointer leaves it.
+// The strip's window as the card, taking the clicks where the game's pointer shows on it; WS_EX_NOACTIVATE always -
+// a click from the game never brings Bedrock in front: in the pointer's log of 20 Dec 2026 Bedrock came in front
+// 0.2 s after the strip took the game's pointer, twice, while it was part of the overlay
+void MinerGUI::updateStripClickThrough() {
+    if (!strip_) return;
+    const LONG_PTR ex = GetWindowLongPtr(strip_, GWL_EXSTYLE);
+    const LONG_PTR want = overlayExStyle(ex, stripTakesPointer(frontNow())) | WS_EX_NOACTIVATE;
+    if (want != ex) SetWindowLongPtr(strip_, GWL_EXSTYLE, want);
+}
+
+// The pointer as Windows shows it - with a picture, on the strip's window - for S::pointerTakesStrip. On Linux the X
+// cursor's picture (LinuxWindows::pointerNow), asked only with the game in front: while the strip takes the pointer
+// the picture is Bedrock's own, so it keeps it until the pointer leaves it.
 bool MinerGUI::stripTakesPointer(S::Front front) const {
 #ifdef _WIN32
     CURSORINFO pointer = {};
     pointer.cbSize = sizeof(pointer);
     RECT window = {};
-    if (!overlayMode_ || !hwnd_ || !GetCursorInfo(&pointer) || !GetWindowRect(hwnd_, &window)) return false;
-    const S::Box strip = S::stripOf(asBox(window), stripSide_, overlayStripPx());
+    if (!overlayMode_ || !strip_ || !IsWindowVisible(strip_) || !GetCursorInfo(&pointer) ||
+        !GetWindowRect(strip_, &window)) {
+        return false;
+    }
     const bool shows = (pointer.flags & CURSOR_SHOWING) != 0 && pointer.hCursor != nullptr;
-    return S::pointerTakesStrip(front, shows, strip.contains(pointer.ptScreenPos.x, pointer.ptScreenPos.y));
+    return S::pointerTakesStrip(front, shows, asBox(window).contains(pointer.ptScreenPos.x, pointer.ptScreenPos.y));
 #else
     RECT window = {};
-    if (!overlayMode_ || !hwnd_ || front != S::Front::Game || !GetWindowRect(hwnd_, &window)) return false;
+    if (!overlayMode_ || !strip_ || !IsWindowVisible(strip_) || front != S::Front::Game ||
+        !GetWindowRect(strip_, &window)) {
+        return false;
+    }
     const LinuxWindows::Pointer pointer = LinuxWindows::pointerNow();
-    const S::Box strip = S::stripOf(asBox(window), stripSide_, overlayStripPx());
-    return S::pointerTakesStrip(front, pointer.shown, strip.contains(pointer.x, pointer.y));
+    return S::pointerTakesStrip(front, pointer.shown, asBox(window).contains(pointer.x, pointer.y));
 #endif
 }
 
-// The accent round the whole overlay while Bedrock is in front (S::framed), drawn last, over the grip's corner
+// The accent round the whole overlay while Bedrock is in front (S::framed), drawn last, over the grip's corner - and
+// round the strip's window
 void MinerGUI::drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const {
     if (!S::framed(overlayMode_, appActive_)) return;
     const float t = scaleF(S::FRAME);
@@ -396,17 +424,17 @@ void MinerGUI::overlayStripSideForShot(bool left) {
 
 // The way the mouse clicks it: the hit test at the icon's middle, then the press there
 std::string MinerGUI::pressOverlayStripForShot(int k) {
-    if (!hwnd_ || !overlayMode_ || k < 0 || k >= (int)S::ITEMS.size()) return "no overlay";
+    if (!strip_ || !overlayMode_ || k < 0 || k >= (int)S::ITEMS.size()) return "no overlay";
     RECT rc = {};
-    GetClientRect(hwnd_, &rc);
+    GetClientRect(strip_, &rc);
     const S::Area b = S::boxOf(stripLayout(rc.right / overlayZoom_), k);
     const POINT middle = {(LONG)std::lround((b.x + b.w / 2) * overlayZoom_),
                           (LONG)std::lround((b.y + b.h / 2) * overlayZoom_)};
     POINT onScreen = middle;
-    ClientToScreen(hwnd_, &onScreen);
-    const LRESULT where = SendMessageW(hwnd_, WM_NCHITTEST, 0, MAKELPARAM(onScreen.x, onScreen.y));
+    ClientToScreen(strip_, &onScreen);
+    const LRESULT where = SendMessageW(strip_, WM_NCHITTEST, 0, MAKELPARAM(onScreen.x, onScreen.y));
     const bool was = stripWindowOpen(S::ITEMS[(size_t)k]);
-    SendMessageW(hwnd_, WM_LBUTTONDOWN, 0, MAKELPARAM(middle.x, middle.y));
+    SendMessageW(strip_, WM_LBUTTONDOWN, 0, MAKELPARAM(middle.x, middle.y));
     const bool is = stripWindowOpen(S::ITEMS[(size_t)k]);
     return std::string(where == HTCLIENT ? "HTCLIENT" : "not client") + ", " + (was ? "open" : "shut") + " -> " +
            (is ? "open" : "shut");

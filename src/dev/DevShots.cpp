@@ -200,6 +200,7 @@ int runScreenshots(const std::string& dir) {
         if (std::string(only) == "strip") {
             run.shootOverlay();
             run.shootOverlayStrip();
+            run.shootStripWindow();
             return 0;
         }
     }
@@ -210,6 +211,7 @@ int runScreenshots(const std::string& dir) {
     run.shootWalletActivity();
     run.shootOverlay();
     run.shootOverlayStrip();
+    run.shootStripWindow();
     run.shootOtherPlaces();
     run.shootRockView();
     run.shootMainCards();

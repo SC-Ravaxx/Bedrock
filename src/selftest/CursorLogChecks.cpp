@@ -15,21 +15,23 @@ void checkCursorLog(bool& allPassed) {
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
     namespace C = SCMiner::CursorLog;
 
-    // What of the overlay a point is on: the window 100..500 x 50..350, its strip 40 wide on the right, the left,
-    // or none
+    // What of the overlay a point is on: its card 100..500 x 50..350, the strip's window beside it on the right or
+    // the left, over the card where it was dragged there, or not up
     [&] {
-        const auto on = [](int x, int y, bool stripLeft, int stripPx) {
-            return C::overOf(x, y, 100, 50, 500, 350, stripLeft, stripPx);
-        };
-        const bool right = on(99, 60, false, 40) == 0 && on(100, 50, false, 40) == 1 && on(459, 349, false, 40) == 1 &&
-                           on(460, 349, false, 40) == 2 && on(499, 200, false, 40) == 2 &&
-                           on(500, 200, false, 40) == 0 && on(300, 350, false, 40) == 0;
-        const bool left = on(100, 200, true, 40) == 2 && on(139, 200, true, 40) == 2 && on(140, 200, true, 40) == 1 &&
-                          on(499, 200, true, 40) == 1;
-        const bool none = on(499, 200, false, 0) == 1 && on(100, 200, true, 0) == 1;
-        allPassed &= check(right && left && none,
-                           "Pointer log: a point on the overlay, on its strip on the right or the left, or off it (the "
-                           "right and bottom edge outside)");
+        const C::Area card{100, 50, 500, 350};
+        const auto on = [&](int x, int y, const C::Area& strip) { return C::overOf(x, y, card, strip); };
+        const C::Area right{500, 50, 540, 250}, left{60, 50, 100, 250}, over{300, 100, 340, 300}, none{};
+        const bool beside = on(99, 60, right) == 0 && on(100, 50, right) == 1 && on(499, 349, right) == 1 &&
+                            on(500, 50, right) == 2 && on(539, 249, right) == 2 && on(540, 200, right) == 0 &&
+                            on(520, 250, right) == 0 && on(300, 350, right) == 0;
+        const bool onLeft = on(60, 50, left) == 2 && on(99, 249, left) == 2 && on(100, 200, left) == 1 &&
+                            on(59, 200, left) == 0;
+        const bool above = on(300, 100, over) == 2 && on(339, 299, over) == 2 && on(299, 100, over) == 1 &&
+                           on(340, 200, over) == 1;
+        const bool down = on(300, 200, none) == 1 && on(600, 200, none) == 0;
+        allPassed &= check(beside && onLeft && above && down,
+                           "Pointer log: a point on the overlay's card, on the strip's window beside it on the right "
+                           "or the left or over the card, or off both (the right and bottom edge outside)");
     }();
 
     // When a look gets a line: a change at once, a move of a pointer that shows or lies on the overlay every 200 ms,

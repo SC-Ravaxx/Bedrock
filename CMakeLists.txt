@@ -408,6 +408,7 @@ set(SOURCES
     src/gui/HeldKeys.cpp
     src/gui/Overlay.cpp
     src/gui/OverlayStripPaint.cpp
+    src/gui/OverlayStripWindow.cpp
     src/gui/WindowFrame.cpp
     src/gui/ToolWindows.cpp
     src/gui/ScanPage.cpp
@@ -462,6 +463,7 @@ set(SOURCES
     src/dev/ShotsPlugins.cpp
     src/dev/ShotsMainWindow.cpp
     src/dev/ShotsOverlayStrip.cpp
+    src/dev/ShotsStripWindow.cpp
     src/dev/ShotsSettings.cpp
     src/dev/ShotsWallet.cpp
     src/dev/ShotsRockView.cpp
@@ -794,6 +796,7 @@ else()
             src/gui/HeldKeys.cpp
             src/gui/Overlay.cpp
             src/gui/OverlayStripPaint.cpp
+            src/gui/OverlayStripWindow.cpp
             src/gui/WindowFrame.cpp
             src/gui/ToolWindows.cpp
             src/gui/ScanPage.cpp
@@ -848,6 +851,7 @@ else()
             src/dev/ShotsPlugins.cpp
             src/dev/ShotsMainWindow.cpp
             src/dev/ShotsOverlayStrip.cpp
+            src/dev/ShotsStripWindow.cpp
             src/dev/ShotsSettings.cpp
             src/dev/ShotsWallet.cpp
             src/dev/ShotsRockView.cpp
