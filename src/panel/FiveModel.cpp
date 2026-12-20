@@ -227,8 +227,11 @@ bool labelWordLike(const std::string& text, const std::string& word) {
 // them, each label's row 7 units above and below. Specific to the column: at
 // the panel's sure columns 2 or 3 on 300 of 300 looks; one row up or down,
 // two down, or 130 units right on 0 of 60 each; half a row down on 39 of 60.
-int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines, std::string* texts) {
-    static const char* const WORDS[3] = {"MASS", "RESISTANCE", "INSTABILITY"};
+// (words: three other words to look for - a language pack's: FiveTurret.cpp)
+int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines, std::string* texts,
+                 const char* const* words) {
+    static const char* const GAME_WORDS[3] = {"MASS", "RESISTANCE", "INSTABILITY"};
+    const char* const* const WORDS = words ? words : GAME_WORDS;
     constexpr double ROW = 27.0;     // the rows' pitch at size 1 (PanelFive.cpp)
     int hits = 0;
     // the three strips handed to the reader first, so the first read reads

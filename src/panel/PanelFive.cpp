@@ -395,7 +395,9 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // at 0.30 to 0.67, the turret's own at 0.82 and 0.85 (17 November 2026)
     static const double turretBar = envOr("SCMINER_FIVE_TURRET_BAR", 0.75);
     const Column beside = there ? atLast : findColumn(ink, band, scales);
-    const Column underneath = there ? Column() : findColumn(ink, turretBand, scales);
+    std::string shortLabels;   // (turretColumn: a language pack's labels in the turret's row)
+    const Column underneath =
+        there ? Column() : turretColumn(bgr, ink, turretBand, scales, turretBar, lines, shortLabels);
     // where the labels stand says the layout (layoutOf): a column in the
     // turret's row is one only at the turret's bar, whichever part found it
     auto fits = [&](const Column& c) { return !turretRow(c.labels, frame.size()) || c.score >= turretBar; };
@@ -446,6 +448,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     if (there) panel.note += " where it stood";
     if (byColour) panel.note += " by colour";
     panel.note += model.note;
+    panel.note += shortLabels;
     panel.note += turret.note;
     // (the turret's row in its labels' colour stands on the label words the
     // line reader read there, under the turret's bar too: turretByColour)

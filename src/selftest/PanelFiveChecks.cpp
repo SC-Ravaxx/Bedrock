@@ -2,11 +2,58 @@
 // writing, its looks summed and steadied. Called from the break model's checks,
 // where these checks stood among rocks of one loadout.
 #include "FiveListSum.h"
+#include "FiveTally.h"
 #include "SelfTestSupport.h"
 #include "PanelFiveModel.h"
 #include "RockLookPace.h"
 
 namespace selftest_detail {
+
+// Feedback 9 (20 December 2026, 5.0 LIVE, Linux, SDR 2560x1440): the MOLE
+// turret's row with a language pack's labels - RESULTS, MASS:, RES:, INST:,
+// COMP. -, a cut of his snapshot 115116 put back at its place: Quantainium,
+// 3092 kg, +10% 72%, -10% 25.82, 2.23 SCU. Without the line reader nothing is
+// seen (the game's label column stands at 0.52 there, under the turret's
+// bar); with it the short labels' column stands at the bar at the labels, the
+// look as one the game's column found there (not weak), and two looks give
+// the rock by line.
+void checkFiveTurretShortLabels(bool& allPassed) {
+    [&] {
+        const cv::Mat cut = testPicture("scanpanel/panel5_turret_short.png", L"SELFTEST_FIVE_TURRET_SHORT");
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(false);
+        const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, 1086, 1048, cv::Size(2560, 1440));
+        SCMiner::TextLineReader* const lines = panelLinesFive();
+        SCMiner::ScanPanel bare, read;
+        const bool bareSees = !cut.empty() && SCMiner::readPanelFive(screen, bare, nullptr);
+        const bool linesSee = !cut.empty() && lines && lines->ready() && SCMiner::readPanelFive(screen, read, lines);
+        const SCMiner::FiveLook look = SCMiner::lastFiveLook();
+        SCMiner::FiveSteadier steady;   // (as the app's: RockFeed.cpp - the steadier reads, the tally gives)
+        steady.readRowsWith(lines);
+        steady.readByLabel(true);
+        steady.twoVoices(true);
+        SCMiner::FiveTally tally;
+        SCMiner::RockStats rock;
+        bool given = false;
+        for (int i = 0; i < 2 && linesSee; i++) {
+            SCMiner::ScanPanel p;
+            SCMiner::FiveLook l;
+            SCMiner::readPanelFive(screen, p, lines, &l);
+            SCMiner::RockStats steadied;
+            steady.add(l, steadied);
+            given = tally.add(SCMiner::fiveReadsOf(steady.lastLook(), true), rock);
+        }
+        allPassed &= check(!bareSees && linesSee && std::abs(read.labels.x - 1116) <= 6 &&
+                               std::abs(read.labels.y - 1140) <= 6 && look.seen && !look.byColourOnly &&
+                               !look.colourBelowBar && read.note.find("turret by short labels") != std::string::npos &&
+                               given && rock.mass == 3092.0f && rock.resistance == 72.0f &&
+                               std::abs(rock.instability - 25.82f) < 1e-3f,
+                           "5.0 panel on the MOLE turret with a language pack's labels (MASS: RES: INST:): nothing "
+                           "without the line reader; with it the short labels' column at the turret's bar, a clean "
+                           "look, and two looks give 3092, 72%, 25.82 by line (got " + bare.note.substr(0, 60) +
+                               " / " + read.note.substr(0, 150) + " / " + steady.note() + ")");
+    }();
+}
 
 void checkFivePanel(bool& allPassed) {
     // 5.0 prints the laser's modifier in front of the figure, and the
@@ -214,6 +261,7 @@ void checkFivePanel(bool& allPassed) {
                                    "alone gives none (got " + byInk.note.substr(0, 60) + " / " +
                                        byWords.note.substr(0, 150) + ")");
             }
+            checkFiveTurretShortLabels(allPassed);
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
             // mapped): 4975, 24%, 168.58, 15.04 SCU. The resistance reads

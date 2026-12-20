@@ -212,8 +212,12 @@ cv::Rect turretBandOf(const cv::Size& frame) {
 // The label column over a part of the frame's ink, at the sizes given:
 // coarse at half size, then about the best place at full size
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales) {
+    return findColumnOf(columnShape(), ink, part, scales);
+}
+
+// ...in another shape of the column (a language pack's labels: FiveTurret.cpp)
+Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales) {
     Column best;
-    const cv::Mat& shape = columnShape();
     if (shape.empty() || part.width < 60 || part.height < 60) return best;
     constexpr double COARSE = 0.5;
     cv::Mat half;

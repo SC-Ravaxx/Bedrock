@@ -75,6 +75,7 @@ struct Column {
 cv::Rect bandOf(const cv::Size& frame);
 cv::Rect turretBandOf(const cv::Size& frame);
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
+Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
 // ...and the labels' own colour where a column stands sure, and the ink of
 // that colour (columnByColour in PanelFive.cpp)
 bool labelColourAt(const cv::Mat& bgr, const cv::Mat& ink, const Column& column, cv::Vec3f& colour);
@@ -86,7 +87,7 @@ cv::Mat colourInkOf(const cv::Mat& bgr, const cv::Mat& ink, const cv::Vec3f& col
 Column refineColumnAt(const cv::Mat& ink, const cv::Point2d& at, double scale, double screen);
 bool labelWordLike(const std::string& text, const std::string& word);
 int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines,
-                 std::string* texts = nullptr);
+                 std::string* texts = nullptr, const char* const* words = nullptr);
 
 // FiveTurret.cpp: the MOLE turret's row found in its labels' own colour,
 // from the column the ink saw there under the turret's bar (readPanelFive)
@@ -97,6 +98,10 @@ struct TurretLook {
 };
 TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& underneath, double screen,
                           const cv::Rect& turretBand, double floorBar, double turretBar, TextLineReader& lines);
+// ...and the turret's label column in the turret's band: the game's labels,
+// or a language pack's (MASS: RES: INST:) where the line reader reads them
+Column turretColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& turretBand,
+                    const std::vector<double>& scales, double turretBar, TextLineReader* lines, std::string& note);
 
 // One line of the panel brought to size 1: its ink, the lettering's top and
 // bottom, and its pieces of ink in words, left to right. A piece is what is
