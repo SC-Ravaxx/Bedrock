@@ -161,10 +161,8 @@ void markGamescopeOverlay(WId window) {
     xcb_flush(c);
 }
 
-// WS_EX_TRANSPARENT on a top-level window - the overlay over the game - lets every click through to the window under
-// it, as on Windows: an empty X input shape, Qt::WindowTransparentForInput on its QWindow. qxcbwindow.cpp
-// setWindowFlags sets that in place (event mask, input shape); QWidget::setWindowFlags would make a new X window, and
-// the overlay would blink and lose its place each time the window in front changes.
+// WS_EX_TRANSPARENT on a top-level window lets every click through, as on Windows: an empty X input shape, set in
+// place by QWindow's WindowTransparentForInput (QWidget::setWindowFlags makes a new X window: the overlay blinks)
 void applyInputTransparency(HWND h) {
     if (!h->alive() || !isTopLevel(h)) return;
     QWindow* win = h->w()->windowHandle();
@@ -184,9 +182,8 @@ void keepInputShape(HWND h) {
     }
 }
 
-// Windows tells each top-level window of a program when the program comes in front or leaves it (WM_ACTIVATEAPP):
-// here when Qt's application state turns active - one of Bedrock's windows got the keyboard - or stops being so.
-// Connected with the first window.
+// WM_ACTIVATEAPP to each top-level window, as Windows tells it, when Qt's application state turns active (one of
+// Bedrock's windows got the keyboard) or stops being so; connected with the first window
 void tellActivateApp() {
     static bool connected = false;
     if (connected || !qGuiApp) return;
@@ -274,10 +271,8 @@ protected:
     }
     void mousePressEvent(QMouseEvent* e) override { press(e); }
     void mouseDoubleClickEvent(QMouseEvent* e) override {
-        // Windows' WM_NCLBUTTONDBLCLK where the point is the window's caption
-        // (LinuxWindows::doubleClicksCaption - the overlay goes back to the
-        // full window), posted as Windows does, a drag the press began ended
-        // first; elsewhere a click, as no class here asks for double clicks
+        // On the caption (WM_NCHITTEST) WM_NCLBUTTONDBLCLK, posted as Windows does after the press's drag ends -
+        // the overlay goes back to the full window; elsewhere a click, as no class here asks for double clicks
         if (e->button() == Qt::LeftButton && h_->alive()) {
             const QPoint global = e->globalPosition().toPoint();
             const LRESULT hit = callProc(h_, WM_NCHITTEST, 0, MAKELPARAM(global.x(), global.y()));
@@ -391,10 +386,8 @@ private:
     // window and the pointer stood when the button went down
     bool dragging_ = false;
     QPoint windowAtPress_, pointerAtPress_;
-    // Nobody activates a window that bypasses the window manager on a press,
-    // Qt neither: the shim asks it as Windows does (WM_MOUSEACTIVATE) and
-    // gives it the keyboard (LinuxWindows::activatesOnPress) - Bedrock's keys
-    // then work on the clicked overlay
+    // Nobody activates a window that bypasses the window manager on a press, Qt neither: asked as Windows asks it
+    // (WM_MOUSEACTIVATE), it gets the keyboard where the answer says so (LinuxWindows::activatesOnPress)
     void activateOnPress(Qt::MouseButton button) {
         QWidget* top = window();
         if (top->isActiveWindow() || !(top->windowFlags() & Qt::X11BypassWindowManagerHint)) return;

@@ -93,21 +93,16 @@ std::string describe(const std::string& qtTook, const std::string& asked, bool o
 void setNote(const std::string& note);
 const std::string& note();
 
-// What is in front (Windows' foreground window, OverlayStrip::Front): Bedrock while one of its windows has the
-// keyboard (`bedrockActive`, Qt's application state); the game while X11's window manager names the game's X11 window
-// active (`active`; `game` is the window the scan reads, never one of Bedrock's own) - or, for a game on the Wayland
-// desktop itself read through the portal (`portalGame`, no X11 window), while it names none of another program's
-// (MarkerLabelX11::waylandGameInFront); another program while it names another; None otherwise, one of Bedrock's
-// windows named while Qt says none has the keyboard too (between two)
+// What is in front: Bedrock while Qt says it has the keyboard; the game while X11 names `game` active (never a window
+// of Bedrock's own; a portal game as the marker label decides it); another program; None between two
 OverlayStrip::Front frontOf(bool bedrockActive, const std::optional<std::uint32_t>& active, std::uint32_t activePid,
                             std::uint32_t ownPid, std::uint32_t game, bool portalGame);
 // ...as it is now: X11's _NET_ACTIVE_WINDOW kept from the root's PropertyNotify (X11Front.cpp), no round trip per
-// call - it is asked on every round of the window's loop. None where Qt does not run on X11 and Bedrock is not in front.
+// call - asked on every round of the window's loop. None where Qt does not run on X11 and Bedrock is not in front.
 OverlayStrip::Front frontNow();
 
-// Whether the X cursor's picture (XFixes GetCursorImage, ARGB) shows anything: Wine hides the game's pointer with an
-// empty cursor. Measured under Xwayland 24.1 with a stand-in: hidden 1x1, no pixel set; shown, the arrow 10x16 with
-// 94 pixels set - read where the overlay lets clicks through, the X pointer being in the game's window then.
+// Whether the X cursor's picture (XFixes, ARGB) shows anything - Wine hides the pointer with an empty cursor. Xwayland
+// 24.1, stand-in game: hidden 1x1 with no pixel set, shown the arrow 10x16 with 94 set
 bool cursorShown(const std::uint32_t* argb, std::size_t count);
 // The pointer as X shows it (X11Front.cpp): where it is, and whether its cursor shows anything
 struct Pointer {
