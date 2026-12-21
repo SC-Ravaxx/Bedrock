@@ -33,6 +33,19 @@ std::optional<Side> sideNamed(const std::string& word) {
     return std::nullopt;
 }
 
+bool doubleClicks(const std::optional<PointerPress>& before, const PointerPress& now, unsigned windowMs, int width,
+                  int height) {
+    if (!before) return false;
+    // (unsigned: the clock's wrap after 49.7 days still gives the time between; twice the distance, so an odd
+    // rectangle has no half pixel to round)
+    const unsigned between = now.ms - before->ms;
+    return between <= windowMs && 2 * std::abs(now.x - before->x) <= width && 2 * std::abs(now.y - before->y) <= height;
+}
+
+Standing backBeside(const Box& card, const Box& screen, Side now) {
+    return {sideFor(card, screen, now), std::nullopt, false};
+}
+
 Box restOf(const Box& window, Side side, int strip) {
     Box rest = window;
     if (side == Side::Left) rest.left += strip;

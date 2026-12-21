@@ -90,8 +90,12 @@ LRESULT MinerGUI::handleStripMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         case WM_LBUTTONDOWN: {
             const int x = (short)LOWORD(lParam), y = (short)HIWORD(lParam);
-            if (overStripGrip(x, y)) startStripDrag();
-            else pressOverlayStrip(x, y);
+            if (overStripGrip(x, y)) {
+                pressStripGrip(x, y);
+            } else {
+                gripPress_.reset();   // (a press elsewhere ends a double click's count)
+                pressOverlayStrip(x, y);
+            }
             return 0;
         }
         case WM_LBUTTONUP:
@@ -173,6 +177,29 @@ void MinerGUI::endStripDrag() {
     }
     updateStripClickThrough();
     if (strip_) InvalidateRect(strip_, nullptr, FALSE);
+}
+
+// A press on the grip at (x, y) of its window: with the press before it a double click as the system counts one
+// (OverlayStrip::doubleClicks: its time and rectangle) - the strip back beside the card as if it had never been docked
+// or moved by hand (putStripBack), saved at once as a drop is -, else the start of a drag. Telling it here, not by
+// CS_DBLCLKS: the same on Windows and in the Linux shim, the icons' presses as they are. A third press counts anew.
+void MinerGUI::pressStripGrip(int x, int y) {
+    POINT at = {x, y};
+    ClientToScreen(strip_, &at);
+    const OverlayStrip::PointerPress now{(int)at.x, (int)at.y, (unsigned)GetTickCount()};
+    const bool twice = OverlayStrip::doubleClicks(gripPress_, now, GetDoubleClickTime(),
+                                                  GetSystemMetrics(SM_CXDOUBLECLK), GetSystemMetrics(SM_CYDOUBLECLK));
+    gripPress_ = twice ? std::nullopt : std::optional<OverlayStrip::PointerPress>(now);
+    if (!twice) {
+        startStripDrag();
+        return;
+    }
+    putStripBack();
+    noteCursorLog(std::string("strip: back beside the card by a double click on its grip") +
+                  (inFront() == OverlayStrip::Front::Game ? ", game in front" : ""));
+    if (!headless_) saveWindowPlace();
+    updateStripClickThrough();
+    InvalidateRect(strip_, nullptr, FALSE);
 }
 
 }  // namespace SCMiner

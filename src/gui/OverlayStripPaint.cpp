@@ -341,6 +341,25 @@ bool MinerGUI::dockDroppedStrip() {
     return true;
 }
 
+// The way back, a double click on the grip (S::backBeside): beside the card as if it had never been docked or moved by
+// hand - the side of the card's screen half, no side kept, no place of its own (window.txt loses strip_side,
+// strip_left and strip_top) -, card and column whole on the card's screen as one. Pictures keep the side the shot set.
+void MinerGUI::putStripBack() {
+    RECT card = {};
+    if (!hwnd_ || !GetWindowRect(hwnd_, &card)) return;
+    const S::Box screen = screenAt({(card.left + card.right) / 2, card.top + scale(12)});
+    const S::Standing back = S::backBeside(asBox(card), screen, stripSide_);
+    stripKept_ = back.kept;
+    stripPlaced_ = back.placed;
+    if (!headless_ && screen.width() > 0) {
+        stripSide_ = back.side;
+        const int w = (int)(card.right - card.left), h = (int)(card.bottom - card.top);
+        const POINT at = overlayOnMonitor({card.left - dockedLeftPx(), card.top}, w + dockedStripPx(), h);
+        SetWindowPos(hwnd_, nullptr, at.x + dockedLeftPx(), at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    placeStripWindow();
+}
+
 // A drag ended: the strip to the side of the screen's edge the overlay is nearer now - to the side he docked it on
 // where it fits beside the card there (S::sideKept). On a flip the card stays where it was dropped and the strip goes
 // to its other side, the two kept on their screen - decided once more where that move brought another screen's DPI

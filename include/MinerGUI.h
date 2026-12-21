@@ -1941,6 +1941,11 @@ private:
     void dragStrip();
     void endStripDrag();
     bool dockDroppedStrip();                   // ...let go at the card's side: beside it there again
+    // A press on the grip: a drag, or with the press before it (gripPress_) a double click - the way back
+    // (putStripBack): beside the card as if it had never been docked or moved by hand
+    std::optional<OverlayStrip::PointerPress> gripPress_;
+    void pressStripGrip(int x, int y);
+    void putStripBack();
     // Settings > Overlay, "Clicks go through to the game" while the game is in front: on, as before; window.txt
     bool overlayClicksThrough_ = true;
     static constexpr int HIT_CLICKS_THROUGH = 30;   // its box (paintSettings)

@@ -45,6 +45,26 @@ Side sideKept(const Box& rest, const Box& screen, std::optional<Side> kept, Side
 const char* sideWord(Side side);
 std::optional<Side> sideNamed(const std::string& word);
 
+// The way back (his word 21 Dec 2026): a double click on the strip's grip puts it back as if it had never been docked
+// or moved by hand. A press of the pointer, where on the screen and when (GetTickCount's clock); whether `now` makes a
+// double click with the press before it as the system counts one - within `windowMs` (GetDoubleClickTime) and inside
+// the `width` x `height` rectangle round the first press (SM_CXDOUBLECLK, SM_CYDOUBLECLK). None before: not.
+struct PointerPress {
+    int x = 0, y = 0;
+    unsigned ms = 0;
+};
+bool doubleClicks(const std::optional<PointerPress>& before, const PointerPress& now, unsigned windowMs, int width,
+                  int height);
+
+// ...and where it puts the strip: beside the card on the side of the card's screen half (sideFor), no side kept, no
+// place of its own
+struct Standing {
+    Side side;
+    std::optional<Side> kept;
+    bool placed;
+};
+Standing backBeside(const Box& card, const Box& screen, Side now);
+
 // The overlay without its strip, `strip` px wide on `side`; the strip alone; and the window round such a rest
 Box restOf(const Box& window, Side side, int strip);
 Box stripOf(const Box& window, Side side, int strip);

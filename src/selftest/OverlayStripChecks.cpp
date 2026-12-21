@@ -1,10 +1,16 @@
 // The self-test of the overlay's strip of Bedrock's windows (OverlayStrip.h): its side by the nearer screen edge, a
-// flip kept on the screen, the side kept where it was docked by hand, the icons' hit test, the open windows' look, and
-// the switch for clicks through the overlay; and the keys held in the game when Bedrock gets them (HeldKeys.h).
+// flip kept on the screen, the side kept where it was docked by hand and the way back by a double click on its grip,
+// the icons' hit test, the open windows' look, and the switch for clicks through the overlay; and the keys held in the
+// game when Bedrock gets them (HeldKeys.h).
 #include "SelfTestSupport.h"
 #include "OverlayStrip.h"
 #include "HeldKeys.h"
 #include "LinuxWindows.h"
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include "Win32Shim.h"   // GetDoubleClickTime, SM_CXDOUBLECLK
+#endif
 
 namespace selftest_detail {
 
@@ -550,6 +556,72 @@ void checkOverlayStripKeptSide(bool& allPassed) {
                            !S::sideNamed("Left") && !S::sideNamed("1"),
                        "Overlay strip: the kept side through window.txt (strip_side=left or right) and back; another "
                        "word keeps none");
+}
+
+// The way back (his word 21 Dec 2026): a double click on the grip, two presses as the system counts a double click,
+// puts the strip beside the card as if it had never been docked or moved by hand
+void checkOverlayStripBack(bool& allPassed) {
+    using P = S::PointerPress;
+    const unsigned windows[] = {200, 500, 900};   // GetDoubleClickTime: Windows' default 500, its slider 200-900
+    const int boxes[][2] = {{4, 4}, {10, 10}, {7, 5}};   // SM_CXDOUBLECLK x SM_CYDOUBLECLK: Windows 4, Qt 2 x 5
+    bool twice = true, notTwice = true;
+    for (const unsigned window : windows) {
+        for (const auto& box : boxes) {
+            const int w = box[0], h = box[1];
+            const P first{1900, 300, 70000};
+            // in time and near: up to the window's last millisecond, anywhere in the rectangle round the first press
+            for (unsigned dt = 0; dt <= window; dt += window / 10) {
+                for (int dx = -w / 2; dx <= w / 2; dx++) {
+                    for (int dy = -h / 2; dy <= h / 2; dy++) {
+                        twice &= S::doubleClicks(first, P{first.x + dx, first.y + dy, first.ms + dt}, window, w, h);
+                    }
+                }
+            }
+            twice &= S::doubleClicks(first, P{first.x, first.y, first.ms + window}, window, w, h);
+            // a millisecond too slow, a pixel out of the rectangle either way, no press before
+            notTwice &= !S::doubleClicks(first, P{first.x, first.y, first.ms + window + 1}, window, w, h) &&
+                        !S::doubleClicks(first, P{first.x + w / 2 + 1, first.y, first.ms + 1}, window, w, h) &&
+                        !S::doubleClicks(first, P{first.x - w / 2 - 1, first.y, first.ms + 1}, window, w, h) &&
+                        !S::doubleClicks(first, P{first.x, first.y + h / 2 + 1, first.ms + 1}, window, w, h) &&
+                        !S::doubleClicks(first, P{first.x, first.y - h / 2 - 1, first.ms + 1}, window, w, h) &&
+                        !S::doubleClicks(std::nullopt, first, window, w, h);
+        }
+    }
+    // the clock's wrap after 49.7 days between the two presses
+    twice &= S::doubleClicks(P{10, 10, 0xFFFFFF00u}, P{10, 10, 0x40u}, 500, 4, 4);
+    notTwice &= !S::doubleClicks(P{10, 10, 0xFFFFFF00u}, P{10, 10, 0x200u}, 500, 4, 4);
+    allPassed &= check(twice, "Overlay strip: two presses on its grip within the system's double-click time, the "
+                              "second inside its rectangle round the first, make a double click - at 200-900 ms, "
+                              "4x4 to 10x10 px, across the clock's wrap");
+    allPassed &= check(notTwice, "Overlay strip: a second press a millisecond too slow or a pixel out of the "
+                                 "rectangle either way, or a press with none before it, makes no double click");
+
+    // ...and puts the strip back: the side of the card's screen half, no side kept, no place of its own - and the
+    // arrangements after it keep that side as before (sideKept with none kept is sideFor)
+    const int lefts[] = {0, 1920, -2560};
+    const S::Side sides[] = {S::Side::Left, S::Side::Right};
+    bool back = true;
+    for (int left : lefts) {
+        const S::Box screen{left, 0, left + 1920, 1080};
+        for (int x = screen.left - 60; x + 400 <= screen.right + 60; x += 11) {
+            const S::Box card{x, 300, x + 400, 512};
+            for (S::Side now : sides) {
+                const S::Standing put = S::backBeside(card, screen, now);
+                back &= put.side == S::sideFor(card, screen, now) && !put.kept && !put.placed &&
+                        S::sideKept(card, screen, put.kept, put.side, 36) == put.side;
+            }
+        }
+    }
+    allPassed &= check(back, "Overlay strip: a double click on its grip puts it beside the card on the side of the "
+                             "card's screen half, no side kept, no place of its own - and later arrangements keep "
+                             "that side");
+    // the system's figures the grip counts with are there (on Linux the shim's, from Qt's style hints)
+    allPassed &= check(GetDoubleClickTime() > 0 && GetSystemMetrics(SM_CXDOUBLECLK) > 0 &&
+                           GetSystemMetrics(SM_CYDOUBLECLK) > 0,
+                       "Overlay strip: the system's double-click time and rectangle are there for its grip (" +
+                           std::to_string(GetDoubleClickTime()) + " ms, " +
+                           std::to_string(GetSystemMetrics(SM_CXDOUBLECLK)) + "x" +
+                           std::to_string(GetSystemMetrics(SM_CYDOUBLECLK)) + " px)");
 }
 
 }  // namespace selftest_detail

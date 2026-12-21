@@ -23,6 +23,7 @@
 #include <QShortcut>
 #include <QStandardPaths>
 #include <QStringDecoder>
+#include <QStyleHints>
 #include <QTimer>
 #include <QUrl>
 #include <QWheelEvent>
@@ -1856,6 +1857,10 @@ int GetSystemMetrics(int index) {
         case SM_CXVSCROLL: case SM_CYHSCROLL: return 17;
         case SM_CYCAPTION: return 23;
         case SM_CXFRAME: case SM_CYFRAME: return 8;
+        // Qt's distance is how far either way the second press of a double click may lie; Windows' rectangle is
+        // centred on the first
+        case SM_CXDOUBLECLK: case SM_CYDOUBLECLK:
+            return 2 * std::max(1, QGuiApplication::styleHints()->mouseDoubleClickDistance());
         case SM_XVIRTUALSCREEN: return virtualScreen().left();
         case SM_YVIRTUALSCREEN: return virtualScreen().top();
         case SM_CXVIRTUALSCREEN: return virtualScreen().width();
