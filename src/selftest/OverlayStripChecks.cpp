@@ -255,6 +255,23 @@ void checkLinuxOverlay(bool& allPassed) {
 #endif
 }
 
+// A window that bypasses the window manager dragged on Linux: moved off the GUI thread only while the GUI is behind
+void checkLinuxDragFollow(bool& allPassed) {
+#ifndef _WIN32
+    namespace W = SCMiner::LinuxWindows;
+    const long behind = W::FOLLOW_AFTER_MS, keeping = W::FOLLOW_AFTER_MS - 1;
+    allPassed &= check(W::followsDrag(behind, true, true) && W::followsDrag(150, true, true) &&
+                           !W::followsDrag(keeping, true, true) && !W::followsDrag(0, true, true),
+                       "a dragged overlay window is moved off the GUI thread once the GUI is 20 ms behind the pointer "
+                       "(a 150 ms scan stage lost the strip under sway), not while the GUI keeps up");
+    allPassed &= check(!W::followsDrag(150, false, true) && !W::followsDrag(150, true, false),
+                       "...never with the button up (the drag is over) nor while the pointer has not moved since the "
+                       "GUI's last move");
+#else
+    (void)allPassed;
+#endif
+}
+
 // The strip in a window of its own: its size, its grip and its place
 void checkOverlayStripWindow(bool& allPassed) {
     const int percents[] = {100, 110, 125, 150, 200};

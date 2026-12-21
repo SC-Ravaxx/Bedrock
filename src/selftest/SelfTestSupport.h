@@ -288,6 +288,8 @@ void checkCoreHelpers(bool& allPassed);
 void checkOverlayStrip(bool& allPassed);
 // ...and the overlay on Linux as on Windows (LinuxWindows.h; no checks on Windows)
 void checkLinuxOverlay(bool& allPassed);
+// ...its drag kept under the pointer off the GUI thread while the GUI is behind (no checks on Windows)
+void checkLinuxDragFollow(bool& allPassed);
 void checkOverlayStripWindow(bool& allPassed);
 void checkOverlayStripWallet(bool& allPassed);   // the Wallet on the strip, its six icons whole in its window
 void checkOverlayStripDock(bool& allPassed);     // a moved strip let go at the card's side docks there again

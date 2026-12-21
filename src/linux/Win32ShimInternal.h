@@ -177,6 +177,10 @@ struct X11Root {
     uint32_t root = 0;
 };
 X11Root qtX11Root();
+// A drag of a window that bypasses the window manager, told at every move the GUI makes - the pointer and where the
+// window went: kept under the pointer off the GUI thread while the GUI is behind (X11DragFollow.cpp)
+void followDrag(uint32_t window, int pointerX, int pointerY, int windowX, int windowY);
+void endFollowDrag();
 // ...and the same keys for the desktop's portal (PortalHotkeys.cpp), asked
 // for once startHotkeyPortal() has been called
 void wantPortalHotkey(int id, UINT modifiers, UINT vk);

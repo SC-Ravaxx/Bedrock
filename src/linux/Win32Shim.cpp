@@ -307,6 +307,7 @@ protected:
                 SCMiner::LinuxWindows::dragTo({windowAtPress_.x(), windowAtPress_.y()},
                                               {pointerAtPress_.x(), pointerAtPress_.y()}, {now.x(), now.y()});
             window()->move(to.x, to.y);
+            followDrag((uint32_t)window()->winId(), now.x(), now.y(), to.x, to.y);
             return;
         }
         if (!(e->buttons() & Qt::LeftButton) || g_capture == h_ || true) {
@@ -371,6 +372,8 @@ private:
                     dragging_ = true;
                     windowAtPress_ = window()->pos();
                     pointerAtPress_ = global;
+                    followDrag((uint32_t)window()->winId(), global.x(), global.y(), windowAtPress_.x(),
+                               windowAtPress_.y());
                     return;
                 }
                 if (QWindow* win = window()->windowHandle()) win->startSystemMove();
@@ -402,6 +405,7 @@ private:
     }
     void endDrag() {
         dragging_ = false;
+        endFollowDrag();
         if (h_->alive()) callProc(h_, WM_EXITSIZEMOVE, 0, 0);
     }
     void reportSize() {
@@ -943,6 +947,13 @@ BOOL SetWindowPos(HWND hwnd, HWND after, int x, int y, int w, int h, UINT flags)
         else wid->show();
     }
     if (flags & SWP_HIDEWINDOW) wid->hide();
+    // The app's own drag of such a window (the strip's grip): moved, not sized, while it holds the pointer with the
+    // button down - kept under the pointer while the GUI is behind
+    if (hwnd == g_capture && (flags & SWP_NOSIZE) && !(flags & SWP_NOMOVE) && bypassesWm(hwnd) &&
+        (QGuiApplication::mouseButtons() & Qt::LeftButton) && wid->internalWinId()) {
+        const QPoint at = QCursor::pos();
+        followDrag((uint32_t)wid->internalWinId(), at.x(), at.y(), wid->x(), wid->y());
+    }
     // TOPMOST puts a window at the top of its band; one out of the window
     // manager's hands stays where X11's stacking had it - under a window
     // mapped since, which then takes its clicks - unless raised
@@ -1649,6 +1660,7 @@ HWND SetCapture(HWND hwnd) {
 BOOL ReleaseCapture() {
     HWND had = g_capture;
     g_capture = nullptr;
+    endFollowDrag();
     if (had && had->alive()) {
         had->w()->releaseMouse();
         callProc(had, WM_CAPTURECHANGED, 0, 0);

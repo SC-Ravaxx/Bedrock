@@ -65,6 +65,7 @@ int runSelfTest() {
     checkOverlayScreens(allPassed);
     checkOverlayStrip(allPassed);
     checkLinuxOverlay(allPassed);
+    checkLinuxDragFollow(allPassed);
     checkOverlayStripWindow(allPassed);
     checkOverlayStripWallet(allPassed);
     checkOverlayStripDock(allPassed);

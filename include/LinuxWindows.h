@@ -122,6 +122,11 @@ bool activatesOnPress(bool noActivate, long answer);
 // window class of Bedrock's asks for double clicks in its client area (CS_DBLCLKS).
 bool doubleClicksCaption(long hit);
 
+// A dragged window that bypasses the window manager is moved off the GUI thread (X11DragFollow.cpp) while the GUI is
+// behind with the button down and the pointer moved: sway gives it no implicit grab, the pointer off it ends the press
+constexpr long FOLLOW_AFTER_MS = 20;   // the GUI moves the strip 2-6 ms after the pointer; a 150 ms scan stage lost it
+bool followsDrag(long msSinceGuiMove, bool buttonDown, bool pointerMoved);
+
 }  // namespace LinuxWindows
 }  // namespace SCMiner
 

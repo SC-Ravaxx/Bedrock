@@ -45,6 +45,10 @@ Point dragTo(Point windowAtPress, Point pointerAtPress, Point pointerNow) {
     return {windowAtPress.x + pointerNow.x - pointerAtPress.x, windowAtPress.y + pointerNow.y - pointerAtPress.y};
 }
 
+bool followsDrag(long msSinceGuiMove, bool buttonDown, bool pointerMoved) {
+    return buttonDown && pointerMoved && msSinceGuiMove >= FOLLOW_AFTER_MS;
+}
+
 std::string describe(const std::string& qtTook, const std::string& asked, bool ownChoice, bool wayland) {
     if (qtTook == "xcb") {
         std::string line = wayland ? "X11 through XWayland on a Wayland desktop" : "X11";
