@@ -458,9 +458,8 @@ void MinerGUI::updateStripClickThrough() {
     if (want != ex) SetWindowLongPtr(strip_, GWL_EXSTYLE, want);
 }
 
-// The pointer as Windows shows it - with a picture, on the strip's window - for S::pointerTakesStrip. On Linux the X
-// cursor's picture (LinuxWindows::pointerNow), asked only with the game in front: while the strip takes the pointer
-// the picture is Bedrock's own, so it keeps it until the pointer leaves it.
+// The pointer as Windows shows it (a picture, on the strip's window) for S::pointerTakesStrip; on Linux the X cursor's
+// picture (LinuxWindows::pointerNow), only with the game in front - Bedrock's own while taken, so taken till it leaves
 bool MinerGUI::stripTakesPointer(S::Front front) const {
 #ifdef _WIN32
     CURSORINFO pointer = {};
