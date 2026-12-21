@@ -16,6 +16,23 @@ Side sideFor(const Box& rest, const Box& screen, Side now) {
     return now;
 }
 
+Side sideKept(const Box& rest, const Box& screen, std::optional<Side> kept, Side now, int strip) {
+    if (!kept) return sideFor(rest, screen, now);
+    const bool fits = *kept == Side::Left ? rest.left - strip >= screen.left : rest.right + strip <= screen.right;
+    if (fits) return *kept;
+    return *kept == Side::Left ? Side::Right : Side::Left;
+}
+
+const char* sideWord(Side side) {
+    return side == Side::Left ? "left" : "right";
+}
+
+std::optional<Side> sideNamed(const std::string& word) {
+    if (word == sideWord(Side::Left)) return Side::Left;
+    if (word == sideWord(Side::Right)) return Side::Right;
+    return std::nullopt;
+}
+
 Box restOf(const Box& window, Side side, int strip) {
     Box rest = window;
     if (side == Side::Left) rest.left += strip;
@@ -37,9 +54,9 @@ Box windowOf(const Box& rest, Side side, int strip) {
     return window;
 }
 
-Settled settle(const Box& window, Side now, int strip, const Box& screen) {
+Settled settle(const Box& window, Side now, int strip, const Box& screen, std::optional<Side> kept) {
     const Box rest = restOf(window, now, strip);
-    const Side side = sideFor(rest, screen, now);
+    const Side side = sideKept(rest, screen, kept, now, strip);
     if (side == now) return {now, window};
     Box moved = windowOf(rest, side, strip);
     const int w = moved.width();

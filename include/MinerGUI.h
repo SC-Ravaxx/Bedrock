@@ -1911,6 +1911,9 @@ private:
     // ---- the strip of Bedrock's windows beside the overlay (OverlayStrip.h, OverlayStripPaint.cpp) ----
     // On the side of the screen's edge the overlay is nearer: decided when it opens and when a drag ends
     OverlayStrip::Side stripSide_ = OverlayStrip::Side::Right;
+    // ...or on the side he docked it on by letting it go there, kept in window.txt (strip_side) while the strip fits
+    // beside the card on it (OverlayStrip::sideKept); a drag away leaves it for when the strip stands beside again
+    std::optional<OverlayStrip::Side> stripKept_;
     // ...in a window of its own (OverlayStripWindow.cpp): topmost, never activated, beside the card or at a place of
     // its own - kept in window.txt (strip_left, strip_top) and back where a screen holds it
     HWND strip_ = nullptr;

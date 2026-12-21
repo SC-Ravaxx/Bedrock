@@ -293,6 +293,7 @@ void checkLinuxDragFollow(bool& allPassed);
 void checkOverlayStripWindow(bool& allPassed);
 void checkOverlayStripWallet(bool& allPassed);   // the Wallet on the strip, its six icons whole in its window
 void checkOverlayStripDock(bool& allPassed);     // a moved strip let go at the card's side docks there again
+void checkOverlayStripKeptSide(bool& allPassed); // ...and keeps that side while it fits there, across a restart
 // AppChecks.cpp: the app's shared helpers (src/app)
 void checkAppServices(bool& allPassed);
 // CommunityChecks.cpp: the Community page's core (Crews.h)

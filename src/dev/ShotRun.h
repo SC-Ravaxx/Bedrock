@@ -34,6 +34,8 @@ struct ShotRun {
     void shootPhone(SCMiner::PhoneServer::View view, int devicePixels, const std::string& name);
     // ShotsStripWindow.cpp: the overlay's card and its strip's window on a desk, the strip beside the card
     void shootStripDesk(const std::string& name);
+    // ...and the side a drop docked it on, kept at a start and at that screen's edge (OverlayStrip::sideKept)
+    void shootStripSide(const cv::Mat& card, const cv::Mat& strip, SCMiner::OverlayStrip::Side docked, bool ok);
 
     // The run, in the order runScreenshots calls it
     int shootPluginsAlone(const char* from);   // ShotsPlugins.cpp - a run of its own

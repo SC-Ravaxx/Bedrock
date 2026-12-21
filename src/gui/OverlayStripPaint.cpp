@@ -257,13 +257,14 @@ bool MinerGUI::bringUpOverGame(HWND window) {
     return true;
 }
 
-// Opening: the side for the overlay's rest at `restAt` on the screen its middle is on, and the corner of the card with
-// the strip's column beside it (dockedStripPx). Pictures are taken off every screen: theirs is the side the shot sets.
+// Opening: the side for the overlay's rest at `restAt` on the screen its middle is on - the side he docked it on where
+// the strip fits beside it there (S::sideKept) -, and the corner of the card with the strip's column beside it
+// (dockedStripPx). Pictures are taken off every screen: theirs is the side the shot sets.
 POINT MinerGUI::stripSideAt(POINT restAt, int restW, int height) {
     const S::Box rest{(int)restAt.x, (int)restAt.y, (int)restAt.x + restW, (int)restAt.y + height};
     if (!headless_) {
         const S::Box screen = screenAt({restAt.x + restW / 2, restAt.y + scale(12)});
-        if (screen.width() > 0) stripSide_ = S::sideFor(rest, screen, stripSide_);
+        if (screen.width() > 0) stripSide_ = S::sideKept(rest, screen, stripKept_, stripSide_, overlayStripPx());
     }
     const S::Box window = S::windowOf(rest, stripSide_, dockedStripPx());
     return {window.left, window.top};
@@ -323,7 +324,8 @@ void MinerGUI::dragStrip() {
 }
 
 // A drag let go at the card's side (S::dockSide): beside the card there again, no place of its own (window.txt loses
-// strip_left/strip_top), card and column whole on the card's screen as one. False where it was let go elsewhere.
+// strip_left/strip_top and keeps the side: strip_side), card and column whole on the card's screen as one. False
+// where it was let go elsewhere.
 bool MinerGUI::dockDroppedStrip() {
     RECT strip = {}, card = {};
     if (!strip_ || !hwnd_ || !GetWindowRect(strip_, &strip) || !GetWindowRect(hwnd_, &card)) return false;
@@ -331,6 +333,7 @@ bool MinerGUI::dockDroppedStrip() {
     if (!side) return false;
     stripPlaced_ = false;
     stripSide_ = *side;
+    stripKept_ = *side;
     const int w = (int)(card.right - card.left), h = (int)(card.bottom - card.top);
     const POINT at = overlayOnMonitor({card.left - dockedLeftPx(), card.top}, w + dockedStripPx(), h);
     SetWindowPos(hwnd_, nullptr, at.x + dockedLeftPx(), at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -338,9 +341,10 @@ bool MinerGUI::dockDroppedStrip() {
     return true;
 }
 
-// A drag ended: the strip to the side of the screen's edge the overlay is nearer now. On a flip the card stays where
-// it was dropped and the strip goes to its other side, the two kept on their screen - decided once more where that
-// move brought another screen's DPI (S::settleAgain). A strip with a place of its own has no side.
+// A drag ended: the strip to the side of the screen's edge the overlay is nearer now - to the side he docked it on
+// where it fits beside the card there (S::sideKept). On a flip the card stays where it was dropped and the strip goes
+// to its other side, the two kept on their screen - decided once more where that move brought another screen's DPI
+// (S::settleAgain). A strip with a place of its own has no side.
 void MinerGUI::settleOverlayStrip() {
     if (!overlayMode_ || !hwnd_ || headless_ || stripPlaced_) return;
     const auto flip = [this] {
@@ -349,7 +353,7 @@ void MinerGUI::settleOverlayStrip() {
         const S::Box screen = screenAt({(card.left + card.right) / 2, card.top + scale(12)});
         if (screen.width() <= 0) return false;
         const S::Box both = S::windowOf(asBox(card), stripSide_, overlayStripPx());
-        const S::Settled settled = S::settle(both, stripSide_, overlayStripPx(), screen);
+        const S::Settled settled = S::settle(both, stripSide_, overlayStripPx(), screen, stripKept_);
         if (settled.side == stripSide_) return false;
         stripSide_ = settled.side;
         const POINT at = overlayOnMonitor({settled.window.left, settled.window.top}, settled.window.width(),

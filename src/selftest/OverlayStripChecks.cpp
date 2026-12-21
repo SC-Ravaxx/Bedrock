@@ -474,4 +474,82 @@ void checkOverlayStripDock(bool& allPassed) {
                                        "card's middle it keeps its place - at 100-200 %, zoom 0.6-2");
 }
 
+// The side he docked the strip on by a drop is kept (his word 21 Dec 2026: across a restart, at every arrangement)
+// while the strip's column fits beside the card there on the card's screen; at that edge the other, till it fits again
+void checkOverlayStripKeptSide(bool& allPassed) {
+    const int lefts[] = {0, 1920, -2560};
+    const int strips[] = {36, 45, 72};   // the strip's width at 100 %, 125 %, 200 %
+    const S::Side sides[] = {S::Side::Left, S::Side::Right};
+    const auto other = [](S::Side side) { return side == S::Side::Left ? S::Side::Right : S::Side::Left; };
+    const auto restAt = [](int left) { return S::Box{left, 300, left + 400, 512}; };
+    bool fits = true, notFits = true, none = true, back = true;
+    for (int left : lefts) {
+        const S::Box screen{left, 0, left + 1920, 1080};
+        for (int strip : strips) {
+            // from flush with the screen's left edge plus the strip's width to the same at its right edge, either
+            // half - where the screen's half alone (sideFor) gives the other side too
+            for (int x = screen.left + strip; x + 400 + strip <= screen.right; x += 13) {
+                for (S::Side now : sides) {
+                    for (S::Side kept : sides) fits &= S::sideKept(restAt(x), screen, kept, now, strip) == kept;
+                }
+            }
+            // ...and with the strip's column flush with that edge
+            fits &= S::sideKept(restAt(screen.left + strip), screen, S::Side::Left, S::Side::Right, strip) ==
+                        S::Side::Left &&
+                    S::sideKept(restAt(screen.right - 400 - strip), screen, S::Side::Right, S::Side::Left, strip) ==
+                        S::Side::Right;
+            // nearer the kept side's screen edge than the strip's width - a pixel already -, flush or over it
+            for (int in = -20; in < strip; in++) {
+                for (S::Side now : sides) {
+                    notFits &= S::sideKept(restAt(screen.left + in), screen, S::Side::Left, now, strip) ==
+                                   S::Side::Right &&
+                               S::sideKept(restAt(screen.right - 400 - in), screen, S::Side::Right, now, strip) ==
+                                   S::Side::Left;
+                }
+            }
+            // none kept: the screen's half, everywhere on the screen and a little off it
+            for (int x = screen.left - 60; x + 400 <= screen.right + 60; x += 7) {
+                for (S::Side now : sides) {
+                    none &= S::sideKept(restAt(x), screen, std::nullopt, now, strip) ==
+                                S::sideFor(restAt(x), screen, now) &&
+                            S::settle(S::windowOf(restAt(x), now, strip), now, strip, screen).side ==
+                                S::sideFor(restAt(x), screen, now);
+                }
+            }
+            // a drag that ends with the card at the kept side's edge flips the strip, the card where it was let go;
+            // dragged back - into the screen's other half, where its half alone gives the other side -, the kept
+            // side again; and a start at either place gives the same
+            for (S::Side kept : sides) {
+                const S::Box atEdge = restAt(kept == S::Side::Left ? screen.left + strip / 2
+                                                                   : screen.right - 400 - strip / 2);
+                const S::Box movedBack = restAt(kept == S::Side::Left ? screen.right - 700 : screen.left + 300);
+                const S::Settled there = S::settle(S::windowOf(atEdge, kept, strip), kept, strip, screen, kept);
+                const S::Settled again =
+                    S::settle(S::windowOf(movedBack, there.side, strip), there.side, strip, screen, kept);
+                back &= there.side == other(kept) && S::restOf(there.window, there.side, strip) == atEdge &&
+                        again.side == kept && S::restOf(again.window, kept, strip) == movedBack &&
+                        S::sideKept(atEdge, screen, kept, kept, strip) == other(kept) &&
+                        S::sideKept(movedBack, screen, kept, other(kept), strip) == kept;
+            }
+        }
+    }
+    allPassed &= check(fits, "Overlay strip: the side he docked it on is kept wherever the strip fits beside the card "
+                             "there - in the screen's other half too - on screens at x 0, 1920 and -2560, strips "
+                             "36-72 px");
+    allPassed &= check(notFits, "Overlay strip: a kept side the strip does not fit on beside the card (the card "
+                                "nearer that screen edge than the strip's width, a pixel already, or over it) gives "
+                                "the other side");
+    allPassed &= check(none, "Overlay strip: with no side kept the screen's half decides as before (sideFor) - at its "
+                             "opening and where a drag ends");
+    allPassed &= check(back, "Overlay strip: the card dragged to the kept side's screen edge puts the strip on its "
+                             "other side, the card staying where it was let go; dragged back, the kept side again");
+    allPassed &= check(S::sideNamed(S::sideWord(S::Side::Left)) == S::Side::Left &&
+                           S::sideNamed(S::sideWord(S::Side::Right)) == S::Side::Right &&
+                           std::string(S::sideWord(S::Side::Left)) == "left" &&
+                           std::string(S::sideWord(S::Side::Right)) == "right" && !S::sideNamed("") &&
+                           !S::sideNamed("Left") && !S::sideNamed("1"),
+                       "Overlay strip: the kept side through window.txt (strip_side=left or right) and back; another "
+                       "word keeps none");
+}
+
 }  // namespace selftest_detail

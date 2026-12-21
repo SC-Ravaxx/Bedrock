@@ -373,6 +373,8 @@ void MinerGUI::saveWindowPlace() const {
         out << "strip_left=" << stripPlace_.x << std::endl;
         out << "strip_top=" << stripPlace_.y << std::endl;
     }
+    // ...and the side it was docked on by hand (none: the screen's half decides)
+    if (stripKept_) out << "strip_side=" << OverlayStrip::sideWord(*stripKept_) << std::endl;
 }
 
 bool MinerGUI::keptWindowRect(RECT& normal) const {
@@ -419,6 +421,7 @@ int MinerGUI::restoreWindowPlace() {
         else if (key == "overlay_clicks_through") overlayClicksThrough_ = value != 0;
         else if (key == "strip_left") { stripAt.x = value; stripSeen++; }
         else if (key == "strip_top") { stripAt.y = value; stripSeen++; }
+        else if (key == "strip_side") stripKept_ = OverlayStrip::sideNamed(line.substr(eq + 1));
     }
     // the overlay's place is checked against the screens when it opens
     if (overlaySeen == 2) {

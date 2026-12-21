@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace SCMiner {
@@ -35,19 +36,28 @@ struct Box {
 // changes sides, so the side cannot flip back and forth.
 Side sideFor(const Box& rest, const Box& screen, Side now);
 
+// ...and for a strip he docked by letting it go at the card's side (`kept`, his word 21 Dec 2026: kept across a
+// restart): that side while the strip's column, `strip` px wide, lies on `screen` beside the rest there, the other
+// while it does not (the card at that screen edge) - the kept side comes back with the card. None kept: sideFor's.
+Side sideKept(const Box& rest, const Box& screen, std::optional<Side> kept, Side now, int strip);
+
+// The kept side as window.txt holds it (strip_side=left or right), and back; any other word keeps none
+const char* sideWord(Side side);
+std::optional<Side> sideNamed(const std::string& word);
+
 // The overlay without its strip, `strip` px wide on `side`; the strip alone; and the window round such a rest
 Box restOf(const Box& window, Side side, int strip);
 Box stripOf(const Box& window, Side side, int strip);
 Box windowOf(const Box& rest, Side side, int strip);
 
-// Where the overlay stands once a drag ends: the side for its rest, and on a flip the window round the rest where it
-// was dropped, the strip on the other side - moved across onto `screen` as overlayOnMonitor does it (flush at an
-// edge, so the rest moves in by the strip's width)
+// Where the overlay stands once a drag ends: the side for its rest (sideKept: a `kept` side where it fits), and on a
+// flip the window round the rest where it was dropped, the strip on the other side - moved across onto `screen` as
+// overlayOnMonitor does it (flush at an edge, so the rest moves in by the strip's width)
 struct Settled {
     Side side;
     Box window;
 };
-Settled settle(const Box& window, Side now, int strip, const Box& screen);
+Settled settle(const Box& window, Side now, int strip, const Box& screen, std::optional<Side> kept = std::nullopt);
 
 // ...decided once more where the flip's SetWindowPos brought another screen's DPI: that DPI's rect (the new size at
 // the old corner, kept on its screen - OverlayScreens::atNewDpi) can carry the rest across its screen's middle (the
