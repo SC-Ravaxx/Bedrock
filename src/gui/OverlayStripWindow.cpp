@@ -2,6 +2,8 @@
 // overlay's opacity, never activated - a click from the game leaves the game in front with its keys -, beside the
 // overlay's card or at a place of its own. What it draws, where it stands and what a click does are
 // OverlayStripPaint.cpp's.
+// Its grip drags it, Bedrock moving it itself: Windows' caption drag would bring Bedrock in front
+// (OverlayStrip::dragsOverlay).
 #include "GuiInternal.h"
 
 namespace SCMiner {
@@ -65,14 +67,40 @@ LRESULT MinerGUI::handleStripMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return MA_NOACTIVATE;   // what is in front stays there - the game, with its keys
         case WM_NCHITTEST:
             return HTCLIENT;   // never a caption: Windows' drag by it brings the window in front
+        case WM_SETCURSOR:
+            if (LOWORD(lParam) == HTCLIENT) {
+                POINT at = {};
+                GetCursorPos(&at);
+                ScreenToClient(hwnd, &at);
+                if (stripDragging_ || overStripGrip(at.x, at.y)) {
+                    SetCursor(LoadCursor(nullptr, IDC_SIZEALL));
+                    return TRUE;
+                }
+            }
+            break;
         case WM_MOUSEMOVE:
+            if (stripDragging_) {
+                dragStrip();
+                return 0;
+            }
             trackHover(hwnd, stripHover_, lParam);
             return 0;
         case WM_MOUSELEAVE:
             clearHover(hwnd, stripHover_);
             return 0;
-        case WM_LBUTTONDOWN:
-            pressOverlayStrip((short)LOWORD(lParam), (short)HIWORD(lParam));
+        case WM_LBUTTONDOWN: {
+            const int x = (short)LOWORD(lParam), y = (short)HIWORD(lParam);
+            if (overStripGrip(x, y)) startStripDrag();
+            else pressOverlayStrip(x, y);
+            return 0;
+        }
+        case WM_LBUTTONUP:
+            if (!stripDragging_) return 0;
+            if (GetCapture() == hwnd) ReleaseCapture();   // WM_CAPTURECHANGED ends the drag
+            else endStripDrag();                          // (pictures hold no capture)
+            return 0;
+        case WM_CAPTURECHANGED:
+            if (stripDragging_) endStripDrag();
             return 0;
 #ifdef _WIN32
         // Another screen's DPI: no new size - it is drawn at the overlay's scale, so it hands no DPI back and forth
@@ -85,7 +113,10 @@ LRESULT MinerGUI::handleStripMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         case WM_CLOSE:
             return 0;   // it goes with the overlay, not on its own
         case WM_DESTROY:
-            if (hwnd == strip_) strip_ = nullptr;
+            if (hwnd == strip_) {
+                strip_ = nullptr;
+                stripDragging_ = false;
+            }
             return 0;
         default:
             break;
@@ -113,6 +144,33 @@ void MinerGUI::paintStripWindow(HWND hwnd, HDC hdc) {
     SelectObject(memDC, was);
     DeleteObject(bitmap);
     DeleteDC(memDC);
+}
+
+// A press on the grip: the window follows the pointer (dragStrip) till the button is let go. The pointer is held for
+// it, whatever window lies under it - the game's too; pictures hold none.
+void MinerGUI::startStripDrag() {
+    stripDragging_ = true;
+    GetCursorPos(&stripDragFrom_);
+    GetWindowRect(strip_, &stripDragRect_);
+    if (!headless_) SetCapture(strip_);
+    updateStripClickThrough();
+    InvalidateRect(strip_, nullptr, FALSE);
+}
+
+// ...let go, or the pointer taken away: where the window stands now is its place from now on, kept in window.txt -
+// unless it never moved: a press on the grip alone leaves it where it stood
+void MinerGUI::endStripDrag() {
+    stripDragging_ = false;
+    RECT now = {};
+    if (strip_ && GetWindowRect(strip_, &now) && (now.left != stripDragRect_.left || now.top != stripDragRect_.top)) {
+        stripPlaced_ = true;
+        stripPlace_ = {now.left, now.top};
+        noteCursorLog(std::string("strip: moved by its grip") +
+                      (inFront() == OverlayStrip::Front::Game ? ", game in front" : ""));
+        if (!headless_) saveWindowPlace();
+    }
+    updateStripClickThrough();
+    if (strip_) InvalidateRect(strip_, nullptr, FALSE);
 }
 
 }  // namespace SCMiner

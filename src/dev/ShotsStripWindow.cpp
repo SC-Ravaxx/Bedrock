@@ -1,6 +1,8 @@
 // Shots of the overlay's strip in a window of its own (OverlayStripWindow.cpp): the window alone, and on a desk the
 // way it stands - beside the overlay's card on the right and on the left (OverlayStrip::beside). The pictures are the
 // two windows' own, set on the desk where the rules put them.
+// Its grip pressed, and the window dragged to a place of its own (OverlayStrip::dragged); the run's log says what the
+// grip answered.
 #include "ShotRun.h"
 #include "OverlayStrip.h"
 #include "RefineryOrders.h"
@@ -58,7 +60,15 @@ void ShotRun::shootStripWindow() {
         save(onDesk(card, cardAt, alone, right), "strip_desk_right.png", ok && stripOk);
         save(onDesk(card, cardAt, alone, S::beside(cardAt, S::Side::Left, alone.cols, alone.rows, SCREEN)),
              "strip_desk_left.png", ok && stripOk);
+        // ...dragged by its grip from beside the card to under the card's middle
+        const S::Box moved = S::dragged(right, -card.cols / 2, card.rows + alone.cols / 2, SCREEN);
+        save(onDesk(card, cardAt, alone, moved), "strip_desk_moved.png", ok && stripOk);
     }
+    // its grip pressed the way the mouse does it: lit while held; let go where it stood, it stays beside the card
+    std::cout << "strip window, grip pressed: " << gui.pressStripGripForShot(true) << std::endl;
+    pump();
+    shoot(strip, "strip_window_grip.png");
+    std::cout << "strip window, grip let go: " << gui.pressStripGripForShot(false) << std::endl;
     // the windows shut again, the full window
     gui.pressOverlayStripForShot(0);
     gui.railPickForShot(R::Blueprints);

@@ -1427,6 +1427,8 @@ public:
     void overlayStripSideForShot(bool left);
     void overlayInFrontForShot(bool inFront) { frontChanged(inFront); }   // as WM_ACTIVATEAPP says it
     std::string pressOverlayStripForShot(int k);
+    // ...and its grip pressed (true) or let go, the way the mouse does it, said as the hit test and the drag answered
+    std::string pressStripGripForShot(bool down);
     void showKeysForShot(bool on) { showKeys(on); }   // ...and the keys' card, for its windows key
     void scrollKeysForShot(int by) { scrollKeys(by); }   // ...and its list moved, on a window too short for it
     void openUexWelcomeForShot(int step);   // ...and the first start's offer over the main window, the same steps
@@ -1907,6 +1909,9 @@ private:
     bool stripPlaced_ = false;                 // at a place of its own: the card's moves leave it there
     POINT stripPlace_ = {};                    // ...its top left corner there, on the screen
     POINT stripHover_ = {-1, -1};              // the pointer over it, in its pixels
+    bool stripDragging_ = false;               // its grip held down
+    POINT stripDragFrom_ = {};                 // ...where the pointer was then, on the screen
+    RECT stripDragRect_ = {};                  // ...and the window
     static LRESULT CALLBACK StripProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT handleStripMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     void paintStripWindow(HWND hwnd, HDC hdc);
@@ -1919,7 +1924,11 @@ private:
     POINT overlayOpensAt(POINT restAt, int width, int height);   // the card's corner as the overlay opens
     void restoreStripPlace();                  // ...the strip's own place, where a screen still holds it
     void placeStripWindow();                   // at its own place or beside the card, at the overlay's size
+    bool overStripGrip(int x, int y) const;    // a point of its window on the grip
     void drawStripGrip(Gdiplus::Graphics& g, const OverlayStrip::Layout& l) const;
+    void startStripDrag();
+    void dragStrip();
+    void endStripDrag();
     // Settings > Overlay, "Clicks go through to the game" while the game is in front: on, as before; window.txt
     bool overlayClicksThrough_ = true;
     static constexpr int HIT_CLICKS_THROUGH = 30;   // its box (paintSettings)
@@ -1960,7 +1969,7 @@ private:
     void drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const;
     // The overlay's extended style as the window in front wants it, `now` as it is: its clicks through to the game or
     // taken (OverlayStrip::clickThrough) - `taken` where the game's pointer shows on the strip's window
-    // (OverlayStrip::pointerTakesStrip) -; and the strip's window's style so, never activated
+    // (OverlayStrip::pointerTakesStrip) or its grip is held -; and the strip's window's style so, never activated
     LONG_PTR overlayExStyle(LONG_PTR now, bool taken) const;
     void updateStripClickThrough();
     bool stripTakesPointer(OverlayStrip::Front front) const;

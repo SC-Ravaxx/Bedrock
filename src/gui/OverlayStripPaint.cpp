@@ -151,11 +151,15 @@ void MinerGUI::drawOverlayStrip(Gdiplus::Graphics& g, float width, float height)
     drawStripGrip(g, l);
 }
 
-// The grip under the icons, the draft's six dots in the icons' plain ink
+// The grip under the icons, the draft's six dots in the icons' plain ink; lit as an icon is under the pointer, and
+// while it drags
 void MinerGUI::drawStripGrip(Gdiplus::Graphics& g, const S::Layout& l) const {
     const S::Area grip = S::gripOf(l, S::ITEMS.size());
     const float s = l.unit;
-    Gdiplus::SolidBrush ink(COL_TEXT_DIM);
+    const bool hot = stripDragging_ ||
+                     (stripHover_.x >= 0 && grip.contains(stripHover_.x / overlayZoom_, stripHover_.y / overlayZoom_));
+    if (hot) fillRoundRect(g, Gdiplus::RectF(grip.x, grip.y, grip.w, grip.h), S::RADIUS * s, COL_CARD);
+    Gdiplus::SolidBrush ink(hot ? COL_TEXT : COL_TEXT_DIM);
     const float dot = S::GRIP_DOT * s, pitch = S::GRIP_PITCH * s;
     const float middleX = grip.x + grip.w / 2, middleY = grip.y + grip.h / 2;
     for (int column = 0; column < 2; column++) {
@@ -171,6 +175,14 @@ int MinerGUI::overlayStripItem(int clientX, int clientY) const {
     RECT rc = {};
     GetClientRect(strip_, &rc);
     return S::itemAt(stripLayout(rc.right / overlayZoom_), clientX / overlayZoom_, clientY / overlayZoom_);
+}
+
+bool MinerGUI::overStripGrip(int x, int y) const {
+    if (!overlayMode_ || !strip_) return false;
+    RECT rc = {};
+    GetClientRect(strip_, &rc);
+    const S::Area grip = S::gripOf(stripLayout(rc.right / overlayZoom_), S::ITEMS.size());
+    return grip.contains(x / overlayZoom_, y / overlayZoom_);
 }
 
 // A click on an icon (S::pressOf): its window opened where it is shut and shut where it is open, as the rail's click
@@ -273,9 +285,10 @@ void MinerGUI::restoreStripPlace() {
 }
 
 // The strip's window where it stands (S::placeOf): at its own place, whole on that screen - where it stands is its
-// place then -, or beside the card; at the size the overlay's scale gives it. Pictures are taken off every screen.
+// place then -, or beside the card; at the size the overlay's scale gives it. Not while its grip drags it; pictures
+// are taken off every screen.
 void MinerGUI::placeStripWindow() {
-    if (!strip_ || !hwnd_ || !overlayMode_) return;
+    if (!strip_ || !hwnd_ || !overlayMode_ || stripDragging_) return;
     const int w = overlayStripPx(), h = stripWindowH();
     if (headless_) {
         SetWindowPos(strip_, nullptr, -32000, -32000, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -293,6 +306,16 @@ void MinerGUI::placeStripWindow() {
     const S::Box to = S::placeOf(own, ownScreen, asBox(card), stripSide_, w, h, cardScreen);
     if (own) stripPlace_ = {to.left, to.top};
     SetWindowPos(strip_, nullptr, to.left, to.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// The grip dragged: the window as far from where it was as the pointer went, whole on the pointer's screen
+// (S::dragged). Pictures show the look of it, the window staying off every screen.
+void MinerGUI::dragStrip() {
+    POINT now = {};
+    if (!strip_ || headless_ || !GetCursorPos(&now)) return;
+    const S::Box to = S::dragged(asBox(stripDragRect_), now.x - stripDragFrom_.x, now.y - stripDragFrom_.y,
+                                 screenAt(now));
+    SetWindowPos(strip_, nullptr, to.left, to.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // A drag ended: the strip to the side of the screen's edge the overlay is nearer now. On a flip the card stays where
@@ -398,20 +421,20 @@ const char* MinerGUI::takeFront() {
 #endif
 
 // Clicks through to the game or taken (S::clickThrough), `taken` where the game's pointer takes the strip's window
-// (stripTakesPointer): the card, which no longer holds the strip, never takes the game's pointer
+// (stripTakesPointer) or its grip is held: the card, which no longer holds the strip, never takes the game's pointer
 LONG_PTR MinerGUI::overlayExStyle(LONG_PTR now, bool taken) const {
     const bool through =
         S::clickThrough(overlayMode_, frontNow(), overlayClicksThrough_, taken, (now & WS_EX_TRANSPARENT) != 0);
     return through ? (now | WS_EX_TRANSPARENT) : (now & ~WS_EX_TRANSPARENT);
 }
 
-// The strip's window as the card, taking the clicks where the game's pointer shows on it; WS_EX_NOACTIVATE always -
-// a click from the game never brings Bedrock in front: in the pointer's log of 20 Dec 2026 Bedrock came in front
-// 0.2 s after the strip took the game's pointer, twice, while it was part of the overlay
+// The strip's window as the card, taking the clicks where the game's pointer shows on it and while its grip drags
+// it; WS_EX_NOACTIVATE always - a click from the game never brings Bedrock in front: in the pointer's log of 20 Dec
+// 2026 Bedrock came in front 0.2 s after the strip took the game's pointer, twice, while it was part of the overlay
 void MinerGUI::updateStripClickThrough() {
     if (!strip_) return;
     const LONG_PTR ex = GetWindowLongPtr(strip_, GWL_EXSTYLE);
-    const LONG_PTR want = overlayExStyle(ex, stripTakesPointer(frontNow())) | WS_EX_NOACTIVATE;
+    const LONG_PTR want = overlayExStyle(ex, stripDragging_ || stripTakesPointer(frontNow())) | WS_EX_NOACTIVATE;
     if (want != ex) SetWindowLongPtr(strip_, GWL_EXSTYLE, want);
 }
 
@@ -475,6 +498,22 @@ std::string MinerGUI::pressOverlayStripForShot(int k) {
     const bool is = stripWindowOpen(S::ITEMS[(size_t)k]);
     return std::string(where == HTCLIENT ? "HTCLIENT" : "not client") + ", " + (was ? "open" : "shut") + " -> " +
            (is ? "open" : "shut");
+}
+
+// ...and its grip, pressed at its middle or let go there
+std::string MinerGUI::pressStripGripForShot(bool down) {
+    if (!strip_ || !overlayMode_) return "no overlay";
+    RECT rc = {};
+    GetClientRect(strip_, &rc);
+    const S::Area grip = S::gripOf(stripLayout(rc.right / overlayZoom_), S::ITEMS.size());
+    const POINT middle = {(LONG)std::lround((grip.x + grip.w / 2) * overlayZoom_),
+                          (LONG)std::lround((grip.y + grip.h / 2) * overlayZoom_)};
+    POINT onScreen = middle;
+    ClientToScreen(strip_, &onScreen);
+    const LRESULT where = SendMessageW(strip_, WM_NCHITTEST, 0, MAKELPARAM(onScreen.x, onScreen.y));
+    SendMessageW(strip_, down ? WM_LBUTTONDOWN : WM_LBUTTONUP, 0, MAKELPARAM(middle.x, middle.y));
+    return std::string(where == HTCLIENT ? "HTCLIENT" : "not client") + (stripDragging_ ? ", dragging" : ", let go") +
+           (stripPlaced_ ? ", a place of its own" : ", beside the overlay");
 }
 
 }  // namespace SCMiner

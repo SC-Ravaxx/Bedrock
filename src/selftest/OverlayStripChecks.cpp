@@ -319,6 +319,25 @@ void checkOverlayStripWindow(bool& allPassed) {
     allPassed &= check(beside, "Overlay strip window: beside the card on its side, flush and level with its top, "
                                "moved up at the screen's foot, whole on its screen");
 
+    // A drag: as far as the pointer went where that stays on the pointer's screen, else whole on it at its edge
+    bool drag = true;
+    const S::Box from{1000, 300, 1036, 500};
+    for (int left : lefts) {
+        const S::Box screen{left, 0, left + 2560, 1440};
+        for (int dx = -6000; dx <= 6000; dx += 250) {
+            for (int dy = -2000; dy <= 2000; dy += 250) {
+                const S::Box got = S::dragged(from, dx, dy, screen);
+                const S::Box moved{from.left + dx, from.top + dy, from.right + dx, from.bottom + dy};
+                const bool fits = moved.left >= screen.left && moved.right <= screen.right && moved.top >= 0 &&
+                                  moved.bottom <= 1440;
+                drag &= got.width() == 36 && got.height() == 200 && got.left >= screen.left &&
+                        got.right <= screen.right && got.top >= 0 && got.bottom <= 1440 && (!fits || got == moved);
+            }
+        }
+    }
+    allPassed &= check(drag, "Overlay strip window: a drag moves it as far as the pointer went, kept whole on the "
+                             "pointer's screen - on screens at x 0, 1920 and -2560");
+
     // With a place of its own it stays there whatever the card does - dragged, flipped, grown -; without one it goes
     // with the card
     const S::Box screen{0, 0, 2560, 1440};

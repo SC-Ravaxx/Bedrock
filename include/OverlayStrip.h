@@ -148,6 +148,10 @@ Box beside(const Box& card, Side side, int width, int height, const Box& screen)
 Box placeOf(const std::optional<Box>& own, const Box& ownScreen, const Box& card, Side side, int width, int height,
             const Box& cardScreen);
 
+// A drag: the window `from` where the drag began, moved as far as the pointer went, whole on `screen` - the
+// pointer's - so it reaches every screen and leaves none
+Box dragged(const Box& from, int dx, int dy, const Box& screen);
+
 // Its own place as window.txt kept it, back on the screen that holds its middle now and whole on it; on none of
 // `screens` (one gone since) none - it stands beside the card again
 std::optional<Box> keptPlace(const Box& kept, const std::vector<Box>& screens);

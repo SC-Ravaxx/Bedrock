@@ -162,6 +162,10 @@ Box placeOf(const std::optional<Box>& own, const Box& ownScreen, const Box& card
     return beside(card, side, width, height, cardScreen);
 }
 
+Box dragged(const Box& from, int dx, int dy, const Box& screen) {
+    return wholeOnScreen({from.left + dx, from.top + dy, from.right + dx, from.bottom + dy}, screen);
+}
+
 std::optional<Box> keptPlace(const Box& kept, const std::vector<Box>& screens) {
     const int x = kept.left + kept.width() / 2, y = kept.top + kept.height() / 2;
     for (const Box& screen : screens) {
