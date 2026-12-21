@@ -233,6 +233,8 @@ void checkComponentGroups(bool& allPassed);
 void checkSignaturesInSpace(bool& allPassed);
 void checkNyxSignatures(bool& allPassed);
 void checkCaptureMasking(bool& allPassed);
+// ...no window of Bedrock's own taken for the game on Linux (LinuxCapture::ownWindow; no checks on Windows)
+void checkLinuxCaptureOwnWindows(bool& allPassed);
 void checkSignatureRepairs(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkOcr(bool& allPassed);
 void checkSignatureTable(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);

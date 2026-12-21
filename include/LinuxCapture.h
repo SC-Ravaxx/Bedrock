@@ -53,6 +53,7 @@ public:
         std::string title;
         std::string wmClass;
         std::string process;     // from _NET_WM_PID, via /proc
+        unsigned long pid = 0;   // its _NET_WM_PID, 0 where it has none
         bool viable = false;     // big enough to be a game window
         // found by its process, title or class (or set by setWindow), not
         // only because it was the one window big enough: a native Wayland
@@ -74,6 +75,9 @@ public:
     // whose game was no X11 window, one as big as both screens together, with
     // neither name nor class, was the only big window, and XGetImage failed on it
     static bool fairGuess(const WindowInfo& w);
+    // Whether a window is one of Bedrock's own, its _NET_WM_PID `ownPid`: never the game. With no game up the one big
+    // window with a title was Bedrock's - the overlay, the full window - and the scan read it (21 Dec 2026)
+    static bool ownWindow(const WindowInfo& w, unsigned long ownPid);
 
     // The game's window. Tried in this order, because each step is a weaker
     // claim than the one before it:
@@ -81,7 +85,7 @@ public:
     //   2. a process whose name looks like the game's
     //   3. a title or class that does
     //   4. when exactly one window is big enough to be a game, that one
-    // Empty when nothing convincing is up.
+    // Never a window of Bedrock's own (ownWindow). Empty when nothing convincing is up.
     std::optional<WindowInfo> gameWindow();
 
     // Use this window and no other, until it goes away (0 to go back to

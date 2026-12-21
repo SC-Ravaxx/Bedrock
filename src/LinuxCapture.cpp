@@ -20,6 +20,7 @@ constexpr int kOk = Success;
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <unistd.h>
 
 namespace SCMiner {
 namespace {
@@ -194,7 +195,8 @@ std::vector<LinuxCapture::WindowInfo> LinuxCapture::windows() {
             if (hint.res_class) { info.wmClass = hint.res_class; XFree(hint.res_class); }
             if (hint.res_name) XFree(hint.res_name);
         }
-        info.process = processOf(pidOf(d, w));
+        info.pid = pidOf(d, w);
+        info.process = processOf(info.pid);
         // 320x240 is the same floor ScreenCapture::gameViewport() uses
         info.viable = wa.width >= 320 && wa.height >= 240;
         found.push_back(info);
@@ -210,8 +212,15 @@ bool LinuxCapture::fairGuess(const WindowInfo& w) {
     return w.viable && (!w.title.empty() || !w.wmClass.empty() || !w.process.empty());
 }
 
+bool LinuxCapture::ownWindow(const WindowInfo& w, unsigned long ownPid) {
+    return ownPid != 0 && w.pid == ownPid;
+}
+
 std::optional<LinuxCapture::WindowInfo> LinuxCapture::gameWindow() {
-    const std::vector<WindowInfo> all = windows();
+    std::vector<WindowInfo> all = windows();
+    const unsigned long self = static_cast<unsigned long>(getpid());
+    all.erase(std::remove_if(all.begin(), all.end(), [self](const WindowInfo& w) { return ownWindow(w, self); }),
+              all.end());
     if (all.empty()) return std::nullopt;
 
     auto named = [](WindowInfo w) {

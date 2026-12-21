@@ -97,6 +97,7 @@ int runSelfTest() {
     checkSignaturesInSpace(allPassed);
     checkNyxSignatures(allPassed);
     checkCaptureMasking(allPassed);
+    checkLinuxCaptureOwnWindows(allPassed);
     checkSignatureRepairs(allPassed, analyzer);
     checkOcr(allPassed);
     checkSignatureTable(allPassed, analyzer);

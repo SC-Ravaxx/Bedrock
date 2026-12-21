@@ -753,6 +753,37 @@ void checkCaptureMasking(bool& allPassed) {
     }
 }
 
+void checkLinuxCaptureOwnWindows(bool& allPassed) {
+    // A window of Bedrock's own is never taken for the game on Linux (LinuxCapture::ownWindow), named or not: with
+    // no game up the fair guess took the overlay and the full window
+#ifndef _WIN32
+    using SCMiner::LinuxCapture;
+    const unsigned long own = 4242;
+    LinuxCapture::WindowInfo overlay;
+    overlay.width = 545;
+    overlay.height = 265;
+    overlay.viable = true;
+    overlay.title = "Bedrock";
+    overlay.pid = own;
+    LinuxCapture::WindowInfo game = overlay;
+    game.width = 2560;
+    game.height = 1440;
+    game.title = "Star Citizen";
+    game.pid = 77;
+    LinuxCapture::WindowInfo unsaid = game;
+    unsaid.pid = 0;
+    LinuxCapture::WindowInfo namedOwn = overlay;
+    namedOwn.title = "Star Citizen";
+    allPassed &= check(LinuxCapture::ownWindow(overlay, own) && LinuxCapture::ownWindow(namedOwn, own) &&
+                           !LinuxCapture::ownWindow(game, own) && !LinuxCapture::ownWindow(unsaid, own) &&
+                           !LinuxCapture::ownWindow(overlay, 0),
+                       "a window of Bedrock's own (its _NET_WM_PID) is never the game on Linux, whatever its title; "
+                       "another program's, or one with no pid, may be");
+#else
+    (void)allPassed;
+#endif
+}
+
 void checkSignatureRepairs(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer) {
     // Two ores in one rock: the marker shows their sum
     {
