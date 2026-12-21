@@ -109,6 +109,7 @@ int runSelfTest() {
     checkMarkerLabel(allPassed);
     checkMarkerLabelWindowShare(allPassed);
     checkShownSignature(allPassed);
+    checkScanPace(allPassed);
     checkReportAndWhereToFind(allPassed, analyzer);
     checkRefineryTables(allPassed);
     checkPhone(allPassed);

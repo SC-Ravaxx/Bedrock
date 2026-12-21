@@ -243,6 +243,8 @@ void checkLabelLocator(bool& allPassed);
 void checkMarkerLabel(bool& allPassed);
 void checkMarkerLabelWindowShare(bool& allPassed);
 void checkShownSignature(bool& allPassed);
+// the pace of the signature scan and the panel search by ship (ScanPace.h)
+void checkScanPace(bool& allPassed);
 void checkReportAndWhereToFind(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
 void checkRefineryTables(bool& allPassed);
 void checkPhone(bool& allPassed);

@@ -290,6 +290,7 @@ set(CORE_SOURCES
     src/RockScans.cpp
     src/DuplicationRetry.cpp
     src/ShownSignature.cpp
+    src/ScanPace.cpp
     src/MissionBook.cpp
     src/Feedback.cpp
     src/Crews.cpp
@@ -557,6 +558,7 @@ set(HEADERS
     include/PanelFiveShapes.h
     include/PanelKeep.h
     include/RockScans.h
+    include/ScanPace.h
     include/MissionBook.h
     include/Feedback.h
     include/Crews.h

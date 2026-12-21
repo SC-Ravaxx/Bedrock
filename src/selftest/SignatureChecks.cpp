@@ -4,6 +4,7 @@
 #include "SelfTestSupport.h"
 #include "DuplicationRetry.h"
 #include "ShipReadouts.h"
+#include "ScanPace.h"
 #ifndef _WIN32
 #include "LinuxCapture.h"
 #include "PortalCapture.h"
@@ -1621,6 +1622,55 @@ void checkDuplicationRetry(bool& allPassed) {
                            "failure asked again at once, as before; the HRESULT as 0x and eight hex digits (never " +
                                yes(never) + ", at once " + yes(atOnce) + ", " + text + ")");
     }
+}
+
+// The pace of the signature scan and the rock panel search (ScanPace.h): today's in a mining ship or vehicle, on foot,
+// with no ship named and with the game covered; in a ship without a mining laser a scan in 2 s and no panel search
+// once nothing was read for a minute
+void checkScanPace(bool& allPassed) {
+    using SCMiner::PaceScene;
+    auto scene = [](const std::string& ship, double quietS, bool onFoot = false, bool watching = true) {
+        PaceScene s;
+        s.ship = ship;
+        s.quietS = quietS;
+        s.onFoot = onFoot;
+        s.watching = watching;
+        return s;
+    };
+    auto pace = [](const PaceScene& s, int baseMs = 300) { return SCMiner::signatureWaitMs(baseMs, s); };
+    auto said = [&](const PaceScene& s) {
+        return std::to_string(pace(s)) + " ms" + (SCMiner::panelSearchLooks(s) ? " +panel" : " -panel");
+    };
+    const PaceScene miner = scene("MISC Prospector", 600), roc = scene("Greycat ROC", 600);
+    allPassed &= check(said(miner) == "300 ms +panel" && said(roc) == "300 ms +panel",
+                       "scan pace: a mining ship or vehicle quiet for 10 min - 300 ms and the panel search (" +
+                           said(miner) + ", " + said(roc) + ")");
+    const PaceScene polaris = scene("RSI Polaris", 600), cyclone = scene("Tumbril Cyclone", 600);
+    allPassed &= check(said(polaris) == "2000 ms -panel" && said(cyclone) == "2000 ms -panel",
+                       "scan pace: a ship or vehicle without a mining laser, quiet - 2000 ms, no panel search (" +
+                           said(polaris) + ", " + said(cyclone) + ")");
+    const PaceScene justRead = scene("RSI Polaris", 5), lastSecond = scene("RSI Polaris", 59.9),
+                    minuteOn = scene("RSI Polaris", 60.5);
+    allPassed &= check(said(justRead) == "300 ms +panel" && said(lastSecond) == "300 ms +panel" &&
+                           said(minuteOn) == "2000 ms -panel",
+                       "scan pace: there 5 s and 59.9 s after a reading today's pace, 60.5 s after it 2000 ms again (" +
+                           said(justRead) + ", " + said(lastSecond) + ", " + said(minuteOn) + ")");
+    const PaceScene walking = scene("RSI Polaris", 600, true), noShip = scene("", 600);
+    allPassed &= check(said(walking) == "1000 ms +panel" && said(noShip) == "300 ms +panel",
+                       "scan pace: on foot 1000 ms, no ship named yet 300 ms, both with the panel search (" +
+                           said(walking) + ", " + said(noShip) + ")");
+    const PaceScene coveredMiner = scene("MISC Prospector", 30, false, false),
+                    coveredMinerQuiet = scene("MISC Prospector", 600, false, false),
+                    coveredShip = scene("RSI Polaris", 30, false, false),
+                    coveredShipQuiet = scene("RSI Polaris", 600, false, false);
+    allPassed &= check(pace(coveredMiner) == 1000 && pace(coveredMinerQuiet) == 2000 && pace(coveredShip) == 1000 &&
+                           pace(coveredShipQuiet) == 2000,
+                       "scan pace: the game covered - 1000 ms, 2000 ms after a quiet minute, in any ship (" +
+                           said(coveredMiner) + ", " + said(coveredMinerQuiet) + ", " + said(coveredShip) + ", " +
+                           said(coveredShipQuiet) + ")");
+    allPassed &= check(pace(polaris, 2500) == 2500 && pace(miner, 2500) == 2500,
+                       "scan pace: never quicker than the player's own interval (2500 ms: " +
+                           std::to_string(pace(polaris, 2500)) + ", " + std::to_string(pace(miner, 2500)) + ")");
 }
 
 }  // namespace selftest_detail

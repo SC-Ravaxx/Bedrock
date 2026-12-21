@@ -860,10 +860,11 @@ bool gameCovered(HWND game) {
 // program is for. And nothing here returns zero scans: the slowest
 // setting still looks four times a minute, so a wrong guess about what
 // the player is doing shows up as latency, never as a dead program.
+// A third: a ship or vehicle without a mining laser, quiet for a minute.
+// The steps are ScanPace's (signatureWaitMs); here what the app knows.
 int Application::effectiveIntervalMs() const {
     if (!easeIdle_) return captureIntervalMs_;
-    const double quiet = std::chrono::duration<double>(
-        std::chrono::steady_clock::now() - lastFind_).count();
+    PaceScene scene = paceScene();
 
     // Is the game in view? Only meaningful when one was actually FOUND:
     // with none, this says nothing about whether the game is running, and
@@ -871,28 +872,31 @@ int Application::effectiveIntervalMs() const {
     // scanning. In view unless another window lies over it (gameCovered) -
     // not merely "in front", which a window on another screen is too.
     const HWND game = ScreenCapture::gameWindow();
-    const bool watching = !game || !gameCovered(game);
+    scene.watching = !game || !gameCovered(game);
 
     // Cost per scan on six threads: a sweep of the whole search area ~740 ms
     // of CPU, the area around the crosshair ~155 ms. With near sweeps doing
     // most of the work, 300 ms between quiet scans costs about 3/4 of a core
     // and sees a new marker within ~1/3 s. So while the game is in view a
     // quiet stretch does not slow the scan at all: a deeper step would only
-    // add a wait after every rock.
-    int ms = captureIntervalMs_;
-
-    // Deeper than a second only when the game is covered.
+    // add a wait after every rock - but in a ship that cannot mine.
+    // Deeper than a second only when the game is covered, or there.
     // A signature sometimes flashes up for a moment and is gone - that is
     // what accepted-flash is for, and it is a real reading. While the game
     // is in front, one second is as slow as this gets, so a flash is still
     // caught; once the window is behind something else there is nothing on
     // screen to flash at all, and two seconds is free.
-    if (!watching) ms = (std::max)(ms, quiet > 60.0 ? 2000 : 1000);
-    // On foot, as Game Telemetry says (no ship's scan to read but a hand
-    // tool's): a look a second, as with the game covered
-    if (onFoot()) ms = (std::max)(ms, 1000);
+    return signatureWaitMs(captureIntervalMs_, scene);
+}
 
-    return (std::max)(ms, captureIntervalMs_);
+// Where the player is, for the pace of both scans (ScanPace.h); whether the
+// game is in view is the signature scan's to ask
+PaceScene Application::paceScene() const {
+    PaceScene scene;
+    scene.ship = seatShip();
+    scene.onFoot = onFoot();
+    scene.quietS = std::chrono::duration<double>(std::chrono::steady_clock::now() - lastFind_).count();
+    return scene;
 }
 
 void Application::reshowSignature() {

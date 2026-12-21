@@ -31,6 +31,7 @@
 #include "LoadoutReader.h"
 #include "RockContents.h"
 #include "RockScans.h"
+#include "ScanPace.h"
 #include "Feedback.h"
 #include "Crews.h"
 #include "TargetPing.h"
@@ -1130,6 +1131,7 @@ private:
     int snapshotKeep_ = 50;   // a tester's snapshots are the data that comes back
     int scanThreads_ = 0;           // 0 = worked out from the machine
     int effectiveIntervalMs() const;
+    PaceScene paceScene() const;   // where the player is, for both scans (ScanPace.h)
     // Whether Star Citizen runs (its window, or else its process)...
     bool gameUp();
     // ...and is not minimised: the screen is read only then
