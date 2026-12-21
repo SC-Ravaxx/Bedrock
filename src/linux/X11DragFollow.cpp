@@ -1,6 +1,5 @@
-// The drag of a window that bypasses the window manager, kept under the pointer while the GUI thread is behind
-// (LinuxWindows::followsDrag): a thread with an X connection of its own reads the pointer every POLL and moves the
-// window to where the GUI's last move would have it, until the button is up.
+// A dragged window that bypasses the window manager, kept under the pointer while the GUI thread is behind
+// (LinuxWindows::followsDrag): a thread with an X connection of its own moves it as the GUI's last move had it.
 #include "Win32ShimInternal.h"
 #include "LinuxWindows.h"
 
