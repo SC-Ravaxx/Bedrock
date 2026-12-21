@@ -2,7 +2,8 @@
 // way it stands - beside the overlay's card on the right and on the left (OverlayStrip::beside). The pictures are the
 // two windows' own, set on the desk where the rules put them.
 // Its grip pressed, and the window dragged to a place of its own (OverlayStrip::dragged); the run's log says what the
-// grip answered.
+// grip answered. Let go at the card's side it docks there, and that side is kept on a screen of its own - at a start,
+// at the screen's edge and back (OverlayStrip::sideKept).
 #include "ShotRun.h"
 #include "OverlayStrip.h"
 #include "RefineryOrders.h"

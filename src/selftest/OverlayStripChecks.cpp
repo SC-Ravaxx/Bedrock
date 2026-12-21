@@ -1,6 +1,6 @@
 // The self-test of the overlay's strip of Bedrock's windows (OverlayStrip.h): its side by the nearer screen edge, a
-// flip kept on the screen, the icons' hit test, the open windows' look, and the switch for clicks through the overlay;
-// and the keys held in the game when Bedrock gets them (HeldKeys.h).
+// flip kept on the screen, the side kept where it was docked by hand, the icons' hit test, the open windows' look, and
+// the switch for clicks through the overlay; and the keys held in the game when Bedrock gets them (HeldKeys.h).
 #include "SelfTestSupport.h"
 #include "OverlayStrip.h"
 #include "HeldKeys.h"
