@@ -18,16 +18,24 @@
 // goes. The extensions are spoken through libxcb's own request interface
 // (xcbext.h): no library beyond the libxcb the build links already.
 //
-// Nothing keeps the label out of captures on Linux, and nothing needs to: the
-// scan reads the game's window itself, never the screen, so the label is never
-// in its picture (keepOutOfCaptures does nothing here).
+// Nothing keeps the label out of captures on Linux. For a game read through
+// X11 nothing needs to: the scan reads the game's window itself, never the
+// screen, so the label is never in its picture (keepOutOfCaptures does
+// nothing here).
 //
-// A game on the Wayland desktop itself (read through the screen-cast portal,
-// PortalCapture.h) gets no label: a Wayland client cannot put a window at a
-// place of its choosing on the screen nor keep it above another program's, the
-// portal's stream does not say where the game's window stands, and a stream of
-// a whole screen would carry the label itself into the scan's picture. The app
-// does not make it there (Application::markerLabelAllowed), and Settings says so.
+// A game on the Wayland desktop itself is read through the screen-cast portal
+// (PortalCapture.h). Where the player shared the whole screen the game is on,
+// the label stands over it all the same: the label's window bypasses the
+// window manager, and every Wayland desktop keeps such a window over the
+// others (LinuxWindows.h), the game in full screen too. The portal's frame is
+// the scan's coordinates and the follower's then; where the frame stands on
+// the X11 root (ScreenCapture::portalPlace) says where the label goes, its
+// boxes come off the portal's frames (ScreenCapture::portalBox). The label is
+// in such a frame itself, a few frames late: it is blacked out of the
+// follower's boxes where it stood lately (Trail), and out of the scan's
+// pictures (LinuxDesktop.h) - it shows the very figures the scan looks for.
+// A window's stream says nothing of where the window stands: no label there
+// (Application::markerLabelAllowed), and Settings says so.
 #pragma once
 #ifndef _WIN32
 
@@ -100,6 +108,38 @@ Configure placeAbove(const cv::Rect& at);
 bool gameInFront(const std::optional<std::uint32_t>& active, std::uint32_t game, bool gameViewable,
                  std::uint32_t activePid, std::uint32_t ownPid);
 
+// ...for a game on the Wayland desktop itself, read through the portal:
+// X11's window manager names no window of its own active while a Wayland
+// window has the keyboard (_NET_ACTIVE_WINDOW None, or no window manager
+// naming one at all), and the game is in front then - or while one of
+// Bedrock's own is. An X11 program's window takes it down.
+bool waylandGameInFront(const std::optional<std::uint32_t>& active, std::uint32_t activePid, std::uint32_t ownPid);
+
+// The label's picture (`bitmap`, the root's pixels) in the portal's frame's
+// pixels, the frame standing at `onRoot`: placeFor places it in the frame
+cv::Size sizeInFrame(cv::Size bitmap, const cv::Rect& onRoot, cv::Size frame);
+
+// Where the label stood on the root lately. The portal's frames show it a
+// few frames late, so a frame may show it where it was: the scan's pictures
+// and the follower's boxes black out every place it stood within `keepS`.
+class Trail {
+public:
+    void at(const cv::Rect& rect, double nowS);   // shown at `rect`, or moved there
+    void hidden(double nowS);
+    // where it is, and where it stood until `keepS` ago
+    std::vector<cv::Rect> recent(double nowS, double keepS) const;
+
+private:
+    std::optional<cv::Rect> now_;
+    std::vector<std::pair<double, cv::Rect>> left_;   // when it left each place
+};
+// How long a place stays on the trail: the scan's copies of the portal's
+// frame come a tenth of a second apart, the desktop's frames a few late
+constexpr double TRAIL_S = 0.4;
+// The label's trail, of every label of the process (the label's thread
+// writes it, the scan's look at the desktop reads it)
+std::vector<cv::Rect> recentOnRoot();
+
 // The selection a compositor owns on screen `screen`
 std::string compositorSelection(int screen);
 
@@ -117,7 +157,9 @@ class MarkerLabelWindow {
 public:
     // The game's X11 window (0: none, or the game not read through X11), asked
     // by the label's thread about once a second - so it must be safe to call
-    // from there (ScreenCapture::x11GameWindow: what the scan found last)
+    // from there (ScreenCapture::x11GameWindow: what the scan found last).
+    // Without one the label follows a game read through the portal, where
+    // ScreenCapture::portalPlace says where its frame stands.
     using GameWindow = std::function<std::uint32_t()>;
     // `displayHz`: the display's rate; the label steps at it, 30 to 60 a second
     MarkerLabelWindow(GameWindow game, double displayHz);
@@ -134,8 +176,9 @@ public:
     void setPicture(int width, int height, std::vector<std::uint32_t> pixels);
     // Whether it may be up, and the value the overlay shows now
     void allow(bool allowed, int valueOnShow, const char* why = nullptr);
-    // Nothing on Linux: the scan reads the game's window, never the screen -
-    // the label is never in its picture
+    // Nothing on Linux: the scan reads the game's window, where the label is
+    // not; a monitor's picture through the portal is blacked out where the
+    // label stood (Trail)
     void keepOutOfCaptures(bool) {}
     std::optional<std::chrono::steady_clock::time_point> upSince() const;
     // For the signature on show (ShownSignature.h): the value whose marker the
@@ -210,6 +253,7 @@ private:
     double lastScore_ = 0.0;
     cv::Mat lastView_;
     cv::Rect lastBox_;
+    std::uint64_t portalFrame_ = 0;   // the portal's frame the last box came off
     bool pictured_ = false;
     int pictures_ = 0;
 };

@@ -14,6 +14,7 @@
 #include "DevShots.h"
 #include "DevSwitch.h"
 #include "EmbeddedData.h"
+#include "LinuxDesktop.h"
 #include "LinuxWindows.h"
 #include "SelfTest.h"
 #include "Win32Shim.h"
@@ -118,6 +119,9 @@ int main(int argc, char** argv) {
     // BEDROCK_HOTKEY_PORTAL=1: the keys through the portal at once, for a
     // test without a shared window (dev builds)
     if (const char* now = DEV_ENV("BEDROCK_HOTKEY_PORTAL"); now && *now == '1') bedrock_shim::startHotkeyPortal();
+    // ...and where the player shares a whole monitor, Bedrock's own windows
+    // on it are blacked out of the picture (LinuxDesktop.h)
+    SCMiner::LinuxDesktop::install();
 
     SCMiner::Application bedrock;
     if (!bedrock.initialize()) {

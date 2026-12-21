@@ -937,13 +937,15 @@ bool MinerGUI::openFromSettings(HWND owner, const SettingsHit& hit) {
 }
 
 // Settings > Overlay's box for the label under the game's signal marker
-// (Windows, and Linux for a game read through X11): drafts, the owner sees
-// them before a release
+// (Windows; Linux for a game read through X11, or through the portal with
+// its whole monitor shared): drafts, the owner sees them before a release
 const wchar_t* const MinerGUI::MARKER_LABEL_TICK = L"Ore under the signal marker";
 const wchar_t* const MinerGUI::MARKER_LABEL_LINE = L"In the game while scanning. Target ores blink red for 10 s";
 #ifndef _WIN32
-// ...the line while the game is read through the screen-cast portal (a DRAFT)
-const wchar_t* const MinerGUI::MARKER_LABEL_LINE_PORTAL = L"Not over a game on the Wayland desktop itself, only X11 or XWayland";
+// ...the line while the game is read through the screen-cast portal without
+// a whole monitor's picture - a window shared (a DRAFT)
+const wchar_t* const MinerGUI::MARKER_LABEL_LINE_PORTAL =
+    L"Over a game on the Wayland desktop itself only when its whole screen is shared";
 #endif
 
 void MinerGUI::markerLabelClicked(const SettingsHit& hit, bool ticked, const MarkerLabelCallback& tell) {

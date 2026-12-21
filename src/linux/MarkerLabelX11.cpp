@@ -10,6 +10,7 @@
 #include <xcb/xcbext.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +18,8 @@
 
 #include "LinuxWindows.h"
 #include "MarkerLabelFiles.h"
+#include "PortalCapture.h"
+#include "ScreenCapture.h"
 
 namespace SCMiner {
 
@@ -144,6 +147,39 @@ bool gameInFront(const std::optional<std::uint32_t>& active, std::uint32_t game,
     return *active != 0 && activePid != 0 && activePid == ownPid;
 }
 
+bool waylandGameInFront(const std::optional<std::uint32_t>& active, std::uint32_t activePid, std::uint32_t ownPid) {
+    if (!active || *active == 0) return true;
+    return activePid != 0 && activePid == ownPid;
+}
+
+cv::Size sizeInFrame(cv::Size bitmap, const cv::Rect& onRoot, cv::Size frame) {
+    if (onRoot.width <= 0 || onRoot.height <= 0 || frame.width <= 0 || frame.height <= 0) return bitmap;
+    return cv::Size(static_cast<int>(std::lround(static_cast<double>(bitmap.width) * frame.width / onRoot.width)),
+                    static_cast<int>(std::lround(static_cast<double>(bitmap.height) * frame.height / onRoot.height)));
+}
+
+void Trail::at(const cv::Rect& rect, double nowS) {
+    if (now_ && *now_ != rect) left_.emplace_back(nowS, *now_);
+    now_ = rect;
+    // places older than any trail is kept for go
+    left_.erase(std::remove_if(left_.begin(), left_.end(), [&](const auto& l) { return nowS - l.first > 2.0; }),
+                left_.end());
+}
+
+void Trail::hidden(double nowS) {
+    if (now_) left_.emplace_back(nowS, *now_);
+    now_.reset();
+}
+
+std::vector<cv::Rect> Trail::recent(double nowS, double keepS) const {
+    std::vector<cv::Rect> out;
+    if (now_) out.push_back(*now_);
+    for (const auto& [left, rect] : left_) {
+        if (nowS - left <= keepS) out.push_back(rect);
+    }
+    return out;
+}
+
 std::string compositorSelection(int screen) {
     return "_NET_WM_CM_S" + std::to_string(screen);
 }
@@ -197,7 +233,26 @@ double seconds(std::chrono::steady_clock::time_point t) {
     return std::chrono::duration<double>(t.time_since_epoch()).count();
 }
 
+// The label's trail (MarkerLabelX11::recentOnRoot)
+std::mutex g_trailLock;
+MarkerLabelX11::Trail g_trail;
+
+void trailAt(const cv::Rect& at) {
+    std::lock_guard<std::mutex> hold(g_trailLock);
+    g_trail.at(at, seconds(std::chrono::steady_clock::now()));
+}
+
+void trailHidden() {
+    std::lock_guard<std::mutex> hold(g_trailLock);
+    g_trail.hidden(seconds(std::chrono::steady_clock::now()));
+}
+
 }  // namespace
+
+std::vector<cv::Rect> MarkerLabelX11::recentOnRoot() {
+    std::lock_guard<std::mutex> hold(g_trailLock);
+    return g_trail.recent(seconds(std::chrono::steady_clock::now()), TRAIL_S);
+}
 
 struct MarkerLabelWindow::X {
     xcb_connection_t* c = nullptr;
@@ -719,6 +774,7 @@ void MarkerLabelWindow::tick(X& x) {
     auto down = [&](bool disarm, const std::string& why) {
         if (shown_) {
             x.hide();
+            trailHidden();
             shown_ = false;
         }
         std::lock_guard<std::mutex> hold(lock_);
@@ -739,6 +795,7 @@ void MarkerLabelWindow::tick(X& x) {
         pictured_ = false;
         lastView_.release();
         x.lastView.release();   // the next grab is a new frame for this sighting
+        portalFrame_ = 0;
     } else if (widen) {
         follower_.renewed(renewedAt);
     }
@@ -760,10 +817,16 @@ void MarkerLabelWindow::tick(X& x) {
         gameWindow_ = game_ ? game_() : 0;
         gameAsked_ = now;
     }
+    // ...or, without one, where the portal's frame of a game on the Wayland
+    // desktop itself stands on the root
+    const std::optional<ScreenCapture::PortalPlace> portal =
+        gameWindow_ ? std::nullopt : ScreenCapture::portalPlace();
     const std::uint32_t ownPid = static_cast<std::uint32_t>(getpid());
     const X::Game game = x.look(gameWindow_);
     const bool inFront =
-        game.placed && MarkerLabelX11::gameInFront(game.active, gameWindow_, game.viewable, game.activePid, ownPid);
+        portal ? MarkerLabelX11::waylandGameInFront(game.active, game.activePid, ownPid)
+               : game.placed &&
+                     MarkerLabelX11::gameInFront(game.active, gameWindow_, game.viewable, game.activePid, ownPid);
     auto frontText = [&] {
         if (!game.active) return std::string("no window manager names an active window");
         if (!*game.active) return std::string("none");
@@ -780,8 +843,25 @@ void MarkerLabelWindow::tick(X& x) {
     if (box) {
         const auto t0 = std::chrono::steady_clock::now();
         bool newFrame = false;
-        const cv::Mat view =
-            (box->width > picture.cols && box->height > picture.rows) ? x.grab(gameWindow_, *box, &newFrame) : cv::Mat();
+        cv::Mat view;
+        if (box->width > picture.cols && box->height > picture.rows) {
+            if (portal) {
+                // off the portal's frames, the label blacked out where it stood lately
+                std::uint64_t frame = 0;
+                view = ScreenCapture::portalBox(*box, &frame);
+                newFrame = frame != 0 && frame != portalFrame_;
+                if (!view.empty()) {
+                    portalFrame_ = frame;
+                    std::vector<cv::Rect> label;
+                    for (const cv::Rect& r : MarkerLabelX11::recentOnRoot()) {
+                        label.push_back(PortalCapture::rootToFrame(r, portal->onRoot, portal->frame));
+                    }
+                    ScreenCapture::maskCovered(view, *box, label);
+                }
+            } else {
+                view = x.grab(gameWindow_, *box, &newFrame);
+            }
+        }
         if (view.empty()) emptyGrabs_++;
         if (!view.empty() && view.size() == box->size() && newFrame) {
             const MarkerLabel::Step step = MarkerLabel::followStep(view, box->tl(), picture, follower_.plate());
@@ -832,10 +912,11 @@ void MarkerLabelWindow::tick(X& x) {
         const std::string why = inFront ? std::string("the marker lost") : "the game not in front, " + frontText() + " is";
         if (!inFront) {
             note("down: " + why, [&] {
+                if (portal) return std::string("the game read through the screen-cast portal");
                 return std::string("game window ") +
                        (gameWindow_ ? (game.viewable ? (game.placed ? "up" : "not on the root's screen")
                                                      : "not viewable (minimised or unmapped)")
-                                    : "not found (or the game not read through X11)");
+                                    : "not found, and no monitor's picture through the portal");
             });
         } else {
             note("down: " + why, [&] {
@@ -859,8 +940,14 @@ void MarkerLabelWindow::tick(X& x) {
     }
     // under the marker as the player sees it, in the game window's pixels -
     // and on the root where that window stands
-    const cv::Rect inWindow = MarkerLabel::placeFor(ink + follower_.plate().tl(), bitmapSize_, viewport);
-    const cv::Rect at = MarkerLabelX11::onRoot(inWindow, game.origin);
+    // (through the portal: in the frame's pixels, the picture as large there
+    // as it shows on the root, and on the root where the frame stands)
+    const cv::Rect inWindow = MarkerLabel::placeFor(
+        ink + follower_.plate().tl(),
+        portal ? MarkerLabelX11::sizeInFrame(bitmapSize_, portal->onRoot, portal->frame) : bitmapSize_, viewport);
+    const cv::Rect at =
+        portal ? cv::Rect(PortalCapture::frameToRoot(inWindow, portal->onRoot, portal->frame).tl(), bitmapSize_)
+               : MarkerLabelX11::onRoot(inWindow, game.origin);
     if (!shown_ || pictureNew) {
         x.show(at);
         raisedAt_ = now;
@@ -870,6 +957,7 @@ void MarkerLabelWindow::tick(X& x) {
         x.move(at.tl());
         raisedAt_ = now;
     }
+    trailAt(at);
     at_ = at;
 #ifdef BEDROCK_DEV_TOOLS
     {
@@ -898,8 +986,11 @@ void MarkerLabelWindow::tick(X& x) {
                rectText(real) + (x.argb ? ", ARGB" : ", opaque and shaped") + "), ink " + rectText(onScreen) +
                (whole ? " = the whole plate (no ink found)" : "") + ", plate " + rectText(follower_.plate()) +
                ", the reading's " + rectText(sightedAt_) + ", " + std::to_string(found_) + " steps found, viewport " +
-               rectText(viewport) + ", the game window at " + std::to_string(game.origin.x) + "," +
-               std::to_string(game.origin.y) + ", front " + frontText();
+               rectText(viewport) +
+               (portal ? ", the portal's frame " + std::to_string(portal->frame.width) + "x" +
+                             std::to_string(portal->frame.height) + " at " + rectText(portal->onRoot) + " on the root"
+                       : ", the game window at " + std::to_string(game.origin.x) + "," + std::to_string(game.origin.y)) +
+               ", front " + frontText();
     });
     shown_ = true;
     std::lock_guard<std::mutex> hold(lock_);

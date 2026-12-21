@@ -6,6 +6,7 @@
 #include "SelfTestSupport.h"
 #include "../gui/GuiInternal.h"
 #ifndef _WIN32
+#include "LinuxDesktop.h"
 #include "LinuxWindows.h"
 #include "PortalHotkeys.h"
 #include "Win32Shim.h"   // MOD_ and VK_
@@ -1503,6 +1504,38 @@ void checkWaylandWindows(bool& allPassed) {
                            W::describe("offscreen", "", false, false) == "offscreen",
                        "the session file says which window system Bedrock's windows speak and whether the overlay "
                        "stays over a full-screen game");
+
+    // Bedrock's side of the desktop for the portal's picture (LinuxDesktop.h)
+    namespace D = SCMiner::LinuxDesktop;
+    std::vector<std::uint8_t> reply(32 + 28 + 24, 0);
+    auto put16 = [&](size_t at, std::uint16_t v) { std::memcpy(&reply[at], &v, 2); };
+    auto put32 = [&](size_t at, std::uint32_t v) { std::memcpy(&reply[at], &v, 4); };
+    reply[0] = 1;
+    put32(4, (28 + 24) / 4);
+    put32(12, 2);
+    put32(16, 1);
+    put16(32 + 6, 1);   // one output
+    put16(32 + 12, 1920);
+    put16(32 + 14, 1080);
+    put16(60 + 8, static_cast<std::uint16_t>(1920));
+    put16(60 + 10, static_cast<std::uint16_t>(-200));   // above the first
+    put16(60 + 12, 2560);
+    put16(60 + 14, 1440);
+    const auto monitors = D::monitorsOf(reply.data(), reply.size());
+    const bool cut = D::monitorsOf(reply.data(), reply.size() - 4).empty();
+    reply[0] = 0;
+    const bool error = D::monitorsOf(reply.data(), reply.size()).empty();
+    allPassed &= check(monitors.size() == 2 && monitors[0] == cv::Rect(0, 0, 1920, 1080) &&
+                           monitors[1] == cv::Rect(1920, -200, 2560, 1440) && cut && error,
+                       "RandR's monitors are read off its reply, each one's outputs stepped over; a reply cut short "
+                       "or an error gives none");
+    const int frame[4] = {2, 2, 30, 2};
+    const cv::Rect inside(100, 100, 400, 300);
+    allPassed &= check(D::onTop(inside, frame, true, false) == inside &&
+                           D::onTop(inside, frame, false, true) == cv::Rect(98, 70, 404, 332) &&
+                           D::onTop(inside, frame, false, false).area() == 0,
+                       "a window of Bedrock's is taken for over the game where it bypasses the window manager, and "
+                       "with its frame while Bedrock has the focus; not otherwise");
 #else
     (void)allPassed;
 #endif

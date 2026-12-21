@@ -847,8 +847,8 @@ public:
     static const wchar_t* const MARKER_LABEL_LINE;
     static constexpr int HIT_MARKER_LABEL = 23;
 #ifndef _WIN32
-    // ...on Linux the box too, for a game read through X11; while the game is
-    // read through the desktop's screen-cast portal - where no label is made
+    // ...on Linux the box too; while the game is read through the desktop's
+    // screen-cast portal as a window - where no label is made
     // (MarkerLabelX11.h) - its line says so instead
     static const wchar_t* const MARKER_LABEL_LINE_PORTAL;
     void setMarkerLabelPortal(bool portal) {
@@ -3334,7 +3334,7 @@ private:
     // ...and on the Overlay page the box for the marker label (setMarkerLabelTick)
     bool markerLabelTickOn_ = true;
 #ifndef _WIN32
-    bool markerLabelPortal_ = false;   // the game read through the screen-cast portal: no label there
+    bool markerLabelPortal_ = false;   // the game read through the portal as a window: no label there
 #endif
     MarkerLabelCallback onMarkerLabel_;
     // ...with the own sound under it: its name, a refusal, and the file

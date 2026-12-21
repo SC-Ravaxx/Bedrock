@@ -2,7 +2,8 @@
 // Windows, MarkerLabelX11.h on Linux): a reading the scan accepted puts the
 // label up under the marker; each round of the main loop says whether it may
 // stay up and lights its red rim on the overlay's beat for the first ten
-// seconds. On Linux for a game read through X11 only.
+// seconds. On Linux for a game read through X11, and for one on the Wayland
+// desktop itself whose whole monitor is shared through the portal.
 #include "AppInternal.h"
 
 #include "MarkerLabel.h"
@@ -21,13 +22,22 @@ namespace SCMiner {
 namespace {
 
 // What keeps the label from being allowed, for the dev build's diary
+#ifndef _WIN32
+// Whether the label has somewhere to stand: the game's X11 window, or the
+// portal's picture of a whole monitor (MarkerLabelX11.h)
+bool labelCanStand() {
+    return ScreenCapture::x11GameWindow() != 0 || ScreenCapture::portalPlace().has_value();
+}
+#endif
+
 const char* markerLabelWhyNot(bool on, bool live, bool rockInView) {
     if (!on) return "the setting is off";
     if (!live) return "live is off";
     if (rockInView) return "a rock's panel is up";
 #ifndef _WIN32
-    if (!ScreenCapture::x11GameWindow()) {
-        return "the game is not read through X11 (the screen-cast portal, or no window): no label there";
+    if (!labelCanStand()) {
+        return "neither an X11 game window nor a monitor's picture through the portal (a window's, or no game): no "
+               "label there";
     }
 #endif
     return nullptr;
@@ -49,8 +59,8 @@ unsigned dpiOfGame() {
 bool Application::markerLabelAllowed() const {
     return markerLabelOn_ && liveModeActive_ && gui_ && !gui_->rockInView()
 #ifndef _WIN32
-           // a game on the Wayland desktop itself: no label (MarkerLabelX11.h)
-           && ScreenCapture::x11GameWindow() != 0
+           // a game on the Wayland desktop itself: only over a shared monitor (MarkerLabelX11.h)
+           && labelCanStand()
 #endif
         ;
 }
@@ -67,8 +77,8 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
                                      const cv::Rect& plateInCrop, const cv::Rect& digitsInCrop) {
     if (!markerLabelOn_ || !gui_ || crop.empty()) return;
 #ifndef _WIN32
-    // a game read through the screen-cast portal gets none (MarkerLabelX11.h)
-    if (!ScreenCapture::x11GameWindow()) return;
+    // a game shared through the portal as a window gets none (MarkerLabelX11.h)
+    if (!labelCanStand()) return;
 #endif
     // the plate the reading found, not the crop round it: the crop's size
     // changes from look to look by 40 px and more
@@ -86,7 +96,8 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
             [] { return ScreenCapture::gameWindow(); });
 #else
         // its own connection to the X server; the game's window as the scan
-        // found it last; steps at the display's rate
+        // found it last (or, without one, the portal's place); steps at the
+        // display's rate
         const QScreen* screen = QGuiApplication::primaryScreen();
         markerLabel_ = std::make_unique<MarkerLabelWindow>([] { return ScreenCapture::x11GameWindow(); },
                                                            screen ? screen->refreshRate() : 60.0);
@@ -123,8 +134,9 @@ void Application::markerLabelSighted(int value, const cv::Rect& takenFrom, const
 
 void Application::tendMarkerLabel() {
 #ifndef _WIN32
-    // Settings' line under its box: no label while the game is read through the portal
-    if (gui_) gui_->setMarkerLabelPortal(ScreenCapture::portalWay());
+    // Settings' line under its box: no label while the game is read through
+    // the portal without a monitor's picture to place it by
+    if (gui_) gui_->setMarkerLabelPortal(ScreenCapture::portalWay() && !ScreenCapture::portalPlace());
 #endif
     tendShownSignature();
     if (!markerLabel_ || !gui_) return;

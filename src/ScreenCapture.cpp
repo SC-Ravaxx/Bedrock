@@ -7,6 +7,7 @@
 #include "PortalCapture.h"
 #include <atomic>
 #include <mutex>
+#include <thread>
 #endif
 #ifdef _WIN32
 #include <dwmapi.h>   // DWMWA_CLOAKED, for ownWindows
@@ -553,6 +554,61 @@ bool throughPortal(bool x11GameNamed) {
     return way;
 }
 
+// Bedrock's side of the desktop (setDesktop): how to look, on which thread,
+// the last look, and where the portal's frame stood on the root then
+std::mutex g_desktopLock;
+std::function<ScreenCapture::Desktop()> g_lookAtDesktop;
+std::thread::id g_desktopThread;
+ScreenCapture::Desktop g_desktop;
+std::optional<ScreenCapture::PortalPlace> g_place;
+
+// A fresh look where this thread may take one, the last one elsewhere
+ScreenCapture::Desktop desktopNow() {
+    std::function<ScreenCapture::Desktop()> look;
+    {
+        std::lock_guard<std::mutex> g(g_desktopLock);
+        if (!g_lookAtDesktop || std::this_thread::get_id() != g_desktopThread) return g_desktop;
+        look = g_lookAtDesktop;
+    }
+    ScreenCapture::Desktop now = look();
+    std::lock_guard<std::mutex> g(g_desktopLock);
+    g_desktop = now;
+    return now;
+}
+
+std::optional<ScreenCapture::PortalPlace> placeNow() {
+    std::lock_guard<std::mutex> g(g_desktopLock);
+    return g_place;
+}
+
+// Where the portal's frame stands, worked out again by gameViewport: none
+// for a window's stream - the desktop draws it off the window alone, the
+// overlay is not in it - and where the frame is no one monitor's
+void findPlace(cv::Size frame) {
+    std::optional<ScreenCapture::PortalPlace> place;
+    const auto stream = portalCapture().stream();
+    if (stream && stream->kind != PortalCapture::Stream::WINDOW && stream->kind != PortalCapture::Stream::VIRTUAL) {
+        if (const auto onRoot = PortalCapture::onRoot(*stream, frame, desktopNow().monitors)) {
+            place = ScreenCapture::PortalPlace{*onRoot, frame};
+        }
+    }
+    static std::string said;   // one console line per change
+    const std::string now = !stream ? std::string()
+                            : place ? "on the root at " + std::to_string(place->onRoot.x) + "," +
+                                          std::to_string(place->onRoot.y) + " " + std::to_string(place->onRoot.width) +
+                                          "x" + std::to_string(place->onRoot.height)
+                                    : std::string("not placed on the root - Bedrock's windows are not blacked out of it");
+    if (!now.empty() && now != said) std::cout << "[portal] the shared picture is " << now << std::endl;
+    said = now;
+    std::lock_guard<std::mutex> g(g_desktopLock);
+    g_place = place;
+}
+
+void forgetPlace() {
+    std::lock_guard<std::mutex> g(g_desktopLock);
+    g_place.reset();
+}
+
 // The portal's picture of `area`, or of all of it without one
 cv::Mat portalPicture(const cv::Rect* area, std::string& note) {
     const auto size = portalCapture().frameSize();
@@ -562,8 +618,32 @@ cv::Mat portalPicture(const cv::Rect* area, std::string& note) {
                    : "no new picture from the screen-cast portal";
         return {};
     }
-    cv::Mat picture = portalCapture().captureRegion(area ? *area : cv::Rect(0, 0, size->width, size->height));
+    const cv::Rect want = area ? *area : cv::Rect(0, 0, size->width, size->height);
+    cv::Mat picture = portalCapture().captureRegion(want);
     if (picture.empty()) note = "the requested region is outside the shared window";
+    if (!picture.empty() && ScreenCapture::maskOwnWindows) {
+#ifdef BEDROCK_DEV_TOOLS
+        const cv::Mat before = DEV_ENV("SCMINER_PORTAL_DUMP") ? picture.clone() : cv::Mat();
+#endif
+        ScreenCapture::maskOwn(picture, want & cv::Rect(0, 0, size->width, size->height), placeNow(),
+                               desktopNow().ownOnTop);
+#ifdef BEDROCK_DEV_TOOLS
+        // (a developer's look at what was blacked out: a few pictures, two
+        // seconds apart at the least, as taken and as the scan gets them)
+        static int masked = 0;
+        static std::chrono::steady_clock::time_point maskedAt{};
+        const auto now = std::chrono::steady_clock::now();
+        if (!before.empty() && masked < 20 && now - maskedAt > std::chrono::seconds(2) &&
+            cv::norm(before, picture, cv::NORM_INF) > 0) {
+            maskedAt = now;
+            const std::string file = std::string(DEV_ENV("SCMINER_PORTAL_DUMP")) + ".masked" + std::to_string(++masked);
+            cv::imwrite(file + ".taken.png", before);
+            cv::imwrite(file + ".png", picture);
+            std::cout << "[portal] blacked out of " << want.x << "," << want.y << " " << want.width << "x"
+                      << want.height << ": " << file << ".png" << std::endl;
+        }
+#endif
+    }
     return picture;
 }
 
@@ -690,9 +770,14 @@ std::optional<cv::Rect> ScreenCapture::gameViewport() {
     const auto window = linuxCapture().gameWindow();
     if (throughPortal(window && window->named)) {
         g_x11Game = 0;
-        if (const auto size = portalCapture().frameSize()) return cv::Rect(0, 0, size->width, size->height);
+        if (const auto size = portalCapture().frameSize()) {
+            findPlace(*size);
+            return cv::Rect(0, 0, size->width, size->height);
+        }
+        forgetPlace();
         return std::nullopt;
     }
+    forgetPlace();
     g_x11Game = window ? static_cast<std::uint32_t>(window->id) : 0;
     if (!window) return std::nullopt;
     return cv::Rect(0, 0, window->width, window->height);
@@ -710,6 +795,35 @@ std::string ScreenCapture::portalNote() {
     if (!g_portalAllowed) return "not used - pictures and self-tests never ask the desktop";
     return PortalCapture::why(PortalCapture::waylandSession(), g_x11GameNamed, gameUpLongEnough(),
                               portalCapture().state(), portalCapture().lastError());
+}
+
+void ScreenCapture::setDesktop(std::function<Desktop()> look) {
+    std::lock_guard<std::mutex> g(g_desktopLock);
+    g_lookAtDesktop = std::move(look);
+    g_desktopThread = std::this_thread::get_id();
+}
+
+std::optional<ScreenCapture::PortalPlace> ScreenCapture::portalPlace() {
+    return g_portalWay ? placeNow() : std::nullopt;
+}
+
+cv::Mat ScreenCapture::portalBox(const cv::Rect& box, std::uint64_t* frame) {
+    if (frame) *frame = 0;
+    if (!g_portalWay) return {};
+    cv::Mat picture = portalCapture().grabBox(box, frame);
+    if (!picture.empty() && maskOwnWindows) maskOwn(picture, box, placeNow(), desktopNow().ownOnTop);
+    return picture;
+}
+
+void ScreenCapture::maskOwn(cv::Mat& picture, const cv::Rect& area, const std::optional<PortalPlace>& place,
+                            const std::vector<cv::Rect>& ownOnTop) {
+    if (!place || picture.empty()) return;
+    std::vector<cv::Rect> inFrame;
+    for (const cv::Rect& own : ownOnTop) {
+        const cv::Rect r = PortalCapture::rootToFrame(own, place->onRoot, place->frame);
+        if (r.area() > 0) inFrame.push_back(r);
+    }
+    maskCovered(picture, area, inFrame);
 }
 
 void ScreenCapture::allowPortal(const std::filesystem::path& tokenFile, std::function<void()> shared) {

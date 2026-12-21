@@ -130,6 +130,35 @@ public:
     static bool portalWay();
     // ...or why not (PortalCapture::why), for the session file
     static std::string portalNote();
+
+    // Bedrock's side of the X11 desktop, for its own windows in the portal's
+    // picture: a monitor's stream shows all that is on the monitor, the
+    // overlay over the game and the marker label included, and the scan
+    // would read their figures as the game's. Coordinates on the X11 root.
+    struct Desktop {
+        std::vector<cv::Rect> monitors;   // XRandR's
+        std::vector<cv::Rect> ownOnTop;   // Bedrock's windows sure to be over the game
+    };
+    // How to look (the GUI's, which has the X11 connection); called on the
+    // thread that sets it only, the scan's other threads reuse the last look
+    static void setDesktop(std::function<Desktop()> look);
+    // Where the portal's frame stands on the X11 root (PortalCapture::onRoot),
+    // as gameViewport found it last: for the marker label over a game on
+    // Wayland itself. Safe from any thread; none while the portal is not
+    // the way to the game, or where the frame is no monitor's.
+    struct PortalPlace {
+        cv::Rect onRoot;
+        cv::Size frame;
+    };
+    static std::optional<PortalPlace> portalPlace();
+    // A box of the portal's newest frame for the label's follower
+    // (PortalCapture::grabBox), Bedrock's own windows blacked out of it
+    static cv::Mat portalBox(const cv::Rect& box, std::uint64_t* frame);
+    // The portal's picture of `area` (frame coordinates) as the scan gets
+    // it, every one of `ownOnTop` (on the root) blacked out where the frame
+    // stands at `place` - none without one. Public for the self-test.
+    static void maskOwn(cv::Mat& picture, const cv::Rect& area, const std::optional<PortalPlace>& place,
+                        const std::vector<cv::Rect>& ownOnTop);
 #endif
 
     // Which path the last capture actually used, for diagnostics: callers

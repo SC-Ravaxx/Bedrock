@@ -9,8 +9,10 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -127,6 +129,75 @@ bool PortalCapture::writeToken(const std::filesystem::path& file, const std::str
     return (bool)out;
 }
 
+namespace {
+
+// Two sizes or places the same, a pixel either way: the desktop's
+// coordinates divided by a scale come out rounded
+bool near(int a, int b) { return std::abs(a - b) <= 1; }
+bool near(const cv::Size& a, const cv::Size& b) { return near(a.width, b.width) && near(a.height, b.height); }
+bool near(const cv::Rect& a, const cv::Rect& b) { return near(a.x, b.x) && near(a.y, b.y) && near(a.size(), b.size()); }
+
+}  // namespace
+
+std::optional<cv::Rect> PortalCapture::onRoot(const Stream& stream, cv::Size frame,
+                                               const std::vector<cv::Rect>& monitors) {
+    if (frame.width <= 0 || frame.height <= 0 || stream.kind == Stream::VIRTUAL) return std::nullopt;
+    const bool said = stream.size.width > 0 && stream.size.height > 0;
+    std::vector<cv::Rect> fit;
+    auto bySize = [&] {
+        for (const cv::Rect& m : monitors) {
+            if ((said && near(m.size(), stream.size)) || near(m.size(), frame)) fit.push_back(m);
+        }
+    };
+    if (stream.kind == Stream::WINDOW) {
+        bySize();
+    } else {
+        if (stream.position && said) {
+            // XWayland in the desktop's own coordinates...
+            for (const cv::Rect& m : monitors) {
+                if (near(m, cv::Rect(*stream.position, stream.size))) fit.push_back(m);
+            }
+            // ...or in pixels, at the monitor's scale
+            if (fit.empty()) {
+                const double scale = (double)frame.width / stream.size.width;
+                const cv::Point at((int)std::lround(stream.position->x * scale),
+                                   (int)std::lround(stream.position->y * scale));
+                for (const cv::Rect& m : monitors) {
+                    if (near(m, cv::Rect(at, frame))) fit.push_back(m);
+                }
+            }
+        }
+        if (fit.empty()) bySize();
+    }
+    if (fit.size() != 1) return std::nullopt;
+    return fit.front();
+}
+
+cv::Rect PortalCapture::rootToFrame(const cv::Rect& onRootRect, const cv::Rect& onRoot, cv::Size frame) {
+    if (onRoot.width <= 0 || onRoot.height <= 0) return {};
+    const double sx = (double)frame.width / onRoot.width, sy = (double)frame.height / onRoot.height;
+    const int x0 = (int)std::floor((onRootRect.x - onRoot.x) * sx);
+    const int y0 = (int)std::floor((onRootRect.y - onRoot.y) * sy);
+    const int x1 = (int)std::ceil((onRootRect.x + onRootRect.width - onRoot.x) * sx);
+    const int y1 = (int)std::ceil((onRootRect.y + onRootRect.height - onRoot.y) * sy);
+    return cv::Rect(x0, y0, x1 - x0, y1 - y0);
+}
+
+cv::Rect PortalCapture::frameToRoot(const cv::Rect& inFrame, const cv::Rect& onRoot, cv::Size frame) {
+    if (frame.width <= 0 || frame.height <= 0) return {};
+    const double sx = (double)onRoot.width / frame.width, sy = (double)onRoot.height / frame.height;
+    const int x0 = onRoot.x + (int)std::lround(inFrame.x * sx);
+    const int y0 = onRoot.y + (int)std::lround(inFrame.y * sy);
+    const int x1 = onRoot.x + (int)std::lround((inFrame.x + inFrame.width) * sx);
+    const int y1 = onRoot.y + (int)std::lround((inFrame.y + inFrame.height) * sy);
+    return cv::Rect(x0, y0, x1 - x0, y1 - y0);
+}
+
+cv::Rect PortalCapture::watchFor(const cv::Rect& box) {
+    const int mx = std::max(32, box.width / 4), my = std::max(32, box.height / 4);
+    return cv::Rect(box.x - mx, box.y - my, box.width + 2 * mx, box.height + 2 * my);
+}
+
 #ifndef BEDROCK_WITH_PORTAL
 
 // Built without the headers: no portal, and the reason in the note
@@ -142,6 +213,8 @@ PortalCapture::State PortalCapture::state() const { return State::Failed; }
 std::string PortalCapture::lastError() const { return "built without the screen-cast portal"; }
 std::optional<cv::Size> PortalCapture::frameSize() const { return std::nullopt; }
 cv::Mat PortalCapture::captureRegion(const cv::Rect&) const { return {}; }
+std::optional<PortalCapture::Stream> PortalCapture::stream() const { return std::nullopt; }
+cv::Mat PortalCapture::grabBox(const cv::Rect&, std::uint64_t*) { return {}; }
 void PortalCapture::setTokenFile(const std::filesystem::path& file) { impl_->tokenFile = file; }
 
 #else  // BEDROCK_WITH_PORTAL
@@ -305,7 +378,25 @@ struct Shared {
     uint32_t node = 0;
     int width = 0, height = 0;
     uint32_t sourceType = 0;
+    std::optional<cv::Point> position;   // a monitor's, where the desktop says
 };
+
+// Two INT32s of a stream's property ("size", "position"), where it has them
+bool twoInts(DBusMessageIter stream, const char* key, int* a, int* b) {
+    DBusMessageIter v;
+    if (!lookup(stream, key, &v) || dbus_message_iter_get_arg_type(&v) != DBUS_TYPE_STRUCT) return false;
+    DBusMessageIter ab;
+    dbus_message_iter_recurse(&v, &ab);
+    dbus_int32_t first = 0, second = 0;
+    if (dbus_message_iter_get_arg_type(&ab) != DBUS_TYPE_INT32) return false;
+    dbus_message_iter_get_basic(&ab, &first);
+    dbus_message_iter_next(&ab);
+    if (dbus_message_iter_get_arg_type(&ab) != DBUS_TYPE_INT32) return false;
+    dbus_message_iter_get_basic(&ab, &second);
+    *a = first;
+    *b = second;
+    return true;
+}
 
 std::optional<Shared> firstStream(DBusMessageIter results) {
     DBusMessageIter v;
@@ -321,19 +412,9 @@ std::optional<Shared> firstStream(DBusMessageIter results) {
     Shared shared;
     dbus_message_iter_get_basic(&stream, &shared.node);
     dbus_message_iter_next(&stream);
-    DBusMessageIter size;
-    if (lookup(stream, "size", &size) && dbus_message_iter_get_arg_type(&size) == DBUS_TYPE_STRUCT) {
-        DBusMessageIter wh;
-        dbus_message_iter_recurse(&size, &wh);
-        dbus_int32_t w = 0, h = 0;
-        if (dbus_message_iter_get_arg_type(&wh) == DBUS_TYPE_INT32) {
-            dbus_message_iter_get_basic(&wh, &w);
-            dbus_message_iter_next(&wh);
-        }
-        if (dbus_message_iter_get_arg_type(&wh) == DBUS_TYPE_INT32) dbus_message_iter_get_basic(&wh, &h);
-        shared.width = w;
-        shared.height = h;
-    }
+    twoInts(stream, "size", &shared.width, &shared.height);
+    int x = 0, y = 0;
+    if (twoInts(stream, "position", &x, &y)) shared.position = cv::Point(x, y);
     DBusMessageIter type;
     if (lookup(stream, "source_type", &type) && dbus_message_iter_get_arg_type(&type) == DBUS_TYPE_UINT32) {
         dbus_message_iter_get_basic(&type, &shared.sourceType);
@@ -377,6 +458,13 @@ struct PortalCapture::Impl {
     cv::Mat frame;                   // BGR, the newest one copied
     Clock::time_point frameAt{};     // when the desktop last sent one
     Clock::time_point copiedAt{};
+    std::optional<Stream> shared;    // what the player shared, while it streams
+    std::uint64_t frames = 0;        // every usable frame counted
+    std::uint64_t frameNumber = 0;   // ...the copied one's number
+    cv::Rect watch;                  // the marker label's box (grabBox), in the frame
+    cv::Mat watched;                 // ...as the newest frame has it, and where
+    cv::Rect watchedAt;
+    std::uint64_t watchedNumber = 0;
 
     std::thread worker;
     std::atomic<bool> stopping{false};
@@ -484,10 +572,14 @@ void PortalCapture::Impl::onProcess() {
     PortalCapture::Pixels pixels = PortalCapture::Pixels::BGRx;
     const auto now = Clock::now();
     bool due = false;
+    cv::Rect watch;
     {
         std::lock_guard<std::mutex> g(lock);
         due = now - copiedAt >= kCopyEvery;
+        watch = this->watch;
     }
+    cv::Mat box;
+    cv::Rect boxAt;
     const spa_data* d = buf->n_datas > 0 ? &buf->datas[0] : nullptr;
     const auto* header = static_cast<const spa_meta_header*>(
         spa_buffer_find_meta_data(buf, SPA_META_Header, sizeof(spa_meta_header)));
@@ -495,7 +587,7 @@ void PortalCapture::Impl::onProcess() {
                         (d->type == SPA_DATA_MemFd || d->type == SPA_DATA_MemPtr) &&
                         !(header && (header->flags & SPA_META_HEADER_FLAG_CORRUPTED)) &&
                         pixelsOf(format.format, pixels);
-    if (usable && due) {
+    if (usable && (due || watch.area() > 0)) {
         const int width = (int)format.size.width;
         const int height = (int)format.size.height;
         const int stride = d->chunk->stride > 0 ? d->chunk->stride : width * 4;
@@ -514,7 +606,14 @@ void PortalCapture::Impl::onProcess() {
                 crop = cv::Rect(region->region.position.x, region->region.position.y,
                                 (int)region->region.size.width, (int)region->region.size.height);
             }
-            bgr = PortalCapture::toBgr(pixelsIn.data() + d->chunk->offset, width, height, stride, pixels, crop);
+            if (due) bgr = PortalCapture::toBgr(pixelsIn.data() + d->chunk->offset, width, height, stride, pixels, crop);
+            // the label's box, off every frame: a few hundred pixels
+            const cv::Rect shown = crop.area() > 0 ? crop & cv::Rect(0, 0, width, height) : cv::Rect(0, 0, width, height);
+            boxAt = (watch & cv::Rect(0, 0, shown.width, shown.height));
+            if (boxAt.area() > 0) {
+                box = PortalCapture::toBgr(pixelsIn.data() + d->chunk->offset, width, height, stride, pixels,
+                                           boxAt + shown.tl());
+            }
         }
     }
     pw.stream_queue_buffer(stream, newest);
@@ -531,9 +630,16 @@ void PortalCapture::Impl::onProcess() {
     if (!usable) return;
     std::lock_guard<std::mutex> g(lock);
     frameAt = now;
+    frames++;
     if (!bgr.empty()) {
         frame = std::move(bgr);
         copiedAt = now;
+        frameNumber = frames;
+    }
+    if (!box.empty()) {
+        watched = std::move(box);
+        watchedAt = boxAt;
+        watchedNumber = frames;
     }
 }
 
@@ -618,6 +724,21 @@ void PortalCapture::Impl::run() {
         why = "the desktop shared nothing";
         return give(2, "Start");
     }
+    {
+        Stream described;
+        described.kind = shared->sourceType;
+        described.position = shared->position;
+        described.size = cv::Size(shared->width, shared->height);
+        std::lock_guard<std::mutex> g(lock);
+        this->shared = described;
+    }
+    std::cout << "[portal] shared: " << (shared->sourceType == Stream::MONITOR  ? "a monitor"
+                                         : shared->sourceType == Stream::WINDOW ? "a window"
+                                                                                 : "kind " + std::to_string(shared->sourceType))
+              << ", " << shared->width << "x" << shared->height
+              << (shared->position ? " at " + std::to_string(shared->position->x) + "," + std::to_string(shared->position->y)
+                                   : std::string())
+              << std::endl;
 
     const int fd = pipeWireRemote(p, why);
     if (fd < 0) return give(2, "OpenPipeWireRemote");
@@ -686,6 +807,9 @@ void PortalCapture::Impl::run() {
     {
         std::lock_guard<std::mutex> g(lock);
         frame.release();
+        watched.release();
+        watch = cv::Rect();
+        this->shared.reset();
     }
     if (stopping) return set(State::Idle, {});
     if (!connected) return set(State::Failed, "PipeWire did not take the stream");
@@ -725,6 +849,9 @@ void PortalCapture::stop() {
     impl_->state = State::Idle;
     impl_->error.clear();
     impl_->frame.release();
+    impl_->watched.release();
+    impl_->watch = cv::Rect();
+    impl_->shared.reset();
 }
 
 PortalCapture::State PortalCapture::state() const {
@@ -749,6 +876,32 @@ cv::Mat PortalCapture::captureRegion(const cv::Rect& region) const {
     const cv::Rect want = region & cv::Rect(0, 0, impl_->frame.cols, impl_->frame.rows);
     if (want.width <= 0 || want.height <= 0) return {};
     return impl_->frame(want).clone();
+}
+
+std::optional<PortalCapture::Stream> PortalCapture::stream() const {
+    std::lock_guard<std::mutex> g(impl_->lock);
+    if (impl_->state != State::Streaming) return std::nullopt;
+    return impl_->shared;
+}
+
+cv::Mat PortalCapture::grabBox(const cv::Rect& box, std::uint64_t* frame) {
+    if (frame) *frame = 0;
+    if (box.width <= 0 || box.height <= 0) return {};
+    std::lock_guard<std::mutex> g(impl_->lock);
+    if (impl_->frameAt == Clock::time_point{} || Clock::now() - impl_->frameAt > kStale) return {};
+    // watched from the next frame on, where this one is not in the box
+    if ((impl_->watch & box) != box) impl_->watch = watchFor(box);
+    if (!impl_->watched.empty() && (impl_->watchedAt & box) == box) {
+        if (frame) *frame = impl_->watchedNumber;
+        return impl_->watched(box - impl_->watchedAt.tl()).clone();
+    }
+    // ...till then the scan's copy, where it is fresh enough
+    if (!impl_->frame.empty() && Clock::now() - impl_->copiedAt <= 2 * kCopyEvery &&
+        (box & cv::Rect(0, 0, impl_->frame.cols, impl_->frame.rows)) == box) {
+        if (frame) *frame = impl_->frameNumber;
+        return impl_->frame(box).clone();
+    }
+    return {};
 }
 
 void PortalCapture::setTokenFile(const std::filesystem::path& file) {

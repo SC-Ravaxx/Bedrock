@@ -589,6 +589,37 @@ void checkMarkerLabel(bool& allPassed) {
                                (onePixel ? ", one pixel: new" : ", one pixel: NOT NEW") +
                                (noOverlap ? ", apart: new" : ", apart: NOT NEW") + (first ? ", first: new" : ", first: NOT NEW") +
                                ")");
+
+        // a game on the Wayland desktop itself: in front while X11 names none
+        // of its windows active, or one of Bedrock's
+        const bool wlNone = X::waylandGameInFront(0u, 0, own) && X::waylandGameInFront(std::nullopt, 0, own);
+        const bool wlOwn = X::waylandGameInFront(0x3200005u, own, own);
+        const bool wlOther = !X::waylandGameInFront(0x1a00003u, other, own) && !X::waylandGameInFront(0x1a00003u, 0, own);
+        allPassed &= check(wlNone && wlOwn && wlOther,
+                           "marker label (Linux): a game on the Wayland desktop itself counts as in front while "
+                           "X11 names no window active, or one of Bedrock's own; not while an X11 program's is");
+        const cv::Size inFrame = X::sizeInFrame(cv::Size(120, 28), cv::Rect(1920, 0, 2560, 1440), cv::Size(3840, 2160));
+        const cv::Size same = X::sizeInFrame(cv::Size(120, 28), cv::Rect(0, 0, 1920, 1080), cv::Size(1920, 1080));
+        allPassed &= check(inFrame == cv::Size(180, 42) && same == cv::Size(120, 28),
+                           "marker label (Linux): its picture is placed in the portal's frame as large as it shows "
+                           "on the root");
+        // the trail: where it stands, and every place it left within the time kept
+        X::Trail trail;
+        trail.at(cv::Rect(10, 10, 120, 28), 100.0);
+        trail.at(cv::Rect(14, 12, 120, 28), 100.1);
+        trail.at(cv::Rect(14, 12, 120, 28), 100.2);   // still: nothing new on the trail
+        trail.at(cv::Rect(20, 15, 120, 28), 100.3);
+        const auto moving = trail.recent(100.35, 0.4);
+        const auto afterwards = trail.recent(100.65, 0.4);
+        trail.hidden(101.0);
+        const auto gone = trail.recent(101.1, 0.4);
+        const auto longGone = trail.recent(101.5, 0.4);
+        allPassed &= check(moving.size() == 3 && moving[0] == cv::Rect(20, 15, 120, 28) && afterwards.size() == 2 &&
+                               gone.size() == 1 && gone[0] == cv::Rect(20, 15, 120, 28) && longGone.empty(),
+                           "marker label (Linux): where it stood lately stays on its trail for the portal's late "
+                           "frames, and goes once the time kept has passed (" + std::to_string(moving.size()) + ", " +
+                               std::to_string(afterwards.size()) + ", " + std::to_string(gone.size()) + ", " +
+                               std::to_string(longGone.size()) + ")");
     }
 #endif
 

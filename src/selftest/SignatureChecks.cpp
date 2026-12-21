@@ -669,6 +669,68 @@ void checkCaptureMasking(bool& allPassed) {
         allPassed &= check(wrote && readBack && oneLine && none,
                            "the desktop's restore token for the shared window is kept in its file and read back, "
                            "one line or none");
+
+        // Where the shared picture stands on the X11 root, for Bedrock's
+        // own windows in it and the marker label over it
+        using Stream = PortalCapture::Stream;
+        auto stream = [](std::uint32_t kind, std::optional<cv::Point> at, cv::Size size) {
+            Stream s;
+            s.kind = kind;
+            s.position = at;
+            s.size = size;
+            return s;
+        };
+        const std::vector<cv::Rect> two = {cv::Rect(0, 0, 1920, 1080), cv::Rect(1920, 0, 2560, 1440)};
+        // sway: XWayland's coordinates are the desktop's own
+        const auto swayRight = PortalCapture::onRoot(stream(Stream::MONITOR, cv::Point(1920, 0), {2560, 1440}),
+                                                     {2560, 1440}, two);
+        // GNOME at 200 %: the desktop's coordinates, a frame of twice the pixels
+        const auto gnome = PortalCapture::onRoot(stream(Stream::MONITOR, cv::Point(0, 0), {1920, 1080}), {3840, 2160},
+                                                 {cv::Rect(0, 0, 1920, 1080)});
+        // KDE at 150 % with XWayland "applying scaling themselves": X11 in pixels
+        const auto kde = PortalCapture::onRoot(stream(Stream::MONITOR, cv::Point(2560, 0), {2560, 1440}), {3840, 2160},
+                                               {cv::Rect(0, 0, 3840, 2160), cv::Rect(3840, 0, 3840, 2160)});
+        // no place said: by the size, where only one monitor has it
+        const auto bySize = PortalCapture::onRoot(stream(Stream::MONITOR, std::nullopt, {}), {2560, 1440}, two);
+        const auto twins = PortalCapture::onRoot(stream(Stream::MONITOR, std::nullopt, {}), {1920, 1080},
+                                                 {cv::Rect(0, 0, 1920, 1080), cv::Rect(1920, 0, 1920, 1080)});
+        // a window's stream: a full-screen game is its monitor's size
+        const auto window = PortalCapture::onRoot(stream(Stream::WINDOW, std::nullopt, {2560, 1440}), {2560, 1440}, two);
+        const auto virtualOne =
+            PortalCapture::onRoot(stream(Stream::VIRTUAL, cv::Point(0, 0), {1920, 1080}), {1920, 1080}, two);
+        allPassed &= check(swayRight == cv::Rect(1920, 0, 2560, 1440) && gnome == cv::Rect(0, 0, 1920, 1080) &&
+                               kde == cv::Rect(3840, 0, 3840, 2160) && bySize == cv::Rect(1920, 0, 2560, 1440) &&
+                               !twins && window == cv::Rect(1920, 0, 2560, 1440) && !virtualOne,
+                           "the portal's picture of a monitor is found on the X11 root by the place the desktop "
+                           "gives - in its own coordinates or at the monitor's scale - or by its size where one "
+                           "monitor alone has it; a virtual one is no monitor");
+        const cv::Rect onRight(1920, 0, 2560, 1440);
+        const cv::Rect toFrame = PortalCapture::rootToFrame(cv::Rect(2020, 100, 400, 212), onRight, {5120, 2880});
+        const cv::Rect back = PortalCapture::frameToRoot(toFrame, onRight, {5120, 2880});
+        const cv::Rect grown = PortalCapture::rootToFrame(cv::Rect(1, 1, 3, 3), cv::Rect(0, 0, 2560, 1440), {3840, 2160});
+        allPassed &= check(toFrame == cv::Rect(200, 200, 800, 424) && back == cv::Rect(2020, 100, 400, 212) &&
+                               grown == cv::Rect(1, 1, 5, 5),
+                           "a rectangle on the root is found in the portal's frame and back, grown to whole pixels "
+                           "where the scale cuts one");
+        allPassed &= check(PortalCapture::watchFor(cv::Rect(100, 100, 40, 20)) == cv::Rect(68, 68, 104, 84) &&
+                               PortalCapture::watchFor(cv::Rect(0, 0, 400, 200)) == cv::Rect(-100, -50, 600, 300),
+                           "the marker label's box is watched off every frame with a quarter of it more on each "
+                           "side, 32 px at least");
+        // Bedrock's windows blacked out of the picture where the frame stands
+        cv::Mat shot(100, 100, CV_8UC3, cv::Scalar::all(255));
+        const SCMiner::ScreenCapture::PortalPlace atRight{cv::Rect(1920, 0, 1920, 1080), cv::Size(3840, 2160)};
+        SCMiner::ScreenCapture::maskOwn(shot, cv::Rect(10, 0, 100, 100), atRight,
+                                        {cv::Rect(1930, 5, 10, 10), cv::Rect(0, 0, 100, 100)});
+        const bool masked = cv::countNonZero(shot.reshape(1)) == (100 * 100 - 20 * 20) * 3 &&
+                            shot.at<cv::Vec3b>(10, 10) == cv::Vec3b(0, 0, 0) &&
+                            shot.at<cv::Vec3b>(29, 29) == cv::Vec3b(0, 0, 0) &&
+                            shot.at<cv::Vec3b>(30, 30) == cv::Vec3b(255, 255, 255);
+        cv::Mat unplaced(100, 100, CV_8UC3, cv::Scalar::all(255));
+        SCMiner::ScreenCapture::maskOwn(unplaced, cv::Rect(0, 0, 100, 100), std::nullopt, {cv::Rect(0, 0, 50, 50)});
+        allPassed &= check(masked && cv::countNonZero(unplaced.reshape(1)) == 100 * 100 * 3,
+                           "a window of Bedrock's over the game is blacked out of the portal's picture where the "
+                           "frame shows it, one on another monitor nowhere; nothing where the frame's place is "
+                           "unknown");
     }
 #endif
 

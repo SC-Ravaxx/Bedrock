@@ -20,10 +20,12 @@
 
 #include <opencv2/core.hpp>
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace SCMiner {
 
@@ -58,6 +60,24 @@ public:
     // A piece of the newest frame (BGR, clipped to it), or empty
     cv::Mat captureRegion(const cv::Rect& region) const;
 
+    // What the player shared, as the desktop's answer to Start describes it
+    struct Stream {
+        enum : std::uint32_t { MONITOR = 1, WINDOW = 2, VIRTUAL = 4 };
+        std::uint32_t kind = 0;              // 0: the desktop did not say
+        std::optional<cv::Point> position;   // a monitor's place, in the desktop's own (logical) coordinates
+        cv::Size size;                       // as the desktop shows it, in those coordinates; empty: not said
+    };
+    // ...while it streams
+    std::optional<Stream> stream() const;
+
+    // A small box of the newest frame for the marker label's follower,
+    // taken off every frame the desktop sends - the scan's copies come ten
+    // times a second at most, the follower steps at the display's rate. The
+    // box asked for is watched from then on (padded, watchFor), so the first
+    // ask of a box elsewhere may come back empty. `frame` counts the frames:
+    // the same number again means nothing new.
+    cv::Mat grabBox(const cv::Rect& box, std::uint64_t* frame);
+
     // Where the desktop's restore token is kept between runs
     void setTokenFile(const std::filesystem::path& file);
 
@@ -83,6 +103,26 @@ public:
     // The restore token kept in `file` (first line), and keeping one
     static std::string readToken(const std::filesystem::path& file);
     static bool writeToken(const std::filesystem::path& file, const std::string& token);
+
+    // Where a stream's `frame` stands on the X11 root - XWayland's
+    // coordinates, which Bedrock's own windows have on a Wayland desktop:
+    // the one monitor of `monitors` (XRandR's, on the root) it shows. A
+    // monitor's stream is found by its place and size in the desktop's
+    // coordinates - XWayland's own on sway and on GNOME, X11's pixels where
+    // XWayland draws at the monitor's scale (KDE's "Apply scaling
+    // themselves") - or, without a place, by its size; a window's, a game in
+    // full screen being as large as its monitor, by its size alone. None
+    // where no monitor or more than one fits.
+    static std::optional<cv::Rect> onRoot(const Stream& stream, cv::Size frame, const std::vector<cv::Rect>& monitors);
+    // A rectangle on the root as the frame shows it (`onRoot`: where the
+    // frame stands), grown to whole pixels; and a rectangle of the frame on
+    // the root
+    static cv::Rect rootToFrame(const cv::Rect& onRootRect, const cv::Rect& onRoot, cv::Size frame);
+    static cv::Rect frameToRoot(const cv::Rect& inFrame, const cv::Rect& onRoot, cv::Size frame);
+    // The box grabBox watches for an ask of `box`: a quarter of its size
+    // more on every side, 32 px at least, so the follower's next steps fall
+    // in it
+    static cv::Rect watchFor(const cv::Rect& box);
 
 private:
     struct Impl;
