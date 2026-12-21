@@ -199,6 +199,7 @@ void checkNotes(bool& allPassed);
 void checkOverlayInCaptures(bool& allPassed);
 // the overlay dragged across the border of two screens of different scale (OverlayScreens.h; GuiChecks.cpp)
 void checkOverlayScreens(bool& allPassed);
+void checkOverlayScreensKeptSide(bool& allPassed);   // ...with the strip's side kept where it was docked by hand
 void checkBlueprintsSubtitle(bool& allPassed);
 void checkTranslateLink(bool& allPassed);
 void checkAnalyzer(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);
