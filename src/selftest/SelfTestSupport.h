@@ -287,6 +287,7 @@ void checkOverlayStrip(bool& allPassed);
 void checkLinuxOverlay(bool& allPassed);
 void checkOverlayStripWindow(bool& allPassed);
 void checkOverlayStripWallet(bool& allPassed);   // the Wallet on the strip, its six icons whole in its window
+void checkOverlayStripDock(bool& allPassed);     // a moved strip let go at the card's side docks there again
 // AppChecks.cpp: the app's shared helpers (src/app)
 void checkAppServices(bool& allPassed);
 // CommunityChecks.cpp: the Community page's core (Crews.h)

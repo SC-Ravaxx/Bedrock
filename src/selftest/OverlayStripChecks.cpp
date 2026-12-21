@@ -422,4 +422,39 @@ void checkOverlayStripWallet(bool& allPassed) {
                        "while it is open, and the next press shuts it");
 }
 
+// A moved strip let go at the card's side docks there again (his word 21 Dec 2026): its edge within two thirds of
+// its width of the card's left or right edge, outside or over it, the two side by side top to bottom - at 100-200 %
+// and zoom 0.6-2; a pixel farther, above, below or over the card's middle it keeps the place it was let go at
+void checkOverlayStripDock(bool& allPassed) {
+    const int percents[] = {100, 125, 150, 200};
+    const float zooms[] = {0.6f, 1.0f, 2.0f};
+    bool docks = true, keeps = true;
+    for (int percent : percents) {
+        for (float zoom : zooms) {
+            const int w = zoomed(scaled((int)S::WIDTH, percent), zoom);
+            const int h = zoomed(scaled((int)std::lround(S::windowHeight(S::ITEMS.size())), percent), zoom);
+            const int reach = (int)std::floor(S::DOCK_NEAR / S::WIDTH * (float)w);   // the farthest that docks
+            const S::Box card{1000, 300, 1000 + zoomed(scaled(400, percent), zoom),
+                              300 + zoomed(scaled(212, percent), zoom)};
+            const auto at = [&](int left, int top) { return S::Box{left, top, left + w, top + h}; };
+            for (int d = -reach; d <= reach; d += (std::max)(1, reach / 4)) {
+                // level with the card's top, half under its foot, its foot a pixel under the card's top line
+                for (int top : {card.top, card.bottom - h / 2, card.top - h + 1}) {
+                    docks &= S::dockSide(at(card.right + d, top), card) == S::Side::Right &&
+                             S::dockSide(at(card.left - w + d, top), card) == S::Side::Left;
+                }
+            }
+            keeps &= !S::dockSide(at(card.right + reach + 1, card.top), card) &&
+                     !S::dockSide(at(card.left - w - reach - 1, card.top), card) &&
+                     !S::dockSide(at(card.right, card.top - h), card) &&
+                     !S::dockSide(at(card.right, card.bottom), card) &&
+                     !S::dockSide(at((card.left + card.right - w) / 2, card.top), card);
+        }
+    }
+    allPassed &= check(docks && keeps, "Overlay strip window: let go with its edge within two thirds of its width of "
+                                       "the card's left or right edge, outside or over it, beside the card top to "
+                                       "bottom, it docks on that side; a pixel farther, above, below or over the "
+                                       "card's middle it keeps its place - at 100-200 %, zoom 0.6-2");
+}
+
 }  // namespace selftest_detail

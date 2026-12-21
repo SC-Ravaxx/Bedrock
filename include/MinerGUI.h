@@ -1937,6 +1937,7 @@ private:
     void startStripDrag();
     void dragStrip();
     void endStripDrag();
+    bool dockDroppedStrip();                   // ...let go at the card's side: beside it there again
     // Settings > Overlay, "Clicks go through to the game" while the game is in front: on, as before; window.txt
     bool overlayClicksThrough_ = true;
     static constexpr int HIT_CLICKS_THROUGH = 30;   // its box (paintSettings)

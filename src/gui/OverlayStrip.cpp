@@ -3,6 +3,7 @@
 #include "OverlayScreens.h"
 
 #include <cstddef>
+#include <cstdlib>
 
 namespace SCMiner {
 namespace OverlayStrip {
@@ -171,6 +172,15 @@ std::optional<Box> keptPlace(const Box& kept, const std::vector<Box>& screens) {
     for (const Box& screen : screens) {
         if (screen.contains(x, y)) return wholeOnScreen(kept, screen);
     }
+    return std::nullopt;
+}
+
+std::optional<Side> dockSide(const Box& strip, const Box& card) {
+    if (strip.bottom <= card.top || strip.top >= card.bottom || strip.width() <= 0) return std::nullopt;
+    const float reach = DOCK_NEAR / WIDTH * (float)strip.width();
+    const int toRight = std::abs(strip.left - card.right), toLeft = std::abs(strip.right - card.left);
+    if (toRight <= toLeft && (float)toRight <= reach) return Side::Right;
+    if ((float)toLeft <= reach) return Side::Left;
     return std::nullopt;
 }
 

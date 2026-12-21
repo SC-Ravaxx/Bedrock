@@ -63,6 +63,17 @@ void ShotRun::shootStripWindow() {
         // ...dragged by its grip from beside the card to under the card's middle
         const S::Box moved = S::dragged(right, -card.cols / 2, card.rows + alone.cols / 2, SCREEN);
         save(onDesk(card, cardAt, alone, moved), "strip_desk_moved.png", ok && stripOk);
+        // ...and back, let go with its edge a little over the card's left side and lower than its top: docked there
+        // again, level with the card's top (OverlayStrip::dockSide, beside)
+        const S::Box dropped = S::dragged(moved, cardAt.left + alone.cols / 4 - moved.right,
+                                          cardAt.top + card.rows / 3 - moved.top, SCREEN);
+        const std::optional<S::Side> side = S::dockSide(dropped, cardAt);
+        save(onDesk(card, cardAt, alone, dropped), "strip_desk_dropped.png", ok && stripOk);
+        save(onDesk(card, cardAt, alone, side ? S::beside(cardAt, *side, alone.cols, alone.rows, SCREEN) : dropped),
+             "strip_desk_docked.png", ok && stripOk);
+        std::cout << "strip window let go at the card's left side: "
+                  << (!side ? "kept there" : *side == S::Side::Left ? "docked on the left" : "docked on the right")
+                  << std::endl;
     }
     // its grip pressed the way the mouse does it: lit while held; let go where it stood, it stays beside the card
     std::cout << "strip window, grip pressed: " << gui.pressStripGripForShot(true) << std::endl;

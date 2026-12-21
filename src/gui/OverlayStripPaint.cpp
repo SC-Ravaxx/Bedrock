@@ -322,6 +322,22 @@ void MinerGUI::dragStrip() {
     SetWindowPos(strip_, nullptr, to.left, to.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+// A drag let go at the card's side (S::dockSide): beside the card there again, no place of its own (window.txt loses
+// strip_left/strip_top), card and column whole on the card's screen as one. False where it was let go elsewhere.
+bool MinerGUI::dockDroppedStrip() {
+    RECT strip = {}, card = {};
+    if (!strip_ || !hwnd_ || !GetWindowRect(strip_, &strip) || !GetWindowRect(hwnd_, &card)) return false;
+    const std::optional<S::Side> side = S::dockSide(asBox(strip), asBox(card));
+    if (!side) return false;
+    stripPlaced_ = false;
+    stripSide_ = *side;
+    const int w = (int)(card.right - card.left), h = (int)(card.bottom - card.top);
+    const POINT at = overlayOnMonitor({card.left - dockedLeftPx(), card.top}, w + dockedStripPx(), h);
+    SetWindowPos(hwnd_, nullptr, at.x + dockedLeftPx(), at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    placeStripWindow();
+    return true;
+}
+
 // A drag ended: the strip to the side of the screen's edge the overlay is nearer now. On a flip the card stays where
 // it was dropped and the strip goes to its other side, the two kept on their screen - decided once more where that
 // move brought another screen's DPI (S::settleAgain). A strip with a place of its own has no side.

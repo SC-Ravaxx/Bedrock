@@ -158,14 +158,16 @@ void MinerGUI::startStripDrag() {
 }
 
 // ...let go, or the pointer taken away: where the window stands now is its place from now on, kept in window.txt -
-// unless it never moved: a press on the grip alone leaves it where it stood
+// unless it never moved: a press on the grip alone leaves it where it stood - or it was let go at the card's side,
+// which docks it there again (dockDroppedStrip)
 void MinerGUI::endStripDrag() {
     stripDragging_ = false;
     RECT now = {};
     if (strip_ && GetWindowRect(strip_, &now) && (now.left != stripDragRect_.left || now.top != stripDragRect_.top)) {
         stripPlaced_ = true;
         stripPlace_ = {now.left, now.top};
-        noteCursorLog(std::string("strip: moved by its grip") +
+        const bool docked = dockDroppedStrip();
+        noteCursorLog(std::string(docked ? "strip: docked by its grip" : "strip: moved by its grip") +
                       (inFront() == OverlayStrip::Front::Game ? ", game in front" : ""));
         if (!headless_) saveWindowPlace();
     }

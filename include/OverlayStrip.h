@@ -157,5 +157,11 @@ Box dragged(const Box& from, int dx, int dy, const Box& screen);
 // `screens` (one gone since) none - it stands beside the card again
 std::optional<Box> keptPlace(const Box& kept, const std::vector<Box>& screens);
 
+// A drag let go with the strip's edge within DOCK_NEAR of the card's left or right edge, outside or over it, the two
+// side by side top to bottom, docks it on that side again (his word 21 Dec 2026); elsewhere none - it keeps its place
+std::optional<Side> dockSide(const Box& strip, const Box& card);
+// ...DOCK_NEAR at 100 %: two thirds of the strip's width (his "about 24 px"), scaled with the strip's own width
+constexpr float DOCK_NEAR = 24;
+
 }  // namespace OverlayStrip
 }  // namespace SCMiner
