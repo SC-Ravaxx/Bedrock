@@ -138,6 +138,7 @@ public:
     struct Desktop {
         std::vector<cv::Rect> monitors;   // XRandR's
         std::vector<cv::Rect> ownOnTop;   // Bedrock's windows sure to be over the game
+        int primary = -1;                 // which of `monitors` XRandR names the primary, -1: none
     };
     // How to look (the GUI's, which has the X11 connection); called on the
     // thread that sets it only, the scan's other threads reuse the last look
@@ -145,18 +146,25 @@ public:
     // Where the portal's frame stands on the X11 root (PortalCapture::onRoot),
     // as gameViewport found it last: for the marker label over a game on
     // Wayland itself. Safe from any thread; none while the portal is not
-    // the way to the game, or where the frame is no monitor's.
+    // the way to the game, or where the frame stands on no one monitor.
+    // Bedrock's windows are blacked out of a monitor's picture only: a
+    // window's has none of them (PortalCapture::carriesOwnWindows).
     struct PortalPlace {
         cv::Rect onRoot;
         cv::Size frame;
+        bool blackOut = true;
     };
     static std::optional<PortalPlace> portalPlace();
+    // ...in words, or why the frame has no place (PortalCapture::placeWords):
+    // where the marker label stands, for the session file
+    static std::string portalPlaceNote();
     // A box of the portal's newest frame for the label's follower
-    // (PortalCapture::grabBox), Bedrock's own windows blacked out of it
+    // (PortalCapture::grabBox), Bedrock's own windows blacked out of a monitor's
     static cv::Mat portalBox(const cv::Rect& box, std::uint64_t* frame);
     // The portal's picture of `area` (frame coordinates) as the scan gets
     // it, every one of `ownOnTop` (on the root) blacked out where the frame
-    // stands at `place` - none without one. Public for the self-test.
+    // stands at `place` - none without one, nor where the place says the
+    // picture has none of them (a window's). Public for the self-test.
     static void maskOwn(cv::Mat& picture, const cv::Rect& area, const std::optional<PortalPlace>& place,
                         const std::vector<cv::Rect>& ownOnTop);
 #endif

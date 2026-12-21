@@ -25,17 +25,19 @@
 //
 // A game on the Wayland desktop itself is read through the screen-cast portal
 // (PortalCapture.h). Where the player shared the whole screen the game is on,
-// the label stands over it all the same: the label's window bypasses the
-// window manager, and every Wayland desktop keeps such a window over the
-// others (LinuxWindows.h), the game in full screen too. The portal's frame is
-// the scan's coordinates and the follower's then; where the frame stands on
-// the X11 root (ScreenCapture::portalPlace) says where the label goes, its
-// boxes come off the portal's frames (ScreenCapture::portalBox). The label is
-// in such a frame itself, a few frames late: it is blacked out of the
-// follower's boxes where it stood lately (Trail), and out of the scan's
-// pictures (LinuxDesktop.h) - it shows the very figures the scan looks for.
-// A window's stream says nothing of where the window stands: no label there
-// (Application::markerLabelAllowed), and Settings says so.
+// or the game's window in full screen, the label stands over it all the same:
+// the label's window bypasses the window manager, and every Wayland desktop
+// keeps such a window over the others (LinuxWindows.h), the game in full
+// screen too. The portal's frame is the scan's coordinates and the follower's
+// then; where the frame stands on the X11 root (ScreenCapture::portalPlace)
+// says where the label goes - a window's stream says nothing of that, so it
+// is the screen of its size, the primary among several (PortalCapture::onRoot)
+// - and its boxes come off the portal's frames (ScreenCapture::portalBox). A
+// monitor's frame shows the label itself, a few frames late: it is blacked
+// out of the follower's boxes where it stood lately (Trail), and out of the
+// scan's pictures (LinuxDesktop.h) - it shows the very figures the scan looks
+// for. Where the frame has no place, no label (Application::markerLabelAllowed),
+// and Settings says so.
 #pragma once
 #ifndef _WIN32
 

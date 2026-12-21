@@ -561,6 +561,7 @@ std::function<ScreenCapture::Desktop()> g_lookAtDesktop;
 std::thread::id g_desktopThread;
 ScreenCapture::Desktop g_desktop;
 std::optional<ScreenCapture::PortalPlace> g_place;
+std::string g_placeWords;   // ...and it in words (PortalCapture::placeWords)
 
 // A fresh look where this thread may take one, the last one elsewhere
 ScreenCapture::Desktop desktopNow() {
@@ -581,32 +582,33 @@ std::optional<ScreenCapture::PortalPlace> placeNow() {
     return g_place;
 }
 
-// Where the portal's frame stands, worked out again by gameViewport: none
-// for a window's stream - the desktop draws it off the window alone, the
-// overlay is not in it - and where the frame is no one monitor's
+// Where the portal's frame stands, worked out again by gameViewport: a
+// monitor's by its place or size, a window's - the game in full screen - by
+// its size (PortalCapture::onRoot); none where the frame is no one monitor's.
+// Only a monitor's picture shows Bedrock's windows to black out.
 void findPlace(cv::Size frame) {
     std::optional<ScreenCapture::PortalPlace> place;
+    std::string words;
     const auto stream = portalCapture().stream();
-    if (stream && stream->kind != PortalCapture::Stream::WINDOW && stream->kind != PortalCapture::Stream::VIRTUAL) {
-        if (const auto onRoot = PortalCapture::onRoot(*stream, frame, desktopNow().monitors)) {
-            place = ScreenCapture::PortalPlace{*onRoot, frame};
+    if (stream) {
+        const ScreenCapture::Desktop desktop = desktopNow();
+        if (const auto onRoot = PortalCapture::onRoot(*stream, frame, desktop.monitors, desktop.primary)) {
+            place = ScreenCapture::PortalPlace{*onRoot, frame, PortalCapture::carriesOwnWindows(*stream)};
         }
+        words = PortalCapture::placeWords(*stream, frame, desktop.monitors, desktop.primary);
     }
     static std::string said;   // one console line per change
-    const std::string now = !stream ? std::string()
-                            : place ? "on the root at " + std::to_string(place->onRoot.x) + "," +
-                                          std::to_string(place->onRoot.y) + " " + std::to_string(place->onRoot.width) +
-                                          "x" + std::to_string(place->onRoot.height)
-                                    : std::string("not placed on the root - Bedrock's windows are not blacked out of it");
-    if (!now.empty() && now != said) std::cout << "[portal] the shared picture is " << now << std::endl;
-    said = now;
+    if (!words.empty() && words != said) std::cout << "[portal] the shared picture's place: " << words << std::endl;
+    said = words;
     std::lock_guard<std::mutex> g(g_desktopLock);
     g_place = place;
+    g_placeWords = words;
 }
 
 void forgetPlace() {
     std::lock_guard<std::mutex> g(g_desktopLock);
     g_place.reset();
+    g_placeWords.clear();
 }
 
 // The portal's picture of `area`, or of all of it without one
@@ -807,6 +809,12 @@ std::optional<ScreenCapture::PortalPlace> ScreenCapture::portalPlace() {
     return g_portalWay ? placeNow() : std::nullopt;
 }
 
+std::string ScreenCapture::portalPlaceNote() {
+    if (!g_portalWay) return "none - no game window through X11, and the portal not the way to the game";
+    std::lock_guard<std::mutex> g(g_desktopLock);
+    return g_placeWords.empty() ? std::string("none - no picture through the portal yet") : g_placeWords;
+}
+
 cv::Mat ScreenCapture::portalBox(const cv::Rect& box, std::uint64_t* frame) {
     if (frame) *frame = 0;
     if (!g_portalWay) return {};
@@ -817,7 +825,7 @@ cv::Mat ScreenCapture::portalBox(const cv::Rect& box, std::uint64_t* frame) {
 
 void ScreenCapture::maskOwn(cv::Mat& picture, const cv::Rect& area, const std::optional<PortalPlace>& place,
                             const std::vector<cv::Rect>& ownOnTop) {
-    if (!place || picture.empty()) return;
+    if (!place || !place->blackOut || picture.empty()) return;
     std::vector<cv::Rect> inFrame;
     for (const cv::Rect& own : ownOnTop) {
         const cv::Rect r = PortalCapture::rootToFrame(own, place->onRoot, place->frame);

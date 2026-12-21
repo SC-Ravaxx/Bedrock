@@ -137,20 +137,38 @@ bool near(int a, int b) { return std::abs(a - b) <= 1; }
 bool near(const cv::Size& a, const cv::Size& b) { return near(a.width, b.width) && near(a.height, b.height); }
 bool near(const cv::Rect& a, const cv::Rect& b) { return near(a.x, b.x) && near(a.y, b.y) && near(a.size(), b.size()); }
 
+// A monitor as large as a stream's picture: the size the desktop gives (its
+// own coordinates), or the frame's (pixels)
+bool ofItsSize(const cv::Rect& monitor, const PortalCapture::Stream& stream, cv::Size frame) {
+    const bool said = stream.size.width > 0 && stream.size.height > 0;
+    return (said && near(monitor.size(), stream.size)) || near(monitor.size(), frame);
+}
+
+std::string sizeText(cv::Size s) { return std::to_string(s.width) + "x" + std::to_string(s.height); }
+std::string areaText(const cv::Rect& r) {
+    return sizeText(r.size()) + " at " + std::to_string(r.x) + "," + std::to_string(r.y);
+}
+
 }  // namespace
 
 std::optional<cv::Rect> PortalCapture::onRoot(const Stream& stream, cv::Size frame,
-                                               const std::vector<cv::Rect>& monitors) {
+                                               const std::vector<cv::Rect>& monitors, int primary) {
     if (frame.width <= 0 || frame.height <= 0 || stream.kind == Stream::VIRTUAL) return std::nullopt;
     const bool said = stream.size.width > 0 && stream.size.height > 0;
     std::vector<cv::Rect> fit;
     auto bySize = [&] {
         for (const cv::Rect& m : monitors) {
-            if ((said && near(m.size(), stream.size)) || near(m.size(), frame)) fit.push_back(m);
+            if (ofItsSize(m, stream, frame)) fit.push_back(m);
         }
     };
     if (stream.kind == Stream::WINDOW) {
         bySize();
+        // several of its size: the game full screen on the primary one, if it is one of them
+        if (fit.size() > 1) {
+            const bool primaryFits = primary >= 0 && primary < static_cast<int>(monitors.size()) &&
+                                     std::find(fit.begin(), fit.end(), monitors[(size_t)primary]) != fit.end();
+            fit = primaryFits ? std::vector<cv::Rect>{monitors[(size_t)primary]} : std::vector<cv::Rect>{};
+        }
     } else {
         if (stream.position && said) {
             // XWayland in the desktop's own coordinates...
@@ -171,6 +189,38 @@ std::optional<cv::Rect> PortalCapture::onRoot(const Stream& stream, cv::Size fra
     }
     if (fit.size() != 1) return std::nullopt;
     return fit.front();
+}
+
+bool PortalCapture::carriesOwnWindows(const Stream& stream) {
+    return stream.kind != Stream::WINDOW;
+}
+
+std::string PortalCapture::placeWords(const Stream& stream, cv::Size frame, const std::vector<cv::Rect>& monitors,
+                                      int primary) {
+    if (stream.kind == Stream::VIRTUAL) return "none - a virtual screen is shared, not one of the desktop's";
+    const bool window = stream.kind == Stream::WINDOW;
+    const std::string shared = window ? "the shared window's" : "the shared monitor's";
+    int sized = 0;
+    std::string all;
+    for (std::size_t i = 0; i < monitors.size(); i++) {
+        if (ofItsSize(monitors[i], stream, frame)) sized++;
+        all += (all.empty() ? "" : ", ") + areaText(monitors[i]) + (static_cast<int>(i) == primary ? " primary" : "");
+    }
+    const bool said = stream.size.width > 0 && stream.size.height > 0 && stream.size != frame;
+    const std::string size = sizeText(frame) + (said ? " (" + sizeText(stream.size) + " on the desktop)" : "");
+    if (const auto at = onRoot(stream, frame, monitors, primary)) {
+        if (!window) {
+            return "on the shared monitor, " + areaText(*at) + " - Bedrock's windows blacked out of its picture";
+        }
+        return "on the screen " + areaText(*at) +
+               (sized > 1 ? ", the primary of " + std::to_string(sized) : ", the one") + " of " + shared + " size";
+    }
+    if (window && sized > 1) {
+        return "none - " + std::to_string(sized) + " screens of " + shared + " size " + size +
+               ", none of them the primary";
+    }
+    return "none - no screen " + std::string(window ? "" : "at its place or ") + "of " + shared + " size " + size +
+           " (" + (all.empty() ? std::string("none listed") : all) + ")";
 }
 
 cv::Rect PortalCapture::rootToFrame(const cv::Rect& onRootRect, const cv::Rect& onRoot, cv::Size frame) {

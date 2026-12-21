@@ -848,8 +848,8 @@ public:
     static constexpr int HIT_MARKER_LABEL = 23;
 #ifndef _WIN32
     // ...on Linux the box too; while the game is read through the desktop's
-    // screen-cast portal as a window - where no label is made
-    // (MarkerLabelX11.h) - its line says so instead
+    // screen-cast portal without a place for its picture - where no label is
+    // made (MarkerLabelX11.h) - its line says so instead
     static const wchar_t* const MARKER_LABEL_LINE_PORTAL;
     void setMarkerLabelPortal(bool portal) {
         if (portal == markerLabelPortal_) return;

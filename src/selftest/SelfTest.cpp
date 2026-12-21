@@ -97,6 +97,7 @@ int runSelfTest() {
     checkSignatureTable(allPassed, analyzer);
     checkLabelLocator(allPassed);
     checkMarkerLabel(allPassed);
+    checkMarkerLabelWindowShare(allPassed);
     checkShownSignature(allPassed);
     checkReportAndWhereToFind(allPassed, analyzer);
     checkRefineryTables(allPassed);

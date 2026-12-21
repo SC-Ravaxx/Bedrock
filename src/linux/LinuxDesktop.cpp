@@ -24,8 +24,10 @@
 namespace SCMiner {
 namespace LinuxDesktop {
 
-std::vector<cv::Rect> monitorsOf(const std::uint8_t* bytes, std::size_t length) {
+std::vector<cv::Rect> monitorsOf(const std::uint8_t* bytes, std::size_t length, int* primary) {
     std::vector<cv::Rect> out;
+    if (primary) *primary = -1;
+    int named = -1;   // the primary's index in `out`
     // the reply's 32 bytes: its count of monitors at 12
     if (!bytes || length < 32 || bytes[0] != 1) return out;
     std::uint32_t count = 0;
@@ -37,6 +39,7 @@ std::vector<cv::Rect> monitorsOf(const std::uint8_t* bytes, std::size_t length) 
         if (at + 24 > length) return {};
         std::uint16_t outputs = 0, width = 0, height = 0;
         std::int16_t x = 0, y = 0;
+        const bool isPrimary = bytes[at + 4] != 0;
         std::memcpy(&outputs, bytes + at + 6, 2);
         std::memcpy(&x, bytes + at + 8, 2);
         std::memcpy(&y, bytes + at + 10, 2);
@@ -44,8 +47,12 @@ std::vector<cv::Rect> monitorsOf(const std::uint8_t* bytes, std::size_t length) 
         std::memcpy(&height, bytes + at + 14, 2);
         at += 24 + static_cast<std::size_t>(outputs) * 4;
         if (at > length) return {};
-        if (width > 0 && height > 0) out.emplace_back(x, y, width, height);
+        if (width > 0 && height > 0) {
+            if (isPrimary) named = static_cast<int>(out.size());
+            out.emplace_back(x, y, width, height);
+        }
     }
+    if (primary) *primary = named;
     return out;
 }
 
@@ -64,8 +71,10 @@ namespace {
 xcb_extension_t randrExtension = {"RANDR", 0};
 
 // RandR 1.5's GetMonitors (minor opcode 42) of `root`: the monitors on the
-// root, active ones only. Empty where the server has no RandR 1.5.
-std::vector<cv::Rect> askMonitors(xcb_connection_t* c, xcb_window_t root) {
+// root, active ones only, and which of them is the primary (monitorsOf).
+// Empty where the server has no RandR 1.5.
+std::vector<cv::Rect> askMonitors(xcb_connection_t* c, xcb_window_t root, int* primary) {
+    *primary = -1;
     const xcb_query_extension_reply_t* randr = xcb_get_extension_data(c, &randrExtension);
     if (!randr || !randr->present) return {};
     std::uint8_t request[12] = {};
@@ -91,7 +100,7 @@ std::vector<cv::Rect> askMonitors(xcb_connection_t* c, xcb_window_t root) {
     std::uint32_t more = 0;
     std::memcpy(&more, static_cast<const std::uint8_t*>(reply) + 4, 4);
     const std::vector<cv::Rect> monitors =
-        monitorsOf(static_cast<const std::uint8_t*>(reply), 32 + static_cast<std::size_t>(more) * 4);
+        monitorsOf(static_cast<const std::uint8_t*>(reply), 32 + static_cast<std::size_t>(more) * 4, primary);
     free(reply);
     return monitors;
 }
@@ -109,6 +118,7 @@ struct Look {
     xcb_window_t root = 0;
     xcb_atom_t frameExtents = 0;
     std::vector<cv::Rect> monitors;
+    int primary = -1;
     std::chrono::steady_clock::time_point monitorsAsked{};
 
     ScreenCapture::Desktop operator()() {
@@ -117,7 +127,7 @@ struct Look {
         const auto now = std::chrono::steady_clock::now();
         if (monitors.empty() || now - monitorsAsked > std::chrono::seconds(2)) {
             monitorsAsked = now;
-            monitors = askMonitors(c, root);
+            monitors = askMonitors(c, root, &primary);
             if (monitors.empty()) {
                 // no RandR 1.5: the root as the one monitor
                 if (xcb_get_geometry_reply_t* g = xcb_get_geometry_reply(c, xcb_get_geometry(c, root), nullptr)) {
@@ -127,6 +137,7 @@ struct Look {
             }
         }
         out.monitors = monitors;
+        out.primary = primary;
 
         // Bedrock's windows on the screen: all the questions first, one wait
         const bool focused = QGuiApplication::focusWindow() != nullptr;

@@ -846,17 +846,14 @@ void MarkerLabelWindow::tick(X& x) {
         cv::Mat view;
         if (box->width > picture.cols && box->height > picture.rows) {
             if (portal) {
-                // off the portal's frames, the label blacked out where it stood lately
+                // off the portal's frames, the label blacked out where it stood
+                // lately - out of a monitor's picture (maskOwn: a window's has no label in it)
                 std::uint64_t frame = 0;
                 view = ScreenCapture::portalBox(*box, &frame);
                 newFrame = frame != 0 && frame != portalFrame_;
                 if (!view.empty()) {
                     portalFrame_ = frame;
-                    std::vector<cv::Rect> label;
-                    for (const cv::Rect& r : MarkerLabelX11::recentOnRoot()) {
-                        label.push_back(PortalCapture::rootToFrame(r, portal->onRoot, portal->frame));
-                    }
-                    ScreenCapture::maskCovered(view, *box, label);
+                    ScreenCapture::maskOwn(view, *box, portal, MarkerLabelX11::recentOnRoot());
                 }
             } else {
                 view = x.grab(gameWindow_, *box, &newFrame);
@@ -916,7 +913,7 @@ void MarkerLabelWindow::tick(X& x) {
                 return std::string("game window ") +
                        (gameWindow_ ? (game.viewable ? (game.placed ? "up" : "not on the root's screen")
                                                      : "not viewable (minimised or unmapped)")
-                                    : "not found, and no monitor's picture through the portal");
+                                    : "not found, and no place on the root for the portal's picture");
             });
         } else {
             note("down: " + why, [&] {

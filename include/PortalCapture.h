@@ -111,9 +111,20 @@ public:
     // coordinates - XWayland's own on sway and on GNOME, X11's pixels where
     // XWayland draws at the monitor's scale (KDE's "Apply scaling
     // themselves") - or, without a place, by its size; a window's, a game in
-    // full screen being as large as its monitor, by its size alone. None
-    // where no monitor or more than one fits.
-    static std::optional<cv::Rect> onRoot(const Stream& stream, cv::Size frame, const std::vector<cv::Rect>& monitors);
+    // full screen being as large as its monitor, by its size alone - the
+    // primary (`primary`: its index in `monitors`, -1 for none) where several
+    // have that size. None where no monitor or more than one fits.
+    static std::optional<cv::Rect> onRoot(const Stream& stream, cv::Size frame, const std::vector<cv::Rect>& monitors,
+                                          int primary = -1);
+    // Whether Bedrock's own windows can be in a stream's picture, to be
+    // blacked out of it: a monitor's carries all that is on the monitor (one
+    // the desktop did not say the kind of counts as a monitor's), a window's
+    // the window alone
+    static bool carriesOwnWindows(const Stream& stream);
+    // Where onRoot puts the frame and how, or why nowhere, in words: the
+    // session file's line on where the marker label stands
+    static std::string placeWords(const Stream& stream, cv::Size frame, const std::vector<cv::Rect>& monitors,
+                                  int primary);
     // A rectangle on the root as the frame shows it (`onRoot`: where the
     // frame stands), grown to whole pixels; and a rectangle of the frame on
     // the root

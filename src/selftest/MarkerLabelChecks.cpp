@@ -10,7 +10,10 @@
 #include "MarkerLabelWindow.h"
 #include "MinerGUI.h"
 #else
+#include "LinuxDesktop.h"
 #include "MarkerLabelX11.h"
+#include "PortalCapture.h"
+#include "ScreenCapture.h"
 #endif
 
 #include <chrono>
@@ -1033,6 +1036,107 @@ void checkShownSignature(bool& allPassed) {
                            "signature on show: with live off (single scans) and when typed in it stays - nothing "
                            "looks at a marker for it (" + word(SS::stays(off)) + ", " + word(SS::stays(typed)) + ")");
     }
+}
+
+// ---- a game on the Wayland desktop itself shared through the portal as a
+//      WINDOW (KDE's dialog; the player CUP: two 2560x1440 screens, the game
+//      full screen on the right one, the primary): the label takes the screen of
+//      the window's size, the primary among several; Bedrock's windows are
+//      blacked out of a monitor's picture only ----
+void checkMarkerLabelWindowShare(bool& allPassed) {
+#ifndef _WIN32
+    using SCMiner::PortalCapture;
+    using Stream = PortalCapture::Stream;
+    using Place = SCMiner::ScreenCapture::PortalPlace;
+    auto shared = [](std::uint32_t kind, cv::Size size) {
+        Stream s;
+        s.kind = kind;
+        s.size = size;
+        return s;
+    };
+    const cv::Size qhd(2560, 1440), windowedSize(1920, 1017);
+    const cv::Rect left(0, 0, 2560, 1440), right(2560, 0, 2560, 1440);
+    const std::vector<cv::Rect> cup = {left, right};
+    const Stream window = shared(Stream::WINDOW, qhd);
+    Stream monitor = shared(Stream::MONITOR, qhd);
+    monitor.position = cv::Point(2560, 0);
+
+    // one screen of its size (the primary another); two, the right one the
+    // primary; two, none primary; the primary not of its size; the game in a
+    // window smaller than its screen; KDE at 150 % with XWayland "applying
+    // scaling themselves" - the root in pixels, the window's size said in the
+    // desktop's own coordinates; a virtual stream
+    const auto one = PortalCapture::onRoot(window, qhd, {cv::Rect(0, 0, 1920, 1080), right}, 0);
+    const auto onPrimary = PortalCapture::onRoot(window, qhd, cup, 1);
+    const auto twins = PortalCapture::onRoot(window, qhd, cup, -1);
+    const auto primaryElse = PortalCapture::onRoot(window, qhd, {left, right, cv::Rect(5120, 0, 1920, 1080)}, 2);
+    const auto windowed = PortalCapture::onRoot(shared(Stream::WINDOW, windowedSize), windowedSize, cup, 1);
+    const auto scaled =
+        PortalCapture::onRoot(window, {3840, 2160}, {cv::Rect(0, 0, 3840, 2160), cv::Rect(3840, 0, 3840, 2160)}, 1);
+    const auto virtualOne = PortalCapture::onRoot(shared(Stream::VIRTUAL, qhd), qhd, cup, 1);
+    allPassed &= check(one == right && onPrimary == right && !twins && !primaryElse && !windowed &&
+                           scaled == cv::Rect(3840, 0, 3840, 2160) && !virtualOne,
+                       "marker label (portal, a window shared): the game's window stands on the screen of its "
+                       "size, the primary among several - on none where no screen, or no primary of them, has it; "
+                       "at the scale the root has; a virtual stream nowhere");
+
+    // the session file's words: which screen and how, or why none
+    const std::string words = PortalCapture::placeWords(window, qhd, cup, 1);
+    const std::string twinWords = PortalCapture::placeWords(window, qhd, cup, -1);
+    const std::string windowedWords =
+        PortalCapture::placeWords(shared(Stream::WINDOW, windowedSize), windowedSize, cup, 1);
+    const std::string monitorWords = PortalCapture::placeWords(monitor, qhd, cup, -1);
+    allPassed &= check(words == "on the screen 2560x1440 at 2560,0, the primary of 2 of the shared window's size" &&
+                           twinWords ==
+                               "none - 2 screens of the shared window's size 2560x1440, none of them the primary" &&
+                           windowedWords == "none - no screen of the shared window's size 1920x1017 (2560x1440 at "
+                                            "0,0, 2560x1440 at 2560,0 primary)" &&
+                           monitorWords.rfind("on the shared monitor, 2560x1440 at 2560,0", 0) == 0,
+                       "marker label (portal): the session file says which screen the shared picture stands on "
+                       "and how it was found, or why on none (" + words + "; " + twinWords + ")");
+
+    // Bedrock's windows and the label: in a monitor's picture, not in a window's
+    const bool which = PortalCapture::carriesOwnWindows(monitor) && PortalCapture::carriesOwnWindows(Stream{}) &&
+                       !PortalCapture::carriesOwnWindows(window);
+    const std::vector<cv::Rect> overlay = {cv::Rect(2560 + 10, 10, 40, 40)};
+    cv::Mat ofMonitor(100, 100, CV_8UC3, cv::Scalar::all(255));
+    cv::Mat ofWindow = ofMonitor.clone();
+    SCMiner::ScreenCapture::maskOwn(ofMonitor, cv::Rect(0, 0, 100, 100), Place{right, qhd, true}, overlay);
+    SCMiner::ScreenCapture::maskOwn(ofWindow, cv::Rect(0, 0, 100, 100), Place{right, qhd, false}, overlay);
+    allPassed &= check(which && cv::countNonZero(ofMonitor.reshape(1)) == (100 * 100 - 40 * 40) * 3 &&
+                           cv::countNonZero(ofWindow.reshape(1)) == 100 * 100 * 3,
+                       "marker label (portal): Bedrock's windows and the label are blacked out of a monitor's "
+                       "picture, not out of a shared window's - it has none of them");
+
+    // RandR 1.5's GetMonitors reply: two monitors, the second one the primary
+    namespace D = SCMiner::LinuxDesktop;
+    std::vector<std::uint8_t> reply(32 + 24 + 24, 0);
+    reply[0] = 1;
+    const std::uint32_t replyWords = 48 / 4, count = 2;
+    std::memcpy(&reply[4], &replyWords, 4);
+    std::memcpy(&reply[12], &count, 4);
+    auto monitorAt = [&](std::size_t at, std::int16_t x, bool isPrimary) {
+        const std::uint16_t w = 2560, h = 1440;
+        reply[at + 4] = isPrimary ? 1 : 0;
+        std::memcpy(&reply[at + 8], &x, 2);
+        std::memcpy(&reply[at + 12], &w, 2);
+        std::memcpy(&reply[at + 14], &h, 2);
+    };
+    monitorAt(32, 0, false);
+    monitorAt(56, 2560, true);
+    int primary = -2, unnamed = -2, cutShort = -2;
+    const auto monitors = D::monitorsOf(reply.data(), reply.size(), &primary);
+    reply[56 + 4] = 0;
+    const auto again = D::monitorsOf(reply.data(), reply.size(), &unnamed);
+    reply[56 + 4] = 1;
+    const bool cut = D::monitorsOf(reply.data(), reply.size() - 4, &cutShort).empty();
+    allPassed &= check(monitors == cup && primary == 1 && again == cup && unnamed == -1 && cut && cutShort == -1,
+                       "marker label (portal): RandR's monitors keep which one is the primary; none named, or a "
+                       "reply cut short, gives none (" + std::to_string(primary) + ", " + std::to_string(unnamed) +
+                           ", " + std::to_string(cutShort) + ")");
+#else
+    (void)allPassed;
+#endif
 }
 
 }  // namespace selftest_detail

@@ -31,8 +31,9 @@ namespace LinuxDesktop {
 
 // The monitors in RandR 1.5's GetMonitors reply (`bytes`, `length` of them, in
 // this machine's byte order as xcb hands a reply over): each one's place on
-// the root. Nothing for a reply shorter than what it says it holds.
-std::vector<cv::Rect> monitorsOf(const std::uint8_t* bytes, std::size_t length);
+// the root, and in `primary` (where asked) which of them RandR names the
+// primary, -1 for none. Nothing for a reply shorter than what it says it holds.
+std::vector<cv::Rect> monitorsOf(const std::uint8_t* bytes, std::size_t length, int* primary = nullptr);
 
 // A window of Bedrock's in the portal's picture, by what X11 says of it: its
 // place on the root (`inside`: the window itself; `frame`: the window

@@ -97,6 +97,11 @@ void Application::describeSetup(std::ostream& out) const {
     if (!captureStats_.empty()) out << "  picture: " << captureStats_ << "\n";
 #ifndef _WIN32
     out << "  portal: " << ScreenCapture::portalNote() << "\n";
+    // where the marker label stands over the game, or why it stands nowhere
+    out << "  marker label: "
+        << (ScreenCapture::x11GameWindow() ? std::string("over the game's X11 window")
+                                           : ScreenCapture::portalPlaceNote())
+        << "\n";
     out << "  windows: " << LinuxWindows::note() << "\n";
 #endif
     out << "templates: " << (glyphReader_.usesEmbeddedTemplates() ? "built in" : "from ./glyphs") << "\n";
