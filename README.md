@@ -32,7 +32,8 @@ executable and start it. The app tells you when a newer version is out.
   under the game's signal marker - Bexalite ×3 under 10,800 - and the name
   moves with the marker as you look around; target ores blink red for 10
   seconds. On by default: Settings › Overlay › Ore under the signal marker.
-  On Linux it needs the game under X11 or XWayland.
+  On Linux it shows over a game under X11 or XWayland, and over one on the
+  Wayland desktop itself when its whole screen is shared.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
   would help. The overlay shows the same over the game. Along its side are
@@ -239,11 +240,28 @@ a program with a desktop entry, so for this Bedrock writes a hidden one,
 `~/.local/share/applications/io.github.sc_ravaxx.Bedrock.desktop`, that
 starts the AppImage (an entry of your own under that name is left as it
 is). Both need xdg-desktop-portal with your desktop's backend, and
-PipeWire. Tested so far: the screen cast under sway with
-xdg-desktop-portal-wlr (whole screens; it shares no single windows) and the
+PipeWire. Where you share the whole screen, Bedrock blacks its own windows
+- the overlay, the ore under the signal marker - out of what it reads, and
+shows the ore under the signal marker there too; where you share only the
+game's window, it shows none there. Tested so far: the screen cast under sway with
+xdg-desktop-portal-wlr (whole screens; it shares no single windows), with a
+stand-in for the game showing a 5.0 scan panel and a signal marker, and the
 keys with KDE's backend - not yet with the game itself, on GNOME or on
 NVIDIA. If you play on Wayland, tell us in #help on the Bedrock Discord
 whether it works, with your desktop and graphics card.
+
+On a Wayland desktop Bedrock's own windows speak X11, through XWayland. An
+X11 window that bypasses the window manager is the one kind every desktop
+keeps over a full-screen game, at the place it was put, so the overlay is
+one - as the ore under the signal marker always was. It stays over a game
+under XWayland and over one on Wayland itself, and gamescope (SteamOS's game
+mode) is told it is an overlay. No window manager moves such a window, so
+Bedrock drags it itself. `BEDROCK_QT_PLATFORM=wayland` keeps the windows on
+Wayland as before: then the desktop places the overlay, and a full-screen
+game covers it. On GNOME with fractional scaling, XWayland windows look
+blurred unless Xwayland's native scaling is on. Tested on KDE Plasma 6.6
+and sway 1.11; [docs/linux-wayland.md](docs/linux-wayland.md) has the
+measurements, and what other Star Citizen tools do on Wayland.
 
 `tools/make_appimage.sh` packs an AppImage if linuxdeploy and its Qt plugin
 are on your PATH.

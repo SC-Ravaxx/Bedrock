@@ -45,8 +45,9 @@ Getting started
    While LIVE runs, the ore also stands right under the game's signal marker
    - "Bexalite x3" under 10,800 - and moves with it as you look around;
    target ores blink red for 10 seconds. In Settings, Overlay, untick "Ore
-   under the signal marker" to turn it off. On Linux it needs the game under
-   X11 or XWayland, the usual way with Proton or Wine.
+   under the signal marker" to turn it off. On Linux it works with the game
+   under X11 or XWayland, the usual way with Proton or Wine, and with a game
+   on the Wayland desktop itself when you share its whole screen.
 5. TARGET ORES, under LOCATION, is the list of ores you want to be told
    about. Open it, type a few letters to narrow the list, click as many ores
    as you like. A match then blinks red and carries the word TARGET, so
@@ -63,11 +64,12 @@ Getting started
    in front: to use its buttons, press Delete or Alt-Tab first, or
    untick "Clicks go through to the game" in Settings, Overlay. Delete
    brings Bedrock's open windows in front of the game, and pressed again in
-   the overlay goes back to the game. In the main
-   window, the sidebar on the left opens the Ore Finder (F), the Blueprints
-   (B), the Missions (G), the Refinery (R) and your Notes (N), and Gear: the
-   laser heads, modules and gadgets your ship takes, with the nearest shops
-   that sell them.
+   the overlay goes back to the game. On Linux the overlay stays over the
+   full-screen game on X11 and on a Wayland desktop alike, and takes the
+   clicks itself; drag it to move it. In the main window, the sidebar on
+   the left opens the Ore Finder (F), the Blueprints (B), the Missions (G),
+   the Refinery (R) and your Notes (N), and Gear: the laser heads, modules
+   and gadgets your ship takes, with the nearest shops that sell them.
 7. SHIP, next to LOCATION, holds the ships you mine with and what they carry -
    heads, modules, crafted bonus - which is what the rock view works with.
    You can save several, also more than one of the same type, each under its
