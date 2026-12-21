@@ -6,6 +6,7 @@
 #include "SelfTestSupport.h"
 #include "../gui/GuiInternal.h"
 #ifndef _WIN32
+#include "LinuxWindows.h"
 #include "PortalHotkeys.h"
 #include "Win32Shim.h"   // MOD_ and VK_
 #endif
@@ -1450,6 +1451,61 @@ void checkPageScroll(bool& allPassed) {
     allPassed &= check(P::stepTowards(0, true, 2500, 1001, 40) == 961 && P::stepTowards(961, false, 2500, 1001, 40) == 0 &&
                            P::stepTowards(961, true, 2500, 1001, 40) == 1499,
                        "a click beside the thumb moves the page a window's height less 40 px, kept on the page");
+}
+
+void checkWaylandWindows(bool& allPassed) {
+    // --- Bedrock's windows on a Wayland desktop (LinuxWindows.h): X11 through
+    //     XWayland, the overlay out of the window manager's hands ---
+#ifndef _WIN32
+    namespace W = SCMiner::LinuxWindows;
+    allPassed &= check(W::qtPlatform(nullptr, nullptr, "wayland-0", ":0") == "xcb" &&
+                           W::qtPlatform(nullptr, "wayland", "wayland-0", ":1") == "xcb" &&
+                           W::qtPlatform(nullptr, "wayland;xcb", "wayland-0", ":0") == "xcb" &&
+                           W::qtPlatform(nullptr, "", "wayland-0", ":0") == "xcb" &&
+                           W::ownChoice(nullptr, "wayland") && W::ownChoice(nullptr, nullptr),
+                       "on a Wayland desktop with XWayland Bedrock's windows speak X11, also where the session "
+                       "put wayland into QT_QPA_PLATFORM");
+    allPassed &= check(W::qtPlatform(nullptr, nullptr, "wayland-0", nullptr).empty() &&
+                           W::qtPlatform(nullptr, nullptr, "wayland-0", "").empty() &&
+                           W::qtPlatform(nullptr, nullptr, nullptr, ":0").empty() &&
+                           W::qtPlatform(nullptr, "wayland", "wayland-0", nullptr).empty(),
+                       "without XWayland, and on an X11 desktop, Qt chooses as it would");
+    allPassed &= check(W::qtPlatform(nullptr, "offscreen", "wayland-0", ":0").empty() &&
+                           W::qtPlatform(nullptr, "xcb", "wayland-0", ":0").empty() &&
+                           W::qtPlatform("wayland", nullptr, "wayland-0", ":0") == "wayland" &&
+                           W::qtPlatform("wayland", "xcb", "wayland-0", ":0") == "wayland" &&
+                           !W::ownChoice("wayland", nullptr) && !W::ownChoice(nullptr, "offscreen"),
+                       "a platform the player names - BEDROCK_QT_PLATFORM, or QT_QPA_PLATFORM other than Wayland - "
+                       "is the one taken, the self-test's offscreen too");
+    allPassed &= check(W::withoutXInput2("xcb", "wayland-0") && !W::withoutXInput2("xcb", nullptr) &&
+                           !W::withoutXInput2("xcb", "") && !W::withoutXInput2("wayland", "wayland-0") &&
+                           !W::withoutXInput2("", "wayland-0"),
+                       "Qt leaves XInput 2 alone only where Bedrock asks for X11 through XWayland, whose pointer "
+                       "devices changing under it Qt's xcb plugin dies of");
+    allPassed &= check(W::bypassesWindowManager(true, true, true, false) &&
+                           !W::bypassesWindowManager(false, true, true, false) &&
+                           !W::bypassesWindowManager(true, false, true, false) &&
+                           !W::bypassesWindowManager(true, true, false, false) &&
+                           !W::bypassesWindowManager(true, true, true, true),
+                       "only a captionless top-level window that stays on top bypasses the window manager, and "
+                       "only under X11: the overlay, not the full window nor a tool window");
+    const W::Point to = W::dragTo({1500, 200}, {1700, 230}, {1450, 900});
+    allPassed &= check(to.x == 1250 && to.y == 870,
+                       "a window the shim drags itself moves as far as the pointer has since the press");
+    const std::string ownXcb = W::describe("xcb", "xcb", true, true);
+    allPassed &= check(ownXcb.find("XWayland") != std::string::npos &&
+                           ownXcb.find("BEDROCK_QT_PLATFORM=wayland") != std::string::npos &&
+                           ownXcb.find("over a full-screen game") != std::string::npos &&
+                           W::describe("xcb", "", false, false).rfind("X11 - ", 0) == 0 &&
+                           W::describe("wayland", "", false, true).find("covers it") != std::string::npos &&
+                           W::describe("wayland", "wayland", false, true).find("BEDROCK_QT_PLATFORM") !=
+                               std::string::npos &&
+                           W::describe("offscreen", "", false, false) == "offscreen",
+                       "the session file says which window system Bedrock's windows speak and whether the overlay "
+                       "stays over a full-screen game");
+#else
+    (void)allPassed;
+#endif
 }
 
 }  // namespace selftest_detail

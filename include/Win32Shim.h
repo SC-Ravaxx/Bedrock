@@ -440,7 +440,8 @@ struct SYSTEMTIME {
 #define WM_MOUSEWHEEL 0x020A
 #define WM_CAPTURECHANGED 0x0215
 #define WM_ENTERSIZEMOVE 0x0231   // never sent here either
-#define WM_EXITSIZEMOVE 0x0232   // never sent here: a Qt window is moved by the window manager
+#define WM_EXITSIZEMOVE 0x0232   // sent only after a drag the shim made itself: a window that
+                                 // bypasses the window manager (LinuxWindows.h); the rest it moves
 #define WM_DROPFILES 0x0233
 #define WM_MOUSELEAVE 0x02A3
 #define WM_DPICHANGED 0x02E0

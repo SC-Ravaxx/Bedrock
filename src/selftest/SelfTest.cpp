@@ -138,6 +138,7 @@ int runSelfTest() {
     checkTourLinks(allPassed);
     checkSystemWideKeys(allPassed);
     checkToolWindowKeys(allPassed);
+    checkWaylandWindows(allPassed);
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);
     checkCommunity(allPassed);

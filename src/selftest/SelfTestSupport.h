@@ -277,6 +277,7 @@ void checkStateColumn(bool& allPassed);
 void checkTourLinks(bool& allPassed);
 void checkSystemWideKeys(bool& allPassed);
 void checkToolWindowKeys(bool& allPassed);
+void checkWaylandWindows(bool& allPassed);
 void checkCoreHelpers(bool& allPassed);
 // OverlayStripChecks.cpp: the overlay's strip of Bedrock's windows (OverlayStrip.h)
 void checkOverlayStrip(bool& allPassed);

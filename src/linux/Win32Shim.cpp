@@ -2,6 +2,7 @@
 // See include/Win32Shim.h for what this is and is not.
 #include "Win32ShimInternal.h"
 #include "EmbeddedData.h"
+#include "LinuxWindows.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -32,6 +33,8 @@
 #include <cstring>
 #include <thread>
 #include <unordered_map>
+
+#include <xcb/xcb.h>
 
 using namespace bedrock_shim;
 
@@ -127,6 +130,37 @@ QScreen* screenOf(HWND hwnd) {
 
 bool isTopLevel(HWND h) { return !(h->style & WS_CHILD); }
 
+// Whether the window bypasses the window manager - an X11 override-redirect
+// window, the one kind every desktop keeps over a full-screen game
+// (LinuxWindows.h): a captionless one that stays on top, Qt on X11
+bool bypassesWm(HWND h) {
+    static const bool xcb = QGuiApplication::platformName() == QLatin1String("xcb");
+    return SCMiner::LinuxWindows::bypassesWindowManager(xcb, isTopLevel(h),
+                                                        h->topMost || (h->exStyle & WS_EX_TOPMOST),
+                                                        (h->style & WS_CAPTION) != 0);
+}
+
+// gamescope (SteamOS's game mode) shows a window over the game only with
+// GAMESCOPE_EXTERNAL_OVERLAY set on it; elsewhere nothing reads it. Set
+// before the window is mapped (ShimWindow::event, applyFlags).
+void markGamescopeOverlay(WId window) {
+    auto* x11 = qApp->nativeInterface<QNativeInterface::QX11Application>();
+    if (!x11 || !x11->connection()) return;
+    xcb_connection_t* c = x11->connection();
+    static const xcb_atom_t atom = [c] {
+        const char* name = SCMiner::LinuxWindows::GAMESCOPE_OVERLAY;
+        xcb_intern_atom_reply_t* r =
+            xcb_intern_atom_reply(c, xcb_intern_atom(c, 0, (uint16_t)std::strlen(name), name), nullptr);
+        const xcb_atom_t a = r ? r->atom : XCB_ATOM_NONE;
+        std::free(r);
+        return a;
+    }();
+    if (atom == XCB_ATOM_NONE) return;
+    const uint32_t on = 1;
+    xcb_change_property(c, XCB_PROP_MODE_REPLACE, (xcb_window_t)window, atom, XCB_ATOM_CARDINAL, 32, 1, &on);
+    xcb_flush(c);
+}
+
 // ---- the window widget ----------------------------------------------------
 
 class ShimWindow : public QWidget {
@@ -176,6 +210,15 @@ protected:
             callProc(h_, WM_ACTIVATE, isActiveWindow() ? 1 : 0, 0);
         }
     }
+    // gamescope's property goes on the native window as it is made, before
+    // it is mapped (markGamescopeOverlay); applyFlags sets it when the flags
+    // change on a window made already
+    bool event(QEvent* e) override {
+        if (e->type() == QEvent::WinIdChange && internalWinId() && (windowFlags() & Qt::X11BypassWindowManagerHint)) {
+            markGamescopeOverlay(internalWinId());
+        }
+        return QWidget::event(e);
+    }
     void closeEvent(QCloseEvent* e) override {
         // The procedure decides: Bedrock's windows hide or destroy
         // themselves in WM_CLOSE, so Qt is never the one to close them
@@ -189,6 +232,10 @@ protected:
         press(e);
     }
     void mouseReleaseEvent(QMouseEvent* e) override {
+        if (dragging_ && e->button() == Qt::LeftButton) {
+            endDrag();
+            return;
+        }
         const UINT msg = e->button() == Qt::RightButton ? WM_RBUTTONUP
                        : e->button() == Qt::MiddleButton ? WM_MBUTTONUP : WM_LBUTTONUP;
         const QPoint at = e->position().toPoint();
@@ -196,6 +243,19 @@ protected:
     }
     void mouseMoveEvent(QMouseEvent* e) override {
         if (!h_->alive()) return;
+        // A move without the button down ends a drag whose release did not
+        // come: sway gives a window that bypasses the window manager the
+        // pointer only while the pointer is over it, so a flick that outruns
+        // the window lets go of it outside
+        if (dragging_ && !(e->buttons() & Qt::LeftButton)) endDrag();
+        if (dragging_) {
+            const QPoint now = e->globalPosition().toPoint();
+            const SCMiner::LinuxWindows::Point to =
+                SCMiner::LinuxWindows::dragTo({windowAtPress_.x(), windowAtPress_.y()},
+                                              {pointerAtPress_.x(), pointerAtPress_.y()}, {now.x(), now.y()});
+            window()->move(to.x, to.y);
+            return;
+        }
         if (!(e->buttons() & Qt::LeftButton) || g_capture == h_ || true) {
             g_cursorTarget = h_;
             if (!callProc(h_, WM_SETCURSOR, (WPARAM)h_, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE))) {
@@ -251,6 +311,14 @@ private:
             // frameless window gets dragged.
             const LRESULT hit = callProc(h_, WM_NCHITTEST, 0, MAKELPARAM(global.x(), global.y()));
             if (hit == HTCAPTION) {
+                // No window manager moves a window that bypasses it: the
+                // drag is ours, as Windows' own modal move loop would be
+                if (window()->windowFlags() & Qt::X11BypassWindowManagerHint) {
+                    dragging_ = true;
+                    windowAtPress_ = window()->pos();
+                    pointerAtPress_ = global;
+                    return;
+                }
                 if (QWindow* win = window()->windowHandle()) win->startSystemMove();
                 return;
             }
@@ -259,6 +327,14 @@ private:
                        : e->button() == Qt::MiddleButton ? WM_MBUTTONDOWN : WM_LBUTTONDOWN;
         const QPoint at = e->position().toPoint();
         postMessage(h_, msg, mouseKeys(e->buttons(), e->modifiers()), MAKELPARAM(at.x(), at.y()));
+    }
+    // A drag of a window that bypasses the window manager (press): where the
+    // window and the pointer stood when the button went down
+    bool dragging_ = false;
+    QPoint windowAtPress_, pointerAtPress_;
+    void endDrag() {
+        dragging_ = false;
+        if (h_->alive()) callProc(h_, WM_EXITSIZEMOVE, 0, 0);
     }
     void reportSize() {
         if (!h_->alive()) return;
@@ -277,6 +353,14 @@ Qt::WindowFlags flagsFor(HWND h) {
     if (!(h->style & WS_CAPTION)) f |= Qt::FramelessWindowHint;
     if (h->exStyle & WS_EX_TOOLWINDOW) f |= Qt::Tool;
     if (h->topMost || (h->exStyle & WS_EX_TOPMOST)) f |= Qt::WindowStaysOnTopHint;
+    // ...and over a full-screen game only out of the window manager's hands.
+    // "On top" is then the window manager's word no more - and Qt would make
+    // a new X window for that hint at the next show, without the property
+    // gamescope reads (markGamescopeOverlay)
+    if (bypassesWm(h)) {
+        f |= Qt::X11BypassWindowManagerHint;
+        f &= ~Qt::WindowStaysOnTopHint;
+    }
     if (h->exStyle & WS_EX_NOACTIVATE) f |= Qt::WindowDoesNotAcceptFocus;
     if ((h->style & WS_CAPTION) && !(h->style & WS_SYSMENU)) f |= Qt::CustomizeWindowHint;
     return f;
@@ -291,6 +375,7 @@ void applyFlags(HWND h) {
         const QPoint at = w->pos();
         w->setWindowFlags(want);
         w->move(at);
+        if (want & Qt::X11BypassWindowManagerHint) markGamescopeOverlay(w->winId());
         if (vis) w->show();
     }
     w->setAttribute(Qt::WA_ShowWithoutActivating, (h->exStyle & WS_EX_NOACTIVATE) != 0);
@@ -789,6 +874,10 @@ BOOL SetWindowPos(HWND hwnd, HWND after, int x, int y, int w, int h, UINT flags)
         else wid->show();
     }
     if (flags & SWP_HIDEWINDOW) wid->hide();
+    // TOPMOST puts a window at the top of its band; one out of the window
+    // manager's hands stays where X11's stacking had it - under a window
+    // mapped since, which then takes its clicks - unless raised
+    if (!(flags & SWP_NOZORDER) && after == HWND_TOPMOST && bypassesWm(hwnd) && wid->isVisible()) wid->raise();
     return TRUE;
 }
 

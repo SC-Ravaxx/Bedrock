@@ -1,6 +1,9 @@
 // Snapshots and the session file: what this machine works from (describeSetup),
 // Ctrl+Alt+S's picture and note, the config mirrored into debug.
 #include "AppInternal.h"
+#ifndef _WIN32
+#include "LinuxWindows.h"
+#endif
 
 namespace SCMiner {
 
@@ -94,6 +97,7 @@ void Application::describeSetup(std::ostream& out) const {
     if (!captureStats_.empty()) out << "  picture: " << captureStats_ << "\n";
 #ifndef _WIN32
     out << "  portal: " << ScreenCapture::portalNote() << "\n";
+    out << "  windows: " << LinuxWindows::note() << "\n";
 #endif
     out << "templates: " << (glyphReader_.usesEmbeddedTemplates() ? "built in" : "from ./glyphs") << "\n";
     out << "game log: "

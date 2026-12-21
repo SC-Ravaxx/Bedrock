@@ -15,6 +15,7 @@
 #include <cstring>
 #include <opencv2/imgproc.hpp>
 
+#include "LinuxWindows.h"
 #include "MarkerLabelFiles.h"
 
 namespace SCMiner {
@@ -333,6 +334,11 @@ struct MarkerLabelWindow::X {
                             wmClass);
         const std::uint32_t pid = static_cast<std::uint32_t>(getpid());
         if (pidAtom) xcb_change_property(c, XCB_PROP_MODE_REPLACE, window, pidAtom, XCB_ATOM_CARDINAL, 32, 1, &pid);
+        // gamescope (SteamOS's game mode) shows it over the game only so (LinuxWindows.h)
+        if (const xcb_atom_t overlay = atom(LinuxWindows::GAMESCOPE_OVERLAY)) {
+            const std::uint32_t on = 1;
+            xcb_change_property(c, XCB_PROP_MODE_REPLACE, window, overlay, XCB_ATOM_CARDINAL, 32, 1, &on);
+        }
         // no input region: every click goes through to the game
         if (shape) {
             sendExtension(c, &shapeExtension, 1,

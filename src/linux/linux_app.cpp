@@ -14,6 +14,7 @@
 #include "DevShots.h"
 #include "DevSwitch.h"
 #include "EmbeddedData.h"
+#include "LinuxWindows.h"
 #include "SelfTest.h"
 #include "Win32Shim.h"
 
@@ -21,15 +22,47 @@
 #include <QImage>
 
 #include <clocale>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <string>
 #include <unistd.h>
+#include <xcb/xcb.h>
+
+namespace {
+
+// Whether an X server answers on DISPLAY - XWayland, on a Wayland desktop that
+// starts it when the first X11 program connects. Qt gives up the whole
+// program when its platform plugin cannot connect, so xcb is asked for only
+// once this has.
+bool xServerAnswers() {
+    xcb_connection_t* c = xcb_connect(nullptr, nullptr);
+    const bool ok = c && !xcb_connection_has_error(c);
+    if (c) xcb_disconnect(c);
+    return ok;
+}
+
+}  // namespace
 
 int main(int argc, char** argv) {
+    // Bedrock's windows speak X11 on a Wayland desktop too, through XWayland:
+    // only there can the overlay stand where it was put and over a full-screen
+    // game (LinuxWindows.h)
+    const char* bedrockPlatform = std::getenv("BEDROCK_QT_PLATFORM");
+    const char* qtPlatform = std::getenv("QT_QPA_PLATFORM");
+    const char* wayland = std::getenv("WAYLAND_DISPLAY");
+    std::string asked = SCMiner::LinuxWindows::qtPlatform(bedrockPlatform, qtPlatform, wayland, std::getenv("DISPLAY"));
+    const bool ownChoice = SCMiner::LinuxWindows::ownChoice(bedrockPlatform, qtPlatform);
+    if (!asked.empty() && ownChoice && !xServerAnswers()) asked.clear();
+    if (!asked.empty()) setenv("QT_QPA_PLATFORM", asked.c_str(), 1);
+    if (SCMiner::LinuxWindows::withoutXInput2(asked, wayland)) setenv("QT_XCB_NO_XI2", "1", 0);
+
     QApplication app(argc, argv);
     QApplication::setApplicationName("Bedrock");
+    SCMiner::LinuxWindows::setNote(SCMiner::LinuxWindows::describe(QGuiApplication::platformName().toStdString(),
+                                                                   asked, ownChoice, wayland && *wayland));
+    std::cout << "[windows] " << SCMiner::LinuxWindows::note() << std::endl;
     // Qt sets the C library's locale from the environment on Unix, and with
     // it the decimal comma of a German or French system: atof("64.16") is 64
     // there, and every figure Bedrock reads, writes or parses (the panel's

@@ -899,6 +899,7 @@ else()
             src/linux/X11Hotkeys.cpp
             src/linux/PortalHotkeys.cpp
             src/linux/MarkerLabelX11.cpp
+            src/linux/LinuxWindows.cpp
         )
         target_include_directories(bedrock BEFORE PRIVATE
             ${CMAKE_SOURCE_DIR}/include/win32
