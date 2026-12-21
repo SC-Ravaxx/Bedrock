@@ -1918,8 +1918,8 @@ private:
     HWND stripWindow(OverlayStrip::Item item) const;
     bool stripWindowOpen(OverlayStrip::Item item) const;
     void toggleStripWindow(OverlayStrip::Item item);
-    // What is in front (OverlayStrip::Front; nothing in pictures, and the Linux build is never told), and a window of
-    // the strip brought up over the game without taking its keys - false where the game is not in front
+    // What is in front (OverlayStrip::Front; nothing in pictures), and a window of the strip brought up over the game
+    // without taking its keys - false where the game is not in front
     OverlayStrip::Front inFront() const;
     bool bringUpOverGame(HWND window);
     std::function<void(const char*)> cursorLogNote_;   // setCursorLogNote
@@ -1942,13 +1942,13 @@ private:
     void ensureWindowsHotkey();
     void windowsInFront();
     const char* takeFront();                   // Bedrock in front from the game; how it went
+#endif
     void drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const;
     // The overlay's extended style as the window in front and the game's pointer want it, `now` as it is: its clicks
     // through to the game or taken (OverlayStrip::clickThrough), and one taken from the game never bringing it in
     // front; and the game's pointer on the strip (OverlayStrip::pointerTakesStrip)
     LONG_PTR overlayExStyle(LONG_PTR now) const;
     bool stripTakesPointer(OverlayStrip::Front front) const;
-#endif
 
     // The rock view's answer, worked out once and drawn by the full window
     // and the compact overlay alike - see rockVerdict()

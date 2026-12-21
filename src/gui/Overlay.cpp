@@ -55,6 +55,8 @@ void MinerGUI::toggleOverlayMode() {
         DWORD front = 0;
         GetWindowThreadProcessId(GetForegroundWindow(), &front);
         appActive_ = front == GetCurrentProcessId();
+#else
+        appActive_ = inFront() == OverlayStrip::Front::Bedrock;
 #endif
         updateClickThrough();
     } else {
@@ -432,16 +434,14 @@ void MinerGUI::setOverlayZoomForShot(float zoom) {
 // the game (OverlayStrip::dragsOverlay). Alt-Tab to Bedrock, or another
 // program in front, and it takes clicks again - LIVE, Full, Rows and dragging
 // it. Asked again on every round of the window's loop: neither the game's
-// pointer nor another program's window says when it changes. Windows only:
-// the Linux build keeps it as it was. Settings > Overlay can switch it off
-// (OverlayStrip.h).
+// pointer nor another program's window says when it changes. On Linux the
+// shim makes the overlay's X input shape empty for it (Win32Shim.cpp).
+// Settings > Overlay can switch it off (OverlayStrip.h).
 void MinerGUI::updateClickThrough() {
-#ifdef _WIN32
     if (!hwnd_) return;
     const LONG_PTR ex = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
     const LONG_PTR want = overlayExStyle(ex);
     if (want != ex) SetWindowLongPtr(hwnd_, GWL_EXSTYLE, want);
-#endif
 }
 
 void MinerGUI::frontChanged(bool inFront) {

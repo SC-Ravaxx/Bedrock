@@ -122,10 +122,15 @@ struct HWND__ {
     std::map<UINT_PTR, class QTimer*> timers;
     std::vector<class QShortcut*> hotkeys;
     std::map<int, class QShortcut*> hotkeyById;
+    // Its X input shape was set (WS_EX_TRANSPARENT, applyInputTransparency): Qt gives it back as a rectangle of the
+    // size at that moment, so it is set again when the size changes
+    bool inputShaped = false;
 
     QWidget* w() const { return widget.data(); }
     bool alive() const { return !destroyed && !widget.isNull(); }
 };
+
+struct xcb_connection_t;
 
 namespace bedrock_shim {
 
@@ -165,6 +170,13 @@ UINT currentDpi();
 // program holds the combination
 bool grabGlobalHotkey(int id, UINT modifiers, UINT vk);
 void ungrabGlobalHotkey(int id);
+// ...Qt's own X11 connection and the root of the screen DISPLAY names (X11Hotkeys.cpp), for other listeners on it
+// (X11Front.cpp); empty where Qt does not run on X11
+struct X11Root {
+    xcb_connection_t* c = nullptr;
+    uint32_t root = 0;
+};
+X11Root qtX11Root();
 // ...and the same keys for the desktop's portal (PortalHotkeys.cpp), asked
 // for once startHotkeyPortal() has been called
 void wantPortalHotkey(int id, UINT modifiers, UINT vk);

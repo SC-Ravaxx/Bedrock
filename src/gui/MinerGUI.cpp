@@ -468,8 +468,8 @@ bool MinerGUI::processMessages() {
     ensureHotkeys();
 #ifdef _WIN32
     ensureWindowsHotkey();
-    if (overlayMode_) updateClickThrough();   // the game's pointer and the window in front say nothing of a change
 #endif
+    if (overlayMode_) updateClickThrough();   // the game's pointer and the window in front say nothing of a change
     MSG msg;
     while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
         if (msg.message == WM_QUIT) {
@@ -2010,9 +2010,7 @@ void MinerGUI::onPaint(HDC hdc) {
             const float lw = cw / overlayZoom_, lh = ch / overlayZoom_;
             drawOverlayPane(g, lw, lh);
             drawOverlayGrip(g, lw, lh);
-#ifdef _WIN32
             drawOverlayFrame(g, lw, lh);
-#endif
             g.Restore(plain);
         } else {
             // The rail down the left, and the page right of it drawn as it

@@ -4,6 +4,7 @@
 #include "SelfTestSupport.h"
 #include "OverlayStrip.h"
 #include "HeldKeys.h"
+#include "LinuxWindows.h"
 
 namespace selftest_detail {
 
@@ -206,6 +207,51 @@ void checkOverlayStrip(bool& allPassed) {
     allPassed &= check(key, "Overlay: Bedrock holds Delete for the desktop only while the game is in front - not "
                             "over Bedrock, whose fields keep it, nor another program - and between two windows it "
                             "stays as it is");
+}
+
+void checkLinuxOverlay(bool& allPassed) {
+    // --- the overlay on Linux as on Windows (LinuxWindows.h): what is in front from Qt and X11, a press that gives
+    //     a window that bypasses the window manager the keyboard, a double click on its caption ---
+#ifndef _WIN32
+    namespace W = SCMiner::LinuxWindows;
+    using F = S::Front;
+    const std::uint32_t own = 4242, other = 77, game = 0x600003, ours = 0x400010, theirs = 0x800002;
+    allPassed &= check(W::frontOf(true, game, 0, own, game, false) == F::Bedrock &&
+                           W::frontOf(true, std::nullopt, 0, own, 0, true) == F::Bedrock,
+                       "on Linux Bedrock is in front while one of its windows has the keyboard, whatever X11 names");
+    allPassed &= check(W::frontOf(false, game, 0, own, game, false) == F::Game &&
+                           W::frontOf(false, theirs, other, own, game, false) == F::Other &&
+                           W::frontOf(false, theirs, 0, own, game, false) == F::Other,
+                       "...the game while X11 names the game's window active, another program while it names another");
+    allPassed &= check(W::frontOf(false, std::nullopt, 0, own, game, false) == F::None &&
+                           W::frontOf(false, 0u, 0, own, game, false) == F::None &&
+                           W::frontOf(false, ours, own, own, game, false) == F::None &&
+                           W::frontOf(false, 0u, 0, own, 0, false) == F::None,
+                       "...none between two: no window named, or one of Bedrock's while Qt says none has the keys");
+    allPassed &= check(W::frontOf(false, ours, own, own, ours, false) == F::None,
+                       "...and a window of Bedrock's the scan took for the game (the one big window with a title) is "
+                       "not the game");
+    allPassed &= check(W::frontOf(false, 0u, 0, own, 0, true) == F::Game &&
+                           W::frontOf(false, std::nullopt, 0, own, 0, true) == F::Game &&
+                           W::frontOf(false, ours, own, own, 0, true) == F::Game &&
+                           W::frontOf(false, theirs, other, own, 0, true) == F::Other,
+                       "...a game on Wayland itself, read through the portal, while X11 names no other program's "
+                       "window - as the marker label decides it");
+    allPassed &= check(W::activatesOnPress(false, MA_ACTIVATE) && W::activatesOnPress(false, MA_ACTIVATEANDEAT) &&
+                           !W::activatesOnPress(false, MA_NOACTIVATE) && !W::activatesOnPress(true, MA_ACTIVATE),
+                       "a press gives the overlay the keyboard where it answers MA_ACTIVATE - not with the game in "
+                       "front (MA_NOACTIVATE), nor a WS_EX_NOACTIVATE window");
+    allPassed &= check(W::doubleClicksCaption(HTCAPTION) && !W::doubleClicksCaption(HTCLIENT),
+                       "a double click on the overlay's caption is WM_NCLBUTTONDBLCLK (back to the full window), in "
+                       "its client area a press");
+    const std::uint32_t hidden[] = {0x00000000u}, clear[] = {0x00FFFFFFu, 0u}, arrow[] = {0u, 0xFF000000u, 0x80FFFFFFu};
+    allPassed &= check(!W::cursorShown(hidden, 1) && !W::cursorShown(clear, 2) && W::cursorShown(arrow, 3) &&
+                           !W::cursorShown(arrow, 0),
+                       "the game shows its pointer where the X cursor's picture has a pixel that is not clear - Wine's "
+                       "hidden pointer is an empty cursor");
+#else
+    (void)allPassed;
+#endif
 }
 
 }  // namespace selftest_detail

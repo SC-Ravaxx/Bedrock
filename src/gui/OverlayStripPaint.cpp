@@ -3,6 +3,7 @@
 // on Windows, the windows key, Delete, which brings Bedrock's open windows in front of the game and back.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "LinuxWindows.h"
 
 #include <cwchar>
 
@@ -28,6 +29,11 @@ S::Front frontNow() {
     wchar_t name[16] = {};
     GetClassNameW(front, name, 16);
     return std::wcscmp(name, GAME_CLASS) == 0 ? S::Front::Game : S::Front::Other;
+}
+#else
+// What is in front on Linux: Qt's application state and X11's active window (LinuxWindows::frontNow)
+S::Front frontNow() {
+    return LinuxWindows::frontNow();
 }
 #endif
 
@@ -211,11 +217,7 @@ void MinerGUI::toggleStripWindow(S::Item item) {
 }
 
 S::Front MinerGUI::inFront() const {
-#ifdef _WIN32
     return headless_ ? S::Front::None : frontNow();
-#else
-    return S::Front::None;
-#endif
 }
 
 // With the game in front a click on the strip leaves it there (WM_MOUSEACTIVATE), and so does the window it brings up:
@@ -338,6 +340,7 @@ const char* MinerGUI::takeFront() {
     AttachThreadInput(ours, theirs, FALSE);
     return frontNow() == S::Front::Bedrock ? "windows key: in front (joined)" : "windows key: refused";
 }
+#endif
 
 // Taking a click from the game - the game's pointer on the strip - the overlay is WS_EX_NOACTIVATE besides answering
 // WM_MOUSEACTIVATE with MA_NOACTIVATE: in the pointer's log of 20 Dec 2026 Bedrock came in front 0.2 s after the strip
@@ -353,8 +356,10 @@ LONG_PTR MinerGUI::overlayExStyle(LONG_PTR now) const {
 }
 
 // The pointer as Windows shows it - with a picture, on the strip's columns of the window - for S::pointerTakesStrip.
-// No strip but the overlay's.
+// No strip but the overlay's. On Linux the X cursor's picture (LinuxWindows::pointerNow), asked only with the game in
+// front: while the strip takes the pointer the picture is Bedrock's own, so it keeps it until the pointer leaves it.
 bool MinerGUI::stripTakesPointer(S::Front front) const {
+#ifdef _WIN32
     CURSORINFO pointer = {};
     pointer.cbSize = sizeof(pointer);
     RECT window = {};
@@ -362,10 +367,16 @@ bool MinerGUI::stripTakesPointer(S::Front front) const {
     const S::Box strip = S::stripOf(asBox(window), stripSide_, overlayStripPx());
     const bool shows = (pointer.flags & CURSOR_SHOWING) != 0 && pointer.hCursor != nullptr;
     return S::pointerTakesStrip(front, shows, strip.contains(pointer.ptScreenPos.x, pointer.ptScreenPos.y));
+#else
+    RECT window = {};
+    if (!overlayMode_ || !hwnd_ || front != S::Front::Game || !GetWindowRect(hwnd_, &window)) return false;
+    const LinuxWindows::Pointer pointer = LinuxWindows::pointerNow();
+    const S::Box strip = S::stripOf(asBox(window), stripSide_, overlayStripPx());
+    return S::pointerTakesStrip(front, pointer.shown, strip.contains(pointer.x, pointer.y));
+#endif
 }
 
-// The accent round the whole overlay while Bedrock is in front (S::framed), drawn last, over the grip's corner.
-// Windows only, as the clicks that go through: the Linux build is never told which window is in front.
+// The accent round the whole overlay while Bedrock is in front (S::framed), drawn last, over the grip's corner
 void MinerGUI::drawOverlayFrame(Gdiplus::Graphics& g, float width, float height) const {
     if (!S::framed(overlayMode_, appActive_)) return;
     const float t = scaleF(S::FRAME);
@@ -375,7 +386,6 @@ void MinerGUI::drawOverlayFrame(Gdiplus::Graphics& g, float width, float height)
     g.FillRectangle(&accent, 0.0f, 0.0f, t, height);
     g.FillRectangle(&accent, width - t, 0.0f, t, height);
 }
-#endif
 
 void MinerGUI::overlayStripSideForShot(bool left) {
     stripSide_ = left ? S::Side::Left : S::Side::Right;

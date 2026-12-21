@@ -283,6 +283,8 @@ void checkWaylandWindows(bool& allPassed);
 void checkCoreHelpers(bool& allPassed);
 // OverlayStripChecks.cpp: the overlay's strip of Bedrock's windows (OverlayStrip.h)
 void checkOverlayStrip(bool& allPassed);
+// ...and the overlay on Linux as on Windows (LinuxWindows.h; no checks on Windows)
+void checkLinuxOverlay(bool& allPassed);
 // AppChecks.cpp: the app's shared helpers (src/app)
 void checkAppServices(bool& allPassed);
 // CommunityChecks.cpp: the Community page's core (Crews.h)

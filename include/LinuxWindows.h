@@ -33,6 +33,11 @@
 // window lets go of it where it got to.
 #ifndef _WIN32
 
+#include "OverlayStrip.h"
+
+#include <cstdint>
+#include <cstddef>
+#include <optional>
 #include <string>
 
 namespace SCMiner {
@@ -87,6 +92,40 @@ std::string describe(const std::string& qtTook, const std::string& asked, bool o
 // What describe() said at the start, kept for the session file
 void setNote(const std::string& note);
 const std::string& note();
+
+// What is in front (Windows' foreground window, OverlayStrip::Front): Bedrock while one of its windows has the
+// keyboard (`bedrockActive`, Qt's application state); the game while X11's window manager names the game's X11 window
+// active (`active`; `game` is the window the scan reads, never one of Bedrock's own) - or, for a game on the Wayland
+// desktop itself read through the portal (`portalGame`, no X11 window), while it names none of another program's
+// (MarkerLabelX11::waylandGameInFront); another program while it names another; None otherwise, one of Bedrock's
+// windows named while Qt says none has the keyboard too (between two)
+OverlayStrip::Front frontOf(bool bedrockActive, const std::optional<std::uint32_t>& active, std::uint32_t activePid,
+                            std::uint32_t ownPid, std::uint32_t game, bool portalGame);
+// ...as it is now: X11's _NET_ACTIVE_WINDOW kept from the root's PropertyNotify (X11Front.cpp), no round trip per
+// call - it is asked on every round of the window's loop. None where Qt does not run on X11 and Bedrock is not in front.
+OverlayStrip::Front frontNow();
+
+// Whether the X cursor's picture (XFixes GetCursorImage, ARGB) shows anything: Wine hides the game's pointer with an
+// empty cursor. Measured under Xwayland 24.1 with a stand-in: hidden 1x1, no pixel set; shown, the arrow 10x16 with
+// 94 pixels set - read where the overlay lets clicks through, the X pointer being in the game's window then.
+bool cursorShown(const std::uint32_t* argb, std::size_t count);
+// The pointer as X shows it (X11Front.cpp): where it is, and whether its cursor shows anything
+struct Pointer {
+    int x = 0, y = 0;
+    bool shown = false;
+};
+Pointer pointerNow();
+
+// Whether a press gives a window that bypasses the window manager the keyboard. No window manager activates such a
+// window, nor does Qt on a click (qxcbwindow.cpp handleButtonPressEvent): the shim asks the window as Windows does -
+// WM_MOUSEACTIVATE, `answer`; the overlay answers MA_NOACTIVATE with the game in front - unless it is
+// WS_EX_NOACTIVATE (`noActivate`)
+bool activatesOnPress(bool noActivate, long answer);
+
+// Whether a second press in quick succession is Windows' WM_NCLBUTTONDBLCLK: where the window says the point is its
+// caption (`hit` HTCAPTION - the overlay goes back to the full window). Elsewhere it is a press as the first was: no
+// window class of Bedrock's asks for double clicks in its client area (CS_DBLCLKS).
+bool doubleClicksCaption(long hit);
 
 }  // namespace LinuxWindows
 }  // namespace SCMiner

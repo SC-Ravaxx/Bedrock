@@ -1492,7 +1492,7 @@ void MinerGUI::paintSettings(HDC hdc) {
 #ifdef _WIN32
             const float cardH = scaleF(290);   // the boxes for captures, the marker label and clicks (Windows)
 #else
-            const float cardH = scaleF(186);   // with the box for the marker label (Linux has no capture rule)
+            const float cardH = scaleF(238);   // the boxes for the marker label and clicks (Linux has no capture rule)
 #endif
             card(Gdiplus::RectF(leftX, otop, leftW, cardH));
             float oy = otop + scaleF(12);
@@ -1534,6 +1534,12 @@ void MinerGUI::paintSettings(HDC hdc) {
             tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), markerLabelTickOn_,
                     MARKER_LABEL_TICK, markerLabelPortal_ ? MARKER_LABEL_LINE_PORTAL : MARKER_LABEL_LINE,
                     HIT_MARKER_LABEL, true);
+            // ...and the clicks through it, as on Windows (the shim's empty input shape)
+            oy += scaleF(52);
+            tickRow(Gdiplus::RectF(leftX + scaleF(12), oy, leftW - scaleF(24), scaleF(46)), overlayClicksThrough_,
+                    tr(L"Clicks go through to the game"),
+                    tr(L"While the game is in front. Off: the overlay's buttons work without Alt-Tab"),
+                    HIT_CLICKS_THROUGH, true);
 #endif
         }
 

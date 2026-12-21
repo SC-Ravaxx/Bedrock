@@ -161,6 +161,50 @@ void markGamescopeOverlay(WId window) {
     xcb_flush(c);
 }
 
+// WS_EX_TRANSPARENT on a top-level window - the overlay over the game - lets every click through to the window under
+// it, as on Windows: an empty X input shape, Qt::WindowTransparentForInput on its QWindow. qxcbwindow.cpp
+// setWindowFlags sets that in place (event mask, input shape); QWidget::setWindowFlags would make a new X window, and
+// the overlay would blink and lose its place each time the window in front changes.
+void applyInputTransparency(HWND h) {
+    if (!h->alive() || !isTopLevel(h)) return;
+    QWindow* win = h->w()->windowHandle();
+    const bool through = (h->exStyle & WS_EX_TRANSPARENT) != 0;
+    if (!win || win->flags().testFlag(Qt::WindowTransparentForInput) == through) return;
+    win->setFlag(Qt::WindowTransparentForInput, through);
+    h->inputShaped = true;
+}
+
+// ...taken back, Qt leaves an input shape of the window's size at that moment (setTransparentForMouseEvents): a window
+// grown since would let clicks through its new part, so the shape is set again at the new size
+void keepInputShape(HWND h) {
+    if (!h->inputShaped || !h->alive() || (h->exStyle & WS_EX_TRANSPARENT)) return;
+    if (QWindow* win = h->w()->windowHandle()) {
+        win->setFlag(Qt::WindowTransparentForInput, true);
+        win->setFlag(Qt::WindowTransparentForInput, false);
+    }
+}
+
+// Windows tells each top-level window of a program when the program comes in front or leaves it (WM_ACTIVATEAPP):
+// here when Qt's application state turns active - one of Bedrock's windows got the keyboard - or stops being so.
+// Connected with the first window.
+void tellActivateApp() {
+    static bool connected = false;
+    if (connected || !qGuiApp) return;
+    connected = true;
+    static bool active = QGuiApplication::applicationState() == Qt::ApplicationActive;
+    QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, shimOwner(), [](Qt::ApplicationState state) {
+        const bool now = state == Qt::ApplicationActive;
+        if (now == active) return;
+        active = now;
+        std::vector<HWND> tops;
+        for (const auto& kept : byWidget()) {
+            const HWND h = kept.second;
+            if (h->alive() && h->kind == HWND__::Window && isTopLevel(h)) tops.push_back(h);
+        }
+        for (HWND h : tops) callProc(h, WM_ACTIVATEAPP, now ? TRUE : FALSE, 0);
+    });
+}
+
 // ---- the window widget ----------------------------------------------------
 
 class ShimWindow : public QWidget {
@@ -194,6 +238,7 @@ protected:
     }
     void resizeEvent(QResizeEvent* e) override {
         QWidget::resizeEvent(e);
+        keepInputShape(h_);
         reportSize();
     }
     void moveEvent(QMoveEvent* e) override {
@@ -212,11 +257,13 @@ protected:
     }
     // gamescope's property goes on the native window as it is made, before
     // it is mapped (markGamescopeOverlay); applyFlags sets it when the flags
-    // change on a window made already
+    // change on a window made already. A new X window takes the clicks as the
+    // old one let them through (applyInputTransparency).
     bool event(QEvent* e) override {
         if (e->type() == QEvent::WinIdChange && internalWinId() && (windowFlags() & Qt::X11BypassWindowManagerHint)) {
             markGamescopeOverlay(internalWinId());
         }
+        if (e->type() == QEvent::WinIdChange && internalWinId() && h_->alive()) applyInputTransparency(h_);
         return QWidget::event(e);
     }
     void closeEvent(QCloseEvent* e) override {
@@ -227,8 +274,19 @@ protected:
     }
     void mousePressEvent(QMouseEvent* e) override { press(e); }
     void mouseDoubleClickEvent(QMouseEvent* e) override {
-        // Without CS_DBLCLKS a second click is a click, and no class here
-        // asks for double clicks
+        // Windows' WM_NCLBUTTONDBLCLK where the point is the window's caption
+        // (LinuxWindows::doubleClicksCaption - the overlay goes back to the
+        // full window), posted as Windows does, a drag the press began ended
+        // first; elsewhere a click, as no class here asks for double clicks
+        if (e->button() == Qt::LeftButton && h_->alive()) {
+            const QPoint global = e->globalPosition().toPoint();
+            const LRESULT hit = callProc(h_, WM_NCHITTEST, 0, MAKELPARAM(global.x(), global.y()));
+            if (SCMiner::LinuxWindows::doubleClicksCaption((long)hit)) {
+                if (dragging_) endDrag();
+                postMessage(h_, WM_NCLBUTTONDBLCLK, HTCAPTION, MAKELPARAM(global.x(), global.y()));
+                return;
+            }
+        }
         press(e);
     }
     void mouseReleaseEvent(QMouseEvent* e) override {
@@ -304,6 +362,7 @@ protected:
 private:
     void press(QMouseEvent* e) {
         if (!h_->alive()) return;
+        activateOnPress(e->button());
         const QPoint global = e->globalPosition().toPoint();
         if (e->button() == Qt::LeftButton) {
             // The window says what the point is. In Bedrock's overlay mode
@@ -332,6 +391,22 @@ private:
     // window and the pointer stood when the button went down
     bool dragging_ = false;
     QPoint windowAtPress_, pointerAtPress_;
+    // Nobody activates a window that bypasses the window manager on a press,
+    // Qt neither: the shim asks it as Windows does (WM_MOUSEACTIVATE) and
+    // gives it the keyboard (LinuxWindows::activatesOnPress) - Bedrock's keys
+    // then work on the clicked overlay
+    void activateOnPress(Qt::MouseButton button) {
+        QWidget* top = window();
+        if (top->isActiveWindow() || !(top->windowFlags() & Qt::X11BypassWindowManagerHint)) return;
+        const HWND topHandle = handleOf(top);
+        if (!topHandle || !topHandle->alive()) return;
+        const UINT down = button == Qt::RightButton ? WM_RBUTTONDOWN
+                        : button == Qt::MiddleButton ? WM_MBUTTONDOWN : WM_LBUTTONDOWN;
+        const LRESULT answer = callProc(topHandle, WM_MOUSEACTIVATE, (WPARAM)topHandle, MAKELPARAM(HTCLIENT, down));
+        if (SCMiner::LinuxWindows::activatesOnPress((topHandle->exStyle & WS_EX_NOACTIVATE) != 0, (long)answer)) {
+            top->activateWindow();
+        }
+    }
     void endDrag() {
         dragging_ = false;
         if (h_->alive()) callProc(h_, WM_EXITSIZEMOVE, 0, 0);
@@ -719,6 +794,7 @@ HWND CreateWindowExW(DWORD exStyle, LPCWSTR className, LPCWSTR title, DWORD styl
     HWND hwnd = new HWND__();
     hwnd->kind = HWND__::Window;
     hwnd->proc = it->second.proc;
+    tellActivateApp();
     hwnd->className = cls;
     hwnd->text = title ? title : L"";
     hwnd->style = style;
@@ -974,6 +1050,7 @@ LONG_PTR SetWindowLongPtrW(HWND hwnd, int index, LONG_PTR value) {
         case GWL_EXSTYLE:
             hwnd->exStyle = (DWORD)value;
             if (!(hwnd->exStyle & WS_EX_LAYERED) && hwnd->alive()) hwnd->w()->setWindowOpacity(1.0);
+            applyInputTransparency(hwnd);
             break;
         default:
             break;

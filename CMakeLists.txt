@@ -897,6 +897,7 @@ else()
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp
+            src/linux/X11Front.cpp
             src/linux/PortalHotkeys.cpp
             src/linux/MarkerLabelX11.cpp
             src/linux/LinuxWindows.cpp

@@ -174,6 +174,11 @@ xcb_keycode_t keycodeOf(xcb_connection_t* c, xcb_keysym_t sym) {
 
 namespace bedrock_shim {
 
+X11Root qtX11Root() {
+    const Connection x = qtsConnection();
+    return {x.c, x.root};
+}
+
 bool grabGlobalHotkey(int id, UINT modifiers, UINT vk) {
     const Connection x = keysConnection();
     if (!x.c || !x.root) return false;
