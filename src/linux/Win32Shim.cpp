@@ -273,7 +273,8 @@ protected:
     void mousePressEvent(QMouseEvent* e) override { press(e); }
     void mouseDoubleClickEvent(QMouseEvent* e) override {
         // On the caption (WM_NCHITTEST) WM_NCLBUTTONDBLCLK, posted as Windows does after the press's drag ends -
-        // the overlay goes back to the full window; elsewhere a click, as no class here asks for double clicks
+        // the overlay goes back to the full window; elsewhere a click, as no class here asks for double clicks (the
+        // strip's grip counts two presses as one itself)
         if (e->button() == Qt::LeftButton && h_->alive()) {
             const QPoint global = e->globalPosition().toPoint();
             const LRESULT hit = callProc(h_, WM_NCHITTEST, 0, MAKELPARAM(global.x(), global.y()));

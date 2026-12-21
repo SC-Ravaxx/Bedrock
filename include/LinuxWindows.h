@@ -119,7 +119,8 @@ bool activatesOnPress(bool noActivate, long answer);
 
 // Whether a second press in quick succession is Windows' WM_NCLBUTTONDBLCLK: where the window says the point is its
 // caption (`hit` HTCAPTION - the overlay goes back to the full window). Elsewhere it is a press as the first was: no
-// window class of Bedrock's asks for double clicks in its client area (CS_DBLCLKS).
+// window class of Bedrock's asks for double clicks in its client area (CS_DBLCLKS) - the strip's grip counts its
+// double click from the two presses itself (OverlayStrip::doubleClicks).
 bool doubleClicksCaption(long hit);
 
 // A dragged window that bypasses the window manager is moved off the GUI thread (X11DragFollow.cpp) while the GUI is
