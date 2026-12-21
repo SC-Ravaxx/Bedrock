@@ -206,8 +206,8 @@ std::string PortalCapture::placeWords(const Stream& stream, cv::Size frame, cons
         if (ofItsSize(monitors[i], stream, frame)) sized++;
         all += (all.empty() ? "" : ", ") + areaText(monitors[i]) + (static_cast<int>(i) == primary ? " primary" : "");
     }
-    const bool said = stream.size.width > 0 && stream.size.height > 0 && stream.size != frame;
-    const std::string size = sizeText(frame) + (said ? " (" + sizeText(stream.size) + " on the desktop)" : "");
+    const bool otherSize = stream.size.width > 0 && stream.size.height > 0 && stream.size != frame;
+    const std::string size = sizeText(frame) + (otherSize ? " (" + sizeText(stream.size) + " on the desktop)" : "");
     if (const auto at = onRoot(stream, frame, monitors, primary)) {
         if (!window) {
             return "on the shared monitor, " + areaText(*at) + " - Bedrock's windows blacked out of its picture";

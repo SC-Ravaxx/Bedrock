@@ -141,8 +141,9 @@ void Application::tendMarkerLabel() {
     // ...and session.txt again when where it stands changes: written at the
     // first scan, it says nothing yet of a picture the portal shares later
     static std::string placeSaid;
-    if (ScreenCapture::portalWay() && ScreenCapture::portalPlaceNote() != placeSaid) {
-        placeSaid = ScreenCapture::portalPlaceNote();
+    const std::string place = ScreenCapture::portalWay() ? ScreenCapture::portalPlaceNote() : placeSaid;
+    if (place != placeSaid) {
+        placeSaid = place;
         writeSessionInfo();
     }
 #endif
