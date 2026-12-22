@@ -6,7 +6,7 @@ What it does
 Reads the signature value off the mining marker in game (the number next to
 the map pin, e.g. "16,960") straight from the screen and tells you which ore
 in what amount is behind it. On top of that: a place map per ore (click a
-result row) and the ORE FINDER (key F), where you pick an ore BEFORE the trip
+result row) and the ORE FINDER, where you pick an ore BEFORE the trip
 and see where the odds stand - and where it sells best. By place it goes the
 other way round: pick a planet, moon or asteroid field and see what is mined
 there. Clicking the Aaron Halo there opens a calculator: at which distance
@@ -67,8 +67,8 @@ Getting started
    the overlay goes back to the game. On Linux the overlay stays over the
    full-screen game on X11 and on a Wayland desktop alike, and takes the
    clicks itself; drag it to move it. In the main window, the sidebar on
-   the left opens the Ore Finder (F), the Blueprints (B), the Missions (G),
-   the Refinery (R) and your Notes (N), and Gear: the laser heads, modules
+   the left opens the Ore Finder, the Blueprints, the Missions, the
+   Refinery and your Notes, and Gear: the laser heads, modules
    and gadgets your ship takes, with the nearest shops that sell them.
 7. SHIP, next to LOCATION, holds the ships you mine with and what they carry -
    heads, modules, crafted bonus - which is what the rock view works with.
@@ -146,8 +146,8 @@ Getting started
 14. LANGUAGES, in the settings: Bedrock in German and Simplified Chinese.
     The language you choose applies from the next start.
 
-Refinery (key R)
-----------------
+Refinery
+--------
 Twenty refineries, and how much of a load each one gives back. Tick the
 materials in your hold on the left and the stations sort themselves by what
 comes back out; tick nothing and the list shows instead what each station is
@@ -188,8 +188,8 @@ aluminium: all 27 yields came back to the unit, the station's own
 modifier included. The bill and the clock are measured for aluminium
 only; the other ores are scaled to match it.
 
-Blueprints (key B)
-------------------
+Blueprints
+----------
 Every one of the 1,606 crafting recipes in the current build. Just start
 typing and it searches item, component and material in one go ("helmet",
 "shield", "aslarite"). On the left the list can be switched: BY MATERIAL
@@ -396,8 +396,8 @@ numeral, since the prefix shows the size: [CS1] Spark Missile, not Spark I
 Missile. The app reads them off the game's own descriptions, so they are
 right after every patch. Untick both boxes and the app deletes its file.
 
-Notes (key N)
--------------
+Notes
+-----
 A notebook of your own, with folders: routes, prices, who owes you what, the
 rock that was worth the detour. Folders on the left, the note on the right in
 a real edit box - so selection, Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+A and the wheel
@@ -464,9 +464,7 @@ Resolution: search box and search area are worked out from the height of the
 game window (1080p, 1440p, 4K); the reader itself does not depend on the size
 of the digits. The Windows scaling (100 %, 125 %, 150 %) makes no difference.
 
-Keys: L = live on/off, F = Ore Finder, R = Refinery, B = Blueprints,
-G = Missions, N = Notes, O = Overlay, Esc = close the current window,
-Q = quit, +/- = scan rate. F1 lists them all.
+Keys: Esc = close the current window. F1 lists them all.
 Ctrl+Alt+S (works in game too) = snapshot for a bug report, see below.
 Delete (Windows, works in game too) = Bedrock's open windows in front of
 the game; again, back to the game.

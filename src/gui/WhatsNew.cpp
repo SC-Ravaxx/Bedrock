@@ -206,8 +206,7 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"end before their count."));
     gap(6);
     item(tr(L"Typing on Linux"));
-    note(tr(L"Letters typed into a search stay there. An O no longer switches to the"));
-    note(tr(L"overlay, a Q no longer closes Bedrock."));
+    note(tr(L"Letters typed into a search stay there."));
     gap(10);
     version(L"3.1.1", tr(L"19 December"));
     note(tr(L"Languages: Chinese now also covers the texts new in 3.1."));

@@ -501,7 +501,7 @@ Contracts	Aufträge
 # src/WalletLog.cpp  walletKindOf
 Insurance claims	Versicherungsfälle
 
-# src/WalletLog.cpp  walletKindOf; src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery; and 3 more
+# src/WalletLog.cpp  walletKindOf; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery; and 3 more
 Refinery	Raffinerie
 
 # src/WalletLog.cpp  walletKindOf
@@ -1095,7 +1095,7 @@ Slot	Slot
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 \s  Min quality\s	\s  Min. Qualität\s
 
-# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail; src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
+# src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
 B	
 
 # src/gui/BlueprintsRecipe.cpp  MinerGUI::paintCraftingDetail
@@ -2119,7 +2119,7 @@ YOU HAVE TO BE IN ONE OF	NUR AN EINEM DIESER ORTE
 Each payout awards a recipe not yet owned, so one run per blueprint. Only Rayari's three sets pay out by chance, at 25 %.	Jede Auszahlung vergibt ein Rezept, das noch nicht im Besitz ist, also ein Lauf pro Blueprint. Nur die drei Sets von Rayari zahlen per Zufall aus, mit 25 %.
 
 # src/gui/GrindList.cpp  MinerGUI::paintGrindList
-Click a row for missing blueprints  ·  Scroll with mouse wheel  ·  G / Esc: Close	Klick auf Zeile zeigt fehlende Blueprints  ·  Mit dem Mausrad scrollen  ·  G / Esc: Schließen
+Click a row for missing blueprints  ·  Scroll with mouse wheel  ·  Esc: Close	Klick auf Zeile zeigt fehlende Blueprints  ·  Mit dem Mausrad scrollen  ·  Esc: Schließen
 
 # src/gui/GrindPlanner.cpp  MinerGUI::drawGrindWarning
 Before you start: your library	Vor dem Start: die Bibliothek
@@ -2199,56 +2199,20 @@ under an hour ago	vor weniger als 1 h
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/WindowFrame.cpp  MinerGUI::createControls
 Keys	Tasten
 
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-WINDOWS	FENSTER
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-F	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; and 2 more
+# src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/WhatsNew.cpp  MinerGUI::drawWhatsNewCard; and 2 more
 Ore Finder	Erzsucher
 
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Locations and prices per ore	– Orte und Preise je Erz
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-R	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Refining yield, cost and time per station	– Ausbeute, Kosten und Dauer je Station
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– All recipes and owned blueprints	– Alle Rezepte und Blueprints im Besitz
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-G	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsHead; src/gui/NewsWindow.cpp  MinerGUI::drawTour; and 1 more
+# src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsHead; src/gui/NewsWindow.cpp  MinerGUI::drawTour; and 1 more
 Missions	Missionen
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Every mission, and the Grind Planner	– Alle Missionen und der Grind-Planer
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-N	
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/NotesWindow.cpp  MinerGUI::drawNotes; src/gui/WindowFrame.cpp  MinerGUI::createControls; and 1 more
 Notes	Notizen
 
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Personal notebook	– Persönliches Notizbuch
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-O	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/Overlay.cpp  MinerGUI::toggleOverlayMode; src/gui/PhoneView.cpp  MinerGUI::drawPhoneButtons; and 3 more
+# src/gui/Overlay.cpp  MinerGUI::toggleOverlayMode; src/gui/PhoneView.cpp  MinerGUI::drawPhoneButtons; and 3 more
 Overlay	Overlay
 
 # src/PhoneServer.cpp  pageInLanguage
 Window	Fenster
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-– Compact view over the game	– Kompakte Ansicht über dem Spiel
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Ctrl +	
@@ -2269,24 +2233,6 @@ Ctrl 0
 Default size	Standardgröße
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-SCANNING	SCANNEN
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-L	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Live scanning on / off	Live-Scan an / aus
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-S	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Single scan	Einzelscan
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Scan rate	Scanrate
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 GLOBAL, ALSO IN GAME	GLOBAL, AUCH IM SPIEL
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
@@ -2304,11 +2250,8 @@ Esc
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Close current window	Aktuelles Fenster schließen
 
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
+# src/gui/OreFinderWindow.cpp  MinerGUI::paintMarketColumn
 Q	
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-Quit	Beenden
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 IN WINDOWS	IN FENSTERN
@@ -2324,9 +2267,6 @@ Ctrl+V pastes a picture from the clipboard into the note	Ctrl+V fügt ein Bild a
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
 Type an ore, location or recipe and press Enter to link it	Erz, Ort oder Rezept eingeben und Enter drücken, um es zu verlinken
-
-# src/gui/InfoCards.cpp  MinerGUI::drawKeysCard
-F, B, N and O also work here	F, B, N und O funktionieren auch hier
 
 # src/gui/InfoCards.cpp  MinerGUI::drawKeysCard; src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner; src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
 Game data 5.0	Spieldaten 5.0
@@ -2596,7 +2536,7 @@ Any rank	Beliebiger Rang
 Partly unverified	Teils unbestätigt
 
 # src/gui/MissionsDatabase.cpp  MinerGUI::paintMissionsDb
-Click a row for its briefing  ·  Scroll with mouse wheel  ·  G / Esc: Close	Zeile anklicken für das Briefing  ·  Mit dem Mausrad scrollen  ·  G / Esc: Schließen
+Click a row for its briefing  ·  Scroll with mouse wheel  ·  Esc: Close	Zeile anklicken für das Briefing  ·  Mit dem Mausrad scrollen  ·  Esc: Schließen
 
 # src/gui/NewsWindow.cpp  MinerGUI::createNews; src/gui/NewsWindow.cpp  MinerGUI::openNews
 Bedrock 2.5	
@@ -3410,10 +3350,10 @@ game data 5.0	Spieldaten 5.0
 UEX account · Reporting on	UEX-Konto · Meldungen aktiv
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-F / Esc: Close	F / Esc: Schließen
+Esc: Close	Esc: Schließen
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
-F / Esc: Close  ·  Tick an ore to highlight it in scans	F / Esc: Schließen  ·  Erz ankreuzen, um es in Scans hervorzuheben
+Esc: Close  ·  Tick an ore to highlight it in scans	Esc: Schließen  ·  Erz ankreuzen, um es in Scans hervorzuheben
 
 # src/gui/OreFinderPaint.cpp  MinerGUI::paintPlanner
 \s ·  Scroll for more places	\s ·  Scrollen für weitere Orte
@@ -3773,7 +3713,7 @@ No station above base yield	Keine Station über der Basisausbeute
 \s  ·   Yield only	\s  ·   Nur Ausbeute
 
 # src/gui/RefineryWindow.cpp  MinerGUI::paintRefinery
-R / Esc: Close  ·  Yields verified against a real work order  ·  Cost and time measured for aluminium, other ores scaled	R / Esc: Schließen  ·  Ausbeuten an echtem Auftrag geprüft  ·  Kosten und Dauer für Aluminium gemessen, sonst hochgerechnet
+Esc: Close  ·  Yields verified against a real work order  ·  Cost and time measured for aluminium, other ores scaled	Esc: Schließen  ·  Ausbeuten an echtem Auftrag geprüft  ·  Kosten und Dauer für Aluminium gemessen, sonst hochgerechnet
 
 # src/gui/RockHeads.cpp  MinerGUI::headPlace
 LEFT	LINKS

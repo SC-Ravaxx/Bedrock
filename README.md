@@ -64,8 +64,8 @@ executable and start it. The app tells you when a newer version is out.
 - **Missions:** every contract in the game, with or without blueprints. Look
   up any contract you see on the board: who offers it, the rank it needs,
   the standing it brings, where it runs, its briefing and its cooldowns. The
-  Missions window opens under Blueprints in the sidebar, or with G; the
-  Grind Planner is its second tab.
+  Missions window opens under Blueprints in the sidebar; the Grind Planner
+  is its second tab.
 - **Wallet:** your aUEC, live from the game, on a page of its own in the
   sidebar, LIVE and PTU apart: your balance and every change, with what it
   was - a contract, a purchase or a sale, a refinery order, an insurance

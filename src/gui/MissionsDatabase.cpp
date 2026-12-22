@@ -736,7 +736,7 @@ void MinerGUI::paintMissionsDb(Gdiplus::Graphics& g, int cw, int ch) {
     // ---- the foot ----
     hairline(g, M, footY - scaleF(6), right);
     {
-        std::wstring keys = tr(L"Click a row for its briefing  \u00B7  Scroll with mouse wheel  \u00B7  G / Esc: Close");
+        std::wstring keys = tr(L"Click a row for its briefing  \u00B7  Scroll with mouse wheel  \u00B7  Esc: Close");
         if (drawn < count) {
             keys = tr(L"Showing ") + std::to_wstring(dbScroll_ + 1) + L"\u2013" + std::to_wstring(dbScroll_ + drawn) + tr(L" of ") +
                    std::to_wstring(count) + L"  \u00B7  " + keys;

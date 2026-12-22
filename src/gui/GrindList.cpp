@@ -1080,7 +1080,7 @@ void MinerGUI::paintGrindList(Gdiplus::Graphics& g, int cw, int ch) {
                      Gdiplus::RectF(left, footY + scaleF(2), edge - left, scaleF(32)), nullptr,
                      &faintBrush);
         std::wstring keys = tr(L"Click a row for missing blueprints  ·  Scroll "
-                            L"with mouse wheel  ·  G / Esc: Close");
+                            L"with mouse wheel  ·  Esc: Close");
         if (drawn < (int)sets.size()) {
             keys = tr(L"Showing ") + std::to_wstring(grindScroll_ + 1) + L"–" +
                    std::to_wstring(grindScroll_ + drawn) + tr(L" of ") +

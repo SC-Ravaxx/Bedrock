@@ -1345,7 +1345,7 @@ void MinerGUI::paintRefinery(HDC hdc) {
         // Nine work orders at Levski, one per method, reproduce every yield
         // to the unit - the station modifier included, which is what proves
         // it applies at all. The bill and the clock are measured for one ore.
-        g.DrawString(tr(L"R / Esc: Close  ·  Yields verified against a real work order "
+        g.DrawString(tr(L"Esc: Close  ·  Yields verified against a real work order "
                      L" ·  Cost and time measured for aluminium, other ores scaled"),
                      -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         Gdiplus::RectF fr(M, fy, (float)cw - 2 * M, scaleF(16));

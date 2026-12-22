@@ -1172,8 +1172,8 @@ void MinerGUI::paintPlanner(HDC hdc) {
             planHits_.push_back({hit, 5, ""});
         }
         // the left's words
-        std::wstring footer = plannerByPlace_ ? tr(L"F / Esc: Close")
-                                              : tr(L"F / Esc: Close  \u00B7  Tick an ore to highlight it in scans");
+        std::wstring footer = plannerByPlace_ ? tr(L"Esc: Close")
+                                              : tr(L"Esc: Close  \u00B7  Tick an ore to highlight it in scans");
         if (placesScroll) footer += tr(L"  \u00B7  Scroll for more places");
         g.DrawString(footer.c_str(), -1, &subFont, Gdiplus::PointF(M, fy), &faintBrush);
         // a family's list of gems over all of it but the UEX card, and the
