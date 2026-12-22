@@ -847,12 +847,14 @@ bool gameCovered(HWND game) {
 // How long to wait before the next scan. The base is what the player
 // set; on top of it comes what the situation allows.
 //
-// Two things stretch it:
+// Three things stretch it:
 //
 //  - The game is not the window in front. Then there is nothing on
 //    screen to read at all and the scan is pure heat.
 //  - The player is on foot, as Game Telemetry says: there is no ship's
 //    scan to read.
+//  - The player is in a ship or vehicle without a mining laser and
+//    nothing was read for a minute: there is nothing to mine.
 //
 // The ceiling is deliberately low. Two seconds saves nearly everything
 // there is to save; ten would save a little more and would now and then
@@ -860,7 +862,6 @@ bool gameCovered(HWND game) {
 // program is for. And nothing here returns zero scans: the slowest
 // setting still looks four times a minute, so a wrong guess about what
 // the player is doing shows up as latency, never as a dead program.
-// A third: a ship or vehicle without a mining laser, quiet for a minute.
 // The steps are ScanPace's (signatureWaitMs); here what the app knows.
 int Application::effectiveIntervalMs() const {
     if (!easeIdle_) return captureIntervalMs_;
@@ -878,14 +879,13 @@ int Application::effectiveIntervalMs() const {
     // of CPU, the area around the crosshair ~155 ms. With near sweeps doing
     // most of the work, 300 ms between quiet scans costs about 3/4 of a core
     // and sees a new marker within ~1/3 s. So while the game is in view a
-    // quiet stretch does not slow the scan at all: a deeper step would only
-    // add a wait after every rock - but in a ship that cannot mine.
-    // Deeper than a second only when the game is covered, or there.
+    // quiet stretch slows the scan only in a ship that cannot mine: anywhere
+    // else a deeper step would only add a wait after every rock.
     // A signature sometimes flashes up for a moment and is gone - that is
     // what accepted-flash is for, and it is a real reading. While the game
-    // is in front, one second is as slow as this gets, so a flash is still
-    // caught; once the window is behind something else there is nothing on
-    // screen to flash at all, and two seconds is free.
+    // is in front, one second is as slow as this gets outside such a ship,
+    // so a flash is still caught; once the window is behind something else
+    // there is nothing on screen to flash at all, and two seconds is free.
     return signatureWaitMs(captureIntervalMs_, scene);
 }
 
