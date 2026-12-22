@@ -6,6 +6,7 @@
 #include "CsvText.h"
 #include "DevSwitch.h"
 #include "FileTimes.h"
+#include "GameLogLine.h"
 #include "FiveAsMined.h"
 #include "LaserRange.h"
 #include "GlyphReader.h"
@@ -1368,7 +1369,7 @@ cv::Mat augmented(const cv::Mat& frame, const std::string& spec) {
     return out;
 }
 
-int runRefineryShare(const std::string& picture, const std::string& service) {
+int runRefineryShare(const std::string& picture, const std::string& service, const std::string& gameLog) {
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
     const cv::Mat frame = cv::imread(picture, cv::IMREAD_COLOR);
@@ -1401,7 +1402,15 @@ int runRefineryShare(const std::string& picture, const std::string& service) {
                   << ", workload " << r.workload << std::endl;
         return 1;
     }
-    const std::string body = SCMiner::RefineryShare::body(r, BEDROCK_VERSION, 41002, "LIVE");
+    // the version off the log's header, read as BlueprintLibrary reads it
+    int gameVersion = 0;
+    if (!gameLog.empty()) {
+        std::ifstream log(gameLog, std::ios::binary);
+        for (std::string line; gameVersion == 0 && std::getline(log, line);) {
+            gameVersion = SCMiner::GameLogLine::versionIn(line);
+        }
+    }
+    const std::string body = SCMiner::RefineryShare::body(r, BEDROCK_VERSION, gameVersion, "LIVE");
     std::cout << body << std::endl;
     SCMiner::HttpAnswer answer;
     SCMiner::httpsPost(service + "/v1/refinery/observations", {"Content-Type: application/json"}, body, answer);

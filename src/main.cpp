@@ -312,7 +312,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         else if (arg == "--refineryshare" && i + 2 < __argc) {
             setupConsole(true);
-            return runRefineryShare(__argv[i + 1], __argv[i + 2]);
+            return runRefineryShare(__argv[i + 1], __argv[i + 2], i + 3 < __argc ? __argv[i + 3] : "");
         }
         else if (arg == "--plugin-check" && i + 2 < __argc) {
             // --plugin-check <plugin folder> <game folder> [state folder]

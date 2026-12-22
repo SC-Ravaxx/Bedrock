@@ -76,7 +76,7 @@ inline constexpr ToolOption TOOL_OPTIONS[] = {
     {"--analyze", "<values...>"},
     {"--labelboot", "<seed frame> <x> <y> <scale> <w1> <h1> <ink> <min score> <frames dir> <prefix> <out dir>"},
     {"--refineryreplay", "<folder> <station> <first frame's UTC> <seconds a frame> [every]"},
-    {"--refineryshare", "<picture> <service address>"},
+    {"--refineryshare", "<picture> <service address> [Game.log]"},
     {"--plugin-check", "<plugin folder> <game folder> [state folder]"},
     {"--plugin-manifest", "<plugin folder> <file>"},
     {"--pack-plugin", "<plugin folder> <package> [signature file]"},
