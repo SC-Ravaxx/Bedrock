@@ -258,15 +258,10 @@ set(CORE_SOURCES
     src/GameState.cpp
     src/GamePlaces.cpp
     src/panel/ScanPanel.cpp
-    src/panel/PanelRules.cpp
-    src/panel/PanelFaceReader.cpp
     src/panel/PanelOcr.cpp
-    src/panel/SeatLayouts.cpp
     src/panel/ShapeReader.cpp
-    src/panel/ShapePanel.cpp
     src/panel/ShapeTools.cpp
     src/panel/PanelLines.cpp
-    src/panel/PanelSteadier.cpp
     src/panel/OreNames.cpp
     src/panel/PanelFive.cpp
     src/panel/FiveColumn.cpp

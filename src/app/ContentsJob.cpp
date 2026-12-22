@@ -716,49 +716,4 @@ void Application::showRockContents(const RockContents& read, const RockStats& ro
     if (!said) std::cout << "\n[rock] holds " << words << std::endl;
 }
 
-// The last panel's place, across sessions.
-//
-// A player who quits in the pilot seat sits down in it again: the panel
-// comes back where it was, and the glance can look there from the first
-// scan instead of after the first full search - which, with nothing known,
-// tries the orange ink only every other look and takes up to three seconds
-// to notice the first rock. The viewport's size goes with it: another
-// resolution puts the panel elsewhere, and a spot that does not fit reaches
-// no bar and costs a few milliseconds a scan until a panel is read.
-void Application::loadPanelSpot(const cv::Size& viewport) {
-    std::ifstream in(dataPath(PANEL_SPOT_FILE));
-    if (!in.is_open()) return;
-    int w = 0, h = 0, x = -1, y = -1, ink = 0;
-    double scale = 0;
-    std::string glyph;
-    in >> w >> h >> x >> y >> scale >> glyph >> ink;
-    if (!in || w != viewport.width || h != viewport.height || x < 0 || y < 0 || scale <= 0 || glyph.size() != 1) return;
-    PanelSpot spot;
-    spot.known = true;
-    spot.labels = cv::Point(x, y);
-    spot.scale = scale;
-    spot.glyph = glyph[0];
-    spot.ink = ink;
-    setPanelSpot(spot);
-    preferPanelInk(spot.ink);
-    keptSpot_ = spot;
-}
-
-void Application::keepPanelSpot(const cv::Size& viewport) {
-    const PanelSpot spot = lastPanelSpot();
-    if (!spot.known) return;
-    // a few pixels of sway are the same place; the file is written for a
-    // seat change, not for every rock
-    if (keptSpot_.known && keptSpot_.glyph == spot.glyph && keptSpot_.ink == spot.ink &&
-        std::abs(keptSpot_.scale - spot.scale) < 0.03 && std::abs(keptSpot_.labels.x - spot.labels.x) < 20 &&
-        std::abs(keptSpot_.labels.y - spot.labels.y) < 20) {
-        return;
-    }
-    std::ofstream out(dataPath(PANEL_SPOT_FILE), std::ios::trunc);
-    if (!out.is_open()) return;
-    out << viewport.width << ' ' << viewport.height << ' ' << spot.labels.x << ' ' << spot.labels.y << ' ' << spot.scale
-        << ' ' << spot.glyph << ' ' << spot.ink << '\n';
-    keptSpot_ = spot;
-}
-
 }  // namespace SCMiner

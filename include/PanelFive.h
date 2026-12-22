@@ -270,7 +270,7 @@ bool fiveListByLine(const std::string& line, float& share, std::string& ore);
 // add up to 100, an ore without a density)
 int fiveMassFits(float mass, float scu, const std::vector<std::pair<float, std::string>>& list);
 
-// Looks at one 5.0 panel read as one, as PanelSteadier does for 4.10.
+// Looks at one 5.0 panel read as one.
 //
 // On the app's own pictures (an HDR desktop, tone mapped) a single look is
 // rarely sure of all three figures. So every glyph's match at every place is

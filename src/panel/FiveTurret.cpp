@@ -100,8 +100,8 @@ TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& 
 }
 
 // The label column of a language pack that shortens the labels - MASS:, RES:,
-// INST: on every 5.0 panel, as StarStrings writes them (the 4.10 reader knew
-// them: SHAPE_TURRET_LABELS) - made of the game's own glyphs in the label
+// INST: on every 5.0 panel, as StarStrings writes them - made of the game's
+// own glyphs in the label
 // column at size 1: MASS: as it is; RES: the R and E of RESISTANCE: and the
 // S: of MASS:; INST: the INST of INSTABILITY: and the colon of MASS:, two
 // units after the T as on his snapshots of 20 December 2026. The rows stand

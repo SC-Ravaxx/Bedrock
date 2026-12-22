@@ -282,7 +282,7 @@ void Application::lookForRock() {
     // that is the only reader of the figures, and at a look every second and
     // a half the rock comes in late and goes out late.
     const bool panelUp = rockHold_.misses() < 4 &&
-                         (rockSteadier_.looks() > 0 || fiveSteadier_.looks() > 0 || !rockReadings_.empty());
+                         (fiveSteadier_.looks() > 0 || !rockReadings_.empty());
     // Only where a rock panel can come up: in a ship that mines, or before the
     // log has named a ship at all. A full look with nothing on screen costs
     // 216 ms of the whole viewport every second and a half - for nothing in a
@@ -324,20 +324,6 @@ void Application::lookForRock() {
             if (glance >= FIVE_GLANCE_BAR) {
                 waitMs = 0;
                 glanceQuiet_ = 3;
-            }
-        } else if (const PanelSpot spot = lastPanelSpot(); spot.known) {
-            if (auto viewport = ScreenCapture::gameViewport()) {
-                const cv::Rect window = panelSpotWindow(spot, cv::Size(viewport->width, viewport->height));
-                if (window.width > 20 && window.height > 20) {
-                    const cv::Mat piece = screenCapture_.captureRegion(regionOf(window + viewport->tl()));
-                    setPanelToneMapped(screenCapture_.lastSource() == ScreenCapture::Source::DxgiHdr);
-                    glance = glanceAtPanelSpot(spot, piece);
-                    if (glance >= glanceBar(spot)) {
-                        waitMs = 0;
-                        glanceQuiet_ = 3;
-                        preferPanelInk(spot.ink);
-                    }
-                }
             }
         }
     }
@@ -387,10 +373,7 @@ void Application::lookForRock() {
         rockOcrTried_ = true;
         OCRConfig config;
         rockOcrReady_ = rockOcr_.initialize(config);
-        throttlePanelSearch(true);
-        loadPanelSpot(cv::Size(viewport->width, viewport->height));
-        std::cout << "[rock] text reader: " << (rockOcrReady_ ? "on" : "off - no tessdata beside the exe; "
-                     "the figures are read by their shapes, the ore's name is not read") << std::endl;
+        std::cout << "[rock] text reader: " << (rockOcrReady_ ? "on" : "off - no tessdata beside the exe") << std::endl;
     }
     // NOT a condition for looking: Tesseract only names the ore where it is
     // there, and an engine that did not start answers every question with
@@ -452,7 +435,6 @@ void Application::lookForRock() {
     // The app's own picture of the panel, for a bug report: one per rock, and
     // one of a panel seen and not read (PanelKeep.h)
     keepPanelPicture(frame, panel, toneMapped, now);
-    if (panel.found) keepPanelSpot(cv::Size(viewport->width, viewport->height));
     // The panel's own ship, where the log has the player in no seat
     if (const char* id = panelShip_.look(panel.found && panel.labels.x >= 0 ? panel.labelGlyph : 0,
                                          seated())) {
@@ -490,51 +472,6 @@ void Application::lookForRock() {
     logRockLook(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), sinceLastMs,
                 waitMs, panelUp, quick, rockHold_.misses(), glance, panel, range, processCpuMs() - cpuAtStart);
 
-    // The shape reader's looks go to the steadier, which says when the
-    // figures are settled; until then the view keeps what it had
-    if (panel.found && !panel.figures[0].likeness.empty()) {
-        rockHold_.read();
-        rockReadings_.clear();
-        RockStats rock;
-        const bool settled = rockSteadier_.add(panel, rock);
-        rockModelFor(rock);
-        // ...and settled figures that cannot be the rock's are waited past
-        // the same way: the scan finishes, or the misread goes. The volume
-        // the panel shows is asked too where it did not fit the mass: a mass
-        // read short (ScanPanel::volumeShown)
-        const std::string why = settled ? rockCheck_.notTaken(rock, panel.volumeShown) : std::string();
-        rockSettling_ = !settled || !why.empty();
-        if (rockSettling_) {
-            logRockReading(panel, nullptr, range.metres, why);
-            // A panel that will not settle for twelve seconds is not the
-            // rock the view shows any more
-            if (++rockUnsettled_ >= 16) {
-                rockUnsettled_ = 0;
-                if (rockSeen_) {
-                    rockSeen_ = false;
-                    std::cout << "\n[rock] gone" << std::endl;
-                }
-                clearRockView();
-                shownRock_ = {};
-                rangeReadings_.clear();
-            }
-            return;
-        }
-        rockUnsettled_ = 0;
-        loadoutCheckForRock(rock.mass);
-        rockToView(rock, now);
-        logRockReading(panel, &shownRock_, range.metres);
-        noteRockScan(panel.stats, frame.rows, panel.labels.x >= 0 ? (float)panel.labelScale : 0.0f);
-        readContentsOnHud(frame, panel, rock);
-        if (!rockSeen_) {
-            rockSeen_ = true;
-            std::cout << "\n[rock] " << (int)rock.mass << " kg, " << (int)rock.resistance
-                      << " % resistance, instability " << rock.instability
-                      << (rock.ore.empty() ? "" : "  - " + rock.ore) << std::endl;
-        }
-        return;
-    }
-
     // The mass is the one figure nothing works without, so it is the test for
     // "this is a panel and it was read" rather than the box alone.
     // A panel that named at least three of its four figures is a panel, mass
@@ -544,19 +481,6 @@ void Application::lookForRock() {
     // ship.
     if (panel.found && panel.figuresRead >= 3) {
         rockHold_.read();
-        // A panel the face reader read and the shapes did not see at all is
-        // the one picture worth keeping: the shapes are what the app is fast
-        // with, and the only way to find out why they miss the MOLE's pilot
-        // seat is to look at a frame where they did. Two a session, and only
-        // in a build with the rock view on.
-        if (panel.labels.x < 0 && rockMissShots_ < 2) {
-            rockMissShots_++;
-            std::error_code ec;
-            std::filesystem::create_directories(dataPath("debug"), ec);
-            cv::imwrite(dataPath("debug/panel_miss_" + std::to_string(rockMissShots_) + ".png"), frame);
-            std::cout << "[rock] kept a picture of the panel the shapes missed: debug/panel_miss_"
-                      << rockMissShots_ << ".png" << std::endl;
-        }
         // A look whose figures cannot be the rock's stays out of the five:
         // the game's first picture of a rock it has not finished scanning -
         // looked at again on the next scan, the figures follow in a moment -
@@ -638,48 +562,9 @@ void Application::lookForRock() {
     // between two readings.
     if (panel.labels.x >= 0) {
         rockHold_.seen();
-        // ...unless its mass - white on every HUD, and read here - says
-        // another rock is in front of the ship than the one on view, twice
-        // running. While its laser is on the Golem prints a rock's
-        // resistance and instability in red over its labels, which nothing
-        // reads, so the rock looked at before would otherwise stay on view
-        // for the next one.
-        if (rockSeen_ && shownRock_.mass > 0 && panel.figures[0].placed) {
-            const std::string& text = panel.figures[0].text;
-            const bool digits = !text.empty() && text.size() <= 7 &&
-                                std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
-            const float mass = digits ? (float)std::atof(text.c_str()) : 0.0f;
-            if (mass > 0 && RockScans::massFarOff(shownRock_.mass, mass)) {
-                if (otherMass_ > 0 && std::fabs(mass - otherMass_) <= otherMass_ * 0.05f) {
-                    otherLooks_++;
-                } else {
-                    otherMass_ = mass;
-                    otherLooks_ = 1;
-                }
-                if (otherLooks_ >= 2) {
-                    rockSeen_ = false;
-                    std::cout << "\n[rock] another rock (" << (int)mass << " kg) whose figures cannot be read"
-                              << std::endl;
-                    rockReadings_.clear();
-                    rockSteadier_.clear();
-                    fiveSteadier_.clear();
-                    fiveTally_.clear();
-                    fiveAsMined_.clear();
-                    rockUnsettled_ = 0;
-                    shownRock_ = {};
-                    otherMass_ = 0;
-                    otherLooks_ = 0;
-                    rangeReadings_.clear();
-                    clearRockView();
-                }
-            } else {
-                otherMass_ = 0;
-                otherLooks_ = 0;
-            }
-        }
         // A look that reads the gauge and none of the figures moves the
         // range on view all the same
-        if (rockSeen_ && shownRock_.mass > 0 && otherLooks_ == 0 && range.metres > 0) {
+        if (rockSeen_ && shownRock_.mass > 0 && range.metres > 0) {
             const float metres = laserRange(now);
             if (std::fabs(metres - shownRock_.distance) >= 0.5f) {
                 shownRock_.distance = metres;
@@ -689,9 +574,8 @@ void Application::lookForRock() {
         // The list under the labels is the rock's on view all the same, and
         // is read on these looks too: the Golem's figures stand in red for
         // as long as its laser is on, and for three Golem rocks tested not one
-        // list came in on the looks that read them. Not while the mass says
-        // another rock may be there.
-        if (rockSeen_ && shownRock_.mass > 0 && otherLooks_ == 0) {
+        // list came in on the looks that read them.
+        if (rockSeen_ && shownRock_.mass > 0) {
             RockStats shown;
             shown.mass = shownRock_.mass;
             shown.ore = shownRock_.ore;
@@ -749,7 +633,6 @@ void Application::rockGone(const char* why) {
         std::cout << "\n[rock] gone" << why << std::endl;
     }
     rockReadings_.clear();
-    rockSteadier_.clear();
     fiveSteadier_.clear();
     rockUnsettled_ = 0;
     rangeReadings_.clear();

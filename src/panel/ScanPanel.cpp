@@ -1,6 +1,5 @@
 // The scan panel's look: readScanPanel hands it to PanelFive and names the
-// ore where that look named none; the Hyun and tone-map switches and the
-// bench's stage clock.
+// ore where that look named none; the Hyun and tone-map switches.
 
 #include "ScanPanel.h"
 #include "DevSwitch.h"
@@ -23,55 +22,15 @@
 
 namespace SCMiner {
 
-// For the bench: what each stage of a look costs, added up until asked for
-// (SCMINER_PANELSTAGES=1)
-
-namespace panel_detail {
-
-std::map<std::string, std::pair<double, int>> g_stages;
-const bool g_stagesOn = DEV_ENV("SCMINER_PANELSTAGES") != nullptr;
-
-}  // namespace panel_detail
-
-void reportPanelStages(std::ostream& out, int looks) {
-    for (const auto& kv : g_stages) {
-        out << "    " << std::left << std::setw(28) << kv.first << std::right << std::fixed << std::setprecision(1)
-            << std::setw(8) << kv.second.first / (std::max)(1, looks) << " ms a look  (" << kv.second.second << " calls, "
-            << std::setprecision(2) << kv.second.first / (std::max)(1, kv.second.second) << " ms each)" << std::endl;
-    }
-    g_stages.clear();
-}
-
 namespace panel_detail {
 
 cv::Mat asBgr(const cv::Mat& frame) {
-    StageClock clock("asBgr");
     if (frame.channels() == 4) {
         cv::Mat bgr;
         cv::cvtColor(frame, bgr, cv::COLOR_BGRA2BGR);
         return bgr;
     }
     return frame;
-}
-
-// What the panel is drawn in, whatever colour that is: a thin bright line on a
-// darker ground. A top-hat keeps small bright structures and throws away the
-// background level, so no absolute brightness is assumed. The signature
-// locator works the same way, since colour alone is not reliable in the field.
-cv::Mat brightStructure(const cv::Mat& bgr) {
-    std::vector<cv::Mat> planes;
-    cv::split(bgr, planes);
-    const cv::Mat high = cv::max(planes[0], cv::max(planes[1], planes[2]));
-
-    // taller than a rule, shorter than the panel: a rule survives, a lit
-    // rock face does not
-    const cv::Mat kernel = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(1, 15));
-    cv::Mat tophat;
-    cv::morphologyEx(high, tophat, cv::MORPH_TOPHAT, kernel);
-
-    cv::Mat cut;
-    cv::threshold(tophat, cut, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
-    return cut;
 }
 
 }  // namespace panel_detail
@@ -93,14 +52,14 @@ bool panelHyun() {
     return g_panelHyun;
 }
 
-namespace panel_detail {
+namespace {
 
 bool g_panelToneMapped = [] {
     const char* set = DEV_ENV("BEDROCK_PANEL_HDR");
     return set && std::atoi(set) != 0;
 }();
 
-}  // namespace panel_detail
+}  // namespace
 
 void setPanelToneMapped(bool toneMapped) {
     g_panelToneMapped = toneMapped;

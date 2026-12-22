@@ -352,15 +352,12 @@ private:
     bool rockOcrTried_ = false;
     bool rockOcrReady_ = false;
     bool rockSeen_ = false;       // the last look had one, for the log line
-    float otherMass_ = 0;         // a mass read with no figures beside it that is not that rock's
-    int otherLooks_ = 0;          // ...and how many looks in a row read it
     // The last few readings of the same rock. Every look reads the panel
     // again, and OCR does not read the same pixels the same way twice. What
     // is shown is the middle of the recent ones, which one bad reading cannot
     // move.
     std::deque<RockStats> rockReadings_;
-    int rockMissShots_ = 0;      // pictures kept of a panel the shapes missed
-    PanelKeep panelKeep_;        // ...and of the panel, one per rock, for a bug report
+    PanelKeep panelKeep_;        // pictures of the panel, one per rock, for a bug report
     // ...written beside the readings: the cut of `frame` where panelKeep_
     // says so (PanelKeep.h)
     void keepPanelPicture(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped,
@@ -368,11 +365,7 @@ private:
     static RockStats steadyRock(const std::deque<RockStats>& readings);
     // Whether the rock is made of the 5.0 numbers (RockStats::v5)
     void rockModelFor(RockStats& rock) const;
-    // The shape reader's looks, read as one - see PanelSteadier. The median
-    // above is left for the face reader, which stands in when the shape
-    // reader cannot find the panel's labels at all.
-    PanelSteadier rockSteadier_;
-    // ...and the 5.0 panel's looks read as one, for a rock no single look is
+    // The 5.0 panel's looks read as one, for a rock no single look is
     // sure of (FiveSteadier)
     FiveSteadier fiveSteadier_;
     // ...and the plain tally that gives the rock in its place (FiveTally.h, fiveTallyDecides). It
@@ -432,11 +425,6 @@ private:
     bool rockSettling_ = false;   // the last look found a panel whose figures have not settled
     int rockSettlingLooks_ = 0;   // ...and how many looks in a row came straight after
     int glanceQuiet_ = 0;         // scans left without a glance, after one that led to nothing
-    // The last panel's place, kept across sessions - see loadPanelSpot
-    static constexpr const char* PANEL_SPOT_FILE = "panel_spot.txt";
-    void loadPanelSpot(const cv::Size& viewport);
-    void keepPanelSpot(const cv::Size& viewport);
-    PanelSpot keptSpot_;          // what panel_spot.txt holds, so it is written only on a change
     // The loadout a one-seat ship's mining HUD shows (LoadoutReader), read
     // now and then on the looks for a rock - beside its panel, or with none
     // up in the Prospector or Golem the log has the player sitting in - and

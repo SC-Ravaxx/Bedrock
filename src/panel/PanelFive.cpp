@@ -911,7 +911,7 @@ const FiveLook& lastFiveLook() {
 cv::Rect fiveGlanceWindow(const FiveSpot& spot, const cv::Size& frame) {
     if (!spot.known || spot.scale <= 0) return cv::Rect();
     // eighty units each way: the labels wander between one rock and the next
-    // and while the HUD sways (as the 4.10 panel's, panelSpotWindow)
+    // and while the HUD sways
     constexpr double ROOM = 80;
     const double s = spot.scale;
     const cv::Rect window((int)std::lround(spot.labels.x - (COLUMN_INSET + ROOM) * s),
