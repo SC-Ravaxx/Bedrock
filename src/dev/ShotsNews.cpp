@@ -123,6 +123,13 @@ void ShotRun::shootNews() {
         pump();
         if (gui.newsHandle()) shoot(gui.newsHandle(), "explained_" + std::to_string(page + 1) + ".png", true);
     }
+    // ...its page on the language file once Bedrock's is in use: both boxes ticked, the last write's note
+    gui.setGameTexts(true, "Active in game from next start (written 20:31)");
+    gui.setGameNames(true);
+    pump();
+    if (gui.newsHandle()) shoot(gui.newsHandle(), "explained_5_on.png", true);
+    gui.setGameTexts(false, std::string());
+    gui.setGameNames(false);
     gui.hideNewsForShot();
     pump();
     // ...and open again from Settings > General's card, as a click there opens it - after it was open once

@@ -664,7 +664,8 @@ namespace {
 // A page: its title (none on the first, which carries the tour's name), a lead
 // line only where it is the instruction itself (page 2) - no line says the
 // title or the line before it again (his word 22 Dec 2026) -, up to five
-// paragraphs, a faint line under them and the caption of its picture
+// paragraphs - on the page on the language file the offer of Bedrock's among
+// them (his word 22 Dec 2026) -, a faint line under them and the caption of its picture
 // (MinerGUI::EXPLAINED_PICTURES). As the code has it on 22 Dec 2026: the
 // strip's click from the game (OverlayStrip::pointerTakesStrip,
 // bringUpOverGame), the windows key (Windows only), Settings > Overlay and
@@ -680,6 +681,7 @@ struct ExplainedPage {
     std::array<const wchar_t*, 5> paragraphs;
     const wchar_t* foot;
     const wchar_t* caption;
+    int languageFileBefore = -1;   // the paragraph the offer of Bedrock's language file stands before; -1 none
 };
 
 #ifdef _WIN32
@@ -738,15 +740,15 @@ const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
               L"they go."),
       TR_NOOP(L"Components carry class, size and grade \u2013 Mil/1/D Tundra \u2013 and missiles their tracking signal "
               L"and size, [IR10]."),
-      TR_NOOP(L"Tick the boxes at the top of the Blueprints window or under Settings \u203A Star Citizen. Bedrock "
-              L"keeps the file up to date with your blueprints and after each patch; the game reads it at its next "
-              L"start."),
+      TR_NOOP(L"Bedrock keeps the file up to date with your blueprints and after each patch; the game reads it at its "
+              L"next start."),
       TR_NOOP(L"Bedrock reads the game best with its own language file or with none \u2013 other packs change words "
               L"it reads on the HUD and in contract titles."),
       TR_NOOP(L"A language pack already there is saved beside it as global.ini.before-bedrock and comes back when "
               L"you untick both boxes.")},
      TR_NOOP(L"Translations into another game language stay as they are; the marks are English only."),
-     nullptr},
+     nullptr,
+     2},
 };
 
 }  // namespace
@@ -799,6 +801,14 @@ const wchar_t* MinerGUI::tourLinkUrl(int kind) {
     return kind == 7 ? discordUrl() : nullptr;
 }
 
+void MinerGUI::tourLanguageFileClicked(int kind, bool& contractsOn, bool& namesOn, const GameTextsCallback& contracts,
+                                       const GameTextsCallback& names) {
+    if (kind == TOUR_CONTRACTS_BOX || (kind == TOUR_LANGUAGE_OFFER && !contractsOn))
+        gameTextBoxClicked(GameTextBox::Contracts, contractsOn, namesOn, contracts, names);
+    if (kind == TOUR_NAMES_BOX || (kind == TOUR_LANGUAGE_OFFER && !namesOn))
+        gameTextBoxClicked(GameTextBox::Names, contractsOn, namesOn, contracts, names);
+}
+
 int MinerGUI::tourHitsForShot(int kind) const {
     int n = 0;
     for (const TourHit& hit : tourHits_) n += hit.kind == kind ? 1 : 0;
@@ -839,6 +849,14 @@ void MinerGUI::pressTour(const TourHit& hit) {
         case 6:   // Bedrock opened with the RSI Launcher (the app says how it went)
             if (onLauncherStart_) onLauncherStart_(true);
             if (news_) InvalidateRect(news_, nullptr, FALSE);
+            break;
+        case TOUR_LANGUAGE_OFFER:   // Bedrock's language file, as Settings > Star Citizen's boxes write it
+        case TOUR_CONTRACTS_BOX:
+        case TOUR_NAMES_BOX:
+            tourLanguageFileClicked(hit.kind, gameTextsOn_, gameNamesOn_, onGameTexts_, onGameNames_);
+            if (news_) InvalidateRect(news_, nullptr, FALSE);
+            if (settings_) InvalidateRect(settings_, nullptr, FALSE);
+            if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
             break;
         default:
             break;
@@ -900,7 +918,11 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     const bool telemetryOffered =
         !newsExplained_ && page == 0 && telemetryAny && !telemetryAllOn && telemetryWanted_ != 1;
     const bool launcherOffered = !newsExplained_ && page == 1 && launcherStartAvailable_ && !launcherStartOn_;
-    const bool offering = telemetryOffered || launcherOffered;
+    // ...and Bedrock explained's page on the language file Bedrock's own,
+    // while neither of the two boxes is ticked
+    const bool languageFileOffered = newsExplained_ && EXPLAINED[(size_t)page].languageFileBefore >= 0 &&
+                                     !gameTextsOn_ && !gameNamesOn_;
+    const bool offering = telemetryOffered || launcherOffered || languageFileOffered;
 
     // The way between the pages, in the same place on all of them - worked
     // out first, because what stands on the right runs down to it. Back is
@@ -1022,10 +1044,45 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     // Bedrock explained: a page of words from EXPLAINED, and its picture
     if (newsExplained_) {
         const ExplainedPage& words = EXPLAINED[(size_t)page];
+        // The page on the language file: Bedrock's file offered as a button
+        // of the page's own while neither box is ticked, then the two boxes
+        // of Settings > Star Citizen with what the last write said - each
+        // click as theirs (tourLanguageFileClicked)
+        Gdiplus::Font rowFont(&markFamily(), fontPixels(scaleF(13)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        const auto tickRow = [&](const wchar_t* label, bool on, int kind) {
+            const Gdiplus::RectF row(M, y, textW, scaleF(34));
+            fillRoundRect(g, row, scaleF(R_CONTROL), isHot(hover, row) ? COL_HOVER : COL_CARD_HI);
+            const float boxS = scaleF(13);
+            const Gdiplus::RectF box(row.X + scaleF(12), row.Y + std::round((row.Height - boxS) / 2.0f), boxS, boxS);
+            const Gdiplus::PointF tick[3] = {{scaleF(3), scaleF(6.8f)}, {scaleF(5.5f), scaleF(9.2f)},
+                                             {scaleF(10), scaleF(4.2f)}};
+            drawTickBox(g, box, scaleF(3), on, true, COL_ACCENT, scaleF(1.9f), tick);
+            const float tx = box.GetRight() + scaleF(10);
+            g.DrawString(label, -1, &rowFont, Gdiplus::RectF(tx, row.Y, row.GetRight() - scaleF(10) - tx, row.Height),
+                         &leftMid, &textBrush);
+            tourHits_.push_back({row, kind, page});
+            y = row.GetBottom() + scaleF(6);
+        };
+        const auto languageFile = [&]() {
+            if (languageFileOffered) {
+                offer(tr(L"Use Bedrock\u2019s language file"), true, TOUR_LANGUAGE_OFFER);
+            } else {
+                tickRow(tr(L"Show blueprints in the game's contracts"), gameTextsOn_, TOUR_CONTRACTS_BOX);
+                tickRow(tr(L"Show class and grade in component names"), gameNamesOn_, TOUR_NAMES_BOX);
+                if (!gameTextsNote_.empty()) {
+                    y += scaleF(2);
+                    para(shownW(gameTextsNote_).c_str(), statusFont, faintBrush, 0, textW);
+                }
+                y += scaleF(6);
+            }
+            para(tr(L"Also at the top of the Blueprints window and under Settings \u203A Star Citizen."), statusFont,
+                 faintBrush, 18, textW);
+        };
         title(words.title ? tr(words.title) : nullptr);
         if (words.lead) para(tr(words.lead), leadFont, textBrush, 14, textW);
-        for (const wchar_t* one : words.paragraphs) {
-            if (one) para(tr(one), bodyFont, dimBrush, 14, textW);
+        for (int i = 0; i < (int)words.paragraphs.size(); i++) {
+            if (i == words.languageFileBefore) languageFile();
+            if (const wchar_t* one = words.paragraphs[(size_t)i]) para(tr(one), bodyFont, dimBrush, 14, textW);
         }
         if (words.foot) para(tr(words.foot), statusFont, faintBrush, 0, textW);
         picture(EXPLAINED_PICTURES[page], explainedShots_[page], words.caption ? tr(words.caption) : L"");

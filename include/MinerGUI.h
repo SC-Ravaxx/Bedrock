@@ -753,6 +753,18 @@ public:
     // ...and the box beside it: the components' class and grade, and the
     // missiles' tracking signal and size, before their names in those texts
     void setGameNamesCallback(GameTextsCallback callback) { onGameNames_ = std::move(callback); }
+    // The two boxes wherever they are clicked - Settings > Star Citizen, the
+    // Blueprints window, Bedrock explained's page on the language file: the
+    // box turned over, the app told its new state through the box's callback
+    enum class GameTextBox { Contracts, Names };
+    static void gameTextBoxClicked(GameTextBox box, bool& contractsOn, bool& namesOn,
+                                   const GameTextsCallback& contracts, const GameTextsCallback& names);
+    // ...and a click on that page, `kind` its tour hit: the offer of
+    // Bedrock's file ticks each box not ticked yet, a box turns over - both
+    // as Settings' boxes do. Public for the self-test.
+    static constexpr int TOUR_LANGUAGE_OFFER = 8, TOUR_CONTRACTS_BOX = 9, TOUR_NAMES_BOX = 10;
+    static void tourLanguageFileClicked(int kind, bool& contractsOn, bool& namesOn,
+                                        const GameTextsCallback& contracts, const GameTextsCallback& names);
 
     // Each refinery's workload as last seen - by the player at its terminal,
     // or by other players through the service (RefineryShare) - beside its
@@ -832,10 +844,12 @@ public:
         gameTextsOn_ = on;
         gameTextsNote_ = note;
         if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
+        if (news_) InvalidateRect(news_, nullptr, FALSE);   // Bedrock explained's boxes and the note under them
     }
     void setGameNames(bool on) {
         gameNamesOn_ = on;
         if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
+        if (news_) InvalidateRect(news_, nullptr, FALSE);
     }
     // The Settings' General page: Bedrock opened with the RSI Launcher
     // (LauncherStart) - on or off, whether this system has it, and why a

@@ -1131,12 +1131,10 @@ LRESULT MinerGUI::handleCraftingMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 } else if (hit.kind == 44) {
                     // the box for the game's texts: the app writes or takes away,
                     // and tells the window back what came of it
-                    gameTextsOn_ = !gameTextsOn_;
-                    if (onGameTexts_) onGameTexts_(gameTextsOn_);
+                    gameTextBoxClicked(GameTextBox::Contracts, gameTextsOn_, gameNamesOn_, onGameTexts_, onGameNames_);
                 } else if (hit.kind == 45) {
                     // ...and the one beside it, for the names, the same way
-                    gameNamesOn_ = !gameNamesOn_;
-                    if (onGameNames_) onGameNames_(gameNamesOn_);
+                    gameTextBoxClicked(GameTextBox::Names, gameTextsOn_, gameNamesOn_, onGameTexts_, onGameNames_);
                 } else if (hit.kind == 26) {
                     craftSystem_ = hit.value;
                     craftScroll_ = 0;

@@ -955,6 +955,14 @@ void MinerGUI::markerLabelClicked(const SettingsHit& hit, bool ticked, const Mar
     if (hit.kind == HIT_MARKER_LABEL && tell) tell(!ticked);
 }
 
+void MinerGUI::gameTextBoxClicked(GameTextBox box, bool& contractsOn, bool& namesOn,
+                                  const GameTextsCallback& contracts, const GameTextsCallback& names) {
+    bool& on = box == GameTextBox::Contracts ? contractsOn : namesOn;
+    on = !on;
+    const GameTextsCallback& tell = box == GameTextBox::Contracts ? contracts : names;
+    if (tell) tell(on);
+}
+
 // Settings > General's HELP card, `card` its place: a line on Bedrock explained and Open beside it (HIT_EXPLAINED),
 // the card's look and its head as paintSettings draws its others
 void MinerGUI::explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const Gdiplus::Font& titleFont,
@@ -1882,13 +1890,12 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         if (onGameTelemetry_) onGameTelemetry_(!telemetryTicked(telemetryChannels_, telemetryWanted_));
                         break;
                     case 15:
-                        gameTextsOn_ = !gameTextsOn_;
-                        if (onGameTexts_) onGameTexts_(gameTextsOn_);
+                        gameTextBoxClicked(GameTextBox::Contracts, gameTextsOn_, gameNamesOn_, onGameTexts_,
+                                           onGameNames_);
                         if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
                         break;
                     case 16:
-                        gameNamesOn_ = !gameNamesOn_;
-                        if (onGameNames_) onGameNames_(gameNamesOn_);
+                        gameTextBoxClicked(GameTextBox::Names, gameTextsOn_, gameNamesOn_, onGameTexts_, onGameNames_);
                         if (crafting_) InvalidateRect(crafting_, nullptr, TRUE);
                         break;
                     case 17:

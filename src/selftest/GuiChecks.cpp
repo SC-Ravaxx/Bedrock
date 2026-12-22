@@ -1007,6 +1007,57 @@ void checkExplainedAtStart(bool& allPassed) {
                                "right, at 100 and 125 %");
 }
 
+void checkExplainedLanguageFile(bool& allPassed) {
+    // --- Bedrock explained's page on the language file (his word 22 Dec 2026: offer Bedrock's file right in the
+    //     tour): its offer and its two boxes change what Settings > Star Citizen's boxes change - the same two
+    //     settings, told the app the same way - and nothing else, from each of the four states; no click there
+    //     leaves Bedrock ---
+    using G = SCMiner::MinerGUI;
+    using Box = G::GameTextBox;
+    struct Heard {
+        bool contracts, names;
+        std::string told;   // what the app was told, in order: "c1" the contracts box on, "n0" the names box off
+        bool operator==(const Heard&) const = default;
+    };
+    const auto settings = [](bool contracts, bool names, const std::vector<Box>& boxes) {
+        Heard h{contracts, names, {}};
+        const G::GameTextsCallback toldContracts = [&h](bool on) { h.told += on ? "c1" : "c0"; };
+        const G::GameTextsCallback toldNames = [&h](bool on) { h.told += on ? "n1" : "n0"; };
+        for (const Box box : boxes) G::gameTextBoxClicked(box, h.contracts, h.names, toldContracts, toldNames);
+        return h;
+    };
+    const auto tour = [](bool contracts, bool names, int kind) {
+        Heard h{contracts, names, {}};
+        const G::GameTextsCallback toldContracts = [&h](bool on) { h.told += on ? "c1" : "c0"; };
+        const G::GameTextsCallback toldNames = [&h](bool on) { h.told += on ? "n1" : "n0"; };
+        G::tourLanguageFileClicked(kind, h.contracts, h.names, toldContracts, toldNames);
+        return h;
+    };
+    bool boxes = true, offer = true;
+    for (int state = 0; state < 4; state++) {
+        const bool c = (state & 1) != 0, n = (state & 2) != 0;
+        boxes &= tour(c, n, G::TOUR_CONTRACTS_BOX) == settings(c, n, {Box::Contracts}) &&
+                 tour(c, n, G::TOUR_NAMES_BOX) == settings(c, n, {Box::Names});
+        // the offer: each box not ticked yet, ticked as Settings' box ticks it
+        std::vector<Box> unticked;
+        if (!c) unticked.push_back(Box::Contracts);
+        if (!n) unticked.push_back(Box::Names);
+        const Heard offered = tour(c, n, G::TOUR_LANGUAGE_OFFER);
+        offer &= offered == settings(c, n, unticked) && offered.contracts && offered.names;
+    }
+    allPassed &= check(boxes && settings(false, false, {Box::Contracts}) == Heard{true, false, "c1"} &&
+                           settings(true, true, {Box::Names}) == Heard{true, false, "n0"},
+                       "Bedrock explained, the language file: its two boxes turn over and tell the app as Settings > "
+                       "Star Citizen's do, from each of the four states");
+    bool stay = true;
+    for (int kind = G::TOUR_LANGUAGE_OFFER; kind <= G::TOUR_NAMES_BOX; kind++) stay &= G::tourLinkUrl(kind) == nullptr;
+    allPassed &= check(offer && tour(false, false, G::TOUR_LANGUAGE_OFFER) == Heard{true, true, "c1n1"} &&
+                           tour(true, true, G::TOUR_LANGUAGE_OFFER).told.empty() &&
+                           tour(false, false, 7).told.empty() && stay,
+                       "...its offer of Bedrock's file ticks each box not ticked yet as Settings' box does, and "
+                       "nothing more; no click there leaves Bedrock");
+}
+
 void checkStateColumn(bool& allPassed) {
     // --- The channels' states of Game Telemetry (tour page 1, Settings >
     //     Star Citizen): the values begin after the widest name drawn

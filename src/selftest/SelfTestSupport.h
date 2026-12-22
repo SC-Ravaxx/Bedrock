@@ -363,6 +363,7 @@ void checkStateColumn(bool& allPassed);
 void checkTourLinks(bool& allPassed);
 void checkExplainedTour(bool& allPassed);   // Bedrock explained's pictures
 void checkExplainedAtStart(bool& allPassed);   // ...and when it comes up by itself
+void checkExplainedLanguageFile(bool& allPassed);   // ...and its page's offer of Bedrock's language file
 void checkSystemWideKeys(bool& allPassed);
 void checkToolWindowKeys(bool& allPassed);
 void checkMainWindowKeys(bool& allPassed);

@@ -166,6 +166,7 @@ int runSelfTest() {
     checkTourLinks(allPassed);
     checkExplainedTour(allPassed);
     checkExplainedAtStart(allPassed);
+    checkExplainedLanguageFile(allPassed);
     checkSystemWideKeys(allPassed);
     checkToolWindowKeys(allPassed);
     checkMainWindowKeys(allPassed);
