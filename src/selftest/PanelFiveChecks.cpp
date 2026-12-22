@@ -66,6 +66,9 @@ void checkFiveBesideShortLabels(bool& allPassed) {
         const cv::Mat cut = testPicture("scanpanel/panel5_pilot_short_soft.png", L"SELFTEST_FIVE_PILOT_SHORT_SOFT");
         const PanelSwitches keep;
         SCMiner::setPanelToneMapped(false);
+        // no language pack seen yet: the first look that may searches (put back below)
+        const bool shortLabelsBefore = SCMiner::panelShortLabels();
+        SCMiner::setPanelShortLabels(false);
         const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, 1725, 594, cv::Size(2560, 1440));
         SCMiner::TextLineReader* const lines = panelLinesFive();
         SCMiner::ScanPanel bare, read;
@@ -87,6 +90,7 @@ void checkFiveBesideShortLabels(bool& allPassed) {
             steady.add(l, steadied);
             given = tally.add(SCMiner::fiveReadsOf(steady.lastLook(), true), rock) || given;
         }
+        SCMiner::setPanelShortLabels(shortLabelsBefore);
         allPassed &= check(!bareSees && linesSee && std::abs(read.labels.x - 1780) <= 6 &&
                                std::abs(read.labels.y - 677) <= 6 && look.seen && !look.byColourOnly &&
                                !look.colourBelowBar && read.note.find("; by short labels") != std::string::npos &&

@@ -295,20 +295,60 @@ Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& pa
 // score, where the line reader reads two of MASS, RES and INST beside it. Only
 // where the game's column stands at the panel's bar under the sure one, so a
 // look on the game's own labels read sure pays nothing.
+// That search is a second one over the whole band at nine sizes: side by side
+// with bbfacec on the turret's set t03a, 106 of its 152 looks had the game's
+// column at 0.50 to 0.85 and took 308 -> 424 ms (31.8 % of the gate's 8,871
+// looks stand so, mostly the cockpit's false columns). So until a look of the
+// run took a language pack's labels it searches one such look in eight: with
+// a panel up a look comes every 0.85 s (RockLookPace.h), so a language pack's
+// first panel waits 7 s at most instead of minutes, and a player without one
+// pays an eighth.
 constexpr double SHORT_LABELS_BAR = 0.75;   // the turret's bar, for the same shape
 constexpr int SHORT_LABEL_WORDS_LEAST = 2;  // two words of three, as the turret's (TURRET_SHORT_WORDS)
+constexpr int SHORT_LABELS_SEARCH_EVERY = 8;
+
+}  // namespace five_detail
+
+namespace {
+
+// The run's language pack (setPanelShortLabels), and the looks since the run
+// began, or since it was set, that might have searched for it
+struct ShortLabels {
+    bool seen = false;
+    int eligible = 0;
+};
+ShortLabels g_shortLabels;
+
+// Whether this look searches for a language pack's labels (besideColumn)
+bool searchShortLabels() {
+    if (g_shortLabels.seen) return true;
+    return g_shortLabels.eligible++ % five_detail::SHORT_LABELS_SEARCH_EVERY == 0;
+}
+
+}  // namespace
+
+void setPanelShortLabels(bool seen) {
+    g_shortLabels = ShortLabels{seen, 0};
+}
+
+bool panelShortLabels() {
+    return g_shortLabels.seen;
+}
+
+namespace five_detail {
 
 Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,
                     double bar, double sureBar, TextLineReader* lines, std::string& note) {
     note.clear();
     const Column game = findColumn(ink, band, scales);
     if (game.score < bar || game.score >= sureBar || !lines || !lines->ready() || DEV_ENV("SCMINER_FIVE_NO_LINES") ||
-        bgr.type() != CV_8UC3)
+        bgr.type() != CV_8UC3 || !searchShortLabels())
         return game;
     const Column pack = findColumnOf(shortLabelShape(), ink, band, scales);
     if (pack.score < SHORT_LABELS_BAR || pack.score <= game.score) return game;
     const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, SHORT_LABEL_WORDS);
     if (words < SHORT_LABEL_WORDS_LEAST) return game;
+    g_shortLabels.seen = true;
     char text[96];
     std::snprintf(text, sizeof(text), "; by short labels (game's %.2f) words %d", game.score, words);
     note = text;
