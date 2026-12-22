@@ -303,6 +303,7 @@ struct Runner::Impl {
     void binary(const Step& s, float* out);
     void sigmoid(const float* in, float* out, size_t count);
     void softmaxLast(const Step& s, const float* in, float* out);
+    void copy(const Step& s, const float* in, float* out, size_t count);
     void transpose(const Step& s, const float* in, float* out);
     void slice(const Step& s, const float* in, float* out);
     void concat(const Step& s, float* out);
@@ -464,6 +465,15 @@ void Runner::Impl::softmaxLast(const Step& s, const float* in, float* out) {
     });
 }
 
+// A copy of the input that goes through the step's post ops, stripe by stripe: a stripe is copied and worked while
+// it is in the cache, and the stripes share the threads
+void Runner::Impl::copy(const Step& s, const float* in, float* out, size_t count) {
+    inStripes(static_cast<int>(count), 1.0 + static_cast<double>(s.post.size()), [&](int first, int end) {
+        std::memcpy(out + first, in + first, (end - first) * sizeof(float));
+        postOps(*kernels, s.post, out + first, 1, end - first, 0, 0);
+    });
+}
+
 void Runner::Impl::transpose(const Step& s, const float* in, float* out) {
     const std::vector<int>& from = model->values[s.in[0]].shape;
     const std::vector<int>& shape = model->values[s.out].shape;
@@ -579,8 +589,8 @@ void Runner::Impl::run(const Step& s) {
     float* out = target(s.out);
     const size_t count = model->values[s.out].count;
     switch (s.kind) {
-        case StepKind::Conv: conv(s, in, out); return;            // these three do their post ops themselves,
-        case StepKind::Depthwise: depthwise(s, in, out); return;  // on the numbers they have just written
+        case StepKind::Conv: conv(s, in, out); return;            // a step that returns here does its post ops
+        case StepKind::Depthwise: depthwise(s, in, out); return;  // itself, on the numbers it has just written
         case StepKind::MatMulConst: matMulConst(s, in, out); return;
         case StepKind::MatMul: matMul(s, in, numbers(s.in[1]), out); break;
         case StepKind::Binary: binary(s, out); break;
@@ -591,7 +601,7 @@ void Runner::Impl::run(const Step& s) {
         case StepKind::Square:
             for (size_t i = 0; i < count; i++) out[i] = in[i] * in[i];
             break;
-        case StepKind::Copy: std::memcpy(out, in, count * sizeof(float)); break;
+        case StepKind::Copy: copy(s, in, out, count); return;
         case StepKind::Transpose: transpose(s, in, out); break;
         case StepKind::Slice: slice(s, in, out); break;
         case StepKind::Concat: concat(s, out); break;
