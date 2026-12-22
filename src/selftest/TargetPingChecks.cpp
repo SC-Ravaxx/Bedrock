@@ -16,6 +16,24 @@
 #include <sys/stat.h>
 #endif
 
+namespace {
+
+// A WAV's little-endian fields: 16 and 32 bits at a byte, and its i-th 16-bit
+// sample after the header
+unsigned le16(const std::vector<unsigned char>& bytes, std::size_t at) {
+    return (unsigned)bytes[at] | ((unsigned)bytes[at + 1] << 8);
+}
+
+unsigned le32(const std::vector<unsigned char>& bytes, std::size_t at) {
+    return le16(bytes, at) | (le16(bytes, at + 2) << 16);
+}
+
+int sampleOf(const std::vector<unsigned char>& wav, std::size_t i) {
+    return (int)(short)le16(wav, (std::size_t)SCMiner::TargetPing::WAV_HEADER_BYTES + 2 * i);
+}
+
+}  // namespace
+
 namespace selftest_detail {
 
 void checkTargetPing(bool& allPassed) {
@@ -72,8 +90,8 @@ void checkTargetPing(bool& allPassed) {
     // ---- the ping: a WAV in memory ----
     {
         const std::vector<unsigned char> wav = P::makeWav();
-        const auto u16 = [&](size_t at) { return (unsigned)wav[at] | ((unsigned)wav[at + 1] << 8); };
-        const auto u32 = [&](size_t at) { return u16(at) | (u16(at + 2) << 16); };
+        const auto u16 = [&](size_t at) { return le16(wav, at); };
+        const auto u32 = [&](size_t at) { return le32(wav, at); };
         const auto word = [&](size_t at, const char* four) { return std::memcmp(wav.data() + at, four, 4) == 0; };
         const bool whole = wav.size() > (size_t)P::WAV_HEADER_BYTES && (wav.size() - P::WAV_HEADER_BYTES) % 2 == 0;
         const size_t count = whole ? (wav.size() - P::WAV_HEADER_BYTES) / 2 : 0;
@@ -88,7 +106,7 @@ void checkTargetPing(bool& allPassed) {
                            "target ping: " + std::to_string((int)std::lround(seconds * 1000)) +
                                " ms long (0.15 to 0.25 s), and the bytes kept for playing are the same");
         std::vector<int> s(count);
-        for (size_t i = 0; i < count; i++) s[i] = (int)(short)u16((size_t)P::WAV_HEADER_BYTES + 2 * i);
+        for (size_t i = 0; i < count; i++) s[i] = sampleOf(wav, i);
         int peak = 0, step = 0, tail = 0;
         for (size_t i = 0; i < count; i++) {
             peak = (std::max)(peak, std::abs(s[i]));
@@ -352,11 +370,11 @@ void checkTargetPing(bool& allPassed) {
         };
         const auto samples = [](const P::Sound& s) {
             std::vector<int> out;
-            for (std::size_t i = 44; i + 1 < s.wav.size(); i += 2) out.push_back((int)(short)(s.wav[i] | (s.wav[i + 1] << 8)));
+            for (std::size_t i = 0; P::WAV_HEADER_BYTES + 2 * i + 1 < s.wav.size(); i++) out.push_back(sampleOf(s.wav, i));
             return out;
         };
         const auto rateOf = [](const P::Sound& s) {
-            return s.wav.size() < 28 ? 0u : (unsigned)(s.wav[24] | (s.wav[25] << 8) | (s.wav[26] << 16) | ((unsigned)s.wav[27] << 24));
+            return s.wav.size() < 28 ? 0u : le32(s.wav, 24);
         };
         const std::vector<float> values = {0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 2.0f, -2.0f, std::nanf("")};
         const std::vector<int> scaled = {0, 16384, -16384, 32767, -32767, 32767, -32767, 0};
@@ -485,7 +503,7 @@ void checkTargetPing(bool& allPassed) {
         int rising = 0, peak = 0;
         double squares = 0.0;
         const std::size_t from = 2 * 1152, to = 20 * 1152;   // (the first frame swings in)
-        const auto sample = [&](std::size_t i) { return (int)(short)(tone.wav[44 + 2 * i] | (tone.wav[45 + 2 * i] << 8)); };
+        const auto sample = [&](std::size_t i) { return sampleOf(tone.wav, i); };
         for (std::size_t i = from; sounds && i < to; i++) {
             const int now = sample(i);
             if (i > from && sample(i - 1) < 0 && now >= 0) rising++;
