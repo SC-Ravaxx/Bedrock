@@ -3,7 +3,6 @@
 #include "WholeFile.h"
 
 #include <fstream>
-#include <iterator>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -18,9 +17,19 @@ namespace SCMiner {
 namespace WholeFile {
 
 bool read(const std::filesystem::path& file, std::string& out) {
+    // a folder in the file's place opens on Linux and throws at the first read
+    std::error_code error;
+    if (std::filesystem::is_directory(file, error)) return false;
     std::ifstream in(file, std::ios::binary);
     if (!in.is_open()) return false;
-    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    std::string text;
+    char buffer[1 << 15];
+    while (in) {
+        in.read(buffer, sizeof buffer);
+        text.append(buffer, static_cast<std::size_t>(in.gcount()));
+    }
+    if (in.bad()) return false;
+    out = std::move(text);
     return true;
 }
 

@@ -114,6 +114,9 @@ void writeFile(const std::filesystem::path& file, const std::string& bytes) {
 }
 
 std::string readFile(const std::filesystem::path& file) {
+    // a folder opens as a file on Linux and throws at the first read
+    std::error_code ec;
+    if (std::filesystem::is_directory(file, ec)) return std::string();
     std::ifstream in(file, std::ios::binary);
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
