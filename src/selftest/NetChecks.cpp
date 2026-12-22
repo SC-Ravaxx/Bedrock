@@ -692,7 +692,18 @@ bool throwsNaming(const char* named, std::string& reason, Call call) {
     return false;
 }
 
-// A picture's blob is the floats the checks above feed the engine - those the stored numbers were taken with
+// The row's floats as dnn from OpenCV 4.11 on lays them out: the difference and the product in float (rowInput
+// has them as dnn up to 4.10 did, the product in double)
+std::vector<float> rowInputInFloat() {
+    const std::vector<unsigned char> row = madeRow();
+    std::vector<float> input(row.size());
+    const float scale = static_cast<float>(1.0 / 127.5);
+    for (size_t i = 0; i < row.size(); i++) input[i] = (static_cast<float>(row[i]) - 127.5f) * scale;
+    return input;
+}
+
+// A picture's blob: laid out plane by plane, the finder's the pixels themselves, the line reader's each
+// (pixel - 127.5) / 127.5 with the product made as the dnn of the OpenCV in this build makes it
 void checkNetAsDnnBlob(bool& allPassed) {
     const cv::Mat row = pictureOf(madeRow(), ROW_H, ROW_W);
     const cv::Mat band = pictureOf(madeBytes(static_cast<size_t>(COLOURS) * BAND_H * BAND_W, 1), BAND_H, BAND_W);
@@ -702,13 +713,17 @@ void checkNetAsDnnBlob(bool& allPassed) {
     const bool shapes = rowBlob.dims == 4 && rowBlob.size[0] == 1 && rowBlob.size[1] == COLOURS &&
                         rowBlob.size[2] == ROW_H && rowBlob.size[3] == ROW_W && bandBlob.dims == 4 &&
                         bandBlob.size[2] == BAND_H && bandBlob.size[3] == BAND_W;
-    const bool rowSame = sameBits(floatsOf(rowBlob), rowInput()), bandSame = sameBits(floatsOf(bandBlob), bandInput());
-    allPassed &= check(shapes && rowSame && bandSame,
+    const bool inDouble = sameBits(floatsOf(rowBlob), rowInput());
+    const bool inFloat = sameBits(floatsOf(rowBlob), rowInputInFloat());
+    const bool fromFloatOn = CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 11);
+    const bool bandSame = sameBits(floatsOf(bandBlob), bandInput());
+    allPassed &= check(shapes && (fromFloatOn ? inFloat : inDouble) && bandSame,
                        std::string("net kernel: under dnn's names a picture's blob is 1 x 3 x rows x columns floats, "
-                                   "plane by plane, each (pixel - mean) * scale as the line reader asks for it and "
-                                   "the pixel itself as the finder does (got shapes ") +
-                           (shapes ? "right" : "WRONG") + ", the row's floats " +
-                           (rowSame ? "the same" : "NOT the same") + ", the band's " +
+                                   "plane by plane - the finder's the pixels themselves, the line reader's each "
+                                   "(pixel - mean) * scale with the product as the dnn of this build's OpenCV makes "
+                                   "it, in double up to 4.10 and in float from 4.11 on (got shapes ") +
+                           (shapes ? "right" : "WRONG") + ", OpenCV " + CV_VERSION + ", the row's product " +
+                           (inDouble ? "in double" : inFloat ? "in float" : "NEITHER way") + ", the band's floats " +
                            (bandSame ? "the same" : "NOT the same") + ")");
 }
 

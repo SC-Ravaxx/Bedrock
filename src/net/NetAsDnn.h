@@ -43,9 +43,10 @@ private:
 Net readNetFromONNX(const char* bytes, size_t size);
 
 // A picture of 8-bit pixels in three colours as the blob of one picture: 1 x 3 x rows x columns floats, plane by
-// plane in the picture's order of colours, each (pixel - mean) * scale in dnn's arithmetic - the difference in float,
-// the product in double. The picture is taken at its own size and its colours in their order: `size`, `swapRB` and
-// `crop` are dnn's parameters and must be left as they are here.
+// plane in the picture's order of colours, each (pixel - mean) * scale in the arithmetic of the dnn of the OpenCV
+// the program is built with - the difference in float, the product in double up to OpenCV 4.10 and in float from
+// 4.11 on. The picture is taken at its own size and its colours in their order: `size`, `swapRB` and `crop` are
+// dnn's parameters and must be left as they are here.
 cv::Mat blobFromImage(const cv::Mat& image, double scale = 1.0, const cv::Size& size = cv::Size(),
                       const cv::Scalar& mean = cv::Scalar(), bool swapRB = false, bool crop = false);
 

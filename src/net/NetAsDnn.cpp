@@ -28,6 +28,17 @@ bool isInputOf(const cv::Mat& blob, const std::vector<int>& shape) {
     return true;
 }
 
+// A blob's number: a pixel less its mean, times the scale - dnn's own product. OpenCV's dnn made it in double up
+// to 4.10 (cv::multiply by a scalar) and makes it in float from 4.11 on (its own loop over a picture's planes); a
+// build lays a picture out as the dnn of its OpenCV does, so the floats a net is given stay what they were.
+float scaled(float apart, double scale) {
+#if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 11)
+    return apart * static_cast<float>(scale);
+#else
+    return static_cast<float>(static_cast<double>(apart) * scale);
+#endif
+}
+
 }  // namespace
 
 struct Net::Loaded {
@@ -94,8 +105,7 @@ cv::Mat blobFromImage(const cv::Mat& image, double scale, const cv::Size& size, 
         for (int x = 0; x < image.cols; x++) {
             for (int c = 0; c < PLANES; c++) {
                 const float apart = static_cast<float>(row[x * PLANES + c]) - meanOf[c];
-                to[static_cast<size_t>(c) * plane + static_cast<size_t>(x)] =
-                    static_cast<float>(static_cast<double>(apart) * scale);
+                to[static_cast<size_t>(c) * plane + static_cast<size_t>(x)] = scaled(apart, scale);
             }
         }
     }
