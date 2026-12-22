@@ -2,6 +2,7 @@
 // looked for in a rock or a refinery order, and how they blink.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "RockContents.h"
 
 namespace SCMiner {
 
@@ -67,13 +68,11 @@ std::array<double, 8> MinerGUI::qualityOdds(const RockPart& part) {
 
 // The quality a part of a rock comes in, as the Ore Finder says it: from the
 // lowest band its roll reaches to the highest, and the ones it mostly comes
-// out of. The roll is 501 and up, not 0 (crafting/qualitydistribution).
-std::wstring MinerGUI::rockPartQuality(const RockPart& part) {
-    // (the ore's first row: an ore with two comes at its own values on the old rocks of Stanton and Pyro)
-    const OreBands* bands = nullptr;
-    for (int b = 0; b < ORE_BANDS_COUNT && !bands; b++) {
-        if (_stricmp(ORE_BANDS[b].ore, part.ore) == 0) bands = &ORE_BANDS[b];
-    }
+// out of. The roll is 501 and up, not 0 (crafting/qualitydistribution). The
+// values are those of the ore's row for the rocks of that system (oreBandsIn:
+// Beryl's own in Stanton and Pyro, Aslarite's in Nyx).
+std::wstring MinerGUI::rockPartQuality(const RockPart& part, const std::string& system) {
+    const OreBands* bands = oreBandsIn(part.ore, system);
     const int low = lowestQualityBand(part), top = topQualityBand(part.qualityScale);
     if (!bands) return top >= 7 ? tr(L"Any quality") : tr(L"Lower qualities only");
     auto value = [&](int b) { return std::to_wstring(bands->bands[b]); };
@@ -93,6 +92,10 @@ std::wstring MinerGUI::rockPartQuality(const RockPart& part) {
     }
     const int a = (std::min)(first, second), b = (std::max)(first, second);
     return value(low) + L"\u2013" + value(top) + tr(L" \u00B7 Mostly ") + value(a) + tr(L" or ") + value(b);
+}
+
+std::string MinerGUI::oreFinderRockSystem(const std::string& filter, const std::string& playerSystem) {
+    return filter == "ALL" ? playerSystem : filter;
 }
 
 int MinerGUI::cartQuality(const std::string& mineral) const {

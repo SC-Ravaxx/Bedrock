@@ -179,6 +179,12 @@ bool sameMassRead(float a, float b);
 // row where it has two (Beryl)
 bool qualityOfOre(const std::string& ore, int quality);
 
+struct OreBands;
+// The row of an ore's quality values its rocks in a system come at (ORE_BANDS): the ore's first - the old rocks'
+// of Stanton and Pyro, and where no system is known - or, in Nyx, its second where it has one (Beryl: Aslarite's,
+// the rocks 5.0 brought). nullptr for an ore without bands.
+const OreBands* oreBandsIn(const std::string& ore, const std::string& system);
+
 // The names the list's lines have by the rock's own kind, where the reader
 // was not asked for them: a rock of `rockOre` holds the ores ROCK_PARTS
 // names and an inert rest, in whatever order the panel lists them, and a

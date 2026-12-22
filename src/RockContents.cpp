@@ -28,6 +28,10 @@ namespace SCMiner {
 namespace {
 
 
+// The system whose rocks came with 5.0 and take an ore's second row of quality values (ORE_BANDS) - his word of
+// 22 Dec 2026: Stanton's and Pyro's are the old rocks, at the ore's own values
+constexpr const char* NEW_ROCKS_SYSTEM = "Nyx";
+
 // Which of an ore's eight values a quality is, -1 for none of them - in either row of an ore that has two
 // (ORE_BANDS: Beryl's own values on the old rocks of Stanton and Pyro, Aslarite's on the rocks 5.0 brought)
 int bandOf(const std::string& ore, int quality) {
@@ -52,6 +56,17 @@ bool sumIsTheRock(double sum, size_t lines) {
 
 bool qualityOfOre(const std::string& ore, int quality) {
     return bandOf(ore, quality) >= 0;
+}
+
+const OreBands* oreBandsIn(const std::string& ore, const std::string& system) {
+    const OreBands* first = nullptr;
+    for (const OreBands& bands : ORE_BANDS) {
+        if (!TextTools::sameAscii(bands.ore, ore)) continue;
+        if (first) return &bands;   // the second row, asked for in the system of the rocks 5.0 brought
+        if (!TextTools::sameAscii(system, NEW_ROCKS_SYSTEM)) return &bands;
+        first = &bands;
+    }
+    return first;
 }
 
 namespace {

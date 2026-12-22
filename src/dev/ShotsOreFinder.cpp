@@ -232,6 +232,19 @@ void ShotRun::shootOreFinder() {
         std::cout << "ore finder nyx i: " << (card ? "card opened" : "NO NYX I ROW") << ", "
                   << (cavesGem ? "Hadanite picked" : "HADANITE NOT PICKED") << std::endl;
     }
+    // ...a Beryl rock in Stanton and in Nyx: its parts' quality at the values of the system's rocks - Beryl's own
+    // on the old rocks, Aslarite's on those 5.0 brought (MinerGUI::rockPartQuality). The ore first: opening one
+    // sets the finder to All systems
+    gui.openOreForShot("Beryl");
+    gui.pointInPlannerForShot(1, "STANTON", true);
+    pump();
+    if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_beryl_stanton.png", true);
+    gui.pointInPlannerForShot(1, "NYX", true);
+    pump();
+    if (gui.plannerHandle()) shoot(gui.plannerHandle(), "planner_beryl_nyx.png", true);
+    gui.pointInPlannerForShot(1, "ALL", true);
+    gui.openOreForShot();
+    pump();
     // ...and the UEX tab: what players buy and sell Ouratite for; then a
     // ground family's gem
     gui.setUexMarket("Ouratite", shotListings("Ouratite", shotNow), shotNow - 60, "");

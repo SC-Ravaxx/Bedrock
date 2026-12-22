@@ -495,10 +495,13 @@ void MinerGUI::paintPlanner(HDC hdc) {
                 // the rocks this ore is a side ore of, by its share of them
                 std::vector<std::pair<std::wstring, std::vector<std::wstring>>> hosts;
                 const RockPart* sidePart = nullptr;
+                // (each part's quality at the values of the rocks of the system asked about, oreFinderRockSystem)
+                const std::string rockSystem = oreFinderRockSystem(plannerSystem_, currentSystem_);
                 for (int i = 0; i < ROCK_PART_COUNT; i++) {
                     const RockPart& part = ROCK_PARTS[i];
                     if (_stricmp(part.rock, plannerMineral_.c_str()) == 0) {
-                        partLines.push_back({toW(part.ore), shareOf(part.least, part.most), rockPartQuality(part)});
+                        partLines.push_back(
+                            {toW(part.ore), shareOf(part.least, part.most), rockPartQuality(part, rockSystem)});
                     } else if (_stricmp(part.ore, plannerMineral_.c_str()) == 0) {
                         const std::wstring share = shareOf(part.least, part.most);
                         sidePart = &part;
@@ -534,7 +537,7 @@ void MinerGUI::paintPlanner(HDC hdc) {
                     // (the quality in one piece, "Mostly 511 · 318–783": the
                     // line breaks before it, not at its dot)
                     if (sidePart) {
-                        std::wstring quality = rockPartQuality(*sidePart);
+                        std::wstring quality = rockPartQuality(*sidePart, rockSystem);
                         std::replace(quality.begin(), quality.end(), L' ', L'\u00A0');
                         sideNote += L" \u2014 " + quality + L".";
                     }

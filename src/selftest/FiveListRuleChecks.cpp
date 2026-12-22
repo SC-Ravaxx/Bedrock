@@ -7,11 +7,13 @@
 #include "FiveListRule.h"
 #include "FiveListSum.h"
 #include "FiveTally.h"
+#include "MinerGUI.h"
 #include "MiningAdvice.h"
 #include "RefineryTerminal.h"
 #include "RockContents.h"
 #include "RockScans.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -458,6 +460,40 @@ SCMiner::FiveListLook summedLook(const std::vector<int>& shares, const std::vect
     return look;
 }
 
+// The rock parts the Ore Finder gives Beryl's quality for (ROCK_PARTS): a Beryl rock's two and Quantainium's one
+std::vector<SCMiner::RockPart> berylParts() {
+    std::vector<SCMiner::RockPart> out;
+    for (int i = 0; i < SCMiner::ROCK_PART_COUNT; i++) {
+        if (std::string(SCMiner::ROCK_PARTS[i].ore) == "Beryl") out.push_back(SCMiner::ROCK_PARTS[i]);
+    }
+    return out;
+}
+
+// What the Ore Finder's rock card says of each part's quality (MinerGUI::rockPartQuality) for the rocks of a system,
+// "|" after each part; and a text as plain ASCII for a check's "got"
+std::wstring finderQualities(const std::vector<SCMiner::RockPart>& parts, const std::string& system) {
+    std::wstring out;
+    for (const SCMiner::RockPart& part : parts) out += SCMiner::MinerGUI::rockPartQuality(part, system) + L"|";
+    return out;
+}
+
+std::string plainText(const std::wstring& text) {
+    std::string out;
+    for (const wchar_t c : text) out += c < 128 ? (char)c : c == 0x2013 ? '-' : c == 0xB7 ? '.' : '?';
+    return out;
+}
+
+// Whether a text names one of Beryl's own values (324 ... 955; the old rocks') and none of Aslarite's (287 ... 963;
+// Beryl's second row), or with `aslarite` the other way round
+bool namesBerylRow(const std::wstring& text, bool aslarite) {
+    const std::vector<int> own = {324, 547, 677, 717, 860, 937, 955}, second = {287, 575, 602, 741, 854, 927, 963};
+    auto names = [&](const std::vector<int>& values) {
+        return std::any_of(values.begin(), values.end(),
+                           [&](int v) { return text.find(std::to_wstring(v)) != std::wstring::npos; });
+    };
+    return aslarite ? names(second) && !names(own) : names(own) && !names(second);
+}
+
 }  // namespace
 
 // The list the tally's path shows goes to the rock scans' record - rock_scans.csv and the service - where two of the
@@ -552,6 +588,36 @@ void checkBerylRows(bool& allPassed) {
                            "Aslarite's 854 and 287 the reader leans to next (got " + key + " at " +
                                std::to_string(choice.lead) + ")");
     }();
+    // The Ore Finder's rock card, a check a place: Beryl's parts at the row of the system's rocks
+    const std::vector<SCMiner::RockPart> parts = berylParts();
+    {
+        const std::wstring stanton = finderQualities(parts, "STANTON"), pyro = finderQualities(parts, "PYRO");
+        allPassed &= check(parts.size() == 3 && stanton == pyro && namesBerylRow(stanton, false),
+                           "Beryl's two rows: the Ore Finder gives a Beryl rock's parts and Quantainium's Beryl part "
+                           "at Beryl's own values in Stanton and in Pyro, the old rocks (got " +
+                               plainText(stanton) + " / " + plainText(pyro) + ")");
+    }
+    {
+        // ...in Nyx at Aslarite's: what the same parts made of Aslarite, whose one row is Beryl's second, come at
+        std::vector<SCMiner::RockPart> aslarite = parts;
+        for (SCMiner::RockPart& part : aslarite) part.ore = "Aslarite";
+        const std::wstring nyx = finderQualities(parts, "NYX");
+        allPassed &= check(parts.size() == 3 && nyx == finderQualities(aslarite, "NYX") && namesBerylRow(nyx, true),
+                           "Beryl's two rows: the Ore Finder gives the same parts at Aslarite's values in Nyx, the "
+                           "rocks 5.0 brought (got " + plainText(nyx) + ")");
+    }
+    {
+        // ...and under All systems those of the system the player is in, Beryl's own while none is known
+        const std::string inNyx = SCMiner::MinerGUI::oreFinderRockSystem("ALL", "NYX"),
+                          unknown = SCMiner::MinerGUI::oreFinderRockSystem("ALL", ""),
+                          filtered = SCMiner::MinerGUI::oreFinderRockSystem("PYRO", "NYX");
+        allPassed &= check(inNyx == "NYX" && unknown.empty() && filtered == "PYRO" &&
+                               finderQualities(parts, unknown) == finderQualities(parts, "STANTON"),
+                           "Beryl's two rows: under All systems the Ore Finder takes the rocks of the system the "
+                           "player is in, Beryl's own values while none is known; filtered, the system it is "
+                           "filtered to (got " + inNyx + ", '" + unknown + "', " + filtered + ", " +
+                               plainText(finderQualities(parts, unknown)) + ")");
+    }
 }
 
 }  // namespace selftest_detail

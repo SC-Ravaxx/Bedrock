@@ -3205,7 +3205,11 @@ public:
     // Finder says its quality ("553-1000 · mostly 553 or 644", "quality 264,
     // rarely 553"). Public for the self-test.
     static std::array<double, 8> qualityOdds(const RockPart& part);
-    static std::wstring rockPartQuality(const RockPart& part);
+    // (no system: the old rocks' row - an ore of one row comes at it anywhere)
+    static std::wstring rockPartQuality(const RockPart& part, const std::string& system = std::string());
+    // The system whose rocks the Ore Finder's rock card gives the quality of: the one it is filtered to, under All
+    // systems the one the player is in (Game.log), "" while that is not known
+    static std::string oreFinderRockSystem(const std::string& filter, const std::string& playerSystem);
     // What the Ore Finder lists for a place: the ship's ores mined there,
     // then the gems of ROC deposits, then the hand-mined ones, each family
     // best chance first. Public for the self-test.

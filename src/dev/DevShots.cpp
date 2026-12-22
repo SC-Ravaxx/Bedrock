@@ -196,6 +196,11 @@ int runScreenshots(const std::string& dir) {
             run.shootRefinery();
             return 0;
         }
+        // =orefinder the Ore Finder's
+        if (std::string(only) == "orefinder") {
+            run.shootOreFinder();
+            return 0;
+        }
         // =strip the overlay's, with and without its strip of Bedrock's windows
         if (std::string(only) == "strip") {
             run.shootOverlay();
