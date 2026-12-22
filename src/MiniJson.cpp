@@ -2,6 +2,7 @@
 #include "Lang.h"
 #include "TextTools.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -239,6 +240,31 @@ bool parseJson(const std::string& text, JsonValue& out, std::string& why) {
     out = JsonValue();
     Reader reader(text);
     return reader.document(out, why);
+}
+
+bool parseObject(const std::string& json, JsonValue& out) {
+    std::string why;
+    return parseJson(json, out, why) && out.kind == JsonValue::Kind::Object;
+}
+
+bool answerOk(const JsonValue& answer) {
+    const JsonValue* ok = answer.find("ok");
+    return ok && ok->kind == JsonValue::Kind::Bool && ok->boolean;
+}
+
+bool wholeMember(const JsonValue* v, long long least, long long most, long long& out) {
+    if (!v || v->kind != JsonValue::Kind::Number) return false;
+    const double d = v->number;
+    if (!std::isfinite(d) || d != std::floor(d) || d < (double)least || d > (double)most) return false;
+    out = (long long)d;
+    return true;
+}
+
+bool textMember(const JsonValue& object, const char* key, std::string& out) {
+    const JsonValue* v = object.find(key);
+    if (!v || v->kind != JsonValue::Kind::String) return false;
+    out = v->text;
+    return true;
 }
 
 void appendJsonText(std::string& out, std::string_view text) {

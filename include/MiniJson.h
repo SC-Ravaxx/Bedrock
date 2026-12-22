@@ -30,6 +30,20 @@ struct JsonValue {
 // white space around it
 bool parseJson(const std::string& text, JsonValue& out, std::string& why);
 
+// A service's answer read strictly (the crews, the Discord link): one JSON
+// object with nothing around it...
+bool parseObject(const std::string& json, JsonValue& out);
+// ...that says "ok": true - a real true, not 1 or "true"
+bool answerOk(const JsonValue& answer);
+// A member that is a whole number from `least` to `most`; false where it is
+// missing, no number (the string "7" too), a fraction, not finite or outside
+bool wholeMember(const JsonValue* v, long long least, long long most, long long& out);
+// A member that is a string; false where it is missing or of another kind
+bool textMember(const JsonValue& object, const char* key, std::string& out);
+// The most a whole member is asked to hold: a double still holds every whole
+// number up to here
+constexpr long long JSON_WHOLE_MOST = 1LL << 52;
+
 // A UTF-8 text as a JSON string, quotes and all: the quote and the backslash
 // escaped, a line break, CR and tab by name, any other byte below 0x20 as
 // \u00xx; everything else as it stands - JSON is UTF-8

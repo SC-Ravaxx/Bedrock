@@ -53,22 +53,6 @@ bool channelFits(const std::string& channel) {
     return true;
 }
 
-// A JSON number that is a whole number within a long long's safe range
-bool wholeNumber(const JsonValue* v, long long least, long long most, long long& out) {
-    if (!v || v->kind != JsonValue::Kind::Number) return false;
-    const double d = v->number;
-    if (!std::isfinite(d) || d != std::floor(d) || d < (double)least || d > (double)most) return false;
-    out = (long long)d;
-    return true;
-}
-
-bool textMember(const JsonValue& object, const char* key, std::string& out) {
-    const JsonValue* v = object.find(key);
-    if (!v || v->kind != JsonValue::Kind::String) return false;
-    out = v->text;
-    return true;
-}
-
 // A crew's name and voice link as the list gives them: "" where a service
 // from before them lists none; false where one is not a text or out of form
 // (a name of 3 to 32 characters on one line, a voice link voiceFits takes)
@@ -88,32 +72,21 @@ bool nameAndVoice(const JsonValue& v, std::string& name, std::string& voice) {
     return true;
 }
 
-bool parsed(const std::string& json, JsonValue& out) {
-    std::string why;
-    return parseJson(json, out, why) && out.kind == JsonValue::Kind::Object;
-}
-
-bool saysOk(const JsonValue& answer) {
-    const JsonValue* ok = answer.find("ok");
-    return ok && ok->kind == JsonValue::Kind::Bool && ok->boolean;
-}
-
 // One crew of the list, as the contract has it; false where it does not keep to it
 bool crewOf(const JsonValue& v, Crew& out) {
     if (v.kind != JsonValue::Kind::Object) return false;
     long long tz = 0;
-    constexpr long long LATEST = 1LL << 52;   // (where a double still holds every second)
     if (!textMember(v, "id", out.id) || !idFits(out.id)) return false;
     if (!textMember(v, "handle", out.handle) || !handleFits(out.handle)) return false;
     if (!textMember(v, "discord", out.discord) || !discordFits(out.discord)) return false;
     if (!textMember(v, "text", out.text) || !oneLine(out.text, TEXT_MOST) || characters(out.text) == 0) return false;
     if (!textMember(v, "ship", out.ship) || !oneLine(out.ship, SHIP_MOST)) return false;
     if (!textMember(v, "place", out.place) || !oneLine(out.place, PLACE_MOST)) return false;
-    if (!wholeNumber(v.find("tz"), ZONE_WEST_MOST, ZONE_EAST_MOST, tz)) return false;
+    if (!wholeMember(v.find("tz"), ZONE_WEST_MOST, ZONE_EAST_MOST, tz)) return false;
     out.tz = (int)tz;
     if (!textMember(v, "channel", out.channel) || !channelFits(out.channel)) return false;
-    if (!wholeNumber(v.find("posted"), 1, LATEST, out.posted)) return false;
-    if (!wholeNumber(v.find("ends"), out.posted, LATEST, out.ends)) return false;
+    if (!wholeMember(v.find("posted"), 1, JSON_WHOLE_MOST, out.posted)) return false;
+    if (!wholeMember(v.find("ends"), out.posted, JSON_WHOLE_MOST, out.ends)) return false;
     // its link and rep, where the service lists them (CONTRACT_link.md)
     if (!DiscordLink::crewLink(v, out.linked, out.rep, out.test)) return false;
     // its name and voice link, where it lists them (CONTRACT_voice.md)
@@ -328,10 +301,10 @@ std::string body(const std::string& handle, const std::string& typedDiscord, con
 List list(const std::string& json) {
     List out;
     JsonValue answer;
-    if (!parsed(json, answer) || !saysOk(answer)) return out;
+    if (!parseObject(json, answer) || !answerOk(answer)) return out;
     const JsonValue* crews = answer.find("crews");
     if (!crews || crews->kind != JsonValue::Kind::Array) return out;
-    if (!wholeNumber(answer.find("generated"), 1, 1LL << 52, out.generated)) return out;
+    if (!wholeMember(answer.find("generated"), 1, JSON_WHOLE_MOST, out.generated)) return out;
     out.read = true;
     for (const JsonValue& item : crews->items) {
         Crew crew;
@@ -344,13 +317,13 @@ List list(const std::string& json) {
 Posted posted(const std::string& json) {
     Posted out;
     JsonValue answer;
-    if (!parsed(json, answer) || !saysOk(answer)) return out;
+    if (!parseObject(json, answer) || !answerOk(answer)) return out;
     Posted got;
     if (!textMember(answer, "id", got.id) || !idFits(got.id)) return out;
     if (!textMember(answer, "token", got.token) || got.token.size() != 32 || !TextTools::isLowerHex(got.token)) {
         return out;
     }
-    if (!wholeNumber(answer.find("ends"), 1, 1LL << 52, got.ends)) return out;
+    if (!wholeMember(answer.find("ends"), 1, JSON_WHOLE_MOST, got.ends)) return out;
     got.read = true;
     return got;
 }
@@ -358,13 +331,13 @@ Posted posted(const std::string& json) {
 long long endsOf(const std::string& json) {
     JsonValue answer;
     long long ends = 0;
-    if (!parsed(json, answer) || !saysOk(answer)) return 0;
-    return wholeNumber(answer.find("ends"), 1, 1LL << 52, ends) ? ends : 0;
+    if (!parseObject(json, answer) || !answerOk(answer)) return 0;
+    return wholeMember(answer.find("ends"), 1, JSON_WHOLE_MOST, ends) ? ends : 0;
 }
 
 std::string codeOf(const std::string& json) {
     JsonValue answer;
-    if (!parsed(json, answer)) return "";
+    if (!parseObject(json, answer)) return "";
     return answer.textOr("code");
 }
 

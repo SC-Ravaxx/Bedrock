@@ -8,7 +8,6 @@
 #include "MiniJson.h"
 #include "TextField.h"
 
-#include <cmath>
 #include <cstring>
 
 namespace SCMiner {
@@ -16,40 +15,16 @@ namespace DiscordLink {
 
 namespace {
 
-constexpr long long LATEST = 1LL << 52;      // (where a double still holds every second)
 const char* const MINUS = "\xE2\x88\x92";    // U+2212, the minus sign
-
-bool objectIn(const std::string& json, JsonValue& out) {
-    std::string why;
-    return parseJson(json, out, why) && out.kind == JsonValue::Kind::Object;
-}
-
-bool saysOk(const JsonValue& answer) {
-    const JsonValue* ok = answer.find("ok");
-    return ok && ok->kind == JsonValue::Kind::Bool && ok->boolean;
-}
-
-// A member that is a whole number from `least` to `most`
-bool whole(const JsonValue* v, long long least, long long most, long long& out) {
-    if (!v || v->kind != JsonValue::Kind::Number) return false;
-    const double d = v->number;
-    if (!std::isfinite(d) || d != std::floor(d) || d < (double)least || d > (double)most) return false;
-    out = (long long)d;
-    return true;
-}
-
-bool textOf(const JsonValue& object, const char* key, std::string& out) {
-    const JsonValue* v = object.find(key);
-    if (!v || v->kind != JsonValue::Kind::String) return false;
-    out = v->text;
-    return true;
-}
 
 // {"plus": n, "minus": n}: both whole, neither below 0
 bool repOf(const JsonValue* v, Rep& out) {
     if (!v || v->kind != JsonValue::Kind::Object) return false;
     Rep rep;
-    if (!whole(v->find("plus"), 0, LATEST, rep.plus) || !whole(v->find("minus"), 0, LATEST, rep.minus)) return false;
+    if (!wholeMember(v->find("plus"), 0, JSON_WHOLE_MOST, rep.plus) ||
+        !wholeMember(v->find("minus"), 0, JSON_WHOLE_MOST, rep.minus)) {
+        return false;
+    }
     out = rep;
     return true;
 }
@@ -67,11 +42,11 @@ bool lineOf(const std::string& text, size_t least, size_t most) {
 bool reasonOf(const JsonValue& v, Reason& out) {
     if (v.kind != JsonValue::Kind::Object) return false;
     long long value = 0;
-    if (!whole(v.find("value"), -1, 1, value) || value == 0) return false;
+    if (!wholeMember(v.find("value"), -1, 1, value) || value == 0) return false;
     out.value = (int)value;
-    if (!textOf(v, "reason", out.reason) || !lineOf(out.reason, REASON_LEAST, REASON_MOST)) return false;
-    if (!textOf(v, "giver", out.giver) || !lineOf(out.giver, 1, GIVER_MOST)) return false;
-    return whole(v.find("at"), 1, LATEST, out.at);
+    if (!textMember(v, "reason", out.reason) || !lineOf(out.reason, REASON_LEAST, REASON_MOST)) return false;
+    if (!textMember(v, "giver", out.giver) || !lineOf(out.giver, 1, GIVER_MOST)) return false;
+    return wholeMember(v.find("at"), 1, JSON_WHOLE_MOST, out.at);
 }
 
 // An optional true or false: false where it is missing, and no answer
@@ -130,10 +105,10 @@ Outcome outcome(int status, const std::string& code) {
 Linked linked(const std::string& json) {
     Linked out;
     JsonValue answer;
-    if (!objectIn(json, answer) || !saysOk(answer)) return out;
+    if (!parseObject(json, answer) || !answerOk(answer)) return out;
     Linked got;
-    if (!textOf(answer, "handle", got.handle) || !Crews::handleFits(got.handle)) return out;
-    if (!textOf(answer, "discord", got.discord) || !Crews::discordFits(got.discord)) return out;
+    if (!textMember(answer, "handle", got.handle) || !Crews::handleFits(got.handle)) return out;
+    if (!textMember(answer, "discord", got.discord) || !Crews::discordFits(got.discord)) return out;
     if (!repOf(answer.find("rep"), got.rep)) return out;
     got.read = true;
     return got;
@@ -154,7 +129,7 @@ Sent sent(int status, const std::string& json) {
 State state(const std::string& json) {
     State out;
     JsonValue answer;
-    if (!objectIn(json, answer) || !saysOk(answer)) return out;
+    if (!parseObject(json, answer) || !answerOk(answer)) return out;
     const JsonValue* linkedMember = answer.find("linked");
     if (!linkedMember || linkedMember->kind != JsonValue::Kind::Bool) return out;
     if (!linkedMember->boolean) {
@@ -163,9 +138,9 @@ State state(const std::string& json) {
     }
     State got;
     got.linked = true;
-    if (!textOf(answer, "handle", got.handle) || !Crews::handleFits(got.handle)) return out;
-    if (!textOf(answer, "discord", got.discord) || !Crews::discordFits(got.discord)) return out;
-    if (!whole(answer.find("since"), 1, LATEST, got.since)) return out;
+    if (!textMember(answer, "handle", got.handle) || !Crews::handleFits(got.handle)) return out;
+    if (!textMember(answer, "discord", got.discord) || !Crews::discordFits(got.discord)) return out;
+    if (!wholeMember(answer.find("since"), 1, JSON_WHOLE_MOST, got.since)) return out;
     if (!repOf(answer.find("rep"), got.rep)) return out;
     const JsonValue* recent = answer.find("recent");
     if (!recent || recent->kind != JsonValue::Kind::Array) return out;

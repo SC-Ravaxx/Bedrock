@@ -705,6 +705,25 @@ void checkCoreHelpers(bool& allPassed) {
                            "Text tools: a random id is lower-case hex of the length asked for, and two are not the "
                            "same; hex is 0-9 and a-f alone, and an empty text is none");
     }
+    // ---- a service's answer, read strictly ----
+    [&] {
+        SCMiner::JsonValue answer, one, list;
+        const bool object =
+            SCMiner::parseObject("{\"ok\":true,\"n\":7,\"f\":1.5,\"big\":4503599627370498,\"s\":\"7\"}", answer);
+        long long n = 0, f = 0, big = 0, s = 0;
+        std::string text, none = "kept";
+        const long long most = SCMiner::JSON_WHOLE_MOST;
+        allPassed &= check(object && SCMiner::answerOk(answer) && SCMiner::wholeMember(answer.find("n"), 1, most, n) &&
+                               n == 7 && !SCMiner::wholeMember(answer.find("f"), 1, most, f) &&
+                               !SCMiner::wholeMember(answer.find("big"), 1, most, big) &&
+                               !SCMiner::wholeMember(answer.find("s"), 1, most, s) &&
+                               SCMiner::textMember(answer, "s", text) && text == "7" &&
+                               !SCMiner::textMember(answer, "n", none) && none == "kept" &&
+                               SCMiner::parseObject("{\"ok\":1}", one) && !SCMiner::answerOk(one) &&
+                               !SCMiner::parseObject("[1]", list),
+                           "JSON text: a service's answer is one object that says ok as a real true; a whole member "
+                           "takes 7 and refuses 1.5, 2^52+2 and the string \"7\"");
+    }();
 }
 
 }  // namespace selftest_detail
