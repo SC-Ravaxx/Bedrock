@@ -287,6 +287,7 @@ set(CORE_SOURCES
     src/net/NetRun.cpp
     src/net/NetKernels.cpp
     src/net/NetKernelsAvx2.cpp
+    src/net/NetAsDnn.cpp
     src/panel/FiveTurret.cpp
     src/PanelKeep.cpp
     src/LoadoutReader.cpp
@@ -532,6 +533,7 @@ set(NET_SOURCES
     src/net/NetRun.cpp
     src/net/NetKernels.cpp
     src/net/NetKernelsAvx2.cpp
+    src/net/NetAsDnn.cpp
 )
 if(MSVC)
     set_source_files_properties(src/net/NetKernelsAvx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
@@ -657,6 +659,7 @@ set(HEADERS
     src/net/NetKernels.h
     src/net/NetExp.h
     src/net/NetFloatMode.h
+    src/net/NetAsDnn.h
     src/app/AppInternal.h
     src/selftest/SelfTestSupport.h
 )

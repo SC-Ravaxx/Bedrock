@@ -2,9 +2,11 @@
 // net on a picture made in code against the numbers OpenCV's dnn module gave for that picture, the same bits on one
 // thread and on several, the plain inner loops against the AVX2 ones, the engine's e^x against the true value, a
 // small graph made in code whose answer is worked out here in whole numbers, and files the engine has to refuse
-// with a reason that names what it does not know.
+// with a reason that names what it does not know; and the engine under the names the readers call a net by
+// (src/net/NetAsDnn.h).
 #include "SelfTestSupport.h"
 
+#include "../net/NetAsDnn.h"
 #include "../net/NetKernels.h"
 #include "../net/NetModel.h"
 
@@ -656,6 +658,116 @@ void checkNetRefusal(bool& allPassed, Wrong wrong, const char* what, const char*
                            (named ? ", and the reason names it" : " with a reason") + " (got '" + error + "')");
 }
 
+// --- the engine under the names the readers call a net by ---
+
+// Planes of bytes (as madeRow and madeBytes give them) as a picture of three colours a pixel
+cv::Mat pictureOf(const std::vector<unsigned char>& planes, int rows, int columns) {
+    std::vector<cv::Mat> colours;
+    for (int c = 0; c < COLOURS; c++) {
+        const unsigned char* plane = planes.data() + static_cast<size_t>(c) * rows * columns;
+        colours.push_back(cv::Mat(rows, columns, CV_8UC1, const_cast<unsigned char*>(plane)));
+    }
+    cv::Mat picture;
+    cv::merge(colours, picture);
+    return picture;
+}
+
+std::vector<float> floatsOf(const cv::Mat& blob) {
+    if (blob.empty() || blob.type() != CV_32FC1 || !blob.isContinuous()) return {};
+    return std::vector<float>(blob.ptr<float>(), blob.ptr<float>() + blob.total());
+}
+
+// Whether a call throws OpenCV's exception with `named` in its reason
+template <typename Call>
+bool throwsNaming(const char* named, std::string& reason, Call call) {
+    try {
+        call();
+    } catch (const cv::Exception& e) {
+        reason = e.err;
+        return reason.find(named) != std::string::npos;
+    }
+    reason = "nothing thrown";
+    return false;
+}
+
+// A picture's blob is the floats the checks above feed the engine - those the stored numbers were taken with
+void checkNetAsDnnBlob(bool& allPassed) {
+    const cv::Mat row = pictureOf(madeRow(), ROW_H, ROW_W);
+    const cv::Mat band = pictureOf(madeBytes(static_cast<size_t>(COLOURS) * BAND_H * BAND_W, 1), BAND_H, BAND_W);
+    const cv::Mat rowBlob = net::as_dnn::blobFromImage(row, 1.0 / 127.5, cv::Size(), cv::Scalar::all(127.5), false,
+                                                       false);
+    const cv::Mat bandBlob = net::as_dnn::blobFromImage(band);
+    const bool shapes = rowBlob.dims == 4 && rowBlob.size[0] == 1 && rowBlob.size[1] == COLOURS &&
+                        rowBlob.size[2] == ROW_H && rowBlob.size[3] == ROW_W && bandBlob.dims == 4 &&
+                        bandBlob.size[2] == BAND_H && bandBlob.size[3] == BAND_W;
+    const bool rowSame = sameBits(floatsOf(rowBlob), rowInput()), bandSame = sameBits(floatsOf(bandBlob), bandInput());
+    allPassed &= check(shapes && rowSame && bandSame,
+                       std::string("net kernel: under dnn's names a picture's blob is 1 x 3 x rows x columns floats, "
+                                   "plane by plane, each (pixel - mean) * scale as the line reader asks for it and "
+                                   "the pixel itself as the finder does (got shapes ") +
+                           (shapes ? "right" : "WRONG") + ", the row's floats " +
+                           (rowSame ? "the same" : "NOT the same") + ", the band's " +
+                           (bandSame ? "the same" : "NOT the same") + ")");
+}
+
+// A net read under dnn's names answers with the engine's bits, in the shape of the net's output
+void checkNetAsDnnNet(bool& allPassed, const char* file, const char* resource, const std::vector<float>& input) {
+    const unsigned char* bytes = nullptr;
+    size_t size = 0;
+    std::string error;
+    const std::shared_ptr<const net::Model> model = carriedNet(resource, error);
+    bool same = false, shape = false, copySame = false;
+    std::string got;
+    if (model && SCMiner::embeddedResource(resource, &bytes, &size)) {
+        const std::vector<float> engine = pass(model, net::Isa::Best, input);
+        const std::vector<int>& in = net::inputShape(*model);
+        const std::vector<int>& out = net::outputShape(*model);
+        std::vector<float> held = input;
+        const cv::Mat blob(static_cast<int>(in.size()), in.data(), CV_32F, held.data());
+        try {
+            net::as_dnn::Net read = net::as_dnn::readNetFromONNX(reinterpret_cast<const char*>(bytes), size);
+            read.setPreferableBackend(net::as_dnn::DNN_BACKEND_OPENCV);
+            read.setPreferableTarget(net::as_dnn::DNN_TARGET_CPU);
+            read.setInput(blob);
+            const cv::Mat answer = read.forward();
+            shape = answer.dims == static_cast<int>(out.size());
+            for (int d = 0; shape && d < answer.dims; d++) shape = answer.size[d] == out[static_cast<size_t>(d)];
+            same = sameBits(floatsOf(answer), engine);
+            net::as_dnn::Net copy = read;   // one net under two names
+            copySame = !copy.empty() && sameBits(floatsOf(copy.forward()), engine);
+            for (int d = 0; d < answer.dims; d++) got += (d ? "x" : "") + std::to_string(answer.size[d]);
+        } catch (const cv::Exception& e) {
+            got = e.err;
+        }
+    } else {
+        got = error;
+    }
+    allPassed &= check(net::as_dnn::Net().empty() && same && shape && copySame,
+                       std::string("net kernel: under dnn's names ") + file + " is read from the program's bytes "
+                           "and answers with the engine's bits in the shape of the net's output, its copy as well "
+                           "(got " + got + ", bits " + (same ? "the same" : "NOT the same") + ", the copy's " +
+                           (copySame ? "the same" : "NOT the same") + ")");
+}
+
+// What dnn's calls refuse by throwing, these refuse by throwing, with the reason
+void checkNetAsDnnRefusals(bool& allPassed) {
+    const std::string unknown = smallFile(Wrong::Operator), small = smallFile(Wrong::Nothing);
+    std::string file, blob, picture, none;
+    const bool a = throwsNaming("Gather", file, [&] { net::as_dnn::readNetFromONNX(unknown.data(), unknown.size()); });
+    const bool b = throwsNaming("1x2x5x7", blob, [&] {
+        net::as_dnn::Net read = net::as_dnn::readNetFromONNX(small.data(), small.size());
+        read.setInput(cv::Mat(3, 3, CV_32F, cv::Scalar(0)));
+        read.forward();
+    });
+    const bool c = throwsNaming("three colours", picture,
+                                [&] { net::as_dnn::blobFromImage(cv::Mat(4, 4, CV_8UC1, cv::Scalar(0))); });
+    const bool d = throwsNaming("not read", none, [&] { net::as_dnn::Net().forward(); });
+    allPassed &= check(a && b && c && d,
+                       "net kernel: under dnn's names a file the engine does not take, a blob that is not the "
+                       "net's input, a picture that is not three colours and a pass through no net each throw "
+                       "with the reason (got '" + file + "' / '" + blob + "' / '" + picture + "' / '" + none + "')");
+}
+
 }  // namespace
 
 void checkNet(bool& allPassed) {
@@ -671,6 +783,10 @@ void checkNet(bool& allPassed) {
     checkNetRefusal(allPassed, Wrong::DataType, "weights in doubles", "data type 11");
     checkNetRefusal(allPassed, Wrong::OperatorSet, "an operator set past the ones it knows", "14");
     checkNetRefusal(allPassed, Wrong::CutShort, "its last bytes missing", nullptr);
+    checkNetAsDnnBlob(allPassed);
+    checkNetAsDnnNet(allPassed, "textline.onnx", "TEXTLINE_MODEL", rowInput());
+    checkNetAsDnnNet(allPassed, "panel_finder.onnx", "PANEL_FINDER_MODEL", bandInput());
+    checkNetAsDnnRefusals(allPassed);
 }
 
 }  // namespace selftest_detail
