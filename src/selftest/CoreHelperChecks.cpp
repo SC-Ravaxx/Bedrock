@@ -676,6 +676,13 @@ void checkCoreHelpers(bool& allPassed) {
                            "Notes: a note's pictures are its .jpg, .jpeg and .png files, in any case, and nothing "
                            "else");
     }
+    // ---- a count in a field of Bedrock's own files ----
+    allPassed &= check(Text::countIn("7", 9) == 7 && Text::countIn("0", 9) == 0 && Text::countIn(" 12", 99) == 12 &&
+                           Text::countIn("+5", 9) == 5 && Text::countIn("12", 9) == -1 &&
+                           Text::countIn("-1", 9) == -1 && Text::countIn("3x", 9) == -1 && Text::countIn("", 9) == -1 &&
+                           Text::countIn("99999999999999999999", std::numeric_limits<long long>::max()) == -1,
+                       "Text tools: a field's count is the whole field in figures, a blank or a plus before them "
+                       "taken, 0 to its most - over it, below 0, with a letter after or past a long long it is none");
 }
 
 }  // namespace selftest_detail

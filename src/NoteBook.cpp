@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <ctime>
 #include <fstream>
 #include <sstream>
@@ -452,14 +453,7 @@ bool NoteBook::readBundle(const std::string& text, std::vector<BundleNote>& out,
             error = englishNote(TR_NOOP("Line {0} is not a note heading"), {std::to_string(at + 1)});
             return false;
         }
-        int count = -1;
-        try {
-            size_t used = 0;
-            count = std::stoi(field[3], &used);
-            if (used != field[3].size() || count < 0) count = -1;
-        } catch (...) {
-            count = -1;
-        }
+        const long long count = TextTools::countIn(field[3], INT_MAX);
         if (count < 0) {
             error = englishNote(TR_NOOP("Line {0} has no note length"), {std::to_string(at + 1)});
             return false;

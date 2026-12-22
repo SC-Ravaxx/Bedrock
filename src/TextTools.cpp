@@ -71,6 +71,16 @@ std::vector<std::string> split(std::string_view text, char sep) {
     return fields;
 }
 
+long long countIn(const std::string& field, long long most) {
+    try {
+        size_t used = 0;
+        const long long count = std::stoll(field, &used);
+        return used == field.size() && count >= 0 && count <= most ? count : -1;
+    } catch (...) {
+        return -1;   // no figures, or more than a long long holds
+    }
+}
+
 int editDistance(std::string_view a, std::string_view b) {
     std::vector<int> row(b.size() + 1);
     for (size_t j = 0; j <= b.size(); j++) row[j] = (int)j;

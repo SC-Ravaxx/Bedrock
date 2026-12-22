@@ -37,6 +37,10 @@ bool sameAscii(std::string_view a, std::string_view b);
 // an empty text. "a\t\tb" has three, "a\t" one, "\t" one that is empty.
 std::vector<std::string> split(std::string_view text, char sep);
 
+// The whole of `field` as a count from 0 to `most`, the way std::stoll reads
+// it (blanks and a plus before the figures taken); -1 where it is none.
+long long countIn(const std::string& field, long long most);
+
 // The fewest letters put in, left out or changed that make `a` into `b`
 // (Levenshtein): 3 for KITTEN and SITTING, the other's length against "".
 int editDistance(std::string_view a, std::string_view b);

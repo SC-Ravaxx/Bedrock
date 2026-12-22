@@ -7,6 +7,7 @@
 #include "WholeFile.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdio>
 #include <ctime>
 #include <map>
@@ -159,14 +160,7 @@ bool read(const std::string& text, std::vector<Entry>& out, std::string& error) 
             error = TR_NOOP("Invalid backup: a section heading names no file");
             return false;
         }
-        long long count = -1;
-        try {
-            size_t used = 0;
-            count = std::stoll(field[2], &used);
-            if (used != field[2].size() || count < 0) count = -1;
-        } catch (...) {
-            count = -1;
-        }
+        const long long count = TextTools::countIn(field[2], LLONG_MAX);
         if (count < 0) {
             error = englishNote(TR_NOOP("Invalid backup: {0} has no length"), {"\"" + field[1] + "\""});
             return false;
