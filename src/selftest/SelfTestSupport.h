@@ -109,6 +109,11 @@ cv::Mat besideBuild(const std::string& underTests);
 // use these); null where there is none of that name
 const SCMiner::MiningLaser* laserNamed(const char* name);
 const SCMiner::MiningModule* moduleNamed(const char* name);
+// The ids among `ids` that no generated table has - lasers, modules, gadgets,
+// ships -, joined by ", "; "" where all are there. A check that names table
+// entries asks this first and fails once, naming them, instead of following
+// a null after a data update renamed one.
+std::string notInTables(std::initializer_list<const char*> ids);
 
 // Game.log's lines as the game writes them, for the checks that feed a made-up
 // log: what differs between the checks is a parameter, the rest is the game's.

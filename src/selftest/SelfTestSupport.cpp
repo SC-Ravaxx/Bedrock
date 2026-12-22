@@ -57,6 +57,17 @@ const SCMiner::MiningModule* moduleNamed(const char* name) {
     return nullptr;
 }
 
+std::string notInTables(std::initializer_list<const char*> ids) {
+    std::string missing;
+    for (const char* id : ids) {
+        if (SCMiner::laserById(id) || SCMiner::moduleById(id) || SCMiner::gadgetById(id) || SCMiner::shipById(id)) {
+            continue;
+        }
+        missing += (missing.empty() ? "" : ", ") + std::string(id);
+    }
+    return missing;
+}
+
 namespace gamelog {
 
 std::string at(const char* day, const char* time) {

@@ -519,6 +519,12 @@ void checkSessionRecording(bool& allPassed) {
                            "bedrock_selftest_tmp in the working directory (got " + none.filename().string() + ", " +
                                missing.filename().string() + ")");
     }
+    // ...and the ids a check names, looked up before it uses them
+    allPassed &= check(notInTables({"thcn_helix_s1", "passive_rieger_mk3", "shin_sabir", "prospector"}).empty() &&
+                           notInTables({"thcn_helix_s1", "no_such_head", "active_surge", "no_such_module"}) ==
+                               "no_such_head, no_such_module",
+                       "the ids a check names are looked up in the tables of lasers, modules, gadgets and ships, the "
+                       "missing ones named");
 }
 
 }  // namespace selftest_detail

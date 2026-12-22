@@ -233,7 +233,8 @@ void checkLanguageChoice(bool& allPassed) {
     writeFile(program / "lang" / "pseudo.tsv", "");
     writeFile(program / "lang" / "x y.tsv", "");
     writeFile(program / "lang" / "readme.txt", "");
-    fs::create_directories(program / "lang" / "ja.tsv");
+    std::error_code ec;
+    fs::create_directories(program / "lang" / "ja.tsv", ec);
     allPassed &= check(L::available(data, program) == std::vector<std::string>{"de", "fr", "zh-CN"} &&
                            L::available(temp.path() / "none", temp.path() / "none").empty(),
                        "Languages offered in Settings: every lang/<code>.tsv of both folders, once each, sorted - no "

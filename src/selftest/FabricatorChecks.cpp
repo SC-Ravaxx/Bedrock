@@ -281,6 +281,10 @@ void checkKioskSource(bool& allPassed) {
     const int fromLog = blueprintNamed("S-38 Pistol"), missing = blueprintNamed("Arclight Pistol"),
               byHand = blueprintNamed("Field Recon Suit Arms"), assumed = blueprintNamed("Field Recon Suit Core"),
               unticked = blueprintNamed("Field Recon Suit Legs");
+    if (fromLog < 0 || missing < 0 || byHand < 0 || assumed < 0 || unticked < 0) {
+        allPassed &= check(false, "Fabricator: the five blueprints the kiosk's marks are checked with are in the tables");
+        return;
+    }
     writeFile(temp.path() / SCMiner::BlueprintLibrary::FILE_NAME,
               "owned\t2026-03-26 21:17\tS-38 Pistol\tlog\n"
               "owned\t2026-11-02 10:00\tField Recon Suit Arms\thand\n"

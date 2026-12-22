@@ -70,7 +70,13 @@ void checkOrdersAndRockScans(bool& allPassed) {
 
         // What the Gear page's i lists for a gadget: what it helps with, the
         // strongest first, then what it costs - and each of the six does both
-        {
+        [&] {
+            const std::string missing = notInTables({"thcn_boremax", "shin_sabir", "grin_optimax"});
+            if (!missing.empty()) {
+                allPassed &= check(false, "the Gear page's i: the gadgets it is checked with are in the tables "
+                                          "(missing: " + missing + ")");
+                return;
+            }
             const auto listed = [](const char* id) {
                 std::string out;
                 bool costs = false;
@@ -96,7 +102,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                        " Useful ore clustering +60 Resistance -25 | Optimal charge window -30" &&
                                    eachBoth,
                                "a gadget's i lists what it helps with, the strongest first, then what it costs");
-        }
+        }();
 
         // ...and for a laser head and a module, signed as the game's own
         // descriptions print them (Helix II: Resistance -30 %, Inert Material
@@ -104,7 +110,14 @@ void checkOrdersAndRockScans(bool& allPassed) {
         // Power 135 %, Shatter Damage -30 %, Resistance +15 %, 60 seconds, 5
         // uses). Every head and module says what it is for in the game's
         // words, and an active module how often and how long it runs
-        {
+        [&] {
+            const std::string missing =
+                notInTables({"thcn_helix_s2", "active_brandt", "active_surge", "passive_fltr_mk1", "passive_overrun"});
+            if (!missing.empty()) {
+                allPassed &= check(false, "the Gear page's i: the head and modules it is checked with are in the "
+                                          "tables (missing: " + missing + ")");
+                return;
+            }
             const auto listed = [](const std::vector<SCMiner::GearEffect>& effects) {
                 std::string out;
                 bool costs = false;
@@ -144,12 +157,18 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                "game signs it; each says what it is for, an active module its uses and seconds (" +
                                    std::to_string(said) + " of " + std::to_string(all) + " with words, Helix II" + helix +
                                    ", Brandt" + brandtSays + ")");
-        }
+        }();
 
         // ...and Edit ship's module list says the same of a module, in the
         // same words and order, the parts joined by "  ·  ", an active one
         // led by Active
-        {
+        [&] {
+            const std::string missing = notInTables({"passive_torrent_mk3", "active_surge", "passive_overrun"});
+            if (!missing.empty()) {
+                allPassed &= check(false, "Edit ship's module list: the modules it is checked with are in the tables "
+                                          "(missing: " + missing + ")");
+                return;
+            }
             using SCMiner::MinerGUI;
             const std::wstring dot = L"  \u00B7  ";
             const std::wstring torrent = MinerGUI::moduleListWords(*SCMiner::moduleById("passive_torrent_mk3"));
@@ -162,7 +181,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                                   L"-15 % Extraction power",
                                "Edit ship's module list words a module as the Gear page's i does: Torrent III, Surge "
                                "and Overrun");
-        }
+        }();
 
         // Figures no rock can have, and the panel's first picture of a rock
         // the game has not finished scanning - each one off his panels

@@ -6,6 +6,17 @@
 namespace selftest_detail {
 
 void checkBreakModel(bool& allPassed) {
+    // the heads, modules and gadget the model was measured with
+    const std::string missing =
+        notInTables({"thcn_helix_s1", "thcn_helix_s2", "shin_hofstede_s2", "grin_arbor_s2", "passive_focus_mk3",
+                     "passive_rieger_mk3", "passive_fltr_mk3", "passive_deluge", "active_surge", "active_stampede",
+                     "active_brandt", "active_rime", "shin_sabir"});
+    if (!missing.empty()) {
+        allPassed &= check(false, "Break model: the heads, modules and gadget it was measured with are in the tables "
+                                  "(missing: " + missing + ")");
+        checkFivePanel(allPassed);   // called from the middle below, and needs none of them
+        return;
+    }
     // Too strong up close: where to stand. A Helix I (minimum 20 %, full
     // power to 15 m, none from 45 m) on a rock that needs 5 % of it holds
     // at 45 % where it puts out a ninth of its power - 41.7 m on the

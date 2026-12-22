@@ -2060,7 +2060,8 @@ void checkWalletGoal(bool& allPassed) {
     }
     {
         const TempFolder temp("wallet_goal");
-        fs::create_directories(temp.path());
+        std::error_code ec;
+        fs::create_directories(temp.path(), ec);
         const fs::path file = temp.path() / WALLET_GOAL_FILE;
         WalletGoal ship, gear, sum;
         ship.kind = GoalKind::Ship;
