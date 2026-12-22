@@ -119,7 +119,7 @@ void gather(const Step& s, const Kernels& kernels, const float* in, int first, i
                     for (int ci = 0; ci < s.cin; ci++) std::fill_n(rows + ci * TILE_COLS, run, 0.0f);
                 }
                 if (end > inside) {
-                    kernels.gatherTap(in + static_cast<long long>(iy) * s.W + ix + inside * s.sw, plane, s.cin, s.sw,
+                    kernels.gatherTap(in + (static_cast<long long>(iy) * s.W + ix + inside * s.sw), plane, s.cin, s.sw,
                                       rows + inside, end - inside);
                 }
             }

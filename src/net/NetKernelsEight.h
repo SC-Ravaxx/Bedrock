@@ -25,7 +25,7 @@ inline __m128 tapsOne(const float* in, int H, int W, const float* w, int kh, int
         const float* row = in + static_cast<long long>(iy + ky) * W;
         for (int kx = 0; kx < kw; kx++) {
             if (ix + kx < 0 || ix + kx >= W) continue;
-            sum = _mm_add_ss(sum, _mm_mul_ss(_mm_load_ss(w + ky * kw + kx), _mm_load_ss(row + ix + kx)));
+            sum = _mm_add_ss(sum, _mm_mul_ss(_mm_load_ss(w + ky * kw + kx), _mm_load_ss(row + (ix + kx))));
         }
     }
     return sum;
