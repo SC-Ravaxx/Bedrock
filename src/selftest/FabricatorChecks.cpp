@@ -276,8 +276,7 @@ void checkFabricatorWatch(bool& allPassed) {
 void checkKioskSource(bool& allPassed) {
     namespace fs = std::filesystem;
     const TempFolder temp("kiosk");
-    std::error_code ec;
-    fs::create_directories(temp.path(), ec);
+    temp.made();
     const int fromLog = blueprintNamed("S-38 Pistol"), missing = blueprintNamed("Arclight Pistol"),
               byHand = blueprintNamed("Field Recon Suit Arms"), assumed = blueprintNamed("Field Recon Suit Core"),
               unticked = blueprintNamed("Field Recon Suit Legs");

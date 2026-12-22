@@ -654,10 +654,8 @@ void checkWalletLog(bool& allPassed) {
     const std::string failed = "<2026-11-20T14:20:00.000Z> [Notice] <MissionEnded> Received MissionEnded push message for: "
                                "mission_id 00000000-0000-0000-0000-000000000007 - mission_state MISSION_STATE_FAILED "
                                "[Team_GameServices][Missions]";
-    std::error_code ec;
     const TempFolder temp("walletlog");
-    const fs::path& root = temp.path();
-    fs::create_directories(root, ec);
+    const fs::path& root = temp.made();
     writeFile(root / "game_text_LIVE.ini",
               "item_Namebehr_rifle_ballistic_02_mag=P8-ARM Rifle Magazine (30 cap)\r\n"
               "item_Name_behr_rifle_ballistic_02_mag_civilian=P8-ARM Rifle Magazine (30 cap) Civilian\r\n");
@@ -2060,9 +2058,7 @@ void checkWalletGoal(bool& allPassed) {
     }
     {
         const TempFolder temp("wallet_goal");
-        std::error_code ec;
-        fs::create_directories(temp.path(), ec);
-        const fs::path file = temp.path() / WALLET_GOAL_FILE;
+        const fs::path file = temp.made() / WALLET_GOAL_FILE;
         WalletGoal ship, gear, sum;
         ship.kind = GoalKind::Ship;
         ship.name = "Drake Golem";

@@ -340,7 +340,8 @@ void checkGameTexts(bool& allPassed) {
         put32(zip, 0x07064b50); put32(zip, 0); put64(zip, end64At); put32(zip, 1);
         put32(zip, 0x06054b50); put16(zip, 0xFFFF); put16(zip, 0xFFFF); put16(zip, 0xFFFF); put16(zip, 0xFFFF);
         put32(zip, 0xFFFFFFFFu); put32(zip, 0xFFFFFFFFu); put16(zip, 0);
-        const std::filesystem::path archive = std::filesystem::temp_directory_path() / "bedrock_selftest.p4k";
+        const TempFolder p4k("p4k");
+        const std::filesystem::path archive = p4k.path() / "Data.p4k";
         writeFile(archive, zip);
         std::string got, error;
         const bool readIni = SCMiner::P4kReader::read(archive, "data/localization/ENGLISH/global.ini", got, error);
@@ -353,7 +354,6 @@ void checkGameTexts(bool& allPassed) {
         allPassed &= check(!SCMiner::P4kReader::read(archive, "Data\\missing.ini", stored, error),
                            "a name the archive does not have is said to be missing");
         std::error_code ec;
-        std::filesystem::remove(archive, ec);
 
         // The whole write, in a game folder spelt the way Windows lets it be
         // and Linux tells apart: Bedrock's

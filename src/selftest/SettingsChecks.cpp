@@ -311,9 +311,7 @@ void checkMarkerLabelTick(bool& allPassed) {
     //      it reads it, from the app's value before the file is read ----
     [&] {
         const TempFolder temp("markerlabel_tick");
-        std::error_code ec;
-        std::filesystem::create_directories(temp.path(), ec);
-        const std::filesystem::path file = temp.path() / "region_config.txt";
+        const std::filesystem::path file = temp.made() / "region_config.txt";
         bool ok = S::configLine(true) == "marker_label=1" && S::configLine(false) == "marker_label=0";
         for (int was = 0; was <= 2; was++) {   // off, on, and a file from before the box: no line
             {

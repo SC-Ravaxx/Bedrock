@@ -1321,8 +1321,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
             namespace fs = std::filesystem;
             std::error_code ec;
             const TempFolder temp("debugzip_cuts");
-            const fs::path& folder = temp.path();
-            fs::create_directories(folder, ec);
+            const fs::path& folder = temp.made();
             auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };
             // the home folder by this system's rules, as pick() masks it
             // (Linux: ~)

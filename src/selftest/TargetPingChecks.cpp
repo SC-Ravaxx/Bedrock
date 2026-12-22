@@ -123,9 +123,7 @@ void checkTargetPing(bool& allPassed) {
     // ---- its line in region_config.txt ----
     [&] {
         const TempFolder temp("targetping");
-        const std::filesystem::path& folder = temp.path();
-        std::error_code ec;
-        std::filesystem::create_directories(folder, ec);
+        const std::filesystem::path& folder = temp.made();
         const std::filesystem::path file = folder / "region_config.txt";
         bool ok = P::configLine(true) == "targetping=1" && P::configLine(false) == "targetping=0";
         // written as the app writes the file, read back as it reads it; and a

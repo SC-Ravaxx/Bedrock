@@ -558,8 +558,7 @@ void checkGearShops(bool& allPassed) {
             namespace fs = std::filesystem;
             std::error_code ec;
             const TempFolder temp("gear_shops");
-            const fs::path& folder = temp.path();
-            fs::create_directories(folder, ec);
+            const fs::path& folder = temp.made();
             auto keep = [&](int category, const std::string& text) {
                 const fs::path file = folder / ("items_prices_" + std::to_string(category) + ".json");
                 writeFile(file, text);

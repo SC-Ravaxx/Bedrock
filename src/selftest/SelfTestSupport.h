@@ -154,6 +154,9 @@ public:
     TempFolder(const TempFolder&) = delete;
     TempFolder& operator=(const TempFolder&) = delete;
     const std::filesystem::path& path() const { return path_; }
+    // ...made, where it is not there yet; one that cannot be made fails the
+    // check's own reads, not the run
+    const std::filesystem::path& made() const;
 
 private:
     std::filesystem::path path_;

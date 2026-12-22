@@ -386,7 +386,8 @@ void checkRefineryTerminal(bool& allPassed) {
         book.take("Levski", screen({at(running, 300), at(second, 209)}), t0 + 144);
         book.take("Levski", screen({at(running, 299), at(second, 208)}), t0 + 145);
         const bool another = book.orders().size() == 2 && book.sorted()[0].number == 2 && book.sorted()[0].method.empty();
-        const std::filesystem::path file = std::filesystem::temp_directory_path() / "bedrock_selftest_refinery_orders.txt";
+        const TempFolder orders("refinery_orders");
+        const std::filesystem::path file = orders.made() / "refinery_orders.txt";
         SCMiner::RefineryOrderBook again;
         const bool handed = book.markHanded(0, t0 + 500) && !book.markHanded(0, t0 + 501);
         const bool kept = handed && book.save(file) && again.load(file) && again.orders().size() == 2 &&
@@ -395,8 +396,6 @@ void checkRefineryTerminal(bool& allPassed) {
                           !again.orders()[1].complete() &&
                           again.orders()[0].cost == 194 && again.orders()[0].due == t0 + 444 && again.remove(0) &&
                           again.orders().size() == 1 && again.orders()[0].number == 2;
-        std::error_code gone;
-        std::filesystem::remove(file, gone);
         // A long list scrolls: an order of four parts looked at in two halves,
         // its quote's list showing the last rows only - one order, four parts,
         // the quote on it; and an Iron quality Iron does not come in dropped

@@ -442,8 +442,7 @@ void checkDatarunnerReport(bool& allPassed) {
         std::vector<D::Sent> record;   // read back as after a restart
         {
             const TempFolder temp("datarunner");
-            const fs::path& folder = temp.path();
-            fs::create_directories(folder, ec);
+            const fs::path& folder = temp.made();
             {
                 // sent a minute ago, off a picture taken under five minutes
                 // before this one
@@ -1584,9 +1583,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // datarunner=: written as the app writes the file, read back as
             // it reads it - on stays on, off stays off
             const TempFolder temp("datarunner_auto");
-            const std::filesystem::path& folder = temp.path();
-            std::error_code ec;
-            std::filesystem::create_directories(folder, ec);
+            const std::filesystem::path& folder = temp.made();
             const std::filesystem::path file = folder / "region_config.txt";
             bool ok = D::autoSendLine(true) == "datarunner_auto=1" && D::autoSendLine(false) == "datarunner_auto=0";
             for (const bool was : {true, false}) {
@@ -1692,10 +1689,8 @@ void checkDatarunnerReport(bool& allPassed) {
         // - only then, and only where it took one. A dark scene is no black one.
         {
             namespace fs = std::filesystem;
-            std::error_code ec;
             const TempFolder temp("datarunner_black");
-            const fs::path& folder = temp.path();
-            fs::create_directories(folder, ec);
+            const fs::path& folder = temp.made();
             const cv::Mat black(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));
             cv::Mat dark(720, 1280, CV_8UC3, cv::Scalar(6, 6, 6));
             cv::putText(dark, "SHOP INVENTORY", cv::Point(200, 300), cv::FONT_HERSHEY_SIMPLEX, 1.0,

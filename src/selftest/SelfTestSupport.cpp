@@ -123,6 +123,12 @@ TempFolder::TempFolder(const std::string& name) {
     std::filesystem::remove_all(path_, ec);
 }
 
+const std::filesystem::path& TempFolder::made() const {
+    std::error_code ec;
+    std::filesystem::create_directories(path_, ec);
+    return path_;
+}
+
 TempFolder::~TempFolder() {
     std::error_code ec;
     std::filesystem::remove_all(path_, ec);

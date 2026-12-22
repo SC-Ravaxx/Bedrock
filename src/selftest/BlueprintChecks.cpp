@@ -354,10 +354,8 @@ void checkBlueprintLog(bool& allPassed) {
         // build)"; once a data update brings the row, the library takes it as the log's - the source
         // the rules about the log go by (finishLogCheck, assume) - and saves it so
         namespace fs = std::filesystem;
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_no_row";
-        fs::remove_all(root, ec);
-        fs::create_directories(root, ec);
+        const TempFolder temp("no_row");
+        const fs::path& root = temp.made();
         const int lmg = rowOf("FS-9 LMG");
         {
             std::ofstream out(root / SCMiner::BlueprintLibrary::FILE_NAME, std::ios::binary);
@@ -376,7 +374,6 @@ void checkBlueprintLog(bool& allPassed) {
             lib.save();
         }
         SCMiner::WholeFile::read(root / SCMiner::BlueprintLibrary::FILE_NAME, saved);
-        fs::remove_all(root, ec);
         allPassed &= check(lmg >= 0 && source == "log" && unknownKept &&
                                saved.find("FS-9 LMG\tlog") != std::string::npos &&
                                saved.find("FS-9 LMG\tlog (") == std::string::npos &&
@@ -398,10 +395,8 @@ void checkBlueprintLog(bool& allPassed) {
                                                "Field Recon Suit Helmet", "Field Recon Suit Legs",
                                                "P4-AR Magazine (40 cap)", "P4-AR Rifle",
                                                "S-38 Magazine (20 cap)",  "S-38 Pistol"};
-        std::error_code ec;
-        const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_starters";
-        fs::remove_all(root, ec);
-        fs::create_directories(root, ec);
+        const TempFolder temp("starters");
+        const fs::path& root = temp.made();
         const DataFolder ownData(root);
         const int rifle = rowOf("P4-AR Rifle"), pistol = rowOf("S-38 Pistol");
         bool fresh = false, offHolds = false, onAgain = false;
@@ -421,7 +416,6 @@ void checkBlueprintLog(bool& allPassed) {
             lib.setByHand(rifle, true);
             onAgain = lib.sourceOf(rifle) == "hand";
         }
-        fs::remove_all(root, ec);
         const bool fileKeepsTick = file.find("not-owned\t") != std::string::npos &&
                                    file.find("\tstart") == std::string::npos &&
                                    file.find("S-38 Pistol") == std::string::npos;

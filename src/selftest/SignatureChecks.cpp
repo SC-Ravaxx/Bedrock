@@ -659,7 +659,8 @@ void checkCaptureMasking(bool& allPassed) {
                                    "failed - no PipeWire",
                            "the session file says why the desktop's screen-cast portal is not asked, or how far it "
                            "got");
-        const auto kept = std::filesystem::temp_directory_path() / "bedrock_selftest_portal_token.txt";
+        const TempFolder token("portal_token");
+        const auto kept = token.made() / "portal_token.txt";
         const bool wrote = PortalCapture::writeToken(kept, "5f0c-restore");
         const bool readBack = PortalCapture::readToken(kept) == "5f0c-restore";
         const bool oneLine = !PortalCapture::writeToken(kept, "two\nlines") &&
