@@ -137,6 +137,14 @@ std::string contractNote(const char* kind, const std::string& title, const std::
 // screen black.
 cv::Mat onBlackScreen(const cv::Mat& cut, int x, int y, cv::Size screen = cv::Size(5120, 1440));
 
+// A game install's two channels under `root`: LIVE and PTU, each with its Bin64
+// and a Game.log that names its channel ("<LIVE>", "<PTU>"); the exes are
+// where the game keeps them, not written
+struct TwoChannels {
+    std::filesystem::path liveLog, ptuLog, liveExe, ptuExe;
+};
+TwoChannels twoChannels(const std::filesystem::path& root);
+
 // A file's bytes, written whole with the folders above it made first, and read
 // back whole ("" where there is none): the bytes as they are, no line end
 // translated. Both leave the file closed - one held open keeps Windows from

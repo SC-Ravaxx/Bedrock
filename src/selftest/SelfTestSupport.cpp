@@ -123,6 +123,18 @@ std::filesystem::path tempFolderBase(const std::filesystem::path& temp, const st
     return std::filesystem::absolute(TEMP_PREFIX + "tmp", ec);
 }
 
+TwoChannels twoChannels(const std::filesystem::path& root) {
+    const std::filesystem::path live = root / "LIVE", ptu = root / "PTU";
+    std::error_code ec;
+    std::filesystem::create_directories(live / "Bin64", ec);
+    std::filesystem::create_directories(ptu / "Bin64", ec);
+    const TwoChannels made{live / "Game.log", ptu / "Game.log", live / "Bin64" / "StarCitizen.exe",
+                           ptu / "Bin64" / "StarCitizen.exe"};
+    writeFile(made.liveLog, "<LIVE>\n");
+    writeFile(made.ptuLog, "<PTU>\n");
+    return made;
+}
+
 TempFolder::TempFolder(const std::string& name) {
     std::error_code ec;
     const std::filesystem::path temp = std::filesystem::temp_directory_path(ec);

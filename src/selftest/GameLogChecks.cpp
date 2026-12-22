@@ -117,12 +117,8 @@ void checkGameLogPlaces(bool& allPassed) {
         // started last; every half minute the running game's log is followed
         // instead (Application::followRunningGame). The game's exe decides,
         // else the log another channel's was written after
-        const fs::path root = temp.path() / "Install" / "StarCitizen";
-        fs::create_directories(root / "LIVE" / "Bin64", ec);
-        fs::create_directories(root / "PTU" / "Bin64", ec);
-        const fs::path liveLog = root / "LIVE" / "Game.log", ptuLog = root / "PTU" / "Game.log";
-        writeFile(liveLog, "<LIVE>\n");
-        writeFile(ptuLog, "<PTU>\n");
+        const TwoChannels game = twoChannels(temp.path() / "Install" / "StarCitizen");
+        const fs::path &liveLog = game.liveLog, &ptuLog = game.ptuLog;
         const auto now = fs::file_time_type::clock::now();
         fs::last_write_time(liveLog, now - std::chrono::hours(2), ec);
         fs::last_write_time(ptuLog, now - std::chrono::hours(2), ec);
@@ -131,7 +127,7 @@ void checkGameLogPlaces(bool& allPassed) {
         fs::last_write_time(ptuLog, now, ec);
         const fs::path newer = P::runningGameLog(liveLog, {}, slack);
         const fs::path fromNewer = P::runningGameLog(ptuLog, {}, slack);
-        const fs::path liveExe = root / "LIVE" / "Bin64" / "StarCitizen.exe";
+        const fs::path& liveExe = game.liveExe;
         const fs::path byExe = P::runningGameLog(ptuLog, {liveExe}, slack);
         const fs::path exeFollowed = P::runningGameLog(liveLog, {liveExe}, slack);
         const fs::path exeNoLog = P::runningGameLog(liveLog, {temp.path() / "Other" / "Bin64" / "StarCitizen.exe"}, slack);

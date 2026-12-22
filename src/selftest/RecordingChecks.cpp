@@ -546,6 +546,20 @@ void checkSessionRecording(bool& allPassed) {
     allPassed &= check(pistol >= 0 && std::string(SCMiner::CRAFT_BLUEPRINTS[pistol].name) == "S-38 Pistol" &&
                            blueprintRow("s-38 pistol") < 0 && blueprintRow("") < 0,
                        "a blueprint's row is found by its name as the table spells it, none by another spelling");
+    // ...and a game install's two channels, each with its Bin64 and a log
+    // naming it, no exe written
+    {
+        const TempFolder temp("two_channels");
+        const TwoChannels game = twoChannels(temp.path() / "StarCitizen");
+        std::error_code ec;
+        allPassed &= check(readFile(game.liveLog) == "<LIVE>\n" && readFile(game.ptuLog) == "<PTU>\n" &&
+                               std::filesystem::is_directory(game.liveExe.parent_path(), ec) &&
+                               std::filesystem::is_directory(game.ptuExe.parent_path(), ec) &&
+                               !std::filesystem::exists(game.liveExe, ec) && !std::filesystem::exists(game.ptuExe, ec) &&
+                               game.ptuExe.parent_path().parent_path() == game.ptuLog.parent_path(),
+                           "a game install's two channels for the checks: LIVE and PTU, each a Bin64 and a Game.log "
+                           "naming its channel, no exe written");
+    }
 }
 
 }  // namespace selftest_detail

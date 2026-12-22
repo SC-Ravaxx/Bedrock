@@ -1089,16 +1089,13 @@ void checkWalletChannels(bool& allPassed) {
         // The running game's channel, not the log followed: the PTU's exe
         // while Bedrock still follows LIVE's newer log
         const fs::path root = temp.path() / "Run" / "StarCitizen";
-        fs::create_directories(root / "LIVE" / "Bin64", ec);
-        fs::create_directories(root / "PTU" / "Bin64", ec);
-        const fs::path liveLog = root / "LIVE" / "Game.log", ptuLog = root / "PTU" / "Game.log";
-        writeFile(liveLog, "<LIVE>\n");
-        writeFile(ptuLog, "<PTU>\n");
+        const TwoChannels game = twoChannels(root);
+        const fs::path &liveLog = game.liveLog, &ptuLog = game.ptuLog;
         const auto now = fs::file_time_type::clock::now();
         fs::last_write_time(ptuLog, now - std::chrono::hours(2), ec);
         fs::last_write_time(liveLog, now, ec);
         const std::chrono::seconds slack = P::WRITTEN_SINCE_SLACK;
-        const fs::path ptuExe = root / "PTU" / "Bin64" / "StarCitizen.exe";
+        const fs::path& ptuExe = game.ptuExe;
         const fs::path byExe = P::runningChannel(liveLog, {ptuExe}, slack);
         const fs::path followed = P::runningChannel(liveLog, {}, slack);
         const fs::path nothingFollowed = P::runningChannel({}, {ptuExe}, slack);
