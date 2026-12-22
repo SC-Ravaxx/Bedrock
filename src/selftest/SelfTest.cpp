@@ -32,11 +32,41 @@ void checkDecimalPoint(bool& allPassed) {
 
 }  // namespace selftest_detail
 
+namespace {
+
+// The switches an area may set for its checks and has to put back (DataFolder,
+// FitsGeneration, PanelSwitches): one left changed changes every area after it
+struct Switches {
+    std::filesystem::path data;
+    int fits = 0;
+    bool hyun = false, toneMapped = false;
+};
+
+Switches switchesNow() {
+    return {SCMiner::AppPaths::data(), SCMiner::fitsGeneration(), SCMiner::panelHyun(), SCMiner::panelToneMapped()};
+}
+
+// the switches `now` has other than `was`, named; "" where none
+std::string changedSwitches(const Switches& was, const Switches& now) {
+    std::string names;
+    const auto name = [&names](bool changed, const char* what) {
+        if (changed) names += (names.empty() ? "" : ", ") + std::string(what);
+    };
+    name(was.data != now.data, "the data folder");
+    name(was.fits != now.fits, "the fits generation");
+    name(was.hyun != now.hyun, "the Hyun");
+    name(was.toneMapped != now.toneMapped, "tone mapping");
+    return names;
+}
+
+}  // namespace
+
 int runSelfTest() {
     std::cout << "\n=== Bedrock self-test ===\n" << std::endl;
     bool allPassed = true;
     // (developer builds: BEDROCK_LANG=pseudo runs every check with the texts marked)
     SCMiner::Lang::fromEnvironment();
+    const Switches atStart = switchesNow();
 
     checkDecimalPoint(allPassed);
     checkBlueprintLog(allPassed);
@@ -164,6 +194,10 @@ int runSelfTest() {
     checkLanguage(allPassed);
     checkLineBreaks(allPassed);
     checkLanguageFaces(allPassed);
+    const std::string left = changedSwitches(atStart, switchesNow());
+    allPassed &= check(left.empty(), "every area put back the switches it changed: the data folder, the fits generation, "
+                                     "the panel's Hyun and tone mapping" +
+                                         (left.empty() ? std::string() : " (left changed: " + left + ")"));
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;
