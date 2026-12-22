@@ -1,7 +1,8 @@
 // The engine's inner loops (src/net/), one table per instruction set, picked at run time: one with AVX2 and FMA, one
 // for a CPU with AVX alone (Star Citizen itself needs AVX, not AVX2) and a plain one every x64 CPU runs. This header
-// is all the AVX2 and the AVX file see: plain C types only, so no inline code of a shared header is compiled for one
-// instruction set and handed to another's path.
+// is all a fast table's file sees of the engine besides NetExp.h's constants and the loops of NetKernelsEight.h,
+// which such a file compiles for itself alone: plain C types only, so no inline code of a shared header is compiled
+// for one instruction set and handed to another's path.
 //
 // What a table's loops promise: every output number is made by the same operations in the same order wherever it
 // stands in a tile, a row or a run - so a result depends on the bytes and on the table, never on how the work was cut

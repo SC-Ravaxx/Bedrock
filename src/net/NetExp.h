@@ -1,6 +1,7 @@
-// The constants of the engine's e^x, shared by the two kernel tables (NetKernels.cpp, NetKernelsAvx2.cpp), which do
-// the same operations in the same order and so give the same bits: no C library's exp is asked, whose last bit
-// differs between systems. Constants only - no code - so the AVX2 file can take it.
+// The constants of the engine's e^x, shared by the plain kernel table and the AVX2 one (NetKernels.cpp,
+// NetKernelsAvx2.cpp; the table for AVX alone takes the plain one's e^x), which do the same operations in the same
+// order and so give the same bits: no C library's exp is asked, whose last bit differs between systems. Constants
+// only - no code - so the AVX2 file can take it.
 //
 // e^x = 2^n * e^r with n = x / ln 2 rounded and r = x - n * ln 2, |r| <= ln 2 / 2. ln 2 is taken in two parts: the
 // high part has 17 bits, so n times it is exact for every n here. e^r is the polynomial of degree 6 through seven

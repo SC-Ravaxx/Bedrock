@@ -663,6 +663,7 @@ set(HEADERS
     src/net/NetPlan.h
     src/net/NetOnnx.h
     src/net/NetKernels.h
+    src/net/NetKernelsEight.h
     src/net/NetExp.h
     src/net/NetFloatMode.h
     src/net/NetAsDnn.h
