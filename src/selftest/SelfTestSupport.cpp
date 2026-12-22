@@ -123,6 +123,18 @@ std::filesystem::path tempFolderBase(const std::filesystem::path& temp, const st
     return std::filesystem::absolute(TEMP_PREFIX + "tmp", ec);
 }
 
+long long localSeconds(int year, int month, int day, int hour, int minute, int second) {
+    std::tm t{};
+    t.tm_year = year - 1900;
+    t.tm_mon = month - 1;
+    t.tm_mday = day;
+    t.tm_hour = hour;
+    t.tm_min = minute;
+    t.tm_sec = second;
+    t.tm_isdst = -1;
+    return (long long)std::mktime(&t);
+}
+
 TwoChannels twoChannels(const std::filesystem::path& root) {
     const std::filesystem::path live = root / "LIVE", ptu = root / "PTU";
     std::error_code ec;

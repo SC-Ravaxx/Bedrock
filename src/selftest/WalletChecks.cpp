@@ -540,16 +540,7 @@ void checkWallet(bool& allPassed) {
         // after the day's last ended, days of their own. A day's total is
         // what its sessions came to - not a balance moved while the game was
         // closed -, its time in the game theirs together.
-        const auto local = [](int day, int hour, int minute) {
-            std::tm t{};
-            t.tm_year = 2026 - 1900;
-            t.tm_mon = 10;
-            t.tm_mday = day;
-            t.tm_hour = hour;
-            t.tm_min = minute;
-            t.tm_isdst = -1;
-            return (long long)std::mktime(&t);
-        };
+        const auto local = [](int day, int hour, int minute) { return localSeconds(2026, 11, day, hour, minute); };
         const auto session = [](long long from, long long to, long long first, long long delta) {
             Wallet::Session s;
             s.from = from;
@@ -902,15 +893,7 @@ namespace {
 // A local time in November 2026 as Unix seconds, whatever the run's time zone
 // - the time the game's log names carry
 long long novemberAt(int day, int hour, int minute, int second) {
-    std::tm t{};
-    t.tm_year = 2026 - 1900;
-    t.tm_mon = 10;
-    t.tm_mday = day;
-    t.tm_hour = hour;
-    t.tm_min = minute;
-    t.tm_sec = second;
-    t.tm_isdst = -1;
-    return (long long)std::mktime(&t);
+    return localSeconds(2026, 11, day, hour, minute, second);
 }
 
 // " Build(13200001) 20 Nov 26 (13 06 37)": a log's name, as the game writes it
@@ -1179,14 +1162,7 @@ void checkWalletPeriods(bool& allPassed) {
     // a local time of 2026, whatever the zone - and whether a moment is the
     // noon of such a day
     const auto local = [](int month, int day, int hour, int minute) {
-        std::tm t{};
-        t.tm_year = 2026 - 1900;
-        t.tm_mon = month - 1;
-        t.tm_mday = day;
-        t.tm_hour = hour;
-        t.tm_min = minute;
-        t.tm_isdst = -1;
-        return (long long)std::mktime(&t);
+        return localSeconds(2026, month, day, hour, minute);
     };
     const auto noonOf = [](long long t, int month, int day) {
         const std::time_t at = (std::time_t)t;
@@ -2019,15 +1995,7 @@ void checkWalletGoal(bool& allPassed) {
     {
         // the last 7 days' pace: 150,000 in 3 h; a day before them; a change
         // in a session of no length - no time played
-        const auto local = [](int day, int hour) {
-            std::tm t{};
-            t.tm_year = 2026 - 1900;
-            t.tm_mon = 10;
-            t.tm_mday = day;
-            t.tm_hour = hour;
-            t.tm_isdst = -1;
-            return (long long)std::mktime(&t);
-        };
+        const auto local = [](int day, int hour) { return localSeconds(2026, 11, day, hour); };
         const auto session = [](long long from, long long to, long long first, long long delta) {
             Wallet::Session s;
             s.from = from;

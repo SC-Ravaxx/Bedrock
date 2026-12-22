@@ -87,15 +87,7 @@ std::string recMasked(const std::string& line) {
 
 // 2026-11-19 20:15:03 on this machine's clock
 std::chrono::system_clock::time_point recWall() {
-    std::tm parts{};
-    parts.tm_year = 2026 - 1900;
-    parts.tm_mon = 10;
-    parts.tm_mday = 19;
-    parts.tm_hour = 20;
-    parts.tm_min = 15;
-    parts.tm_sec = 3;
-    parts.tm_isdst = -1;
-    return std::chrono::system_clock::from_time_t(std::mktime(&parts));
+    return std::chrono::system_clock::from_time_t((std::time_t)localSeconds(2026, 11, 19, 20, 15, 3));
 }
 
 // A recorder's options for a check: its folder, the test sink where a log is
@@ -559,6 +551,26 @@ void checkSessionRecording(bool& allPassed) {
                                game.ptuExe.parent_path().parent_path() == game.ptuLog.parent_path(),
                            "a game install's two channels for the checks: LIVE and PTU, each a Bin64 and a Game.log "
                            "naming its channel, no exe written");
+    }
+    // ...and a local time for the checks, in winter and in summer time
+    {
+        const auto onClock = [](long long seconds) {
+            const std::time_t at = (std::time_t)seconds;
+            std::tm t{};
+#ifdef _WIN32
+            localtime_s(&t, &at);
+#else
+            localtime_r(&at, &t);
+#endif
+            char text[32];
+            std::strftime(text, sizeof text, "%Y-%m-%d %H:%M:%S", &t);
+            return std::string(text);
+        };
+        const std::string winter = onClock(localSeconds(2026, 11, 19, 20, 15, 3)),
+                          summer = onClock(localSeconds(2026, 7, 1, 12));
+        allPassed &= check(winter == "2026-11-19 20:15:03" && summer == "2026-07-01 12:00:00",
+                           "a local time for the checks is that time on this machine's clock, in winter and in summer "
+                           "time (got " + winter + ", " + summer + ")");
     }
 }
 

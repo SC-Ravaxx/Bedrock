@@ -363,15 +363,7 @@ void checkGameSettingsFiles(bool& allPassed) {
         // version that come back after the next one's, are their version, a
         // build no log names keeps its number
         const auto localMs = [](int y, int mo, int d, int h, int mi, int s) {
-            std::tm tm{};
-            tm.tm_year = y - 1900;
-            tm.tm_mon = mo - 1;
-            tm.tm_mday = d;
-            tm.tm_hour = h;
-            tm.tm_min = mi;
-            tm.tm_sec = s;
-            tm.tm_isdst = -1;
-            return static_cast<long long>(std::mktime(&tm)) * 1000;
+            return localSeconds(y, mo, d, h, mi, s) * 1000;
         };
         const std::filesystem::path ran = root / "versions" / "LIVE", launcher = root / "versions" / "launcher";
         for (const char* name : {"Game Build(12000001) 01 Sep 26 (10 00 00).log", "Game Build(12881860) 09 Oct 26 (19 09 56).log",

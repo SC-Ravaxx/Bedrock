@@ -152,6 +152,11 @@ TwoChannels twoChannels(const std::filesystem::path& root);
 void writeFile(const std::filesystem::path& file, const std::string& bytes);
 std::string readFile(const std::filesystem::path& file);
 
+// A local time as Unix seconds, whatever the run's time zone and summer time
+// (mktime with tm_isdst -1): the moments the game's log names and the wallet's
+// days are checked with
+long long localSeconds(int year, int month, int day, int hour, int minute = 0, int second = 0);
+
 // A check's own folder under the temp dir, bedrock_selftest_<name>: emptied
 // when this is made (a run that ended early may have left it) and removed when
 // its block ends. Not created - the check or what it tests makes it, and one
