@@ -5,14 +5,15 @@
 // then the sum it goes into - so the table gives the plain table's bits, and the self-test holds it to that.
 // The file is compiled for AVX and without contraction (CMakeLists.txt): nothing of it may be called before
 // cpuHasAvx() has said that the CPU and the OS have it.
+// Above the includes: the loops of NetKernelsEight.h are compiled in this file and stand under it as well
+#ifdef _MSC_VER
+#pragma fp_contract(off)
+#endif
+
 #include "NetKernels.h"
 #include "NetKernelsEight.h"
 
 #include <immintrin.h>
-
-#ifdef _MSC_VER
-#pragma fp_contract(off)
-#endif
 
 namespace SCMiner {
 namespace net {

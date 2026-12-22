@@ -6,15 +6,16 @@
 // the depthwise sum by columns) and nowhere else, so the loops of NetKernelsEight.h - the depthwise sum by taps,
 // the post ops - and e^x do the plain table's operations one by one and give its bits. A run's tail goes through
 // the same operations, so a number does not depend on where in a run it stands.
+// Above the includes: the loops of NetKernelsEight.h are compiled in this file and stand under it as well
+#ifdef _MSC_VER
+#pragma fp_contract(off)
+#endif
+
 #include "NetKernels.h"
 #include "NetKernelsEight.h"
 #include "NetExp.h"
 
 #include <immintrin.h>
-
-#ifdef _MSC_VER
-#pragma fp_contract(off)
-#endif
 
 namespace SCMiner {
 namespace net {
