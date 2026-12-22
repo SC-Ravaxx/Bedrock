@@ -169,6 +169,13 @@ bool readyWithin(Sock s, int ms) {
     return select((int)s + 1, &ready, nullptr, nullptr, &wait) > 0;
 }
 
+// A call taken within `ms`; NO_SOCK where none came. A stand-in server that
+// waits in accept alone keeps the run from ending when Bedrock's client never
+// calls - the failure its check is there for.
+Sock acceptWithin(Sock server, int ms) {
+    return readyWithin(server, ms) ? accept(server, nullptr, nullptr) : NO_SOCK;
+}
+
 // A client's call read to its end: the one empty message that ends it
 // (Telemetry::opening)
 std::string callOf(Sock c) {
@@ -290,9 +297,11 @@ void checkTelemetryFeed(bool& allPassed) {
         const Sock server = listenHere(port);
         const bool listening = server != NO_SOCK;
         std::atomic<bool> asked{false};
+        // the time the check gives the whole round, the call included
+        const int roundMs = 6000;
         std::thread game([&] {
             if (!listening) return;
-            const Sock c = accept(server, nullptr, nullptr);
+            const Sock c = acceptWithin(server, roundMs);
             if (c == NO_SOCK) return;
             // the call, then the answer: settings, headers, a message - and a
             // moment later gone, as the game when it closes
@@ -314,7 +323,7 @@ void checkTelemetryFeed(bool& allPassed) {
         feed.start();
         T::Feed::State seen;
         bool up = false, down = false;
-        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(6);
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(roundMs);
         while (std::chrono::steady_clock::now() < until) {
             const T::Feed::State s = feed.look();
             if (s.connected && s.last.uec == 1234567) {
@@ -349,8 +358,7 @@ void checkTelemetryFeed(bool& allPassed) {
         std::thread game([&] {
             const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
             while (server != NO_SOCK && !served && std::chrono::steady_clock::now() < until) {
-                if (!readyWithin(server, 100)) continue;
-                const Sock c = accept(server, nullptr, nullptr);
+                const Sock c = acceptWithin(server, 100);
                 if (c == NO_SOCK) continue;
                 const bool right = callOf(c).find("Bearer new-pass-word") != std::string::npos;
                 const std::string answer =
@@ -399,8 +407,7 @@ void checkTelemetryFeed(bool& allPassed) {
         std::thread game([&] {
             const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
             while (server != NO_SOCK && std::chrono::steady_clock::now() < until) {
-                if (!readyWithin(server, 100)) continue;
-                const Sock c = accept(server, nullptr, nullptr);
+                const Sock c = acceptWithin(server, 100);
                 if (c == NO_SOCK) continue;
                 callOf(c);
                 const std::string answer =
