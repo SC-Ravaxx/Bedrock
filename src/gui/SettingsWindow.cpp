@@ -483,11 +483,11 @@ void MinerGUI::paintSettingsTo(HDC hdc) {
 // rarity's colour, the verdict. Drawn as drawCompactRock draws, at the
 // overlay's text size; returns how tall that makes it.
 float MinerGUI::drawOverlaySample(Gdiplus::Graphics& g, float width) {
-    Gdiplus::Font massFont(&numeralFamily(), textF(26), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font lineFont(&textFamily(), textF(11), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font infoFont(&textFamily(), textF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font labelFont(&textFamily(), textF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font unitFont(&textFamily(), textF(7.5f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font massFont(&numeralFamily(), textFont(26), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font lineFont(&textFamily(), textFont(11), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font infoFont(&textFamily(), textFont(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font labelFont(&textFamily(), textFont(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font unitFont(&textFamily(), textFont(7.5f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font buttonFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush accentBrush(COL_ACCENT), textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
     Gdiplus::StringFormat oneLine;

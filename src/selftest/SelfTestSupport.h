@@ -357,6 +357,7 @@ void checkSessionRecording(bool& allPassed);
 void checkCursorLog(bool& allPassed);
 void checkTypedCaret(bool& allPassed);
 void checkHalfPixelType(bool& allPassed);
+void checkOverlayHalfPixelType(bool& allPassed);
 void checkFormatNumber(bool& allPassed);
 void checkStateColumn(bool& allPassed);
 void checkTourLinks(bool& allPassed);

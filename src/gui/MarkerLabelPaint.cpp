@@ -93,7 +93,7 @@ MarkerLabel::Picture MinerGUI::paintMarkerLabel(const MarkerLabel::Words& words,
     // game is on rather than the one this window is on
     MarkerLabel::Paint how;
     how.scale = static_cast<float>(dpi ? dpi : 96) * uiScale_ / 9600.0f;
-    how.fontPx = MarkerLabel::FONT_PX * overlayText_ * how.scale;
+    how.fontPx = overlayFontPixels(MarkerLabel::FONT_PX, overlayText_, dpi ? dpi : 96, uiScale_);
     how.cardAlpha = overlayAlpha();
     const Gdiplus::Color colour = getMineralColor(words.mineral);
     how.dot = (static_cast<std::uint32_t>(colour.GetR()) << 16) | (static_cast<std::uint32_t>(colour.GetG()) << 8) |

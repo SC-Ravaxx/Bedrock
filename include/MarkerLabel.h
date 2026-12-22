@@ -287,7 +287,7 @@ private:
 // premultiplied BGRA rows, the way a layered window takes them (and an X11
 // ARGB window). Linux paints it through the shim's GDI+ (QPainter).
 struct Paint {
-    float fontPx = FONT_PX;          // textF(FONT_PX) at the game monitor's DPI
+    float fontPx = FONT_PX;          // textFont(FONT_PX) at the game monitor's DPI
     float scale = 1.0f;              // scaleF(1) there: the corners and the rim
     int cardAlpha = 235;             // the overlay's opacity (92 %)
     std::uint32_t dot = 0xC8C8C8;    // the ore's colour (getMineralColor), RGB

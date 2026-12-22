@@ -160,6 +160,7 @@ int runSelfTest() {
     checkCursorLog(allPassed);
     checkTypedCaret(allPassed);
     checkHalfPixelType(allPassed);
+    checkOverlayHalfPixelType(allPassed);
     checkFormatNumber(allPassed);
     checkStateColumn(allPassed);
     checkTourLinks(allPassed);

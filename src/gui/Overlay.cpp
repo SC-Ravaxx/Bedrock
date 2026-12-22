@@ -473,7 +473,7 @@ void MinerGUI::drawCompactUpdateChip(Gdiplus::Graphics& g, int cw, float leftOf)
     // corner, their words in sentence case. Amber ink and an amber hairline
     // because it is the one thing up here that asks to be pressed; while it
     // downloads it is a plain label.
-    Gdiplus::Font chipFont(&markFamily(), scaleF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font chipFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     std::wstring label = updateState_ == 3   ? std::wstring(tr(L"Update"))
                          : updateState_ == 4 ? std::to_wstring(updatePercent_) + L" %"
                                              : std::wstring(tr(L"Install"));
@@ -507,10 +507,10 @@ void MinerGUI::drawCompactUpdateChip(Gdiplus::Graphics& g, int cw, float leftOf)
 void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
     // (the letters, and the lines they stand on, in the overlay's text size;
     // its margins and widths are the overlay's own)
-    Gdiplus::Font massFont(&numeralFamily(), textF(26), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font lineFont(&textFamily(), textF(11), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font infoFont(&textFamily(), textF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font labelFont(&textFamily(), textF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font massFont(&numeralFamily(), textFont(26), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font lineFont(&textFamily(), textFont(11), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font infoFont(&textFamily(), textFont(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font labelFont(&textFamily(), textFont(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
     Gdiplus::SolidBrush accentBrush(COL_ACCENT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
@@ -743,7 +743,7 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
         // them apart at a glance, and the unit - the same on every line -
         // stays out of the way. Both plain are harder to read at a glance;
         // all bold runs the number and the SCU together.
-        Gdiplus::Font unitFont(&textFamily(), textF(7.5f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+        Gdiplus::Font unitFont(&textFamily(), textFont(7.5f), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         const Gdiplus::Font& numberFont = labelFont;
         Gdiplus::Brush& unitBrush = dimBrush;
         const float numberAsc = fontAscent(numberFont), unitAsc = fontAscent(unitFont);
@@ -948,8 +948,8 @@ void MinerGUI::drawCompactShip(Gdiplus::Graphics& g, int cw, int ch, float above
     const float nameH = textF(14);
     const float nameY = (float)ch - scaleF(6) - nameH;
     if (nameY < above + scaleF(2)) return;
-    Gdiplus::Font infoFont(&textFamily(), textF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font labelFont(&textFamily(), textF(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font infoFont(&textFamily(), textFont(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font labelFont(&textFamily(), textFont(10), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);
     Gdiplus::SolidBrush faintBrush(COL_TEXT_FAINT);
     Gdiplus::StringFormat oneLine;
@@ -988,10 +988,10 @@ void MinerGUI::drawCompactShip(Gdiplus::Graphics& g, int cw, int ch, float above
 
 void MinerGUI::drawCompact(Gdiplus::Graphics& g, int cw, int ch) {
     // (the letters, and the rows they stand in, in the overlay's text size)
-    Gdiplus::Font sigFont(&numeralFamily(), textF(26), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font nameFont(&markFamily(), textF(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font infoFont(&textFamily(), textF(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    Gdiplus::Font pctFont(&numeralFamily(), textF(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font sigFont(&numeralFamily(), textFont(26), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font nameFont(&markFamily(), textFont(12), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font infoFont(&textFamily(), textFont(10), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font pctFont(&numeralFamily(), textFont(13), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
 
     Gdiplus::SolidBrush accentBrush(COL_ACCENT);
     Gdiplus::SolidBrush dimBrush(COL_TEXT_DIM);

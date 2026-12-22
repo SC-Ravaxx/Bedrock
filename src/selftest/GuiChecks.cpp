@@ -1,8 +1,8 @@
 // The self-test of the GUI's words and rules: notebook names, the colour sets, notes
 // (links, suggestions, line breaks), window sizes, the updater's arithmetic, the tour,
 // the rail's order, where a typed field's caret stands, a font's size off the
-// half pixel, the overlay in screen captures, and the system-wide keys handed to the
-// desktop's portal on Linux.
+// half pixel (the window's and the overlay's), the overlay in screen captures, and the
+// system-wide keys handed to the desktop's portal on Linux.
 #include "SelfTestSupport.h"
 #include "../gui/GuiInternal.h"
 #ifndef _WIN32
@@ -11,6 +11,7 @@
 #include "PortalHotkeys.h"
 #include "Win32Shim.h"   // MOD_ and VK_
 #endif
+#include "MarkerLabel.h"
 #include "PageScroll.h"
 #include "RailOrder.h"
 #include "OverlayScreens.h"
@@ -842,6 +843,40 @@ void checkHalfPixelType(bool& allPassed) {
 #else
     (void)allPassed;
 #endif
+}
+
+void checkOverlayHalfPixelType(bool& allPassed) {
+    // --- A font of the overlay or of the marker label (MinerGUI::overlayFontPixels): their own sizes at the
+    //     overlay's text size and the scale, as textF gives them, but on Windows never half a pixel past a whole
+    //     one (fontPixels) - the overlay's 10-px labels were 12.5 px at 125 %, the label's name 22.5 px. ---
+    using G = SCMiner::MinerGUI;
+    const float sizes[] = {26.0f, SCMiner::MarkerLabel::FONT_PX, 13.0f, 12.0f, 11.0f, 10.0f, 7.5f};   // Overlay.cpp's
+    const int scales[] = {80, 100, 110, 125, 150, 200};
+    const float texts[] = {0.8f, 1.0f, 1.25f, 2.0f};   // the overlay's text size, 80-200 %
+    std::string wrong;
+    int halves = 0;
+    for (float px : sizes) {
+        for (int scale : scales) {
+            for (float text : texts) {
+                const float size = px * text * 96 * scale / 9600.0f, font = G::overlayFontPixels(px, text, 96, scale);
+                const bool half = std::fabs(size - std::floor(size) - 0.5f) < 0.0005f;
+                halves += half;
+#ifdef _WIN32
+                const bool right = half ? font < size && font > size - 0.002f : font == size;
+#else
+                const bool right = font == size;
+#endif
+                if (!right) {
+                    char line[96];
+                    std::snprintf(line, sizeof(line), " %g px at %d %%, text %g %%: %g", px, scale, text * 100, font);
+                    wrong += line;
+                }
+            }
+        }
+    }
+    allPassed &= check(wrong.empty() && halves > 0,
+                       "Overlay: a font of the overlay or of the marker label at its own size, never half a pixel past "
+                       "a whole one on Windows (its labels at 125 % were 12.5 px)" + wrong);
 }
 
 // formatNumber (GuiInternal.cpp): the digits grouped by three, then the sign - a negative whose digits were a

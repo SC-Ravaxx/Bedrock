@@ -883,6 +883,13 @@ public:
     // window's scale: the OVERLAY card's row less tickRow's box and margins
     // (paintSettings). Public for the self-test.
     static float overlayTickWordsRoom(float unit);
+    // A font of the overlay or of the marker label, which keep sizes of their
+    // own: `px` at 100 % grown by the overlay's text size, at a DPI and Window
+    // size (textF), through fontPixels as the window's fonts go - at 125 % the
+    // overlay's 10-px labels were 12.5 px. Public for the self-test.
+    static float overlayFontPixels(float px, float overlayText, UINT dpi, int uiScale) {
+        return fontPixels(scaledPixels(px * overlayText, dpi, uiScale));
+    }
     // Whether a match the Scan page shows is a target: a row that blinks
     bool targetOnScanPage() const { return anyWantedResult(); }
     // ...and under the box an own sound in the ping's place (TargetSound.cpp):
@@ -1533,7 +1540,8 @@ private:
     // half the size it should be, which is why this exists.
     int uiScale_ = 100;
     int scale(int value) const { return MulDiv(value, (int)dpi_ * uiScale_, 9600); }
-    float scaleF(float value) const { return value * dpi_ * uiScale_ / 9600.0f; }
+    static float scaledPixels(float value, UINT dpi, int uiScale) { return value * dpi * uiScale / 9600.0f; }
+    float scaleF(float value) const { return scaledPixels(value, dpi_, uiScale_); }
     // ...a size of type, for a font (fontPixels)
     float scaleF(TypeSize size) const { return fontPixels(scaleF(size.px)); }
 
@@ -1931,6 +1939,7 @@ private:
     // ...and whether screen captures show it (Settings > Overlay); kept in window.txt
     bool overlayInCaptures_ = OVERLAY_IN_CAPTURES_DEFAULT;
     float textF(float value) const { return scaleF(value * overlayText_); }   // a size of the overlay's text
+    float textFont(float px) const { return overlayFontPixels(px, overlayText_, dpi_, uiScale_); }   // ...for a font
     static constexpr int OVERLAY_GRIP = 14;   // unscaled: the corner the grip answers in
     int overlayZoomed(int pixels) const;      // pixels at the overlay's own size, as it stands
     bool overGrip(int clientX, int clientY) const;
