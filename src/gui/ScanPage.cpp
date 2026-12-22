@@ -3,6 +3,7 @@
 // detail and location cards, and the list of ores looked for.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "WholeFile.h"
 
 namespace SCMiner {
 
@@ -1182,12 +1183,14 @@ void MinerGUI::loadLookingFor() {
 }
 
 void MinerGUI::saveLookingFor() {
-    std::ofstream out(AppPaths::file(LOOKING_FILE), std::ios::trunc);
-    if (!out.is_open()) return;
+    std::ostringstream out;
     out << "# Bedrock: the ores you are looking for. A match blinks red when\n";
     out << "# one of them is what the marker says. One name per line; delete\n";
     out << "# the file to clear the lot, or edit it by hand if you would rather.\n";
     for (const auto& o : lookingFor_) out << o << "\n";
+    if (!WholeFile::write(AppPaths::file(LOOKING_FILE), WholeFile::textMode(out.str()))) {
+        std::cerr << "[GUI] could not save " << LOOKING_FILE << std::endl;
+    }
 }
 
 void MinerGUI::setLookingOpen(bool open) {

@@ -2,6 +2,7 @@
 // their heads, the loadout file, and the ship and loadout seen on the HUD.
 // The Edit ship card that shows them is LoadoutCard.cpp.
 #include "GuiInternal.h"
+#include "WholeFile.h"
 
 namespace SCMiner {
 
@@ -451,9 +452,11 @@ void MinerGUI::saveLoadout() {
     // (not the one the log saw go on a rock: that is this rock's, not a setting)
     file.gadget = placed_.gadget && fittedGadget_ == placed_.gadget ? nullptr : fittedGadget_;
     file.fits = fits_;
-    std::ofstream out(AppPaths::file(LOADOUT_FILE), std::ios::trunc);
-    if (!out.is_open()) return;
+    std::ostringstream out;
     writeLoadoutFile(out, file);
+    if (!WholeFile::write(AppPaths::file(LOADOUT_FILE), WholeFile::textMode(out.str()))) {
+        std::cerr << "[GUI] could not save " << LOADOUT_FILE << std::endl;
+    }
 }
 
 void MinerGUI::loadLoadout() {

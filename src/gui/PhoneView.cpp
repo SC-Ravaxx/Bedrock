@@ -2,6 +2,7 @@
 // network (PhoneServer) - its pictures of the overlay and the window, and taps.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "WholeFile.h"
 
 namespace SCMiner {
 
@@ -34,8 +35,7 @@ void MinerGUI::loadPhone() {
 }
 
 void MinerGUI::savePhone() const {
-    std::ofstream out(AppPaths::file(PHONE_FILE), std::ios::trunc);
-    if (!out.is_open()) return;
+    std::ostringstream out;
     out << "# Bedrock: the phone or tablet (Settings). The token is the part of the" << std::endl;
     out << "# address only a device shown the code knows, and the port the one it" << std::endl;
     out << "# had - both kept, so an address saved on the phone keeps working." << std::endl;
@@ -43,6 +43,9 @@ void MinerGUI::savePhone() const {
     out << "control=" << (phoneControl_ ? 1 : 0) << std::endl;
     if (!phoneToken_.empty()) out << "token=" << phoneToken_ << std::endl;
     out << "port=" << phonePort_ << std::endl;
+    if (!WholeFile::write(AppPaths::file(PHONE_FILE), WholeFile::textMode(out.str()))) {
+        std::cerr << "[GUI] could not save " << PHONE_FILE << std::endl;
+    }
 }
 
 bool MinerGUI::startPhone(bool loopbackOnly) {
