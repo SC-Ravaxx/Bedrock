@@ -464,8 +464,8 @@ void checkNetExp(bool& allPassed) {
 
 // --- the loops both fast tables have alike ---
 
-// Numbers of 24 significant bits from -2 up to 2, three of the generator's bytes each: the product of two of them
-// does not fit a float, so a sum that took its product unrounded - a fused multiply-add - shows in a last bit
+// Numbers from -2 up to 2 with up to 23 significant bits, three of the generator's bytes each: the product of two
+// of them does not fit a float, so a sum that took its product unrounded - a fused multiply-add - shows in a last bit
 std::vector<float> madeNumbers(size_t count, std::uint32_t seed) {
     const std::vector<unsigned char> bytes = madeBytes(count * 3, seed);
     std::vector<float> numbers(count);
@@ -482,8 +482,9 @@ struct TapsCase {
     int H, W, kh, kw, sh, sw, pt, pl, pb, pr;
 };
 
-// Rows of 77 and of 39 outputs, which the fast loops' thirty-two and eight at a time do not divide; a step of two
-// down, a step of two across, and a row of one output, narrower than the padding on its left
+// Rows of 77 outputs whose 73 inside ones the fast loops' thirty-two and eight at a time do not divide, with a step
+// of one and of two down; a step of two across, where every output is made one at a time; and a row of one output,
+// narrower than the padding on its left
 constexpr TapsCase TAPS_CASES[] = {
     {12, 77, 5, 5, 1, 1, 2, 2, 2, 2},
     {12, 77, 5, 5, 2, 1, 2, 2, 2, 2},
@@ -551,7 +552,7 @@ void checkNetSharedLoops(bool& allPassed) {
     allPassed &= check(same == runs,
                        "net kernel: the depthwise sum by taps and the post ops of the fast kernel tables give the "
                        "plain loops' bits (got " + std::to_string(same) + " of " + std::to_string(runs) +
-                           " runs the same, " + std::to_string(tables.size() - 1) + " fast tables on this CPU)");
+                           " runs the same; fast tables on this CPU: " + std::to_string(tables.size() - 1) + ")");
 }
 
 // --- a small .onnx file made in code ---
