@@ -48,8 +48,11 @@ void ShotRun::shootMainWindow() {
         wchar_t title[128] = {};
         GetWindowTextW(gui.windowHandle(), title, 127);
         std::wstring wide(title);
-        std::cout << "window title: " << std::string(wide.begin(), wide.end()) << " (" << wide.size()
-                  << " chars)" << std::endl;
+        // each character cut to its low byte, as the string's iterator
+        // constructor did: the title is ASCII
+        std::string narrow;
+        for (const wchar_t c : wide) narrow += static_cast<char>(c);
+        std::cout << "window title: " << narrow << " (" << wide.size() << " chars)" << std::endl;
     }
     // The first minute, before anything has been read: the borderless notice
     // is up and everything below it has to clear it.
