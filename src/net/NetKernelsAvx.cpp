@@ -1,11 +1,12 @@
 // The engine's inner loops for a CPU that has AVX but not AVX2 with FMA (NetKernels.h) - Star Citizen needs AVX, so
 // this is the table of every player's CPU that the AVX2 table does not serve. It is the plain table with loops that
-// work eight numbers at a time put in for the plain ones, as the table at the end lists them. Each does the plain
-// loop's operations in the plain loop's order - a product is rounded, then the sum it goes into - so the table
-// gives the plain table's bits, and the self-test holds it to that.
+// work eight numbers at a time put in for the plain ones - this file's and those of NetKernelsEight.h, as the table
+// at the end lists them. Each does the plain loop's operations in the plain loop's order - a product is rounded,
+// then the sum it goes into - so the table gives the plain table's bits, and the self-test holds it to that.
 // The file is compiled for AVX and without contraction (CMakeLists.txt): nothing of it may be called before
 // cpuHasAvx() has said that the CPU and the OS have it.
 #include "NetKernels.h"
+#include "NetKernelsEight.h"
 
 #include <immintrin.h>
 
@@ -88,6 +89,7 @@ Kernels avxTable() {
     table.name = "avx";
     table.tile = tileAvx;
     table.gatherTap = gatherTapAvx;
+    table.postOp = postOpEight;
     return table;
 }
 
