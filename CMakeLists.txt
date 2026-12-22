@@ -518,6 +518,7 @@ set(SOURCES
     src/selftest/FiveTallyChecks.cpp
     src/selftest/FiveAsMinedChecks.cpp
     src/selftest/FiveListRuleChecks.cpp
+    src/selftest/NetChecks.cpp
     ${CORE_SOURCES}
 )
 
@@ -934,6 +935,7 @@ else()
             src/selftest/FiveTallyChecks.cpp
             src/selftest/FiveAsMinedChecks.cpp
             src/selftest/FiveListRuleChecks.cpp
+            src/selftest/NetChecks.cpp
             src/linux/Win32Shim.cpp
             src/linux/Win32Controls.cpp
             src/linux/X11Hotkeys.cpp

@@ -1,0 +1,676 @@
+// The self-test of Bedrock's own inference engine (src/net/), which runs the three nets the program carries: each
+// net on a picture made in code against the numbers OpenCV's dnn module gave for that picture, the same bits on one
+// thread and on several, the plain inner loops against the AVX2 ones, the engine's e^x against the true value, a
+// small graph made in code whose answer is worked out here in whole numbers, and files the engine has to refuse
+// with a reason that names what it does not know.
+#include "SelfTestSupport.h"
+
+#include "../net/NetKernels.h"
+#include "../net/NetModel.h"
+
+#include <opencv2/core.hpp>
+#include <opencv2/core/utility.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include <limits>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace selftest_detail {
+
+namespace {
+
+namespace net = SCMiner::net;
+
+// --- the pictures made in code ---
+
+// A line reader's row is 48 x 320 pixels, the finder's band 320 x 384, three colours each
+constexpr int ROW_H = 48, ROW_W = 320, BAND_H = 320, BAND_W = 384, COLOURS = 3;
+constexpr int ROW_STEPS = 40, ROW_CLASSES = 6625;      // a line net's answer: steps x classes
+constexpr int FINDER_MAPS = 4, FINDER_CELLS = 40 * 48;  // the finder's answer: maps of 40 x 48 cells
+
+// Bytes from a linear congruential generator: the same on every system
+std::vector<unsigned char> madeBytes(size_t count, std::uint32_t seed) {
+    std::vector<unsigned char> bytes(count);
+    std::uint32_t state = seed;
+    for (unsigned char& b : bytes) {
+        state = state * 1664525u + 1013904223u;
+        b = static_cast<unsigned char>(state >> 24);
+    }
+    return bytes;
+}
+
+// Whether a pixel of a row lies on the seven-segment figure `digit`, whose box begins at column `left`: 18 wide,
+// lines 8 to 39, strokes 4 thick
+bool inDigit(int digit, int left, int y, int x) {
+    // per figure its segments: bit 0 the top one, then clockwise, bit 6 the middle
+    static const int SEGMENTS[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+    const int u = x - left, v = y - 8;
+    if (u < 0 || u >= 18 || v < 0 || v >= 32) return false;
+    const int s = SEGMENTS[digit];
+    const bool leftSide = u < 4, rightSide = u >= 14, upper = v < 16;
+    return ((s & 0x01) && v < 4) || ((s & 0x02) && rightSide && upper) || ((s & 0x04) && rightSide && !upper) ||
+           ((s & 0x08) && v >= 28) || ((s & 0x10) && leftSide && !upper) || ((s & 0x20) && leftSide && upper) ||
+           ((s & 0x40) && v >= 14 && v < 18);
+}
+
+// A row for the line nets, plane by plane (blue, green, red): the figures 0 to 9 in light strokes on a dark ground,
+// every byte with a little grain
+std::vector<unsigned char> madeRow() {
+    static const int INK[COLOURS] = {235, 225, 180}, GROUND[COLOURS] = {40, 30, 20};
+    std::vector<unsigned char> row = madeBytes(static_cast<size_t>(COLOURS) * ROW_H * ROW_W, 1);
+    for (int c = 0; c < COLOURS; c++) {
+        for (int y = 0; y < ROW_H; y++) {
+            for (int x = 0; x < ROW_W; x++) {
+                bool ink = false;
+                for (int d = 0; d < 10; d++) ink = ink || inDigit(d, 12 + 30 * d, y, x);
+                unsigned char& b = row[(static_cast<size_t>(c) * ROW_H + y) * ROW_W + x];
+                b = static_cast<unsigned char>((ink ? INK[c] : GROUND[c]) + (b >> 5));
+            }
+        }
+    }
+    return row;
+}
+
+// What a line net is given for a row's bytes: (v - 127.5) / 127.5, worked out the way the line reader's
+// blobFromImage call does it - the difference in float, the scaling in double
+std::vector<float> rowInput() {
+    const std::vector<unsigned char> row = madeRow();
+    std::vector<float> input(row.size());
+    for (size_t i = 0; i < row.size(); i++) {
+        input[i] = static_cast<float>(static_cast<double>(static_cast<float>(row[i]) - 127.5f) * (1.0 / 127.5));
+    }
+    return input;
+}
+
+// What the finder is given: a band's bytes as they are (the net itself scales them) - here grain alone
+std::vector<float> bandInput() {
+    const std::vector<unsigned char> band = madeBytes(static_cast<size_t>(COLOURS) * BAND_H * BAND_W, 1);
+    return std::vector<float>(band.begin(), band.end());
+}
+
+// --- what dnn gave for them ---
+
+// OpenCV dnn 4.10.0 (Linux, gcc, its AVX2 path) on rowInput(): the likeliest class of every step - both line nets
+// read 0123456789 - and that class's probability, for textline.onnx and for textline_five.onnx
+constexpr int ROW_BEST[ROW_STEPS] = {0, 0, 26, 0, 0, 0, 0, 93, 0, 25, 0, 0, 0, 94, 0, 0, 0, 632, 0, 0,
+                                     0, 631, 0, 0, 933, 0, 0, 0, 0, 29, 0, 0, 27, 0, 0, 0, 1109, 0, 0, 0};
+constexpr float TEXTLINE_BEST_P[ROW_STEPS] = {
+    0.958685875f, 0.994944394f, 0.997340858f, 0.997891843f, 0.802938998f, 0.581982255f, 0.997389495f, 0.998863101f,
+    0.999288559f, 0.999418974f, 0.985122859f, 0.998257816f, 0.999245882f, 0.996738255f, 0.991954744f, 0.993321002f,
+    0.996906221f, 0.995886028f, 0.978318214f, 0.996520638f, 0.998107553f, 0.997383296f, 0.987405956f, 0.976132929f,
+    0.998263776f, 0.941375434f, 0.996315658f, 0.97393024f,  0.999769628f, 0.968896389f, 0.993522108f, 0.994514465f,
+    0.998057425f, 0.997643054f, 0.992099702f, 0.999382019f, 0.99667275f,  0.996012807f, 0.932664752f, 0.937320173f};
+constexpr float TEXTLINE_FIVE_BEST_P[ROW_STEPS] = {
+    0.997731149f, 0.996246159f, 0.995288849f, 0.998737514f, 0.974952102f, 0.874862254f, 0.989300907f, 0.996848047f,
+    0.999373496f, 0.999158859f, 0.898210406f, 0.999567211f, 0.998427272f, 0.99895823f,  0.991345644f, 0.999075413f,
+    0.99859339f,  0.99855262f,  0.987846553f, 0.999493003f, 0.956730247f, 0.997075081f, 0.9980793f,   0.99871707f,
+    0.996599495f, 0.641207695f, 0.998179674f, 0.985265672f, 0.977096617f, 0.725497663f, 0.998985827f, 0.99622786f,
+    0.999278009f, 0.997060835f, 0.999416232f, 0.98375237f,  0.998842418f, 0.998840511f, 0.995052397f, 0.997180939f};
+const char* const ROW_TEXT = "0123456789";
+// How far a line net's probability may lie from the stored one, and the plain loops' from the AVX2 loops'.
+// Measured over all 265,000 numbers of an answer to rowInput(): against that dnn 7.75e-07 (AVX2 loops) and 1.47e-06
+// (plain) for textline.onnx, 6.56e-07 and 1.19e-06 for textline_five.onnx; plain against AVX2 1.43e-06 and 1.04e-06
+constexpr float LINE_TOLERANCE = 1.0e-5f;
+
+// The same dnn on bandInput() with its Winograd convolutions switched off, which leaves the order of sums the
+// engine follows: the best cell of the first map, the four maps at that cell, the first map at every 160th cell
+constexpr int BAND_BEST_CELL = 703;
+constexpr float BAND_AT_BEST[FINDER_MAPS] = {-1.67877078f, 0.215047747f, -0.416334897f, -0.0451334715f};
+constexpr int BAND_EVERY = 160;
+constexpr float BAND_FIRST_MAP[FINDER_CELLS / BAND_EVERY] = {
+    -9.07790184f, -7.53666782f, -5.65962029f, -8.93175125f, -5.16521597f, -4.66084623f,
+    -9.00414848f, -4.14418745f, -5.12714481f, -9.66249943f, -6.95140553f, -8.20522404f};
+// How far a number of the finder's maps may lie from the stored one, and the plain loops' from the AVX2 loops'.
+// Measured over all 7,680 numbers of the answer to bandInput(), which reach 10 in size: the AVX2 loops give that
+// dnn's bits, the plain loops lie within 1.91e-06 of them
+constexpr float FINDER_TOLERANCE = 2.0e-5f;
+
+// --- running a net ---
+
+std::shared_ptr<const net::Model> carriedNet(const char* resource, std::string& error) {
+    const unsigned char* bytes = nullptr;
+    size_t size = 0;
+    if (!SCMiner::embeddedResource(resource, &bytes, &size) || !bytes || size == 0) {
+        error = "the program does not carry it";
+        return nullptr;
+    }
+    return net::loadOnnx(bytes, size, error);
+}
+
+std::vector<float> pass(const std::shared_ptr<const net::Model>& model, net::Isa isa,
+                        const std::vector<float>& input) {
+    net::Runner runner(model, isa);
+    size_t count = 1;
+    for (int d : net::outputShape(*model)) count *= static_cast<size_t>(d);
+    const float* out = runner.run(input.data());
+    return std::vector<float>(out, out + count);
+}
+
+// One pass on the calling thread alone: inside a loop of OpenCV's pool the engine's own loops stay on their thread
+std::vector<float> passOnOneThread(const std::shared_ptr<const net::Model>& model, net::Isa isa,
+                                   const std::vector<float>& input) {
+    std::vector<float> out;
+    cv::parallel_for_(cv::Range(0, 1), [&](const cv::Range&) { out = pass(model, isa, input); });
+    return out;
+}
+
+bool sameBits(const std::vector<float>& a, const std::vector<float>& b) {
+    return a.size() == b.size() && !a.empty() && std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
+}
+
+// The bits of an answer in eight hex digits (FNV-1a), for the label: two systems that print the same have worked
+// out the same numbers
+std::string bitsOf(const std::vector<float>& values) {
+    std::uint32_t h = 2166136261u;
+    const unsigned char* p = reinterpret_cast<const unsigned char*>(values.data());
+    for (size_t i = 0; i < values.size() * sizeof(float); i++) h = (h ^ p[i]) * 16777619u;
+    char text[16];
+    std::snprintf(text, sizeof(text), "%08x", h);
+    return text;
+}
+
+double largestDifference(const std::vector<float>& a, const std::vector<float>& b) {
+    if (a.size() != b.size() || a.empty()) return std::numeric_limits<double>::infinity();
+    double most = 0;
+    for (size_t i = 0; i < a.size(); i++) {
+        const double d = std::fabs(static_cast<double>(a[i]) - static_cast<double>(b[i]));
+        most = d > most || d != d ? d : most;
+    }
+    return most;
+}
+
+std::string shortNumber(double v) {
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.3g", v);
+    return text;
+}
+
+// The kernel tables of this CPU: the plain one, and before it the AVX2 one where the CPU has it
+std::vector<const net::Kernels*> tablesHere() {
+    std::vector<const net::Kernels*> tables;
+    if (net::cpuHasAvx2Fma()) tables.push_back(&net::avx2Kernels());
+    tables.push_back(&net::plainKernels());
+    return tables;
+}
+
+// OpenCV's thread count, put back when the check that changes it is over
+class ThreadCountKept {
+public:
+    ThreadCountKept() : before_(cv::getNumThreads()) {}
+    ~ThreadCountKept() { cv::setNumThreads(before_); }
+    ThreadCountKept(const ThreadCountKept&) = delete;
+    ThreadCountKept& operator=(const ThreadCountKept&) = delete;
+
+private:
+    int before_;
+};
+
+// --- the checks of a net ---
+
+// The same bits whatever the threads. The fastest loops of this CPU: on one thread, on 2, 3, 4 and 8 threads of
+// OpenCV's pool and on four runners side by side in one loop of that pool. The plain loops, which take longer:
+// on one thread and on three.
+void checkNetThreads(bool& allPassed, const char* file, const std::shared_ptr<const net::Model>& model,
+                     const std::vector<float>& input, const std::vector<float>& best,
+                     const std::vector<float>& plain) {
+    int same = 0, runs = 0;
+    {
+        const ThreadCountKept kept;
+        for (int threads : {2, 3, 4, 8}) {
+            cv::setNumThreads(threads);
+            runs++;
+            same += sameBits(pass(model, net::Isa::Best, input), best);
+        }
+        cv::setNumThreads(3);
+        runs++;
+        same += sameBits(pass(model, net::Isa::Plain, input), plain);
+    }
+    constexpr int SIDE_BY_SIDE = 4;
+    std::vector<int> sideBySide(SIDE_BY_SIDE, 0);
+    cv::parallel_for_(cv::Range(0, SIDE_BY_SIDE), [&](const cv::Range& range) {
+        for (int i = range.start; i < range.end; i++) {
+            sideBySide[i] = sameBits(pass(model, net::Isa::Best, input), best);
+        }
+    }, SIDE_BY_SIDE);
+    for (int ok : sideBySide) runs++, same += ok;
+    allPassed &= check(!best.empty() && same == runs,
+                       std::string("net kernel: ") + file + " gives the same bits on one thread, on 2, 3, 4 and 8 "
+                           "threads and on four runners side by side; the plain loops on one thread and on three "
+                           "(got " + std::to_string(same) + " of " + std::to_string(runs) + " runs as on one thread)");
+}
+
+// The plain loops against the AVX2 loops: the two differ only where a sum is a fused multiply-add
+void checkNetTables(bool& allPassed, const char* file, float tolerance, const std::vector<float>& best,
+                    const std::vector<float>& plain) {
+    const std::string label = std::string("net kernel: ") + file + " with the plain loops lies within " +
+                              shortNumber(tolerance) + " of the AVX2 loops in every number ";
+    if (!net::cpuHasAvx2Fma()) {
+        allPassed &= check(sameBits(best, plain),
+                           label + "(got no AVX2 on this CPU: the plain loops are its only ones)");
+        return;
+    }
+    const double most = largestDifference(best, plain);
+    allPassed &= check(most <= tolerance, label + "(got largest difference " + shortNumber(most) + ")");
+}
+
+// A line net's reading of an answer: per step the likeliest class, and the text those classes spell through the
+// program's alphabet - class 0 is "nothing", a class repeated in the next step counts once
+struct RowReading {
+    std::vector<int> best;
+    std::string text;
+};
+
+RowReading rowReading(const std::vector<float>& answer) {
+    RowReading reading;
+    if (answer.size() != static_cast<size_t>(ROW_STEPS) * ROW_CLASSES) return reading;
+    const unsigned char* keys = nullptr;
+    size_t keyBytes = 0;
+    std::vector<std::string> alphabet;
+    if (SCMiner::embeddedResource("TEXTLINE_KEYS", &keys, &keyBytes) && keys) {
+        const std::string all(reinterpret_cast<const char*>(keys), keyBytes);
+        for (size_t start = 0; start < all.size();) {
+            size_t end = all.find('\n', start);
+            if (end == std::string::npos) end = all.size();
+            std::string key = all.substr(start, end - start);
+            if (!key.empty() && key.back() == '\r') key.pop_back();
+            alphabet.push_back(key);
+            start = end + 1;
+        }
+    }
+    for (int s = 0; s < ROW_STEPS; s++) {
+        const float* row = answer.data() + static_cast<size_t>(s) * ROW_CLASSES;
+        const int best = static_cast<int>(std::max_element(row, row + ROW_CLASSES) - row);
+        const bool repeated = !reading.best.empty() && reading.best.back() == best;
+        reading.best.push_back(best);
+        if (best > 0 && !repeated && static_cast<size_t>(best) <= alphabet.size()) reading.text += alphabet[best - 1];
+    }
+    return reading;
+}
+
+// One table's answer to the row made in code against what dnn gave: the steps with the stored class, and the
+// largest distance of such a class's probability from the stored one
+struct RowAgainstStored {
+    int steps = 0;
+    double most = 0;
+    std::string text;
+};
+
+RowAgainstStored rowAgainstStored(const std::vector<float>& answer, const float* storedP) {
+    RowAgainstStored result;
+    const RowReading reading = rowReading(answer);
+    result.text = reading.text;
+    result.most = reading.best.empty() ? std::numeric_limits<double>::infinity() : 0;
+    for (size_t s = 0; s < reading.best.size(); s++) {
+        if (reading.best[s] != ROW_BEST[s]) continue;
+        result.steps++;
+        const double p = answer[s * ROW_CLASSES + reading.best[s]];
+        result.most = (std::max)(result.most, std::fabs(p - static_cast<double>(storedP[s])));
+    }
+    return result;
+}
+
+void checkLineNet(bool& allPassed, const char* file, const char* resource, const float* storedP) {
+    std::string error;
+    const std::shared_ptr<const net::Model> model = carriedNet(resource, error);
+    const std::vector<float> input = rowInput();
+    const std::vector<float> best = model ? passOnOneThread(model, net::Isa::Best, input) : std::vector<float>();
+    const std::vector<float> plain = model ? passOnOneThread(model, net::Isa::Plain, input) : std::vector<float>();
+    const RowAgainstStored a = rowAgainstStored(best, storedP), p = rowAgainstStored(plain, storedP);
+    allPassed &= check(model && a.text == ROW_TEXT && p.text == ROW_TEXT && a.steps == ROW_STEPS &&
+                           p.steps == ROW_STEPS && a.most <= LINE_TOLERANCE && p.most <= LINE_TOLERANCE,
+                       std::string("net kernel: ") + file + " reads the row made in code as dnn did - " + ROW_TEXT +
+                           ", in every step the stored class with its probability within " +
+                           shortNumber(LINE_TOLERANCE) + " - with this CPU's fastest loops and with the plain ones "
+                           "(got '" + a.text + "' / '" + p.text + "', " + std::to_string(a.steps) + " / " +
+                           std::to_string(p.steps) + " steps, largest difference " + shortNumber(a.most) + " / " +
+                           shortNumber(p.most) + ", bits " + bitsOf(best) + " / " + bitsOf(plain) +
+                           (model ? "" : ", " + error) + ")");
+    if (!model) return;
+    checkNetThreads(allPassed, file, model, input, best, plain);
+    checkNetTables(allPassed, file, LINE_TOLERANCE, best, plain);
+}
+
+// One table's answer to the band made in code against what dnn gave: its best cell, and the largest distance of
+// the stored numbers from the answer's
+struct BandAgainstStored {
+    int bestCell = -1;
+    double most = std::numeric_limits<double>::infinity();
+};
+
+BandAgainstStored bandAgainstStored(const std::vector<float>& answer) {
+    BandAgainstStored result;
+    if (answer.size() != static_cast<size_t>(FINDER_MAPS) * FINDER_CELLS) return result;
+    const auto firstMapEnd = answer.begin() + FINDER_CELLS;
+    result.bestCell = static_cast<int>(std::max_element(answer.begin(), firstMapEnd) - answer.begin());
+    result.most = 0;
+    for (int m = 0; m < FINDER_MAPS; m++) {
+        const double v = answer[static_cast<size_t>(m) * FINDER_CELLS + BAND_BEST_CELL];
+        result.most = (std::max)(result.most, std::fabs(v - static_cast<double>(BAND_AT_BEST[m])));
+    }
+    for (int k = 0; k < FINDER_CELLS / BAND_EVERY; k++) {
+        const double v = answer[static_cast<size_t>(k) * BAND_EVERY];
+        result.most = (std::max)(result.most, std::fabs(v - static_cast<double>(BAND_FIRST_MAP[k])));
+    }
+    return result;
+}
+
+void checkFinderNet(bool& allPassed) {
+    const char* file = "panel_finder.onnx";
+    std::string error;
+    const std::shared_ptr<const net::Model> model = carriedNet("PANEL_FINDER_MODEL", error);
+    const std::vector<float> input = bandInput();
+    const std::vector<float> best = model ? passOnOneThread(model, net::Isa::Best, input) : std::vector<float>();
+    const std::vector<float> plain = model ? passOnOneThread(model, net::Isa::Plain, input) : std::vector<float>();
+    const BandAgainstStored a = bandAgainstStored(best), p = bandAgainstStored(plain);
+    allPassed &= check(model && a.bestCell == BAND_BEST_CELL && p.bestCell == BAND_BEST_CELL &&
+                           a.most <= FINDER_TOLERANCE && p.most <= FINDER_TOLERANCE,
+                       std::string("net kernel: ") + file + " answers the band made in code as dnn did - the best "
+                           "cell " + std::to_string(BAND_BEST_CELL) + ", the four maps there and the first map at "
+                           "every " + std::to_string(BAND_EVERY) + "th cell within " + shortNumber(FINDER_TOLERANCE) +
+                           " - with this CPU's fastest loops and with the plain ones (got cell " +
+                           std::to_string(a.bestCell) + " / " + std::to_string(p.bestCell) + ", largest difference " +
+                           shortNumber(a.most) + " / " + shortNumber(p.most) + ", bits " + bitsOf(best) + " / " +
+                           bitsOf(plain) + (model ? "" : ", " + error) + ")");
+    if (!model) return;
+    checkNetThreads(allPassed, file, model, input, best, plain);
+    checkNetTables(allPassed, file, FINDER_TOLERANCE, best, plain);
+}
+
+// --- the engine's e^x ---
+
+// The largest relative error the engine's e^x may have against the true value. Measured over EXP_POINTS numbers
+// from -87 to 87: 1.07e-07, where a float's last bit is 1.19e-07 of its value at most
+constexpr double EXP_ERROR_MOST = 2.0e-7;
+constexpr int EXP_POINTS = 174001;
+constexpr float EXP_FROM = -87.0f, EXP_TO = 87.0f;   // src/net/NetExp.h holds x inside these
+
+// e^x of one table for the numbers given, asked in runs of 1, 2, 3 ... 17 numbers so that a table's loop of eight
+// and what is left over after it are both met at every place
+std::vector<float> expsOf(const net::Kernels& table, std::vector<float> x) {
+    size_t at = 0;
+    for (int run = 1; at < x.size(); run = run % 17 + 1) {
+        const size_t n = (std::min)(static_cast<size_t>(run), x.size() - at);
+        table.exps(x.data() + at, static_cast<int>(n));
+        at += n;
+    }
+    return x;
+}
+
+void checkNetExp(bool& allPassed) {
+    std::vector<float> x(EXP_POINTS);
+    for (int i = 0; i < EXP_POINTS; i++) {
+        x[i] = static_cast<float>(EXP_FROM + (static_cast<double>(EXP_TO) - EXP_FROM) * i / (EXP_POINTS - 1));
+    }
+    // past the ends, and what is no number
+    const float inf = std::numeric_limits<float>::infinity(), nan = std::numeric_limits<float>::quiet_NaN();
+    const std::vector<float> outside = {EXP_FROM, -100.0f, -inf, EXP_TO, 100.0f, inf, nan, 0.0f};
+    const std::vector<const net::Kernels*> tables = tablesHere();
+    double worst = 0;
+    bool alike = true, ends = true;
+    std::vector<float> first;
+    for (const net::Kernels* table : tables) {
+        const std::vector<float> e = expsOf(*table, x);
+        for (int i = 0; i < EXP_POINTS; i++) {
+            const double truth = std::exp(static_cast<double>(x[i]));
+            const double error = std::fabs(static_cast<double>(e[i]) - truth) / truth;
+            worst = error > worst || error != error ? error : worst;
+        }
+        const std::vector<float> o = expsOf(*table, outside);
+        ends = ends && o[1] == o[0] && o[2] == o[0] && o[4] == o[3] && o[5] == o[3] && o[6] != o[6] && o[7] == 1.0f &&
+               o[0] > 0.0f && o[3] < inf;
+        if (first.empty()) first = e;
+        alike = alike && sameBits(e, first);
+    }
+    allPassed &= check(worst <= EXP_ERROR_MOST && ends && alike,
+                       "net kernel: the engine's e^x lies within " + shortNumber(EXP_ERROR_MOST) + " of the true "
+                           "value, relative, from -87 to 87, stays at its ends beyond them, leaves what is no number "
+                           "alone, and is the same bits in every kernel table (got largest error " +
+                           shortNumber(worst) + " over " + std::to_string(EXP_POINTS) + " numbers, ends " +
+                           (ends ? "held" : "NOT held") + ", " + std::to_string(tables.size()) +
+                           (alike ? " tables alike)" : " tables NOT alike)"));
+}
+
+// --- a small .onnx file made in code ---
+
+// The protobuf wire format as far as such a file needs it: a field is its number and its kind, then a varint
+// (kind 0), four bytes (kind 5) or a length and that many bytes (kind 2)
+void putVarint(std::string& out, std::uint64_t v) {
+    for (; v >= 0x80; v >>= 7) out.push_back(static_cast<char>((v & 0x7F) | 0x80));
+    out.push_back(static_cast<char>(v));
+}
+
+void putWhole(std::string& out, int field, std::int64_t v) {
+    putVarint(out, static_cast<std::uint64_t>(field) << 3);
+    putVarint(out, static_cast<std::uint64_t>(v));
+}
+
+void putFloat(std::string& out, int field, float v) {
+    putVarint(out, (static_cast<std::uint64_t>(field) << 3) | 5);
+    char bytes[sizeof(float)];
+    std::memcpy(bytes, &v, sizeof(float));
+    out.append(bytes, sizeof(float));
+}
+
+void putBytes(std::string& out, int field, const std::string& bytes) {
+    putVarint(out, (static_cast<std::uint64_t>(field) << 3) | 2);
+    putVarint(out, bytes.size());
+    out += bytes;
+}
+
+// ONNX's AttributeProto: 1 name, 20 the kind of value (1 a float, 2 a whole number, 3 text, 7 whole numbers) and
+// the value in the field of its kind (2, 3, 4, 8)
+std::string floatAttribute(const char* name, float v) {
+    std::string a;
+    putBytes(a, 1, name);
+    putFloat(a, 2, v);
+    putWhole(a, 20, 1);
+    return a;
+}
+
+std::string wholeAttribute(const char* name, std::int64_t v) {
+    std::string a;
+    putBytes(a, 1, name);
+    putWhole(a, 3, v);
+    putWhole(a, 20, 2);
+    return a;
+}
+
+std::string textAttribute(const char* name, const char* v) {
+    std::string a;
+    putBytes(a, 1, name);
+    putBytes(a, 4, v);
+    putWhole(a, 20, 3);
+    return a;
+}
+
+std::string wholesAttribute(const char* name, std::initializer_list<int> values) {
+    std::string a;
+    putBytes(a, 1, name);
+    for (int v : values) putWhole(a, 8, v);
+    putWhole(a, 20, 7);
+    return a;
+}
+
+// NodeProto: 1 its inputs, 2 its output, 4 the operator, 5 its attributes
+std::string nodeOf(const char* op, std::initializer_list<const char*> inputs, const char* output,
+                   const std::vector<std::string>& attributes) {
+    std::string node;
+    for (const char* input : inputs) putBytes(node, 1, input);
+    putBytes(node, 2, output);
+    putBytes(node, 4, op);
+    for (const std::string& a : attributes) putBytes(node, 5, a);
+    return node;
+}
+
+// TensorProto: 1 its dimensions, 2 the type of its numbers (1 float, 11 double), 8 its name, 9 the numbers' bytes
+std::string tensorOf(const char* name, std::initializer_list<int> shape, const std::vector<float>& values,
+                     int dataType) {
+    std::string tensor;
+    for (int d : shape) putWhole(tensor, 1, d);
+    putWhole(tensor, 2, dataType);
+    putBytes(tensor, 8, name);
+    putBytes(tensor, 9, std::string(reinterpret_cast<const char*>(values.data()), values.size() * sizeof(float)));
+    return tensor;
+}
+
+// ValueInfoProto of floats in a fixed shape: 1 name, 2 type { 1 tensor { 1 float, 2 shape { 1 dimension { 1 size }}}}
+std::string valueOf(const char* name, std::initializer_list<int> shape) {
+    std::string dimensions;
+    for (int d : shape) {
+        std::string dimension;
+        putWhole(dimension, 1, d);
+        putBytes(dimensions, 1, dimension);
+    }
+    std::string tensor, type, value;
+    putWhole(tensor, 1, 1);
+    putBytes(tensor, 2, dimensions);
+    putBytes(type, 1, tensor);
+    putBytes(value, 1, name);
+    putBytes(value, 2, type);
+    return value;
+}
+
+// The small graph: x, 2 x 5 x 7 whole numbers, through a 3 x 3 convolution with a bias into three maps, a clip and
+// a division by four. Every number in it is small and whole, so every sum is exact in whatever order it is taken,
+// and both kinds of loops have to give the very numbers worked out below. Clip and division stand alone here; in
+// the three nets they only come inside a hardswish.
+constexpr int SMALL_IN = 2, SMALL_OUT = 3, SMALL_H = 5, SMALL_W = 7;
+constexpr int SMALL_LOW = -20, SMALL_HIGH = 20, SMALL_DIVISOR = 4;
+
+std::vector<float> smallInput() {
+    std::vector<float> x(SMALL_IN * SMALL_H * SMALL_W);
+    for (size_t i = 0; i < x.size(); i++) x[i] = static_cast<float>(static_cast<int>(i * 5 % 9) - 4);
+    return x;
+}
+
+std::vector<float> smallWeights() {
+    std::vector<float> w(SMALL_OUT * SMALL_IN * 3 * 3);
+    for (size_t k = 0; k < w.size(); k++) w[k] = static_cast<float>(static_cast<int>(k * 7 % 5) - 2);
+    return w;
+}
+
+std::vector<float> smallBias() { return {1.0f, -3.0f, 5.0f}; }
+
+// The small graph's answer by the operators' definitions, in whole numbers until the division
+std::vector<float> smallAnswer() {
+    const std::vector<float> x = smallInput(), w = smallWeights(), b = smallBias();
+    std::vector<float> y(SMALL_OUT * SMALL_H * SMALL_W);
+    for (int co = 0; co < SMALL_OUT; co++) {
+        for (int oy = 0; oy < SMALL_H; oy++) {
+            for (int ox = 0; ox < SMALL_W; ox++) {
+                int sum = static_cast<int>(b[co]);
+                for (int ci = 0; ci < SMALL_IN; ci++) {
+                    for (int ky = 0; ky < 3; ky++) {
+                        for (int kx = 0; kx < 3; kx++) {
+                            const int iy = oy + ky - 1, ix = ox + kx - 1;
+                            if (iy < 0 || iy >= SMALL_H || ix < 0 || ix >= SMALL_W) continue;
+                            sum += static_cast<int>(w[((co * SMALL_IN + ci) * 3 + ky) * 3 + kx]) *
+                                   static_cast<int>(x[(ci * SMALL_H + iy) * SMALL_W + ix]);
+                        }
+                    }
+                }
+                const int held = (std::min)((std::max)(sum, SMALL_LOW), SMALL_HIGH);
+                y[(co * SMALL_H + oy) * SMALL_W + ox] = static_cast<float>(held) / static_cast<float>(SMALL_DIVISOR);
+            }
+        }
+    }
+    return y;
+}
+
+// What a small file is given wrong, to see it refused
+enum class Wrong {
+    Nothing,
+    Operator,
+    AttributeNotKnown,
+    AttributeMissing,
+    AttributeKind,
+    DataType,
+    OperatorSet,
+    CutShort
+};
+
+// The small graph as an .onnx file - ModelProto: 1 the format's version, 8 the operator set { 2 its version }, 7 the
+// graph { 1 nodes, 5 weights, 11 input, 12 output } - with one thing wrong where asked
+std::string smallFile(Wrong wrong) {
+    std::vector<std::string> window = {wholesAttribute("dilations", {1, 1}), wholeAttribute("group", 1),
+                                       wholesAttribute("kernel_shape", {3, 3}), wholesAttribute("pads", {1, 1, 1, 1})};
+    if (wrong != Wrong::AttributeMissing) window.push_back(wholesAttribute("strides", {1, 1}));
+    if (wrong == Wrong::AttributeNotKnown) window.push_back(textAttribute("auto_pad", "NOTSET"));
+    const std::string low = wrong == Wrong::AttributeKind ? wholeAttribute("min", SMALL_LOW)
+                                                           : floatAttribute("min", static_cast<float>(SMALL_LOW));
+    std::string graph;
+    putBytes(graph, 1, nodeOf("Conv", {"x", "w", "b"}, "c", window));
+    putBytes(graph, 1, nodeOf(wrong == Wrong::Operator ? "Gather" : "Clip", {"c"}, "k",
+                              {low, floatAttribute("max", static_cast<float>(SMALL_HIGH))}));
+    putBytes(graph, 1, nodeOf("Div", {"k", "four"}, "y", {}));
+    putBytes(graph, 5, tensorOf("w", {SMALL_OUT, SMALL_IN, 3, 3}, smallWeights(), wrong == Wrong::DataType ? 11 : 1));
+    putBytes(graph, 5, tensorOf("b", {SMALL_OUT}, smallBias(), 1));
+    putBytes(graph, 5, tensorOf("four", {1}, {static_cast<float>(SMALL_DIVISOR)}, 1));
+    putBytes(graph, 11, valueOf("x", {1, SMALL_IN, SMALL_H, SMALL_W}));
+    putBytes(graph, 12, valueOf("y", {1, SMALL_OUT, SMALL_H, SMALL_W}));
+    std::string operatorSet, file;
+    putWhole(operatorSet, 2, wrong == Wrong::OperatorSet ? 14 : 9);
+    putWhole(file, 1, 8);
+    putBytes(file, 8, operatorSet);
+    putBytes(file, 7, graph);
+    if (wrong == Wrong::CutShort) file.resize(file.size() - 9);
+    return file;
+}
+
+void checkNetSmallGraph(bool& allPassed) {
+    const std::string file = smallFile(Wrong::Nothing);
+    std::string error;
+    const std::shared_ptr<const net::Model> model = net::loadOnnx(file.data(), file.size(), error);
+    const std::vector<float> truth = smallAnswer(), input = smallInput();
+    const std::vector<float> best = model ? pass(model, net::Isa::Best, input) : std::vector<float>();
+    const std::vector<float> plain = model ? pass(model, net::Isa::Plain, input) : std::vector<float>();
+    auto alike = [&](const std::vector<float>& answer) {
+        size_t n = 0;
+        for (size_t i = 0; i < answer.size() && i < truth.size(); i++) n += answer[i] == truth[i];
+        return n;
+    };
+    allPassed &= check(model && best.size() == truth.size() && plain.size() == truth.size() &&
+                           alike(best) == truth.size() && alike(plain) == truth.size(),
+                       "net kernel: a graph made in code - a 3x3 convolution with a bias, a clip and a division, all "
+                           "in small whole numbers - gives the numbers worked out by the operators' definitions, "
+                           "with this CPU's fastest loops and with the plain ones (got " +
+                           std::to_string(alike(best)) + " / " + std::to_string(alike(plain)) + " of " +
+                           std::to_string(truth.size()) + (model ? "" : ", " + error) + ")");
+}
+
+// A file with one thing wrong is refused, and the reason names the thing (`named`; none for a file cut short,
+// whose reason only says that no model is in the bytes)
+void checkNetRefusal(bool& allPassed, Wrong wrong, const char* what, const char* named) {
+    const std::string file = smallFile(wrong);
+    std::string error;
+    const std::shared_ptr<const net::Model> model = net::loadOnnx(file.data(), file.size(), error);
+    allPassed &= check(!model && !error.empty() && (!named || error.find(named) != std::string::npos),
+                       std::string("net kernel: a file with ") + what + " is refused" +
+                           (named ? ", and the reason names it" : " with a reason") + " (got '" + error + "')");
+}
+
+}  // namespace
+
+void checkNet(bool& allPassed) {
+    checkNetExp(allPassed);
+    checkLineNet(allPassed, "textline.onnx", "TEXTLINE_MODEL", TEXTLINE_BEST_P);
+    checkLineNet(allPassed, "textline_five.onnx", "TEXTLINE_MODEL_FIVE", TEXTLINE_FIVE_BEST_P);
+    checkFinderNet(allPassed);
+    checkNetSmallGraph(allPassed);
+    checkNetRefusal(allPassed, Wrong::Operator, "an operator the engine does not know", "Gather");
+    checkNetRefusal(allPassed, Wrong::AttributeNotKnown, "an attribute the engine does not know", "auto_pad");
+    checkNetRefusal(allPassed, Wrong::AttributeMissing, "an attribute left out", "strides");
+    checkNetRefusal(allPassed, Wrong::AttributeKind, "a whole number where an attribute is a float", "min");
+    checkNetRefusal(allPassed, Wrong::DataType, "weights in doubles", "data type 11");
+    checkNetRefusal(allPassed, Wrong::OperatorSet, "an operator set past the ones it knows", "14");
+    checkNetRefusal(allPassed, Wrong::CutShort, "its last bytes missing", nullptr);
+}
+
+}  // namespace selftest_detail
