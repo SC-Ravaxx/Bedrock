@@ -3,12 +3,12 @@
 #include "Lang.h"
 
 #include "MiniJson.h"
+#include "TextTools.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <random>
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -569,16 +569,11 @@ std::string PhoneServer::jsonString(const std::string& text) {
 }
 
 std::string PhoneServer::newToken() {
-    std::random_device random;
-    static const char HEX[] = "0123456789abcdef";
-    std::string token;
-    for (int i = 0; i < 12; i++) token += HEX[random() & 15];
-    return token;
+    return TextTools::randomHex(12);
 }
 
 bool PhoneServer::tokenOk(const std::string& token) {
-    if (token.size() < 8 || token.size() > 32) return false;
-    return std::all_of(token.begin(), token.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+    return token.size() >= 8 && token.size() <= 32 && TextTools::isLowerHex(token);
 }
 
 std::string PhoneServer::lanAddress() {

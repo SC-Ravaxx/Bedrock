@@ -694,6 +694,17 @@ void checkCoreHelpers(bool& allPassed) {
                            "Text tools: a code point goes into UTF-8 in one byte to U+007F, two to U+07FF, three to "
                            "U+FFFF and four to U+10FFFF");
     }
+    // ---- lower-case hex: the ids and tokens Bedrock draws and is handed back ----
+    {
+        const std::string a = Text::randomHex(12), b = Text::randomHex(12), id = Text::randomHex(32);
+        allPassed &= check(a.size() == 12 && Text::isLowerHex(a) && a != b && id.size() == 32 && Text::isLowerHex(id) &&
+                               Text::isLowerHex("0123456789abcdef") && !Text::isLowerHex("") &&
+                               !Text::isLowerHex("0A") && !Text::isLowerHex("g") &&
+                               SCMiner::Updater::validInstallId(id) && SCMiner::PhoneServer::tokenOk(a) &&
+                               !SCMiner::PhoneServer::tokenOk(a.substr(0, 7)),
+                           "Text tools: a random id is lower-case hex of the length asked for, and two are not the "
+                           "same; hex is 0-9 and a-f alone, and an empty text is none");
+    }
 }
 
 }  // namespace selftest_detail

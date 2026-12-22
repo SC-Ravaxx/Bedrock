@@ -10,6 +10,7 @@
 #include "GameLogLine.h"
 #include "MiniJson.h"
 #include "TextField.h"
+#include "TextTools.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,14 +22,6 @@ namespace Crews {
 namespace {
 
 const char* const DOT = "  \xC2\xB7  ";   // "  ·  ": what parts of a line are put together with
-
-bool isLowerHex(const std::string& s, size_t length) {
-    if (s.size() != length) return false;
-    for (char c : s) {
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
-    }
-    return true;
-}
 
 // A control character, as the service refuses one in a line: C0, DEL, C1
 bool isControl(char32_t c) {
@@ -354,7 +347,9 @@ Posted posted(const std::string& json) {
     if (!parsed(json, answer) || !saysOk(answer)) return out;
     Posted got;
     if (!textMember(answer, "id", got.id) || !idFits(got.id)) return out;
-    if (!textMember(answer, "token", got.token) || !isLowerHex(got.token, 32)) return out;
+    if (!textMember(answer, "token", got.token) || got.token.size() != 32 || !TextTools::isLowerHex(got.token)) {
+        return out;
+    }
     if (!wholeNumber(answer.find("ends"), 1, 1LL << 52, got.ends)) return out;
     got.read = true;
     return got;
@@ -397,7 +392,7 @@ PostRefusal postRefusal(Outcome outcome, const std::string& code) {
 }
 
 bool idFits(const std::string& id) {
-    return isLowerHex(id, 16);
+    return id.size() == 16 && TextTools::isLowerHex(id);
 }
 
 std::string path(const std::string& id, const char* what) {

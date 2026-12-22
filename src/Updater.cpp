@@ -15,7 +15,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <random>
 #include <sstream>
 #include <vector>
 
@@ -142,11 +141,7 @@ void Updater::configure(const std::string& manifestUrl, bool enabled) {
 }
 
 bool Updater::validInstallId(const std::string& id) {
-    if (id.size() != 32) return false;
-    for (char c : id) {
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
-    }
-    return true;
+    return id.size() == 32 && TextTools::isLowerHex(id);
 }
 
 std::string Updater::installId(const std::string& file) {
@@ -158,15 +153,7 @@ std::string Updater::installId(const std::string& file) {
             if (validInstallId(kept)) return kept;
         }
     }
-    // random_device is the system's own source on both: rand_s on Windows,
-    // /dev/urandom on Linux
-    std::random_device random;
-    static const char* const HEX = "0123456789abcdef";
-    std::string id;
-    for (int word = 0; word < 4; word++) {
-        const unsigned int value = random();
-        for (int nibble = 0; nibble < 8; nibble++) id += HEX[(value >> (nibble * 4)) & 15];
-    }
+    const std::string id = TextTools::randomHex(32);
     return WholeFile::write(file, WholeFile::textMode(id + "\n")) ? id : std::string();
 }
 

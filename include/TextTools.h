@@ -32,6 +32,13 @@ std::string upperAscii(std::string text);
 // to match.
 bool sameAscii(std::string_view a, std::string_view b);
 
+// True where `s` is not empty and every byte of it is 0-9 or a-f: the form of
+// the ids and tokens Bedrock draws (randomHex) and is handed back
+bool isLowerHex(std::string_view s);
+// `digits` of lower-case hex from the system's own random source
+// (random_device: rand_s on Windows, /dev/urandom on Linux), eight to a draw
+std::string randomHex(std::size_t digits);
+
 // The fields of `text` between `sep`, empty ones too, as a std::getline loop
 // gives them: none after a separator that ends the text, and none at all for
 // an empty text. "a\t\tb" has three, "a\t" one, "\t" one that is empty.

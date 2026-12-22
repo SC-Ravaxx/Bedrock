@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <random>
 
 namespace SCMiner {
 namespace TextTools {
@@ -55,6 +56,25 @@ bool sameAscii(std::string_view a, std::string_view b) {
         if (lowerOf(a[i]) != lowerOf(b[i])) return false;
     }
     return true;
+}
+
+bool isLowerHex(std::string_view s) {
+    if (s.empty()) return false;
+    for (char c : s) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+    }
+    return true;
+}
+
+std::string randomHex(std::size_t digits) {
+    static const char* const HEX = "0123456789abcdef";
+    std::random_device random;
+    std::string out;
+    while (out.size() < digits) {
+        const unsigned int value = random();
+        for (int nibble = 0; nibble < 8 && out.size() < digits; nibble++) out += HEX[(value >> (nibble * 4)) & 15];
+    }
+    return out;
 }
 
 std::vector<std::string> split(std::string_view text, char sep) {
