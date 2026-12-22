@@ -221,6 +221,11 @@ void Application::processScanWithGUI() {
     // whichever candidate happened to be first.
     const int debugSlot = debugCounter % 40;
     debugCounter++;
+    // A line of scan_log.csv with the scan's time up to it: every way out of the scan logs through here
+    auto logLine = [&](const std::string& result, int value, double conf, int agree) {
+        scanLine_.scanMs = msSince(scanStart);
+        logScan(debugSlot, result, value, conf, agree);
+    };
 
     // Try the candidates in order and keep the first one that reads as a real
     // table value. This is what makes tracking self-correcting: locking onto
@@ -237,8 +242,6 @@ void Application::processScanWithGUI() {
     // cleanly: no hesitant glyph resolved, no pin slid into place. See the
     // read count below - this is what lets such a value be shown at all.
     bool cleanUnknown = false;
-    double winningPin = 0.0;        // the pin beside the winning row, 0..1
-    bool winningSeparator = false;  // its thousands comma was seen
     cv::Rect winningPlate;   // where the plate sat inside the winning crop
     cv::Rect winningDigits;  // ...and the row its figures were read from (the marker label's ink)
     int ocrTries = 0;
@@ -316,8 +319,6 @@ void Application::processScanWithGUI() {
             continue;
         }
         if (glyphValue) {
-            std::string glyphName;
-            int glyphCluster = 0;
             // A reading that needed a hesitant glyph resolved has to be
             // cleaner than one read outright: in sun glare the digits bloat
             // into lumps that fit several templates, and letting those be
@@ -395,8 +396,6 @@ void Application::processScanWithGUI() {
                 fromGlyphs = true;
                 winningPlate = glyphReading.plate;
                 winningDigits = glyphReading.digitBox;
-                winningPin = glyphReading.pinScore;
-                winningSeparator = glyphReading.separator;
                 voiceNow = SignatureVoice{true, false, false};
 
                 if (opinion) {
@@ -491,8 +490,6 @@ void Application::processScanWithGUI() {
         // shown with confidence. Two readers agreeing is evidence.
         if (*value != glyphReading.value) continue;
 
-        std::string exactName;
-        int exactCluster = 0;
         const bool exact = analyzer_.isKnownSignature(*value);
 
         if (exact || !recognizedValue) {
@@ -535,8 +532,6 @@ void Application::processScanWithGUI() {
             cleanUnknown = false;
             winningPlate = tried.reading.plate;
             winningDigits = tried.reading.digitBox;
-            winningPin = tried.reading.pinScore;
-            winningSeparator = tried.reading.separator;
             // the line alone - with the glyph reader's own figures where they
             // spell the same value but missed its bars
             voiceNow = SignatureVoice{tried.reading.value == opinion.value, true, false};
@@ -582,8 +577,7 @@ void Application::processScanWithGUI() {
 
     if (!recognizedValue) {
         std::cout << "x" << std::flush;  // OCR failed
-        scanLine_.scanMs = msSince(scanStart);
-        logScan(debugSlot, "no-read", 0, 0.0, 0);
+        logLine("no-read", 0, 0.0, 0);
         // Keep failures in their own ring: the normal buffer is overwritten
         // within seconds of scanning, so the frames worth investigating would
         // be gone by the time anyone looks at them
@@ -600,8 +594,7 @@ void Application::processScanWithGUI() {
     // out-of-range reading instead of dropping it silently.
     if (scannedValue < 1500 || scannedValue > MAX_VALID_SIGNATURE + 5000) {
         std::cout << "." << std::flush;  // out of range
-        scanLine_.scanMs = msSince(scanStart);
-        logScan(debugSlot, "out-of-range", scannedValue, confidence, agreement);
+        logLine("out-of-range", scannedValue, confidence, agreement);
         return;
     }
 
@@ -635,8 +628,7 @@ void Application::processScanWithGUI() {
             const int value = recent.value;
             if (fragmentOf(scannedValue, value)) {
                 std::cout << "f" << std::flush;
-                scanLine_.scanMs = msSince(scanStart);
-                logScan(debugSlot, "fragment-of-" + std::to_string(value), scannedValue, confidence, agreement);
+                logLine("fragment-of-" + std::to_string(value), scannedValue, confidence, agreement);
                 scannedValue = value;
                 exactValue = analyzer_.isKnownSignature(value);
                 repairedRead = true;   // a fragment is never single-frame proof
@@ -727,8 +719,6 @@ void Application::processScanWithGUI() {
                                    confidence >= SINGLE_FRAME_CONFIDENCE &&
                                    (fromGlyphs || agreement >= 3)) ||
                                   (exactValue && bothAgreed);
-    (void)winningPin;
-    (void)winningSeparator;
 
     // A repaired reading repeats itself: the same plate in the same light
     // is read the same wrong way again ("16,960" repaired to 18,000 twice in
@@ -741,8 +731,7 @@ void Application::processScanWithGUI() {
 
     if (!singleFrameProof && consistentCount < requiredReads) {
         std::cout << "?" << std::flush;  // uncertain, wait for confirmation
-        scanLine_.scanMs = msSince(scanStart);
-        logScan(debugSlot, "held-back", scannedValue, confidence, agreement);
+        logLine("held-back", scannedValue, confidence, agreement);
         return;
     }
     // ...and the readings must come from both readers, or from the glyph
@@ -752,15 +741,12 @@ void Application::processScanWithGUI() {
     // the display keeps what it showed.
     if (!heardEnough(voices)) {
         std::cout << "?" << std::flush;
-        scanLine_.scanMs = msSince(scanStart);
-        logScan(debugSlot, "held-one-reader", scannedValue, confidence, agreement);
+        logLine("held-one-reader", scannedValue, confidence, agreement);
         return;
     }
 
     std::cout << "\n[OCR: " << scannedValue << " (" << (int)confidence << "%)]" << std::flush;
-    scanLine_.scanMs = msSince(scanStart);
-    logScan(debugSlot, singleFrameProof ? "accepted-flash" : "accepted",
-            scannedValue, confidence, agreement);
+    logLine(singleFrameProof ? "accepted-flash" : "accepted", scannedValue, confidence, agreement);
 
     // A signature read while the window shows a rock whose panel the last
     // look did not find: the player is scanning again
