@@ -525,6 +525,22 @@ void checkSessionRecording(bool& allPassed) {
                                "no_such_head, no_such_module",
                        "the ids a check names are looked up in the tables of lasers, modules, gadgets and ships, the "
                        "missing ones named");
+    // ...and the guards a check sets the data folder and the fits generation
+    // with: its own inside the block, as they were after it
+    {
+        const std::filesystem::path dataBefore = SCMiner::AppPaths::data();
+        const int fitsBefore = SCMiner::fitsGeneration(), other = fitsBefore == 5 ? 4 : 5;
+        const TempFolder temp("guards");
+        bool inside = false;
+        {
+            const DataFolder ownData(temp.path());
+            const FitsGeneration asked(other);
+            inside = SCMiner::AppPaths::data() == temp.path() && SCMiner::fitsGeneration() == other;
+        }
+        allPassed &= check(inside && SCMiner::AppPaths::data() == dataBefore && SCMiner::fitsGeneration() == fitsBefore,
+                           "a check's data folder and fits generation are its own inside its block, and as they were "
+                           "after it");
+    }
 }
 
 }  // namespace selftest_detail

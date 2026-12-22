@@ -365,7 +365,7 @@ void checkBlueprintLog(bool& allPassed) {
                 << "owned\t2026-11-29T10:00:00\tFS-9 LMG\tlog (no row in this build)\n"
                 << "owned\t2026-11-29T10:05:00\tMade-Up Blueprint Of No Build\tlog (no row in this build)\n";
         }
-        SCMiner::AppPaths::useDataFolder(root);
+        const DataFolder ownData(root);
         std::string source, saved;
         bool unknownKept = false;
         {
@@ -376,7 +376,6 @@ void checkBlueprintLog(bool& allPassed) {
             lib.save();
         }
         SCMiner::WholeFile::read(root / SCMiner::BlueprintLibrary::FILE_NAME, saved);
-        SCMiner::AppPaths::useDataFolder({});
         fs::remove_all(root, ec);
         allPassed &= check(lmg >= 0 && source == "log" && unknownKept &&
                                saved.find("FS-9 LMG\tlog") != std::string::npos &&
@@ -403,7 +402,7 @@ void checkBlueprintLog(bool& allPassed) {
         const fs::path root = fs::temp_directory_path(ec) / "bedrock_selftest_starters";
         fs::remove_all(root, ec);
         fs::create_directories(root, ec);
-        SCMiner::AppPaths::useDataFolder(root);
+        const DataFolder ownData(root);
         const int rifle = rowOf("P4-AR Rifle"), pistol = rowOf("S-38 Pistol");
         bool fresh = false, offHolds = false, onAgain = false;
         {
@@ -422,7 +421,6 @@ void checkBlueprintLog(bool& allPassed) {
             lib.setByHand(rifle, true);
             onAgain = lib.sourceOf(rifle) == "hand";
         }
-        SCMiner::AppPaths::useDataFolder({});
         fs::remove_all(root, ec);
         const bool fileKeepsTick = file.find("not-owned\t") != std::string::npos &&
                                    file.find("\tstart") == std::string::npos &&

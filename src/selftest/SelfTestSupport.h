@@ -189,6 +189,18 @@ struct DataFolder {
     DataFolder& operator=(const DataFolder&) = delete;
 };
 
+// The fits generation (setFitsGeneration) a check asks for while its block
+// runs, and back to what it was when the block ends
+struct FitsGeneration {
+    explicit FitsGeneration(int generation);
+    ~FitsGeneration();
+    FitsGeneration(const FitsGeneration&) = delete;
+    FitsGeneration& operator=(const FitsGeneration&) = delete;
+
+private:
+    int before_;
+};
+
 // Each area runs in a stack frame of its own, and the largest come near the 1 MB
 // main stack: a check that makes big objects (pictures, readers, steadiers) makes
 // them inside an immediately called lambda, `[&] { ... }();`.

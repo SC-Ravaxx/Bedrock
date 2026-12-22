@@ -164,15 +164,14 @@ void checkGameLogPlaces(bool& allPassed) {
         const auto now = fs::file_time_type::clock::now();
         fs::last_write_time(live / "logbackups" / "Game Build(1) 01.log", now - std::chrono::hours(3), ec);
         fs::last_write_time(live / "logbackups" / "Game Build(1) 02.log", now - std::chrono::hours(2), ec);
-        SCMiner::AppPaths::useDataFolder(root / "data");
         {
+            const DataFolder ownData(root / "data");
             SCMiner::BlueprintLibrary lib;
             lib.load();
             lib.setGameLog(live / "Game.log");
             lib.poll();   // the older backup, unsaved: one more waits
             lib.setGameLog(ptu / "Game.log");
         }
-        SCMiner::AppPaths::useDataFolder({});
         std::string kept;
         SCMiner::WholeFile::read(root / "data" / SCMiner::BlueprintLibrary::FILE_NAME, kept);
         allPassed &= check(kept.find("FS-9 LMG") != std::string::npos && kept.find("history_until") != std::string::npos,
@@ -376,19 +375,17 @@ void checkGenerationOffHead(bool& allPassed) {
     const SCMiner::MiningShip* golem = SCMiner::shipById("golem");
     const SCMiner::MiningLaser* pitman = SCMiner::laserById("drak_golem_s1");
     const auto otherHeads = [&](int generation) {
-        const int before = SCMiner::fitsGeneration();
-        SCMiner::setFitsGeneration(generation);
+        const FitsGeneration asked(generation);
         int taken = 0;
         for (int i = 0; golem && i < SCMiner::MINING_LASER_COUNT; i++) {
             const SCMiner::MiningLaser& l = SCMiner::MINING_LASERS[i];
             if (l.size == 1 && &l != pitman && SCMiner::laserFits(l, *golem)) taken++;
         }
-        SCMiner::setFitsGeneration(before);
         return taken;
     };
     std::vector<int> versions;
-    SCMiner::AppPaths::useDataFolder(temp.path() / "data");
     {
+        const DataFolder ownData(temp.path() / "data");
         SCMiner::BlueprintLibrary lib;
         lib.load();
         // LIVE, then the PTU, then LIVE again - the channel followed changes
@@ -401,7 +398,6 @@ void checkGenerationOffHead(bool& allPassed) {
             versions.push_back(lib.liveGameVersion());
         }
     }
-    SCMiner::AppPaths::useDataFolder({});
     const int liveGen = versions[1] / 10000, ptuGen = versions[3] / 10000;
     const std::string onLive = signatures(liveGen), onPtu = signatures(ptuGen);
     const int headsLive = otherHeads(liveGen), headsPtu = otherHeads(ptuGen);
@@ -811,8 +807,7 @@ void checkShipOffLog(bool& allPassed) {
         // well, and no other head is suggested to it. The Prospector keeps
         // its other heads, and in 4.10 the Golem takes every S1 head again.
         {
-            const int before = SCMiner::fitsGeneration();
-            SCMiner::setFitsGeneration(5);
+            const FitsGeneration five(5);
             bool pitmanAlone = SCMiner::laserFits(*pitman, *golem);
             for (int i = 0; i < SCMiner::MINING_LASER_COUNT; i++) {
                 const SCMiner::MiningLaser& l = SCMiner::MINING_LASERS[i];
@@ -828,7 +823,6 @@ void checkShipOffLog(bool& allPassed) {
             const bool prospectorSame = SCMiner::laserFits(*helix, *prospector);
             SCMiner::setFitsGeneration(4);
             const bool every410 = SCMiner::laserFits(*helix, *golem) && SCMiner::suggestLasers(rock, 1, golem).size() > 1;
-            SCMiner::setFitsGeneration(before);
             allPassed &= check(pitmanAlone && keeps && pitmanSuggested && prospectorSame && every410,
                                "from Star Citizen 5.0 the Golem takes the Pitman alone, from its HUD too, and is "
                                "suggested no other head; the Prospector keeps its other heads, and in 4.10 the Golem "
@@ -861,9 +855,8 @@ void checkShipOffLog(bool& allPassed) {
                 return n;
             };
             bool five = false, four = false;
-            const int before = SCMiner::fitsGeneration();
             if (hyun && mole) {
-                SCMiner::setFitsGeneration(5);
+                const FitsGeneration atFive(5);
                 const int prospectorHeads = headsTaken(*prospector), hyunHeads = headsTaken(*hyun);
                 MinerGUI::ShipFit prospectorFit = fits[0];
                 const bool fromHud = MinerGUI::fitTakes(prospectorFit, *pitman, {}) &&
@@ -879,7 +872,6 @@ void checkShipOffLog(bool& allPassed) {
                        headsTaken(*prospector) == prospectorHeads - 1 && headsTaken(*hyun) == hyunHeads - 1 &&
                        SCMiner::laserFits(*pitman, *golem) && suggested(*golem) && !SCMiner::laserFits(*pitman, *mole);
             }
-            SCMiner::setFitsGeneration(before);
             allPassed &= check(five && four,
                                "from Star Citizen 5.0 the Pitman goes on every S1 gimbal: the Prospector and the Hyun "
                                "are offered it among their S1 heads, the Prospector takes it from its HUD, the Golem "

@@ -139,4 +139,10 @@ DataFolder::DataFolder(const std::filesystem::path& folder) { SCMiner::AppPaths:
 
 DataFolder::~DataFolder() { SCMiner::AppPaths::useDataFolder({}); }
 
+FitsGeneration::FitsGeneration(int generation) : before_(SCMiner::fitsGeneration()) {
+    SCMiner::setFitsGeneration(generation);
+}
+
+FitsGeneration::~FitsGeneration() { SCMiner::setFitsGeneration(before_); }
+
 }  // namespace selftest_detail

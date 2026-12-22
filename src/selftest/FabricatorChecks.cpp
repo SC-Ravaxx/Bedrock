@@ -290,7 +290,7 @@ void checkKioskSource(bool& allPassed) {
               "owned\t2026-11-02 10:00\tField Recon Suit Arms\thand\n"
               "owned\t2026-10-01 12:00\tField Recon Suit Core\tassumed: ship in distress\n"
               "not-owned\t2026-11-20 09:00\tfield recon suit legs\thand\n");
-    SCMiner::AppPaths::useDataFolder(temp.path());
+    const DataFolder ownData(temp.path());
     bool marked = false, kept = false, back = false, logged = false;
     {
         SCMiner::BlueprintLibrary lib;
@@ -321,7 +321,6 @@ void checkKioskSource(bool& allPassed) {
         lib.feedLine(gamelog::at("2026-08-27", "22:10:00") + gamelog::receivedBlueprint("Arclight Pistol"), scan);
         logged = lib.sourceOf(missing) == "log" && lib.stamps()[missing] == "2026-08-27 22:10";
     }
-    SCMiner::AppPaths::useDataFolder({});
     allPassed &= check(marked && kept, "Fabricator: a blueprint seen at the kiosk is owned, new where it was not - one "
                                        "ticked off by hand too; the log's and the hand's stay as they are, an assumed "
                                        "one is seen now");
