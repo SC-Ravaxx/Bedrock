@@ -12,25 +12,28 @@
 
 namespace {
 
+// A synthetic scanner readout: a "pin" blob, a gap, then the digits - the
+// layout the OCR pipeline expects - in the colours given
+cv::Mat makeReadoutImage(const std::string& digits, const cv::Scalar& sky, const cv::Scalar& pin,
+                         const cv::Scalar& ink) {
+    cv::Mat image(48, 260, CV_8UC3, sky);
+    cv::rectangle(image, cv::Rect(6, 14, 18, 22), pin, cv::FILLED);
+    cv::putText(image, digits, cv::Point(44, 36), cv::FONT_HERSHEY_SIMPLEX, 1.0, ink, 2, cv::LINE_AA);
+    return image;
+}
+
 // Renders a synthetic scanner readout: a "pin" blob, a gap, then bright
 // digits on a dark background - the same layout the OCR pipeline expects.
 cv::Mat makeSyntheticSignatureImage(const std::string& digits) {
-    cv::Mat image(48, 260, CV_8UC3, cv::Scalar(15, 15, 15));
-    cv::rectangle(image, cv::Rect(6, 14, 18, 22), cv::Scalar(230, 230, 230), cv::FILLED);
-    cv::putText(image, digits, cv::Point(44, 36), cv::FONT_HERSHEY_SIMPLEX,
-                1.0, cv::Scalar(235, 235, 235), 2, cv::LINE_AA);
-    return image;
+    return makeReadoutImage(digits, cv::Scalar(15, 15, 15), cv::Scalar(230, 230, 230), cv::Scalar(235, 235, 235));
 }
 
 // Renders the hard in-game case: orange digits on a bright cyan scanner sky.
 // In grayscale both tones are nearly identical - only the warm (R-B) channel
 // separates them.
 cv::Mat makeOrangeOnSkyImage(const std::string& digits) {
-    cv::Mat image(48, 260, CV_8UC3, cv::Scalar(235, 190, 25));   // BGR sky blue
-    cv::rectangle(image, cv::Rect(6, 14, 18, 22), cv::Scalar(30, 140, 250), cv::FILLED);
-    cv::putText(image, digits, cv::Point(44, 36), cv::FONT_HERSHEY_SIMPLEX,
-                1.0, cv::Scalar(30, 140, 250), 2, cv::LINE_AA);  // BGR orange
-    return image;
+    const cv::Scalar sky(235, 190, 25), orange(30, 140, 250);   // BGR
+    return makeReadoutImage(digits, sky, orange, orange);
 }
 
 }  // namespace
