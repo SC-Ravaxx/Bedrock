@@ -3,10 +3,6 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#include <bcrypt.h>
-#else
-#include <QByteArray>
-#include <QCryptographicHash>
 #endif
 
 #include <algorithm>
@@ -19,14 +15,11 @@
 #include <vector>
 
 #include "AppPaths.h"
+#include "GameFiles.h"
 #include "TextTools.h"
 #include "Versions.h"
 #include "WholeFile.h"
 #include "resource.h"
-
-#ifdef _WIN32
-#pragma comment(lib, "bcrypt.lib")
-#endif
 
 namespace SCMiner {
 namespace {
@@ -45,36 +38,6 @@ std::string hostOf(const std::string& url) {
     const size_t from = scheme + 3, to = url.find_first_of("/:?#", from);
     return TextTools::lowerAscii(url.substr(from, to == std::string::npos ? std::string::npos : to - from));
 }
-
-#ifdef _WIN32
-std::string sha256Of(const std::string& bytes) {
-    BCRYPT_ALG_HANDLE alg = nullptr;
-    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) return {};
-    unsigned char digest[32] = {};
-    BCRYPT_HASH_HANDLE hash = nullptr;
-    std::string out;
-    if (BCryptCreateHash(alg, &hash, nullptr, 0, nullptr, 0, 0) == 0) {
-        if (BCryptHashData(hash, (PUCHAR)bytes.data(), (ULONG)bytes.size(), 0) == 0 &&
-            BCryptFinishHash(hash, digest, sizeof(digest), 0) == 0) {
-            char hex[65] = {};
-            for (int i = 0; i < 32; i++) std::snprintf(hex + i * 2, 3, "%02x", digest[i]);
-            out.assign(hex, 64);
-        }
-        BCryptDestroyHash(hash);
-    }
-    BCryptCloseAlgorithmProvider(alg, 0);
-    return out;
-}
-
-#else  // Linux: on QCryptographicHash
-
-std::string sha256Of(const std::string& bytes) {
-    const QByteArray digest = QCryptographicHash::hash(
-        QByteArray::fromRawData(bytes.data(), (qsizetype)bytes.size()), QCryptographicHash::Sha256);
-    return digest.toHex().toStdString();
-}
-
-#endif  // _WIN32
 
 // A manifest's version is usable when it starts with a number: what stands
 // before its first dot (or the whole of it) is figures only - "4.10.0",
@@ -221,10 +184,8 @@ void Updater::downloadInBackground() {
             state_ = State::Failed;
             return;
         }
-        std::string digest = sha256Of(body);
-        std::transform(digest.begin(), digest.end(), digest.begin(), ::tolower);
-        std::string want = release.sha256;
-        std::transform(want.begin(), want.end(), want.begin(), ::tolower);
+        const std::string digest = GameFiles::sha256(body);
+        const std::string want = TextTools::lowerAscii(release.sha256);
         if (digest.empty() || digest != want) {
             // Not unpacked, not kept: what arrived is not what was promised
             setError(TR_NOOP("Checksum mismatch - Nothing was unpacked"));
