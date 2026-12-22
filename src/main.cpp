@@ -43,7 +43,6 @@
 #include "DataBackup.h"
 #include "GameFiles.h"
 #include "dev/DevCommands.h"
-#include "dev/NetAgainstDnn.h"
 
 namespace {
 
@@ -205,8 +204,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     bool scanPanelLive = false;
     std::string panelBenchDir, panelBenchOut;
     int panelBenchShard = 0, panelBenchShards = 1;
-    std::string netCompareFrom;   // --netcompare; leaves together with dnn
-    int netCompareShard = 0, netCompareShards = 1;
     std::string gaugeBenchDir, gaugeBenchPrefix, gaugeBenchOut;
     std::string updateCheckUrl;
     bool updateCheckAsked = false;
@@ -524,18 +521,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 i += 2;
             }
         }
-        else if (arg == "--netcompare" && i + 1 < __argc) {
-            // --netcompare <list file or folder> [shard shards]: dnn against Bedrock's own engine on the
-            // rows of saved pictures; leaves together with dnn (dev/NetAgainstDnn.h)
-            netCompareFrom = __argv[i + 1];
-            i += 1;
-            if (i + 2 < __argc && std::isdigit((unsigned char)__argv[i + 1][0]) &&
-                std::isdigit((unsigned char)__argv[i + 2][0])) {
-                netCompareShard = std::atoi(__argv[i + 1]);
-                netCompareShards = (std::max)(1, std::atoi(__argv[i + 2]));
-                i += 2;
-            }
-        }
         else if (arg == "--gaugebench" && i + 3 < __argc) {
             // --gaugebench <folder> <prefix> <out.csv>: the LASER RANGE gauge
             // on every frame whose name starts with <prefix>
@@ -719,13 +704,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     if (!panelBenchDir.empty()) {
         setupConsole(true);
         return runPanelBench(panelBenchDir, panelBenchOut, panelBenchShard, panelBenchShards);
-    }
-#endif  // BEDROCK_DEV_TOOLS
-
-#ifdef BEDROCK_DEV_TOOLS
-    if (!netCompareFrom.empty()) {
-        setupConsole(true);
-        return runNetCompare(netCompareFrom, netCompareShard, netCompareShards);
     }
 #endif  // BEDROCK_DEV_TOOLS
 

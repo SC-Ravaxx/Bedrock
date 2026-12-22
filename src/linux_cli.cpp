@@ -19,8 +19,6 @@
 #include "LinuxCapture.h"
 #include "ScreenCapture.h"
 
-#include "dev/NetAgainstDnn.h"
-
 #include <opencv2/opencv.hpp>
 
 #include <chrono>
@@ -250,8 +248,7 @@ int main(int argc, char** argv) {
                      "bedrock-read --shot <file.png>   save a picture of the game's window\n"
                      "bedrock-read --live              watch the game and report readings\n"
                      "bedrock-read --pipeline <frames> locate and read the marker in saved frames\n"
-                     "bedrock-read --panelbench <dir> <out.csv>  read the rock panel in every frame\n"
-                     "bedrock-read --netcompare <list|dir>  dnn against Bedrock's own engine on every picture\n";
+                     "bedrock-read --panelbench <dir> <out.csv>  read the rock panel in every frame\n";
         return 1;
     }
 
@@ -262,11 +259,6 @@ int main(int argc, char** argv) {
     if (first == "--panelbench") {
         if (argc < 4) { std::cerr << "--panelbench needs a folder and an output file\n"; return 1; }
         return runPanelBench(argv[2], argv[3], 0, 1);
-    }
-    // dnn against Bedrock's own engine on the rows of saved pictures; leaves together with dnn (dev/NetAgainstDnn.h)
-    if (first == "--netcompare") {
-        if (argc < 3) { std::cerr << "--netcompare needs a list file or a folder\n"; return 1; }
-        return runNetCompare(argv[2], 0, 1);
     }
     if (first == "--live") return live();
     if (first == "--shot") {

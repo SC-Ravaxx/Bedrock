@@ -17,7 +17,6 @@
 #include "EmbeddedData.h"
 #include "TextLineReader.h"
 
-#include <opencv2/dnn.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>

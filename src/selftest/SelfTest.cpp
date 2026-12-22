@@ -161,7 +161,6 @@ int runSelfTest() {
     checkLanguage(allPassed);
     checkLineBreaks(allPassed);
     checkLanguageFaces(allPassed);
-    checkNetAgainstDnn(allPassed);
 
     std::cout << "\n=== Self-test " << (allPassed ? "PASSED" : "FAILED") << " ===\n" << std::endl;
     return allPassed ? 0 : 1;

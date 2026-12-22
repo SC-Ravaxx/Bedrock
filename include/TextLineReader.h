@@ -17,9 +17,9 @@ namespace SCMiner {
 // reader of its own where the glyph reader gives up.
 //
 // The model is the recognition half of PaddleOCR - PP-OCRv4, 10.8 MB,
-// Apache-2.0 - run through OpenCV's dnn module, so nothing is added beside
-// the OpenCV Bedrock already carries. It reads one line of text, whatever
-// the font, the glow or the colour of the plate; it does not find lines.
+// Apache-2.0 - run by Bedrock's own engine (src/net/), so no library is
+// added for it. It reads one line of text, whatever the font, the glow or
+// the colour of the plate; it does not find lines.
 // Finding is what the glyph reader's locator and pin check do well, so the
 // two are put together that way round: the glyph reader says WHERE the
 // digits are (Reading::digitBox), this one says what they read.
@@ -46,7 +46,7 @@ public:
     TextLineReader& operator=(const TextLineReader&) = delete;
 
     // The model and its alphabet (one character per line, PaddleOCR's
-    // ppocr_keys_v1.txt). False when OpenCV could not build the net - the
+    // ppocr_keys_v1.txt). False when the engine does not take the file - the
     // scan then simply goes on with the glyph reader alone.
     bool load(const void* model, size_t modelBytes, const std::string& keys);
     // The exe carries two models of the same net, and the reader's owner

@@ -310,9 +310,6 @@ void checkTargetPing(bool& allPassed);
 void checkLanguage(bool& allPassed);
 void checkLineBreaks(bool& allPassed);
 void checkLanguageFaces(bool& allPassed);
-// The engine against OpenCV's dnn module on the self-test's pictures; leaves together with dnn (NetChecks.cpp).
-// Last: its looks at 5.0 panels are looks before for whatever panel check came after it.
-void checkNetAgainstDnn(bool& allPassed);
 
 }  // namespace selftest_detail
 

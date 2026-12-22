@@ -371,7 +371,6 @@ set(SOURCES
     src/dev/PingTools.cpp
     src/dev/LabelReplay.cpp
     src/dev/CursorLog.cpp
-    src/dev/NetAgainstDnn.cpp
     src/ScreenCapture.cpp
     src/DxgiCapture.cpp
     src/FrameRecorder.cpp
@@ -660,7 +659,6 @@ set(HEADERS
     src/net/NetExp.h
     src/net/NetFloatMode.h
     src/net/NetAsDnn.h
-    src/dev/NetAgainstDnn.h
     src/app/AppInternal.h
     src/selftest/SelfTestSupport.h
 )
@@ -755,7 +753,7 @@ else()
     # plate search, the channel splitting, the probe. Shared rather than
     # copied, so a fix to the locator reaches both platforms at once.
     add_library(bedrock_capture STATIC src/LinuxCapture.cpp src/PortalBus.cpp src/PortalCapture.cpp
-                src/ScreenCapture.cpp src/DevTools.cpp src/dev/NetAgainstDnn.cpp)
+                src/ScreenCapture.cpp src/DevTools.cpp)
     target_include_directories(bedrock_capture PUBLIC
         ${CMAKE_SOURCE_DIR}/include
         ${OpenCV_INCLUDE_DIRS}

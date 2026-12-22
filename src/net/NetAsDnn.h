@@ -1,8 +1,8 @@
-// The engine under the names the two readers call OpenCV's dnn module by (src/TextLineReader.cpp and
-// src/panel/FiveModel.cpp): a net read from the bytes of an .onnx file, given its input as a blob and asked for its
-// answer, and a picture's bytes laid out as such a blob. Only what those two files call is here. Each call does for
-// them what dnn's does - a blob's floats are worked out in dnn's arithmetic - and where dnn's would throw, or the
-// engine does not do what is asked, it throws a cv::Exception that says why.
+// The engine under the names of OpenCV's dnn module, which the two readers still call a net by
+// (src/TextLineReader.cpp and src/panel/FiveModel.cpp; dnn itself is not in the program): a net read from the bytes
+// of an .onnx file, given its input as a blob and asked for its answer, and a picture's bytes laid out as such a
+// blob. Only what those two files call is here. Where the engine does not do what is asked, a call throws a
+// cv::Exception that says why.
 #pragma once
 
 #include <opencv2/core.hpp>
@@ -43,10 +43,9 @@ private:
 Net readNetFromONNX(const char* bytes, size_t size);
 
 // A picture of 8-bit pixels in three colours as the blob of one picture: 1 x 3 x rows x columns floats, plane by
-// plane in the picture's order of colours, each (pixel - mean) * scale in the arithmetic of the dnn of the OpenCV
-// the program is built with - the difference in float, the product in double up to OpenCV 4.10 and in float from
-// 4.11 on. The picture is taken at its own size and its colours in their order: `size`, `swapRB` and `crop` are
-// dnn's parameters and must be left as they are here.
+// plane in the picture's order of colours, each (pixel - mean) * scale in float, as OpenCV's dnn made it from 4.11
+// on. The picture is taken at its own size and its colours in their order: `size`, `swapRB` and `crop` are dnn's
+// parameters and must be left as they are here.
 cv::Mat blobFromImage(const cv::Mat& image, double scale = 1.0, const cv::Size& size = cv::Size(),
                       const cv::Scalar& mean = cv::Scalar(), bool swapRB = false, bool crop = false);
 

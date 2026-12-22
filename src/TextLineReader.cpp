@@ -4,7 +4,6 @@
 
 #include <mutex>
 #include <opencv2/core/utility.hpp>
-#include <opencv2/dnn.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
