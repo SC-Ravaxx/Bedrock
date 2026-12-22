@@ -82,8 +82,8 @@ std::vector<unsigned char> madeRow() {
     return row;
 }
 
-// What a line net is given for a row's bytes: (v - 127.5) / 127.5, worked out the way the line reader's
-// blobFromImage call does it - the difference in float, the scaling in double
+// What a line net is given for a row's bytes: (v - 127.5) / 127.5, worked out as OpenCV's dnn up to 4.10 lays out
+// the line reader's blob - the difference in float, the scaling in double (from 4.11 on: rowInputInFloat)
 std::vector<float> rowInput() {
     const std::vector<unsigned char> row = madeRow();
     std::vector<float> input(row.size());

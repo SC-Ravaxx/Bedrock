@@ -11,6 +11,10 @@
 // Everything else - the depthwise sum by taps, the post ops, e^x - is done op for op alike and gives the same bits
 // in both. The AVX table fuses nothing: it gives the plain table's bits throughout.
 //
+// All this is said of results that are numbers. What is not a number stays not a number in every table; but where
+// two such values of different bits meet in a sum or a product, the one that comes out is picked by the order the
+// compiler gave the two operands - it can differ between tables, between places in a run and between compilers.
+//
 // The orders of the sums are those of OpenCV's dnn module (4.10) on a CPU with AVX2 and FMA, which read these nets
 // before the engine did: given the same numbers in, a tile, a depthwise sum and a post op give dnn's bits for the
 // shapes these nets have (for other shapes dnn has loops of its own, which the engine does not follow).
@@ -51,7 +55,8 @@ struct Kernels {
     void (*tile)(const float* A, const float* B, int K, float* C, int add);
     // One channel of a depthwise convolution with zero padding, by taps: out = start, then for ky and in it kx from
     // 0 up out = out + w[ky][kx] * in[iy][ix], the taps outside the picture left out. Every product is rounded on
-    // its own in both tables
+    // its own in every table. The padding above and on the left, pt and pl, is not below zero (the plan refuses a
+    // convolution with such a pad)
     void (*depthwiseTaps)(const float* in, int H, int W, const float* w, int kh, int kw, int sh, int sw, int pt,
                           int pl, float start, float* out, int OH, int OW);
     // n outputs side by side of a depthwise window of three by three whose taps all lie inside the three rows

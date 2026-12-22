@@ -1,7 +1,7 @@
 // The engine's inner loops, plain: what every x64 CPU runs, and the choice of table at run time (NetKernels.h).
-// Every operation here is one IEEE operation written out - a product, a sum, a comparison - so the bits do not
-// depend on the compiler or on a C library; the file is built without contraction of products and sums
-// (CMakeLists.txt).
+// Every operation here is one IEEE operation written out - a product, a sum, a comparison - so a number's bits do
+// not depend on the compiler or on a C library (NetKernels.h: what is not a number is another matter); the file is
+// built without contraction of products and sums (CMakeLists.txt).
 #include "NetKernels.h"
 #include "NetExp.h"
 
@@ -18,7 +18,7 @@ namespace net {
 
 namespace {
 
-// e^x as both tables make it (NetExp.h has the constants): x held inside the range whose results are ordinary
+// e^x as every table makes it (NetExp.h has the constants): x held inside the range whose results are ordinary
 // floats, n = x / ln 2 rounded half away from zero, r = x - n ln 2 in two steps, the polynomial in r by Horner's
 // rule, times 2^n
 inline float expOne(float given) {

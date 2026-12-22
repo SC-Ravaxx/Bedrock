@@ -3,7 +3,7 @@
 // forward pass). With them an answer depends on the bytes alone - not on a thread's settings - and no loop crawls
 // through denormal numbers, which these nets' weights hold by the thousand. Taken for a load, for a pass and for
 // every stripe of a loop on OpenCV's thread pool; given back at the end of each.
-// Not for the AVX2 file: it is inline code (NetKernels.h says why that file takes none).
+// Not for a fast table's file: it is inline code (NetKernels.h says why such a file takes none).
 #pragma once
 
 #include <xmmintrin.h>

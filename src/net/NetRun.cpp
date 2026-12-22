@@ -2,7 +2,7 @@
 // matrix products, nearly all of a pass - go through the kernel table's tile; the loops over them run on OpenCV's
 // thread pool, cut into stripes of whole units (a block of sixteen output cells, a channel, a row), and every unit
 // is worked out the same way whichever stripe or thread takes it. What is left is written here once, one IEEE
-// operation at a time, and is the same for both tables.
+// operation at a time, and is the same for every table.
 #include "NetFloatMode.h"
 #include "NetModel.h"
 #include "NetPlan.h"
@@ -211,7 +211,7 @@ float termByTerm(const float* const rows[3], const float* w, int x, int W, float
 // the window above or below the picture keeps its place with weights of 0; the outputs whose window lies inside the
 // picture's width are summed by the window's columns (Kernels::depthwiseColumns); the output at a padded left edge
 // and those from dnn's last full window on, which dnn works out one at a time, are summed term by term
-// (termByTerm) - the same in both tables
+// (termByTerm) - the same in every table
 void depthwiseByColumns(const Step& s, const Kernels& kernels, const float* in, const float* weights, float bias,
                         float* out) {
     const int first = s.pl > 0 ? 1 : 0;
