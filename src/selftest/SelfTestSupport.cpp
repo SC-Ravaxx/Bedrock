@@ -151,4 +151,15 @@ FitsGeneration::FitsGeneration(int generation) : before_(SCMiner::fitsGeneration
 
 FitsGeneration::~FitsGeneration() { SCMiner::setFitsGeneration(before_); }
 
+#ifdef _WIN32
+GdiplusRun::GdiplusRun() {
+    Gdiplus::GdiplusStartupInput input;
+    started = Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
+}
+
+GdiplusRun::~GdiplusRun() {
+    if (started) Gdiplus::GdiplusShutdown(token);
+}
+#endif
+
 }  // namespace selftest_detail

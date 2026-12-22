@@ -358,9 +358,8 @@ void checkMarkerLabelTick(bool& allPassed) {
     //      check's rule): the row is Windows' only, no WSL shot shows it ----
     {
         namespace D = SCMiner::gui_detail;
-        ULONG_PTR token = 0;
-        Gdiplus::GdiplusStartupInput input;
-        const bool started = Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
+        const GdiplusRun gdiplus;
+        const bool started = gdiplus.started;
         bool fit = started;
         std::string widths;
         if (started) {
@@ -399,7 +398,6 @@ void checkMarkerLabelTick(bool& allPassed) {
                           std::to_string((int)std::floor(room)) + " px";
             }
         }
-        if (started) Gdiplus::GdiplusShutdown(token);
         allPassed &= check(fit, "marker label: its box's words fit their row in Settings > Overlay at 100, 110 and "
                                 "125 % as GDI+ lays them out (" + widths + ")");
     }

@@ -204,6 +204,19 @@ private:
     int before_;
 };
 
+#ifdef _WIN32
+// GDI+ for one check: started, and shut down once the check's own GDI+
+// objects are gone (made after it)
+struct GdiplusRun {
+    ULONG_PTR token = 0;
+    bool started = false;
+    GdiplusRun();
+    ~GdiplusRun();
+    GdiplusRun(const GdiplusRun&) = delete;
+    GdiplusRun& operator=(const GdiplusRun&) = delete;
+};
+#endif
+
 // Each area runs in a stack frame of its own, and the largest come near the 1 MB
 // main stack: a check that makes big objects (pictures, readers, steadiers) makes
 // them inside an immediately called lambda, `[&] { ... }();`.

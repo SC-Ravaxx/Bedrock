@@ -491,9 +491,8 @@ void checkLineBreaks(bool& allPassed) {
     }
     {
 #ifdef _WIN32
-        ULONG_PTR token = 0;
-        Gdiplus::GdiplusStartupInput input;
-        const bool started = Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
+        const GdiplusRun gdiplus;
+        const bool started = gdiplus.started;
 #else
         const bool started = true;
 #endif
@@ -528,9 +527,6 @@ void checkLineBreaks(bool& allPassed) {
             for (const std::wstring& row : SCMiner::gui_detail::fittedRows(plain)) again += (again.empty() ? L"" : L" ") + row;
             english = again == words && plain.text.find(L'\n') != std::wstring::npos;
         }
-#ifdef _WIN32
-        if (started) Gdiplus::GdiplusShutdown(token);
-#endif
         allPassed &= check(fits && noSpace && noMark && english && lines >= 3,
                            "Line breaks: fitLines breaks a Chinese line with no space between its signs, every line "
                            "in its room, none starting with a closing mark, no space put in (" +

@@ -676,22 +676,6 @@ void checkRailOrder(bool& allPassed) {
 #ifdef _WIN32
 namespace {
 
-// GDI+ for one check: started, and shut down once the check's own GDI+
-// objects are gone (made after it)
-struct GdiplusRun {
-    ULONG_PTR token = 0;
-    bool started = false;
-    GdiplusRun() {
-        Gdiplus::GdiplusStartupInput input;
-        started = Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok;
-    }
-    ~GdiplusRun() {
-        if (started) Gdiplus::GdiplusShutdown(token);
-    }
-    GdiplusRun(const GdiplusRun&) = delete;
-    GdiplusRun& operator=(const GdiplusRun&) = delete;
-};
-
 // The columns of a picture drawn light on black that have ink in them (a
 // channel at 60 or more); none where the picture cannot be read
 std::vector<bool> inkColumns(Gdiplus::Bitmap& picture) {
