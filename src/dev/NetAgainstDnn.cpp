@@ -66,6 +66,8 @@ cv::Mat rowLaidOut(const cv::Mat& input) {
 // black 384 x 320 picture; its answer four maps of 48 x 40 cells
 constexpr int IN_W = 384, IN_H = 320, BAND_W = 378, BAND_H = 306, GRID_W = IN_W / 8, GRID_H = IN_H / 8;
 constexpr int CELLS = GRID_W * GRID_H, MAPS = 4;
+// The least band the finder is given, each way (the same place)
+constexpr int BAND_SIDE_LEAST = 64;
 
 cv::Mat bandLaidOut(const cv::Mat& bgr, const cv::Rect& band) {
     cv::Mat input = cv::Mat::zeros(IN_H, IN_W, CV_8UC3);
@@ -262,7 +264,7 @@ BandCompared FinderNets::compare(const cv::Mat& frame) {
     const cv::Mat bgr = five_detail::bgrOf(frame);
     if (bgr.type() != CV_8UC3) return compared;
     const cv::Rect band = five_detail::bandOf(bgr.size());
-    if (band.width < 64 || band.height < 64) return compared;
+    if (band.width < BAND_SIDE_LEAST || band.height < BAND_SIDE_LEAST) return compared;
     compared.has = true;
     const cv::Mat laid = bandLaidOut(bgr, band);
     const cv::Mat forDnn = cv::dnn::blobFromImage(laid), forEngine = net::as_dnn::blobFromImage(laid);
