@@ -18,6 +18,8 @@
 // count for. The list shows beside the rock the tally gave in its stretch and leaves with it (FiveListView).
 // Looks come in the order FiveListFeed gives them: no clock, no picture and no reader in here.
 
+#include "RockScans.h"
+
 #include <map>
 #include <optional>
 #include <string>
@@ -103,6 +105,9 @@ public:
     const FiveList& list() const { return list_; }
     int stretch() const { return stretch_; }
     bool proved() const { return !proved_.empty(); }
+    // Whether that list was read whole and alike on FIVE_LIST_READINGS looks of the stretch: a settled list always,
+    // one proved by the looks summed or by one reading that says the kept list not always
+    bool readAlike() const;
 
 private:
     // a list read in the stretch and the looks that read it
@@ -175,5 +180,11 @@ private:
     int stretch_ = -1;
     FiveList list_;
 };
+
+// What the list on view gives the rock scans' record (rock_scans.csv and the service, RockScans::Recorder::listed):
+// its parts in the panel's order, the inert rest as inert - where it is the rule's list and two looks read it alike
+// (readAlike), the record's rule for a list as the contents job had it (RockScans::ListReadings). None else: a list
+// proved by the looks summed alone shows, as it did beside the contents job, and stays out of the record.
+std::vector<RockScans::ScanPart> fiveListForRecord(const FiveListRule& rule, const FiveList& onView);
 
 }  // namespace SCMiner

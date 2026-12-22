@@ -50,6 +50,7 @@ void Application::readFiveListRows(FiveListReads look, FiveListCuts cuts) {
                                       readFiveListLook(list, {}, scale, *lines, nullptr, false, look);
                                       return look;
                                   });
+        rockScans_.tried((float)look.mass);   // (a reading of the rock's list began, for its scan)
         showFiveList();
     } catch (const std::system_error&) {
         takeFiveListRows(look);   // no thread to be had: the look counts without its rows
@@ -132,6 +133,8 @@ void Application::showFiveList() {
     rock.mass = shownRock_.mass;
     rock.ore = shownRock_.ore;
     showRockContents(fiveListContents(list), rock, key, "by the rule of the tally's stretch");
+    // ...and to the rock's line of rock_scans.csv and the service where two of its looks read it alike
+    rockScans_.listed(rock.mass, fiveListForRecord(rule, list));
 }
 
 }  // namespace SCMiner

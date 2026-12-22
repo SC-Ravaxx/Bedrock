@@ -105,6 +105,7 @@ int runSelfTest() {
     checkFiveTally(allPassed);
     checkFiveAsMined(allPassed);
     checkFiveListRule(allPassed);
+    checkFiveListToRecord(allPassed);
     checkNet(allPassed);
     checkBreakModel(allPassed);
     checkQualitySlider(allPassed);

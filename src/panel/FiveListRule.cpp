@@ -197,6 +197,11 @@ bool FiveListRule::open(int stretch, int mass) const {
     return stretch == stretch_ && mass == mass_ && mass > 0 && proved_.empty();
 }
 
+bool FiveListRule::readAlike() const {
+    const auto at = std::find_if(counts_.begin(), counts_.end(), [&](const Count& c) { return c.list == list_; });
+    return !list_.empty() && at != counts_.end() && at->readings >= FIVE_LIST_READINGS;
+}
+
 const FiveList& FiveListRule::prove(int stretch, int mass, const FiveListSummed& summed) {
     if (open(stretch, mass) && provedBySum(summed)) {
         proved_ = summed.list;
@@ -266,6 +271,16 @@ void FiveListView::given(int stretch) {
 const FiveList& FiveListView::look(bool rockOnView, int stretch, const FiveList& list) {
     if (rockOnView && stretch == stretch_) list_ = list;
     return list_;
+}
+
+std::vector<RockScans::ScanPart> fiveListForRecord(const FiveListRule& rule, const FiveList& onView) {
+    std::vector<RockScans::ScanPart> parts;
+    if (onView.empty() || onView != rule.list() || !rule.readAlike()) return parts;
+    for (const FiveListEntry& line : onView) {
+        const bool inert = line.ore == INERT;
+        parts.push_back({inert ? std::string() : line.ore, inert, (float)(line.share / 100.0), line.quality});
+    }
+    return parts;
 }
 
 }  // namespace SCMiner

@@ -8,6 +8,7 @@
 #include "FiveTally.h"
 #include "MiningAdvice.h"
 #include "RockContents.h"
+#include "RockScans.h"
 
 #include <string>
 #include <vector>
@@ -378,6 +379,93 @@ void checkFiveListRule(bool& allPassed) {
                              line.find(sum) != std::string::npos && line.find("\"one\":") == std::string::npos;
         allPassed &= check(written, "5.0 list: the bench's log line is written from the look's reads as the rule "
                                     "takes them, with what each read took (got " + line.substr(0, 70) + ")");
+    }();
+}
+
+namespace {
+
+// A rock of tin on view, given in stretch 1, down the tally's path as the app drives it (fiveListLook,
+// takeFiveListRows, showFiveList): each look's rows to the rule in their order, the stretch's list on view and what
+// the record takes of it (fiveListForRecord) - and, with `sum`, the rock's looks summed where its rows leave no list
+struct Recorded {
+    SCMiner::RockScans::Scan scan;
+    std::string shown;   // the list on view after the last look
+};
+
+Recorded recordedTin(const std::vector<Rows>& looks, const SCMiner::FiveListSummed* sum = nullptr, bool v5 = false) {
+    SCMiner::FiveListFeed feed;
+    SCMiner::FiveListView view;
+    SCMiner::RockScans::Recorder record;
+    SCMiner::RockStats rock;
+    rock.ore = "Tin";
+    rock.mass = (float)TIN_MASS;
+    rock.scu = 6.09f;
+    rock.resistance = 12.0f;
+    rock.instability = 21.5f;
+    rock.v5 = v5;
+    record.taken(rock, rock, 1766433600, "prospector", "Aaron Halo", 1440, 1.0f);
+    view.given(1);
+    Recorded out;
+    for (const Rows& rows : looks) {
+        const FiveListReads look = looked(1, rows);
+        if (feed.look(look, true)) {
+            record.tried((float)look.mass);
+            if (feed.rowsRead(look) && sum) feed.sumRead(1, TIN_MASS, *sum);
+        }
+        const FiveList& onView = view.look(true, feed.rule().stretch(), feed.rule().list());
+        record.listed(rock.mass, SCMiner::fiveListForRecord(feed.rule(), onView));
+        out.shown = shown(onView);
+    }
+    record.gone();
+    const std::vector<SCMiner::RockScans::Scan> done = record.done();
+    if (!done.empty()) out.scan = done.front();
+    return out;
+}
+
+// The report's entry for the rock (RockScans::body), from its observed second on
+std::string reported(const SCMiner::RockScans::Scan& scan) {
+    const std::string body = SCMiner::RockScans::body({scan}, "3.1.2", 50000, "LIVE", "00112233aabbccdd");
+    const size_t at = body.find("{\"observed\"");
+    return at == std::string::npos ? body : body.substr(at);
+}
+
+}  // namespace
+
+// The list the tally's path shows goes to the rock scans' record - rock_scans.csv and the service - where two of the
+// rock's looks read it alike, as the contents job's did; a list the looks summed alone proved shows and stays out
+void checkFiveListToRecord(bool& allPassed) {
+    [&] {
+        const Recorded twice = recordedTin({TIN, TIN});
+        const std::string csv = SCMiner::RockScans::csvLine(twice.scan, "2026-12-22 21:00:00");
+        const std::string rock = reported(twice.scan);
+        const bool taken = SCMiner::RockScans::partsText(twice.scan.parts) ==
+                               "Tin 14.68 537; Tin 54.00 340; Copper 5.29 359; inert 26.01" &&
+                           twice.shown == TIN_KEY && twice.scan.listTried && SCMiner::RockScans::sendable(twice.scan) &&
+                           rock.find("\"list\":\"read\",\"parts\":[{\"ore\":\"Tin\",\"percent\":14.68,\"quality\":537},"
+                                     "{\"ore\":\"Tin\",\"percent\":54.00,\"quality\":340},"
+                                     "{\"ore\":\"Copper\",\"percent\":5.29,\"quality\":359},"
+                                     "{\"inert\":true,\"percent\":26.01}]}") != std::string::npos;
+        allPassed &= check(taken, "5.0 list to the record: the list the tally's stretch shows for the rock on view, "
+                                  "read alike on two looks, is the rock's in rock_scans.csv and in the report to the "
+                                  "service (got " + csv + " | " + rock + ")");
+    }();
+    [&] {
+        // one reading, and the looks summed proving the list where no reading did: what shows, and what goes
+        const SCMiner::FiveListSummed sum{listOf(TIN), 12.0, 3};
+        const Recorded once = recordedTin({TIN});
+        const Recorded bySum = recordedTin({{"PA"}}, &sum);
+        // ...and a Nyx I rock of 5.0, its list read alike: in rock_scans.csv, not sent (RockScans::sendable)
+        const Recorded nyx = recordedTin({TIN, TIN}, nullptr, true);
+        const bool kept = once.shown == "nothing" && once.scan.parts.empty() && once.scan.listTried &&
+                          bySum.shown == TIN_KEY && bySum.scan.parts.empty() && bySum.scan.listTried &&
+                          reported(bySum.scan).find("\"list\":\"tried\",\"parts\":[]") != std::string::npos &&
+                          nyx.scan.parts.size() == 4 && !SCMiner::RockScans::sendable(nyx.scan);
+        allPassed &= check(kept, "5.0 list to the record: one reading gives the record nothing, a list the looks "
+                                 "summed proved alone shows and stays out of it - the record's rule is two readings "
+                                 "alike - and a Nyx I rock's list stays in rock_scans.csv, not sent (got " +
+                                     once.shown + ", " + bySum.shown + " with " +
+                                     std::to_string(bySum.scan.parts.size()) + " parts, " +
+                                     std::to_string(nyx.scan.parts.size()) + ")");
     }();
 }
 
