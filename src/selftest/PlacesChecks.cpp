@@ -277,8 +277,7 @@ void checkPlacesOffLog(bool& allPassed) {
         const auto nyx1 = placeByDestination("nyx1", "");
         SCMiner::GameState planet;
         auto feedPlanet = [&](const std::string& line) {
-            SCMiner::GameState::Event event;
-            if (SCMiner::GameState::parse(line, &event)) planet.apply(event);
+            gamelog::feed(planet, line);
         };
         feedPlanet("<2026-11-15T10:34:00.130Z> [Notice] <RequestLocationInventory> Player[<player>] requested "
                    "inventory for Location[Nyx_Levski] [Team_CoreGameplayFeatures][Inventory]");
@@ -294,8 +293,7 @@ void checkPlacesOffLog(bool& allPassed) {
         // at Nyx I on arrival, not four minutes later with the next route
         SCMiner::GameState byId;
         auto feedId = [&](const char* line) {
-            SCMiner::GameState::Event event;
-            if (SCMiner::GameState::parse(line, &event)) byId.apply(event);
+            gamelog::feed(byId, line);
         };
         feedId("<2026-11-16T21:45:11.545Z> [Notice] <Planet Update Branch Inputs> Planet 'nyx1' (entity "
                "876113521728) first update: tech type 2, V5 behaviour yes, server no, dedicated no, render "
@@ -367,8 +365,7 @@ void checkPlacesOffLog(bool& allPassed) {
         // gateway there - not in a system named for the jump point
         SCMiner::GameState crossing;
         auto put = [&](const char* line) {
-            SCMiner::GameState::Event event;
-            if (SCMiner::GameState::parse(line, &event)) crossing.apply(event);
+            gamelog::feed(crossing, line);
         };
         put("<2026-10-31T16:23:14.789Z> [Notice] <Player Selected Quantum Target - Local> [ItemNavigation][CL][31008] | "
             "NOT AUTH | ESPR_Prowler_Utility_910484762854[910484762854]|CSCItemNavigation::OnPlayerSelectedQuantumTarget|"
@@ -397,8 +394,7 @@ void checkPlacesOffLog(bool& allPassed) {
     // The state across a jump from Nyx to Pyro, as the game log writes it
     SCMiner::GameState state;
     auto feed = [&](const char* line) {
-        SCMiner::GameState::Event event;
-        if (SCMiner::GameState::parse(line, &event)) state.apply(event);
+        gamelog::feed(state, line);
     };
     feed("<2026-09-11T10:27:45.903Z> Loading screen for Nyx : SC_Frontend closed after 44.25 seconds");
     feed("<2026-09-11T10:31:49.569Z> [Notice] <Calculate Route> [ItemNavigation][CL][41716] | NOT AUTH | "
@@ -542,8 +538,7 @@ void checkPlacesOffLog(bool& allPassed) {
     {
         SCMiner::GameState own;
         auto feedTo = [&](const char* line) {
-            SCMiner::GameState::Event event;
-            if (SCMiner::GameState::parse(line, &event)) own.apply(event);
+            gamelog::feed(own, line);
         };
         feedTo("<2026-09-27T09:15:47.965Z> [Notice] <Player Selected Quantum Target - Local> [ItemNavigation][CL][4888] "
                "| NOT AUTH | MISC_Prospector_840000000707[840000000707]|CSCItemNavigation::OnPlayerSelectedQuantumTarget|"
@@ -700,8 +695,7 @@ void checkRockPlace(bool& allPassed) {
     {
         SCMiner::GameState rock;
         auto feedRock = [&](const std::string& line) {
-            SCMiner::GameState::Event event;
-            if (SCMiner::GameState::parse(line, &event)) rock.apply(event);
+            gamelog::feed(rock, line);
         };
         auto said = [](const std::string& place) { return place.empty() ? std::string("nothing") : place; };
         const std::string PICK = "[Notice] <Player Selected Quantum Target - Local> [ItemNavigation][CL][41716] | NOT AUTH "
@@ -742,8 +736,7 @@ void checkRockPlace(bool& allPassed) {
             // screen came up says nothing about the spawn
             SCMiner::GameState spawn;
             auto feedSpawn = [&](const std::string& line) {
-                SCMiner::GameState::Event event;
-                if (SCMiner::GameState::parse(line, &event)) spawn.apply(event);
+                gamelog::feed(spawn, line);
             };
             feedSpawn("<2026-11-17T14:26:03.571Z> " + TERMINAL + "Nyx_Levski" + TEAM);
             feedSpawn("<2026-11-17T14:26:57.043Z> Loading screen for Nyx : SC_Frontend closed after 138.73 seconds");
@@ -808,8 +801,7 @@ void checkRockPlace(bool& allPassed) {
         [&] {
             SCMiner::GameState keeger;
             auto feedKeeger = [&](const std::string& line) {
-                SCMiner::GameState::Event event;
-                if (SCMiner::GameState::parse(line, &event)) keeger.apply(event);
+                gamelog::feed(keeger, line);
             };
             const std::string STATION = "AsteroidClusterBase_Nyx_Social_Keeger_003";
             feedKeeger("<2026-11-17T23:15:55.294Z> " + TERMINAL + STATION + TEAM);
@@ -842,8 +834,7 @@ void checkRockPlace(bool& allPassed) {
             auto replay = [&](const std::string& header, const std::vector<std::string>& lines) {
                 SCMiner::GameState gs;
                 auto feed = [&](const std::string& line) {
-                    SCMiner::GameState::Event event;
-                    if (SCMiner::GameState::parse(line, &event)) gs.apply(event);
+                    gamelog::feed(gs, line);
                 };
                 if (!header.empty()) feed(header);
                 for (const std::string& line : lines) feed(line);
@@ -889,8 +880,7 @@ void checkRockPlace(bool& allPassed) {
         [&] {
             SCMiner::GameState gs;
             auto feed = [&](const std::string& line) {
-                SCMiner::GameState::Event event;
-                if (SCMiner::GameState::parse(line, &event)) gs.apply(event);
+                gamelog::feed(gs, line);
             };
             const std::string HELPER =
                 "[Notice] <ProximitySensorMakingLocalHelper> Proximity sensor [DoorProximitySensorItem_2x5x1_5_"

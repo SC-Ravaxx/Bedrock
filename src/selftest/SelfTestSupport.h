@@ -131,6 +131,8 @@ std::string objectiveMarker(const std::string& mission, const std::string& gener
                             const char* tail = "objectiveId [x]");
 // a contract's notification ("Accepted", "Complete", ...) with its mission id
 std::string contractNote(const char* kind, const std::string& title, const std::string& mission);
+// a line fed to a game state as the app feeds it: applied where it is an event
+void feed(SCMiner::GameState& state, const std::string& line);
 }  // namespace gamelog
 // A cut put back where it was on a black screen of the given size, its top
 // left at x,y: the stage the reader checks look at. An empty cut leaves the

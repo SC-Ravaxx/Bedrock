@@ -99,6 +99,11 @@ std::string contractNote(const char* kind, const std::string& title, const std::
            "], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]";
 }
 
+void feed(SCMiner::GameState& state, const std::string& line) {
+    SCMiner::GameState::Event event;
+    if (SCMiner::GameState::parse(line, &event)) state.apply(event);
+}
+
 }  // namespace gamelog
 
 void writeFile(const std::filesystem::path& file, const std::string& bytes) {

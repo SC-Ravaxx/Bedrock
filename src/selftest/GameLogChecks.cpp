@@ -485,8 +485,7 @@ void checkShipOffLog(bool& allPassed) {
                   "<2026-11-17T14:51:57.452Z> [Notice] <Failed to get starmap route data!> [ItemNavigation][CL][11380] "
                   "| NOT AUTH | DRAK_Golem_Teach_876257603438[876257603438]|CSCItemNavigation::"
                   "GetStarmapRouteSegmentData|No Route loaded! [Team_CGP4][QuantumTravel]"}) {
-                SCMiner::GameState::Event event;
-                if (SCMiner::GameState::parse(line, &event)) flown.apply(event);
+                gamelog::feed(flown, line);
             }
             allPassed &= check(SCMiner::GameState::model(flown.ship()) == "Golem" && flown.inSeat() &&
                                    flown.boardings() == 2,
@@ -499,8 +498,7 @@ void checkShipOffLog(bool& allPassed) {
             // it again after the way back in is a boarding of its own
             SCMiner::GameState menu;
             auto feed = [&](const char* line) {
-                SCMiner::GameState::Event event;
-                if (SCMiner::GameState::parse(line, &event)) menu.apply(event);
+                gamelog::feed(menu, line);
             };
             const char* const BOARD = "<2026-11-17T14:37:45.327Z> [Notice] <SHUDEvent_OnNotification> Added "
                                       "notification \"You have joined channel 'MISC Prospector : Someone'.";
@@ -543,8 +541,7 @@ void checkShipOffLog(bool& allPassed) {
         allPassed &= check(left.hull == "824000000606" && left.leaving, "leaving the seat names the hull by its id");
         SCMiner::GameState seat;
         auto feed = [&](const std::string& line) {
-            SCMiner::GameState::Event event;
-            if (SCMiner::GameState::parse(line, &event)) seat.apply(event);
+            gamelog::feed(seat, line);
         };
         auto pickIn = [](const std::string& id) {
             return "<2026-09-27T09:15:47.965Z> [Notice] <Player Selected Quantum Target - Local> [ItemNavigation][CL]"

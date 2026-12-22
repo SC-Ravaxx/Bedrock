@@ -587,6 +587,16 @@ void checkSessionRecording(bool& allPassed) {
                            "a box's line round region_config.txt for the checks: written as the app writes the file, "
                            "each line read back as the app reads it, the lines taken counted");
     }
+    // ...and a log line fed to a game state for the checks
+    {
+        SCMiner::GameState fed;
+        gamelog::feed(fed, "not a line of the game's log");
+        const bool untouched = fed.place().empty();
+        gamelog::feed(fed, "<2026-11-15T10:39:50.343Z>   planet cells:   70 [16384] meshes:   38 [ 2048] name: nyx1");
+        allPassed &= check(untouched && fed.place() == "Nyx I",
+                           "a log line fed to a game state for the checks is applied as the app applies it, one of no "
+                           "event changes nothing (got " + fed.place() + ")");
+    }
 }
 
 }  // namespace selftest_detail
