@@ -88,6 +88,7 @@ Kernels avxTable() {
     Kernels table = plainKernels();
     table.name = "avx";
     table.tile = tileAvx;
+    table.depthwiseTaps = depthwiseTapsEight;
     table.gatherTap = gatherTapAvx;
     table.postOp = postOpEight;
     return table;
