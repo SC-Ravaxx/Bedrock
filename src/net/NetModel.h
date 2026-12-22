@@ -43,7 +43,6 @@ public:
     // The input in the model's input shape, row-major floats (NCHW); the output in outputShape(), valid until the
     // next run
     const float* run(const float* input);
-    const Model& model() const;
     const char* kernels() const;   // "avx2", "avx" or "plain"
 
 private:

@@ -190,6 +190,7 @@ bool readAttribute(Wire w, OnnxAttribute& a, std::string& error) {
     std::uint64_t value = 0;
     Wire bytes;
     std::string tensorName;
+    std::vector<float> listed;   // a list of floats is read for its form and its kind: no operator here takes one
     int filled = 0;   // the kind of the value field met
     bool one = true;  // ...and no second kind beside it
     auto fills = [&](int kind) { one = one && (filled == 0 || filled == kind), filled = kind; };
@@ -207,7 +208,7 @@ bool readAttribute(Wire w, OnnxAttribute& a, std::string& error) {
                 }
                 fills(ATTRIBUTE_TENSOR);
                 break;
-            case 7: fits = floatsOf(type, value, bytes, a.floats), fills(ATTRIBUTE_FLOATS); break;
+            case 7: fits = floatsOf(type, value, bytes, listed), fills(ATTRIBUTE_FLOATS); break;
             case 8: fits = wholesOf(type, value, bytes, a.ints), fills(ATTRIBUTE_WHOLES); break;
             case 13: break;   // a doc string
             case 20: fits = type == WIRE_VARINT, a.kind = static_cast<int>(value); break;
@@ -368,15 +369,9 @@ const OnnxAttribute* OnnxNode::attribute(const char* called) const {
     return nullptr;
 }
 
-std::int64_t OnnxNode::whole(const char* called, std::int64_t otherwise) const {
-    const OnnxAttribute* a = attribute(called);
-    return a ? a->i : otherwise;
-}
+std::int64_t OnnxNode::whole(const char* called) const { return attribute(called)->i; }
 
-float OnnxNode::number(const char* called, float otherwise) const {
-    const OnnxAttribute* a = attribute(called);
-    return a ? a->f : otherwise;
-}
+float OnnxNode::number(const char* called) const { return attribute(called)->f; }
 
 // The exporters write "to the end" as the largest int64: a number past int's range stays at int's end
 std::vector<int> OnnxNode::wholes(const char* called) const {

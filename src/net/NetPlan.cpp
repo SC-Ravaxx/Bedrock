@@ -90,8 +90,7 @@ private:
         AttributeKind kind;
     };
     // The node has every attribute of `needed` and beside them none but those of `allowed`, each of the kind given
-    // - as these graphs write the operator. The node's attributes can then be asked for by name and kind; a
-    // default for one that is missing is never taken
+    // - as these graphs write the operator. The needed ones can then be asked for by name and kind
     bool attributesAre(const OnnxNode& node, std::initializer_list<Known> needed,
                        std::initializer_list<Known> allowed = {}) {
         for (const OnnxAttribute& a : node.attributes) {
@@ -221,7 +220,7 @@ private:
     }
 
     bool constants();
-    bool joinHardswish();
+    void joinHardswish();
     bool walk(size_t index);
     bool conv(const OnnxNode& node);
     bool normConstants(const OnnxNode& node, int channels, std::vector<float>& scale, std::vector<float>& shift);
@@ -259,7 +258,7 @@ bool Builder::constants() {
 
 // The graphs spell hardswish as four nodes: Add(x, 3) -> Clip(0, 6) -> Mul(x, .) -> Div(., 6). Where the three
 // inner values have no other reader the Div stands for the four, and x has one reader in them instead of two
-bool Builder::joinHardswish() {
+void Builder::joinHardswish() {
     joined_.assign(g_.nodes.size(), 0);
     hardswishOf_.assign(g_.nodes.size(), std::string());
     auto onlyReaderOf = [&](const OnnxNode& node, const char* op) -> long long {
@@ -306,7 +305,6 @@ bool Builder::joinHardswish() {
         joined_[i] = joined_[c] = joined_[m] = 1;
         hardswishOf_[d] = x;
     }
-    return true;
 }
 
 bool Builder::conv(const OnnxNode& node) {
@@ -330,7 +328,7 @@ bool Builder::conv(const OnnxNode& node) {
     const std::vector<int> dilations = node.wholes("dilations"), pads = node.wholes("pads");
     const std::vector<int> strides = node.wholes("strides"), kernel = node.wholes("kernel_shape");
     const int cin = in[1], H = in[2], W = in[3], cout = ws[0], kh = ws[2], kw = ws[3];
-    const int group = static_cast<int>(node.whole("group", 1));
+    const int group = static_cast<int>(node.whole("group"));
     if (dilations.size() != 2 || pads.size() != 4 || strides.size() != 2 || dilations[0] < 1 || dilations[1] < 1 ||
         strides[0] < 1 || strides[1] < 1 || pads[0] < 0 || pads[1] < 0 || pads[2] < 0 || pads[3] < 0 ||
         kernel.size() != 2 || kernel[0] != kh || kernel[1] != kw ||
@@ -416,7 +414,7 @@ bool Builder::normConstants(const OnnxNode& node, int channels, std::vector<floa
         }
         numbersOf[i] = m_.values[v].fixed;
     }
-    const float epsilon = node.number("epsilon", 0.0f);
+    const float epsilon = node.number("epsilon");
     scale.resize(channels);
     shift.resize(channels);
     for (int c = 0; c < channels; c++) {
@@ -544,7 +542,7 @@ bool Builder::softmax(const OnnxNode& node) {
     const int x = numbers(node, 0);
     if (x < 0) return false;
     const int rank = static_cast<int>(m_.values[x].shape.size());
-    const long long axis = node.whole("axis", 0);
+    const long long axis = node.whole("axis");
     // along the last dimension the older sets' softmax - over everything from the axis on - is the newer sets' too
     if (isConstant(x) || (axis != -1 && axis != rank - 1)) return fail(node, "only along the last dimension is known");
     return addStep(node, StepKind::SoftmaxLast, {x}, m_.values[x].shape) != nullptr;
@@ -631,7 +629,7 @@ bool Builder::slice(const OnnxNode& node) {
 
 bool Builder::concat(const OnnxNode& node) {
     if (!attributesAre(node, {{"axis", ATTRIBUTE_WHOLE}}) || !inputs(node, 1, CONCAT_INPUTS_MOST)) return false;
-    int axis = static_cast<int>(node.whole("axis", 0));
+    int axis = static_cast<int>(node.whole("axis"));
     if (wholes_.count(node.inputs[0])) {
         Tensor all;
         all.whole = true;
@@ -750,7 +748,7 @@ bool Builder::shapeOf(const OnnxNode& node) {
 bool Builder::cast(const OnnxNode& node) {
     if (!attributesAre(node, {{"to", ATTRIBUTE_WHOLE}}) || !inputs(node, 1, 1)) return false;
     const auto whole = wholes_.find(node.inputs[0]);
-    const long long to = node.whole("to", 0);
+    const long long to = node.whole("to");
     if (whole == wholes_.end()) return fail(node, "of floats is not known");
     if (to != 6 && to != 7) return fail(node, "to the data type " + std::to_string(to) + " is not known");
     Tensor same = whole->second;
@@ -887,13 +885,13 @@ bool Builder::walk(size_t index) {
             // the operator sets before 11 give the bounds as attributes
             if (!attributesAre(node, {{"min", ATTRIBUTE_FLOAT}, {"max", ATTRIBUTE_FLOAT}})) return false;
             post.kind = POST_CLIP;
-            post.a = node.number("min", 0.0f);
-            post.b = node.number("max", 0.0f);
+            post.a = node.number("min");
+            post.b = node.number("max");
         } else {
             if (!attributesAre(node, {{"alpha", ATTRIBUTE_FLOAT}, {"beta", ATTRIBUTE_FLOAT}})) return false;
             post.kind = POST_HARDSIGMOID;
-            post.a = node.number("alpha", 0.0f);
-            post.b = node.number("beta", 0.0f);
+            post.a = node.number("alpha");
+            post.b = node.number("beta");
         }
         return scalarPost(node, 0, x, post);
     }
@@ -958,7 +956,8 @@ bool Builder::build() {
     for (size_t i = 0; i < g_.nodes.size(); i++) {
         for (const std::string& name : g_.nodes[i].inputs) readBy_[name].push_back(i);
     }
-    if (!constants() || !joinHardswish()) return false;
+    if (!constants()) return false;
+    joinHardswish();
     for (size_t i = 0; i < g_.nodes.size(); i++) {
         if (joined_[i]) continue;
         if (!hardswishOf_[i].empty()) {

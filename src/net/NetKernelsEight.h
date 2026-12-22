@@ -161,7 +161,6 @@ inline void postOpEight(float* x, int rows, int n, int stride, const PostOp* giv
             });
             break;
         }
-        default: break;
     }
 }
 

@@ -158,7 +158,6 @@ void postOpPlain(float* x, int rows, int n, int stride, const PostOp* given, int
                     run[i] = t > 0.0f ? t : 0.0f;
                 }
                 break;
-            default: break;
         }
     }
 }

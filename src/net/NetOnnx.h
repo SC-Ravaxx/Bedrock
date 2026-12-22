@@ -40,13 +40,12 @@ struct OnnxAttribute {
     float f = 0.0f;
     std::int64_t i = 0;
     std::string s;
-    std::vector<float> floats;
     std::vector<std::int64_t> ints;
     Tensor tensor;
 };
 
 // A node's attributes are read by the kind the operator gives them: the plan checks every attribute's name and kind
-// before it asks for one (NetPlan.cpp, attributesKnown)
+// before it asks for one (NetPlan.cpp, attributesAre), so whole() and number() are asked only for one the node has
 struct OnnxNode {
     std::string op;
     std::string name;
@@ -54,8 +53,8 @@ struct OnnxNode {
     std::vector<OnnxAttribute> attributes;
 
     const OnnxAttribute* attribute(const char* called) const;
-    std::int64_t whole(const char* called, std::int64_t otherwise) const;
-    float number(const char* called, float otherwise) const;
+    std::int64_t whole(const char* called) const;
+    float number(const char* called) const;
     std::vector<int> wholes(const char* called) const;   // empty where the node has none; each held inside int
 };
 

@@ -659,7 +659,6 @@ const float* Runner::run(const float* input) {
     return impl_->numbers(impl_->model->output);
 }
 
-const Model& Runner::model() const { return *impl_->model; }
 const char* Runner::kernels() const { return impl_->kernels->name; }
 
 }  // namespace net
