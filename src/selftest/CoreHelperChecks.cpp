@@ -683,6 +683,17 @@ void checkCoreHelpers(bool& allPassed) {
                            Text::countIn("99999999999999999999", std::numeric_limits<long long>::max()) == -1,
                        "Text tools: a field's count is the whole field in figures, a blank or a plus before them "
                        "taken, 0 to its most - over it, below 0, with a letter after or past a long long it is none");
+    // ---- a code point in UTF-8 ----
+    {
+        std::string utf8;
+        for (char32_t c : {0x41u, 0x7Fu, 0x80u, 0x7FFu, 0x800u, 0xFFFFu, 0x10000u, 0x10FFFFu}) {
+            Text::appendUtf8(utf8, c);
+        }
+        allPassed &= check(utf8 == std::string("A\x7F" "\xC2\x80" "\xDF\xBF" "\xE0\xA0\x80" "\xEF\xBF\xBF"
+                                               "\xF0\x90\x80\x80" "\xF4\x8F\xBF\xBF"),
+                           "Text tools: a code point goes into UTF-8 in one byte to U+007F, two to U+07FF, three to "
+                           "U+FFFF and four to U+10FFFF");
+    }
 }
 
 }  // namespace selftest_detail

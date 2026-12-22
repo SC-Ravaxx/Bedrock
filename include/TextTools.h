@@ -41,6 +41,11 @@ std::vector<std::string> split(std::string_view text, char sep);
 // it (blanks and a plus before the figures taken); -1 where it is none.
 long long countIn(const std::string& field, long long most);
 
+// The code point `c` put on the end of `out` in UTF-8: one byte up to
+// U+007F, then two, three and four. Not checked: a surrogate or a number past
+// U+10FFFF goes in as the same bit pattern.
+void appendUtf8(std::string& out, char32_t c);
+
 // The fewest letters put in, left out or changed that make `a` into `b`
 // (Levenshtein): 3 for KITTEN and SITTING, the other's length against "".
 int editDistance(std::string_view a, std::string_view b);

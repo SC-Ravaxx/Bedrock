@@ -1,5 +1,6 @@
 #include "MiniJson.h"
 #include "Lang.h"
+#include "TextTools.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -153,24 +154,6 @@ private:
         }
     }
 
-    static void putUtf8(std::string& out, unsigned long cp) {
-        if (cp < 0x80) {
-            out += (char)cp;
-        } else if (cp < 0x800) {
-            out += (char)(0xC0 | (cp >> 6));
-            out += (char)(0x80 | (cp & 0x3F));
-        } else if (cp < 0x10000) {
-            out += (char)(0xE0 | (cp >> 12));
-            out += (char)(0x80 | ((cp >> 6) & 0x3F));
-            out += (char)(0x80 | (cp & 0x3F));
-        } else {
-            out += (char)(0xF0 | (cp >> 18));
-            out += (char)(0x80 | ((cp >> 12) & 0x3F));
-            out += (char)(0x80 | ((cp >> 6) & 0x3F));
-            out += (char)(0x80 | (cp & 0x3F));
-        }
-    }
-
     bool hex4(unsigned long& cp) {
         if (at_ + 4 > s_.size()) return fail("a \\u escape ends early");
         cp = 0;
@@ -219,13 +202,13 @@ private:
                         if (low >= 0xDC00 && low <= 0xDFFF) {
                             cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
                         } else {
-                            putUtf8(out, 0xFFFD);
+                            TextTools::appendUtf8(out, 0xFFFD);
                             cp = low;
                         }
                     } else if (cp >= 0xD800 && cp <= 0xDFFF) {
                         cp = 0xFFFD;   // half a pair: the replacement character
                     }
-                    putUtf8(out, cp);
+                    TextTools::appendUtf8(out, (char32_t)cp);
                     break;
                 }
                 default: return fail("an escape JSON does not know");
