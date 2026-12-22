@@ -6,6 +6,7 @@
 // (src/net/NetAsDnn.h).
 #include "SelfTestSupport.h"
 
+#include "../dev/NetAgainstDnn.h"
 #include "../net/NetAsDnn.h"
 #include "../net/NetKernels.h"
 #include "../net/NetModel.h"
@@ -19,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <string>
@@ -787,6 +789,184 @@ void checkNet(bool& allPassed) {
     checkNetAsDnnNet(allPassed, "textline.onnx", "TEXTLINE_MODEL", rowInput());
     checkNetAsDnnNet(allPassed, "panel_finder.onnx", "PANEL_FINDER_MODEL", bandInput());
     checkNetAsDnnRefusals(allPassed);
+}
+
+// --- against dnn, while it is linked. What follows leaves the program together with dnn: with it the include of
+// --- NetAgainstDnn.h above, checkNetAgainstDnn's line in SelfTestSupport.h and its call in SelfTest.cpp, and
+// --- src/dev/NetAgainstDnn.h and .cpp
+
+namespace {
+
+namespace against = SCMiner::against_dnn;
+
+// The most a probability of a line net and a number of the finder's maps may differ between dnn and the engine on
+// the self-test's pictures. Measured against dnn 4.10.0 (gcc 13, AVX2) on 22 December 2026: 3.28e-05 on the label
+// rows, 3.01e-05 on the panels' rows, 1.14e-05 on the bands - last bits that 150 steps carry to a probability near
+// one half. Fifteen times that is allowed; a broken operator moves a probability by 0.05 and more.
+constexpr double AGAINST_DNN_LINE_MOST = 5.0e-4, AGAINST_DNN_FINDER_MOST = 2.0e-4;
+// The fewest rows the pictures must give: they gave 12 (two of the 14 label pictures have no figures the glyph
+// reader finds) and 217 that day; with fewer, the checks no longer look at what they were made on
+constexpr int LABEL_ROWS_LEAST = 10, PANEL_ROWS_LEAST = 180;
+
+// What rows gave through dnn and through the engine, taken together
+struct RowsAgainstDnn {
+    int rows = 0, sameText = 0, steps = 0, stepsDiffering = 0, sameFloats = 0, readersOwn = 0;
+    double largest = 0;
+
+    void add(const against::RowCompared& row) {
+        rows++;
+        sameText += row.steps > 0 && row.dnnText == row.engineText;
+        steps += row.steps;
+        stepsDiffering += row.stepsDiffering;
+        sameFloats += row.sameFloats;
+        readersOwn += row.readersOwn;
+        largest = (std::max)(largest, row.largest);
+    }
+};
+
+// A line net on rows: the same text and the same class at every step; the largest difference of a probability
+// stated and small; and the rows the reader's - their floats dnn's, the reader's own answer one of the two nets'
+void checkRowsAgainstDnn(bool& allPassed, const char* file, const RowsAgainstDnn& seen, int rowsLeast,
+                         const std::string& rowsOf) {
+    const std::string on = std::string("net kernel against dnn: ") + file + " on " + rowsOf;
+    const std::string rows = std::to_string(seen.rows);
+    allPassed &= check(seen.rows >= rowsLeast && seen.sameText == seen.rows && seen.stepsDiffering == 0,
+                       on + " decodes to the same text and has the same likeliest class at every step (got " +
+                           std::to_string(seen.sameText) + " of " + rows + " texts, " +
+                           std::to_string(seen.steps - seen.stepsDiffering) + " of " + std::to_string(seen.steps) +
+                           " steps; at least " + std::to_string(rowsLeast) + " rows)");
+    allPassed &= check(seen.rows > 0 && seen.largest <= AGAINST_DNN_LINE_MOST,
+                       on + " differs in a probability by " + shortNumber(AGAINST_DNN_LINE_MOST) +
+                           " at most (got " + shortNumber(seen.largest) + ")");
+    allPassed &= check(seen.rows > 0 && seen.sameFloats == seen.rows && seen.readersOwn == seen.rows,
+                       on + " runs on the reader's own rows: the floats laid out for the engine have the bits of "
+                            "dnn's, and the reader's own answer is one of the two nets' bit for bit (got " +
+                           std::to_string(seen.sameFloats) + " and " + std::to_string(seen.readersOwn) + " of " + rows +
+                           ")");
+}
+
+// One of the self-test's pictures; where it is not there, a failed check that names it
+cv::Mat pictureOrFail(bool& allPassed, const char* underTests, const wchar_t* resource) {
+    const cv::Mat picture = testPicture(underTests, resource);
+    if (picture.empty()) {
+        allPassed &= check(false, std::string("tests/") + underTests + " is beside the build or inside the exe");
+    }
+    return picture;
+}
+
+// textline.onnx on the rows of the self-test's label pictures: each picture one label's cut, its figures found by
+// the glyph reader and cut round as the scan's second reader is given them
+void checkLabelRowsAgainstDnn(bool& allPassed) {
+    [&] {
+        static const struct {
+            const char* file;
+            const wchar_t* resource;
+        } LABELS[] = {
+            {"canopy_marker_60000.png", L"SELFTEST_MARKER_CANOPY"},
+            {"five_marker_17080_stop.png", L"SELFTEST_FIVE_MARKER_17080"},
+            {"five_marker_22000.png", L"SELFTEST_FIVE_MARKER_22000"},
+            {"five_marker_6000.png", L"SELFTEST_FIVE_MARKER_6000"},
+            {"five_marker_7200_stop.png", L"SELFTEST_FIVE_MARKER_7200"},
+            {"five_queue_100000.png", L"SELFTEST_FIVE_QUEUE"},
+            {"five_queue_cut_100000.png", L"SELFTEST_FIVE_QUEUE_CUT"},
+            {"five_tag_290m.png", L"SELFTEST_FIVE_TAG"},
+            {"ship_readouts_marker_2000.png", L"SELFTEST_READOUTS_MARKER_2000"},
+            {"ship_readouts_marker_specks.png", L"SELFTEST_READOUTS_MARKER_SPECKS"},
+            {"ship_readouts_marker_tape.png", L"SELFTEST_READOUTS_MARKER_TAPE"},
+            {"ui_text_counter_8000.png", L"SELFTEST_UI_TEXT_COUNTER"},
+            {"ui_text_price_248.png", L"SELFTEST_UI_TEXT_PRICE"},
+            {"ui_text_tooltip_150000.png", L"SELFTEST_UI_TEXT_TOOLTIP"},
+        };
+        against::LineNets nets(SCMiner::TextLineReader::Model::Shipped);
+        if (!nets.ready()) {
+            allPassed &= check(false, "net kernel against dnn: textline.onnx loads in a reader, in dnn and in the "
+                                      "engine (" + nets.why() + ")");
+            return;
+        }
+        against::MarkerRows labels;
+        RowsAgainstDnn seen;
+        int pictures = 0;
+        for (const auto& label : LABELS) {
+            const cv::Mat picture = pictureOrFail(allPassed, label.file, label.resource);
+            if (picture.empty()) continue;
+            pictures++;
+            for (const against::CutRow& row : labels.ofLabel(picture)) seen.add(nets.compare(row.picture));
+        }
+        checkRowsAgainstDnn(allPassed, "textline.onnx", seen, LABEL_ROWS_LEAST,
+                            "the rows of " + std::to_string(pictures) + " label pictures");
+    }();
+}
+
+// textline_five.onnx on every row the looks at the self-test's 5.0 panels cut, and panel_finder.onnx on the band
+// of each of their screens: each cut put back where it stood, as the panel's own checks look at it
+void checkPanelsAgainstDnn(bool& allPassed) {
+    [&] {
+        static const struct {
+            const char* file;
+            const wchar_t* resource;
+            cv::Point at;      // where the cut stood...
+            cv::Size screen;   // ...on a screen of this size
+        } PANELS[] = {
+            {"scanpanel/panel5_golem.png", L"SELFTEST_FIVE_GOLEM", {3086, 413}, {5120, 1440}},
+            {"scanpanel/panel5_mole_pilot.png", L"SELFTEST_FIVE_MOLE", {3018, 582}, {5120, 1440}},
+            {"scanpanel/panel5_turret.png", L"SELFTEST_FIVE_TURRET", {2311, 1056}, {5120, 1440}},
+            {"scanpanel/panel5_turret_short.png", L"SELFTEST_FIVE_TURRET_SHORT", {1086, 1048}, {2560, 1440}},
+            {"scanpanel/panel5_turret_1218.png", L"SELFTEST_FIVE_TURRET_1218", {2300, 1090}, {5120, 1440}},
+            {"scanpanel/panel5_torite.png", L"SELFTEST_FIVE_TORITE", {3001, 596}, {5120, 1440}},
+            {"scanpanel/panel5_golem_app.png", L"SELFTEST_FIVE_GOLEM_APP", {3133, 462}, {5120, 1440}},
+            {"scanpanel/panel5_hyun_ground.png", L"SELFTEST_FIVE_HYUN", {3015, 525}, {5120, 1440}},
+            {"scanpanel/panel5_hyun_bright.png", L"SELFTEST_FIVE_HYUN_BRIGHT", {2950, 510}, {5120, 1440}},
+        };
+        against::LineNets lines(SCMiner::TextLineReader::Model::Five);
+        against::FinderNets finder;
+        if (!lines.ready() || !finder.ready()) {
+            allPassed &= check(false, "net kernel against dnn: textline_five.onnx and panel_finder.onnx load in "
+                                      "their readers, in dnn and in the engine (" + lines.why() + finder.why() + ")");
+            return;
+        }
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(false);
+        RowsAgainstDnn seen;
+        int looks = 0, bands = 0, sameCell = 0, bandsOwn = 0;
+        double largest = 0;
+        for (const auto& panel : PANELS) {
+            const cv::Mat cut = pictureOrFail(allPassed, panel.file, panel.resource);
+            if (cut.empty()) continue;
+            const cv::Mat screen = onBlackScreen(cut, panel.at.x, panel.at.y, panel.screen);
+            const against::BandCompared band = finder.compare(screen);
+            bands += band.has;
+            sameCell += band.has && band.dnnCell >= 0 && band.dnnCell == band.engineCell;
+            bandsOwn += band.has && band.sameFloats && band.readersOwn;
+            largest = (std::max)(largest, band.largest);
+            SCMiner::ScanPanel read;
+            SCMiner::FiveLook look;
+            SCMiner::readPanelFive(screen, read, &lines.reader(), &look);
+            looks += look.seen;
+            for (const against::CutRow& row : against::rowsOf(look)) seen.add(lines.compare(row.picture));
+        }
+        const int screens = static_cast<int>(std::size(PANELS));
+        checkRowsAgainstDnn(allPassed, "textline_five.onnx", seen, PANEL_ROWS_LEAST,
+                            "the rows of " + std::to_string(looks) + " looks at 5.0 panels");
+        const std::string on = "net kernel against dnn: panel_finder.onnx on the bands of " +
+                               std::to_string(screens) + " screens";
+        allPassed &= check(bands == screens && sameCell == bands,
+                           on + " picks the same cell (got " + std::to_string(sameCell) + " of " +
+                               std::to_string(bands) + " bands)");
+        allPassed &= check(bands > 0 && largest <= AGAINST_DNN_FINDER_MOST,
+                           on + " differs in a number of its maps by " + shortNumber(AGAINST_DNN_FINDER_MOST) +
+                               " at most (got " + shortNumber(largest) + ")");
+        allPassed &= check(bands > 0 && bandsOwn == bands,
+                           on + " runs on the finder's own bands: the floats laid out for the engine have the bits "
+                                "of dnn's, and the finder's own find is what one of the two nets' maps give (got " +
+                               std::to_string(bandsOwn) + " of " + std::to_string(bands) + ")");
+    }();
+}
+
+}  // namespace
+
+void checkNetAgainstDnn(bool& allPassed) {
+    checkLabelRowsAgainstDnn(allPassed);
+    checkPanelsAgainstDnn(allPassed);
 }
 
 }  // namespace selftest_detail
