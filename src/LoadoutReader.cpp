@@ -178,6 +178,51 @@ std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s) {
     return rowsOfInk(ink, s);
 }
 
+// What stands out of the ground in the lettering's sizes, by the top hat of
+// each colour channel: in whichever channel it stands out most, or
+// (`everyPlane`) in every one at once. A stroke is lettering; its glow is
+// not. At 1440 lines the glow of a module's name ran into PASSIVE under it
+// and both into Laser Power, and the first letters of all three came out one
+// piece too tall for a letter. So a pixel counts when it stands at half of
+// the brightest about it, and at 26 at least.
+cv::Mat liftedInk(const cv::Mat& bgr, double s, bool everyPlane) {
+    std::vector<cv::Mat> planes;
+    cv::split(bgr, planes);
+    const int k = (std::max)(5, (int)std::lround(9 * s)) | 1;
+    const cv::Mat square = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k));
+    cv::Mat lifted;
+    for (const cv::Mat& plane : planes) {
+        cv::Mat one;
+        cv::morphologyEx(plane, one, cv::MORPH_TOPHAT, square);
+        lifted = lifted.empty() ? one : everyPlane ? cv::min(lifted, one) : cv::max(lifted, one);
+    }
+    cv::Mat about;
+    cv::dilate(lifted, about, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k + 2, k + 2)));
+    about.convertTo(about, CV_16S, 0.5);
+    cv::Mat lifted16;
+    lifted.convertTo(lifted16, CV_16S);
+    return (lifted > 26) & (lifted16 > about);
+}
+
+// The rules taken out of the ink: a heading's underline touches its letters
+// on the Golem, and the whole of PITMAN MINING LASER came out one piece with it
+void dropRules(cv::Mat& ink, double s) {
+    cv::Mat rules;
+    cv::morphologyEx(ink, rules, cv::MORPH_OPEN,
+                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size((std::max)(9, (int)std::lround(25 * s)), 1)));
+    ink.setTo(0, rules);
+}
+
+// A frame of the screen as three channels, as the readers take it: the same
+// pixels where it has three already
+cv::Mat asBgr(const cv::Mat& frame) {
+    cv::Mat bgr;
+    if (frame.channels() == 4) cv::cvtColor(frame, bgr, cv::COLOR_BGRA2BGR);
+    else if (frame.channels() == 1) cv::cvtColor(frame, bgr, cv::COLOR_GRAY2BGR);
+    else bgr = frame;
+    return bgr;
+}
+
 // The rows of the pale lettering alone: what stands out of the ground in
 // every colour channel at once, as white and grey lettering does and the
 // sky between dark rocks does not - it stands out in blue and green only.
@@ -189,26 +234,8 @@ std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s) {
 std::vector<cv::Rect> paleRows(const cv::Mat& bgr, double s) {
     std::vector<cv::Rect> rows;
     if (bgr.empty() || bgr.channels() != 3) return rows;
-    std::vector<cv::Mat> planes;
-    cv::split(bgr, planes);
-    const int k = (std::max)(5, (int)std::lround(9 * s)) | 1;
-    const cv::Mat square = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k));
-    cv::Mat lifted;
-    for (const cv::Mat& plane : planes) {
-        cv::Mat one;
-        cv::morphologyEx(plane, one, cv::MORPH_TOPHAT, square);
-        lifted = lifted.empty() ? one : cv::min(lifted, one);
-    }
-    cv::Mat about;
-    cv::dilate(lifted, about, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k + 2, k + 2)));
-    about.convertTo(about, CV_16S, 0.5);
-    cv::Mat lifted16;
-    lifted.convertTo(lifted16, CV_16S);
-    cv::Mat ink = (lifted > 26) & (lifted16 > about);
-    cv::Mat rules;
-    cv::morphologyEx(ink, rules, cv::MORPH_OPEN,
-                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size((std::max)(9, (int)std::lround(25 * s)), 1)));
-    ink.setTo(0, rules);
+    cv::Mat ink = liftedInk(bgr, s, true);
+    dropRules(ink, s);
     if (const char* dump = DEV_ENV("SCMINER_LOADOUT_DUMP")) {
         static int n = 0;
         cv::imwrite(std::string(dump) + "_pale" + std::to_string(n) + "_ink.png", ink);
@@ -243,11 +270,7 @@ std::vector<cv::Rect> lightRows(const cv::Mat& bgr, double s) {
     std::vector<cv::Mat> planes;
     cv::split(bgr, planes);
     cv::Mat ink = (planes[1] >= 200) & (planes[0] >= 120) & (planes[2] >= 120);
-    // ...less the rules, as in hudLetteringInk
-    cv::Mat rules;
-    cv::morphologyEx(ink, rules, cv::MORPH_OPEN,
-                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size((std::max)(9, (int)std::lround(25 * s)), 1)));
-    ink.setTo(0, rules);
+    dropRules(ink, s);
     return rowsOfInk(ink, s);
 }
 
@@ -270,33 +293,8 @@ std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s) {
 cv::Mat hudLetteringInk(const cv::Mat& bgr, double s) {
     // ...in whichever channel it stands out most: the Golem's amber over sand
     // is 255/202/87 against 230/140/100 - nothing in red, everything in green
-    std::vector<cv::Mat> planes;
-    cv::split(bgr, planes);
-    const int k = (std::max)(5, (int)std::lround(9 * s)) | 1;
-    const cv::Mat square = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k));
-    cv::Mat lifted;
-    for (const cv::Mat& plane : planes) {
-        cv::Mat one;
-        cv::morphologyEx(plane, one, cv::MORPH_TOPHAT, square);
-        lifted = lifted.empty() ? one : cv::max(lifted, one);
-    }
-    // A stroke is lettering; its glow is not. At 1440 lines the glow of a
-    // module's name ran into PASSIVE under it and both into Laser Power, and
-    // the first letters of all three came out one piece too tall for a
-    // letter. So a pixel counts when it stands at half of the brightest
-    // about it, and at 26 at least.
-    cv::Mat about;
-    cv::dilate(lifted, about, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k + 2, k + 2)));
-    about.convertTo(about, CV_16S, 0.5);
-    cv::Mat lifted16;
-    lifted.convertTo(lifted16, CV_16S);
-    cv::Mat ink = (lifted > 26) & (lifted16 > about);
-    // ...less the rules: a heading's underline touches its letters on the
-    // Golem, and the whole of PITMAN MINING LASER came out one piece with it
-    cv::Mat rules;
-    cv::morphologyEx(ink, rules, cv::MORPH_OPEN,
-                     cv::getStructuringElement(cv::MORPH_RECT, cv::Size((std::max)(9, (int)std::lround(25 * s)), 1)));
-    ink.setTo(0, rules);
+    cv::Mat ink = liftedInk(bgr, s, false);
+    dropRules(ink, s);
     return ink;
 }
 
@@ -841,10 +839,7 @@ cv::Rect turretBand(const cv::Size& frame, TurretBand which) {
 
 const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read) {
     if (frame.empty() || !lines.ready()) return nullptr;
-    cv::Mat bgr;
-    if (frame.channels() == 4) cv::cvtColor(frame, bgr, cv::COLOR_BGRA2BGR);
-    else if (frame.channels() == 1) cv::cvtColor(frame, bgr, cv::COLOR_GRAY2BGR);
-    else bgr = frame;
+    cv::Mat bgr = asBgr(frame);
     const double s = bgr.rows / 1440.0;
     // A laser's line is some twenty letters long - IMPACT II MINING LASER,
     // KLEIN-S2 MINING LASER - and some 200 wide at size 1: shorter rows are
@@ -964,10 +959,7 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     if (!findLaserTable(frame, seen) || !lines.ready()) return false;
     const TableLayout* layout = tableLayout(seen.tableShape);
     if (!layout) return false;
-    cv::Mat bgr;
-    if (frame.channels() == 4) cv::cvtColor(frame, bgr, cv::COLOR_BGRA2BGR);
-    else if (frame.channels() == 1) cv::cvtColor(frame, bgr, cv::COLOR_GRAY2BGR);
-    else bgr = frame;
+    cv::Mat bgr = asBgr(frame);
     const double s = seen.scale;
     const cv::Rect screen(0, 0, bgr.cols, bgr.rows);
     auto around = [&](double x0, double y0, double x1, double y1) {
