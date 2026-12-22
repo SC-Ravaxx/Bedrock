@@ -1,9 +1,9 @@
 // The self-test of Bedrock's own inference engine (src/net/), which runs the three nets the program carries: each
 // net on a picture made in code against the numbers OpenCV's dnn module gave for that picture, the same bits on one
-// thread and on several, the plain inner loops against the AVX2 ones, the engine's e^x against the true value, a
-// small graph made in code whose answer is worked out here in whole numbers, and files the engine has to refuse
-// with a reason that names what it does not know; and the engine under the names the readers call a net by
-// (src/net/NetAsDnn.h).
+// thread and on several, the plain inner loops against the AVX2 ones and against the ones for AVX alone, the
+// engine's e^x against the true value, a small graph made in code whose answer is worked out here in whole numbers,
+// and files the engine has to refuse with a reason that names what it does not know; and the engine under the names
+// the readers call a net by (src/net/NetAsDnn.h).
 #include "SelfTestSupport.h"
 
 #include "../dev/NetAgainstDnn.h"
@@ -196,10 +196,12 @@ std::string shortNumber(double v) {
     return text;
 }
 
-// The kernel tables of this CPU: the plain one, and before it the AVX2 one where the CPU has it
+// The kernel tables of this CPU: the plain one, and before it the AVX2 one and the one for AVX alone where the CPU
+// has their instructions
 std::vector<const net::Kernels*> tablesHere() {
     std::vector<const net::Kernels*> tables;
     if (net::cpuHasAvx2Fma()) tables.push_back(&net::avx2Kernels());
+    if (net::cpuHasAvx()) tables.push_back(&net::avxKernels());
     tables.push_back(&net::plainKernels());
     return tables;
 }
@@ -262,6 +264,22 @@ void checkNetTables(bool& allPassed, const char* file, float tolerance, const st
     }
     const double most = largestDifference(best, plain);
     allPassed &= check(most <= tolerance, label + "(got largest difference " + shortNumber(most) + ")");
+}
+
+// The loops for a CPU with AVX alone against the plain loops: they do the plain loops' operations in the plain
+// loops' order, eight numbers at a time, so they give the same bits - on one thread and on three
+void checkNetAvxTable(bool& allPassed, const char* file, const std::shared_ptr<const net::Model>& model,
+                      const std::vector<float>& input, const std::vector<float>& plain) {
+    int same = sameBits(passOnOneThread(model, net::Isa::Avx, input), plain);
+    {
+        const ThreadCountKept kept;
+        cv::setNumThreads(3);
+        same += sameBits(pass(model, net::Isa::Avx, input), plain);
+    }
+    allPassed &= check(same == 2,
+                       std::string("net kernel: ") + file + " with the loops for AVX alone gives the plain loops' "
+                           "bits, on one thread and on three (got " + std::to_string(same) + " of 2 runs the same" +
+                           (net::cpuHasAvx() ? "" : "; no AVX on this CPU: the plain loops are its only ones") + ")");
 }
 
 // A line net's reading of an answer: per step the likeliest class, and the text those classes spell through the
@@ -339,6 +357,7 @@ void checkLineNet(bool& allPassed, const char* file, const char* resource, const
     if (!model) return;
     checkNetThreads(allPassed, file, model, input, best, plain);
     checkNetTables(allPassed, file, LINE_TOLERANCE, best, plain);
+    checkNetAvxTable(allPassed, file, model, input, plain);
 }
 
 // One table's answer to the band made in code against what dnn gave: its best cell, and the largest distance of
@@ -385,6 +404,7 @@ void checkFinderNet(bool& allPassed) {
     if (!model) return;
     checkNetThreads(allPassed, file, model, input, best, plain);
     checkNetTables(allPassed, file, FINDER_TOLERANCE, best, plain);
+    checkNetAvxTable(allPassed, file, model, input, plain);
 }
 
 // --- the engine's e^x ---
