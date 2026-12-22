@@ -26,8 +26,9 @@
 //      the new exe. It never touches AppPaths::data().
 //
 // What the check sends: the version and the platform in the User-Agent
-// ("Bedrock/<version> (Windows)", "(Linux)"), and nothing about the player -
-// no name, no id, no counter; it is a plain GET for a text file. What it
+// ("Bedrock/<version> (Windows)", "(Linux)") and, unless stats=0, the
+// install's random number as X-Bedrock-Install (setInstallId) - no name, no
+// account, no counter; it is a plain GET for a text file. What it
 // deliberately does NOT do: run anything out of the zip except the new
 // Bedrock.exe. Set update=0 in region_config.txt and it never looks at all.
 
