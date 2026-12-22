@@ -606,33 +606,36 @@ void BlueprintLibrary::flushArchive() {
     toArchive_.clear();
 }
 
-void BlueprintLibrary::save() {
-    std::ofstream out(AppPaths::file(fileName().c_str()), std::ios::trunc);
-    if (!out.is_open()) return;
-    out << "# Bedrock blueprint library - what the game's log said you received, plus what you ticked by hand.\n";
-    out << "# One line per blueprint: state, when, name, source. Delete the file to rebuild it from the logs.\n";
-    out << "# 'assumed: <contract>' - that contract was completed and paid no blueprint, so it had none\n";
-    out << "# left to give; 'doubt' - a contract that paid one later all the same, and assumes nothing now.\n";
-    out << "# 'kiosk' - seen in the fabrication kiosk's list with the Owned filter on.\n";
-    if (!channel_.empty()) out << "# channel: " << channel_ << "\n";
-    if (payoutsRead_) out << "payouts\t1\n";
-    if (ranksRead_) out << "ranks\t1\n";
-    if (sharesRead_) out << "shares\t1\n";
-    if (tradesRead_) out << "trades\t1\n";
-    for (const auto& [folder, until] : historyUntil_) out << "history_until\t" << folder << "\t" << until << "\n";
-    for (const auto& title : doubted_) out << "doubt\t" << title << "\n";
+bool BlueprintLibrary::save() {
+    std::ostringstream out;
+    out << "# Bedrock blueprint library - what the game's log said you received, plus what you ticked by hand."
+        << LINE_END;
+    out << "# One line per blueprint: state, when, name, source. Delete the file to rebuild it from the logs."
+        << LINE_END;
+    out << "# 'assumed: <contract>' - that contract was completed and paid no blueprint, so it had none" << LINE_END;
+    out << "# left to give; 'doubt' - a contract that paid one later all the same, and assumes nothing now."
+        << LINE_END;
+    out << "# 'kiosk' - seen in the fabrication kiosk's list with the Owned filter on." << LINE_END;
+    if (!channel_.empty()) out << "# channel: " << channel_ << LINE_END;
+    if (payoutsRead_) out << "payouts\t1" << LINE_END;
+    if (ranksRead_) out << "ranks\t1" << LINE_END;
+    if (sharesRead_) out << "shares\t1" << LINE_END;
+    if (tradesRead_) out << "trades\t1" << LINE_END;
+    for (const auto& [folder, until] : historyUntil_) out << "history_until\t" << folder << "\t" << until << LINE_END;
+    for (const auto& title : doubted_) out << "doubt\t" << title << LINE_END;
     for (const auto& [index, e] : owned_) {
         (void)index;
         if (e.source == "start") continue;   // the table says which, every start
-        out << "owned\t" << e.stamp << "\t" << e.name << "\t" << e.source << "\n";
+        out << "owned\t" << e.stamp << "\t" << e.name << "\t" << e.source << LINE_END;
     }
     for (const auto& [name, stamp] : unknown_) {
-        out << "owned\t" << stamp << "\t" << name << "\t" << NO_ROW_SOURCE << "\n";
+        out << "owned\t" << stamp << "\t" << name << "\t" << NO_ROW_SOURCE << LINE_END;
     }
     for (const auto& key : denied_) {
-        out << "not-owned\t" << now() << "\t" << key << "\thand\n";
+        out << "not-owned\t" << now() << "\t" << key << "\thand" << LINE_END;
     }
-    dirty_ = false;
+    dirty_ = !WholeFile::replace(AppPaths::file(fileName().c_str()), out.str());
+    return !dirty_;
 }
 
 void BlueprintLibrary::setGameLog(const std::filesystem::path& gameLog) {
@@ -993,12 +996,11 @@ void BlueprintLibrary::flushRankArchive() {
     toRankArchive_.clear();
 }
 
-void BlueprintLibrary::saveRankSettings() {
-    std::ofstream out(AppPaths::file(channelFile(RANK_FILE_NAME).c_str()), std::ios::trunc);
-    if (!out.is_open()) return;
-    out << "# Bedrock - the ranks you set in the Grind Planner. Your rank with an outfit\n"
-           "# is counted on from here: what you finish after it adds to it.\n"
-           "# set, the outfit, the ladder, where the rank begins, when (UTC), which.\n";
+bool BlueprintLibrary::saveRankSettings() {
+    std::ostringstream out;
+    out << "# Bedrock - the ranks you set in the Grind Planner. Your rank with an outfit" << LINE_END
+        << "# is counted on from here: what you finish after it adds to it." << LINE_END
+        << "# set, the outfit, the ladder, where the rank begins, when (UTC), which." << LINE_END;
     for (const RankSetting& s : rankSettings_) {
         const int f = Reputation::factionByGuid(s.faction), l = Reputation::ladderByGuid(s.ladder);
         std::string which;
@@ -1007,8 +1009,9 @@ void BlueprintLibrary::saveRankSettings() {
                     REP_RANKS[REP_LADDERS[l].first + Reputation::rankOf(l, s.reputation)].name;
         }
         out << "set\t" << s.faction << "\t" << s.ladder << "\t" << s.reputation << "\t" << s.stamp << "\t"
-            << which << "\n";
+            << which << LINE_END;
     }
+    return WholeFile::replace(AppPaths::file(channelFile(RANK_FILE_NAME).c_str()), out.str());
 }
 
 std::vector<Standing> BlueprintLibrary::standings() const {

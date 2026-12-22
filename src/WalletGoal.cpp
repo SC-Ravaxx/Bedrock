@@ -8,6 +8,7 @@
 #include "UexPrices.h"
 #include "WalletPeriods.h"
 #include "WhereToBuy.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <cctype>
@@ -84,14 +85,13 @@ bool writeWalletGoal(const std::filesystem::path& file, const WalletGoal& goal) 
         std::filesystem::remove(file, ec);
         return !ec;
     }
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out) return false;
+    std::ostringstream out;
     out << "# Bedrock: the savings goal on the Wallet page\n";
     out << "kind " << kindWord(goal.kind) << "\n";
     if (goal.kind != GoalKind::Amount) out << "name " << oneLine(goal.name) << "\n";
     out << "price " << goal.price << "\n";
     if (goal.kind == GoalKind::Ship && goal.uexId > 0) out << "uex " << goal.uexId << "\n";
-    return (bool)out;
+    return WholeFile::replace(file, out.str());
 }
 
 bool walletGoalShown(const std::string& channel) { return channel.empty(); }

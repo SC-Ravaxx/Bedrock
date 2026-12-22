@@ -129,7 +129,9 @@ public:
     int changes() const { return changes_; }
 
     void load(const std::filesystem::path& file);
-    void save();   // only when something changed since the last time
+    // Written anew whole, only when something changed since the last time;
+    // false where it could not be, and the next save writes it again
+    bool save();
 
 private:
     std::map<std::string, Trade> byKey_;   // stamp, kind and resource: one request, however often its line is read

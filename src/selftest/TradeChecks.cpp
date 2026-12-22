@@ -969,6 +969,72 @@ void checkCargoPack(bool& allPassed) {
                            "Blueprint library: the other game's lines leave the evidence file only where it is read "
                            "and written anew - a folder in its place leaves the reading of the logs to the next start");
     }();
+
+    // A save that cannot be written - a folder in the file's place - stays to
+    // be done: the trades and the blueprint library are written by the next
+    // save once the file can be, every line ended as the text-mode streams
+    // before ended it
+    [&] {
+        namespace fs = std::filesystem;
+        const TempFolder folder("bedrock_selftest_saves_held");
+        auto linesAsBefore = [](const std::string& text) {
+            size_t lines = 0, crlf = 0;
+            for (size_t i = 0; i < text.size(); i++) {
+                if (text[i] != '\n') continue;
+                lines++;
+                if (i > 0 && text[i - 1] == '\r') crlf++;
+            }
+#ifdef _WIN32
+            return lines > 0 && crlf == lines;
+#else
+            return lines > 0 && crlf == 0;
+#endif
+        };
+        std::error_code ec;
+        const fs::path trades = folder.path() / SCMiner::TradeBook::FILE_NAME;
+        fs::create_directories(trades, ec);
+        SCMiner::TradeBook book;
+        book.load(trades);
+        book.line("<2026-09-28T11:37:34.512Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> "
+                  "Sending SShopCommoditySellRequest - playerId[1234567890123] shopId[9876543210987] "
+                  "shopName[SCShop_Trdpst_Warehouse_OTLW_Int_A] kioskId[5555555555555] amount[1021440.000000] "
+                  "resourceGUID[ca524406-0e3e-4d5e-baad-8a6c7b42054b] autoLoading[0] quantity[64] "
+                  "transactionMode[ResourceContainer] Cargo Box Data:  [boxSize[2] | unitAmount[32]] "
+                  "[Team_CoreGameplayFeatures][Shops][UI]",
+                  "Levski");
+        const bool tradesHeld = book.count() == 1 && !book.save();
+        fs::remove(trades, ec);
+        const bool tradesLater = book.save();
+        const std::string tradesFile = readFile(trades);
+        allPassed &= check(tradesHeld && tradesLater &&
+                               tradesFile.find("\tSCShop_Trdpst_Warehouse_OTLW_Int_A\tLevski\t0") != std::string::npos &&
+                               linesAsBefore(tradesFile),
+                           "Trade book: a save that cannot be written (a folder in the file's place) stays to be done, "
+                           "and the next one writes it, its line ends as before");
+
+        const fs::path data = folder.path() / "data", library = data / SCMiner::BlueprintLibrary::FILE_NAME;
+        fs::create_directories(library, ec);
+        SCMiner::AppPaths::useDataFolder(data);
+        int marlin = -1;
+        for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT && marlin < 0; b++) {
+            if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == "Marlin") marlin = b;
+        }
+        bool libraryHeld = false;
+        {
+            SCMiner::BlueprintLibrary lib;
+            lib.load();
+            lib.setByHand(marlin, true);
+            libraryHeld = !lib.save();
+            fs::remove(library, ec);
+            lib.poll();
+        }
+        SCMiner::AppPaths::useDataFolder({});
+        const std::string libraryFile = readFile(library);
+        allPassed &= check(marlin >= 0 && libraryHeld && libraryFile.find("\tMarlin\thand") != std::string::npos &&
+                               linesAsBefore(libraryFile),
+                           "Blueprint library: a save that cannot be written (a folder in the file's place) is made "
+                           "again by the next poll, its line ends as before");
+    }();
 }
 
 }  // namespace selftest_detail

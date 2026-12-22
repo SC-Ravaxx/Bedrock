@@ -5,6 +5,7 @@
 #include "GameFiles.h"
 #include "RefineryData.h"
 #include "TextTools.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <cctype>
@@ -17,6 +18,14 @@
 namespace SCMiner {
 
 namespace {
+
+// The line end of the orders' file, as the text-mode stream that wrote it before
+// had it: CRLF under Windows
+#ifdef _WIN32
+constexpr const char* LINE_END = "\r\n";
+#else
+constexpr const char* LINE_END = "\n";
+#endif
 
 std::vector<RefineryOrder::Part> partsOf(const RefineryPanel& panel, bool refinedOnly) {
     std::vector<RefineryOrder::Part> parts;
@@ -677,9 +686,8 @@ std::vector<RefineryOrder> RefineryOrderBook::sorted() const {
 // joined by semicolons, then when it was seen done and when it went to UEX:
 //   order  Levski  1  1759775562  1759776004  1759775600  Pyrometric Chromalysis  194.00  442  Iron (Ore)|874|235|484  0  0
 bool RefineryOrderBook::save(const std::filesystem::path& file) const {
-    std::ofstream out(file, std::ios::trunc);
-    if (!out) return false;
-    out << "bedrock refinery orders 1\n";
+    std::ostringstream out;
+    out << "bedrock refinery orders 1" << LINE_END;
     for (const RefineryOrder& o : orders_) {
         char cost[32];
         std::snprintf(cost, sizeof(cost), "%.2f", o.cost);
@@ -690,9 +698,9 @@ bool RefineryOrderBook::save(const std::filesystem::path& file) const {
             out << o.parts[i].material << "|" << o.parts[i].quality << "|" << o.parts[i].yield << "|"
                 << o.parts[i].quantity;
         }
-        out << "\t" << o.completed << "\t" << o.handed << "\n";
+        out << "\t" << o.completed << "\t" << o.handed << LINE_END;
     }
-    return static_cast<bool>(out);
+    return WholeFile::replace(file, out.str());
 }
 
 bool RefineryOrderBook::load(const std::filesystem::path& file) {

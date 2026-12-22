@@ -2,6 +2,7 @@
 
 #include "CommodityData.h"
 #include "Reputation.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <cctype>
@@ -14,6 +15,14 @@
 namespace SCMiner {
 
 namespace {
+
+// The line end of trades.txt, as the text-mode stream that wrote it before
+// had it: CRLF under Windows
+#ifdef _WIN32
+constexpr const char* LINE_END = "\r\n";
+#else
+constexpr const char* LINE_END = "\n";
+#endif
 
 // name[value] in a log line: the value, "" where the line has no such field
 std::string_view fieldOf(std::string_view line, std::string_view name) {
@@ -374,19 +383,20 @@ void TradeBook::load(const std::filesystem::path& file) {
     changes_++;
 }
 
-void TradeBook::save() {
-    if (!dirty_ || file_.empty()) return;
-    std::ofstream out(file_, std::ios::trunc);
-    if (!out.is_open()) return;
-    out << "# Bedrock: what was bought and sold at the commodity terminals, off the game's log.\n"
-        << "# time (UTC), S sold / B bought, the commodity's GUID, SCU, aUEC in all, the shop, the place, 1 = refused\n";
+bool TradeBook::save() {
+    if (!dirty_ || file_.empty()) return true;
+    std::ostringstream out;
+    out << "# Bedrock: what was bought and sold at the commodity terminals, off the game's log." << LINE_END
+        << "# time (UTC), S sold / B bought, the commodity's GUID, SCU, aUEC in all, the shop, the place, 1 = refused"
+        << LINE_END;
     char figures[96];
     for (const auto& [key, trade] : byKey_) {
         std::snprintf(figures, sizeof(figures), "%.2f\t%.0f", trade.scu, trade.total);
         out << trade.stamp << "\t" << (trade.sold ? "S" : "B") << "\t" << trade.resource << "\t" << figures << "\t"
-            << trade.shop << "\t" << trade.place << "\t" << (trade.refused ? "1" : "0") << "\n";
+            << trade.shop << "\t" << trade.place << "\t" << (trade.refused ? "1" : "0") << LINE_END;
     }
-    dirty_ = false;
+    dirty_ = !WholeFile::replace(file_, out.str());
+    return !dirty_;
 }
 
 }  // namespace SCMiner

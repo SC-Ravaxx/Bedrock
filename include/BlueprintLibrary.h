@@ -156,7 +156,9 @@ public:
     static bool parseReceived(const std::string& line, std::string& name, std::string& stamp);
 
     void load();          // owned_blueprints.txt, when there is one
-    void save();
+    // ...written anew whole; false where it could not be, and the next poll
+    // saves it again
+    bool save();
     // How many evidence lines are being kept, for the app to say so
     int archived() const { return (int)archived_.size(); }
 
@@ -307,7 +309,7 @@ private:
     bool keepRankEvent(const RankEvent& e);
     void loadRanks();
     void flushRankArchive();
-    void saveRankSettings();
+    bool saveRankSettings();
     std::string channelFile(const char* base) const;   // "my_ranks.txt" -> "my_ranks_PTU.txt" on the PTU
     TradeBook trades_;
     std::function<void(std::string_view)> liveSink_;
