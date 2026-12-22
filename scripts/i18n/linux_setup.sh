@@ -1,6 +1,6 @@
 #!/bin/bash
 # A machine for the language layer's proofs, on an Ubuntu older than the build needs (24.04 has OpenCV 4.6;
-# the build wants 4.10 with dnn): a docker image of Ubuntu 26.04 with what README.md's "Linux" section names,
+# the build wants 4.10): a docker image of Ubuntu 26.04 with what README.md's "Linux" section names,
 # Tesseract (developer builds link it), Pillow for shots_proof.py, and the fonts. Steps, as arguments:
 #   image            starts dockerd if none answers, builds the image bedrock-i18n (some minutes)
 #   slowclock        builds $WORK/out/slowclock.so (linux_runs.sh's SLOWCLOCK) in the image

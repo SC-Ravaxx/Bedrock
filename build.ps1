@@ -33,15 +33,12 @@ if (-not (Test-Path (Join-Path $vcpkgPath "vcpkg.exe"))) {
     & (Join-Path $vcpkgPath "bootstrap-vcpkg.bat")
 }
 
-$packages = @("opencv4[dnn]:x64-windows", "zstd:x64-windows")
-if ($DevTools) { $packages += "tesseract:x64-windows" }
-Write-Host "vcpkg: $($packages -join ', ')" -ForegroundColor Yellow
-& (Join-Path $vcpkgPath "vcpkg.exe") install @packages
-
+# The libraries are those of vcpkg.json, which vcpkg installs on its own when cmake runs: OpenCV with only the
+# features Bedrock uses, zstd, and with -DevTools Tesseract (the manifest's feature dev-tools)
 $buildPath = Join-Path $projectPath "build"
 $toolchain = Join-Path $vcpkgPath "scripts\buildsystems\vcpkg.cmake"
 $options = @("-S", $projectPath, "-B", $buildPath, "-A", "x64", "-DCMAKE_TOOLCHAIN_FILE=$toolchain")
-if ($DevTools) { $options += "-DBEDROCK_DEV_TOOLS=ON" }
+if ($DevTools) { $options += "-DBEDROCK_DEV_TOOLS=ON", "-DVCPKG_MANIFEST_FEATURES=dev-tools" }
 & $cmake @options
 & $cmake --build $buildPath --config Release
 

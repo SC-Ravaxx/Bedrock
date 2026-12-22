@@ -10,7 +10,6 @@
       "features": [
         "calib3d",
         { "name": "directml", "platform": "windows & !uwp & !mingw" },
-        "dnn",
         { "name": "dshow", "platform": "windows & !uwp" },
         "fs",
         { "name": "gapi", "platform": "!uwp" },

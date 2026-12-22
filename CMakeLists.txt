@@ -103,8 +103,9 @@ if(BEDROCK_COMMUNITY_URL)
     add_compile_definitions("$<$<COMPILE_LANGUAGE:CXX>:BEDROCK_COMMUNITY_URL=\"${BEDROCK_COMMUNITY_URL}\">")
 endif()
 
-# Find required packages
-find_package(OpenCV REQUIRED)
+# Find required packages. Of OpenCV the three modules Bedrock calls: its nets run on its own engine (src/net/),
+# so an OpenCV that has dnn puts none of it on the link line.
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 if(WIN32)
     if(BEDROCK_WITH_TESSERACT)
         find_package(Tesseract CONFIG REQUIRED)
