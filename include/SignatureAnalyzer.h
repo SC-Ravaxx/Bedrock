@@ -198,8 +198,9 @@ private:
     void chooseTable() const;
     const Table& signatures() const;
     // Whether a ground family can be where the ship stands - see setGround
-    bool familyPossible(const std::string& family) const {
-        return !(ground_ == Ground::Space && (family == "ROC Deposit" || family == "FPS Minable"));
+    bool familyPossible(SignalCategory family) const {
+        return !(ground_ == Ground::Space &&
+                 (family == SignalCategory::ROCMining || family == SignalCategory::FPSMining));
     }
     // The name a special family is shown under here - see setGround
     std::string shownName(const std::string& name) const {

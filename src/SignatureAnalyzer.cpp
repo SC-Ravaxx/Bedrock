@@ -27,6 +27,8 @@ struct SingleSignature {
     int count = 0;            // rocks / deposits / panels
     Rarity rarity = Rarity::None;
     uint8_t systems = SYS_ALL;
+    SignalCategory category = SignalCategory::ShipMining;   // a family's, for the ground it needs
+    int typicalFieldMin = 0;                                 // ...and the size its fields start at
 };
 
 }  // namespace
@@ -77,8 +79,8 @@ SignatureAnalyzer::Table makeTable(std::vector<MineralSignature> minerals) {
     }
     for (const auto& family : SPECIAL_SIGNATURES) {
         for (int n : clusterSizesFor(family)) {
-            const SingleSignature one{std::to_string(n) + "x " + family.name, family.name,
-                                      false, n, Rarity::None, SYS_ALL};
+            const SingleSignature one{std::to_string(n) + "x " + family.name, family.name, false, n, Rarity::None,
+                                      SYS_ALL, family.category, family.typicalFieldMin};
             table.single.emplace(family.baseSignature * n, one);
             table.every[family.baseSignature * n].push_back(one);
         }
@@ -295,7 +297,7 @@ std::vector<AnalysisResult> SignatureAnalyzer::analyzeSignature(int scannedSigna
             result.expectedSignature = expected;
             result.probability = probability;
             result.difference = bestDiff;
-            result.inSelectedSystem = familyPossible(special.name);   // not system-bound, but ground-bound
+            result.inSelectedSystem = familyPossible(special.category);   // not system-bound, but ground-bound
             result.unusualCluster = isUnusualFieldSize(special, bestN);
             results.push_back(result);
         }
@@ -689,7 +691,7 @@ std::vector<SignatureAnalyzer::Combination> SignatureAnalyzer::decomposePairs(
         }
         const uint8_t mask = systemMask(systemFilter_);
         auto inScope = [&](const SingleSignature& one) {
-            return one.isMineral ? ((one.systems & mask) != 0 && atPlace(one.name)) : familyPossible(one.name);
+            return one.isMineral ? ((one.systems & mask) != 0 && atPlace(one.name)) : familyPossible(one.category);
         };
         combo.inSelectedSystem = inScope(entry) && inScope(other->second);
         found.push_back(combo);
@@ -703,12 +705,7 @@ std::vector<SignatureAnalyzer::Combination> SignatureAnalyzer::decomposePairs(
 // (Common 4-6, Uncommon 3-5, Rare 2-4, Epic 2-3, Legendary 2); a lone rock
 // happens, a field of two hardly.
 static double termWeight(const SingleSignature& s) {
-    if (!s.isMineral) {
-        for (const auto& family : SPECIAL_SIGNATURES) {
-            if (family.name == s.name) return s.count >= family.typicalFieldMin ? 1.0 : 0.3;
-        }
-        return 0.5;
-    }
+    if (!s.isMineral) return s.count >= s.typicalFieldMin ? 1.0 : 0.3;
     double rarity = 1.0;
     int typicalMin = 2;
     switch (s.rarity) {
@@ -760,7 +757,7 @@ std::vector<SignatureAnalyzer::Decomposition> SignatureAnalyzer::decomposeAll(
             d.terms.push_back(Term{p->name, p->count, p->isMineral, p->rarity});
             d.weight *= termWeight(*p);
             if (p->isMineral && ((p->systems & mask) == 0 || !atPlace(p->name))) d.inSelectedSystem = false;
-            if (!p->isMineral && !familyPossible(p->name)) d.inSelectedSystem = false;
+            if (!p->isMineral && !familyPossible(p->category)) d.inSelectedSystem = false;
         }
         // Every deposit beyond the second makes the story less likely
         for (size_t extra = 2; extra < parts.size(); extra++) d.weight *= 0.35;
