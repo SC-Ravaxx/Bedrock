@@ -368,8 +368,7 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
     // the log's game: Delta's code names Nyx I L1 from 5.0 on (MOVED).
     if (const Moved* moving = moved(name, generation)) return placeByLogName(moving->place, systemHint);
     {
-        std::string lower = name;
-        for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const std::string lower = TextTools::lowerAscii(name);
         if (startsWith(lower, "asteroidclusterbase_") && lower.find("keeger") != std::string::npos) {
             return placeByLogName("Keeger Belt", systemHint);
         }
@@ -468,11 +467,7 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
     if (startsWith(name, "Area18")) return placeByLogName("Area18", systemHint);
     if (startsWith(name, "Orison")) return placeByLogName("Orison", systemHint);
     if (startsWith(name, "NewBabbage")) return placeByLogName("New Babbage", systemHint);
-    const std::string lower = [&] {
-        std::string l = name;
-        for (char& c : l) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        return l;
-    }();
+    const std::string lower = TextTools::lowerAscii(name);
     // Delta's quantum marker, rs_asmbl_keeger_02, at Nyx I L1 from 5.0 on
     // (MOVED); the other Keeger markers are the belt's
     if (const Moved* moving = moved(name, generation)) return placeByLogName(moving->place, systemHint);
