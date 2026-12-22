@@ -3,10 +3,10 @@
 #include "Lang.h"
 
 #include "FileTimes.h"
+#include "TextTools.h"
 #include "WholeFile.h"
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <ctime>
 #include <fstream>
@@ -553,10 +553,7 @@ std::vector<NoteBook::Shot> NoteBook::media(int folder, int note) const {
     if (dir.empty()) return out;
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-        if (!entry.is_regular_file(ec)) continue;
-        std::string ext = entry.path().extension().string();
-        for (char& c : ext) c = (char)std::tolower((unsigned char)c);
-        if (ext != ".jpg" && ext != ".jpeg" && ext != ".png") continue;
+        if (!entry.is_regular_file(ec) || !isPicture(entry.path())) continue;
         Shot shot;
         shot.path = entry.path();
         shot.when = stampOf(entry.path(), &shot.stamp);
@@ -564,6 +561,11 @@ std::vector<NoteBook::Shot> NoteBook::media(int folder, int note) const {
     }
     std::sort(out.begin(), out.end(), [](const Shot& a, const Shot& b) { return a.stamp > b.stamp; });
     return out;
+}
+
+bool NoteBook::isPicture(const std::filesystem::path& file) {
+    const std::string ending = TextTools::lowerAscii(file.extension().string());
+    return ending == ".jpg" || ending == ".jpeg" || ending == ".png";
 }
 
 bool NoteBook::trashShot(const std::filesystem::path& shot) {

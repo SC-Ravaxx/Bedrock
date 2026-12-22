@@ -666,6 +666,16 @@ void checkCoreHelpers(bool& allPassed) {
                            "File times: the marks of what was read count a file's time from 1601 under Windows, as "
                            "the marks stored so far do, from 1970 under Linux - and 0 where there is no file");
     }();
+    // ---- a note's pictures ----
+    {
+        using SCMiner::NoteBook;
+        allPassed &= check(NoteBook::isPicture("a.JPG") && NoteBook::isPicture("b.jpeg") &&
+                               NoteBook::isPicture("c.Png") && !NoteBook::isPicture("d.gif") &&
+                               !NoteBook::isPicture("e.txt") && !NoteBook::isPicture("f") &&
+                               !NoteBook::isPicture("jpg"),
+                           "Notes: a note's pictures are its .jpg, .jpeg and .png files, in any case, and nothing "
+                           "else");
+    }
 }
 
 }  // namespace selftest_detail

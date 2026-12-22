@@ -95,6 +95,8 @@ public:
         std::int64_t stamp = 0;
     };
     std::vector<Shot> media(int folder, int note) const;   // newest first
+    // A note's picture by its ending: .jpg, .jpeg or .png, in any case
+    static bool isPicture(const std::filesystem::path& file);
     // A picture goes to the trash the way a note does, never erased
     bool trashShot(const std::filesystem::path& shot);
 
