@@ -1156,9 +1156,9 @@ public:
     static constexpr const char* TOUR_PICTURES[TOUR_PAGES] = {
         "TOUR_TELEMETRY", "TOUR_LAUNCHER", "TOUR_WALLET",  nullptr,      "TOUR_COMMUNITY", "TOUR_MISSIONS",
         "TOUR_FABRICATOR", "TOUR_HAULING", "TOUR_SIDEBAR", "TOUR_UEX",  "TOUR_LANGUAGES", nullptr};
-    // ...and "Bedrock explained", the same way: the overlay, its strip, its size, the ore under the signal marker,
-    // the keys and the game's language file. Once per install at a start (offerExplained), and from Settings >
-    // General any time.
+    // ...and "Bedrock explained", the same way: the overlay, its strip, its size, the ore under the signal marker
+    // and the game's language file. Once per install at a start (offerExplained), and from Settings > General any
+    // time.
     void showExplained();
     void showExplainedForShot();
     // --screenshot only: Bedrock explained up in the news window
@@ -1172,10 +1172,10 @@ public:
         Gdiplus::RectF row, open;
     };
     static HelpCard helpCard(const Gdiplus::RectF& card, float unit, float openW);
-    static constexpr int EXPLAINED_PAGES = 6;
+    static constexpr int EXPLAINED_PAGES = 5;
     // (the last page's is the 2.5 news page's: a contract in the mobiGlas)
     static constexpr const char* EXPLAINED_PICTURES[EXPLAINED_PAGES] = {
-        "EXPLAINED_OVERLAY", "EXPLAINED_STRIP", "EXPLAINED_SIZE", "EXPLAINED_MARKER", "EXPLAINED_KEYS", "NEWS_2_5"};
+        "EXPLAINED_OVERLAY", "EXPLAINED_STRIP", "EXPLAINED_SIZE", "EXPLAINED_MARKER", "NEWS_2_5"};
     HWND newsHandle() const { return news_; }
     void paintNewsTo(HDC hdc);
     // The settings, a window of their own behind the gear in the header:

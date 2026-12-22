@@ -889,7 +889,7 @@ void checkTourLinks(bool& allPassed) {
 }
 
 void checkExplainedTour(bool& allPassed) {
-    // --- Bedrock explained (NewsWindow.cpp): six pages, each with a picture the program carries and that reads as
+    // --- Bedrock explained (NewsWindow.cpp): five pages, each with a picture the program carries and that reads as
     //     one - the last the 2.5 news page's contract in the mobiGlas ---
     using G = SCMiner::MinerGUI;
     int carried = 0;
@@ -903,9 +903,9 @@ void checkExplainedTour(bool& allPassed) {
             carried++;
         }
     }
-    allPassed &= check(G::EXPLAINED_PAGES == 6 && carried == G::EXPLAINED_PAGES &&
+    allPassed &= check(G::EXPLAINED_PAGES == 5 && carried == G::EXPLAINED_PAGES &&
                            std::string(G::EXPLAINED_PICTURES[G::EXPLAINED_PAGES - 1]) == "NEWS_2_5",
-                       "Bedrock explained: each of its 6 pictures is in the program and reads as a picture");
+                       "Bedrock explained: each of its 5 pictures is in the program and reads as a picture");
 }
 
 void checkExplainedAtStart(bool& allPassed) {

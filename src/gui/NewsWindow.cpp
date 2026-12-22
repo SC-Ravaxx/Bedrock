@@ -655,22 +655,29 @@ void MinerGUI::showTour() { openNews(false, true); }
 
 // ---------------------------------------------------------------------------
 // "Bedrock explained", in the tour's frame: how the overlay works - over the
-// game, its icons, its size and place, the ore under the signal marker, the
-// keys - and the game's language file with a language pack. Once at the first
-// start of a new install, and from Settings > General.
+// game, its icons, its size and place, the ore under the signal marker - and
+// the game's language file. Once per install at a start (Application::
+// startShows), and from Settings > General.
 // ---------------------------------------------------------------------------
 namespace {
 
-// A page: its title (none on the first, which carries the tour's name), its
-// lead line, up to three paragraphs, a faint line under them and the caption
-// of its picture (MinerGUI::EXPLAINED_PICTURES). As the code has it on 22 Dec
-// 2026: the strip's click from the game (OverlayStrip::pointerTakesStrip,
-// bringUpOverGame), the windows key (Windows only), Settings > Overlay, the
-// marker label (MarkerLabel.h), the keys of processMessages, GameTexts.h.
+// A page: its title (none on the first, which carries the tour's name), a lead
+// line only where it is the instruction itself (page 2) - no line says the
+// title or the line before it again (his word 22 Dec 2026) -, up to five
+// paragraphs, a faint line under them and the caption of its picture
+// (MinerGUI::EXPLAINED_PICTURES). As the code has it on 22 Dec 2026: the
+// strip's click from the game (OverlayStrip::pointerTakesStrip,
+// bringUpOverGame), the windows key (Windows only), Settings > Overlay and
+// window.txt, the marker label (MarkerLabel.h; Bexalite 3600 in
+// MiningData.h), the contract marks (GameTextMarks.h: 909 of 980 titles with
+// the difficulty, 807 with the reputation, 258 with a route), when the file is
+// written again (keepGameTextsFresh, a blueprint received), the English words
+// the readers look for (FiveModel.cpp labelWordsAt, LoadoutReader.cpp,
+// ContractScan::bareTitle) and GameTexts.h.
 struct ExplainedPage {
     const wchar_t* title;
     const wchar_t* lead;
-    std::array<const wchar_t*, 3> paragraphs;
+    std::array<const wchar_t*, 5> paragraphs;
     const wchar_t* foot;
     const wchar_t* caption;
 };
@@ -679,12 +686,9 @@ struct ExplainedPage {
 // the windows key is a Windows one (OverlayStrip::holdsWindowsKey)
 constexpr const wchar_t* DELETE_WAY = TR_NOOP(
     L"Or press Delete: Bedrock\u2019s open windows come in front of the game, and Delete again goes back to it.");
-constexpr const wchar_t* DELETE_KEY =
-    TR_NOOP(L"Delete, also in the game: Bedrock\u2019s open windows in front of the game, and back.");
 constexpr const wchar_t* MARKER_WHERE = nullptr;
 #else
 constexpr const wchar_t* DELETE_WAY = nullptr;
-constexpr const wchar_t* DELETE_KEY = nullptr;
 // a game read through X11, or through the portal with its monitor or its full-screen window shared (MarkerLabelX11.h)
 constexpr const wchar_t* MARKER_WHERE =
     TR_NOOP(L"On Linux it needs the game under X11 or XWayland, or its screen shared, or its window in full screen.");
@@ -692,63 +696,56 @@ constexpr const wchar_t* MARKER_WHERE =
 
 const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
     {nullptr,
-     TR_NOOP(L"The overlay: Bedrock over the game."),
+     nullptr,
      {TR_NOOP(L"O, or the Overlay button, turns the main window into the overlay \u2013 small, and over the game. Full "
               L"on the overlay turns it back."),
       TR_NOOP(L"It shows the signature\u2019s matches. While the game\u2019s scan panel is open it shows the rock: its "
               L"figures, the ores in it with their quality and SCU, whether your laser breaks it \u2013 in the MOLE "
               L"with which head \u2013 and whether it needs a gadget."),
-      nullptr},
+      nullptr, nullptr, nullptr},
      TR_NOOP(L"The last line shows your ship and its loadout."),
      TR_NOOP(L"Example rock")},
     {TR_NOOP(L"Windows over the game"),
      TR_NOOP(L"Hold F, as in the game, and click an icon beside the overlay."),
-     {TR_NOOP(L"The icons open the Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes. Where the game shows "
-              L"its pointer \u2013 F held, or the mobiGlas open \u2013 a click opens the window over the game, and a "
-              L"second click closes it. The game keeps the keyboard."),
-      TR_NOOP(L"Every other click goes through the overlay to the game."), DELETE_WAY},
+     {TR_NOOP(L"The icons open the Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes; a second click closes "
+              L"them. The game keeps the keyboard. In the mobiGlas the pointer works the same."),
+      TR_NOOP(L"Every other click goes through the overlay to the game."), DELETE_WAY, nullptr, nullptr},
      TR_NOOP(L"Or untick Settings \u203A Overlay \u203A Clicks go through to the game: the overlay\u2019s buttons then "
              L"work without Alt-Tab."),
      nullptr},
     {TR_NOOP(L"Size and place"),
-     TR_NOOP(L"As large as your screen needs."),
+     nullptr,
      {TR_NOOP(L"Settings \u203A Overlay sets its opacity, its text size and its size \u2013 the icons beside it grow "
               L"with it. On the overlay, drag its lower right corner, or change the text size with Ctrl + and Ctrl -."),
       TR_NOOP(L"To move it, bring Bedrock in front and drag it anywhere: over the game it stays put. The six dots "
               L"under the icons move them on their own; a double click on them puts them back beside the overlay."),
-      nullptr},
-     TR_NOOP(L"Bedrock keeps where both stand."),
-     TR_NOOP(L"Settings \u203A Overlay")},
+      nullptr, nullptr, nullptr},
+     TR_NOOP(L"Both keep their place after a restart."),
+     nullptr},
     {TR_NOOP(L"Ore under the signal marker"),
-     TR_NOOP(L"The ore, right under the game\u2019s signal marker."),
-     {TR_NOOP(L"While you scan, Bedrock puts the ore a signature stands for under the game\u2019s signal marker and "
-              L"moves it with the marker as you look around \u2013 for an exact match only. A target ore blinks red "
-              L"for 10 seconds."),
-      TR_NOOP(L"On or off under Settings \u203A Overlay \u203A Ore under the signal marker."), nullptr},
+     nullptr,
+     {TR_NOOP(L"While you scan, Bedrock writes the ore a signature stands for under the marker \u2013 Bexalite \u00D73 "
+              L"under 10,800 \u2013 and moves it with the marker as you look around, for an exact match only. A target "
+              L"ore blinks red for 10 seconds."),
+      TR_NOOP(L"On or off under Settings \u203A Overlay \u203A Ore under the signal marker."), nullptr, nullptr,
+      nullptr},
      MARKER_WHERE,
      nullptr},
-    {TR_NOOP(L"Keys"),
-     TR_NOOP(L"The keys a miner needs."),
-     {TR_NOOP(L"In Bedrock\u2019s window: L starts and stops the live scan, O switches to the overlay and back, and F, "
-              L"R, B, G and N open the Ore Finder, Refinery, Blueprints, Missions and Notes. F1 shows every key."),
-      TR_NOOP(L"Anywhere, also in the game: Ctrl+Alt+S saves a snapshot of what Bedrock saw into its debug folder. "
-              L"Send it under Community \u203A Feedback with a line on what was wrong \u2013 Attach debug folder is "
-              L"ticked."),
-      DELETE_KEY},
-     nullptr,
-     nullptr},
     {TR_NOOP(L"The game\u2019s language file"),
-     TR_NOOP(L"Your blueprints and component names in the game \u2013 with StarStrings too."),
-     {TR_NOOP(L"Tick the boxes at the top of the Blueprints window, or under Settings \u203A Star Citizen: contracts "
-              L"that pay out blueprints get [BP] in their title and list them, the ones you don\u2019t own yet in "
-              L"blue. Components get class, size and grade, Mil/1/D Tundra, and missiles their tracking signal and "
-              L"size, [IR10]."),
-      TR_NOOP(L"Bedrock writes the game\u2019s language file for that, and the game reads it at its next start. A "
-              L"language pack such as StarStrings is saved beside it as global.ini.before-bedrock and comes back "
-              L"when you untick both boxes."),
-      TR_NOOP(L"Bedrock reads StarStrings\u2019 short panel words \u2013 MASS, RES, INST \u2013 too. A translation "
-              L"into another game language is left as it is: the marks are English only.")},
      nullptr,
+     {TR_NOOP(L"Your contract list shows which contracts pay out blueprints \u2013 [BP] in the title, the ones you "
+              L"don\u2019t own yet in blue \u2013 and most say how hard they are and what they bring, many also where "
+              L"they go."),
+      TR_NOOP(L"Components carry class, size and grade \u2013 Mil/1/D Tundra \u2013 and missiles their tracking signal "
+              L"and size, [IR10]."),
+      TR_NOOP(L"Tick the boxes at the top of the Blueprints window or under Settings \u203A Star Citizen. Bedrock "
+              L"keeps the file up to date with your blueprints and after each patch; the game reads it at its next "
+              L"start."),
+      TR_NOOP(L"Bedrock reads the game best with its own language file or with none \u2013 other packs change words "
+              L"it reads on the HUD and in contract titles."),
+      TR_NOOP(L"A language pack already there is saved beside it as global.ini.before-bedrock and comes back when "
+              L"you untick both boxes.")},
+     TR_NOOP(L"Translations into another game language stay as they are; the marks are English only."),
      nullptr},
 };
 
@@ -1026,7 +1023,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     if (newsExplained_) {
         const ExplainedPage& words = EXPLAINED[(size_t)page];
         title(words.title ? tr(words.title) : nullptr);
-        para(tr(words.lead), leadFont, textBrush, 14, textW);
+        if (words.lead) para(tr(words.lead), leadFont, textBrush, 14, textW);
         for (const wchar_t* one : words.paragraphs) {
             if (one) para(tr(one), bodyFont, dimBrush, 14, textW);
         }
