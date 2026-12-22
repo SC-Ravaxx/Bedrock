@@ -467,11 +467,7 @@ int minutesBetween(const std::tm& local, const std::tm& utc) {
 
 int utcOffsetMinutes(std::time_t at) {
     std::tm local{}, utc{};
-#ifdef _WIN32
     if (localtime_s(&local, &at) != 0 || gmtime_s(&utc, &at) != 0) return 0;
-#else
-    if (!localtime_r(&at, &local) || !gmtime_r(&at, &utc)) return 0;
-#endif
     return minutesBetween(local, utc);
 }
 
