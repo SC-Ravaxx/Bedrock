@@ -21,6 +21,7 @@
 
 #include "AppPaths.h"
 #include "Versions.h"
+#include "WholeFile.h"
 #include "resource.h"
 
 #ifdef _WIN32
@@ -167,9 +168,7 @@ std::string Updater::installId(const std::string& file) {
         const unsigned int value = random();
         for (int nibble = 0; nibble < 8; nibble++) id += HEX[(value >> (nibble * 4)) & 15];
     }
-    std::ofstream out(file, std::ios::trunc);
-    out << id << "\n";
-    return out ? id : std::string();
+    return WholeFile::write(file, WholeFile::textMode(id + "\n")) ? id : std::string();
 }
 
 std::vector<std::string> Updater::installHeader(const std::string& id) {
@@ -254,14 +253,11 @@ void Updater::downloadInBackground() {
 #else
         const std::filesystem::path zip = folder / ("Bedrock-" + release.version + "-x86_64.AppImage");
 #endif
-        std::ofstream out(zip, std::ios::binary | std::ios::trunc);
-        if (!out.is_open()) {
+        if (!WholeFile::write(zip, body)) {
             setError(englishNote(TR_NOOP("Cannot write to {0}"), {folder.string()}));
             state_ = State::Failed;
             return;
         }
-        out.write(body.data(), (std::streamsize)body.size());
-        out.close();
         zipPath_ = zip.string();
         state_ = State::Ready;
     });
@@ -365,10 +361,10 @@ bool Updater::apply() {
     // running exe be written over, so this waits for us to be gone first.
     // It only ever touches the PROGRAM folder - the player's things are
     // somewhere else entirely, which is the whole reason this is safe.
-    std::ofstream out(script, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) return false;
-    out << applyScript(AppPaths::program().string(), zipPath_, staging.string(), GetCurrentProcessId());
-    out.close();
+    if (!WholeFile::write(script, applyScript(AppPaths::program().string(), zipPath_, staging.string(),
+                                              GetCurrentProcessId()))) {
+        return false;
+    }
 
     // cmd.exe out of the system folder as well, with /d (no AutoRun from
     // the registry) and /s, which takes off the outer pair of quotes and

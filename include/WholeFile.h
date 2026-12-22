@@ -28,6 +28,11 @@ bool write(const std::filesystem::path& file, std::string_view text);
 // `ownerOnly`: under Linux its owner's alone to read before it is in place
 bool replace(const std::filesystem::path& file, std::string_view text, bool ownerOnly = false);
 
+// The bytes a stream opened without std::ios::binary writes for `text`: each
+// \n as \r\n under Windows, as it is under Linux. For the files Bedrock has
+// always written in that mode, so that their bytes stay.
+std::string textMode(std::string_view text);
+
 // A secret as the whole file, sealed to the Windows account with DPAPI
 // (under Linux as it is, the file readable by its owner alone), put in
 // place as replace() does: a file half written is never read.

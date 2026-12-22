@@ -64,6 +64,20 @@ bool replace(const std::filesystem::path& file, std::string_view text, bool owne
     return !ec;
 }
 
+std::string textMode(std::string_view text) {
+#ifdef _WIN32
+    std::string out;
+    out.reserve(text.size());
+    for (char c : text) {
+        if (c == '\n') out += '\r';
+        out += c;
+    }
+    return out;
+#else
+    return std::string(text);
+#endif
+}
+
 bool writeSealed(const std::filesystem::path& file, const std::string& secret) {
     std::string sealed;
 #ifdef _WIN32

@@ -9,7 +9,6 @@
 #include <cctype>
 #include <cstdio>
 #include <ctime>
-#include <fstream>
 #include <map>
 #include <set>
 #include <sstream>
@@ -261,10 +260,7 @@ bool restore(const std::filesystem::path& dataFolder, const std::vector<Entry>& 
         if (!carried(e.path)) continue;
         const std::filesystem::path p = dataFolder / std::filesystem::path(e.path);
         std::filesystem::create_directories(p.parent_path(), ec);
-        std::ofstream out(p, std::ios::binary | std::ios::trunc);
-        if (!out.is_open()) continue;
-        out.write(e.bytes.data(), (std::streamsize)e.bytes.size());
-        if (out) written++;
+        if (WholeFile::write(p, e.bytes)) written++;
     }
     if (written == 0) {
         error = englishNote(TR_NOOP("Cannot write to {0}"), {dataFolder.string()});
@@ -366,9 +362,7 @@ BlackboxBack restoreBlackbox(const std::filesystem::path& root, const std::vecto
         for (const auto& [rest, e] : files) {
             const fs::path p = folder / GameFiles::pathOf(rest);
             fs::create_directories(p.parent_path(), ec);
-            std::ofstream out(p, std::ios::binary | std::ios::trunc);
-            if (out.is_open()) out.write(e->bytes.data(), (std::streamsize)e->bytes.size());
-            if (!out.is_open() || !out) {
+            if (!WholeFile::write(p, e->bytes)) {
                 whole = false;
                 break;
             }

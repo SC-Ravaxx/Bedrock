@@ -555,15 +555,7 @@ struct Api {
         if (json.size() > (4u << 20)) return luaL_error(L, "bedrock.save: more than 4 MB");
         std::error_code ec;
         std::filesystem::create_directories(p->stateFile_.parent_path(), ec);
-        std::filesystem::path partial = p->stateFile_;
-        partial += ".new";
-        {
-            std::ofstream out(partial, std::ios::binary | std::ios::trunc);
-            out.write(json.data(), static_cast<std::streamsize>(json.size()));
-            if (!out.good()) return luaL_error(L, "bedrock.save: could not be written");
-        }
-        std::filesystem::rename(partial, p->stateFile_, ec);
-        if (ec) return luaL_error(L, "bedrock.save: could not be written");
+        if (!WholeFile::replace(p->stateFile_, json)) return luaL_error(L, "bedrock.save: could not be written");
         return 0;
     }
 

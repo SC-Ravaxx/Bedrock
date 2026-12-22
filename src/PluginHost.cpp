@@ -19,9 +19,7 @@ namespace {
 bool writeWhole(const std::filesystem::path& file, const std::string& text) {
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    out.write(text.data(), static_cast<std::streamsize>(text.size()));
-    return out.good();
+    return WholeFile::write(file, text);
 }
 
 // A file's time on disk in seconds, as the marks of what was read keep it (0:
@@ -364,8 +362,9 @@ void Host::queueHistory(Slot& s) {
 void Host::keepMark(const Slot& s) const {
     std::error_code ec;
     std::filesystem::create_directories(stateDir_, ec);
-    std::ofstream out(statePath(s.info.id, ".logs"), std::ios::trunc);
-    out << s.info.version << '\t' << s.until << '\n';
+    // put in place whole: a mark cut short has every older log read again
+    WholeFile::replace(statePath(s.info.id, ".logs"),
+                       WholeFile::textMode(s.info.version + "\t" + std::to_string(s.until) + "\n"));
 }
 
 void Host::finishHistory(Slot& s) {

@@ -615,6 +615,19 @@ void checkCoreHelpers(bool& allPassed) {
                            "File names: con, prn, aux, nul, com0 to com9 and lpt0 to lpt9 are devices in any case - "
                            "a note so named gets a word more - and com, com10 or console are not");
     }
+    // ---- a text written in the system's text mode ----
+    [&] {
+        const TempFolder temp("bedrock_selftest_textmode");
+        std::error_code ec;
+        std::filesystem::create_directories(temp.path(), ec);
+        const std::string text = "# Bedrock\non=1\r\n\nport=8080\n";
+        { std::ofstream(temp.path() / "stream.txt") << text; }
+        const bool wrote = SCMiner::WholeFile::write(temp.path() / "whole.txt", SCMiner::WholeFile::textMode(text));
+        allPassed &= check(wrote && readFile(temp.path() / "whole.txt") == readFile(temp.path() / "stream.txt") &&
+                               SCMiner::WholeFile::textMode("").empty(),
+                           "Whole files: a text in the system's text mode is written with the bytes a stream without "
+                           "binary gives it - a carriage return before each line end under Windows");
+    }();
 }
 
 }  // namespace selftest_detail
