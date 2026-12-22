@@ -243,7 +243,7 @@ struct GdiplusRun {
 // main stack: a check that makes big objects (pictures, readers, steadiers) makes
 // them inside an immediately called lambda, `[&] { ... }();`.
 // The areas, in the order runSelfTest calls them (src/selftest/<area>Checks.cpp)
-void checkDecimalPoint(bool& allPassed);
+void checkDecimalPoint(bool& allPassed);   // LangChecks.cpp
 void checkBlueprintLog(bool& allPassed);
 void checkOrdersAndRockScans(bool& allPassed);
 void checkRockContents(bool& allPassed);
@@ -381,6 +381,8 @@ void checkCommunity(bool& allPassed);
 void checkDiscordLink(bool& allPassed);
 // TargetPingChecks.cpp: the ping for a target ore (TargetPing.h)
 void checkTargetPing(bool& allPassed);
+// LangChecks.cpp: the language in use, line breaks and faces (and, first of all
+// the areas, figures with a decimal point whatever the system's language)
 void checkLanguage(bool& allPassed);
 void checkLineBreaks(bool& allPassed);
 void checkLanguageFaces(bool& allPassed);

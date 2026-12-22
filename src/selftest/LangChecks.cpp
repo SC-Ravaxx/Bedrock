@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cwchar>
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -577,6 +579,21 @@ void checkLanguageFaces(bool& allPassed) {
                        "Fonts: English and the languages Segoe UI holds keep the faces they always had; Chinese, "
                        "Japanese and Korean words take their own faces first, figures stay in Bahnschrift; a code "
                        "written with an underscore or in other case has the same faces and the same name");
+}
+
+void checkDecimalPoint(bool& allPassed) {
+    // Figures are read, written and parsed with a decimal point whatever the
+    // system's language: on Linux, Qt takes the C library's locale from the
+    // environment, and under LANG=de_DE.UTF-8 64.16 parses as 64 and a
+    // crafted laser's 12.4 per cent as 12 (linux_app.cpp).
+    {
+        char text[32];
+        std::snprintf(text, sizeof(text), "%.2f", 64.16);
+        allPassed &= check(std::strtod("64.16", nullptr) == 64.16 && std::atof("12.4") == 12.4 &&
+                               std::string(text) == "64.16",
+                           "figures go with a decimal point, whatever the system's language (got " + std::string(text) +
+                               ")");
+    }
 }
 
 }  // namespace selftest_detail
