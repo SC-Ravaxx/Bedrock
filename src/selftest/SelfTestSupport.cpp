@@ -135,6 +135,18 @@ long long localSeconds(int year, int month, int day, int hour, int minute, int s
     return (long long)std::mktime(&t);
 }
 
+int readBackConfig(const std::filesystem::path& file, const std::vector<std::string>& lines,
+                   const std::function<bool(const std::string&, bool&)>& read, bool& on) {
+    {
+        std::ofstream out(file, std::ios::trunc);
+        for (const std::string& line : lines) out << line << std::endl;
+    }
+    int taken = 0;
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);) taken += read(line, on) ? 1 : 0;
+    return taken;
+}
+
 TwoChannels twoChannels(const std::filesystem::path& root) {
     const std::filesystem::path live = root / "LIVE", ptu = root / "PTU";
     std::error_code ec;

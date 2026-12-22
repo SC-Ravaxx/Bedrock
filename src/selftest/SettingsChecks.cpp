@@ -314,16 +314,11 @@ void checkMarkerLabelTick(bool& allPassed) {
         const std::filesystem::path file = temp.made() / "region_config.txt";
         bool ok = S::configLine(true) == "marker_label=1" && S::configLine(false) == "marker_label=0";
         for (int was = 0; was <= 2; was++) {   // off, on, and a file from before the box: no line
-            {
-                std::ofstream out(file, std::ios::trunc);
-                out << "ease=1" << std::endl;
-                if (was < 2) out << S::configLine(was == 1) << std::endl;
-                out << "targetping=0" << std::endl;
-            }
+            std::vector<std::string> written = {"ease=1"};
+            if (was < 2) written.push_back(S::configLine(was == 1));
+            written.push_back("targetping=0");
             bool on = S::DEFAULT_ON;
-            int lines = 0;
-            std::ifstream in(file);
-            for (std::string line; std::getline(in, line);) lines += S::readConfigLine(line, on) ? 1 : 0;
+            const int lines = readBackConfig(file, written, S::readConfigLine, on);
             ok &= lines == (was < 2 ? 1 : 0) && on == (was != 0);
         }
         bool on = true, kept = true;

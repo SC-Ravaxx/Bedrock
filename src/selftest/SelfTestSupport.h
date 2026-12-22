@@ -157,6 +157,12 @@ std::string readFile(const std::filesystem::path& file);
 // days are checked with
 long long localSeconds(int year, int month, int day, int hour, int minute = 0, int second = 0);
 
+// A box's line in region_config.txt round the file: `lines` written as the app
+// writes the file (text mode, std::endl), then read back line by line as the
+// app reads it, through `read`; how many lines `read` took, `on` as they left it
+int readBackConfig(const std::filesystem::path& file, const std::vector<std::string>& lines,
+                   const std::function<bool(const std::string&, bool&)>& read, bool& on);
+
 // A check's own folder under the temp dir, bedrock_selftest_<name>: emptied
 // when this is made (a run that ended early may have left it) and removed when
 // its block ends. Not created - the check or what it tests makes it, and one

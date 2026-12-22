@@ -572,6 +572,21 @@ void checkSessionRecording(bool& allPassed) {
                            "a local time for the checks is that time on this machine's clock, in winter and in summer "
                            "time (got " + winter + ", " + summer + ")");
     }
+    // ...and a box's line round region_config.txt for the checks
+    {
+        const TempFolder temp("config_round");
+        const auto onOff = [](const std::string& line, bool& on) {
+            if (line.rfind("box=", 0) != 0) return false;
+            on = line == "box=1";
+            return true;
+        };
+        bool on = false, off = true;
+        const int taken = readBackConfig(temp.made() / "region_config.txt", {"a=1", "box=1", "b=2"}, onOff, on);
+        const int none = readBackConfig(temp.path() / "region_config.txt", {"a=1"}, onOff, off);
+        allPassed &= check(taken == 1 && on && none == 0 && off,
+                           "a box's line round region_config.txt for the checks: written as the app writes the file, "
+                           "each line read back as the app reads it, the lines taken counted");
+    }
 }
 
 }  // namespace selftest_detail

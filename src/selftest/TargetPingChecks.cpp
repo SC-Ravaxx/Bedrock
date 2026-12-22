@@ -129,16 +129,11 @@ void checkTargetPing(bool& allPassed) {
         // written as the app writes the file, read back as it reads it; and a
         // file of before the box has no such line: off
         for (int was = 0; was <= 2; was++) {
-            {
-                std::ofstream out(file, std::ios::trunc);
-                out << "sharerocks=1" << std::endl;
-                if (was < 2) out << P::configLine(was == 1) << std::endl;
-                out << "uex=1" << std::endl;
-            }
+            std::vector<std::string> written = {"sharerocks=1"};
+            if (was < 2) written.push_back(P::configLine(was == 1));
+            written.push_back("uex=1");
             bool on = false;
-            std::ifstream in(file);
-            int lines = 0;
-            for (std::string line; std::getline(in, line);) lines += P::readConfigLine(line, on) ? 1 : 0;
+            const int lines = readBackConfig(file, written, P::readConfigLine, on);
             ok &= lines == (was < 2 ? 1 : 0) && on == (was == 1);
         }
         bool on = false, kept = true;
