@@ -657,6 +657,10 @@ bool MinerGUI::processMessages() {
                                   ((settingsTyping_ || passphraseTyping_) && msg.hwnd == settings_);
 
             if (!inEdit && !inAmount) {
+                if (singleScanKey(msg.wParam, (GetKeyState(VK_CONTROL) & 0x8000) != 0)) {
+                    if (scanRequestedCallback_) scanRequestedCallback_();
+                    continue;
+                }
                 switch (msg.wParam) {
                     case 'L':
                         SendMessage(hwnd_, WM_COMMAND, MAKEWPARAM(ID_BTN_LIVEMODE, BN_CLICKED),
@@ -777,6 +781,12 @@ bool MinerGUI::processMessages() {
 // tool window is
 bool MinerGUI::shortcutsTake(HWND target, HWND mainWindow) {
     return target == mainWindow || GetParent(target) == mainWindow;
+}
+
+// From 2.6.5 on the card listed S while only an attached console's S scanned: the window's callback was set and never
+// called (22 Dec 2026)
+bool MinerGUI::singleScanKey(WPARAM key, bool ctrlDown) {
+    return key == 'S' && !ctrlDown;
 }
 
 bool MinerGUI::isOpen() const {

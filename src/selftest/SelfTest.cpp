@@ -152,6 +152,7 @@ int runSelfTest() {
     checkExplainedAtStart(allPassed);
     checkSystemWideKeys(allPassed);
     checkToolWindowKeys(allPassed);
+    checkSingleScanKey(allPassed);
     checkWaylandWindows(allPassed);
     checkCoreHelpers(allPassed);
     checkAppServices(allPassed);

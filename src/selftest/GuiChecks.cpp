@@ -1043,6 +1043,16 @@ void checkToolWindowKeys(bool& allPassed) {
                                                "Blueprints search is the search's");
 }
 
+void checkSingleScanKey(bool& allPassed) {
+    // The keys card lists "S - Single scan"; from 2.6.5 to 22 Dec 2026 the window let S fall through to nothing
+    using SCMiner::MinerGUI;
+    const bool scans = MinerGUI::singleScanKey('S', false);
+    const bool onlyS = !MinerGUI::singleScanKey('S', true) && !MinerGUI::singleScanKey('L', false) &&
+                       !MinerGUI::singleScanKey('Q', false) && !MinerGUI::singleScanKey(VK_F1, false);
+    allPassed &= check(scans && onlyS, "S in the main window asks for one scan, as the keys card says; Ctrl+S and the "
+                                       "other shortcuts do not");
+}
+
 void checkSystemWideKeys(bool& allPassed) {
     // --- The system-wide keys through the desktop's portal on Linux, for a
     //     game on the Wayland desktop itself (PortalHotkeys.h): what the
