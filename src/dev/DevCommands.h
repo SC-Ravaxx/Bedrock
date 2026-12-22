@@ -29,7 +29,6 @@ int runLabelReplay(const std::vector<std::string>& args);                       
 #endif
 
 // PanelBenches.cpp
-int runContents(const std::vector<std::string>& files);                          // --contents
 int runPanelTiming(const std::string& file, int times);                          // --paneltiming
 int runScanPanel(const std::vector<std::string>& files);                         // --scanpanel <files>
 

@@ -105,28 +105,13 @@ void checkRockContents(bool& allPassed) {
 }
 
 void checkCompositionList(bool& allPassed) {
-    // --- The panel's composition list: what the reader makes of
-    //     a share and a quality, which line is which ore, and when a list
-    //     hangs together ---
+    // --- The panel's composition list: a quality, which line is which
+    //     ore, and when a list hangs together ---
     {
         using SCMiner::RockContents;
-        float share = 0;
-        int quality = 0;
-        const bool shares = SCMiner::parseShare("10.55%", share) && std::abs(share - 10.55f) < 0.001f &&
-                            SCMiner::parseShare("1055%", share) && std::abs(share - 10.55f) < 0.001f &&
-                            SCMiner::parseShare("B.06%", share) && std::abs(share - 8.06f) < 0.001f &&
-                            SCMiner::parseShare("100.00", share) && std::abs(share - 100.0f) < 0.001f &&
-                            SCMiner::parseShare("3.71% SI", share) && std::abs(share - 3.71f) < 0.001f &&
-                            !SCMiner::parseShare("105.5%", share) && !SCMiner::parseShare("5%", share) &&
-                            !SCMiner::parseShare("LOCK", share) && !SCMiner::parseShare("100.01%", share);
-        allPassed &= check(shares, "a share reads to two places with its stop or without, and nothing else is one");
-        const bool qualities = SCMiner::parseQuality("664", quality) && quality == 664 &&
-                               SCMiner::parseQuality("S04", quality) && quality == 504 &&
-                               SCMiner::parseQuality("1000", quality) && quality == 1000 &&
-                               !SCMiner::parseQuality("1001", quality) && !SCMiner::parseQuality("", quality) &&
-                               SCMiner::qualityOfOre("Iron", 664) && !SCMiner::qualityOfOre("Iron", 654) &&
+        const bool qualities = SCMiner::qualityOfOre("Iron", 664) && !SCMiner::qualityOfOre("Iron", 654) &&
                                !SCMiner::qualityOfOre("Iron", 0);
-        allPassed &= check(qualities, "a quality is a whole number up to 1000, and one of its ore's eight values");
+        allPassed &= check(qualities, "a quality is one of its ore's eight values");
 
         // a Bexalite rock as a Golem's panel lists it: Gold before Borase,
         // where the files have Borase first

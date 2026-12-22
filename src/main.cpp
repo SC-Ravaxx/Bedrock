@@ -392,28 +392,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             setupConsole(true);
             return runFabricatorMargins(__argv[i + 1]);
         }
-        else if (arg == "--contents" && i + 1 < __argc) {
-            setupConsole(true);
-            std::vector<std::string> files;
-            if (std::filesystem::is_directory(__argv[i + 1])) {
-                for (const auto& entry : std::filesystem::directory_iterator(__argv[i + 1])) {
-                    const std::string ext = entry.path().extension().string();
-                    if (ext == ".jpg" || ext == ".png") files.push_back(entry.path().string());
-                }
-                std::sort(files.begin(), files.end());
-                if (i + 3 < __argc) {
-                    const int shard = std::atoi(__argv[i + 2]), shards = (std::max)(1, std::atoi(__argv[i + 3]));
-                    std::vector<std::string> mine;
-                    for (size_t f = 0; f < files.size(); f++) {
-                        if ((int)(f % (size_t)shards) == shard) mine.push_back(files[f]);
-                    }
-                    files = mine;
-                }
-            } else {
-                for (int k = i + 1; k < __argc; k++) files.push_back(__argv[k]);
-            }
-            return runContents(files);
-        }
 #ifdef _WIN32
         else if (arg == "--hidecheck") {
             setupConsole(true);

@@ -174,12 +174,6 @@ struct FiveListPut {
 // pilot looks at one after the other do not differ in a single figure.
 bool sameMassRead(float a, float b);
 
-// "10.55%" -> 10.55; also "1055%" and "10.55", which the reader writes when
-// it loses the full stop or the sign. False for anything that is no share.
-bool parseShare(const std::string& text, float& percent);
-// "664" -> 664, with the letters a reader of words puts for numerals (O, I,
-// S, B) put right. False for anything that is no whole number up to 1000.
-bool parseQuality(const std::string& text, int& quality);
 // Whether a quality is one of the ore's eight values (ORE_BANDS)
 bool qualityOfOre(const std::string& ore, int quality);
 
@@ -207,22 +201,6 @@ bool contentsFitRock(const std::string& rockOre, const RockContents& contents);
 // since the panel cuts each share off after its second place. Sets `whole`
 // and `sum`.
 bool contentsHold(RockContents& contents);
-
-// The composition list of a panel whose label column was found (ScanPanel::
-// labels, labelScale). `rockOre` is the name the panel's own heading gave,
-// "" when it was not read: with it the lines' names follow from the rock's
-// kind and only shares and qualities are read; without it, or where that
-// does not fit, the names are read too. `kgPerScu`, the rock's mass over its
-// SCU, helps name the lines by the rock's kind (nameContentsByRock). Some
-// 50 ms a word, 200 to 350 ms a list, so not on a window's thread.
-bool readRockContents(const cv::Mat& frame, const ScanPanel& panel, const std::string& rockOre,
-                      TextLineReader& lines, RockContents& out, double kgPerScu = 0);
-
-// The part of the picture the list is looked for in - all the reader looks
-// at, so a caller that reads on another thread need keep no more than this:
-// the same reading comes of the cut-out, with the panel's `labels` moved by
-// the cut-out's corner. Empty where no label column was found.
-cv::Rect rockContentsRegion(const ScanPanel& panel, const cv::Size& frame);
 
 struct RockStats;
 struct FiveLook;
@@ -295,11 +273,10 @@ bool fiveOwnMassTied(const FiveLook& look, float mass);
 bool fiveListWeighedBy(const FiveLook& look, float& mass, float& scu);
 // The list of the rock on view as the app reads it on a look
 // (Application::readContentsOnHud): under the panel's labels on the whole
-// frame, for a rock of `rock`'s ore, mass and SCU; `five` is the look a 5.0
-// panel was read in, and `fiveLines` the reader of a 5.0 panel's list (the
-// 5.0 model), `lines` of a 4.10 one's. For the bench.
+// frame, for a rock of `rock`'s ore, mass and SCU; `five` is the look the
+// panel was read in, and `fiveLines` the reader of its list (the 5.0
+// model). For the bench.
 bool readContentsOnLook(const cv::Mat& frame, const ScanPanel& panel, const FiveLook& five, const RockStats& rock,
-                        TextLineReader& lines, TextLineReader& fiveLines, RockContents& out,
-                        const FiveListMemory* kept = nullptr);
+                        TextLineReader& fiveLines, RockContents& out, const FiveListMemory* kept = nullptr);
 
 }  // namespace SCMiner

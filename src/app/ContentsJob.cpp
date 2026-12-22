@@ -356,9 +356,9 @@ std::shared_ptr<FiveListPut> putTogetherJob(const RockContents& read, std::vecto
 }  // namespace
 
 void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel, const RockStats& rock) {
-    // A 5.0 panel's list is read with the 5.0 model, 4.10's with the other.
-    // The job's lines share the reader's lock with the panel's (TextLineReader).
-    TextLineReader* const lines = panel.labelGlyph == FIVE_PANEL ? fiveReader() : &textLines_;
+    // The list is read with the 5.0 model; the job's lines share the reader's
+    // lock with the panel's (TextLineReader).
+    TextLineReader* const lines = fiveReader();
     if (!gui_ || !lines || !lines->ready() || rock.mass <= 0) return;
     // Where the plain tally decides, a 5.0 panel's list is the rule's of the tally's stretch (fiveListLook)
     if (panel.labelGlyph == FIVE_PANEL && fiveTallyDecides()) return;
@@ -400,8 +400,8 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     }
     contentsWanted_ = rock.mass;
     contentsWantedOre_ = rock.ore;
-    const cv::Rect part = rockContentsRegion(panel, frame.size());
-    if (part.area() <= 0) return;   // this look found no label column to place the list by
+    // this look found no label column to place the list by
+    if (fiveContentsRegion(panel, frame.size()).area() <= 0) return;
     // How often. A rock without a list: on every look, eight running, then
     // every five seconds - a list over ground too busy to read it against
     // keeps several cores busy for nothing. (A list shown asks no more
@@ -411,9 +411,8 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     const double sinceLast = std::chrono::duration<double>(now - lastContentsRead_).count();
     if (!app_detail::listReadNow(contentsTries_, sinceLast, second)) {
         // ...but for the rock's sum alone, where the sum takes this look (listSumAlone)
-        if (panel.labelGlyph == FIVE_PANEL &&
-            app_detail::listSumAlone(fiveListSumOn(), contentsFor_ > 0,
-                                     fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass), lookMass > 0, sinceLast)) {
+        if (app_detail::listSumAlone(fiveListSumOn(), contentsFor_ > 0, fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass),
+                                     lookMass > 0, sinceLast)) {
             contentsSum_.forRock(rock.mass, fiveSteadier_.restarts());
             contentsJobMass_ = rock.mass;
             contentsJobView_ = rock.mass;
@@ -445,78 +444,64 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     contentsJobView_ = rock.mass;
     logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, second ? "the second of two" : "");
     rockScans_.tried(rock.mass);
-    ScanPanel moved = panel;
-    moved.labels -= part.tl();
-    // ...and its kg per SCU, which names the lines Hephaestanite and Quartz
-    // share (nameContentsByRock) - as a rock of the usual numbers would weigh
-    const double kgPerScu = RockScans::usualKgPerScu(rock);
     try {
-        if (panel.labelGlyph == FIVE_PANEL) {
-            // a 5.0 panel's list by line, off the lines the look cut (the
-            // steadier's copy holds those it read already), for the rock on
-            // view's mass and SCU - see readFiveContents -, or the look's own
-            // where they are another rock's: the list is then that rock's,
-            // and taken for the view only once it shows that rock
-            // (fiveListWeighedBy, collectRockContents)
-            float mass = rock.mass, scu = rock.scu;
-            if (fiveListWeighedBy(fiveSteadier_.lastLook(), mass, scu)) contentsJobMass_ = mass;
-            // ...and with what the rock's other looks read of each line, as a
-            // second voice where this look's lines give no list: kept for the
-            // rock on view alone, a copy of it to the job, and only on a look
-            // whose own mass read is that rock's (fiveListVoices)
-            const bool voices = fiveListVoices() && contentsJobMass_ == rock.mass &&
-                                fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass);
-            if (fiveListVoices()) contentsKept_.forRock(rock.mass, fiveSteadier_.restarts());
-            contentsJobFeeds_ = voices;
-            // ...and every line of a whole reading for the rock on view said
-            // alike on another look of it (linesAlikeFor, fiveListLinesAlike)
-            const bool alike = linesAlikeFor(rock.mass) && !contentsAlike_.job;   // (one such job at a time)
-            if (alike && !alikeLines_) alikeLines_ = std::make_shared<TextLineReader>();
-            // ...and the list of a reading not whole put together line by line,
-            // on a look whose own mass read is the rock's (fiveListPutTogether)
-            const bool putAsked = alike && contentsJobFeeds_ && !contentsPut_.job;
-            if (putAsked && !putLines_) putLines_ = std::make_shared<TextLineReader>();
-            const TextLineReader::Model model = lines->model();
-            // ...and the look into the rock's sum, a copy of it to the job
-            // (listSums, readFiveListSum)
-            const bool sums = app_detail::listSums(fiveListSumOn(), contentsJobMass_, rock.mass,
-                                                   fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass));
-            if (fiveListSumOn()) contentsSum_.forRock(rock.mass, fiveSteadier_.restarts());
-            contentsJobSums_ = sums;
-            contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list,
-                                                           words = fiveSteadier_.lastLook().listWords, ore = rock.ore,
-                                                           mass, scu, voices,
-                                                           kept = voices ? contentsKept_ : FiveListMemory(), sums,
-                                                           sum = sums ? contentsSum_ : FiveListSum(), alike,
-                                                           memory = alike ? contentsKept_ : FiveListMemory(),
-                                                           before = alike ? contentsBeforeRock_ : std::vector<FiveLookBefore>(),
-                                                           seen = contentsSeen_, putAsked,
-                                                           putOwn = putAsked ? putLines_ : std::shared_ptr<TextLineReader>(),
-                                                           own = alike ? alikeLines_ : std::shared_ptr<TextLineReader>(),
-                                                           model]() mutable {
-                RockContents read;
-                readFiveContents(list, ore, mass, scu, *lines, read, voices ? &kept : nullptr);
-                if (sums) readFiveListSum(list, words, ore, mass, scu, *lines, sum, read);
-                // ...and whether each line was said alike on another look of the
-                // rock, in a job of its own: the next reading need not wait for it
-                if (alike && read.whole && read.note == "5.0: by line" && app_detail::listKeyOf(read) != seen) {
-                    read.linesAlike = linesAlikeJob(read, mass, std::move(memory), std::move(before), own, model);
-                } else if (putAsked && (!read.whole || read.note == "5.0: by line, a line mended")) {
-                    // (a list mended by one edit is put together as well, as
-                    // the reading that failed would be: fiveListMended)
-                    read.putTogether = putTogetherJob(read, list, ore, mass, scu, std::move(memory), std::move(before),
-                                                      putOwn, model);
-                }
-                return read;
-            });
-        } else {
-            contentsJob_ = std::async(std::launch::async,
-                                      [lines, picture = frame(part).clone(), moved, ore = rock.ore, kgPerScu]() {
-                                          RockContents read;
-                                          readRockContents(picture, moved, ore, *lines, read, kgPerScu);
-                                          return read;
-                                      });
-        }
+        // a 5.0 panel's list by line, off the lines the look cut (the
+        // steadier's copy holds those it read already), for the rock on
+        // view's mass and SCU - see readFiveContents -, or the look's own
+        // where they are another rock's: the list is then that rock's,
+        // and taken for the view only once it shows that rock
+        // (fiveListWeighedBy, collectRockContents)
+        float mass = rock.mass, scu = rock.scu;
+        if (fiveListWeighedBy(fiveSteadier_.lastLook(), mass, scu)) contentsJobMass_ = mass;
+        // ...and with what the rock's other looks read of each line, as a
+        // second voice where this look's lines give no list: kept for the
+        // rock on view alone, a copy of it to the job, and only on a look
+        // whose own mass read is that rock's (fiveListVoices)
+        const bool voices = fiveListVoices() && contentsJobMass_ == rock.mass &&
+                            fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass);
+        if (fiveListVoices()) contentsKept_.forRock(rock.mass, fiveSteadier_.restarts());
+        contentsJobFeeds_ = voices;
+        // ...and every line of a whole reading for the rock on view said
+        // alike on another look of it (linesAlikeFor, fiveListLinesAlike)
+        const bool alike = linesAlikeFor(rock.mass) && !contentsAlike_.job;   // (one such job at a time)
+        if (alike && !alikeLines_) alikeLines_ = std::make_shared<TextLineReader>();
+        // ...and the list of a reading not whole put together line by line,
+        // on a look whose own mass read is the rock's (fiveListPutTogether)
+        const bool putAsked = alike && contentsJobFeeds_ && !contentsPut_.job;
+        if (putAsked && !putLines_) putLines_ = std::make_shared<TextLineReader>();
+        const TextLineReader::Model model = lines->model();
+        // ...and the look into the rock's sum, a copy of it to the job
+        // (listSums, readFiveListSum)
+        const bool sums = app_detail::listSums(fiveListSumOn(), contentsJobMass_, rock.mass,
+                                               fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass));
+        if (fiveListSumOn()) contentsSum_.forRock(rock.mass, fiveSteadier_.restarts());
+        contentsJobSums_ = sums;
+        contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list,
+                                                       words = fiveSteadier_.lastLook().listWords, ore = rock.ore,
+                                                       mass, scu, voices,
+                                                       kept = voices ? contentsKept_ : FiveListMemory(), sums,
+                                                       sum = sums ? contentsSum_ : FiveListSum(), alike,
+                                                       memory = alike ? contentsKept_ : FiveListMemory(),
+                                                       before = alike ? contentsBeforeRock_ : std::vector<FiveLookBefore>(),
+                                                       seen = contentsSeen_, putAsked,
+                                                       putOwn = putAsked ? putLines_ : std::shared_ptr<TextLineReader>(),
+                                                       own = alike ? alikeLines_ : std::shared_ptr<TextLineReader>(),
+                                                       model]() mutable {
+            RockContents read;
+            readFiveContents(list, ore, mass, scu, *lines, read, voices ? &kept : nullptr);
+            if (sums) readFiveListSum(list, words, ore, mass, scu, *lines, sum, read);
+            // ...and whether each line was said alike on another look of the
+            // rock, in a job of its own: the next reading need not wait for it
+            if (alike && read.whole && read.note == "5.0: by line" && app_detail::listKeyOf(read) != seen) {
+                read.linesAlike = linesAlikeJob(read, mass, std::move(memory), std::move(before), own, model);
+            } else if (putAsked && (!read.whole || read.note == "5.0: by line, a line mended")) {
+                // (a list mended by one edit is put together as well, as
+                // the reading that failed would be: fiveListMended)
+                read.putTogether = putTogetherJob(read, list, ore, mass, scu, std::move(memory), std::move(before),
+                                                  putOwn, model);
+            }
+            return read;
+        });
     } catch (const std::system_error&) {
         // no thread to be had: the reading waits for the next look
     }

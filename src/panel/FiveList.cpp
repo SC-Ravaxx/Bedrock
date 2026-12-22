@@ -258,8 +258,8 @@ std::vector<FiveListLine> readFiveList(const cv::Mat& frame, const ScanPanel& pa
                      cv::Rect(0, 0, frame.cols, frame.rows);
         out.push_back(entry);
         // The list ends where its shares add up to the rock (cut after the
-        // second place: 100 less a hundredth a line, to 100 - as
-        // readRockContents takes them): a line under it is the ground's ink
+        // second place: 100 less a hundredth a line, to 100, as sumIsTheRock
+        // has it): a line under it is the ground's ink
         double sum = 0;
         bool all = true;
         for (const FiveListLine& e : out) {

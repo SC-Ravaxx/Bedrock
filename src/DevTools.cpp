@@ -561,8 +561,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                 const bool voices = SCMiner::fiveListVoices() && p.labelGlyph == SCMiner::FIVE_PANEL;
                 if (voices) kept.forRock(onView.mass, steadier.restarts());
                 const bool own = voices && SCMiner::fiveOwnMassIs(steadier.lastLook(), onView.mass);
-                SCMiner::readContentsOnLook(frame, p, steadier.lastLook(), onView, *panelLines(), *panelLinesFive(),
-                                            contents, own ? &kept : nullptr);
+                SCMiner::readContentsOnLook(frame, p, steadier.lastLook(), onView, *panelLinesFive(), contents,
+                                            own ? &kept : nullptr);
                 if (own) kept.add(contents);
                 if (SCMiner::fiveListSumOn() && p.labelGlyph == SCMiner::FIVE_PANEL) {
                     const auto s0 = std::chrono::steady_clock::now();

@@ -593,7 +593,7 @@ bool fiveVolume(const std::string& text, float& scu);
 void fiveHarvestFile(const std::string& file);
 
 // The composition list of a 5.0 panel: where it stands, and its lines as
-// printed, top down, for readRockContents to make a RockContents of.
+// printed, top down.
 // A share or quality is given only where every glyph of it is sure.
 struct FiveListLine {
     std::string shareText, qualityText;

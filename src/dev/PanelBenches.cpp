@@ -50,43 +50,6 @@
 
 #ifdef BEDROCK_DEV_TOOLS
 
-// --contents <pictures, or a folder [shard shards]>: the rock's composition
-// list as the app would read it - the panel found, then every line's share
-// and quality, the names by the rock's kind or read, and whether it holds
-int runContents(const std::vector<std::string>& files) {
-    SCMiner::OCREngine ocr;
-    SCMiner::OCRConfig cfg;
-    if (!ocr.initialize(cfg)) std::cout << "no tessdata, as on a fresh install" << std::endl;
-    SCMiner::TextLineReader* lines = panelLines();
-    if (!lines) return 1;
-    int panels = 0, whole = 0;
-    for (const std::string& file : files) {
-        const cv::Mat frame = cv::imread(file, cv::IMREAD_COLOR);
-        if (frame.empty()) continue;
-        const SCMiner::ScanPanel panel = SCMiner::readScanPanel(frame, ocr, lines, panelLinesFive());
-        std::cout << std::filesystem::path(file).filename().string() << ": ";
-        if (!panel.found || panel.labels.x < 0) {
-            std::cout << "no panel" << std::endl;
-            continue;
-        }
-        panels++;
-        SCMiner::RockContents contents;
-        SCMiner::readRockContents(frame, panel, panel.stats.ore, *lines, contents);
-        if (contents.whole) whole++;
-        std::cout << "'" << panel.stats.ore << "' " << panel.stats.mass << " kg, labels " << panel.labelGlyph << " at "
-                  << panel.labels.x << "," << panel.labels.y << " x" << panel.labelScale << " |";
-        for (const SCMiner::RockPartRead& part : contents.parts) {
-            std::cout << " [" << part.shareText << " -> " << part.percent << " % | "
-                      << (part.inert ? std::string("inert") : part.ore.empty() ? "?" + part.nameText : part.ore) << " | "
-                      << part.qualityText << " -> " << part.quality << "]";
-        }
-        std::cout << " | " << (contents.whole ? "WHOLE" : "not whole") << " sum " << contents.sum << "; " << contents.note
-                  << "; " << (int)contents.ms << " ms | scu " << panel.stats.scu << std::endl;
-    }
-    std::cout << files.size() << " pictures, " << panels << " with a panel, " << whole << " lists whole" << std::endl;
-    return 0;
-}
-
 // --paneltiming <frame> <times>: how long a look costs, on one frame looked
 // at again and again (as the app does)
 int runPanelTiming(const std::string& file, int times) {
