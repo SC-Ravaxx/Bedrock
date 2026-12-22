@@ -3,6 +3,23 @@
 // checkFivePanel (PanelFiveChecks.cpp).
 #include "SelfTestSupport.h"
 
+namespace {
+
+// A head as the rocks below were measured with it: its laser, crafted bonus
+// and modules, by id (checkBreakModel has looked every id up first)
+SCMiner::MiningLoadout fitOf(const char* laserId, float crafted, std::initializer_list<const char*> moduleIds) {
+    SCMiner::MiningLoadout fit;
+    fit.laser = SCMiner::laserById(laserId);
+    fit.craftedPower = crafted;
+    for (const char* id : moduleIds) fit.modules.push_back(SCMiner::moduleById(id));
+    return fit;
+}
+
+// a figure in a label, rounded to whole units
+std::string whole(double v) { return std::to_string((int)std::lround(v)); }
+
+}  // namespace
+
 namespace selftest_detail {
 
 void checkBreakModel(bool& allPassed) {
@@ -52,10 +69,7 @@ void checkBreakModel(bool& allPassed) {
     {
         // 6,939 kg: Helix I, Focus III and Rieger-C3, stock. Still at
         // 28-29 %, climbing at 30 %.
-        SCMiner::MiningLoadout helixOne;
-        helixOne.laser = SCMiner::laserById("thcn_helix_s1");
-        helixOne.modules = {SCMiner::moduleById("passive_focus_mk3"),
-                            SCMiner::moduleById("passive_rieger_mk3")};
+        const SCMiner::MiningLoadout helixOne = fitOf("thcn_helix_s1", 0.0f, {"passive_focus_mk3", "passive_rieger_mk3"});
         const float onePower = SCMiner::outputOf(helixOne, 0).atRange;
         allPassed &= check(std::abs(onePower - 4631.0f) < 2.0f,
                            "the Helix I fit reads 4,631 fracture power, as the HUD shows");
@@ -63,7 +77,7 @@ void checkBreakModel(bool& allPassed) {
             SCMiner::throttleFor(6939.0f, helixOne.laser, onePower);
         allPassed &= check(std::abs(small.toHold - 28.5f) <= 3.0f,
                            "the 6,939 kg rock stands still at 28-29 % (model says " +
-                               std::to_string((int)std::lround(small.toHold)) + " %)");
+                               whole(small.toHold) + " %)");
 
         // ...and two more on the same head, which is what makes the three
         // of them comparable at all
@@ -80,14 +94,14 @@ void checkBreakModel(bool& allPassed) {
         allPassed &= check(mid.toHold >= 55.5f - 3.0f,
                            "the 12,560 kg rock at 17 % held at 55-56 %, and the model asks "
                            "no less (says " +
-                               std::to_string((int)std::lround(mid.toHold)) + " %)");
+                               whole(mid.toHold) + " %)");
         const SCMiner::ThrottleAdvice mid2 = SCMiner::throttleFor(
             13628.0f, helixOne.laser,
             onePower * SCMiner::resistanceLetsThrough(13.0f, helixOneRes));
         allPassed &= check(mid2.toHold >= 57.0f - 3.0f,
                            "the 13,628 kg rock at 13 % held at 57 %, and the model asks "
                            "no less (says " +
-                               std::to_string((int)std::lround(mid2.toHold)) + " %)");
+                               whole(mid2.toHold) + " %)");
 
         // On the same head, rocks read in green while it fired: frame by
         // frame, the charge bar falls at the first throttle and climbs at
@@ -101,9 +115,9 @@ void checkBreakModel(bool& allPassed) {
             const SCMiner::ThrottleAdvice held = SCMiner::throttleFor(
                 rock.mass, helixOne.laser, onePower * SCMiner::resistanceLetsThrough(own, helixOneRes));
             allPassed &= check(held.possible && held.toHold >= rock.falls - 3.0f && held.toHold <= rock.climbs + 3.0f,
-                               std::string(rock.what) + " fell at " + std::to_string((int)std::lround(rock.falls)) +
-                                   " % and climbed at " + std::to_string((int)std::lround(rock.climbs)) +
-                                   " % (model says " + std::to_string((int)std::lround(held.toHold)) + " %)");
+                               std::string(rock.what) + " fell at " + whole(rock.falls) +
+                                   " % and climbed at " + whole(rock.climbs) +
+                                   " % (model says " + whole(held.toHold) + " %)");
         }
 
         checkFivePanel(allPassed);
@@ -132,28 +146,28 @@ void checkBreakModel(bool& allPassed) {
             const float threeSurge = SCMiner::outputOf(onHelixTwo({surge, surge, surge}), 0).fracture;
             allPassed &= check(std::abs(threeSurge - 4930.0f * 1.5f * 1.5f * 1.5f) < 1.0f,
                                "three Surge on one head count three times (" +
-                                   std::to_string((int)std::lround(threeSurge)) + ")");
+                                   whole(threeSurge) + ")");
             const float oneStampede = SCMiner::outputOf(onHelixTwo({stampede}), 0).fracture;
             const float twoStampede = SCMiner::outputOf(onHelixTwo({stampede, stampede}), 0).fracture;
             allPassed &= check(std::abs(twoStampede - oneStampede) < 0.5f,
-                               "two Stampede count as one (" + std::to_string((int)std::lround(twoStampede)) +
-                                   " against " + std::to_string((int)std::lround(oneStampede)) + ")");
+                               "two Stampede count as one (" + whole(twoStampede) +
+                                   " against " + whole(oneStampede) + ")");
             const SCMiner::LaserOutput pair = SCMiner::outputOf(onHelixTwo({brandt, stampede}), 0);
             allPassed &= check(std::abs(pair.fracture - 4930.0f * 1.35f) < 1.0f && std::abs(pair.resistance - 70.0f) < 0.5f,
                                "Brandt and Stampede together count as the Stampede alone (" +
-                                   std::to_string((int)std::lround(pair.fracture)) + ", resistance " +
-                                   std::to_string((int)std::lround(pair.resistance)) + ")");
+                                   whole(pair.fracture) + ", resistance " +
+                                   whole(pair.resistance) + ")");
             const float both = SCMiner::outputOf(onHelixTwo({surge, stampede}), 0).fracture;
             allPassed &= check(std::abs(both - 4930.0f * 1.5f * 1.35f) < 1.0f,
-                               "Surge and Stampede together both count (" + std::to_string((int)std::lround(both)) + ")");
+                               "Surge and Stampede together both count (" + whole(both) + ")");
             const float riegers = SCMiner::outputOf(onHelixTwo({rieger, rieger, rieger}), 0).fracture;
             allPassed &= check(std::abs(riegers - 4930.0f * 1.25f * 1.25f * 1.25f) < 1.0f,
                                "three Rieger-C3 on one head count three times (" +
-                                   std::to_string((int)std::lround(riegers)) + ")");
+                                   whole(riegers) + ")");
             const float alone = SCMiner::outputOf(onHelixTwo({rieger, surge, stampede}), 0, false).fracture;
             allPassed &= check(std::abs(alone - 4930.0f * 1.25f) < 1.0f,
                                "with no active module running only the Rieger counts (" +
-                                   std::to_string((int)std::lround(alone)) + ")");
+                                   whole(alone) + ")");
 
             // No suggestion runs two of the actives that cut each other off,
             // on any head, for the hard rocks on record and a spread of made-up
@@ -170,11 +184,8 @@ void checkBreakModel(bool& allPassed) {
             // ...and with a crafted head on board, one of each size: of
             // the heads that hold the rock the same way, with a charge or
             // without, it comes before every head off the shelf
-            SCMiner::MiningLoadout ownOne;
-            ownOne.laser = helixOne.laser;
-            ownOne.craftedPower = 28.84f;
-            SCMiner::MiningLoadout ownTwo = onHelixTwo({});
-            ownTwo.craftedPower = 28.84f;
+            const SCMiner::MiningLoadout ownOne = fitOf("thcn_helix_s1", 28.84f, {});
+            const SCMiner::MiningLoadout ownTwo = fitOf("thcn_helix_s2", 28.84f, {});
             for (bool withOwn : {false, true}) {
                 for (float mass : {3000.0f, 13147.0f, 25000.0f, 48929.0f, 90000.0f}) {
                     for (float res : {0.0f, 30.0f, 67.0f, 75.0f, 90.0f}) {
@@ -238,7 +249,7 @@ void checkBreakModel(bool& allPassed) {
                                         top->passivePower < sav.mass * SCMiner::BREAK_DECAY_PER_MASS;
             allPassed &= check(threeSurgeHead,
                                "48,929 kg at 75 % is a Helix II with three Surge, near " +
-                                   std::to_string((int)std::lround(top ? top->throttle : 0.0f)) +
+                                   whole(top ? top->throttle : 0.0f) +
                                    " %, no passive mix holding it");
             SCMiner::RockStats quant;
             quant.mass = 13147.0f;
@@ -249,7 +260,7 @@ void checkBreakModel(bool& allPassed) {
                                         one[0].throttle > 55.0f && one[0].throttle < 85.0f;
             allPassed &= check(twoDelugeHelix,
                                "the quantainium wants a Helix I with two Deluge, near " +
-                                   std::to_string((int)std::lround(one.empty() ? 0.0f : one[0].throttle)) + " %");
+                                   whole(one.empty() ? 0.0f : one[0].throttle) + " %");
             SCMiner::RockStats gold;
             gold.mass = 22000.0f;
             gold.resistance = 50.0f;
@@ -258,7 +269,7 @@ void checkBreakModel(bool& allPassed) {
                                      has(mole[0], rieger) == 3;
             allPassed &= check(threeRieger,
                                "the 22,000 kg gold rock at 50 % is a Helix II with three Rieger-C3, near " +
-                                   std::to_string((int)std::lround(mole.empty() ? 0.0f : mole[0].throttle)) + " %");
+                                   whole(mole.empty() ? 0.0f : mole[0].throttle) + " %");
 
             // The 30,280 kg savrilium at 79 % is three Surge on a Helix II
             // off the shelf; with a crafted Helix II (+28.84 %) on board,
@@ -267,8 +278,8 @@ void checkBreakModel(bool& allPassed) {
             SCMiner::RockStats sav30;
             sav30.mass = 30280.0f;
             sav30.resistance = 79.0f;
-            SCMiner::MiningLoadout craftedTwo = onHelixTwo({SCMiner::moduleById("passive_focus_mk3"), rieger});
-            craftedTwo.craftedPower = 28.84f;
+            const SCMiner::MiningLoadout craftedTwo =
+                fitOf("thcn_helix_s2", 28.84f, {"passive_focus_mk3", "passive_rieger_mk3"});
             const std::vector<SCMiner::LaserSuggestion> shelf = SCMiner::suggestLasers(sav30, 2);
             const std::vector<SCMiner::LaserSuggestion> aboard =
                 SCMiner::suggestLasers(sav30, 2, nullptr, {craftedTwo, craftedTwo});
@@ -281,7 +292,7 @@ void checkBreakModel(bool& allPassed) {
             allPassed &= check(shelfSurge && ownDeluge && ownNamed == 1 && aboard.size() == shelf.size() + 1,
                                "30,280 kg at 79 % is three Surge off the shelf, and three Deluge on the crafted "
                                "Helix II on board, near " +
-                                   std::to_string((int)std::lround(aboard.empty() ? 0.0f : aboard[0].throttle)) + " %");
+                                   whole(aboard.empty() ? 0.0f : aboard[0].throttle) + " %");
 
             // ...and a hold that needs a charge says for how long
             const SCMiner::MiningModule* rime = SCMiner::moduleById("active_rime");
@@ -304,8 +315,7 @@ void checkBreakModel(bool& allPassed) {
             quant.resistance = 47.0f;
             quant.resistanceAdjusted = true;
             quant.instability = 125.11f;
-            SCMiner::MiningLoadout stock;
-            stock.laser = helixOne.laser;
+            const SCMiner::MiningLoadout stock = fitOf("thcn_helix_s1", 0.0f, {});
             SCMiner::BreakBalance bal;
             bal.needs = quant.mass * SCMiner::BREAK_DECAY_PER_MASS;
             bal.ownResistance = 67.0f;
@@ -343,12 +353,8 @@ void checkBreakModel(bool& allPassed) {
 
         // 31,298 kg: Helix II crafted +28.84 %, three Rieger-C3. Still at
         // about 45 %.
-        SCMiner::MiningLoadout helixTwo;
-        helixTwo.laser = SCMiner::laserById("thcn_helix_s2");
-        helixTwo.craftedPower = 28.84f;
-        helixTwo.modules = {SCMiner::moduleById("passive_rieger_mk3"),
-                            SCMiner::moduleById("passive_rieger_mk3"),
-                            SCMiner::moduleById("passive_rieger_mk3")};
+        const SCMiner::MiningLoadout helixTwo =
+            fitOf("thcn_helix_s2", 28.84f, {"passive_rieger_mk3", "passive_rieger_mk3", "passive_rieger_mk3"});
         const float twoPower = SCMiner::outputOf(helixTwo, 0).atRange;
         const SCMiner::ThrottleAdvice big =
             SCMiner::throttleFor(31298.0f, helixTwo.laser, twoPower);
@@ -357,15 +363,12 @@ void checkBreakModel(bool& allPassed) {
         // crafting bonus being entered right.
         allPassed &= check(std::abs(big.toHold - 45.0f) <= 6.0f,
                            "...and the 31,298 kg rock at about 45 % (model says " +
-                               std::to_string((int)std::lround(big.toHold)) + " %)");
+                               whole(big.toHold) + " %)");
 
         // The same rock took a Hofstede-S2 crafted +21.72 % with a
         // Rieger-C3 a long time - so the model must call that possible,
         // and must not call it comfortable.
-        SCMiner::MiningLoadout hof;
-        hof.laser = SCMiner::laserById("shin_hofstede_s2");
-        hof.craftedPower = 21.72f;
-        hof.modules = {SCMiner::moduleById("passive_rieger_mk3")};
+        const SCMiner::MiningLoadout hof = fitOf("shin_hofstede_s2", 21.72f, {"passive_rieger_mk3"});
         const SCMiner::ThrottleAdvice slow =
             SCMiner::throttleFor(31298.0f, hof.laser, SCMiner::outputOf(hof, 0).atRange);
         // What the window says, not the flag behind it. At the file's 0.2
@@ -378,7 +381,7 @@ void checkBreakModel(bool& allPassed) {
         allPassed &= check(slow.toHold / 100.0f <= SCMiner::BREAK_EDGE &&
                                slow.toHold / 100.0f > SCMiner::BREAK_COMFORTABLE,
                            "...and a Hofstede-S2 breaks it at the edge, as it did (model says " +
-                               std::to_string((int)std::lround(slow.toHold)) + " %)");
+                               whole(slow.toHold) + " %)");
     }
 
     // The MOLE's Hofstede-S2, crafted +21.72 %, FLTR-XL and Rieger-C3, off
@@ -387,11 +390,7 @@ void checkBreakModel(bool& allPassed) {
     // the LASER RANGE pointer showed. Two-sided like the Helix I rocks,
     // with the same 3 points of slack.
     {
-        SCMiner::MiningLoadout hof;
-        hof.laser = SCMiner::laserById("shin_hofstede_s2");
-        hof.craftedPower = 21.72f;
-        hof.modules = {SCMiner::moduleById("passive_fltr_mk3"),
-                       SCMiner::moduleById("passive_rieger_mk3")};
+        const SCMiner::MiningLoadout hof = fitOf("shin_hofstede_s2", 21.72f, {"passive_fltr_mk3", "passive_rieger_mk3"});
         const SCMiner::LaserOutput close = SCMiner::outputOf(hof, 0);
         allPassed &= check(hof.laser && std::abs(close.fracture - 6177.0f) < 2.0f &&
                                std::abs(close.stock - 5075.0f) < 2.0f,
@@ -410,9 +409,9 @@ void checkBreakModel(bool& allPassed) {
             const SCMiner::ThrottleAdvice held = SCMiner::throttleFor(
                 rock.mass, hof.laser, o.atRange * SCMiner::resistanceLetsThrough(own, o.resistance));
             allPassed &= check(held.possible && held.toHold >= rock.lo - 3.0f && held.toHold <= rock.hi + 3.0f,
-                               std::string(rock.what) + " held between " + std::to_string((int)std::lround(rock.lo)) +
-                                   " and " + std::to_string((int)std::lround(rock.hi)) + " % (model says " +
-                                   std::to_string((int)std::lround(held.toHold)) + " %)");
+                               std::string(rock.what) + " held between " + whole(rock.lo) +
+                                   " and " + whole(rock.hi) + " % (model says " +
+                                   whole(held.toHold) + " %)");
         }
         // ...and the crafting bonus is what makes it so: stock, the
         // 25,175 kg rock would ask 99 %, and it stood at 80
@@ -420,7 +419,7 @@ void checkBreakModel(bool& allPassed) {
             25175.0f, hof.laser, close.stock * SCMiner::rangeFalloff(*hof.laser, 51.0f));
         allPassed &= check(asStock.toHold > 82.0f + 10.0f,
                            "...read stock, the 25,175 kg rock would ask " +
-                               std::to_string((int)std::lround(asStock.toHold)) + " % - the crafting bonus counts");
+                               whole(asStock.toHold) + " % - the crafting bonus counts");
     }
 
     // The Prospector's Helix I crafted +30.96 %, Focus III and Rieger-C3,
@@ -428,11 +427,7 @@ void checkBreakModel(bool& allPassed) {
     // 11-12 m charged at 100 %, slowly - what the app says past
     // BREAK_COMFORTABLE. Read stock, the head could not have held it.
     {
-        SCMiner::MiningLoadout helix;
-        helix.laser = SCMiner::laserById("thcn_helix_s1");
-        helix.craftedPower = 30.96f;
-        helix.modules = {SCMiner::moduleById("passive_focus_mk3"),
-                         SCMiner::moduleById("passive_rieger_mk3")};
+        const SCMiner::MiningLoadout helix = fitOf("thcn_helix_s1", 30.96f, {"passive_focus_mk3", "passive_rieger_mk3"});
         const SCMiner::LaserOutput o = SCMiner::outputOf(helix, 11.5f);
         allPassed &= check(helix.laser && std::abs(o.atRange - 6065.0f) < 2.0f &&
                                std::abs(o.stock - 4631.0f) < 2.0f,
@@ -440,10 +435,10 @@ void checkBreakModel(bool& allPassed) {
         const SCMiner::ThrottleAdvice iron = SCMiner::throttleFor(29945.0f, helix.laser, o.atRange);
         allPassed &= check(iron.possible && iron.toHold / 100.0f > SCMiner::BREAK_COMFORTABLE,
                            "29,945 kg of iron at 11.5 m charged slowly at 100 % (model says " +
-                               std::to_string((int)std::lround(iron.toHold)) + " %)");
+                               whole(iron.toHold) + " %)");
         const SCMiner::ThrottleAdvice ironStock = SCMiner::throttleFor(29945.0f, helix.laser, o.stock);
         allPassed &= check(!ironStock.possible,
-                           "...read stock, it would ask " + std::to_string((int)std::lround(ironStock.toHold)) +
+                           "...read stock, it would ask " + whole(ironStock.toHold) +
                                " % - the crafting bonus counts");
         // 356 kg of ice 2 m short of the head's 45 m stood in the optimal
         // window at 20-24 %, the beam at 42.6-43.4 m: somewhere in that
@@ -454,8 +449,8 @@ void checkBreakModel(bool& allPassed) {
             SCMiner::throttleFor(356.0f, helix.laser, SCMiner::outputOf(helix, 43.4f).atRange).toHold;
         allPassed &= check(nearer <= 24.0f && further >= 20.0f,
                            "356 kg of ice at 42.6-43.4 m stood at 20-24 % (model says " +
-                               std::to_string((int)std::lround(nearer)) + "-" +
-                               std::to_string((int)std::lround(further)) + " %)");
+                               whole(nearer) + "-" +
+                               whole(further) + " %)");
     }
 
     // 48,929 kg of savrilium at 75 %: the rock that needs resistance in
@@ -463,12 +458,8 @@ void checkBreakModel(bool& allPassed) {
     // the game says IMPOSSIBLE and the bar does not move at 100 %, where
     // a model without resistance says it holds at 79 %.
     {
-        SCMiner::MiningLoadout helix;
-        helix.laser = SCMiner::laserById("thcn_helix_s2");
-        helix.craftedPower = 28.84f;
-        helix.modules = {SCMiner::moduleById("passive_rieger_mk3"),
-                         SCMiner::moduleById("passive_rieger_mk3"),
-                         SCMiner::moduleById("passive_rieger_mk3")};
+        const SCMiner::MiningLoadout helix =
+            fitOf("thcn_helix_s2", 28.84f, {"passive_rieger_mk3", "passive_rieger_mk3", "passive_rieger_mk3"});
         const SCMiner::LaserOutput h = SCMiner::outputOf(helix, 0);
         allPassed &= check(std::abs(h.resistance - 70.0f) < 0.5f,
                            "a Helix II takes a rock's resistance to 70 %, as its HUD line shows");
@@ -477,31 +468,26 @@ void checkBreakModel(bool& allPassed) {
             SCMiner::throttleFor(48929.0f, helix.laser, helixThrough);
         allPassed &= check(!alone.possible,
                            "one Helix II cannot hold 48,929 kg at 75 %, as the game said (model says " +
-                               std::to_string((int)std::lround(alone.toHold)) + " %)");
+                               whole(alone.toHold) + " %)");
 
         // The turret prints the same rock as 52 %, in green
         const float own = SCMiner::rockOwnResistance(52.0f, true, h.resistance / 100.0f);
         allPassed &= check(std::abs(own - 75.0f) < 1.5f,
                            "...and 52 % in green from the turret is that same 75 % rock (reads " +
-                               std::to_string((int)std::lround(own)) + " %)");
+                               whole(own) + " %)");
 
         // A laser can push it up as well, and then the panel prints red:
         // the MOLE's own stock Arbor MH2 adds a quarter. Red goes back to
         // the rock's own figure the same way green does.
-        SCMiner::MiningLoadout arbor;
-        arbor.laser = SCMiner::laserById("grin_arbor_s2");
+        const SCMiner::MiningLoadout arbor = fitOf("grin_arbor_s2", 0.0f, {});
         const float arborFactor = SCMiner::outputOf(arbor, 0).resistance;
         const float fromRed = SCMiner::rockOwnResistance(93.75f, true, arborFactor / 100.0f);
         allPassed &= check(std::abs(arborFactor - 125.0f) < 0.5f && std::abs(fromRed - 75.0f) < 0.5f,
                            "...and a stock Arbor MH2 raises it to 125 %, so 94 % in red is that "
-                           "rock too (reads " + std::to_string((int)std::lround(fromRed)) + " %)");
+                           "rock too (reads " + whole(fromRed) + " %)");
 
         // Three people at three heads can
-        SCMiner::MiningLoadout hof;
-        hof.laser = SCMiner::laserById("shin_hofstede_s2");
-        hof.craftedPower = 21.72f;
-        hof.modules = {SCMiner::moduleById("passive_focus_mk3"),
-                       SCMiner::moduleById("passive_fltr_mk3")};
+        const SCMiner::MiningLoadout hof = fitOf("shin_hofstede_s2", 21.72f, {"passive_focus_mk3", "passive_fltr_mk3"});
         const SCMiner::LaserOutput o = SCMiner::outputOf(hof, 0);
         const float crewThrough =
             2 * helixThrough + o.atRange * SCMiner::resistanceLetsThrough(75.0f, o.resistance);
@@ -509,7 +495,7 @@ void checkBreakModel(bool& allPassed) {
             SCMiner::throttleFor(48929.0f, helix.laser, crewThrough);
         allPassed &= check(crew.possible,
                            "...while all three heads of that MOLE together can (model says " +
-                               std::to_string((int)std::lround(crew.toHold)) + " %)");
+                               whole(crew.toHold) + " %)");
     }
 }
 
