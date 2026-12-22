@@ -3,6 +3,7 @@
 #include "LoadoutReader.h"
 
 #include "DevSwitch.h"
+#include "MiningAdvice.h"
 #include "MiningData.h"
 #include "MiningHardware.h"
 #include "PanelShapes.h"
@@ -1130,8 +1131,8 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
 
 const char* minerKind(const std::string& logShip) {
     const std::string ship = TextTools::lowerAscii(logShip);
-    for (const char* kind : {"prospector", "mole", "golem", "hyun"}) {
-        if (ship.find(kind) != std::string::npos) return kind;
+    for (const MiningShip& miner : MINING_SHIPS) {
+        if (ship.find(miner.id) != std::string::npos) return miner.id;
     }
     return nullptr;
 }

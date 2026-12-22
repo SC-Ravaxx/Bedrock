@@ -147,7 +147,7 @@ struct Scan {
     bool inColour = false;   // ...in colour: a laser on the rock had had its say
     float instability = -1;  // -1 not read
     int rangeMetres = 0;     // the laser's range to it; 0 not read
-    std::string ship;        // "prospector", "mole" or "golem"; "" for another
+    std::string ship;        // an id of MINING_SHIPS (shipKind); "" for another
     std::string place;       // as the window's header names it; "" unknown
     bool v5 = false;         // a Nyx I rock of 5.0 (RockModel): kept, not sent
     std::vector<ScanPart> parts;   // the list in the panel's order, where the view read it whole

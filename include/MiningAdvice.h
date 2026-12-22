@@ -774,7 +774,7 @@ inline const MiningShip MINING_SHIPS[] = {
     {"golem",      "Drake Golem",     1, 1, "drak_golem_s1", nullptr, 5, 5},
     {"hyun",       "Gatac Hyun",      1, 1, nullptr, "grin_arbor_s1"},
 };
-inline constexpr int MINING_SHIP_COUNT = 4;
+inline constexpr int MINING_SHIP_COUNT = (int)(sizeof(MINING_SHIPS) / sizeof(MINING_SHIPS[0]));
 
 // Which game the hardpoints follow: the game log's header, 4 for 4.10, 5 for
 // 5.0, 0 while it is not read. The app sets it as it reads the log
