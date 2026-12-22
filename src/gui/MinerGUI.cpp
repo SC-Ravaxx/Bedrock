@@ -783,8 +783,6 @@ bool MinerGUI::shortcutsTake(HWND target, HWND mainWindow) {
     return target == mainWindow || GetParent(target) == mainWindow;
 }
 
-// From 2.6.5 on the card listed S while only an attached console's S scanned: the window's callback was set and never
-// called (22 Dec 2026)
 bool MinerGUI::singleScanKey(WPARAM key, bool ctrlDown) {
     return key == 'S' && !ctrlDown;
 }

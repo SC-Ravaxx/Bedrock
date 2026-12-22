@@ -1145,6 +1145,22 @@ protected:
     virtual ~DeskModel() = default;
 
     static OverlayStrip::Box boxOf(const RECT& r) { return {(int)r.left, (int)r.top, (int)r.right, (int)r.bottom}; }
+    // a drag: its mouse moves, a frame each, and where the cursor is at the i-th
+    static int stepsOf(POINT from, POINT to) {
+        return (std::max)(1, (int)(std::max)(std::abs(to.x - from.x), std::abs(to.y - from.y)) / STEP_PX);
+    }
+    static POINT between(POINT from, POINT to, int i, int steps) {
+        return {from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps};
+    }
+    // the window taken at `from`, and held under the cursor at a size (WM_GETDPISCALEDSIZE's remarks)
+    void takeAt(POINT from, const RECT& window) {
+        grabX_ = (double)(from.x - window.left) / (window.right - window.left);
+        grabY_ = (double)(from.y - window.top) / (window.bottom - window.top);
+    }
+    RECT heldAt(POINT cursor, int w, int h) const {
+        const LONG x = cursor.x - (LONG)std::lround(w * grabX_), y = cursor.y - (LONG)std::lround(h * grabY_);
+        return {x, y, x + w, y + h};
+    }
 
     const DeskScreen& screenAt(POINT p) const {   // MonitorFromPoint: under it, else the nearest
         const DeskScreen* best = &screens_[0];
@@ -1218,6 +1234,7 @@ protected:
     int uiScale_;
     float zoom_;
     int dpi_ = 96;   // the overlay's dpi_
+    double grabX_ = 0.5, grabY_ = 0.0;   // where the cursor holds the dragged window, as parts of its size
     bool posted_ = false, invalid_ = false, runaway_ = false;
     long long now_ = 0, smallerSince_ = -1, timerAt_ = -1;
 };
@@ -1249,14 +1266,10 @@ public:
     // taken at `from` and dragged to `to`, the cursor staying at the same part of the window
     // (WM_GETDPISCALEDSIZE's remarks), then let go; the most fits one step took to settle
     int drag(POINT from, POINT to) {
-        grabX_ = (double)(from.x - window_.left) / (window_.right - window_.left);
-        grabY_ = (double)(from.y - window_.top) / (window_.bottom - window_.top);
-        const int steps = (std::max)(1, (int)(std::max)(std::abs(to.x - from.x), std::abs(to.y - from.y)) / STEP_PX);
+        takeAt(from, window_);
+        const int steps = stepsOf(from, to);
         int most = 0;
-        for (int i = 1; i <= steps && !runaway_; i++) {
-            most = (std::max)(most, moveTo({from.x + (to.x - from.x) * i / steps,
-                                            from.y + (to.y - from.y) * i / steps}));
-        }
+        for (int i = 1; i <= steps && !runaway_; i++) most = (std::max)(most, moveTo(between(from, to, i, steps)));
         if (strip_ && !runaway_) most = (std::max)(most, letGo());
         return most;
     }
@@ -1285,15 +1298,11 @@ private:
     // cursor lies mostly on the new screen
     int moveTo(POINT cursor) {
         now_ += MOVE_MS;
-        const auto under = [&](int w, int h) -> RECT {
-            const LONG x = cursor.x - (LONG)std::lround(w * grabX_), y = cursor.y - (LONG)std::lround(h * grabY_);
-            return {x, y, x + w, y + h};
-        };
         const int w = window_.right - window_.left, h = window_.bottom - window_.top;
-        window_ = under(w, h);
+        window_ = heldAt(cursor, w, h);
         const DeskScreen& on = largerPart(window_);
         if (on.dpi != windowsDpi_) {
-            const RECT round = under(MulDiv(w, on.dpi, windowsDpi_), MulDiv(h, on.dpi, windowsDpi_));
+            const RECT round = heldAt(cursor, MulDiv(w, on.dpi, windowsDpi_), MulDiv(h, on.dpi, windowsDpi_));
             if (&largerPart(round) == &on) {
                 windowsDpi_ = on.dpi;
                 dpiChanged(on, round);
@@ -1368,7 +1377,6 @@ private:
     std::optional<OverlayStrip::Side> kept_;                 // MinerGUI::stripKept_
     RECT window_{};
     int windowsDpi_ = 96;   // the DPI Windows gave the window
-    double grabX_ = 0.5, grabY_ = 0.0;   // where the cursor holds it, as parts of its size
     int nested_ = 0, deepest_ = 0;
 };
 
@@ -1402,8 +1410,7 @@ public:
     // the card taken at `from` by Windows' own drag and let go at `to` (WM_EXITSIZEMOVE: settleOverlayStrip); the
     // most fits one step took
     int dragCard(POINT from, POINT to) {
-        grabX_ = (double)(from.x - card_.left) / (card_.right - card_.left);
-        grabY_ = (double)(from.y - card_.top) / (card_.bottom - card_.top);
+        takeAt(from, card_);
         const int steps = stepsOf(from, to);
         int most = 0;
         for (int i = 1; i <= steps && !runaway_; i++) most = (std::max)(most, cardTo(between(from, to, i, steps)));
@@ -1446,12 +1453,6 @@ public:
 
 private:
     static RECT rectOf(const OverlayStrip::Box& b) { return {b.left, b.top, b.right, b.bottom}; }
-    static int stepsOf(POINT from, POINT to) {
-        return (std::max)(1, (int)(std::max)(std::abs(to.x - from.x), std::abs(to.y - from.y)) / STEP_PX);
-    }
-    static POINT between(POINT from, POINT to, int i, int steps) {
-        return {from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps};
-    }
     // the card's screen as placeStripWindow and settleOverlayStrip take it: that of the middle of its top edge
     OverlayStrip::Box cardScreen() const {
         return boxOf(screenAt({(card_.left + card_.right) / 2, card_.top + scale(12)}).rect);
@@ -1528,17 +1529,13 @@ private:
     // once the card scaled round the cursor lies mostly on the new screen
     int cardTo(POINT cursor) {
         now_ += MOVE_MS;
-        const auto under = [&](int w, int h) -> RECT {
-            const LONG x = cursor.x - (LONG)std::lround(w * grabX_), y = cursor.y - (LONG)std::lround(h * grabY_);
-            return {x, y, x + w, y + h};
-        };
         const int w = card_.right - card_.left, h = card_.bottom - card_.top;
-        card_ = under(w, h);
+        card_ = heldAt(cursor, w, h);
         invalid_ = true;
         placeStrip();
         const DeskScreen& on = largerPart(card_);
         if (on.dpi != cardDpi_) {
-            const RECT round = under(MulDiv(w, on.dpi, cardDpi_), MulDiv(h, on.dpi, cardDpi_));
+            const RECT round = heldAt(cursor, MulDiv(w, on.dpi, cardDpi_), MulDiv(h, on.dpi, cardDpi_));
             if (&largerPart(round) == &on) {
                 cardDpi_ = on.dpi;
                 cardDpiChanged(on, round);
@@ -1605,7 +1602,6 @@ private:
     POINT place_{};                                          // stripPlace_
     RECT card_{}, strip_{};
     int cardDpi_ = 96, stripDpi_ = 96;   // the DPI Windows gave each window
-    double grabX_ = 0.5, grabY_ = 0.0;   // where the cursor holds the card, as parts of its size
     int cardNested_ = 0, cardDeepest_ = 0, stripNested_ = 0, stripDeepest_ = 0;
 };
 
