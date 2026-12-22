@@ -3,7 +3,6 @@
 #include "RockContents.h"
 
 #include "DevSwitch.h"
-#include "LoadoutReader.h"
 #include "MiningHardware.h"
 #include "MiningLocations.h"
 #include "PanelFive.h"
@@ -12,7 +11,6 @@
 #include "TextLineReader.h"
 #include "TextTools.h"
 
-#include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
@@ -22,7 +20,6 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
-#include <iostream>
 #include <map>
 #include <regex>
 

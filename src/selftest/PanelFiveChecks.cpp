@@ -515,8 +515,8 @@ void checkFivePanel(bool& allPassed) {
                                    "(got '" + mass + "', " + p.note.substr(0, 140) + ")");
             }();
             // The line reader's two models as their owners load them:
-            // the shipped one for 4.10's panels, the HUD and the
-            // terminals, the one fine-tuned on 5.0's lettering
+            // the shipped one for the HUD and the terminals, the one
+            // fine-tuned on 5.0's lettering
             // (resources/textline_five.onnx) for the 5.0 panel and its
             // list - each by its size and its bytes' FNV-1a hash
             [&] {
@@ -533,9 +533,9 @@ void checkFivePanel(bool& allPassed) {
                                        five->model() == Model::Five && shipped->modelBytes() == 10822280 &&
                                        five->modelBytes() == 10822280 && shippedHash == 0xe7e82f9922c0acebull &&
                                        fiveHash == 0x38a4b263c76b0baeull,
-                                   std::string("the line reader's two models: the shipped one for 4.10's panels, "
-                                               "the HUD and the terminals, the fine-tuned one for the 5.0 panel "
-                                               "and its list (got ") + got + ")");
+                                   std::string("the line reader's two models: the shipped one for the HUD and "
+                                               "the terminals, the fine-tuned one for the 5.0 panel and its list "
+                                               "(got ") + got + ")");
             }();
             // ...and the 5.0 panel's rows as the app's look cuts them
             // (readScanPanel at 5.0, given both readers), read with the

@@ -2,7 +2,6 @@
 
 #define NOMINMAX
 #include <opencv2/opencv.hpp>
-#include <array>
 #include <string>
 #include <vector>
 
@@ -107,9 +106,9 @@ void setPanelHyun(bool hyun);
 bool panelHyun();
 
 // Whether the pictures come off an HDR desktop, tone mapped in the app
-// (ToneMap.h): the Golem's lettering has another colour there than in an SDR
-// capture, and is looked for in another ink. For the bench and the tools,
-// which are given such a picture as a file: BEDROCK_PANEL_HDR=1.
+// (ToneMap.h): a 5.0 glyph's zero shows its counters darker there
+// (zeroCounters, FiveLook::toneMapped). For the bench and the tools, which
+// are given such a picture as a file: BEDROCK_PANEL_HDR=1.
 void setPanelToneMapped(bool toneMapped);
 bool panelToneMapped();
 

@@ -5,7 +5,6 @@
 #include "DevSwitch.h"
 #include "MiningData.h"
 #include "MiningHardware.h"
-#include "PanelFive.h"
 #include "PanelShapes.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"

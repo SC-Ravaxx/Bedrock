@@ -427,9 +427,9 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                "mass make the list that rock's");
         }
 
-        // The face reader's looks are summed as one rock until a look is
-        // another rock's: its mass off by more than one numeral, and another
-        // figure with it
+        // A rock's looks are summed as one rock until a look is another
+        // rock's: its mass off by more than one numeral, and another figure
+        // with it
         {
             using namespace SCMiner::RockScans;
             auto rockOf = [](float mass, float scu, float resistance, bool colour, float instability) {

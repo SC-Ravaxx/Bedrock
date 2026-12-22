@@ -56,8 +56,8 @@ public:
     // reads 85 rocks right where Shipped reads 74, but on LIVE 4.10 the
     // first such model read nothing by line on the MOLE pilot seat's HDR
     // panel and a 5022 kg as 522. So the 5.0 panel and its composition list
-    // are read with Five, everything else - 4.10's panels, the signatures,
-    // the loadout, the terminals - with Shipped.
+    // are read with Five, everything else - the signatures, the loadout, the
+    // terminals - with Shipped.
     enum class Model { Shipped, Five };
     // The model the exe carries (resources TEXTLINE_MODEL or
     // TEXTLINE_MODEL_FIVE) with its alphabet (TEXTLINE_KEYS). Dev builds:

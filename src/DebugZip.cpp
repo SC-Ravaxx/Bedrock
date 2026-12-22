@@ -226,9 +226,9 @@ std::int64_t takenAt(const fs::path& file, const std::string& name) {
     return FileTimes::writtenAt(file);
 }
 
-// A cut of the rock panel (PanelKeep.h): panel_<n>.png or panel5_<n>.png,
-// <n> a number without a leading 0 - not panel_miss_<n>.png, which is the
-// whole screen
+// A cut of the rock panel (PanelKeep.h): panel5_<n>.png, or panel_<n>.png
+// as an older version wrote it, <n> a number without a leading 0 - not
+// panel_miss_<n>.png, which is the whole screen
 bool panelCut(const std::string& name) {
     for (const std::string ring : {"panel_", "panel5_"}) {
         if (name.size() <= ring.size() + 4 || name.compare(0, ring.size(), ring) != 0 ||

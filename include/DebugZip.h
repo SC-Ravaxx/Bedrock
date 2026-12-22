@@ -10,7 +10,8 @@
 //   snapshot_*.png                     the three newest, newest first, each
 //                                      followed by its .txt
 //   panel_<n>.png, panel5_<n>.png      the ten newest cuts of the rock panel
-//                                      (PanelKeep.h) by the file's time,
+//                                      (PanelKeep.h; panel_<n> an older
+//                                      version's) by the file's time,
 //                                      newest first, each followed by its .txt
 // A part from the end always begins at a line's start. Nothing else goes: no
 // .old file, no other picture (panel_miss_<n>.png is the whole screen), no

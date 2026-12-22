@@ -278,9 +278,9 @@ void Application::lookForRock() {
     // while the HUD swayed - is looked at again on the next scan: a rock's
     // figures can stand for only two seconds after four of zeros, and the
     // regular looks can miss them altogether.
-    // A panel the face reader read counts as up too: in the MOLE's turrets
-    // that is the only reader of the figures, and at a look every second and
-    // a half the rock comes in late and goes out late.
+    // A rock whose figures were read lately (rockReadings_) counts as up
+    // too: at a look every second and a half the rock comes in late and goes
+    // out late.
     const bool panelUp = rockHold_.misses() < 4 &&
                          (fiveSteadier_.looks() > 0 || !rockReadings_.empty());
     // Only where a rock panel can come up: in a ship that mines, or before the
@@ -356,8 +356,8 @@ void Application::lookForRock() {
     } lookToRecording{*this, session_.take("view", frame, lookWall, lookGrab), lookGrabMs};
     lookRead_ = SessionRecorder::Reading();
 #endif
-    // an HDR desktop comes tone mapped - see readLaserRange, and the Golem's
-    // lettering (setPanelToneMapped)
+    // an HDR desktop comes tone mapped - see readLaserRange, and the 5.0
+    // glyphs' zeros (setPanelToneMapped)
     const bool toneMapped = screenCapture_.lastSource() == ScreenCapture::Source::DxgiHdr;
     setPanelToneMapped(toneMapped);
     // The panel in the Gatac Hyun's lettering, by the ship sat in
@@ -550,10 +550,8 @@ void Application::lookForRock() {
     if (panel.found) logRockReading(panel, nullptr, range.metres);
 
     // A look that found the panel's labels and read none of its figures is
-    // not a miss: the panel is still on screen. In the MOLE's turrets the
-    // face reader reads the figures in one look of ten or fewer, and counted
-    // as misses those looks would send the view back to the signatures
-    // between two readings.
+    // not a miss: the panel is still on screen, and counted as misses such
+    // looks would send the view back to the signatures between two readings.
     if (panel.labels.x >= 0) {
         rockHold_.seen();
         // A look that reads the gauge and none of the figures moves the
