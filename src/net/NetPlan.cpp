@@ -43,6 +43,10 @@ std::string shapeText(const std::vector<int>& shape) {
     return text + "]";
 }
 
+// The most values one Concat may join. The line nets' Concats join two to five (seven nodes in each net; the finder
+// has none); a file that asks for more than this is not one of the engine's nets
+constexpr size_t CONCAT_INPUTS_MOST = 64;
+
 // The narrowest picture dnn takes its loop by columns for (below it another loop of its own, which the engine does
 // not follow)
 constexpr int COLUMNS_NARROWEST = 18;
@@ -626,7 +630,7 @@ bool Builder::slice(const OnnxNode& node) {
 }
 
 bool Builder::concat(const OnnxNode& node) {
-    if (!attributesAre(node, {{"axis", ATTRIBUTE_WHOLE}}) || !inputs(node, 1, 64)) return false;
+    if (!attributesAre(node, {{"axis", ATTRIBUTE_WHOLE}}) || !inputs(node, 1, CONCAT_INPUTS_MOST)) return false;
     int axis = static_cast<int>(node.whole("axis", 0));
     if (wholes_.count(node.inputs[0])) {
         Tensor all;

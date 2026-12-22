@@ -1,7 +1,7 @@
-// The engine's inner loops, plain: what every x64 CPU runs (the compiler vectorises them with SSE2), and the choice
-// of table at run time (NetKernels.h). Every operation here is one IEEE operation written out - a product, a sum, a
-// comparison - so the bits do not depend on the compiler or on a C library; the file is built without contraction
-// of products and sums (CMakeLists.txt).
+// The engine's inner loops, plain: what every x64 CPU runs, and the choice of table at run time (NetKernels.h).
+// Every operation here is one IEEE operation written out - a product, a sum, a comparison - so the bits do not
+// depend on the compiler or on a C library; the file is built without contraction of products and sums
+// (CMakeLists.txt).
 #include "NetKernels.h"
 #include "NetExp.h"
 

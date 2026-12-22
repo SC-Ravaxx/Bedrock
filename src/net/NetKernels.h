@@ -9,7 +9,8 @@
 // else - the depthwise sum by taps, the post ops, e^x - is done op for op alike and gives the same bits in both.
 //
 // The orders of the sums are those of OpenCV's dnn module (4.10) on a CPU with AVX2 and FMA, which read these nets
-// before the engine did: given the same numbers in, a tile, a depthwise sum and a post op give dnn's bits.
+// before the engine did: given the same numbers in, a tile, a depthwise sum and a post op give dnn's bits for the
+// shapes these nets have (for other shapes dnn has loops of its own, which the engine does not follow).
 #pragma once
 
 #include <cstddef>

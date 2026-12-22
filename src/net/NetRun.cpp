@@ -33,6 +33,10 @@ constexpr int MATMUL_TERMS_A_SUM = 128;
 // the time of a pass is the same within the machine's noise; from 524,288 on it rises (line net, 4 threads: 11.0 ms,
 // then 12.6 ms, 16.6 ms at 1,048,576). The value lies in the flat range, well away from its slow end
 constexpr double WORK_A_STRIPE = 32768.0;
+// The work of one number of a softmax, counted in a simple loop's numbers: on one thread the line net's last step
+// takes 1.2 ns a number (0.33 ms for its 265,000), a Copy step 0.18 ns a number for each thing done to it (the
+// finder's first: 0.197 ms for 368,640 numbers copied and worked by two ops)
+constexpr double SOFTMAX_WORK_A_NUMBER = 8.0;
 
 // Floats on a cache line's boundary
 class Floats {
@@ -451,7 +455,7 @@ void Runner::Impl::softmaxLast(const Step& s, const float* in, float* out) {
     const std::vector<int>& shape = model->values[s.out].shape;
     const int n = shape.back();
     const int runs = static_cast<int>(model->values[s.out].count / n);
-    inStripes(runs, static_cast<double>(n) * 8.0, [&](int firstRow, int endRow) {
+    inStripes(runs, n * SOFTMAX_WORK_A_NUMBER, [&](int firstRow, int endRow) {
         for (int row = firstRow; row < endRow; row++) {
             const float* x = in + static_cast<size_t>(row) * n;
             float* y = out + static_cast<size_t>(row) * n;
