@@ -16,8 +16,12 @@ namespace WholeFile {
 // file does not open
 bool read(const std::filesystem::path& file, std::string& out);
 
-// Every byte of a file of at most `limit` bytes; "" where it does not open
-// or is longer
+// Every byte of a file of at most `limit` bytes into `out`; false, and `out`
+// as it was, where it is no regular file (not there, a folder, a pipe, a
+// device), does not open, cannot be read or is longer. An empty file is true
+// and "".
+bool readUpTo(const std::filesystem::path& file, std::size_t limit, std::string& out);
+// ...as a string: "" for all of those alike
 std::string readUpTo(const std::filesystem::path& file, std::size_t limit);
 
 // `text` as the whole file; false where it does not open or a byte of it is

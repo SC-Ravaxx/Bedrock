@@ -24,16 +24,30 @@ bool read(const std::filesystem::path& file, std::string& out) {
     return true;
 }
 
-std::string readUpTo(const std::filesystem::path& file, std::size_t limit) {
+bool readUpTo(const std::filesystem::path& file, std::size_t limit, std::string& out) {
+    // the size first: a file far over the limit is not read at all
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(file, error) || std::filesystem::file_size(file, error) > limit || error) {
+        return false;
+    }
     std::ifstream in(file, std::ios::binary);
-    if (!in) return {};
+    if (!in) return false;
     std::string text;
     char buffer[1 << 15];
+    // a piece past the limit at most, should the file grow while it is read
     while (in && text.size() <= limit) {
         in.read(buffer, sizeof buffer);
         text.append(buffer, static_cast<std::size_t>(in.gcount()));
     }
-    return text.size() > limit ? std::string() : text;
+    if (in.bad() || text.size() > limit) return false;
+    out = std::move(text);
+    return true;
+}
+
+std::string readUpTo(const std::filesystem::path& file, std::size_t limit) {
+    std::string text;
+    readUpTo(file, limit, text);
+    return text;
 }
 
 bool write(const std::filesystem::path& file, std::string_view text) {

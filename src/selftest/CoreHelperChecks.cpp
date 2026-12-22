@@ -628,6 +628,21 @@ void checkCoreHelpers(bool& allPassed) {
                            "Whole files: a text in the system's text mode is written with the bytes a stream without "
                            "binary gives it - a carriage return before each line end under Windows");
     }();
+    // ---- a file read whole up to a limit, told from an empty one ----
+    [&] {
+        namespace Whole = SCMiner::WholeFile;
+        const TempFolder temp("bedrock_selftest_readupto");
+        writeFile(temp.path() / "empty.txt", "");
+        writeFile(temp.path() / "four.txt", "four");
+        std::string empty = "x", four, over = "kept", folder = "kept", none = "kept";
+        allPassed &= check(Whole::readUpTo(temp.path() / "empty.txt", 4, empty) && empty.empty() &&
+                               Whole::readUpTo(temp.path() / "four.txt", 4, four) && four == "four" &&
+                               !Whole::readUpTo(temp.path() / "four.txt", 3, over) && over == "kept" &&
+                               !Whole::readUpTo(temp.path(), 4, folder) && folder == "kept" &&
+                               !Whole::readUpTo(temp.path() / "none.txt", 4, none) && none == "kept",
+                           "Whole files: a file read up to a limit is there and empty, or there whole - one byte "
+                           "longer, a folder or none is no read and leaves what was read before");
+    }();
 }
 
 }  // namespace selftest_detail

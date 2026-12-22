@@ -505,9 +505,9 @@ int NoteBook::importNotes(const std::vector<BundleNote>& notes) {
 
 std::string NoteBook::body(int folder, int note) const {
     if (!valid(folder, note)) return "";
-    std::ifstream in(folders_[folder].notes[note].path, std::ios::binary);
-    if (!in.is_open()) return "";
-    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string text;
+    WholeFile::read(folders_[folder].notes[note].path, text);
+    return text;
 }
 
 bool NoteBook::writeBody(int folder, int note, const std::string& text) {

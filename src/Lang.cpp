@@ -6,6 +6,7 @@
 #include "AppPaths.h"
 #include "DevSwitch.h"
 #include "TextField.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <atomic>
@@ -99,23 +100,6 @@ constexpr size_t KEY_LIMIT = 20000;
 // paint (a line of Chinese breaks between any two signs), which would hold
 // the window as a hang does.
 constexpr size_t TEXT_LIMIT = 4096;
-
-bool wholeFile(const std::filesystem::path& file, std::string& bytes) {
-    std::error_code error;
-    if (!std::filesystem::is_regular_file(file, error) || error) return false;
-    const std::uintmax_t size = std::filesystem::file_size(file, error);
-    if (error || size > FILE_LIMIT) return false;
-    std::ifstream in(file, std::ios::binary);
-    if (!in.is_open()) return false;
-    // one byte more than the limit at most, should the file grow while it is read
-    std::string all(static_cast<size_t>(FILE_LIMIT) + 1, '\0');
-    in.read(&all[0], static_cast<std::streamsize>(all.size()));
-    const size_t got = static_cast<size_t>(in.gcount());
-    if (got > FILE_LIMIT) return false;
-    all.resize(got);
-    bytes = std::move(all);
-    return true;
-}
 
 // The English key a text of the table was looked up with, by the pointer tr()
 // gave; nullptr for any other text
@@ -456,7 +440,8 @@ bool choose(const std::string& code, const std::filesystem::path& dataFolder,
     }
     const std::string name = code + ".tsv";
     std::string bytes;
-    if (!wholeFile(dataFolder / "lang" / name, bytes) && !wholeFile(programFolder / "lang" / name, bytes)) {
+    if (!WholeFile::readUpTo(dataFolder / "lang" / name, FILE_LIMIT, bytes) &&
+        !WholeFile::readUpTo(programFolder / "lang" / name, FILE_LIMIT, bytes)) {
         none();
         return false;
     }

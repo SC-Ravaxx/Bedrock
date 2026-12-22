@@ -1,6 +1,7 @@
 #include "DebugZip.h"
 
 #include "FileTimes.h"
+#include "WholeFile.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -185,13 +186,6 @@ bool textOf(const fs::path& file, std::size_t most, bool header, const std::vect
     }
     out = maskedAll(first, masks) + rest;
     return true;
-}
-
-bool wholeFile(const fs::path& file, std::size_t most, std::string& out) {
-    std::ifstream in(file, std::ios::binary);
-    std::uint64_t size = 0;
-    if (!in.is_open() || !fileSize(in, size) || size > most) return false;
-    return readAt(in, 0, size, out);
 }
 
 // When a snapshot was taken: by the time in its name
@@ -422,7 +416,7 @@ std::vector<Entry> pick(const fs::path& debugFolder, const Masks& masks, std::si
     auto pair = [&](const fs::path& png, const std::string& name) {
         const std::size_t before = out.size();
         Entry picture;
-        if (!wholeFile(png, most, picture.data)) return;   // no picture over the limit is read at all
+        if (!WholeFile::readUpTo(png, most, picture.data)) return;   // no picture over the limit is read at all
         picture.name = name;
         picture.written = FileTimes::writtenAt(png);
         out.push_back(std::move(picture));
