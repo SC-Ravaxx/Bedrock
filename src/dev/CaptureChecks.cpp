@@ -259,9 +259,14 @@ int runCaptureCheck() {
                   << std::endl;
     }
 
-    std::filesystem::create_directories("debug");
-    cv::imwrite("debug/capture_check.png", frame);
-    std::cout << "\nSaved debug/capture_check.png" << std::endl;
+    // into the data folder's debug\, beside the app's own pictures: the exe's
+    // folder may be one the player cannot write
+    const std::filesystem::path debug = SCMiner::AppPaths::data() / "debug";
+    std::error_code ec;
+    std::filesystem::create_directories(debug, ec);
+    const std::string saved = (debug / "capture_check.png").string();
+    cv::imwrite(saved, frame);
+    std::cout << "\nSaved " << saved << std::endl;
     return 0;
 }
 
@@ -282,7 +287,8 @@ int runMotionCheck(int seconds) {
     SCMiner::CaptureRegion region;
     int margin = 400;
     {
-        std::ifstream file("region_config.txt");
+        // the aim box as the app keeps it, in the data folder
+        std::ifstream file(SCMiner::AppPaths::data() / "region_config.txt");
         std::string line;
         while (std::getline(file, line)) {
             const size_t pos = line.find('=');

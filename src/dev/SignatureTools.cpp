@@ -360,8 +360,11 @@ int runGlyphOnFiles(const std::vector<std::string>& files) {
                   << (trace.separator ? " sep+" : " sep-")
                   << ", " << glyphs.size() << " glyph(s)";
         if (!trace.picture.empty()) {
-            std::filesystem::create_directories("debug");
-            cv::imwrite("debug/glyph_" + std::filesystem::path(file).stem().string() + ".png",
+            // into the data folder's debug\, as --capture's picture
+            const std::filesystem::path debug = SCMiner::AppPaths::data() / "debug";
+            std::error_code ec;
+            std::filesystem::create_directories(debug, ec);
+            cv::imwrite((debug / ("glyph_" + std::filesystem::path(file).stem().string() + ".png")).string(),
                         trace.picture);
         }
         for (const auto& g : glyphs) {
