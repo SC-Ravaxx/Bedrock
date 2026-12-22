@@ -242,11 +242,9 @@ bool sameMassRead(float a, float b) {
 
 namespace {
 
-// A 5.0 look's own reading of its mass or its volume: the value its readings
-// of the row give most often - the glyph reader's where its text is whole,
-// the second reader's on the glyph's box and where the row's label stands -
-// and how many gave it; 0 where none reads, or two give others once each
-float ownFigure(const FiveFigure& row, bool volume, int& said) {
+// The values a 5.0 look's readings of its mass or its volume give, one per
+// reading that reads a value (ownFigure counts them)
+std::vector<float> ownFigureValues(const FiveFigure& row, bool volume) {
     std::vector<float> values;
     auto take = [&](const std::string& text, bool byLine) {
         std::string value = text, modifier;
@@ -257,6 +255,15 @@ float ownFigure(const FiveFigure& row, bool volume, int& said) {
     if (row.whole) take(row.text, false);
     if (row.lineMean >= 0) take(row.lineText, true);
     if (row.labelMean >= 0) take(row.labelText, true);
+    return values;
+}
+
+// A 5.0 look's own reading of its mass or its volume: the value its readings
+// of the row give most often - the glyph reader's where its text is whole,
+// the second reader's on the glyph's box and where the row's label stands -
+// and how many gave it; 0 where none reads, or two give others once each
+float ownFigure(const FiveFigure& row, bool volume, int& said) {
+    const std::vector<float> values = ownFigureValues(row, volume);
     const float apart = volume ? 0.0005f : 0.5f;
     float best = 0;
     bool tie = false;
@@ -273,22 +280,6 @@ float ownFigure(const FiveFigure& row, bool volume, int& said) {
     }
     if (tie) said = 0;
     return tie ? 0.0f : best;
-}
-
-// The values a 5.0 look's readings of its mass or its volume give, one per
-// reading that reads a value (ownFigure counts them)
-std::vector<float> ownFigureValues(const FiveFigure& row, bool volume) {
-    std::vector<float> values;
-    auto take = [&](const std::string& text, bool byLine) {
-        std::string value = text, modifier;
-        if (byLine && !fiveLineFigure(text, volume ? FiveRow::VOLUME : FiveRow::MASS, value, modifier)) return;
-        float v = 0;
-        if ((volume ? fiveVolume(value, v) : fiveWhole(value, v)) && v > 0) values.push_back(v);
-    };
-    if (row.whole) take(row.text, false);
-    if (row.lineMean >= 0) take(row.lineText, true);
-    if (row.labelMean >= 0) take(row.labelText, true);
-    return values;
 }
 
 }  // namespace
@@ -315,17 +306,45 @@ bool fiveListWeighedBy(const FiveLook& look, float& mass, float& scu) {
 
 namespace {
 
+// The full-width signs a line may read with, as ASCII (as fiveListByLine
+// reads them)
+std::string plainSigns(std::string t) {
+    for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x85", '%'}, {"\xEF\xBC\x8E", '.'},
+                                      {"\xEF\xBC\x8C", ','}, {"\xE3\x80\x82", '.'}}) {
+        for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::strlen(wide), 1, plain);
+    }
+    return t;
+}
+
+// A line's last word of numerals - its quality, where the line has one; ""
+// where the line ends in another sign or is blank
+std::string lastNumerals(const std::string& text) {
+    const size_t end = text.find_last_not_of(" ");
+    if (end == std::string::npos) return std::string();
+    const size_t before = text.find_last_not_of("0123456789", end);
+    const size_t from = before == std::string::npos ? 0 : before + 1;
+    return text.substr(from, end + 1 - from);
+}
+
+// The text of a row of a look's list: its label's reading, else the row read
+// by line now (counted in `rowsRead`); false where the look did not cut the
+// row or the line reader is not ready
+bool rowText(const FiveFigure& row, TextLineReader& lines, std::string& text, int* rowsRead) {
+    text = row.labelText;
+    if (row.labelMean >= 0) return true;
+    if (row.labelRow.empty() || !lines.ready()) return false;
+    text = lines.read(row.labelRow).text;
+    if (rowsRead) ++*rowsRead;
+    return true;
+}
+
 // A line of the list as one look read it (FiveListSlot): its share, ore and
 // quality as readFiveContents takes them, the share's numerals before its
 // per cent sign (before the first letter where it has none), and whether it
 // reads no line of a list at all - neither a share nor an ore's name
 FiveListSlot listSlotOf(const std::string& read) {
     FiveListSlot slot;
-    std::string t = read;
-    for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x85", '%'}, {"\xEF\xBC\x8E", '.'},
-                                      {"\xEF\xBC\x8C", ','}, {"\xE3\x80\x82", '.'}}) {
-        for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::strlen(wide), 1, plain);
-    }
+    std::string t = plainSigns(read);
     size_t cut = t.find('%');
     if (cut == std::string::npos) {
         cut = 0;
@@ -342,10 +361,7 @@ FiveListSlot listSlotOf(const std::string& read) {
         if (ore == "Inert") {
             slot.parsed = true;
         } else {
-            const size_t end = read.find_last_not_of(" ");
-            size_t from = end == std::string::npos ? std::string::npos : read.find_last_not_of("0123456789", end);
-            from = from == std::string::npos ? 0 : from + 1;
-            const std::string quality = end == std::string::npos ? std::string() : read.substr(from, end + 1 - from);
+            const std::string quality = lastNumerals(read);
             slot.parsed = quality.size() >= 3 && quality.size() <= 4;
             if (slot.parsed) slot.quality = std::atoi(quality.c_str());
         }
@@ -615,13 +631,8 @@ bool fiveListLinesAlike(const RockContents& read, float mass, const FiveListMemo
             bool cut = true;
             for (size_t j = 0; j <= k && cut; j++) cut = look->list[j].labelMean >= 0 || !look->list[j].labelRow.empty();
             if (!cut) continue;
-            const FiveFigure& row = look->list[k];
-            std::string text = row.labelText;
-            if (row.labelMean < 0) {
-                if (!lines.ready()) continue;
-                text = lines.read(row.labelRow).text;
-                if (rowsRead) ++*rowsRead;
-            }
+            std::string text;
+            if (!rowText(look->list[k], lines, text, rowsRead)) continue;
             const FiveListSlot other = listSlotOf(text);
             alike = other.parsed && sameValue(other, line);
         }
@@ -652,12 +663,8 @@ bool lineInDispute(const RockContents& list, const std::vector<std::vector<FiveL
 // One row of a look's list as readFiveContents reads it: false where the look
 // did not cut it (the rows under it are no lines of the list)
 bool readListRow(const FiveFigure& row, TextLineReader& lines, FiveListSlot& slot, int* rowsRead) {
-    std::string text = row.labelText;
-    if (row.labelMean < 0) {
-        if (row.labelRow.empty() || !lines.ready()) return false;
-        text = lines.read(row.labelRow).text;
-        if (rowsRead) ++*rowsRead;
-    }
+    std::string text;
+    if (!rowText(row, lines, text, rowsRead)) return false;
     slot = listSlotOf(text);
     return true;
 }
@@ -785,16 +792,6 @@ struct ListRow {
     std::string text;
 };
 
-// The full-width signs a line may read with, as ASCII (as fiveListByLine
-// reads them)
-std::string plainSigns(std::string t) {
-    for (const auto& [wide, plain] : {std::pair<const char*, char>{"\xEF\xBC\x85", '%'}, {"\xEF\xBC\x8E", '.'},
-                                      {"\xEF\xBC\x8C", ','}, {"\xE3\x80\x82", '.'}}) {
-        for (size_t at; (at = t.find(wide)) != std::string::npos;) t.replace(at, std::strlen(wide), 1, plain);
-    }
-    return t;
-}
-
 ListRow listRowOf(const std::string& text) {
     ListRow row;
     row.text = text;
@@ -802,10 +799,7 @@ ListRow listRowOf(const std::string& text) {
         row.ore.clear();
         return row;
     }
-    const size_t end = text.find_last_not_of(" ");
-    size_t from = end == std::string::npos ? std::string::npos : text.find_last_not_of("0123456789", end);
-    from = from == std::string::npos ? 0 : from + 1;
-    row.quality = end == std::string::npos ? std::string() : text.substr(from, end + 1 - from);
+    row.quality = lastNumerals(text);
     if (row.ore == "Inert") {
         row.valid = true;
     } else if (row.quality.size() >= 3 && row.quality.size() <= 4) {
@@ -922,11 +916,8 @@ bool listOfRows(const std::vector<ListRow>& rows, const std::string& rockOre, fl
 void readRestOfList(const std::vector<FiveFigure>& list, TextLineReader& lines, std::vector<std::string>& texts) {
     for (size_t k = texts.size(); k < list.size(); k++) {
         if (!texts.empty() && listSlotOf(texts.back()).empty) return;
-        std::string text = list[k].labelText;
-        if (list[k].labelMean < 0) {
-            if (list[k].labelRow.empty() || !lines.ready()) return;
-            text = lines.read(list[k].labelRow).text;
-        }
+        std::string text;
+        if (!rowText(list[k], lines, text, nullptr)) return;
         texts.push_back(text);
     }
 }
@@ -999,11 +990,7 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
     // each line as read goes into out.lines, for the rock's next looks
     std::vector<std::string> texts;   // (and its text, for fiveListMended)
     auto readLine = [&](const FiveFigure& row, std::string& text) {
-        text = row.labelText;
-        if (row.labelMean < 0) {
-            if (row.labelRow.empty() || !lines.ready()) return false;
-            text = lines.read(row.labelRow).text;
-        }
+        if (!rowText(row, lines, text, nullptr)) return false;
         out.lines.push_back(listSlotOf(text));
         texts.push_back(text);
         return true;
@@ -1026,11 +1013,8 @@ bool readFiveContents(const std::vector<FiveFigure>& list, const std::string& ro
                 part.quality = 0;
             } else {
                 // the quality: the line's last word, three or four numerals
-                size_t end = text.find_last_not_of(" ");
-                size_t from = end == std::string::npos ? std::string::npos : text.find_last_not_of("0123456789", end);
-                from = from == std::string::npos ? 0 : from + 1;
                 part.ore = ore;
-                part.qualityText = end == std::string::npos ? std::string() : text.substr(from, end + 1 - from);
+                part.qualityText = lastNumerals(text);
                 if (part.qualityText.size() < 3 || part.qualityText.size() > 4) return done(false, "5.0: a quality did not read");
                 part.quality = std::atoi(part.qualityText.c_str());
             }
