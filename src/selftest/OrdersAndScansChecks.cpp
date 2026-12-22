@@ -968,17 +968,17 @@ void checkOrdersAndRockScans(bool& allPassed) {
         }
 
         // The app's own pictures of the rock panel (PanelKeep.h): one per
-        // rock, one of a panel seen and not read, two rings of twenty
+        // rock, one of a panel seen and not read, a ring of twenty
         {
             using SCMiner::PanelKeep;
             const cv::Size screen(5120, 1440);
             // a look: the labels where the MOLE pilot seat has them on his
             // screen (17 November 2026), read or not, the mass as read
-            auto lookAt = [](char glyph, bool found, const std::string& mass) {
+            auto lookAt = [](bool found, const std::string& mass) {
                 SCMiner::ScanPanel p;
                 p.labels = cv::Point(3056, 680);
                 p.labelScale = 1.0;
-                p.labelGlyph = glyph;
+                p.labelGlyph = SCMiner::FIVE_PANEL;
                 p.found = found;
                 p.figures[0].text = mass;
                 p.figures[0].placed = !mass.empty();
@@ -993,8 +993,8 @@ void checkOrdersAndRockScans(bool& allPassed) {
             // cluster: on the PTU (5.0) the masses of the twenty pictures the
             // PTU build kept in two minutes on 17 November 2026 - panels still
             // scanning (000, its zeros read as eights), rocks looked at again,
-            // 40024 read as 48824 - then on LIVE (4.10.3) a blank look, a
-            // numeral misread, 12560 read as 18568
+            // 40024 read as 48824 - then the masses LIVE gave (4.10.3): a
+            // blank look, a numeral misread, 12560 read as 18568
             const std::vector<std::pair<bool, std::string>> five = {
                 {false, "000"},  {false, "088"},  {true, "8728"},  {true, "8728"},  {true, "8720"},
                 {true, "25612"}, {true, "25512"}, {true, "19554"}, {true, "25612"}, {true, "40024"},
@@ -1006,20 +1006,17 @@ void checkOrdersAndRockScans(bool& allPassed) {
             double t = 0;
             std::string rocks;
             int unreadKept = 0;
-            for (const auto& [found, mass] : five) {
-                const PanelKeep::Kept kept = keep.look(lookAt(SCMiner::FIVE_PANEL, found, mass), screen, t += 0.7);
-                if (kept == PanelKeep::Kept::Rock) rocks += " 5:" + mass;
-                if (kept == PanelKeep::Kept::Unread) unreadKept++;
+            for (const auto& looks : {five, live}) {
+                for (const auto& [found, mass] : looks) {
+                    const PanelKeep::Kept kept = keep.look(lookAt(found, mass), screen, t += 0.7);
+                    if (kept == PanelKeep::Kept::Rock) rocks += " " + mass;
+                    if (kept == PanelKeep::Kept::Unread) unreadKept++;
+                }
             }
-            for (const auto& [found, mass] : live) {
-                const PanelKeep::Kept kept = keep.look(lookAt('Q', found, mass), screen, t += 0.7);
-                if (kept == PanelKeep::Kept::Rock) rocks += " 4:" + mass;
-                if (kept == PanelKeep::Kept::Unread) unreadKept++;
-            }
-            allPassed &= check(rocks == " 5:8728 5:25612 5:19554 5:40024 4:11294 4:5891 4:12560" && unreadKept == 0,
-                               "the panel's pictures: one per rock on a sequence of looks at 5.0 and 4.10 panels - none "
-                               "for a mass a numeral off, a zero read as an eight, a rock looked at again, a panel still "
-                               "scanning (got" + rocks + ", " + std::to_string(unreadKept) + " unread)");
+            allPassed &= check(rocks == " 8728 25612 19554 40024 11294 5891 12560" && unreadKept == 0,
+                               "the panel's pictures: one per rock on a sequence of looks - none for a mass a numeral "
+                               "off, a zero read as an eight, a rock looked at again, a panel still scanning (got" +
+                                   rocks + ", " + std::to_string(unreadKept) + " unread)");
 
             // A panel whose labels are found and figures not: one picture once
             // it stays so for five seconds, no more while it stays - an hour
@@ -1027,22 +1024,22 @@ void checkOrdersAndRockScans(bool& allPassed) {
             PanelKeep seen;
             double s = 0;
             int early = 0, hour = 0, back = 0, soon = 0, golem = 0, broken = 0;
-            auto unreadLook = [&](const std::string& mass, char glyph) {
-                return seen.look(lookAt(glyph, false, mass), screen, s += 0.7) == PanelKeep::Kept::Unread;
+            auto unreadLook = [&](const std::string& mass) {
+                return seen.look(lookAt(false, mass), screen, s += 0.7) == PanelKeep::Kept::Unread;
             };
-            for (int i = 0; i < 6; i++) early += unreadLook("", 'T');                      // 4.2 s
-            for (int i = 0; i < 5143; i++) hour += unreadLook("", 'T');                    // an hour
+            for (int i = 0; i < 6; i++) early += unreadLook("");                           // 4.2 s
+            for (int i = 0; i < 5143; i++) hour += unreadLook("");                         // an hour
             for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);             // away 12.6 s
-            for (int i = 0; i < 10; i++) back += unreadLook("", 'T');                      // back: one
+            for (int i = 0; i < 10; i++) back += unreadLook("");                           // back: one
             for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
-            for (int i = 0; i < 10; i++) soon += unreadLook("", 'T');                      // inside the minute
+            for (int i = 0; i < 10; i++) soon += unreadLook("");                           // inside the minute
             for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
-            seen.look(lookAt('G', true, "4097"), screen, s += 70);                          // a Golem rock read...
-            for (int i = 0; i < 20; i++) golem += unreadLook("4097", 'G');                  // ...its figures red
+            seen.look(lookAt(true, "4097"), screen, s += 70);                              // a rock read...
+            for (int i = 0; i < 20; i++) golem += unreadLook("4097");                       // ...its figures red
             for (int i = 0; i < 18; i++) seen.look(nothing, screen, s += 0.7);
             for (int round = 0; round < 4; round++) {                                      // read now and then
-                for (int i = 0; i < 6; i++) broken += unreadLook("", 'T');
-                seen.look(lookAt('T', true, std::to_string(20000 + round * 3000)), screen, s += 0.7);
+                for (int i = 0; i < 6; i++) broken += unreadLook("");
+                seen.look(lookAt(true, std::to_string(20000 + round * 3000)), screen, s += 0.7);
             }
             allPassed &= check(early == 0 && hour == 1 && back == 1 && soon == 0 && golem == 0 && broken == 0,
                                "a panel seen and not read: one picture once it stays unread for five seconds, none more "
@@ -1051,9 +1048,9 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                    std::to_string(back) + " " + std::to_string(soon) + " " + std::to_string(golem) + " " +
                                    std::to_string(broken) + ")");
 
-            // The two rings in a folder of their own: twenty-one pictures of
-            // each, the 21st in the first's place; a new start goes on after
-            // the newest file; the .txt says what it is
+            // The ring in a folder of its own: twenty-one pictures, the 21st
+            // in the first's place; a new start goes on after the newest file;
+            // the .txt says what it is
             namespace fs = std::filesystem;
             std::error_code ec;
             const TempFolder temp("bedrock-panelkeep-selftest");
@@ -1069,44 +1066,37 @@ void checkOrdersAndRockScans(bool& allPassed) {
             std::vector<std::string> names;
             bool wrote = true;
             for (int i = 0; i < 21; i++) {
-                for (char glyph : {'Q', SCMiner::FIVE_PANEL}) {
-                    std::string name;
-                    wrote &= rings.write(folder.string(), frame, lookAt(glyph, true, "11294"),
-                                         i == 20 ? PanelKeep::Kept::Unread : PanelKeep::Kept::Rock, about, &name);
-                    names.push_back(name);
-                }
+                std::string name;
+                wrote &= rings.write(folder.string(), frame, lookAt(true, "11294"),
+                                     i == 20 ? PanelKeep::Kept::Unread : PanelKeep::Kept::Rock, about, &name);
+                names.push_back(name);
             }
             int files = 0;
             for (fs::directory_iterator it(folder, ec), done; !ec && it != done; it.increment(ec)) files++;
-            const std::string first = readFile(folder / "panel_1.txt"), second = readFile(folder / "panel_2.txt");
-            const bool named = names.size() == 42 && names[0] == "panel_1" && names[1] == "panel5_1" &&
-                               names[38] == "panel_20" && names[39] == "panel5_20" && names[40] == "panel_1" &&
-                               names[41] == "panel5_1";
+            const std::string first = readFile(folder / "panel5_1.txt"), second = readFile(folder / "panel5_2.txt");
+            const bool named = names.size() == 21 && names[0] == "panel5_1" && names[19] == "panel5_20" &&
+                               names[20] == "panel5_1";
             const bool told = first.find("frame 5120x1440") == 0 && first.find("\ntone mapped 1") != std::string::npos &&
                               first.find("\nkept unread") != std::string::npos &&
-                              first.find("\npanel 4.10, MOLE pilot seat") != std::string::npos &&
+                              first.find("\npanel 5.0") != std::string::npos &&
                               first.find("\nship ARGO MOLE, seated") != std::string::npos &&
                               first.find("\nchannel LIVE") != std::string::npos &&
-                              second.find("\nkept rock 11294") != std::string::npos &&
-                              readFile(folder / "panel5_2.txt").find("\npanel 5.0") != std::string::npos;
-            // a new start: panel_7 the newest file, panel5_20 too
+                              second.find("\nkept rock 11294") != std::string::npos;
+            // a new start: panel5_7 the newest file
             const auto now = fs::file_time_type::clock::now();
-            fs::last_write_time(folder / "panel_7.png", now + std::chrono::hours(1), ec);
-            fs::last_write_time(folder / "panel5_20.png", now + std::chrono::hours(1), ec);
+            fs::last_write_time(folder / "panel5_7.png", now + std::chrono::hours(1), ec);
             PanelKeep restarted;
-            const int nextPanel = restarted.nextNumber(folder.string(), "panel");
-            const int nextFive = restarted.nextNumber(folder.string(), "panel5");
-            const cv::Mat back1 = cv::imread((folder / "panel_1.png").string());
-            const cv::Rect cut = PanelKeep::cut(lookAt('Q', true, "11294"), screen);
-            allPassed &= check(wrote && named && files == 80 && told && nextPanel == 8 && nextFive == 1 &&
-                                   back1.cols == cut.width && back1.rows == cut.height,
-                               "the panel's pictures go round two rings of twenty, panel_<n> for 4.10 and panel5_<n> for "
-                               "5.0: the 21st takes the first's place, a new start goes on after the newest file, each "
-                               ".txt says what it is (got " + std::to_string(files) + " files, next " +
-                                   std::to_string(nextPanel) + " and " + std::to_string(nextFive) + ")");
+            const int next = restarted.nextNumber(folder.string());
+            const cv::Mat back1 = cv::imread((folder / "panel5_1.png").string());
+            const cv::Rect cut = PanelKeep::cut(lookAt(true, "11294"), screen);
+            allPassed &= check(wrote && named && files == 40 && told && next == 8 && back1.cols == cut.width &&
+                                   back1.rows == cut.height,
+                               "the panel's pictures go round a ring of twenty, panel5_<n>: the 21st takes the first's "
+                               "place, a new start goes on after the newest file, each .txt says what it is (got " +
+                                   std::to_string(files) + " files, next " + std::to_string(next) + ")");
             if (!named || !told) {
-                std::cout << "    names: " << (names.size() > 41 ? names[40] + " " + names[41] : std::string("-"))
-                          << "\n    panel_1.txt: " << first << std::endl;
+                std::cout << "    names: " << (names.size() > 20 ? names[20] : std::string("-"))
+                          << "\n    panel5_1.txt: " << first << std::endl;
             }
         }
 

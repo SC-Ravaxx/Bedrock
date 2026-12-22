@@ -8,7 +8,6 @@
 #include <opencv2/imgcodecs.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -17,19 +16,7 @@ namespace SCMiner {
 
 namespace {
 
-// The 4.10 panel about its label column, in the column's units (its size
-// against a 1,440-line frame), from the labels' left edge and the MASS
-// label's top. Measured on three snapshots of the MOLE pilot seat at 5,120 x
-// 1,440 (17 November 2026, LIVE 4.10.3, size 1.0): the SCAN RESULTS heading
-// begins 60 above, the hook at the end of the rule under it 222 right, the
-// figures end at 160, the volume at 212, and the five lines of the list end
-// 248 down. Every seat sets the list alike (RockContents.cpp: from 26 left
-// of the labels, as a turret's list leans, to 236 right, six lines in 300).
-// Room round it of 15 above and 10 below, 40 left for the turret's lean.
-constexpr double CUT_LEFT = -40.0;
-constexpr double CUT_TOP = -75.0;
-constexpr double CUT_RIGHT = 250.0;
-constexpr double CUT_BOTTOM = 310.0;
+constexpr const char* RING_NAME = "panel5";   // the files' name, panel5_<n>
 
 bool isRockMass(const std::string& mass) {
     return !mass.empty() && mass[0] != '0' &&
@@ -53,41 +40,11 @@ bool PanelKeep::sameRock(const std::string& a, const std::string& b) {
 
 std::string PanelKeep::massOf(const ScanPanel& panel) {
     // 5.0's reader gives the text where it found the mass's word
-    if (panel.labelGlyph == FIVE_PANEL || panel.figures[0].placed) return panel.figures[0].text;
-    if (panel.found && panel.stats.mass > 0) return std::to_string((long long)std::llround(panel.stats.mass));
-    return std::string();
-}
-
-const char* PanelKeep::ring(const ScanPanel& panel) {
-    return panel.labelGlyph == FIVE_PANEL ? "panel5" : "panel";
-}
-
-std::string PanelKeep::hudOf(char labelGlyph) {
-    // the label columns' shapes (PanelShapes.h) and the ships they are of
-    // (LoadoutReader.cpp, panelShipOf)
-    switch (labelGlyph) {
-        case 'L': return "Prospector";
-        case 'M': return "Prospector, long labels";
-        case 'K': return "MOLE pilot seat";
-        case 'P': return "MOLE pilot seat, long labels";
-        case 'Q': return "MOLE pilot seat, 4.10.3 labels";
-        case 'T': return "MOLE turret";
-        case 'W': return "MOLE turret, long labels";
-        case 'G': return "Golem";
-        case 'H': return "Golem, long labels";
-        case FIVE_PANEL: return "5.0";
-        default: return "unknown";
-    }
+    return panel.figures[0].text;
 }
 
 cv::Rect PanelKeep::cut(const ScanPanel& panel, const cv::Size& frame) {
-    if (panel.labelGlyph == FIVE_PANEL) return fivePanelCut(panel, frame);
-    if (panel.labels.x < 0 || panel.labelScale <= 0) return cv::Rect();
-    const double s = panel.labelScale;
-    auto X = [&](double u) { return (int)std::lround(panel.labels.x + u * s); };
-    auto Y = [&](double u) { return (int)std::lround(panel.labels.y + u * s); };
-    return cv::Rect(cv::Point(X(CUT_LEFT), Y(CUT_TOP)), cv::Point(X(CUT_RIGHT), Y(CUT_BOTTOM))) &
-           cv::Rect(0, 0, frame.width, frame.height);
+    return fivePanelCut(panel, frame);
 }
 
 PanelKeep::Kept PanelKeep::look(const ScanPanel& panel, const cv::Size& frame, double seconds) {
@@ -123,25 +80,25 @@ PanelKeep::Kept PanelKeep::look(const ScanPanel& panel, const cv::Size& frame, d
     return Kept::Unread;
 }
 
-int PanelKeep::nextNumber(const std::string& dir, const std::string& ring) {
-    int& last = ring == "panel5" ? lastFive_ : lastPanel_;
-    if (last == 0) {
+int PanelKeep::nextNumber(const std::string& dir) {
+    if (last_ == 0) {
         // the newest file of the ring, as an earlier start left it
         std::filesystem::file_time_type when{};
         std::error_code ec;
         for (int n = 1; n <= RING; n++) {
-            const std::filesystem::path file = std::filesystem::path(dir) / (ring + "_" + std::to_string(n) + ".png");
+            const std::filesystem::path file =
+                std::filesystem::path(dir) / (std::string(RING_NAME) + "_" + std::to_string(n) + ".png");
             if (!std::filesystem::exists(file, ec)) continue;
             const auto t = std::filesystem::last_write_time(file, ec);
             if (ec) continue;
-            if (last == 0 || t > when) {
-                last = n;
+            if (last_ == 0 || t > when) {
+                last_ = n;
                 when = t;
             }
         }
     }
-    last = last % RING + 1;
-    return last;
+    last_ = last_ % RING + 1;
+    return last_;
 }
 
 bool PanelKeep::write(const std::string& dir, const cv::Mat& frame, const ScanPanel& panel, Kept kept,
@@ -150,7 +107,7 @@ bool PanelKeep::write(const std::string& dir, const cv::Mat& frame, const ScanPa
     if (kept == Kept::None || part.area() <= 0) return false;
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
-    const std::string name = std::string(ring(panel)) + "_" + std::to_string(nextNumber(dir, ring(panel)));
+    const std::string name = std::string(RING_NAME) + "_" + std::to_string(nextNumber(dir));
     const std::filesystem::path base = std::filesystem::path(dir) / name;
     bool saved = false;
     try {
@@ -166,7 +123,7 @@ bool PanelKeep::write(const std::string& dir, const cv::Mat& frame, const ScanPa
         << part.height << "\ntone mapped " << (about.toneMapped ? 1 : 0) << "\nlabels " << panel.labels.x << ","
         << panel.labels.y << " x" << panel.labelScale << "\nread " << panel.note << "\n";
     out << "kept " << (kept == Kept::Rock ? "rock " + massOf(panel) : std::string("unread")) << "\n";
-    out << "panel " << (panel.labelGlyph == FIVE_PANEL ? std::string("5.0") : "4.10, " + hudOf(panel.labelGlyph)) << "\n";
+    out << "panel 5.0\n";
     if (panel.found) {
         char figures[96];
         std::snprintf(figures, sizeof(figures), "%.0f kg, %.0f %%, %.2f, %.2f SCU", panel.stats.mass,
