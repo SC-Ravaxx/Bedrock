@@ -282,6 +282,11 @@ set(CORE_SOURCES
     src/panel/FiveListReads.cpp
     src/panel/FiveBench.cpp
     src/panel/FiveModel.cpp
+    src/net/NetOnnx.cpp
+    src/net/NetPlan.cpp
+    src/net/NetRun.cpp
+    src/net/NetKernels.cpp
+    src/net/NetKernelsAvx2.cpp
     src/panel/FiveTurret.cpp
     src/PanelKeep.cpp
     src/LoadoutReader.cpp
@@ -516,6 +521,25 @@ set(SOURCES
     ${CORE_SOURCES}
 )
 
+# The engine for the three nets (src/net/). Its inner loops with AVX2 and FMA are a file of their own - the only
+# one compiled for them, and run only where the CPU has both (NetKernels.cpp picks the table at run time). The
+# engine is built without contraction: a product and the sum it goes into are fused where the code says so and
+# nowhere else, so the same bytes give the same numbers whatever compiler built it.
+set(NET_SOURCES
+    src/net/NetOnnx.cpp
+    src/net/NetPlan.cpp
+    src/net/NetRun.cpp
+    src/net/NetKernels.cpp
+    src/net/NetKernelsAvx2.cpp
+)
+if(MSVC)
+    set_source_files_properties(src/net/NetKernelsAvx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+else()
+    set_source_files_properties(${NET_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+    set_source_files_properties(src/net/NetKernelsAvx2.cpp PROPERTIES
+        COMPILE_OPTIONS "-ffp-contract=off;-mavx2;-mfma")
+endif()
+
 set(HEADERS
     include/ScreenCapture.h
     include/DxgiCapture.h
@@ -626,6 +650,12 @@ set(HEADERS
     src/panel/ScanPanelDetail.h
     src/panel/PanelFiveDetail.h
     src/panel/GlyphReaderDetail.h
+    src/net/NetModel.h
+    src/net/NetPlan.h
+    src/net/NetOnnx.h
+    src/net/NetKernels.h
+    src/net/NetExp.h
+    src/net/NetFloatMode.h
     src/app/AppInternal.h
     src/selftest/SelfTestSupport.h
 )

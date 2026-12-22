@@ -1,0 +1,245 @@
+// The engine's inner loops with AVX2 and FMA (NetKernels.h): compiled with /arch:AVX2 or -mavx2 -mfma, run only where
+// cpuHasAvx2Fma() says so. Plain C types, constants and intrinsics only - an inline function of a shared header
+// compiled here could be the copy the linker keeps for the plain path too. Every float operation is an intrinsic,
+// tails included, and the file is built without contraction of products and sums: a product and its sum are fused
+// where the code says fmadd (the tile, the depthwise sum by columns) and nowhere else, so the depthwise sum by taps,
+// the post ops and e^x do the plain table's operations one by one and give its bits. A run's tail goes through the
+// same operations, so a number does not depend on where in a run it stands.
+#include "NetKernels.h"
+#include "NetExp.h"
+
+#include <immintrin.h>
+
+#ifdef _MSC_VER
+#pragma fp_contract(off)
+#endif
+
+namespace SCMiner {
+namespace net {
+
+namespace {
+
+void tileAvx2(const float* A, const float* B, int K, float* C, int add) {
+    __m256 c00 = _mm256_setzero_ps(), c01 = c00, c10 = c00, c11 = c00, c20 = c00, c21 = c00;
+    __m256 c30 = c00, c31 = c00, c40 = c00, c41 = c00, c50 = c00, c51 = c00;
+    for (int k = 0; k < K; k++) {
+        const float* a = A + TILE_ROWS * k;
+        const __m256 b0 = _mm256_loadu_ps(B + TILE_COLS * k), b1 = _mm256_loadu_ps(B + TILE_COLS * k + 8);
+        __m256 v = _mm256_broadcast_ss(a + 0);
+        c00 = _mm256_fmadd_ps(v, b0, c00);
+        c01 = _mm256_fmadd_ps(v, b1, c01);
+        v = _mm256_broadcast_ss(a + 1);
+        c10 = _mm256_fmadd_ps(v, b0, c10);
+        c11 = _mm256_fmadd_ps(v, b1, c11);
+        v = _mm256_broadcast_ss(a + 2);
+        c20 = _mm256_fmadd_ps(v, b0, c20);
+        c21 = _mm256_fmadd_ps(v, b1, c21);
+        v = _mm256_broadcast_ss(a + 3);
+        c30 = _mm256_fmadd_ps(v, b0, c30);
+        c31 = _mm256_fmadd_ps(v, b1, c31);
+        v = _mm256_broadcast_ss(a + 4);
+        c40 = _mm256_fmadd_ps(v, b0, c40);
+        c41 = _mm256_fmadd_ps(v, b1, c41);
+        v = _mm256_broadcast_ss(a + 5);
+        c50 = _mm256_fmadd_ps(v, b0, c50);
+        c51 = _mm256_fmadd_ps(v, b1, c51);
+    }
+    if (add) {
+        c00 = _mm256_add_ps(c00, _mm256_loadu_ps(C));
+        c01 = _mm256_add_ps(c01, _mm256_loadu_ps(C + 8));
+        c10 = _mm256_add_ps(c10, _mm256_loadu_ps(C + 16));
+        c11 = _mm256_add_ps(c11, _mm256_loadu_ps(C + 24));
+        c20 = _mm256_add_ps(c20, _mm256_loadu_ps(C + 32));
+        c21 = _mm256_add_ps(c21, _mm256_loadu_ps(C + 40));
+        c30 = _mm256_add_ps(c30, _mm256_loadu_ps(C + 48));
+        c31 = _mm256_add_ps(c31, _mm256_loadu_ps(C + 56));
+        c40 = _mm256_add_ps(c40, _mm256_loadu_ps(C + 64));
+        c41 = _mm256_add_ps(c41, _mm256_loadu_ps(C + 72));
+        c50 = _mm256_add_ps(c50, _mm256_loadu_ps(C + 80));
+        c51 = _mm256_add_ps(c51, _mm256_loadu_ps(C + 88));
+    }
+    _mm256_storeu_ps(C, c00);
+    _mm256_storeu_ps(C + 8, c01);
+    _mm256_storeu_ps(C + 16, c10);
+    _mm256_storeu_ps(C + 24, c11);
+    _mm256_storeu_ps(C + 32, c20);
+    _mm256_storeu_ps(C + 40, c21);
+    _mm256_storeu_ps(C + 48, c30);
+    _mm256_storeu_ps(C + 56, c31);
+    _mm256_storeu_ps(C + 64, c40);
+    _mm256_storeu_ps(C + 72, c41);
+    _mm256_storeu_ps(C + 80, c50);
+    _mm256_storeu_ps(C + 88, c51);
+}
+
+// The outputs of a row whose tap `off` columns from the window's left edge lies inside the picture:
+// 0 <= ox * sw + off < W, cut to the row
+inline void tapRange(int off, int sw, int W, int OW, int& lo, int& hi) {
+    lo = off < 0 ? (-off + sw - 1) / sw : 0;
+    hi = W - 1 - off < 0 ? 0 : (W - 1 - off) / sw + 1;
+    if (hi > OW) hi = OW;
+    if (lo > hi) lo = hi;
+}
+
+void depthwiseTapsAvx2(const float* in, int H, int W, const float* w, int kh, int kw, int sh, int sw, int pt, int pl,
+                       float start, float* out, int OH, int OW) {
+    const __m256 first = _mm256_set1_ps(start);
+    for (int oy = 0; oy < OH; oy++) {
+        float* o = out + static_cast<long long>(oy) * OW;
+        int at = 0;
+        for (; at + 8 <= OW; at += 8) _mm256_storeu_ps(o + at, first);
+        for (; at < OW; at++) o[at] = start;
+        for (int ky = 0; ky < kh; ky++) {
+            const int iy = oy * sh - pt + ky;
+            if (iy < 0 || iy >= H) continue;
+            const float* row = in + static_cast<long long>(iy) * W;
+            for (int kx = 0; kx < kw; kx++) {
+                const float* wv = w + ky * kw + kx;
+                const int off = kx - pl;
+                int lo, hi;
+                tapRange(off, sw, W, OW, lo, hi);
+                int ox = lo;
+                if (sw == 1) {
+                    const __m256 wide = _mm256_broadcast_ss(wv);
+                    for (; ox + 8 <= hi; ox += 8) {
+                        const __m256 product = _mm256_mul_ps(wide, _mm256_loadu_ps(row + ox + off));
+                        _mm256_storeu_ps(o + ox, _mm256_add_ps(_mm256_loadu_ps(o + ox), product));
+                    }
+                }
+                for (; ox < hi; ox++) {
+                    const __m128 product = _mm_mul_ss(_mm_load_ss(wv), _mm_load_ss(row + ox * sw + off));
+                    _mm_store_ss(o + ox, _mm_add_ss(_mm_load_ss(o + ox), product));
+                }
+            }
+        }
+    }
+}
+
+// One output of the sum by columns: r0, r1 and r2 at its window's left column
+inline __m128 columnsOne(const float* r0, const float* r1, const float* r2, const float* w, __m128 start) {
+    __m128 a = _mm_fmadd_ss(_mm_load_ss(r0), _mm_load_ss(w), start);
+    a = _mm_fmadd_ss(_mm_load_ss(r1), _mm_load_ss(w + 3), a);
+    a = _mm_fmadd_ss(_mm_load_ss(r2), _mm_load_ss(w + 6), a);
+    __m128 b = _mm_mul_ss(_mm_load_ss(r0 + 1), _mm_load_ss(w + 1));
+    b = _mm_fmadd_ss(_mm_load_ss(r1 + 1), _mm_load_ss(w + 4), b);
+    b = _mm_fmadd_ss(_mm_load_ss(r2 + 1), _mm_load_ss(w + 7), b);
+    __m128 c = _mm_mul_ss(_mm_load_ss(r0 + 2), _mm_load_ss(w + 2));
+    c = _mm_fmadd_ss(_mm_load_ss(r1 + 2), _mm_load_ss(w + 5), c);
+    c = _mm_fmadd_ss(_mm_load_ss(r2 + 2), _mm_load_ss(w + 8), c);
+    return _mm_add_ss(_mm_add_ss(a, b), c);
+}
+
+void depthwiseColumnsAvx2(const float* r0, const float* r1, const float* r2, const float* w, float start, int step,
+                          float* out, int n) {
+    int i = 0;
+    if (step == 1) {
+        const __m256 first = _mm256_set1_ps(start);
+        const __m256 w0 = _mm256_broadcast_ss(w), w1 = _mm256_broadcast_ss(w + 1), w2 = _mm256_broadcast_ss(w + 2);
+        const __m256 w3 = _mm256_broadcast_ss(w + 3), w4 = _mm256_broadcast_ss(w + 4), w5 = _mm256_broadcast_ss(w + 5);
+        const __m256 w6 = _mm256_broadcast_ss(w + 6), w7 = _mm256_broadcast_ss(w + 7), w8 = _mm256_broadcast_ss(w + 8);
+        for (; i + 8 <= n; i += 8) {
+            __m256 a = _mm256_fmadd_ps(_mm256_loadu_ps(r0 + i), w0, first);
+            a = _mm256_fmadd_ps(_mm256_loadu_ps(r1 + i), w3, a);
+            a = _mm256_fmadd_ps(_mm256_loadu_ps(r2 + i), w6, a);
+            __m256 b = _mm256_mul_ps(_mm256_loadu_ps(r0 + i + 1), w1);
+            b = _mm256_fmadd_ps(_mm256_loadu_ps(r1 + i + 1), w4, b);
+            b = _mm256_fmadd_ps(_mm256_loadu_ps(r2 + i + 1), w7, b);
+            __m256 c = _mm256_mul_ps(_mm256_loadu_ps(r0 + i + 2), w2);
+            c = _mm256_fmadd_ps(_mm256_loadu_ps(r1 + i + 2), w5, c);
+            c = _mm256_fmadd_ps(_mm256_loadu_ps(r2 + i + 2), w8, c);
+            _mm256_storeu_ps(out + i, _mm256_add_ps(_mm256_add_ps(a, b), c));
+        }
+    }
+    const __m128 first = _mm_set_ss(start);
+    for (; i < n; i++) {
+        const long long x = static_cast<long long>(i) * step;
+        _mm_store_ss(out + i, columnsOne(r0 + x, r1 + x, r2 + x, w, first));
+    }
+}
+
+inline __m256 postOne(__m256 x, const PostOp& op, __m256 v) {
+    const __m256 zero = _mm256_setzero_ps();
+    switch (op.kind) {
+        case POST_ADD: return _mm256_add_ps(x, v);
+        case POST_MUL: return _mm256_mul_ps(x, v);
+        case POST_SUB: return _mm256_sub_ps(x, v);
+        case POST_DIV: return _mm256_div_ps(x, v);
+        case POST_CLIP: return _mm256_min_ps(_mm256_max_ps(x, _mm256_set1_ps(op.a)), _mm256_set1_ps(op.b));
+        case POST_RELU: return _mm256_max_ps(x, zero);
+        case POST_HARDSWISH: {
+            const __m256 six = _mm256_set1_ps(6.0f);
+            const __m256 t = _mm256_min_ps(_mm256_max_ps(_mm256_add_ps(x, _mm256_set1_ps(3.0f)), zero), six);
+            return _mm256_div_ps(_mm256_mul_ps(x, t), six);
+        }
+        case POST_HARDSIGMOID: {
+            const __m256 t = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(op.a), x), _mm256_set1_ps(op.b));
+            return _mm256_max_ps(_mm256_min_ps(t, _mm256_set1_ps(1.0f)), zero);
+        }
+        default: return x;
+    }
+}
+
+void postAvx2(float* x, int n, const PostOp* ops, int count, int row) {
+    for (int i = 0; i < n; i += 8) {
+        const int left = n - i < 8 ? n - i : 8;
+        float pad[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        float* at = x + i;
+        if (left < 8) {
+            for (int j = 0; j < left; j++) pad[j] = x[i + j];
+            at = pad;
+        }
+        __m256 value = _mm256_loadu_ps(at);
+        for (int k = 0; k < count; k++) {
+            const PostOp& op = ops[k];
+            value = postOne(value, op, _mm256_set1_ps(op.perRow ? op.perRow[row] : op.a));
+        }
+        _mm256_storeu_ps(at, value);
+        if (left < 8) {
+            for (int j = 0; j < left; j++) x[i + j] = pad[j];
+        }
+    }
+}
+
+inline __m256 expEight(__m256 given) {
+    __m256 x = _mm256_max_ps(given, _mm256_set1_ps(EXP_LOWEST));
+    x = _mm256_min_ps(x, _mm256_set1_ps(EXP_HIGHEST));
+    const __m256 t = _mm256_mul_ps(x, _mm256_set1_ps(EXP_LOG2E));
+    // 0.5 with t's sign: rounds half away from zero when the sum is cut to a whole number
+    const __m256 half = _mm256_or_ps(_mm256_and_ps(t, _mm256_set1_ps(-0.0f)), _mm256_set1_ps(0.5f));
+    const __m256i n = _mm256_cvttps_epi32(_mm256_add_ps(t, half));
+    const __m256 fn = _mm256_cvtepi32_ps(n);
+    __m256 r = _mm256_sub_ps(x, _mm256_mul_ps(fn, _mm256_set1_ps(EXP_LN2_HI)));
+    r = _mm256_sub_ps(r, _mm256_mul_ps(fn, _mm256_set1_ps(EXP_LN2_LO)));
+    __m256 p = _mm256_set1_ps(EXP_C6);
+    p = _mm256_add_ps(_mm256_mul_ps(p, r), _mm256_set1_ps(EXP_C5));
+    p = _mm256_add_ps(_mm256_mul_ps(p, r), _mm256_set1_ps(EXP_C4));
+    p = _mm256_add_ps(_mm256_mul_ps(p, r), _mm256_set1_ps(EXP_C3));
+    p = _mm256_add_ps(_mm256_mul_ps(p, r), _mm256_set1_ps(EXP_C2));
+    p = _mm256_add_ps(_mm256_mul_ps(p, r), _mm256_set1_ps(EXP_C1));
+    p = _mm256_add_ps(_mm256_mul_ps(p, r), _mm256_set1_ps(EXP_C0));
+    const __m256i bits = _mm256_slli_epi32(_mm256_add_epi32(n, _mm256_set1_epi32(127)), 23);
+    // what is not a number stays what it is
+    const __m256 notNumber = _mm256_cmp_ps(given, given, _CMP_UNORD_Q);
+    return _mm256_blendv_ps(_mm256_mul_ps(p, _mm256_castsi256_ps(bits)), given, notNumber);
+}
+
+void expsAvx2(float* x, int n) {
+    int i = 0;
+    for (; i + 8 <= n; i += 8) _mm256_storeu_ps(x + i, expEight(_mm256_loadu_ps(x + i)));
+    if (i < n) {
+        float pad[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        for (int j = 0; i + j < n; j++) pad[j] = x[i + j];
+        _mm256_storeu_ps(pad, expEight(_mm256_loadu_ps(pad)));
+        for (int j = 0; i + j < n; j++) x[i + j] = pad[j];
+    }
+}
+
+}  // namespace
+
+const Kernels& avx2Kernels() {
+    static const Kernels k = {"avx2", tileAvx2, depthwiseTapsAvx2, depthwiseColumnsAvx2, postAvx2, expsAvx2};
+    return k;
+}
+
+}  // namespace net
+}  // namespace SCMiner
