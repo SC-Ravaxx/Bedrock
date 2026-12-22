@@ -1,7 +1,8 @@
 // The self-test of Bedrock's own inference engine (src/net/), which runs the three nets the program carries: each
 // net on a picture made in code against the numbers OpenCV's dnn module gave for that picture, the same bits on one
 // thread and on several, the plain inner loops against the AVX2 ones and against the ones for AVX alone, the
-// engine's e^x against the true value, a small graph made in code whose answer is worked out here in whole numbers,
+// engine's e^x against the true value, the loops both fast tables have alike against the plain ones bit for bit,
+// a small graph made in code whose answer is worked out here in whole numbers,
 // and files the engine has to refuse with a reason that names what it does not know; and the engine under the names
 // the readers call a net by (src/net/NetAsDnn.h).
 #include "SelfTestSupport.h"
@@ -461,6 +462,98 @@ void checkNetExp(bool& allPassed) {
                            (alike ? " tables alike)" : " tables NOT alike)"));
 }
 
+// --- the loops both fast tables have alike ---
+
+// Numbers of 24 significant bits from -2 up to 2, three of the generator's bytes each: the product of two of them
+// does not fit a float, so a sum that took its product unrounded - a fused multiply-add - shows in a last bit
+std::vector<float> madeNumbers(size_t count, std::uint32_t seed) {
+    const std::vector<unsigned char> bytes = madeBytes(count * 3, seed);
+    std::vector<float> numbers(count);
+    for (size_t i = 0; i < count; i++) {
+        const int whole = (bytes[3 * i] << 16) | (bytes[3 * i + 1] << 8) | bytes[3 * i + 2];
+        numbers[i] = static_cast<float>(whole - (1 << 23)) / static_cast<float>(1 << 22);
+    }
+    return numbers;
+}
+
+// A depthwise sum by taps the check asks for: a picture of H x W, a window of kh x kw, its steps down and across,
+// and the padding above, on the left, below and on the right
+struct TapsCase {
+    int H, W, kh, kw, sh, sw, pt, pl, pb, pr;
+};
+
+// Rows of 77 and of 39 outputs, which the fast loops' thirty-two and eight at a time do not divide; a step of two
+// down, a step of two across, and a row of one output, narrower than the padding on its left
+constexpr TapsCase TAPS_CASES[] = {
+    {12, 77, 5, 5, 1, 1, 2, 2, 2, 2},
+    {12, 77, 5, 5, 2, 1, 2, 2, 2, 2},
+    {12, 77, 3, 3, 1, 2, 1, 1, 1, 1},
+    {6, 1, 5, 5, 1, 1, 2, 2, 2, 2},
+};
+
+// One table's sums for a case, the picture and the window made from `seed`; the sum starts at the first weight
+std::vector<float> tapsOf(const net::Kernels& table, const TapsCase& c, std::uint32_t seed) {
+    const std::vector<float> in = madeNumbers(static_cast<size_t>(c.H) * c.W, seed);
+    const std::vector<float> w = madeNumbers(static_cast<size_t>(c.kh) * c.kw, seed + 1);
+    const int OH = (c.H + c.pt + c.pb - c.kh) / c.sh + 1, OW = (c.W + c.pl + c.pr - c.kw) / c.sw + 1;
+    std::vector<float> out(static_cast<size_t>(OH) * OW);
+    table.depthwiseTaps(in.data(), c.H, c.W, w.data(), c.kh, c.kw, c.sh, c.sw, c.pt, c.pl, w[0], out.data(), OH, OW);
+    return out;
+}
+
+// A post op the check asks for: its kind, its two numbers, and whether an ADD takes a number per row
+struct PostCase {
+    int kind;
+    float a, b;
+    bool perRow;
+};
+
+// Every kind once, ADD with one number and with a number per row; the hard sigmoid with the line nets' own slope
+// (0x3E2AAAAD) and shift - the one post op that has a product and a sum side by side
+constexpr PostCase POST_CASES[] = {
+    {net::POST_ADD, 0.7310791f, 0.0f, false},    {net::POST_ADD, 0.0f, 0.0f, true},
+    {net::POST_MUL, 1.3183594f, 0.0f, false},    {net::POST_SUB, 0.7310791f, 0.0f, false},
+    {net::POST_DIV, 1.3183594f, 0.0f, false},    {net::POST_CLIP, -0.75f, 0.5f, false},
+    {net::POST_RELU, 0.0f, 0.0f, false},         {net::POST_HARDSWISH, 0.0f, 0.0f, false},
+    {net::POST_HARDSIGMOID, 0.1666667f, 0.5f, false},
+};
+constexpr int POST_ROWS = 3, POST_N = 77;   // three runs of 77 numbers: nine eights and five left over
+
+// One table's numbers after a post op, the runs made from `seed`
+std::vector<float> postOpOf(const net::Kernels& table, const PostCase& c, std::uint32_t seed) {
+    std::vector<float> x = madeNumbers(static_cast<size_t>(POST_ROWS) * POST_N, seed);
+    const std::vector<float> perRow = madeNumbers(POST_ROWS, seed + 1);
+    const net::PostOp op{c.kind, c.a, c.b, c.perRow ? perRow.data() : nullptr};
+    table.postOp(x.data(), POST_ROWS, POST_N, POST_N, &op, 0);
+    return x;
+}
+
+// The depthwise sum by taps and the post ops are written once for both fast tables (src/net/NetKernelsEight.h) and
+// compiled by each table's file for its instruction set. They promise the plain table's bits: every product rounded
+// on its own, then the sum it goes into. A build that fused the two there moves a line net's answer in its last bits
+// only - tried with gcc: the row's largest distance to the stored numbers goes from 7.75e-07 to 1.91e-06, where
+// 1e-05 is allowed, and this check alone fails (23 of 26) - so the loops themselves are held to the plain ones
+void checkNetSharedLoops(bool& allPassed) {
+    const std::vector<const net::Kernels*> tables = tablesHere();
+    const net::Kernels& plain = *tables.back();
+    int runs = 0, same = 0;
+    for (size_t t = 0; t + 1 < tables.size(); t++) {
+        std::uint32_t seed = 1;
+        for (const TapsCase& c : TAPS_CASES) {
+            runs++, same += sameBits(tapsOf(*tables[t], c, seed), tapsOf(plain, c, seed));
+            seed += 2;
+        }
+        for (const PostCase& c : POST_CASES) {
+            runs++, same += sameBits(postOpOf(*tables[t], c, seed), postOpOf(plain, c, seed));
+            seed += 2;
+        }
+    }
+    allPassed &= check(same == runs,
+                       "net kernel: the depthwise sum by taps and the post ops of the fast kernel tables give the "
+                       "plain loops' bits (got " + std::to_string(same) + " of " + std::to_string(runs) +
+                           " runs the same, " + std::to_string(tables.size() - 1) + " fast tables on this CPU)");
+}
+
 // --- a small .onnx file made in code ---
 
 // The protobuf wire format as far as such a file needs it: a field is its number and its kind, then a varint
@@ -809,6 +902,7 @@ void checkNetAsDnnRefusals(bool& allPassed) {
 
 void checkNet(bool& allPassed) {
     checkNetExp(allPassed);
+    checkNetSharedLoops(allPassed);
     checkLineNet(allPassed, "textline.onnx", "TEXTLINE_MODEL", TEXTLINE_BEST_P);
     checkLineNet(allPassed, "textline_five.onnx", "TEXTLINE_MODEL_FIVE", TEXTLINE_FIVE_BEST_P);
     checkFinderNet(allPassed);
