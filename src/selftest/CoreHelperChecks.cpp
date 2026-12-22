@@ -651,6 +651,21 @@ void checkCoreHelpers(bool& allPassed) {
                            SCMiner::AppPaths::fileChannel("Hotfix").empty(),
                        "Text tools: upperAscii turns a to z and nothing else - not the marks beside them, not a byte "
                        "of UTF-8 - and a channel's files carry its name in it");
+    // ---- the count the marks of what was read keep a file's time in ----
+    [&] {
+        const TempFolder temp("bedrock_selftest_markseconds");
+        const std::filesystem::path file = temp.path() / "Game.log";
+        writeFile(file, "x");
+        long long from1601 = 0;
+#ifdef _WIN32
+        from1601 = 11644473600LL;   // the seconds from 1601 to 1970
+#endif
+        const long long since1970 = SCMiner::FileTimes::writtenAt(file);
+        allPassed &= check(since1970 > 0 && SCMiner::FileTimes::markSeconds(file) == since1970 + from1601 &&
+                               SCMiner::FileTimes::markSeconds(temp.path() / "none.log") == 0,
+                           "File times: the marks of what was read count a file's time from 1601 under Windows, as "
+                           "the marks stored so far do, from 1970 under Linux - and 0 where there is no file");
+    }();
 }
 
 }  // namespace selftest_detail

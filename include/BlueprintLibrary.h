@@ -350,7 +350,6 @@ private:
     // is read to its end and will not grow (a backup), so its scan finishes.
     int readFile(const std::filesystem::path& path, std::uintmax_t from, std::uintmax_t* endOffset,
                  ContractScan& scan, bool whole);
-    static std::int64_t writeTime(const std::filesystem::path& path);
 };
 
 }  // namespace SCMiner

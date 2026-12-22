@@ -1,6 +1,7 @@
 #include "PluginHost.h"
 #include "Lang.h"
 
+#include "FileTimes.h"
 #include "MiniJson.h"
 #include "PluginsDetail.h"
 #include "WholeFile.h"
@@ -20,22 +21,6 @@ bool writeWhole(const std::filesystem::path& file, const std::string& text) {
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     return WholeFile::write(file, text);
-}
-
-// A file's time on disk in seconds, as the marks of what was read keep it (0:
-// nothing yet). Under Windows the file clock's count from 1601, as the marks
-// kept so far have it; under Linux Unix seconds, because GCC's file clock
-// counts from 2174 and puts every file below 0.
-std::int64_t writeTime(const std::filesystem::path& file) {
-    std::error_code ec;
-    const auto t = std::filesystem::last_write_time(file, ec);
-    if (ec) return 0;
-#ifdef _WIN32
-    return std::chrono::duration_cast<std::chrono::seconds>(t.time_since_epoch()).count();
-#else
-    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::file_clock::to_sys(t).time_since_epoch())
-        .count();
-#endif
 }
 
 // A file of a plugin, by its path in the folder: plain names, '/' between
@@ -351,7 +336,7 @@ void Host::queueHistory(Slot& s) {
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(gameFolder_ / "logbackups", ec)) {
         if (!entry.is_regular_file(ec) || entry.path().extension() != ".log") continue;
-        const std::int64_t t = writeTime(entry.path());
+        const std::int64_t t = FileTimes::markSeconds(entry.path());
         if (t > s.until) found.push_back({t, entry.path()});
     }
     std::sort(found.begin(), found.end());
@@ -528,7 +513,7 @@ bool Host::tick(int budgetMs) {
             s.offset = 0;
             s.carry.clear();
             s.next++;
-            s.until = (std::max)(s.until, writeTime(file));
+            s.until = (std::max)(s.until, FileTimes::markSeconds(file));
             // kept now and then, so a Bedrock closed half way starts there again
             if (s.next % 50 == 0) keepMark(s);
         }
