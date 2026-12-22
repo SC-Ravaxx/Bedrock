@@ -248,6 +248,16 @@ void binaryRun(const float* a, bool moveA, const float* b, bool moveB, float* ou
     }
 }
 
+// A block's sums, a row of sixteen for each of `rows` output rows, to their n places in the output, whose rows lie
+// `apart` values from one another. A whole block's sixteen are a count the compiler knows: moved in place, no call
+void sumsOut(const float* sums, int rows, int n, float* out, size_t apart) {
+    if (n == TILE_COLS) {
+        for (int r = 0; r < rows; r++) std::memcpy(out + r * apart, sums + r * TILE_COLS, TILE_COLS * sizeof(float));
+        return;
+    }
+    for (int r = 0; r < rows; r++) std::memcpy(out + r * apart, sums + r * TILE_COLS, n * sizeof(float));
+}
+
 // The post ops on `rows` runs of n values each, a run `stride` values after the one before it, the first of them
 // output row `row`: every op over all of them before the next op
 void postOps(const Kernels& kernels, const std::vector<PostOp>& ops, float* x, int rows, int n, int stride, int row) {
@@ -320,10 +330,7 @@ void Runner::Impl::conv(const Step& s, const float* in, float* out) {
                 }
             }
             postOps(*kernels, s.post, sums, s.cout, n, TILE_COLS, 0);
-            for (int channel = 0; channel < s.cout; channel++) {
-                std::memcpy(out + static_cast<size_t>(channel) * plane + first,
-                            sums + static_cast<size_t>(channel) * TILE_COLS, n * sizeof(float));
-            }
+            sumsOut(sums, s.cout, n, out + first, plane);
         }
         stripeMemory.give(B);
     });
@@ -361,10 +368,7 @@ void Runner::Impl::matMulConst(const Step& s, const float* in, float* out) {
                 productTile(*kernels, A + static_cast<size_t>(t) * s.K * TILE_ROWS, B, s.K,
                             s.start ? s.start + first : nullptr, sums);
                 postOps(*kernels, s.post, sums, rowsHere, n, TILE_COLS, firstRow);
-                for (int r = 0; r < rowsHere; r++) {
-                    std::memcpy(out + static_cast<size_t>(firstRow + r) * s.N + first, sums + r * TILE_COLS,
-                                n * sizeof(float));
-                }
+                sumsOut(sums, rowsHere, n, out + static_cast<size_t>(firstRow) * s.N + first, s.N);
             }
         }
     });
@@ -383,12 +387,11 @@ void Runner::Impl::matMul(const Step& s, const float* a, const float* b, float* 
         for (int block = 0; block < blocks; block++) {
             const int first = block * TILE_COLS, n = std::min<int>(TILE_COLS, s.N - first);
             for (int t = 0; t < rowTiles; t++) {
+                const int firstRow = t * TILE_ROWS;
                 productTile(*kernels, A + static_cast<size_t>(t) * s.K * TILE_ROWS,
                             B + static_cast<size_t>(block) * s.K * TILE_COLS, s.K, nullptr, sums);
-                for (int r = t * TILE_ROWS; r < std::min(s.R, (t + 1) * TILE_ROWS); r++) {
-                    std::memcpy(to + static_cast<size_t>(r) * s.N + first, sums + (r - t * TILE_ROWS) * TILE_COLS,
-                                n * sizeof(float));
-                }
+                sumsOut(sums, std::min(TILE_ROWS, s.R - firstRow), n, to + static_cast<size_t>(firstRow) * s.N + first,
+                        s.N);
             }
         }
     }
