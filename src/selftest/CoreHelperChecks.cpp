@@ -487,8 +487,8 @@ void checkCoreHelpers(bool& allPassed) {
                                  "GAMA_Hyun", "Greycat ROC", "Anvil Arrastra", "RSI Orion", "Drake Cutlass Black",
                                  ""}) {
             const std::string ship = name;
-            got += SCMiner::RockScans::shipKind(ship) + "/" + said(SCMiner::hudShipOf(0, ship, true)) +
-                   said(SCMiner::hudShipOf(0, ship, false)) + "/" + said(SCMiner::gaugeShipOf(ship, true)) +
+            got += SCMiner::RockScans::shipKind(ship) + "/" + said(SCMiner::hudShipOf(ship, true)) +
+                   said(SCMiner::hudShipOf(ship, false)) + "/" + said(SCMiner::gaugeShipOf(ship, true)) +
                    said(SCMiner::gaugeShipOf(ship, false)) + "/" + (SCMiner::hyunShip(ship) ? "h" : "") +
                    (SCMiner::panelsWanted(ship, true) ? "w" : "") + ";";
         }

@@ -11,21 +11,15 @@ namespace SCMiner {
 // only a jump later - while the HUD says it as soon as the mining mode is
 // on. The MOLE's pilot never sees its heads, so its fit stays the log's
 // and the player's.
-void Application::readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel) {
+void Application::readLoadoutOnHud(const cv::Mat& frame) {
     if (!gui_ || !textLines_.ready()) return;
-    // Whose HUD: the Prospector's or the Golem's, by the scan panel's label
-    // column - and with no panel up, by the ship the log has the player
-    // sitting in (hudShipOf); a 5.0 panel, the same for every ship, counts
-    // as none. The HUD lists the loadout in mining mode with
-    // no rock on it at all; read only beside a panel, the switch would come a
-    // rock or two late, as a reading starts on one look, is taken on a later
-    // one, and the switch wants two.
-    // The label column of a panel read for sure; one only tried, only where
-    // the log has no seat to say it - a tried one takes a Golem's sand for a
-    // Prospector's L now and then, the seat's key flips between the two, and
-    // every flip throws the readings so far away.
-    const char glyph = panel.labels.x >= 0 ? panel.labelGlyph : seated() ? 0 : panel.tryGlyph;
-    const char* kindId = hudShipOf(glyph, seatShip(), seated());
+    // Whose HUD: the Prospector's or the Golem's, by the ship the log has the
+    // player sitting in (hudShipOf) - 5.0's panel is the same for every ship.
+    // The HUD lists the loadout in mining mode with no rock on it at all;
+    // read only beside a panel, the switch would come a rock or two late, as
+    // a reading starts on one look, is taken on a later one, and the switch
+    // wants two.
+    const char* kindId = hudShipOf(seatShip(), seated());
     const MiningShip* kind = kindId ? shipById(kindId) : nullptr;
     // another seat, another hull named: read afresh
     if (kind) {

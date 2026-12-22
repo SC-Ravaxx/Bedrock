@@ -1137,36 +1137,12 @@ const char* minerKind(const std::string& logShip) {
     return nullptr;
 }
 
-const char* hudShipOf(char glyph, const std::string& logShip, bool inSeat) {
-    if (glyph == 'L' || glyph == 'M') return "prospector";
-    if (glyph == 'G' || glyph == 'H') return "golem";
-    // 5.0 draws one panel for every ship: it says nothing of whose HUD it
-    // is, and the log's seat and ship decide as with no panel up
-    if (glyph == FIVE_PANEL) glyph = 0;
-    // another ship's panel - a MOLE's - or nobody at the controls
-    if (glyph != 0 || !inSeat) return nullptr;
+const char* hudShipOf(const std::string& logShip, bool inSeat) {
+    // nobody at the controls
+    if (!inSeat) return nullptr;
     const char* kind = minerKind(logShip);
     if (kind && (std::strcmp(kind, "prospector") == 0 || std::strcmp(kind, "golem") == 0)) return kind;
     return nullptr;
-}
-
-const char* panelShipOf(char glyph) {
-    switch (glyph) {
-    case 'L':
-    case 'M':
-        return "prospector";
-    case 'K':
-    case 'P':
-    case 'Q':
-    case 'T':
-    case 'W':
-        return "mole";
-    case 'G':
-    case 'H':
-        return "golem";
-    default:
-        return nullptr;
-    }
 }
 
 bool panelsWanted(const std::string& logShip, bool inSeat) {
@@ -1183,26 +1159,6 @@ bool panelsWanted(const std::string& logShip, bool inSeat) {
 bool hyunShip(const std::string& logShip) {
     const char* kind = minerKind(logShip);
     return kind && std::strcmp(kind, "hyun") == 0;
-}
-
-const char* PanelShipWitness::look(char glyph, bool logSeat) {
-    const auto same = [](const char* a, const char* b) { return a && b && std::strcmp(a, b) == 0; };
-    if (logSeat) {
-        seen_ = nullptr;
-        said_ = nullptr;
-        running_ = 0;
-        return nullptr;
-    }
-    // no panel, or one of no ship known: the count stands
-    const char* ship = panelShipOf(glyph);
-    if (!ship) return nullptr;
-    if (!same(ship, seen_)) {
-        seen_ = ship;
-        running_ = 0;
-    }
-    if (++running_ < 2 || same(ship, said_)) return nullptr;
-    said_ = ship;
-    return ship;
 }
 
 }  // namespace SCMiner

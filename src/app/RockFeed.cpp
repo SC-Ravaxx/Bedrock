@@ -435,13 +435,7 @@ void Application::lookForRock() {
     // The app's own picture of the panel, for a bug report: one per rock, and
     // one of a panel seen and not read (PanelKeep.h)
     keepPanelPicture(frame, panel, toneMapped, now);
-    // The panel's own ship, where the log has the player in no seat
-    if (const char* id = panelShip_.look(panel.found && panel.labels.x >= 0 ? panel.labelGlyph : 0,
-                                         seated())) {
-        if (const MiningShip* ship = shipById(id)) gui_->shipSeenOnHud(*ship);
-        std::cout << "\n[rock] the panels are a " << id << "'s and the log has no seat: that fit" << std::endl;
-    }
-    readLoadoutOnHud(frame, panel);
+    readLoadoutOnHud(frame);
     // (a look at a rock the 5.0 steadier holds whose panel it saw, weakly or
     // under the sure bar, counts as one that found the labels while no rock is
     // on view: fiveHeldLookAgain)

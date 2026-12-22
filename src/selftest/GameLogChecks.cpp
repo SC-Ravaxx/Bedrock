@@ -474,7 +474,7 @@ void checkShipOffLog(bool& allPassed) {
         const bool moleLeft = SCMiner::GameState::parseLine(
             "<2026-11-17T14:34:52.895Z> [Notice] <UpdateNotificationItem> Notification \"You have left the channel "
             "'Argo MOLE Teach's Special : Someone'.", &sys, &ship, &leaving);
-        const char* golemHud = SCMiner::hudShipOf(0, golemShip, true);
+        const char* golemHud = SCMiner::hudShipOf(golemShip, true);
         allPassed &= check(golem && golemShip == "Drake Golem Teach's Special" &&
                                SCMiner::GameState::model(golemShip) == "Golem" &&
                                SCMiner::RockScans::shipKind(golemShip) == "golem" && golemHud &&
@@ -923,44 +923,20 @@ void checkShipOffLog(bool& allPassed) {
                                    " S1 heads, and only those suggested (" + std::to_string(named) + ")");
         }
 
-        // ...and whose HUD it is: by the scan panel's labels, and with no
-        // panel up by the ship the log has the player sitting in
+        // ...and whose HUD it is: a 5.0 panel, the same for every ship, names
+        // none, and the log's seat decides (on 17 November 2026 the loadout
+        // went unread beside every 5.0 panel while the panel was asked)
         using SCMiner::hudShipOf;
         auto is = [](const char* got, const char* want) {
             return want ? got && std::string(got) == want : got == nullptr;
         };
-        const bool whose = is(hudShipOf('L', "", false), "prospector") && is(hudShipOf('M', "Drake Golem", true), "prospector") &&
-                           is(hudShipOf('G', "", false), "golem") && is(hudShipOf('H', "", false), "golem") &&
-                           is(hudShipOf('K', "MISC Prospector", true), nullptr) &&   // a MOLE's panel is a MOLE's
-                           is(hudShipOf(0, "MISC Prospector", true), "prospector") &&
-                           is(hudShipOf(0, "Drake Golem", true), "golem") &&
-                           is(hudShipOf(0, "MISC Prospector", false), nullptr) &&   // out of the seat
-                           is(hudShipOf(0, "Argo MOLE", true), nullptr) && is(hudShipOf(0, "", true), nullptr);
-        allPassed &= check(whose, "the HUD is the Prospector's or the Golem's by the panel's labels, and with no panel "
-                                  "up by the ship the log has the player sitting in - never a MOLE's");
-        // ...and a 5.0 panel, the same for every ship, as no panel: the log
-        // decides (on 17 November 2026 the loadout went unread beside every
-        // 5.0 panel, hudShipOf('5') being nobody's)
-        const bool fiveNone = is(hudShipOf(SCMiner::FIVE_PANEL, "Drake Golem Teach's Special", true), "golem") &&
-                              is(hudShipOf(SCMiner::FIVE_PANEL, "MISC Prospector", true), "prospector") &&
-                              is(hudShipOf(SCMiner::FIVE_PANEL, "MISC Prospector", false), nullptr) &&
-                              is(hudShipOf(SCMiner::FIVE_PANEL, "Argo MOLE", true), nullptr) &&
-                              is(hudShipOf(SCMiner::FIVE_PANEL, "", true), nullptr);
+        const bool fiveNone = is(hudShipOf("Drake Golem Teach's Special", true), "golem") &&
+                              is(hudShipOf("MISC Prospector", true), "prospector") &&
+                              is(hudShipOf("MISC Prospector", false), nullptr) &&
+                              is(hudShipOf("Argo MOLE", true), nullptr) && is(hudShipOf("", true), nullptr);
         allPassed &= check(fiveNone, "a 5.0 panel names no ship: beside one the log's seat says whose HUD it is - the "
                                      "Golem's or the Prospector's, nobody's out of the seat or in a MOLE");
 
-        // ...and the ship a panel shows the player in, where the game's log
-        // has no seat to say it (16 November 2026: no crew channel line for
-        // three hours, a MOLE and a Golem boarded without one)
-        using SCMiner::panelShipOf;
-        const bool panelShips = is(panelShipOf('L'), "prospector") && is(panelShipOf('M'), "prospector") &&
-                                is(panelShipOf('K'), "mole") && is(panelShipOf('P'), "mole") &&
-                                is(panelShipOf('Q'), "mole") && is(panelShipOf('T'), "mole") &&
-                                is(panelShipOf('W'), "mole") && is(panelShipOf('G'), "golem") &&
-                                is(panelShipOf('H'), "golem") && is(panelShipOf(0), nullptr) &&
-                                is(panelShipOf('F'), nullptr) && is(panelShipOf('5'), nullptr);
-        allPassed &= check(panelShips, "a panel's label column names its ship: L and M the Prospector, K, P, Q, T "
-                                       "and W the MOLE, G and H the Golem, and nothing else one");
         using SCMiner::panelsWanted;
         const bool wanted = panelsWanted("", false) && panelsWanted("", true) &&
                             !panelsWanted("Anvil Asgard", true) && panelsWanted("Anvil Asgard", false) &&
@@ -982,7 +958,7 @@ void checkShipOffLog(bool& allPassed) {
                                    std::string(hyun->stockLaser) == arbor->id && SCMiner::laserFits(*arbor, *hyun) &&
                                    !SCMiner::laserFits(*pitman, *hyun) && !SCMiner::laserFits(*arborTwo, *hyun) &&
                                    panelsWanted("Gatac Hyun", true) && panelsWanted("Hyun", true) &&
-                                   is(hudShipOf(SCMiner::FIVE_PANEL, "Gatac Hyun", true), nullptr),
+                                   is(hudShipOf("Gatac Hyun", true), nullptr),
                                "the Gatac Hyun: one S1 head, any but the Golem's Pitman, the Arbor MH1 from the "
                                "factory; its panels are looked for in its seat, its head is not read off its HUD");
             // ...and its panel read in its lettering (setPanelHyun) by any
@@ -992,30 +968,6 @@ void checkShipOffLog(bool& allPassed) {
                                    !SCMiner::hyunShip(""),
                                "the Gatac Hyun's seat by any of its names - Gatac Hyun, Hyun, GAMA_Hyun_<id> - "
                                "and no other");
-        }
-        {
-            SCMiner::PanelShipWitness w;
-            // two sure MOLE panels: its fit, once
-            const bool firstOnly = is(w.look('Q', false), nullptr) && is(w.look('Q', false), "mole") &&
-                                   is(w.look('T', false), nullptr) && is(w.look('Q', false), nullptr);
-            // looks without a panel leave the count; a Golem panel starts it
-            // over, and two of them name the Golem
-            const bool gaps = is(w.look('G', false), nullptr) && is(w.look(0, false), nullptr) &&
-                              is(w.look('H', false), "golem");
-            // a single panel of another ship between two is not two in a row
-            const bool row = is(w.look('Q', false), nullptr) && is(w.look('G', false), nullptr) &&
-                             is(w.look('Q', false), nullptr) && is(w.look('Q', false), "mole");
-            // a seat the log names: nothing, and the next stretch out of
-            // the seat names its ship afresh
-            const bool seat = is(w.look('Q', true), nullptr) && is(w.look('Q', true), nullptr) &&
-                              is(w.look('Q', false), nullptr) && is(w.look('Q', false), "mole");
-            // a panel no ship is known by leaves the count
-            SCMiner::PanelShipWitness v;
-            const bool unknown = is(v.look('L', false), nullptr) && is(v.look('5', false), nullptr) &&
-                                 is(v.look('M', false), "prospector");
-            allPassed &= check(firstOnly && gaps && row && seat && unknown,
-                               "with no seat in the log, two sure panels of one ship in a row switch to its fit, "
-                               "once - a fit picked by hand afterwards stays - and a seat the log names starts over");
         }
     }
 }

@@ -426,14 +426,13 @@ private:
     int rockSettlingLooks_ = 0;   // ...and how many looks in a row came straight after
     int glanceQuiet_ = 0;         // scans left without a glance, after one that led to nothing
     // The loadout a one-seat ship's mining HUD shows (LoadoutReader), read
-    // now and then on the looks for a rock - beside its panel, or with none
-    // up in the Prospector or Golem the log has the player sitting in - and
-    // handed to the window once two readings agree: the fit with that laser
-    // and those modules is chosen.
+    // now and then on the looks for a rock, in the Prospector or Golem the
+    // log has the player sitting in, and handed to the window once two
+    // readings agree: the fit with that laser and those modules is chosen.
     // No fit has them: on a third reading that says the same, the ship flown
     // takes them for its own.
     static constexpr int OWN_READINGS = 3;
-    void readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel);
+    void readLoadoutOnHud(const cv::Mat& frame);
     void takeSeenLoadout(const SeenLoadout& seen, const MiningShip& kind);
     // ...and on a MOLE, the turret the player sits in: the laser its HUD
     // names (readTurretLaser), read every four seconds until two readings
@@ -443,10 +442,6 @@ private:
     // with no turret's HUD in view, take it back.
     void readTurretOnHud(const cv::Mat& frame);
     void takeTurretLaser(const MiningLaser* laser);
-    // The ship the scan panels show, where the log has the player in no
-    // seat: its fit is chosen (PanelShipWitness). A MOLE's turret laser is
-    // only read with a MOLE's fit chosen.
-    PanelShipWitness panelShip_;
     std::future<const MiningLaser*> turretJob_;
     std::chrono::steady_clock::time_point lastTurretRead_{};
     std::string turretSeen_;            // the last reading's laser, by id
