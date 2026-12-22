@@ -1,12 +1,18 @@
 // The self-test of the pointer's log (CursorLog.h, dev builds on Windows): what of the overlay a point is on, when a
-// look gets a line, the line itself, and the logger writing through its hooks. Empty in other builds.
+// look gets a line, the line itself, and the logger writing through its hooks. Then the developer tools' own rules.
+// Empty in other builds.
 #include "SelfTestSupport.h"
 
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
 #include "CursorLog.h"
+#include "../dev/DevCommands.h"
 
 #include <algorithm>
+#include <cstring>
+#include <iterator>
 #include <mutex>
+#include <string>
+#include <vector>
 #endif
 
 namespace selftest_detail {
@@ -116,6 +122,31 @@ void checkCursorLog(bool& allPassed) {
         allPassed &= check(on && off && first && writes == 1,
                            "Pointer log: started with the game up it has a line at once, written as it stops (got " +
                                std::to_string(writes) + " writes: " + written.substr(0, 80) + ")");
+    }();
+
+    // The command line's tool options (src/dev/DevCommands.h): one is found wherever it stands, the program's name and
+    // the app's own options are none, and each is listed once with its arguments
+    [&] {
+        const auto toolIn = [](std::vector<const char*> line) {
+            const ToolOption* tool = toolOptionIn((int)line.size(), line.data());
+            return std::string(tool ? tool->option : "-");
+        };
+        const bool found = toolIn({"Bedrock.exe", "--ocr"}) == "--ocr" &&
+                           toolIn({"Bedrock.exe", "--debug", "--panelbench", "frames"}) == "--panelbench" &&
+                           toolIn({"Bedrock.exe", "--harvestpin", "60000"}) == "--harvestpin";
+        const bool none = toolIn({"Bedrock.exe"}) == "-" &&
+                          toolIn({"Bedrock.exe", "--console", "-c", "--debug", "--selftest"}) == "-" &&
+                          toolIn({"--ocr"}) == "-";
+        bool once = true, listed = true;
+        for (const ToolOption& t : TOOL_OPTIONS) {
+            once &= std::count_if(std::begin(TOOL_OPTIONS), std::end(TOOL_OPTIONS), [&](const ToolOption& u) {
+                        return std::strcmp(t.option, u.option) == 0;
+                    }) == 1;
+            listed &= std::strncmp(t.option, "--", 2) == 0 && t.arguments[0] != '\0';
+        }
+        allPassed &= check(found && none && once && listed,
+                           "Command line: a tool option that takes arguments is found wherever it stands, the "
+                           "program's name and the app's own options are not, and each is listed once with them");
     }();
 #else
     (void)allPassed;

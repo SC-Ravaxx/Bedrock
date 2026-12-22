@@ -569,12 +569,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         else if (arg == "--follow") {
             for (int j = i + 1; j < __argc; j++) followFiles.push_back(__argv[j]);
-            // an empty list must not fall through to starting the app
-            if (followFiles.empty()) {
-                setupConsole(true);
-                std::cout << "--follow <frames...>: the frames to follow the marker over" << std::endl;
-                return 2;
-            }
             break;
         }
 #ifdef _WIN32
@@ -899,6 +893,18 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     if (!analyzeValues.empty()) {
         setupConsole(true);
         return runAnalyze(analyzeValues);
+    }
+#endif  // BEDROCK_DEV_TOOLS
+
+#ifdef BEDROCK_DEV_TOOLS
+    // Every tool that got what it needs has run and returned by here: a tool
+    // option still on the command line came without its arguments, or with
+    // none it could use. Refused - the app would start a second Bedrock on the
+    // player's data folder.
+    if (const ToolOption* tool = toolOptionIn(__argc, __argv)) {
+        setupConsole(true);
+        std::cout << "usage: " << tool->option << " " << tool->arguments << std::endl;
+        return 2;
     }
 #endif  // BEDROCK_DEV_TOOLS
 
