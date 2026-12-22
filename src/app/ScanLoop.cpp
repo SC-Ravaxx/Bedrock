@@ -268,6 +268,8 @@ void Application::processScanWithGUI() {
         std::chrono::duration<double>(std::chrono::steady_clock::now() - lastFind_).count() > LINE_IDLE_AFTER_S;
     int linesLeft = linesIdle ? LINE_IDLE_ROWS : TextLineReader::FALLBACK_CANDIDATES;
     auto lineKnown = [this](int v) { return analyzer_.explainsExactly(v); };
+    // where the ship is: Nyx I's own rocks read other values
+    const std::vector<int> known = analyzer_.knownSignatures();
     // Both readers read this value off the same row: evidence enough for
     // a single frame, even where the glyph reader alone would have had to
     // repeat itself (172 of 172 such values right on the labelled frames)
@@ -308,8 +310,6 @@ void Application::processScanWithGUI() {
         } pinNote{glyphReading, scanLine_.bestPin};
         auto isSignature = [this](int v) { return analyzer_.isSingleSignature(v); };
         auto isSum = [this](int v) { return analyzer_.isKnownSignature(v); };
-        // where the ship is: Nyx I's own rocks read other values
-        const std::vector<int> known = analyzer_.knownSignatures();
         auto glyphValue = glyphReader_.read(candidate.image, &glyphReading, isSignature, &known, isSum,
                                             candidate.row.area() > 0 ? &candidate.row : nullptr,
                                             secondChancesLeft-- > 0);
@@ -336,8 +336,7 @@ void Application::processScanWithGUI() {
             if (GlyphReader::goodEnough(glyphReading) &&
                 (single || (sum && GlyphReader::wellPinned(glyphReading)) ||
                  (glyphReading.unknown && GlyphReader::strictlyGood(glyphReading))) &&
-                !GlyphReader::ambiguousValue(glyphReading, [this](int v) { return analyzer_.isKnownSignature(v); },
-                                             GlyphReader::ambiguityLead())) {
+                !GlyphReader::ambiguousValue(glyphReading, isSum, GlyphReader::ambiguityLead())) {
                 // The second reader reads the same row. On 230 labelled frames,
                 // where both read, they agreed 172 times and were right every
                 // time - so an agreed value stands on one frame. Where they
