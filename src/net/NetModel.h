@@ -13,9 +13,10 @@
 namespace SCMiner {
 namespace net {
 
-// Which inner loops a runner takes: the fastest the CPU has (AVX2 with FMA where it has them), or the plain ones
-// every x64 CPU runs - the self-test checks both
-enum class Isa { Best, Plain };
+// Which inner loops a runner takes: the fastest the CPU has (those with AVX2 and FMA, else those with AVX alone,
+// else the plain ones every x64 CPU runs), or by name the ones for AVX alone or the plain ones - the self-test
+// checks all three. A CPU without AVX gets the plain ones whatever is asked for
+enum class Isa { Best, Avx, Plain };
 
 // A net as loaded: its plan of steps for the input shape the file fixes, its weights packed for them. Immutable.
 class Model;
@@ -43,7 +44,7 @@ public:
     // next run
     const float* run(const float* input);
     const Model& model() const;
-    const char* kernels() const;   // "avx2" or "plain"
+    const char* kernels() const;   // "avx2", "avx" or "plain"
 
 private:
     struct Impl;

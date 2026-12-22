@@ -1,12 +1,14 @@
-// The engine's inner loops (src/net/), one table per instruction set: a plain one every x64 CPU runs and one with
-// AVX2 and FMA, picked at run time (Star Citizen itself needs AVX, not AVX2). This header is all the AVX2 file sees:
-// plain C types only, so no inline code of a shared header is compiled with AVX2 and handed to the plain path.
+// The engine's inner loops (src/net/), one table per instruction set, picked at run time: one with AVX2 and FMA, one
+// for a CPU with AVX alone (Star Citizen itself needs AVX, not AVX2) and a plain one every x64 CPU runs. This header
+// is all the AVX2 and the AVX file see: plain C types only, so no inline code of a shared header is compiled for one
+// instruction set and handed to another's path.
 //
 // What a table's loops promise: every output number is made by the same operations in the same order wherever it
 // stands in a tile, a row or a run - so a result depends on the bytes and on the table, never on how the work was cut
-// up or on the thread that did it. The two tables differ in one thing only: where a loop below says "fused", the AVX2
-// table rounds a product and the sum it goes into once (fused multiply-add) and the plain table twice. Everything
-// else - the depthwise sum by taps, the post ops, e^x - is done op for op alike and gives the same bits in both.
+// up or on the thread that did it. The AVX2 table differs from the plain one in one thing only: where a loop below
+// says "fused", it rounds a product and the sum it goes into once (fused multiply-add) and the plain table twice.
+// Everything else - the depthwise sum by taps, the post ops, e^x - is done op for op alike and gives the same bits
+// in both. The AVX table fuses nothing: it gives the plain table's bits throughout.
 //
 // The orders of the sums are those of OpenCV's dnn module (4.10) on a CPU with AVX2 and FMA, which read these nets
 // before the engine did: given the same numbers in, a tile, a depthwise sum and a post op give dnn's bits for the
@@ -68,10 +70,13 @@ struct Kernels {
     void (*exps)(float* x, int n);
 };
 
-// The plain table and the fast one. The fast one's file is compiled for AVX2 and FMA: nothing of it, this function
-// included, may be called before cpuHasAvx2Fma() has said that the CPU and the OS have both
+// The plain table and the two fast ones. A fast one's file is compiled for its instruction set: nothing of it, its
+// function here included, may be called before cpuHasAvx2Fma() - for the AVX table cpuHasAvx() - has said that the
+// CPU and the OS have it
 const Kernels& plainKernels();
+const Kernels& avxKernels();
 const Kernels& avx2Kernels();
+bool cpuHasAvx();
 bool cpuHasAvx2Fma();
 
 }  // namespace net

@@ -286,6 +286,7 @@ set(CORE_SOURCES
     src/net/NetPlan.cpp
     src/net/NetRun.cpp
     src/net/NetKernels.cpp
+    src/net/NetKernelsAvx.cpp
     src/net/NetKernelsAvx2.cpp
     src/net/NetAsDnn.cpp
     src/panel/FiveTurret.cpp
@@ -524,22 +525,26 @@ set(SOURCES
     ${CORE_SOURCES}
 )
 
-# The engine for the three nets (src/net/). Its inner loops with AVX2 and FMA are a file of their own - the only
-# one compiled for them, and run only where the CPU has both (NetKernels.cpp picks the table at run time). The
-# engine is built without contraction: a product and the sum it goes into are fused where the code says so and
-# nowhere else, so the same bytes give the same numbers whatever compiler built it.
+# The engine for the three nets (src/net/). Its inner loops with AVX2 and FMA are a file of their own, and so are
+# those with AVX alone - each the only file compiled for its instructions, and run only where the CPU has them
+# (NetKernels.cpp says so, NetRun.cpp picks the table at run time). The engine is built without contraction: a
+# product and the sum it goes into are fused where the code says so and nowhere else, so the same bytes give the
+# same numbers whatever compiler built it.
 set(NET_SOURCES
     src/net/NetOnnx.cpp
     src/net/NetPlan.cpp
     src/net/NetRun.cpp
     src/net/NetKernels.cpp
+    src/net/NetKernelsAvx.cpp
     src/net/NetKernelsAvx2.cpp
     src/net/NetAsDnn.cpp
 )
 if(MSVC)
+    set_source_files_properties(src/net/NetKernelsAvx.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX")
     set_source_files_properties(src/net/NetKernelsAvx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
 else()
     set_source_files_properties(${NET_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+    set_source_files_properties(src/net/NetKernelsAvx.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-mavx")
     set_source_files_properties(src/net/NetKernelsAvx2.cpp PROPERTIES
         COMPILE_OPTIONS "-ffp-contract=off;-mavx2;-mfma")
 endif()

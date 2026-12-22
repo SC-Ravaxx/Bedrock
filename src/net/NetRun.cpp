@@ -617,10 +617,21 @@ void Runner::Impl::run(const Step& s) {
     postOps(*kernels, s.post, out, 1, static_cast<int>(count), 0, 0);
 }
 
+namespace {
+
+// The table of loops for what a runner is asked to take. The check of the CPU comes first each time: nothing of the
+// AVX2 file or of the AVX file is touched on a CPU without their instructions
+const Kernels& kernelsFor(Isa isa) {
+    if (isa == Isa::Best && cpuHasAvx2Fma()) return avx2Kernels();
+    if (isa != Isa::Plain && cpuHasAvx()) return avxKernels();
+    return plainKernels();
+}
+
+}  // namespace
+
 Runner::Runner(std::shared_ptr<const Model> model, Isa isa) : impl_(std::make_unique<Impl>()) {
     impl_->model = std::move(model);
-    // the check first: nothing of the AVX2 file is touched on a CPU without it
-    impl_->kernels = isa == Isa::Best && cpuHasAvx2Fma() ? &avx2Kernels() : &plainKernels();
+    impl_->kernels = &kernelsFor(isa);
     const Model& m = *impl_->model;
     for (size_t floats : m.slots) impl_->slots.push_back(std::make_unique<Floats>(floats));
     size_t stripe = 0, rows = 0, columns = 0;

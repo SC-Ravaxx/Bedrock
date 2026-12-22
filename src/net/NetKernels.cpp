@@ -171,6 +171,20 @@ const Kernels& plainKernels() {
     return k;
 }
 
+bool cpuHasAvx() {
+#if defined(_MSC_VER) && defined(_M_X64)
+    int r[4];
+    __cpuid(r, 1);
+    const bool osxsave = (r[2] >> 27) & 1, avx = (r[2] >> 28) & 1;
+    return osxsave && avx && (_xgetbv(0) & 6) == 6;   // the OS keeps the YMM registers
+#elif defined(__GNUC__) && defined(__x86_64__)
+    __builtin_cpu_init();
+    return __builtin_cpu_supports("avx");
+#else
+    return false;
+#endif
+}
+
 bool cpuHasAvx2Fma() {
 #if defined(_MSC_VER) && defined(_M_X64)
     int r[4];
