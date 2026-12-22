@@ -2,8 +2,8 @@
 
     python tools/gen_third_party_notices.py [vcpkg-root] [out]
 
-Bedrock ships 21 DLLs it did not write. Most of them are under Apache-2.0,
-BSD or MIT, and every one of those licences asks for the same thing in return:
+Bedrock ships 11 DLLs it did not write. Most of them are under Apache-2.0
+or BSD, and every one of those licences asks for the same thing in return:
 that the copyright notice travels with the binary. That is what this file is -
 not a formality, the actual condition under which the libraries may be handed
 out at all.
@@ -37,20 +37,16 @@ FROM_DLL = {
     "jpeg62.dll": "libjpeg-turbo",
     "libpng16.dll": "libpng",
     "opencv_core4.dll": "opencv4",
-    "opencv_dnn4.dll": "opencv4",
     "opencv_imgcodecs4.dll": "opencv4",
     "opencv_imgproc4.dll": "opencv4",
     "zlib1.dll": "zlib",
     "zstd.dll": "zstd",
-    # OpenCV's dnn module and what it reads ONNX with - the second reader
-    "libprotobuf.dll": "protobuf",
-    "abseil_dll.dll": "abseil",
 }
 
-# Linked INTO the DLLs above rather than shipped as files of their own. OpenCV
-# builds quirc and flatbuffers in, protobuf utf8-range; leaving them out
-# because no .dll carries their name would miss the point of the notice.
-LINKED_IN = ["quirc", "flatbuffers", "utf8-range"]
+# Linked INTO the DLLs above rather than shipped as a file of its own: OpenCV
+# builds quirc in; leaving it out because no .dll carries its name would miss
+# the point of the notice.
+LINKED_IN = ["quirc"]
 
 # Not a library but data inside Bedrock.exe: the second reader's recognisers
 # (resources/textline.onnx, resources/textline_five.onnx,

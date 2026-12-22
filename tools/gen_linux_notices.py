@@ -79,7 +79,7 @@ with open(OUT, 'w', encoding='utf-8') as out:
     out.write('    %-40s %s\n' % ('third_party/dr_mp3 (public domain)', 'MP3 decoder dr_mp3, David Reid'))
     if os.path.isdir(os.environ.get('OPENCV_STATIC_PREFIX', '/opt/opencv-static')):
         out.write('    %-40s %s\n' % ('OpenCV (static, inside bedrock)',
-                                       'core, imgproc, imgcodecs, dnn + libpng, libjpeg-turbo, zlib, protobuf'))
+                                       'core, imgproc, imgcodecs + libpng, libjpeg-turbo, zlib'))
     out.write('\n' + runtime + '\n')
     for pkg in sorted(packages):
         # the copyright file lives under the source package's binary name;
@@ -104,7 +104,7 @@ with open(OUT, 'w', encoding='utf-8') as out:
         out.write(open(copyright_file, encoding='utf-8', errors='replace').read().rstrip() + '\n\n')
     # OpenCV is not a package: it is built static for the package (see
     # tools/linux/opencv_static.sh) and its licence and those of the
-    # libraries it carries inside (libpng, libjpeg-turbo, zlib, protobuf)
+    # libraries it carries inside (libpng, libjpeg-turbo, zlib)
     # are what its install and its source tree record
     prefix = os.environ.get('OPENCV_STATIC_PREFIX', '/opt/opencv-static')
     sources = sorted(glob.glob(os.environ.get('OPENCV_SRC_GLOB', '/work/opencv/opencv-*/LICENSE')))
