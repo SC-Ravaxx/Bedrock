@@ -44,26 +44,38 @@ double densestPart(const std::string& rockOre) {
     return densest;
 }
 
-std::string impossible(const RockStats& rock) {
-    if (rock.mass <= 0 || rock.scu <= 0) return "";
+Unfit unfitOf(const RockStats& rock) {
+    if (rock.mass <= 0 || rock.scu <= 0) return Unfit::None;
     // A Nyx I rock has ten times the SCU to its volume (RockModel), so the
     // largest rock's SCU and the weights per SCU go by its model
     const double perScu = modelOf(rock).kgPerScuAtDensityOne;
     const double largest = LARGEST_ROCK_SCU * (KG_PER_SCU_AT_DENSITY_ONE / perScu);
     // the panel prints the SCU to a hundredth and the mass to a kilogram
-    if (rock.scu > largest + 0.08) return "more SCU than the largest rock";
+    if (rock.scu > largest + 0.08) return Unfit::TooMuchScu;
     const double lightest = (rock.mass + 1.0) / (std::max)(0.001, rock.scu - 0.01);
-    if (lightest < perScu * 0.99) return "lighter than its volume";
+    if (lightest < perScu * 0.99) return Unfit::TooLight;
     const double heaviest = (rock.mass - 1.0) / (rock.scu + 0.01);
-    if (heaviest > perScu * densestPart(rock.ore) * 1.01) return "heavier than its densest part";
+    if (heaviest > perScu * densestPart(rock.ore) * 1.01) return Unfit::TooHeavy;
+    return Unfit::None;
+}
+
+const char* unfitText(Unfit unfit) {
+    switch (unfit) {
+        case Unfit::TooMuchScu: return "more SCU than the largest rock";
+        case Unfit::TooLight: return "lighter than its volume";
+        case Unfit::TooHeavy: return "heavier than its densest part";
+        case Unfit::None: break;
+    }
     return "";
 }
+
+std::string impossible(const RockStats& rock) { return unfitText(unfitOf(rock)); }
 
 bool v5Fits(const RockStats& rock) {
     RockStats usual = rock, v5 = rock;
     usual.v5 = false;
     v5.v5 = true;
-    return impossible(usual) == "lighter than its volume" && impossible(v5).empty();
+    return unfitOf(usual) == Unfit::TooLight && unfitOf(v5) == Unfit::None;
 }
 
 double usualKgPerScu(const RockStats& rock) {

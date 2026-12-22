@@ -39,9 +39,14 @@ inline constexpr float LARGEST_ROCK_SCU = 59.22f;
 bool notScannedYet(const RockStats& rock);
 
 // Why the figures cannot be one rock's - more SCU than the largest rock,
-// lighter than its volume, heavier than its densest part - or "" where they
+// lighter than its volume, heavier than its densest part - or None where they
 // can. Says nothing where the mass or the SCU was not read. Allows for the
 // panel rounding the mass to a kilogram and the SCU to a hundredth.
+enum class Unfit { None, TooMuchScu, TooLight, TooHeavy };
+Unfit unfitOf(const RockStats& rock);
+// ...in words, for the log and the self-test; "" for None
+const char* unfitText(Unfit unfit);
+// ...the figures' in words: unfitText(unfitOf(rock))
 std::string impossible(const RockStats& rock);
 
 // The densest ore a rock of that ore holds, by its parts (ROCK_PARTS); for
