@@ -208,16 +208,9 @@ std::string app_detail::listKeyOf(const RockContents& read) {
 bool Application::collectRockContents() {
     collectLinesAlike();   // (an earlier reading's lines, said alike in their own job: fiveListLinesAlike)
     collectPutTogether();   // (an earlier reading's list, put together in its own job: fiveListPutTogether)
-    if (!contentsJob_.valid() || contentsJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
-        return false;
-    }
+    if (!contentsJob_.ready()) return false;
     // (as the loadout's: an exception in the job is a list not read)
-    RockContents read;
-    try {
-        read = contentsJob_.get();
-    } catch (const std::exception& e) {
-        std::cerr << "[rock] list reading failed: " << e.what() << std::endl;
-    }
+    RockContents read = contentsJob_.take("[rock] list reading").value_or(RockContents{});
     const bool alikeAsked = keepLinesAlike(read);   // (its lines' own job, kept until it is done)
     keepPutTogether(read);
     // ...what it read of each line, for the next readings of the rock it was
@@ -367,7 +360,7 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     // from 1080 up none did across nine resolutions tested. No list rather
     // than a wrong one.
     if (frame.rows < 900) return;
-    if (contentsJob_.valid()) return;   // a reading under way: collectRockContents takes it
+    if (contentsJob_.busy()) return;   // a reading under way: collectRockContents takes it
     // read, and on view - unless the panel shows the next rock (listAsked)
     float lookMass = rock.mass, lookScu = rock.scu;
     if (panel.labelGlyph != FIVE_PANEL || !fiveListWeighedBy(fiveSteadier_.lastLook(), lookMass, lookScu)) lookMass = 0;
@@ -419,19 +412,16 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
             contentsJobFeeds_ = false;
             contentsJobSums_ = true;
             logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, "for the rock's sum alone");
-            try {
-                contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list,
-                                                               words = fiveSteadier_.lastLook().listWords,
-                                                               ore = rock.ore, mass = rock.mass, scu = rock.scu,
-                                                               sum = contentsSum_]() mutable {
-                    RockContents read;
-                    readFiveListSum(list, words, ore, mass, scu, *lines, sum, read);
-                    read.note = "5.0: read for the rock's sum alone";
-                    return read;
-                });
-            } catch (const std::system_error&) {
-                contentsJobSums_ = false;   // no thread to be had: the next look
-            }
+            const bool going = contentsJob_.start([lines, list = fiveSteadier_.lastLook().list,
+                                                   words = fiveSteadier_.lastLook().listWords,
+                                                   ore = rock.ore, mass = rock.mass, scu = rock.scu,
+                                                   sum = contentsSum_]() mutable {
+                RockContents read;
+                readFiveListSum(list, words, ore, mass, scu, *lines, sum, read);
+                read.note = "5.0: read for the rock's sum alone";
+                return read;
+            });
+            if (!going) contentsJobSums_ = false;   // no thread to be had: the next look
         }
         return;
     }
@@ -444,7 +434,7 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
     contentsJobView_ = rock.mass;
     logRockList("start", rock.mass, rock.mass, nullptr, contentsTries_, second ? "the second of two" : "");
     rockScans_.tried(rock.mass);
-    try {
+    {
         // a 5.0 panel's list by line, off the lines the look cut (the
         // steadier's copy holds those it read already), for the rock on
         // view's mass and SCU - see readFiveContents -, or the look's own
@@ -476,17 +466,14 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
                                                fiveOwnMassIs(fiveSteadier_.lastLook(), rock.mass));
         if (fiveListSumOn()) contentsSum_.forRock(rock.mass, fiveSteadier_.restarts());
         contentsJobSums_ = sums;
-        contentsJob_ = std::async(std::launch::async, [lines, list = fiveSteadier_.lastLook().list,
-                                                       words = fiveSteadier_.lastLook().listWords, ore = rock.ore,
-                                                       mass, scu, voices,
-                                                       kept = voices ? contentsKept_ : FiveListMemory(), sums,
-                                                       sum = sums ? contentsSum_ : FiveListSum(), alike,
-                                                       memory = alike ? contentsKept_ : FiveListMemory(),
-                                                       before = alike ? contentsBeforeRock_ : std::vector<FiveLookBefore>(),
-                                                       seen = contentsSeen_, putAsked,
-                                                       putOwn = putAsked ? putLines_ : std::shared_ptr<TextLineReader>(),
-                                                       own = alike ? alikeLines_ : std::shared_ptr<TextLineReader>(),
-                                                       model]() mutable {
+        // (no thread to be had: the reading waits for the next look)
+        contentsJob_.start([lines, list = fiveSteadier_.lastLook().list, words = fiveSteadier_.lastLook().listWords,
+                            ore = rock.ore, mass, scu, voices, kept = voices ? contentsKept_ : FiveListMemory(), sums,
+                            sum = sums ? contentsSum_ : FiveListSum(), alike,
+                            memory = alike ? contentsKept_ : FiveListMemory(),
+                            before = alike ? contentsBeforeRock_ : std::vector<FiveLookBefore>(), seen = contentsSeen_,
+                            putAsked, putOwn = putAsked ? putLines_ : std::shared_ptr<TextLineReader>(),
+                            own = alike ? alikeLines_ : std::shared_ptr<TextLineReader>(), model]() mutable {
             RockContents read;
             readFiveContents(list, ore, mass, scu, *lines, read, voices ? &kept : nullptr);
             if (sums) readFiveListSum(list, words, ore, mass, scu, *lines, sum, read);
@@ -502,8 +489,6 @@ void Application::readContentsOnHud(const cv::Mat& frame, const ScanPanel& panel
             }
             return read;
         });
-    } catch (const std::system_error&) {
-        // no thread to be had: the reading waits for the next look
     }
 }
 

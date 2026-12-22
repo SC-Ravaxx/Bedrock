@@ -24,6 +24,7 @@
 #include "Wallet.h"
 #include "WalletLog.h"
 #include <future>
+#include "AppJob.h"
 #include "GameState.h"
 #include "Updater.h"
 #include "GlyphReader.h"
@@ -196,7 +197,7 @@ private:
         bool ok = false;
         std::string body, why;
     };
-    std::future<PluginFetch> pluginJob_;            // the list or a plugin, off the window's thread
+    AppJob<PluginFetch> pluginJob_;                 // the list or a plugin, off the window's thread
     std::string pluginBusy_;                        // the plugin being fetched; "" none
     std::string pluginInstallNext_;                 // an Install clicked while a fetch was on its way; "" none
     // The list asked for behind the window, with the update check, while a
@@ -273,7 +274,7 @@ private:
         std::atomic<std::int64_t> sent{0}, total{0};
     };
     std::shared_ptr<FeedbackUpload> feedbackUpload_;
-    std::future<Feedback::Result> feedbackJob_;   // one going: what came of it
+    AppJob<Feedback::Result> feedbackJob_;        // one going: what came of it
     int feedbackGameTold_ = -1;                   // what the page was last told
     bool feedbackInstallTold_ = false;
     // The player's in-game handle off the same Game.log (GameHandle), for a
@@ -307,8 +308,8 @@ private:
     void serviceCommunity();
     void startCrewRequest(const CrewRequest& request);
     void removeCrewAtClose();
-    std::future<CrewReply> crewListJob_;
-    std::future<CrewReply> crewJob_;
+    AppJob<CrewReply> crewListJob_;
+    AppJob<CrewReply> crewJob_;
     CrewRequest crewJobNow_;                     // what crewJob_ is
     std::deque<CrewRequest> crewQueue_;
     std::string crewId_, crewToken_;             // the player's own crew while listed: its key in memory only
@@ -327,8 +328,8 @@ private:
     void sendLinkCode(const std::string& typedCode);
     void askLink(const std::string& handle);
     void serviceLink();
-    std::future<CrewReply> linkJob_;             // a code on its way
-    std::future<CrewReply> linkAskJob_;          // a handle's link asked
+    AppJob<CrewReply> linkJob_;                  // a code on its way
+    AppJob<CrewReply> linkAskJob_;               // a handle's link asked
     std::string linkAsking_;                     // ...whose
     std::deque<std::string> linkAsks_;           // handles waiting to be asked
     // The laser's range to the rock: the middle of the gauge's last five
@@ -416,7 +417,7 @@ private:
     std::string rockSession_;                       // drawn at each start
     std::deque<RockScans::Scan> rockShareQueue_;    // rocks waiting to go
     std::vector<RockScans::Scan> rockShareSending_;
-    std::future<int> rockShareJob_;                 // a report going: the status it was answered with
+    AppJob<int> rockShareJob_;                      // a report going: the status it was answered with
     std::chrono::steady_clock::time_point rockShareNext_{}, rockShareRetry_{};
     bool rockLabelsOnly_ = false; // the last look found the labels and no figures
     int rockQuickLooks_ = 0;      // ...and how many looks in a row came straight after
@@ -485,7 +486,7 @@ private:
     void showRockContents(const RockContents& read, const RockStats& rock, const std::string& key, const char* how);
     void clearRockView();                    // the rock off the view, and its list with it
     void rockGone(const char* why);          // ...and what was read of it: the view is the signatures'
-    std::future<RockContents> contentsJob_;  // a reading under way
+    AppJob<RockContents> contentsJob_;       // a reading under way
     float contentsJobMass_ = 0;              // ...and the rock it was asked for
     float contentsJobView_ = 0;              // ...and the rock on view then (another where the look's own mass weighs it)
     float contentsSeenFor_ = 0;              // the rock on view when contentsSeen_ was read
@@ -567,7 +568,7 @@ private:
     void followRefineryChannel();
     std::filesystem::path refineryOrdersLog_;   // the log the orders' file was chosen for...
     std::string refineryOrdersFile_;            // ...and that file, in the data folder ("" none read yet)
-    std::future<RefineryScreen> refineryJob_;   // a reading under way
+    AppJob<RefineryScreen> refineryJob_;        // a reading under way
     std::string refineryJobStation_;            // ...where
     long long refineryJobTaken_ = 0;            // ...and when its picture was taken (UTC)
     std::chrono::steady_clock::time_point lastRefineryLook_{};
@@ -592,9 +593,9 @@ private:
     std::set<std::string> quotesSent_;
     std::deque<std::string> shareQueue_;                    // reports waiting to go
     std::string shareSending_;
-    std::future<int> shareJob_;                             // one going: the status it was answered with
+    AppJob<int> shareJob_;                                  // one going: the status it was answered with
     std::chrono::steady_clock::time_point shareRetryAt_{};
-    std::future<std::pair<std::string, std::map<std::string, RefineryShare::StationState>>> stationsJob_;
+    AppJob<std::pair<std::string, std::map<std::string, RefineryShare::StationState>>> stationsJob_;
     std::chrono::steady_clock::time_point stationsAsked_{};
     std::map<std::string, RefineryShare::StationState> stationsShared_;
     void shareRefineryScreen(const RefineryScreen& read, const std::string& station, long long taken);
@@ -615,7 +616,7 @@ private:
     // its own reader, used by one job at a time - made before the job, so
     // the job, which waits for its look on the way out, goes first
     std::unique_ptr<TextLineReader> fabricatorLines_;
-    std::future<KioskReading> fabricatorJob_;           // a look under way
+    AppJob<KioskReading> fabricatorJob_;                // a look under way
     std::wstring fabricatorFootPushed_;                 // the foot's words the window has
 public:
     // The service's address in this build ("" for none) - a workshop build
@@ -685,7 +686,7 @@ private:
     bool settingsHeld_ = false;      // a backup was put back: region_config.txt is its until the next start
     bool gameTextsDue_ = true;       // a write is owed - once per run, and after each change
     std::chrono::steady_clock::time_point gameTextsDueAt_{};
-    std::future<GameTexts::Outcome> gameTextsJob_;   // the write in flight, off the UI thread
+    AppJob<GameTexts::Outcome> gameTextsJob_;        // the write in flight, off the UI thread
     void keepGameTextsFresh();
     std::chrono::steady_clock::time_point lastGameTextsCheck_{};
     std::map<std::string, long long> gameTextsAnswered_;   // per channel: the patch already written or cleared for
@@ -703,7 +704,7 @@ private:
         bool wrote = false;          // what was asked for is in the files now
     };
     GameTelemetry::Cache telemetryCache_;   // the job's alone while one runs (so declared before it)
-    std::future<TelemetryLook> telemetryJob_;
+    AppJob<TelemetryLook> telemetryJob_;
     std::vector<GameTelemetry::Channel> telemetryChannels_;
     int telemetryWanted_ = -1;       // asked for and not written yet: 0 off, 1 on
     bool telemetryGameRunning_ = false;
@@ -792,7 +793,7 @@ private:
     bool walletShipsScanned_ = false;
     int walletShipsSaved_ = 0;
     int walletShipsNamed_ = 0;
-    std::future<std::vector<std::pair<std::string, std::string>>> walletShipScan_;
+    AppJob<std::vector<std::pair<std::string, std::string>>> walletShipScan_;
     std::shared_ptr<std::atomic<bool>> walletShipStop_ = std::make_shared<std::atomic<bool>>(false);
     std::chrono::steady_clock::time_point lastWalletLook_{}, lastWalletPush_{}, lastWalletGameLook_{};
     // ...and the time of play by activity: while a session is open, a look
@@ -822,7 +823,7 @@ private:
     // checked and copied into the data folder off the UI thread
     void serviceTargetSound();
     void defaultTargetSound();
-    std::future<TargetPing::Sound> targetSoundJob_;
+    AppJob<TargetPing::Sound> targetSoundJob_;
     // The Ore Finder's prices from UEX (uexcorp.space, see UexPrices). Asked
     // for only while the Ore Finder is open: the price list once the one
     // kept is half an hour old, the terminal list once a week; both kept in
@@ -852,7 +853,7 @@ public:
 private:
     bool uexWanted_ = true;
     bool uexPushed_ = false;                       // the window has been told whether it is on
-    std::future<UexOutcome> uexJob_;               // the asking in flight, off the UI thread
+    AppJob<UexOutcome> uexJob_;                    // the asking in flight, off the UI thread
     std::shared_ptr<const UexPrices> uexPrices_;
     std::shared_ptr<const std::vector<UexVehicle>> uexVehicles_;
     std::set<std::string> pluginsHidden_;   // Show unticked in the plugins' list: not on the rail (railhidden=)
@@ -881,7 +882,7 @@ public:
     static UexShopsOutcome loadUexShops(const std::filesystem::path& folder, bool keptOnly = false);
 private:
     void serviceUexShops();
-    std::future<UexShopsOutcome> uexShopsJob_;
+    AppJob<UexShopsOutcome> uexShopsJob_;
     std::shared_ptr<const UexShops> uexShops_;
     std::string uexShopsNote_;
     bool uexShopsKeptRead_ = false;   // the lists kept from before have been read in
@@ -898,7 +899,7 @@ public:
     static GoalShipsOutcome loadUexShipPrices(const std::filesystem::path& folder);
 private:
     void serviceWalletGoalShips();
-    std::future<GoalShipsOutcome> goalShipsJob_;
+    AppJob<GoalShipsOutcome> goalShipsJob_;
     bool goalShipsAsked_ = false;
     bool goalShipsCame_ = false;     // a list has come
     bool goalShipsFailed_ = false;   // ...the last ask brought none
@@ -943,8 +944,9 @@ private:
     std::deque<UexPending> uexQueue_;
     std::set<std::string> uexReported_;    // done, and kept in uex\reported.txt
     bool uexReportedRead_ = false;
-    std::future<UexSent> uexSendJob_;
-    std::future<std::shared_ptr<UexDirectory>> uexDirectoryJob_;
+    AppJob<UexSent> uexSendJob_;
+    int uexSendShot_ = 0;                  // ...the picture whose report it carries (0: a refinery job's)
+    AppJob<std::shared_ptr<UexDirectory>> uexDirectoryJob_;
     std::shared_ptr<const UexDirectory> uexDirectory_;
     std::chrono::steady_clock::time_point uexDirectoryTried_{};
     bool uexDirectoryAsked_ = false;
@@ -963,7 +965,7 @@ private:
     };
     static UexMarketAnswer loadUexMarket(const std::filesystem::path& folder, const std::string& ore,
                                          std::shared_ptr<const std::map<std::string, int>> items);
-    std::future<UexMarketAnswer> uexMarketJob_;
+    AppJob<UexMarketAnswer> uexMarketJob_;
     std::shared_ptr<const std::map<std::string, int>> uexMarketItems_;
     std::map<std::string, std::chrono::steady_clock::time_point> uexMarketAsked_;
     std::vector<std::string> uexRockOres_;     // the rock on view's ores of quality 900 or more
@@ -971,7 +973,7 @@ private:
     // ...and, with the player's key, their own conversations there - so a
     // listing they are talking about opens at their thread - every two
     // minutes while the UEX tab is up
-    std::future<std::shared_ptr<UexThreads>> uexThreadsJob_;
+    AppJob<std::shared_ptr<UexThreads>> uexThreadsJob_;
     std::chrono::steady_clock::time_point uexThreadsAsked_{};
     bool uexThreadsEver_ = false;
     static std::shared_ptr<UexThreads> loadUexThreads(const std::string& key);
@@ -1025,7 +1027,7 @@ private:
     int datarunnerNoteRows_ = 0;   // ...the rows its "Sent to UEX" adds up
     std::chrono::steady_clock::time_point datarunnerLooked_{}, datarunnerPushed_{};
     std::unique_ptr<TextLineReader> datarunnerLines_;       // its own reader, used by one job at a time
-    std::future<std::shared_ptr<Datarunner::Shot>> datarunnerReadJob_;   // (after the reader: it goes first)
+    AppJob<std::shared_ptr<Datarunner::Shot>> datarunnerReadJob_;        // (after the reader: it goes first)
     std::vector<std::shared_ptr<Datarunner::Shot>> datarunnerShots_;     // waiting for the player, oldest first
     // ...the pages that went to UEX by themselves and left the list, without
     // their pictures: their rows still count among their list's, half an
@@ -1036,7 +1038,7 @@ private:
     // looks at the game while the log says one is in use, read with a reader
     // of their own
     std::unique_ptr<TextLineReader> terminalLines_;
-    std::future<std::shared_ptr<Datarunner::Shot>> terminalJob_;   // (after the reader: it goes first)
+    AppJob<std::shared_ptr<Datarunner::Shot>> terminalJob_;        // (after the reader: it goes first)
     std::chrono::steady_clock::time_point terminalLooked_{}, terminalSeen_{};
     long long terminalStartedFor_ = 0;      // the log's terminal line the looking began with, ms
     bool terminalLooking_ = false;
@@ -1060,7 +1062,7 @@ private:
     std::vector<Datarunner::Sent> datarunnerSent_;          // what went, out of uex\reported.txt
     // UEX's game versions, LIVE and PTU - a report says which it is of
     std::string uexVersions_[2];
-    std::future<std::pair<std::string, std::string>> uexVersionsJob_;
+    AppJob<std::pair<std::string, std::string>> uexVersionsJob_;
     std::chrono::steady_clock::time_point uexVersionsAsked_{};
     bool uexVersionsEver_ = false;
     // The pictures that wait for the player, at most Datarunner::KEPT: Bedrock's

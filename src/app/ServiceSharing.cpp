@@ -76,8 +76,8 @@ void Application::serviceRockShare() {
     const std::string base = refineryServiceUrl();
     if (base.empty()) return;
     const auto now = std::chrono::steady_clock::now();
-    if (rockShareJob_.valid() && rockShareJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const int status = rockShareJob_.get();
+    if (rockShareJob_.ready()) {
+        const int status = rockShareJob_.take("[rock scans] report").value_or(0);
         if (status == 0 || status >= 500 || status == 429) {
             if (rockShare_) rockShareQueue_.insert(rockShareQueue_.begin(), rockShareSending_.begin(), rockShareSending_.end());
             rockShareRetry_ = now + std::chrono::minutes(status == 429 ? 10 : 2);
@@ -86,7 +86,7 @@ void Application::serviceRockShare() {
         }
         rockShareSending_.clear();
     }
-    if (rockShareJob_.valid() || !rockShare_ || rockShareQueue_.empty() || now < rockShareRetry_) return;
+    if (rockShareJob_.busy() || !rockShare_ || rockShareQueue_.empty() || now < rockShareRetry_) return;
     if (now < rockShareNext_ && rockShareQueue_.size() < RockScans::ROCKS_PER_REPORT) return;
     while (!rockShareQueue_.empty() && rockShareSending_.size() < RockScans::ROCKS_PER_REPORT) {
         rockShareSending_.push_back(rockShareQueue_.front());
@@ -94,13 +94,12 @@ void Application::serviceRockShare() {
     }
     rockShareNext_ = now + std::chrono::minutes(2);
     const int game = feedbackGame();
-    try {
-        rockShareJob_ = std::async(std::launch::async, [url = base + "/v1/rocks/observations", headers = installHeader(),
-                                                        body = RockScans::body(rockShareSending_, BEDROCK_VERSION, game,
-                                                                               library_.channel(), rockSession_)]() {
-            return postToService(url, headers, body);
-        });
-    } catch (const std::system_error&) {
+    const bool going = rockShareJob_.start([url = base + "/v1/rocks/observations", headers = installHeader(),
+                                            body = RockScans::body(rockShareSending_, BEDROCK_VERSION, game,
+                                                                   library_.channel(), rockSession_)]() {
+        return postToService(url, headers, body);
+    });
+    if (!going) {
         // no thread to be had: they go on the next round
         rockShareQueue_.insert(rockShareQueue_.begin(), rockShareSending_.begin(), rockShareSending_.end());
         rockShareSending_.clear();
@@ -136,7 +135,7 @@ bool Application::liveChannel() const {
 // not go.
 void Application::sendFeedback(const std::string& text, const std::string& name, bool debugFolder) {
     if (!gui_) return;
-    if (feedbackJob_.valid()) return;   // (one at a time: the page sends none while one is on its way)
+    if (feedbackJob_.busy()) return;   // (one at a time: the page sends none while one is on its way)
     const std::string base = refineryServiceUrl();
     if (base.empty()) {
         gui_->feedbackAnswered(Feedback::Result{});   // (no entry in the rail without the address)
@@ -156,35 +155,32 @@ void Application::sendFeedback(const std::string& text, const std::string& name,
     const std::vector<std::string> install = installHeader();
     const auto upload = std::make_shared<FeedbackUpload>();
     feedbackUpload_ = upload;
-    try {
-        feedbackJob_ = std::async(std::launch::async, [base, install, text, name, game, channel, folder, upload]() {
-            // the debug folder as it goes; no folder, or nothing in it: no zip
-            std::string zip;
-            if (!folder.empty()) {
-                const std::vector<DebugZip::Entry> picked =
-                    DebugZip::pick(folder, DebugZip::masksHere(), Feedback::DEBUG_MOST);
-                if (!picked.empty()) zip = DebugZip::zip(picked);
-            }
-            const std::string body = Feedback::body(text, name, BEDROCK_VERSION, game, channel, Feedback::platform(),
-                                                    (std::int64_t)zip.size());
-            const Feedback::Post post = [&](const std::string& path, const std::vector<std::string>& headers,
-                                            const std::string& payload, const Feedback::Progress& progress,
-                                            std::string& said) {
-                std::vector<std::string> all = install;
-                all.insert(all.end(), headers.begin(), headers.end());
-                HttpAnswer answer;
-                httpsPost(base + path, all, payload, answer, 64 * 1024, progress);
-                said = answer.body;
-                return answer.status;
-            };
-            return Feedback::send(body, zip, post, [upload](std::int64_t sent, std::int64_t total) {
-                upload->total = total;
-                upload->sent = sent;
-            });
+    const bool going = feedbackJob_.start([base, install, text, name, game, channel, folder, upload]() {
+        // the debug folder as it goes; no folder, or nothing in it: no zip
+        std::string zip;
+        if (!folder.empty()) {
+            const std::vector<DebugZip::Entry> picked =
+                DebugZip::pick(folder, DebugZip::masksHere(), Feedback::DEBUG_MOST);
+            if (!picked.empty()) zip = DebugZip::zip(picked);
+        }
+        const std::string body = Feedback::body(text, name, BEDROCK_VERSION, game, channel, Feedback::platform(),
+                                                (std::int64_t)zip.size());
+        const Feedback::Post post = [&](const std::string& path, const std::vector<std::string>& headers,
+                                        const std::string& payload, const Feedback::Progress& progress,
+                                        std::string& said) {
+            std::vector<std::string> all = install;
+            all.insert(all.end(), headers.begin(), headers.end());
+            HttpAnswer answer;
+            httpsPost(base + path, all, payload, answer, 64 * 1024, progress);
+            said = answer.body;
+            return answer.status;
+        };
+        return Feedback::send(body, zip, post, [upload](std::int64_t sent, std::int64_t total) {
+            upload->total = total;
+            upload->sent = sent;
         });
-    } catch (const std::system_error&) {
-        gui_->feedbackAnswered(Feedback::Result{});   // no thread to be had: it did not go
-    }
+    });
+    if (!going) gui_->feedbackAnswered(Feedback::Result{});   // no thread to be had: it did not go
 }
 
 void Application::serviceFeedback() {
@@ -198,9 +194,9 @@ void Application::serviceFeedback() {
         feedbackInstallTold_ = install;
         gui_->setFeedback(!refineryServiceUrl().empty(), game, install);
     }
-    if (!feedbackJob_.valid()) return;
-    if (feedbackJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        gui_->feedbackAnswered(feedbackJob_.get());
+    if (!feedbackJob_.busy()) return;
+    if (feedbackJob_.ready()) {
+        gui_->feedbackAnswered(feedbackJob_.take("[feedback] message").value_or(Feedback::Result{}));
     } else if (feedbackUpload_) {
         // how far the zip is: the page draws itself again where its MB change
         gui_->feedbackProgress(feedbackUpload_->sent.load(), feedbackUpload_->total.load());

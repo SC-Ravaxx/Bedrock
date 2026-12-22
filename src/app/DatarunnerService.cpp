@@ -68,8 +68,9 @@ bool Application::watchScreenshots() {
     const auto now = std::chrono::steady_clock::now();
     bool changed = false;
     // a picture read
-    if (datarunnerReadJob_.valid() && datarunnerReadJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        std::shared_ptr<Datarunner::Shot> shot = datarunnerReadJob_.get();
+    if (datarunnerReadJob_.ready()) {
+        // (an exception in the job: nothing read of the picture)
+        std::shared_ptr<Datarunner::Shot> shot = datarunnerReadJob_.take("[datarunner] picture").value_or(nullptr);
         if (shot && !shot->rows.empty() && datarunnerSince_ > 0) {
             shot->id = datarunnerNextId_++;
             std::cout << "\nUEX Datarunner: " << shot->file.filename().string() << " - " << shot->rows.size()
@@ -162,7 +163,7 @@ bool Application::watchScreenshots() {
         }
     }
     // the next picture, read off the UI thread with a reader of its own
-    if (!datarunnerReadJob_.valid() && !datarunnerToRead_.empty()) {
+    if (!datarunnerReadJob_.busy() && !datarunnerToRead_.empty()) {
         TextLineReader* reader = ownReader(datarunnerLines_);
         const std::filesystem::path file = datarunnerToRead_.front().first;
         const cv::Mat own = datarunnerToRead_.front().second;
@@ -170,11 +171,12 @@ bool Application::watchScreenshots() {
         // where Bedrock's own picture is the one read, it is written for the
         // player to open, as UEX would get it
         const std::filesystem::path pictures = AppPaths::data() / "debug" / "uex_pictures";
-        datarunnerReadJob_ = std::async(std::launch::async, [file, own, reader, pictures]() {
+        const bool going = datarunnerReadJob_.start([file, own, reader, pictures]() {
             auto shot = std::make_shared<Datarunner::Shot>(Datarunner::readPicture(file, *reader, own));
             if (shot->own && !shot->rows.empty()) shot->shown = keepPicture(shot->jpeg, pictures, file.stem().string());
             return shot;
         });
+        if (!going) datarunnerToRead_.push_front({file, own});   // no thread to be had: read on the next round
     }
     return changed;
 }
@@ -201,8 +203,9 @@ bool Application::watchTerminal() {
     const auto now = std::chrono::steady_clock::now();
     const bool on = datarunnerSince_ > 0 && !uexKey_.empty();
     // a look read
-    if (terminalJob_.valid() && terminalJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        std::shared_ptr<Datarunner::Shot> look = terminalJob_.get();
+    if (terminalJob_.ready()) {
+        // (an exception in the job: a look that saw no terminal)
+        std::shared_ptr<Datarunner::Shot> look = terminalJob_.take("[datarunner] terminal look").value_or(nullptr);
         const bool sawTerminal = look && !look->rows.empty();
         if (sawTerminal) terminalSeen_ = now;
         // A window over the game where the look is cut to the terminal would
@@ -329,7 +332,7 @@ bool Application::watchTerminal() {
     }
     // one look after the other while a terminal is in sight
     const auto gap = terminalLastLook_ ? std::chrono::milliseconds(300) : std::chrono::milliseconds(2000);
-    if (terminalJob_.valid() || now - terminalLooked_ < gap) return reading();
+    if (terminalJob_.busy() || now - terminalLooked_ < gap) return reading();
     // on foot, the game in view, not at a rock, no scan running. In view by
     // its viewport: Linux has no window handle (gameWindow() is null there),
     // and on Windows the viewport is empty exactly when the handle is
@@ -351,7 +354,7 @@ bool Application::watchTerminal() {
     const long long taken = (long long)std::time(nullptr);
     const std::string channel = Datarunner::channelOf(Datarunner::screenshotsBeside(library_.gameLog()));
     const std::string shop = library_.trades().terminalUsedShop();
-    terminalJob_ = std::async(std::launch::async, [frame, reader, taken, channel, shop, over, overKnown, onScreen]() {
+    terminalJob_.start([frame, reader, taken, channel, shop, over, overKnown, onScreen]() {
         auto look = std::make_shared<Datarunner::Shot>(Datarunner::readPicture(frame, *reader));
         look->automatic = true;
         look->overKnown = overKnown;
@@ -412,8 +415,8 @@ void Application::serviceDatarunner() {
         changed = true;
     }
     // UEX's game versions: which a picture is of
-    if (uexVersionsJob_.valid() && uexVersionsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const auto versions = uexVersionsJob_.get();
+    if (uexVersionsJob_.ready()) {
+        const auto versions = uexVersionsJob_.take("[uex] game versions").value_or(std::pair<std::string, std::string>());
         if (!versions.first.empty()) uexVersions_[0] = versions.first;
         if (!versions.second.empty()) uexVersions_[1] = versions.second;
         changed = true;
@@ -431,13 +434,13 @@ void Application::serviceDatarunner() {
         if (changed) pushDatarunner();
         return;
     }
-    if (!uexVersionsJob_.valid() &&
+    if (!uexVersionsJob_.busy() &&
         (!uexVersionsEver_ || now - uexVersionsAsked_ > std::chrono::hours(uexVersions_[0].empty() ? 0 : 6) +
                                                             std::chrono::minutes(UEX_RETRY_MINUTES))) {
         uexVersionsEver_ = true;
         uexVersionsAsked_ = now;
         const std::filesystem::path folder = AppPaths::data() / "uex";
-        uexVersionsJob_ = std::async(std::launch::async, [folder]() {
+        uexVersionsJob_.start([folder]() {
             std::error_code ec;
             std::filesystem::create_directories(folder, ec);
             std::string why;

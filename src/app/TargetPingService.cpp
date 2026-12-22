@@ -32,13 +32,14 @@ void Application::setupTargetPing() {
 void Application::serviceTargetSound() {
     if (!gui_) return;
     std::wstring chosen;
-    if (!targetSoundJob_.valid() && gui_->takeTargetSoundPick(chosen)) {
-        targetSoundJob_ = std::async(std::launch::async, [file = std::filesystem::path(chosen), keep = targetSoundFile()] {
+    if (!targetSoundJob_.busy() && gui_->takeTargetSoundPick(chosen)) {
+        targetSoundJob_.start([file = std::filesystem::path(chosen), keep = targetSoundFile()] {
             return TargetPing::takeSound(file, keep);
         });
     }
-    if (!targetSoundJob_.valid() || targetSoundJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-    const TargetPing::Sound sound = targetSoundJob_.get();
+    if (!targetSoundJob_.ready()) return;
+    // (an exception in the job: refused as no sound, the one in use stays)
+    const TargetPing::Sound sound = targetSoundJob_.take("[target ping] sound").value_or(TargetPing::Sound{});
     if (sound.fault != TargetPing::SoundFault::None) {
         gui_->setTargetSoundRefused((int)sound.fault);
         return;

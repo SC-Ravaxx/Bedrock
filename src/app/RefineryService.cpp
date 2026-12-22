@@ -9,15 +9,10 @@ namespace SCMiner {
 // terminal is the one thing on screen worth reading then.
 void Application::lookForRefinery() {
     if (!gui_ || !textLines_.ready()) return;
-    if (refineryJob_.valid()) {
-        if (refineryJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-        RefineryScreen read;
-        try {
-            read = refineryJob_.get();
-        } catch (const std::exception& e) {
-            std::cerr << "[refinery] reading failed: " << e.what() << std::endl;
-        }
-        takeRefineryScreen(read, refineryJobStation_, refineryJobTaken_);
+    if (refineryJob_.busy()) {
+        if (!refineryJob_.ready()) return;
+        takeRefineryScreen(refineryJob_.take("[refinery] reading").value_or(RefineryScreen{}), refineryJobStation_,
+                           refineryJobTaken_);
     }
     // Where a terminal can be used at all: at a station the log names - or
     // on foot anywhere, since the log may name only the system (logged in at
@@ -55,13 +50,10 @@ void Application::lookForRefinery() {
     }
     refineryJobStation_ = station;
     refineryJobTaken_ = taken;
-    try {
-        refineryJob_ = std::async(std::launch::async, [this, picture = frame.clone(), bars, notice]() {
-            return readRefineryScreen(picture, bars, textLines_, notice);
-        });
-    } catch (const std::system_error&) {
-        // no thread to be had: the next look tries again
-    }
+    // (no thread to be had: the next look tries again)
+    refineryJob_.start([this, picture = frame.clone(), bars, notice]() {
+        return readRefineryScreen(picture, bars, textLines_, notice);
+    });
 }
 
 // What two readings in a row agree on goes into the book (RefineryOrderBook::take)
@@ -180,8 +172,8 @@ void Application::serviceRefineryShare() {
     const std::string base = refineryServiceUrl();
     if (base.empty()) return;
     const auto now = std::chrono::steady_clock::now();
-    if (shareJob_.valid() && shareJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const int status = shareJob_.get();
+    if (shareJob_.ready()) {
+        const int status = shareJob_.take("[refinery] report").value_or(0);
         if (status == 0 || status >= 500) {
             if (refineryShare_) shareQueue_.push_front(shareSending_);
             shareRetryAt_ = now + std::chrono::minutes(1);
@@ -195,28 +187,34 @@ void Application::serviceRefineryShare() {
         }
         shareSending_.clear();
     }
-    if (!shareJob_.valid() && refineryShare_ && !shareQueue_.empty() && now >= shareRetryAt_) {
+    if (!shareJob_.busy() && refineryShare_ && !shareQueue_.empty() && now >= shareRetryAt_) {
         shareSending_ = shareQueue_.front();
         shareQueue_.pop_front();
-        shareJob_ = std::async(std::launch::async, [url = base + "/v1/refinery/observations", body = shareSending_,
-                                                    headers = installHeader()]() {
+        const bool going = shareJob_.start([url = base + "/v1/refinery/observations", body = shareSending_,
+                                            headers = installHeader()]() {
             return postToService(url, headers, body);
         });
+        if (!going) {
+            // no thread to be had: it goes on the next round
+            shareQueue_.push_front(shareSending_);
+            shareSending_.clear();
+        }
     }
-    if (stationsJob_.valid() && stationsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        auto answer = stationsJob_.get();
-        if (answer.first.empty()) {
-            stationsShared_ = std::move(answer.second);
+    if (stationsJob_.ready()) {
+        // (an exception in the job: the stations as they were, as after a fetch that failed)
+        auto answer = stationsJob_.take("[refinery] stations");
+        if (answer && answer->first.empty()) {
+            stationsShared_ = std::move(answer->second);
             pushRefineryWorkloads();
-        } else {
-            std::cout << "\nRefinery workloads: " << answer.first << std::endl;
+        } else if (answer) {
+            std::cout << "\nRefinery workloads: " << answer->first << std::endl;
         }
     }
     const bool asked = stationsAsked_.time_since_epoch().count() != 0;
-    if (!stationsJob_.valid() && gui_ && gui_->refineryShown() &&
+    if (!stationsJob_.busy() && gui_ && gui_->refineryShown() &&
         (!asked || now - stationsAsked_ >= std::chrono::minutes(5))) {
         stationsAsked_ = now;
-        stationsJob_ = std::async(std::launch::async, [url = base + "/v1/refinery/stations", headers = installHeader()]() {
+        stationsJob_.start([url = base + "/v1/refinery/stations", headers = installHeader()]() {
             std::string body, why;
             std::map<std::string, RefineryShare::StationState> states;
             if (httpsGet(url, headers, body, why, 1024 * 1024)) RefineryShare::readStations(body, states, why);

@@ -36,7 +36,7 @@ void Application::serviceWalletShips() {
         walletShipsSaved_ = walletLog_.shipsLearned();
         if (!walletLog_.ships().ships().empty()) walletLog_.learned();
     }
-    if (!walletShipsScanned_ && !walletShipScan_.valid() && !library_.gameLog().empty()) {
+    if (!walletShipsScanned_ && !walletShipScan_.busy() && !library_.gameLog().empty()) {
         std::vector<std::filesystem::path> logs;
         std::error_code ec;
         for (const auto& entry : std::filesystem::directory_iterator(library_.gameLog().parent_path() / "logbackups", ec)) {
@@ -47,14 +47,15 @@ void Application::serviceWalletShips() {
             return std::filesystem::last_write_time(a, e) < std::filesystem::last_write_time(b, e);
         });
         const auto stop = walletShipStop_;
-        walletShipScan_ = std::async(std::launch::async, [logs, stop]() { return shipsIn(logs, stop.get()); });
+        walletShipScan_.start([logs, stop]() { return shipsIn(logs, stop.get()); });
     }
     bool learned = walletLog_.shipsLearned() != walletShipsSaved_;
-    if (walletShipScan_.valid() &&
-        walletShipScan_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+    if (walletShipScan_.ready()) {
         // (what the live log taught stays: it is the newer)
         const std::map<std::string, std::string> live = walletLog_.ships().ships();
-        for (const auto& [entitlement, cls] : walletShipScan_.get()) {
+        // (an exception in the job: as older logs that name no ship)
+        for (const auto& [entitlement, cls] :
+             walletShipScan_.take("[wallet] older logs").value_or(std::vector<std::pair<std::string, std::string>>())) {
             if (!live.count(entitlement)) learned |= walletLog_.ships().learn(entitlement, cls);
         }
         walletShipsScanned_ = !walletShipStop_->load();

@@ -704,6 +704,31 @@ void checkAppServices(bool& allPassed) {
                            "App: a refinery quote is sent with the method's game key and only the rows with a "
                            "material, a quantity and a yield read, inert ones left out");
     }();
+    // ---- a job off the window's thread: its result once done, and an exception inside it kept in the job ----
+    {
+        SCMiner::AppJob<std::string> job;
+        const bool started = job.start([] { return std::string("done"); });
+        const bool busy = job.busy();
+        job.finish();
+        const bool ready = job.ready();
+        const std::optional<std::string> result = job.take("[self-test] a job");
+        // ...one whose work throws: out of take() it would leave the main loop and end Bedrock
+        SCMiner::AppJob<std::string> throwing;
+        const bool startedToo = throwing.start([]() -> std::string { throw std::runtime_error("thrown on purpose"); });
+        throwing.finish();
+        std::string why;
+        std::optional<std::string> none;
+        bool escaped = false;
+        try {
+            none = throwing.take("[self-test] a job made to throw", &why);
+        } catch (...) {
+            escaped = true;
+        }
+        allPassed &= check(started && busy && ready && result == std::string("done") && !job.busy() && startedToo &&
+                               !escaped && !none && why == "thrown on purpose" && !throwing.busy(),
+                           "App: a job gives its result once done, and one that throws gives none and why - the "
+                           "exception stays in the job, and the app goes on");
+    }
 }
 
 }  // namespace selftest_detail

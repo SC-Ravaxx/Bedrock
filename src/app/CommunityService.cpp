@@ -30,18 +30,15 @@ std::pair<int, std::string> crewPost(const std::string& url, std::vector<std::st
 // (the page asks): one ask at a time, none without the service's address
 void Application::askCrews() {
     const std::string base = communityServiceUrl();
-    if (base.empty() || crewListJob_.valid()) return;
-    try {
-        crewListJob_ = std::async(std::launch::async, [url = base + "/v1/crews", headers = communityHeaders()]() {
-            CrewReply reply;
-            std::string why;
-            // (a list of 100 crews is some 60 KB)
-            if (httpsGet(url, headers, reply.body, why, 512 * 1024)) reply.status = 200;
-            return reply;
-        });
-    } catch (const std::system_error&) {
-        // no thread to be had: the next ask
-    }
+    if (base.empty() || crewListJob_.busy()) return;
+    // (no thread to be had: the next ask)
+    crewListJob_.start([url = base + "/v1/crews", headers = communityHeaders()]() {
+        CrewReply reply;
+        std::string why;
+        // (a list of 100 crews is some 60 KB)
+        if (httpsGet(url, headers, reply.body, why, 512 * 1024)) reply.status = 200;
+        return reply;
+    });
 }
 
 // What goes along with a post now: the ship and the place the header shows,
@@ -103,31 +100,31 @@ void Application::startCrewRequest(const CrewRequest& request) {
         if (request.id != crewId_ || crewToken_.empty()) return;
         headers.push_back(Crews::tokenHeader(crewToken_));
     }
-    try {
-        crewJob_ = std::async(std::launch::async, [url = base + path, headers, body = post ? request.body : std::string("{}")]() {
-            auto [status, answer] = crewPost(url, headers, body);
-            return CrewReply{status, std::move(answer)};
-        });
+    const bool going = crewJob_.start([url = base + path, headers, body = post ? request.body : std::string("{}")]() {
+        auto [status, answer] = crewPost(url, headers, body);
+        return CrewReply{status, std::move(answer)};
+    });
+    if (going) {
         crewJobNow_ = request;
-    } catch (const std::system_error&) {
-        // no thread to be had: it did not go
-        Crews::Answer lost;
-        lost.what = request.what;
-        lost.id = request.id;
-        if (gui_) gui_->crewAnswered(lost);
+        return;
     }
+    // no thread to be had: it did not go
+    Crews::Answer lost;
+    lost.what = request.what;
+    lost.id = request.id;
+    if (gui_) gui_->crewAnswered(lost);
 }
 
 void Application::serviceCommunity() {
     if (!gui_) return;
     const auto now = std::chrono::steady_clock::now();
-    if (crewListJob_.valid() && crewListJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const CrewReply reply = crewListJob_.get();
+    if (crewListJob_.ready()) {
+        const CrewReply reply = crewListJob_.take("[crews] list").value_or(CrewReply{});
         const Crews::List list = reply.status == 200 ? Crews::list(reply.body) : Crews::List{};
         gui_->crewsAnswered(list, list.read ? Crews::Outcome::Done : Crews::Outcome::NoConnection);
     }
-    if (crewJob_.valid() && crewJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const CrewReply reply = crewJob_.get();
+    if (crewJob_.ready()) {
+        const CrewReply reply = crewJob_.take("[crews] request").value_or(CrewReply{});
         const CrewRequest request = crewJobNow_;
         crewJobNow_ = CrewRequest{};
         Crews::Answer answer;
@@ -174,7 +171,7 @@ void Application::serviceCommunity() {
         crewAliveAt_ = now + std::chrono::seconds(Crews::ALIVE_SECONDS);
         crewQueue_.push_back(CrewRequest{"alive", crewId_, ""});
     }
-    while (!crewJob_.valid() && !crewQueue_.empty()) {
+    while (!crewJob_.busy() && !crewQueue_.empty()) {
         const CrewRequest next = crewQueue_.front();
         crewQueue_.pop_front();
         startCrewRequest(next);
@@ -230,7 +227,7 @@ std::vector<std::string> Application::communityHeaders() const {
 // Link clicked: the code typed, with the handle off the game - never one
 // typed. One at a time: the form sends none while one is on its way.
 void Application::sendLinkCode(const std::string& typedCode) {
-    if (!gui_ || linkJob_.valid()) return;
+    if (!gui_ || linkJob_.busy()) return;
     const std::string base = communityServiceUrl();
     const std::string body = DiscordLink::body(typedCode, gameHandle_.handle(), BEDROCK_VERSION);
     if (base.empty() || body.empty()) {
@@ -241,15 +238,11 @@ void Application::sendLinkCode(const std::string& typedCode) {
         gui_->linkAnswered(refused);
         return;
     }
-    try {
-        linkJob_ = std::async(std::launch::async,
-                              [url = base + DiscordLink::LINK_PATH, headers = communityHeaders(), body]() {
-                                  auto [status, answer] = crewPost(url, headers, body);
-                                  return CrewReply{status, std::move(answer)};
-                              });
-    } catch (const std::system_error&) {
-        gui_->linkAnswered(DiscordLink::Sent{});   // no thread to be had: it did not go
-    }
+    const bool going = linkJob_.start([url = base + DiscordLink::LINK_PATH, headers = communityHeaders(), body]() {
+        auto [status, answer] = crewPost(url, headers, body);
+        return CrewReply{status, std::move(answer)};
+    });
+    if (!going) gui_->linkAnswered(DiscordLink::Sent{});   // no thread to be had: it did not go
 }
 
 // A handle's link and rep - the player's own when the page opens and right
@@ -265,36 +258,32 @@ void Application::askLink(const std::string& handle) {
 
 void Application::serviceLink() {
     if (!gui_) return;
-    if (linkJob_.valid() && linkJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const CrewReply reply = linkJob_.get();
+    if (linkJob_.ready()) {
+        const CrewReply reply = linkJob_.take("[link] code").value_or(CrewReply{});
         const DiscordLink::Sent sent = DiscordLink::sent(reply.status, reply.body);
         gui_->linkAnswered(sent);
         // linked: the player's link and rep as the service has them now
         if (sent.outcome == DiscordLink::Outcome::Linked) askLink(gameHandle_.handle());
     }
-    if (linkAskJob_.valid() && linkAskJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const CrewReply reply = linkAskJob_.get();
+    if (linkAskJob_.ready()) {
+        const CrewReply reply = linkAskJob_.take("[link] ask").value_or(CrewReply{});
         const DiscordLink::State state = reply.status == 200 ? DiscordLink::state(reply.body) : DiscordLink::State{};
         const std::string handle = linkAsking_;
         linkAsking_.clear();
         gui_->linkStateAnswered(handle, state);
     }
-    if (linkAskJob_.valid() || linkAsks_.empty()) return;
+    if (linkAskJob_.busy() || linkAsks_.empty()) return;
     const std::string handle = linkAsks_.front();
     linkAsks_.pop_front();
     const std::string base = communityServiceUrl();
-    try {
-        linkAskJob_ = std::async(std::launch::async,
-                                 [url = base + DiscordLink::statePath(handle), headers = communityHeaders()]() {
-                                     CrewReply reply;
-                                     std::string why;
-                                     if (httpsGet(url, headers, reply.body, why, 64 * 1024)) reply.status = 200;
-                                     return reply;
-                                 });
-        linkAsking_ = handle;
-    } catch (const std::system_error&) {
-        gui_->linkStateAnswered(handle, DiscordLink::State{});   // no thread to be had: no answer
-    }
+    const bool going = linkAskJob_.start([url = base + DiscordLink::statePath(handle), headers = communityHeaders()]() {
+        CrewReply reply;
+        std::string why;
+        if (httpsGet(url, headers, reply.body, why, 64 * 1024)) reply.status = 200;
+        return reply;
+    });
+    if (going) linkAsking_ = handle;
+    else gui_->linkStateAnswered(handle, DiscordLink::State{});   // no thread to be had: no answer
 }
 
 }  // namespace SCMiner

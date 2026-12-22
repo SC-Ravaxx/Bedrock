@@ -147,8 +147,12 @@ void Application::serviceUex() {
         uexPushed_ = true;
         gui_->setUexPrices(uexWanted_, nullptr, 0, "");
     }
-    if (uexJob_.valid() && uexJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        UexOutcome done = uexJob_.get();
+    if (uexJob_.ready()) {
+        // (an exception in the job: no prices, and why - as a fetch that failed says)
+        std::string why;
+        const std::optional<UexOutcome> came = uexJob_.take("[uex] prices", &why);
+        UexOutcome done = came.value_or(UexOutcome{});
+        if (!came) done.note = why;
         if (done.prices) {
             uexPrices_ = done.prices;
             uexFetchedAt_ = done.fetchedAt;
@@ -168,14 +172,14 @@ void Application::serviceUex() {
     const bool pluginsWant = plugins_ && plugins_->wantsUex(gui_->pluginPagesOpen());
     const long long age = uexPrices_ ? (long long)std::time(nullptr) - uexFetchedAt_ : -1;
     const bool walletWants = walletWantsUexPrices(walletChannel_, !walletSalesWaiting_.empty(), age, uexWanted_);
-    if (!uexWanted_ || uexJob_.valid() || !(gui_->plannerOpen() || pluginsWant || walletWants)) return;
+    if (!uexWanted_ || uexJob_.busy() || !(gui_->plannerOpen() || pluginsWant || walletWants)) return;
     if (uexPrices_ && age >= 0 && age < UEX_PRICES_MINUTES * 60) return;
     const auto now = std::chrono::steady_clock::now();
     if (uexTried_ && now - uexTriedAt_ < std::chrono::minutes(uexNote_.empty() ? 1 : UEX_RETRY_MINUTES)) return;
     uexTried_ = true;
     uexTriedAt_ = now;
     const std::filesystem::path folder = AppPaths::data() / "uex";
-    uexJob_ = std::async(std::launch::async, [folder]() { return loadUex(folder); });
+    uexJob_.start([folder]() { return loadUex(folder); });
 }
 namespace app_detail {
 
@@ -310,26 +314,28 @@ std::shared_ptr<UexThreads> Application::loadUexThreads(const std::string& key) 
 // again only after ten minutes
 void Application::serviceUexMarket() {
     if (!gui_) return;
-    if (uexMarketJob_.valid() && uexMarketJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        UexMarketAnswer done = uexMarketJob_.get();
+    if (uexMarketJob_.ready()) {
+        // (an exception in the job: nothing to show - the ore is asked again in ten minutes)
+        UexMarketAnswer done = uexMarketJob_.take("[uex] marketplace").value_or(UexMarketAnswer{});
         if (done.items) uexMarketItems_ = done.items;
         if (done.listings || !done.note.empty()) {
             gui_->setUexMarket(done.ore, done.listings, (long long)std::time(nullptr), done.note);
         }
     }
     // the player's conversations, with their key, while the UEX tab is up
-    if (uexThreadsJob_.valid() && uexThreadsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        if (auto threads = uexThreadsJob_.get()) gui_->setUexThreads(std::move(threads));
+    if (uexThreadsJob_.ready()) {
+        auto threads = uexThreadsJob_.take("[uex] conversations").value_or(nullptr);
+        if (threads) gui_->setUexThreads(std::move(threads));
     }
-    if (uexWanted_ && !uexKey_.empty() && !uexKeyTrouble_ && !uexThreadsJob_.valid() &&
+    if (uexWanted_ && !uexKey_.empty() && !uexKeyTrouble_ && !uexThreadsJob_.busy() &&
         !gui_->uexMarketWanted().empty() &&
         (!uexThreadsEver_ || std::chrono::steady_clock::now() - uexThreadsAsked_ > std::chrono::minutes(2))) {
         uexThreadsEver_ = true;
         uexThreadsAsked_ = std::chrono::steady_clock::now();
         const std::string key = uexKey_;
-        uexThreadsJob_ = std::async(std::launch::async, [key]() { return loadUexThreads(key); });
+        uexThreadsJob_.start([key]() { return loadUexThreads(key); });
     }
-    if (!uexWanted_ || uexMarketJob_.valid()) return;
+    if (!uexWanted_ || uexMarketJob_.busy()) return;
     const auto now = std::chrono::steady_clock::now();
     auto due = [&](const std::string& ore) {
         const auto asked = uexMarketAsked_.find(ore);
@@ -345,7 +351,7 @@ void Application::serviceUexMarket() {
     uexMarketAsked_[next] = now;
     const std::filesystem::path folder = AppPaths::data() / "uex";
     const auto items = uexMarketItems_;
-    uexMarketJob_ = std::async(std::launch::async, [folder, next, items]() { return loadUexMarket(folder, next, items); });
+    uexMarketJob_.start([folder, next, items]() { return loadUexMarket(folder, next, items); });
 }
 
 // The shops of the gadgets, the laser heads and the modules, off the UI
@@ -390,8 +396,16 @@ Application::UexShopsOutcome Application::loadUexShops(const std::filesystem::pa
 // old - and after a failure every UEX_RETRY_MINUTES
 void Application::serviceUexShops() {
     if (!gui_) return;
-    if (uexShopsJob_.valid() && uexShopsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        UexShopsOutcome done = uexShopsJob_.get();
+    if (uexShopsJob_.ready()) {
+        // (an exception in the job: no shops for what was asked - the lists kept are read first, then fetched -,
+        // and why, as a fetch that failed says)
+        std::string why;
+        const std::optional<UexShopsOutcome> came = uexShopsJob_.take("[uex] shops", &why);
+        UexShopsOutcome done = came.value_or(UexShopsOutcome{});
+        if (!came) {
+            done.note = why;
+            done.keptOnly = !uexShopsKeptRead_;
+        }
         if (done.keptOnly) {
             // what there was before: shown while the fresh ones are fetched,
             // and nothing said where none was kept
@@ -410,10 +424,10 @@ void Application::serviceUexShops() {
             gui_->setGearShops(uexShops_, uexShopsNote_);
         }
     }
-    if (!uexWanted_ || uexShopsJob_.valid()) return;
+    if (!uexWanted_ || uexShopsJob_.busy()) return;
     const std::filesystem::path folder = AppPaths::data() / "uex";
     if (!uexShopsKeptRead_) {
-        uexShopsJob_ = std::async(std::launch::async, [folder]() { return loadUexShops(folder, true); });
+        uexShopsJob_.start([folder]() { return loadUexShops(folder, true); });
         return;
     }
     const auto now = std::chrono::steady_clock::now();
@@ -426,7 +440,7 @@ void Application::serviceUexShops() {
     }
     uexShopsTried_ = true;
     uexShopsTriedAt_ = now;
-    uexShopsJob_ = std::async(std::launch::async, [folder]() { return loadUexShops(folder); });
+    uexShopsJob_.start([folder]() { return loadUexShops(folder); });
 }
 
 // UEX's ship prices are fetched again at most this often: a ship's price moves
@@ -459,8 +473,12 @@ Application::GoalShipsOutcome Application::loadUexShipPrices(const std::filesyst
 // after a failure every UEX_RETRY_MINUTES
 void Application::serviceWalletGoalShips() {
     if (!gui_) return;
-    if (goalShipsJob_.valid() && goalShipsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        GoalShipsOutcome done = goalShipsJob_.get();
+    if (goalShipsJob_.ready()) {
+        // (an exception in the job: no list, and why - as a fetch that failed says)
+        std::string why;
+        const std::optional<GoalShipsOutcome> came = goalShipsJob_.take("[uex] ship prices", &why);
+        GoalShipsOutcome done = came.value_or(GoalShipsOutcome{});
+        if (!came) done.note = why;
         std::cout << "\nUEX ship prices: " << (done.ships ? std::to_string(done.ships->size()) + " ships" : std::string("none"))
                   << (done.note.empty() ? "" : " - " + done.note) << std::endl;
         // (a list that came stays where a later ask brings none)
@@ -468,7 +486,7 @@ void Application::serviceWalletGoalShips() {
         if (done.ships || !goalShipsCame_) gui_->setWalletGoalShips(done.ships, done.note);
         goalShipsCame_ = goalShipsCame_ || done.ships;
     }
-    if (!uexWanted_ || goalShipsJob_.valid() || !gui_->walletGoalShipsWanted()) return;
+    if (!uexWanted_ || goalShipsJob_.busy() || !gui_->walletGoalShipsWanted()) return;
     const auto now = std::chrono::steady_clock::now();
     if (goalShipsAsked_ && now - goalShipsAskedAt_ < (goalShipsFailed_ ? std::chrono::minutes(UEX_RETRY_MINUTES)
                                                                        : std::chrono::minutes(UEX_SHIP_PRICES_HOURS * 60))) {
@@ -477,7 +495,7 @@ void Application::serviceWalletGoalShips() {
     goalShipsAsked_ = true;
     goalShipsAskedAt_ = now;
     const std::filesystem::path folder = AppPaths::data() / "uex";
-    goalShipsJob_ = std::async(std::launch::async, [folder]() { return loadUexShipPrices(folder); });
+    goalShipsJob_.start([folder]() { return loadUexShipPrices(folder); });
 }
 
 // UEX's ids for what is reported, off the UI thread: its terminals,
@@ -500,13 +518,13 @@ std::shared_ptr<UexDirectory> Application::loadUexDirectory(const std::filesyste
 }
 
 void Application::askUexDirectory() {
-    if (uexDirectory_ || uexDirectoryJob_.valid()) return;
+    if (uexDirectory_ || uexDirectoryJob_.busy()) return;
     const auto now = std::chrono::steady_clock::now();
     if (uexDirectoryAsked_ && now - uexDirectoryTried_ <= std::chrono::minutes(UEX_RETRY_MINUTES)) return;
     uexDirectoryAsked_ = true;
     uexDirectoryTried_ = now;
     const std::filesystem::path folder = AppPaths::data() / "uex";
-    uexDirectoryJob_ = std::async(std::launch::async, [folder]() { return loadUexDirectory(folder); });
+    uexDirectoryJob_.start([folder]() { return loadUexDirectory(folder); });
 }
 
 void Application::readUexReported() {
@@ -569,8 +587,15 @@ void Application::reportRefineryJob(const UexRefineryJob& job) {
 // says why
 void Application::serviceUexReports() {
     const auto now = std::chrono::steady_clock::now();
-    if (uexSendJob_.valid() && uexSendJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        UexSent sent = uexSendJob_.get();
+    if (uexSendJob_.ready()) {
+        // (an exception in the job: not sent, and why - as a report that did not get there)
+        std::string why;
+        const std::optional<UexSent> came = uexSendJob_.take("[uex] report", &why);
+        UexSent sent = came.value_or(UexSent{});
+        if (!came) {
+            sent.shot = uexSendShot_;
+            sent.note = englishNote(TR_NOOP("Not sent ({0})"), {why});
+        }
         if (sent.shot > 0) {
             if (sent.keyTrouble) uexKeyTrouble_ = true;
             if (sent.answered) uexAccountTrouble_ = sent.accountTrouble;
@@ -594,10 +619,10 @@ void Application::serviceUexReports() {
         keepRefineryNotes({sent.note});
         pushUexAccount();
     }
-    if (uexDirectoryJob_.valid() && uexDirectoryJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        if (auto directory = uexDirectoryJob_.get()) uexDirectory_ = std::move(directory);
+    if (uexDirectoryJob_.ready()) {
+        if (auto directory = uexDirectoryJob_.take("[uex] lists").value_or(nullptr)) uexDirectory_ = std::move(directory);
     }
-    if (uexQueue_.empty() || uexSendJob_.valid()) return;
+    if (uexQueue_.empty() || uexSendJob_.busy()) return;
     // What can no longer go: a refinery job once reporting is off, a
     // Datarunner report once the Datarunner is off - and anything without a
     // key UEX takes. A picture's report says so on its card.
@@ -630,7 +655,8 @@ void Application::serviceUexReports() {
         }
         const std::string key = uexKey_;
         const std::string url = std::string(UEX_API) + "data_submit/";
-        uexSendJob_ = std::async(std::launch::async, [url, token, key, item]() {
+        uexSendShot_ = item.shot;
+        const bool going = uexSendJob_.start([url, token, key, item]() {
             UexSent sent;
             sent.shot = item.shot;
             sent.rows = item.rows;
@@ -645,6 +671,7 @@ void Application::serviceUexReports() {
             sent.note = sent.said;
             return sent;
         });
+        if (!going) uexQueue_.push_front(std::move(item));   // no thread to be had: it goes on the next round
         return;
     }
     askUexDirectory();
@@ -688,7 +715,8 @@ void Application::serviceUexReports() {
     const std::string key = uexKey_;
     const std::string url = std::string(UEX_API) + "user_refineries_jobs_add/";
     const std::string itemKey = item.key;
-    uexSendJob_ = std::async(std::launch::async, [url, token, key, body, label, itemKey]() {
+    uexSendShot_ = 0;
+    const bool going = uexSendJob_.start([url, token, key, body, label, itemKey]() {
         UexSent sent;
         sent.key = itemKey;
         const HttpAnswer answer = postToUex(url, token, key, body, sent);
@@ -700,6 +728,7 @@ void Application::serviceUexReports() {
         sent.note = sent.said.empty() ? englishNote(TR_NOOP("{0}: Accepted by UEX"), {label}) : englishNote(TR_NOOP("{0}: {1}"), {label, sent.said});
         return sent;
     });
+    if (!going) uexQueue_.push_front(std::move(item));   // no thread to be had: it goes on the next round
 }
 
 void Application::pushUexAccount() {

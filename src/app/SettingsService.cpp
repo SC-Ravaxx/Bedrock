@@ -95,9 +95,12 @@ void Application::setTelemetryPassphrase(const std::string& passphrase) {
 // seconds, the game's exe read once - and, while a change waits, every two:
 // once the game is closed it is written. Off the UI thread, one at a time.
 void Application::serviceGameTelemetry() {
-    if (telemetryJob_.valid()) {
-        if (telemetryJob_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-        TelemetryLook done = telemetryJob_.get();
+    if (telemetryJob_.busy()) {
+        if (!telemetryJob_.ready()) return;
+        // (an exception in the job: the channels as last looked, nothing written, and why)
+        std::string why;
+        const std::optional<TelemetryLook> came = telemetryJob_.take("[telemetry] look", &why);
+        TelemetryLook done = came.value_or(TelemetryLook{telemetryChannels_, why, false});
         telemetryChannels_ = std::move(done.channels);
         telemetryLooked_ = true;
         if (done.wrote) {
@@ -137,7 +140,7 @@ void Application::serviceGameTelemetry() {
     const std::filesystem::path folder = library_.gameLog().parent_path();
     const std::filesystem::path backups = GameFiles::where().root;
     GameTelemetry::Cache* cache = &telemetryCache_;
-    telemetryJob_ = std::async(std::launch::async, [folder, backups, wanted, cache]() {
+    telemetryJob_.start([folder, backups, wanted, cache]() {
         TelemetryLook out;
         out.channels = GameTelemetry::look(folder, *cache);
         if (wanted < 0) return out;

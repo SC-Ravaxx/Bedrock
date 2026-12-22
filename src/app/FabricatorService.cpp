@@ -13,13 +13,8 @@ void Application::lookForFabricator() {
     if (!gui_) return;
     const auto now = std::chrono::steady_clock::now();
     // a look read: a sure name off the tooltip marks its blueprint owned
-    if (fabricatorJob_.valid() && fabricatorJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        KioskReading read;
-        try {
-            read = fabricatorJob_.get();
-        } catch (const std::exception& e) {
-            std::cerr << "[fabricator] reading failed: " << e.what() << std::endl;
-        }
+    if (fabricatorJob_.ready()) {
+        const KioskReading read = fabricatorJob_.take("[fabricator] reading").value_or(KioskReading{});
         const int blueprint = fabricator_.take(read, now);
         bool fresh = false;
         if (blueprint >= 0) {
@@ -46,7 +41,7 @@ void Application::lookForFabricator() {
         fabricatorFootPushed_ = words;
         gui_->setFabricatorFoot(words);
     }
-    if (!fabricator_.lookNow(now, fabricatorJob_.valid())) return;
+    if (!fabricator_.lookNow(now, fabricatorJob_.busy())) return;
     fabricator_.looked(now);
     if (!FabricatorWatch::mayLook(gameOnScreen(), seated(), inScan_, now - lastRockPanel_ < std::chrono::seconds(30))) return;
     const auto viewport = ScreenCapture::gameViewport();
@@ -63,13 +58,10 @@ void Application::lookForFabricator() {
     TextLineReader* reader = ownReader(fabricatorLines_);
     if (!reader->ready()) return;
     const cv::Rect lastBar = fabricator_.lastBar(now);
-    try {
-        fabricatorJob_ = std::async(std::launch::async, [frame, pointer, reader, lastBar]() {
-            return FabricatorWatch::look(frame, pointer, *reader, lastBar);
-        });
-    } catch (const std::system_error&) {
-        // no thread to be had: the next look tries again
-    }
+    // (no thread to be had: the next look tries again)
+    fabricatorJob_.start([frame, pointer, reader, lastBar]() {
+        return FabricatorWatch::look(frame, pointer, *reader, lastBar);
+    });
 }
 
 }  // namespace SCMiner

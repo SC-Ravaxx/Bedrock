@@ -134,7 +134,7 @@ void Application::fetchForPlugins(const std::string& id, const std::string& url)
     // A package goes with the install's number (none with stats=0), so that
     // the server counts plugin downloads by install; the list goes without.
     std::vector<std::string> headers = id.empty() ? std::vector<std::string>() : installHeader();
-    pluginJob_ = std::async(std::launch::async, [id, url, headers]() {
+    const bool going = pluginJob_.start([id, url, headers]() {
         PluginFetch f;
         f.id = id;
         if (url.rfind("https://", 0) == 0) {
@@ -152,6 +152,7 @@ void Application::fetchForPlugins(const std::string& id, const std::string& url)
 #endif
         return f;
     });
+    if (!going) pluginBusy_.clear();   // no thread to be had: nothing on its way
 }
 
 void Application::pluginAction(const std::string& id, const std::string& action) {
@@ -159,7 +160,7 @@ void Application::pluginAction(const std::string& id, const std::string& action)
     if (action == "refresh") {
         if (pluginIndexUrl_.empty()) {
             pluginListNote_ = TR_NOOP("No plugin server in this build");
-        } else if (!pluginJob_.valid()) {
+        } else if (!pluginJob_.busy()) {
             pluginNote_.clear();
             pluginListNote_ = TR_NOOP("Checking for plugins...");
             fetchForPlugins("", pluginIndexUrl_);
@@ -171,7 +172,7 @@ void Application::pluginAction(const std::string& id, const std::string& action)
             pluginListNote_ = TR_NOOP("Checking for plugins...");
         }
     } else if (action == "install") {
-        if (pluginJob_.valid()) {
+        if (pluginJob_.busy()) {
             // a fetch on its way - the list behind the window, most likely:
             // this one follows it (servicePlugins)
             pluginInstallNext_ = id;
@@ -240,14 +241,17 @@ void Application::servicePlugins() {
     // The server's list behind the window as well, while a plugin is put in,
     // so that the sidebar counts updates before Plugins is opened: with the
     // update check's setting (update=0 stops both) and hour
-    if (updateCheck_ && !pluginIndexUrl_.empty() && !pluginJob_.valid() && now >= pluginListDue_ &&
+    if (updateCheck_ && !pluginIndexUrl_.empty() && !pluginJob_.busy() && now >= pluginListDue_ &&
         !plugins_->found().empty()) {
         pluginListQuiet_ = true;
         fetchForPlugins("", pluginIndexUrl_);
     }
     // ...and what the server sent
-    if (pluginJob_.valid() && pluginJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const PluginFetch f = pluginJob_.get();
+    if (pluginJob_.ready()) {
+        // (an exception in the job: a fetch that failed, and why)
+        std::string why;
+        const std::optional<PluginFetch> came = pluginJob_.take("[plugins] fetch", &why);
+        const PluginFetch f = came.value_or(PluginFetch{pluginBusy_, false, std::string(), why});
         pluginBusy_.clear();
         if (f.id.empty()) {
             std::string why = f.why;

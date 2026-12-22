@@ -442,9 +442,9 @@ void Application::setGameNamesWanted(bool wanted) {
 
 void Application::gameTextsChosen() {
     saveRegionConfig();
-    if (gameTextsJob_.valid()) {
+    if (gameTextsJob_.busy()) {
         // a write in flight finishes first - it must not land after a removal
-        gameTextsNote_ = gameTextsJob_.get().note;
+        gameTextsNote_ = gameTextsJob_.take("[game texts] write").value_or(GameTexts::Outcome{}).note;
     }
     const bool wanted = gameTextsWanted_ || gameNamesWanted_;
     if (wanted) {
@@ -476,13 +476,16 @@ void Application::gameTextsChosen() {
 // the whole library is known (the old logs read), and off the UI thread - the
 // first write of a game build reads the game's text out of Data.p4k.
 void Application::serviceGameTexts() {
-    if (gameTextsJob_.valid() && gameTextsJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const GameTexts::Outcome done = gameTextsJob_.get();
+    if (gameTextsJob_.ready()) {
+        // (an exception in the job: not written, and why - as a write that failed says)
+        std::string why;
+        const std::optional<GameTexts::Outcome> came = gameTextsJob_.take("[game texts] write", &why);
+        const GameTexts::Outcome done = came.value_or(GameTexts::Outcome{false, why});
         gameTextsNote_ = done.note;
         std::cout << "\nGame texts: " << done.note << std::endl;
         if (gui_) gui_->setGameTexts(gameTextsWanted_, gameTextsNote_);
     }
-    if (!(gameTextsWanted_ || gameNamesWanted_) || !gameTextsDue_ || gameTextsJob_.valid()) return;
+    if (!(gameTextsWanted_ || gameNamesWanted_) || !gameTextsDue_ || gameTextsJob_.busy()) return;
     if (library_.gameLog().empty() || library_.historyPending()) return;
     if (std::chrono::steady_clock::now() < gameTextsDueAt_) return;
     gameTextsDue_ = false;
@@ -490,8 +493,9 @@ void Application::serviceGameTexts() {
     for (int b = 0; b < CRAFT_BLUEPRINT_COUNT; b++) owned[b] = library_.owned(b);
     const std::filesystem::path channel = library_.gameLog().parent_path();
     const bool marks = gameTextsWanted_, names = gameNamesWanted_;
-    gameTextsJob_ = std::async(std::launch::async,
-                               [channel, owned, marks, names]() { return GameTexts::write(channel, owned, marks, names); });
+    const bool going =
+        gameTextsJob_.start([channel, owned, marks, names]() { return GameTexts::write(channel, owned, marks, names); });
+    if (!going) gameTextsDue_ = true;   // no thread to be had: still owed, to the next round
 }
 
 // A patch moves the game's text on, and Bedrock's file - which the game reads
