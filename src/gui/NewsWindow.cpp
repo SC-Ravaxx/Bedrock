@@ -418,8 +418,8 @@ void MinerGUI::paintNews(HDC hdc) {
                          Gdiplus::RectF(pane.X + scaleF(16), newsButton_.Y, pane.Width - scaleF(32), bh), &leftMid,
                          &faintBrush);
         } else if (newsPage_ == 0) {
-            // 2.5: Bedrock in the game's own contract texts. With a language pack
-            // of one's own, moving its global.ini away is all it takes.
+            // 2.5: Bedrock in the game's own contract texts. A language pack of
+            // one's own is saved beside Bedrock's file and comes back after it.
             {
                 const Gdiplus::PointF at(M - scaleF(2), y);
                 g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
@@ -438,12 +438,10 @@ void MinerGUI::paintNews(HDC hdc) {
                  L"writes that file - the game\u2019s own English text from your game files, with "
                  L"only these lists added - and updates it whenever you receive a new blueprint."),
                  bodyFont, dimBrush, 16);
-            para(tr(L"Limitation: the game reads only one language file. If you use a translation or another "
-                 L"language pack, Bedrock leaves it untouched and the lists are not shown."),
+            para(tr(L"Language packs: the game reads only one language file. Ticking the box saves a pack\u2019s "
+                 L"global.ini beside it as global.ini.before-bedrock, and unticking it puts the pack back."),
                  bodyFont, dimBrush, 16);
-            para(tr(L"To use Bedrock\u2019s file instead, move the pack\u2019s global.ini out of StarCitizen\\LIVE\\data\\Localization\\english "
-                 L"and keep it to restore later. "
-                 L"Then tick the box. Unticking it removes Bedrock\u2019s file again."),
+            para(tr(L"A translation into another game language is left as it is \u2013 the lists are English only."),
                  bodyFont, dimBrush, 16);
             para(tr(L"Bedrock also has a new look: every window has been redesigned with cards and frosted glass."),
                  bodyFont, dimBrush, 16);

@@ -288,7 +288,7 @@ No known contracts in this game text	Keine bekannten Aufträge in diesem Spielte
 # src/GameTexts.cpp  GameTexts::build
 No component class and grade in this game text	Keine Komponentenklasse und -stufe in diesem Spieltext
 
-# src/GameTexts.cpp  GameTexts::write; src/GameTexts.cpp  GameTexts::remove
+# src/GameTexts.cpp  GameTexts::remove
 Another language file is installed - Left untouched	Eine andere Sprachdatei ist installiert - Nicht angetastet
 
 # src/GameTexts.cpp  GameTexts::write
@@ -2654,10 +2654,10 @@ Tick “Show them in the game’s contracts” at the top of the Blueprints wind
 How it works: Star Citizen reads its texts from a language file at startup. Bedrock writes that file - the game’s own English text from your game files, with only these lists added - and updates it whenever you receive a new blueprint.	So funktioniert es: Star Citizen liest seine Texte beim Start aus einer Sprachdatei. Bedrock schreibt diese Datei - den englischen Originaltext des Spiels aus den Spieldateien, nur um diese Listen ergänzt - und aktualisiert sie, sobald ein neuer Blueprint hinzukommt.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-Limitation: the game reads only one language file. If you use a translation or another language pack, Bedrock leaves it untouched and the lists are not shown.	Einschränkung: Das Spiel liest nur eine Sprachdatei. Ist eine Übersetzung oder ein anderes Sprachpaket installiert, lässt Bedrock es unangetastet, und die Listen werden nicht angezeigt.
+Language packs: the game reads only one language file. Ticking the box saves a pack’s global.ini beside it as global.ini.before-bedrock, and unticking it puts the pack back.	Sprachpakete: Das Spiel liest nur eine Sprachdatei. Das Ankreuzen sichert die global.ini eines Pakets daneben als global.ini.before-bedrock, das Abwählen setzt das Paket wieder ein.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
-To use Bedrock’s file instead, move the pack’s global.ini out of StarCitizen\\LIVE\\data\\Localization\\english and keep it to restore later. Then tick the box. Unticking it removes Bedrock’s file again.	Um stattdessen Bedrocks Datei zu nutzen, die global.ini des Pakets aus StarCitizen\\LIVE\\data\\Localization\\english verschieben und zum späteren Wiederherstellen aufbewahren. Dann das Kästchen ankreuzen. Abwählen entfernt Bedrocks Datei wieder.
+A translation into another game language is left as it is – the lists are English only.	Eine Übersetzung in eine andere Spielsprache bleibt, wie sie ist – die Listen gibt es nur auf Englisch.
 
 # src/gui/NewsWindow.cpp  MinerGUI::paintNews
 Bedrock also has a new look: every window has been redesigned with cards and frosted glass.	Bedrock hat auch einen neuen Look: Jedes Fenster wurde mit Karten und Milchglas neu gestaltet.

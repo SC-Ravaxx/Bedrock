@@ -4,6 +4,75 @@
 
 namespace selftest_detail {
 
+namespace {
+
+// Someone else's global.ini - a language pack - while Bedrock's file is ticked on and off, in the channel folder
+// checkGameTexts made (its Data.p4k, user.cfg set to english, no global.ini): put aside in its own folder as
+// global.ini.before-bedrock and back; the newest pack saved; never one over another; nothing written where the
+// pack cannot be renamed; a game in another language left alone
+void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
+    using SCMiner::GameTexts;
+    const std::filesystem::path folder = channel / "Data" / "localization" / "english";
+    const std::filesystem::path place = folder / "global.ini";
+    const std::filesystem::path saved = folder / (std::string("global.ini") + GameTexts::SAVED_PACK);
+    const std::vector<bool> none(SCMiner::CRAFT_BLUEPRINT_COUNT);
+    const std::string pack = "\xEF\xBB\xBFpack_key=A pack\r\n", newer = "\xEF\xBB\xBFpack_key=The pack, updated\r\n";
+    std::error_code ec;
+    auto there = [](const std::filesystem::path& p) {
+        std::error_code e;
+        return std::filesystem::exists(p, e);
+    };
+
+    const GameTexts::Outcome alone = GameTexts::write(channel, none);
+    const bool aloneOurs = GameTexts::isOurs(readFile(place));
+    GameTexts::remove(channel);
+    allPassed &= check(alone.written && aloneOurs && !there(saved) && !there(place),
+                       "Bedrock's language file with no pack there saves nothing, and goes again");
+
+    writeFile(place, pack);
+    const GameTexts::Outcome ticked = GameTexts::write(channel, none);
+    const bool packSaved = readFile(saved) == pack && GameTexts::isOurs(readFile(place));
+    writeFile(place, newer);   // the pack's updater, while Bedrock's file is on
+    GameTexts::write(channel, none);
+    const bool newestSaved = readFile(saved) == newer && GameTexts::isOurs(readFile(place));
+    const GameTexts::Outcome unticked = GameTexts::remove(channel);
+    allPassed &= check(ticked.written && packSaved && newestSaved && readFile(place) == newer && !there(saved),
+                       "a language pack is renamed to global.ini.before-bedrock byte for byte when Bedrock writes its "
+                       "file, the newest pack saved after its update, and put back when unticked (" + ticked.note +
+                           " / " + unticked.note + ")");
+
+    // each case below on files of its own: a probe that breaks one rule flips its check alone
+    writeFile(place, newer);
+    writeFile(saved, pack);   // a saved pack, and another put in place meanwhile
+    const GameTexts::Outcome both = GameTexts::remove(channel);
+    allPassed &= check(readFile(place) == newer && readFile(saved) == pack &&
+                           both.note.find("Saved copy kept too") != std::string::npos,
+                       "unticked with another pack in place and a saved one, both stay (" + both.note + ")");
+    std::filesystem::remove(saved, ec);
+
+    // a rename that cannot be done: a folder where the saved copy would go
+    writeFile(place, newer);
+    std::filesystem::create_directories(saved / "in the way", ec);
+    const GameTexts::Outcome refused = GameTexts::write(channel, none);
+    const std::vector<std::string> steps = {"data", "Localization", "english", "global.ini"};
+    allPassed &= check(!refused.written && readFile(place) == newer &&
+                           GameTexts::spellings(channel, steps).size() == 1 &&
+                           refused.note.rfind("Cannot save the language pack", 0) == 0,
+                       "a pack that cannot be renamed stays as it is, and nothing is written (" + refused.note + ")");
+    std::filesystem::remove_all(saved, ec);
+
+    writeFile(place, newer);
+    const std::string cfg = readFile(channel / "USER.cfg");
+    writeFile(channel / "USER.cfg", "g_language = german_(germany)\r\n");
+    const GameTexts::Outcome german = GameTexts::write(channel, none);
+    allPassed &= check(!german.written && readFile(place) == newer && !there(saved),
+                       "with the game in another language the pack is not moved (" + german.note + ")");
+    writeFile(channel / "USER.cfg", cfg);
+    std::filesystem::remove(place, ec);
+}
+
+}  // namespace
+
 void checkGameTexts(bool& allPassed) {
     // --- The game's texts: the marks filled in, the file put together, whose
     //     file it is, user.cfg, and one file out of an archive like Data.p4k ---
@@ -323,22 +392,30 @@ void checkGameTexts(bool& allPassed) {
 
         const std::string pack = "\xEF\xBB\xBFsome_pack_key=Ein Paket\r\n";
         writeFile(packPlace, pack);
-        const GameTexts::Outcome leftAlone = GameTexts::write(channel, none);
-        const GameTexts::Outcome keptPack = GameTexts::remove(channel);
-        allPassed &= check(!leftAlone.written && leftAlone.note.find("Another language file") != std::string::npos &&
-                               keptPack.note.find("Another language file") != std::string::npos &&
-                               readFile(packPlace) == pack && GameTexts::spellings(channel, steps).size() == 1,
-                           "a pack in another spelling is seen, and left as it is");
+        const GameTexts::Outcome savedPack = GameTexts::write(channel, none);
+        const std::filesystem::path packSaved = packPlace.string() + GameTexts::SAVED_PACK;
+        const bool besideIt = readFile(packSaved) == pack && GameTexts::isOurs(readFile(packPlace));
+        const GameTexts::Outcome packBack = GameTexts::remove(channel);
+        allPassed &= check(savedPack.written && besideIt && readFile(packPlace) == pack &&
+                               GameTexts::spellings(channel, steps).size() == 1 &&
+                               !std::filesystem::exists(packSaved, ec),
+                           "a pack in another spelling is seen, saved beside itself and put back (" + savedPack.note +
+                               " / " + packBack.note + ")");
 #ifndef _WIN32
         // Only Linux can hold both: Bedrock's beside the pack, in the other
-        // spelling. The game would read one of them - Bedrock's goes.
+        // spelling. The game would read one of them - the pack is saved
+        // beside itself, Bedrock's stays, and the pack comes back after it.
         std::filesystem::create_directories(channel / "data" / "Localization" / "english", ec);
         writeFile(channel / "data" / "Localization" / "english" / "global.ini", written);
         const bool both = GameTexts::spellings(channel, steps).size() == 2;
         GameTexts::write(channel, none);
         found = GameTexts::spellings(channel, steps);
-        allPassed &= check(both && found.size() == 1 && found[0] == packPlace && readFile(packPlace) == pack,
-                           "Bedrock's file beside a pack in another spelling is taken away, the pack kept");
+        const bool aside = found.size() == 1 && found[0] != packPlace && readFile(packSaved) == pack;
+        GameTexts::remove(channel);
+        found = GameTexts::spellings(channel, steps);
+        allPassed &= check(both && aside && found.size() == 1 && found[0] == packPlace && readFile(packPlace) == pack,
+                           "Bedrock's file beside a pack in another spelling stays, the pack saved beside itself and "
+                           "put back after it");
         std::filesystem::remove_all(channel / "data", ec);
 #endif
 
@@ -346,6 +423,7 @@ void checkGameTexts(bool& allPassed) {
         const GameTexts::Outcome taken = GameTexts::remove(channel);
         allPassed &= check(GameTexts::spellings(channel, steps).empty() && taken.note.rfind("Removed", 0) == 0,
                            "Bedrock's file is taken away in the spelling it has (" + taken.note + ")");
+        checkGameTextPacks(allPassed, channel);
 
         writeFile(channel / "USER.cfg", "g_language = german_(germany)\r\n");
         const GameTexts::Outcome german = GameTexts::write(channel, none);

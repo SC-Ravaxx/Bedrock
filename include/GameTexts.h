@@ -38,9 +38,13 @@ namespace SCMiner {
 //
 // Whose file it is decides everything: one Bedrock wrote (that last line, or
 // the list heading an older hand-made one carried) is rewritten and, when the
-// box is unticked, taken away again. Anyone else's - a translation, a
-// community pack - is left exactly as it is, and the window says so. A game
-// set to another language is left alone as well: the marks are English.
+// boxes are unticked, taken away again. Anyone else's - a community pack such
+// as StarStrings - is renamed in its own folder to global.ini.before-bedrock,
+// byte for byte, when Bedrock writes its file, and renamed back when Bedrock's
+// goes; a pack put in place again meanwhile (its updater) takes the saved
+// copy's place at the next write - one copy, the newest. Never over a pack:
+// one that stands there when Bedrock's goes is left, the saved one too. A
+// game set to another language is left alone: the marks are English.
 //
 // Spelling: the game asks Windows for its files, and Windows - and Wine, which
 // runs the game under Linux - finds them in any case: data\Localization and
@@ -49,7 +53,7 @@ namespace SCMiner {
 // would stand beside it, and a USER.cfg set to German would go unread and a
 // user.cfg saying English be put beside it. Every name here is looked up as
 // Wine looks it up for the game - as spelt, else the first entry that differs
-// from it only in case - and a pack in any spelling keeps Bedrock out.
+// from it only in case - and a pack in any spelling is saved beside itself.
 //
 // The marks' tokens, filled in here (gen_game_texts.py writes them):
 //     {S}                   a space, unless the game's value ends with one
@@ -73,7 +77,8 @@ public:
     // flag per CRAFT_BLUEPRINTS row. marks: the contracts' marks; names: the
     // components' and missiles' prefixes - one of them at least. Slow the
     // first time per game build (the game's text comes out of the 160 GB
-    // archive), quick after.
+    // archive), quick after. A language pack standing there is saved first
+    // (SAVED_PACK); one that cannot be renamed keeps the file unwritten.
     static Outcome write(const std::filesystem::path& channel, const std::vector<bool>& owned, bool marks = true,
                          bool names = false);
     // What write() would put there, without putting it anywhere - for
@@ -81,7 +86,8 @@ public:
     // False with the reason in note.
     static bool build(const std::filesystem::path& channel, const std::vector<bool>& owned,
                       std::string& text, int& marked, std::string& note, bool marks = true, bool names = false);
-    // Takes Bedrock's file away again, and only Bedrock's
+    // Takes Bedrock's file away again, and only Bedrock's - and puts the pack
+    // write() saved back in its place, where no other file stands there now
     static Outcome remove(const std::filesystem::path& channel);
     // Bedrock's file in this channel stands on an older build of the game:
     // the channel's Data.p4k was written after it - a patch - and has stood
@@ -126,6 +132,9 @@ public:
     // <channel>\data\Localization\english\global.ini, in the spelling there is
     static std::filesystem::path target(const std::filesystem::path& channel);
     static constexpr const char* MARKER_KEY = "bedrock_game_texts";
+    // ...and a language pack's global.ini while Bedrock's stands in for it:
+    // global.ini.before-bedrock, in the folder it came from
+    static constexpr const char* SAVED_PACK = ".before-bedrock";
 };
 
 }  // namespace SCMiner

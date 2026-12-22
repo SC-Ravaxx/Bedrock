@@ -178,6 +178,79 @@ const std::vector<std::string>& targetSteps() {
     return steps;
 }
 
+// --- Someone else's file - a language pack - put aside and back (write, remove) ---
+
+// Where a pack's global.ini waits while Bedrock's stands in for it: in its
+// own folder, under its own name and SAVED_PACK
+std::filesystem::path savedPlace(const std::filesystem::path& file) {
+    std::filesystem::path saved = file;
+    saved += GameTexts::SAVED_PACK;
+    return saved;
+}
+
+// The saved copies there are, in every spelling of the folders and the name
+const std::vector<std::string>& savedSteps() {
+    static const std::vector<std::string> steps = {"data", "Localization", "english",
+                                                   std::string("global.ini") + GameTexts::SAVED_PACK};
+    return steps;
+}
+
+// The packs put aside back under their own names, as far as they go
+void unsave(const std::vector<std::filesystem::path>& packs) {
+    for (const auto& pack : packs) {
+        std::error_code ignored;
+        std::filesystem::rename(savedPlace(pack), pack, ignored);
+    }
+}
+
+// Each pack renamed in its own folder, taking the place of a copy saved there
+// before - one saved copy, the newest pack. All of them or none: one that
+// cannot be renamed (rights, the file open) puts back the ones that were.
+bool putPacksAside(const std::filesystem::path& channel, const std::vector<std::filesystem::path>& packs,
+                   std::string& why) {
+    std::vector<std::filesystem::path> moved;
+    for (const auto& pack : packs) {
+        std::error_code ec;
+        std::filesystem::rename(pack, savedPlace(pack), ec);
+        if (ec) {
+            why = ec.message();
+            unsave(moved);
+            return false;
+        }
+        moved.push_back(pack);
+    }
+    // an older copy in another spelling of the name (only under Linux can it
+    // stand beside the new one) goes
+    for (const auto& pack : moved) {
+        for (const auto& saved : GameTexts::spellings(channel, savedSteps())) {
+            std::error_code same;
+            const bool newest = std::filesystem::equivalent(saved, savedPlace(pack), same);
+            if (saved.parent_path() != pack.parent_path() || newest || same) continue;
+            std::error_code ignored;
+            std::filesystem::remove(saved, ignored);
+        }
+    }
+    return true;
+}
+
+// The saved packs back under their own names, once Bedrock's file is gone. How
+// many; -1, with why, where one cannot be.
+int putPacksBack(const std::filesystem::path& channel, std::string& why) {
+    int back = 0;
+    for (const auto& saved : GameTexts::spellings(channel, savedSteps())) {
+        std::filesystem::path name = saved;
+        name.replace_extension();   // global.ini, in the spelling it had
+        std::error_code ec;
+        std::filesystem::rename(saved, name, ec);
+        if (ec) {
+            why = ec.message();
+            return -1;
+        }
+        back++;
+    }
+    return back;
+}
+
 std::string now() {
     const std::time_t t = std::time(nullptr);
     std::tm local{};
@@ -475,28 +548,17 @@ bool GameTexts::build(const std::filesystem::path& channel, const std::vector<bo
 GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const std::vector<bool>& owned, bool marks,
                                     bool names) {
     Outcome o;
-    // The file in every spelling there is. Someone else's in any of them keeps
-    // Bedrock out - and Bedrock's own goes, should it stand beside a pack in
-    // another spelling (only under Linux can it): the game would read one of
-    // the two, and never should that be Bedrock's over the pack. Under
-    // Windows the pack would have replaced it.
-    std::vector<std::filesystem::path> ours;
-    bool foreign = false;
+    // The file in every spelling there is (only under Linux can there be two):
+    // Bedrock's own is rewritten; anyone else's - a language pack - is put
+    // aside in its own folder once Bedrock's can be written, and comes back
+    // when Bedrock's goes (remove). The game reads one file of the two, and
+    // never should that be the pack over Bedrock's file, or half of each.
+    std::vector<std::filesystem::path> ours, packs;
     for (const auto& one : spellings(channel, targetSteps())) {
         std::string present;
         if (!WholeFile::read(one, present)) continue;
-        if (isOurs(present)) ours.push_back(one);
-        else foreign = true;
+        (isOurs(present) ? ours : packs).push_back(one);
     }
-    if (foreign) {
-        for (const auto& one : ours) {
-            std::error_code ignored;
-            std::filesystem::remove(one, ignored);
-        }
-        o.note = TR_NOOP("Another language file is installed - Left untouched");
-        return o;
-    }
-    const std::filesystem::path file = ours.empty() ? target(channel) : ours.front();
     const std::filesystem::path cfgPath = placeFor(channel, {"user.cfg"});
     std::string cfg, language;
     WholeFile::read(cfgPath, cfg);
@@ -508,12 +570,19 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
     std::string text;
     int marked = 0;
     if (!build(channel, owned, text, marked, o.note, marks, names)) return o;
+    std::string why;
+    if (!putPacksAside(channel, packs, why)) {
+        o.note = englishNote(TR_NOOP("Cannot save the language pack: {0}"), {why});
+        return o;
+    }
+    const std::filesystem::path file = ours.empty() ? target(channel) : ours.front();
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     // Written beside and then put in place: a game starting this very moment
     // reads the old file or the new one, never half of one
     const std::filesystem::path fresh = file.string() + ".bedrock";
     if (!WholeFile::write(fresh, text)) {
+        unsave(packs);
         o.note = englishNote(TR_NOOP("Cannot write to {0}"), {file.parent_path().string()});
         return o;
     }
@@ -523,6 +592,7 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
         std::error_code ignored;
         std::filesystem::remove(fresh, ignored);
         if (ec) {
+            unsave(packs);
             o.note = englishNote(TR_NOOP("Cannot place the file: {0}"), {ec.message()});
             return o;
         }
@@ -538,7 +608,8 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
         return o;
     }
     o.written = true;
-    o.note = englishNote(TR_NOOP("Active in game from next start (written {0})"), {now()});
+    o.note = packs.empty() ? englishNote(TR_NOOP("Active in game from next start (written {0})"), {now()})
+                           : std::string(TR_NOOP("Language pack saved - Back when unticked"));
     return o;
 }
 
@@ -559,8 +630,18 @@ GameTexts::Outcome GameTexts::remove(const std::filesystem::path& channel) {
         std::filesystem::remove(one, ec);
         if (ec) failed = ec;
     }
+    // ...and the pack it stood in for back in its place, where no file stands
+    // now: a pack put there since stays, and the saved one with it
+    const bool saved = !spellings(channel, savedSteps()).empty();
+    const bool clear = spellings(channel, targetSteps()).empty();
+    int back = 0;
+    std::string why;
+    if (saved && clear) back = putPacksBack(channel, why);
     if (failed) o.note = englishNote(TR_NOOP("Cannot remove the file: {0}"), {failed.message()});
+    else if (back < 0) o.note = englishNote(TR_NOOP("Cannot put the language pack back: {0}"), {why});
+    else if (saved && !clear) o.note = TR_NOOP("Another pack is installed - Saved copy kept too");
     else if (foreign) o.note = TR_NOOP("Another language file is installed - Left untouched");
+    else if (back > 0) o.note = TR_NOOP("Language pack put back - Active from next start");
     else if (!any) o.note = TR_NOOP("Game shows its own texts");
     else o.note = TR_NOOP("Removed - Game shows its own texts from next start");
     return o;
