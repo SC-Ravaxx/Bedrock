@@ -240,6 +240,8 @@ private:
     bool globalAveragePool(const OnnxNode& node);
     bool averagePool(const OnnxNode& node);
     bool resize(const OnnxNode& node);
+    bool hardswish(const OnnxNode& node, const std::string& of);
+    bool activation(const OnnxNode& node);
     void buffers();
 };
 
@@ -831,24 +833,50 @@ bool Builder::resize(const OnnxNode& node) {
     return true;
 }
 
+// The Div that stands for the four nodes of a hardswish (joinHardswish), x the value named `of`: the op rides on
+// the step that made x where the four nodes were x's only readers, else on a copy of x
+bool Builder::hardswish(const OnnxNode& node, const std::string& of) {
+    const auto x = valueOf_.find(of);
+    if (x == valueOf_.end() || node.outputs.size() != 1) return fail(node, "a hardswish of no value");
+    if (isConstant(x->second)) return fail(node, "works on a constant alone");
+    const PostOp post{POST_HARDSWISH, 0.0f, 0.0f, nullptr};
+    if (madeBy_[x->second] >= 0 && readers_[x->first] == 1) {
+        m_.steps[madeBy_[x->second]].post.push_back(post);
+        return bind(node, x->second);
+    }
+    Step* copy = addStep(node, StepKind::Copy, {x->second}, m_.values[x->second].shape);
+    if (!copy) return false;
+    copy->post.push_back(post);
+    return true;
+}
+
+// Relu, Clip, HardSigmoid: a post op, its numbers the node's attributes
+bool Builder::activation(const OnnxNode& node) {
+    if (!inputs(node, 1, 1)) return false;
+    const int x = numbers(node, 0);
+    if (x < 0) return false;
+    PostOp post{POST_RELU, 0.0f, 0.0f, nullptr};
+    if (node.op == "Relu") {
+        if (!attributesAre(node, {})) return false;
+    } else if (node.op == "Clip") {
+        // the operator sets before 11 give the bounds as attributes
+        if (!attributesAre(node, {{"min", ATTRIBUTE_FLOAT}, {"max", ATTRIBUTE_FLOAT}})) return false;
+        post.kind = POST_CLIP;
+        post.a = node.number("min");
+        post.b = node.number("max");
+    } else {
+        if (!attributesAre(node, {{"alpha", ATTRIBUTE_FLOAT}, {"beta", ATTRIBUTE_FLOAT}})) return false;
+        post.kind = POST_HARDSIGMOID;
+        post.a = node.number("alpha");
+        post.b = node.number("beta");
+    }
+    return scalarPost(node, 0, x, post);
+}
+
 bool Builder::walk(size_t index) {
     const OnnxNode& node = g_.nodes[index];
     const std::string& op = node.op;
-    if (!hardswishOf_[index].empty()) {
-        const auto x = valueOf_.find(hardswishOf_[index]);
-        if (x == valueOf_.end() || node.outputs.size() != 1) return fail(node, "a hardswish of no value");
-        // the op rides on the step that made x where the four nodes were x's only readers
-        if (isConstant(x->second)) return fail(node, "works on a constant alone");
-        const PostOp hardswish{POST_HARDSWISH, 0.0f, 0.0f, nullptr};
-        if (madeBy_[x->second] >= 0 && readers_[x->first] == 1) {
-            m_.steps[madeBy_[x->second]].post.push_back(hardswish);
-            return bind(node, x->second);
-        }
-        Step* copy = addStep(node, StepKind::Copy, {x->second}, m_.values[x->second].shape);
-        if (!copy) return false;
-        copy->post.push_back(hardswish);
-        return true;
-    }
+    if (!hardswishOf_[index].empty()) return hardswish(node, hardswishOf_[index]);
     if (op == "Conv") return conv(node);
     if (op == "BatchNormalization") {
         if (!folded_[index]) return fail(node, "is known only as the one reader of a convolution");
@@ -874,27 +902,7 @@ bool Builder::walk(size_t index) {
     if (op == "GlobalAveragePool") return globalAveragePool(node);
     if (op == "AveragePool") return averagePool(node);
     if (op == "Resize") return resize(node);
-    if (op == "Relu" || op == "Clip" || op == "HardSigmoid") {
-        if (!inputs(node, 1, 1)) return false;
-        const int x = numbers(node, 0);
-        if (x < 0) return false;
-        PostOp post{POST_RELU, 0.0f, 0.0f, nullptr};
-        if (op == "Relu") {
-            if (!attributesAre(node, {})) return false;
-        } else if (op == "Clip") {
-            // the operator sets before 11 give the bounds as attributes
-            if (!attributesAre(node, {{"min", ATTRIBUTE_FLOAT}, {"max", ATTRIBUTE_FLOAT}})) return false;
-            post.kind = POST_CLIP;
-            post.a = node.number("min");
-            post.b = node.number("max");
-        } else {
-            if (!attributesAre(node, {{"alpha", ATTRIBUTE_FLOAT}, {"beta", ATTRIBUTE_FLOAT}})) return false;
-            post.kind = POST_HARDSIGMOID;
-            post.a = node.number("alpha");
-            post.b = node.number("beta");
-        }
-        return scalarPost(node, 0, x, post);
-    }
+    if (op == "Relu" || op == "Clip" || op == "HardSigmoid") return activation(node);
     error_ = "the operator " + op + " is not known";
     return false;
 }
