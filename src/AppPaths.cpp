@@ -1,4 +1,5 @@
 #include "AppPaths.h"
+#include "TextTools.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -103,6 +104,14 @@ std::string fileChannel(const std::string& channel) {
     std::string name = channel;
     for (char& c : name) c = (char)std::toupper((unsigned char)c);
     return name == "LIVE" || name == "HOTFIX" ? std::string() : name;
+}
+
+bool deviceName(std::string_view stem) {
+    for (const char* device : {"con", "prn", "aux", "nul"}) {
+        if (TextTools::sameAscii(stem, device)) return true;
+    }
+    if (stem.size() != 4 || stem[3] < '0' || stem[3] > '9') return false;
+    return TextTools::sameAscii(stem.substr(0, 3), "com") || TextTools::sameAscii(stem.substr(0, 3), "lpt");
 }
 
 std::string channelFile(const std::string& base, const std::string& channel) {

@@ -599,6 +599,22 @@ void checkCoreHelpers(bool& allPassed) {
         allPassed &= check(refused, "Whole files: a file that opens but cannot take its bytes - held by another "
                                     "program, on a full disk - is not reported written");
     }();
+    // ---- the names Windows reads as devices, for the notes and the languages ----
+    {
+        bool devices = true, words = true;
+        for (const char* name : {"con", "PRN", "Aux", "nuL", "com0", "COM5", "Com9", "lpt0", "LPT4", "lpt9"}) {
+            devices &= SCMiner::AppPaths::deviceName(name);
+        }
+        for (const char* name : {"", "co", "com", "com10", "comx", "lpt", "console"}) {
+            words &= !SCMiner::AppPaths::deviceName(name);
+        }
+        allPassed &= check(devices && words && SCMiner::NoteBook::sanitise("COM5") == "COM5 note" &&
+                               SCMiner::NoteBook::sanitise("lpt9") == "lpt9 note" &&
+                               SCMiner::NoteBook::sanitise("LPT0") == "LPT0 note" &&
+                               SCMiner::NoteBook::sanitise("COM10") == "COM10",
+                           "File names: con, prn, aux, nul, com0 to com9 and lpt0 to lpt9 are devices in any case - "
+                           "a note so named gets a word more - and com, com10 or console are not");
+    }
 }
 
 }  // namespace selftest_detail

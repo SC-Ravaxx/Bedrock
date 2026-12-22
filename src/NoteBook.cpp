@@ -47,14 +47,8 @@ std::string NoteBook::sanitise(const std::string& raw) {
     const size_t b = out.find_last_not_of(trim);
     out = (a == std::string::npos) ? "" : out.substr(a, b - a + 1);
     if (out.size() > 60) out = out.substr(0, 60);
-    // the handful of names Windows keeps for itself
-    static const char* reserved[] = {"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3",
-                                     "COM4", "LPT1", "LPT2", "LPT3"};
-    std::string upper;
-    for (char c : out) upper += (char)std::toupper((unsigned char)c);
-    for (const char* r : reserved) {
-        if (upper == r) return out + " note";
-    }
+    // the names Windows keeps for its devices
+    if (AppPaths::deviceName(out)) return out + " note";
     return out.empty() ? "Untitled" : out;
 }
 

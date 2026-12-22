@@ -10,6 +10,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace SCMiner {
 namespace AppPaths {
@@ -42,6 +43,12 @@ std::string channelFile(const std::string& base, const std::string& channel);
 // ...the name a channel's files carry: "" for LIVE, HOTFIX and none, else the
 // channel's in capitals ("PTU")
 std::string fileChannel(const std::string& channel);
+
+// A name Windows reads as a device whatever stands behind its dot: con, prn,
+// aux, nul, com0 to com9 and lpt0 to lpt9, in any case (con.tsv is the
+// console, com5.txt a serial port). Told from the word, with no call to the
+// system.
+bool deviceName(std::string_view stem);
 
 // Once, when the data folder is new: anything an older version left beside
 // the exe is COPIED across. Copied, never moved - a half-finished migration

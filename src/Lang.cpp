@@ -81,17 +81,9 @@ bool fileName(const std::string& code) {
         if (!ok) return false;
         small += (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
     }
-    // Not a name Windows reads as a device whatever stands behind its dot (con.tsv is the console,
-    // com1.tsv a serial port that would be read to its end): told from the word, with no call to
-    // the system
-    for (const char* device : {"con", "prn", "aux", "nul"}) {
-        if (small == device) return false;
-    }
-    if (small.size() == 4 && (small.compare(0, 3, "com") == 0 || small.compare(0, 3, "lpt") == 0) && small[3] >= '0' &&
-        small[3] <= '9') {
-        return false;
-    }
-    return true;
+    // not a name Windows reads as a device whatever stands behind its dot: com1.tsv is a serial port
+    // that would be read to its end
+    return !AppPaths::deviceName(small);
 }
 
 // A language file is a plain file of a few hundred kilobytes with one line per
