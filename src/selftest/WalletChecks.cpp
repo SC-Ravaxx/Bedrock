@@ -470,6 +470,38 @@ void checkTelemetryFeed(bool& allPassed) {
     }
 }
 
+namespace {
+
+// A change in a made-up session: minutes after its start, the aUEC, what it
+// was (none: "")
+struct Made {
+    int minute;
+    long long delta;
+    const char* what;
+};
+
+// A wallet session from `from` to `to` that starts at `first` aUEC, with its
+// changes, each balance the one before plus the change
+SCMiner::Wallet::Session sessionOf(long long from, long long to, long long first, const std::vector<Made>& made) {
+    SCMiner::Wallet::Session s;
+    s.from = from;
+    s.to = to;
+    s.first = first;
+    long long balance = first;
+    for (const Made& m : made) {
+        SCMiner::Wallet::Change c;
+        c.at = from + m.minute * 60LL;
+        c.delta = m.delta;
+        balance += m.delta;
+        c.balance = balance;
+        c.what = m.what ? m.what : "";
+        s.changes.push_back(c);
+    }
+    return s;
+}
+
+}  // namespace
+
 void checkWallet(bool& allPassed) {
     using SCMiner::Wallet;
     namespace fs = std::filesystem;
@@ -542,16 +574,7 @@ void checkWallet(bool& allPassed) {
         // closed -, its time in the game theirs together.
         const auto local = [](int day, int hour, int minute) { return localSeconds(2026, 11, day, hour, minute); };
         const auto session = [](long long from, long long to, long long first, long long delta) {
-            Wallet::Session s;
-            s.from = from;
-            s.to = to;
-            s.first = first;
-            Wallet::Change c;
-            c.at = from + 60;
-            c.delta = delta;
-            c.balance = first + delta;
-            s.changes.push_back(c);
-            return s;
+            return sessionOf(from, to, first, {{1, delta, nullptr}});
         };
         const std::vector<Wallet::Session> sessions = {
             session(local(18, 14, 0), local(18, 15, 0), 1000, 200),
@@ -1182,38 +1205,16 @@ void checkWalletPeriods(bool& allPassed) {
         }
         return !bars.empty();
     };
-    struct Made {
-        int minute;
-        long long delta;
-        const char* what;
-    };
-    const auto session = [](long long from, long long to, long long first, const std::vector<Made>& made) {
-        Wallet::Session s;
-        s.from = from;
-        s.to = to;
-        s.first = first;
-        long long balance = first;
-        for (const Made& m : made) {
-            Wallet::Change c;
-            c.at = from + m.minute * 60LL;
-            c.delta = m.delta;
-            balance += m.delta;
-            c.balance = balance;
-            c.what = m.what ? m.what : "";
-            s.changes.push_back(c);
-        }
-        return s;
-    };
     const char* const GOLD = "Sold 2 SCU Gold \xC2\xB7 Levski";
     // the 12th; the 17th; the 18th on past midnight, a change on the 19th
     // after it; the 20th going on at 20:00
     const std::vector<SCMiner::WalletDay> days = SCMiner::walletDays({
-        session(local(11, 12, 20, 0), local(11, 12, 21, 0), 100000, {{30, 5000, GOLD}}),
-        session(local(11, 17, 19, 0), local(11, 17, 20, 30), 105000,
+        sessionOf(local(11, 12, 20, 0), local(11, 12, 21, 0), 100000, {{30, 5000, GOLD}}),
+        sessionOf(local(11, 17, 19, 0), local(11, 17, 20, 30), 105000,
                 {{40, 200000, "Sold 35 SCU Quantainium \xC2\xB7 Levski"}, {60, -42600, "Refinery order \xC2\xB7 Levski"}}),
-        session(local(11, 18, 21, 0), local(11, 19, 0, 30), 262400,
+        sessionOf(local(11, 18, 21, 0), local(11, 19, 0, 30), 262400,
                 {{170, -30000, "Insurance claim \xC2\xB7 Argo MOLE"}, {190, 10000, "Contract: Crash the Party"}}),
-        session(local(11, 20, 18, 0), local(11, 20, 19, 0), 242400, {{20, 40000, GOLD}}),
+        sessionOf(local(11, 20, 18, 0), local(11, 20, 19, 0), 242400, {{20, 40000, GOLD}}),
     });
     const long long now = local(11, 20, 20, 0);
     const WalletPeriodSums week = SCMiner::walletPeriodSums(WalletPeriod::Week, days, now, true);
@@ -1265,11 +1266,11 @@ void checkWalletPeriods(bool& allPassed) {
     {
         // a Wednesday, a Sunday, a Monday; a Sunday later; the Friday of now
         const std::vector<SCMiner::WalletDay> spread = SCMiner::walletDays({
-            session(local(10, 7, 20, 0), local(10, 7, 21, 0), 1000, {{10, 1000, GOLD}}),
-            session(local(10, 11, 20, 0), local(10, 11, 21, 0), 2000, {{10, 2000, GOLD}}),
-            session(local(10, 12, 20, 0), local(10, 12, 21, 0), 4000, {{10, 4000, GOLD}}),
-            session(local(11, 8, 20, 0), local(11, 8, 21, 0), 8000, {{10, 8000, GOLD}}),
-            session(local(11, 20, 18, 0), local(11, 20, 19, 0), 16000, {{10, -16000, nullptr}}),
+            sessionOf(local(10, 7, 20, 0), local(10, 7, 21, 0), 1000, {{10, 1000, GOLD}}),
+            sessionOf(local(10, 11, 20, 0), local(10, 11, 21, 0), 2000, {{10, 2000, GOLD}}),
+            sessionOf(local(10, 12, 20, 0), local(10, 12, 21, 0), 4000, {{10, 4000, GOLD}}),
+            sessionOf(local(11, 8, 20, 0), local(11, 8, 21, 0), 8000, {{10, 8000, GOLD}}),
+            sessionOf(local(11, 20, 18, 0), local(11, 20, 19, 0), 16000, {{10, -16000, nullptr}}),
         });
         const WalletPeriodSums all = SCMiner::walletPeriodSums(WalletPeriod::All, spread, now, false);
         bool weeks = false, monthWeeks = true, thirtyWeeks = true;
@@ -1666,28 +1667,6 @@ void checkWalletActivity(bool& allPassed) {
                                "its seats");
     }
     const long long T0 = 1795000000;
-    struct Made {
-        int minute;
-        long long delta;
-        const char* what;
-    };
-    const auto session = [](long long from, long long to, long long first, const std::vector<Made>& made) {
-        Wallet::Session s;
-        s.from = from;
-        s.to = to;
-        s.first = first;
-        long long balance = first;
-        for (const Made& m : made) {
-            Wallet::Change c;
-            c.at = from + m.minute * 60LL;
-            c.delta = m.delta;
-            balance += m.delta;
-            c.balance = balance;
-            c.what = m.what ? m.what : "";
-            s.changes.push_back(c);
-        }
-        return s;
-    };
     const auto takenOf = [](const WalletGoods& goods, long long at) {
         const auto found = goods.taken.find(at);
         return found == goods.taken.end() ? std::vector<double>{-1.0} : found->second;
@@ -1696,13 +1675,13 @@ void checkWalletActivity(bool& allPassed) {
     {
         // two buys, a sale of more than the first, an ore sold that was not
         // bought; then the rest of the second buy sold, and more than it
-        std::vector<Wallet::Session> wallet = {session(T0, T0 + 3 * 3600, 900000,
+        std::vector<Wallet::Session> wallet = {sessionOf(T0, T0 + 3 * 3600, 900000,
                                                        {{10, -90000, BUY30},
                                                         {20, -60000, "Bought 20 SCU Agricium \xC2\xB7 Area18 TDD"},
                                                         {60, 160000, "Sold 40 SCU Agricium \xC2\xB7 Lorville"},
                                                         {70, 312880, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1"}})};
         const WalletGoods before = SCMiner::walletGoods(wallet, T0 + 2 * 3600);
-        wallet[0].changes.push_back(session(T0, T0, 0, {{80, 60000, "Sold 15 SCU Agricium \xC2\xB7 Lorville"}}).changes[0]);
+        wallet[0].changes.push_back(sessionOf(T0, T0, 0, {{80, 60000, "Sold 15 SCU Agricium \xC2\xB7 Lorville"}}).changes[0]);
         const WalletGoods after = SCMiner::walletGoods(wallet, T0 + 2 * 3600);
         const bool ok = takenOf(before, T0 + 3600) == std::vector<double>{40.0} &&
                         takenOf(before, T0 + 4200) == std::vector<double>{0.0} && before.onBoard &&
@@ -1711,12 +1690,12 @@ void checkWalletActivity(bool& allPassed) {
                                "leaves the rest on board, an ore not bought takes nothing");
     }
     {
-        const std::vector<Wallet::Session> claimed = {session(T0, T0 + 3600, 900000,
+        const std::vector<Wallet::Session> claimed = {sessionOf(T0, T0 + 3600, 900000,
                                                               {{10, -90000, BUY30},
                                                                {30, -26500, "Insurance claim \xC2\xB7 Drake Caterpillar"},
                                                                {50, 120000, "Sold 30 SCU Agricium \xC2\xB7 Lorville"}})};
         const WalletGoods goods = SCMiner::walletGoods(claimed, T0 + 3600);
-        const std::vector<Wallet::Session> unclaimed = {session(T0, T0 + 3600, 900000, {{10, -90000, BUY30}})};
+        const std::vector<Wallet::Session> unclaimed = {sessionOf(T0, T0 + 3600, 900000, {{10, -90000, BUY30}})};
         const bool ok = takenOf(goods, T0 + 3000) == std::vector<double>{0.0} && !goods.onBoard &&
                         SCMiner::walletGoods(unclaimed, T0 + 3600).onBoard;
         allPassed &= check(ok, "Wallet goods on board: an insurance claim takes all goods bought before it off board");
@@ -1727,11 +1706,11 @@ void checkWalletActivity(bool& allPassed) {
         // it, the second's four hours after it across a day without play
         const long long T1 = T0 + 30 * 3600;
         const std::vector<Wallet::Session> wallet = {
-            session(T0, T0 + 5 * 3600, 900000,
+            sessionOf(T0, T0 + 5 * 3600, 900000,
                     {{60, -90000, BUY30},
                      {240, -60000, "Bought 20 SCU Agricium \xC2\xB7 Area18 TDD"},
                      {270, 100000, "Sold 25 SCU Agricium \xC2\xB7 Lorville"}}),
-            session(T1, T1 + 4 * 3600, 850000, {})};
+            sessionOf(T1, T1 + 4 * 3600, 850000, {})};
         const std::vector<Wallet::Session> first = {wallet[0]};
         const bool ok = SCMiner::walletGoods(first, T0 + 5 * 3600).onBoard &&
                         SCMiner::walletGoods(wallet, T1 + 150 * 60).onBoard &&
@@ -1741,7 +1720,7 @@ void checkWalletActivity(bool& allPassed) {
     }
     // A period of every kind of change: its money by activity
     const std::vector<Wallet::Session> period = {
-        session(T0, T0 + 4 * 3600, 900000,
+        sessionOf(T0, T0 + 4 * 3600, 900000,
                 {{5, 312880, "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1"},
                  {10, 214560, "Sold 24 SCU Taranite (Raw) \xC2\xB7 CRU-L1"},
                  {15, 45000, "Contract: Lrg. Purchase Order: Ship Mined Ore"},
@@ -1804,10 +1783,10 @@ void checkWalletActivity(bool& allPassed) {
     {
         // a session with its time recorded, one played before: an hour's
         // worth only of the first
-        Wallet::Session timed = session(T0, T0 + 2 * 3600, 900000, {{30, 200000, "Sold 20 SCU Quantainium \xC2\xB7 ARC-L1"}});
+        Wallet::Session timed = sessionOf(T0, T0 + 2 * 3600, 900000, {{30, 200000, "Sold 20 SCU Quantainium \xC2\xB7 ARC-L1"}});
         timed.spans.push_back({T0, T0 + 2 * 3600, A::Mining, "MISC Prospector"});
         const Wallet::Session before =
-            session(T0 - 86400, T0 - 86400 + 3600, 400000, {{30, 500000, "Sold 50 SCU Quantainium \xC2\xB7 ARC-L1"}});
+            sessionOf(T0 - 86400, T0 - 86400 + 3600, 400000, {{30, 500000, "Sold 50 SCU Quantainium \xC2\xB7 ARC-L1"}});
         const std::vector<Wallet::Session> both = {before, timed};
         const ActivitySums mixed = SCMiner::activitySums({&both[0], &both[1]}, SCMiner::walletGoods(both, T0 + 7200));
         const ActivitySums old = SCMiner::activitySums({&both[0]}, SCMiner::walletGoods(both, T0 + 7200));
@@ -1997,16 +1976,7 @@ void checkWalletGoal(bool& allPassed) {
         // in a session of no length - no time played
         const auto local = [](int day, int hour) { return localSeconds(2026, 11, day, hour); };
         const auto session = [](long long from, long long to, long long first, long long delta) {
-            Wallet::Session s;
-            s.from = from;
-            s.to = to;
-            s.first = first;
-            Wallet::Change c;
-            c.at = from;
-            c.delta = delta;
-            c.balance = first + delta;
-            s.changes.push_back(c);
-            return s;
+            return sessionOf(from, to, first, {{0, delta, nullptr}});
         };
         const long long now = local(20, 20);
         const std::vector<WalletDay> days = walletDays({session(local(2, 19), local(2, 23), 0, 900000),
