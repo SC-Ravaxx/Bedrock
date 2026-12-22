@@ -883,9 +883,9 @@ int Application::effectiveIntervalMs() const {
     // else a deeper step would only add a wait after every rock.
     // A signature sometimes flashes up for a moment and is gone - that is
     // what accepted-flash is for, and it is a real reading. While the game
-    // is in front, one second is as slow as this gets outside such a ship,
-    // so a flash is still caught; once the window is behind something else
-    // there is nothing on screen to flash at all, and two seconds is free.
+    // is in front, one second is as slow as this gets, so a flash is still
+    // caught; once the window is behind something else there is nothing on
+    // screen to flash at all, and two seconds is free.
     return signatureWaitMs(captureIntervalMs_, scene);
 }
 

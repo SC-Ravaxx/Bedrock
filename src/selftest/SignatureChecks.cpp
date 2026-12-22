@@ -1625,7 +1625,7 @@ void checkDuplicationRetry(bool& allPassed) {
 }
 
 // The pace of the signature scan and the rock panel search (ScanPace.h): today's in a mining ship or vehicle, on foot,
-// with no ship named and with the game covered; in a ship without a mining laser a scan in 2 s and no panel search
+// with no ship named and with the game covered; in a ship without a mining laser a scan a second and no panel search
 // once nothing was read for a minute
 void checkScanPace(bool& allPassed) {
     using SCMiner::PaceScene;
@@ -1646,14 +1646,14 @@ void checkScanPace(bool& allPassed) {
                        "scan pace: a mining ship or vehicle quiet for 10 min - 300 ms and the panel search (" +
                            said(miner) + ", " + said(roc) + ")");
     const PaceScene polaris = scene("RSI Polaris", 600), cyclone = scene("Tumbril Cyclone", 600);
-    allPassed &= check(said(polaris) == "2000 ms -panel" && said(cyclone) == "2000 ms -panel",
-                       "scan pace: a ship or vehicle without a mining laser, quiet - 2000 ms, no panel search (" +
+    allPassed &= check(said(polaris) == "1000 ms -panel" && said(cyclone) == "1000 ms -panel",
+                       "scan pace: a ship or vehicle without a mining laser, quiet - 1000 ms, no panel search (" +
                            said(polaris) + ", " + said(cyclone) + ")");
     const PaceScene justRead = scene("RSI Polaris", 5), lastSecond = scene("RSI Polaris", 59.9),
                     minuteOn = scene("RSI Polaris", 60.5);
     allPassed &= check(said(justRead) == "300 ms +panel" && said(lastSecond) == "300 ms +panel" &&
-                           said(minuteOn) == "2000 ms -panel",
-                       "scan pace: there 5 s and 59.9 s after a reading today's pace, 60.5 s after it 2000 ms again (" +
+                           said(minuteOn) == "1000 ms -panel",
+                       "scan pace: there 5 s and 59.9 s after a reading today's pace, 60.5 s after it 1000 ms again (" +
                            said(justRead) + ", " + said(lastSecond) + ", " + said(minuteOn) + ")");
     const PaceScene walking = scene("RSI Polaris", 600, true), noShip = scene("", 600);
     allPassed &= check(said(walking) == "1000 ms +panel" && said(noShip) == "300 ms +panel",
@@ -1668,6 +1668,13 @@ void checkScanPace(bool& allPassed) {
                        "scan pace: the game covered - 1000 ms, 2000 ms after a quiet minute, in any ship (" +
                            said(coveredMiner) + ", " + said(coveredMinerQuiet) + ", " + said(coveredShip) + ", " +
                            said(coveredShipQuiet) + ")");
+    int slowest = 0;
+    for (const PaceScene& s : {miner, roc, polaris, cyclone, justRead, lastSecond, minuteOn, walking, noShip}) {
+        if (pace(s) > slowest) slowest = pace(s);
+    }
+    allPassed &= check(slowest == 1000,
+                       "scan pace: while the game is in view never slower than a scan a second, so a signature that "
+                       "flashes up is still caught (slowest " + std::to_string(slowest) + " ms)");
     allPassed &= check(pace(polaris, 2500) == 2500 && pace(miner, 2500) == 2500,
                        "scan pace: never quicker than the player's own interval (2500 ms: " +
                            std::to_string(pace(polaris, 2500)) + ", " + std::to_string(pace(miner, 2500)) + ")");

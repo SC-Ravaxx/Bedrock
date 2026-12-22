@@ -9,8 +9,8 @@ namespace SCMiner {
 
 namespace {
 
-// A quiet minute: nothing read for that long and the covered game, or a ship without a laser, slows to a scan in two
-// seconds; a reading brings the pace back at once (logScan: every result but no-read)
+// A quiet minute: nothing read for that long and the covered game slows to a scan in two seconds, a ship without a
+// laser to one a second; a reading brings the pace back at once (logScan: every result but no-read)
 constexpr double QUIET_S = 60.0;
 // The game behind another window: nothing on screen to read, and once quiet no flash to catch either
 constexpr int COVERED_WAIT_MS = 1000;
@@ -18,8 +18,10 @@ constexpr int COVERED_QUIET_WAIT_MS = 2000;
 // On foot (Game Telemetry): no ship's scan to read but a hand tool's - a look a second
 constexpr int ON_FOOT_WAIT_MS = 1000;
 // A ship without a mining laser, quiet: his sessions of 20 and 21 Dec 2026 (no mining ship) read nothing in 59,806 of
-// 59,810 scans (4 held back), a scan 120-195 ms (median); a ping's markers stand for seconds
-constexpr int NO_LASER_WAIT_MS = 2000;
+// 59,810 scans (4 held back), a scan 120-195 ms (median). A scan a second, as on foot: while the game is in view no
+// slower, so a signature that flashes up is still caught. The scans' wall time of the 20 Dec session 30.1 % -> 16.1 %
+// (two seconds: 13.6 %)
+constexpr int NO_LASER_WAIT_MS = 1000;
 
 // In a ship or vehicle without a mining laser, not walking, and nothing read for a quiet minute
 bool restsInShip(const PaceScene& scene) {
