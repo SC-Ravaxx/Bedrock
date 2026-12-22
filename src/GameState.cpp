@@ -140,42 +140,15 @@ std::string GameState::model(const std::string& ship) {
     return next == std::string::npos ? rest : rest.substr(0, next);
 }
 
-bool GameState::parseLine(std::string_view line, std::string* system, std::string* ship, bool* leaving) {
-    Event event;
-    if (!parse(line, &event)) return false;
-    if (system && !event.system.empty()) *system = event.system;
-    if (ship && !event.ship.empty()) *ship = event.ship;
-    if (leaving && !event.ship.empty()) *leaving = event.leaving;
-    return !event.system.empty() || !event.ship.empty();
-}
+namespace {
 
-bool GameState::parse(std::string_view line, Event* out) {
-    Event event;
-    std::string* system = &event.system;
-    std::string* ship = &event.ship;
-    bool* leaving = &event.leaving;
+// "...|Projected Start Location is Nyx for route to destination ..."
+// The whole name up to " for route": "Nyx" or "Nyx System" out in
+// space, otherwise the place the ship is in - "Monox", "Levski",
+// "Stanton Gateway" (which is NOT in Stanton: the first word alone
+// would set the wrong system).
+bool readRoute(std::string_view line, GameState::Event& event) {
     bool said = false;
-
-    // The line's own time - "<2026-09-27T09:27:53.737Z> ..." - the nineteen
-    // characters inside the brackets, UTC to the second
-    if (line.size() > 25 && line[0] == '<' && line[5] == '-' && line[11] == 'T' && line[20] == '.') {
-        event.stamp = std::string(line.substr(1, 19));
-    }
-    // Which game wrote the log, in the name of the servers it talks to, as
-    // ContractScan reads it: "@env_session: 'ptu-sc-alpha-500-13215521'"
-    // is 5.0.0, "...-sc-alpha-4100-..." 4.10.0
-    if (!line.empty() && line[0] == '<') {
-        if (const int game = GameLogLine::versionIn(line); game > 0) {
-            event.game = game;
-            said = true;
-        }
-    }
-
-    // "...|Projected Start Location is Nyx for route to destination ..."
-    // The whole name up to " for route": "Nyx" or "Nyx System" out in
-    // space, otherwise the place the ship is in - "Monox", "Levski",
-    // "Stanton Gateway" (which is NOT in Stanton: the first word alone
-    // would set the wrong system).
     static constexpr std::string_view START = "Projected Start Location is ";
     if (const size_t k = line.find(START); k != std::string_view::npos) {
         const size_t b = k + START.size();
@@ -187,7 +160,7 @@ bool GameState::parse(std::string_view line, Event* out) {
         if (word.size() > 7 && word.substr(word.size() - 7) == " System") word = word.substr(0, word.size() - 7);
         std::string sys;
         if (systemWord(word, &sys)) {
-            *system = sys;
+            event.system = sys;
             event.systemFromRoute = true;
             said = true;
         } else if (!name.empty()) {
@@ -202,7 +175,12 @@ bool GameState::parse(std::string_view line, Event* out) {
             event.routeTo = std::string(line.substr(d, end == std::string_view::npos ? std::string_view::npos : end - d));
         }
     }
-    // "Player has selected point pyro2 as their destination, routing locally"
+    return said;
+}
+
+// "Player has selected point pyro2 as their destination, routing locally"
+bool readPick(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view PICKED = "Player has selected point ";
     if (const size_t k = line.find(PICKED); k != std::string_view::npos &&
                                           line.find("] <Player Selected Quantum Target") != std::string_view::npos) {
@@ -213,12 +191,17 @@ bool GameState::parse(std::string_view line, Event* out) {
             said = true;
         }
     }
-    // 5.0 picks a body by its entity id - "Player has selected point
-    // 876113521728", where 4.10 wrote "nyx1" - and the planet's own lines
-    // name the id, at login, long before any pick:
-    //   <Planet Update Branch Inputs> Planet 'nyx1' (entity 876113521728) first update: ...
-    // In seven 5.0 logs: 29 bodies so, each with the same id in every log;
-    // none in 4.10. apply() turns a target by such an id into the name.
+    return said;
+}
+
+// 5.0 picks a body by its entity id - "Player has selected point
+// 876113521728", where 4.10 wrote "nyx1" - and the planet's own lines
+// name the id, at login, long before any pick:
+//   <Planet Update Branch Inputs> Planet 'nyx1' (entity 876113521728) first update: ...
+// In seven 5.0 logs: 29 bodies so, each with the same id in every log;
+// none in 4.10. apply() turns a target by such an id into the name.
+bool readPlanet(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view PLANET = "> Planet '";
     static constexpr std::string_view ENTITY = "' (entity ";
     if (const size_t k = line.find(PLANET); k != std::string_view::npos) {
@@ -235,29 +218,41 @@ bool GameState::parse(std::string_view line, Event* out) {
             }
         }
     }
+    return said;
+}
+
+// "Quantum Drive has arrived at final destination", on the player's own
+// ship (NOT AUTH)
+bool readArrival(std::string_view line, GameState::Event& event) {
+    bool said = false;
     if (line.find("Quantum Drive has arrived at final destination") != std::string_view::npos &&
         line.find("| NOT AUTH |") != std::string_view::npos) {
         event.arrived = true;
         said = true;
     }
-    // The one line that says where the ship ARRIVED, without a star map and
-    // without a quantum drive:
-    //   <ProximitySensorMakingLocalHelper> Proximity sensor [...],
-    //   helper is being made in zone [pyro4 - Class(OrbitingObjectContainer)
-    //   - Context(Unstreamable Immovable) - Socpak(...pyro4.socpak)]
-    // A door coming into range is made local in the zone that holds it, and
-    // for anything standing on a moon that zone is the moon's own object
-    // container - spelled exactly the way a quantum destination is
-    // ("pyro5a", "OOC_Stanton_2b_Daymar"), so placeByDestination reads it.
-    //
-    // Everything else is departure-side: a route names where the ship SET
-    // OFF from, and a destination the map does not know ("NavPoint_Dynamic_
-    // 817077013330") says nothing at all. After a route to such a nav point
-    // this line named the body four minutes later; the next route came only
-    // 33 minutes after that.
-    //
-    // The class matters: over all 1,195 logs every OrbitingObjectContainer
-    // was a planet or moon, and nothing else ever was.
+    return said;
+}
+
+// The one line that says where the ship ARRIVED, without a star map and
+// without a quantum drive:
+//   <ProximitySensorMakingLocalHelper> Proximity sensor [...],
+//   helper is being made in zone [pyro4 - Class(OrbitingObjectContainer)
+//   - Context(Unstreamable Immovable) - Socpak(...pyro4.socpak)]
+// A door coming into range is made local in the zone that holds it, and
+// for anything standing on a moon that zone is the moon's own object
+// container - spelled exactly the way a quantum destination is
+// ("pyro5a", "OOC_Stanton_2b_Daymar"), so placeByDestination reads it.
+//
+// Everything else is departure-side: a route names where the ship SET
+// OFF from, and a destination the map does not know ("NavPoint_Dynamic_
+// 817077013330") says nothing at all. After a route to such a nav point
+// this line named the body four minutes later; the next route came only
+// 33 minutes after that.
+//
+// The class matters: over all 1,195 logs every OrbitingObjectContainer
+// was a planet or moon, and nothing else ever was.
+bool readZone(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view ZONE = "helper is being made in zone [";
     static constexpr std::string_view BODY = " - Class(OrbitingObjectContainer)";
     if (const size_t k = line.find(ZONE); k != std::string_view::npos) {
@@ -305,18 +300,23 @@ bool GameState::parse(std::string_view line, Event* out) {
             }
         }
     }
-    // The other line that says where the ship IS. Every ten minutes the
-    // engine prints its physics statistics, and among them every planet and
-    // moon with the terrain cells loaded for it:
-    //   planet cells:  845 [16384] meshes:  204 [ 2048] name: pyro4
-    //   planet cells:    0 [    0] meshes:    0 [    0] name: pyro5c
-    // Terrain is loaded near the ground only, so the one body with any is
-    // the body the ship is over - which is where the mining happens, and so
-    // the moment the place matters. Over 120 logs: at 87 moments the place
-    // was certain the list named that body 63 times, no body 24 times (in
-    // orbit), another body never. Slow, but it needs neither a route nor a
-    // door in range: a marker hop to a bare rock field, a friend's ship, a
-    // respawn all end up in it within ten minutes.
+    return said;
+}
+
+// The other line that says where the ship IS. Every ten minutes the
+// engine prints its physics statistics, and among them every planet and
+// moon with the terrain cells loaded for it:
+//   planet cells:  845 [16384] meshes:  204 [ 2048] name: pyro4
+//   planet cells:    0 [    0] meshes:    0 [    0] name: pyro5c
+// Terrain is loaded near the ground only, so the one body with any is
+// the body the ship is over - which is where the mining happens, and so
+// the moment the place matters. Over 120 logs: at 87 moments the place
+// was certain the list named that body 63 times, no body 24 times (in
+// orbit), another body never. Slow, but it needs neither a route nor a
+// door in range: a marker hop to a bare rock field, a friend's ship, a
+// respawn all end up in it within ten minutes.
+bool readCells(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view CELLS = "planet cells:";
     static constexpr std::string_view CELLS_NAME = "name: ";
     if (const size_t k = line.find(CELLS); k != std::string_view::npos) {
@@ -345,12 +345,17 @@ bool GameState::parse(std::string_view line, Event* out) {
             }
         }
     }
-    // The round of statistics begins and ends:
-    //   PHYSICS INSTANCE STATS BEGIN 2
-    //   PHYSICS INSTANCE STATS END
-    // with the 28 bodies between the two in every round of eight logs from
-    // September to November 2026 - and none in the round before the
-    // universe is loaded or after it is left
+    return said;
+}
+
+// The round of statistics begins and ends:
+//   PHYSICS INSTANCE STATS BEGIN 2
+//   PHYSICS INSTANCE STATS END
+// with the 28 bodies between the two in every round of eight logs from
+// September to November 2026 - and none in the round before the
+// universe is loaded or after it is left
+bool readStats(std::string_view line, GameState::Event& event) {
+    bool said = false;
     if (line.find("PHYSICS INSTANCE STATS BEGIN") != std::string_view::npos) {
         event.statsBegin = true;
         said = true;
@@ -358,13 +363,18 @@ bool GameState::parse(std::string_view line, Event* out) {
         event.statsEnd = true;
         said = true;
     }
-    // "Loading screen for Nyx : SC_Frontend closed after 44.25 seconds"
-    // ...and "Loading screen for Frontend_Main : ...", the main menu: at the
-    // start of the game, and whenever the player leaves the universe for it
-    // (three times on 17 Nov, out of the MOLE, the Prospector and the
-    // Golem). Nobody sits in a ship in the menu, and the way back in is a
-    // spawn, so whatever seat the log last gave is left - while the ship
-    // stays named, as when its seat is left.
+    return said;
+}
+
+// "Loading screen for Nyx : SC_Frontend closed after 44.25 seconds"
+// ...and "Loading screen for Frontend_Main : ...", the main menu: at the
+// start of the game, and whenever the player leaves the universe for it
+// (three times on 17 Nov, out of the MOLE, the Prospector and the
+// Golem). Nobody sits in a ship in the menu, and the way back in is a
+// spawn, so whatever seat the log last gave is left - while the ship
+// stays named, as when its seat is left.
+bool readLoading(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view LOADING = "Loading screen for ";
     if (const size_t k = line.find(LOADING); k != std::string_view::npos) {
         const size_t b = k + LOADING.size();
@@ -372,7 +382,7 @@ bool GameState::parse(std::string_view line, Event* out) {
         const std::string_view word = line.substr(b, e == std::string_view::npos ? std::string_view::npos : e - b);
         std::string name;
         if (systemWord(word, &name)) {
-            if (system) *system = name;
+            event.system = name;
             // ...and how long the screen was up: a terminal line written
             // meanwhile is the spawn's own (applyOwn)
             static constexpr std::string_view AFTER = "closed after ";
@@ -385,12 +395,17 @@ bool GameState::parse(std::string_view line, Event* out) {
             said = true;
         }
     }
-    // "<Player Selected Quantum Target - Local> ... | NOT AUTH | ANVL_Asgard_822000000505[822000000505]|CSCItemNavigation::..."
-    // Only the lines that begin with the PLAYER doing something name the
-    // player's own ship. The navigation lines the server replicates -
-    // <Local Route Guard - Server Rerouted> above all - carry every ship
-    // within range: replayed over one afternoon they named a Mantis, a
-    // Starfarer, a Shiv and a Vanduul Stinger the player never sat in.
+    return said;
+}
+
+// "<Player Selected Quantum Target - Local> ... | NOT AUTH | ANVL_Asgard_822000000505[822000000505]|CSCItemNavigation::..."
+// Only the lines that begin with the PLAYER doing something name the
+// player's own ship. The navigation lines the server replicates -
+// <Local Route Guard - Server Rerouted> above all - carry every ship
+// within range: replayed over one afternoon they named a Mantis, a
+// Starfarer, a Shiv and a Vanduul Stinger the player never sat in.
+bool readNav(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view NAV = "|CSCItemNavigation::";
     const bool playerAct = line.find("] <Player Selected Quantum Target") != std::string_view::npos ||
                            line.find("] <Player Requested Fuel to Quantum Target") != std::string_view::npos;
@@ -408,13 +423,18 @@ bool GameState::parse(std::string_view line, Event* out) {
         if (playerAct && open != std::string_view::npos && bar != std::string_view::npos && bar + 1 < open) {
             const std::string cls = shipClass(line.substr(bar + 1, open - bar - 1));
             if (!cls.empty()) {
-                if (ship) *ship = label(cls);
-                if (leaving) *leaving = false;
+                event.ship = GameState::label(cls);
+                event.leaving = false;
                 said = true;
             }
         }
     }
-    // "... releasing control token for 'MISC_Prospector_824000000606' ..."
+    return said;
+}
+
+// "... releasing control token for 'MISC_Prospector_824000000606' ..."
+bool readRelease(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view RELEASE = "releasing control token for '";
     if (const size_t k = line.find(RELEASE); k != std::string_view::npos) {
         const size_t b = k + RELEASE.size();
@@ -423,8 +443,8 @@ bool GameState::parse(std::string_view line, Event* out) {
             const std::string_view token = line.substr(b, e - b);
             const std::string cls = shipClass(token);
             if (!cls.empty()) {
-                if (ship) *ship = label(cls);
-                if (leaving) *leaving = true;
+                event.ship = GameState::label(cls);
+                event.leaving = true;
                 said = true;
             }
             // ...and which one of its kind: the id after the class
@@ -432,12 +452,17 @@ bool GameState::parse(std::string_view line, Event* out) {
             if (!cls.empty() && splitEntity(token, &kind, &id)) event.hull = id;
         }
     }
-    // "<[ActorState] Dead> ... Actor '...' [...] ejected from zone
-    //  'ARGO_MOLE_812345678901' [...] to zone '...' [...] due to previous zone
-    //  being in a destroyed vehicle with detached interior."
-    // The one line 4.10 writes when a ship is destroyed, and only with the
-    // player in it - 133 of them in 600 logs, and no other kind.
-    // The hull is gone for good; a claim brings the ship back under a new id.
+    return said;
+}
+
+// "<[ActorState] Dead> ... Actor '...' [...] ejected from zone
+//  'ARGO_MOLE_812345678901' [...] to zone '...' [...] due to previous zone
+//  being in a destroyed vehicle with detached interior."
+// The one line 4.10 writes when a ship is destroyed, and only with the
+// player in it - 133 of them in 600 logs, and no other kind.
+// The hull is gone for good; a claim brings the ship back under a new id.
+bool readEjected(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view EJECTED = "ejected from zone '";
     if (const size_t k = line.find(EJECTED);
         k != std::string_view::npos && line.find("destroyed vehicle") != std::string_view::npos) {
@@ -452,14 +477,19 @@ bool GameState::parse(std::string_view line, Event* out) {
             }
         }
     }
-    // The ship's crew channel, joined on boarding and left on the way out:
-    //   Added notification "You have joined channel 'MISC Prospector : <owner>'.
-    // Only a channel named "<ship> : <owner>" is a ship's; the display name
-    // is what the log gives, so that is what every source hands back.
-    // A name can hold a quote of its own - "Drake Golem Teach's Special",
-    // "Argo MOLE Teach's Special" - so the channel ends where the sentence
-    // does, at "'." (all 516 channel lines of seven 5.0 and two 4.10 logs
-    // end so); a handle holds no quote.
+    return said;
+}
+
+// The ship's crew channel, joined on boarding and left on the way out:
+//   Added notification "You have joined channel 'MISC Prospector : <owner>'.
+// Only a channel named "<ship> : <owner>" is a ship's; the display name
+// is what the log gives, so that is what every source hands back.
+// A name can hold a quote of its own - "Drake Golem Teach's Special",
+// "Argo MOLE Teach's Special" - so the channel ends where the sentence
+// does, at "'." (all 516 channel lines of seven 5.0 and two 4.10 logs
+// end so); a handle holds no quote.
+bool readChannel(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view JOINED = "You have joined channel '";
     static constexpr std::string_view LEFT = "You have left the channel '";
     for (int pass = 0; pass < 2; pass++) {
@@ -473,56 +503,64 @@ bool GameState::parse(std::string_view line, Event* out) {
         const std::string_view channel = line.substr(b, e - b);
         const size_t owner = channel.find(" : ");
         if (owner == std::string_view::npos || owner == 0) continue;
-        if (ship) *ship = std::string(channel.substr(0, owner));
-        if (leaving) *leaving = pass == 1;
+        event.ship = std::string(channel.substr(0, owner));
+        event.leaving = pass == 1;
         said = true;
     }
-    // A mining gadget stuck on a rock:
-    //   <[ActorState] Place> ... ::DoPlace] '<who>' [id] placed
-    //       'Mining_Gadget_SHIN_Sabir_800000000101' [id] on entity
-    //       'MineableRock_AsteroidLegendary_Savrilium_812345675858' [id]
-    // (a "placing" line a second earlier says the same), and taken off it
-    // again it is back in the player's hand:
-    //   <AttachmentReceived> Player[..] Attachment[Mining_Gadget_SHIN_Sabir_800000000101,
-    //       Mining_Gadget_SHIN_Sabir, 800000000101] ... Port[weapon_attach_hand_right]
-    // - the same line that puts it in the hand before it goes on, which is
-    // why the entity id is kept: only the one on the rock coming back counts.
-    {
-        static constexpr std::string_view PLACED = " placed 'Mining_Gadget_";
-        static constexpr std::string_view PLACING = " placing 'Mining_Gadget_";
-        static constexpr std::string_view ON = " on entity '";
-        static constexpr std::string_view ATTACHED = "Attachment[Mining_Gadget_";
-        if (line.find("<[ActorState] Place>") != std::string_view::npos) {
-            size_t k = line.find(PLACED);
-            if (k == std::string_view::npos) k = line.find(PLACING);
-            if (k != std::string_view::npos) {
-                const size_t b = line.find('\'', k) + 1;
-                const size_t e = line.find('\'', b);
-                if (e != std::string_view::npos &&
-                    splitEntity(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
-                    said = true;
-                    if (const size_t on = line.find(ON, e); on != std::string_view::npos) {
-                        const size_t rb = on + ON.size();
-                        const size_t re = line.find('\'', rb);
-                        std::string id;
-                        if (re != std::string_view::npos) splitEntity(line.substr(rb, re - rb), &event.gadgetRock, &id);
-                    }
+    return said;
+}
+
+// A mining gadget stuck on a rock:
+//   <[ActorState] Place> ... ::DoPlace] '<who>' [id] placed
+//       'Mining_Gadget_SHIN_Sabir_800000000101' [id] on entity
+//       'MineableRock_AsteroidLegendary_Savrilium_812345675858' [id]
+// (a "placing" line a second earlier says the same), and taken off it
+// again it is back in the player's hand:
+//   <AttachmentReceived> Player[..] Attachment[Mining_Gadget_SHIN_Sabir_800000000101,
+//       Mining_Gadget_SHIN_Sabir, 800000000101] ... Port[weapon_attach_hand_right]
+// - the same line that puts it in the hand before it goes on, which is
+// why the entity id is kept: only the one on the rock coming back counts.
+bool readGadget(std::string_view line, GameState::Event& event) {
+    bool said = false;
+    static constexpr std::string_view PLACED = " placed 'Mining_Gadget_";
+    static constexpr std::string_view PLACING = " placing 'Mining_Gadget_";
+    static constexpr std::string_view ON = " on entity '";
+    static constexpr std::string_view ATTACHED = "Attachment[Mining_Gadget_";
+    if (line.find("<[ActorState] Place>") != std::string_view::npos) {
+        size_t k = line.find(PLACED);
+        if (k == std::string_view::npos) k = line.find(PLACING);
+        if (k != std::string_view::npos) {
+            const size_t b = line.find('\'', k) + 1;
+            const size_t e = line.find('\'', b);
+            if (e != std::string_view::npos &&
+                splitEntity(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
+                said = true;
+                if (const size_t on = line.find(ON, e); on != std::string_view::npos) {
+                    const size_t rb = on + ON.size();
+                    const size_t re = line.find('\'', rb);
+                    std::string id;
+                    if (re != std::string_view::npos) splitEntity(line.substr(rb, re - rb), &event.gadgetRock, &id);
                 }
             }
-        } else if (const size_t k = line.find(ATTACHED);
-                   k != std::string_view::npos && line.find("<AttachmentReceived>") != std::string_view::npos) {
-            const size_t b = k + 11;      // past "Attachment["
-            const size_t e = line.find(',', b);
-            if (e != std::string_view::npos && splitEntity(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
-                event.gadgetInHand = true;
-                said = true;
-            }
+        }
+    } else if (const size_t k = line.find(ATTACHED);
+               k != std::string_view::npos && line.find("<AttachmentReceived>") != std::string_view::npos) {
+        const size_t b = k + 11;      // past "Attachment["
+        const size_t e = line.find(',', b);
+        if (e != std::string_view::npos && splitEntity(line.substr(b, e - b), &event.gadget, &event.gadgetEntity)) {
+            event.gadgetInHand = true;
+            said = true;
         }
     }
-    // "<Update Inventory Location> Player [...] is changing location.
-    // Landing [a] -> [b]. Location [c] -> [d]. Pending [0]": the player's
-    // own, and d where the game streams them in now - a place's id without
-    // its name (Event::inventoryTo)
+    return said;
+}
+
+// "<Update Inventory Location> Player [...] is changing location.
+// Landing [a] -> [b]. Location [c] -> [d]. Pending [0]": the player's
+// own, and d where the game streams them in now - a place's id without
+// its name (Event::inventoryTo)
+bool readInventoryMove(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view MOVED = "<Update Inventory Location>";
     static constexpr std::string_view MOVED_TO = ". Location [";
     if (line.find(MOVED) != std::string_view::npos) {
@@ -538,10 +576,15 @@ bool GameState::parse(std::string_view line, Event* out) {
             }
         }
     }
-    // "<RequestLocationInventory> Player[...] requested inventory for
-    // Location[RR_JP_StantonPyro]": a terminal opened, and the place it
-    // stands in - the player on foot at it, so nothing says where more
-    // surely.
+    return said;
+}
+
+// "<RequestLocationInventory> Player[...] requested inventory for
+// Location[RR_JP_StantonPyro]": a terminal opened, and the place it
+// stands in - the player on foot at it, so nothing says where more
+// surely.
+bool readTerminal(std::string_view line, GameState::Event& event) {
+    bool said = false;
     static constexpr std::string_view INVENTORY = "<RequestLocationInventory>";
     static constexpr std::string_view AT_LOCATION = "Location[";
     if (line.find(INVENTORY) != std::string_view::npos) {
@@ -554,6 +597,57 @@ bool GameState::parse(std::string_view line, Event* out) {
             }
         }
     }
+    return said;
+}
+
+}  // namespace
+
+bool GameState::parseLine(std::string_view line, std::string* system, std::string* ship, bool* leaving) {
+    Event event;
+    if (!parse(line, &event)) return false;
+    if (system && !event.system.empty()) *system = event.system;
+    if (ship && !event.ship.empty()) *ship = event.ship;
+    if (leaving && !event.ship.empty()) *leaving = event.leaving;
+    return !event.system.empty() || !event.ship.empty();
+}
+
+bool GameState::parse(std::string_view line, Event* out) {
+    Event event;
+    bool said = false;
+
+    // The line's own time - "<2026-09-27T09:27:53.737Z> ..." - the nineteen
+    // characters inside the brackets, UTC to the second
+    if (line.size() > 25 && line[0] == '<' && line[5] == '-' && line[11] == 'T' && line[20] == '.') {
+        event.stamp = std::string(line.substr(1, 19));
+    }
+    // Which game wrote the log, in the name of the servers it talks to, as
+    // ContractScan reads it: "@env_session: 'ptu-sc-alpha-500-13215521'"
+    // is 5.0.0, "...-sc-alpha-4100-..." 4.10.0
+    if (!line.empty() && line[0] == '<') {
+        if (const int game = GameLogLine::versionIn(line); game > 0) {
+            event.game = game;
+            said = true;
+        }
+    }
+
+    // one reader a kind of line, in this order: where two set the same field
+    // (the zone a door's helper names, then the terrain statistics'), the
+    // later one's stands
+    said |= readRoute(line, event);
+    said |= readPick(line, event);
+    said |= readPlanet(line, event);
+    said |= readArrival(line, event);
+    said |= readZone(line, event);
+    said |= readCells(line, event);
+    said |= readStats(line, event);
+    said |= readLoading(line, event);
+    said |= readNav(line, event);
+    said |= readRelease(line, event);
+    said |= readEjected(line, event);
+    said |= readChannel(line, event);
+    said |= readGadget(line, event);
+    said |= readInventoryMove(line, event);
+    said |= readTerminal(line, event);
     if (out) *out = event;
     return said;
 }
