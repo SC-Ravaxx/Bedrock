@@ -158,12 +158,12 @@ std::vector<Channel> look(const fs::path& gameFolder, Cache& cache) {
         Channel channel;
         channel.name = c.name;
         channel.hasOption = found->second.second;
-        const GameFiles::Set files = GameFiles::read(c.user());
-        const auto settings = files.find(SETTINGS_FILE);
+        // the one file it shows, not every file of the channel
+        GameFiles::File settings;
         std::string value;
-        if (settings != files.end()) {
-            channel.on = valueOf(settings->second.data, OPTION, value) && value == "1";
-            channel.external = valueOf(settings->second.data, ACCESS, value) && !value.empty() && value != "0";
+        if (GameFiles::readOne(c.user(), SETTINGS_FILE, settings)) {
+            channel.on = valueOf(settings.data, OPTION, value) && value == "1";
+            channel.external = valueOf(settings.data, ACCESS, value) && !value.empty() && value != "0";
         }
         out.push_back(channel);
     }
