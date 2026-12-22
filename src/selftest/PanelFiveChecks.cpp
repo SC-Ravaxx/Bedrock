@@ -137,7 +137,7 @@ void checkFivePanel(bool& allPassed) {
             // the Golem: 5646 with the triangle close after it, 39.52 SCU
             allPassed &= check(golemSeen && golem.labelGlyph == SCMiner::FIVE_PANEL &&
                                    std::abs(golem.labels.x - 3165) <= 6 && std::abs(golem.labels.y - 526) <= 6 &&
-                                   golem.figures[0].text.size() == 4 &&
+                                   golem.massText.size() == 4 &&
                                    golem.note.find(" -; delta") == std::string::npos,
                                "5.0 panel on the Golem: its column, the mass's four numerals before the triangle, "
                                "the volume (got " + golem.note.substr(0, 140) + ")");
@@ -152,10 +152,10 @@ void checkFivePanel(bool& allPassed) {
                 taken += " " + row.shareText + "|" + row.qualityText;
             }
             allPassed &= check(moleSeen && std::abs(mole.labels.x - 3086) <= 6 && std::abs(mole.labels.y - 678) <= 6 &&
-                                   mole.figures[0].text.size() == 5 && shares && rows[0].qualityText.size() == 3 &&
+                                   mole.massText.size() == 5 && shares && rows[0].qualityText.size() == 3 &&
                                    rows[1].qualityText.size() == 3,
                                "5.0 panel on the MOLE pilot seat: its column, the mass's five numerals, three list "
-                               "lines, each share whole and nothing more (got " + mole.figures[0].text + taken + ")");
+                               "lines, each share whole and nothing more (got " + mole.massText + taken + ")");
             // the MOLE turret: its row under the reticle - 27519, 0%,
             // -35% 20.83, 34.63 SCU right of the figures, and the same
             // three lines with INERT MATERIAL cut by its scroll
@@ -171,7 +171,7 @@ void checkFivePanel(bool& allPassed) {
                 turretTaken += " " + row.shareText + "|" + row.qualityText;
             }
             allPassed &= check(turretSeen && std::abs(turret.labels.x - 2388) <= 6 &&
-                                   std::abs(turret.labels.y - 1162) <= 6 && turret.figures[0].text.size() == 5 &&
+                                   std::abs(turret.labels.y - 1162) <= 6 && turret.massText.size() == 5 &&
                                    turret.note.find(" -; delta") == std::string::npos && turretShares &&
                                    turretRows[0].qualityText.size() == 3 && turretRows[1].qualityText.size() == 3,
                                "5.0 panel on the MOLE turret: its column under the reticle, the mass's five "

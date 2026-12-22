@@ -224,7 +224,7 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
         // columns in it starts over too
         static constexpr DebugCsv LOG{
             "rock_looks",
-            "time,look_ms,since_last_ms,wait_ms,panel_up,quick,misses,found,figures,labels_x,labels_y,scale,ink,glance,"
+            "time,look_ms,since_last_ms,wait_ms,panel_up,quick,misses,found,figures,labels_x,labels_y,scale,glance,"
             "range_m,note,range_note,cpu_ms",
             ROCK_LOG_MAX_BYTES};
         openDebugCsv(out, LOG);
@@ -233,9 +233,9 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
     const std::string note = csvSafe(panel.note, 110);
     const std::string rangeNote = csvSafe(range.note, 160);
     char line[220];
-    std::snprintf(line, sizeof(line), "%s,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%d,%.2f,%d,", clockMillis().c_str(), lookMs,
+    std::snprintf(line, sizeof(line), "%s,%.0f,%.0f,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.2f,%d,", clockMillis().c_str(), lookMs,
                   (std::min)(sinceLastMs, 99999.0), waitMs, panelUp ? 1 : 0, quick ? 1 : 0, misses, panel.found ? 1 : 0,
-                  panel.figuresRead, panel.labels.x, panel.labels.y, panel.labelScale, panel.ink, glance, range.metres);
+                  panel.figuresRead, panel.labels.x, panel.labels.y, panel.labelScale, glance, range.metres);
     // (the process's CPU over the look, every thread: what the machine paid)
     out << line << '"' << note << "\",\"" << rangeNote << "\"," << (long)std::lround(cpuMs) << std::endl;
 }

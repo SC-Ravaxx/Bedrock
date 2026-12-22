@@ -212,24 +212,6 @@ void checkOrdersAndRockScans(bool& allPassed) {
                                    densestPart("Ice") == 1.0 && densestPart("Lindinium") == 19.35,
                                "a rock's first picture before the game has scanned it, and figures no rock can "
                                "have, wait - the same impossible figures on eight looks are taken");
-            // A mass read short, 34 for 3,413 kg (17 November 2026, 90 looks
-            // on view): the reader kept no SCU with it, as 34 kg fits none,
-            // and the volume the panel shows holds it. The rock's own mass is
-            // taken against the same volume, and a volume misread small says
-            // nothing against a mass.
-            LookCheck shortRead;
-            const SCMiner::RockStats readShort = rockOf("Beryl", 34, 0, 53, 70.36f);
-            const SCMiner::RockStats readWhole = rockOf("Beryl", 3413, 0, 53, 70.36f);
-            const bool heldShort = shortRead.notTaken(readShort, 11.27f) == "lighter than the volume shown" &&
-                                   shortRead.notTaken(readWhole, 11.27f).empty() &&
-                                   shortRead.notTaken(readShort, 0).empty() &&
-                                   shortRead.notTaken(readWhole, 1.00f).empty();
-            LookCheck stubborn;
-            int shortWaited = 0;
-            while (shortWaited < 20 && !stubborn.notTaken(readShort, 11.27f).empty()) shortWaited++;
-            allPassed &= check(heldShort && shortWaited == 7,
-                               "a mass read short - 34 kg for 3413, no SCU kept with it - waits against the volume the "
-                               "panel shows; the rock's own mass, and a mass beside a volume misread small, are taken");
         }
 
         // Nyx I's rocks of 5.0 by their own numbers (RockModel): rocks of the
@@ -980,8 +962,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
                 p.labelScale = 1.0;
                 p.labelGlyph = SCMiner::FIVE_PANEL;
                 p.found = found;
-                p.figures[0].text = mass;
-                p.figures[0].placed = !mass.empty();
+                p.massText = mass;
                 if (found) {
                     p.stats.mass = (float)std::atof(mass.c_str());
                     p.figuresRead = 3;

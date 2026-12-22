@@ -302,7 +302,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         return 1;
     }
     out << "file,found,figures,ore,mass,res,res_printed,inst,scu,"
-           "box_x,box_y,box_w,box_h,head,body,ms,note";
+           "box_x,box_y,box_w,box_h,ms,note";
     // SCMINER_FIVE_SEQUENCE=1: the frames are looks one after the other at
     // a 5.0 panel, fed in name order to a FiveSteadier as the app feeds it;
     // what it settles comes as more columns, and every look's figures, sure
@@ -536,8 +536,8 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
                       r.instability, r.scu);
         out << std::filesystem::path(files[i]).filename().string() << "," << (p.found ? 1 : 0)
             << "," << p.figuresRead << "," << SCMiner::csvQuoted(r.ore) << "," << figures << ","
-            << p.box.x << "," << p.box.y << "," << p.box.width << "," << p.box.height << ","
-            << p.headRule << "," << p.bodyRule << "," << (int)ms << "," << SCMiner::csvQuoted(p.note);
+            << p.box.x << "," << p.box.y << "," << p.box.width << "," << p.box.height << "," << (int)ms << ","
+            << SCMiner::csvQuoted(p.note);
         if (sequence) {
             // the look as the steadier took it, with the rows it read
             looks << "{\"file\":\"" << std::filesystem::path(files[i]).filename().string()

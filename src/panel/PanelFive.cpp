@@ -748,7 +748,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
         }
         panel.note += g_listWords;
     }
-    panel.figures[0].text = mass.word >= 0 ? mass.read.text : std::string();
+    panel.massText = mass.word >= 0 ? mass.read.text : std::string();
     panel.labels = column.labels;
     panel.labelScale = s;
     panel.labelGlyph = FIVE_PANEL;

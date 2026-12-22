@@ -39,8 +39,7 @@ bool PanelKeep::sameRock(const std::string& a, const std::string& b) {
 }
 
 std::string PanelKeep::massOf(const ScanPanel& panel) {
-    // 5.0's reader gives the text where it found the mass's word
-    return panel.figures[0].text;
+    return panel.massText;
 }
 
 cv::Rect PanelKeep::cut(const ScanPanel& panel, const cv::Size& frame) {

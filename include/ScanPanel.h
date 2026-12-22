@@ -21,60 +21,23 @@ class TextLineReader;
 // It is not at a fixed place on the screen. The panel is anchored to the rock
 // in 3D and slides with the view, exactly the way the signature marker does -
 // so it is SEARCHED for, not cropped (PanelFive.h).
-// One figure as the shape reader saw it in one look: what it made of it, and
-// for every numeral how near it came to each of 0 to 9 - which is what lets
-// several looks be read as one (see PanelSteadier).
-struct PanelFigure {
-    std::string text;
-    std::vector<std::array<float, 10>> likeness;
-    bool placed = false;       // every glyph found, and the figure has its format
-};
-
 struct ScanPanel {
     bool found = false;
     cv::Rect box;              // in the coordinates of the picture passed in
-    double confidence = 0;     // 0..1, how well the two rules agreed
-    // The two rules the box was built from, in the same coordinates. The
-    // figures are the rows BETWEEN them: the heading sits above the first, and
-    // rows taken from the top of the box would count the heading as the ore's
-    // name and shift everything down one.
-    int headRule = 0;
-    int bodyRule = 0;
+    double confidence = 0;     // 0..1, how sure PanelFive is of the label column
     RockStats stats;           // what was read out of it; zeroes when nothing was
     // How many of the four figures came back - the ore, the mass, the
     // resistance, the instability. Below three this is not a panel, and the
-    // caller must not treat it as one: "found" alone means a pair of rules
-    // was seen, and a cockpit has plenty of those.
+    // caller must not treat it as one.
     int figuresRead = 0;
     std::string note;          // for the tools: why it failed, or what it read
-    cv::Rect oreRow;           // where the ore's name was, when the face found it
-    // The shape reader's own account of the mass, the resistance and the
-    // instability, filled whenever it found the labels - also when a figure
-    // was too close to call in this one look
-    PanelFigure figures[3];
-    cv::Point labels{-1, -1};  // the shape reader's label column: left edge, MASS label's top
-    // A column that was SEEN and not trusted: under its bar, with figures
-    // the shapes could not place, so nothing is learned from it and it is
-    // not reported as a panel's labels. The line reader is given it all the
-    // same - it proves a panel by the label word, the colon and the three
-    // formats, which the shapes cannot do at a column they cannot read.
-    cv::Point tryLabels{-1, -1};
-    double tryScale = 0;
-    char tryGlyph = 0;
+    cv::Rect oreRow;           // where the ore's name was, when the look found it
+    // The mass as the look read it, where readPanelFive found the mass's word
+    // (PanelKeep keeps a rock's picture by it)
+    std::string massText;
+    cv::Point labels{-1, -1};  // the label column: left edge, MASS label's top
     double labelScale = 0;     // ...and its size against a 1440-line frame
-    int ink = 0;               // ...and the channel it was found in: 0 white lettering, 4 orange
-    char labelGlyph = 0;       // ...and which label column's shape it matched
-    // The panel matched clearly better at another size than the one it was
-    // last read at for sure: it is growing into place, and its figures are
-    // not to be trusted yet
-    bool resizing = false;
-    // COMP. and SCU were found where the labels put them, and pinned the size
-    bool pinned = false;
-    // The volume as the panel shows it, read at its place where it does not
-    // fit the mass read with it: stats.scu stays 0 then, and the view holds
-    // that mass against it (RockScans::LookCheck). A mass read short - 34
-    // for 3,413 kg, 2 for 2,125 - fits no volume the panel shows.
-    float volumeShown = 0;
+    char labelGlyph = 0;       // ...FIVE_PANEL where PanelFive placed it, 0 for none
 };
 
 // When the window goes back from a rock to the signatures. Eight looks in a
