@@ -11,9 +11,13 @@
 // Everything else - the depthwise sum by taps, the post ops, e^x - is done op for op alike and gives the same bits
 // in both. The AVX table fuses nothing: it gives the plain table's bits throughout.
 //
-// All this is said of results that are numbers. What is not a number stays not a number in every table; but where
-// two such values of different bits meet in a sum or a product, the one that comes out is picked by the order the
-// compiler gave the two operands - it can differ between tables, between places in a run and between compilers.
+// All this is said of results that are numbers. A result that is not a number in the plain table is not a number
+// in the AVX table, and not in the AVX2 table where it fuses nothing; in a fused loop, where a product passes the
+// largest float, the two tables can end apart - a number, an infinity or what is not a number in the one, another
+// of the three in the other. Where two values that are not numbers and have different bits meet in a sum or a
+// product, the one that comes out is picked by the order the compiler gave the two operands - it can differ between
+// tables, between places in a run and between compilers. A Clip, a ReLU and a hard sigmoid make a number of what
+// is not a number, the same one in every table.
 //
 // The orders of the sums are those of OpenCV's dnn module (4.10) on a CPU with AVX2 and FMA, which read these nets
 // before the engine did: given the same numbers in, a tile, a depthwise sum and a post op give dnn's bits for the
