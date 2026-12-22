@@ -209,13 +209,11 @@ void checkGameLogOffProc(bool& allPassed);
 void checkGenerationOffHead(bool& allPassed);
 void checkPlacesOffLog(bool& allPassed);
 void checkRockPlace(bool& allPassed);
-void checkPanelFinder(bool& allPassed);
 void checkShipFits(bool& allPassed);
-void checkGolemLabels(bool& allPassed);
 void checkHudLoadout(bool& allPassed);
 void checkLaserRange(bool& allPassed);
-void checkShapeReader(bool& allPassed);
-void checkLooksAsOne(bool& allPassed);
+void checkOreNames(bool& allPassed);
+void checkRockViewHold(bool& allPassed);
 // the line reader's reading ahead (TextLineReader::expectRows; ReadAheadChecks.cpp)
 void checkReadAhead(bool& allPassed);
 // the plain tally of a 5.0 look's reads (FiveTally.h; FiveTallyChecks.cpp)

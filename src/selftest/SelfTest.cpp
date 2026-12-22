@@ -83,13 +83,11 @@ int runSelfTest() {
     checkGenerationOffHead(allPassed);
     checkPlacesOffLog(allPassed);
     checkRockPlace(allPassed);
-    checkPanelFinder(allPassed);
     checkShipFits(allPassed);
-    checkGolemLabels(allPassed);
     checkHudLoadout(allPassed);
     checkLaserRange(allPassed);
-    checkShapeReader(allPassed);
-    checkLooksAsOne(allPassed);
+    checkOreNames(allPassed);
+    checkRockViewHold(allPassed);
     checkReadAhead(allPassed);
     checkFiveTally(allPassed);
     checkFiveAsMined(allPassed);

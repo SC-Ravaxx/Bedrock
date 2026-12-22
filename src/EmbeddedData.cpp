@@ -46,17 +46,6 @@ BEDROCK_BLOB(bedrock_blob_textline_keys, BEDROCK_RES_DIR "/textline_keys.txt")
 BEDROCK_BLOB(bedrock_blob_textline_model_five, BEDROCK_RES_DIR "/textline_five.onnx")
 BEDROCK_BLOB(bedrock_blob_panel_finder_model, BEDROCK_RES_DIR "/panel_finder.onnx")
 BEDROCK_BLOB(bedrock_blob_selftest_prospector, BEDROCK_TESTS_DIR "/scanpanel/panel_prospector_1440.png")
-BEDROCK_BLOB(bedrock_blob_selftest_mole, BEDROCK_TESTS_DIR "/scanpanel/panel_mole_cockpit_1440.png")
-BEDROCK_BLOB(bedrock_blob_selftest_panel_1080, BEDROCK_TESTS_DIR "/scanpanel/scan_panel_1080_region.png")
-BEDROCK_BLOB(bedrock_blob_selftest_turret, BEDROCK_TESTS_DIR "/scanpanel/panel_turret_stileron.png")
-BEDROCK_BLOB(bedrock_blob_selftest_turret_volume, BEDROCK_TESTS_DIR "/scanpanel/panel_turret_copper.png")
-BEDROCK_BLOB(bedrock_blob_selftest_turret_milli, BEDROCK_TESTS_DIR "/scanpanel/panel_turret_milli.png")
-BEDROCK_BLOB(bedrock_blob_selftest_turret_4103, BEDROCK_TESTS_DIR "/scanpanel/panel_turret_4103.png")
-BEDROCK_BLOB(bedrock_blob_selftest_prospector_4103, BEDROCK_TESTS_DIR "/scanpanel/panel_prospector_4103.png")
-BEDROCK_BLOB(bedrock_blob_selftest_pilot_4103, BEDROCK_TESTS_DIR "/scanpanel/panel_pilot_4103.png")
-BEDROCK_BLOB(bedrock_blob_selftest_pilot_4103_hdr, BEDROCK_TESTS_DIR "/scanpanel/panel_pilot_4103_hdr.png")
-BEDROCK_BLOB(bedrock_blob_selftest_golem_hdr, BEDROCK_TESTS_DIR "/scanpanel/panel_golem_hdr.png")
-BEDROCK_BLOB(bedrock_blob_selftest_prospector_short, BEDROCK_TESTS_DIR "/scanpanel/panel_prospector_short_hdr.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_golem, BEDROCK_TESTS_DIR "/scanpanel/panel5_golem.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_mole, BEDROCK_TESTS_DIR "/scanpanel/panel5_mole_pilot.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_turret, BEDROCK_TESTS_DIR "/scanpanel/panel5_turret.png")
@@ -69,7 +58,6 @@ BEDROCK_BLOB(bedrock_blob_selftest_five_mole_812, BEDROCK_TESTS_DIR "/scanpanel/
 BEDROCK_BLOB(bedrock_blob_selftest_five_hyun, BEDROCK_TESTS_DIR "/scanpanel/panel5_hyun_ground.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_hyun_bright, BEDROCK_TESTS_DIR "/scanpanel/panel5_hyun_bright.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_prospector_sand, BEDROCK_TESTS_DIR "/scanpanel/panel5_prospector_sand.png")
-BEDROCK_BLOB(bedrock_blob_selftest_golem, BEDROCK_TESTS_DIR "/scanpanel/panel_golem_long_1440.png")
 BEDROCK_BLOB(bedrock_blob_selftest_loadout, BEDROCK_TESTS_DIR "/scanpanel/loadout_prospector_1440.jpg")
 BEDROCK_BLOB(bedrock_blob_selftest_loadout_4103, BEDROCK_TESTS_DIR "/scanpanel/loadout_prospector_4103.png")
 BEDROCK_BLOB(bedrock_blob_selftest_loadout_golem_4103, BEDROCK_TESTS_DIR "/scanpanel/loadout_golem_4103.png")
@@ -181,21 +169,6 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"TEXTLINE_MODEL_FIVE", bedrock_blob_textline_model_five_start, bedrock_blob_textline_model_five_end},
         {"PANEL_FINDER_MODEL", bedrock_blob_panel_finder_model_start, bedrock_blob_panel_finder_model_end},
         {"SELFTEST_PROSPECTOR", bedrock_blob_selftest_prospector_start, bedrock_blob_selftest_prospector_end},
-        {"SELFTEST_MOLE", bedrock_blob_selftest_mole_start, bedrock_blob_selftest_mole_end},
-        {"SELFTEST_PANEL_1080", bedrock_blob_selftest_panel_1080_start, bedrock_blob_selftest_panel_1080_end},
-        {"SELFTEST_TURRET", bedrock_blob_selftest_turret_start, bedrock_blob_selftest_turret_end},
-        {"SELFTEST_TURRET_VOLUME", bedrock_blob_selftest_turret_volume_start,
-         bedrock_blob_selftest_turret_volume_end},
-        {"SELFTEST_TURRET_MILLI", bedrock_blob_selftest_turret_milli_start,
-         bedrock_blob_selftest_turret_milli_end},
-        {"SELFTEST_TURRET_4103", bedrock_blob_selftest_turret_4103_start, bedrock_blob_selftest_turret_4103_end},
-        {"SELFTEST_PROSPECTOR_4103", bedrock_blob_selftest_prospector_4103_start,
-         bedrock_blob_selftest_prospector_4103_end},
-        {"SELFTEST_PILOT_4103", bedrock_blob_selftest_pilot_4103_start, bedrock_blob_selftest_pilot_4103_end},
-        {"SELFTEST_PILOT_4103_HDR", bedrock_blob_selftest_pilot_4103_hdr_start, bedrock_blob_selftest_pilot_4103_hdr_end},
-        {"SELFTEST_GOLEM_HDR", bedrock_blob_selftest_golem_hdr_start, bedrock_blob_selftest_golem_hdr_end},
-        {"SELFTEST_PROSPECTOR_SHORT", bedrock_blob_selftest_prospector_short_start,
-         bedrock_blob_selftest_prospector_short_end},
         {"SELFTEST_FIVE_GOLEM", bedrock_blob_selftest_five_golem_start, bedrock_blob_selftest_five_golem_end},
         {"SELFTEST_FIVE_MOLE", bedrock_blob_selftest_five_mole_start, bedrock_blob_selftest_five_mole_end},
         {"SELFTEST_FIVE_TURRET", bedrock_blob_selftest_five_turret_start, bedrock_blob_selftest_five_turret_end},
@@ -213,7 +186,6 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_five_hyun_bright_end},
         {"SELFTEST_FIVE_PROSPECTOR_SAND", bedrock_blob_selftest_five_prospector_sand_start,
          bedrock_blob_selftest_five_prospector_sand_end},
-        {"SELFTEST_GOLEM", bedrock_blob_selftest_golem_start, bedrock_blob_selftest_golem_end},
         {"SELFTEST_LOADOUT", bedrock_blob_selftest_loadout_start, bedrock_blob_selftest_loadout_end},
         {"SELFTEST_LOADOUT_4103", bedrock_blob_selftest_loadout_4103_start, bedrock_blob_selftest_loadout_4103_end},
         {"SELFTEST_LOADOUT_GOLEM_4103", bedrock_blob_selftest_loadout_golem_4103_start,
