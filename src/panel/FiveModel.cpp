@@ -32,6 +32,16 @@
 
 #include "PanelFiveDetail.h"
 
+// This file's net runs on Bedrock's own engine: inside SCMiner, cv::dnn is the engine under dnn's names
+// (net/NetAsDnn.h); every other name of cv:: is OpenCV's as before.
+#include "../net/NetAsDnn.h"
+namespace SCMiner {
+namespace cv {
+using namespace ::cv;
+namespace dnn = ::SCMiner::net::as_dnn;
+}  // namespace cv
+}  // namespace SCMiner
+
 namespace SCMiner {
 
 namespace {
