@@ -16,13 +16,6 @@ namespace {
 using SCMiner::KioskCertainty;
 using SCMiner::KioskFilter;
 
-int blueprintNamed(const char* name) {
-    for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
-        if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
-    }
-    return -1;
-}
-
 // A cut in one of the sheets of tests/fabricator: its rows in the sheet, and
 // where it stood on the 5120x1440 screen
 struct Cut {
@@ -79,8 +72,8 @@ void checkFabricatorWatch(bool& allPassed) {
     const Clock::time_point t0 = Clock::now();
     auto at = [&](int ms) { return t0 + std::chrono::milliseconds(ms); };
     const int up = FabricatorWatch::UP_MS, after = FabricatorWatch::RESULT_MS;
-    const int arclight = blueprintNamed("Arclight Pistol"), s38 = blueprintNamed("S-38 Pistol"),
-              p4 = blueprintNamed("P4-AR Rifle");
+    const int arclight = blueprintRow("Arclight Pistol"), s38 = blueprintRow("S-38 Pistol"),
+              p4 = blueprintRow("P4-AR Rifle");
     const cv::Rect bar(1508, 330, 616, 34);
     {
         FabricatorWatch w;
@@ -198,7 +191,7 @@ void checkFabricatorWatch(bool& allPassed) {
         // GetCursorPos had the pointer
         using SCMiner::fabricatorConsoleWords;
         using SCMiner::KioskTooltipAt;
-        const int truedef = blueprintNamed("TrueDef-Pro Core Red/Silver");
+        const int truedef = blueprintRow("TrueDef-Pro Core Red/Silver");
         SCMiner::KioskReading r;
         r.list.found = true;
         r.list.owned = KioskFilter::On;
@@ -277,9 +270,9 @@ void checkKioskSource(bool& allPassed) {
     namespace fs = std::filesystem;
     const TempFolder temp("kiosk");
     temp.made();
-    const int fromLog = blueprintNamed("S-38 Pistol"), missing = blueprintNamed("Arclight Pistol"),
-              byHand = blueprintNamed("Field Recon Suit Arms"), assumed = blueprintNamed("Field Recon Suit Core"),
-              unticked = blueprintNamed("Field Recon Suit Legs");
+    const int fromLog = blueprintRow("S-38 Pistol"), missing = blueprintRow("Arclight Pistol"),
+              byHand = blueprintRow("Field Recon Suit Arms"), assumed = blueprintRow("Field Recon Suit Core"),
+              unticked = blueprintRow("Field Recon Suit Legs");
     if (fromLog < 0 || missing < 0 || byHand < 0 || assumed < 0 || unticked < 0) {
         allPassed &= check(false, "Fabricator: the five blueprints the kiosk's marks are checked with are in the tables");
         return;
@@ -377,7 +370,7 @@ void checkKioskLight(bool& allPassed, const cv::Mat& ptu, const cv::Mat& lists, 
                 const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(darkScreen(tip, f), at(tip->px, tip->py, f), lines);
                 const bool right = r.list.found && r.list.owned == KioskFilter::On && r.list.page == 1 &&
                                    r.list.pages == 2 && r.list.gain > 2.1 && r.list.gain < 2.6 &&
-                                   r.tooltip.blueprint == blueprintNamed(tip->name) &&
+                                   r.tooltip.blueprint == blueprintRow(tip->name) &&
                                    r.tooltip.certainty == KioskCertainty::Sure;
                 ok &= right;
                 if (!right) {
@@ -397,7 +390,7 @@ void checkKioskLight(bool& allPassed, const cv::Mat& ptu, const cv::Mat& lists, 
         // ...and the app's look marks it
         const SCMiner::KioskReading look = SCMiner::FabricatorWatch::look(darkScreen(&f55, 1.0), at(f55.px, f55.py, 1.0),
                                                                           lines, cv::Rect());
-        ok &= SCMiner::FabricatorWatch::toMark(look) == blueprintNamed(f55.name);
+        ok &= SCMiner::FabricatorWatch::toMark(look) == blueprintRow(f55.name);
         allPassed &= check(ok, "Fabricator, the kiosk in a dark room (PTU 22:54, the bar's green 21 for 49): the list "
                                "found by its bar standing out of its ground, Owned on, page 1/2, its part brought to "
                                "the light of 17:22 (x2.3); F55 LMG Magazine (150 cap) and ORC-mkX Core Woodland sure, "
@@ -472,7 +465,7 @@ void checkKioskLight(bool& allPassed, const cv::Mat& ptu, const cv::Mat& lists, 
                 const SCMiner::KioskReading r =
                     SCMiner::readFabricatorKiosk(inOtherLight(*c.screen, light.gain, light.gamma), c.pointer, lines);
                 readings++;
-                const int want = blueprintNamed(c.name);
+                const int want = blueprintRow(c.name);
                 if (r.tooltip.certainty == KioskCertainty::Sure && r.tooltip.blueprint != want) sureWrong++;
                 const bool right = r.list.found && r.list.owned == KioskFilter::On && r.tooltip.blueprint == want &&
                                    r.tooltip.certainty == KioskCertainty::Sure;
@@ -578,7 +571,7 @@ void checkKioskAboard(bool& allPassed, SCMiner::TextLineReader& lines) {
     };
     const Ship ships2[] = {{{0, 700, 340, 1500, 420}, 1659, 643, -3.5, -1.5, "Ironclad"},
                            {{340, 640, 340, 1620, 420}, 1772, 648, -9.0, -6.5, "Carrack"}};
-    const int demeco = blueprintNamed("Demeco LMG Battery (100 cap)");
+    const int demeco = blueprintRow("Demeco LMG Battery (100 cap)");
     {
         bool ok = true;
         std::string seen;
@@ -641,7 +634,7 @@ void checkFabricatorKiosk(bool& allPassed) {
     {
         auto named = [](const std::vector<std::string>& lines, const char* name, KioskCertainty c) {
             const SCMiner::KioskName n = SCMiner::kioskNameOf(lines);
-            return n.certainty == c && n.blueprint == (name ? blueprintNamed(name) : -1);
+            return n.certainty == c && n.blueprint == (name ? blueprintRow(name) : -1);
         };
         const bool whole =
             named({"Demeco LMG Battery (100", "cap)"}, "Demeco LMG Battery (100 cap)", KioskCertainty::Sure) &&
@@ -715,7 +708,7 @@ void checkFabricatorKiosk(bool& allPassed) {
         };
         int sureWrong = 0, readings = 0;
         for (const Shot& shot : shots) {
-            const int want = blueprintNamed(shot.name);
+            const int want = blueprintRow(shot.name);
             bool ok = want >= 0;
             std::string seen;
             for (const double f : SCALES) {
@@ -789,7 +782,7 @@ void checkFabricatorKiosk(bool& allPassed) {
                 return SCMiner::readFabricatorKiosk(screen, cv::Point(demeco.px, demeco.py), *lines);
             };
             const SCMiner::KioskReading same = whole(1.0), larger = whole(1.25);
-            const int want = blueprintNamed(demeco.name);
+            const int want = blueprintRow(demeco.name);
             const bool listRead = same.list.found && same.list.owned == KioskFilter::On && same.list.page == 1 &&
                                   same.list.pages == 2;
             allPassed &= check(listRead && same.tooltip.blueprint == want &&
@@ -825,7 +818,7 @@ void checkFabricatorKiosk(bool& allPassed) {
             auto sameBar = [&](const SCMiner::KioskReading& r) {
                 return r.list.found && (r.list.bar & bar).area() >= 0.9 * bar.area();
             };
-            const int want = blueprintNamed(demeco.name);
+            const int want = blueprintRow(demeco.name);
             const bool marks = bar.area() > 0 && FabricatorWatch::toMark(anywhere) == want &&
                                FabricatorWatch::toMark(nearBy) == want && FabricatorWatch::toMark(farOff) == want &&
                                sameBar(nearBy) && sameBar(farOff) && sameBar(offPicture) &&
@@ -869,7 +862,7 @@ void checkFabricatorKiosk(bool& allPassed) {
             int sureWrong = 0, readings = 0;
             for (const Pair& pair : pairs) {
                 const Shot& shot = *pair.shot;
-                const int want = blueprintNamed(shot.name);
+                const int want = blueprintRow(shot.name);
                 bool ok = want >= 0;
                 std::string seen;
                 for (const double f : SCALES) {
@@ -1032,7 +1025,7 @@ void checkFabricatorNeighbours(bool& allPassed) {
         // Weighed only in letters the kiosk's tooltips have shown and kept
         // apart: a glyph never seen may be read as another with any certainty
         auto seen = [](const char* a, const char* b) {
-            return SCMiner::kioskLettersSeen(blueprintNamed(a), blueprintNamed(b));
+            return SCMiner::kioskLettersSeen(blueprintRow(a), blueprintRow(b));
         };
         const bool ok = seen("P4-AR Rifle", "P8-AR Rifle") && seen("CSP-68H Backpack", "CSP-68L Backpack") &&
                         seen("CVSA Cannon", "MVSA Cannon") && seen("Cryo-Star SL", "Cryo-Star XL") &&
@@ -1049,18 +1042,12 @@ void checkFabricatorNeighbours(bool& allPassed) {
         // Where the two names differ, written as the other writes it; the
         // reader's own spaces kept; nothing where the difference spans two
         // pieces
-        auto row = [](const char* name) {
-            for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
-                if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
-            }
-            return -1;
-        };
         auto variant = [&](std::vector<std::string> texts, const char* read, const char* other, int piece,
                            const char* text) {
             std::vector<SCMiner::KioskPiece> pieces;
             for (const std::string& t : texts) pieces.push_back({cv::Rect(0, 0, 10, 10), 0, t});
             SCMiner::KioskVariant v;
-            const bool placed = SCMiner::kioskVariant(pieces, row(read), row(other), v);
+            const bool placed = SCMiner::kioskVariant(pieces, blueprintRow(read), blueprintRow(other), v);
             return piece < 0 ? !placed : placed && v.piece == piece && v.text == text;
         };
         const bool written =
@@ -1101,14 +1088,14 @@ void checkFabricatorNeighbours(bool& allPassed) {
             const cv::Mat screen = screenWith(ptu, {rifle}, f);
             const SCMiner::KioskTooltip tip = SCMiner::readKioskTooltip(
                 screen, cv::Point(static_cast<int>(std::lround(1642 * f)), static_cast<int>(std::lround(973 * f))), *lines);
-            bool weighed = tip.neighbours.size() == 1 && tip.neighbours[0].blueprint == blueprintNamed("P8-AR Rifle");
+            bool weighed = tip.neighbours.size() == 1 && tip.neighbours[0].blueprint == blueprintRow("P8-AR Rifle");
             for (const SCMiner::KioskNeighbour& n : tip.neighbours) {
                 weighed &= n.first >= SCMiner::kioskNeighbourMargin() && n.second >= SCMiner::kioskNeighbourMargin();
                 char text[120];
                 std::snprintf(text, sizeof text, " %.2f: %.1f / %.1f", f, n.first, n.second);
                 seen += text;
             }
-            if (weighed && tip.certainty == KioskCertainty::Sure && tip.blueprint == blueprintNamed("P4-AR Rifle") &&
+            if (weighed && tip.certainty == KioskCertainty::Sure && tip.blueprint == blueprintRow("P4-AR Rifle") &&
                 tip.why.find("P8-AR Rifle") != std::string::npos) {
                 sure++;
             }
@@ -1135,7 +1122,7 @@ void checkFabricatorNeighbours(bool& allPassed) {
                 const SCMiner::KioskTooltip tip = SCMiner::readKioskTooltip(
                     screen, cv::Point(static_cast<int>(std::lround(1642 * f)), static_cast<int>(std::lround(973 * f))), *lines);
                 readings++;
-                const int want = blueprintNamed(setNames[i]);
+                const int want = blueprintRow(setNames[i]);
                 if (tip.blueprint == want && tip.certainty != KioskCertainty::None) {
                     named++;
                 } else {

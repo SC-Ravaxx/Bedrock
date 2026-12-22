@@ -109,6 +109,9 @@ cv::Mat besideBuild(const std::string& underTests);
 // use these); null where there is none of that name
 const SCMiner::MiningLaser* laserNamed(const char* name);
 const SCMiner::MiningModule* moduleNamed(const char* name);
+// A blueprint's row in CRAFT_BLUEPRINTS by its name as the table spells it, -1
+// where there is none
+int blueprintRow(const char* name);
 // The ids among `ids` that no generated table has - lasers, modules, gadgets,
 // ships -, joined by ", "; "" where all are there. A check that names table
 // entries asks this first and fails once, naming them, instead of following

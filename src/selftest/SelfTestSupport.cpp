@@ -57,6 +57,13 @@ const SCMiner::MiningModule* moduleNamed(const char* name) {
     return nullptr;
 }
 
+int blueprintRow(const char* name) {
+    for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+        if (std::string_view(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
+    }
+    return -1;
+}
+
 std::string notInTables(std::initializer_list<const char*> ids) {
     std::string missing;
     for (const char* id : ids) {

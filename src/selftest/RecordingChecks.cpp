@@ -541,6 +541,11 @@ void checkSessionRecording(bool& allPassed) {
                            "a check's data folder and fits generation are its own inside its block, and as they were "
                            "after it");
     }
+    // ...a blueprint's row by its name as the table spells it
+    const int pistol = blueprintRow("S-38 Pistol");
+    allPassed &= check(pistol >= 0 && std::string(SCMiner::CRAFT_BLUEPRINTS[pistol].name) == "S-38 Pistol" &&
+                           blueprintRow("s-38 pistol") < 0 && blueprintRow("") < 0,
+                       "a blueprint's row is found by its name as the table spells it, none by another spelling");
 }
 
 }  // namespace selftest_detail

@@ -5,18 +5,6 @@
 #include "MissionBook.h"
 #include "WholeFile.h"
 
-namespace {
-
-// A blueprint's row in CRAFT_BLUEPRINTS by its name, -1 where there is none
-int rowOf(const char* name) {
-    for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
-        if (std::string(SCMiner::CRAFT_BLUEPRINTS[b].name) == name) return b;
-    }
-    return -1;
-}
-
-}  // namespace
-
 namespace selftest_detail {
 
 void checkBlueprintLog(bool& allPassed) {
@@ -76,7 +64,7 @@ void checkBlueprintLog(bool& allPassed) {
                                ContractScan::payoutFor("Additional Resources For Research") == nullptr,
                            "only a contract sure to pay has a payout: not one whose pool goes by region, not a 25 % roll");
 
-        const int marlin = rowOf("Marlin"), rn7 = rowOf("RN-7s"), lawson = rowOf("Lawson Mining Laser");
+        const int marlin = blueprintRow("Marlin"), rn7 = blueprintRow("RN-7s"), lawson = blueprintRow("Lawson Mining Laser");
         auto at = [](const char* time) { return gamelog::at("2026-08-27", time); };
         auto complete = [](const char* title) {
             return std::string("[Notice] <SHUDEvent_OnNotification> Added notification \"Contract Complete: ") + title +
@@ -143,7 +131,7 @@ void checkBlueprintLog(bool& allPassed) {
         const auto* monox = ContractScan::payoutForContract(std::string("CitizensForProsperity_DestroyItems/") + regionA);
         const auto* terminus = ContractScan::payoutForContract(
             "CitizensForProsperity_DestroyItems/CFP_Pyro_RegionC_E_1AsteroidBase_Criminals_BombingRun");
-        const int legs = rowOf("ADP-mk4 Legs Woodland"), shotgun = rowOf("BR-2 Shotgun"), pab = rowOf("PAB-1 Arms");
+        const int legs = blueprintRow("ADP-mk4 Legs Woodland"), shotgun = blueprintRow("BR-2 Shotgun"), pab = blueprintRow("PAB-1 Arms");
         allPassed &= check(ContractScan::payoutFor("Eliminate Fuel Stores") == nullptr &&
                                pays(monox, legs) && !pays(monox, pab) && pays(terminus, pab) && !pays(terminus, legs) &&
                                ContractScan::payoutForContract("CitizensForProsperity_DestroyItems/nothing") == nullptr,
@@ -345,7 +333,7 @@ void checkBlueprintLog(bool& allPassed) {
         live.feedLine(at("11:00:00") + "[Trace] @env_session:  'pub-sc-alpha-470-11638371'", pubScan);
         live.feedLine(at("11:10:00") + gamelog::receivedBlueprint("Marlin"), pubScan);
         live.finishFile(pubScan);
-        const int nightveil = rowOf("Testudo Arms Nightveil"), marlin = rowOf("Marlin");
+        const int nightveil = blueprintRow("Testudo Arms Nightveil"), marlin = blueprintRow("Marlin");
         allPassed &= check(nightveil >= 0 && !live.owned(nightveil) && live.owned(marlin),
                            "a blueprint received in a PTU log that lay in LIVE's folder is not LIVE's");
     }
@@ -356,7 +344,7 @@ void checkBlueprintLog(bool& allPassed) {
         namespace fs = std::filesystem;
         const TempFolder temp("no_row");
         const fs::path& root = temp.made();
-        const int lmg = rowOf("FS-9 LMG");
+        const int lmg = blueprintRow("FS-9 LMG");
         {
             std::ofstream out(root / SCMiner::BlueprintLibrary::FILE_NAME, std::ios::binary);
             out << "payouts\t1\nranks\t1\nshares\t1\ntrades\t1\n"
@@ -398,7 +386,7 @@ void checkBlueprintLog(bool& allPassed) {
         const TempFolder temp("starters");
         const fs::path& root = temp.made();
         const DataFolder ownData(root);
-        const int rifle = rowOf("P4-AR Rifle"), pistol = rowOf("S-38 Pistol");
+        const int rifle = blueprintRow("P4-AR Rifle"), pistol = blueprintRow("S-38 Pistol");
         bool fresh = false, offHolds = false, onAgain = false;
         {
             SCMiner::BlueprintLibrary lib;
@@ -1087,7 +1075,7 @@ void checkComponentGroups(bool& allPassed) {
                            under("Gadget", handheld),
                        "fuel nozzles and mining lasers are under SHIP, trousers under ARMOR & CLOTHING, the mining "
                        "gadgets under HANDHELD");
-    const int pioneer = rowOf("BP_CRAFT_COOL_S04_CNOU_Pioneer");
+    const int pioneer = blueprintRow("BP_CRAFT_COOL_S04_CNOU_Pioneer");
     allPassed &= check(pioneer >= 0 && SCMiner::CRAFT_BLUEPRINTS[pioneer].type == typeOf("Cooler") &&
                            SCMiner::CRAFT_BLUEPRINTS[pioneer].size == 4,
                        "the Pioneer's cooler, whose item the game files lack, is an S4 cooler by its key");
