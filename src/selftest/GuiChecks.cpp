@@ -888,6 +888,26 @@ void checkTourLinks(bool& allPassed) {
                        "(the-forsaken.org/bedrock/discord); no other click of the tour leaves Bedrock");
 }
 
+void checkExplainedTour(bool& allPassed) {
+    // --- Bedrock explained (NewsWindow.cpp): six pages, each with a picture the program carries and that reads as
+    //     one - the last the 2.5 news page's contract in the mobiGlas ---
+    using G = SCMiner::MinerGUI;
+    int carried = 0;
+    for (int page = 0; page < G::EXPLAINED_PAGES; page++) {
+        const unsigned char* bytes = nullptr;
+        size_t size = 0;
+        if (G::EXPLAINED_PICTURES[page] && SCMiner::embeddedResource(G::EXPLAINED_PICTURES[page], &bytes, &size) &&
+            bytes && size > 0 &&
+            !cv::imdecode(cv::Mat(1, (int)size, CV_8UC1, const_cast<unsigned char*>(bytes)), cv::IMREAD_UNCHANGED)
+                 .empty()) {
+            carried++;
+        }
+    }
+    allPassed &= check(G::EXPLAINED_PAGES == 6 && carried == G::EXPLAINED_PAGES &&
+                           std::string(G::EXPLAINED_PICTURES[G::EXPLAINED_PAGES - 1]) == "NEWS_2_5",
+                       "Bedrock explained: each of its 6 pictures is in the program and reads as a picture");
+}
+
 void checkStateColumn(bool& allPassed) {
     // --- The channels' states of Game Telemetry (tour page 1, Settings >
     //     Star Citizen): the values begin after the widest name drawn

@@ -904,7 +904,7 @@ public:
     // The Star Citizen page in view: the app looks at the channels then
     bool gamePageShown() const { return settingsVisible_ && settingsPage_ == PAGE_GAME; }
     // ...and the tour's first page, which shows Game Telemetry's state too
-    bool tourTelemetryShown() const { return newsVisible_ && newsTour_ && tourPage_ == 0; }
+    bool tourTelemetryShown() const { return newsVisible_ && newsTour_ && !newsExplained_ && tourPage_ == 0; }
 
     // ---- the Wallet page: the aUEC from Game Telemetry (Wallet.h) ----
     struct WalletView {
@@ -1136,7 +1136,7 @@ public:
     // the last one leads to the "what's new" card
     void showTour();
     void showTourForShot();
-    void tourPageForShot(int page);   // --screenshot only: page 0..TOUR_PAGES-1
+    void tourPageForShot(int page);   // --screenshot only: page 0..tourPages()-1 of the tour shown
     // --screenshot only: how many places of the page shown take a click of `kind`
     int tourHitsForShot(int kind) const;
     static constexpr int TOUR_PAGES = 12;
@@ -1145,6 +1145,15 @@ public:
     static constexpr const char* TOUR_PICTURES[TOUR_PAGES] = {
         "TOUR_TELEMETRY", "TOUR_LAUNCHER", "TOUR_WALLET",  nullptr,      "TOUR_COMMUNITY", "TOUR_MISSIONS",
         "TOUR_FABRICATOR", "TOUR_HAULING", "TOUR_SIDEBAR", "TOUR_UEX",  "TOUR_LANGUAGES", nullptr};
+    // ...and "Bedrock explained", the same way: the overlay, its strip, its size, the ore under the signal marker,
+    // the keys and the game's language file. Once at the first start of a new install (Application::whatsNewAfter),
+    // and from Settings > General.
+    void showExplained();
+    void showExplainedForShot();
+    static constexpr int EXPLAINED_PAGES = 6;
+    // (the last page's is the 2.5 news page's: a contract in the mobiGlas)
+    static constexpr const char* EXPLAINED_PICTURES[EXPLAINED_PAGES] = {
+        "EXPLAINED_OVERLAY", "EXPLAINED_STRIP", "EXPLAINED_SIZE", "EXPLAINED_MARKER", "EXPLAINED_KEYS", "NEWS_2_5"};
     HWND newsHandle() const { return news_; }
     void paintNewsTo(HDC hdc);
     // The settings, a window of their own behind the gear in the header:
@@ -1945,6 +1954,7 @@ private:
     // Settings > Overlay, "Clicks go through to the game" while the game is in front: on, as before; window.txt
     bool overlayClicksThrough_ = true;
     static constexpr int HIT_CLICKS_THROUGH = 30;   // its box (paintSettings)
+    static constexpr int HIT_EXPLAINED = 31;        // Settings > General's Open for Bedrock explained
     void setOverlayClicksThrough(bool on);
     int overlayStripPx() const;                // the strip's width in the window's pixels, at the overlay's size
     OverlayStrip::Layout stripLayout(float width) const;   // its window in the overlay's own pixels, `width` wide
@@ -3324,11 +3334,12 @@ private:
     HWND shot_ = nullptr;
     bool shotVisible_ = false;
     // The news window: 2.5 first, 2.0 a page on, a tab for each - or 2.6.7's
-    // thank-you, on its own - or 3.0's tour, page after page
+    // thank-you, on its own - or 3.0's tour, page after page, or Bedrock explained
     HWND news_ = nullptr;
     bool newsVisible_ = false;
     bool newsThanks_ = false;
     bool newsTour_ = false;
+    bool newsExplained_ = false;                  // the tour shown is Bedrock explained
     Gdiplus::RectF newsButton_;
     int newsPage_ = 0;                            // 0: 2.5, 1: 2.0
     Gdiplus::RectF newsTabs_[2];
@@ -3347,16 +3358,18 @@ private:
     POINT hoverNews_ = {-1, -1};
     int tourHitAt(POINT at) const;               // index into tourHits_, -1 none
     std::unique_ptr<Gdiplus::Bitmap> tourShots_[TOUR_PAGES];
+    std::unique_ptr<Gdiplus::Bitmap> explainedShots_[EXPLAINED_PAGES];
+    int tourPages() const;                       // of the tour shown
     void paintTour(HDC hdc);
     void drawTour(Gdiplus::Graphics& g, int cw, int ch);
-    void turnTour(int page);                     // to that page, within the six
+    void turnTour(int page);                     // to that page, within the tour's
     void pressTour(const TourHit& hit);
     // UEX's badge for the Ore Finder, made at the height it is drawn at
     std::unique_ptr<Gdiplus::Bitmap> uexBadge_;
     int uexBadgeHeight_ = 0;
     Gdiplus::Bitmap* uexBadge(int height);
     bool createNews();
-    void openNews(bool thanks, bool tour = false);
+    void openNews(bool thanks, bool tour = false, bool explained = false);
     void closeNews();
     void paintNews(HDC hdc);
     // The rock view with an example in it: 0 is 2.0's MOLE twelve metres
@@ -3412,6 +3425,9 @@ private:
     void pickTargetSound();
     void drawTargetSoundRow(Gdiplus::Graphics& g, const Gdiplus::RectF& row, const Gdiplus::Font& buttonFont,
                             const Gdiplus::Font& wordFont);
+    // Settings > General's HELP card: Bedrock explained, and Open (HIT_EXPLAINED)
+    void explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const Gdiplus::Font& titleFont,
+                      const Gdiplus::Font& lineFont, const Gdiplus::Font& buttonFont);
     // The Star Citizen page's Game Telemetry (setGameTelemetry)
     std::vector<GameTelemetry::Channel> telemetryChannels_;
     int telemetryWanted_ = -1;

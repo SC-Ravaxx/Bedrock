@@ -116,6 +116,15 @@ void ShotRun::shootNews() {
     }
     gui.hideNewsForShot();
     pump();
+    // ...and Bedrock explained: the same window, every page of it
+    gui.showExplainedForShot();
+    for (int page = 0; page < SCMiner::MinerGUI::EXPLAINED_PAGES; page++) {
+        gui.tourPageForShot(page);
+        pump();
+        if (gui.newsHandle()) shoot(gui.newsHandle(), "explained_" + std::to_string(page + 1) + ".png", true);
+    }
+    gui.hideNewsForShot();
+    pump();
 }
 
 }  // namespace SCMiner::dev_detail

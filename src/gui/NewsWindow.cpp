@@ -1,7 +1,10 @@
 // The update news window and 3.0's tour in it: the pages, the live rock
-// view demo, the pictures and the window's messages.
+// view demo, the pictures and the window's messages - and Bedrock explained,
+// a tour of its own in the same frame.
 #include "GuiInternal.h"
 #include "Lang.h"
+
+#include <array>
 
 namespace SCMiner {
 
@@ -32,14 +35,18 @@ void MinerGUI::showNews() { openNews(false); }
 
 void MinerGUI::showThanks() { openNews(true); }
 
-void MinerGUI::openNews(bool thanks, bool tour) {
+void MinerGUI::openNews(bool thanks, bool tour, bool explained) {
     if (!news_ && !createNews()) return;
     newsVisible_ = true;
     newsThanks_ = thanks;
-    newsTour_ = tour;
+    newsTour_ = tour || explained;
+    newsExplained_ = explained;
     newsPage_ = 0;   // the newest first
     tourPage_ = 0;
-    SetWindowTextW(news_, tour ? tr(L"Bedrock 3.1") : thanks ? L"Bedrock " BEDROCK_VERSION_W : tr(L"Bedrock 2.5"));
+    SetWindowTextW(news_, explained ? tr(L"Bedrock explained")
+                          : tour    ? tr(L"Bedrock 3.1")
+                          : thanks  ? L"Bedrock " BEDROCK_VERSION_W
+                                    : tr(L"Bedrock 2.5"));
     if (headless_) {
         SetWindowPos(news_, HWND_BOTTOM, -32000, -30000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     } else {
@@ -607,7 +614,7 @@ LRESULT MinerGUI::handleNewsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
                 } else if (wParam == VK_RIGHT || wParam == VK_NEXT) {
                     turnTour(tourPage_ + 1);
                 } else if (wParam == VK_RETURN) {
-                    if (tourPage_ >= TOUR_PAGES - 1) closeNews();
+                    if (tourPage_ >= tourPages() - 1) closeNews();
                     else turnTour(tourPage_ + 1);
                 } else {
                     break;
@@ -646,12 +653,119 @@ LRESULT MinerGUI::handleNewsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
 // ---------------------------------------------------------------------------
 void MinerGUI::showTour() { openNews(false, true); }
 
+// ---------------------------------------------------------------------------
+// "Bedrock explained", in the tour's frame: how the overlay works - over the
+// game, its icons, its size and place, the ore under the signal marker, the
+// keys - and the game's language file with a language pack. Once at the first
+// start of a new install, and from Settings > General.
+// ---------------------------------------------------------------------------
+namespace {
+
+// A page: its title (none on the first, which carries the tour's name), its
+// lead line, up to three paragraphs, a faint line under them and the caption
+// of its picture (MinerGUI::EXPLAINED_PICTURES). As the code has it on 22 Dec
+// 2026: the strip's click from the game (OverlayStrip::pointerTakesStrip,
+// bringUpOverGame), the windows key (Windows only), Settings > Overlay, the
+// marker label (MarkerLabel.h), the keys of processMessages, GameTexts.h.
+struct ExplainedPage {
+    const wchar_t* title;
+    const wchar_t* lead;
+    std::array<const wchar_t*, 3> paragraphs;
+    const wchar_t* foot;
+    const wchar_t* caption;
+};
+
+#ifdef _WIN32
+// the windows key is a Windows one (OverlayStrip::holdsWindowsKey)
+constexpr const wchar_t* DELETE_WAY = TR_NOOP(
+    L"Or press Delete: Bedrock\u2019s open windows come in front of the game, and Delete again goes back to it.");
+constexpr const wchar_t* DELETE_KEY =
+    TR_NOOP(L"Delete, also in the game: Bedrock\u2019s open windows in front of the game, and back.");
+constexpr const wchar_t* MARKER_WHERE = nullptr;
+#else
+constexpr const wchar_t* DELETE_WAY = nullptr;
+constexpr const wchar_t* DELETE_KEY = nullptr;
+// a game read through X11, or through the portal with its monitor or its full-screen window shared (MarkerLabelX11.h)
+constexpr const wchar_t* MARKER_WHERE =
+    TR_NOOP(L"On Linux it needs the game under X11 or XWayland, or its screen shared, or its window in full screen.");
+#endif
+
+const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
+    {nullptr,
+     TR_NOOP(L"The overlay: Bedrock over the game."),
+     {TR_NOOP(L"O, or the Overlay button, turns the main window into the overlay \u2013 small, and over the game. Full "
+              L"on the overlay turns it back."),
+      TR_NOOP(L"It shows the signature\u2019s matches. While the game\u2019s scan panel is open it shows the rock: its "
+              L"figures, the ores in it with their quality and SCU, whether your laser breaks it \u2013 in the MOLE "
+              L"with which head \u2013 and whether it needs a gadget."),
+      nullptr},
+     TR_NOOP(L"Your ship and its fit stand on the last line."),
+     TR_NOOP(L"Example rock")},
+    {TR_NOOP(L"Windows over the game"),
+     TR_NOOP(L"Hold F, as in the game, and click an icon beside the overlay."),
+     {TR_NOOP(L"The icons open the Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes. Where the game shows "
+              L"its pointer \u2013 F held, or the mobiGlas open \u2013 a click opens the window over the game, and a "
+              L"second click closes it. The game keeps the keyboard."),
+      TR_NOOP(L"Every other click goes through the overlay to the game."), DELETE_WAY},
+     TR_NOOP(L"Or untick Settings \u203A Overlay \u203A Clicks go through to the game: the overlay\u2019s buttons then "
+             L"work without Alt-Tab."),
+     nullptr},
+    {TR_NOOP(L"Size and place"),
+     TR_NOOP(L"As large as your screen needs."),
+     {TR_NOOP(L"Settings \u203A Overlay sets its opacity, its text size and its size \u2013 the icons beside it grow "
+              L"with it. On the overlay, drag its lower right corner, or change the text size with Ctrl + and Ctrl -."),
+      TR_NOOP(L"To move it, bring Bedrock in front and drag it anywhere: over the game it stays put. The six dots "
+              L"under the icons move them on their own; a double click on them puts them back beside the overlay."),
+      nullptr},
+     TR_NOOP(L"Bedrock keeps where both stand."),
+     TR_NOOP(L"Settings \u203A Overlay")},
+    {TR_NOOP(L"Ore under the signal marker"),
+     TR_NOOP(L"The ore, right under the game\u2019s signal marker."),
+     {TR_NOOP(L"While you scan, Bedrock puts the ore a signature stands for under the game\u2019s signal marker and "
+              L"moves it with the marker as you look around \u2013 for an exact match only. A target ore blinks red "
+              L"for 10 seconds."),
+      TR_NOOP(L"On or off under Settings \u203A Overlay \u203A Ore under the signal marker."), nullptr},
+     MARKER_WHERE,
+     nullptr},
+    {TR_NOOP(L"Keys"),
+     TR_NOOP(L"The keys a miner needs."),
+     {TR_NOOP(L"In Bedrock\u2019s window: L starts and stops the live scan, O switches to the overlay and back, and F, "
+              L"R, B, G and N open the Ore Finder, Refinery, Blueprints, Missions and Notes. F1 shows every key."),
+      TR_NOOP(L"Anywhere, also in the game: Ctrl+Alt+S saves a snapshot of what Bedrock saw into its debug folder. "
+              L"Send it under Community \u203A Feedback with a line on what was wrong \u2013 Attach debug folder is "
+              L"ticked."),
+      DELETE_KEY},
+     nullptr,
+     nullptr},
+    {TR_NOOP(L"The game\u2019s language file"),
+     TR_NOOP(L"Your blueprints and component names in the game \u2013 with StarStrings too."),
+     {TR_NOOP(L"Tick the boxes at the top of the Blueprints window, or under Settings \u203A Star Citizen: contracts "
+              L"that pay out blueprints get [BP] in their title and list them, the ones you don\u2019t own yet in "
+              L"blue. Components get class, size and grade, Mil/1/D Tundra, and missiles their tracking signal and "
+              L"size, [IR10]."),
+      TR_NOOP(L"Bedrock writes the game\u2019s language file for that, and the game reads it at its next start. A "
+              L"language pack such as StarStrings is saved beside it as global.ini.before-bedrock and comes back "
+              L"when you untick both boxes."),
+      TR_NOOP(L"Bedrock reads StarStrings\u2019 short panel words \u2013 MASS, RES, INST \u2013 too. A translation "
+              L"into another game language is left as it is: the marks are English only.")},
+     nullptr,
+     TR_NOOP(L"In game: blueprints in blue are not owned yet.")},
+};
+
+}  // namespace
+
 void MinerGUI::showTourForShot() { showTour(); }
+
+void MinerGUI::showExplained() { openNews(false, false, true); }
+
+void MinerGUI::showExplainedForShot() { showExplained(); }
 
 void MinerGUI::tourPageForShot(int page) { turnTour(page); }
 
+int MinerGUI::tourPages() const { return newsExplained_ ? EXPLAINED_PAGES : TOUR_PAGES; }
+
 void MinerGUI::turnTour(int page) {
-    page = std::clamp(page, 0, TOUR_PAGES - 1);
+    page = std::clamp(page, 0, tourPages() - 1);
     if (page == tourPage_) return;
     tourPage_ = page;
     if (news_) InvalidateRect(news_, nullptr, FALSE);
@@ -687,7 +801,7 @@ void MinerGUI::pressTour(const TourHit& hit) {
             turnTour(hit.page);
             break;
         case 2:   // Next, or Done on the last page
-            if (tourPage_ >= TOUR_PAGES - 1) closeNews();
+            if (tourPage_ >= tourPages() - 1) closeNews();
             else turnTour(tourPage_ + 1);
             break;
         case 4:   // every change, on the main window's card
@@ -747,19 +861,21 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     leftMid.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
     const POINT hover = hoverNews_;
     const int page = tourPage_;
-    const bool last = page == TOUR_PAGES - 1;
+    const int pages = tourPages();
+    const bool last = page == pages - 1;
 
     // What the first two pages offer, known before the way between the pages
     // is drawn: while a page offers its switch, the switch is the page's one
-    // amber button and Next steps back
+    // amber button and Next steps back (3.1's tour alone)
     bool telemetryAny = false, telemetryAllOn = true;
     for (const GameTelemetry::Channel& c : telemetryChannels_) {
         if (!c.hasOption) continue;
         telemetryAny = true;
         telemetryAllOn = telemetryAllOn && c.on;
     }
-    const bool telemetryOffered = page == 0 && telemetryAny && !telemetryAllOn && telemetryWanted_ != 1;
-    const bool launcherOffered = page == 1 && launcherStartAvailable_ && !launcherStartOn_;
+    const bool telemetryOffered =
+        !newsExplained_ && page == 0 && telemetryAny && !telemetryAllOn && telemetryWanted_ != 1;
+    const bool launcherOffered = !newsExplained_ && page == 1 && launcherStartAvailable_ && !launcherStartOn_;
     const bool offering = telemetryOffered || launcherOffered;
 
     // The way between the pages, in the same place on all of them - worked
@@ -784,8 +900,8 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
     // a dot for each page, the one shown in amber; a dot is a way to its page
     // - closer together past nine pages, so "Esc to close" still fits
     float dx = next.GetRight() + scaleF(18);
-    const float dotW = scaleF(TOUR_PAGES > 9 ? 10 : 13), dotD = scaleF(7);
-    for (int i = 0; i < TOUR_PAGES; i++) {
+    const float dotW = scaleF(pages > 9 ? 10 : 13), dotD = scaleF(7);
+    for (int i = 0; i < pages; i++) {
         const Gdiplus::RectF spot(dx, by, dotW, bh);
         const bool on = i == page;
         Gdiplus::SolidBrush dot(on ? COL_ACCENT : isHot(hover, spot) ? COL_TEXT_DIM : COL_TEXT_FAINT);
@@ -801,7 +917,7 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
                      &leftMid, &faintBrush);
 
     // The words, on the left: the title - the first page's in two colours,
-    // as 2.5's was - then the paragraphs
+    // as 2.5's was: the name, and the tour's word in amber - then the paragraphs
     float y = scaleF(24);
     const auto title = [&](const wchar_t* words) {
         const Gdiplus::PointF at(M - scaleF(2), y);
@@ -809,7 +925,8 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
             g.DrawString(L"Bedrock", -1, &titleFont, at, &textBrush);
             Gdiplus::RectF name;
             g.MeasureString(L"Bedrock", -1, &titleFont, at, &name);
-            g.DrawString(L"3.1", -1, &titleFont, Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
+            g.DrawString(newsExplained_ ? tr(L"explained") : L"3.1", -1, &titleFont,
+                         Gdiplus::PointF(at.X + name.Width, y), &accentBrush);
         } else {
             g.DrawString(words, -1, &titleFont, at, &textBrush);
         }
@@ -877,6 +994,19 @@ void MinerGUI::drawTour(Gdiplus::Graphics& g, int cw, int ch) {
         }
         y += scaleF(20);
     };
+
+    // Bedrock explained: a page of words from EXPLAINED, and its picture
+    if (newsExplained_) {
+        const ExplainedPage& words = EXPLAINED[(size_t)page];
+        title(words.title ? tr(words.title) : nullptr);
+        para(tr(words.lead), leadFont, textBrush, 14, textW);
+        for (const wchar_t* one : words.paragraphs) {
+            if (one) para(tr(one), bodyFont, dimBrush, 14, textW);
+        }
+        if (words.foot) para(tr(words.foot), statusFont, faintBrush, 0, textW);
+        picture(EXPLAINED_PICTURES[page], explainedShots_[page], words.caption ? tr(words.caption) : L"");
+        return;
+    }
 
     switch (page) {
         case 0: {

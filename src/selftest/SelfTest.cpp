@@ -148,6 +148,7 @@ int runSelfTest() {
     checkFormatNumber(allPassed);
     checkStateColumn(allPassed);
     checkTourLinks(allPassed);
+    checkExplainedTour(allPassed);
     checkSystemWideKeys(allPassed);
     checkToolWindowKeys(allPassed);
     checkWaylandWindows(allPassed);

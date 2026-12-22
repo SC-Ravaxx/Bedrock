@@ -137,6 +137,14 @@ TOUR_HAULING RCDATA "tour_hauling.png"
 TOUR_SIDEBAR RCDATA "tour_sidebar.png"
 TOUR_UEX RCDATA "tour_uex.png"
 TOUR_LANGUAGES RCDATA "tour_languages.png"
+// Bedrock explained's pictures (MinerGUI::EXPLAINED_PICTURES): the overlay on
+// a rock, its strip with the game's pointer on an icon, Settings > Overlay's
+// sizes and its box for the signal marker, the keys
+EXPLAINED_OVERLAY RCDATA "explained_overlay.png"
+EXPLAINED_STRIP RCDATA "explained_strip.png"
+EXPLAINED_SIZE RCDATA "explained_size.png"
+EXPLAINED_MARKER RCDATA "explained_marker.png"
+EXPLAINED_KEYS RCDATA "explained_keys.png"
 // The Datarunner's introduction: a commodity terminal in the game, and a
 // row of Bedrock's being checked
 INTRO_TERMINAL RCDATA "intro_terminal.jpg"

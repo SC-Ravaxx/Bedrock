@@ -132,6 +132,11 @@ BEDROCK_BLOB(bedrock_blob_tour_uex, BEDROCK_RES_DIR "/tour_uex.png")
 BEDROCK_BLOB(bedrock_blob_tour_community, BEDROCK_RES_DIR "/tour_community.png")
 BEDROCK_BLOB(bedrock_blob_tour_fabricator, BEDROCK_RES_DIR "/tour_fabricator.png")
 BEDROCK_BLOB(bedrock_blob_tour_languages, BEDROCK_RES_DIR "/tour_languages.png")
+BEDROCK_BLOB(bedrock_blob_explained_overlay, BEDROCK_RES_DIR "/explained_overlay.png")
+BEDROCK_BLOB(bedrock_blob_explained_strip, BEDROCK_RES_DIR "/explained_strip.png")
+BEDROCK_BLOB(bedrock_blob_explained_size, BEDROCK_RES_DIR "/explained_size.png")
+BEDROCK_BLOB(bedrock_blob_explained_marker, BEDROCK_RES_DIR "/explained_marker.png")
+BEDROCK_BLOB(bedrock_blob_explained_keys, BEDROCK_RES_DIR "/explained_keys.png")
 BEDROCK_BLOB(bedrock_blob_intro_terminal, BEDROCK_RES_DIR "/intro_terminal.jpg")
 BEDROCK_BLOB(bedrock_blob_intro_row, BEDROCK_RES_DIR "/intro_row.png")
 // ...and the faces the layout was measured in, or their metric twins: the
@@ -295,6 +300,11 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"TOUR_COMMUNITY", bedrock_blob_tour_community_start, bedrock_blob_tour_community_end},
         {"TOUR_FABRICATOR", bedrock_blob_tour_fabricator_start, bedrock_blob_tour_fabricator_end},
         {"TOUR_LANGUAGES", bedrock_blob_tour_languages_start, bedrock_blob_tour_languages_end},
+        {"EXPLAINED_OVERLAY", bedrock_blob_explained_overlay_start, bedrock_blob_explained_overlay_end},
+        {"EXPLAINED_STRIP", bedrock_blob_explained_strip_start, bedrock_blob_explained_strip_end},
+        {"EXPLAINED_SIZE", bedrock_blob_explained_size_start, bedrock_blob_explained_size_end},
+        {"EXPLAINED_MARKER", bedrock_blob_explained_marker_start, bedrock_blob_explained_marker_end},
+        {"EXPLAINED_KEYS", bedrock_blob_explained_keys_start, bedrock_blob_explained_keys_end},
         {"INTRO_TERMINAL", bedrock_blob_intro_terminal_start, bedrock_blob_intro_terminal_end},
         {"INTRO_ROW", bedrock_blob_intro_row_start, bedrock_blob_intro_row_end},
         {"APPICON", bedrock_blob_appicon_start, bedrock_blob_appicon_end},

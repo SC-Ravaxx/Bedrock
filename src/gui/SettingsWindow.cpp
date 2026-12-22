@@ -954,6 +954,33 @@ void MinerGUI::markerLabelClicked(const SettingsHit& hit, bool ticked, const Mar
     if (hit.kind == HIT_MARKER_LABEL && tell) tell(!ticked);
 }
 
+// Settings > General's HELP card, `card` its place: a line on Bedrock explained and Open beside it (HIT_EXPLAINED),
+// the card's look and its head as paintSettings draws its others
+void MinerGUI::explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card, const Gdiplus::Font& titleFont,
+                            const Gdiplus::Font& lineFont, const Gdiplus::Font& buttonFont) {
+    fillRoundRect(g, card, scaleF(R_CARD), COL_CARD);
+    cardLight(g, card, scaleF(R_CARD), scaleF(44));
+    cardEdge(g, card, scaleF(R_CARD));
+    Gdiplus::Font headFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
+    g.DrawString(tr(L"HELP"), -1, &headFont, Gdiplus::PointF(card.X + scaleF(16), card.Y + scaleF(14)), &faintBrush);
+    const Gdiplus::RectF row(card.X + scaleF(12), card.Y + scaleF(38), card.Width - scaleF(24), scaleF(46));
+    fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
+    const wchar_t* open = tr(L"Open");
+    const float openW = lineWidth(g, open, buttonFont) + scaleF(28);
+    const Gdiplus::RectF button(row.GetRight() - scaleF(10) - openW, row.Y + scaleF(10), openW, scaleF(26));
+    drawButton(g, button, open, buttonFont, ButtonKind::Secondary, isHot(hoverSettings_, button), scaleF(R_CONTROL));
+    settingsHits_.push_back({button, HIT_EXPLAINED, 0});
+    Gdiplus::StringFormat oneLine;
+    oneLine.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    oneLine.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+    const float tx = row.X + scaleF(12), tw = button.X - scaleF(12) - tx;
+    g.DrawString(tr(L"Bedrock explained"), -1, &titleFont, Gdiplus::RectF(tx, row.Y + scaleF(6), tw, scaleF(18)),
+                 &oneLine, &textBrush);
+    g.DrawString(tr(L"How the overlay, its icons and the game\u2019s language file work"), -1, &lineFont,
+                 Gdiplus::RectF(tx, row.Y + scaleF(25), tw, scaleF(16)), &oneLine, &dimBrush);
+}
+
 // As paintSettings lays the OVERLAY card out: 440 wide, a box row 12 in from
 // each side, and in the row tickRow's box 12 in and 13 wide, the words 10
 // after it and 10 short of the row's end
@@ -1268,6 +1295,9 @@ void MinerGUI::paintSettings(HDC hdc) {
                 drawTargetSoundRow(g, Gdiplus::RectF(col2X + scaleF(12), y3 + scaleF(80), colW - scaleF(24), scaleF(26)),
                                    chipFont, labelFont);
             }
+            // ...and under it the way back to Bedrock explained, the tour a new install opens with
+            explainedRow(g, Gdiplus::RectF(col2X, top + scaleF(84) + colGap + scaleF(120) + colGap, colW, scaleF(98)),
+                         rowTitleFont, labelFont, chipFont);
         }
 
         // ---- Star Citizen: what Bedrock may change in the game's files ----
@@ -1859,6 +1889,9 @@ LRESULT MinerGUI::handleSettingsMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         break;
                     case HIT_CLICKS_THROUGH:
                         setOverlayClicksThrough(!overlayClicksThrough_);
+                        break;
+                    case HIT_EXPLAINED:
+                        showExplained();
                         break;
                     case HIT_PASSPHRASE:
                         passphraseClick(hwnd, px);

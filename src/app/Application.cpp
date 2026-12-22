@@ -986,6 +986,9 @@ void Application::maybeShowWhatsNew() {
         case WhatsNew::Nothing:
             break;
     }
+    // ...and a new install instead: how the overlay and the game's language file work, once (Settings > General
+    // opens it again)
+    if (firstEverRun) gui_->showExplained();
 }
 
 Application::WhatsNew Application::whatsNewAfter(const std::string& seen, const std::string& version,
