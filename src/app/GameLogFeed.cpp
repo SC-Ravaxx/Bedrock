@@ -363,7 +363,7 @@ void Application::pollLibrary() {
             pushContracts();
         }
         if (gui_) gui_->tickContracts();
-        if (gui_) gui_->tickUexOffer();
+        if (gui_) gui_->tickStartCards();
     }
     if (changed) {
         // A blueprint just received: the game's texts are rewritten for its

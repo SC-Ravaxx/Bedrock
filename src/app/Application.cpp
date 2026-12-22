@@ -658,7 +658,13 @@ void Application::runWithGUI(HINSTANCE hInstance) {
 
     gui_->show();
 
-    // ...and, once, what changed since the version they had
+    // ...and, once, what changed since the version they had - and Bedrock explained, once per install, remembered
+    // as soon as it is open, however it was opened
+    gui_->setExplainedShownCallback([this]() {
+        if (explainedShown_) return;
+        explainedShown_ = true;
+        saveRegionConfig();
+    });
     maybeShowWhatsNew();
     // UEX, offered once: at the first start, when nobody has a key in yet.
     // It waits for the window to be free. A build without Bedrock's app token
@@ -948,7 +954,9 @@ void Application::setAutoTrack(bool enabled) {
 // would be exactly the thing it is trying not to be.
 //
 // A first-ever run is not an update. Nothing is new about a program someone
-// is opening for the first time, so the first start only writes the marker.
+// is opening for the first time, so the first start only writes the marker -
+// and offers Bedrock explained, as every start does until it was open once
+// (startShows), new install or update alike.
 // region_config.txt is the tell - it is written as soon as anything is
 // changed or the app is closed, so anyone who has used Bedrock before has one.
 void Application::maybeShowWhatsNew() {
@@ -961,16 +969,19 @@ void Application::maybeShowWhatsNew() {
     }
     while (!seen.empty() && (seen.back() == '\r' || seen.back() == ' '))
         seen.pop_back();
-    if (seen == BEDROCK_VERSION) return;
-
     std::error_code ec;
     const bool firstEverRun =
         seen.empty() && !std::filesystem::exists(dataPath(REGION_CONFIG_FILE), ec);
+    const StartShows shows = startShows(seen, BEDROCK_VERSION, firstEverRun, explainedShown_);
+    // Bedrock explained whatever the version: it opens once what comes up below is closed (tickStartCards)
+    if (shows.explained) gui_->offerExplained();
+    if (seen == BEDROCK_VERSION) return;
+
     {
         std::ofstream out(marker, std::ios::trunc);
         if (out.is_open()) out << BEDROCK_VERSION << std::endl;
     }
-    switch (whatsNewAfter(seen, BEDROCK_VERSION, firstEverRun)) {
+    switch (shows.whatsNew) {
         case WhatsNew::Tour:
             gui_->showTour();
             break;
@@ -986,9 +997,14 @@ void Application::maybeShowWhatsNew() {
         case WhatsNew::Nothing:
             break;
     }
-    // ...and a new install instead: how the overlay and the game's language file work, once (Settings > General
-    // opens it again)
-    if (firstEverRun) gui_->showExplained();
+}
+
+Application::StartShows Application::startShows(const std::string& seen, const std::string& version,
+                                                bool firstEverRun, bool explainedShown) {
+    StartShows shows;
+    shows.whatsNew = whatsNewAfter(seen, version, firstEverRun);
+    shows.explained = !explainedShown;
+    return shows;
 }
 
 Application::WhatsNew Application::whatsNewAfter(const std::string& seen, const std::string& version,
@@ -1106,6 +1122,8 @@ void Application::saveRegionConfig() {
         file << "uexreport=" << uexReportSince_ << std::endl;
         // ...and whether the first start's offer of it was made
         file << "uexoffered=" << (uexOffered_ ? 1 : 0) << std::endl;
+        // ...and whether Bedrock explained was open once: it comes up by itself until then (startShows)
+        file << "explained_shown=" << (explainedShown_ ? 1 : 0) << std::endl;
         // UEX Datarunner: 0, or when the player turned it on (on the UEX card)
         file << "datarunner=" << datarunnerSince_ << std::endl;
         // ...whether its pages final and sure go without a click: off until
@@ -1249,6 +1267,7 @@ void Application::loadRegionConfig() {
                 else if (key == "stats") statsWanted_ = (value != 0);
                 else if (key == "uex") uexWanted_ = (value != 0);
                 else if (key == "uexoffered") uexOffered_ = (value != 0);
+                else if (key == "explained_shown") explainedShown_ = (value != 0);
                 else if (key == "datarunnerintro") datarunnerIntroOff_ = (value == 0);
                 // gametexts=1: the box in the Blueprints window - see GameTexts
                 else if (key == "gametexts") gameTextsWanted_ = (value != 0);

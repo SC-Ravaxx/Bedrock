@@ -132,14 +132,10 @@ void MinerGUI::closeUexWelcome() {
     if (onUexAccount_) onUexAccount_(5, "");
 }
 
-void MinerGUI::tickUexOffer() {
-    if (!uexOfferPending_ || headless_ || overlayMode_ || !hwnd_ || !IsWindowVisible(hwnd_)) return;
-    if (keysOpen_ || aboutOpen_ || backupOpen_ || whatsNewOpen_ || loadoutOpen_ || newsVisible_ || lookingOpen_ ||
-        shipPickerOpen_ || placePickerOpen_ || datarunnerOpen_) {
-        return;
-    }
-    uexOfferPending_ = false;
-    showUexWelcome(1);
+bool MinerGUI::startCardWaits() const {
+    if (headless_ || overlayMode_ || !hwnd_ || !IsWindowVisible(hwnd_)) return true;
+    return keysOpen_ || aboutOpen_ || backupOpen_ || whatsNewOpen_ || loadoutOpen_ || newsVisible_ || lookingOpen_ ||
+           shipPickerOpen_ || placePickerOpen_ || datarunnerOpen_ || uexWelcome_.step;
 }
 
 void MinerGUI::openUexWelcomeForShot(int step) {

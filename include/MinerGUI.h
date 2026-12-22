@@ -247,10 +247,21 @@ public:
     void datarunnerIntroForShot(int step, bool ticked);
     void closeDatarunnerIntroForShot();
     // At the first start, UEX offered over the main window, once it is free -
-    // no other card, no news window (the application calls tickUexOffer each
-    // tick)
+    // no other card, no news window (the application calls tickStartCards
+    // each tick)
     void offerUex() { uexOfferPending_ = true; }
-    void tickUexOffer();
+    // ...and Bedrock explained, once per install (Application::startShows): offered at the start, opened when the
+    // window is free - after What's New or the 3.1 tour, before the UEX offer (nextStartCard) - and the app told as
+    // it opens, however it was opened (setExplainedShownCallback): opened once, it is not offered again
+    void offerExplained() { explainedPending_ = true; }
+    void tickStartCards();
+    using ExplainedShownCallback = std::function<void()>;
+    void setExplainedShownCallback(ExplainedShownCallback callback) { onExplainedShown_ = std::move(callback); }
+    // Which of the start's waiting things opens now, one at a time (his word 22 Dec 2026): none while the window is
+    // busy - a card over it (What's New), the news window (the 3.1 tour), the overlay -, then Bedrock explained, then
+    // the UEX offer. Public for the self-test.
+    enum class StartCard { None, Explained, UexOffer };
+    static StartCard nextStartCard(bool windowBusy, bool explainedWaiting, bool uexWaiting);
     // UEX Datarunner (Datarunner.h): the pictures of a commodity terminal the
     // player took with the game's Print Screen, waiting for them to be
     // checked, and what came of those sent (Application::pushDatarunner).
@@ -1146,10 +1157,21 @@ public:
         "TOUR_TELEMETRY", "TOUR_LAUNCHER", "TOUR_WALLET",  nullptr,      "TOUR_COMMUNITY", "TOUR_MISSIONS",
         "TOUR_FABRICATOR", "TOUR_HAULING", "TOUR_SIDEBAR", "TOUR_UEX",  "TOUR_LANGUAGES", nullptr};
     // ...and "Bedrock explained", the same way: the overlay, its strip, its size, the ore under the signal marker,
-    // the keys and the game's language file. Once at the first start of a new install (Application::whatsNewAfter),
-    // and from Settings > General.
+    // the keys and the game's language file. Once per install at a start (offerExplained), and from Settings >
+    // General any time.
     void showExplained();
     void showExplainedForShot();
+    // --screenshot only: Bedrock explained up in the news window
+    bool explainedUpForShot() const { return newsVisible_ && newsExplained_; }
+    // --screenshot only: a click on Settings > General's Open for Bedrock explained, as the mouse gives it; false
+    // where the card is not drawn
+    bool clickExplainedOpenForShot();
+    // Settings > General's HELP card laid out in `card`: its row, and Open at the row's right, `openW` wide (the
+    // word and its room); `unit` a pixel at the window's scale. Public for the self-test.
+    struct HelpCard {
+        Gdiplus::RectF row, open;
+    };
+    static HelpCard helpCard(const Gdiplus::RectF& card, float unit, float openW);
     static constexpr int EXPLAINED_PAGES = 6;
     // (the last page's is the 2.5 news page's: a contract in the mobiGlas)
     static constexpr const char* EXPLAINED_PICTURES[EXPLAINED_PAGES] = {
@@ -2679,6 +2701,11 @@ private:
     UexCardView uexCard_;            // over the Ore Finder
     UexCardView uexWelcome_;         // over the main window
     bool uexOfferPending_ = false;
+    bool explainedPending_ = false;  // Bedrock explained offered at the start, not open yet (offerExplained)
+    ExplainedShownCallback onExplainedShown_;
+    // The window busy for the start's things (tickStartCards): hidden, the overlay, headless, a card or the news
+    // window up
+    bool startCardWaits() const;
     // The UEX Datarunner's card over the main window: the picture shown, its
     // rows scrolled, the value being typed or the list dropped, what can be
     // pressed; the pieces of the pictures at the size they are drawn

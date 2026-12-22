@@ -125,6 +125,18 @@ void ShotRun::shootNews() {
     }
     gui.hideNewsForShot();
     pump();
+    // ...and open again from Settings > General's card, as a click there opens it - after it was open once
+    gui.openSettingsForShot();
+    gui.settingsPageForShot(MinerGUI::PAGE_GENERAL);
+    pump();
+    if (gui.settingsHandle()) shoot(gui.settingsHandle(), "explained_settings.png", true);
+    const bool clicked = gui.clickExplainedOpenForShot();
+    pump();
+    std::cout << "Settings > General, Open: clicked " << clicked << ", Bedrock explained up "
+              << gui.explainedUpForShot() << std::endl;
+    gui.hideNewsForShot();
+    gui.hideSettingsForShot();
+    pump();
 }
 
 }  // namespace SCMiner::dev_detail

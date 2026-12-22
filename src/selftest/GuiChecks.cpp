@@ -908,6 +908,46 @@ void checkExplainedTour(bool& allPassed) {
                        "Bedrock explained: each of its 6 pictures is in the program and reads as a picture");
 }
 
+void checkExplainedAtStart(bool& allPassed) {
+    // --- Bedrock explained at a start (his word 22 Dec 2026: everyone sees it once with the next version): once per
+    //     install, new or updated, whatever version came before; after What's New, before the UEX offer, one at a
+    //     time; Settings > General's card for it any time ---
+    using SCMiner::Application;
+    using G = SCMiner::MinerGUI;
+    using W = Application::WhatsNew;
+    using C = G::StartCard;
+    const Application::StartShows fresh = Application::startShows("", "3.1.2", true, false);
+    const Application::StartShows update = Application::startShows("3.1.1", "3.1.2", false, false);
+    const Application::StartShows same = Application::startShows("3.1.1", "3.1.1", false, false);
+    allPassed &= check(fresh.whatsNew == W::Nothing && fresh.explained && update.whatsNew == W::Card &&
+                           update.explained && same.whatsNew == W::Nothing && same.explained,
+                       "Bedrock explained at a start: a new install, an update from 3.1.1 (seen_version.txt 3.1.1; "
+                       "What's New too) and a start of the same version offer it while it was never open");
+    const Application::StartShows again = Application::startShows("3.1.1", "3.1.2", false, true);
+    allPassed &= check(!again.explained && again.whatsNew == W::Card &&
+                           !Application::startShows("3.1.2", "3.1.2", false, true).explained,
+                       "...open once (explained_shown=1), it is not offered again; the next version's What's New "
+                       "still is");
+    allPassed &= check(G::nextStartCard(true, true, true) == C::None &&
+                           G::nextStartCard(false, true, true) == C::Explained &&
+                           G::nextStartCard(true, false, true) == C::None &&
+                           G::nextStartCard(false, false, true) == C::UexOffer &&
+                           G::nextStartCard(false, false, false) == C::None,
+                       "...one at a time: nothing over What's New or the news window, Bedrock explained once they "
+                       "are closed, the first start's UEX offer after it");
+    bool inside = true;
+    for (const float unit : {1.0f, 1.25f}) {
+        const Gdiplus::RectF card(500 * unit, 300 * unit, 440 * unit, 98 * unit);
+        const G::HelpCard laid = G::helpCard(card, unit, 62 * unit);
+        inside &= laid.row.X >= card.X && laid.row.GetRight() <= card.GetRight() &&
+                  laid.row.GetBottom() <= card.GetBottom() && laid.open.GetRight() <= laid.row.GetRight() &&
+                  laid.open.X > laid.row.X + 300 * unit && laid.open.Y >= laid.row.Y &&
+                  laid.open.GetBottom() <= laid.row.GetBottom();
+    }
+    allPassed &= check(inside, "Settings > General's HELP card: Open for Bedrock explained inside it, at its row's "
+                               "right, at 100 and 125 %");
+}
+
 void checkStateColumn(bool& allPassed) {
     // --- The channels' states of Game Telemetry (tour page 1, Settings >
     //     Star Citizen): the values begin after the widest name drawn

@@ -283,6 +283,7 @@ void checkFormatNumber(bool& allPassed);
 void checkStateColumn(bool& allPassed);
 void checkTourLinks(bool& allPassed);
 void checkExplainedTour(bool& allPassed);   // Bedrock explained's pictures
+void checkExplainedAtStart(bool& allPassed);   // ...and when it comes up by itself
 void checkSystemWideKeys(bool& allPassed);
 void checkToolWindowKeys(bool& allPassed);
 void checkWaylandWindows(bool& allPassed);

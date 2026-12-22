@@ -149,6 +149,7 @@ int runSelfTest() {
     checkStateColumn(allPassed);
     checkTourLinks(allPassed);
     checkExplainedTour(allPassed);
+    checkExplainedAtStart(allPassed);
     checkSystemWideKeys(allPassed);
     checkToolWindowKeys(allPassed);
     checkWaylandWindows(allPassed);

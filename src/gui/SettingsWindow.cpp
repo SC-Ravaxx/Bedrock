@@ -964,11 +964,11 @@ void MinerGUI::explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card, co
     Gdiplus::Font headFont(&textFamily(), fontPixels(scaleF(10)), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush textBrush(COL_TEXT), dimBrush(COL_TEXT_DIM), faintBrush(COL_TEXT_FAINT);
     g.DrawString(tr(L"HELP"), -1, &headFont, Gdiplus::PointF(card.X + scaleF(16), card.Y + scaleF(14)), &faintBrush);
-    const Gdiplus::RectF row(card.X + scaleF(12), card.Y + scaleF(38), card.Width - scaleF(24), scaleF(46));
-    fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
     const wchar_t* open = tr(L"Open");
-    const float openW = lineWidth(g, open, buttonFont) + scaleF(28);
-    const Gdiplus::RectF button(row.GetRight() - scaleF(10) - openW, row.Y + scaleF(10), openW, scaleF(26));
+    const HelpCard laid = helpCard(card, scaleF(1), lineWidth(g, open, buttonFont) + scaleF(28));
+    const Gdiplus::RectF& row = laid.row;
+    fillRoundRect(g, row, scaleF(R_CONTROL), COL_CARD_HI);
+    const Gdiplus::RectF& button = laid.open;
     drawButton(g, button, open, buttonFont, ButtonKind::Secondary, isHot(hoverSettings_, button), scaleF(R_CONTROL));
     settingsHits_.push_back({button, HIT_EXPLAINED, 0});
     Gdiplus::StringFormat oneLine;
@@ -977,8 +977,27 @@ void MinerGUI::explainedRow(Gdiplus::Graphics& g, const Gdiplus::RectF& card, co
     const float tx = row.X + scaleF(12), tw = button.X - scaleF(12) - tx;
     g.DrawString(tr(L"Bedrock explained"), -1, &titleFont, Gdiplus::RectF(tx, row.Y + scaleF(6), tw, scaleF(18)),
                  &oneLine, &textBrush);
-    g.DrawString(tr(L"How the overlay, its icons and the game\u2019s language file work"), -1, &lineFont,
+    g.DrawString(tr(L"The overlay, its icons and the game\u2019s language file"), -1, &lineFont,
                  Gdiplus::RectF(tx, row.Y + scaleF(25), tw, scaleF(16)), &oneLine, &dimBrush);
+}
+
+MinerGUI::HelpCard MinerGUI::helpCard(const Gdiplus::RectF& card, float unit, float openW) {
+    HelpCard laid;
+    laid.row = Gdiplus::RectF(card.X + 12 * unit, card.Y + 38 * unit, card.Width - 24 * unit, 46 * unit);
+    laid.open = Gdiplus::RectF(laid.row.GetRight() - 10 * unit - openW, laid.row.Y + 10 * unit, openW, 26 * unit);
+    return laid;
+}
+
+bool MinerGUI::clickExplainedOpenForShot() {
+    for (const SettingsHit& hit : settingsHits_) {
+        if (hit.kind != HIT_EXPLAINED || !settings_) continue;
+        const int x = (int)std::lround(hit.rect.X + hit.rect.Width / 2);
+        const int y = (int)std::lround(hit.rect.Y + hit.rect.Height / 2);
+        SendMessageW(settings_, WM_LBUTTONDOWN, 0, MAKELPARAM(x, y));
+        SendMessageW(settings_, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+        return true;
+    }
+    return false;
 }
 
 // As paintSettings lays the OVERLAY card out: 440 wide, a box row 12 in from

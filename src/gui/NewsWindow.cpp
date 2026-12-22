@@ -699,7 +699,7 @@ const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
               L"figures, the ores in it with their quality and SCU, whether your laser breaks it \u2013 in the MOLE "
               L"with which head \u2013 and whether it needs a gadget."),
       nullptr},
-     TR_NOOP(L"Your ship and its fit stand on the last line."),
+     TR_NOOP(L"The last line shows your ship and its loadout."),
      TR_NOOP(L"Example rock")},
     {TR_NOOP(L"Windows over the game"),
      TR_NOOP(L"Hold F, as in the game, and click an icon beside the overlay."),
@@ -749,16 +749,43 @@ const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
       TR_NOOP(L"Bedrock reads StarStrings\u2019 short panel words \u2013 MASS, RES, INST \u2013 too. A translation "
               L"into another game language is left as it is: the marks are English only.")},
      nullptr,
-     TR_NOOP(L"In game: blueprints in blue are not owned yet.")},
+     nullptr},
 };
 
 }  // namespace
 
 void MinerGUI::showTourForShot() { showTour(); }
 
-void MinerGUI::showExplained() { openNews(false, false, true); }
+void MinerGUI::showExplained() {
+    // opened, however: not offered again at a start (Application::startShows)
+    explainedPending_ = false;
+    openNews(false, false, true);
+    if (onExplainedShown_) onExplainedShown_();
+}
 
 void MinerGUI::showExplainedForShot() { showExplained(); }
+
+MinerGUI::StartCard MinerGUI::nextStartCard(bool windowBusy, bool explainedWaiting, bool uexWaiting) {
+    if (windowBusy) return StartCard::None;
+    if (explainedWaiting) return StartCard::Explained;
+    if (uexWaiting) return StartCard::UexOffer;
+    return StartCard::None;
+}
+
+void MinerGUI::tickStartCards() {
+    if (!explainedPending_ && !uexOfferPending_) return;
+    switch (nextStartCard(startCardWaits(), explainedPending_, uexOfferPending_)) {
+        case StartCard::Explained:
+            showExplained();
+            break;
+        case StartCard::UexOffer:
+            uexOfferPending_ = false;
+            showUexWelcome(1);
+            break;
+        case StartCard::None:
+            break;
+    }
+}
 
 void MinerGUI::tourPageForShot(int page) { turnTour(page); }
 

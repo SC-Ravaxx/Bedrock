@@ -935,6 +935,7 @@ private:
     };
     long long uexReportSince_ = 0;
     bool uexOffered_ = false;              // uexoffered= : the first start's offer was made
+    bool explainedShown_ = false;          // explained_shown= : Bedrock explained was open once (startShows)
     int uexKeyChanges_ = 0;                // every key kept, for the window
     std::string uexKey_;                   // never logged, never in the config
     bool uexKeyTrouble_ = false;           // ...until the key changes, nothing more is sent
@@ -1287,6 +1288,17 @@ public:
     // thank-you, or 3.0's tour
     enum class WhatsNew { Nothing, Card, News, Thanks, Tour };
     static WhatsNew whatsNewAfter(const std::string& seen, const std::string& version, bool firstEverRun);
+    // What a start brings up by itself: what's new since the version last seen (whatsNewAfter) and Bedrock explained
+    // where this install has not had it open yet (`explainedShown`, region_config.txt's explained_shown=) - a new
+    // install and an update alike, whatever version came before (his word 22 Dec 2026: "mit der naechsten
+    // installation soll das bitte allen angezeigt werden"). One after the other: the tour waits for what's new to be
+    // closed (MinerGUI::nextStartCard).
+    struct StartShows {
+        WhatsNew whatsNew = WhatsNew::Nothing;
+        bool explained = false;
+    };
+    static StartShows startShows(const std::string& seen, const std::string& version, bool firstEverRun,
+                                 bool explainedShown);
 private:
     // Game.log: what the user pinned, else the running game's own folder,
     // else the folder the launcher last started from; empty when none
