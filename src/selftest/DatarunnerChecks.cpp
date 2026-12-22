@@ -705,11 +705,9 @@ void checkDatarunnerReport(bool& allPassed) {
         // terminal as it was, cut to the terminal, its report the rows whole
         // on it; the list's open page turns to a newer look that shows all of
         // its rows whole, else the look's new rows start a page of their own.
-        // Each check in a lambda of its own (see SelfTestSupport.h). A look of
-        // his at 5120x1440, made up: the kiosk's
-        // screen as his terminals stand in the view - its frame bright, 2.8
-        // card widths left of the list to 0.3 right of it, the widest of his
-        // -, the list's cards in it, card k a shade of its own
+        // A look at 5120x1440, made up: the terminal's frame bright, from 2.8
+        // card widths left of the list to 0.3 right of it (the widest of his
+        // terminals), the list's cards in it, card k a shade of its own
         const int listX = 2900, listW = 560, cardsFrom = 300, cardPitch = 150, cardH = 138;
         auto madeLook = [&](int count, int first, std::vector<cv::Rect>& wholes) {
             cv::Mat look(1440, 5120, CV_8UC3, cv::Scalar(14, 12, 10));
@@ -1031,6 +1029,18 @@ void checkDatarunnerReport(bool& allPassed) {
             page->quietMs = 5000 + D::QUIET_MS;   // 15 s of steady looks, nothing new
             return page;
         };
+        // ...pages 1 to n, and the same with each one's stock for the player
+        // to check
+        auto surePages = [&](int n) {
+            std::vector<std::shared_ptr<D::Shot>> pages;
+            for (int i = 1; i <= n; i++) pages.push_back(surePage(i, 10 * i));
+            return pages;
+        };
+        auto checkedPages = [&](int n) {
+            std::vector<std::shared_ptr<D::Shot>> pages = surePages(n);
+            for (const auto& page : pages) page->rows[0].stockSure = SCMiner::Certainty::Check;
+            return pages;
+        };
         struct Hook {
             std::vector<int> ids;
             bool operator()(D::Shot& page) {
@@ -1169,8 +1179,7 @@ void checkDatarunnerReport(bool& allPassed) {
         [&] {
             // (e) at most 8 a visit and 30 an hour: the rest wait, nothing is
             // switched off
-            std::vector<std::shared_ptr<D::Shot>> pages;
-            for (int i = 0; i < 10; i++) pages.push_back(surePage(i + 1, 10 * (i + 1)));
+            std::vector<std::shared_ptr<D::Shot>> pages = surePages(10);
             D::AutoSend guard = switchedOn();
             bool ok = sendRound(pages, guard, clock0).size() == 8 && sendRound(pages, guard, clock0 + 60).empty();
             guard.newVisit();
@@ -1450,11 +1459,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // other picture read, no page made or turned - sure pages, one
             // sending and one still being read leave room; at the terminal,
             // the foot says so
-            std::vector<std::shared_ptr<D::Shot>> pages;
-            for (int i = 1; i < D::KEPT; i++) {
-                pages.push_back(surePage(i, 10 * i));
-                pages.back()->rows[0].stockSure = SCMiner::Certainty::Check;
-            }
+            std::vector<std::shared_ptr<D::Shot>> pages = checkedPages(D::KEPT - 1);
             for (int i = 0; i < 6; i++) pages.push_back(surePage(100 + i, 1000 + 10 * i));
             pages.back()->state = D::Shot::State::Sending;
             pages.back()->autoLast = true;
@@ -1519,11 +1524,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // off: it counts toward the 20 - nineteen unsure pages and one
             // sure leave no room; on, the sure one is on its way and leaves
             // room as before
-            std::vector<std::shared_ptr<D::Shot>> pages;
-            for (int i = 1; i < D::KEPT; i++) {
-                pages.push_back(surePage(i, 10 * i));
-                pages.back()->rows[0].stockSure = SCMiner::Certainty::Check;
-            }
+            std::vector<std::shared_ptr<D::Shot>> pages = checkedPages(D::KEPT - 1);
             pages.push_back(surePage(100, 1000));
             D::AutoSend off;
             const D::AutoSend on = switchedOn();
@@ -1628,8 +1629,7 @@ void checkDatarunnerReport(bool& allPassed) {
         [&] {
             // ...and switched on with pages waiting final and sure: they go
             // from then on, within the caps - 8 of 10 this visit
-            std::vector<std::shared_ptr<D::Shot>> pages;
-            for (int i = 0; i < 10; i++) pages.push_back(surePage(i + 1, 10 * (i + 1)));
+            std::vector<std::shared_ptr<D::Shot>> pages = surePages(10);
             D::AutoSend guard;
             bool ok = sendRound(pages, guard, clock0, false).empty() &&
                       D::waitingForPlayer(pages, guard, {}, clock0, false, liveVersion, ptuVersion, true) == 10;
