@@ -124,4 +124,8 @@ PanelSwitches::~PanelSwitches() {
     SCMiner::setPanelToneMapped(toneMapped_);
 }
 
+DataFolder::DataFolder(const std::filesystem::path& folder) { SCMiner::AppPaths::useDataFolder(folder); }
+
+DataFolder::~DataFolder() { SCMiner::AppPaths::useDataFolder({}); }
+
 }  // namespace selftest_detail

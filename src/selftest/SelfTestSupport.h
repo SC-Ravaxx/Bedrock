@@ -174,6 +174,16 @@ private:
     bool toneMapped_;
 };
 
+// The data folder (AppPaths::useDataFolder) in a folder of the check's own
+// while its block runs, and back to the default when the block ends, however
+// it ends. The default, not an earlier choice: AppPaths has no getter for it.
+struct DataFolder {
+    explicit DataFolder(const std::filesystem::path& folder);
+    ~DataFolder();
+    DataFolder(const DataFolder&) = delete;
+    DataFolder& operator=(const DataFolder&) = delete;
+};
+
 // Each area runs in a stack frame of its own, and the largest come near the 1 MB
 // main stack: a check that makes big objects (pictures, readers, steadiers) makes
 // them inside an immediately called lambda, `[&] { ... }();`.

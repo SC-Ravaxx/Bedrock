@@ -364,6 +364,10 @@ void checkGameTexts(bool& allPassed) {
         // one file anyway, and the same checks hold.
         const TempFolder temp("LIVE");
         const std::filesystem::path& channel = temp.path();
+        // the game's text a write keeps for the channel (GameTexts::keptText)
+        // goes to a data folder of the check's own, not the player's
+        const TempFolder kept("gametexts_data");
+        const DataFolder ownData(kept.path());
         std::filesystem::create_directories(channel / "Data" / "localization", ec);
         writeFile(channel / "Data.p4k", zip);
         writeFile(channel / "USER.cfg", "r_displayinfo = 0\r\n");
@@ -389,6 +393,9 @@ void checkGameTexts(bool& allPassed) {
                                cfgFiles() == 1,
                            "the file goes into the Data\\localization there is, USER.cfg is told english in its "
                            "own spelling (" + wrote.note + ")");
+        allPassed &= check(std::filesystem::exists(kept.path() / "game_text_bedrock_selftest_LIVE.ini", ec),
+                           "the game's text kept for the check's channel goes into the check's own data folder, not "
+                           "the player's");
 
         const std::string pack = "\xEF\xBB\xBFsome_pack_key=Ein Paket\r\n";
         writeFile(packPlace, pack);
@@ -430,9 +437,6 @@ void checkGameTexts(bool& allPassed) {
         allPassed &= check(!german.written && german.note.find("german_(germany)") != std::string::npos &&
                                GameTexts::spellings(channel, steps).empty() && cfgFiles() == 1,
                            "a USER.cfg set to another language is read in its spelling, and nothing is written");
-        // and the game's text the first write kept for this channel
-        std::filesystem::remove(SCMiner::AppPaths::data() / "game_text_bedrock_selftest_LIVE.ini", ec);
-        std::filesystem::remove(SCMiner::AppPaths::data() / "game_text_bedrock_selftest_LIVE.txt", ec);
 
         // A patch after Bedrock's file was written: the channel's Data.p4k
         // newer than the file, and still for a while since - the file stands
