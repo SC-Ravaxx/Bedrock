@@ -926,6 +926,27 @@ std::string buildStamp(long long build, int day, int hour, int minute, int secon
     return text;
 }
 
+// A game channel's folder as the wallet's checks want one: its logbackups and
+// an empty Data.p4k
+void gameChannel(const std::filesystem::path& channel) {
+    std::error_code ec;
+    std::filesystem::create_directories(channel / "logbackups", ec);
+    writeFile(channel / "Data.p4k", "");
+}
+
+// UEX's answer for sell prices as it comes: per row the terminal's id and name
+// ("Admin - <name>"), the commodity and its price, sold, changed at `modified`
+std::string uexSellAnswer(const std::vector<std::tuple<int, std::string, std::string, int>>& rows, long long modified) {
+    std::string data;
+    for (const auto& [terminal, name, commodity, price] : rows) {
+        if (!data.empty()) data += ",";
+        data += "{\"id_terminal\":" + std::to_string(terminal) + ",\"terminal_name\":\"Admin - " + name +
+                "\",\"commodity_name\":\"" + commodity + "\",\"price_sell\":" + std::to_string(price) +
+                ",\"status_sell\":3,\"date_modified\":" + std::to_string(modified) + "}";
+    }
+    return "{\"status\":\"ok\",\"data\":[" + data + "]}";
+}
+
 // An empty log in a channel's logbackups, named as the game names them
 void keptLog(const std::filesystem::path& channel, long long build, int day, int hour, int minute, int second) {
     writeFile(channel / "logbackups" / ("Game" + buildStamp(build, day, hour, minute, second) + ".log"), "");
@@ -960,10 +981,7 @@ void checkWalletChannels(bool& allPassed) {
     // A wallet.txt of before: LIVE's and the PTU's sessions in one file
     const fs::path game = temp.path() / "StarCitizen";
     const fs::path live = game / "LIVE", ptu = game / "PTU";
-    for (const fs::path& channel : {live, ptu}) {
-        fs::create_directories(channel / "logbackups", ec);
-        writeFile(channel / "Data.p4k", "");
-    }
+    for (const fs::path& channel : {live, ptu}) gameChannel(channel);
     keptLog(live, 13100001, 18, 20, 15, 2);
     keptLog(ptu, 13200001, 20, 13, 6, 37);
     keptLog(ptu, 13200001, 24, 10, 3, 0);
@@ -1422,17 +1440,13 @@ void checkWalletLabels(bool& allPassed) {
             "{\"id\":1,\"star_system_name\":\"Stanton\",\"space_station_name\":\"ARC-L1 Wide Forest Station\",\"nickname\":\"ARC-L1\"},"
             "{\"id\":2,\"star_system_name\":\"Stanton\",\"space_station_name\":\"CRU-L1 Ambitious Dream Station\",\"nickname\":\"CRU-L1\"},"
             "{\"id\":3,\"star_system_name\":\"Pyro\",\"space_station_name\":\"Ruin Station\",\"nickname\":\"Ruin Station\"}]}";
-        std::string rows;
-        for (const auto& [terminal, commodity, price] : std::vector<std::tuple<int, const char*, int>>{
-                 {1, "Quantainium", 8940}, {1, "Gold", 9200}, {2, "Gold", 9600}, {3, "Gold", 9900}}) {
-            if (!rows.empty()) rows += ",";
-            rows += "{\"id_terminal\":" + std::to_string(terminal) + ",\"terminal_name\":\"Admin - " +
-                    (terminal == 2 ? "CRU-L1" : terminal == 1 ? "ARC-L1" : "Ruin Station") + "\",\"commodity_name\":\"" +
-                    commodity + "\",\"price_sell\":" + std::to_string(price) + ",\"status_sell\":3,\"date_modified\":" +
-                    std::to_string(now - 86400) + "}";
-        }
         std::string why;
-        prices.read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, now, why);
+        prices.read(uexSellAnswer({{1, "ARC-L1", "Quantainium", 8940},
+                                   {1, "ARC-L1", "Gold", 9200},
+                                   {2, "CRU-L1", "Gold", 9600},
+                                   {3, "Ruin Station", "Gold", 9900}},
+                                  now - 86400),
+                    terminals, now, why);
     }
     const auto sale = [](const char* stamp, const char* resource, double scu, double total, const char* place) {
         Trade t;
@@ -1540,10 +1554,7 @@ void checkWalletSplitCarriesLabels(bool& allPassed) {
     const TempFolder temp("wallet_split_labels");
     std::error_code ec;
     const fs::path live = temp.path() / "StarCitizen" / "LIVE", ptu = temp.path() / "StarCitizen" / "PTU";
-    for (const fs::path& channel : {live, ptu}) {
-        fs::create_directories(channel / "logbackups", ec);
-        writeFile(channel / "Data.p4k", "");
-    }
+    for (const fs::path& channel : {live, ptu}) gameChannel(channel);
     // LIVE's evening, the PTU's afternoon, LIVE's again; after the split an older Bedrock's PTU morning and LIVE
     // evening - each game started two seconds before its log's name
     keptLog(live, 13100001, 18, 20, 15, 2);
@@ -2197,16 +2208,9 @@ void checkWalletSaleFetch(bool& allPassed) {
         const std::string terminals =
             "{\"status\":\"ok\",\"data\":[{\"id\":1,\"star_system_name\":\"Stanton\",\"space_station_name\":"
             "\"ARC-L1 Wide Forest Station\",\"nickname\":\"ARC-L1\"}]}";
-        const std::vector<std::pair<const char*, int>> sells = {{"Gold", 9600}, {"Quantainium", 8940}};
-        std::string rows;
-        for (const auto& [commodity, price] : sells) {
-            if (!rows.empty()) rows += ",";
-            rows += std::string("{\"id_terminal\":1,\"terminal_name\":\"Admin - ARC-L1\",\"commodity_name\":\"") +
-                    commodity + "\",\"price_sell\":" + std::to_string(price) +
-                    ",\"status_sell\":3,\"date_modified\":" + std::to_string(now - 86400) + "}";
-        }
         std::string why;
-        prices.read("{\"status\":\"ok\",\"data\":[" + rows + "]}", terminals, now, why);
+        prices.read(uexSellAnswer({{1, "ARC-L1", "Gold", 9600}, {1, "ARC-L1", "Quantainium", 8940}}, now - 86400),
+                    terminals, now, why);
     }
     // a gold sale in an earlier session and a quantainium sale in the open one, both labelled before the prices came
     const auto sale = [](const char* stamp, const char* resource, double scu, double total) {
