@@ -559,12 +559,17 @@ void Runner::Impl::reduceMeanLast(const Step& s, const float* in, float* out) {
     }
 }
 
+// Every number of the picture s.sw times across and s.sh times down: a row of the output is written once and
+// copied to the rows below it that show the same row of the picture
 void Runner::Impl::resizeNearest(const Step& s, const float* in, float* out) {
     for (int c = 0; c < s.cin; c++) {
-        const float* plane = in + static_cast<size_t>(c) * s.H * s.W;
-        for (int y = 0; y < s.OH; y++) {
-            const float* row = plane + static_cast<size_t>(y / s.sh) * s.W;
-            for (int x = 0; x < s.OW; x++) *out++ = row[x / s.sw];
+        const float* row = in + static_cast<size_t>(c) * s.H * s.W;
+        for (int y = 0; y < s.H; y++, row += s.W) {
+            const float* written = out;
+            for (int x = 0; x < s.W; x++) {
+                for (int k = 0; k < s.sw; k++) *out++ = row[x];
+            }
+            for (int k = 1; k < s.sh; k++, out += s.OW) std::memcpy(out, written, s.OW * sizeof(float));
         }
     }
 }
