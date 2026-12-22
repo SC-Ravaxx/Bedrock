@@ -830,8 +830,7 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
     std::sort(files.begin(), files.end());
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
-    if (!ocr.initialize(cfg)) std::cout << "no tessdata - reading by the shapes alone" << std::endl;
-    SCMiner::throttlePanelSearch(true);
+    if (!ocr.initialize(cfg)) std::cout << "no tessdata, as on a fresh install" << std::endl;
     std::ofstream out(outCsv, std::ios::trunc);
     if (!out.is_open()) {
         std::cout << "cannot write " << outCsv << std::endl;

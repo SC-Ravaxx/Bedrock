@@ -87,10 +87,10 @@ void setupConsole(bool forceAlloc) {
 
 
 #ifdef BEDROCK_DEV_TOOLS
-// Grabs the game's own viewport and looks for the panel in it, so the search
+// Grabs the game's own viewport and looks for the panel in it, so the look
 // can be measured against the HUD the player is actually looking at rather
 // than against a test frame from another version with another colour. Writes
-// the capture and what the search made of it beside the exe.
+// the capture beside the exe.
 int runScanPanelLive(const std::string& outDir) {
     // A countdown, because whoever starts this is looking at a console and
     // the thing to be measured is behind it. Desktop Duplication hands back
@@ -128,9 +128,8 @@ int runScanPanelLive(const std::string& outDir) {
 
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
-    const SCMiner::ScanPanel panel = ocr.initialize(cfg)
-        ? SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive())
-        : SCMiner::findScanPanel(frame);
+    ocr.initialize(cfg);   // (an engine that did not start answers with nothing)
+    const SCMiner::ScanPanel panel = SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive());
     std::cout << "Search        : " << panel.note << std::endl;
     if (panel.found) {
         std::cout << "Panel         : " << panel.box.x << "," << panel.box.y << "  "
@@ -144,11 +143,8 @@ int runScanPanelLive(const std::string& outDir) {
     }
 
     const std::string raw = outDir + "/scanpanel_live.png";
-    const std::string shown = outDir + "/scanpanel_live_search.png";
     cv::imwrite(raw, frame);
-    cv::imwrite(shown, SCMiner::drawScanPanelSearch(frame, panel));
     std::cout << "Written       : " << raw << std::endl;
-    std::cout << "                " << shown << std::endl;
     return panel.found ? 0 : 1;
 }
 
@@ -212,7 +208,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     std::string netCompareFrom;   // --netcompare; leaves together with dnn
     int netCompareShard = 0, netCompareShards = 1;
     std::string gaugeBenchDir, gaugeBenchPrefix, gaugeBenchOut;
-    std::vector<std::string> panelGlyphArgs;
     std::string updateCheckUrl;
     bool updateCheckAsked = false;
     bool checkCapture = false;
@@ -244,29 +239,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 analyzeValues.push_back(__argv[j]);
             }
             break;
-        }
-        else if (arg == "--panelglyphs") {
-            for (int j = i + 1; j < __argc; j++) {
-                panelGlyphArgs.push_back(__argv[j]);
-            }
-            break;
-        }
-        else if (arg == "--firing" && i + 4 < __argc) {
-            setupConsole(true);
-            const std::string dump = i + 5 < __argc ? __argv[i + 5] : "";
-            const double angle = i + 6 < __argc ? std::atof(__argv[i + 6]) : 27.0;
-            return runFiring(__argv[i + 1], __argv[i + 2], __argv[i + 3], __argv[i + 4], dump, angle);
-        }
-        else if (arg == "--cutlong" && i + 5 < __argc) {
-            setupConsole(true);
-            return runCutLong(__argv[i + 1], std::atof(__argv[i + 2]), std::atof(__argv[i + 3]),
-                              std::atof(__argv[i + 4]), __argv[i + 5]);
-        }
-        else if (arg == "--shapeprobe" && i + 1 < __argc) {
-            setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 1; k < __argc; k++) files.push_back(__argv[k]);
-            return runShapeProbe(files);
         }
         else if (arg == "--labelboot" && i + 11 < __argc) {
             // --labelboot <seed frame> <x> <y> <scale> <w1> <h1> <ink> <min score> <frames dir> <prefix> <out dir>:
@@ -342,13 +314,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             cv::imwrite(outDir + "/labels_seed.png", seedView);
             std::cout << found.size() << " of " << files.size() << " frames taken in" << std::endl;
             return 0;
-        }
-        else if (arg == "--turretharvest" && i + 2 < __argc) {
-            // --turretharvest <truth.csv> <out dir> [glyph] [ink]
-            setupConsole(true);
-            const char glyph = i + 3 < __argc ? __argv[i + 3][0] : 'T';
-            const int ink = i + 4 < __argc ? std::atoi(__argv[i + 4]) : 4;
-            return runTurretHarvest(__argv[i + 1], __argv[i + 2], glyph, ink);
         }
         else if (arg == "--refineryreplay" && i + 4 < __argc) {
             setupConsole(true);
@@ -514,17 +479,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             }
             return 0;
         }
-        else if (arg == "--inkprobe" && i + 1 < __argc) {
-            // --inkprobe <pictures...>: every label column in every ink
-            setupConsole(true);
-            for (int k = i + 1; k < __argc; k++) {
-                const cv::Mat frame = cv::imread(__argv[k], cv::IMREAD_COLOR);
-                if (frame.empty()) continue;
-                std::cout << __argv[k] << std::endl;
-                SCMiner::probePanelInks(frame, std::cout);
-            }
-            return 0;
-        }
         else if (arg == "--paneltiming" && i + 2 < __argc) {
             setupConsole(true);
             return runPanelTiming(__argv[i + 1], std::atoi(__argv[i + 2]));
@@ -532,24 +486,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         else if (arg == "--grabtiming" && i + 3 < __argc) {
             setupConsole(true);
             return runGrabTiming(std::atoi(__argv[i + 1]), std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]));
-        }
-        else if (arg == "--compmean" && i + 3 < __argc) {
-            setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 3; k < __argc; k++) files.push_back(__argv[k]);
-            return runCompMean(__argv[i + 1], __argv[i + 2], files);
-        }
-        else if (arg == "--steadybench" && i + 4 < __argc) {
-            setupConsole(true);
-            return runSteadyBench(__argv[i + 1], __argv[i + 2], std::atoi(__argv[i + 3]), __argv[i + 4]);
-        }
-        else if (arg == "--digiteval" && i + 1 < __argc) {
-            setupConsole(true);
-            return runDigitEval(__argv[i + 1], i + 2 < __argc ? __argv[i + 2] : "");
-        }
-        else if (arg == "--truthcheck" && i + 2 < __argc) {
-            setupConsole(true);
-            return runTruthCheck(__argv[i + 1], __argv[i + 2]);
         }
         else if (arg == "--gametexts" && i + 2 < __argc) {
             setupConsole(true);
@@ -597,67 +533,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             return runLocateCrop(cv::Rect(std::atoi(__argv[i + 1]), std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]),
                                           std::atoi(__argv[i + 4])),
                                  files);
-        }
-        else if (arg == "--glyphmean" && i + 6 < __argc) {
-            setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 6; k < __argc; k++) files.push_back(__argv[k]);
-            return runGlyphMean(__argv[i + 1], __argv[i + 2], std::atoi(__argv[i + 3]), std::atoi(__argv[i + 4]),
-                                std::atoi(__argv[i + 5]), files);
-        }
-        else if (arg == "--glyphcompare" && i + 1 < __argc) {
-            setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 1; k < __argc; k++) files.push_back(__argv[k]);
-            return runGlyphCompare(files);
-        }
-        else if (arg == "--glyphpair" && i + 1 < __argc) {
-            setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 1; k < __argc; k++) files.push_back(__argv[k]);
-            return runGlyphPair(files);
-        }
-        else if (arg == "--digittrain" && i + 3 < __argc) {
-            setupConsole(true);
-            return runDigitTrain(__argv[i + 1], __argv[i + 2], __argv[i + 3]);
-        }
-        else if (arg == "--shapebook" && i + 2 < __argc) {
-            setupConsole(true);
-            return runShapeBook(__argv[i + 1], __argv[i + 2]);
-        }
-        else if (arg == "--labelsearch" && i + 2 < __argc) {
-            setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 2; k < __argc; k++) files.push_back(__argv[k]);
-            return runLabelSearch(__argv[i + 1], files);
-        }
-        else if (arg == "--shapeharvest" && i + 3 < __argc) {
-            setupConsole(true);
-            return runShapeHarvest(__argv[i + 1], __argv[i + 2], __argv[i + 3]);
-        }
-        else if (arg == "--facewhy" && i + 3 < __argc) {
-            setupConsole(true);
-            const int shard = (i + 5 < __argc) ? std::atoi(__argv[i + 4]) : 0;
-            const int shards = (i + 5 < __argc) ? std::atoi(__argv[i + 5]) : 1;
-            return runFaceWhy(__argv[i + 1], __argv[i + 2], __argv[i + 3], shard, shards);
-        }
-        else if (arg == "--faceharvest" && i + 3 < __argc) {
-            setupConsole(true);
-            return runFaceHarvest2(__argv[i + 1], __argv[i + 2], __argv[i + 3]);
-        }
-        else if (arg == "--facedebug" && i + 2 < __argc) {
-            setupConsole(true);
-            return runFaceDebug(__argv[i + 1], __argv[i + 2]);
-        }
-        else if (arg == "--panelharvest" && i + 3 < __argc) {
-            setupConsole(true);
-            return runPanelHarvest(__argv[i + 1], __argv[i + 2], __argv[i + 3]);
-        }
-        else if (arg == "--textmap" && i + 6 < __argc) {
-            setupConsole(true);
-            return runTextMap(__argv[i + 1], __argv[i + 2], std::atoi(__argv[i + 3]),
-                              std::atoi(__argv[i + 4]), std::atoi(__argv[i + 5]),
-                              std::atoi(__argv[i + 6]));
         }
         else if (arg == "--panelbench" && i + 2 < __argc) {
             // --panelbench <folder> <out.csv> [shard shards]
@@ -843,13 +718,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         return 0;
     }
-
-#ifdef BEDROCK_DEV_TOOLS
-    if (!panelGlyphArgs.empty()) {
-        setupConsole(true);
-        return runPanelGlyphs(panelGlyphArgs);
-    }
-#endif  // BEDROCK_DEV_TOOLS
 
 #ifdef BEDROCK_DEV_TOOLS
     if (scanPanelLive) {

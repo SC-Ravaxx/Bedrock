@@ -112,7 +112,7 @@ if (COMMIT.encode() + b"-dirty") in exe_bytes or COMMIT.encode() not in exe_byte
 # command and every switch - and must never be what people download
 with io.open(EXE, "rb") as f:
     exe_bytes = f.read()
-for tell in (b"--inkprobe", b"--labelboot", b"SCMINER_GLYPH_TRACE", b"--steadybench"):
+for tell in (b"--loadoutread", b"--labelboot", b"SCMINER_GLYPH_TRACE", b"--panelbench"):
     if tell in exe_bytes:
         raise SystemExit("%s is a developer build (it carries %s) - pack the release configuration" % (EXE, tell.decode()))
 shutil.rmtree(out, ignore_errors=True)
