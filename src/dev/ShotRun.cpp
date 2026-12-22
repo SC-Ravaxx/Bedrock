@@ -187,8 +187,9 @@ cv::Mat ShotRun::grab(HWND target, bool direct, bool& ok) {
     bi.biBitCount = 32;
     bi.biCompression = BI_RGB;
     cv::Mat img(rc.bottom, rc.right, CV_8UC4);
-    GetDIBits(mem, bmp, 0, rc.bottom, img.data, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS);
+    // GetDIBits wants a bitmap that no DC has selected
     SelectObject(mem, old);
+    GetDIBits(mem, bmp, 0, rc.bottom, img.data, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS);
     DeleteObject(bmp);
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
