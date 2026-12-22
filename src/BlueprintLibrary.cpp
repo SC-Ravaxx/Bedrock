@@ -9,6 +9,7 @@
 #include "GameLogLine.h"
 #include "GameTextMarks.h"
 #include "TextTools.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <chrono>
@@ -47,6 +48,27 @@ std::string logStampNow() {
 std::string stampOf(std::string_view line) {
     if (line.size() < 20 || line[0] != '<' || line[11] != 'T') return {};
     return std::string(line.substr(1, 10)) + " " + std::string(line.substr(12, 5));
+}
+
+// The line end of the library's files written anew whole, as the text-mode
+// streams that wrote them before had it: CRLF under Windows
+#ifdef _WIN32
+constexpr const char* LINE_END = "\r\n";
+#else
+constexpr const char* LINE_END = "\n";
+#endif
+
+// `file` read whole and written anew without the lines in `drop`; false, and
+// the file as it was, where it cannot be read or written
+bool fileWithout(const std::filesystem::path& file, const std::set<std::string>& drop) {
+    std::string text;
+    if (!WholeFile::read(file, text)) return false;
+    std::string kept;
+    for (std::string line : TextTools::split(text, '\n')) {
+        while (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!drop.count(line)) kept += line + LINE_END;
+    }
+    return WholeFile::replace(file, kept);
 }
 
 // Every "<...>" taken out: the HUD's markup ("<EM4>[BP]</EM4>") on names in
@@ -1033,26 +1055,17 @@ void BlueprintLibrary::setRank(int faction, int ladder, int rank) {
 // alone.
 void BlueprintLibrary::finishLogCheck() {
     checkingLogs_ = false;
-    ranksRead_ = true;
-    sharesRead_ = true;
     if (!foreignLines_.empty()) {
-        // the evidence file, without them
-        std::vector<std::string> keep;
-        {
-            std::ifstream in(AppPaths::file(archiveName().c_str()));
-            std::string line;
-            while (std::getline(in, line)) {
-                while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
-                if (foreignLines_.count(line)) continue;
-                keep.push_back(line);
-            }
+        bool held = false;
+        for (const auto& line : foreignLines_) held = held || archived_.count(line) > 0;
+        // the evidence file, without them - where it cannot be read or
+        // written anew (another program holding it), the reading is not
+        // over, and the next start reads the logs and gathers them again
+        if (held && !fileWithout(AppPaths::file(archiveName().c_str()), foreignLines_)) {
+            foreignLines_.clear();
+            return;
         }
-        bool dropped = false;
-        for (const auto& line : foreignLines_) dropped = archived_.erase(line) > 0 || dropped;
-        if (dropped) {
-            std::ofstream out(AppPaths::file(archiveName().c_str()), std::ios::trunc);
-            for (const auto& line : keep) out << line << "\n";
-        }
+        for (const auto& line : foreignLines_) archived_.erase(line);
         // what the lines left speak for, and from when
         std::map<std::string, std::string> firstSeen;     // normalised name -> stamp
         for (const auto& line : archived_) {
@@ -1083,6 +1096,8 @@ void BlueprintLibrary::finishLogCheck() {
         }
         foreignLines_.clear();
     }
+    ranksRead_ = true;
+    sharesRead_ = true;
     dirty_ = true;
     ranksChanged_ = true;
     save();

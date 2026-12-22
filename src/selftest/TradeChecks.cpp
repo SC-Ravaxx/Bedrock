@@ -916,6 +916,59 @@ void checkCargoPack(bool& allPassed) {
     allPassed &= check(modules, "Cargo: a ship's other modules - the Galaxy 64 SCU with its Stock Module, 792 with its "
                                 "Cargo Module; the Retaliator 74 with both cargo modules -, and grids on a ship's lift "
                                 "or salvage filler");
+
+    // The blueprints' evidence file loses the other game's lines only where
+    // it is read and written anew. A folder in its place (as a file another
+    // program holds) fails both: the reading of the logs is not over, and the
+    // next start reads them again and takes the lines out then.
+    [&] {
+        namespace fs = std::filesystem;
+        using SCMiner::BlueprintLibrary;
+        const TempFolder folder("bedrock_selftest_evidence_held");
+        const fs::path data = folder.path() / "data", evidence = data / BlueprintLibrary::ARCHIVE_NAME;
+        const fs::path gameLog = folder.path() / "LIVE" / "Game.log";
+        const std::string ptuLine = gamelog::at("2026-10-01", "09:10:00") + gamelog::receivedBlueprint("Marlin");
+        const std::string ownLine =
+            gamelog::at("2026-10-02", "10:00:00") + gamelog::receivedBlueprint("Testudo Arms Nightveil");
+        // a library whose logs were never checked for the other game's, and a
+        // PTU log the launcher left in LIVE's folder
+        writeFile(data / BlueprintLibrary::FILE_NAME, "payouts\t1\ntrades\t1\n");
+        writeFile(folder.path() / "LIVE" / "logbackups" / "Game Build(11414557) 01 Oct 26 (09 00 00).log",
+                  gamelog::at("2026-10-01", "09:00:00") + "[Trace] @env_session:  'ptu-sc-alpha-470-11414557'\n" +
+                      ptuLine + "\n");
+        std::error_code ec;
+        fs::create_directories(evidence, ec);
+        SCMiner::AppPaths::useDataFolder(data);
+        bool notOver = false, over = false;
+        {
+            BlueprintLibrary lib;
+            lib.load();
+            SCMiner::ContractScan before;
+            lib.feedLine(ptuLine, before);   // taken as LIVE's by an older library
+            lib.setGameLog(gameLog);
+            for (int i = 0; i < 5 && lib.historyPending(); i++) lib.poll();
+            notOver = !lib.logsChecked() && lib.archived() == 1 && fs::is_directory(evidence, ec);
+        }
+        fs::remove_all(evidence, ec);
+        writeFile(evidence, "# kept\n" + ptuLine + "\n" + ownLine + "\n");
+        {
+            BlueprintLibrary lib;
+            lib.load();
+            lib.setGameLog(gameLog);
+            for (int i = 0; i < 5 && lib.historyPending(); i++) lib.poll();
+            over = lib.logsChecked() && lib.archived() == 1;
+        }
+        SCMiner::AppPaths::useDataFolder({});
+#ifdef _WIN32
+        const std::string eol = "\r\n";   // as the text-mode stream before wrote it
+#else
+        const std::string eol = "\n";
+#endif
+        const std::string kept = readFile(evidence);
+        allPassed &= check(notOver && over && kept == "# kept" + eol + ownLine + eol,
+                           "Blueprint library: the other game's lines leave the evidence file only where it is read "
+                           "and written anew - a folder in its place leaves the reading of the logs to the next start");
+    }();
 }
 
 }  // namespace selftest_detail
