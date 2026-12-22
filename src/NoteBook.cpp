@@ -3,6 +3,7 @@
 #include "Lang.h"
 
 #include "FileTimes.h"
+#include "WholeFile.h"
 
 #include <algorithm>
 #include <cctype>
@@ -518,13 +519,11 @@ std::string NoteBook::body(int folder, int note) const {
 bool NoteBook::writeBody(int folder, int note, const std::string& text) {
     if (!valid(folder, note)) return false;
     Note& n = folders_[folder].notes[note];
-    {
-        std::ofstream out(n.path, std::ios::binary | std::ios::trunc);
-        if (!out.is_open()) {
-            error_ = TR_NOOP("Cannot write the note");
-            return false;
-        }
-        out.write(text.data(), (std::streamsize)text.size());
+    // written beside the note and then put in its place: a save that cannot
+    // be written leaves the note as it was, and is no save
+    if (!WholeFile::replace(n.path, text)) {
+        error_ = TR_NOOP("Cannot write the note");
+        return false;
     }
     n.stamp = (std::int64_t)std::time(nullptr);
     n.modified = nowText();

@@ -538,6 +538,49 @@ void checkCoreHelpers(bool& allPassed) {
                                  "2.9.0, 3.0 the same as 3.0.0, 4.9.5-beta after 4.9.4 and the same as 4.9.5; the "
                                  "updater's version file still wants a number before the first dot (4-beta, v4.9 refused)");
     }
+#ifdef _WIN32
+    // `write` called while another handle holds `file` with its first megabyte
+    // locked, as a sync client or a virus scanner may: the file opens for
+    // writing, but no byte of it can be written - a write that fails where a
+    // full disk cannot be built. True where the lock was taken and `write`
+    // said no.
+    const auto refusedWhileHeld = [](const std::filesystem::path& file, const auto& write) {
+        const HANDLE held = CreateFileW(file.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (held == INVALID_HANDLE_VALUE) return false;
+        OVERLAPPED from{};
+        const bool locked =
+            LockFileEx(held, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1u << 20, 0, &from) != 0;
+        const bool refused = locked && !write();
+        if (locked) UnlockFileEx(held, 0, 1u << 20, 0, &from);
+        CloseHandle(held);
+        return refused;
+    };
+#endif
+    // ---- a note whose save cannot be written ----
+    [&] {
+        const TempFolder temp("bedrock_selftest_notesave");
+        SCMiner::AppPaths::useDataFolder(temp.path());
+        bool saved = false, refused = true;
+        std::string kept;
+        {
+            SCMiner::NoteBook book;
+            book.load();
+            const int made = book.addNote(0, "Route");
+            saved = made >= 0 && book.writeBody(0, made, "kept text");
+#ifdef _WIN32
+            if (saved) {
+                refused = refusedWhileHeld(book.folders()[0].notes[made].path,
+                                           [&] { return book.writeBody(0, made, "new text"); }) &&
+                          book.lastError() == "Cannot write the note";
+            }
+#endif
+            if (saved) kept = book.body(0, made);
+        }
+        SCMiner::AppPaths::useDataFolder({});
+        allPassed &= check(saved && refused && kept == "kept text",
+                           "Notes: a save that cannot be written says so, and the note keeps the text it had");
+    }();
 }
 
 }  // namespace selftest_detail
