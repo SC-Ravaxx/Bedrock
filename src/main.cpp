@@ -19,6 +19,7 @@
 #include "GameState.h"
 #include "GamePlaces.h"
 #include "ScanPanel.h"
+#include "panel/ScanPanelDetail.h"
 #include "PanelShapes.h"
 #include "TextLineReader.h"
 #include "LoadoutReader.h"
@@ -260,22 +261,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             const std::string dir = __argv[i + 9], prefix = __argv[i + 10], outDir = __argv[i + 11];
             const cv::Mat seedFrame = cv::imread(seedFile, cv::IMREAD_COLOR);
             if (seedFrame.empty()) return 1;
-            // the seed: the column cut at its size and brought to size 1, in the ink
-            std::vector<cv::Mat> planes;
-            const cv::Mat grey = [&] {
-                cv::Mat g;
-                // channelGrey is internal to src/panel/; the probe's inks match it
-                std::vector<cv::Mat> pl;
-                cv::split(seedFrame, pl);
-                cv::Mat r, gg, b;
-                pl[2].convertTo(r, CV_32F);
-                pl[1].convertTo(gg, CV_32F);
-                pl[0].convertTo(b, CV_32F);
-                if (ink == 6) g = cv::max(2.0 * gg - r - b, 0.0);
-                else if (ink == 4) g = cv::max(r - b, 0.0);
-                else g = cv::min(cv::min(r, gg), b);
-                return g;
-            }();
+            // the seed: the column cut at its size and brought to size 1, in the
+            // ink bootstrapLabelShape looks for it in on the frames
+            const cv::Mat grey = SCMiner::panel_detail::channelGrey(seedFrame, ink);
             const cv::Matx23d map(scale, 0, x - 3.0 * scale + 0.5 * scale - 0.5, 0, scale, y - 3.0 * scale + 0.5 * scale - 0.5);
             cv::Mat seed;
             cv::warpAffine(grey, seed, map, cv::Size(w1, h1), cv::INTER_LINEAR | cv::WARP_INVERSE_MAP, cv::BORDER_REPLICATE);
