@@ -181,6 +181,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     // region_config.txt and debug output resolve consistently
     SetCurrentDirectoryA(getExecutableDir().c_str());
 
+    // The diagnostics below spread over every core unless told otherwise,
+    // while the live scan is capped at a quarter of them (see
+    // Application::run). To measure what a scan really costs, the tools
+    // have to run under the same cap: SCMINER_CV_THREADS=6. Set before the
+    // options are read: most tools run and return while they are.
+    if (const char* threadCap = DEV_ENV("SCMINER_CV_THREADS")) {
+        const int want = std::atoi(threadCap);
+        if (want > 0) cv::setNumThreads(want);
+    }
+
     // Parse the command line
     bool consoleMode = false;
     bool debugConsole = false;
@@ -628,15 +638,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             break;
         }
 #endif  // BEDROCK_DEV_TOOLS
-    }
-
-    // The diagnostics below spread over every core unless told otherwise,
-    // while the live scan is capped at a quarter of them (see
-    // Application::run). To measure what a scan really costs, the tools
-    // have to run under the same cap: SCMINER_CV_THREADS=6.
-    if (const char* threadCap = DEV_ENV("SCMINER_CV_THREADS")) {
-        const int want = std::atoi(threadCap);
-        if (want > 0) cv::setNumThreads(want);
     }
 
     if (selfTest) {
