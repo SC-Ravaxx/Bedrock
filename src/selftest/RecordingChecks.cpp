@@ -109,6 +109,7 @@ SCMiner::SessionRecorder::Options recOptions(const std::filesystem::path& root, 
 }
 
 // A tool's run, its output to a file; the exit code, -1 where it did not start
+// or did not end within its minute - it is ended then, not left running
 int recRun(const std::string& command, const std::string& output) {
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
@@ -128,13 +129,18 @@ int recRun(const std::string& command, const std::string& output) {
         CloseHandle(out);
         return -1;
     }
-    WaitForSingleObject(pi.hProcess, 60000);
+    const bool ended = WaitForSingleObject(pi.hProcess, 60000) == WAIT_OBJECT_0;
     DWORD code = 1;
-    GetExitCodeProcess(pi.hProcess, &code);
+    if (ended) {
+        GetExitCodeProcess(pi.hProcess, &code);
+    } else {
+        TerminateProcess(pi.hProcess, 1);
+        WaitForSingleObject(pi.hProcess, 5000);   // its files let go before the check's folder goes
+    }
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
     CloseHandle(out);
-    return static_cast<int>(code);
+    return ended ? static_cast<int>(code) : -1;
 }
 #endif  // BEDROCK_DEV_TOOLS
 
