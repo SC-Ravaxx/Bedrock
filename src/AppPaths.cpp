@@ -5,7 +5,6 @@
 #include <windows.h>
 #endif
 
-#include <cctype>
 #include <cstdlib>
 
 namespace SCMiner {
@@ -101,8 +100,7 @@ std::string file(const char* name) {
 }
 
 std::string fileChannel(const std::string& channel) {
-    std::string name = channel;
-    for (char& c : name) c = (char)std::toupper((unsigned char)c);
+    const std::string name = TextTools::upperAscii(channel);
     return name == "LIVE" || name == "HOTFIX" ? std::string() : name;
 }
 

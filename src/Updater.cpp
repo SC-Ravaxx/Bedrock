@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "AppPaths.h"
+#include "TextTools.h"
 #include "Versions.h"
 #include "WholeFile.h"
 #include "resource.h"
@@ -43,9 +44,7 @@ std::string hostOf(const std::string& url) {
     const size_t scheme = url.find("://");
     if (scheme == std::string::npos) return "";
     const size_t from = scheme + 3, to = url.find_first_of("/:?#", from);
-    std::string host = url.substr(from, to == std::string::npos ? std::string::npos : to - from);
-    for (char& c : host) c = (char)std::tolower((unsigned char)c);
-    return host;
+    return TextTools::lowerAscii(url.substr(from, to == std::string::npos ? std::string::npos : to - from));
 }
 
 #ifdef _WIN32

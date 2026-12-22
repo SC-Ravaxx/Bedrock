@@ -25,6 +25,8 @@ std::string trimmedLine(std::string_view text);
 // language: std::tolower follows the locale, which Qt takes from the
 // environment under Linux.
 std::string lowerAscii(std::string text);
+// ...and a to z in upper case, the same way
+std::string upperAscii(std::string text);
 
 // Equal, with A-Z and a-z taken for the same letters; every other byte has
 // to match.

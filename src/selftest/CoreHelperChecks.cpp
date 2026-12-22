@@ -643,6 +643,14 @@ void checkCoreHelpers(bool& allPassed) {
                            "Whole files: a file read up to a limit is there and empty, or there whole - one byte "
                            "longer, a folder or none is no read and leaves what was read before");
     }();
+    // ---- upper case, the ASCII way ----
+    allPassed &= check(Text::upperAscii("az AZ 09 @[\\]^_`{ tech-preview") == "AZ AZ 09 @[\\]^_`{ TECH-PREVIEW" &&
+                           Text::upperAscii("\xC3\xA4rger \xC3\xBC") == "\xC3\xA4RGER \xC3\xBC" &&
+                           Text::upperAscii("").empty() &&
+                           SCMiner::AppPaths::fileChannel("tech-preview") == "TECH-PREVIEW" &&
+                           SCMiner::AppPaths::fileChannel("Hotfix").empty(),
+                       "Text tools: upperAscii turns a to z and nothing else - not the marks beside them, not a byte "
+                       "of UTF-8 - and a channel's files carry its name in it");
 }
 
 }  // namespace selftest_detail

@@ -3,10 +3,10 @@
 
 #include "GameFiles.h"
 #include "GameTelemetry.h"
+#include "TextTools.h"
 #include "WholeFile.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <ctime>
 #include <map>
@@ -28,8 +28,7 @@ bool skipTop(const std::string& name) {
 bool isPicture(const std::string& name) {
     const size_t dot = name.rfind('.');
     if (dot == std::string::npos) return false;
-    std::string ending = name.substr(dot + 1);
-    for (auto& c : ending) c = (char)std::tolower((unsigned char)c);
+    const std::string ending = TextTools::lowerAscii(name.substr(dot + 1));
     return ending == "png" || ending == "jpg" || ending == "jpeg" || ending == "bmp" || ending == "gif";
 }
 

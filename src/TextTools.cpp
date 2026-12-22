@@ -21,6 +21,10 @@ char lowerOf(char c) {
     return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c;
 }
 
+char upperOf(char c) {
+    return c >= 'a' && c <= 'z' ? (char)(c - 32) : c;
+}
+
 }  // namespace
 
 std::string trimmed(std::string_view text) {
@@ -37,6 +41,11 @@ std::string trimmedLine(std::string_view text) {
 
 std::string lowerAscii(std::string text) {
     for (char& c : text) c = lowerOf(c);
+    return text;
+}
+
+std::string upperAscii(std::string text) {
+    for (char& c : text) c = upperOf(c);
     return text;
 }
 

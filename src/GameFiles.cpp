@@ -67,7 +67,8 @@ std::string recased(const std::string& s, bool upper) {
     for (size_t i = 0; i < s.size(); i++) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         if (c < 0x80) {
-            out += static_cast<char>(upper ? std::toupper(c) : std::tolower(c));
+            const std::string ascii(1, static_cast<char>(c));
+            out += upper ? TextTools::upperAscii(ascii) : TextTools::lowerAscii(ascii);
         } else if (c == 0xC3 && i + 1 < s.size()) {
             unsigned char d = static_cast<unsigned char>(s[i + 1]);
             if (upper && d >= 0xA0 && d <= 0xBE && d != 0xB7) d = static_cast<unsigned char>(d - 0x20);
