@@ -119,6 +119,12 @@ void depthwiseColumnsPlain(const float* r0, const float* r1, const float* r2, co
     for (int i = 0; i < n; i++) out[i] = columnsOne(r0 + i * step, r1 + i * step, r2 + i * step, w, start);
 }
 
+void gatherTapPlain(const float* from, long long plane, int channels, int step, float* to, int n) {
+    for (int c = 0; c < channels; c++, from += plane, to += TILE_COLS) {
+        for (int j = 0; j < n; j++) to[j] = from[static_cast<long long>(j) * step];
+    }
+}
+
 void postOpPlain(float* x, int rows, int n, int stride, const PostOp* given, int row) {
     const PostOp& op = *given;
     for (int r = 0; r < rows; r++) {
@@ -160,7 +166,8 @@ void postOpPlain(float* x, int rows, int n, int stride, const PostOp* given, int
 }  // namespace
 
 const Kernels& plainKernels() {
-    static const Kernels k = {"plain", tilePlain, depthwiseTapsPlain, depthwiseColumnsPlain, postOpPlain, expsPlain};
+    static const Kernels k = {"plain",       tilePlain,   depthwiseTapsPlain, depthwiseColumnsPlain,
+                              gatherTapPlain, postOpPlain, expsPlain};
     return k;
 }
 

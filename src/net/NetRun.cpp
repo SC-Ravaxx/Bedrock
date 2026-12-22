@@ -92,30 +92,35 @@ void inStripes(int units, double work, const Body& body) {
 }
 
 // The picture's numbers under the windows of n outputs from output `first` on, a row of sixteen for every term of
-// the sum: B[k][j] with k = (ky * kw + kx) * cin + ci, zero outside the picture and past the n outputs
-void gather(const Step& s, const float* in, int first, int n, float* B) {
-    const size_t plane = static_cast<size_t>(s.H) * s.W;
-    int oy[TILE_COLS], ox[TILE_COLS], at[TILE_COLS];
-    for (int j = 0; j < n; j++) oy[j] = (first + j) / s.OW, ox[j] = (first + j) % s.OW;
-    for (int ky = 0; ky < s.kh; ky++) {
-        for (int kx = 0; kx < s.kw; kx++) {
-            // where each output's tap lies in a plane (-1: outside), and whether the sixteen lie side by side
-            bool sideBySide = n == TILE_COLS;
-            for (int j = 0; j < n; j++) {
-                const int iy = oy[j] * s.sh - s.pt + ky * s.dh, ix = ox[j] * s.sw - s.pl + kx * s.dw;
-                at[j] = iy >= 0 && iy < s.H && ix >= 0 && ix < s.W ? iy * s.W + ix : -1;
-                sideBySide = sideBySide && at[j] >= 0 && at[j] == at[0] + j;
-            }
-            float* row = B + static_cast<size_t>(ky * s.kw + kx) * s.cin * TILE_COLS;
-            const float* channel = in;
-            for (int ci = 0; ci < s.cin; ci++, row += TILE_COLS, channel += plane) {
-                if (sideBySide) {
-                    std::memcpy(row, channel + at[0], TILE_COLS * sizeof(float));
-                    continue;
+// the sum: B[k][j] with k = (ky * kw + kx) * cin + ci, zero outside the picture and past the n outputs. The outputs
+// are taken run by run - those of the block that lie in one row of the output: a tap of a run is one stretch of a
+// row of the picture, every s.sw-th number of it
+void gather(const Step& s, const Kernels& kernels, const float* in, int first, int n, float* B) {
+    const long long plane = static_cast<long long>(s.H) * s.W;
+    for (int k = 0; n < TILE_COLS && k < s.K; k++) std::fill(B + k * TILE_COLS + n, B + (k + 1) * TILE_COLS, 0.0f);
+    int oy = first / s.OW, ox = first % s.OW;
+    for (int j = 0; j < n; oy++, ox = 0) {
+        const int run = std::min(n - j, s.OW - ox);
+        for (int ky = 0; ky < s.kh; ky++) {
+            const int iy = oy * s.sh - s.pt + ky * s.dh;
+            for (int kx = 0; kx < s.kw; kx++) {
+                // the run's outputs whose tap lies inside the picture: from `inside` up to `end`; the tap of the
+                // run's first output is at column ix
+                const int ix = ox * s.sw - s.pl + kx * s.dw;
+                int inside = ix < 0 ? (-ix + s.sw - 1) / s.sw : 0, end = run;
+                if (ix + (run - 1) * s.sw >= s.W) end = ix >= s.W ? 0 : (s.W - 1 - ix) / s.sw + 1;
+                if (iy < 0 || iy >= s.H || inside > end) inside = end = 0;
+                float* rows = B + static_cast<size_t>(ky * s.kw + kx) * s.cin * TILE_COLS + j;
+                if (inside > 0 || end < run) {
+                    for (int ci = 0; ci < s.cin; ci++) std::fill_n(rows + ci * TILE_COLS, run, 0.0f);
                 }
-                for (int j = 0; j < TILE_COLS; j++) row[j] = j < n && at[j] >= 0 ? channel[at[j]] : 0.0f;
+                if (end > inside) {
+                    kernels.gatherTap(in + static_cast<long long>(iy) * s.W + ix + inside * s.sw, plane, s.cin, s.sw,
+                                      rows + inside, end - inside);
+                }
             }
         }
+        j += run;
     }
 }
 
@@ -306,7 +311,7 @@ void Runner::Impl::conv(const Step& s, const float* in, float* out) {
         float* sums = B + static_cast<size_t>(s.K) * TILE_COLS;
         for (int block = firstBlock; block < endBlock; block++) {
             const int first = block * TILE_COLS, n = std::min<int>(TILE_COLS, plane - first);
-            gather(s, in, first, n, B);
+            gather(s, *kernels, in, first, n, B);
             for (int k = 0; k < s.K; k += CONV_TERMS_A_SUM) {
                 const int terms = std::min(CONV_TERMS_A_SUM, s.K - k);
                 for (int t = 0; t < tiles; t++) {

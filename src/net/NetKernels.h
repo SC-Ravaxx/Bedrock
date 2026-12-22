@@ -57,6 +57,9 @@ struct Kernels {
     // its product is fused; the first products of b and c are rounded on their own
     void (*depthwiseColumns)(const float* r0, const float* r1, const float* r2, const float* w, float start, int step,
                              float* out, int n);
+    // A convolution's numbers for one tap of n outputs side by side: n values from `from` on, every `step`-th, to
+    // `to` - for each of `channels` planes, the planes `plane` values apart in `from`, their rows TILE_COLS in `to`
+    void (*gatherTap)(const float* from, long long plane, int channels, int step, float* to, int n);
     // One post op on `rows` runs of n values each, a run `stride` values after the one before it, the first of
     // them output row `row`
     void (*postOp)(float* x, int rows, int n, int stride, const PostOp* op, int row);

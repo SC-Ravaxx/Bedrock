@@ -157,6 +157,35 @@ void depthwiseColumnsAvx2(const float* r0, const float* r1, const float* r2, con
     }
 }
 
+// Copies only: sixteen values side by side are two loads; sixteen at every second place are four loads of eight
+// with every second of each kept - the last load ends at the last value wanted, from[30], and reads nothing behind it
+void gatherTapAvx2(const float* from, long long plane, int channels, int step, float* to, int n) {
+    if (step == 1 && n == TILE_COLS) {
+        for (int c = 0; c < channels; c++, from += plane, to += TILE_COLS) {
+            _mm256_storeu_ps(to, _mm256_loadu_ps(from));
+            _mm256_storeu_ps(to + 8, _mm256_loadu_ps(from + 8));
+        }
+        return;
+    }
+    if (step == 2 && n == TILE_COLS) {
+        const __m256i even = _mm256_setr_epi32(0, 2, 4, 6, 0, 2, 4, 6), odd = _mm256_setr_epi32(1, 3, 5, 7, 1, 3, 5, 7);
+        for (int c = 0; c < channels; c++, from += plane, to += TILE_COLS) {
+            const __m256 first = _mm256_permutevar8x32_ps(_mm256_loadu_ps(from), even);
+            const __m256 second = _mm256_permutevar8x32_ps(_mm256_loadu_ps(from + 8), even);
+            const __m256 third = _mm256_permutevar8x32_ps(_mm256_loadu_ps(from + 16), even);
+            const __m256 fourth = _mm256_permutevar8x32_ps(_mm256_loadu_ps(from + 23), odd);
+            _mm_storeu_ps(to, _mm256_castps256_ps128(first));
+            _mm_storeu_ps(to + 4, _mm256_castps256_ps128(second));
+            _mm_storeu_ps(to + 8, _mm256_castps256_ps128(third));
+            _mm_storeu_ps(to + 12, _mm256_castps256_ps128(fourth));
+        }
+        return;
+    }
+    for (int c = 0; c < channels; c++, from += plane, to += TILE_COLS) {
+        for (int j = 0; j < n; j++) to[j] = from[static_cast<long long>(j) * step];
+    }
+}
+
 // One op on every value of `rows` runs of n values, a run `stride` after the one before: `eight` makes eight results
 // from eight values and the op's number for their row. A run's last values, fewer than eight, go through it too
 template <class Eight>
@@ -257,7 +286,8 @@ void expsAvx2(float* x, int n) {
 }  // namespace
 
 const Kernels& avx2Kernels() {
-    static const Kernels k = {"avx2", tileAvx2, depthwiseTapsAvx2, depthwiseColumnsAvx2, postOpAvx2, expsAvx2};
+    static const Kernels k = {"avx2",        tileAvx2,   depthwiseTapsAvx2, depthwiseColumnsAvx2,
+                              gatherTapAvx2, postOpAvx2, expsAvx2};
     return k;
 }
 
