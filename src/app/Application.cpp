@@ -69,6 +69,16 @@ namespace {
 
 // Debug pictures follow the recording switch - see recordScans_
 static bool g_debugImages = false;
+
+// The program's end after a close that left requests behind (leaveRequestsAtClose): where one is still on its way,
+// the static objects are not torn down under it. All of Bedrock's own is written by then; its streams are flushed here.
+void endLeavingRequests() {
+    if (worksLeftRunning() == 0) return;   // all of them ended meanwhile: the end as always
+    std::cout.flush();
+    std::cerr.flush();
+    std::fflush(nullptr);
+    std::_Exit(0);   // (what main returns after a run)
+}
 }  // namespace
 
 namespace app_detail {
@@ -108,6 +118,22 @@ Application::~Application() {
     keepRockScans(true);
     destroyOverlay();
     g_appInstance = nullptr;
+    leaveRequestsAtClose();   // last: all is written, and nothing shows any more
+}
+
+// Each request on its way gets until CLOSE_REQUESTS_MS from now, and one with no answer by then is left behind
+// (AppJob::leaveBehindAfter). None of them uses the Application - each works on copies of its own -, and the only
+// files they write are UEX's lists, each written beside it and moved into place (keepFile): a list cut short by the
+// program's end leaves the one kept before. The jobs on the player's own computer are waited for, as before.
+void Application::leaveRequestsAtClose() {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(CLOSE_REQUESTS_MS);
+    const int left = leaveJobsBehindAfter(deadline, pluginJob_, feedbackJob_, crewListJob_, crewJob_, linkJob_,
+                                          linkAskJob_, rockShareJob_, shareJob_, stationsJob_, uexJob_, uexShopsJob_,
+                                          goalShipsJob_, uexSendJob_, uexDirectoryJob_, uexMarketJob_, uexThreadsJob_,
+                                          uexVersionsJob_);
+    if (left == 0) return;
+    std::cout << "[close] " << left << " request(s) left without their answer" << std::endl;
+    std::atexit(endLeavingRequests);
 }
 
 bool Application::initialize() {

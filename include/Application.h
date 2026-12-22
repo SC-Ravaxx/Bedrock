@@ -100,6 +100,11 @@ public:
     void setAutoTrack(bool enabled);
 
 private:
+    // The close's time limit for what is on its way to the network: Bedrock's service, UEX and the plugin list get as
+    // long as the crew's removal (Crews::CLOSE_MS), and a request with no answer by then is left behind rather than
+    // waited for by a Bedrock whose window is gone. The update's download (updater_) is still waited for.
+    void leaveRequestsAtClose();
+    static constexpr int CLOSE_REQUESTS_MS = Crews::CLOSE_MS;
     ScreenCapture screenCapture_;
     OCREngine ocrEngine_;
     bool ocrAvailable_ = false;   // tessdata found at start

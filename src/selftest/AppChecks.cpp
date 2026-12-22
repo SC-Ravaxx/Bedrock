@@ -729,6 +729,31 @@ void checkAppServices(bool& allPassed) {
                            "App: a job gives its result once done, and one that throws gives none and why - the "
                            "exception stays in the job, and the app goes on");
     }
+    // ---- the close's time limit: a job that does not end is left behind at its deadline, not waited for ----
+    {
+        std::promise<void> release;
+        const std::shared_future<void> released = release.get_future().share();
+        bool started = false, kept = false;
+        int left = 0;
+        const auto from = std::chrono::steady_clock::now();
+        {
+            SCMiner::AppJob<std::string> hanging, done;
+            const bool hangs = hanging.start([released] {
+                // a request with no answer, for as long as this lasts
+                const bool answered = released.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+                return std::string(answered ? "answered" : "late");
+            });
+            started = hangs && done.start([] { return std::string("done"); });
+            done.finish();
+            left = SCMiner::leaveJobsBehindAfter(from + std::chrono::milliseconds(100), hanging, done);
+            kept = !hanging.busy() && done.take("[self-test] a job") == std::string("done");
+        }   // the jobs' end, as the Application's: nothing left in them to wait for
+        const double tookMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+        release.set_value();   // (the work left behind ends now, on its own thread)
+        allPassed &= check(started && left == 1 && kept && tookMs < 1000.0,
+                           "App: at the close a job that does not end is left behind at its time limit and does not "
+                           "hold the close, and one that is done keeps its result");
+    }
 }
 
 }  // namespace selftest_detail
