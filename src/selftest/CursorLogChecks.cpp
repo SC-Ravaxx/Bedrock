@@ -5,10 +5,12 @@
 
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
 #include "CursorLog.h"
+#include "DevTools.h"
 #include "../dev/DevCommands.h"
 
 #include <algorithm>
 #include <cstring>
+#include <filesystem>
 #include <iterator>
 #include <mutex>
 #include <string>
@@ -147,6 +149,39 @@ void checkCursorLog(bool& allPassed) {
         allPassed &= check(found && none && once && listed,
                            "Command line: a tool option that takes arguments is found wherever it stands, the "
                            "program's name and the app's own options are not, and each is listed once with them");
+    }();
+
+    // The tools' pictures of a folder (DevTools.h): its .jpg and .png files sorted by path, a prefix, .JPG only where
+    // any case is asked for, .png left out where asked, a folder named like a picture never, and none from a folder
+    // that is not there, where --refineryreplay ended in std::terminate
+    [&] {
+        const TempFolder folder("bedrock_selftest_pictures");
+        for (const char* name : {"b.png", "a.jpg", "C.JPG", "d.txt", "pre_e.jpg", "pre_f.png"}) {
+            writeFile(folder.path() / name, "x");
+        }
+        std::error_code ec;
+        std::filesystem::create_directories(folder.path() / "g.png", ec);
+        const std::string dir = folder.path().string();
+        const auto names = [](const std::vector<std::string>& files) {
+            std::string out;
+            for (const std::string& file : files) out += std::filesystem::path(file).filename().string() + " ";
+            return out;
+        };
+        bool threw = false;
+        std::vector<std::string> fromNowhere;
+        try {
+            fromNowhere = picturesIn((folder.path() / "nowhere").string());
+        } catch (...) {
+            threw = true;
+        }
+        const std::string all = names(picturesIn(dir)), anyCase = names(picturesIn(dir, "", true)),
+                          prefixed = names(picturesIn(dir, "pre_", false, false));
+        allPassed &= check(all == "a.jpg b.png pre_e.jpg pre_f.png " &&
+                               anyCase == "C.JPG a.jpg b.png pre_e.jpg pre_f.png " && prefixed == "pre_e.jpg " &&
+                               !threw && fromNowhere.empty(),
+                           "Dev tools: a folder's pictures are its .jpg and .png files by path, .JPG where any case "
+                           "is asked for, by prefix, without .png, a folder never, and none from a folder that is "
+                           "not there (got " + all + "| " + anyCase + "| " + prefixed + ")");
     }();
 #else
     (void)allPassed;

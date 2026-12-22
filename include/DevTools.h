@@ -19,6 +19,13 @@ class TextLineReader;
 struct SnapshotGeometry { cv::Rect aim; cv::Rect area; };
 std::optional<SnapshotGeometry> sidecarGeometry(const std::string& pngFile);
 
+// The pictures of a folder as the tools take them: its files ending in .jpg or
+// .png (.PNG and .JPG too with `anyCase`, no .png with `pngToo` false) whose
+// names start with `prefix`, sorted by path. None for a folder that is not
+// there or cannot be read.
+std::vector<std::string> picturesIn(const std::string& dir, const std::string& prefix = "", bool anyCase = false,
+                                    bool pngToo = true);
+
 // The second reader the panel reader is given: the one the program carries,
 // loaded once, or null where it could not be
 SCMiner::TextLineReader* panelLines();

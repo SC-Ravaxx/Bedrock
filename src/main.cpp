@@ -272,13 +272,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 cv::minMaxLoc(seed, &lo, &hi);
                 seed = (seed - lo) * (230.0 / (std::max)(1e-6, hi - lo)) + 12.0;
             }
-            std::vector<std::string> files;
+            const std::vector<std::string> files = picturesIn(dir, prefix, false, false);
             std::error_code ec;
-            for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-                const std::string name = entry.path().filename().string();
-                if (name.rfind(prefix, 0) == 0 && entry.path().extension() == ".jpg") files.push_back(entry.path().string());
-            }
-            std::sort(files.begin(), files.end());
             std::filesystem::create_directories(outDir, ec);
             std::vector<std::tuple<std::string, double, double, int, int>> found;
             const cv::Mat avg = SCMiner::bootstrapLabelShape(seed, files, ink, minScore, found, 2);
@@ -341,12 +336,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             for (int k = i + 1; k < __argc; k++) {
                 const std::string a = __argv[k];
                 if (std::filesystem::is_directory(a)) {
-                    std::vector<std::string> found;
-                    for (const auto& entry : std::filesystem::directory_iterator(a)) {
-                        const std::string ext = entry.path().extension().string();
-                        if (ext == ".jpg" || ext == ".png") found.push_back(entry.path().string());
-                    }
-                    std::sort(found.begin(), found.end());
+                    const std::vector<std::string> found = picturesIn(a);
                     files.insert(files.end(), found.begin(), found.end());
                 } else {
                     files.push_back(a);
@@ -364,10 +354,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 if (a == "--draw" && k + 1 < __argc) {
                     drawDir = __argv[++k];
                 } else if (std::filesystem::is_directory(a)) {
-                    for (const auto& entry : std::filesystem::directory_iterator(a)) {
-                        const std::string ext = entry.path().extension().string();
-                        if (ext == ".jpg" || ext == ".png") files.push_back(entry.path().string());
-                    }
+                    const std::vector<std::string> found = picturesIn(a);
+                    files.insert(files.end(), found.begin(), found.end());
                 } else {
                     files.push_back(a);
                 }
@@ -403,11 +391,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // split it: --loadoutread <folder> [shard shards]
             std::vector<std::string> files;
             if (std::filesystem::is_directory(__argv[i + 1])) {
-                for (const auto& entry : std::filesystem::directory_iterator(__argv[i + 1])) {
-                    const std::string ext = entry.path().extension().string();
-                    if (ext == ".jpg" || ext == ".png") files.push_back(entry.path().string());
-                }
-                std::sort(files.begin(), files.end());
+                files = picturesIn(__argv[i + 1]);
                 if (i + 3 < __argc) {
                     const int shard = std::atoi(__argv[i + 2]), shards = (std::max)(1, std::atoi(__argv[i + 3]));
                     std::vector<std::string> mine;

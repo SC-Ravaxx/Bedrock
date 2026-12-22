@@ -108,6 +108,22 @@ std::optional<SnapshotGeometry> sidecarGeometry(const std::string& pngFile) {
     return g;
 }
 
+std::vector<std::string> picturesIn(const std::string& dir, const std::string& prefix, bool anyCase, bool pngToo) {
+    std::vector<std::string> files;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        if (!entry.is_regular_file()) continue;
+        std::string ext = entry.path().extension().string();
+        if (anyCase) {
+            for (char& c : ext) c = (char)std::tolower((unsigned char)c);
+        }
+        if (ext != ".jpg" && !(pngToo && ext == ".png")) continue;
+        if (entry.path().filename().string().rfind(prefix, 0) == 0) files.push_back(entry.path().string());
+    }
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
 // The bench the reader is tuned against: a recording cut into frames and read
 // exactly the way the app reads the screen, so that a change is measured over
 // every frame of a real session instead of judged on the one frame that
@@ -276,15 +292,7 @@ struct BenchListJobs {
 
 int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, int shards) {
     if (const char* cases = DEV_ENV("SCMINER_FIVE_LIST_SUM_CASES")) return runListSumCases(cases, outCsv);
-    std::vector<std::string> files;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-        if (!entry.is_regular_file()) continue;
-        std::string ext = entry.path().extension().string();
-        for (char& c : ext) c = (char)std::tolower((unsigned char)c);
-        if (ext == ".jpg" || ext == ".png") files.push_back(entry.path().string());
-    }
-    std::sort(files.begin(), files.end());
+    const std::vector<std::string> files = picturesIn(dir, "", true);
 
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
@@ -817,16 +825,7 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
     const std::string prefix = toneMapped ? prefixGiven.substr(4) : prefixGiven;
     // a prefix "@<earlier bench.csv>": that run's frames and labels
     if (!prefix.empty() && prefix[0] == '@') return runGaugeReplay(dir, prefix.substr(1), outCsv, toneMapped);
-    std::vector<std::string> files;
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-        if (!entry.is_regular_file()) continue;
-        const std::string name = entry.path().filename().string();
-        std::string ext = entry.path().extension().string();
-        for (char& c : ext) c = (char)std::tolower((unsigned char)c);
-        if ((ext == ".jpg" || ext == ".png") && name.rfind(prefix, 0) == 0) files.push_back(entry.path().string());
-    }
-    std::sort(files.begin(), files.end());
+    const std::vector<std::string> files = picturesIn(dir, prefix, true);
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
     if (!ocr.initialize(cfg)) std::cout << "no tessdata, as on a fresh install" << std::endl;
@@ -1622,12 +1621,7 @@ int runRefineryReplay(const std::string& dir, const std::string& station, long l
                       int every) {
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
-    std::vector<std::string> files;
-    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-        const std::string ext = entry.path().extension().string();
-        if (ext == ".jpg" || ext == ".png") files.push_back(entry.path().string());
-    }
-    std::sort(files.begin(), files.end());
+    const std::vector<std::string> files = picturesIn(dir);
     SCMiner::RefineryOrderBook book;
     // SCMINER_REFINERY_BOOK: a book to start from - orders placed before the
     // pictures, to be seen done and collected in them
