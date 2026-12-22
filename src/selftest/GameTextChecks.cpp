@@ -362,7 +362,7 @@ void checkGameTexts(bool& allPassed) {
         // beside it; a pack in another spelling keeps Bedrock out; remove()
         // finds Bedrock's own in any spelling. Under Windows each spelling is
         // one file anyway, and the same checks hold.
-        const TempFolder temp("bedrock_selftest_LIVE");
+        const TempFolder temp("LIVE");
         const std::filesystem::path& channel = temp.path();
         std::filesystem::create_directories(channel / "Data" / "localization", ec);
         writeFile(channel / "Data.p4k", zip);
@@ -440,7 +440,7 @@ void checkGameTexts(bool& allPassed) {
         // written, not when the file is the newer, not for anyone else's. The
         // channels beside one are the folders with a Data.p4k of their own.
         {
-            const TempFolder channels("bedrock_selftest_channels");
+            const TempFolder channels("channels");
             const std::filesystem::path& root = channels.path();
             const std::filesystem::path live = root / "LIVE", ptu = root / "PTU";
             for (const auto& d : {live, ptu}) {

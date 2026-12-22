@@ -122,7 +122,7 @@ void checkTargetPing(bool& allPassed) {
     }
     // ---- its line in region_config.txt ----
     [&] {
-        const TempFolder temp("bedrock_selftest_targetping");
+        const TempFolder temp("targetping");
         const std::filesystem::path& folder = temp.path();
         std::error_code ec;
         std::filesystem::create_directories(folder, ec);
@@ -549,7 +549,7 @@ void checkTargetPing(bool& allPassed) {
     // ---- the file taken into the data folder, and never into a bug report ----
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_targetsound");
+        const TempFolder temp("targetsound");
         const fs::path& root = temp.path();
         const fs::path keep = root / "data" / P::SOUND_FILE, part = root / "data" / (std::string(P::SOUND_FILE) + ".part");
         const std::vector<unsigned char> good = wavOf(1, 2, 44100, 24, 500), bad = wavOf(85, 2, 44100, 16, 400);
@@ -607,7 +607,7 @@ void checkTargetPing(bool& allPassed) {
     // ---- Linux: the players looked for, and one started - a stand-in ----
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_targetping_players");
+        const TempFolder temp("targetping_players");
         const fs::path& root = temp.path();
         const std::string script = "#!/bin/sh\nexit 0\n";
         writeFile(root / "a" / "aplay", script);
@@ -632,7 +632,7 @@ void checkTargetPing(bool& allPassed) {
     }();
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_targetping_standin");
+        const TempFolder temp("targetping_standin");
         const fs::path& root = temp.path();
         const fs::path record = root / "called.txt", standIn = root / "bin" / "paplay", failing = root / "bin" / "pw-play";
         // the stand-in writes down how it was called and what it was given; it plays nothing

@@ -275,7 +275,7 @@ void checkFabricatorWatch(bool& allPassed) {
 // line taking over
 void checkKioskSource(bool& allPassed) {
     namespace fs = std::filesystem;
-    const TempFolder temp("bedrock_selftest_kiosk");
+    const TempFolder temp("kiosk");
     std::error_code ec;
     fs::create_directories(temp.path(), ec);
     const int fromLog = blueprintNamed("S-38 Pistol"), missing = blueprintNamed("Arclight Pistol"),

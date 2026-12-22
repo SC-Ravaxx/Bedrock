@@ -18,7 +18,7 @@ void checkPlugins(bool& allPassed) {
                 std::cout << " " << error << std::endl;
             }
         };
-        const TempFolder temp("bedrock_selftest_plugins");
+        const TempFolder temp("plugins");
         const std::filesystem::path& root = temp.path();
         std::error_code ec;
         const std::string probeLua = R"LUA(
@@ -174,7 +174,7 @@ end
         {
             P::Info figures = info("probe");
             figures.id = "figures";
-            const TempFolder figuresFolder("bedrock_selftest_plugin_figures");
+            const TempFolder figuresFolder("plugin_figures");
             figures.folder = figuresFolder.path();
             writeFile(figures.folder / "main.lua", R"LUA(
 title = "FIGURES"
@@ -204,7 +204,7 @@ end
         {
             P::Info rows = info("probe");
             rows.id = "rows";
-            const TempFolder rowsFolder("bedrock_selftest_plugin_rows");
+            const TempFolder rowsFolder("plugin_rows");
             rows.folder = rowsFolder.path();
             writeFile(rows.folder / "main.lua", R"LUA(
 title = "ROWS"
@@ -233,7 +233,7 @@ end
         {
             P::Info market = info("probe");
             market.id = "market";
-            const TempFolder marketFolder("bedrock_selftest_plugin_market");
+            const TempFolder marketFolder("plugin_market");
             market.folder = marketFolder.path();
             writeFile(market.folder / "main.lua", R"LUA(
 title = "MARKET"
@@ -291,7 +291,7 @@ end
             P::Info marked = info("probe");
             marked.id = "marked";
             marked.access = {"uex"};
-            const TempFolder markedFolder("bedrock_selftest_plugin_marked");
+            const TempFolder markedFolder("plugin_marked");
             marked.folder = markedFolder.path();
             writeFile(marked.folder / "main.lua", R"LUA(
 title = "MARKED"
@@ -407,7 +407,7 @@ end
         {
             P::Info me = info("probe");
             me.id = "player";
-            const TempFolder playerFolder("bedrock_selftest_plugin_player");
+            const TempFolder playerFolder("plugin_player");
             me.folder = playerFolder.path();
             writeFile(me.folder / "main.lua", R"LUA(
 title = "PLAYER"

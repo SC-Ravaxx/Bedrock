@@ -95,9 +95,20 @@ std::string readFile(const std::filesystem::path& file) {
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
+namespace {
+const std::string TEMP_PREFIX = "bedrock_selftest_";
+}
+
+std::filesystem::path tempFolderBase(const std::filesystem::path& temp, const std::error_code& error) {
+    if (!error && !temp.empty()) return temp;
+    std::error_code ec;
+    return std::filesystem::absolute(TEMP_PREFIX + "tmp", ec);
+}
+
 TempFolder::TempFolder(const std::string& name) {
     std::error_code ec;
-    path_ = std::filesystem::temp_directory_path(ec) / name;
+    const std::filesystem::path temp = std::filesystem::temp_directory_path(ec);
+    path_ = tempFolderBase(temp, ec) / (name.rfind(TEMP_PREFIX, 0) == 0 ? name : TEMP_PREFIX + name);
     std::filesystem::remove_all(path_, ec);
 }
 

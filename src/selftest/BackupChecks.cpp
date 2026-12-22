@@ -75,7 +75,7 @@ void checkBackup(bool& allPassed) {
         namespace DB = SCMiner::DataBackup;
         namespace fs = std::filesystem;
         std::error_code ec;
-        const TempFolder temp("bedrock-backup-selftest");
+        const TempFolder temp("backup");
         const fs::path& root = temp.path();
         fs::create_directories(root / "notes" / "Routes", ec);
         fs::create_directories(root / "debug", ec);
@@ -151,7 +151,7 @@ void checkBackup(bool& allPassed) {
         namespace DB = SCMiner::DataBackup;
         namespace fs = std::filesystem;
         std::error_code ec;
-        const TempFolder temp("bedrock-backup-selftest-blackbox");
+        const TempFolder temp("backup_blackbox");
         const fs::path& base = temp.path();
         const fs::path root = base / "backups";
         const fs::path keys = fs::path("user") / "client" / "0" / "Profiles" / "default" / "actionmaps.xml";
@@ -227,7 +227,7 @@ void checkGameSettingsFiles(bool& allPassed) {
     {
         namespace G = SCMiner::GameFiles;
         namespace P = SCMiner::Plugins;
-        const TempFolder temp("bedrock_selftest_gamefiles");
+        const TempFolder temp("gamefiles");
         const std::filesystem::path& root = temp.path();
         std::error_code ec;
         using K = G::Kind;

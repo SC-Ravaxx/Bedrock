@@ -86,7 +86,7 @@ void checkGameTelemetry(bool& allPassed) {
     }
     // ---- the game's exe: whether it has the option, read in pieces ----
     namespace fs = std::filesystem;
-    const TempFolder temp("bedrock_selftest_telemetry");
+    const TempFolder temp("telemetry");
     const fs::path& root = temp.path();
     {
         const std::string mark = T::EXE_MARK;
@@ -224,7 +224,7 @@ void checkLauncherStart(bool& allPassed) {
 void checkLanguageChoice(bool& allPassed) {
     namespace L = SCMiner::Lang;
     namespace fs = std::filesystem;
-    const TempFolder temp("bedrock_selftest_languages");
+    const TempFolder temp("languages");
     const fs::path data = temp.path() / "data", program = temp.path() / "program";
     writeFile(data / "lang" / "fr.tsv", "");
     writeFile(data / "lang" / "de.tsv", "");
@@ -309,7 +309,7 @@ void checkMarkerLabelTick(bool& allPassed) {
     // ---- its line: written as the app writes region_config.txt, read back as
     //      it reads it, from the app's value before the file is read ----
     [&] {
-        const TempFolder temp("bedrock_selftest_markerlabel_tick");
+        const TempFolder temp("markerlabel_tick");
         std::error_code ec;
         std::filesystem::create_directories(temp.path(), ec);
         const std::filesystem::path file = temp.path() / "region_config.txt";

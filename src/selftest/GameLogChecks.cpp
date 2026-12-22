@@ -19,7 +19,7 @@ namespace selftest_detail {
 void checkGameLogPlaces(bool& allPassed) {
     namespace P = SCMiner::GameLogPlaces;
     namespace fs = std::filesystem;
-    const TempFolder temp("bedrock-gamelog-selftest");
+    const TempFolder temp("gamelog");
     std::error_code ec;
     // two installs: LIVE under a folder with brackets in its name, the PTU
     // under one with an a-umlaut in it, written in UTF-8
@@ -218,7 +218,7 @@ void checkGameLogOffProc(bool& allPassed) {
                            "dosdevices, C: as c:; a unix path stays as it is, one without a drive or a prefix has no "
                            "place");
     }
-    const TempFolder temp("bedrock-gamelog-proc-selftest");
+    const TempFolder temp("gamelog_proc");
     std::error_code ec;
     {
         const fs::path root = temp.path() / "Clues" / "StarCitizen";
@@ -340,7 +340,7 @@ void checkGenerationOffHead(bool& allPassed) {
     //     before any other: 3.1 on LIVE beside the PTU follows each. ---
     namespace fs = std::filesystem;
     std::error_code ec;
-    const TempFolder temp("bedrock_selftest_generation");
+    const TempFolder temp("generation");
     const fs::path live = temp.path() / "StarCitizen" / "LIVE", ptu = temp.path() / "StarCitizen" / "PTU";
     fs::create_directories(live, ec);
     fs::create_directories(ptu, ec);

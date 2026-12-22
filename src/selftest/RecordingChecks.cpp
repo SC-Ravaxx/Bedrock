@@ -155,7 +155,7 @@ void checkSessionRecording(bool& allPassed) {
     // nothing taken while it is off
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_sessionrec_toggle");
+        const TempFolder temp("sessionrec_toggle");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         Rec::Options options = recOptions(root, log);
@@ -194,7 +194,7 @@ void checkSessionRecording(bool& allPassed) {
     // kind and size, and what was read on it
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_sessionrec_csv");
+        const TempFolder temp("sessionrec_csv");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         Rec::Options options = recOptions(root, log);
@@ -278,7 +278,7 @@ void checkSessionRecording(bool& allPassed) {
     // of five minutes by the pictures' own times
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_sessionrec_names");
+        const TempFolder temp("sessionrec_names");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         Rec::Options options = recOptions(root, log);
@@ -331,7 +331,7 @@ void checkSessionRecording(bool& allPassed) {
     // own pictures go on as before
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_sessionrec_noffmpeg");
+        const TempFolder temp("sessionrec_noffmpeg");
         const fs::path& root = temp.path();
         Rec::Options options;
         options.root = root.string();
@@ -355,7 +355,7 @@ void checkSessionRecording(bool& allPassed) {
     [&] {
         namespace fs = std::filesystem;
         std::error_code ec;
-        const TempFolder temp("bedrock_selftest_sessionrec_disk");
+        const TempFolder temp("sessionrec_disk");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         auto free = std::make_shared<std::uintmax_t>(std::uintmax_t(25) << 30);
@@ -387,7 +387,7 @@ void checkSessionRecording(bool& allPassed) {
     // not wait for it
     [&] {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_sessionrec_drop");
+        const TempFolder temp("sessionrec_drop");
         const fs::path& root = temp.path();
         auto log = std::make_shared<RecSinkLog>();
         log->hold = true;
@@ -441,7 +441,7 @@ void checkSessionRecording(bool& allPassed) {
                       << std::endl;
             return;
         }
-        const TempFolder temp("bedrock_selftest_sessionrec_ffmpeg");
+        const TempFolder temp("sessionrec_ffmpeg");
         const fs::path& root = temp.path();
         Rec::Options options = recOptions(root, nullptr);
         options.ffmpeg = ffmpeg;
@@ -495,6 +495,24 @@ void checkSessionRecording(bool& allPassed) {
                                std::to_string(framesBack) + " decoded)");
     }();
 #endif
+
+    // The checks' own temp folders: bedrock_selftest_<name> under the temp dir,
+    // and where the system gives none that can be used - an error, with a path
+    // or without - under bedrock_selftest_tmp in the working directory, never
+    // a bare name there
+    {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const TempFolder bare("probe"), whole("bedrock_selftest_probe");
+        const fs::path given = fs::path("given") / "temp", own = fs::absolute("bedrock_selftest_tmp", ec);
+        const fs::path none = tempFolderBase({}, std::make_error_code(std::errc::no_such_file_or_directory));
+        const fs::path missing = tempFolderBase(given, std::make_error_code(std::errc::not_a_directory));
+        allPassed &= check(bare.path().filename() == "bedrock_selftest_probe" && whole.path() == bare.path() &&
+                               tempFolderBase(given, {}) == given && none == own && missing == own,
+                           "a check's temp folder is bedrock_selftest_<name>, and with no usable temp dir it goes under "
+                           "bedrock_selftest_tmp in the working directory (got " + none.filename().string() + ", " +
+                               missing.filename().string() + ")");
+    }
 }
 
 }  // namespace selftest_detail

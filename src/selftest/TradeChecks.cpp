@@ -557,7 +557,7 @@ void checkGearShops(bool& allPassed) {
         {
             namespace fs = std::filesystem;
             std::error_code ec;
-            const TempFolder temp("bedrock-gear-shops-selftest");
+            const TempFolder temp("gear_shops");
             const fs::path& folder = temp.path();
             fs::create_directories(folder, ec);
             auto keep = [&](int category, const std::string& text) {

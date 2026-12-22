@@ -1034,7 +1034,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
             // the .txt says what it is
             namespace fs = std::filesystem;
             std::error_code ec;
-            const TempFolder temp("bedrock-panelkeep-selftest");
+            const TempFolder temp("panelkeep");
             const fs::path& folder = temp.path();
             cv::Mat frame(screen, CV_8UC3, cv::Scalar(0, 0, 0));
             cv::putText(frame, "MASS: 11294", cv::Point(3056, 700), cv::FONT_HERSHEY_SIMPLEX, 0.7, cv::Scalar(0, 140, 255), 2);
@@ -1087,7 +1087,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
             namespace D = SCMiner::DebugZip;
             namespace fs = std::filesystem;
             std::error_code ec;
-            const TempFolder temp("bedrock-debugzip-selftest");
+            const TempFolder temp("debugzip");
             const fs::path& folder = temp.path();
             fs::create_directories(folder / "uex_sent", ec);
             fs::create_directories(folder / "recording", ec);
@@ -1301,7 +1301,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
             namespace D = SCMiner::DebugZip;
             namespace fs = std::filesystem;
             std::error_code ec;
-            const TempFolder temp("bedrock-debugzip-cuts-selftest");
+            const TempFolder temp("debugzip_cuts");
             const fs::path& folder = temp.path();
             fs::create_directories(folder, ec);
             auto put = [&](const std::string& name, const std::string& bytes) { writeFile(folder / name, bytes); };

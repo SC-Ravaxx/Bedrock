@@ -441,7 +441,7 @@ void checkDatarunnerReport(bool& allPassed) {
         std::error_code ec;
         std::vector<D::Sent> record;   // read back as after a restart
         {
-            const TempFolder temp("bedrock-datarunner-selftest");
+            const TempFolder temp("datarunner");
             const fs::path& folder = temp.path();
             fs::create_directories(folder, ec);
             {
@@ -1583,7 +1583,7 @@ void checkDatarunnerReport(bool& allPassed) {
             // The switch in region_config.txt, beside the Datarunner's own
             // datarunner=: written as the app writes the file, read back as
             // it reads it - on stays on, off stays off
-            const TempFolder temp("bedrock_selftest_datarunner_auto");
+            const TempFolder temp("datarunner_auto");
             const std::filesystem::path& folder = temp.path();
             std::error_code ec;
             std::filesystem::create_directories(folder, ec);
@@ -1693,7 +1693,7 @@ void checkDatarunnerReport(bool& allPassed) {
         {
             namespace fs = std::filesystem;
             std::error_code ec;
-            const TempFolder temp("bedrock-datarunner-black");
+            const TempFolder temp("datarunner_black");
             const fs::path& folder = temp.path();
             fs::create_directories(folder, ec);
             const cv::Mat black(1440, 5120, CV_8UC3, cv::Scalar(0, 0, 0));

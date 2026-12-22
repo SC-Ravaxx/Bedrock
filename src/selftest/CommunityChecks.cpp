@@ -535,7 +535,7 @@ void checkCommunity(bool& allPassed) {
     }
     // ---- the handle off the log the app follows ----
     {
-        const TempFolder folder("bedrock_selftest_gamehandle");
+        const TempFolder folder("gamehandle");
         const std::filesystem::path log = folder.path() / "Game.log";
         const std::string before = "<2026-10-21T15:11:58.010Z> Log started on Wed Oct 21 15:11:58 2026\n"
                                    "<2026-10-21T15:12:01.433Z> [Notice] <Something before> not a login yet\n";

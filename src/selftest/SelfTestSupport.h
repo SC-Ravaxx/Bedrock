@@ -136,12 +136,14 @@ cv::Mat onBlackScreen(const cv::Mat& cut, int x, int y, cv::Size screen = cv::Si
 void writeFile(const std::filesystem::path& file, const std::string& bytes);
 std::string readFile(const std::filesystem::path& file);
 
-// A check's own folder under the temp dir, by its fixed name: emptied when this
-// is made (a run that ended early may have left it) and removed when its block
-// ends. Not created - the check or what it tests makes it, and one check wants
-// to see that none appears.
+// A check's own folder under the temp dir, bedrock_selftest_<name>: emptied
+// when this is made (a run that ended early may have left it) and removed when
+// its block ends. Not created - the check or what it tests makes it, and one
+// check wants to see that none appears.
 class TempFolder {
 public:
+    // name: the part after bedrock_selftest_ (a name that starts with it is
+    // taken as it is)
     explicit TempFolder(const std::string& name);
     ~TempFolder();
     TempFolder(const TempFolder&) = delete;
@@ -151,6 +153,10 @@ public:
 private:
     std::filesystem::path path_;
 };
+// Where TempFolder puts its folders: the temp dir the system gives, or - where
+// it gives an error, with a path or without - bedrock_selftest_tmp in the
+// working directory, so that a bare name there is never emptied
+std::filesystem::path tempFolderBase(const std::filesystem::path& temp, const std::error_code& error);
 
 // The panel readers' switches as a check found them (ScanPanel.h: the Hyun,
 // tone mapping). A check that sets one makes this first, and both are put back

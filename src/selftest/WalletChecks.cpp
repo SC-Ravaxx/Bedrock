@@ -466,7 +466,7 @@ void checkTelemetryFeed(bool& allPassed) {
 void checkWallet(bool& allPassed) {
     using SCMiner::Wallet;
     namespace fs = std::filesystem;
-    const TempFolder temp("bedrock_selftest_wallet");
+    const TempFolder temp("wallet");
     const fs::path& root = temp.path();
     const fs::path file = root / "wallet.txt";
     const long long GAME = 1763650000, T0 = 1763650100;
@@ -648,7 +648,7 @@ void checkWalletLog(bool& allPassed) {
                                "mission_id 00000000-0000-0000-0000-000000000007 - mission_state MISSION_STATE_FAILED "
                                "[Team_GameServices][Missions]";
     std::error_code ec;
-    const TempFolder temp("bedrock_selftest_walletlog");
+    const TempFolder temp("walletlog");
     const fs::path& root = temp.path();
     fs::create_directories(root, ec);
     writeFile(root / "game_text_LIVE.ini",
@@ -928,7 +928,7 @@ void checkWalletChannels(bool& allPassed) {
     using SCMiner::AppPaths::fileChannel;
     namespace fs = std::filesystem;
     namespace P = SCMiner::GameLogPlaces;
-    const TempFolder temp("bedrock_selftest_wallet_channels");
+    const TempFolder temp("wallet_channels");
     std::error_code ec;
     {
         const bool named = channelFile(Wallet::FILE_NAME, "LIVE") == "wallet.txt" &&
@@ -1348,7 +1348,7 @@ void checkWalletPeriods(bool& allPassed) {
 void checkWalletLabels(bool& allPassed) {
     using namespace SCMiner;
     namespace fs = std::filesystem;
-    const TempFolder temp("bedrock_selftest_wallet_labels");
+    const TempFolder temp("wallet_labels");
     const fs::path file = temp.path() / "wallet.txt";
     const long long GAME = 1797600000, T0 = 1797600100;
     const std::string SOLD = "Sold 35 SCU Quantainium \xC2\xB7 ARC-L1 Wide Forest Station";
@@ -1558,7 +1558,7 @@ void checkWalletLabels(bool& allPassed) {
 void checkWalletSplitCarriesLabels(bool& allPassed) {
     using namespace SCMiner;
     namespace fs = std::filesystem;
-    const TempFolder temp("bedrock_selftest_wallet_split_labels");
+    const TempFolder temp("wallet_split_labels");
     std::error_code ec;
     const fs::path live = temp.path() / "StarCitizen" / "LIVE", ptu = temp.path() / "StarCitizen" / "PTU";
     for (const fs::path& channel : {live, ptu}) {
@@ -1844,7 +1844,7 @@ void checkWalletActivity(bool& allPassed) {
     }
     {
         namespace fs = std::filesystem;
-        const TempFolder temp("bedrock_selftest_walletactivity");
+        const TempFolder temp("walletactivity");
         const fs::path file = temp.path() / "wallet.txt";
         const long long GAME = T0 - 300;
         Wallet w(file);
@@ -2052,7 +2052,7 @@ void checkWalletGoal(bool& allPassed) {
                                "in the game - none where no time was played in them");
     }
     {
-        const TempFolder temp("bedrock_selftest_wallet_goal");
+        const TempFolder temp("wallet_goal");
         fs::create_directories(temp.path());
         const fs::path file = temp.path() / WALLET_GOAL_FILE;
         WalletGoal ship, gear, sum;
@@ -2287,7 +2287,7 @@ void checkWalletSaleFetch(bool& allPassed) {
     const long long goldAt = TradeBook::millisOf("2026-12-18T20:10:00.000") / 1000 + 1;
     const long long quantAt = TradeBook::millisOf("2026-12-19T19:31:59.000") / 1000 + 1;
     const long long GAME = 1797600000;
-    const TempFolder temp("bedrock_selftest_wallet_sale_fetch");
+    const TempFolder temp("wallet_sale_fetch");
     const fs::path file = temp.path() / "wallet.txt";
     Wallet w(file);
     bool made = w.seen(400000, goldAt - 600, GAME) && w.seen(418400, goldAt, GAME) &&

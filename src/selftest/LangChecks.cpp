@@ -111,7 +111,7 @@ void checkLanguage(bool& allPassed) {
 
     // ---- where the file is found ----
     {
-        TempFolder folder("bedrock_selftest_lang");
+        TempFolder folder("lang");
         const std::filesystem::path data = folder.path() / "data";
         const std::filesystem::path program = folder.path() / "program";
         writeFile(program / "lang" / "xx.tsv", "Edit ship\tprogram's\n");
@@ -135,7 +135,7 @@ void checkLanguage(bool& allPassed) {
     }
     // ---- what stands under a language file's name ----
     {
-        TempFolder folder("bedrock_selftest_lang_kinds");
+        TempFolder folder("lang_kinds");
         const std::filesystem::path data = folder.path() / "data";
         const std::filesystem::path program = folder.path() / "program";
         const wchar_t* english = L"Edit ship";
