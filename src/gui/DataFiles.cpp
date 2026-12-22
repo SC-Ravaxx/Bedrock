@@ -2,6 +2,7 @@
 // file dialog, exporting and importing notes, and the backup card.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "WholeFile.h"
 
 namespace SCMiner {
 
@@ -71,14 +72,11 @@ void MinerGUI::exportNotes(int folder, int note) {
     if (path.empty()) return;   // thought better of it
     const std::string text = NoteBook::writeBundle(notes);
     const std::filesystem::path file(path);
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) {
+    if (!WholeFile::write(file, text)) {
         noteNotice_ = tr(L"Cannot write to ") + file.filename().wstring();
         noteNoticeBad_ = true;
         return;
     }
-    out.write(text.data(), (std::streamsize)text.size());
-    out.close();
     noteNotice_ = tr(L"Exported ") + noteCountText(notes.size()) + tr(L" to ") + file.filename().wstring();
     // The bundle is one readable text file, which is what makes it worth
     // sending; a picture cannot be in it. Said out loud rather than left to
@@ -308,14 +306,11 @@ void MinerGUI::backUpData() {
 
     const std::filesystem::path file(path);
     const std::string text = SCMiner::DataBackup::write(entries);
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) {
+    if (!SCMiner::WholeFile::write(file, text)) {
         backupNotice_ = tr(L"Cannot write to ") + file.filename().wstring();
         backupNoticeBad_ = true;
         return;
     }
-    out.write(text.data(), (std::streamsize)text.size());
-    out.close();
     backupNotice_ = tr(L"Backed up ") + std::to_wstring((int)files) + (files == 1 ? tr(L" file") : tr(L" files")) +
                     (backups > 0 ? tr(L" and ") + std::to_wstring(backups) +
                                        (backups == 1 ? tr(L" Blackbox backup") : tr(L" Blackbox backups"))

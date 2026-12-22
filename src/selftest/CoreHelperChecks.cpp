@@ -581,6 +581,24 @@ void checkCoreHelpers(bool& allPassed) {
         allPassed &= check(saved && refused && kept == "kept text",
                            "Notes: a save that cannot be written says so, and the note keeps the text it had");
     }();
+    // ---- a whole file that opens but cannot take its bytes ----
+    [&] {
+        bool refused = true;
+#ifdef _WIN32
+        const TempFolder temp("bedrock_selftest_heldfile");
+        const std::filesystem::path file = temp.path() / "Bedrock notes.txt";
+        writeFile(file, "old");
+        refused = refusedWhileHeld(file, [&] { return SCMiner::WholeFile::write(file, "BEDROCK NOTES 1\r\n"); });
+#else
+        // the device that is always full: it opens, and no byte goes in
+        std::error_code ec;
+        if (std::filesystem::exists("/dev/full", ec)) {
+            refused = !SCMiner::WholeFile::write("/dev/full", "BEDROCK NOTES 1\r\n");
+        }
+#endif
+        allPassed &= check(refused, "Whole files: a file that opens but cannot take its bytes - held by another "
+                                    "program, on a full disk - is not reported written");
+    }();
 }
 
 }  // namespace selftest_detail
