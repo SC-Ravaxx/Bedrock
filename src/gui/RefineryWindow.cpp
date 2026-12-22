@@ -678,8 +678,8 @@ LRESULT MinerGUI::handleRefineryMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
         }
         case WM_KEYDOWN:
             if (refineryTyping_ >= 0) {
-                // While a figure is being typed the window's letter shortcuts
-                // are off - 'R' belongs to the number, not to the window
+                // While a figure is being typed it has the keys: Enter keeps
+                // it, Esc lets it go, no other key reaches the window
                 if (wParam == VK_RETURN) {
                     refineryTypeCommit();
                 } else if (wParam == VK_ESCAPE) {
@@ -692,7 +692,7 @@ LRESULT MinerGUI::handleRefineryMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
             }
             if (refineryMethodOpen_) {
                 // The dropped list: the arrows walk it, Enter and Esc close
-                // it, and no letter reaches the window's shortcuts meanwhile
+                // it, and no other key reaches the window meanwhile
                 if (wParam == VK_DOWN) refineryMethod_ = (refineryMethod_ + 1) % REFINING_METHOD_COUNT;
                 else if (wParam == VK_UP) refineryMethod_ = (refineryMethod_ + REFINING_METHOD_COUNT - 1) % REFINING_METHOD_COUNT;
                 else if (wParam == VK_RETURN || wParam == VK_ESCAPE) refineryMethodOpen_ = false;
@@ -711,21 +711,6 @@ LRESULT MinerGUI::handleRefineryMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                         return 0;
                     }
                     toggleRefinery();
-                    return 0;
-                case 'R':
-                    toggleRefinery();
-                    return 0;
-                case 'O':
-                    toggleOverlayMode();
-                    return 0;
-                case 'F':
-                    togglePlanner();
-                    return 0;
-                case 'B':
-                    toggleCrafting();
-                    return 0;
-                case 'N':
-                    toggleNotes();
                     return 0;
                 case VK_F1:
                     showKeys(!keysOpen_);

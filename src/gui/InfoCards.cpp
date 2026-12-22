@@ -15,8 +15,8 @@ constexpr int KEYS_FOOT = 30;
 constexpr int KEYS_FADE = 40;
 
 // The keys, on a card instead of along the bottom edge. Grouped by what a
-// hand is doing at the time, not alphabetically: what to open, what the
-// scanner does, and what is worth knowing once a window is open.
+// hand is doing at the time, not alphabetically: the size, what works in the
+// game too, closing, and what is worth knowing once a window is open.
 void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     Gdiplus::Font markFont(&markFamily(), scaleF(Type::TITLE), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     Gdiplus::Font groupFont(&textFamily(), scaleF(Type::LABEL), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
@@ -34,17 +34,17 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
     // what is behind is frosted by the caller before this is drawn
 
     const float M = (float)scale(MARGIN);
-    // As tall as its own contents: the name, five groups, sixteen rows, the
-    // rule and its label, five notes and the line at the foot. The counts
+    // As tall as its own contents: the name, three groups, six rows, the
+    // rule and its label, four notes and the line at the foot. The counts
     // must follow what is drawn below, or the last line sits on the edge.
     // Where the window is shorter, the list between the name and the foot
     // scrolls (keysTop_).
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
-    const int keyRows = 17;   // Ctrl+Alt+R below
+    const int keyRows = 7;   // Ctrl+Alt+R below
 #else
-    const int keyRows = 16;
+    const int keyRows = 6;
 #endif
-    const int list = 5 * 26 + keyRows * 27 + 42 + 5 * 18;
+    const int list = 3 * 26 + keyRows * 27 + 42 + 4 * 18;
     const float wanted = scaleF(KEYS_HEAD + list + KEYS_FOOT);
     Gdiplus::RectF card(M - scaleF(6), (float)scale(52), (float)cw - 2 * M + scaleF(12),
                         (std::min)(wanted, (float)ch - (float)scale(104)));
@@ -75,15 +75,13 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
 
     // One row: the key on a cap, what it does beside it. The cap is a key -
     // a face with a darker lip under it - in the words' own colour: amber is
-    // for what is chosen, and fifteen amber caps would make the card shout.
-    // Where a row names a window, the name is bright and what it is for is
-    // not.
+    // for what is chosen, and a column of amber caps would make the card
+    // shout.
     const float descX = left + scaleF(96);
-    auto row = [&](const wchar_t* key, const wchar_t* name, const wchar_t* what) {
+    auto row = [&](const wchar_t* key, const wchar_t* what) {
         const float k = shown(scaleF(23));   // the cap and the lip under it
         if (k > 0.0f) {
             Gdiplus::SolidBrush bright(fadedBy(COL_TEXT, k));
-            Gdiplus::SolidBrush dim(fadedBy(COL_TEXT_DIM, k));
             Gdiplus::RectF w;
             g.MeasureString(key, -1, &keyFont, Gdiplus::PointF(0, 0), &w);
             const float capW = (std::max)(w.Width + scaleF(14), scaleF(30));
@@ -93,14 +91,7 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
             fillRoundRect(g, cap, scaleF(R_CONTROL), fadedBy(COL_HOVER, k));
             strokeRoundRect(g, cap, scaleF(R_CONTROL), fadedBy(tint(COL_TEXT, 26), k));
             g.DrawString(key, -1, &keyFont, cap, &centred, &bright);
-            float x = descX;
-            if (name) {
-                Gdiplus::RectF nameW;
-                g.MeasureString(name, -1, &textFont, Gdiplus::PointF(0, 0), &nameW);
-                g.DrawString(name, -1, &textFont, Gdiplus::PointF(x, y + scaleF(2)), &bright);
-                x += nameW.Width;
-            }
-            g.DrawString(what, -1, &textFont, Gdiplus::PointF(x, y + scaleF(2)), name ? &dim : &bright);
+            g.DrawString(what, -1, &textFont, Gdiplus::PointF(descX, y + scaleF(2)), &bright);
         }
         y += scaleF(27);
     };
@@ -117,39 +108,25 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
         y += scaleF(18);
     };
 
-    group(tr(L"WINDOWS"));
-    row(tr(L"F"), tr(L"Ore Finder"), tr(L"\u2013 Locations and prices per ore"));
-    row(tr(L"R"), tr(L"Refinery"), tr(L"\u2013 Refining yield, cost and time per station"));
-    row(tr(L"B"), tr(L"Blueprints"), tr(L"\u2013 All recipes and owned blueprints"));
-    row(tr(L"G"), tr(L"Missions"), tr(L"\u2013 Every mission, and the Grind Planner"));
-    row(tr(L"N"), tr(L"Notes"), tr(L"\u2013 Personal notebook"));
-    row(tr(L"O"), tr(L"Overlay"), tr(L"\u2013 Compact view over the game"));
-
     group(tr(L"SIZE"));
-    row(tr(L"Ctrl +"), nullptr, tr(L"Larger \u2013 Text only in the overlay"));
-    row(tr(L"Ctrl -"), nullptr, tr(L"Smaller \u2013 Text only in the overlay"));
-    row(tr(L"Ctrl 0"), nullptr, tr(L"Default size"));
-
-    group(tr(L"SCANNING"));
-    row(tr(L"L"), nullptr, tr(L"Live scanning on / off"));
-    row(tr(L"S"), nullptr, tr(L"Single scan"));
-    row(L"+ -", nullptr, tr(L"Scan rate"));
+    row(tr(L"Ctrl +"), tr(L"Larger \u2013 Text only in the overlay"));
+    row(tr(L"Ctrl -"), tr(L"Smaller \u2013 Text only in the overlay"));
+    row(tr(L"Ctrl 0"), tr(L"Default size"));
 
     group(tr(L"GLOBAL, ALSO IN GAME"));
-    row(tr(L"Ctrl+Alt+S"), nullptr, tr(L"Bug report snapshot, saved to debug\\"));
+    row(tr(L"Ctrl+Alt+S"), tr(L"Bug report snapshot, saved to debug\\"));
 #ifdef _WIN32
-    row(tr(L"Delete"), nullptr, tr(L"Open windows in front of the game, again back to it"));
+    row(tr(L"Delete"), tr(L"Open windows in front of the game, again back to it"));
 #endif
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
-    row(L"Ctrl+Alt+R", nullptr, L"Session recording on / off (dev build)");
+    row(L"Ctrl+Alt+R", L"Session recording on / off (dev build)");
 #endif
 
     group(tr(L"CLOSING"));
-    row(tr(L"Esc"), nullptr, tr(L"Close current window"));
-    row(tr(L"Q"), nullptr, tr(L"Quit"));
+    row(tr(L"Esc"), tr(L"Close current window"));
 
     // The things that are only true inside one window, said once here rather
-    // than in four footers
+    // than in each window's footer
     y += scaleF(10);
     hairline(g, left, y, right, shown(1.0f));
     y += scaleF(12);
@@ -164,7 +141,6 @@ void MinerGUI::drawKeysCard(Gdiplus::Graphics& g, int cw, int ch) {
         {tr(L"Notes"), tr(L"Type to start a note \u00B7 Drag a note onto a folder to move it")},
         {tr(L"Notes"), tr(L"Ctrl+V pastes a picture from the clipboard into the note")},
         {tr(L"Notes"), tr(L"Type an ore, location or recipe and press Enter to link it")},
-        {tr(L"Ore Finder"), tr(L"F, B, N and O also work here")},
     };
     const wchar_t* named = nullptr;
     for (const auto& line : notes) {

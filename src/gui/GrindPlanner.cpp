@@ -686,7 +686,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             const float px = (float)(short)LOWORD(lParam);
             const float py = (float)(short)HIWORD(lParam);
             // A click anywhere but in the finder gives the keys back to the
-            // window's shortcuts; a click in it takes them
+            // window; a click in it takes them
             const bool wasTyping = grindTyping_ || dbTyping_;
             grindTyping_ = false;
             dbTyping_ = false;
@@ -819,9 +819,7 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                 }
             }
             if (grindTyping_) {
-                // While the finder has the keys the letter shortcuts are off
-                // - a G belongs to "Gallant", not to the window. Esc empties
-                // the finder first and hands the keys back second.
+                // Esc empties the finder first and hands the keys back second.
                 if (wParam == VK_ESCAPE) {
                     if (!grindQuery_.empty() || grindGroup_ >= 0) {
                         grindQuery_.set({});
@@ -846,7 +844,6 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                     if (done != FieldKey::Kept) InvalidateRect(hwnd, nullptr, TRUE);
                     return 0;
                 }
-                if ((wParam >= 'A' && wParam <= 'Z') || (wParam >= '0' && wParam <= '9')) return 0;
             }
             switch (wParam) {
                 case VK_ESCAPE:
@@ -885,9 +882,6 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                     }
                     toggleGrind();
                     return 0;
-                case 'G':
-                    toggleGrind();
-                    return 0;
                 case VK_DOWN:
                 case VK_UP:
                     grindScroll_ = (std::max)(0, grindScroll_ + (wParam == VK_DOWN ? 1 : -1));
@@ -896,18 +890,6 @@ LRESULT MinerGUI::handleGrindMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                 case VK_HOME:
                     grindScroll_ = 0;
                     InvalidateRect(hwnd, nullptr, TRUE);
-                    return 0;
-                case 'B':
-                    toggleCrafting();
-                    return 0;
-                case 'R':
-                    toggleRefinery();
-                    return 0;
-                case 'N':
-                    toggleNotes();
-                    return 0;
-                case 'F':
-                    togglePlanner();
                     return 0;
                 default:
                     break;

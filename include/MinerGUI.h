@@ -519,12 +519,15 @@ public:
     // Bedrock instead of the list. Public for the self-test.
     static bool editShipTakesKeys(bool cardOpen, bool craftedEditing, bool nameEditing, int moduleListSlot,
                                   bool laserListOpen);
-    // Whether processMessages' letter shortcuts (L, O, S, B, G, N, F, R, Q) take a key sent to `target`: the main
-    // window's and its controls', never a tool window's - its letters are its own. Public for the self-test.
+    // Whether processMessages' window keys (MainKey) take a key sent to `target`: the main window's and its
+    // controls', never a tool window's - its keys are its own, Delete in the Blueprints search deletes there.
+    // Public for the self-test.
     static bool shortcutsTake(HWND target, HWND mainWindow);
-    // Whether a key those shortcuts take asks for one scan now: S, as the keys card says - not with Ctrl, whose
-    // letters are the size's and the snapshot's (Ctrl+Alt+S). Public for the self-test.
-    static bool singleScanKey(WPARAM key, bool ctrlDown);
+    // What a key those keys take does: F1 the keys card, Delete Bedrock's windows in front (Windows), Ctrl with
+    // + - 0 the size, a card's scroll keys and Esc. No letter: the letter keys went on 22 Dec 2026, unused.
+    // Public for the self-test.
+    enum class MainKey { None, KeysCard, WindowsInFront, Larger, Smaller, DefaultSize, CardScroll, Escape };
+    static MainKey mainKeyOf(WPARAM key, bool ctrlDown);
     // A row of Edit ship's module list: what the module does, in the words
     // and order of the Gear page's i (moduleEffects), the parts joined by
     // "  \u00B7  ", led by Active for one that is fired. Public for the
@@ -2920,7 +2923,7 @@ private:
     // Where the open contract card's own hits begin in craftHits_ - see
     // paintContractCard and the crafting window's click handler
     size_t craftCardHitsFrom_ = 0;
-    bool grindTyping_ = false;   // the box has the keys; letters go to it, not to the shortcuts
+    bool grindTyping_ = false;   // the box has the keys
     // ...and held to one set: the planner opened from a contract card on the
     // pool that contract pays out of. The finder shows the contract's name;
     // a new word typed into it lets go of the set.

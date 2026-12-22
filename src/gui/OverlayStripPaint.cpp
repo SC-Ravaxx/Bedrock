@@ -188,7 +188,7 @@ bool MinerGUI::overStripGrip(int x, int y) const {
 }
 
 // A click on an icon (S::pressOf): its window opened where it is shut and shut where it is open, as the rail's click
-// and its key (F R B G N) do it, and restored where it was minimised - over the game without its keys where the click
+// does it, and restored where it was minimised - over the game without its keys where the click
 // came from the game. False off the icons. Noted for the pointer's log, with the window in front.
 bool MinerGUI::pressOverlayStrip(int clientX, int clientY) {
     const bool fromGame = inFront() == S::Front::Game;

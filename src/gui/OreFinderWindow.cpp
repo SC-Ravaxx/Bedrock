@@ -408,11 +408,10 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
             break;
         }
         case WM_KEYDOWN:
-            // Nothing in this window is typed into, so the app's keys mean
-            // here what they mean in the main window
+            // Nothing in this window is typed into: Esc closes what is open
+            // on it, then the window, and F1 is the main window's keys card
             switch (wParam) {
                 case VK_ESCAPE:
-                case 'F':
                     if (uexCard_.step) {
                         uexCard_.step = 0;
                         InvalidateRect(hwnd, nullptr, FALSE);
@@ -429,18 +428,6 @@ LRESULT MinerGUI::handlePlannerMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPAR
                         return 0;
                     }
                     togglePlanner();
-                    return 0;
-                case 'O':
-                    toggleOverlayMode();
-                    return 0;
-                case 'B':
-                    toggleCrafting();
-                    return 0;
-                case 'R':
-                    toggleRefinery();
-                    return 0;
-                case 'N':
-                    toggleNotes();
                     return 0;
                 case VK_F1:
                     showKeys(!keysOpen_);

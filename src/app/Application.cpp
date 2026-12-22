@@ -236,7 +236,6 @@ bool Application::initialize() {
     std::cout << "  S / F9   - single scan" << std::endl;
     std::cout << "  M        - manual signature input (console)" << std::endl;
     std::cout << "  R        - re-detect the capture region" << std::endl;
-    std::cout << "  +/-      - adjust the scan interval" << std::endl;
     std::cout << "  Q/ESC    - quit" << std::endl;
     std::cout << "  Ctrl+Alt+S (anywhere) - snapshot of the game picture to debug/" << std::endl;
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
@@ -306,18 +305,6 @@ void Application::run() {
                 case 'R':
                     lastRecognizedSignature_ = 0;
                     std::cout << "\nThe region will be re-detected on the next scan..." << std::endl;
-                    break;
-
-                case '+':
-                case '=':
-                    captureIntervalMs_ = (std::max)(100, captureIntervalMs_ - 100);
-                    std::cout << "\nScan interval: " << captureIntervalMs_ << "ms" << std::endl;
-                    break;
-
-                case '-':
-                case '_':
-                    captureIntervalMs_ = (std::min)(3000, captureIntervalMs_ + 100);
-                    std::cout << "\nScan interval: " << captureIntervalMs_ << "ms" << std::endl;
                     break;
 
                 case 'q':

@@ -594,13 +594,13 @@ bool MinerGUI::processMessages() {
         // The window has two fields that are painted rather than built out of
         // an edit control: the ore search, and the crafted-% box in the
         // loadout card. While either has the cursor, every key belongs to it.
-        // Two things below would otherwise eat it: the shortcuts (B would open
-        // the blueprints in the middle of typing "Beryl"), and IsDialogMessage,
-        // which takes a bare key on a plain window for a mnemonic, answers
-        // "handled", and so TranslateMessage never runs and no WM_CHAR ever
-        // reaches the window at all. Giving a field the focus is not enough -
-        // the key never gets as far as the focus - so every painted field has
-        // to be listed here.
+        // Two things below would otherwise eat it: the window's keys (Delete
+        // would bring Bedrock's windows in front in the middle of a word), and
+        // IsDialogMessage, which takes a bare key on a plain window for a
+        // mnemonic, answers "handled", and so TranslateMessage never runs and
+        // no WM_CHAR ever reaches the window at all. Giving a field the focus
+        // is not enough - the key never gets as far as the focus - so every
+        // painted field has to be listed here.
         //
         // Esc and Enter still arrive either way: the window procedure closes
         // the list and leaves the field on them.
@@ -609,8 +609,8 @@ bool MinerGUI::processMessages() {
         // post form - and while one of them has the caret, a key that goes
         // to one of the window's own buttons (Live, clicked in the middle of
         // a sentence, has the focus then) is the field's as well: the caret
-        // says where the letters go, and Q is not to quit the app with a
-        // message half written.
+        // says where the letters go, and Delete is not to bring the windows
+        // in front with a message half written.
         if ((feedbackTyping() || crewTyping()) && msg.hwnd != hwnd_ &&
             (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP || msg.message == WM_CHAR ||
              msg.message == WM_SYSKEYDOWN)) {
@@ -636,8 +636,8 @@ bool MinerGUI::processMessages() {
             (msg.message == WM_KEYDOWN || msg.message == WM_KEYUP ||
              msg.message == WM_CHAR || msg.message == WM_SYSKEYDOWN);
 
-        // Window-level hotkeys (skip when typing into an edit control)
-
+        // The window's own keys (mainKeyOf), unless a painted field has them (typingHere). A tool window's
+        // keys never get here: shortcutsTake passes the main window and its controls only.
         if (!typingHere && msg.message == WM_KEYDOWN &&
             shortcutsTake(msg.hwnd, hwnd_)) {
             // The first start's UEX offer has the keys while it is up: Esc
@@ -646,125 +646,69 @@ bool MinerGUI::processMessages() {
                 if (msg.wParam == VK_ESCAPE) closeUexWelcome();
                 continue;
             }
-            wchar_t cls[16] = {};
-            GetClassNameW(msg.hwnd, cls, 16);
-            const bool inEdit = _wcsicmp(cls, L"Edit") == 0;
-            // An amount being typed is an edit field in all but name:
-            // these shortcuts run BEFORE the window sees the key, so
-            // without this a stray letter opens another window in the
-            // middle of entering a figure.
-            const bool inAmount = (refineryTyping_ >= 0 && msg.hwnd == refinery_) ||
-                                  ((settingsTyping_ || passphraseTyping_) && msg.hwnd == settings_);
-
-            if (!inEdit && !inAmount) {
-                if (singleScanKey(msg.wParam, (GetKeyState(VK_CONTROL) & 0x8000) != 0)) {
-                    if (scanRequestedCallback_) scanRequestedCallback_();
+            switch (mainKeyOf(msg.wParam, (GetKeyState(VK_CONTROL) & 0x8000) != 0)) {
+                case MainKey::KeysCard:
+                    showKeys(!keysOpen_);
                     continue;
-                }
-                switch (msg.wParam) {
-                    case 'L':
-                        SendMessage(hwnd_, WM_COMMAND, MAKEWPARAM(ID_BTN_LIVEMODE, BN_CLICKED),
-                                    (LPARAM)btnLiveMode_);
-                        continue;
-                    case 'O':
-                        SendMessage(hwnd_, WM_COMMAND, MAKEWPARAM(ID_BTN_OVERLAY, BN_CLICKED),
-                                    (LPARAM)btnOverlay_);
-                        continue;
-                    case VK_F1:
-                        showKeys(!keysOpen_);
-                        continue;
 #ifdef _WIN32
-                    // The windows key, here a key of the main window's: the desktop's is held only while the game
-                    // is in front, so the tools' fields keep their Delete
-                    case WINDOWS_KEY:
-                        windowsInFront();
-                        continue;
+                // The windows key, here a key of the main window's: the desktop's is held only while the game
+                // is in front, so the tools' fields keep their Delete
+                case MainKey::WindowsInFront:
+                    windowsInFront();
+                    continue;
 #endif
-                    // ...in the overlay its text alone: its size is the
-                    // grip's, so the two are each the player's to set
-                    case VK_OEM_PLUS:
-                    case VK_ADD:
-                        if (GetKeyState(VK_CONTROL) & 0x8000) {
-                            if (overlayMode_) stepOverlayText(1);
-                            else stepUiScale(1);
-                            continue;
-                        }
-                        break;
-                    case VK_OEM_MINUS:
-                    case VK_SUBTRACT:
-                        if (GetKeyState(VK_CONTROL) & 0x8000) {
-                            if (overlayMode_) stepOverlayText(-1);
-                            else stepUiScale(-1);
-                            continue;
-                        }
-                        break;
-                    case '0':
-                        if (GetKeyState(VK_CONTROL) & 0x8000) {
-                            if (overlayMode_) setOverlayText(1.0f);
-                            else setUiScale(defaultUiScale());
-                            continue;
-                        }
-                        break;
-                    case VK_DOWN:
-                    case VK_UP:
-                    case VK_NEXT:
-                    case VK_PRIOR:
-                    case VK_HOME:
-                    case VK_END:
-                        // The keys that mean the same as the wheel, while a
-                        // card that scrolls is up; they do their usual work
-                        // otherwise
-                        if (whatsNewOpen_) {
-                            scrollWhatsNew(cardScrollStep(msg.wParam, whatsNewView_, whatsNewContent_));
-                            continue;
-                        }
-                        if (keysOpen_) {
-                            scrollKeys((int)cardScrollStep(msg.wParam, (float)keysViewH_, (float)keysListH_));
-                            continue;
-                        }
-                        break;
-                    case VK_ESCAPE:
-                        if (whatsNewOpen_) {
-                            showWhatsNew(false);
-                            continue;
-                        }
-                        if (keysOpen_) {
-                            showKeys(false);
-                            continue;
-                        }
-                        if (aboutOpen_) {
-                            showAbout(false);
-                            continue;
-                        }
-                        // Edit ship as well; a list down or a field being
-                        // typed in on it takes Esc first (typingHere)
-                        if (loadoutOpen_) {
-                            showLoadout(false);
-                            continue;
-                        }
-                        // ...and the Wallet page's open thing shown: a change's panel, KIND or SPLIT, or
-                        // the Summary's BY ACTIVITY row (walletEscCloses)
-                        if (closeWalletShown()) continue;
-                        break;
-                    case 'B':
-                        toggleCrafting();
+                // ...in the overlay its text alone: its size is the
+                // grip's, so the two are each the player's to set
+                case MainKey::Larger:
+                    if (overlayMode_) stepOverlayText(1);
+                    else stepUiScale(1);
+                    continue;
+                case MainKey::Smaller:
+                    if (overlayMode_) stepOverlayText(-1);
+                    else stepUiScale(-1);
+                    continue;
+                case MainKey::DefaultSize:
+                    if (overlayMode_) setOverlayText(1.0f);
+                    else setUiScale(defaultUiScale());
+                    continue;
+                case MainKey::CardScroll:
+                    // The keys that mean the same as the wheel, while a
+                    // card that scrolls is up; they do their usual work
+                    // otherwise
+                    if (whatsNewOpen_) {
+                        scrollWhatsNew(cardScrollStep(msg.wParam, whatsNewView_, whatsNewContent_));
                         continue;
-                    case 'G':
-                        toggleGrind();
+                    }
+                    if (keysOpen_) {
+                        scrollKeys((int)cardScrollStep(msg.wParam, (float)keysViewH_, (float)keysListH_));
                         continue;
-                    case 'N':
-                        toggleNotes();
+                    }
+                    break;
+                case MainKey::Escape:
+                    if (whatsNewOpen_) {
+                        showWhatsNew(false);
                         continue;
-                    case 'F':
-                        togglePlanner();
+                    }
+                    if (keysOpen_) {
+                        showKeys(false);
                         continue;
-                    case 'R':
-                        toggleRefinery();
+                    }
+                    if (aboutOpen_) {
+                        showAbout(false);
                         continue;
-                    case 'Q':
-                        PostMessage(hwnd_, WM_CLOSE, 0, 0);
+                    }
+                    // Edit ship as well; a list down or a field being
+                    // typed in on it takes Esc first (typingHere)
+                    if (loadoutOpen_) {
+                        showLoadout(false);
                         continue;
-                }
+                    }
+                    // ...and the Wallet page's open thing shown: a change's panel, KIND or SPLIT, or
+                    // the Summary's BY ACTIVITY row (walletEscCloses)
+                    if (closeWalletShown()) continue;
+                    break;
+                default:
+                    break;
             }
         }
 
@@ -783,8 +727,34 @@ bool MinerGUI::shortcutsTake(HWND target, HWND mainWindow) {
     return target == mainWindow || GetParent(target) == mainWindow;
 }
 
-bool MinerGUI::singleScanKey(WPARAM key, bool ctrlDown) {
-    return key == 'S' && !ctrlDown;
+MinerGUI::MainKey MinerGUI::mainKeyOf(WPARAM key, bool ctrlDown) {
+    switch (key) {
+        case VK_F1:
+            return MainKey::KeysCard;
+#ifdef _WIN32
+        case WINDOWS_KEY:
+            return MainKey::WindowsInFront;
+#endif
+        case VK_OEM_PLUS:
+        case VK_ADD:
+            return ctrlDown ? MainKey::Larger : MainKey::None;
+        case VK_OEM_MINUS:
+        case VK_SUBTRACT:
+            return ctrlDown ? MainKey::Smaller : MainKey::None;
+        case '0':
+            return ctrlDown ? MainKey::DefaultSize : MainKey::None;
+        case VK_DOWN:
+        case VK_UP:
+        case VK_NEXT:
+        case VK_PRIOR:
+        case VK_HOME:
+        case VK_END:
+            return MainKey::CardScroll;
+        case VK_ESCAPE:
+            return MainKey::Escape;
+        default:
+            return MainKey::None;
+    }
 }
 
 bool MinerGUI::isOpen() const {

@@ -1002,7 +1002,8 @@ void checkStateColumn(bool& allPassed) {
 void checkToolWindowKeys(bool& allPassed) {
     // On Linux an "o" typed into the Blueprints search switched to the overlay and a "q" closed Bedrock: the shim's
     // GetParent gave every window's owner (a player, 19 Dec 2026). The windows are made as Bedrock makes them - the
-    // tool window overlapped, owned by the main window - and never shown.
+    // tool window overlapped, owned by the main window - and never shown. With the letter keys gone (22 Dec 2026)
+    // the rule keeps a tool window's Delete, Esc and arrows its own.
     using SCMiner::MinerGUI;
     const wchar_t* const cls = L"BedrockSelfTestKeys";
     WNDCLASSEXW wc{};
@@ -1022,19 +1023,37 @@ void checkToolWindowKeys(bool& allPassed) {
     if (tool) DestroyWindow(tool);
     if (bedrock) DestroyWindow(bedrock);
     UnregisterClassW(cls, wc.hInstance);
-    allPassed &= check(mainTakes && toolKeeps, "the letter shortcuts take a key from the main window and its "
-                                               "controls, never from a tool window: an \"o\" typed into the "
+    allPassed &= check(mainTakes && toolKeeps, "the main window's keys take a key from the main window and its "
+                                               "controls, never from a tool window: Delete or Esc typed into the "
                                                "Blueprints search is the search's");
 }
 
-void checkSingleScanKey(bool& allPassed) {
-    // The keys card lists "S - Single scan"; from 2.6.5 to 22 Dec 2026 the window let S fall through to nothing
+void checkMainWindowKeys(bool& allPassed) {
+    // The letter keys went on 22 Dec 2026, unused: a letter pressed on the main window, with Ctrl or without, opens
+    // no window and leaves live mode, the overlay and the window as they were - processMessages acts on mainKeyOf's
+    // answer alone
     using SCMiner::MinerGUI;
-    const bool scans = MinerGUI::singleScanKey('S', false);
-    const bool onlyS = !MinerGUI::singleScanKey('S', true) && !MinerGUI::singleScanKey('L', false) &&
-                       !MinerGUI::singleScanKey('Q', false) && !MinerGUI::singleScanKey(VK_F1, false);
-    allPassed &= check(scans && onlyS, "S in the main window asks for one scan, as the keys card says; Ctrl+S and the "
-                                       "other shortcuts do not");
+    using Key = MinerGUI::MainKey;
+    std::string acting;
+    for (const char letter : std::string("LOSBGNFRQ")) {
+        for (const bool ctrl : {false, true}) {
+            if (MinerGUI::mainKeyOf((WPARAM)letter, ctrl) != Key::None) acting += std::string(" ") + letter;
+        }
+    }
+    allPassed &= check(acting.empty(), "L, O, S, B, G, N, F, R and Q pressed on the main window do nothing, with "
+                                       "Ctrl or without" + acting);
+    // ...and the keys that stay: F1 the keys card, Esc a card shut, Ctrl 0 the size (0 alone nothing), Delete
+    // Bedrock's windows in front of the game (Windows: only there does the overlay let clicks through)
+    bool stay = MinerGUI::mainKeyOf(VK_F1, false) == Key::KeysCard &&
+                MinerGUI::mainKeyOf(VK_ESCAPE, false) == Key::Escape &&
+                MinerGUI::mainKeyOf('0', true) == Key::DefaultSize && MinerGUI::mainKeyOf('0', false) == Key::None &&
+                MinerGUI::mainKeyOf(VK_OEM_PLUS, true) == Key::Larger &&
+                MinerGUI::mainKeyOf(VK_OEM_MINUS, true) == Key::Smaller;
+#ifdef _WIN32
+    stay = stay && MinerGUI::mainKeyOf(VK_DELETE, false) == Key::WindowsInFront;
+#endif
+    allPassed &= check(stay, "F1 still opens the keys card, Esc shuts a card, Ctrl 0, Ctrl + and Ctrl - set the "
+                             "size, and on Windows Delete brings Bedrock's windows in front of the game");
 }
 
 void checkSystemWideKeys(bool& allPassed) {

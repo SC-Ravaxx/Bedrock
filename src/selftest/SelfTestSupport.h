@@ -361,7 +361,7 @@ void checkExplainedTour(bool& allPassed);   // Bedrock explained's pictures
 void checkExplainedAtStart(bool& allPassed);   // ...and when it comes up by itself
 void checkSystemWideKeys(bool& allPassed);
 void checkToolWindowKeys(bool& allPassed);
-void checkSingleScanKey(bool& allPassed);
+void checkMainWindowKeys(bool& allPassed);
 void checkWaylandWindows(bool& allPassed);
 void checkCoreHelpers(bool& allPassed);
 // OverlayStripChecks.cpp: the overlay's strip of Bedrock's windows (OverlayStrip.h)

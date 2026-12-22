@@ -819,8 +819,7 @@ bool MinerGUI::missionsDbClick(const GrindHit& hit) {
 
 bool MinerGUI::missionsDbKey(WPARAM key) {
     if (dbTyping_) {
-        // While the finder has the keys the letter shortcuts are off. Esc
-        // empties it first and hands the keys back second.
+        // Esc empties the finder first and hands the keys back second.
         if (key == VK_ESCAPE) {
             if (!dbQuery_.empty()) {
                 dbQuery_.set({});
@@ -840,7 +839,6 @@ bool MinerGUI::missionsDbKey(WPARAM key) {
             dbOpen_ = -1;
         }
         if (done != FieldKey::Other) return true;
-        if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9')) return true;
     }
     switch (key) {
         case VK_ESCAPE:
