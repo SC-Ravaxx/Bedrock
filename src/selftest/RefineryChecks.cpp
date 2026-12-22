@@ -5,6 +5,26 @@
 
 namespace selftest_detail {
 
+namespace {
+
+// A refining material's and a refinery's index in the generated tables by
+// name, the first of that name; -1 where there is none
+int materialIndex(const char* name) {
+    for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
+        if (std::string_view(SCMiner::REFINERY_MATERIALS[m]) == name) return m;
+    }
+    return -1;
+}
+
+int refineryIndex(const char* name) {
+    for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
+        if (std::string_view(SCMiner::REFINERIES[s].name) == name) return s;
+    }
+    return -1;
+}
+
+}  // namespace
+
 void checkRefineryTerminal(bool& allPassed) {
     // --- The refinery's terminal: a work order writes nothing
     //     to the game's log, so the REFINEMENT CENTER is read off the
@@ -185,16 +205,7 @@ void checkRefineryTerminal(bool& allPassed) {
         // hold to the worst - a player's Corundum (3 December 2026), +8 at
         // Levski green, +2 and 0 yellow, -3 orange, -5 and -9 red
         {
-            auto material = [](const char* name) {
-                for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
-                    if (std::string(SCMiner::REFINERY_MATERIALS[m]) == name) return m;
-                }
-                return -1;
-            };
-            int levski = -1;
-            for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
-                if (std::string(SCMiner::REFINERIES[s].name) == "Levski") levski = s;
-            }
+            const int levski = refineryIndex("Levski");
             bool alone = true;
             for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
                 for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
@@ -203,8 +214,8 @@ void checkRefineryTerminal(bool& allPassed) {
                     if (!p || *p != (v == SCMiner::REFINERY_NONE ? 0 : v)) alone = false;
                 }
             }
-            const int corundum = material("Corundum (Raw)"), gold = material("Gold (Ore)"),
-                      agricium = material("Agricium (Ore)"), aluminum = material("Aluminum (Ore)");
+            const int corundum = materialIndex("Corundum (Raw)"), gold = materialIndex("Gold (Ore)"),
+                      agricium = materialIndex("Agricium (Ore)"), aluminum = materialIndex("Aluminum (Ore)");
             const std::optional<int> same = S::holdPercent(levski, {{agricium, 5.0f}, {aluminum, 3.0f}}, 0);
             const std::optional<int> mixed = S::holdPercent(levski, {{corundum, 1.0f}, {gold, 1.0f}}, 0);
             const bool percent =
@@ -871,13 +882,7 @@ void checkRefineryTables(bool& allPassed) {
             SCMiner::refineryYield(0, -1) == SCMiner::REFINERY_NONE &&
             SCMiner::refineryYield(0, SCMiner::REFINERY_MATERIAL_COUNT) == SCMiner::REFINERY_NONE,
             "Refinery lookup answers NONE outside the table");
-        int titanium = -1, icarus = -1;
-        for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
-            if (std::string(SCMiner::REFINERY_MATERIALS[m]) == "Titanium (Ore)") titanium = m;
-        }
-        for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
-            if (std::string(SCMiner::REFINERIES[s].name) == "MIC-L5 Modern Icarus Station") icarus = s;
-        }
+        const int titanium = materialIndex("Titanium (Ore)"), icarus = refineryIndex("MIC-L5 Modern Icarus Station");
         allPassed &= check(titanium >= 0 && icarus >= 0 &&
                            SCMiner::refineryYield(icarus, titanium) == 13,
                            "MIC-L5 still refines Titanium at +13");
@@ -885,14 +890,8 @@ void checkRefineryTables(bool& allPassed) {
         // (gen_refineries.py CORRECTIONS): Lindinium is best at MIC-L5, not
         // at Levski's +4
         {
-            auto material = [](const char* name) {
-                for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
-                    if (std::string(SCMiner::REFINERY_MATERIALS[m]) == name) return m;
-                }
-                return -1;
-            };
-            const int lindinium = material("Lindinium (Ore)"), savrilium = material("Savrilium (Ore)"),
-                      torite = material("Torite (Ore)");
+            const int lindinium = materialIndex("Lindinium (Ore)"), savrilium = materialIndex("Savrilium (Ore)"),
+                      torite = materialIndex("Torite (Ore)");
             int best = -1, bestValue = SCMiner::REFINERY_NONE;
             for (int s = 0; s < SCMiner::REFINERY_COUNT && lindinium >= 0; s++) {
                 const int v = SCMiner::refineryYield(s, lindinium);
@@ -956,13 +955,7 @@ void checkRefineryTables(bool& allPassed) {
 
         // ...and the inverse really is the inverse: what oreNeeded asks for,
         // put through refine(), comes back out as what was wanted
-        int titanium = -1, icarus = -1;
-        for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
-            if (std::string(SCMiner::REFINERY_MATERIALS[m]) == "Titanium (Ore)") titanium = m;
-        }
-        for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
-            if (std::string(SCMiner::REFINERIES[s].name) == "MIC-L5 Modern Icarus Station") icarus = s;
-        }
+        const int titanium = materialIndex("Titanium (Ore)"), icarus = refineryIndex("MIC-L5 Modern Icarus Station");
         bool roundTrips = titanium >= 0 && icarus >= 0;
         if (roundTrips) {
             for (int i = 0; i < SCMiner::REFINING_METHOD_COUNT && roundTrips; i++) {
@@ -981,13 +974,7 @@ void checkRefineryTables(bool& allPassed) {
         // aluminium in three qualities, run through every method in turn. This
         // is the only check of the refining arithmetic against the game rather
         // than against another table.
-        int levski = -1, aluminium = -1;
-        for (int s = 0; s < SCMiner::REFINERY_COUNT; s++) {
-            if (std::string(SCMiner::REFINERIES[s].name) == "Levski") levski = s;
-        }
-        for (int m = 0; m < SCMiner::REFINERY_MATERIAL_COUNT; m++) {
-            if (std::string(SCMiner::REFINERY_MATERIALS[m]) == "Aluminum (Ore)") aluminium = m;
-        }
+        const int levski = refineryIndex("Levski"), aluminium = materialIndex("Aluminum (Ore)");
         const int loaded[3] = {2263, 996, 426};        // quality 614, 783, 896
         struct Order { const char* method; int got[3]; };
         const Order seen[] = {
