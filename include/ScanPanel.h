@@ -3,15 +3,12 @@
 #define NOMINMAX
 #include <opencv2/opencv.hpp>
 #include <array>
-#include <deque>
 #include <string>
 #include <vector>
 
 #include "MiningAdvice.h"
 #include "OCREngine.h"
-#include "GlyphReader.h"
 
-#include <ostream>
 #include <tuple>
 
 namespace SCMiner {
