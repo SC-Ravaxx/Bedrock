@@ -1,96 +1,23 @@
-// The self-test of the LASER RANGE gauge, 4.10 and 5.0, on each ship's HUD, SDR and
-// tone mapped.
+// The self-test of the LASER RANGE gauge on 5.0's HUD, SDR and tone mapped.
 #include "SelfTestSupport.h"
 
 namespace selftest_detail {
 
 namespace {
 
-// A scan panel known by its label column alone - where its labels stand, their
-// size and the label shape matched: what the gauge is placed from.
-SCMiner::ScanPanel panelAt(int x, int y, double size, char glyph) {
+// A 5.0 scan panel known by its label column alone - where its labels stand
+// and their size: what the gauge is placed from.
+SCMiner::ScanPanel panelAt(int x, int y, double size) {
     SCMiner::ScanPanel p;
     p.labels = cv::Point(x, y);
     p.labelScale = size;
-    p.labelGlyph = glyph;
+    p.labelGlyph = SCMiner::FIVE_PANEL;
     return p;
 }
 
 }  // namespace
 
 void checkLaserRange(bool& allPassed) {
-    // The LASER RANGE gauge: the figure beside its white triangle, read
-    // numeral by numeral, the gauge placed from the scan panel's labels.
-    // A cut of the Prospector's at 27 m, put back where it was on a
-    // 5120 x 1440 screen with the labels at 3096,699 at size 1.001.
-    {
-        const cv::Mat gauge = testPicture("scanpanel/gauge_prospector_27.png", L"SELFTEST_GAUGE_PROSPECTOR");
-        allPassed &= check(!gauge.empty(), "the Prospector's LASER RANGE picture is beside the build or inside the exe");
-        if (!gauge.empty()) {
-            const cv::Rect at(2236, 568, gauge.cols, gauge.rows);
-            cv::Mat screen = onBlackScreen(gauge, at.x, at.y);
-            SCMiner::ScanPanel panel = panelAt(3096, 699, 1.001, 'L');
-            const SCMiner::LaserRangeLook look = SCMiner::readLaserRange(screen, panel);
-            allPassed &= check(look.metres == 27, "the Prospector's LASER RANGE gauge reads 27 m (got " +
-                                                      std::to_string(look.metres) + ": " + look.note + ")");
-            // the triangle without its figure is no reading
-            cv::Mat bare = onBlackScreen(gauge.colRange(0, 22), at.x, at.y);
-            const SCMiner::LaserRangeLook none = SCMiner::readLaserRange(bare, panel);
-            // ...nor a figure that stands where another one belongs: the
-            // labels 30 units lower put 27 m some ten degrees off its place
-            SCMiner::ScanPanel lower = panel;
-            lower.labels.y += 30;
-            const SCMiner::LaserRangeLook astray = SCMiner::readLaserRange(screen, lower);
-            // ...nor a HUD whose gauge is not known: the MOLE's pilot seat
-            // has no laser
-            SCMiner::ScanPanel seat = panel;
-            seat.labelGlyph = 'K';
-            const SCMiner::LaserRangeLook pilot = SCMiner::readLaserRange(screen, seat);
-            allPassed &= check(none.metres == 0 && astray.metres == 0 && pilot.metres == 0,
-                               "...and nothing for the triangle alone, for 27 m off its place, or beside the MOLE "
-                               "pilot's labels (got " + std::to_string(none.metres) + ", " +
-                                   std::to_string(astray.metres) + ", " + std::to_string(pilot.metres) + ")");
-        }
-    }
-    // ...and the current patch's HUD: a red 43 m on blue space - where
-    // the most coloured pixels are the ground's - 21 units further left
-    // of the labels, here at 3108,696 at size 1.003
-    {
-        const cv::Mat gauge = testPicture("scanpanel/gauge_prospector_43.png", L"SELFTEST_GAUGE_PROSPECTOR_43");
-        allPassed &= check(!gauge.empty(), "the current Prospector HUD's LASER RANGE picture is beside the build or "
-                                           "inside the exe");
-        if (!gauge.empty()) {
-            cv::Mat screen = onBlackScreen(gauge, 2215, 584);
-            SCMiner::ScanPanel panel = panelAt(3108, 696, 1.003, 'L');
-            const SCMiner::LaserRangeLook look = SCMiner::readLaserRange(screen, panel);
-            SCMiner::ScanPanel lower = panel;
-            lower.labels.y += 30;
-            const SCMiner::LaserRangeLook astray = SCMiner::readLaserRange(screen, lower);
-            allPassed &= check(look.metres == 43 && astray.metres == 0,
-                               "...its red 43 m on blue reads 43, and nothing 30 units off its place (got " +
-                                   std::to_string(look.metres) + ", " + std::to_string(astray.metres) + ": " +
-                                   look.note + ")");
-        }
-    }
-    // ...and the same HUD as the app sees it on an HDR desktop, tone
-    // mapped (DxgiCapture): a green 12 m whose triangle tops out near 190,
-    // cut from the app's own scan recording of 30.10.2026 with the labels
-    // it found in that look, 3093,642 at size 0.965. Taken for what it is,
-    // the triangle is not white enough to be found.
-    {
-        const cv::Mat gauge = testPicture("scanpanel/gauge_prospector_live12.png", L"SELFTEST_GAUGE_PROSPECTOR_LIVE");
-        allPassed &= check(!gauge.empty(), "the tone-mapped LASER RANGE picture is beside the build or inside the exe");
-        if (!gauge.empty()) {
-            cv::Mat screen = onBlackScreen(gauge, 2256, 498);
-            SCMiner::ScanPanel panel = panelAt(3093, 642, 0.965, 'L');
-            const SCMiner::LaserRangeLook look = SCMiner::readLaserRange(screen, panel, true);
-            const SCMiner::LaserRangeLook asIs = SCMiner::readLaserRange(screen, panel, false);
-            allPassed &= check(look.metres == 12 && asIs.metres == 0,
-                               "...tone mapped, its green 12 m reads 12, and nothing taken as an SDR picture (got " +
-                                   std::to_string(look.metres) + ", " + std::to_string(asIs.metres) + ": " +
-                                   look.note + ")");
-        }
-    }
     // the way back from the tone map: SDR white (137) and above is 255,
     // below it the level an SDR capture holds
     {
@@ -100,75 +27,6 @@ void checkLaserRange(bool& allPassed) {
                            "the tone map undone: 0, 137, 190 and 63 come back as 0, 255, 255 and 123 (got " +
                                std::to_string(black) + ", " + std::to_string(white) + ", " + std::to_string(above) +
                                ", " + std::to_string(grey) + ")");
-    }
-    // ...and a MOLE turret seat's, whose figure runs down a near straight
-    // line: a red 16 m on rock, the labels at 3436,602 at size 1.468
-    {
-        const cv::Mat gauge = testPicture("scanpanel/gauge_turret_16.png", L"SELFTEST_GAUGE_TURRET");
-        allPassed &= check(!gauge.empty(), "the MOLE turret's LASER RANGE picture is beside the build or inside "
-                                           "the exe");
-        if (!gauge.empty()) {
-            cv::Mat screen = onBlackScreen(gauge, 2180, 488);
-            SCMiner::ScanPanel panel = panelAt(3436, 602, 1.468, 'T');
-            const SCMiner::LaserRangeLook look = SCMiner::readLaserRange(screen, panel);
-            // the labels 30 units lower put 16 m some 27 units along the
-            // line off its place
-            SCMiner::ScanPanel lower = panel;
-            lower.labels.y += 44;
-            const SCMiner::LaserRangeLook astray = SCMiner::readLaserRange(screen, lower);
-            // ...and the Prospector's gauge is elsewhere
-            SCMiner::ScanPanel prospector = panel;
-            prospector.labelGlyph = 'L';
-            const SCMiner::LaserRangeLook other = SCMiner::readLaserRange(screen, prospector);
-            allPassed &= check(look.metres == 16 && astray.metres == 0 && other.metres == 0,
-                               "...a MOLE turret's red 16 m reads 16, and nothing 30 units off its place or "
-                               "beside a Prospector's labels (got " +
-                                   std::to_string(look.metres) + ", " + std::to_string(astray.metres) + ", " +
-                                   std::to_string(other.metres) + ": " + look.note + ")");
-        }
-    }
-    // ...and the Golem's, with its long labels at 3216,543 at size
-    // 1.242: a green 33 m, the figure leaning 32 degrees down the arc
-    {
-        const cv::Mat gauge = testPicture("scanpanel/gauge_golem_33.png", L"SELFTEST_GAUGE_GOLEM");
-        allPassed &= check(!gauge.empty(), "the Golem's LASER RANGE picture is beside the build or inside the exe");
-        if (!gauge.empty()) {
-            cv::Mat screen = onBlackScreen(gauge, 2156, 623);
-            SCMiner::ScanPanel panel = panelAt(3216, 543, 1.242, 'H');
-            const SCMiner::LaserRangeLook look = SCMiner::readLaserRange(screen, panel);
-            // the labels 60 units lower put 33 m where some 10 m belongs
-            SCMiner::ScanPanel lower = panel;
-            lower.labels.y += 75;
-            const SCMiner::LaserRangeLook astray = SCMiner::readLaserRange(screen, lower);
-            allPassed &= check(look.metres == 33 && astray.metres == 0,
-                               "...the Golem's green 33 m reads 33, and nothing 60 units off its place (got " +
-                                   std::to_string(look.metres) + ", " + std::to_string(astray.metres) + ": " +
-                                   look.note + ")");
-        }
-    }
-    // ...but a pale 78 on rock, whose 8 matches the 4's picture at 0.82
-    // and its own at 0.67, is not taken for 74 (labels at 3190,546 at
-    // size 1.217), nor a 118 whose 8 matches the 4's at 0.87, 0.10
-    // ahead of a 3, for 114 (labels at 3202,529 at the same size)
-    {
-        const cv::Mat gauge = testPicture("scanpanel/gauge_golem_78.png", L"SELFTEST_GAUGE_GOLEM_78");
-        const cv::Mat gauge118 = testPicture("scanpanel/gauge_golem_118.png", L"SELFTEST_GAUGE_GOLEM_118");
-        allPassed &= check(!gauge.empty() && !gauge118.empty(),
-                           "the Golem's pale 78 and 118 are beside the build or inside the exe");
-        if (!gauge.empty() && !gauge118.empty()) {
-            cv::Mat screen = onBlackScreen(gauge, 2131, 679);
-            SCMiner::ScanPanel panel = panelAt(3190, 546, 1.217, 'H');
-            const SCMiner::LaserRangeLook look = SCMiner::readLaserRange(screen, panel);
-            cv::Mat screen2 = onBlackScreen(gauge118, 2130, 704);
-            SCMiner::ScanPanel panel2 = panel;
-            panel2.labels = cv::Point(3202, 529);
-            const SCMiner::LaserRangeLook look2 = SCMiner::readLaserRange(screen2, panel2);
-            allPassed &= check((look.metres == 0 || look.metres == 78) &&
-                                   (look2.metres == 0 || look2.metres == 118),
-                               "...and they read 78 and 118 or nothing, never 74 or 114 (got " +
-                                   std::to_string(look.metres) + ", " + std::to_string(look2.metres) + ": " +
-                                   look.note + "; " + look2.note + ")");
-        }
     }
 
     // A 5.0 gauge: the arc, triangle and figure of 4.10's, beside the
@@ -193,9 +51,9 @@ void checkLaserRange(bool& allPassed) {
         if (!hdr.empty() && !sdr.empty() && !unsure.empty() && loaded) {
             const cv::Mat screen260 = onBlackScreen(hdr, 2102, 824), screen279 = onBlackScreen(sdr, 2105, 842),
                           screen288 = onBlackScreen(unsure, 2107, 846);
-            const SCMiner::ScanPanel at260 = panelAt(3189, 555, 1.123, SCMiner::FIVE_PANEL),
-                                     at279 = panelAt(3190, 561, 1.123, SCMiner::FIVE_PANEL),
-                                     at288 = panelAt(3194, 563, 1.123, SCMiner::FIVE_PANEL);
+            const SCMiner::ScanPanel at260 = panelAt(3189, 555, 1.123),
+                                     at279 = panelAt(3190, 561, 1.123),
+                                     at288 = panelAt(3194, 563, 1.123);
             const SCMiner::LaserRangeLook look260 = SCMiner::readLaserRange(screen260, at260, true, lines, "golem");
             const SCMiner::LaserRangeLook look279 = SCMiner::readLaserRange(screen279, at279, false, lines, "golem");
             allPassed &= check(look260.metres == 260 && look279.metres == 279,
@@ -232,8 +90,8 @@ void checkLaserRange(bool& allPassed) {
                            "the 5.0 MOLE turret's LASER RANGE pictures are beside the build or inside the exe");
         if (!hdr.empty() && !sdr.empty() && loaded) {
             cv::Mat screen250 = onBlackScreen(hdr, 2172, 672), screen41 = onBlackScreen(sdr, 2203, 526);
-            SCMiner::ScanPanel at250 = panelAt(2388, 1162, 1.096, SCMiner::FIVE_PANEL),
-                               at41 = panelAt(2387, 1177, 1.112, SCMiner::FIVE_PANEL);
+            SCMiner::ScanPanel at250 = panelAt(2388, 1162, 1.096),
+                               at41 = panelAt(2387, 1177, 1.112);
             const SCMiner::LaserRangeLook look250 = SCMiner::readLaserRange(screen250, at250, true, lines, "mole");
             const SCMiner::LaserRangeLook look41 = SCMiner::readLaserRange(screen41, at41, false, lines, "mole");
             const SCMiner::LaserRangeLook golem = SCMiner::readLaserRange(screen250, at250, true, lines, "golem");

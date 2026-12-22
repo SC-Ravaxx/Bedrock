@@ -61,13 +61,6 @@ BEDROCK_BLOB(bedrock_blob_selftest_five_prospector_sand, BEDROCK_TESTS_DIR "/sca
 BEDROCK_BLOB(bedrock_blob_selftest_loadout, BEDROCK_TESTS_DIR "/scanpanel/loadout_prospector_1440.jpg")
 BEDROCK_BLOB(bedrock_blob_selftest_loadout_4103, BEDROCK_TESTS_DIR "/scanpanel/loadout_prospector_4103.png")
 BEDROCK_BLOB(bedrock_blob_selftest_loadout_golem_4103, BEDROCK_TESTS_DIR "/scanpanel/loadout_golem_4103.png")
-BEDROCK_BLOB(bedrock_blob_selftest_gauge_prospector, BEDROCK_TESTS_DIR "/scanpanel/gauge_prospector_27.png")
-BEDROCK_BLOB(bedrock_blob_selftest_gauge_prospector_43, BEDROCK_TESTS_DIR "/scanpanel/gauge_prospector_43.png")
-BEDROCK_BLOB(bedrock_blob_selftest_gauge_prospector_live, BEDROCK_TESTS_DIR "/scanpanel/gauge_prospector_live12.png")
-BEDROCK_BLOB(bedrock_blob_selftest_gauge_turret, BEDROCK_TESTS_DIR "/scanpanel/gauge_turret_16.png")
-BEDROCK_BLOB(bedrock_blob_selftest_gauge_golem, BEDROCK_TESTS_DIR "/scanpanel/gauge_golem_33.png")
-BEDROCK_BLOB(bedrock_blob_selftest_gauge_golem_78, BEDROCK_TESTS_DIR "/scanpanel/gauge_golem_78.png")
-BEDROCK_BLOB(bedrock_blob_selftest_gauge_golem_118, BEDROCK_TESTS_DIR "/scanpanel/gauge_golem_118.png")
 BEDROCK_BLOB(bedrock_blob_selftest_gauge5_golem_260, BEDROCK_TESTS_DIR "/scanpanel/gauge5_golem_260_hdr.png")
 BEDROCK_BLOB(bedrock_blob_selftest_gauge5_golem_279, BEDROCK_TESTS_DIR "/scanpanel/gauge5_golem_279.png")
 BEDROCK_BLOB(bedrock_blob_selftest_gauge5_golem_288, BEDROCK_TESTS_DIR "/scanpanel/gauge5_golem_288_unsure.png")
@@ -190,18 +183,6 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
         {"SELFTEST_LOADOUT_4103", bedrock_blob_selftest_loadout_4103_start, bedrock_blob_selftest_loadout_4103_end},
         {"SELFTEST_LOADOUT_GOLEM_4103", bedrock_blob_selftest_loadout_golem_4103_start,
          bedrock_blob_selftest_loadout_golem_4103_end},
-        {"SELFTEST_GAUGE_PROSPECTOR", bedrock_blob_selftest_gauge_prospector_start,
-         bedrock_blob_selftest_gauge_prospector_end},
-        {"SELFTEST_GAUGE_PROSPECTOR_43", bedrock_blob_selftest_gauge_prospector_43_start,
-         bedrock_blob_selftest_gauge_prospector_43_end},
-        {"SELFTEST_GAUGE_PROSPECTOR_LIVE", bedrock_blob_selftest_gauge_prospector_live_start,
-         bedrock_blob_selftest_gauge_prospector_live_end},
-        {"SELFTEST_GAUGE_TURRET", bedrock_blob_selftest_gauge_turret_start, bedrock_blob_selftest_gauge_turret_end},
-        {"SELFTEST_GAUGE_GOLEM", bedrock_blob_selftest_gauge_golem_start, bedrock_blob_selftest_gauge_golem_end},
-        {"SELFTEST_GAUGE_GOLEM_78", bedrock_blob_selftest_gauge_golem_78_start,
-         bedrock_blob_selftest_gauge_golem_78_end},
-        {"SELFTEST_GAUGE_GOLEM_118", bedrock_blob_selftest_gauge_golem_118_start,
-         bedrock_blob_selftest_gauge_golem_118_end},
         {"SELFTEST_GAUGE5_GOLEM_260", bedrock_blob_selftest_gauge5_golem_260_start,
          bedrock_blob_selftest_gauge5_golem_260_end},
         {"SELFTEST_GAUGE5_GOLEM_279", bedrock_blob_selftest_gauge5_golem_279_start,

@@ -10,8 +10,9 @@
 // move with the laser; the triangle's place does not - the same metres stand
 // at the same place for a Helix II and a Hofstede-S2 - but it is placed from
 // the scan panel's labels, a long way off, and stands where it does to a few
-// metres only. So the figure is what is read, numeral by numeral, and the
-// triangle's place only has to agree with it.
+// metres only. So the figure is what is read - by line, its numerals'
+// pictures a second voice - and the triangle's place only has to agree with
+// it.
 
 #include <opencv2/core.hpp>
 
@@ -26,24 +27,22 @@ struct LaserRangeLook {
     int metres = 0;               // 0: not read for sure
     cv::Point2f pointer{-1, -1};  // the triangle's centre, in the frame
     float tilt = 0;               // degrees the figure stands turned, clockwise
-    float least = 0;              // the least likeness of its numerals, 0..1
-    float lead = 0;               // ...and the least lead over the next likeliest
-                                  // (a figure read by line: the line's least
-                                  // and mean certainty)
+    float least = 0;              // the line's least certainty of a character, 0..1
+    float lead = 0;               // ...and its mean certainty
     std::string note;             // for the tools: what was read, or why not
 };
 
-// The gauge of the HUD whose scan panel was found in this frame: placed from
-// the panel's labels and their size. Only on HUDs whose gauge is known - see
+// The gauge beside the 5.0 scan panel found in this frame: placed from the
+// panel's labels and their size. Only on ships whose gauge is known - see
 // LaserRange.cpp; a MOLE's pilot seat has no laser and no gauge.
 // toneMapped: the frame is an HDR desktop brought down to eight bits by
 // DxgiCapture (ToneMap.h), where the HUD's white sits near 190 instead of
 // 255; the gauge is then read off what an SDR capture of it holds.
-// lines: the line reader (TextLineReader). A 5.0 gauge (the panel's
-// labelGlyph FIVE_PANEL) is read by line only - see LaserRange.cpp.
-// ship: whose gauge a 5.0 panel's labels place - gaugeShipOf: 5.0 draws
-// the same panel for every ship. Nothing is read beside a 5.0 panel without
-// it, nor beside a MOLE's but in its turret.
+// lines: the line reader (TextLineReader), which reads the figure - nothing
+// is read without it.
+// ship: whose gauge the panel's labels place - gaugeShipOf: 5.0 draws the
+// same panel for every ship. Nothing is read without it, nor beside a MOLE's
+// panel but in its turret.
 LaserRangeLook readLaserRange(const cv::Mat& frame, const ScanPanel& panel, bool toneMapped = false,
                               TextLineReader* lines = nullptr, const char* ship = nullptr);
 
