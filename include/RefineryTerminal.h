@@ -141,7 +141,8 @@ std::string refineryMaterialIn(const std::string& text, bool* inert = nullptr);
 // have no refinery numbers for it.
 bool refinerySalvage(const std::string& material);
 // Whether a quality is one a material comes in: one of its ore's eight
-// values (ORE_BANDS) - the terminal prints the raw ore's, refined or not.
+// values (ORE_BANDS, of either row where it has two) - the terminal prints
+// the raw ore's, refined or not.
 // True for a material the bands do not know (salvage, rubble).
 bool refineryQualityFits(const std::string& material, int quality);
 

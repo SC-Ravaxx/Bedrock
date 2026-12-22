@@ -479,21 +479,26 @@ ELEMENTS = elements()
 SHIP = constants()
 ROLLS = rolls()
 ROCKS = rocks()
-# ...and the bands of every ore a rock is made of, by the name the rocks use -
-# or by the file the game's resource type points at, where that is another.
-# The resource types are not in the extract (Game2.dcb's ResourceType
-# records): in 5.0 PTU 13459838 Beryl's point at Aslarite's bands, and a
-# Beryl rock's scan panel shows Aslarite's values (854, 287, 575).
+# ...and the bands of every ore a rock is made of, by the file of the name the rocks use - the old rocks' - and,
+# where the game's resource type points at another file, by that one too, as the ore's second row - the rocks 5.0
+# brought. The resource types are not in the extract (Game2.dcb's ResourceType records, sc-patch-diff's
+# quant_links.py): in 5.0 PTU 13459838 Beryl's point at Aslarite's bands. A Beryl rock of Nyx I shows Aslarite's
+# values (854, 287, 575), one of Stanton or Pyro Beryl's own (his word, 22 Dec 2026).
 _quantized = quality_bands()
-BAND_STEM = {"aluminium": "aluminum", "ice": "rawice", "beryl": "aslarite"}
-ORE_BANDS = {}
+BAND_STEM = {"aluminium": "aluminum", "ice": "rawice"}
+RESOURCE_STEM = {"beryl": "aslarite"}
+ORE_BANDS = {}   # the ore: its rows, the old rocks' first
 BAND_EDGES = []
 for _parts in ROCKS.values():
     for _ore, _lo, _hi, _scale, *_roll in _parts:
-        _stem = BAND_STEM.get(_ore.lower(), _ore.lower())
-        if _stem in _quantized:
-            ORE_BANDS[_ore] = _quantized[_stem][0]
-            BAND_EDGES = BAND_EDGES or _quantized[_stem][1]
+        _own = BAND_STEM.get(_ore.lower(), _ore.lower())
+        _rows = []
+        for _stem in (_own, RESOURCE_STEM.get(_ore.lower(), _own)):
+            if _stem in _quantized and _quantized[_stem][0] not in _rows:
+                _rows.append(_quantized[_stem][0])
+                BAND_EDGES = BAND_EDGES or _quantized[_stem][1]
+        if _rows:
+            ORE_BANDS[_ore] = _rows
         else:
             print("  WARNING no quality bands for " + _ore)
 # what the signature table calls the ores, to say so when a rock's name is not among them
@@ -619,7 +624,8 @@ with io.open(out_path, "w", encoding="utf-8", newline="\n") as f:
     w("    float rollLeast, rollMost, rollMean, rollSpread;\n")
     w("};\n\n")
     w("// The eight values an ore's quality comes out at - what the scan panel\n")
-    w("// prints beside a part and the bench reads off the material\n")
+    w("// prints beside a part and the bench reads off the material. An ore whose\n")
+    w("// 5.0 rocks come at another file's values has a second row (ORE_BANDS)\n")
     w("struct OreBands {\n")
     w("    const char* ore;\n")
     w("    uint16_t bands[8];\n")
@@ -675,7 +681,8 @@ with io.open(out_path, "w", encoding="utf-8", newline="\n") as f:
     w("};\n\n")
     w("inline const OreBands ORE_BANDS[] = {\n")
     for ore in sorted(ORE_BANDS):
-        w('    {"%s", {%s}},\n' % (ore, ", ".join(str(v) for v in ORE_BANDS[ore])))
+        for row in ORE_BANDS[ore]:
+            w('    {"%s", {%s}},\n' % (ore, ", ".join(str(v) for v in row)))
     w("};\n\n")
     w("// Each band's first roll, the same for every material\n")
     w("inline constexpr int QUALITY_BAND_EDGES[8] = {%s};\n\n" % ", ".join(str(e) for e in BAND_EDGES))
@@ -700,7 +707,7 @@ with io.open(out_path, "w", encoding="utf-8", newline="\n") as f:
     w("inline constexpr int MINING_GADGET_COUNT = %d;\n" % len(GADGETS))
     w("inline constexpr int MINEABLE_ELEMENT_COUNT = %d;\n" % len(ELEMENTS))
     w("inline constexpr int ROCK_PART_COUNT = %d;\n" % sum(len(p) for p in ROCKS.values()))
-    w("inline constexpr int ORE_BANDS_COUNT = %d;\n\n" % len(ORE_BANDS))
+    w("inline constexpr int ORE_BANDS_COUNT = %d;\n\n" % sum(len(rows) for rows in ORE_BANDS.values()))
     w("// The highest band a part of that quality scale can come out of, 0..7:\n")
     w("// its roll reaches 1000 times the scale at the most\n")
     w("inline int topQualityBand(float qualityScale) {\n")

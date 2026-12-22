@@ -5,8 +5,10 @@
 #include "SelfTestSupport.h"
 
 #include "FiveListRule.h"
+#include "FiveListSum.h"
 #include "FiveTally.h"
 #include "MiningAdvice.h"
+#include "RefineryTerminal.h"
 #include "RockContents.h"
 #include "RockScans.h"
 
@@ -429,6 +431,33 @@ std::string reported(const SCMiner::RockScans::Scan& scan) {
     return at == std::string::npos ? body : body.substr(at);
 }
 
+// A made-up look of a rock's list for its sum (as AppChecks' lookOf builds them): each line's share sure at
+// `shares` (hundredths, every other 30 under; `beside`: one more 5 under), its name, and its quality sure at
+// `quality` with `next` 6 under it and every other value 20 under; a row past the list nothing but no lettering
+SCMiner::FiveListLook summedLook(const std::vector<int>& shares, const std::vector<std::string>& names,
+                                 const std::vector<int>& quality, const std::vector<int>& next, int beside) {
+    const std::vector<int>& values = SCMiner::fiveListQualityValues();
+    SCMiner::FiveListLook look;
+    for (size_t r = 0; r <= shares.size(); r++) {
+        SCMiner::FiveListLook::Row row;
+        const bool line = r < shares.size();
+        row.share.assign(10001, line ? -30.0 : -50.0);
+        row.nothing = line ? -50.0 : 0.0;
+        if (line) {
+            row.share[(size_t)shares[r]] = 0.0;
+            if (r == 0 && beside > 0) row.share[(size_t)beside] = -5.0;
+            row.name = names[r];
+        }
+        row.quality.assign(values.size(), -20.0);
+        for (size_t i = 0; line && i < values.size(); i++) {
+            if (values[i] == quality[r]) row.quality[i] = 0.0;
+            else if (values[i] == next[r]) row.quality[i] = -6.0;
+        }
+        look.rows.push_back(row);
+    }
+    return look;
+}
+
 }  // namespace
 
 // The list the tally's path shows goes to the rock scans' record - rock_scans.csv and the service - where two of the
@@ -466,6 +495,62 @@ void checkFiveListToRecord(bool& allPassed) {
                                      once.shown + ", " + bySum.shown + " with " +
                                      std::to_string(bySum.scan.parts.size()) + " parts, " +
                                      std::to_string(nyx.scan.parts.size()) + ")");
+    }();
+}
+
+// Beryl's two rows of quality values (ORE_BANDS): a Stanton or Pyro rock's Beryl comes at Beryl's own values, a Nyx I
+// rock's at Aslarite's, which the game's resource type points at (his word, 22 Dec 2026) - each reader takes both
+void checkBerylRows(bool& allPassed) {
+    [&] {
+        const Rows stanton = {"8.12% BERYL(RAW) 860", "70.55% BERYL(RAW) 324", "21.32% INERTMATERIALS 0"};
+        const Rows nyx = {"7.82% BERYL(RAW) 854", "85.53% BERYL(RAW) 287", "6.63% INERTMATERIALS 0"};
+        const Rows quantainium = {"8.40% QUANTAINIUM(RAW) 852", "30.21% QUANTAINIUM(RAW) 514", "6.07% BERYL(RAW) 677",
+                                  "55.30% INERTMATERIALS 0"};
+        const std::string a = shown(listOf(stanton)), b = shown(listOf(nyx)), c = shown(listOf(quantainium));
+        allPassed &= check(a == "Beryl:8.12:860;Beryl:70.55:324;-:21.32:0;" &&
+                               b == "Beryl:7.82:854;Beryl:85.53:287;-:6.63:0;" &&
+                               c == "Quantainium:8.40:852;Quantainium:30.21:514;Beryl:6.07:677;-:55.30:0;",
+                           "Beryl's two rows: a Stanton Beryl rock's list at Beryl's own values and a Nyx I one's at "
+                           "Aslarite's both read whole, and so does a Quantainium rock's with a Beryl part at an old "
+                           "value (got " + a + ", " + b + ", " + c + ")");
+    }();
+    [&] {
+        // the contents job's rules (nameContentsByRock, contentsHold, qualityOfOre) and the refinery terminal's take
+        // either row, and no value between them
+        SCMiner::RockContents stanton;
+        stanton.parts = {{"", false, 8.12f, 860}, {"", false, 70.55f, 324}, {"", true, 21.32f, 0}};
+        const bool named = SCMiner::nameContentsByRock("Beryl", stanton) && SCMiner::contentsHold(stanton) &&
+                           stanton.parts[0].ore == "Beryl" && stanton.parts[1].ore == "Beryl";
+        const bool terminal = SCMiner::refineryQualityFits("Beryl (Raw)", 860) &&
+                              SCMiner::refineryQualityFits("Beryl (Raw)", 854) &&
+                              !SCMiner::refineryQualityFits("Beryl (Raw)", 858);
+        const bool either = SCMiner::qualityOfOre("Beryl", 955) && SCMiner::qualityOfOre("Beryl", 963) &&
+                            !SCMiner::qualityOfOre("Beryl", 958);
+        allPassed &= check(named && either && terminal,
+                           "Beryl's two rows: the contents job names and holds a Stanton Beryl rock's list at 860 and "
+                           "324, Beryl comes at 955 and at 963 (one of each row), not at 958, and the refinery "
+                           "terminal takes Beryl at 860 and 854, not at 858 (got " +
+                               std::string(named ? "named" : "not named") + ", " +
+                               (either ? "either row" : "not either row") + ", " +
+                               (terminal ? "terminal" : "not the terminal") + ")");
+    }();
+    [&] {
+        // the looks summed: a Stanton Beryl rock's lines printed 860 and 324, each read next as Aslarite's 854
+        // and 287 - two looks give its own values, never Aslarite's
+        const SCMiner::FiveListLook first =
+            summedLook({812, 7055, 2132}, {"Beryl", "Beryl", "Inert"}, {860, 324, 0}, {854, 287, 0}, 0);
+        const SCMiner::FiveListLook second =
+            summedLook({812, 7055, 2132}, {"Beryl", "Beryl", "Inert"}, {860, 324, 0}, {854, 287, 0}, 813);
+        SCMiner::FiveListSum sum;
+        sum.forRock(1500, 1);
+        sum.add(first);
+        sum.add(second);
+        const SCMiner::FiveListChoice choice = sum.choose();
+        const std::string key = SCMiner::sumKeyOfChoice(choice);
+        allPassed &= check(choice.given && key == "Beryl:8.12:860;Beryl:70.55:324;-:21.32:0;",
+                           "Beryl's two rows: a Stanton Beryl rock's looks summed give its lines at 860 and 324, not "
+                           "Aslarite's 854 and 287 the reader leans to next (got " + key + " at " +
+                               std::to_string(choice.lead) + ")");
     }();
 }
 

@@ -114,11 +114,17 @@ std::string oreNameOf(const std::string& text) {
     return snapOreName(text);
 }
 
-const OreBands* bandsOf(const std::string& ore) {
+// The values an ore's lines come at, of each of its rows (ORE_BANDS: Beryl has two), each once; none for an ore
+// not known
+std::vector<int> valuesOf(const std::string& ore) {
+    std::vector<int> out;
     for (const OreBands& b : ORE_BANDS) {
-        if (ore == b.ore) return &b;
+        if (ore != b.ore) continue;
+        for (const uint16_t q : b.bands) {
+            if (std::find(out.begin(), out.end(), (int)q) == out.end()) out.push_back(q);
+        }
     }
-    return nullptr;
+    return out;
 }
 
 int valueIndex(int v) {
@@ -675,12 +681,10 @@ FiveListChoice FiveListSum::choose(double bar, bool exact) const {
             continue;
         }
         standIn = false;
-        const OreBands* bands = bandsOf(ore);
-        if (!bands) unnamed = true;
-        std::vector<int> them;
-        if (bands) {
-            for (const uint16_t q : bands->bands) them.push_back(q);
-        } else {
+        std::vector<int> them = valuesOf(ore);
+        const bool known = !them.empty();
+        if (!known) {
+            unnamed = true;
             them = values;
         }
         std::vector<double> ll(them.size(), NEG);
@@ -696,7 +700,7 @@ FiveListChoice FiveListSum::choose(double bar, bool exact) const {
         for (size_t i = 0; i < ll.size(); i++) {
             if (i != best) next = (std::max)(next, ll[i]);
         }
-        out.ores.push_back(bands ? ore : std::string("?"));
+        out.ores.push_back(known ? ore : std::string("?"));
         out.qualities.push_back(them[best]);
         const double lead = ll.size() < 2 ? std::numeric_limits<double>::infinity() : ll[best] - next;
         out.lead = (std::min)(out.lead, lead);

@@ -906,14 +906,16 @@ bool refineryQualityFits(const std::string& material, int quality) {
     if (ore == "Raw Ice") ore = "Ice";
     else if (ore == "Raw Silicon") ore = "Silicon";
     else if (ore == "Aluminum") ore = "Aluminium";
+    // a value of any of the ore's rows (ORE_BANDS: Beryl has two); an ore without bands is not checked
+    bool known = false;
     for (const OreBands& b : ORE_BANDS) {
         if (ore != b.ore) continue;
+        known = true;
         for (uint16_t v : b.bands) {
             if (v == quality) return true;
         }
-        return false;
     }
-    return true;
+    return !known;
 }
 
 bool RefineryPanel::whole() const {

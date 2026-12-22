@@ -28,19 +28,14 @@ namespace SCMiner {
 namespace {
 
 
-const OreBands* bandsOf(const std::string& ore) {
-    for (int b = 0; b < ORE_BANDS_COUNT; b++) {
-        if (TextTools::sameAscii(ORE_BANDS[b].ore, ore)) return &ORE_BANDS[b];
-    }
-    return nullptr;
-}
-
-// Which of an ore's eight values a quality is, -1 for none of them
+// Which of an ore's eight values a quality is, -1 for none of them - in either row of an ore that has two
+// (ORE_BANDS: Beryl's own values on the old rocks of Stanton and Pyro, Aslarite's on the rocks 5.0 brought)
 int bandOf(const std::string& ore, int quality) {
-    const OreBands* bands = bandsOf(ore);
-    if (!bands) return -1;
-    for (int k = 0; k < 8; k++) {
-        if (bands->bands[k] == quality) return k;
+    for (const OreBands& bands : ORE_BANDS) {
+        if (!TextTools::sameAscii(bands.ore, ore)) continue;
+        for (int k = 0; k < 8; k++) {
+            if (bands.bands[k] == quality) return k;
+        }
     }
     return -1;
 }

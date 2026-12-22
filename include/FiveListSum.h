@@ -9,7 +9,8 @@
 // probabilities say how likely every share there is (0.01 % to 100.00 %) and
 // every quality an ore can have; a rock's looks add these up, and the list
 // is the likeliest set of shares that adds up to the rock, each line's ore as
-// most looks read it, each quality the likeliest of that ore's eight values.
+// most looks read it, each quality the likeliest of that ore's values (its
+// eight, Beryl's of both its rows).
 // It comes with its lead - ln P of the choice less ln P of the best other -
 // and is given only at a lead of FIVE_LIST_SUM_BAR or more.
 //

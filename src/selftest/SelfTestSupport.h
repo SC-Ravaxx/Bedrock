@@ -297,8 +297,9 @@ void checkFiveTally(bool& allPassed);
 void checkFiveAsMined(bool& allPassed);
 // the plain rule of a 5.0 list in the tally's stretch (FiveListRule.h; FiveListRuleChecks.cpp)
 void checkFiveListRule(bool& allPassed);
-// ...its list to the rock scans' record (FiveListRuleChecks.cpp)
+// ...its list to the rock scans' record, and Beryl's two rows of quality values (FiveListRuleChecks.cpp)
 void checkFiveListToRecord(bool& allPassed);
+void checkBerylRows(bool& allPassed);
 // Bedrock's own inference engine on the three nets the program carries (src/net/; NetChecks.cpp)
 void checkNet(bool& allPassed);
 void checkBreakModel(bool& allPassed);

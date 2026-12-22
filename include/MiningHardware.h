@@ -102,7 +102,8 @@ struct RockPart {
 };
 
 // The eight values an ore's quality comes out at - what the scan panel
-// prints beside a part and the bench reads off the material
+// prints beside a part and the bench reads off the material. An ore whose
+// 5.0 rocks come at another file's values has a second row (ORE_BANDS)
 struct OreBands {
     const char* ore;
     uint16_t bands[8];
@@ -360,6 +361,7 @@ inline const OreBands ORE_BANDS[] = {
     {"Agricium", {346, 588, 667, 796, 852, 943, 971, 1000}},
     {"Aluminium", {318, 511, 614, 783, 896, 919, 953, 1000}},
     {"Aslarite", {287, 575, 602, 741, 854, 927, 963, 1000}},
+    {"Beryl", {324, 547, 677, 717, 860, 937, 955, 1000}},
     {"Beryl", {287, 575, 602, 741, 854, 927, 963, 1000}},
     {"Bexalite", {302, 597, 632, 756, 875, 941, 959, 1000}},
     {"Borase", {359, 584, 676, 743, 892, 903, 976, 1000}},
@@ -432,7 +434,7 @@ inline constexpr int MINING_MODULE_COUNT = 29;
 inline constexpr int MINING_GADGET_COUNT = 6;
 inline constexpr int MINEABLE_ELEMENT_COUNT = 42;
 inline constexpr int ROCK_PART_COUNT = 82;
-inline constexpr int ORE_BANDS_COUNT = 26;
+inline constexpr int ORE_BANDS_COUNT = 27;
 
 // The highest band a part of that quality scale can come out of, 0..7:
 // its roll reaches 1000 times the scale at the most

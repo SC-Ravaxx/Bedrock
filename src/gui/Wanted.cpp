@@ -69,8 +69,9 @@ std::array<double, 8> MinerGUI::qualityOdds(const RockPart& part) {
 // lowest band its roll reaches to the highest, and the ones it mostly comes
 // out of. The roll is 501 and up, not 0 (crafting/qualitydistribution).
 std::wstring MinerGUI::rockPartQuality(const RockPart& part) {
+    // (the ore's first row: an ore with two comes at its own values on the old rocks of Stanton and Pyro)
     const OreBands* bands = nullptr;
-    for (int b = 0; b < ORE_BANDS_COUNT; b++) {
+    for (int b = 0; b < ORE_BANDS_COUNT && !bands; b++) {
         if (_stricmp(ORE_BANDS[b].ore, part.ore) == 0) bands = &ORE_BANDS[b];
     }
     const int low = lowestQualityBand(part), top = topQualityBand(part.qualityScale);

@@ -21,7 +21,8 @@
 // by the second reader, share, name and quality each on its own: a whole
 // line is too wide for it. What it gives back is checked the way no single
 // figure of the panel can be: the shares have to add up to the rock, and
-// every quality has to be one of the eight values its ore has.
+// every quality has to be one of the eight values its ore has - of either
+// row, where it has two (Beryl).
 
 #include <opencv2/core.hpp>
 
@@ -43,7 +44,7 @@ struct RockPartRead {
     std::string ore;         // as the signature table spells it; "" for the inert rest
     bool inert = false;
     float percent = 0;       // of the rock
-    int quality = 0;         // as printed: one of the ore's eight values, 0 for the inert rest
+    int quality = 0;         // as printed: one of the ore's values (ORE_BANDS), 0 for the inert rest
     std::string shareText, nameText, qualityText;   // as the reader gave them, for the tools
 };
 
@@ -174,7 +175,8 @@ struct FiveListPut {
 // pilot looks at one after the other do not differ in a single figure.
 bool sameMassRead(float a, float b);
 
-// Whether a quality is one of the ore's eight values (ORE_BANDS)
+// Whether a quality is one of the ore's eight values (ORE_BANDS), of either
+// row where it has two (Beryl)
 bool qualityOfOre(const std::string& ore, int quality);
 
 // The names the list's lines have by the rock's own kind, where the reader

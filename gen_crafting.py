@@ -126,7 +126,8 @@ LOCATION_NAME = {"Aluminum": "Aluminium", "Saldynium (Ore)": "Saldynium", "Press
 # refined from, filed under the mined name: a rock's ice is the game's Raw
 # Ice (mining/mineableelements/ice_raw.xml, quantization_rawice.xml), as the
 # rock view has it (gen_mining_hardware.py, BAND_STEM); Beryl takes
-# Aslarite's, which the game's resource type points at (the same place)
+# Aslarite's, which the game's resource type points at (RESOURCE_STEM there) -
+# one row, where the rock view has Beryl's own as well for the old rocks
 BAND_NAME = {"Pressurized Ice": "Raw Ice", "Beryl": "Aslarite"}
 
 
