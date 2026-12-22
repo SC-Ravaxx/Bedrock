@@ -199,6 +199,8 @@ void checkOverlayInCaptures(bool& allPassed);
 // the overlay dragged across the border of two screens of different scale (OverlayScreens.h; GuiChecks.cpp)
 void checkOverlayScreens(bool& allPassed);
 void checkOverlayScreensKeptSide(bool& allPassed);   // ...with the strip's side kept where it was docked by hand
+void checkOverlayStripWindowScreens(bool& allPassed);   // ...with the strip in a window of its own
+void checkOverlayWideScreens(bool& allPassed);          // ...and from a 4K screen to a wide one
 void checkBlueprintsSubtitle(bool& allPassed);
 void checkTranslateLink(bool& allPassed);
 void checkAnalyzer(bool& allPassed, SCMiner::SignatureAnalyzer& analyzer);

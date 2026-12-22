@@ -1112,13 +1112,123 @@ struct DeskScreen {
     int dpi;
 };
 
-class OverlayDesk {
+// What the desk models share: the screens and which of them Windows takes for a point or a rectangle, the overlay's
+// scale and the height its paint wants, and the messages a move leaves - the paint that measures and posts the fit,
+// the fit, the shrink's timer
+class DeskModel {
+public:
+    const DeskScreen& largerPart(const RECT& r) const {   // MonitorFromRect, the DPI's screen: the first of equals
+        const DeskScreen* best = nullptr;
+        long long most = 0;
+        for (const DeskScreen& s : screens_) {
+            const long long w = (std::min)(r.right, s.rect.right) - (std::max)(r.left, s.rect.left);
+            const long long h = (std::min)(r.bottom, s.rect.bottom) - (std::max)(r.top, s.rect.top);
+            if (w > 0 && h > 0 && w * h > most) {
+                most = w * h;
+                best = &s;
+            }
+        }
+        return best ? *best : screenAt({(r.left + r.right) / 2, (r.top + r.bottom) / 2});
+    }
+    int dpi() const { return dpi_; }
+    bool runaway() const { return runaway_; }
+
+protected:
+    static constexpr int WIDTH = 400;           // MinerGUI::OVERLAY_WIDTH
+    static constexpr int BASE = 212;            // overlayHeight() with a ship to name
+    static constexpr long long SHRINK_MS = 2500;   // FIT_SHRINK_MS: shorter once it wanted less this long
+    static constexpr int STEP_PX = 9, MOVE_MS = 16;   // a drag: a mouse move a frame
+    static constexpr int NESTED_MOST = 16;      // deeper: the change that never ends
+
+    DeskModel(std::vector<DeskScreen> screens, int uiScale, float zoom)
+        : screens_(std::move(screens)), uiScale_(uiScale), zoom_(zoom) {}
+    virtual ~DeskModel() = default;
+
+    static OverlayStrip::Box boxOf(const RECT& r) { return {(int)r.left, (int)r.top, (int)r.right, (int)r.bottom}; }
+
+    const DeskScreen& screenAt(POINT p) const {   // MonitorFromPoint: under it, else the nearest
+        const DeskScreen* best = &screens_[0];
+        long long nearest = -1;
+        for (const DeskScreen& s : screens_) {
+            const long long dx = p.x < s.rect.left ? s.rect.left - p.x
+                                                   : (p.x >= s.rect.right ? p.x - s.rect.right + 1 : 0);
+            const long long dy = p.y < s.rect.top ? s.rect.top - p.y
+                                                  : (p.y >= s.rect.bottom ? p.y - s.rect.bottom + 1 : 0);
+            if (nearest < 0 || dx * dx + dy * dy < nearest) {
+                nearest = dx * dx + dy * dy;
+                best = &s;
+            }
+        }
+        return *best;
+    }
+    // overlayOnMonitor: whole on the screen of its grip, the middle of its top edge
+    POINT onMonitor(POINT at, int w, int h) const {
+        return OverlayScreens::wholeOn(at, w, h, screenAt({at.x + w / 2, at.y + scale(12)}).rect);
+    }
+    int scale(int value) const { return MulDiv(value, dpi_ * uiScale_, 9600); }
+    // what the unseen paint wants: a little over the base, a pixel or two off the straight
+    // line at some DPIs as measured text is
+    int wantedHeight() const {
+        const int off = dpi_ == 120 ? 1 : dpi_ == 144 ? -1 : dpi_ == 168 ? 2 : dpi_ == 192 ? -2 : 0;
+        const int content = (int)std::ceil(BASE * 1.12 * dpi_ * uiScale_ / 9600.0) + off;
+        const int most = (int)std::lround(scale(BASE) * 1.4f);
+        return (int)std::lround((std::max)(scale(BASE), (std::min)(most, content)) * zoom_);
+    }
+    // fitOverlay's height: taller at once, shorter only once the content has wanted less for SHRINK_MS
+    int fittedHeight(int curH, int wantH) {
+        int h = (std::max)(curH, wantH);
+        if (wantH < curH) {
+            if (smallerSince_ < 0) {
+                smallerSince_ = now_;
+                timerAt_ = now_ + SHRINK_MS + 100;
+            } else if (now_ - smallerSince_ >= SHRINK_MS) {
+                h = wantH;
+                smallerSince_ = -1;
+            }
+        } else {
+            smallerSince_ = -1;
+        }
+        return h;
+    }
+
+    // the messages until there are none: the posted fit, the paint that measures and posts
+    // it, the shrink's timer; the fits that moved the window
+    int pump() {
+        int fits = 0;
+        for (int i = 0; i < 100 && !runaway_; i++) {
+            if (posted_) {
+                fits += fit() ? 1 : 0;
+            } else if (invalid_) {
+                invalid_ = false;
+                posted_ = true;
+            } else if (timerAt_ >= 0) {
+                now_ = (std::max)(now_, timerAt_);
+                timerAt_ = -1;
+                invalid_ = true;
+            } else {
+                return fits;
+            }
+        }
+        runaway_ = true;
+        return fits;
+    }
+    virtual bool fit() = 0;   // MinerGUI::fitOverlay: whether it moved the overlay
+
+    std::vector<DeskScreen> screens_;
+    int uiScale_;
+    float zoom_;
+    int dpi_ = 96;   // the overlay's dpi_
+    bool posted_ = false, invalid_ = false, runaway_ = false;
+    long long now_ = 0, smallerSince_ = -1, timerAt_ = -1;
+};
+
+class OverlayDesk : public DeskModel {
 public:
     // `strip`: the window carries the strip, as the overlay does since the strip came; `kept`: the side it was docked
     // on by hand (MinerGUI::stripKept_), kept where it fits (OverlayStrip::sideKept)
     OverlayDesk(std::vector<DeskScreen> screens, int uiScale, float zoom, bool strip = false,
                 std::optional<OverlayStrip::Side> kept = std::nullopt)
-        : screens_(std::move(screens)), uiScale_(uiScale), zoom_(zoom), strip_(strip), kept_(kept) {}
+        : DeskModel(std::move(screens), uiScale, zoom), strip_(strip), kept_(kept) {}
 
     // opened with its top left corner at `at`, at that screen's DPI; with the strip as toggleOverlayMode puts it: on
     // the side for the overlay at `at` (stripSideAt), the window round both whole on its screen (overlayOnMonitor)
@@ -1151,24 +1261,9 @@ public:
         return most;
     }
 
-    const DeskScreen& largerPart(const RECT& r) const {   // MonitorFromRect, the DPI's screen: the first of equals
-        const DeskScreen* best = nullptr;
-        long long most = 0;
-        for (const DeskScreen& s : screens_) {
-            const long long w = (std::min)(r.right, s.rect.right) - (std::max)(r.left, s.rect.left);
-            const long long h = (std::min)(r.bottom, s.rect.bottom) - (std::max)(r.top, s.rect.top);
-            if (w > 0 && h > 0 && w * h > most) {
-                most = w * h;
-                best = &s;
-            }
-        }
-        return best ? *best : screenAt({(r.left + r.right) / 2, (r.top + r.bottom) / 2});
-    }
     const RECT& window() const { return window_; }
-    int dpi() const { return dpi_; }
     int windowsDpi() const { return windowsDpi_; }
     int deepest() const { return deepest_; }   // WM_DPICHANGED inside WM_DPICHANGED: 1 is none
-    bool runaway() const { return runaway_; }
     // the strip on the side its rule gives for where the overlay stands (none: nothing to be on)
     bool stripOnItsSide() const {
         if (!strip_) return true;
@@ -1177,50 +1272,14 @@ public:
     }
 
 private:
-    static constexpr int WIDTH = 400;           // MinerGUI::OVERLAY_WIDTH
-    static constexpr int BASE = 212;            // overlayHeight() with a ship to name
-    static constexpr long long SHRINK_MS = 2500;   // FIT_SHRINK_MS: shorter once it wanted less this long
-    static constexpr int STEP_PX = 9, MOVE_MS = 16;   // a drag: a mouse move a frame
-    static constexpr int NESTED_MOST = 16;      // deeper: the change that never ends
-
-    static OverlayStrip::Box boxOf(const RECT& r) { return {(int)r.left, (int)r.top, (int)r.right, (int)r.bottom}; }
-
-    const DeskScreen& screenAt(POINT p) const {   // MonitorFromPoint: under it, else the nearest
-        const DeskScreen* best = &screens_[0];
-        long long nearest = -1;
-        for (const DeskScreen& s : screens_) {
-            const long long dx = p.x < s.rect.left ? s.rect.left - p.x
-                                                   : (p.x >= s.rect.right ? p.x - s.rect.right + 1 : 0);
-            const long long dy = p.y < s.rect.top ? s.rect.top - p.y
-                                                  : (p.y >= s.rect.bottom ? p.y - s.rect.bottom + 1 : 0);
-            if (nearest < 0 || dx * dx + dy * dy < nearest) {
-                nearest = dx * dx + dy * dy;
-                best = &s;
-            }
-        }
-        return *best;
-    }
-    // overlayOnMonitor: whole on the screen of its grip, the middle of its top edge
-    POINT onMonitor(POINT at, int w, int h) const {
-        return OverlayScreens::wholeOn(at, w, h, screenAt({at.x + w / 2, at.y + scale(12)}).rect);
-    }
     // the screen the strip's side is decided on: that of the rest's top edge (stripSideAt, settleOverlayStrip)
     const DeskScreen& restScreen(const OverlayStrip::Box& rest) const {
         return screenAt({(rest.left + rest.right) / 2, rest.top + scale(12)});
     }
-    int scale(int value) const { return MulDiv(value, dpi_ * uiScale_, 9600); }
     // fitOverlay's width: the overlay's own and the strip's (overlayStripPx), each at the overlay's size
     int restWidth() const { return (int)std::lround(scale(WIDTH) * zoom_); }
     int stripWidth() const { return strip_ ? (int)std::lround(scale((int)OverlayStrip::WIDTH) * zoom_) : 0; }
     int width() const { return restWidth() + stripWidth(); }
-    // what the unseen paint wants: a little over the base, a pixel or two off the straight
-    // line at some DPIs as measured text is
-    int wantedHeight() const {
-        const int off = dpi_ == 120 ? 1 : dpi_ == 144 ? -1 : dpi_ == 168 ? 2 : dpi_ == 192 ? -2 : 0;
-        const int content = (int)std::ceil(BASE * 1.12 * dpi_ * uiScale_ / 9600.0) + off;
-        const int most = (int)std::lround(scale(BASE) * 1.4f);
-        return (int)std::lround((std::max)(scale(BASE), (std::min)(most, content)) * zoom_);
-    }
 
     // a drag: under the cursor at its size; the DPI changes once the window scaled round the
     // cursor lies mostly on the new screen
@@ -1266,45 +1325,11 @@ private:
         return true;
     }
 
-    // the messages until there are none: the posted fit, the paint that measures and posts
-    // it, the shrink's timer; the fits that moved the window
-    int pump() {
-        int fits = 0;
-        for (int i = 0; i < 100 && !runaway_; i++) {
-            if (posted_) {
-                fits += fit() ? 1 : 0;
-            } else if (invalid_) {
-                invalid_ = false;
-                posted_ = true;
-            } else if (timerAt_ >= 0) {
-                now_ = (std::max)(now_, timerAt_);
-                timerAt_ = -1;
-                invalid_ = true;
-            } else {
-                return fits;
-            }
-        }
-        runaway_ = true;
-        return fits;
-    }
-
     // MinerGUI::fitOverlay
-    bool fit() {
+    bool fit() override {
         posted_ = false;
         const int curW = window_.right - window_.left, curH = window_.bottom - window_.top;
-        const int w = width(), wantH = wantedHeight();
-        int h = (std::max)(curH, wantH);
-        if (wantH < curH) {
-            if (smallerSince_ < 0) {
-                smallerSince_ = now_;
-                timerAt_ = now_ + SHRINK_MS + 100;
-            } else if (now_ - smallerSince_ >= SHRINK_MS) {
-                h = wantH;
-                smallerSince_ = -1;
-            }
-        } else {
-            smallerSince_ = -1;
-        }
+        const int w = width(), h = fittedHeight(curH, wantedHeight());
         if (w == curW && h == curH) return false;
         POINT at = OverlayScreens::towardsMiddle(window_, w, h, largerPart(window_).rect);
         at = onMonitor(at, w, h);
@@ -1338,23 +1363,256 @@ private:
         nested_--;
     }
 
-    std::vector<DeskScreen> screens_;
-    int uiScale_;
-    float zoom_;
     bool strip_;
     OverlayStrip::Side side_ = OverlayStrip::Side::Right;   // MinerGUI::stripSide_
     std::optional<OverlayStrip::Side> kept_;                 // MinerGUI::stripKept_
     RECT window_{};
-    int dpi_ = 96, windowsDpi_ = 96;   // the overlay's dpi_, and the DPI Windows gave the window
+    int windowsDpi_ = 96;   // the DPI Windows gave the window
     double grabX_ = 0.5, grabY_ = 0.0;   // where the cursor holds it, as parts of its size
-    bool posted_ = false, invalid_ = false, runaway_ = false;
     int nested_ = 0, deepest_ = 0;
-    long long now_ = 0, smallerSince_ = -1, timerAt_ = -1;
+};
+
+// ---- ...and since the strip has a window of its own (a5a0594, 20 Dec 2026): Windows gives the card its DPI by the
+// card's rect and the strip its own by the strip's. The app places the card with a docked strip as one (fitOverlay,
+// overlayOpensAt, settleOverlayStrip), the strip follows the card (placeStripWindow from WM_MOVE, layoutControls and
+// the strip's own WM_DPICHANGED) and its grip drags it alone (dragStrip), a drop at the card's side docking it
+// (dockDroppedStrip) ----
+class TwoWindowDesk : public DeskModel {
+public:
+    TwoWindowDesk(std::vector<DeskScreen> screens, int uiScale, float zoom)
+        : DeskModel(std::move(screens), uiScale, zoom) {}
+
+    // toggleOverlayMode: the card where overlayOpensAt puts it for its rest at `at`, at that screen's DPI; then the
+    // strip's window, made off every screen (showStripWindow) and placed
+    void open(POINT at) {
+        dpi_ = cardDpi_ = screenAt(at).dpi;
+        stripDpi_ = screenAt(POINT{-32000, -32000}).dpi;
+        const int w = cardWidth(), h = (int)std::lround(scale(BASE) * zoom_);
+        const OverlayStrip::Box rest{(int)at.x, (int)at.y, (int)at.x + w, (int)at.y + h};
+        side_ = OverlayStrip::sideKept(rest, boxOf(screenAt({at.x + w / 2, at.y + scale(12)}).rect), kept_, side_,
+                                       stripWidth());
+        const OverlayStrip::Box block = OverlayStrip::windowOf(rest, side_, dockedPx());
+        const POINT both = onMonitor({block.left, block.top}, w + dockedPx(), h);
+        moveCard({both.x + dockedLeftPx(), both.y, both.x + dockedLeftPx() + w, both.y + h});
+        stripUp_ = true;
+        placeStrip();
+        pump();
+    }
+
+    // the card taken at `from` by Windows' own drag and let go at `to` (WM_EXITSIZEMOVE: settleOverlayStrip); the
+    // most fits one step took
+    int dragCard(POINT from, POINT to) {
+        grabX_ = (double)(from.x - card_.left) / (card_.right - card_.left);
+        grabY_ = (double)(from.y - card_.top) / (card_.bottom - card_.top);
+        const int steps = stepsOf(from, to);
+        int most = 0;
+        for (int i = 1; i <= steps && !runaway_; i++) most = (std::max)(most, cardTo(between(from, to, i, steps)));
+        if (!runaway_) most = (std::max)(most, letGoCard());
+        return most;
+    }
+
+    // the strip taken by its grip at `from` and let go at `to` (startStripDrag, dragStrip, endStripDrag): a place of
+    // its own, or beside the card again where let go at the card's side
+    int dragStrip(POINT from, POINT to) {
+        dragging_ = true;
+        const RECT start = strip_;
+        const int steps = stepsOf(from, to);
+        int most = 0;
+        for (int i = 1; i <= steps && !runaway_; i++) {
+            const POINT p = between(from, to, i, steps);
+            moveStrip(rectOf(OverlayStrip::dragged(boxOf(start), (int)(p.x - from.x), (int)(p.y - from.y),
+                                                   boxOf(screenAt(p).rect))));
+            most = (std::max)(most, pump());
+        }
+        dragging_ = false;
+        if (!runaway_ && (strip_.left != start.left || strip_.top != start.top)) {
+            placed_ = true;
+            place_ = {strip_.left, strip_.top};
+            dockDropped();
+            most = (std::max)(most, pump());
+        }
+        return most;
+    }
+
+    const RECT& card() const { return card_; }
+    const RECT& strip() const { return strip_; }
+    int cardDpi() const { return cardDpi_; }
+    bool docked() const { return !placed_; }
+    // WM_DPICHANGED inside a WM_DPICHANGED of the same window: 1 is none
+    int deepest() const { return (std::max)(cardDeepest_, stripDeepest_); }
+    // the strip where placeStripWindow puts it at the card's scale: beside the card on the card's screen, or whole on
+    // the screen of a place of its own
+    bool stripInPlace() const { return boxOf(strip_) == stripPlace(); }
+
+private:
+    static RECT rectOf(const OverlayStrip::Box& b) { return {b.left, b.top, b.right, b.bottom}; }
+    static int stepsOf(POINT from, POINT to) {
+        return (std::max)(1, (int)(std::max)(std::abs(to.x - from.x), std::abs(to.y - from.y)) / STEP_PX);
+    }
+    static POINT between(POINT from, POINT to, int i, int steps) {
+        return {from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps};
+    }
+    // the card's screen as placeStripWindow and settleOverlayStrip take it: that of the middle of its top edge
+    OverlayStrip::Box cardScreen() const {
+        return boxOf(screenAt({(card_.left + card_.right) / 2, card_.top + scale(12)}).rect);
+    }
+    int cardWidth() const { return (int)std::lround(scale(WIDTH) * zoom_); }
+    int stripWidth() const { return (int)std::lround(scale((int)OverlayStrip::WIDTH) * zoom_); }   // overlayStripPx
+    int stripHeight() const {   // stripWindowH
+        return (int)std::lround(scale((int)std::lround(OverlayStrip::windowHeight(OverlayStrip::ITEMS.size()))) *
+                                zoom_);
+    }
+    int dockedPx() const { return placed_ ? 0 : stripWidth(); }
+    int dockedLeftPx() const { return side_ == OverlayStrip::Side::Left ? dockedPx() : 0; }
+
+    // placeStripWindow's rect: at a place of its own, whole on that screen; else beside the card, on its screen
+    OverlayStrip::Box stripPlace() const {
+        const int w = stripWidth(), h = stripHeight();
+        std::optional<OverlayStrip::Box> own;
+        OverlayStrip::Box ownScreen;
+        if (placed_) {
+            own = OverlayStrip::Box{(int)place_.x, (int)place_.y, (int)place_.x + w, (int)place_.y + h};
+            ownScreen = boxOf(screenAt({place_.x + w / 2, place_.y + h / 2}).rect);
+        }
+        return OverlayStrip::placeOf(own, ownScreen, boxOf(card_), side_, w, h, cardScreen());
+    }
+    // placeStripWindow: not before the window is made, nor while its grip drags it
+    void placeStrip() {
+        if (!stripUp_ || dragging_) return;
+        const OverlayStrip::Box to = stripPlace();
+        if (placed_) place_ = {to.left, to.top};
+        moveStrip(rectOf(to));
+    }
+    // SetWindowPos of the strip's window: another screen's DPI comes inside it, and its WM_DPICHANGED places it again
+    // at the overlay's scale, Windows' rect not taken
+    void moveStrip(const RECT& to) {
+        strip_ = to;
+        const DeskScreen& on = largerPart(strip_);
+        if (on.dpi == stripDpi_) return;
+        stripDpi_ = on.dpi;
+        stripDeepest_ = (std::max)(stripDeepest_, ++stripNested_);
+        if (stripNested_ > NESTED_MOST) runaway_ = true;
+        else placeStrip();
+        stripNested_--;
+    }
+    // SetWindowPos of the card: WM_MOVE and WM_SIZE place the strip (placeStripWindow, layoutControls) and its paint
+    // posts a fit; another screen's DPI comes inside it, with the new size at the old top left corner
+    void moveCard(const RECT& to) {
+        const bool changed =
+            to.left != card_.left || to.top != card_.top || to.right != card_.right || to.bottom != card_.bottom;
+        card_ = to;
+        invalid_ = true;
+        if (changed) placeStrip();
+        const DeskScreen& on = largerPart(card_);
+        if (on.dpi == cardDpi_) return;
+        const int was = cardDpi_;
+        cardDpi_ = on.dpi;
+        cardDpiChanged(on, {to.left, to.top, to.left + MulDiv(to.right - to.left, on.dpi, was),
+                            to.top + MulDiv(to.bottom - to.top, on.dpi, was)});
+    }
+    // the card's WM_DPICHANGED: Windows' rect kept on the screen that gave the DPI (overlayAtNewDpi), then
+    // layoutControls places the strip at the new scale
+    void cardDpiChanged(const DeskScreen& gave, const RECT& suggested) {
+        cardDeepest_ = (std::max)(cardDeepest_, ++cardNested_);
+        if (cardNested_ > NESTED_MOST) {
+            runaway_ = true;
+        } else {
+            dpi_ = gave.dpi;
+            moveCard(OverlayScreens::atNewDpi(suggested, gave.rect, [&](const RECT& r) { return largerPart(r).rect; }));
+            placeStrip();
+        }
+        cardNested_--;
+    }
+
+    // Windows' own drag of the card: under the cursor at its size, the strip following (WM_MOVE); the DPI changes
+    // once the card scaled round the cursor lies mostly on the new screen
+    int cardTo(POINT cursor) {
+        now_ += MOVE_MS;
+        const auto under = [&](int w, int h) -> RECT {
+            const LONG x = cursor.x - (LONG)std::lround(w * grabX_), y = cursor.y - (LONG)std::lround(h * grabY_);
+            return {x, y, x + w, y + h};
+        };
+        const int w = card_.right - card_.left, h = card_.bottom - card_.top;
+        card_ = under(w, h);
+        invalid_ = true;
+        placeStrip();
+        const DeskScreen& on = largerPart(card_);
+        if (on.dpi != cardDpi_) {
+            const RECT round = under(MulDiv(w, on.dpi, cardDpi_), MulDiv(h, on.dpi, cardDpi_));
+            if (&largerPart(round) == &on) {
+                cardDpi_ = on.dpi;
+                cardDpiChanged(on, round);
+            }
+        }
+        return pump();
+    }
+
+    // WM_EXITSIZEMOVE, settleOverlayStrip: a docked strip's side decided, once more where the flip's move brought
+    // another DPI (OverlayStrip::settleAgain); the fits that followed
+    int letGoCard() {
+        if (placed_) return 0;
+        const int was = dpi_;
+        const bool flipped = flipStrip();
+        if (OverlayStrip::settleAgain(flipped, was, dpi_)) flipStrip();
+        return flipped ? pump() : 0;
+    }
+    // ...one decision: the side for the card on its screen; on a flip the card moved so that the two stay on it
+    bool flipStrip() {
+        const OverlayStrip::Box card = boxOf(card_);
+        const OverlayStrip::Box both = OverlayStrip::windowOf(card, side_, stripWidth());
+        const OverlayStrip::Settled settled = OverlayStrip::settle(both, side_, stripWidth(), cardScreen(), kept_);
+        if (settled.side == side_) return false;
+        side_ = settled.side;
+        const POINT at = onMonitor({settled.window.left, settled.window.top}, settled.window.width(), card.height());
+        moveCard({at.x + dockedLeftPx(), at.y, at.x + dockedLeftPx() + card.width(), at.y + card.height()});
+        placeStrip();
+        invalid_ = true;
+        return true;
+    }
+    // endStripDrag's dockDroppedStrip: let go at the card's side, the strip docks there, that side kept, and card and
+    // strip go whole on the card's screen as one
+    void dockDropped() {
+        const std::optional<OverlayStrip::Side> side = OverlayStrip::dockSide(boxOf(strip_), boxOf(card_));
+        if (!side) return;
+        placed_ = false;
+        side_ = *side;
+        kept_ = *side;
+        const int w = card_.right - card_.left, h = card_.bottom - card_.top;
+        const POINT at = onMonitor({card_.left - dockedLeftPx(), card_.top}, w + dockedPx(), h);
+        moveCard({at.x + dockedLeftPx(), at.y, at.x + dockedLeftPx() + w, at.y + h});
+        placeStrip();
+    }
+
+    // MinerGUI::fitOverlay: the card's height after what it shows, the card and a docked strip towards the middle of
+    // the card's screen and whole on the screen of the two's top edge
+    bool fit() override {
+        posted_ = false;
+        const int curW = card_.right - card_.left, curH = card_.bottom - card_.top;
+        const int w = cardWidth(), h = fittedHeight(curH, wantedHeight());
+        if (w == curW && h == curH) return false;
+        const int both = w + dockedPx();
+        const RECT was = {card_.left - dockedLeftPx(), card_.top, card_.left - dockedLeftPx() + curW + dockedPx(),
+                          card_.bottom};
+        POINT at = OverlayScreens::towardsMiddle(was, both, h, largerPart(card_).rect);
+        at = onMonitor(at, both, h);
+        moveCard({at.x + dockedLeftPx(), at.y, at.x + dockedLeftPx() + w, at.y + h});
+        return true;
+    }
+
+    OverlayStrip::Side side_ = OverlayStrip::Side::Right;   // MinerGUI::stripSide_
+    std::optional<OverlayStrip::Side> kept_;                 // MinerGUI::stripKept_
+    bool placed_ = false, stripUp_ = false, dragging_ = false;   // stripPlaced_, strip_ made, stripDragging_
+    POINT place_{};                                          // stripPlace_
+    RECT card_{}, strip_{};
+    int cardDpi_ = 96, stripDpi_ = 96;   // the DPI Windows gave each window
+    double grabX_ = 0.5, grabY_ = 0.0;   // where the cursor holds the card, as parts of its size
+    int cardNested_ = 0, cardDeepest_ = 0, stripNested_ = 0, stripDeepest_ = 0;
 };
 
 // What a sweep of drags found
 struct DeskDrags {
     int drags = 0, unsettled = 0, astray = 0, farSide = 0, nestedMost = 0, fitsMost = 0;
+    int stripAway = 0, docked = 0;   // (two windows) the strip not where placeStripWindow puts it; drops that docked
 };
 
 // One drag counted: unsettled where WM_DPICHANGED came inside itself or a move took more than 3 fits; the DPI it ends
@@ -1385,9 +1643,10 @@ struct SecondScreen {
     POINT border;
     bool beside;   // right or left: a border up and down
 };
-std::vector<SecondScreen> secondScreens(const RECT& main) {
+std::vector<SecondScreen> secondScreens(const RECT& main,
+                                        std::initializer_list<SIZE> sizes = {SIZE{1920, 1080}, SIZE{2560, 1440}}) {
     std::vector<SecondScreen> seconds;
-    for (const SIZE size : {SIZE{1920, 1080}, SIZE{2560, 1440}}) {
+    for (const SIZE size : sizes) {
         for (int side = 0; side < 4; side++) {
             for (int atEnd = 0; atEnd < 2; atEnd++) {
                 const LONG x = side == 0 ? main.right : side == 1 ? -size.cx : atEnd ? main.right - size.cx : 0;
@@ -1406,12 +1665,13 @@ std::vector<SecondScreen> secondScreens(const RECT& main) {
 // at the corner. Without the strip opened in the middle of its screen and let go in the other's; with it opened in the
 // left or right half (its strip on that side) and let go in the other's middle and across the border - on it and 20,
 // 60, 150 and 300 px either side.
-DeskDrags dragAcrossScreens(bool strip, std::optional<OverlayStrip::Side> kept = std::nullopt) {
+DeskDrags dragAcrossScreens(bool strip, std::optional<OverlayStrip::Side> kept = std::nullopt,
+                             std::initializer_list<SIZE> sizes = {SIZE{1920, 1080}, SIZE{2560, 1440}}) {
     const RECT main = {0, 0, 3840, 2160};
     const int dpis[] = {96, 120, 144, 168, 192};
     const int acrossBorder[] = {-300, -150, -60, -20, 0, 20, 60, 150, 300};
     DeskDrags found;
-    for (const SecondScreen& second : secondScreens(main)) {
+    for (const SecondScreen& second : secondScreens(main, sizes)) {
         for (int toMain = 0; toMain < 2; toMain++) {
             const RECT from = toMain ? second.rect : main, to = toMain ? main : second.rect;
             std::vector<POINT> drops = {{(to.left + to.right) / 2, (to.top + to.bottom) / 2}};
@@ -1438,6 +1698,73 @@ DeskDrags dragAcrossScreens(bool strip, std::optional<OverlayStrip::Side> kept =
                                                                    : POINT{(w.left + w.right) / 2, w.top + 10};
                                         tally(found, desk, desk.drag(taken, drops[k]), k == 0);
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return found;
+}
+
+// ...one drag of the card or of the strip counted as tally counts one, and where the strip stands after it
+void tallyTwo(DeskDrags& found, const TwoWindowDesk& desk, int fits, bool inMiddle) {
+    found.drags++;
+    found.nestedMost = (std::max)(found.nestedMost, desk.deepest());
+    found.fitsMost = (std::max)(found.fitsMost, fits);
+    if (desk.runaway() || desk.deepest() > 1 || fits > 3) found.unsettled++;
+    const int holding = desk.largerPart(desk.card()).dpi;
+    if (inMiddle && (desk.dpi() != desk.cardDpi() || desk.dpi() != holding)) found.astray++;
+    if (!desk.stripInPlace()) found.stripAway++;
+}
+
+// The card with its strip beside it dragged as dragAcrossScreens drags the overlay with its strip (every second
+// screen, every pair of 100 to 200 %, UI 100 and 150 %, size 100 and 85 %, opened in the left or right half, taken at
+// the top or the corner, let go in the other screen's middle and across the border); and the strip alone, by its
+// grip, from beside the card to the same places, then back to the card's side, which docks it
+DeskDrags dragTwoWindows() {
+    const RECT main = {0, 0, 3840, 2160};
+    const int dpis[] = {96, 120, 144, 168, 192};
+    const int acrossBorder[] = {-300, -150, -60, -20, 0, 20, 60, 150, 300};
+    DeskDrags found;
+    for (const SecondScreen& second : secondScreens(main)) {
+        for (int toMain = 0; toMain < 2; toMain++) {
+            const RECT from = toMain ? second.rect : main, to = toMain ? main : second.rect;
+            std::vector<POINT> drops = {{(to.left + to.right) / 2, (to.top + to.bottom) / 2}};
+            for (const int off : acrossBorder) {
+                const POINT b = second.border;
+                drops.push_back(second.beside ? POINT{b.x + off, b.y} : POINT{b.x, b.y + off});
+            }
+            const LONG fromW = from.right - from.left, openY = (from.top + from.bottom) / 2 - 100;
+            for (const int mainDpi : dpis) {
+                for (const int secondDpi : dpis) {
+                    if (mainDpi == secondDpi) continue;
+                    const std::vector<DeskScreen> desk = {{main, mainDpi}, {second.rect, secondDpi}};
+                    for (const int ui : {100, 150}) {
+                        for (const float zoom : {1.0f, 0.85f}) {
+                            for (const LONG openX : {from.left + fromW / 4, from.left + fromW * 3 / 4}) {
+                                for (size_t k = 0; k < drops.size(); k++) {
+                                    for (int corner = 0; corner < 2; corner++) {
+                                        TwoWindowDesk card(desk, ui, zoom);
+                                        card.open({openX - 200, openY});
+                                        const RECT c = card.card();
+                                        const POINT taken = corner ? POINT{c.right - 10, c.bottom - 10}
+                                                                   : POINT{(c.left + c.right) / 2, c.top + 10};
+                                        tallyTwo(found, card, card.dragCard(taken, drops[k]), k == 0);
+                                    }
+                                    TwoWindowDesk strip(desk, ui, zoom);
+                                    strip.open({openX - 200, openY});
+                                    const RECT s = strip.strip();
+                                    const POINT grip = {(s.left + s.right) / 2, s.bottom - 10};
+                                    tallyTwo(found, strip, strip.dragStrip(grip, drops[k]), false);
+                                    // ...back: its left edge to the card's right, level with the card's top
+                                    const RECT c = strip.card(), t = strip.strip();
+                                    const POINT held = {(t.left + t.right) / 2, t.bottom - 10};
+                                    const POINT dock = {c.right + (held.x - t.left), c.top + (held.y - t.top)};
+                                    tallyTwo(found, strip, strip.dragStrip(held, dock), false);
+                                    if (strip.docked()) found.docked++;
                                 }
                             }
                         }
@@ -1509,6 +1836,37 @@ void checkOverlayScreensKeptSide(bool& allPassed) {
                                    "on the kept side where that fits, else the other (") +
                            std::to_string(kept.farSide) + " elsewhere, " + std::to_string(kept.astray) + " astray)" +
                            settledLine(kept));
+}
+
+// Since the strip has a window of its own (a5a0594, 20 Dec 2026) Windows decides the card's DPI by the card alone and
+// the strip's by the strip; the app places the two as one, the strip follows the card and moves it only on a drop
+// that docks: no two windows moving each other without end, in the desk model (TwoWindowDesk)
+void checkOverlayStripWindowScreens(bool& allPassed) {
+    const DeskDrags two = dragTwoWindows();
+    const int drags = 2 * 102400;   // the card's drags, and the strip's there and back
+    allPassed &= check(two.drags == drags && two.unsettled == 0,
+                       std::string("the overlay's card and its strip, two windows: the card dragged to a second "
+                                   "screen and back, the strip dragged there by its grip and back to the card's side, "
+                                   "every pair of 100 to 200 %, settle after every move, flip and drop") +
+                           settledLine(two));
+    allPassed &= check(two.drags == drags && two.astray == 0,
+                       "...the card, let go in the other screen's middle, ends with the DPI of the screen holding "
+                       "most of it");
+    allPassed &= check(two.drags == drags && two.stripAway == 0 && two.docked > 0,
+                       "...and the strip stands where placeStripWindow puts it at the card's scale - beside the card "
+                       "on its screen, or whole on the screen of its own place (" + std::to_string(two.stripAway) +
+                           " elsewhere; " + std::to_string(two.docked) + " of 51200 docked again at the card's side)");
+}
+
+// The player's desk of 19 Dec 2026: a 4K screen and wide ones. The overlay as 3.1.0 has it, without the strip, dragged
+// to a 3440x1440 or 5120x1440 screen beside, above or below the 4K one and back
+void checkOverlayWideScreens(bool& allPassed) {
+    const DeskDrags wide = dragAcrossScreens(false, std::nullopt, {SIZE{3440, 1440}, SIZE{5120, 1440}});
+    allPassed &= check(wide.drags == 5120 && wide.unsettled == 0 && wide.astray == 0,
+                       std::string("the overlay dragged from a 4K screen to a wide one of 3440x1440 or 5120x1440 "
+                                   "beside, above or below it and back, every pair of 100 to 200 %, settles after "
+                                   "every move and ends with the DPI of the screen holding most of it") +
+                           settledLine(wide));
 }
 
 // A tool window on a screen with less room than its page (PageScroll.h).
