@@ -55,6 +55,50 @@ void checkFiveTurretShortLabels(bool& allPassed) {
     }();
 }
 
+// Feedback 9 again: his MOLE pilot seat with the language pack's labels - a cut
+// of his panel5_1 (Aslarite, 995 kg, 47%, 41.84, 3.10 SCU) blurred by 0.7 px,
+// a picture a little softer than X11's, put back at its place. Without the line
+// reader the game's column stands on the list's rows at a smaller size and
+// nothing is read; with it the short labels' column stands at his labels, the
+// look as one the game's column found there, and two looks give the rock.
+void checkFiveBesideShortLabels(bool& allPassed) {
+    [&] {
+        const cv::Mat cut = testPicture("scanpanel/panel5_pilot_short_soft.png", L"SELFTEST_FIVE_PILOT_SHORT_SOFT");
+        const PanelSwitches keep;
+        SCMiner::setPanelToneMapped(false);
+        const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, 1725, 594, cv::Size(2560, 1440));
+        SCMiner::TextLineReader* const lines = panelLinesFive();
+        SCMiner::ScanPanel bare, read;
+        const bool bareSees = !cut.empty() && SCMiner::readPanelFive(screen, bare, nullptr);
+        const bool linesSee = !cut.empty() && lines && lines->ready() && SCMiner::readPanelFive(screen, read, lines);
+        const SCMiner::FiveLook look = SCMiner::lastFiveLook();
+        SCMiner::FiveSteadier steady;   // (as the app's: RockFeed.cpp - the steadier reads, the tally gives)
+        steady.readRowsWith(lines);
+        steady.readByLabel(true);
+        steady.twoVoices(true);
+        SCMiner::FiveTally tally;
+        SCMiner::RockStats rock;
+        bool given = false;
+        for (int i = 0; i < 2 && linesSee; i++) {
+            SCMiner::ScanPanel p;
+            SCMiner::FiveLook l;
+            SCMiner::readPanelFive(screen, p, lines, &l);
+            SCMiner::RockStats steadied;
+            steady.add(l, steadied);
+            given = tally.add(SCMiner::fiveReadsOf(steady.lastLook(), true), rock) || given;
+        }
+        allPassed &= check(!bareSees && linesSee && std::abs(read.labels.x - 1780) <= 6 &&
+                               std::abs(read.labels.y - 677) <= 6 && look.seen && !look.byColourOnly &&
+                               !look.colourBelowBar && read.note.find("; by short labels") != std::string::npos &&
+                               given && rock.mass == 995.0f && rock.resistance == 47.0f &&
+                               std::abs(rock.instability - 41.84f) < 1e-3f,
+                           "5.0 panel in the MOLE pilot seat with a language pack's labels, a little softer: nothing "
+                           "without the line reader; with it the short labels' column at his labels, a clean look, "
+                           "and two looks give 995, 47%, 41.84 (got " + bare.note.substr(0, 60) + " / " +
+                               read.note.substr(0, 150) + " / " + steady.note() + ")");
+    }();
+}
+
 void checkFivePanel(bool& allPassed) {
     // 5.0 prints the laser's modifier in front of the figure, and the
     // figure already carries it: 88 % at +25 % is a rock of 70.4 %
@@ -262,6 +306,7 @@ void checkFivePanel(bool& allPassed) {
                                        byWords.note.substr(0, 150) + ")");
             }
             checkFiveTurretShortLabels(allPassed);
+            checkFiveBesideShortLabels(allPassed);
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
             // mapped): 4975, 24%, 168.58, 15.04 SCU. The resistance reads

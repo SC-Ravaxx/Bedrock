@@ -164,8 +164,7 @@ Column turretColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& turr
         return game;
     const Column pack = findColumnOf(shortLabelShape(), ink, turretBand, scales);
     if (pack.score < turretBar) return game;
-    static const char* const SHORT_WORDS[3] = {"MASS", "RES", "INST"};
-    const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, SHORT_WORDS);
+    const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, SHORT_LABEL_WORDS);
     if (words < TURRET_SHORT_WORDS) return game;
     char text[96];
     std::snprintf(text, sizeof(text), "; turret by short labels (game's %.2f) words %d", game.score, words);

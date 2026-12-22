@@ -394,7 +394,10 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // 2026 (a Prospector, no turret) the row under the reticle matched them
     // at 0.30 to 0.67, the turret's own at 0.82 and 0.85 (17 November 2026)
     static const double turretBar = envOr("SCMINER_FIVE_TURRET_BAR", 0.75);
-    const Column beside = there ? atLast : findColumn(ink, band, scales);
+    static const double bar = envOr("SCMINER_FIVE_BAR", 0.5);
+    std::string shortBeside;   // (besideColumn: a language pack's labels beside the reticle)
+    const Column beside =
+        there ? atLast : besideColumn(bgr, ink, band, scales, bar, sureColumn, lines, shortBeside);
     std::string shortLabels;   // (turretColumn: a language pack's labels in the turret's row)
     const Column underneath =
         there ? Column() : turretColumn(bgr, ink, turretBand, scales, turretBar, lines, shortLabels);
@@ -402,10 +405,13 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     // turret's row is one only at the turret's bar, whichever part found it
     auto fits = [&](const Column& c) { return !turretRow(c.labels, frame.size()) || c.score >= turretBar; };
     const Column found = fits(underneath) && (!fits(beside) || underneath.score > beside.score) ? underneath : beside;
-    // ...or, where neither stands sure, in the labels' own colour
+    // ...or, where neither stands sure, in the labels' own colour - not for
+    // a language pack's column: that search is the game's labels' shape
+    const bool byShortBeside = !shortBeside.empty() && found.labels == beside.labels;
     bool byColour = false;
-    Column column = columnByColour(bgr, ink, found, screen, band, scales, sureColumn, byColour);
-    static const double bar = envOr("SCMINER_FIVE_BAR", 0.5);
+    Column column = byShortBeside && found.score < sureColumn
+                        ? found
+                        : columnByColour(bgr, ink, found, screen, band, scales, sureColumn, byColour);
     // ...under the sure bar only where the ink's own column does not stand at
     // the bar at the colour's place (within 6 pixels of a 1440-line screen,
     // whatever the size: fiveInkAtColourPlace): where it does, the ink's
@@ -448,6 +454,7 @@ bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines
     if (there) panel.note += " where it stood";
     if (byColour) panel.note += " by colour";
     panel.note += model.note;
+    panel.note += shortBeside;
     panel.note += shortLabels;
     panel.note += turret.note;
     // (the turret's row in its labels' colour stands on the label words the

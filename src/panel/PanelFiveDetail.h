@@ -76,6 +76,10 @@ cv::Rect bandOf(const cv::Size& frame);
 cv::Rect turretBandOf(const cv::Size& frame);
 Column findColumn(const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
 Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& part, const std::vector<double>& scales);
+// ...and the panel's column beside the reticle: the game's labels, or a language pack's (MASS: RES: INST:) where the
+// game's stands at `bar` under `sureBar` and the line reader reads them; `note` says which
+Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,
+                    double bar, double sureBar, TextLineReader* lines, std::string& note);
 // ...and the labels' own colour where a column stands sure, and the ink of
 // that colour (columnByColour in PanelFive.cpp)
 bool labelColourAt(const cv::Mat& bgr, const cv::Mat& ink, const Column& column, cv::Vec3f& colour);
@@ -102,6 +106,9 @@ TurretLook turretByColour(const cv::Mat& bgr, const cv::Mat& ink, const Column& 
 // or a language pack's (MASS: RES: INST:) where the line reader reads them
 Column turretColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& turretBand,
                     const std::vector<double>& scales, double turretBar, TextLineReader* lines, std::string& note);
+// ...the language pack's column itself, and its words for labelWordsAt (turretColumn, besideColumn)
+const cv::Mat& shortLabelShape();
+inline constexpr const char* SHORT_LABEL_WORDS[3] = {"MASS", "RES", "INST"};
 
 // One line of the panel brought to size 1: its ink, the lettering's top and
 // bottom, and its pieces of ink in words, left to right. A piece is what is

@@ -280,6 +280,41 @@ Column findColumnOf(const cv::Mat& shape, const cv::Mat& ink, const cv::Rect& pa
     return best;
 }
 
+// The panel's labels as a language pack writes them - MASS:, RES:, INST:, as
+// StarStrings does (shortLabelShape, FiveTurret.cpp) - beside the reticle.
+// Feedback 9 (20 December 2026, his MOLE pilot seat, SDR 2560x1440): the
+// game's column matched his labels at 0.56 to 0.59 - its RESISTANCE: and
+// INSTABILITY: run on over bare ground. On his four panel cuts put back and
+// made a little softer (the frame at 0.8, at 0.8 and back up, at 0.9, blurred
+// by 0.7 px) no rock came in three looks on 7 of 16: the column at 0.51 to
+// 0.61 on the list's rows, at a smaller size, or unread. The short column
+// stood at 0.81 to 0.95 at his labels on all 20, the cuts as they were with
+// them, and each rock came within two looks - 4 of the 13 that came before a
+// look later: its size a step under the game's column's.
+// Taken as the turret's (turretColumn): at that column's bar, over the game's
+// score, where the line reader reads two of MASS, RES and INST beside it. Only
+// where the game's column stands at the panel's bar under the sure one, so a
+// look on the game's own labels read sure pays nothing.
+constexpr double SHORT_LABELS_BAR = 0.75;   // the turret's bar, for the same shape
+constexpr int SHORT_LABEL_WORDS_LEAST = 2;  // two words of three, as the turret's (TURRET_SHORT_WORDS)
+
+Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,
+                    double bar, double sureBar, TextLineReader* lines, std::string& note) {
+    note.clear();
+    const Column game = findColumn(ink, band, scales);
+    if (game.score < bar || game.score >= sureBar || !lines || !lines->ready() || DEV_ENV("SCMINER_FIVE_NO_LINES") ||
+        bgr.type() != CV_8UC3)
+        return game;
+    const Column pack = findColumnOf(shortLabelShape(), ink, band, scales);
+    if (pack.score < SHORT_LABELS_BAR || pack.score <= game.score) return game;
+    const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, SHORT_LABEL_WORDS);
+    if (words < SHORT_LABEL_WORDS_LEAST) return game;
+    char text[96];
+    std::snprintf(text, sizeof(text), "; by short labels (game's %.2f) words %d", game.score, words);
+    note = text;
+    return pack;
+}
+
 // The labels' own colour where a column stands sure: the median of each
 // channel over the labels' stroke cores - where the label column's shape,
 // at the column's size and place, is 180 or more and the ink at least half
