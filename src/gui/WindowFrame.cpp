@@ -1177,7 +1177,8 @@ void MinerGUI::paintOwnerButton(Gdiplus::Graphics& g, const DRAWITEMSTRUCT* dis,
     // and the jigsaw piece the plugins'
     if (id == ID_BTN_SETTINGS || id == ID_BTN_PLUGINS) buttonWords.clear();
     const wchar_t* label = buttonWords.c_str();
-    Gdiplus::Font font(&markFamily(), scaleF(Type::BODY), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font font(&markFamily(), fontPixelsAtZoom(scaleF(Type::BODY), zoom), Gdiplus::FontStyleRegular,
+                       Gdiplus::UnitPixel);
     const Gdiplus::RectF face(0.5f, 0.5f, w - 1.0f, h - 1.0f);
     const float radius = scaleF(R_CONTROL);
     if (id == ID_BTN_LIVEMODE && liveModeActive_) {
@@ -1209,7 +1210,8 @@ void MinerGUI::paintOwnerButton(Gdiplus::Graphics& g, const DRAWITEMSTRUCT* dis,
     if (id == ID_BTN_REFINERY) {
         const int done = refineryDoneCount();
         if (done > 0) {
-            Gdiplus::Font badgeFont(&numeralFamily(), scaleF(Type::MICRO), Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            Gdiplus::Font badgeFont(&numeralFamily(), fontPixelsAtZoom(scaleF(Type::MICRO), zoom),
+                                    Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
             const std::wstring n = std::to_wstring(done);
             Gdiplus::RectF m;
             g.MeasureString(n.c_str(), -1, &badgeFont, Gdiplus::PointF(0, 0), &m);

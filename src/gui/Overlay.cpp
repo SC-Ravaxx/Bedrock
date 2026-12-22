@@ -473,7 +473,8 @@ void MinerGUI::drawCompactUpdateChip(Gdiplus::Graphics& g, int cw, float leftOf)
     // corner, their words in sentence case. Amber ink and an amber hairline
     // because it is the one thing up here that asks to be pressed; while it
     // downloads it is a plain label.
-    Gdiplus::Font chipFont(&markFamily(), fontPixels(scaleF(12)), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font chipFont(&markFamily(), fontPixelsAtZoom(scaleF(12), overlayDrawZoom()), Gdiplus::FontStyleRegular,
+                           Gdiplus::UnitPixel);
     std::wstring label = updateState_ == 3   ? std::wstring(tr(L"Update"))
                          : updateState_ == 4 ? std::to_wstring(updatePercent_) + L" %"
                                              : std::wstring(tr(L"Install"));

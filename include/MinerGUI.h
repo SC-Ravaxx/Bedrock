@@ -885,10 +885,19 @@ public:
     static float overlayTickWordsRoom(float unit);
     // A font of the overlay or of the marker label, which keep sizes of their
     // own: `px` at 100 % grown by the overlay's text size, at a DPI and Window
-    // size (textF), through fontPixels as the window's fonts go - at 125 % the
-    // overlay's 10-px labels were 12.5 px. Public for the self-test.
-    static float overlayFontPixels(float px, float overlayText, UINT dpi, int uiScale) {
-        return fontPixels(scaledPixels(px * overlayText, dpi, uiScale));
+    // size (textF), in a picture drawn at `zoom` (the overlay's grip), through
+    // fontPixels where it is drawn as the window's fonts go - at 125 % the
+    // overlay's 10-px labels were 12.5 px, and at 100 % with the grip at 125 %
+    // too. Public for the self-test.
+    static float overlayFontPixels(float px, float overlayText, UINT dpi, int uiScale, float zoom = 1.0f) {
+        return fontPixelsAtZoom(scaledPixels(px * overlayText, dpi, uiScale), zoom);
+    }
+    // ...a font of `size` in a picture drawn at `zoom` (a ScaleTransform): its
+    // size there, size x zoom, through fontPixels; a size fontPixels leaves as
+    // it is stays the same float
+    static float fontPixelsAtZoom(float size, float zoom) {
+        const float drawn = size * zoom, even = fontPixels(drawn);
+        return even == drawn ? size : even / zoom;
     }
     // Whether a match the Scan page shows is a target: a row that blinks
     bool targetOnScanPage() const { return anyWantedResult(); }
@@ -1939,7 +1948,10 @@ private:
     // ...and whether screen captures show it (Settings > Overlay); kept in window.txt
     bool overlayInCaptures_ = OVERLAY_IN_CAPTURES_DEFAULT;
     float textF(float value) const { return scaleF(value * overlayText_); }   // a size of the overlay's text
-    float textFont(float px) const { return overlayFontPixels(px, overlayText_, dpi_, uiScale_); }   // ...for a font
+    // ...for a font, at the zoom the overlay is drawn at: its grip's (onPaint
+    // and the Settings preview scale it so), none in the phone's picture
+    float textFont(float px) const { return overlayFontPixels(px, overlayText_, dpi_, uiScale_, overlayDrawZoom()); }
+    float overlayDrawZoom() const { return phonePainting_ ? 1.0f : overlayZoom_; }
     static constexpr int OVERLAY_GRIP = 14;   // unscaled: the corner the grip answers in
     int overlayZoomed(int pixels) const;      // pixels at the overlay's own size, as it stands
     bool overGrip(int clientX, int clientY) const;

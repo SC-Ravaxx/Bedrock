@@ -877,6 +877,46 @@ void checkOverlayHalfPixelType(bool& allPassed) {
     allPassed &= check(wrong.empty() && halves > 0,
                        "Overlay: a font of the overlay or of the marker label at its own size, never half a pixel past "
                        "a whole one on Windows (its labels at 125 % were 12.5 px)" + wrong);
+
+    // ...and the overlay drawn at its grip's zoom (a ScaleTransform): the font's size where it is drawn, x the zoom,
+    // never half a pixel past a whole one either - a 10-px label at 100 % with the grip at 125 % was 12.5 px there.
+    // A size that is not half a pixel off where it is drawn stays the same float; on Linux every size does.
+    struct Pair {
+        int scale;
+        float zoom;
+    };
+    const Pair pairs[] = {{100, 1.25f}, {110, 1.5f}, {125, 0.6f}};
+    std::string zoomWrong;
+    bool eachHalf = true;
+    for (const Pair& pair : pairs) {
+        int seen = 0;
+        for (float px : sizes) {
+            for (float text : texts) {
+                const float size = px * text * 96 * pair.scale / 9600.0f, drawn = size * pair.zoom;
+                const float font = G::overlayFontPixels(px, text, 96, pair.scale, pair.zoom), there = font * pair.zoom;
+                const bool half = std::fabs(drawn - std::floor(drawn) - 0.5f) < 0.0005f;
+                seen += half;
+#ifdef _WIN32
+                const bool right = half ? std::fabs(there - std::floor(there) - 0.5f) >= 0.0005f && there < drawn &&
+                                              there > drawn - 0.002f
+                                        : font == size;
+#else
+                const bool right = font == size;
+#endif
+                if (!right) {
+                    char line[112];
+                    std::snprintf(line, sizeof(line), " %g px at %d %%, text %g %%, zoom %g %%: drawn %g", px,
+                                  pair.scale, text * 100, pair.zoom * 100, there);
+                    zoomWrong += line;
+                }
+            }
+        }
+        eachHalf = eachHalf && seen > 0;
+    }
+    allPassed &= check(zoomWrong.empty() && eachHalf,
+                       "Overlay: a font of the overlay drawn at its grip's zoom - 125 % at 100 %, 150 % at 110 %, 60 % "
+                       "at 125 % - never half a pixel past a whole one where it is drawn on Windows (a label at zoom "
+                       "125 % was 12.5 px there)" + zoomWrong);
 }
 
 // formatNumber (GuiInternal.cpp): the digits grouped by three, then the sign - a negative whose digits were a
