@@ -137,9 +137,9 @@ struct FiveLook {
     cv::Point2d resDeltaAt{-1, -1};
 };
 
-// A 5.0 panel on the screen. False when there is none, and the 4.10 readers
-// then look as before. True when the panel was seen: `labels` and
-// `labelScale` place it, and `found` says whether its figures were read.
+// A 5.0 panel on the screen. False when there is none. True when the panel
+// was seen: `labels` and `labelScale` place it, and `found` says whether its
+// figures were read.
 // `look`, when given, gets every figure as read, sure or not.
 bool readPanelFive(const cv::Mat& frame, ScanPanel& panel, TextLineReader* lines, FiveLook* look = nullptr);
 // ...and the look of the last readPanelFive, for the app, which reads the

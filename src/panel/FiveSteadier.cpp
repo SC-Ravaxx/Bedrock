@@ -2093,7 +2093,7 @@ bool FiveSteadier::addLook(const FiveLook& look, RockStats& rock) {
     labelOnly_ = false;
     restartByLabel_ = false;
     if (!look.seen) return false;
-    // how much an older look still counts, as in PanelSteadier
+    // how much an older look still counts
     static const double fade = steadyEnv("SCMINER_FIVE_FADE", 0.75);
     // A look clearly of another glyph somewhere is of another rock: its own
     // glyph that far from halfway to the one the sums read there, and the

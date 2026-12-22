@@ -109,10 +109,10 @@ private:
     TextLineReader textLines_;
     // ...and the one the 5.0 panel and its composition list are read with:
     // the same net, its weights fine-tuned on 5.0's HUD lettering
-    // (TextLineReader::Model::Five). The 4.10 panels, the signatures, the
-    // loadout and every terminal keep textLines_. Its lines run one at a
-    // time under its own lock: the panel's on the window's thread, the
-    // list's in contentsJob_.
+    // (TextLineReader::Model::Five). The signatures, the loadout, every
+    // terminal and the ore's name a 5.0 look left unread keep textLines_. Its
+    // lines run one at a time under its own lock: the panel's on the window's
+    // thread, the list's in contentsJob_.
     TextLineReader fiveLines_;
     // The 5.0 reader, or the shipped one where it did not load, or none
     TextLineReader* fiveReader();

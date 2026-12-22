@@ -291,10 +291,9 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     if (!ocr.initialize(cfg)) {
         // Not a reason to stop: this is what every fresh install is - no
         // tessdata beside the exe - and a bench that only runs with it can miss
-        // a rock view that is dead on every such install. The shapes read on
-        // their own; what is lost without Tesseract is what this run then shows
-        // against one with it.
-        std::cout << "no tessdata - reading by the shapes alone, as a fresh install does" << std::endl;
+        // a rock view that is dead on every such install. What is lost without
+        // Tesseract is what this run then shows against one with it.
+        std::cout << "no tessdata, as on a fresh install" << std::endl;
     }
 
     std::ofstream out(outCsv, std::ios::trunc);
