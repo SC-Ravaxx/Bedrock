@@ -51,7 +51,7 @@ public:
         bool hasSteady = false;        // the steadied figures below are filled in
         float steadyMass = 0, steadyResistance = 0, steadyInstability = 0, steadyScu = 0;
         std::string notTaken;          // why the figures were not taken, where the app said
-        int game = 0;                  // which game's panel: 4, 5, 0 not known yet
+        int game = 0;                  // which game's panel: 5 (older builds wrote 4, or 0 for not known)
         std::string ship, place;
         double captureMs = -1;         // the screen grab of this picture, where it was timed
     };

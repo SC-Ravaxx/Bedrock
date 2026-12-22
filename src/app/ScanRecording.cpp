@@ -128,7 +128,7 @@ std::string Application::sessionRoot() const {
 
 void Application::fillSessionReading(SessionRecorder::Reading& reading) const {
     reading.signatureShown = lastRecognizedSignature_;
-    reading.game = panelGeneration();
+    reading.game = 5;   // (the column stays in the session's lines: 5.0's HUD is the one read)
     reading.ship = shipModel_;
     reading.place = placeLine_;
 }

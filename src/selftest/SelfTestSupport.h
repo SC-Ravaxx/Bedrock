@@ -152,11 +152,11 @@ private:
     std::filesystem::path path_;
 };
 
-// The panel readers' switches as a check found them (ScanPanel.h: the game's
-// generation, the Hyun, tone mapping). A check that sets one makes this first,
-// and all three are put back when its block ends - to what they were, which
-// BEDROCK_PANEL_GENERATION and its like may have set, not to a default. The
-// search's throttle has no getter: its two calls stay with the check.
+// The panel readers' switches as a check found them (ScanPanel.h: the Hyun,
+// tone mapping). A check that sets one makes this first, and both are put back
+// when its block ends - to what they were, which BEDROCK_PANEL_HYUN and its
+// like may have set, not to a default. The search's throttle has no getter:
+// its two calls stay with the check.
 struct PanelSwitches {
     PanelSwitches();
     ~PanelSwitches();
@@ -164,7 +164,6 @@ struct PanelSwitches {
     PanelSwitches& operator=(const PanelSwitches&) = delete;
 
 private:
-    int generation_;
     bool hyun_;
     bool toneMapped_;
 };

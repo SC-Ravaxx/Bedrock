@@ -81,12 +81,10 @@ int runPanelGlyphs(const std::vector<std::string>& args) {
         // merely the best-matched pair, which can sit around the composition
         // list and fill the harvest with the letters of "(ORE)" and a line of
         // percentages.
-        SCMiner::GlyphReader glyphs;
-        glyphs.loadTemplates("./glyphs");
         SCMiner::OCREngine ocr;
         SCMiner::OCRConfig cfg;
         const bool ready = ocr.initialize(cfg);
-        const SCMiner::ScanPanel panel = ready ? SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive())
+        const SCMiner::ScanPanel panel = ready ? SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive())
                                                : SCMiner::findScanPanel(frame);
         if (!panel.found || panel.figuresRead < 3) {
             std::cout << file << ": no panel read (" << panel.note << ")" << std::endl;

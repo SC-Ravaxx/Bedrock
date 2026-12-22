@@ -374,16 +374,8 @@ void Application::lookForRock() {
     // lettering (setPanelToneMapped)
     const bool toneMapped = screenCapture_.lastSource() == ScreenCapture::Source::DxgiHdr;
     setPanelToneMapped(toneMapped);
-    // Which game draws the panel, by the live log's header (41002 is 4.10.2,
-    // 50000 5.0.0, 0 not read yet: the 4.10 readers)
+    // The panel in the Gatac Hyun's lettering, by the ship sat in
     {
-        const int generation = library_.liveGameVersion() / 10000;
-        if (generation != panelGeneration()) {
-            setPanelGeneration(generation);
-            std::cout << "[rock] panel of game " << (generation > 0 ? std::to_string(generation) : std::string("unknown"))
-                      << std::endl;
-        }
-        // ...and in the Gatac Hyun's lettering, by the ship sat in
         const bool hyun = hyunShip(seatShip());
         if (hyun != panelHyun()) {
             setPanelHyun(hyun);
@@ -400,16 +392,11 @@ void Application::lookForRock() {
         std::cout << "[rock] text reader: " << (rockOcrReady_ ? "on" : "off - no tessdata beside the exe; "
                      "the figures are read by their shapes, the ore's name is not read") << std::endl;
     }
-    // NOT a condition for looking. The shapes read the panel's figures on
-    // their own; Tesseract only names the ore and backs the figures up where
-    // it is there, and an engine that did not start answers every question
-    // with nothing. Packages carry no tessdata: returning here without one
-    // blinds the rock view for every download while it still works beside a
-    // build tree that has one.
-    // ...and the second reader behind the shapes, for a HUD whose numerals
-    // they were not cut for - the MOLE's turret (see readPanelByLines)
-    // (a 5.0 game's panel with the 5.0 model, fiveLines_)
-    ScanPanel panel = readScanPanel(frame, rockOcr_, &glyphReader_, &textLines_, fiveReader());
+    // NOT a condition for looking: Tesseract only names the ore where it is
+    // there, and an engine that did not start answers every question with
+    // nothing. Packages carry no tessdata.
+    // (the panel with the 5.0 model, fiveLines_)
+    ScanPanel panel = readScanPanel(frame, rockOcr_, &textLines_, fiveReader());
     // A 5.0 panel's looks go to the FiveSteadier as well. A look sure of the
     // three figures on its own is taken as before; one that is not takes the
     // rock the steadier has settled over the looks of it so far, and the

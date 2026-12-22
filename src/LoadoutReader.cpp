@@ -219,15 +219,15 @@ std::vector<cv::Rect> paleRows(const cv::Mat& bgr, double s) {
 
 // The heading over the module list, the game's own MINING MODULES, as the
 // second reader gave it (folded): with MODULES in it - no module's name ends
-// in MODULES - and on 5.0 a line two letters from the whole heading as well.
+// in MODULES - or a line two letters from the whole heading.
 // 5.0's thin grey heading comes back with its M as an H, N or K and its D
 // as an O (MINING KODULES, HINING HODULESIO, MININGMOOULES, MINING MODULE)
 // on 9 of the 56 Golem looks above - MINING MODULE was taken for a module's
 // name, which made the list unknown. `edits`: how many letters off it may
 // be (the pale pass below allows more).
-bool namesModuleList(const std::string& f, bool fiveHud, int edits = 2) {
+bool namesModuleList(const std::string& f, int edits = 2) {
     if (f.find("MODULES") != std::string::npos) return true;
-    return fiveHud && TextTools::editsWithin("MININGMODULES", f) <= edits;
+    return TextTools::editsWithin("MININGMODULES", f) <= edits;
 }
 
 // The rows of the light lettering alone. Over sand that is bright and
@@ -839,7 +839,7 @@ cv::Rect turretBand(const cv::Size& frame, TurretBand which) {
 
 }  // namespace
 
-const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read, int generation) {
+const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read) {
     if (frame.empty() || !lines.ready()) return nullptr;
     cv::Mat bgr;
     if (frame.channels() == 4) cv::cvtColor(frame, bgr, cv::COLOR_BGRA2BGR);
@@ -851,11 +851,8 @@ const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, 
     // the table's and the modules' effects, which are not read. Ten rows at
     // most, at 50 ms a line - and where none of them was the laser's, the
     // light lettering's rows alone, ten more (lightRows). Then the same in
-    // the band above (see turretBand), and on 5.0 the row's band before both.
-    if (generation < 0) generation = panelGeneration();
-    std::vector<TurretBand> bands = {TurretBand::Lower, TurretBand::Upper};
-    if (generation >= 5) bands.insert(bands.begin(), TurretBand::Row);
-    for (const TurretBand which : bands) {
+    // the band above (see turretBand), and the row's band before both.
+    for (const TurretBand which : {TurretBand::Row, TurretBand::Lower, TurretBand::Upper}) {
         const cv::Rect band = turretBand(bgr.size(), which);
         if (band.width < 50 || band.height < 50) continue;
         const cv::Mat part = bgr(band);
@@ -963,10 +960,8 @@ bool findLaserTable(const cv::Mat& frame, SeenLoadout& seen) {
     return true;
 }
 
-bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen, int generation) {
+bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen) {
     if (!findLaserTable(frame, seen) || !lines.ready()) return false;
-    if (generation < 0) generation = panelGeneration();
-    const bool five = generation >= 5;
     const TableLayout* layout = tableLayout(seen.tableShape);
     if (!layout) return false;
     cv::Mat bgr;
@@ -1056,7 +1051,7 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
         // nearer than five (FOCUS III MODULE, LIFELINE MODULE), and a line
         // with MODULE in it stays a module's.
         const int edits = toHeading && f.find("MODULE") == std::string::npos ? 4 : 2;
-        if (!active && namesModuleList(f, five, edits)) {
+        if (!active && namesModuleList(f, edits)) {
             // whatever stood above it was not the list
             headed = true;
             blocks.clear();
@@ -1087,12 +1082,12 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     }
     };
     readList(textRows(bgr(list), s), false);
-    // On 5.0, where nothing of the list was read - no heading, no module, no
-    // kind - it is looked through once more for the heading in its pale
-    // lettering alone (paleRows), down to the heading: an empty list counts
-    // under it, as above, and the Head column and the icons check it. A
-    // module's line on the way stops it. On 4.10 the list is read as it was.
-    if (five && !headed && blocks.empty() && !unknown && !kindSeen) {
+    // Where nothing of the list was read - no heading, no module, no kind - it
+    // is looked through once more for the heading in its pale lettering alone
+    // (paleRows), down to the heading: an empty list counts under it, as
+    // above, and the Head column and the icons check it. A module's line on
+    // the way stops it.
+    if (!headed && blocks.empty() && !unknown && !kindSeen) {
         if (DEV_ENV("SCMINER_LOADOUT_TRACE")) std::cerr << "  [loadout] the heading in the pale lettering" << std::endl;
         readList(paleRows(bgr(list), s), true);
     }

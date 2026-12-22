@@ -286,8 +286,6 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
     }
     std::sort(files.begin(), files.end());
 
-    SCMiner::GlyphReader glyphs;
-    glyphs.loadTemplates("./glyphs");
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
     if (!ocr.initialize(cfg)) {
@@ -452,7 +450,7 @@ int runPanelBench(const std::string& dir, const std::string& outCsv, int shard, 
         SCMiner::fiveHarvestFile(std::filesystem::path(files[i]).filename().string());
         const auto started = std::chrono::steady_clock::now();
         const double cpuAtStart = SCMiner::processCpuMs();
-        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive());
+        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive());
         // in sequence mode the look goes to the steadier, which reads the
         // rows it still needs by line: part of the look's time
         SCMiner::RockStats rock;
@@ -830,8 +828,6 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
         if ((ext == ".jpg" || ext == ".png") && name.rfind(prefix, 0) == 0) files.push_back(entry.path().string());
     }
     std::sort(files.begin(), files.end());
-    SCMiner::GlyphReader glyphs;
-    glyphs.loadTemplates("./glyphs");
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
     if (!ocr.initialize(cfg)) std::cout << "no tessdata - reading by the shapes alone" << std::endl;
@@ -849,7 +845,7 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
         const cv::Mat frame = cv::imread(file, cv::IMREAD_COLOR);
         if (frame.empty()) continue;
         const auto t0 = std::chrono::steady_clock::now();
-        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive());
+        const SCMiner::ScanPanel p = SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive());
         const auto t1 = std::chrono::steady_clock::now();
         const SCMiner::LaserRangeLook g = SCMiner::readLaserRange(frame, p, toneMapped, gaugeLines(), gaugeShip());
         const auto t2 = std::chrono::steady_clock::now();

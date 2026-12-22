@@ -106,11 +106,9 @@ TempFolder::~TempFolder() {
     std::filesystem::remove_all(path_, ec);
 }
 
-PanelSwitches::PanelSwitches()
-    : generation_(SCMiner::panelGeneration()), hyun_(SCMiner::panelHyun()), toneMapped_(SCMiner::panelToneMapped()) {}
+PanelSwitches::PanelSwitches() : hyun_(SCMiner::panelHyun()), toneMapped_(SCMiner::panelToneMapped()) {}
 
 PanelSwitches::~PanelSwitches() {
-    SCMiner::setPanelGeneration(generation_);
     SCMiner::setPanelHyun(hyun_);
     SCMiner::setPanelToneMapped(toneMapped_);
 }

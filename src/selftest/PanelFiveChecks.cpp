@@ -546,14 +546,10 @@ void checkFivePanel(bool& allPassed) {
             // it reads 56467
             [&] {
                 SCMiner::OCREngine never;
-                SCMiner::GlyphReader templates;
-                templates.loadTemplates("./glyphs");
                 SCMiner::TextLineReader* const shipped = panelLines();
                 SCMiner::TextLineReader* const five = panelLinesFive();
-                const PanelSwitches keep;
-                SCMiner::setPanelGeneration(5);
                 auto cutOf = [&](const cv::Mat& screen, bool stretched, size_t k) {
-                    SCMiner::readScanPanel(screen, never, &templates, shipped, five);
+                    SCMiner::readScanPanel(screen, never, shipped, five);
                     const SCMiner::FiveLook& l = SCMiner::lastFiveLook();
                     const std::vector<SCMiner::FiveLook::Tight>& cuts = stretched ? l.third : l.tight;
                     return k < cuts.size() ? cuts[k].row.clone() : cv::Mat();

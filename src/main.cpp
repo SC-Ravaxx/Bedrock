@@ -126,16 +126,11 @@ int runScanPanelLive(const std::string& outDir) {
     }
     std::cout << "Capture       : " << frame.cols << "x" << frame.rows << std::endl;
 
-    SCMiner::GlyphReader glyphs;
-    glyphs.loadTemplates("./glyphs");
-    glyphs.loadMfdTemplates("./glyphs");
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
     const SCMiner::ScanPanel panel = ocr.initialize(cfg)
-        ? SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive())
+        ? SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive())
         : SCMiner::findScanPanel(frame);
-    std::cout << "Glyph fonts   : " << glyphs.templateCount() << " canopy, "
-              << glyphs.templateCount(true) << " panel" << std::endl;
     std::cout << "Search        : " << panel.note << std::endl;
     if (panel.found) {
         std::cout << "Panel         : " << panel.box.x << "," << panel.box.y << "  "

@@ -103,14 +103,11 @@ void Application::readLoadoutOnHud(const cv::Mat& frame, const ScanPanel& panel)
     loadoutJobSeat_ = loadoutSeat_;
     loadoutJobKind_ = kind;
     try {
-        // (the game's generation as this thread knows it: the job runs on
-        // another)
-        loadoutJob_ = std::async(std::launch::async,
-                                 [this, picture = frame.clone(), generation = panelGeneration()]() {
-                                     SeenLoadout seen;
-                                     readSeenLoadout(picture, textLines_, seen, generation);
-                                     return seen;
-                                 });
+        loadoutJob_ = std::async(std::launch::async, [this, picture = frame.clone()]() {
+            SeenLoadout seen;
+            readSeenLoadout(picture, textLines_, seen);
+            return seen;
+        });
     } catch (const std::system_error&) {
         // no thread to be had: the reading waits for the next look
     }
@@ -154,12 +151,9 @@ void Application::readTurretOnHud(const cv::Mat& frame) {
     if (now - lastTurretRead_ < std::chrono::seconds(every)) return;
     lastTurretRead_ = now;
     try {
-        // (the game's generation as this thread knows it: the job runs on
-        // another)
-        turretJob_ = std::async(std::launch::async,
-                                [this, picture = frame.clone(), generation = panelGeneration()]() {
-                                    return readTurretLaser(picture, textLines_, nullptr, generation);
-                                });
+        turretJob_ = std::async(std::launch::async, [this, picture = frame.clone()]() {
+            return readTurretLaser(picture, textLines_, nullptr);
+        });
     } catch (const std::system_error&) {
         // no thread to be had: the reading waits for the next look
     }

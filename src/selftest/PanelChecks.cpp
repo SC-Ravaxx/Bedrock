@@ -91,16 +91,6 @@ SCMiner::ScanPanel lookByShape(const cv::Mat& screen, int looks = 4, bool* sure 
     return panel;
 }
 
-// ...and the app's whole look (readScanPanel), given both line readers
-SCMiner::ScanPanel lookWhole(const cv::Mat& screen, SCMiner::OCREngine& ocr, SCMiner::GlyphReader& glyphs,
-                             int looks = 4) {
-    SCMiner::ScanPanel panel;
-    for (int look = 0; look < looks && !panel.found; look++) {
-        panel = SCMiner::readScanPanel(screen, ocr, &glyphs, panelLines(), panelLinesFive());
-    }
-    return panel;
-}
-
 // A rock's figures as the checks' "got" text: mass, resistance, instability
 // and, unless left out, the volume
 std::string statsAs(const SCMiner::RockStats& r, bool withScu = true) {
@@ -636,25 +626,6 @@ void checkShapeReader(bool& allPassed) {
                                        "(got " + statsAs(c, false) + "; " + seat.note + ")");
                     allPassed &= check(seat.found && std::abs(c.scu - 33.38f) < 0.005f,
                                        "...and its volume by line: 33.38 SCU (got " + std::to_string(c.scu) + ")");
-                    // ...and the same through the app's look given both line
-                    // readers: a 4.10 game's panel is read with the shipped
-                    // model - with the one fine-tuned on 5.0's lettering
-                    // this look loses the volume
-                    [&] {
-                        SCMiner::OCREngine never;
-                        SCMiner::GlyphReader templates;
-                        templates.loadTemplates("./glyphs");
-                        templates.loadMfdTemplates("./glyphs");
-                        const PanelSwitches keep;
-                        SCMiner::setPanelGeneration(4);
-                        SCMiner::ScanPanel app = lookWhole(seatScreen, never, templates);
-                        const SCMiner::RockStats& a = app.stats;
-                        allPassed &= check(app.found && a.mass == 11294.0f && a.resistance == 50.0f &&
-                                               std::abs(a.instability - 513.44f) < 0.005f &&
-                                               std::abs(a.scu - 33.38f) < 0.005f,
-                                           "...and so does the app's look, given both line readers, at 4.10: 11294, "
-                                           "50 %, 513.44, 33.38 SCU (got " + statsAs(a) + ")");
-                    }();
                     // A Prospector's panel off his HDR screen whose mass the
                     // shapes read short (the app's own picture, 17 November
                     // 2026, 18:58:30): the panel shows 2125 kg and 5.40 SCU,
@@ -777,50 +748,6 @@ void checkShapeReader(bool& allPassed) {
                                    "...and the white one again after it");
             }
 
-            // ...and the whole look the app takes at a frame, with no
-            // Tesseract at all: an engine that never started, which is
-            // what every release package runs with. The app must still
-            // look then; measuring beside a tessdata folder hides that case.
-            {
-                SCMiner::GlyphReader templates;
-                templates.loadTemplates("./glyphs");
-                templates.loadMfdTemplates("./glyphs");
-                SCMiner::OCREngine never;
-                SCMiner::ScanPanel whole = lookWhole(screen, never, templates);
-                const SCMiner::RockStats& w = whole.stats;
-                allPassed &= check(whole.found && w.mass == 2895.0f && w.resistance == 0.0f &&
-                                       std::abs(w.instability - 3.58f) < 0.005f,
-                                   "the app's own look reads the rock with no Tesseract beside the exe (got " +
-                                       std::to_string((int)w.mass) + " kg, " + std::to_string((int)w.resistance) +
-                                       " %, " + std::to_string(w.instability) + ")");
-                // A 5.0 game: only the 5.0 reader looks, and it takes this
-                // 4.10 panel for none of its own; back at 4.10 it reads again.
-                // (The look at 5.0 starts from a game known as 4.10, so that
-                // what it leaves behind shows: it set the generation to 0
-                // after it whatever it had found, and with
-                // BEDROCK_PANEL_GENERATION set every later check read at 0.)
-                SCMiner::ScanPanel five;
-                int generationLeft = -1;
-                {
-                    const PanelSwitches before;
-                    SCMiner::setPanelGeneration(4);
-                    {
-                        const PanelSwitches keep;
-                        SCMiner::setPanelGeneration(5);
-                        five = SCMiner::readScanPanel(screen, never, &templates, panelLines(), panelLinesFive());
-                    }
-                    generationLeft = SCMiner::panelGeneration();
-                }
-                SCMiner::ScanPanel again = lookWhole(screen, never, templates);
-                allPassed &= check(five.note.rfind("five:", 0) == 0 && !five.found && five.stats.mass == 0 &&
-                                       again.found && again.stats.mass == 2895.0f,
-                                   "...a 5.0 game's look leaves the 4.10 panel unread, a 4.10 game's reads it (got " +
-                                       std::to_string((int)five.stats.mass) + " kg, then " +
-                                       std::to_string((int)again.stats.mass) + " kg; " + five.note + ")");
-                allPassed &= check(generationLeft == 4,
-                                   "...and the look at 5.0 leaves the generation it found, a 4.10 game's (got " +
-                                       std::to_string(generationLeft) + ")");
-            }
         }
     }
 

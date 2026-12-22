@@ -64,11 +64,10 @@ bool findLaserTable(const cv::Mat& frame, SeenLoadout& seen);
 // ...and the laser and its modules, read by the second reader. Costs a line
 // read for the laser, one for each line of the module list and one for each
 // figure of the Head column (about 50 ms each), so the app asks now and then,
-// not on every look, and off the window's thread. `generation`: the game
-// that draws the HUD (panelGeneration(); -1 asks it here) - from 5 on the
-// list's heading is also taken two letters off, and looked for once more in
-// its pale lettering where nothing of the list was read.
-bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen, int generation = -1);
+// not on every look, and off the window's thread. The list's heading is also
+// taken two letters off, and looked for once more in its pale lettering where
+// nothing of the list was read.
+bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& seen);
 
 // The HUD's lettering in a stretch of the picture, white on black: what
 // stands out of the ground under it, in whichever colour channel it stands
@@ -93,11 +92,9 @@ bool namesTurretLaser(const std::string& line);
 // "HOFSTEDE-S2 MINING LASER" over its table, low and left of the middle.
 // That table stands over the turret's own gauges and does not match the
 // one-seat ships' by its shape, so the line is looked for row by row. Null
-// when no row there names a laser a turret takes; `read` gets the line.
-// `generation`: the game that draws the HUD (panelGeneration(); -1 asks it
-// here) - from 5 on the line stands in the row under the crosshair as well.
-const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read = nullptr,
-                                   int generation = -1);
+// when no row there names a laser a turret takes; `read` gets the line. The
+// line stands in the row under the crosshair as well.
+const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, std::string* read = nullptr);
 // A module's block in the HUD's list - its name, and the lines under it that
 // say what it does - matched as readSeenLoadout matches it. Public for the
 // self-test.

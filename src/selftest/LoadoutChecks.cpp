@@ -399,10 +399,7 @@ void checkHudLoadout(bool& allPassed) {
         // MODUES from Windows' reader, whole from Linux's) or not at all over
         // the rocks in the list's usual ink (a Prospector's at 08:45:05; its
         // pale lettering alone reads MINING MODULE). Cut and put back where
-        // they were, the global chat blacked out. On 5.0 both read whole.
-        // Under 4.10's rules the Prospector's list does not count, as before
-        // (4.10 never looks in the pale lettering); the Golem's does where
-        // its heading reads whole - with no module either way. And a
+        // they were, the global chat blacked out. Both read whole. And a
         // Golem's from the recording of 17 November 2026 (07:43:30): over
         // the rocks its heading comes back in the pale lettering alone, and
         // four letters off (MIHING MODOVES).
@@ -413,14 +410,13 @@ void checkHudLoadout(bool& allPassed) {
                 int x, y;
                 const char* laser;
                 const char* how;
-                bool paleOnly;   // the heading in the pale lettering alone, on either reader
             } fives[] = {
                 {"scanpanel/loadout_golem_five.png", L"SELFTEST_LOADOUT_GOLEM_FIVE", 1513, 401, "Pitman Mining Laser",
-                 "its heading read whole or letters off", false},
+                 "its heading read whole or letters off"},
                 {"scanpanel/loadout_prospector_five.png", L"SELFTEST_LOADOUT_PROSPECTOR_FIVE", 1660, 587,
-                 "Arbor MH1 Mining Laser", "its heading found in its pale lettering", true},
+                 "Arbor MH1 Mining Laser", "its heading found in its pale lettering"},
                 {"scanpanel/loadout_golem_five_rocks.png", L"SELFTEST_LOADOUT_GOLEM_FIVE_ROCKS", 1489, 274,
-                 "Pitman Mining Laser", "its heading in its pale lettering, letters off", false},
+                 "Pitman Mining Laser", "its heading in its pale lettering, letters off"},
             };
             auto said = [](const SCMiner::SeenLoadout& seen) {
                 std::string got = seen.laser ? seen.laser->name : "-";
@@ -433,19 +429,12 @@ void checkHudLoadout(bool& allPassed) {
                                                      " is beside the build or inside the exe");
                 if (cut.empty() || !reader) continue;
                 cv::Mat screen = onBlackScreen(cut, h.x, h.y);
-                SCMiner::SeenLoadout five, four;
-                SCMiner::readSeenLoadout(screen, *reader, five, 5);
-                SCMiner::readSeenLoadout(screen, *reader, four, 4);
+                SCMiner::SeenLoadout five;
+                SCMiner::readSeenLoadout(screen, *reader, five);
                 allPassed &= check(five.complete() && five.laser && std::string(five.laser->name) == h.laser &&
                                        five.modules.empty(),
                                    std::string("...and 5.0's reads as ") + h.laser + " with nothing fitted, " + h.how +
                                        " (got " + said(five) + ")");
-                const bool fourAsBefore = four.laser && std::string(four.laser->name) == h.laser &&
-                                          (h.paleOnly ? !four.complete() : four.modules.empty());
-                allPassed &= check(fourAsBefore,
-                                   std::string("...the same picture under 4.10's rules: the laser, and ") +
-                                       (h.paleOnly ? "the list not counted, as before" : "no module") + " (got " +
-                                       said(four) + ")");
             }
         }();
         // ...and a MOLE turret's: the line over its table names the head
@@ -507,8 +496,7 @@ void checkHudLoadout(bool& allPassed) {
             // the crosshair: the line over the laser's table stands right
             // of both bands, from 2066 across at 5120 x 1440 (the app's own
             // pictures of 17 November 2026, PTU, the row high and low as it
-            // sways). Read on 5.0; on 4.10 the bands are as they were, and
-            // there the same line reads as nothing.
+            // sways).
             {
                 const struct {
                     const char* file;
@@ -518,22 +506,17 @@ void checkHudLoadout(bool& allPassed) {
                     {"scanpanel/turret_laser_five_high.png", L"SELFTEST_TURRET_FIVE_HIGH", 2000, 960},
                     {"scanpanel/turret_laser_five_low.png", L"SELFTEST_TURRET_FIVE_LOW", 2000, 1080},
                 };
-                const PanelSwitches keep;
                 for (const auto& f : fives) {
                     const cv::Mat cut = testPicture(f.file, f.resource);
                     allPassed &= check(!cut.empty(), std::string("the 5.0 turret HUD's picture ") + f.file +
                                                          " is beside the build or inside the exe");
                     if (cut.empty() || !reader) continue;
                     cv::Mat screen = onBlackScreen(cut, f.x, f.y);
-                    std::string line, onFour;
-                    SCMiner::setPanelGeneration(5);
+                    std::string line;
                     const SCMiner::MiningLaser* laser = SCMiner::readTurretLaser(screen, *reader, &line);
-                    SCMiner::setPanelGeneration(4);
-                    const SCMiner::MiningLaser* four = SCMiner::readTurretLaser(screen, *reader, &onFour);
-                    allPassed &= check(laser && std::string(laser->name) == "Arbor MH2 Mining Laser" && !four,
+                    allPassed &= check(laser && std::string(laser->name) == "Arbor MH2 Mining Laser",
                                        std::string("...and 5.0's, in the row under the crosshair (") + f.file +
-                                           "), reads as Arbor MH2 (got '" + line + "'), and as nothing on 4.10 (got '" +
-                                           onFour + "')");
+                                           "), reads as Arbor MH2 (got '" + line + "')");
                 }
             }
             // ...and that row read as a one-seat ship's HUD, as the app does

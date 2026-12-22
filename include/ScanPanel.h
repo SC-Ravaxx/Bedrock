@@ -178,23 +178,14 @@ std::vector<ScanPanel> scanPanelCandidates(const cv::Mat& frame, int most = 6);
 // The best-matched candidate, for the tools and the tests.
 ScanPanel findScanPanel(const cv::Mat& frame);
 
-// ...and reads the figures out of it. The rows are not at fixed offsets: the
-// panel shows one line per thing it has to say, and it has a different number
-// of them on different builds - the test frame spells INSTABILITY and puts a
-// word for it underneath, the 4.10 client writes INST and does not.
-// So the rows are FOUND inside the box and then taken in order, which is the
-// order the game writes them in and has not changed: the ore, its mass, its
-// resistance, its instability, and after the second rule the volume.
+// The game's 5.0 scan panel read off a frame (PanelFive), and the ore's name
+// where that look named none.
 //
 // `ocr` has to be an initialised engine; it is left as it was found.
-// `lines`, when it is given and loaded, reads the figures where the shape
-// reader found the labels and could not read what stands beside them - see
-// readPanelByLines.
-// `fiveLines` is the reader a 5.0 game's panel is read with: the 5.0 model
-// (TextLineReader::Model::Five), where 4.10's panels keep `lines`' model.
-// Without it the 5.0 panel is read with `lines`.
-ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, GlyphReader* glyphs = nullptr,
-                        TextLineReader* lines = nullptr, TextLineReader* fiveLines = nullptr);
+// `fiveLines` is the reader the panel is read with: the 5.0 model
+// (TextLineReader::Model::Five). Without it the panel is read with `lines`.
+ScanPanel readScanPanel(const cv::Mat& frame, OCREngine& ocr, TextLineReader* lines = nullptr,
+                        TextLineReader* fiveLines = nullptr);
 
 // Where the panel's four written lines sit - the ore's name, the mass, the
 // resistance, the instability - label and figure together, as the shape
@@ -401,13 +392,6 @@ std::string oreByLine(const cv::Mat& frame, const cv::Rect& row, TextLineReader&
 // For the app, which looks every second and a half and mostly at no panel:
 // the search over every size is then tried only every fourth look.
 void throttlePanelSearch(bool throttled);
-
-// Which game draws the panel, as the game log's header says: 5 and up is
-// Star Citizen 5.0, whose panel only PanelFive reads - the 4.10 readers
-// misread it; anything below, or 0 for not known, is read by the 4.10
-// readers alone. For the bench: BEDROCK_PANEL_GENERATION.
-void setPanelGeneration(int generation);
-int panelGeneration();
 
 // Whether the player sits in a Gatac Hyun, as the game log has it. Its HUD
 // draws the panel's lettering with a split of colour, red to one side and

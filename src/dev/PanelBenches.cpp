@@ -68,7 +68,6 @@ int runSteadyBench(const std::string& dir, const std::string& outCsv, int step, 
     // without tessdata, as every install runs: the shapes and the second
     // reader alone
     if (!ocr.initialize(cfg)) std::cout << "no tessdata - reading by the shapes alone" << std::endl;
-    SCMiner::GlyphReader glyphs;
     SCMiner::throttlePanelSearch(true);
     std::ofstream out(outCsv, std::ios::trunc);
     out << "file,found,figures,ore,mass,res,res_printed,inst,scu,box_x,box_y,box_w,box_h,head,body,ms,note" << std::endl;
@@ -83,7 +82,7 @@ int runSteadyBench(const std::string& dir, const std::string& outCsv, int step, 
             const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
             const auto started = std::chrono::steady_clock::now();
             SCMiner::ScanPanel look;
-            if (!frame.empty()) look = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive());
+            if (!frame.empty()) look = SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive());
             SCMiner::RockStats rock;
             bool settled = false;
             if (look.found) {
@@ -118,14 +117,13 @@ int runContents(const std::vector<std::string>& files) {
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
     if (!ocr.initialize(cfg)) std::cout << "no tessdata - reading by the shapes alone" << std::endl;
-    SCMiner::GlyphReader glyphs;
     SCMiner::TextLineReader* lines = panelLines();
     if (!lines) return 1;
     int panels = 0, whole = 0;
     for (const std::string& file : files) {
         const cv::Mat frame = cv::imread(file, cv::IMREAD_COLOR);
         if (frame.empty()) continue;
-        const SCMiner::ScanPanel panel = SCMiner::readScanPanel(frame, ocr, &glyphs, lines, panelLinesFive());
+        const SCMiner::ScanPanel panel = SCMiner::readScanPanel(frame, ocr, lines, panelLinesFive());
         std::cout << std::filesystem::path(file).filename().string() << ": ";
         if (!panel.found || panel.labels.x < 0) {
             std::cout << "no panel" << std::endl;
@@ -157,7 +155,6 @@ int runPanelTiming(const std::string& file, int times) {
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
     if (!ocr.initialize(cfg)) return 1;
-    SCMiner::GlyphReader glyphs;
     SCMiner::throttlePanelSearch(true);
     auto clock = [](const std::function<void()>& work, int n) {
         const auto t0 = std::chrono::steady_clock::now();
@@ -166,7 +163,7 @@ int runPanelTiming(const std::string& file, int times) {
     };
     // the first look searches every size; the ones after know where to look
     SCMiner::ScanPanel first;
-    const double firstMs = clock([&] { first = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive()); }, 1);
+    const double firstMs = clock([&] { first = SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive()); }, 1);
     std::cout << "first look " << firstMs << " ms, found " << first.found << std::endl;
     // the glance, where the first look found the panel
     if (const SCMiner::PanelSpot spot = SCMiner::lastPanelSpot(); spot.known) {
@@ -180,11 +177,11 @@ int runPanelTiming(const std::string& file, int times) {
     SCMiner::reportPanelStages(std::cout, 1);
     std::cout << "shapes alone " << clock([&] { SCMiner::readPanelByShape(frame, p); }, times) << " ms" << std::endl;
     SCMiner::reportPanelStages(std::cout, times);
-    std::cout << "whole look " << clock([&] { p = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive()); }, times) << " ms" << std::endl;
+    std::cout << "whole look " << clock([&] { p = SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive()); }, times) << " ms" << std::endl;
     SCMiner::reportPanelStages(std::cout, times);
     cv::Mat none = frame.clone();
     none.setTo(cv::Scalar(20, 20, 20));
-    std::cout << "no panel on screen " << clock([&] { p = SCMiner::readScanPanel(none, ocr, &glyphs, panelLines(), panelLinesFive()); }, times) << " ms" << std::endl;
+    std::cout << "no panel on screen " << clock([&] { p = SCMiner::readScanPanel(none, ocr, panelLines(), panelLinesFive()); }, times) << " ms" << std::endl;
     return 0;
 }
 
@@ -476,11 +473,6 @@ int runFiring(const std::string& dir, const std::string& prefix, const std::stri
 // Writes <name>_panel.png beside each input.
 int runScanPanel(const std::vector<std::string>& files) {
     std::cout << "=== SCAN RESULTS panel ===" << std::endl;
-    SCMiner::GlyphReader glyphs;
-    glyphs.loadTemplates("./glyphs");
-    glyphs.loadMfdTemplates("./glyphs");
-    std::cout << "glyph fonts: " << glyphs.templateCount() << " canopy, "
-              << glyphs.templateCount(true) << " panel" << std::endl;
     SCMiner::OCREngine ocr;
     SCMiner::OCRConfig cfg;
     const bool ocrReady = ocr.initialize(cfg);
@@ -494,7 +486,7 @@ int runScanPanel(const std::vector<std::string>& files) {
         }
         // read either way: an engine that did not start answers with nothing,
         // and the shapes do not ask it
-        const SCMiner::ScanPanel panel = SCMiner::readScanPanel(frame, ocr, &glyphs, panelLines(), panelLinesFive());
+        const SCMiner::ScanPanel panel = SCMiner::readScanPanel(frame, ocr, panelLines(), panelLinesFive());
         std::cout << "\n" << file << "  " << frame.cols << "x" << frame.rows << std::endl;
         std::cout << "  " << panel.note << std::endl;
         if (panel.found) {
