@@ -4,6 +4,7 @@
 #include "EmbeddedData.h"
 #include "GlyphReader.h"
 #include "PanelFiveModel.h"
+#include "ScanPanel.h"
 #include "ScreenCapture.h"
 #include "SignatureAnalyzer.h"
 
@@ -11,13 +12,20 @@
 #include "../panel/PanelFiveDetail.h"
 
 #include <opencv2/dnn.hpp>
+#include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
 #include <limits>
+#include <sstream>
+#include <system_error>
 #include <utility>
 
 namespace SCMiner {
@@ -376,3 +384,161 @@ std::vector<CutRow> MarkerRows::ofLabel(const cv::Mat& label) {
 
 }  // namespace against_dnn
 }  // namespace SCMiner
+
+// --- the developer option ---
+
+namespace {
+
+using namespace SCMiner::against_dnn;
+
+// The three bytes some editors put before a text file's first line
+constexpr const char* UTF8_MARK = "\xEF\xBB\xBF";
+
+// The pictures of a run: those a list file names, one a line, or every .png and .jpg under a folder, by name
+std::vector<std::string> picturesOf(const std::string& listOrFolder, std::string& why) {
+    std::vector<std::string> files;
+    std::error_code ec;
+    if (std::filesystem::is_directory(listOrFolder, ec)) {
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(listOrFolder, ec)) {
+            if (!entry.is_regular_file()) continue;
+            std::string ext = entry.path().extension().string();
+            for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (ext == ".jpg" || ext == ".png") files.push_back(entry.path().string());
+        }
+        std::sort(files.begin(), files.end());
+        if (files.empty()) why = "no .png or .jpg under " + listOrFolder;
+        return files;
+    }
+    std::ifstream list(listOrFolder);
+    if (!list.is_open()) {
+        why = "cannot read " + listOrFolder;
+        return files;
+    }
+    for (std::string line; std::getline(list, line);) {
+        if (files.empty() && line.rfind(UTF8_MARK, 0) == 0) line.erase(0, std::strlen(UTF8_MARK));
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
+        if (!line.empty()) files.push_back(line);
+    }
+    if (files.empty()) why = listOrFolder + " names no picture";
+    return files;
+}
+
+std::string shortNumber(double value) {
+    std::ostringstream text;
+    text.precision(3);
+    text << value;
+    return text.str();
+}
+
+// What a run, or one picture of it, has seen
+struct Seen {
+    int rows = 0, texts = 0, steps = 0;   // rows compared; ...whose text differs; ...with a step whose class differs
+    int bands = 0, cells = 0;             // bands compared; ...whose best cell differs
+    int otherFloats = 0;                  // rows and bands laid out here with other floats than dnn's
+    int notOwn = 0;                       // ...and whose reader's own answer is neither net's
+    double probability = 0, map = 0;      // the largest differences
+
+    void add(const Seen& more) {
+        rows += more.rows;
+        texts += more.texts;
+        steps += more.steps;
+        bands += more.bands;
+        cells += more.cells;
+        otherFloats += more.otherFloats;
+        notOwn += more.notOwn;
+        probability = (std::max)(probability, more.probability);
+        map = (std::max)(map, more.map);
+    }
+    bool same() const { return texts == 0 && steps == 0 && cells == 0; }
+    // "3 rows, 1 band; largest difference 2.1e-05 of a probability, 8.3e-06 of the finder's maps"
+    std::string counted() const {
+        return std::to_string(rows) + (rows == 1 ? " row, " : " rows, ") + std::to_string(bands) +
+               (bands == 1 ? " band" : " bands") + "; largest difference " + shortNumber(probability) +
+               " of a probability, " + shortNumber(map) + " of the finder's maps";
+    }
+    // ", 2 not on dnn's floats, 1 not the readers' own" - nothing where every row and band is shown to be a reader's
+    std::string unproven() const {
+        return (otherFloats ? ", " + std::to_string(otherFloats) + " not on dnn's floats" : std::string()) +
+               (notOwn ? ", " + std::to_string(notOwn) + " not the readers' own" : std::string());
+    }
+};
+
+// Rows of one kind through a line model; a line for each row that differs goes to `differing`
+void compareRows(LineNets& nets, const std::vector<CutRow>& rows, const char* kind, Seen& seen,
+                 std::vector<std::string>& differing) {
+    for (const CutRow& row : rows) {
+        const RowCompared compared = nets.compare(row.picture);
+        seen.rows++;
+        seen.otherFloats += !compared.sameFloats;
+        seen.notOwn += !compared.readersOwn;
+        seen.probability = (std::max)(seen.probability, compared.largest);
+        if (compared.same()) continue;
+        seen.texts += compared.dnnText != compared.engineText || compared.steps == 0;
+        seen.steps += compared.stepsDiffering > 0 || compared.steps == 0;
+        differing.push_back(std::string("  ") + kind + ", " + row.what + ": text '" + compared.dnnText + "' | '" +
+                            compared.engineText + "', " + std::to_string(compared.stepsDiffering) + " of " +
+                            std::to_string(compared.steps) + " steps, largest difference " +
+                            shortNumber(compared.largest));
+    }
+}
+
+// The band of a frame through the finder's model; a line goes to `differing` where the cell differs
+void compareBand(FinderNets& nets, const cv::Mat& frame, Seen& seen, std::vector<std::string>& differing) {
+    const BandCompared compared = nets.compare(frame);
+    if (!compared.has) return;
+    seen.bands++;
+    seen.otherFloats += !compared.sameFloats;
+    seen.notOwn += !compared.readersOwn;
+    seen.map = (std::max)(seen.map, compared.largest);
+    if (compared.same()) return;
+    seen.cells++;
+    differing.push_back("  the finder's band: cell " + std::to_string(compared.dnnCell) + " | " +
+                        std::to_string(compared.engineCell) + ", largest difference " + shortNumber(compared.largest));
+}
+
+}  // namespace
+
+int runNetCompare(const std::string& listOrFolder, int shard, int shards) {
+    std::string why;
+    const std::vector<std::string> files = picturesOf(listOrFolder, why);
+    if (files.empty()) {
+        std::cout << why << std::endl;
+        return 2;
+    }
+    LineNets shipped(SCMiner::TextLineReader::Model::Shipped), five(SCMiner::TextLineReader::Model::Five);
+    FinderNets finder;
+    if (!shipped.ready() || !five.ready() || !finder.ready()) {
+        std::cout << "nothing to compare: " << shipped.why() << five.why() << finder.why() << std::endl;
+        return 2;
+    }
+    MarkerRows labels;
+    Seen all;
+    int pictures = 0, same = 0, unread = 0;
+    for (size_t i = 0; i < files.size(); i++) {
+        if (shards > 1 && static_cast<int>(i % static_cast<size_t>(shards)) != shard) continue;
+        pictures++;
+        const cv::Mat frame = cv::imread(files[i], cv::IMREAD_COLOR);
+        if (frame.empty()) {
+            unread++;
+            std::cout << files[i] << ": not read as a picture" << std::endl;
+            continue;
+        }
+        Seen seen;
+        std::vector<std::string> differing;
+        compareBand(finder, frame, seen, differing);
+        SCMiner::ScanPanel panel;
+        SCMiner::FiveLook look;
+        SCMiner::readPanelFive(frame, panel, &five.reader(), &look);
+        compareRows(five, rowsOf(look), "panel", seen, differing);
+        compareRows(shipped, labels.of(frame), "scan", seen, differing);
+        same += seen.same();
+        std::cout << files[i] << ": " << (seen.same() ? "same" : "DIFFERS") << " (" << seen.counted()
+                  << seen.unproven() << ")" << std::endl;
+        for (const std::string& line : differing) std::cout << line << std::endl;
+        all.add(seen);
+    }
+    std::cout << pictures << " pictures: " << same << " same, " << (pictures - same - unread) << " differ, " << unread
+              << " not read; " << all.texts << " texts differ, " << all.steps << " rows with a step that differs, "
+              << all.cells << " cells differ; " << all.counted() << all.unproven() << std::endl;
+    return pictures == same ? 0 : 1;
+}

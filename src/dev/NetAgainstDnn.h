@@ -106,3 +106,9 @@ private:
 
 }  // namespace against_dnn
 }  // namespace SCMiner
+
+// --netcompare <list file or folder> [shard shards]: dnn and the engine over the pictures a list file names, one a
+// line, or every .png and .jpg under a folder - on the band the panel finder looks at, on the rows a look at a 5.0
+// panel cuts and on the rows of the labels the scan finds. A line a picture, "same" or what differs (the texts, the
+// steps, the largest difference), and a line of counts; 0 where every picture was read and nothing differs.
+int runNetCompare(const std::string& listOrFolder, int shard, int shards);
