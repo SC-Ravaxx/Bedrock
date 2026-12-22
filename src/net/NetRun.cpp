@@ -79,7 +79,7 @@ private:
 // pool where the loop is worth it
 template <typename Body>
 void inStripes(int units, double work, const Body& body) {
-    const double stripes = std::min(static_cast<double>(units), units * work / WORK_A_STRIPE);
+    const double stripes = (std::min)(static_cast<double>(units), units * work / WORK_A_STRIPE);
     if (stripes < 2.0) {
         FloatMode mode;
         body(0, units);
@@ -100,7 +100,7 @@ void gather(const Step& s, const Kernels& kernels, const float* in, int first, i
     for (int k = 0; n < TILE_COLS && k < s.K; k++) std::fill(B + k * TILE_COLS + n, B + (k + 1) * TILE_COLS, 0.0f);
     int oy = first / s.OW, ox = first % s.OW;
     for (int j = 0; j < n; oy++, ox = 0) {
-        const int run = std::min(n - j, s.OW - ox);
+        const int run = (std::min)(n - j, s.OW - ox);
         for (int ky = 0; ky < s.kh; ky++) {
             const int iy = oy * s.sh - s.pt + ky * s.dh;
             for (int kx = 0; kx < s.kw; kx++) {
@@ -181,7 +181,7 @@ void productTile(const Kernels& kernels, const float* A, const float* B, int K, 
     for (int r = 0; start && r < TILE_ROWS; r++) std::memcpy(sums + r * TILE_COLS, start, TILE_COLS * sizeof(float));
     for (int k = 0; k < K; k += MATMUL_TERMS_A_SUM) {
         kernels.tile(A + static_cast<size_t>(k) * TILE_ROWS, B + static_cast<size_t>(k) * TILE_COLS,
-                     std::min(MATMUL_TERMS_A_SUM, K - k), sums, start || k > 0);
+                     (std::min)(MATMUL_TERMS_A_SUM, K - k), sums, start || k > 0);
     }
 }
 
@@ -211,7 +211,7 @@ float termByTerm(const float* const rows[3], const float* w, int x, int W, float
 void depthwiseByColumns(const Step& s, const Kernels& kernels, const float* in, const float* weights, float bias,
                         float* out) {
     const int first = s.pl > 0 ? 1 : 0;
-    const int inside = std::min(s.OW, (s.W - 2 + s.pl) / s.sw);   // dnn's count of outputs before its right edge
+    const int inside = (std::min)(s.OW, (s.W - 2 + s.pl) / s.sw);   // dnn's count of outputs before its right edge
     for (int oy = 0; oy < s.OH; oy++) {
         const int iy = oy * s.sh - s.pt;
         const float* r[3];
@@ -321,10 +321,10 @@ void Runner::Impl::conv(const Step& s, const float* in, float* out) {
         float* B = stripeMemory.take();
         float* sums = B + static_cast<size_t>(s.K) * TILE_COLS;
         for (int block = firstBlock; block < endBlock; block++) {
-            const int first = block * TILE_COLS, n = std::min<int>(TILE_COLS, plane - first);
+            const int first = block * TILE_COLS, n = (std::min<int>)(TILE_COLS, plane - first);
             gather(s, *kernels, in, first, n, B);
             for (int k = 0; k < s.K; k += CONV_TERMS_A_SUM) {
-                const int terms = std::min(CONV_TERMS_A_SUM, s.K - k);
+                const int terms = (std::min)(CONV_TERMS_A_SUM, s.K - k);
                 for (int t = 0; t < tiles; t++) {
                     kernels->tile(s.weights + (static_cast<size_t>(t) * s.K + k) * TILE_ROWS,
                                   B + static_cast<size_t>(k) * TILE_COLS, terms, sums + t * tileFloats, k > 0);
@@ -362,10 +362,10 @@ void Runner::Impl::matMulConst(const Step& s, const float* in, float* out) {
     inStripes(blocks, static_cast<double>(s.K) * TILE_COLS * s.R, [&](int firstBlock, int endBlock) {
         float sums[TILE_ROWS * TILE_COLS];
         for (int block = firstBlock; block < endBlock; block++) {
-            const int first = block * TILE_COLS, n = std::min<int>(TILE_COLS, s.N - first);
+            const int first = block * TILE_COLS, n = (std::min<int>)(TILE_COLS, s.N - first);
             const float* B = s.weights + static_cast<size_t>(block) * s.K * TILE_COLS;
             for (int t = 0; t < rowTiles; t++) {
-                const int firstRow = t * TILE_ROWS, rowsHere = std::min(TILE_ROWS, s.R - firstRow);
+                const int firstRow = t * TILE_ROWS, rowsHere = (std::min)(TILE_ROWS, s.R - firstRow);
                 productTile(*kernels, A + static_cast<size_t>(t) * s.K * TILE_ROWS, B, s.K,
                             s.start ? s.start + first : nullptr, sums);
                 postOps(*kernels, s.post, sums, rowsHere, n, TILE_COLS, firstRow);
@@ -386,13 +386,12 @@ void Runner::Impl::matMul(const Step& s, const float* a, const float* b, float* 
         packColumns(b + static_cast<size_t>(stack) * s.K * s.N, s.K, s.N, B);
         float* to = out + static_cast<size_t>(stack) * s.R * s.N;
         for (int block = 0; block < blocks; block++) {
-            const int first = block * TILE_COLS, n = std::min<int>(TILE_COLS, s.N - first);
+            const int first = block * TILE_COLS, n = (std::min<int>)(TILE_COLS, s.N - first);
             for (int t = 0; t < rowTiles; t++) {
-                const int firstRow = t * TILE_ROWS;
+                const int firstRow = t * TILE_ROWS, rowsHere = (std::min)(TILE_ROWS, s.R - firstRow);
                 productTile(*kernels, A + static_cast<size_t>(t) * s.K * TILE_ROWS,
                             B + static_cast<size_t>(block) * s.K * TILE_COLS, s.K, nullptr, sums);
-                sumsOut(sums, std::min(TILE_ROWS, s.R - firstRow), n, to + static_cast<size_t>(firstRow) * s.N + first,
-                        s.N);
+                sumsOut(sums, rowsHere, n, to + static_cast<size_t>(firstRow) * s.N + first, s.N);
             }
         }
     }
@@ -547,7 +546,7 @@ void Runner::Impl::globalAveragePool(const Step& s, const float* in, float* out)
     const size_t plane = static_cast<size_t>(s.H) * s.W;
     const float perPlane = static_cast<float>(1.0 / static_cast<float>(plane));
     for (int c = 0; c < s.cin; c += 8) {
-        const int together = std::min(8, s.cin - c);
+        const int together = (std::min)(8, s.cin - c);
         float sum[8] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
         const float* first = in + c * plane;
         for (size_t i = 0; i < plane; i++) {
@@ -625,10 +624,10 @@ Runner::Runner(std::shared_ptr<const Model> model, Isa isa) : impl_(std::make_un
         const size_t rowTiles = (s.R + TILE_ROWS - 1) / TILE_ROWS, blocks = (s.N + TILE_COLS - 1) / TILE_COLS;
         if (s.kind == StepKind::Conv) {
             const size_t tiles = (s.cout + TILE_ROWS - 1) / TILE_ROWS;
-            stripe = std::max(stripe, static_cast<size_t>(s.K) * TILE_COLS + tiles * TILE_ROWS * TILE_COLS);
+            stripe = (std::max)(stripe, static_cast<size_t>(s.K) * TILE_COLS + tiles * TILE_ROWS * TILE_COLS);
         } else if (s.kind == StepKind::MatMulConst || s.kind == StepKind::MatMul) {
-            rows = std::max(rows, rowTiles * s.K * TILE_ROWS);
-            if (s.kind == StepKind::MatMul) columns = std::max(columns, blocks * s.K * TILE_COLS);
+            rows = (std::max)(rows, rowTiles * s.K * TILE_ROWS);
+            if (s.kind == StepKind::MatMul) columns = (std::max)(columns, blocks * s.K * TILE_COLS);
         }
     }
     impl_->stripeMemory.size(stripe);

@@ -458,14 +458,14 @@ bool Builder::arithmetic(const OnnxNode& node, BinaryOp op) {
     // the shape of the two spread over each other, dimension by dimension from the last
     const std::vector<int>& sa = m_.values[a].shape;
     const std::vector<int>& sb = m_.values[b].shape;
-    std::vector<int> shape(std::max(sa.size(), sb.size()), 1);
+    std::vector<int> shape((std::max)(sa.size(), sb.size()), 1);
     for (size_t i = 0; i < shape.size(); i++) {
         const int da = i < sa.size() ? sa[sa.size() - 1 - i] : 1;
         const int db = i < sb.size() ? sb[sb.size() - 1 - i] : 1;
         if (da != db && da != 1 && db != 1) {
             return fail(node, "the shapes " + shapeText(sa) + " and " + shapeText(sb) + " do not go together");
         }
-        shape[shape.size() - 1 - i] = std::max(da, db);
+        shape[shape.size() - 1 - i] = (std::max)(da, db);
     }
     Step* step = addStep(node, StepKind::Binary, {a, b}, shape);
     if (!step) return false;
@@ -924,7 +924,7 @@ void Builder::buffers() {
             busy.push_back(0);
             best = static_cast<int>(m_.slots.size()) - 1;
         }
-        m_.slots[best] = std::max(m_.slots[best], out.count);
+        m_.slots[best] = (std::max)(m_.slots[best], out.count);
         busy[best] = 1;
         out.slot = best;
         for (int v : m_.steps[s].in) {
