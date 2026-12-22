@@ -724,6 +724,16 @@ void checkCoreHelpers(bool& allPassed) {
                            "JSON text: a service's answer is one object that says ok as a real true; a whole member "
                            "takes 7 and refuses 1.5, 2^52+2 and the string \"7\"");
     }();
+    // ---- plain http refused before anything goes out ----
+    [&] {
+        std::string body = "x", why;
+        SCMiner::HttpAnswer answer;
+        const bool got = SCMiner::httpsGet("http://example.org/x", {}, body, why);
+        const bool posted = SCMiner::httpsPost("http://example.org/x", {}, "{}", answer);
+        allPassed &= check(!got && body.empty() && why == "Only https is accepted: http://example.org/x" && !posted &&
+                               answer.why == "Only https is accepted: http://example.org/x" && answer.status == 0,
+                           "Https: a GET and a POST to plain http are refused before anything goes out, and say so");
+    }();
 }
 
 }  // namespace selftest_detail

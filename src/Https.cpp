@@ -55,6 +55,14 @@ using https_detail::trim;
 using https_detail::wide;
 #endif
 
+// What every request is held to: an answer over plain http could come from
+// anybody. False, and `why`, for any other url.
+bool httpsOnly(const std::string& url, std::string& why) {
+    if (url.rfind("https://", 0) == 0) return true;
+    why = englishNote(TR_NOOP("Only https is accepted: {0}"), {url});
+    return false;
+}
+
 #ifdef _WIN32
 // The handles of one request and the headers it sends, the handles closed
 // in the reverse order they were opened, whichever of them came to be
@@ -79,10 +87,7 @@ struct WinHttp {
 // no request came of it.
 bool openRequest(const std::string& url, const wchar_t* verb, const std::vector<std::string>& headers, int sendMs,
                  bool unpack, WinHttp& h, std::string& why) {
-    if (url.rfind("https://", 0) != 0) {
-        why = englishNote(TR_NOOP("Only https is accepted: {0}"), {url});
-        return false;
-    }
+    if (!httpsOnly(url, why)) return false;
     const std::wstring wurl = wide(url);
     URL_COMPONENTS parts = {};
     parts.dwStructSize = sizeof(parts);
@@ -265,10 +270,7 @@ bool fetch(const std::string& url, std::string& body, std::string& why,
            const std::vector<std::string>& headers, bool unpack) {
     (void)unpack;
     body.clear();
-    if (url.rfind("https://", 0) != 0) {
-        why = englishNote(TR_NOOP("Only https is accepted: {0}"), {url});
-        return false;
-    }
+    if (!httpsOnly(url, why)) return false;
     QNetworkAccessManager manager;
     manager.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
     const QNetworkRequest request = requestFor(url, headers);
@@ -316,10 +318,7 @@ bool exchange(const std::string& url, const std::vector<std::string>& headers, c
               HttpAnswer& answer, std::int64_t cap,
               const std::function<void(std::int64_t, std::int64_t)>& progress) {
     answer = HttpAnswer{};
-    if (url.rfind("https://", 0) != 0) {
-        answer.why = englishNote(TR_NOOP("Only https is accepted: {0}"), {url});
-        return false;
-    }
+    if (!httpsOnly(url, answer.why)) return false;
     QNetworkAccessManager manager;
     manager.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
     const QNetworkRequest request = requestFor(url, headers);
