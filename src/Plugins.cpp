@@ -125,11 +125,17 @@ bool plainName(const std::string& name, size_t longest) {
 
 namespace {
 
+// How deep a table or a JSON text nests, both ways, and the most a counter and
+// a number field hold - clicked, typed or handed in alike
+constexpr int NESTING_MOST = 64;
+constexpr lua_Integer COUNTER_MOST = 999999;
+constexpr long long NUMBER_MOST = 999999999999LL;
+
 // ---- JSON and Lua, both ways -----------------------------------------------
 
 void pushJson(lua_State* L, const JsonValue& v, int depth) {
     luaL_checkstack(L, 4, "too deep");
-    if (depth > 64) {
+    if (depth > NESTING_MOST) {
         lua_pushnil(L);
         return;
     }
@@ -165,7 +171,7 @@ void pushJson(lua_State* L, const JsonValue& v, int depth) {
 // array, any other an object (number keys written as text). False, and
 // `why`, for what JSON has no word for - a function, a table in itself.
 bool toJson(lua_State* L, int index, std::string& out, int depth, std::string& why) {
-    if (depth > 64) {
+    if (depth > NESTING_MOST) {
         why = "nested too deep, or a table in itself";
         return false;
     }
@@ -1344,9 +1350,9 @@ struct Api {
         lua_Integer value = luaL_checkinteger(L, 3);
         UiState& state = *p->drawing_;
         if (state.clicked == id + ":-") value = (std::max<lua_Integer>)(0, value - 1);
-        if (state.clicked == id + ":+") value = (std::min<lua_Integer>)(999999, value + 1);
+        if (state.clicked == id + ":+") value = (std::min<lua_Integer>)(COUNTER_MOST, value + 1);
         const auto typed = state.numbers.find(id);
-        if (typed != state.numbers.end()) value = (std::max<long long>)(0, (std::min<long long>)(typed->second, 999999));
+        if (typed != state.numbers.end()) value = (std::max<long long>)(0, (std::min<long long>)(typed->second, COUNTER_MOST));
         UiItem& item = add(L, UiItem::Kind::Counter);
         item.id = id;
         item.text = label;
@@ -1362,10 +1368,10 @@ struct Api {
         Plugin* p = of(L);
         const std::string id = luaL_checkstring(L, 1);
         const std::string label = luaL_checkstring(L, 2);
-        long long value = (std::max<long long>)(0, (std::min<long long>)(luaL_checkinteger(L, 3), 999999999999LL));
+        long long value = (std::max<long long>)(0, (std::min<long long>)(luaL_checkinteger(L, 3), NUMBER_MOST));
         const UiState& state = *p->drawing_;
         const auto typed = state.numbers.find(id);
-        if (typed != state.numbers.end()) value = (std::max<long long>)(0, (std::min<long long>)(typed->second, 999999999999LL));
+        if (typed != state.numbers.end()) value = (std::max<long long>)(0, (std::min<long long>)(typed->second, NUMBER_MOST));
         UiItem& item = add(L, UiItem::Kind::Number);
         item.id = id;
         item.text = label;
