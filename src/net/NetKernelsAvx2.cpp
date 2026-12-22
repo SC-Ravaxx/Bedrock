@@ -157,46 +157,66 @@ void depthwiseColumnsAvx2(const float* r0, const float* r1, const float* r2, con
     }
 }
 
-inline __m256 postOne(__m256 x, const PostOp& op, __m256 v) {
-    const __m256 zero = _mm256_setzero_ps();
-    switch (op.kind) {
-        case POST_ADD: return _mm256_add_ps(x, v);
-        case POST_MUL: return _mm256_mul_ps(x, v);
-        case POST_SUB: return _mm256_sub_ps(x, v);
-        case POST_DIV: return _mm256_div_ps(x, v);
-        case POST_CLIP: return _mm256_min_ps(_mm256_max_ps(x, _mm256_set1_ps(op.a)), _mm256_set1_ps(op.b));
-        case POST_RELU: return _mm256_max_ps(x, zero);
-        case POST_HARDSWISH: {
-            const __m256 six = _mm256_set1_ps(6.0f);
-            const __m256 t = _mm256_min_ps(_mm256_max_ps(_mm256_add_ps(x, _mm256_set1_ps(3.0f)), zero), six);
-            return _mm256_div_ps(_mm256_mul_ps(x, t), six);
+// One op on every value of `rows` runs of n values, a run `stride` after the one before: `eight` makes eight results
+// from eight values and the op's number for their row. A run's last values, fewer than eight, go through it too
+template <class Eight>
+inline void overRuns(float* x, int rows, int n, int stride, const PostOp& op, int row, Eight eight) {
+    for (int r = 0; r < rows; r++) {
+        float* run = x + static_cast<long long>(r) * stride;
+        const __m256 v = _mm256_set1_ps(op.perRow ? op.perRow[row + r] : op.a);
+        int i = 0;
+        for (; i + 8 <= n; i += 8) _mm256_storeu_ps(run + i, eight(_mm256_loadu_ps(run + i), v));
+        if (i < n) {
+            float pad[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+            for (int j = 0; i + j < n; j++) pad[j] = run[i + j];
+            _mm256_storeu_ps(pad, eight(_mm256_loadu_ps(pad), v));
+            for (int j = 0; i + j < n; j++) run[i + j] = pad[j];
         }
-        case POST_HARDSIGMOID: {
-            const __m256 t = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(op.a), x), _mm256_set1_ps(op.b));
-            return _mm256_max_ps(_mm256_min_ps(t, _mm256_set1_ps(1.0f)), zero);
-        }
-        default: return x;
     }
 }
 
-void postAvx2(float* x, int n, const PostOp* ops, int count, int row) {
-    for (int i = 0; i < n; i += 8) {
-        const int left = n - i < 8 ? n - i : 8;
-        float pad[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-        float* at = x + i;
-        if (left < 8) {
-            for (int j = 0; j < left; j++) pad[j] = x[i + j];
-            at = pad;
+void postOpAvx2(float* x, int rows, int n, int stride, const PostOp* given, int row) {
+    const PostOp& op = *given;
+    const __m256 zero = _mm256_setzero_ps();
+    switch (op.kind) {
+        case POST_ADD:
+            overRuns(x, rows, n, stride, op, row, [](__m256 a, __m256 v) { return _mm256_add_ps(a, v); });
+            break;
+        case POST_MUL:
+            overRuns(x, rows, n, stride, op, row, [](__m256 a, __m256 v) { return _mm256_mul_ps(a, v); });
+            break;
+        case POST_SUB:
+            overRuns(x, rows, n, stride, op, row, [](__m256 a, __m256 v) { return _mm256_sub_ps(a, v); });
+            break;
+        case POST_DIV:
+            overRuns(x, rows, n, stride, op, row, [](__m256 a, __m256 v) { return _mm256_div_ps(a, v); });
+            break;
+        case POST_CLIP: {
+            const __m256 low = _mm256_set1_ps(op.a), high = _mm256_set1_ps(op.b);
+            overRuns(x, rows, n, stride, op, row,
+                     [low, high](__m256 a, __m256) { return _mm256_min_ps(_mm256_max_ps(a, low), high); });
+            break;
         }
-        __m256 value = _mm256_loadu_ps(at);
-        for (int k = 0; k < count; k++) {
-            const PostOp& op = ops[k];
-            value = postOne(value, op, _mm256_set1_ps(op.perRow ? op.perRow[row] : op.a));
+        case POST_RELU:
+            overRuns(x, rows, n, stride, op, row, [zero](__m256 a, __m256) { return _mm256_max_ps(a, zero); });
+            break;
+        case POST_HARDSWISH: {
+            const __m256 three = _mm256_set1_ps(3.0f), six = _mm256_set1_ps(6.0f);
+            overRuns(x, rows, n, stride, op, row, [zero, three, six](__m256 a, __m256) {
+                const __m256 t = _mm256_min_ps(_mm256_max_ps(_mm256_add_ps(a, three), zero), six);
+                return _mm256_div_ps(_mm256_mul_ps(a, t), six);
+            });
+            break;
         }
-        _mm256_storeu_ps(at, value);
-        if (left < 8) {
-            for (int j = 0; j < left; j++) x[i + j] = pad[j];
+        case POST_HARDSIGMOID: {
+            const __m256 alpha = _mm256_set1_ps(op.a), beta = _mm256_set1_ps(op.b), one = _mm256_set1_ps(1.0f);
+            overRuns(x, rows, n, stride, op, row, [zero, alpha, beta, one](__m256 a, __m256) {
+                const __m256 t = _mm256_add_ps(_mm256_mul_ps(alpha, a), beta);
+                return _mm256_max_ps(_mm256_min_ps(t, one), zero);
+            });
+            break;
         }
+        default: break;
     }
 }
 
@@ -237,7 +257,7 @@ void expsAvx2(float* x, int n) {
 }  // namespace
 
 const Kernels& avx2Kernels() {
-    static const Kernels k = {"avx2", tileAvx2, depthwiseTapsAvx2, depthwiseColumnsAvx2, postAvx2, expsAvx2};
+    static const Kernels k = {"avx2", tileAvx2, depthwiseTapsAvx2, depthwiseColumnsAvx2, postOpAvx2, expsAvx2};
     return k;
 }
 

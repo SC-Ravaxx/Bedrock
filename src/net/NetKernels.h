@@ -57,8 +57,9 @@ struct Kernels {
     // its product is fused; the first products of b and c are rounded on their own
     void (*depthwiseColumns)(const float* r0, const float* r1, const float* r2, const float* w, float start, int step,
                              float* out, int n);
-    // The post ops on a run of n values of output row `row`, one op after another
-    void (*post)(float* x, int n, const PostOp* ops, int count, int row);
+    // One post op on `rows` runs of n values each, a run `stride` values after the one before it, the first of
+    // them output row `row`
+    void (*postOp)(float* x, int rows, int n, int stride, const PostOp* op, int row);
     // x[i] = e^x[i] (NetExp.h)
     void (*exps)(float* x, int n);
 };

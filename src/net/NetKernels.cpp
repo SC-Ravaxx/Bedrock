@@ -119,36 +119,37 @@ void depthwiseColumnsPlain(const float* r0, const float* r1, const float* r2, co
     for (int i = 0; i < n; i++) out[i] = columnsOne(r0 + i * step, r1 + i * step, r2 + i * step, w, start);
 }
 
-void postPlain(float* x, int n, const PostOp* ops, int count, int row) {
-    for (int k = 0; k < count; k++) {
-        const PostOp& op = ops[k];
-        const float v = op.perRow ? op.perRow[row] : op.a;
+void postOpPlain(float* x, int rows, int n, int stride, const PostOp* given, int row) {
+    const PostOp& op = *given;
+    for (int r = 0; r < rows; r++) {
+        float* run = x + static_cast<size_t>(r) * stride;
+        const float v = op.perRow ? op.perRow[row + r] : op.a;
         switch (op.kind) {
-            case POST_ADD: for (int i = 0; i < n; i++) x[i] = x[i] + v; break;
-            case POST_MUL: for (int i = 0; i < n; i++) x[i] = x[i] * v; break;
-            case POST_SUB: for (int i = 0; i < n; i++) x[i] = x[i] - v; break;
-            case POST_DIV: for (int i = 0; i < n; i++) x[i] = x[i] / v; break;
+            case POST_ADD: for (int i = 0; i < n; i++) run[i] = run[i] + v; break;
+            case POST_MUL: for (int i = 0; i < n; i++) run[i] = run[i] * v; break;
+            case POST_SUB: for (int i = 0; i < n; i++) run[i] = run[i] - v; break;
+            case POST_DIV: for (int i = 0; i < n; i++) run[i] = run[i] / v; break;
             case POST_CLIP:
                 for (int i = 0; i < n; i++) {
-                    const float t = x[i] > op.a ? x[i] : op.a;
-                    x[i] = t < op.b ? t : op.b;
+                    const float t = run[i] > op.a ? run[i] : op.a;
+                    run[i] = t < op.b ? t : op.b;
                 }
                 break;
-            case POST_RELU: for (int i = 0; i < n; i++) x[i] = x[i] > 0.0f ? x[i] : 0.0f; break;
+            case POST_RELU: for (int i = 0; i < n; i++) run[i] = run[i] > 0.0f ? run[i] : 0.0f; break;
             case POST_HARDSWISH:
                 for (int i = 0; i < n; i++) {
-                    float t = x[i] + 3.0f;
+                    float t = run[i] + 3.0f;
                     t = t > 0.0f ? t : 0.0f;
                     t = t < 6.0f ? t : 6.0f;
-                    x[i] = (x[i] * t) / 6.0f;
+                    run[i] = (run[i] * t) / 6.0f;
                 }
                 break;
             case POST_HARDSIGMOID:
                 for (int i = 0; i < n; i++) {
-                    float t = op.a * x[i];
+                    float t = op.a * run[i];
                     t = t + op.b;
                     t = t < 1.0f ? t : 1.0f;
-                    x[i] = t > 0.0f ? t : 0.0f;
+                    run[i] = t > 0.0f ? t : 0.0f;
                 }
                 break;
             default: break;
@@ -159,7 +160,7 @@ void postPlain(float* x, int n, const PostOp* ops, int count, int row) {
 }  // namespace
 
 const Kernels& plainKernels() {
-    static const Kernels k = {"plain", tilePlain, depthwiseTapsPlain, depthwiseColumnsPlain, postPlain, expsPlain};
+    static const Kernels k = {"plain", tilePlain, depthwiseTapsPlain, depthwiseColumnsPlain, postOpPlain, expsPlain};
     return k;
 }
 

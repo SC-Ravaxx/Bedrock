@@ -243,6 +243,12 @@ void binaryRun(const float* a, bool moveA, const float* b, bool moveB, float* ou
     }
 }
 
+// The post ops on `rows` runs of n values each, a run `stride` values after the one before it, the first of them
+// output row `row`: every op over all of them before the next op
+void postOps(const Kernels& kernels, const std::vector<PostOp>& ops, float* x, int rows, int n, int stride, int row) {
+    for (const PostOp& op : ops) kernels.postOp(x, rows, n, stride, &op, row);
+}
+
 // How far a value of `shape` moves in its numbers for one step along each of the output's `rank` dimensions: its
 // own stride where it has the dimension in full, 0 where it has one index there (or no such dimension) and is
 // spread over the output's
@@ -308,10 +314,10 @@ void Runner::Impl::conv(const Step& s, const float* in, float* out) {
                                   B + static_cast<size_t>(k) * TILE_COLS, terms, sums + t * tileFloats, k > 0);
                 }
             }
+            postOps(*kernels, s.post, sums, s.cout, n, TILE_COLS, 0);
             for (int channel = 0; channel < s.cout; channel++) {
-                float* row = sums + static_cast<size_t>(channel) * TILE_COLS;
-                if (!s.post.empty()) kernels->post(row, n, s.post.data(), static_cast<int>(s.post.size()), channel);
-                std::memcpy(out + static_cast<size_t>(channel) * plane + first, row, n * sizeof(float));
+                std::memcpy(out + static_cast<size_t>(channel) * plane + first,
+                            sums + static_cast<size_t>(channel) * TILE_COLS, n * sizeof(float));
             }
         }
         stripeMemory.give(B);
@@ -330,9 +336,7 @@ void Runner::Impl::depthwise(const Step& s, const float* in, float* out) {
                 kernels->depthwiseTaps(in + c * planeIn, s.H, s.W, weights, s.kh, s.kw, s.sh, s.sw, s.pt, s.pl,
                                        s.start[c], plane, s.OH, s.OW);
             }
-            if (!s.post.empty()) {
-                kernels->post(plane, static_cast<int>(planeOut), s.post.data(), static_cast<int>(s.post.size()), c);
-            }
+            postOps(*kernels, s.post, plane, 1, static_cast<int>(planeOut), 0, c);
         }
     });
 }
@@ -348,12 +352,13 @@ void Runner::Impl::matMulConst(const Step& s, const float* in, float* out) {
             const int first = block * TILE_COLS, n = std::min<int>(TILE_COLS, s.N - first);
             const float* B = s.weights + static_cast<size_t>(block) * s.K * TILE_COLS;
             for (int t = 0; t < rowTiles; t++) {
+                const int firstRow = t * TILE_ROWS, rowsHere = std::min(TILE_ROWS, s.R - firstRow);
                 productTile(*kernels, A + static_cast<size_t>(t) * s.K * TILE_ROWS, B, s.K,
                             s.start ? s.start + first : nullptr, sums);
-                for (int r = t * TILE_ROWS; r < std::min(s.R, (t + 1) * TILE_ROWS); r++) {
-                    float* row = sums + (r - t * TILE_ROWS) * TILE_COLS;
-                    if (!s.post.empty()) kernels->post(row, n, s.post.data(), static_cast<int>(s.post.size()), r);
-                    std::memcpy(out + static_cast<size_t>(r) * s.N + first, row, n * sizeof(float));
+                postOps(*kernels, s.post, sums, rowsHere, n, TILE_COLS, firstRow);
+                for (int r = 0; r < rowsHere; r++) {
+                    std::memcpy(out + static_cast<size_t>(firstRow + r) * s.N + first, sums + r * TILE_COLS,
+                                n * sizeof(float));
                 }
             }
         }
@@ -583,7 +588,7 @@ void Runner::Impl::run(const Step& s) {
         case StepKind::SoftmaxLast: softmaxLast(s, in, out); break;
         case StepKind::ResizeNearest: resizeNearest(s, in, out); break;
     }
-    if (!s.post.empty()) kernels->post(out, static_cast<int>(count), s.post.data(), static_cast<int>(s.post.size()), 0);
+    postOps(*kernels, s.post, out, 1, static_cast<int>(count), 0, 0);
 }
 
 Runner::Runner(std::shared_ptr<const Model> model, Isa isa) : impl_(std::make_unique<Impl>()) {
