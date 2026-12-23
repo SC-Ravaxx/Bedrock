@@ -300,6 +300,10 @@ inline CaptureRegion regionOf(const cv::Rect& r) {
     region.height = r.height;
     return region;
 }
+// ...and back
+inline cv::Rect rectOf(const CaptureRegion& r) {
+    return cv::Rect(r.x, r.y, r.width, r.height);
+}
 
 // OverlayWindow.cpp
 // The screen point a mouse message carries. Signed, as everywhere else in

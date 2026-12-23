@@ -556,8 +556,7 @@ void Application::processScanWithGUI() {
     // once the winning candidate is settled, so it describes the reading
     // that is about to be logged and not whichever candidate came first.
     if (recognizedValue && takenFrom.area() > 0) {
-        const cv::Rect aim(signatureRegion_.x, signatureRegion_.y,
-                           signatureRegion_.width, signatureRegion_.height);
+        const cv::Rect aim = rectOf(signatureRegion_);
         scanLine_.offX = (takenFrom.x + takenFrom.width / 2) - (aim.x + aim.width / 2);
         scanLine_.offY = (takenFrom.y + takenFrom.height / 2) - (aim.y + aim.height / 2);
         scanLine_.outside = (std::max)({0,

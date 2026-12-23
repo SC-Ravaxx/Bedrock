@@ -4,6 +4,24 @@
 
 namespace SCMiner {
 
+// The primary monitor: where no game window and no monitor is named
+static cv::Rect primaryScreen() {
+    return cv::Rect(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+}
+
+// The monitor under `p` (the nearest one); none where Windows does not say - each caller has its own fallback
+static std::optional<cv::Rect> monitorAt(POINT p) {
+    if (HMONITOR monitor = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST)) {
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+        if (GetMonitorInfo(monitor, &info)) {
+            return cv::Rect(info.rcMonitor.left, info.rcMonitor.top, info.rcMonitor.right - info.rcMonitor.left,
+                            info.rcMonitor.bottom - info.rcMonitor.top);
+        }
+    }
+    return std::nullopt;
+}
+
 // The aim box for a game drawn in this viewport, in the proportions of a
 // 5120x1440 viewport: 352x180 with its centre at 2560,475 - centred on the
 // crosshair, a third of the way down - and 250 px of search margin around
@@ -33,7 +51,7 @@ bool Application::refreshAutoAim(bool announce) {
         viewport = *found;
     } else {
         // No game window yet: the primary monitor, until there is one
-        viewport = cv::Rect(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        viewport = primaryScreen();
     }
     if (viewport == aimViewport_) return false;
     aimViewport_ = viewport;
@@ -66,8 +84,7 @@ cv::Rect Application::allowedArea() const {
     // digits that resolve against the signature table get shown as a reading.
     // Bounding the search stops that at the source instead of trying to tell
     // a real reading from a false one after the fact.
-    const cv::Rect aim(signatureRegion_.x, signatureRegion_.y,
-                       signatureRegion_.width, signatureRegion_.height);
+    const cv::Rect aim = rectOf(signatureRegion_);
     cv::Rect area(aim.x - trackMargin_, aim.y - trackMargin_,
                   aim.width + 2 * trackMargin_, aim.height + 2 * trackMargin_);
 
@@ -76,15 +93,7 @@ cv::Rect Application::allowedArea() const {
     const POINT aimCentre{aim.x + aim.width / 2, aim.y + aim.height / 2};
     cv::Rect screen(GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                     GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
-    if (HMONITOR monitor = MonitorFromPoint(aimCentre, MONITOR_DEFAULTTONEAREST)) {
-        MONITORINFO info{};
-        info.cbSize = sizeof(info);
-        if (GetMonitorInfo(monitor, &info)) {
-            screen = cv::Rect(info.rcMonitor.left, info.rcMonitor.top,
-                              info.rcMonitor.right - info.rcMonitor.left,
-                              info.rcMonitor.bottom - info.rcMonitor.top);
-        }
-    }
+    if (auto monitor = monitorAt(aimCentre)) screen = *monitor;
     if (auto viewport = ScreenCapture::gameViewport()) {
         if (viewport->contains(cv::Point(aimCentre.x, aimCentre.y))) screen = *viewport;
     }
@@ -266,8 +275,7 @@ void Application::dropLock() {
 
 
 std::vector<Application::LabelCandidate> Application::captureSignatureCandidates(int maxCandidates) {
-    const cv::Rect fixedRect(signatureRegion_.x, signatureRegion_.y,
-                             signatureRegion_.width, signatureRegion_.height);
+    const cv::Rect fixedRect = rectOf(signatureRegion_);
 
     auto fixedOnly = [&]() -> std::vector<LabelCandidate> {
         lastScanTracked_ = false;
@@ -569,16 +577,8 @@ namespace app_detail {
 cv::Rect pictureFor(const CaptureRegion& aim) {
     if (auto viewport = ScreenCapture::gameViewport()) return *viewport;
     const POINT centre{aim.x + aim.width / 2, aim.y + aim.height / 2};
-    if (HMONITOR monitor = MonitorFromPoint(centre, MONITOR_DEFAULTTONEAREST)) {
-        MONITORINFO info{};
-        info.cbSize = sizeof(info);
-        if (GetMonitorInfo(monitor, &info)) {
-            return cv::Rect(info.rcMonitor.left, info.rcMonitor.top,
-                            info.rcMonitor.right - info.rcMonitor.left,
-                            info.rcMonitor.bottom - info.rcMonitor.top);
-        }
-    }
-    return cv::Rect(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    if (auto monitor = monitorAt(centre)) return *monitor;
+    return primaryScreen();
 }
 }  // namespace app_detail
 

@@ -790,6 +790,13 @@ void checkAppServices(bool& allPassed) {
                            "App: at the close a feedback message the player sent is waited for to its end, past the "
                            "time limit, and the 16 other requests are left behind at it");
     }();
+    // ---- the capture's rectangle back from its region ----
+    {
+        const cv::Rect box(-2560, -40, 1920, 1080);
+        allPassed &= check(App::rectOf(App::regionOf(box)) == box,
+                           "App: rectOf gives back the rectangle regionOf was given, left of and above the primary "
+                           "monitor too");
+    }
 }
 
 }  // namespace selftest_detail
