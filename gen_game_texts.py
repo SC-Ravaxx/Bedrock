@@ -116,16 +116,29 @@ def real_key(key):
 
 # --- what the game data says ------------------------------------------------
 bp_records = json.load(open(bp_path, encoding="utf-8"))
-all_records = [r for r in json.load(open(all_path, encoding="utf-8")) if not r.get("unreleased")]
-facts_of = {r["contract"]: r for r in all_records if r.get("contract")}   # "generator/debug" -> its facts
 blueprints = {b["tag"]: b for b in json.load(open(names_path, encoding="utf-8"))}
 reputation = json.load(open(reputation_path, encoding="utf-8"))
 entry_of = {c["key"]: c for c in reputation["contracts"]}    # "generator/debug" -> the rank it asks for, its terms
+# Every contract the game offers, and those it had on offer once ("unreleased", but in reputation.json): logs from then
+# name them, so the payout tables at the end go by them too
+all_records = [r for r in json.load(open(all_path, encoding="utf-8"))
+               if not r.get("unreleased") or r.get("contract") in entry_of]
+facts_of = {r["contract"]: r for r in all_records if r.get("contract")}   # "generator/debug" -> its facts
+offered_texts = {real_key(r[field]) for r in all_records if not r.get("unreleased") for field in ("titleKey", "descKey")}
+
+
+def told_by(r, field):
+    """The key of the title or description a contract has a say in, "" for
+    none: one the game no longer offers has none in a text of one it offers.
+    A text only such contracts use keeps its marks, should one come back"""
+    k = real_key(r[field])
+    return "" if r.get("unreleased") and k in offered_texts else k
+
 
 usage = defaultdict(lambda: {"bp": 0, "none": 0})   # per title or description key
 for r in all_records:
     for field in ("titleKey", "descKey"):
-        k = real_key(r[field])
+        k = told_by(r, field)
         if k:
             usage[k]["bp" if r["bp"] else "none"] += 1
 
@@ -654,10 +667,10 @@ marks = OrderedDict()                     # the game's key -> what is added to i
 report = defaultdict(int)
 bp_by_title, bp_by_desc = defaultdict(list), defaultdict(list)
 for r in bp_records:
-    if real_key(r["titleKey"]):
-        bp_by_title[real_key(r["titleKey"])].append(r)
-    if real_key(r["descKey"]):
-        bp_by_desc[real_key(r["descKey"])].append(r)
+    if told_by(r, "titleKey"):
+        bp_by_title[told_by(r, "titleKey")].append(r)
+    if told_by(r, "descKey"):
+        bp_by_desc[told_by(r, "descKey")].append(r)
 
 for key, records in bp_by_title.items():
     tags = sorted({t for r in records for p in r["pools"] for t in p["items"] if (blueprints.get(t) or {}).get("name")})
@@ -675,8 +688,8 @@ for key, records in bp_by_desc.items():
 star_titles = {k for k in bp_by_title if usage[k]["none"] > 0}
 desc_users = defaultdict(list)
 for r in all_records:
-    if real_key(r["descKey"]):
-        desc_users[real_key(r["descKey"])].append(r)
+    if told_by(r, "descKey"):
+        desc_users[told_by(r, "descKey")].append(r)
 for key, users in desc_users.items():
     if key in marks or usage[key]["bp"] > 0:
         continue
@@ -878,7 +891,7 @@ def term_lines(users):
     return [line for line in (kind(entries) for kind in kinds) if line]
 
 
-# Every description of a released contract gets a few lines above its
+# Every description of a contract gets a few lines above its
 # blueprints where it has them: the word and the most enemy ships any of the
 # contracts using it puts up at once (enemy groups only), then what it brings
 # and its terms.
@@ -897,16 +910,11 @@ def difficulty_lines(users):
     return NL.join(lines)
 
 
-released_desc_users = defaultdict(list)
 title_users = defaultdict(list)
 for r in all_records:
-    if r.get("unreleased"):
-        continue
-    if real_key(r["descKey"]):
-        released_desc_users[real_key(r["descKey"])].append(r)
-    if real_key(r["titleKey"]):
-        title_users[real_key(r["titleKey"])].append(r)
-for key, users in released_desc_users.items():
+    if told_by(r, "titleKey"):
+        title_users[told_by(r, "titleKey")].append(r)
+for key, users in desc_users.items():
     line = difficulty_lines(users)
     # (Hockrow's hard black box runs name their title as their description too)
     if not line or not game[key].strip() or key in title_users:
