@@ -8,9 +8,9 @@ namespace selftest_detail {
 namespace {
 
 // Someone else's global.ini while Bedrock's file is ticked on and off, in the channel folder checkGameTexts made (its
-// Data.p4k, user.cfg set to english, no global.ini) - one with nothing of the game's English in it, so none to write
-// into: copied in its own folder to global.ini.before-bedrock and back; the newest one copied; never one over
-// another; nothing written where it cannot be copied; a game in another language left alone
+// Data.p4k, user.cfg set to english, no global.ini): copied in its own folder to global.ini.before-bedrock and back;
+// the newest one copied; never one over another; nothing written where it cannot be copied; a game in a language with
+// no texts left alone
 void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
     using SCMiner::GameTexts;
     const std::filesystem::path folder = channel / "Data" / "localization" / "english";
@@ -34,14 +34,14 @@ void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
     const GameTexts::Outcome ticked = GameTexts::write(channel, none);
     const std::string stands = readFile(place);
     const bool packSaved = readFile(saved) == pack && GameTexts::isOurs(stands) &&
-                           stands.find("pack_key") == std::string::npos;
+                           stands.compare(0, pack.size(), pack) == 0;
     writeFile(place, newer);   // the pack's updater, while Bedrock's file is on
     GameTexts::write(channel, none);
     const bool newestSaved = readFile(saved) == newer && GameTexts::isOurs(readFile(place));
     const GameTexts::Outcome unticked = GameTexts::remove(channel);
     allPassed &= check(ticked.written && packSaved && newestSaved && readFile(place) == newer && !there(saved),
-                       "a language file that is not English is copied to global.ini.before-bedrock byte for byte and "
-                       "not written into, the newest one after its update, and put back when unticked (" + ticked.note +
+                       "a language file is copied to global.ini.before-bedrock byte for byte and keeps its lines in "
+                       "the game, the newest one after its update, and is put back when unticked (" + ticked.note +
                            " / " + unticked.note + ")");
 
     // each case below on files of its own: a probe that breaks one rule flips its check alone
@@ -69,7 +69,8 @@ void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
     writeFile(channel / "USER.cfg", "g_language = german_(germany)\r\n");
     const GameTexts::Outcome german = GameTexts::write(channel, none);
     allPassed &= check(!german.written && readFile(place) == newer && !there(saved),
-                       "with the game in another language the pack is not moved (" + german.note + ")");
+                       "with the game in a language that has no texts the pack of another is not moved (" + german.note +
+                           ")");
     writeFile(channel / "USER.cfg", cfg);
     std::filesystem::remove(place, ec);
 }
@@ -137,6 +138,68 @@ void checkGameTextTerms(bool& allPassed) {
                        "a blueprint handed out before the contract is completed says so");
 }
 
+// Lines a pack has word for word as the game does: what makes it an English one
+std::string sameWords(const std::string& end) {
+    std::string text;
+    for (int i = 0; i < 40; i++) text += "same" + std::to_string(i) + "=The game's words" + end;
+    return text;
+}
+
+// The line of a key in a global.ini, without its end
+std::string iniLine(const std::string& text, const std::string& key) {
+    const std::string body = text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? text.substr(3) : text;
+    for (std::string line : SCMiner::TextTools::split(body, '\n')) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.compare(0, key.size() + 1, key + "=") == 0) return line;
+    }
+    return "no " + key;
+}
+
+// Bedrock's texts put into a translation: the pack's words stay, the marks behind them. title and withP as below.
+void checkTranslationMerge(bool& allPassed, const std::string& title, const std::string& withP) {
+    using SCMiner::GameTexts;
+    const auto missing = [](int) { return false; };
+    const std::string head = "=Item Type: Cooler\\nSize: 1\\nGrade: C\\nClass: Military\r\n";
+    const std::string bracer = "item_NameCOOL_AEGS_S01_Bracer", tundra = "item_NameCOOL_JSPN_S01_Tundra",
+                      polar = "item_NameCOOL_JSPN_S01_Polar", spark = "item_NameMISL_S01_CS_FSKI_Spark";
+    const std::string lacking = SCMiner::GAME_TEXT_MARKS[SCMiner::GAME_TEXT_MARK_COUNT - 1].key;
+    const std::string game = title + "=Suit Up\r\n" + withP + "=Text\r\n" + lacking + "=Another contract\r\n" + bracer +
+                             "=Bracer\r\nitem_DescCOOL_AEGS_S01_Bracer" + head + tundra +
+                             "=Tundra\r\nitem_DescCOOL_JSPN_S01_Tundra" + head + polar +
+                             "=Polar\r\nitem_DescCOOL_JSPN_S01_Polar" + head + spark +
+                             "=Spark I Missile\r\nitem_DescMISL_S01_CS_FSKI_Spark=Size: 1\\nTracking Signal: Cross "
+                             "Section\r\nhud_word=Resistance:\r\n";
+    const std::string shortP = withP.substr(0, withP.size() - 2);
+    const std::string before = "hud_word=Widerstand:\n; ein Kommentar\n", after = "packs_own_key=Neu\n";
+    const std::string pack = before + title + "=Zieh dich an <EM4>[BP]</EM4>\n" + shortP + "=Der Text\n" + bracer +
+                             "=Klammer\n" + tundra + "=Tundra S1 Milit\xC3\xA4r C\n" + polar + "=[MIL-S1-C] Polar\n" + spark +
+                             "=Funke I Rakete\n" + after;
+    std::string merged, own;
+    int named = 0;
+    const int marked = GameTexts::merge(pack, game, missing, merged, true, true, &named);
+    GameTexts::compose(game, missing, own, true, true);
+    // what Bedrock puts behind the game's words, it puts behind the pack's
+    const std::string behindTitle = iniLine(own, title).substr(title.size() + 8);
+    const std::string behindText = iniLine(own, withP).substr(withP.size() + 5);
+    allPassed &= check(behindTitle.rfind(" <EM4>[BP", 0) == 0 && behindText.find("BLUEPRINTS") != std::string::npos &&
+                           iniLine(merged, title) == title + "=Zieh dich an" + behindTitle &&
+                           iniLine(merged, shortP) == shortP + "=Der Text" + behindText,
+                       "in a translation a contract keeps the pack's words, Bedrock's mark behind them, and a [BP] of the "
+                       "pack's own goes (" + iniLine(merged, title) + ")");
+    allPassed &= check(iniLine(merged, bracer) == bracer + "=Mil/1/C Klammer" &&
+                           iniLine(merged, spark) == spark + "=[CS1] Funke Rakete" &&
+                           iniLine(merged, tundra) == iniLine(pack, tundra) &&
+                           iniLine(merged, polar) == iniLine(pack, polar) && named == 2,
+                       "...and an item's name has Bedrock's prefix before the pack's, but for one that says its size or "
+                       "grade itself (" + iniLine(merged, bracer) + ")");
+    const std::string last = iniLine(own, GameTexts::MARKER_KEY);
+    allPassed &= check(marked == 3 && merged.compare(0, before.size(), before) == 0 &&
+                           merged.substr(merged.size() - std::min(merged.size(), (after + iniLine(own, lacking) + "\n" +
+                                                                                  last).size())) ==
+                               after + iniLine(own, lacking) + "\n" + last,
+                       "...every other line is the pack's byte for byte, and what it lacks comes behind its last one");
+}
+
 // Bedrock's texts put into an English pack (GameTexts::merge), text in and text out: one owner a text. What is
 // Bedrock's is held against its own file of the same game text (compose), so the marks' wording is free to change.
 // title: a contract's title Bedrock marks; withP: a description it marks, whose key carries ',P'
@@ -150,10 +213,11 @@ void checkTextMerge(bool& allPassed, const std::string& title, const std::string
     const std::string game = bom + title + "=Suit Up\r\n" + withP + "=Text\r\n" + lacking + "=Another contract\r\n" +
                              bracer + "=Bracer \r\nitem_DescCOOL_AEGS_S01_Bracer" + head + tundra +
                              "=Tundra\r\nitem_DescCOOL_JSPN_S01_Tundra" + head + polar +
-                             "=Polar\r\nitem_DescCOOL_JSPN_S01_Polar" + head + "hud_word=Resistance:\r\n";
+                             "=Polar\r\nitem_DescCOOL_JSPN_S01_Polar" + head + "hud_word=Resistance:\r\n" +
+                             sameWords("\r\n");
     // LF, an order of its own, a comment, an empty line, no line end at the end, and its own marks on the contracts
     const std::string shortP = withP.substr(0, withP.size() - 2);
-    const std::string pack = bom + "; A pack's comment = kept\n" + tundra + "=M1C Tundra\n" + bracer +
+    const std::string pack = bom + "; A pack's comment = kept\n" + sameWords("\n") + tundra + "=M1C Tundra\n" + bracer +
                              "=Bracer\n\n" + title + "=Suit Up <EM4>[10 Rep] [BP]</EM4>\n" + shortP +
                              "=Text\\n\\n<EM4>Potential Blueprints</EM4>\\n- A\nhud_word=Res:\npacks_own_key=Added";
     std::string merged, own;
@@ -225,6 +289,70 @@ void checkTextMerge(bool& allPassed, const std::string& title, const std::string
                        "a file VerseKit writes into is known by its lines, a pack with [BP] of its own is not one");
 }
 
+// The game's text as a translation has it: a third of the values the game's still, the contract in its own words
+std::string asTranslation(std::string text) {
+    for (int i = 170; i < 500; i++) {
+        const std::string key = "\r\nk" + std::to_string(i) + "=", words = "a line of text to squeeze";
+        const size_t at = text.find(key + words);
+        if (at != std::string::npos) text.replace(at + key.size(), words.size(), "eine Zeile Text");
+    }
+    const std::string contract = "=A contract\r\n";
+    const size_t at = text.find(contract);
+    return at == std::string::npos ? "no contract" : text.replace(at, contract.size(), "=Ein Auftrag\r\n");
+}
+
+// A game set to another language, in the channel folder of checkGameTexts: its Data.p4k has `game` in English and
+// `french` for french_(france)
+void checkOtherLanguages(bool& allPassed, const std::filesystem::path& channel, const std::string& game,
+                         const std::string& french, const std::string& title) {
+    using SCMiner::GameTexts;
+    const std::filesystem::path root = channel / "Data" / "localization";
+    const std::filesystem::path english = root / "english" / "global.ini", german = root / "german_(germany)" / "global.ini";
+    const std::vector<bool> none(SCMiner::CRAFT_BLUEPRINT_COUNT);
+    const std::string toGerman = "r_x = 1\r\ng_language = german_(germany)\r\n", pack = asTranslation(game);
+    std::error_code ec;
+    std::filesystem::create_directories(english.parent_path(), ec);
+    std::filesystem::create_directories(german.parent_path(), ec);
+    const auto marked = [&title](const std::filesystem::path& file, const char* words) {
+        const std::string text = readFile(file);
+        return GameTexts::isOurs(text) && iniLine(text, title).rfind(title + "=" + words + " <EM4>[BP", 0) == 0;
+    };
+
+    // English first, over a pack; then the player sets the game to German, where another pack stands
+    writeFile(channel / "USER.cfg", "g_language = english\r\n");
+    writeFile(english, game);
+    const bool inEnglish = GameTexts::write(channel, none).written && marked(english, "A contract");
+    writeFile(channel / "USER.cfg", toGerman);
+    writeFile(german, pack);
+    const GameTexts::Outcome switched = GameTexts::write(channel, none);
+    allPassed &= check(switched.written && marked(german, "Ein Auftrag") &&
+                           readFile(german.string() + GameTexts::SAVED_PACK) == pack &&
+                           readFile(channel / "USER.cfg") == toGerman,
+                       "a game set to another language has Bedrock's marks in the pack of its folder, and user.cfg stays "
+                       "as it is (" + switched.note + ")");
+    allPassed &= check(inEnglish && readFile(english) == game &&
+                           !std::filesystem::exists(english.string() + GameTexts::SAVED_PACK, ec),
+                       "Bedrock's file goes out of the folder of a language the player has left, the pack there back");
+    writeFile(channel / "USER.cfg", "g_language = english\r\n");
+    GameTexts::remove(channel);
+    allPassed &= check(readFile(german) == pack && readFile(english) == game &&
+                           !std::filesystem::exists(german.string() + GameTexts::SAVED_PACK, ec),
+                       "unticked, Bedrock's file goes out of every language's folder");
+    std::filesystem::remove_all(root, ec);
+
+    // no pack: the archive's own text in that language, where it has one
+    writeFile(channel / "USER.cfg", "g_language = french_(france)\r\n");
+    const GameTexts::Outcome own = GameTexts::write(channel, none);
+    const std::vector<std::filesystem::path> written =
+        GameTexts::spellings(channel, {"data", "Localization", "french_(france)", "global.ini"});
+    allPassed &= check(own.written && written.size() == 1 && marked(written.empty() ? root : written[0], "Un contrat") &&
+                           iniLine(readFile(written.empty() ? root : written[0]), "k1") == iniLine(french, "k1"),
+                       "with no pack in the folder of the game's language the marks go into the game's own text in it (" +
+                           own.note + ")");
+    GameTexts::remove(channel);
+    std::filesystem::remove_all(root, ec);
+}
+
 // An English pack in the game's folder while Bedrock's boxes are ticked and unticked, in the channel folder of
 // checkGameTexts: `game` is the text in its Data.p4k, `title` the one contract Bedrock knows there
 void checkMarkedPack(bool& allPassed, const std::filesystem::path& channel, const std::string& game,
@@ -277,21 +405,17 @@ void checkMarkedPack(bool& allPassed, const std::filesystem::path& channel, cons
                        "when unticked (" + unticked.note + ")");
 
     // a translation in the english folder: a third of its values the game's still
-    std::string german = game;
-    for (int i = 170; i < 500; i++) {
-        const std::string key = "\r\nk" + std::to_string(i) + "=";
-        german = changed(german, key + "a line of text to squeeze", key + "eine Zeile Text");
-    }
+    const std::string german = asTranslation(game);
     writeFile(place, german);
-    const GameTexts::Outcome aside = GameTexts::write(channel, none);
+    const GameTexts::Outcome into = GameTexts::write(channel, none);
     const std::string stands = readFile(place);
-    const bool gamesOwn = aside.written && readFile(saved) == german &&
-                          stands.find("eine Zeile Text") == std::string::npos &&
-                          stands.find("=A contract <EM4>[BP") != std::string::npos;
+    const bool stays = into.written && readFile(saved) == german && GameTexts::isOurs(stands) &&
+                       iniLine(stands, "k170") == "k170=eine Zeile Text" &&
+                       iniLine(stands, title).rfind(title + "=Ein Auftrag <EM4>[BP", 0) == 0;
     GameTexts::remove(channel);
-    allPassed &= check(gamesOwn && readFile(place) == german && filesThere() == 1,
-                       "a translation in the english folder is not written into: the game's own text with the marks "
-                       "stands in for it until unticked (" + aside.note + ")");
+    allPassed &= check(stays && readFile(place) == german && filesThere() == 1,
+                       "a translation in the english folder stays in the game with Bedrock's marks behind its words, and "
+                       "comes back byte for byte (" + into.note + ")");
 
     // VerseKit's lines, in a pack and in Bedrock's own file
     const std::string menu = "Frontend_PU_Version,P=Alpha 5.0\\nVerseKit 5.13.1\n";
@@ -571,20 +695,20 @@ void checkGameTexts(bool& allPassed) {
                                "without the names the game's text comes back as it is, and a name gets its prefix once");
         }
 
-        std::string cfg, language;
-        bool changed = false;
-        allPassed &= check(GameTexts::wantEnglish(cfg, language, changed) && changed && cfg == "g_language = english\r\n",
+        std::string cfg;
+        bool added = false;
+        allPassed &= check(GameTexts::gameLanguage(cfg, added) == "english" && added && cfg == "g_language = english\r\n",
                            "an empty user.cfg is told g_language = english");
         cfg = "r_displayinfo = 0\r\ng_languageAudio = english";
-        allPassed &= check(GameTexts::wantEnglish(cfg, language, changed) && changed &&
+        allPassed &= check(GameTexts::gameLanguage(cfg, added) == "english" && added &&
                                cfg == "r_displayinfo = 0\r\ng_languageAudio = english\r\ng_language = english\r\n",
                            "g_languageAudio is not g_language");
-        cfg = "g_language = english\r\n";
-        allPassed &= check(GameTexts::wantEnglish(cfg, language, changed) && !changed,
+        cfg = "g_language = English\r\n";
+        allPassed &= check(GameTexts::gameLanguage(cfg, added) == "english" && !added,
                            "a user.cfg that asks for english is left as it is");
         cfg = "g_language=german_(germany)\n";
-        const bool english = GameTexts::wantEnglish(cfg, language, changed);
-        allPassed &= check(!english && !changed && language == "german_(germany)",
+        const std::string language = GameTexts::gameLanguage(cfg, added);
+        allPassed &= check(!added && language == "german_(germany)" && cfg == "g_language=german_(germany)\n",
                            "a game set to another language is not changed (got: " + language + ")");
 
         // A ZIP64 archive the way Data.p4k is made: one entry stored, one a
@@ -616,11 +740,14 @@ void checkGameTexts(bool& allPassed) {
         };
         entry("Data\\Test\\plain.txt", 0, plain, plain.size(), false);
         entry("Data\\Localization\\english\\global.ini", 100, packed, ini.size(), true);
+        std::string french = title + "=Un contrat\r\n";
+        for (int i = 0; i < 9; i++) french += "k" + std::to_string(i) + "=une ligne\r\n";
+        entry("Data\\Localization\\french_(france)\\global.ini", 0, french, french.size(), false);
         const uint64_t dirAt = zip.size();
         zip += dir;
         const uint64_t end64At = zip.size();
         put32(zip, 0x06064b50); put64(zip, 44); put16(zip, 45); put16(zip, 45); put32(zip, 0); put32(zip, 0);
-        put64(zip, 2); put64(zip, 2); put64(zip, dir.size()); put64(zip, dirAt);
+        put64(zip, 3); put64(zip, 3); put64(zip, dir.size()); put64(zip, dirAt);
         put32(zip, 0x07064b50); put32(zip, 0); put64(zip, end64At); put32(zip, 1);
         put32(zip, 0x06054b50); put16(zip, 0xFFFF); put16(zip, 0xFFFF); put16(zip, 0xFFFF); put16(zip, 0xFFFF);
         put32(zip, 0xFFFFFFFFu); put32(zip, 0xFFFFFFFFu); put16(zip, 0);
@@ -720,7 +847,8 @@ void checkGameTexts(bool& allPassed) {
         const GameTexts::Outcome german = GameTexts::write(channel, none);
         allPassed &= check(!german.written && german.note.find("german_(germany)") != std::string::npos &&
                                GameTexts::spellings(channel, steps).empty() && cfgFiles() == 1,
-                           "a USER.cfg set to another language is read in its spelling, and nothing is written");
+                           "a USER.cfg set to a language that has no texts is read in its spelling, and nothing is "
+                           "written (" + german.note + ")");
 
         // A patch after Bedrock's file was written: the channel's Data.p4k
         // newer than the file, and still for a while since - the file stands
@@ -759,7 +887,9 @@ void checkGameTexts(bool& allPassed) {
         }
         checkGameTextTerms(allPassed);
         checkTextMerge(allPassed, title, withP);
+        checkTranslationMerge(allPassed, title, withP);
         checkMarkedPack(allPassed, channel, ini, title);
+        checkOtherLanguages(allPassed, channel, ini, french, title);
     }
 }
 

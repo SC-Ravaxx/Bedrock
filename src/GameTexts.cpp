@@ -1,11 +1,12 @@
 // Bedrock's global.ini for the game: the marks and name prefixes put into the
-// game's own text out of Data.p4k, or into an English language pack, written,
-// removed and renewed after a patch.
+// game's own text out of Data.p4k, or into a language pack, written, removed
+// and renewed after a patch.
 #include "GameTexts.h"
 #include "Lang.h"
 
 #include "AppPaths.h"
 #include "GameFiles.h"
+#include "LanguageFile.h"
 #include "CraftingData.h"
 #include "GameTextMarks.h"
 #include "LocalTime.h"
@@ -19,6 +20,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <string_view>
 #include <unordered_map>
@@ -26,8 +28,13 @@
 namespace SCMiner {
 namespace {
 
+using LanguageFile::afterBom;
+using LanguageFile::bareKey;
+using LanguageFile::nextLine;
+using LanguageFile::trimmed;
+using FileLine = LanguageFile::Line;
+
 constexpr const char* DOT = " \xC2\xB7 ";       // " · " in UTF-8
-constexpr const char* ARCHIVE_NAME = "Data\\Localization\\english\\global.ini";
 
 // What is still to get is blue - <EM4>, the highlight the game's own English
 // text uses and the mobiGlas shows light blue - and what is owned is plain.
@@ -38,54 +45,7 @@ constexpr const char* ARCHIVE_NAME = "Data\\Localization\\english\\global.ini";
 // arrows - all empty boxes). Blue against plain is the whole choice.
 std::string stillToGet(const std::string& text) { return "<EM4>" + text + "</EM4>"; }
 
-// "Foxwell_..._Desc,P" and "Foxwell_..._Desc" are one key to the game
-std::string bare(std::string_view key) {
-    std::string k = TextTools::lowerAscii(std::string(key));
-    if (k.size() > 2 && k.compare(k.size() - 2, 2, ",p") == 0) k.resize(k.size() - 2);
-    return k;
-}
-
-// One line of a global.ini, "key=value", and how it ends: CR-LF, LF, or
-// nothing at the end of the file. A comment or an empty line has no key.
-struct FileLine {
-    std::string_view text;   // without its end
-    std::string_view end;
-    std::string_view key, value;
-};
-
-// Where the first line begins: the BOM belongs to the file, not to its key
-size_t afterBom(std::string_view file) { return file.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0; }
-
-// The line at `at`, which goes on to the next one; false at the file's end
-bool nextLine(std::string_view file, size_t& at, FileLine& line) {
-    if (at >= file.size()) return false;
-    const size_t lf = file.find('\n', at);
-    const size_t next = lf == std::string_view::npos ? file.size() : lf + 1;
-    size_t last = lf == std::string_view::npos ? next : lf;
-    if (last < next && last > at && file[last - 1] == '\r') last--;
-    line.text = file.substr(at, last - at);
-    line.end = file.substr(last, next - last);
-    const size_t eq = line.text.find('=');
-    const bool keyed = eq != std::string_view::npos && eq > 0;
-    line.key = keyed ? line.text.substr(0, eq) : std::string_view();
-    line.value = keyed ? line.text.substr(eq + 1) : std::string_view();
-    at = next;
-    return true;
-}
-
 // --- The names (see namePrefixes) ---
-
-// Spaces round a value, the no-break one too: "Class:" and a U+00A0 before
-// "Competition" is how the QuikCool's description has it
-std::string trimmed(std::string s) {
-    for (;;) {
-        if (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.erase(0, 1);
-        else if (s.compare(0, 2, "\xC2\xA0") == 0) s.erase(0, 2);
-        else if (!s.empty() && (s.back() == ' ' || s.back() == '\t')) s.pop_back();
-        else if (s.size() >= 2 && s.compare(s.size() - 2, 2, "\xC2\xA0") == 0) s.resize(s.size() - 2);
-        else return s;
-    }
-}
 
 // One line of the head the game writes over an item's description -
 // "Item Type: Cooler\nManufacturer: ...\nSize: 1\nGrade: D\nClass: Military" -
@@ -194,54 +154,104 @@ bool endsWith(const std::string& s, const std::string& end) {
 
 // --- The texts Bedrock writes (merge) ---
 
-// A text of the game's that is Bedrock's to write
-struct OwnLine {
-    std::string line;         // the game's, with the mark behind the value or the prefix before it
-    std::string_view value;   // the game's alone
-    bool mark = false;        // a contract's text; an item's name where not
+// A text of the game's that is Bedrock's to write: a contract's, with the mark
+// that goes behind it, or an item's name, with the prefix that goes before it
+struct OwnText {
+    std::string_view key, value;   // the game's line
+    const char* mark = nullptr;    // null for a name
+    std::string prefix;
 };
 
-// Every text of the game's Bedrock writes, in the game's order, and where each
-// stands in that list by its key (bare)
-struct OwnLines {
-    std::vector<OwnLine> lines;
+// All of them, in the game's order, and where each stands in that list by its
+// key (bareKey)
+struct OwnTexts {
+    std::vector<OwnText> texts;
     std::unordered_map<std::string, size_t> byKey;
 };
 
-OwnLines ownLines(const std::string& game, const GameTexts::OwnedFn& owned, bool marks, bool names) {
+OwnTexts ownTexts(const std::string& game, bool marks, bool names) {
     // The marks by key, without the ',P' some keys carry, which a patch has
     // been known to add or drop
     static const auto markOf = [] {
         std::unordered_map<std::string, const char*> m;
-        for (int i = 0; i < GAME_TEXT_MARK_COUNT; i++) m.emplace(bare(GAME_TEXT_MARKS[i].key), GAME_TEXT_MARKS[i].text);
+        for (int i = 0; i < GAME_TEXT_MARK_COUNT; i++) m.emplace(bareKey(GAME_TEXT_MARKS[i].key), GAME_TEXT_MARKS[i].text);
         return m;
     }();
     const std::unordered_map<std::string, std::string> prefixes =
         names ? GameTexts::namePrefixes(game) : std::unordered_map<std::string, std::string>();
-    OwnLines own;
+    OwnTexts own;
     FileLine line;
     for (size_t at = afterBom(game); nextLine(game, at, line);) {
         if (line.key.empty()) continue;
-        std::string key = bare(line.key);
-        OwnLine one{std::string(line.text), line.value, false};
+        std::string key = bareKey(line.key);
+        OwnText one{line.key, line.value, nullptr, std::string()};
         const auto mark = markOf.find(key);
         const auto prefix = prefixes.find(TextTools::lowerAscii(std::string(line.key)));
         if (marks && mark != markOf.end()) {
-            one.line += GameTexts::render(mark->second, std::string(line.value), owned);
-            one.mark = true;
+            one.mark = mark->second;
         } else if (prefix != prefixes.end() && line.value.compare(0, prefix->second.size(), prefix->second) != 0) {
-            // the prefix goes in front of the game's value - once - and a
-            // missile's size stands in it alone
-            const std::string& front = prefix->second;
-            const std::string name(line.value);
-            one.line = std::string(line.key) + "=" + front;
-            one.line += front[0] == '[' ? withoutSizeNumeral(name, front) : name;
+            one.prefix = prefix->second;
         } else {
             continue;
         }
-        if (own.byKey.emplace(std::move(key), own.lines.size()).second) own.lines.push_back(std::move(one));
+        if (own.byKey.emplace(std::move(key), own.texts.size()).second) own.texts.push_back(std::move(one));
     }
     return own;
+}
+
+// The line of one of them, in the words of `value` - the game's, or a
+// translation's: the mark behind them, or the prefix before them, and a
+// missile's size in that alone
+std::string ownLine(const OwnText& own, std::string_view key, const std::string& value,
+                    const GameTexts::OwnedFn& owned) {
+    const std::string front = std::string(key) + "=" + own.prefix;
+    if (own.mark) return front + value + GameTexts::render(own.mark, value, owned);
+    return front + (own.prefix[0] == '[' ? withoutSizeNumeral(value, own.prefix) : value);
+}
+
+// --- What a pack keeps of its own where Bedrock writes (merge) ---
+
+// A translation's text without the [BP] it carries itself, as Bedrock's goes
+// behind it: the Korean pack has one on 41 of the titles Bedrock marks
+std::string withoutPacksTag(std::string text) {
+    for (const std::string tag : {" <EM4>[BP]</EM4>", "<EM4>[BP]</EM4>", " [BP]", "[BP]"}) {
+        for (size_t at; (at = text.find(tag)) != std::string::npos;) text.erase(at, tag.size());
+    }
+    return text;
+}
+
+// A name's words: its runs of ASCII letters and digits
+std::vector<std::string> wordsOf(std::string_view name) {
+    std::vector<std::string> words(1);
+    for (const char c : name) {
+        if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) words.back() += c;
+        else if (!words.back().empty()) words.emplace_back();
+    }
+    if (words.back().empty()) words.pop_back();
+    return words;
+}
+
+// A translation's name that says its item's size or grade itself: a word with
+// a figure in it that the game's own name lacks - "AbsoluteZero S2 Competition
+// B", "[CMP-S2-B] ... (AbsoluteZero)" - or the grade alone at the end. Measured
+// on 23 Dec 2026: 216 names of the Italian pack and 463 of the Korean one, none
+// of the six other translations'.
+bool saysItsGrade(std::string_view name, std::string_view games) {
+    const std::vector<std::string> words = wordsOf(name), known = wordsOf(games);
+    for (const std::string& word : words) {
+        if (std::find(known.begin(), known.end(), word) != known.end()) continue;
+        if (word.find_first_of("0123456789") != std::string::npos) return true;
+        if (&word == &words.back() && word.size() == 1 && word[0] >= 'A' && word[0] <= 'D') return true;
+    }
+    return false;
+}
+
+// An item's name that stays as the pack has it: in an English one a name it
+// changed (blanks at the ends, which a pack's tool may have cut off, are no
+// change), in a translation one that says the size or grade itself
+bool keepsItsName(std::string_view name, std::string_view games, bool english) {
+    if (!english) return saysItsGrade(name, games);
+    return trimmed(std::string(name)) != trimmed(std::string(games));
 }
 
 // --- The files, as the game finds them ---
@@ -259,9 +269,27 @@ bool sameName(const std::filesystem::path& a, const std::filesystem::path& b) {
     return fold(a.native()) == fold(b.native());
 }
 
-const std::vector<std::string>& targetSteps() {
-    static const std::vector<std::string> steps = {"data", "Localization", "english", "global.ini"};
-    return steps;
+// The language a game runs in that its user.cfg does not set to another
+constexpr const char* ENGLISH = "english";
+// In a step of spellings(): any name
+constexpr const char* ANY_NAME = "*";
+
+// Where the game reads the texts of a language
+std::vector<std::string> targetSteps(const std::string& language) {
+    return {"data", "Localization", language, "global.ini"};
+}
+
+// ...the file it opens there, in the spelling there is
+std::filesystem::path targetOf(const std::filesystem::path& channel, const std::string& language) {
+    return GameTexts::placeFor(channel, targetSteps(language));
+}
+
+// The language this channel's game is set to
+std::string languageOf(const std::filesystem::path& channel) {
+    std::string cfg;
+    WholeFile::read(GameTexts::placeFor(channel, {"user.cfg"}), cfg);
+    bool added = false;
+    return GameTexts::gameLanguage(cfg, added);
 }
 
 // --- Someone else's file - a language pack - copied, and back (write, remove) ---
@@ -274,10 +302,9 @@ std::filesystem::path savedPlace(const std::filesystem::path& file) {
     return saved;
 }
 
-// The copies there are, in every spelling of the folders and the name
-const std::vector<std::string>& savedSteps() {
-    static const std::vector<std::string> steps = {"data", "Localization", "english",
-                                                   std::string("global.ini") + GameTexts::SAVED_PACK};
+std::vector<std::string> savedSteps(const std::string& language) {
+    std::vector<std::string> steps = targetSteps(language);
+    steps.back() += GameTexts::SAVED_PACK;
     return steps;
 }
 
@@ -298,9 +325,10 @@ bool savePack(const std::filesystem::path& pack, std::string& why) {
 
 // One copy a pack, the newest: an older one in another spelling of the name
 // (only under Linux can it stand beside the new one) goes
-void dropOlderCopies(const std::filesystem::path& channel, const std::vector<std::filesystem::path>& copies) {
+void dropOlderCopies(const std::filesystem::path& channel, const std::string& language,
+                     const std::vector<std::filesystem::path>& copies) {
     for (const auto& copy : copies) {
-        for (const auto& saved : GameTexts::spellings(channel, savedSteps())) {
+        for (const auto& saved : GameTexts::spellings(channel, savedSteps(language))) {
             std::error_code same, ignored;
             const bool newest = std::filesystem::equivalent(saved, copy, same);
             if (saved.parent_path() != copy.parent_path() || newest || same) continue;
@@ -309,7 +337,7 @@ void dropOlderCopies(const std::filesystem::path& channel, const std::vector<std
     }
 }
 
-// What stands in a channel's language folder, in every spelling of it there is
+// What stands in the folder of a language, in every spelling of it there is
 // (only under Linux can there be two)
 struct Standing {
     std::vector<std::filesystem::path> ours;    // Bedrock's
@@ -319,15 +347,15 @@ struct Standing {
     std::filesystem::path unread;               // one that cannot be read: whose it is, nobody knows
 };
 
-Standing standing(const std::filesystem::path& channel) {
+Standing standing(const std::filesystem::path& channel, const std::string& language) {
     Standing there;
     const auto read = [&there](const std::filesystem::path& file) {
         std::string text;
         if (!WholeFile::read(file, text)) there.unread = file;
         return text;
     };
-    const std::filesystem::path inGame = GameTexts::target(channel);
-    for (const auto& one : GameTexts::spellings(channel, targetSteps())) {
+    const std::filesystem::path inGame = targetOf(channel, language);
+    for (const auto& one : GameTexts::spellings(channel, targetSteps(language))) {
         std::string present = read(one);
         there.verseKits = there.verseKits || GameTexts::isVerseKits(present);
         if (GameTexts::isOurs(present)) {
@@ -340,7 +368,7 @@ Standing standing(const std::filesystem::path& channel) {
         }
     }
     if (!there.packs.empty()) return there;
-    const std::vector<std::filesystem::path> copies = GameTexts::spellings(channel, savedSteps());
+    const std::vector<std::filesystem::path> copies = GameTexts::spellings(channel, savedSteps(language));
     const auto newest = std::max_element(copies.begin(), copies.end(), [](const auto& a, const auto& b) {
         std::error_code ignored;
         return std::filesystem::last_write_time(a, ignored) < std::filesystem::last_write_time(b, ignored);
@@ -357,9 +385,10 @@ std::string now() {
     return LocalTime::text("%H:%M");
 }
 
-// The game's own text for this channel, out of its Data.p4k - or out of the
-// copy kept in Bedrock's data folder, while the archive is the same one
-bool baseText(const std::filesystem::path& channel, std::string& text, std::string& error) {
+// The game's own text for this channel in a language, out of its Data.p4k - or
+// out of the copy kept in Bedrock's data folder, while the archive is the same
+bool baseText(const std::filesystem::path& channel, const std::string& language, std::string& text,
+              std::string& error) {
     const std::filesystem::path archive = GameTexts::placeFor(channel, {"Data.p4k"});
     std::error_code ec;
     const auto size = std::filesystem::file_size(archive, ec);
@@ -370,22 +399,26 @@ bool baseText(const std::filesystem::path& channel, std::string& text, std::stri
     const auto time = std::filesystem::last_write_time(archive, ec);
     const std::string stamp = std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count());
     // one copy per channel: LIVE and PTU are different builds
-    const std::filesystem::path copy = GameTexts::keptText(channel);
+    const std::filesystem::path copy = GameTexts::keptText(channel, language);
     const std::filesystem::path copyStamp = std::filesystem::path(copy).replace_extension(".txt");
     std::string kept;
     if (WholeFile::read(copyStamp, kept) && kept == stamp && WholeFile::read(copy, text) && !text.empty()) return true;
-    if (!P4kReader::read(archive, ARCHIVE_NAME, text, error)) return false;
+    if (!P4kReader::read(archive, "Data\\Localization\\" + language + "\\global.ini", text, error)) return false;
     // kept for the next time; a copy that could not be written only costs
     // the next write another read of the archive
     if (WholeFile::write(copy, text)) WholeFile::write(copyStamp, stamp);
     return true;
 }
 
-// The game's own text for this channel; false, with the note that says why
-bool gameText(const std::filesystem::path& channel, std::string& text, std::string& note) {
+// The game's own text for this channel in a language; false, with the note that
+// says why. The archive of 5.0 has English alone: a game set to another
+// language shows the texts of a pack.
+bool gameText(const std::filesystem::path& channel, const std::string& language, std::string& text,
+              std::string& note) {
     std::string error;
-    if (baseText(channel, text, error)) return true;
-    note = englishNote(TR_NOOP("Game text unreadable: {0}"), {error});
+    if (baseText(channel, language, text, error)) return true;
+    note = language == ENGLISH ? englishNote(TR_NOOP("Game text unreadable: {0}"), {error})
+                               : englishNote(TR_NOOP("No texts for game language {0} - Nothing written"), {language});
     return false;
 }
 
@@ -402,19 +435,73 @@ bool putInto(const std::string& ground, const std::string& game, const std::vect
     return false;
 }
 
+// Bedrock's file out of a language's folder, and the pack back in its place
+GameTexts::Outcome removeFrom(const std::filesystem::path& channel, const std::string& language) {
+    GameTexts::Outcome o;
+    const Standing there = standing(channel, language);
+    if (!there.unread.empty()) {
+        o.note = unreadNote(there.unread);
+        return o;
+    }
+    const std::vector<std::filesystem::path> copies = GameTexts::spellings(channel, savedSteps(language));
+    std::error_code ec;
+    // The pack first, back under its own name and so over Bedrock's file -
+    // where no other pack stands by now: that one stays, and the copy with it
+    const bool back = there.packs.empty() && !copies.empty();
+    if (back) {
+        for (const auto& copy : copies) {
+            std::filesystem::path name = copy;
+            name.replace_extension();   // global.ini, in the spelling it had
+            std::filesystem::rename(copy, name, ec);
+            if (ec) {
+                o.note = englishNote(TR_NOOP("Cannot put the language pack back: {0}"), {ec.message()});
+                return o;
+            }
+        }
+    }
+    // ...then Bedrock's, read again: where the pack came back it is the pack
+    std::error_code failed;
+    for (const auto& one : there.ours) {
+        std::string present;
+        if (!WholeFile::read(one, present) || !GameTexts::isOurs(present)) continue;
+        std::filesystem::remove(one, ec);
+        if (ec) failed = ec;
+    }
+    if (failed) o.note = englishNote(TR_NOOP("Cannot remove the file: {0}"), {failed.message()});
+    else if (back) o.note = TR_NOOP("Language pack put back - Active from next start");
+    else if (!copies.empty()) o.note = TR_NOOP("Another pack is installed - Saved copy kept too");
+    else if (!there.packs.empty()) o.note = TR_NOOP("Another language file is installed - Left untouched");
+    else if (there.ours.empty()) o.note = TR_NOOP("Game shows its own texts");
+    else o.note = TR_NOOP("Removed - Game shows its own texts from next start");
+    return o;
+}
+
+// ...out of the folder of every language but the one the game reads, where the
+// player has set the game to another since
+void leaveOtherLanguages(const std::filesystem::path& channel, const std::string& language) {
+    std::set<std::string> others;
+    for (const auto& steps : {targetSteps(ANY_NAME), savedSteps(ANY_NAME)}) {
+        for (const auto& file : GameTexts::spellings(channel, steps)) {
+            const std::string name = GameFiles::textOf(file.parent_path().filename());
+            if (!TextTools::sameAscii(name, language)) others.insert(TextTools::lowerAscii(name));
+        }
+    }
+    for (const std::string& other : others) removeFrom(channel, other);
+}
+
 }  // namespace
 
 std::vector<std::filesystem::path> GameTexts::spellings(const std::filesystem::path& base,
                                                        const std::vector<std::string>& steps) {
     std::vector<std::filesystem::path> found = {base};
     for (size_t s = 0; s < steps.size() && !found.empty(); s++) {
-        const std::filesystem::path step = steps[s];
-        const bool last = s + 1 == steps.size();
+        const std::filesystem::path step = GameFiles::pathOf(steps[s]);
+        const bool any = steps[s] == ANY_NAME, last = s + 1 == steps.size();
         std::vector<std::filesystem::path> next;
         for (const auto& dir : found) {
             std::error_code ec;
             for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-                if (!sameName(it->path().filename(), step)) continue;
+                if (!any && !sameName(it->path().filename(), step)) continue;
                 std::error_code kind;
                 if (last ? it->is_regular_file(kind) : it->is_directory(kind)) next.push_back(it->path());
             }
@@ -424,18 +511,15 @@ std::vector<std::filesystem::path> GameTexts::spellings(const std::filesystem::p
     return found;
 }
 
-std::filesystem::path GameTexts::keptText(const std::filesystem::path& channel) {
-    return AppPaths::data() / ("game_text_" + channel.filename().string() + ".ini");
+std::filesystem::path GameTexts::keptText(const std::filesystem::path& channel, const std::string& language) {
+    const std::string which = language == ENGLISH ? std::string() : "_" + language;
+    return AppPaths::data() / ("game_text_" + channel.filename().string() + which + ".ini");
 }
 
 std::filesystem::path GameTexts::placeFor(const std::filesystem::path& base, const std::vector<std::string>& steps) {
     std::filesystem::path at = base;
     for (const auto& step : steps) at = GameFiles::child(at, step);
     return at;
-}
-
-std::filesystem::path GameTexts::target(const std::filesystem::path& channel) {
-    return placeFor(channel, targetSteps());
 }
 
 std::string GameTexts::render(const char* text, const std::string& value, const OwnedFn& owned) {
@@ -497,45 +581,43 @@ std::string GameTexts::render(const char* text, const std::string& value, const 
 
 int GameTexts::merge(const std::string& pack, const std::string& game, const OwnedFn& owned, std::string& out,
                      bool marks, bool names, int* named) {
-    const OwnLines own = ownLines(game, owned, marks, names);
-    std::vector<bool> placed(own.lines.size());
+    const OwnTexts own = ownTexts(game, marks, names);
+    const bool english = isEnglish(pack, game);
+    std::vector<bool> placed(own.texts.size());
     int marked = 0, renamed = 0;
     const size_t bom = afterBom(pack);
     out.clear();
     out.reserve(pack.size() + 512 * 1024);
     out.append(pack, 0, bom);
-    const auto put = [&](size_t i, std::string_view end) {
-        out += own.lines[i].line;
+    const auto put = [&](size_t i, std::string_view key, const std::string& value, std::string_view end) {
+        out += ownLine(own.texts[i], key, value, owned);
         out += end;
-        placed[i] = true;
-        (own.lines[i].mark ? marked : renamed)++;
+        (own.texts[i].mark ? marked : renamed)++;
     };
     std::string_view nl;   // the pack's own line end, its first line's
     FileLine line;
     for (size_t at = bom; nextLine(pack, at, line);) {
         if (nl.empty()) nl = line.end;
-        const auto mine = line.key.empty() ? own.byKey.end() : own.byKey.find(bare(line.key));
-        if (mine != own.byKey.end()) {
-            // a name the pack changed is the pack's; blanks at its ends, which
-            // a pack's tool may have cut off, are no change
-            const OwnLine& text = own.lines[mine->second];
-            const bool changed = trimmed(std::string(line.value)) != trimmed(std::string(text.value));
-            if (text.mark || !changed) {
-                put(mine->second, line.end);
-                continue;
-            }
-            placed[mine->second] = true;
+        const auto mine = line.key.empty() ? own.byKey.end() : own.byKey.find(bareKey(line.key));
+        const OwnText* text = mine == own.byKey.end() ? nullptr : &own.texts[mine->second];
+        if (text) placed[mine->second] = true;
+        if (!text || (!text->mark && keepsItsName(line.value, text->value, english))) {
+            out += line.text;
+            out += line.end;
+        } else if (english) {
+            // the game's words, without the marks an English pack puts on them
+            put(mine->second, text->key, std::string(text->value), line.end);
+        } else {
+            put(mine->second, line.key, withoutPacksTag(std::string(line.value)), line.end);
         }
-        out += line.text;
-        out += line.end;
     }
     if (nl.empty()) nl = "\n";
     const auto endLine = [&] {
         if (out.size() > bom && out.back() != '\n') out += nl;
     };
     endLine();
-    for (size_t i = 0; i < own.lines.size(); i++) {
-        if (!placed[i]) put(i, nl);
+    for (size_t i = 0; i < own.texts.size(); i++) {
+        if (!placed[i]) put(i, own.texts[i].key, std::string(own.texts[i].value), nl);
     }
     // The last line is Bedrock's: a key the game never asks for, that says
     // whose file this is - and so whose it is to rewrite or take away
@@ -553,14 +635,15 @@ int GameTexts::merge(const std::string& pack, const std::string& game, const Own
 constexpr double ENGLISH_SHARE = 0.8;
 
 bool GameTexts::isEnglish(const std::string& pack, const std::string& game) {
+    if (pack == game) return true;
     std::unordered_map<std::string, std::string_view> values;
     FileLine line;
     for (size_t at = afterBom(game); nextLine(game, at, line);) {
-        if (!line.key.empty()) values.emplace(bare(line.key), line.value);
+        if (!line.key.empty()) values.emplace(bareKey(line.key), line.value);
     }
     size_t shared = 0, same = 0;
     for (size_t at = afterBom(pack); nextLine(pack, at, line);) {
-        const auto found = line.key.empty() ? values.end() : values.find(bare(line.key));
+        const auto found = line.key.empty() ? values.end() : values.find(bareKey(line.key));
         if (found == values.end()) continue;
         shared++;
         if (found->second == line.value) same++;
@@ -622,8 +705,8 @@ bool GameTexts::isOurs(const std::string& text) {
            text.find("<EM4>BLUEPRINTS</EM4>") != std::string::npos;
 }
 
-bool GameTexts::wantEnglish(std::string& cfg, std::string& language, bool& changed) {
-    changed = false;
+std::string GameTexts::gameLanguage(std::string& cfg, bool& added) {
+    added = false;
     size_t at = 0;
     while (at < cfg.size()) {
         size_t end = cfg.find('\n', at);
@@ -638,8 +721,10 @@ bool GameTexts::wantEnglish(std::string& cfg, std::string& language, bool& chang
                 const size_t v0 = value.find_first_not_of(" \t\"");
                 const size_t v1 = value.find_last_not_of(" \t\r\"");
                 value = (v0 == std::string::npos) ? std::string() : value.substr(v0, v1 - v0 + 1);
-                language = value;
-                return TextTools::lowerAscii(value) == "english";
+                // (the game's folders are named in ASCII: a file saved in
+                // another code page cannot name one)
+                if (std::any_of(value.begin(), value.end(), [](char c) { return (unsigned char)c > 0x7E; })) value.clear();
+                return TextTools::sameAscii(value, ENGLISH) ? ENGLISH : value;
             }
         }
         at = end + 1;
@@ -649,29 +734,26 @@ bool GameTexts::wantEnglish(std::string& cfg, std::string& language, bool& chang
     const std::string nl = cfg.find("\r\n") != std::string::npos || cfg.empty() ? "\r\n" : "\n";
     if (!cfg.empty() && cfg.back() != '\n') cfg += nl;
     cfg += "g_language = english" + nl;
-    language = "english";
-    changed = true;
-    return true;
+    added = true;
+    return ENGLISH;
 }
 
 bool GameTexts::build(const std::filesystem::path& channel, const std::vector<bool>& owned,
                       std::string& text, int& marked, std::string& note, bool marks, bool names) {
     std::string game;
-    return gameText(channel, game, note) && putInto(game, game, owned, marks, names, text, marked, note);
+    return gameText(channel, ENGLISH, game, note) && putInto(game, game, owned, marks, names, text, marked, note);
 }
 
 GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const std::vector<bool>& owned, bool marks,
                                     bool names) {
     Outcome o;
     const std::filesystem::path cfgPath = placeFor(channel, {"user.cfg"});
-    std::string cfg, language;
+    std::string cfg;
     WholeFile::read(cfgPath, cfg);
     bool cfgChanged = false;
-    if (!wantEnglish(cfg, language, cfgChanged)) {
-        o.note = englishNote(TR_NOOP("Game language is {0} - Marks are English only"), {language});
-        return o;
-    }
-    const Standing there = standing(channel);
+    const std::string language = gameLanguage(cfg, cfgChanged);
+    leaveOtherLanguages(channel, language);
+    const Standing there = standing(channel, language);
     if (there.verseKits) {
         o.note = TR_NOOP("Not written - Another app edits the file");
         return o;
@@ -686,20 +768,22 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
         return o;
     };
     if (!there.unread.empty()) return failed(unreadNote(there.unread));
-    std::string game, text, why;
+    std::string game, ground, text, why;
     int marked = 0;
-    if (!gameText(channel, game, why)) return failed(why);
+    if (!gameText(channel, ENGLISH, game, why)) return failed(why);
     // (not a copy with VerseKit's lines, from before that was left alone: with
     // them in it Bedrock's own file would be left alone from then on)
-    const bool intoPack = isEnglish(there.pack, game) && !isVerseKits(there.pack);
-    if (!putInto(intoPack ? there.pack : game, game, owned, marks, names, text, marked, why)) return failed(why);
+    const bool intoPack = !there.pack.empty() && !isVerseKits(there.pack);
+    if (intoPack) ground = there.pack;
+    else if (!gameText(channel, language, ground, why)) return failed(why);
+    if (!putInto(ground, game, owned, marks, names, text, marked, why)) return failed(why);
     for (const auto& pack : there.packs) {
         if (!savePack(pack, why)) return failed(why);
         copies.push_back(savedPlace(pack));
     }
     // Written beside and then put in place: a game starting this very moment
     // reads the old file or the new one, never half of one
-    const std::filesystem::path file = target(channel);
+    const std::filesystem::path file = targetOf(channel, language);
     std::filesystem::create_directories(file.parent_path(), ec);
     std::filesystem::path fresh = file;
     fresh += ".bedrock";
@@ -717,18 +801,16 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
     if (ec) return failed(englishNote(TR_NOOP("Cannot place the file: {0}"), {ec.message()}));
     // One global.ini, the one the game opens: Bedrock's or a pack's in another
     // spelling goes - the pack's copy is made
-    for (const auto& one : spellings(channel, targetSteps())) {
+    for (const auto& one : spellings(channel, targetSteps(language))) {
         const bool placed = std::filesystem::equivalent(one, file, ec);
         if (!placed && !ec) std::filesystem::remove(one, ignored);
     }
-    dropOlderCopies(channel, copies);
+    dropOlderCopies(channel, language, copies);
     o.written = true;
     if (cfgChanged && !WholeFile::write(cfgPath, cfg)) {
         o.note = TR_NOOP("Written, but g_language = english could not be set in user.cfg");
     } else if (intoPack) {
         o.note = TR_NOOP("Active in language pack from next start");
-    } else if (!there.packs.empty()) {
-        o.note = TR_NOOP("Language pack saved - Back when unticked");
     } else {
         o.note = englishNote(TR_NOOP("Active in game from next start (written {0})"), {now()});
     }
@@ -736,43 +818,9 @@ GameTexts::Outcome GameTexts::write(const std::filesystem::path& channel, const 
 }
 
 GameTexts::Outcome GameTexts::remove(const std::filesystem::path& channel) {
-    Outcome o;
-    const Standing there = standing(channel);
-    if (!there.unread.empty()) {
-        o.note = unreadNote(there.unread);
-        return o;
-    }
-    const std::vector<std::filesystem::path> copies = spellings(channel, savedSteps());
-    std::error_code ec;
-    // The pack first, back under its own name and so over Bedrock's file -
-    // where no other pack stands by now: that one stays, and the copy with it
-    const bool back = there.packs.empty() && !copies.empty();
-    if (back) {
-        for (const auto& copy : copies) {
-            std::filesystem::path name = copy;
-            name.replace_extension();   // global.ini, in the spelling it had
-            std::filesystem::rename(copy, name, ec);
-            if (ec) {
-                o.note = englishNote(TR_NOOP("Cannot put the language pack back: {0}"), {ec.message()});
-                return o;
-            }
-        }
-    }
-    // ...then Bedrock's, read again: where the pack came back it is the pack
-    std::error_code failed;
-    for (const auto& one : there.ours) {
-        std::string present;
-        if (!WholeFile::read(one, present) || !isOurs(present)) continue;
-        std::filesystem::remove(one, ec);
-        if (ec) failed = ec;
-    }
-    if (failed) o.note = englishNote(TR_NOOP("Cannot remove the file: {0}"), {failed.message()});
-    else if (back) o.note = TR_NOOP("Language pack put back - Active from next start");
-    else if (!copies.empty()) o.note = TR_NOOP("Another pack is installed - Saved copy kept too");
-    else if (!there.packs.empty()) o.note = TR_NOOP("Another language file is installed - Left untouched");
-    else if (there.ours.empty()) o.note = TR_NOOP("Game shows its own texts");
-    else o.note = TR_NOOP("Removed - Game shows its own texts from next start");
-    return o;
+    const std::string language = languageOf(channel);
+    leaveOtherLanguages(channel, language);
+    return removeFrom(channel, language);
 }
 
 long long GameTexts::outdatedSince(const std::filesystem::path& channel, std::chrono::seconds settled) {
@@ -782,7 +830,7 @@ long long GameTexts::outdatedSince(const std::filesystem::path& channel, std::ch
     // still being written to: the launcher's patch is not over, and what
     // stands in the archive now is neither build
     if (std::filesystem::file_time_type::clock::now() - archive < settled) return 0;
-    for (const auto& one : spellings(channel, targetSteps())) {
+    for (const auto& one : spellings(channel, targetSteps(languageOf(channel)))) {
         std::error_code e;
         const auto written = std::filesystem::last_write_time(one, e);
         if (e || written >= archive) continue;

@@ -292,7 +292,6 @@ No component class and grade in this game text	Keine Komponentenklasse und -stuf
 Another language file is installed - Left untouched	Eine andere Sprachdatei ist installiert - Nicht angetastet
 
 # src/GameTexts.cpp  GameTexts::write
-Game language is {0} - Marks are English only	Spielsprache ist {0} - Markierungen gibt es nur auf Englisch
 
 # src/GameTexts.cpp  GameTexts::write
 Cannot place the file: {0}	Datei kann nicht abgelegt werden: {0}

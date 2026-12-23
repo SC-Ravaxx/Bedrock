@@ -29,20 +29,26 @@ namespace SCMiner {
 // already: "Spark I Missile" is "[CS1] Spark Missile".
 //
 // How: the game reads data\Localization\english\global.ini beside Data.p4k in
-// place of its own when user.cfg says g_language = english. The file written
-// there is the game's own text, byte for byte, taken out of Data.p4k (and
-// kept in Bedrock's data folder until the game's files change), with the
-// marks of GameTextMarks.h added at the end of their values, the names'
-// prefixes at the start of theirs, and one line of Bedrock's own at the very
-// end. Nothing else is changed.
+// place of its own when user.cfg says g_language = english. Where no language
+// pack stands there the file written is the game's own text, byte for byte,
+// taken out of Data.p4k (and kept in Bedrock's data folder until the game's
+// files change), with the marks of GameTextMarks.h added at the end of their
+// values, the names' prefixes at the start of theirs, and one line of
+// Bedrock's own at the very end. Nothing else is changed.
 //
-// A language pack - anyone else's global.ini, such as StarStrings - keeps its
-// place in the game: where it is English, Bedrock's texts are put into it,
-// one owner a text (merge). A contract Bedrock marks is the game's own
-// wording with the mark, an item's name the pack's where the pack changed it,
-// else the game's behind Bedrock's prefix, and all the rest the pack's, byte
-// for byte. A translation is not written into - the marks are English -: the
-// file is then the game's own text with them.
+// A language pack - anyone else's global.ini, such as StarStrings or a
+// translation - keeps its place in the game, and Bedrock's texts are put into
+// it, one owner a text (merge). In an English pack a contract Bedrock marks is
+// the game's own wording with the mark, and an item's name the pack's where the
+// pack changed it, else the game's behind Bedrock's prefix. In a translation
+// both keep the pack's words: the mark goes behind them, and the prefix before
+// a name, but for one that says its size or grade itself. All the rest is the
+// pack's, byte for byte.
+//
+// Which file: the one the game reads, in the folder of the language user.cfg
+// sets (g_language), english where it sets none. Where that folder has no pack,
+// the game's own text in that language is written, if Data.p4k has one. Bedrock's
+// file in the folder of a language the player has left goes, its pack back.
 //
 // Whose file it is decides everything: one Bedrock wrote (that last line, or
 // the list heading an older hand-made one carried) is rewritten and, when the
@@ -52,8 +58,8 @@ namespace SCMiner {
 // and it goes back when Bedrock's goes. A pack put in place again meanwhile
 // (its updater) is the new copy at the next write - one copy, the newest.
 // Never over a pack: one that stands there when Bedrock's goes is left, the
-// copy too. Left alone: a game set to another language, and a file VerseKit
-// writes into - it puts its lines back within seconds, and two would fight.
+// copy too. Left alone: a file VerseKit writes into - it puts its lines back
+// within seconds, and two would fight.
 //
 // Spelling: the game asks Windows for its files, and Windows - and Wine, which
 // runs the game under Linux - finds them in any case: data\Localization and
@@ -81,14 +87,14 @@ public:
         std::string note;          // one line for the Blueprints window
     };
 
-    // Writes <channel>\data\Localization\english\global.ini - channel is the
-    // folder of the game's Data.p4k and Game.log (LIVE, PTU, ...). owned: one
-    // flag per CRAFT_BLUEPRINTS row. marks: the contracts' marks; names: the
-    // components' and missiles' prefixes - one of them at least. Slow the
+    // Writes <channel>\data\Localization\<language>\global.ini - channel is
+    // the folder of the game's Data.p4k and Game.log (LIVE, PTU, ...). owned:
+    // one flag per CRAFT_BLUEPRINTS row. marks: the contracts' marks; names:
+    // the components' and missiles' prefixes - one of them at least. Slow the
     // first time per game build (the game's text comes out of the 160 GB
     // archive), quick after. A language pack standing there is copied first
-    // (SAVED_PACK) and, an English one, written into; where that cannot be
-    // done the pack stays in the game as it was, and the note says so.
+    // (SAVED_PACK) and written into; where that cannot be done the pack stays
+    // in the game as it was, and the note says so.
     static Outcome write(const std::filesystem::path& channel, const std::vector<bool>& owned, bool marks = true,
                          bool names = false);
     // What write() puts there where no pack stands, without putting it
@@ -114,9 +120,9 @@ public:
     // The pieces, public for the self-test
     static std::string render(const char* text, const std::string& value, const OwnedFn& owned);
     // A language pack with Bedrock's marks and/or names in it, as said above:
-    // one owner a text, `game` the game's own text of the build. What the pack
-    // lacks of Bedrock's comes behind its last line. Returns how many texts
-    // carry a mark, and puts how many names Bedrock wrote in `named`.
+    // one owner a text, `game` the game's own English text of the build. What
+    // the pack lacks of Bedrock's comes behind its last line. Returns how many
+    // texts carry a mark, and puts how many names Bedrock wrote in `named`.
     static int merge(const std::string& pack, const std::string& game, const OwnedFn& owned, std::string& out,
                      bool marks = true, bool names = false, int* named = nullptr);
     // The game's own text with them: no pack, nothing changed before
@@ -135,12 +141,13 @@ public:
     static std::unordered_map<std::string, std::string> namePrefixes(const std::string& base);
     // Bedrock's file, by its last line - or the list heading of a hand-made one
     static bool isOurs(const std::string& text);
-    // user.cfg as the game needs it for this: g_language english, added when
-    // missing. False, with the language in `language`, when another one is set.
-    static bool wantEnglish(std::string& cfg, std::string& language, bool& changed);
+    // The language the game is set to in user.cfg, which names the folder it
+    // reads its texts from. Where none is set, `g_language = english` is put
+    // into `cfg`, as the game reads no file without it, and `added` says so.
+    static std::string gameLanguage(std::string& cfg, bool& added);
     // Every file below `base` the game could take for base\steps: each step
-    // matched in any case. Under Windows one at most; under Linux there can
-    // be several (data\ and Data\ side by side).
+    // matched in any case, "*" by any name. Under Windows one at most; under
+    // Linux there can be several (data\ and Data\ side by side).
     static std::vector<std::filesystem::path> spellings(const std::filesystem::path& base,
                                                         const std::vector<std::string>& steps);
     // The one the game opens, found as Wine finds it: each step as spelt when
@@ -148,11 +155,11 @@ public:
     // where nothing is there yet, where Bedrock puts it (the spelling given).
     static std::filesystem::path placeFor(const std::filesystem::path& base, const std::vector<std::string>& steps);
     // The copy of a channel's text Bedrock keeps in its data folder,
-    // game_text_<channel folder's name>.ini (the Wallet reads names from it)
-    static std::filesystem::path keptText(const std::filesystem::path& channel);
+    // game_text_<channel folder's name>.ini (the Wallet reads names from it) -
+    // for another language than English with that behind the name
+    static std::filesystem::path keptText(const std::filesystem::path& channel,
+                                          const std::string& language = "english");
 
-    // <channel>\data\Localization\english\global.ini, in the spelling there is
-    static std::filesystem::path target(const std::filesystem::path& channel);
     static constexpr const char* MARKER_KEY = "bedrock_game_texts";
     // ...and the copy of a language pack's global.ini while Bedrock's file is
     // in its place: global.ini.before-bedrock, in the same folder
