@@ -1142,6 +1142,39 @@ cv::Rect counterInk(const cv::Mat& bgr, const cv::Rect& part, double barWidth) {
     return box + part.tl();
 }
 
+// The Owned chip - where the filter row says Owned - and the page counter of
+// a list whose bar is found, read on the picture in the light of the list's
+// gain (1 for a view in the station's colours)
+void readChipAndCounter(const cv::Mat& picture, bool owned, TextLineReader& reader, KioskList& list) {
+    const cv::Size size = picture.size();
+    const cv::Rect& bar = list.bar;
+    if (owned) {
+        const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
+        const double barGreen = groundGreen(inLight(picture, barFill(bar, size), list.gain));
+        const double chipGreen = groundGreen(inLight(picture, chip, list.gain));
+        list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
+        if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
+        else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
+        if (tracing()) std::printf("    owned chip green %.0f, bar %.0f\n", chipGreen, barGreen);
+    }
+    const cv::Rect pagePart = partOf(bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size);
+    cv::Rect counter = counterInk(inLight(picture, pagePart, list.gain), cv::Rect(cv::Point(0, 0), pagePart.size()),
+                                  bar.width);
+    if (counter.area() <= 0) return;
+    counter += pagePart.tl();
+    const int h = counter.height;
+    const cv::Rect where =
+        cv::Rect(counter.x - h, counter.y - h / 3, counter.width + 2 * h, counter.height + 2 * (h / 3)) &
+        cv::Rect(0, 0, size.width, size.height);
+    const TextLineReader::Line read = reader.read(inLight(picture, where, list.gain));
+    list.pageText = read.text;
+    if (tracing()) {
+        std::printf("    page counter at %d,%d %dx%d: '%s' mean %.2f\n", where.x, where.y, where.width,
+                    where.height, read.text.c_str(), read.mean);
+    }
+    parseKioskPage(read.text, list.page, list.pages);
+}
+
 }  // namespace
 
 std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within) {
@@ -1214,6 +1247,7 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
     }
     areas.push_back(cv::Rect());
     std::vector<cv::Rect> tried;
+    bool owned = false;   // the list's filter row says Owned
     for (const cv::Rect& area : areas) {
         // the first section's bar is the highest; the filter row above it says
         // it is the kiosk's. Near where it stood, the bar most like it first:
@@ -1245,42 +1279,17 @@ KioskList readKioskList(const cv::Mat& input, TextLineReader& reader, const cv::
                 std::printf("    filter row over %d,%d %dx%d (light x%.2f): '%s' mean %.2f\n", bar.x, bar.y, bar.width,
                             bar.height, gain, read.text.c_str(), read.mean);
             }
-            const bool owned = hasWord(letters, "owned");
+            owned = hasWord(letters, "owned");
             if (!owned && !hasWord(letters, "affordable")) continue;
             list.bar = bar;
             list.filterText = read.text;
             list.gain = gain;
-            if (owned) {
-                const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
-                const double barGreen = groundGreen(inLight(bgr, barFill(bar, size), gain));
-                const double chipGreen = groundGreen(inLight(bgr, chip, gain));
-                list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
-                if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
-                else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
-                if (tracing()) std::printf("    owned chip green %.0f, bar %.0f\n", chipGreen, barGreen);
-            }
             break;
         }
         if (list.bar.area() > 0) break;
     }
     if (list.bar.area() <= 0) return readKioskListAnyColour(bgr, reader, lastBar);
-    const cv::Rect pagePart = partOf(list.bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size);
-    cv::Rect counter = counterInk(inLight(bgr, pagePart, list.gain), cv::Rect(cv::Point(0, 0), pagePart.size()),
-                                  list.bar.width);
-    if (counter.area() > 0) {
-        counter += pagePart.tl();
-        const int h = counter.height;
-        const cv::Rect where =
-            cv::Rect(counter.x - h, counter.y - h / 3, counter.width + 2 * h, counter.height + 2 * (h / 3)) &
-            cv::Rect(0, 0, size.width, size.height);
-        const TextLineReader::Line read = reader.read(inLight(bgr, where, list.gain));
-        list.pageText = read.text;
-        if (tracing()) {
-            std::printf("    page counter at %d,%d %dx%d: '%s' mean %.2f\n", where.x, where.y, where.width,
-                        where.height, read.text.c_str(), read.mean);
-        }
-        parseKioskPage(read.text, list.page, list.pages);
-    }
+    readChipAndCounter(bgr, owned, reader, list);
     list.found = true;
     return list;
 }
@@ -1656,27 +1665,7 @@ bool readListOnBar(const cv::Mat& view, const cv::Rect& bar, TextLineReader& rea
     list.bar = bar;
     list.filterText = read.text;
     list.gain = 1.0;
-    if (owned) {
-        const cv::Rect chip = partOf(bar, OWNED_X0, OWNED_X1, OWNED_Y0, OWNED_Y1, size);
-        const double barGreen = groundGreen(view, barFill(bar, size));
-        const double chipGreen = groundGreen(view, chip);
-        list.ownedFill = barGreen > 0 ? chipGreen / barGreen : 0;
-        if (list.ownedFill >= CHIP_ON) list.owned = KioskFilter::On;
-        else if (list.ownedFill > 0 && list.ownedFill <= CHIP_OFF) list.owned = KioskFilter::Off;
-        if (tracing()) std::printf("    owned chip green %.0f, bar %.0f\n", chipGreen, barGreen);
-    }
-    const cv::Rect pagePart = partOf(bar, PAGE_X0, PAGE_X1, PAGE_Y0, PAGE_Y1, size);
-    cv::Rect counter = counterInk(view, pagePart, bar.width);
-    if (counter.area() > 0) {
-        const int h = counter.height;
-        const cv::Rect where =
-            cv::Rect(counter.x - h, counter.y - h / 3, counter.width + 2 * h, counter.height + 2 * (h / 3)) &
-            cv::Rect(0, 0, size.width, size.height);
-        const TextLineReader::Line page = reader.read(view(where));
-        list.pageText = page.text;
-        if (tracing()) std::printf("    page counter at %d,%d %dx%d: '%s'\n", where.x, where.y, where.width, where.height, page.text.c_str());
-        parseKioskPage(page.text, list.page, list.pages);
-    }
+    readChipAndCounter(view, owned, reader, list);
     list.found = true;
     return true;
 }
