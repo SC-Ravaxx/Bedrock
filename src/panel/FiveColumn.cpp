@@ -269,6 +269,13 @@ const LabelColumn& otherLabels() {
     return labelsKnown().other;
 }
 
+bool otherLabelsFirst() {
+    LabelsKnown& known = labelsKnown();
+    if (known.ofFile == PanelLabels{}) return false;
+    std::swap(known.first, known.other);
+    return true;
+}
+
 }  // namespace five_detail
 
 namespace {
@@ -475,11 +482,11 @@ Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band
     if (other.score < OTHER_LABELS_BAR || other.score <= first.score) return first;
     const int words = labelWordsAt(bgr, other.labels, other.scale, *lines, nullptr, &labels.words);
     if (words < LABEL_WORDS_LEAST) return first;
-    g_otherLabels.seen = true;
     char text[96];
     std::snprintf(text, sizeof(text), "; by %s (%s %.2f) words %d", labels.name, firstLabels().name, first.score,
                   words);
     note = text;
+    g_otherLabels.seen = !otherLabelsFirst();
     return other;
 }
 

@@ -128,6 +128,7 @@ Column turretColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& turr
     std::snprintf(text, sizeof(text), "; turret by %s (%s %.2f) words %d", labels.name, firstLabels().name, first.score,
                   words);
     note = text;
+    otherLabelsFirst();
     return other;
 }
 

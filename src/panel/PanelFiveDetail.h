@@ -80,6 +80,10 @@ struct LabelColumn {
 // file's, StarStrings' beside the game's - a player's file may be unreadable.
 const LabelColumn& firstLabels();
 const LabelColumn& otherLabels();
+// ...and with a file known the two change places once the other stands on the
+// panel: a pack put in while the game runs is on it from its next start only.
+// False without a file, where nothing changes
+bool otherLabelsFirst();
 
 struct Column {
     cv::Point labels{-1, -1};   // the labels' left edge and the MASS label's top

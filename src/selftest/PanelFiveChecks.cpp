@@ -248,6 +248,31 @@ void checkFivePackLabels(bool& allPassed) {
                        "not read there is none (got " + unread.note.substr(0, 200) + ")");
 }
 
+// A pack put in while the game runs: the panel still says the game's words. The look that finds them, with the German
+// ones known, has them searched first from there on (otherLabelsFirst), until another file is set
+void checkFiveFileNotReadYet(bool& allPassed) {
+    using SCMiner::five_detail::firstLabels;
+    const cv::Mat cut = testPicture("scanpanel/panel5_turret.png", L"SELFTEST_FIVE_TURRET");
+    const SCMiner::PanelLabels before = SCMiner::panelLabels(), german = {"MASSE", "WIDERSTAND", "INSTBLT"};
+    const PanelSwitches keep;
+    SCMiner::TextLineReader* const lines = panelLinesFive();
+    const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, 2311, 1056);
+    SCMiner::ScanPanel found, again;
+    SCMiner::setPanelLabels(german);
+    const bool fileFirst = firstLabels().words == german;
+    const bool seen = !cut.empty() && lines && lines->ready() && SCMiner::readPanelFive(screen, found, lines);
+    const bool gameFirst = firstLabels().words == SCMiner::gamePanelLabels();
+    const bool seenAgain = seen && SCMiner::readPanelFive(screen, again, lines);
+    SCMiner::setPanelLabels({"MASS", "RES", "INST"});
+    const bool nextFileFirst = firstLabels().words[1] == "RES";
+    SCMiner::setPanelLabels(before);
+    allPassed &= check(fileFirst && seen && found.note.find("; turret by game's (file's ") != std::string::npos && gameFirst &&
+                           seenAgain && again.note.find("(file's ") == std::string::npos && nextFileFirst,
+                       "5.0 panel: a language file the game has not read yet: the game's labels, once found on the panel, "
+                       "are searched first until another file is set (got " + found.note.substr(0, 110) + " / " +
+                           again.note.substr(0, 60) + ")");
+}
+
 // A label that runs into the cut its row's values are read from is painted over there (paintOverLabel): the
 // Prospector's 665 kg, 35 %, 119.17 of 1 December 2026 with the Spanish labels, INESTABILIDAD: as far as 118 units
 void checkFiveLongLabel(bool& allPassed) {
@@ -480,6 +505,7 @@ void checkFivePanel(bool& allPassed) {
             checkPanelLabelsOfFile(allPassed);
             checkFiveLabelColumn(allPassed);
             checkFivePackLabels(allPassed);
+            checkFiveFileNotReadYet(allPassed);
             checkFiveLongLabel(allPassed);
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
