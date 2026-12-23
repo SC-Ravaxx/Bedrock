@@ -1,3 +1,6 @@
+// Reporting to UEX (UexReports.h): UEX's ids for what Bedrock knows by name,
+// the requests' bodies, what UEX's answers mean, and where the player's key
+// is kept.
 #include "UexReports.h"
 #include "Lang.h"
 

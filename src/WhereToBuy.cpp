@@ -1,3 +1,6 @@
+// Where to buy an item and how far it is (WhereToBuy.h): a place's point by
+// any name the log, GamePlaces or UEX give it, the way there through the
+// gateways, and the shops UEX's community lists for an item.
 #include "WhereToBuy.h"
 #include "Lang.h"
 

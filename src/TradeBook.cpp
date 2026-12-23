@@ -1,3 +1,5 @@
+// The deals at the commodity terminals (TradeBook.h): the requests and the
+// refusals read off Game.log, each deal's place and terminal, and trades.txt.
 #include "TradeBook.h"
 
 #include "CommodityData.h"

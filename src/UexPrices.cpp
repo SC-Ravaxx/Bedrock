@@ -1,3 +1,6 @@
+// UEX's prices of the ores (UexPrices.h): its answers read into the terminals
+// that buy each refined ore - or sell it - with their places, and the best
+// price for an ore, anywhere or in one system.
 #include "UexPrices.h"
 #include "Lang.h"
 

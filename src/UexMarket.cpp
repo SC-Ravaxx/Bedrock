@@ -1,3 +1,6 @@
+// The UEX marketplace read (UexMarket.h): the listings and their items, the
+// player's negotiations and notifications, and the buyers for an ore of a
+// quality.
 #include "UexMarket.h"
 #include "Lang.h"
 

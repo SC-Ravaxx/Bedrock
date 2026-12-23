@@ -1,3 +1,6 @@
+// UEX Datarunner without a window and without the network (Datarunner.h): a
+// screenshot folder's channel, the rows a picture makes, UEX's commodity and
+// terminal for them, what stands in the way of Send, and what went.
 #include "Datarunner.h"
 #include "Lang.h"
 

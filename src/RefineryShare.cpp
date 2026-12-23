@@ -1,3 +1,7 @@
+// Sharing what refinery terminals show (RefineryShare.h): the body a reading
+// is sent with, the stations read back, when a reading is worth sending, and
+// what the window makes of them - a surcharge's step, the "Cheapest" order, a
+// hold's yield at a station and its colour.
 #include "RefineryShare.h"
 
 #include "GameLogLine.h"

@@ -1,3 +1,6 @@
+// The commodity terminal's SHOP INVENTORY read off a picture
+// (CommodityTerminal.h): the cards' lines found and read, and each card's
+// name, stock level, quantity and price with how sure each reading is.
 #include "CommodityTerminal.h"
 #include "Lang.h"
 
