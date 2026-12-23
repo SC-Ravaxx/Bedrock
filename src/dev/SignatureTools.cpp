@@ -456,25 +456,11 @@ int runHarvest(const std::string& digits, const std::vector<std::string>& files,
             // The app's own search area and its order - nearest the aim
             // first - when the snapshot's sidecar says what they were (see
             // sidecarGeometry); the whole picture otherwise
-            const cv::Rect whole(0, 0, image.cols, image.rows);
-            cv::Rect area = whole;
-            cv::Point aim(image.cols / 2, image.rows / 2);
-            if (const auto geometry = sidecarGeometry(file)) {
-                const cv::Rect inside = geometry->area & whole;
-                if (inside.width > 10 && inside.height > 6) {
-                    area = inside;
-                    aim = cv::Point(geometry->aim.x + geometry->aim.width / 2,
-                                    geometry->aim.y + geometry->aim.height / 2);
-                }
-            }
-            const cv::Point aimInArea(aim.x - area.x, aim.y - area.y);
+            const SearchArea searched = searchAreaOf(file, image.size());
+            const cv::Rect area = searched.area;
             cv::Mat search = image(area);
             auto labels = capture.locateSignatureLabels(search, 12);
-            std::stable_sort(labels.begin(), labels.end(), [&](const cv::Rect& a, const cv::Rect& b) {
-                const cv::Point ca(a.x + a.width / 2, a.y + a.height / 2);
-                const cv::Point cb(b.x + b.width / 2, b.y + b.height / 2);
-                return cv::norm(ca - aimInArea) < cv::norm(cb - aimInArea);
-            });
+            nearestAimFirst(labels, searched.aimInArea);
             cv::Mat crop;
             static const bool traceHarvest = DEV_ENV("SCMINER_HARVEST_TRACE") != nullptr;
             if (traceHarvest) {

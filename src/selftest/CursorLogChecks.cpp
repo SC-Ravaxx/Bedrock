@@ -183,6 +183,37 @@ void checkCursorLog(bool& allPassed) {
                            "is asked for, by prefix, without .png, a folder never, and none from a folder that is "
                            "not there (got " + all + "| " + anyCase + "| " + prefixed + ")");
     }();
+
+    // A saved picture's search area (DevTools.h): the sidecar's area where more than 10 x 6 of it lies inside the
+    // picture, about its aim box's middle, else the whole picture about its middle; then the locator's candidates
+    // nearest the aim first, as found where two are as near
+    [&] {
+        const TempFolder folder("bedrock_selftest_search_area");
+        writeFile(folder.path() / "shot.txt", "game viewport: 5120x1440 at 100,50\n"
+                                              "aim box: 2484,435 352x180 (auto), search margin 400\n"
+                                              "search area: 2084,50 1152x965\n");
+        writeFile(folder.path() / "edge.txt", "aim box: 2484,435 352x180\nsearch area: 5110,50 1152x965\n");
+        const auto at = [&](const char* name) {
+            return searchAreaOf((folder.path() / name).string(), cv::Size(5120, 1440));
+        };
+        const SearchArea shot = at("shot.png"), edge = at("edge.png"), bare = at("bare.png");
+        const cv::Rect whole(0, 0, 5120, 1440);
+        const bool sidecar = shot.fromSidecar && shot.area == cv::Rect(1984, 0, 1152, 965) &&
+                             shot.aimInArea == cv::Point(576, 475);
+        const bool wholeElse = !edge.fromSidecar && edge.area == whole && edge.aimInArea == cv::Point(2560, 720) &&
+                               !bare.fromSidecar && bare.area == whole && bare.aimInArea == cv::Point(2560, 720);
+        // centres 40, 14, 30 and 40 from the aim at 50,50
+        std::vector<cv::Rect> labels{{80, 40, 20, 20}, {30, 30, 20, 20}, {10, 40, 20, 20}, {40, 0, 20, 20}};
+        nearestAimFirst(labels, cv::Point(50, 50));
+        const bool nearest = labels == std::vector<cv::Rect>{{30, 30, 20, 20}, {10, 40, 20, 20}, {80, 40, 20, 20},
+                                                             {40, 0, 20, 20}};
+        allPassed &= check(sidecar && wholeElse && nearest,
+                           "Dev tools: a saved picture is searched on its sidecar's area where more than 10 x 6 of it "
+                           "lies inside, about the aim box's middle, else whole about its middle, the candidates "
+                           "nearest the aim first and as found on a tie (got " + std::to_string(shot.aimInArea.x) +
+                               "," + std::to_string(shot.aimInArea.y) + " in " + std::to_string(shot.area.width) +
+                               "x" + std::to_string(shot.area.height) + ")");
+    }();
 #else
     (void)allPassed;
 #endif

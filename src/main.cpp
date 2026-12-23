@@ -803,25 +803,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 // read with its row hint, and the pin cut where the value
                 // comes out. A snapshot's own area and aim, as in the
                 // digit harvest, when the sidecar has them.
-                const cv::Rect whole(0, 0, image.cols, image.rows);
-                cv::Rect area = whole;
-                cv::Point aim(image.cols / 2, image.rows / 2);
-                if (const auto geometry = sidecarGeometry(file)) {
-                    const cv::Rect inside = geometry->area & whole;
-                    if (inside.width > 10 && inside.height > 6) {
-                        area = inside;
-                        aim = cv::Point(geometry->aim.x + geometry->aim.width / 2,
-                                        geometry->aim.y + geometry->aim.height / 2);
-                    }
-                }
-                const cv::Point aimInArea(aim.x - area.x, aim.y - area.y);
-                cv::Mat search = image(area);
+                const SearchArea searched = searchAreaOf(file, image.size());
+                cv::Mat search = image(searched.area);
                 auto labels = pinCapture.locateSignatureLabels(search, 12);
-                std::stable_sort(labels.begin(), labels.end(), [&](const cv::Rect& a, const cv::Rect& b) {
-                    const cv::Point ca(a.x + a.width / 2, a.y + a.height / 2);
-                    const cv::Point cb(b.x + b.width / 2, b.y + b.height / 2);
-                    return cv::norm(ca - aimInArea) < cv::norm(cb - aimInArea);
-                });
+                nearestAimFirst(labels, searched.aimInArea);
                 for (const auto& label : labels) {
                     cv::Rect rowHint;
                     if (auto row = pinCapture.rowOf(label)) {

@@ -18,6 +18,14 @@ class TextLineReader;
 // PNG - the aim box and the search area, both relative to the picture
 struct SnapshotGeometry { cv::Rect aim; cv::Rect area; };
 std::optional<SnapshotGeometry> sidecarGeometry(const std::string& pngFile);
+// Where the app searched such a picture and where it aimed: the sidecar's area
+// (the part inside the picture, if more than 10 x 6) and its aim box's middle,
+// else the whole picture and its middle. The aim is relative to the area.
+struct SearchArea { cv::Rect area; cv::Point aimInArea; bool fromSidecar = false; };
+SearchArea searchAreaOf(const std::string& pngFile, const cv::Size& picture);
+// The locator's candidates in the order the app reads them: nearest the aim
+// first, as found where two are as near
+void nearestAimFirst(std::vector<cv::Rect>& labels, cv::Point aimInArea);
 
 // The pictures of a folder as the tools take them: its files ending in .jpg or
 // .png (.PNG and .JPG too with `anyCase`, no .png with `pngToo` false) whose

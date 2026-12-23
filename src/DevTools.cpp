@@ -109,6 +109,31 @@ std::optional<SnapshotGeometry> sidecarGeometry(const std::string& pngFile) {
     return g;
 }
 
+SearchArea searchAreaOf(const std::string& pngFile, const cv::Size& picture) {
+    const cv::Rect whole(0, 0, picture.width, picture.height);
+    SearchArea s;
+    s.area = whole;
+    cv::Point aim(picture.width / 2, picture.height / 2);
+    if (const auto geometry = sidecarGeometry(pngFile)) {
+        const cv::Rect inside = geometry->area & whole;
+        if (inside.width > 10 && inside.height > 6) {
+            s.area = inside;
+            aim = cv::Point(geometry->aim.x + geometry->aim.width / 2, geometry->aim.y + geometry->aim.height / 2);
+            s.fromSidecar = true;
+        }
+    }
+    s.aimInArea = cv::Point(aim.x - s.area.x, aim.y - s.area.y);
+    return s;
+}
+
+void nearestAimFirst(std::vector<cv::Rect>& labels, cv::Point aimInArea) {
+    std::stable_sort(labels.begin(), labels.end(), [&](const cv::Rect& a, const cv::Rect& b) {
+        const cv::Point ca(a.x + a.width / 2, a.y + a.height / 2);
+        const cv::Point cb(b.x + b.width / 2, b.y + b.height / 2);
+        return cv::norm(ca - aimInArea) < cv::norm(cb - aimInArea);
+    });
+}
+
 std::vector<std::string> picturesIn(const std::string& dir, const std::string& prefix, bool anyCase, bool pngToo) {
     std::vector<std::string> files;
     std::error_code ec;
@@ -962,19 +987,9 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
         // the turret's own readouts left and right of the canopy took every
         // probe and the marker in the box was never looked at (3 read); on
         // the app's area the same marker came up third.
-        const cv::Rect whole(0, 0, image.cols, image.rows);
-        cv::Rect area = whole;
-        cv::Point aim(image.cols / 2, image.rows / 2);
-        if (const auto geometry = sidecarGeometry(file)) {
-            const cv::Rect inside = geometry->area & whole;
-            if (inside.width > 10 && inside.height > 6) {
-                area = inside;
-                aim = cv::Point(geometry->aim.x + geometry->aim.width / 2,
-                                geometry->aim.y + geometry->aim.height / 2);
-                fromSidecar++;
-            }
-        }
-        const cv::Point aimInArea(aim.x - area.x, aim.y - area.y);
+        const SearchArea searched = searchAreaOf(file, image.size());
+        if (searched.fromSidecar) fromSidecar++;
+        const cv::Rect area = searched.area;
         cv::Mat search = image(area);
 
         const auto frameStart = Clock::now();
@@ -982,11 +997,7 @@ int runPipelineOnFiles(const std::vector<std::string>& files) {
         static const int maxLabels = DEV_ENV("SCMINER_MAX_LABELS")
                                          ? std::atoi(DEV_ENV("SCMINER_MAX_LABELS")) : 12;
         auto labels = capture.locateSignatureLabels(search, maxLabels);
-        std::stable_sort(labels.begin(), labels.end(), [&](const cv::Rect& a, const cv::Rect& b) {
-            const cv::Point ca(a.x + a.width / 2, a.y + a.height / 2);
-            const cv::Point cb(b.x + b.width / 2, b.y + b.height / 2);
-            return cv::norm(ca - aimInArea) < cv::norm(cb - aimInArea);
-        });
+        nearestAimFirst(labels, searched.aimInArea);
         const double locateMs = msSince(frameStart);
         double readMs = 0.0, ocrMs = 0.0, lineMs = 0.0;
         std::optional<int> value;
