@@ -1,9 +1,9 @@
 #pragma once
 // What main.cpp calls for the options it parses: one function per tool,
-// defined in the src/dev/ file of its kind. The parsing and the dispatch stay
-// in main.cpp; the benches and the shot run the Linux build shares are in
-// include/DevTools.h and include/DevShots.h. At the end, the options that take
-// arguments, for refusing a command line that names one without them.
+// defined in the src/dev/ file of its kind; the benches and the shot run the
+// Linux build shares are in include/DevTools.h and include/DevShots.h. At the
+// end, the options that take arguments - with the call of each tool that needs
+// nothing else, and for refusing a command line that names one without them.
 #include <opencv2/core.hpp>
 
 #include <cstdlib>

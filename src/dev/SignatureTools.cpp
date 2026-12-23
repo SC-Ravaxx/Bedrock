@@ -1,7 +1,8 @@
 // The signature scan's dev tools: the analyzer on given values, the locator,
-// OCR and template reader on saved frames, the digit harvest, the lock followed
-// over a run of frames and what the scan's stages cost. Not here: the rock
-// panel's tools (Panel*.cpp) and the parsing of the options (main.cpp).
+// OCR and template reader on saved frames, the digit and pin harvests and the
+// templates' pruning, the lock followed over a run of frames and what the
+// scan's stages cost. Not here: the rock panel's tools (Panel*.cpp) and the
+// parsing of the options (main.cpp).
 
 #include <iostream>
 #include "DevSwitch.h"
