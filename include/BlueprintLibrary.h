@@ -146,9 +146,10 @@ public:
     // with the logs gone entirely the library still rebuilds from it.
     static constexpr const char* ARCHIVE_NAME = "blueprint_log_backup.txt";
 
-    // The name the way the log and the table agree on it: HUD markup gone,
-    // the class/size/grade prefix of ship parts gone ("Ind/1/B Guardian" is
-    // "Guardian" in the table), one case, one kind of space
+    // The name the way the log and the table agree on it: HUD markup gone, the
+    // class, size and grade a language file puts round a ship part's name gone
+    // ("Ind/1/B Guardian", "Guardian Industrial B": "Guardian" in the table),
+    // one case, one kind of space
     static std::string normalise(const std::string& name);
     // Reads the blueprint name out of one log line; false for every line
     // that is not the event itself (the queue dumps repeat the text and must

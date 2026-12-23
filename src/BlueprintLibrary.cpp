@@ -74,6 +74,49 @@ void stripMarkup(std::string& s) {
     }
 }
 
+// Where the name begins in the line of a blueprint received, npos in any other.
+// A pack may colour the words: "<EM4>Received Blueprint: %s [BP]</EM4>"
+size_t receivedNameAt(std::string_view line) {
+    static constexpr std::string_view ADDED = "<SHUDEvent_OnNotification> Added notification \"";
+    static constexpr std::string_view RECEIVED = "Received Blueprint: ";
+    size_t at = line.find(ADDED);
+    if (at == std::string_view::npos) return at;
+    at += ADDED.size();
+    while (line.compare(at, 3, "<EM") == 0) {
+        const size_t end = line.find('>', at);
+        if (end == std::string_view::npos) return end;
+        at = end + 1;
+    }
+    return line.compare(at, RECEIVED.size(), RECEIVED) == 0 ? at + RECEIVED.size() : std::string_view::npos;
+}
+
+// A ship part's class, size and grade, off its folded name: "ind 1 b guardian"; as packs write them "cmp 1c zerorush"
+// and "zerorush competition c", with the game's five classes only: "fbl 8a arms secondwind" is a name of the table
+void dropClassAndGrade(std::string& name) {
+    const auto letter = [&name](size_t i) { return name[i] >= 'a' && name[i] <= 'z'; };
+    const auto digit = [&name](size_t i) { return name[i] >= '0' && name[i] <= '9'; };
+    const auto grade = [&name](size_t i) { return name[i] >= 'a' && name[i] <= 'd'; };
+    if (name.size() > 8 && letter(0) && letter(1) && letter(2) && name[3] == ' ' && digit(4) && name[5] == ' ' &&
+        grade(6) && name[7] == ' ') {
+        name.erase(0, 8);
+        return;
+    }
+    for (const char* front : {"civ ", "cmp ", "ind ", "mil ", "stl "}) {
+        if (name.size() > 7 && name.compare(0, 4, front) == 0 && digit(4) && grade(5) && name[6] == ' ') {
+            name.erase(0, 7);
+            return;
+        }
+    }
+    for (const char* behind : {" civilian ", " competition ", " industrial ", " military ", " stealth "}) {
+        const size_t length = std::strlen(behind);
+        if (name.size() > length + 1 && grade(name.size() - 1) &&
+            name.compare(name.size() - 1 - length, length, behind) == 0) {
+            name.erase(name.size() - 1 - length);
+            return;
+        }
+    }
+}
+
 }  // namespace
 
 // --- contracts that paid nothing -----------------------------------------------
@@ -98,16 +141,24 @@ std::string ContractScan::bareTitle(std::string_view logTitle) {
         const size_t k = s.find(dot);
         if (k != std::string::npos) s.erase(k);
     }
+    // ...or a pack behind a bar: " | Lorville > Area18", " | to Area18" (the
+    // game's own titles go on with a risk or a gang there)
+    const size_t bar = s.rfind(" | ");
+    if (bar != std::string::npos && (s.compare(bar, 6, " | to ") == 0 || s.compare(bar, 8, " | from ") == 0 ||
+                                     s.find(" > ", bar) != std::string::npos)) {
+        s.erase(bar);
+    }
     auto trimEnd = [&] {
         while (!s.empty() && (s.back() == ' ' || s.back() == '*')) s.pop_back();
     };
     trimEnd();
-    // ...and the reputation the game writes after it: " [300 Rep]", " [60/100 Rep]"
+    // ...and the reputation a pack writes after it: " [300 Rep]", " [60/100 Rep]",
+    // " [-190500/400/2400 Rep]"
     if (s.size() > 6 && s.compare(s.size() - 5, 5, " Rep]") == 0) {
         const size_t open = s.rfind('[');
         if (open != std::string::npos &&
             std::all_of(s.begin() + (std::ptrdiff_t)open + 1, s.end() - 5,
-                        [](char c) { return (c >= '0' && c <= '9') || c == '/'; })) {
+                        [](char c) { return (c >= '0' && c <= '9') || c == '/' || c == '-'; })) {
             s.erase(open);
             trimEnd();
         }
@@ -303,11 +354,9 @@ void ContractScan::line(std::string_view text, std::vector<Unpaid>& out) {
         }
     }
     rankLine(text);
-    static constexpr std::string_view RECEIVED =
-        "<SHUDEvent_OnNotification> Added notification \"Received Blueprint: ";
     static constexpr std::string_view COMPLETE =
         "<SHUDEvent_OnNotification> Added notification \"Contract Complete: ";
-    const bool received = text.find(RECEIVED) != std::string_view::npos;
+    const bool received = receivedNameAt(text) != std::string_view::npos;
     const size_t complete = received ? std::string_view::npos : text.find(COMPLETE);
     if (pending_.empty() && !received && complete == std::string_view::npos) return;
 
@@ -394,22 +443,13 @@ std::string BlueprintLibrary::normalise(const std::string& raw) {
         }
     }
     if (!out.empty() && out.back() == ' ') out.pop_back();
-
-    // Ship parts are announced as "Ind/1/B Guardian": class, size, grade,
-    // name. The table stores the bare name.
-    if (out.size() > 8 && std::isalpha((unsigned char)out[0]) && std::isalpha((unsigned char)out[1]) &&
-        std::isalpha((unsigned char)out[2]) && out[3] == ' ' && std::isdigit((unsigned char)out[4]) &&
-        out[5] == ' ' && out[6] >= 'a' && out[6] <= 'd' && out[7] == ' ') {
-        out.erase(0, 8);
-    }
+    dropClassAndGrade(out);
     return out;
 }
 
 bool BlueprintLibrary::parseReceived(const std::string& line, std::string& name, std::string& stamp) {
-    static const std::string KEY = "<SHUDEvent_OnNotification> Added notification \"Received Blueprint: ";
-    const size_t k = line.find(KEY);
-    if (k == std::string::npos) return false;
-    const size_t start = k + KEY.size();
+    const size_t start = receivedNameAt(line);
+    if (start == std::string::npos) return false;
     size_t tail = line.find(" to queue", start);
     if (tail == std::string::npos) tail = line.size();
     // The name ends at the last ': " [' before the queue note - the name

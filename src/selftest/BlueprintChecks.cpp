@@ -3,9 +3,76 @@
 // item's number, contract cards and names, the quality slider's marks.
 #include "SelfTestSupport.h"
 #include "MissionBook.h"
+#include "TextTools.h"
 #include "WholeFile.h"
 
 namespace selftest_detail {
+
+namespace {
+
+// What the log says with a language pack in the game: the words of a blueprint received in a colour, a ship part's
+// class, size and grade round its name, the pack's own tails behind a contract's title
+void checkPackWords(bool& allPassed) {
+    using SCMiner::BlueprintLibrary;
+    using SCMiner::ContractScan;
+    const auto said = [](const char* time, const char* text) {
+        return gamelog::at("2026-12-20", time) + "[Notice] <SHUDEvent_OnNotification> Added notification \"" + text +
+               ": \" [85] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000]";
+    };
+    std::string name, stamp;
+    const int marlin = blueprintRow("Marlin");
+    BlueprintLibrary library;
+    ContractScan scan;
+    library.feedLine(gamelog::at("2026-12-20", "10:00:00") + "[Trace] @env_session:  'pub-sc-alpha-5000-13468618'",
+                     scan);
+    library.feedLine(said("10:00:10", "Contract Complete: Ship In Distress"), scan);
+    library.feedLine(said("10:00:12", "<EM4>Received Blueprint: Marlin [BP]</EM4>"), scan);
+    library.feedLine(said("10:05:00", "Something later"), scan);
+    const std::string other = said("10:06:00", "<EM4>Not Received Blueprint: Marlin</EM4>");
+    allPassed &= check(marlin >= 0 && library.owned(marlin) && library.sourceOf(marlin) == "log" &&
+                           library.assumedCount() == 0 && !BlueprintLibrary::parseReceived(other, name, stamp),
+                       "a blueprint received in a language pack's colour is in the library, and its contract has paid");
+
+    // every name of the table, in each class and form; and the table's own names, whole
+    const std::pair<const char*, const char*> classes[] = {{"CIV", "Civilian"}, {"CMP", "Competition"},
+                                                           {"IND", "Industrial"}, {"MIL", "Military"},
+                                                           {"STL", "Stealth"}};
+    const auto letters = [](const std::string& text) {
+        std::string out;
+        for (const char c : SCMiner::TextTools::lowerAscii(text)) {
+            if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')) out += c;
+        }
+        return out;
+    };
+    int behind = 0, front = 0, cut = 0;
+    for (int b = 0; b < SCMiner::CRAFT_BLUEPRINT_COUNT; b++) {
+        const std::string own = SCMiner::CRAFT_BLUEPRINTS[b].name, bare = BlueprintLibrary::normalise(own);
+        if (letters(own) != letters(bare)) cut++;
+        for (const auto& [abbreviation, word] : classes) {
+            if (BlueprintLibrary::normalise(own + " " + word + " D") != bare) behind++;
+            if (BlueprintLibrary::normalise(std::string(abbreviation) + "-3A \"" + own + "\"") != bare) front++;
+        }
+    }
+    allPassed &= check(behind == 0 && BlueprintLibrary::normalise("Tundra Military D Camo") == "tundra military d camo",
+                       "a pack's class and grade behind a ship part's name are not the name's: Tundra Military D (" +
+                           std::to_string(behind) + " names lost)");
+    allPassed &= check(front == 0, "...nor before it: CMP-1B \"ZeroRush\" (" + std::to_string(front) + " names lost)");
+    allPassed &= check(cut == 0 && BlueprintLibrary::normalise("FBL-8a Arms Secondwind") == "fbl 8a arms secondwind",
+                       "...and no blueprint's own name is cut for one: FBL-8a Arms Secondwind (" + std::to_string(cut) +
+                           " cut)");
+
+    allPassed &= check(ContractScan::bareTitle("Out of Salvage <EM4>[-190500/400/2400 Rep]</EM4>") == "Out of Salvage",
+                       "a contract's title comes off the log without the reputation a pack says it costs");
+    allPassed &= check(ContractScan::bareTitle("Stock Taking | Lorville > Area18 <EM4>[200 Rep]</EM4>") ==
+                               "Stock Taking" &&
+                           ContractScan::bareTitle("Getting Our Goods Back | to Area18 <EM4>[200 Rep]</EM4>") ==
+                               "Getting Our Goods Back" &&
+                           ContractScan::bareTitle("Reclusive Bounty: Ana Tolya | High Risk <EM4>[BP]</EM4>") ==
+                               "Reclusive Bounty: Ana Tolya | High Risk",
+                       "...and without the route a pack writes after it; a bar of the game's own stays");
+}
+
+}  // namespace
 
 void checkBlueprintLog(bool& allPassed) {
     // --- Blueprint library: the log line, and the names as the log writes them ---
@@ -412,6 +479,7 @@ void checkBlueprintLog(bool& allPassed) {
                                " blueprints every player has from the start are owned without a log; ticked off by "
                                "hand, one stays off; the file keeps the tick, not them");
     }();
+    checkPackWords(allPassed);
 }
 
 void checkCraftingCards(bool& allPassed) {
