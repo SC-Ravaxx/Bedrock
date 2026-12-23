@@ -11,8 +11,6 @@ namespace SCMiner {
 
 // A moment (Unix seconds) as a date and a time of day
 using CsvClock = std::tm (*)(long long at);
-// ...on this PC's clock, as the page shows the changes
-std::tm localClock(long long at);
 
 std::string walletCsv(const std::vector<Wallet::Session>& sessions, CsvClock clock = localClock);
 // One field: as it is, or between quotes - its own quotes doubled - where it

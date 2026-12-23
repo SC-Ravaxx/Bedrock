@@ -9,6 +9,9 @@
 #include "MarkerLabel.h"
 #include "SignatureAnalyzer.h"
 #include "FabricatorKiosk.h"
+#include "Wallet.h"
+
+#include <ctime>
 
 namespace selftest_detail {
 
@@ -1313,6 +1316,26 @@ void checkCargoPack(bool& allPassed) {
                                    "picture, as the app's look reads it - the PTU's Demeco tooltip in the screen's top "
                                    "left corner read with the pointer at 0,0, none with it one pixel off");
     }();
+    {
+        // A moment's local date as one number (localDate): the day walletDays counts a session to and the bar
+        // walletPeriodSums counts that day to. Later dates larger across a year's end too.
+        std::tm eve{};
+        eve.tm_year = 2026 - 1900;
+        eve.tm_mon = 11;
+        eve.tm_mday = 31;
+        eve.tm_hour = 23;
+        eve.tm_min = 59;
+        eve.tm_sec = 59;
+        eve.tm_isdst = -1;
+        const long long last = static_cast<long long>(std::mktime(&eve));
+        const std::tm clock = SCMiner::localClock(last);
+        allPassed &= check(clock.tm_mday == 31 && clock.tm_hour == 23 && clock.tm_min == 59 &&
+                               SCMiner::localDate(last - 23 * 3600) == SCMiner::localDate(last) &&
+                               SCMiner::localDate(last + 1) > SCMiner::localDate(last) &&
+                               SCMiner::localDate(last + 1) == SCMiner::localDate(last + 24 * 3600 - 1),
+                           "Wallet: a moment's local date as one number - the same through New Year's Eve, larger "
+                           "from midnight on, the same through New Year's Day");
+    }
 }
 
 }  // namespace selftest_detail

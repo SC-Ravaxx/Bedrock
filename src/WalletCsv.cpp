@@ -8,13 +8,6 @@
 
 namespace SCMiner {
 
-std::tm localClock(long long at) {
-    const std::time_t t = (std::time_t)at;
-    std::tm out{};
-    localtime_s(&out, &t);
-    return out;
-}
-
 std::string csvField(const std::string& text) {
     if (text.find_first_of(",\"\r\n") == std::string::npos) return text;
     std::string out = "\"";

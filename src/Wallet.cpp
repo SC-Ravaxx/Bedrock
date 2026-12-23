@@ -343,17 +343,17 @@ int splitWalletByChannel(const std::filesystem::path& dataFolder, const std::fil
     return moved;
 }
 
-namespace {
-
-// The local day a moment is on, as one number
-long long localDay(long long t) {
-    const std::time_t at = (std::time_t)t;
-    std::tm day{};
-    localtime_s(&day, &at);
-    return (long long)(day.tm_year + 1900) * 1000 + day.tm_yday;
+std::tm localClock(long long at) {
+    const std::time_t t = (std::time_t)at;
+    std::tm out{};
+    localtime_s(&out, &t);
+    return out;
 }
 
-}  // namespace
+long long localDate(long long at) {
+    const std::tm day = localClock(at);
+    return (long long)(day.tm_year + 1900) * 1000 + day.tm_yday;
+}
 
 long long WalletDay::total() const {
     long long sum = 0;
@@ -376,7 +376,7 @@ std::vector<WalletDay> walletDays(const std::vector<Wallet::Session>& sessions) 
     for (const Wallet::Session& s : sessions) {
         if (!days.empty()) {
             WalletDay& day = days.back();
-            if (localDay(s.from) == localDay(day.from()) || s.from - day.to() < SAME_DAY_GAP) {
+            if (localDate(s.from) == localDate(day.from()) || s.from - day.to() < SAME_DAY_GAP) {
                 day.sessions.push_back(s);
                 day.changes.insert(day.changes.end(), s.changes.begin(), s.changes.end());
                 continue;

@@ -18,19 +18,6 @@ namespace {
 // All's days are stepped one date at a time: ten years of them at most
 constexpr int ALL_DAYS_MOST = 3660;
 
-std::tm localOf(long long t) {
-    const std::time_t at = (std::time_t)t;
-    std::tm out{};
-    localtime_s(&out, &at);
-    return out;
-}
-
-// The local date of a moment as one number, later dates larger
-long long dateOf(long long t) {
-    const std::tm at = localOf(t);
-    return (long long)(at.tm_year + 1900) * 1000 + at.tm_yday;
-}
-
 // Days of a window before today: the 7 and the 30 days are today and the
 // 6 (29) days before it
 int daysBefore(WalletPeriod period) { return period == WalletPeriod::Week ? 6 : 29; }
@@ -43,7 +30,7 @@ long long playedOf(const WalletDay& day, bool last, bool goingOn, long long now)
 }  // namespace
 
 long long noonAfter(long long t, int n) {
-    std::tm at = localOf(t);
+    std::tm at = localClock(t);
     at.tm_mday += n;
     at.tm_hour = 12;
     at.tm_min = 0;
@@ -74,19 +61,19 @@ WalletPeriodSums walletPeriodSums(WalletPeriod period, const std::vector<WalletD
     }
     // the window's days, oldest first, a noon each
     if (period == WalletPeriod::All) {
-        const long long last = (std::max)(dateOf(now), dateOf(days.back().from()));
+        const long long last = (std::max)(localDate(now), localDate(days.back().from()));
         for (int k = 0; k < ALL_DAYS_MOST; k++) {
             const long long at = noonAfter(days.front().from(), k);
-            if (dateOf(at) > last) break;
+            if (localDate(at) > last) break;
             out.days.push_back(WalletBar{at});
         }
     } else {
         for (int k = daysBefore(period); k >= 0; k--) out.days.push_back(WalletBar{noonAfter(now, -k)});
     }
     std::map<long long, size_t> byDate;
-    for (size_t i = 0; i < out.days.size(); i++) byDate[dateOf(out.days[i].at)] = i;
+    for (size_t i = 0; i < out.days.size(); i++) byDate[localDate(out.days[i].at)] = i;
     for (size_t i = 0; i < days.size(); i++) {
-        const auto in = byDate.find(dateOf(days[i].from()));
+        const auto in = byDate.find(localDate(days[i].from()));
         if (in == byDate.end()) continue;
         WalletBar& bar = out.days[in->second];
         const long long played = playedOf(days[i], i + 1 == days.size(), goingOn, now);
@@ -110,7 +97,7 @@ std::vector<WalletBar> walletBars(WalletPeriod period, const std::vector<WalletB
 std::vector<WalletBar> walletWeeks(const std::vector<WalletBar>& days) {
     std::vector<WalletBar> weeks;
     for (const WalletBar& day : days) {
-        const int fromMonday = (localOf(day.at).tm_wday + 6) % 7;
+        const int fromMonday = (localClock(day.at).tm_wday + 6) % 7;
         if (weeks.empty() || fromMonday == 0) weeks.push_back(WalletBar{noonAfter(day.at, -fromMonday)});
         WalletBar& week = weeks.back();
         week.total += day.total;

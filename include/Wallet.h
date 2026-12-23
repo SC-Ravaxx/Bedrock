@@ -8,6 +8,7 @@
 // (SaleCheck.h), "T" a span of play on one activity (WalletActivity.h).
 #include "SaleCheck.h"
 
+#include <ctime>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -130,6 +131,12 @@ struct WalletDay {
 std::vector<WalletDay> walletDays(const std::vector<Wallet::Session>& sessions);
 // ...one begun this long after the one before ended still counts to its day
 constexpr long long SAME_DAY_GAP = 60 * 60;
+
+// A moment (Unix seconds) on this PC's clock, as the page shows the changes
+std::tm localClock(long long at);
+// ...its local date as one number, later dates larger: the day walletDays
+// counts a session to and the one walletPeriodSums counts that day to, alike
+long long localDate(long long at);
 
 // The balance in a few letters, under the rail's icon: in full below a
 // hundred thousand (45,320), then in k (944 k), from a million in Mil with
