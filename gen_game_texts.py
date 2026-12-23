@@ -158,6 +158,12 @@ def rank_text(rank):
     return "%s (%s)" % (rank.name or rank.ladder, figure(rank.least))
 
 
+def rank_alone(rank):
+    """rank_text for a rank that stands by itself: the first of a ladder,
+    everybody's, without its 0 - 'Applicant'"""
+    return rank_text(rank) if rank.least else rank.name
+
+
 # --- which CRAFT_BLUEPRINTS row stands for a blueprint -------------------------
 def normalise(raw):
     """BlueprintLibrary::normalise: markup and [BP] gone, one case, letters and
@@ -301,10 +307,9 @@ def ranks_phrase(names):
 
 
 def only_these_pay(ranks):
-    """'Only the Contractor (750) variant pays out' - the first rank of a
-    ladder, everybody's, without its 0"""
+    """'Only the Contractor (750) variant pays out'"""
     return ("Only the %s variants pay out" if len(ranks) > 1 else "Only the %s variant pays out") \
-        % ranks_phrase([rank_text(r) if r.least else r.name for r in ranks])
+        % ranks_phrase([rank_alone(r) for r in ranks])
 
 
 # --- what tells variants apart ---------------------------------------------------
@@ -798,15 +803,29 @@ def reputation_lines(users):
 # abandoning one too, but the game does not keep it, so nothing is said of it:
 # in logs from before 5.0, 97 of 145 abandoned contracts were taken again
 # before that wait was over, and none of 145 completed ones.
+HOURS_FROM = 2 * 60           # minutes from which a wait is said in hours ...
+DAYS_FROM = 2 * 24 * 60       # ... and in days
+
+
+def wait_span(minutes):
+    """'45 min', '2 h', '0–7 days': the least and the most of `minutes`, in
+    the biggest unit both of them come out even in"""
+    least, most = min(minutes), max(minutes)
+    for limit, unit, word in ((DAYS_FROM, 24 * 60, "days"), (HOURS_FROM, 60, "h")):
+        if most >= limit and least % unit == 0 and most % unit == 0:
+            return "%s %s" % (span([least // unit, most // unit]), word)
+    return span(minutes) + " min"
+
+
 def cooldown_line(entries):
     minutes = [e["mission"]["cooldown"] for e in entries]
-    return "<EM4>COOLDOWN</EM4> %s min" % span(minutes) if any(minutes) else ""
+    return "<EM4>COOLDOWN</EM4> " + wait_span(minutes) if any(minutes) else ""
 
 
 def rank_line(entries):
-    """From the lowest rank one of them is offered at to the highest, 'and
-    up' where that is the top of its ladder; nothing where everyone can take
-    one"""
+    """From the lowest rank one of them is offered at to the highest: 'and
+    up' where the highest is the top of its ladder, else 'only' where the
+    two are the same; nothing where everyone can take one"""
     ranges = [rank_range(e) for e in entries]
     lowest = min((low for low, _high in ranges), key=lambda r: r.least if r else 0, default=None)
     highest = max((high for _low, high in ranges if high), key=lambda r: r.least, default=None)
@@ -814,20 +833,23 @@ def rank_line(entries):
     open_ended = highest is None or highest.top or not all(high for _low, high in ranges)
     if everyone and open_ended:
         return ""
-    if everyone:
-        asked = "Up to " + rank_text(highest)
-    elif open_ended:
+    if open_ended:
         asked = rank_text(lowest) + " and up"
+    elif highest == lowest or not highest.least:      # at 0: the first rank, also where no lowest is named
+        asked = rank_alone(highest) + " only"
+    elif everyone:
+        asked = "Up to " + rank_text(highest)
     else:
-        asked = rank_text(lowest) + (" to " + rank_text(highest) if highest != lowest else "")
+        asked = "%s to %s" % (rank_text(lowest), rank_text(highest))
     return "<EM4>RANK</EM4> " + asked
 
 
 def region_line(entries):
-    """Pyro's regions they run in; nothing where that is all four"""
+    """Pyro's regions they run in; nothing where they name all four, whatever
+    the other variants say"""
     regions = {e["mission"]["region"] for e in entries}
     named = regions - {""}
-    if not named or regions == set(REGION_PLACES):
+    if not named or named == set(REGION_PLACES):
         return ""
     return "<EM4>REGION</EM4> Pyro (%s)%s" % (places_of(named), " (some variants)" if "" in regions else "")
 

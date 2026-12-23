@@ -82,6 +82,8 @@ void checkGameTextTerms(bool& allPassed) {
         "Battaglia_RPT_Scan_Golem_desc=Scan\r\n"
         "foxwell_DefendShip_M_desc_001=Defend\r\n"
         "LingFamilyHauling_Delivery_Nyx_RelocatePersonalEffects_Desc=Relocate\r\n"
+        "Adagio_Industrial_Component_Salvage_Pyro_M_Desc_001,P=Salvage\r\n"
+        "cfp_defendship_VLRT_desc_001=Escort\r\n"
         "RedWind_RecoverHaul_Nyx_1x24_E_Title_001=Recover Lost Cargo\r\n"
         "BHG_Certification_Easy_Title=Permit\r\n"
         "Shubin_Industrial_SMine_Nyx_MedQuantity_Alum_Hub_Title_001=Order\r\n"
@@ -105,7 +107,13 @@ void checkGameTextTerms(bool& allPassed) {
                           "\r\n");
     const bool variants = has(line("RANK", " Jr. Contractor (350) to Veteran Contractor (4,800)") + "\\n") &&
                           has(line("COOLDOWN", " 15" + dash + "30 min") + "\r\n");
-    allPassed &= check(sabotage && heist && scan && variants,
+    // a wait in the unit it has, one rank only, and no region where the variants name all four
+    const bool salvage = has(line("COOLDOWN", " 2 days") + line("RANK", " Jr. Contractor (350) only") + "\\n" +
+                             line("BLUEPRINTS", dot + "One of 5"));
+    const bool escort = has("=Escort\\n" + line("DIFFICULTY", " Normal" + dot + "Up to 4 enemy ships at a time") +
+                            line("STANDING", " 100") + line("COOLDOWN", " 45 min") + "\\n" +
+                            line("BLUEPRINTS", dot + "One of 10"));
+    allPassed &= check(sabotage && heist && scan && variants && salvage && escort,
                        "a contract's description says its terms under what it brings: the cooldown, the ranks it is "
                        "offered at, Pyro's region, the buy-in, that it cannot be shared, that it comes once only");
 
