@@ -323,31 +323,42 @@ std::string verdict(int httpStatus, const std::string& body, std::string* userna
         }
         return "";
     }
-    if (status == "missing_secret_key" || status == "invalid_secret_key") return TR_NOOP("UEX rejected the key");
-    if (status == "user_not_found") return TR_NOOP("No UEX account with this key");
-    // user_not_allowed: "applied restriction (temporary ban, user not a
-    // datarunner, etc)"
-    if (status == "user_not_allowed") return TR_NOOP("UEX does not accept reports from this account");
-    if (status == "user_disabled") return TR_NOOP("UEX has blocked reports from this account");
-    if (status == "user_not_verified") return TR_NOOP("UEX account not yet verified with RSI");
-    if (status == "requests_limit_reached") return TR_NOOP("Too many requests to UEX - Try again later");
-    // data_submit's own: the 90 days a new datarunner sends a picture with
-    // every report, five minutes between two of the same commodity, 1000
-    // reports in half an hour
-    if (status == "screenshot_required") return TR_NOOP("UEX requires a screenshot with this report");
-    if (status == "screenshot_length_exceeds_limit") return TR_NOOP("Screenshot too large for UEX (10 MB)");
-    if (status == "duplicated_report") return TR_NOOP("Already reported in the last 5 minutes");
-    if (status == "too_many_reports") return TR_NOOP("Too many reports to UEX in 30 minutes - Try again later");
-    if (status == "max_rows_exceeded") return TR_NOOP("Too many rows for one report (500)");
-    if (status == "invalid_game_version") return TR_NOOP("UEX does not accept this game version");
-    if (status == "ptu_reports_not_allowed") return TR_NOOP("UEX does not take PTU reports at the moment");
-    if (status == "service_unavailable") return TR_NOOP("UEX is not available at the moment - Try again later");
-    if (status == "invalid_id_commodity" || status == "missing_id_commodity") {
-        return TR_NOOP("UEX does not know a commodity in this report");
+    // UEX's status words and what the player is told of each; the words of
+    // one cause share a text
+    static constexpr struct {
+        const char* status;
+        const char* text;
+    } TEXTS[] = {
+        {"missing_secret_key", TR_NOOP("UEX rejected the key")},
+        {"invalid_secret_key", TR_NOOP("UEX rejected the key")},
+        {"user_not_found", TR_NOOP("No UEX account with this key")},
+        // user_not_allowed: "applied restriction (temporary ban, user not a
+        // datarunner, etc)"
+        {"user_not_allowed", TR_NOOP("UEX does not accept reports from this account")},
+        {"user_disabled", TR_NOOP("UEX has blocked reports from this account")},
+        {"user_not_verified", TR_NOOP("UEX account not yet verified with RSI")},
+        {"requests_limit_reached", TR_NOOP("Too many requests to UEX - Try again later")},
+        // data_submit's own: the 90 days a new datarunner sends a picture with
+        // every report, five minutes between two of the same commodity, 1000
+        // reports in half an hour
+        {"screenshot_required", TR_NOOP("UEX requires a screenshot with this report")},
+        {"screenshot_length_exceeds_limit", TR_NOOP("Screenshot too large for UEX (10 MB)")},
+        {"duplicated_report", TR_NOOP("Already reported in the last 5 minutes")},
+        {"too_many_reports", TR_NOOP("Too many reports to UEX in 30 minutes - Try again later")},
+        {"max_rows_exceeded", TR_NOOP("Too many rows for one report (500)")},
+        {"invalid_game_version", TR_NOOP("UEX does not accept this game version")},
+        {"ptu_reports_not_allowed", TR_NOOP("UEX does not take PTU reports at the moment")},
+        {"service_unavailable", TR_NOOP("UEX is not available at the moment - Try again later")},
+        {"invalid_id_commodity", TR_NOOP("UEX does not know a commodity in this report")},
+        {"missing_id_commodity", TR_NOOP("UEX does not know a commodity in this report")},
+        {"terminal_not_found", TR_NOOP("Terminal unknown to UEX")},
+        {"invalid_date", TR_NOOP("UEX rejected the report date")},
+        {"image_upload_error", TR_NOOP("UEX could not store the screenshot")},
+        {"image_storage_error", TR_NOOP("UEX could not store the screenshot")},
+    };
+    for (const auto& row : TEXTS) {
+        if (status == row.status) return row.text;
     }
-    if (status == "terminal_not_found") return TR_NOOP("Terminal unknown to UEX");
-    if (status == "invalid_date") return TR_NOOP("UEX rejected the report date");
-    if (status == "image_upload_error" || status == "image_storage_error") return TR_NOOP("UEX could not store the screenshot");
     if (!status.empty()) {
         std::string words = status;
         std::replace(words.begin(), words.end(), '_', ' ');
