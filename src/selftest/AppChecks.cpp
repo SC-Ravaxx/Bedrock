@@ -824,6 +824,23 @@ void checkAppServices(bool& allPassed) {
                            "App: a debug CSV log is opened at its first line and kept for the run, its header written "
                            "once, and one that did not open stays shut for the run");
     }
+    // ---- the live scan's label order and signature range, which the label replay calls too (app-11) ----
+    {
+        using SCMiner::Application;
+        // the aim at 10,5 and the last scan's label at 100,95: continuity weighs 0.7, the aim 0.3
+        const cv::Rect atAim(0, 0, 20, 10), atLast(90, 90, 20, 10), farOff(500, 0, 20, 10);
+        std::vector<cv::Rect> followed{farOff, atAim, atLast}, fresh{farOff, atLast, atAim};
+        Application::orderByPlausibility(followed, cv::Point(10, 5), cv::Point(100, 95));
+        Application::orderByPlausibility(fresh, cv::Point(10, 5), std::nullopt);
+        allPassed &= check(followed == std::vector<cv::Rect>{atLast, atAim, farOff} &&
+                               fresh == std::vector<cv::Rect>{atAim, atLast, farOff},
+                           "App: the scan reads the label beside the last scan's first, then the one at the aim; "
+                           "with no last label, the one nearest the aim first");
+        allPassed &= check(!Application::inSignatureRange(1499) && Application::inSignatureRange(1500) &&
+                               Application::inSignatureRange(SCMiner::MAX_VALID_SIGNATURE + 5000) &&
+                               !Application::inSignatureRange(SCMiner::MAX_VALID_SIGNATURE + 5001),
+                           "App: a value read is a signature from 1500 up to 5000 past the largest in the tables");
+    }
 }
 
 }  // namespace selftest_detail
