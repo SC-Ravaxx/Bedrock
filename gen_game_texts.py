@@ -6,9 +6,11 @@ run time; this script decides everything that does not depend on the player.
 
     gen_game_texts.py <global.ini> <bp_contract_keys.json> <all_contract_keys.json>
                       <bp.json> include/CraftingData.h include/GameTextMarks.h
+                      <reputation.json>
 
-The two json files come out of gen_contracts_from_p4k.py (BP_CONTRACT_KEYS,
-ALL_CONTRACT_KEYS), bp.json out of the blueprint chain; global.ini is the one
+The two key files and reputation.json come out of one run of
+gen_contracts_from_p4k.py (BP_CONTRACT_KEYS, ALL_CONTRACT_KEYS,
+REPUTATION_JSON), bp.json out of the blueprint chain; global.ini is the one
 of the same game build, for the spelling of its keys.
 
 What gets added, and only this, at the end of the game's values:
@@ -25,16 +27,26 @@ What gets added, and only this, at the end of the game's values:
     Groups are named by what sets them apart in the game data: the Pyro
     region (in planet names, the way CraftingData's system column has them),
     the system, the title, the rank, the ore or item in the contract's name,
-    the outfit, or the pool's own name (Easy / Medium / Hard+, Rank 0–1)
+    the outfit, or the pool's own name (Easy / Medium / Hard+, Rank 0–1).
+    A rank has the reputation it starts at behind it ('Sr. Contractor
+    (1,650)'), and a list the contract pays out of before it is completed
+    says so ('Given while the contract runs')
   - a variant that pays nothing under a [BP*] title says so, and which
     variant does ('They Will Be Missed': the Neutral contract is not the
     Veteran one)
   - every contract's DESCRIPTION gets how hard it is, in the game's words,
-    how many enemy ships it puts up at once and what it brings, above the
-    blueprints where it has them:
+    how many enemy ships it puts up at once, what it brings and the terms it
+    comes with, above the blueprints where it has them - each line only where
+    it says something:
         DIFFICULTY Hard · Up to 4 enemy ships at a time
         STANDING 200
         AFFINITY 50
+        COOLDOWN 45 min
+        RANK Jr. Contractor (350) to Contractor (750)
+        REGION Pyro (Bloom)
+        BUY-IN 13,500 aUEC
+        CANNOT BE SHARED
+        ONCE ONLY
   - every TITLE gets the word and what it brings, short - STD for Standing,
     AFF for Affinity, SEC, BH and HAUL for the Security, Bounty Hunting and
     Hauling careers, B&T for Wikelo's Barter & Trade - and a contract that
@@ -42,8 +54,10 @@ What gets added, and only this, at the end of the game's values:
     the game:
         ... Cargo Haul · Easy · 100 STD · 50 AFF · Lorville > Area18 [BP]
         Secure Site · Normal · 500 SEC
-    - where the contracts sharing a text differ, the least and the most:
+    - where the contracts sharing a text differ, the least and the most; in
+      a title each rank's amount, lowest rank first, where every rank has one:
         Haul · Easy–Hard · 50–1,000 HAUL · 0–50 AFF · ...
+        Recover Lost Cargo · Very easy · 100/400 STD · 100/200 GUILD
 
 What depends on the player is left as a token for GameTexts.cpp to fill in:
     {S}                   a space, unless the game's value ends with one
@@ -69,9 +83,9 @@ import io
 import json
 import re
 import sys
-from collections import OrderedDict, defaultdict
+from collections import OrderedDict, defaultdict, namedtuple
 
-ini_path, bp_path, all_path, names_path, crafting_path, out_path = sys.argv[1:7]
+ini_path, bp_path, all_path, names_path, crafting_path, out_path, reputation_path = sys.argv[1:8]
 
 NL = r"\n"   # a line break inside a global.ini value is the two characters \ and n
 
@@ -105,6 +119,8 @@ bp_records = json.load(open(bp_path, encoding="utf-8"))
 all_records = [r for r in json.load(open(all_path, encoding="utf-8")) if not r.get("unreleased")]
 facts_of = {r["contract"]: r for r in all_records if r.get("contract")}   # "generator/debug" -> its facts
 blueprints = {b["tag"]: b for b in json.load(open(names_path, encoding="utf-8"))}
+reputation = json.load(open(reputation_path, encoding="utf-8"))
+entry_of = {c["key"]: c for c in reputation["contracts"]}    # "generator/debug" -> the rank it asks for, its terms
 
 usage = defaultdict(lambda: {"bp": 0, "none": 0})   # per title or description key
 for r in all_records:
@@ -112,6 +128,34 @@ for r in all_records:
         k = real_key(r[field])
         if k:
             usage[k]["bp" if r["bp"] else "none"] += 1
+
+
+# --- the ranks contracts ask for ----------------------------------------------
+Rank = namedtuple("Rank", "name least ladder top")   # least: the reputation it starts at; top: its ladder's highest
+RANKS = {r["guid"]: Rank(r["name"], r["min"], ladder["name"], r is ladder["ranks"][-1])
+         for ladder in reputation["ladders"].values() for r in ladder["ranks"]}
+
+
+def rank_range(entry):
+    """(lowest, highest) rank a contract of reputation.json is offered at,
+    None for one it does not name"""
+    _outfit, _ladder, lowest, highest = entry.get("need") or [""] * 4
+    return RANKS.get(lowest), RANKS.get(highest)
+
+
+def lowest_rank(r):
+    """The rank a contract of the key files asks for, None for none"""
+    return rank_range(entry_of.get(r.get("contract"), {}))[0]
+
+
+def figure(n):
+    return "{:,}".format(n)
+
+
+def rank_text(rank):
+    """'Sr. Contractor (1,650)'. Affinity's steps between Neutral, Liked and
+    Exalted have no name in the game: 'Affinity (500)'"""
+    return "%s (%s)" % (rank.name or rank.ladder, figure(rank.least))
 
 
 # --- which CRAFT_BLUEPRINTS row stands for a blueprint -------------------------
@@ -252,11 +296,15 @@ def count_phrase(n, chance):
     return (" · " + " · ".join(parts)) if parts else ""
 
 
-def ranks_phrase(ranks):
-    ranks = [r for r in ranks if r]
-    if not ranks:
-        return ""
-    return ranks[0] if len(ranks) == 1 else ", ".join(ranks[:-1]) + " and " + ranks[-1]
+def ranks_phrase(names):
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def only_these_pay(ranks):
+    """'Only the Contractor (750) variant pays out' - the first rank of a
+    ladder, everybody's, without its 0"""
+    return ("Only the %s variants pay out" if len(ranks) > 1 else "Only the %s variant pays out") \
+        % ranks_phrase([rank_text(r) if r.least else r.name for r in ranks])
 
 
 # --- what tells variants apart ---------------------------------------------------
@@ -265,6 +313,10 @@ def ranks_phrase(ranks):
 # the same places CraftingData's system column names
 REGION_PLACES = {"A": ["Pyro I", "Monox"], "B": ["Bloom"], "C": ["Pyro IV", "Pyro V"], "D": ["Terminus"]}
 SYSTEMS = ("Stanton", "Pyro", "Nyx")
+
+
+def places_of(regions):
+    return " · ".join(p for x in sorted(regions) for p in REGION_PLACES[x])
 
 
 def disjoint(sets):
@@ -304,9 +356,9 @@ def contract_words(group, everyone):
     facs = sorted({r["faction"] for r in group if r["faction"]})
     if facs and len({r["faction"] for r in everyone}) > 1:
         parts.append(" · ".join(facs))
-    regs = sorted({m for r in group for m in re.findall(r"Pyro_Region([A-D])", r["debug"])})
+    regs = {m for r in group for m in re.findall(r"Pyro_Region([A-D])", r["debug"])}
     if regs and len({m for r in everyone for m in re.findall(r"Pyro_Region([A-D])", r["debug"])}) > 1:
-        place = " · ".join(p for x in regs for p in REGION_PLACES[x])
+        place = places_of(regs)
     else:
         found = set().union(*[systems_of(r) for r in group])
         place = " · ".join(s for s in SYSTEMS if s in found) \
@@ -399,17 +451,17 @@ def variant_labels(groups):
     groups of contracts apart - or the words of the contract names"""
     regions = [{m for r in g for m in re.findall(r"Pyro_Region([A-D])", r["debug"])} for g in groups]
     if disjoint(regions):
-        return "Depends on region", [" · ".join(p for x in sorted(s) for p in REGION_PLACES[x]) for s in regions]
+        return "Depends on region", [places_of(s) for s in regions]
     systems = [set().union(*[systems_of(r) for r in g]) for g in groups]
     if disjoint(systems):
         return "Depends on system", [" · ".join(s for s in SYSTEMS if s in x) for x in systems]
     titles = title_labels(groups)
     if titles:
         return "Depends on contract", titles
-    ranks = [{r["standing"] for r in g if r["standing"]} for g in groups]
+    ranks = [{lowest_rank(r) for r in g} - {None} for g in groups]
     if disjoint(ranks):
-        order = [r["standing"] for g in groups for r in g]
-        return "Depends on rank", [ranks_phrase(sorted(s, key=order.index)) for s in ranks]
+        order = [lowest_rank(r) for g in groups for r in g]
+        return "Depends on rank", [ranks_phrase([rank_text(r) for r in sorted(s, key=order.index)]) for s in ranks]
     seen = seen_labels(groups)
     if seen:
         return "Depends on variant", seen
@@ -491,6 +543,13 @@ def distinct_labels(labels, names, context):
     return ["%s %d" % (label, i) for i, label in enumerate(labels, 1)]
 
 
+def paid_while_running(records):
+    """Whether these contracts hand their blueprint out before they are
+    completed, for the thing they want made: Wikelo's vehicle trades,
+    Orison's large relief order"""
+    return all(r["contract"] in entry_of and entry_of[r["contract"]]["mission"]["bpWhileRunning"] for r in records)
+
+
 def block_from_data(key, records):
     """The description's list, from the contracts that use the description"""
     pools = OrderedDict()        # pool name -> {tags, chance}
@@ -499,11 +558,12 @@ def block_from_data(key, records):
         combo = []
         for p in r["pools"]:
             pools.setdefault(p["poolName"], {"tags": p["items"], "chance": p["chance"], "ranks": []})
-            if r["standing"] and r["standing"] not in pools[p["poolName"]]["ranks"]:
-                pools[p["poolName"]]["ranks"].append(r["standing"])
+            if lowest_rank(r) and lowest_rank(r) not in pools[p["poolName"]]["ranks"]:
+                pools[p["poolName"]]["ranks"].append(lowest_rank(r))
             combo.append(p["poolName"])
         combos.setdefault(tuple(combo), []).append(r)
     only_some = usage[key]["none"] > 0
+    given = ["Given while the contract runs"] if paid_while_running(records) else []
     lines = []
     each = len(combos) == 1          # every contract pays out of all of them
     singles = each and len(pools) > 1 and all(len(p["tags"]) == 1 and p["chance"] >= 0.999 for p in pools.values())
@@ -516,10 +576,10 @@ def block_from_data(key, records):
             # 5.0: a pool can name a blueprint the game files do not have
             head = " · Unknown" + count_phrase(0, chance)
         lines.append("<EM4>BLUEPRINTS</EM4>" + head + owned_phrase(rows))
+        lines += given
         if only_some:
-            ranks = [x for p in pools.values() for x in p["ranks"] if x]
-            lines.append(("Only the %s variants pay out" if len(ranks) > 1 else "Only the %s variant pays out")
-                         % ranks_phrase(ranks) if ranks else "Only some variants pay out")
+            ranks = [x for p in pools.values() for x in p["ranks"]]
+            lines.append(only_these_pay(ranks) if ranks else "Only some variants pay out")
         lines += body
         return NL + NL + NL.join(lines)
     names = list(pools)
@@ -571,6 +631,7 @@ def block_from_data(key, records):
     rendered = [(label, item_lines(tags), chance) for label, tags, chance in groups]
     every_row = [r for _l, (_b, rows), _c in rendered for r in rows]
     lines.append("<EM4>BLUEPRINTS</EM4> · " + header + ("{A%s}" % rows_token(every_row) if every_row else ""))
+    lines += given
     if only_some:
         lines.append("Only some variants pay out")
     for label, (body, rows), chance in rendered:
@@ -618,10 +679,10 @@ for key, users in desc_users.items():
     if not titles or not titles <= star_titles:
         continue
     payers = [b for t in titles for b in bp_by_title[t]]
-    ranks = list(OrderedDict.fromkeys(b["standing"] for b in payers if b["standing"]))
-    mine = {r["standing"] for r in users if r["standing"]}
+    ranks = [r for r in OrderedDict.fromkeys(lowest_rank(b) for b in payers) if r]
+    mine = {lowest_rank(r) for r in users}
     if ranks and not mine & set(ranks):
-        note = ("Only the %s variants pay out" if len(ranks) > 1 else "Only the %s variant pays out") % ranks_phrase(ranks)
+        note = only_these_pay(ranks)
     else:
         note = "Another variant of this contract pays out"
     marks[key] = NL + NL + "<EM4>BLUEPRINTS</EM4> · None in this variant" + NL + note
@@ -661,7 +722,7 @@ def stated_reps(users):
 
 def span(values):
     lo, hi = min(values), max(values)
-    return "{:,}".format(lo) if lo == hi else "{:,}–{:,}".format(lo, hi)
+    return figure(lo) if lo == hi else figure(lo) + "–" + figure(hi)
 
 
 # Wikelo's own ladder, which the game calls Barter & Trade (New Customer to
@@ -698,9 +759,28 @@ def what_it_brings(users):
     return out
 
 
+# The amounts a title names one by one. The game's list shows four lines of
+# some 32 characters of a title and cuts the rest.
+RANK_AMOUNTS_MAX = 4
+
+
+def by_rank(users, values):
+    """'100/400': what each rank's contracts bring (values: one per contract
+    of `users`), lowest rank first, an amount said once - where every rank
+    has one amount. The span where one has several, or they are too many"""
+    of_rank = defaultdict(set)
+    for r, value in zip(users, values):
+        rank = lowest_rank(r)
+        of_rank[rank.least if rank else 0].add(value)
+    amounts = list(OrderedDict.fromkeys(min(own) for _least, own in sorted(of_rank.items())))
+    if all(len(own) == 1 for own in of_rank.values()) and 1 < len(amounts) <= RANK_AMOUNTS_MAX:
+        return "/".join(figure(v) for v in amounts)
+    return span(values)
+
+
 # In a title: STD for Standing, SEC for Security and so on, AFF for Affinity
 def title_reps(users):
-    return [span(values) + " " + word for heading, name, word, values in what_it_brings(users)]
+    return [by_rank(users, values) + " " + word for heading, name, word, values in what_it_brings(users)]
 
 
 # In a description, a line each: STANDING 25, CAREER 500 Security, AFFINITY 50
@@ -709,9 +789,77 @@ def reputation_lines(users):
             for heading, name, word, values in what_it_brings(users)]
 
 
-# Every description of a released contract gets a line or two above its
+# --- the terms a contract comes with ---------------------------------------------
+# A line each in a description, from what reputation.json says of the
+# contracts sharing it (`entries`), "" where there is nothing to say. Where
+# they differ, the least and the most, as above.
+#
+# COOLDOWN is the wait after completing one. The files have a wait after
+# abandoning one too, but the game does not keep it, so nothing is said of it:
+# in logs from before 5.0, 97 of 145 abandoned contracts were taken again
+# before that wait was over, and none of 145 completed ones.
+def cooldown_line(entries):
+    minutes = [e["mission"]["cooldown"] for e in entries]
+    return "<EM4>COOLDOWN</EM4> %s min" % span(minutes) if any(minutes) else ""
+
+
+def rank_line(entries):
+    """From the lowest rank one of them is offered at to the highest, 'and
+    up' where that is the top of its ladder; nothing where everyone can take
+    one"""
+    ranges = [rank_range(e) for e in entries]
+    lowest = min((low for low, _high in ranges), key=lambda r: r.least if r else 0, default=None)
+    highest = max((high for _low, high in ranges if high), key=lambda r: r.least, default=None)
+    everyone = not lowest or not lowest.least
+    open_ended = highest is None or highest.top or not all(high for _low, high in ranges)
+    if everyone and open_ended:
+        return ""
+    if everyone:
+        asked = "Up to " + rank_text(highest)
+    elif open_ended:
+        asked = rank_text(lowest) + " and up"
+    else:
+        asked = rank_text(lowest) + (" to " + rank_text(highest) if highest != lowest else "")
+    return "<EM4>RANK</EM4> " + asked
+
+
+def region_line(entries):
+    """Pyro's regions they run in; nothing where that is all four"""
+    regions = {e["mission"]["region"] for e in entries}
+    named = regions - {""}
+    if not named or regions == set(REGION_PLACES):
+        return ""
+    return "<EM4>REGION</EM4> Pyro (%s)%s" % (places_of(named), " (some variants)" if "" in regions else "")
+
+
+def buy_in_line(entries):
+    prices = [e["mission"]["buyIn"] for e in entries]
+    return "<EM4>BUY-IN</EM4> %s aUEC" % span(prices) if any(prices) else ""
+
+
+def sharing_line(entries):
+    kept = sum(e["mission"]["shareable"] is False for e in entries)      # None: the files do not say
+    if not kept:
+        return ""
+    return "<EM4>CANNOT BE SHARED</EM4>" + (" %d of %d variants" % (kept, len(entries)) if kept < len(entries) else "")
+
+
+def once_line(entries):
+    return "<EM4>ONCE ONLY</EM4>" if entries and all(e["mission"]["onceOnly"] for e in entries) else ""
+
+
+def term_lines(users):
+    """The lines that apply, in the order they stand. (all_contract_keys.json
+    lists each handler beside its contracts; it has no entry and no terms.)"""
+    entries = [entry_of[r["contract"]] for r in users if r.get("contract") in entry_of]
+    kinds = (cooldown_line, rank_line, region_line, buy_in_line, sharing_line, once_line)
+    return [line for line in (kind(entries) for kind in kinds) if line]
+
+
+# Every description of a released contract gets a few lines above its
 # blueprints where it has them: the word and the most enemy ships any of the
-# contracts using it puts up at once (enemy groups only), then what it brings.
+# contracts using it puts up at once (enemy groups only), then what it brings
+# and its terms.
 def difficulty_lines(users):
     words = level_words(users)
     ships = max([r.get("ships") or 0 for r in users] or [0])
@@ -723,7 +871,7 @@ def difficulty_lines(users):
         lines.append(line)
     elif ships:
         lines.append("<EM4>ENEMY SHIPS</EM4> Up to %d at a time" % ships)
-    lines += reputation_lines(users)
+    lines += reputation_lines(users) + term_lines(users)
     return NL.join(lines)
 
 
@@ -742,7 +890,7 @@ for key, users in released_desc_users.items():
     if not line or not game[key].strip() or key in title_users:
         continue
     marks[key] = NL + NL + line + marks.get(key, "")
-    report["descriptions with difficulty or reputation"] += 1
+    report["descriptions with difficulty, reputation or terms"] += 1
 
 
 # Where a contract goes: where it picks something up - or finds what it brings
@@ -802,6 +950,7 @@ for key, users in title_users.items():
     if reps:
         parts += reps
         report["titles with reputation or affinity"] += 1
+        report["  ... by rank"] += any("/" in rep for rep in reps)
     route = route_of(key, users)
     if route:
         parts.append(route)
@@ -931,17 +1080,18 @@ report["sure payouts by contract"] = len(variant_payouts)
 
 
 # --- only additions of these kinds, and tokens GameTexts.cpp can read -------------
+HEADINGS = ("DIFFICULTY", "ENEMY SHIPS", "STANDING", "GUILD", "BARTER & TRADE", "CAREER", "AFFINITY", "COOLDOWN",
+            "RANK", "REGION", "BUY-IN", "CANNOT BE SHARED", "ONCE ONLY", "BLUEPRINTS")
 TOKEN = re.compile(r"\{S\}|\{I-?\d+\|[^{}]*\}|\{[OA]\d+:[\d,]*\}|\{T\d+:[\d,]*\|[^{}]*\}")
 for key, text in marks.items():
     literal = TOKEN.sub("", text)
     assert "{" not in literal and "}" not in literal, key
-    assert text.startswith("{S}· ") or any(k in text for k in ("[BP", "<EM4>BLUEPRINTS</EM4>", "<EM4>DIFFICULTY</EM4>",
-                                                               "<EM4>ENEMY SHIPS</EM4>", "<EM4>STANDING</EM4>",
-                                                               "<EM4>CAREER</EM4>", "<EM4>AFFINITY</EM4>",
-                                                               "<EM4>BARTER & TRADE</EM4>")), key
+    assert text.startswith("{S}· ") or "[BP" in text or any("<EM4>%s</EM4>" % h in text for h in HEADINGS), key
     # the game's tokens only as the stops of a route, and nothing of a pack's
     assert "Rep]" not in text and "Reputation" not in text, key
     assert "~mission(" not in ROUTE_TOKEN.sub("", text), key
+for heading in HEADINGS:
+    report["with " + heading] = sum("<EM4>%s</EM4>" % heading in text for text in marks.values())
 
 
 def esc(s):

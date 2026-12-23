@@ -71,6 +71,61 @@ void checkGameTextPacks(bool& allPassed, const std::filesystem::path& channel) {
     std::filesystem::remove(place, ec);
 }
 
+// Real contracts' texts as the game reads them, no blueprint owned: the terms under what a contract brings, a title's
+// amounts by rank, and in the BLUEPRINTS part the figure behind a rank and a blueprint paid before the end
+// (gen_game_texts.py: term_lines, by_rank, rank_text, paid_while_running)
+void checkGameTextTerms(bool& allPassed) {
+    const std::string dot = " \xC2\xB7 ", dash = "\xE2\x80\x93";
+    const std::string game =
+        "cfp_sabotage_servers_VH_XT_desc_001=Servers\r\n"
+        "bitzeros_shipheist_E_desc_001=Heist\r\n"
+        "Battaglia_RPT_Scan_Golem_desc=Scan\r\n"
+        "foxwell_DefendShip_M_desc_001=Defend\r\n"
+        "LingFamilyHauling_Delivery_Nyx_RelocatePersonalEffects_Desc=Relocate\r\n"
+        "RedWind_RecoverHaul_Nyx_1x24_E_Title_001=Recover Lost Cargo\r\n"
+        "BHG_Certification_Easy_Title=Permit\r\n"
+        "Shubin_Industrial_SMine_Nyx_MedQuantity_Alum_Hub_Title_001=Order\r\n"
+        "RedWind_RecoverHaul_Nyx_1x24_E_Desc_001=Recover\r\n"
+        "Shubin_Industrial_SMine_Nyx_MedQuantity_Alum_Hub_Desc_001=Mine\r\n"
+        "TheCollector_Recipes_Desc_L22Wolf=Wolf\r\n";
+    std::string out;
+    SCMiner::GameTexts::compose(game, [](int) { return false; }, out);
+    auto has = [&out](const std::string& text) { return out.find(text) != std::string::npos; };
+    auto line = [](const std::string& heading, const std::string& rest = "") {
+        return "\\n<EM4>" + heading + "</EM4>" + rest;
+    };
+
+    const bool sabotage = has("=Servers\\n" + line("DIFFICULTY", " Hard") + line("STANDING", " 300") +
+                              line("AFFINITY", " 50") + line("COOLDOWN", " 45 min") +
+                              line("RANK", " Sr. Contractor (1,650) and up") + line("REGION", " Pyro (Bloom)") +
+                              "\\n" + line("BLUEPRINTS", dot + "One of 14"));
+    const bool heist = has("=Heist\\n" + line("COOLDOWN", " 45 min") + line("RANK", " Jr. Contractor (350) and up") +
+                           line("BUY-IN", " 13,500 aUEC") + line("CANNOT BE SHARED") + "\r\n");
+    const bool scan = has(line("RANK", " Prestige 1 (10,800) and up") + line("CANNOT BE SHARED") + line("ONCE ONLY") +
+                          "\r\n");
+    const bool variants = has(line("RANK", " Jr. Contractor (350) to Veteran Contractor (4,800)") + "\\n") &&
+                          has(line("COOLDOWN", " 15" + dash + "30 min") + "\r\n");
+    allPassed &= check(sabotage && heist && scan && variants,
+                       "a contract's description says its terms under what it brings: the cooldown, the ranks it is "
+                       "offered at, Pyro's region, the buy-in, that it cannot be shared, that it comes once only");
+
+    const bool eachRank =
+        has("=Recover Lost Cargo" + dot + "Very easy" + dot + "100/400 STD" + dot + "100/200 GUILD <EM4>[BP*]") &&
+        has("=Permit" + dot + "Easy" + dot + "100/0 GUILD" + dot + "100/50 BH\r\n");
+    const bool severalInOne =
+        has("=Order" + dot + "Normal" + dot + "100" + dash + "425 STD" + dot + "100" + dash + "250 GUILD ");
+    allPassed &= check(eachRank && severalInOne,
+                       "a title names each rank's amount, the lowest rank's first - the least and the most where one "
+                       "rank has several");
+
+    allPassed &= check(has("\\nOnly the Contractor (750) variant pays out\\n") &&
+                           has(line("Sr. Contractor (1,650)", dot)) && has(line("Jr. Contractor (350)", dot)),
+                       "a rank that pays out blueprints has the reputation it starts at behind it");
+    allPassed &= check(has(line("BLUEPRINTS", dot + "<EM4>None owned</EM4>") +
+                           "\\nGiven while the contract runs\\n<EM4>\xE2\x80\xA2 Metamaterial Test #152</EM4>\r\n"),
+                       "a blueprint handed out before the contract is completed says so");
+}
+
 }  // namespace
 
 void checkGameTexts(bool& allPassed) {
@@ -144,10 +199,9 @@ void checkGameTexts(bool& allPassed) {
         // first drop-off is Destination1 in one variant), an order's. Where
         // the contracts sharing a text differ (every rank and size of Red
         // Wind's hauls goes by one title), the least and the most. From 5.0 a
-        // guild's own ladder apart from Standing: the Bounty Hunters Guild's
-        // permit 0-100 GUILD beside 50-100 BH. A Covalex
-        // haul's says nothing of what it brings: its record names the ladder,
-        // not how much.
+        // guild's own ladder apart from a career: Ling's relocation 50 GUILD
+        // beside 50 HAUL. A Covalex haul's says nothing of what it brings: its
+        // record names the ladder, not how much.
         {
             const std::string hauls =
                 "Covalex_HaulCargo_AToB_title=~mission(ReputationRank) Rank - Direct Cargo Haul\r\n"
@@ -159,7 +213,7 @@ void checkGameTexts(bool& allPassed) {
                 "headhunters_EliminateSpecific_Asteroid_Generic_VE_title_001=Deep space hit\r\n"
                 "cfp_bombingrun_E_title_001=Fuel stores\r\n"
                 "EckhartSecurity_Defend_E_Title_001=Secure Site\r\n"
-                "BHG_Certification_Easy_Title=Tracker Beginner's Permit Certification\r\n"
+                "LingFamilyHauling_Delivery_Nyx_RelocatePersonalEffects_Title=Ling Cargo Relocation\r\n"
                 "TheCollector_Recipes_Title_VGLflightsuit=Flight suit\r\n"
                 "RedWind_HaulCargo_AToB_desc_01=Haul text\r\n"
                 "Foxwell_ShipWaveAttack_ClearHostiles_Desc_M_001=Text\r\n";
@@ -173,8 +227,9 @@ void checkGameTexts(bool& allPassed) {
                                                    "1,000 HAUL" + dot + "0" + dash + "50 AFF" + dot + from + " > " +
                                                    to + "\r\n") != std::string::npos &&
                                    withRoutes.find("RedWind_HaulCargo_MultiToSingle_title_01=Haul" + redWind + "200" + dash +
-                                                   "4,000 HAUL" + dot + "0" + dash + "50 AFF" + dot + from +
-                                                   ", ... > " + to + "\r\n") != std::string::npos &&
+                                                   "4,000 HAUL" + dot) != std::string::npos &&
+                                   withRoutes.find(" AFF" + dot + from + ", ... > " + to + "\r\n") !=
+                                       std::string::npos &&
                                    withRoutes.find("RedWind_HaulCargo_SingleToMulti_title_01=Haul" + redWind + "100" + dash +
                                                    "4,000 HAUL" + dot + "0" + dash + "50 AFF" + dot + from +
                                                    " > ~mission(Destination1|Name), ...\r\n") != std::string::npos &&
@@ -188,17 +243,18 @@ void checkGameTexts(bool& allPassed) {
                                                    "50 AFF <EM4>[BP]</EM4>\r\n") != std::string::npos &&
                                    withRoutes.find("=Secure Site" + dot + "Normal" + dot + "500 SEC\r\n") !=
                                        std::string::npos &&
-                                   withRoutes.find("=Tracker Beginner's Permit Certification" + dot + "Easy" + dot + "0" +
-                                                   dash + "100 GUILD" + dot + "50" + dash + "100 BH\r\n") !=
-                                       std::string::npos &&
+                                   withRoutes.find("=Ling Cargo Relocation" + dot + "Very easy" + dot + "50 GUILD" +
+                                                   dot + "50 HAUL\r\n") != std::string::npos &&
                                    withRoutes.find("=Flight suit" + dot + "10 B&T <EM4>[BP]</EM4>\r\n") !=
                                        std::string::npos &&
                                    withRoutes.find("=Haul text\\n\\n<EM4>DIFFICULTY</EM4> Easy" + dash +
                                                    "Hard\\n<EM4>CAREER</EM4> 50" + dash + "1,000 Hauling\\n<EM4>AFFINITY</EM4> 0" +
-                                                   dash + "50\r\n") != std::string::npos &&
+                                                   dash + "50") != std::string::npos &&
                                    withRoutes.find("=Text\\n\\n<EM4>DIFFICULTY</EM4> Hard" + dot +
-                                                   "Up to 4 enemy ships at a time\\n<EM4>STANDING</EM4> 150"
-                                                   "\\n\\n<EM4>BLUEPRINTS</EM4>" + dot + "One of 6") != std::string::npos,
+                                                   "Up to 4 enemy ships at a time\\n<EM4>STANDING</EM4> 150\\n") !=
+                                       std::string::npos &&
+                                   withRoutes.find("\\n\\n<EM4>BLUEPRINTS</EM4>" + dot + "One of 6") !=
+                                       std::string::npos,
                                "a contract's title says how hard it is, what it brings and where it goes, its description "
                                "how hard it is, how many enemy ships come at once and what it brings, above its "
                                "blueprints - Standing, a guild's, a career and Affinity apart, the least and the most where the "
@@ -473,6 +529,7 @@ void checkGameTexts(bool& allPassed) {
                                "Bedrock's file under a game patched since is found out - not while the patch runs, "
                                "not for anyone else's file; the channels beside LIVE are those with a Data.p4k");
         }
+        checkGameTextTerms(allPassed);
     }
 }
 
