@@ -230,6 +230,12 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"Settings \u203A Overlay \u203A Clicks go through to the game, and the overlay\u2019s own"));
     note(tr(L"buttons work without Alt-Tab."));
     gap(6);
+    item(tr(L"Distance in the overlay"));
+    note(tr(L"The overlay shows how far away the rock is, in yellow where your laser no"));
+    note(tr(L"longer has its full power. If a rock takes less than your laser\u2019s minimum,"));
+    note(tr(L"Bedrock says how far to back away and which laser power to set there,"));
+    note(tr(L"now for much smaller rocks too."));
+    gap(6);
     item(tr(L"Savings goal"));
     note(tr(L"Click Set a goal under your balance in the Wallet and pick a ship, gear or"));
     note(tr(L"an amount of aUEC \u2013 ships and gear at UEX\u2019s price in the cheapest shop."));
@@ -293,8 +299,9 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"their count."));
     gap(6);
     item(tr(L"Keys"));
-    note(tr(L"The single-letter keys in Bedrock\u2019s windows are gone: L, O, B, G, N, F, R"));
-    note(tr(L"and Q. F1 lists the keys that are left."));
+    note(tr(L"O still switches to the overlay and back. The other single-letter keys in"));
+    note(tr(L"Bedrock\u2019s windows are gone: L, B, G, N, F, R and Q. F1 lists the keys that"));
+    note(tr(L"are left."));
     gap(10);
     group(tr(L"FIXED"));
     item(tr(L"Asteroids beside Nyx I"));
