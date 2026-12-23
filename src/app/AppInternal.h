@@ -210,6 +210,29 @@ constexpr std::uintmax_t ROCK_LOG_MAX_BYTES = 20ull * 1024 * 1024;
 // first; a new file starts with the header. False where it did not open.
 bool openDebugCsv(std::ofstream& out, const DebugCsv& log, bool lookAtOld = true,
                   const std::filesystem::path& folder = dataPath("debug"));
+// A debug CSV log written all through a run: opened (openDebugCsv) at its
+// first line, the same stream for every line after it, and shut for the rest
+// of the run where it did not open
+class DebugCsvStream {
+public:
+    explicit DebugCsvStream(const DebugCsv& log, std::filesystem::path folder = dataPath("debug"))
+        : log_(log), folder_(std::move(folder)) {}
+    bool open() {
+        if (!tried_) {
+            tried_ = true;
+            open_ = openDebugCsv(out_, log_, true, folder_);
+        }
+        return open_;
+    }
+    std::ofstream& out() { return out_; }
+
+private:
+    DebugCsv log_;
+    std::filesystem::path folder_;
+    std::ofstream out_;
+    bool tried_ = false;
+    bool open_ = false;
+};
 // This moment in local time as `format` writes it, and its milliseconds: ".mmm"
 std::string clockMillis(const char* format = "%H:%M:%S");
 // A text for a quoted CSV field: '"' becomes '\'', a line end a blank, cut
@@ -230,8 +253,13 @@ constexpr int LIST_TRIES_RUNNING = 8;
 extern const DebugCsv ROCK_READINGS_LOG;
 
 // ContentsJob.cpp
+// (rock_lists.csv is a developer build's: a release has nothing to write)
+#ifdef BEDROCK_DEV_TOOLS
 void logRockList(const char* event, float jobMass, float rockMass, const RockContents* read, int tries,
                  const std::string& why);
+#else
+inline void logRockList(const char*, float, float, const RockContents*, int, const std::string&) {}
+#endif
 // Whether the list on view, read for the rock of `listMass`, stays beside
 // the rock on view at `viewMass`: only for its own mass, or that mass with
 // one figure misread (Application::readContentsOnHud)

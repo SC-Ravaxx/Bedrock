@@ -134,13 +134,9 @@ void Application::logRockReading(const ScanPanel& panel, const RockStats* steady
     // columns in it starts over too. It is written in a release as well, a
     // line a look while a panel is up: without the cap it grew by about a
     // megabyte an hour of mining.
-    static std::ofstream out;
-    static bool opened = false;
-    if (!opened) {
-        opened = true;
-        openDebugCsv(out, ROCK_READINGS_LOG);
-    }
-    if (!out.is_open()) return;
+    static DebugCsvStream csv(ROCK_READINGS_LOG);
+    if (!csv.open()) return;
+    std::ofstream& out = csv.out();
 
     auto colour = [](const RockStats& r) {
         return r.resistance < 0 ? "" : (r.resistanceAdjusted ? "colour" : "white");
@@ -203,32 +199,24 @@ static double glanceAtFivePlace(ScreenCapture& capture, const FiveSpot& spot) {
     return glanceAtFiveSpot(spot, piece, viewport->height);
 }
 
+#ifdef BEDROCK_DEV_TOOLS
 // Every look at the screen for a rock, read or not, with what it cost and
 // when it came. rock_readings.csv holds only the looks that read something,
-// and what makes a rock come in late is the looks in between.
+// and what makes a rock come in late is the looks in between. The notes in
+// this log say in words how the reader works: a release keeps the figures of
+// a scan (scan_log.csv) and not this.
 static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool panelUp, bool quick, int misses,
                         double glance, const ScanPanel& panel, const LaserRangeLook& range, double cpuMs) {
-#ifndef BEDROCK_DEV_TOOLS
-    // The notes in this log say in words how the reader works. A release
-    // keeps the figures of a scan (scan_log.csv) and not this.
-    (void)lookMs; (void)sinceLastMs; (void)waitMs; (void)panelUp; (void)quick; (void)misses; (void)glance; (void)panel;
-    (void)range; (void)cpuMs;
-    return;
-#endif
-    static std::ofstream out;
-    static bool opened = false;
-    if (!opened) {
-        opened = true;
-        // a long session's worth, then it starts over - and a log with other
-        // columns in it starts over too
-        static constexpr DebugCsv LOG{
-            "rock_looks",
-            "time,look_ms,since_last_ms,wait_ms,panel_up,quick,misses,found,figures,labels_x,labels_y,scale,glance,"
-            "range_m,note,range_note,cpu_ms",
-            ROCK_LOG_MAX_BYTES};
-        openDebugCsv(out, LOG);
-    }
-    if (!out.is_open()) return;
+    // a long session's worth, then it starts over - and a log with other
+    // columns in it starts over too
+    static constexpr DebugCsv LOG{
+        "rock_looks",
+        "time,look_ms,since_last_ms,wait_ms,panel_up,quick,misses,found,figures,labels_x,labels_y,scale,glance,"
+        "range_m,note,range_note,cpu_ms",
+        ROCK_LOG_MAX_BYTES};
+    static DebugCsvStream csv(LOG);
+    if (!csv.open()) return;
+    std::ofstream& out = csv.out();
     const std::string note = csvSafe(panel.note, 110);
     const std::string rangeNote = csvSafe(range.note, 160);
     char line[220];
@@ -238,6 +226,7 @@ static void logRockLook(double lookMs, double sinceLastMs, int waitMs, bool pane
     // (the process's CPU over the look, every thread: what the machine paid)
     out << line << '"' << note << "\",\"" << rangeNote << "\"," << (long)std::lround(cpuMs) << std::endl;
 }
+#endif
 
 // The ship the log names mines - or no ship is named yet, which says nothing
 // either way. The four Bedrock reads, and whatever else carries a mining
@@ -263,7 +252,9 @@ void Application::lookForRock() {
     rockLookAgain_ = false;
     if (!gui_) return;
     const auto now = std::chrono::steady_clock::now();
-    const double cpuAtStart = processCpuMs();
+#ifdef BEDROCK_DEV_TOOLS
+    const double cpuAtStart = processCpuMs();   // (rock_looks.csv's)
+#endif
     // A list reading come back is taken before the look; where it was the
     // first of two for the rock on view, the look comes now and the second
     // reading starts off it
@@ -327,7 +318,9 @@ void Application::lookForRock() {
         }
     }
     if (now - lastRockLook_ < std::chrono::milliseconds(waitMs)) return;
+#ifdef BEDROCK_DEV_TOOLS
     const double sinceLastMs = std::chrono::duration<double, std::milli>(now - lastRockLook_).count();
+#endif
     lastRockLook_ = now;
 
     auto viewport = ScreenCapture::gameViewport();
@@ -462,8 +455,10 @@ void Application::lookForRock() {
         rangeReadings_.emplace_back(now, range.metres);
         while (rangeReadings_.size() > 5) rangeReadings_.pop_front();
     }
+#ifdef BEDROCK_DEV_TOOLS
     logRockLook(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), sinceLastMs,
                 waitMs, panelUp, quick, rockHold_.misses(), glance, panel, range, processCpuMs() - cpuAtStart);
+#endif
 
     // The mass is the one figure nothing works without, so it is the test for
     // "this is a panel and it was read" rather than the box alone.

@@ -6,25 +6,18 @@ namespace SCMiner {
 
 namespace app_detail {
 
+#ifdef BEDROCK_DEV_TOOLS
 // What happens to a rock's list, step by step: a reading started, what it
 // came back with and whether it was taken, the list shown, the list taken off
 // and why. The other two logs say when a rock was looked at and what its
 // figures read; this one says why its list came late or not at all.
 void logRockList(const char* event, float jobMass, float rockMass, const RockContents* read, int tries,
                         const std::string& why) {
-#ifndef BEDROCK_DEV_TOOLS
-    (void)event; (void)jobMass; (void)rockMass; (void)read; (void)tries; (void)why;
-    return;
-#endif
-    static std::ofstream out;
-    static bool opened = false;
-    if (!opened) {
-        opened = true;
-        static constexpr DebugCsv LOG{"rock_lists", "time,event,job_mass,rock_mass,whole,lines,sum,ms,tries,note",
-                                      ROCK_LOG_MAX_BYTES};
-        openDebugCsv(out, LOG);
-    }
-    if (!out.is_open()) return;
+    static constexpr DebugCsv LOG{"rock_lists", "time,event,job_mass,rock_mass,whole,lines,sum,ms,tries,note",
+                                  ROCK_LOG_MAX_BYTES};
+    static DebugCsvStream csv(LOG);
+    if (!csv.open()) return;
+    std::ofstream& out = csv.out();
     const std::string note = csvSafe(why + (read ? (why.empty() ? "" : "; ") + read->note : std::string()), 160);
     char line[200];
     std::snprintf(line, sizeof(line), "%s,%s,%.0f,%.0f,%d,%d,%.2f,%.0f,%d,", clockMillis().c_str(), event, jobMass, rockMass,
@@ -32,6 +25,7 @@ void logRockList(const char* event, float jobMass, float rockMass, const RockCon
                   read ? read->ms : -1.0, tries);
     out << line << '"' << note << '"' << std::endl;
 }
+#endif
 }  // namespace app_detail
 
 // What the rock on view holds: the composition list under the panel's

@@ -797,6 +797,33 @@ void checkAppServices(bool& allPassed) {
                            "App: rectOf gives back the rectangle regionOf was given, left of and above the primary "
                            "monitor too");
     }
+    // ---- a debug CSV log for the run: opened at its first line, once ----
+    {
+        namespace fs = std::filesystem;
+        TempFolder temp("app_debug_csv_run");
+        const App::DebugCsv log{"probe", "a,b", 0};
+        bool first = false, again = false;
+        {
+            App::DebugCsvStream csv(log, temp.path());
+            first = csv.open();
+            if (first) csv.out() << "1,2" << std::endl;
+            again = csv.open();
+            if (again) csv.out() << "3,4" << std::endl;
+        }
+        std::string lines = readFile(temp.path() / "probe.csv");
+        lines.erase(std::remove(lines.begin(), lines.end(), '\r'), lines.end());
+        // where its folder cannot be made - a file in its place - it stays shut for the run, made or not
+        const fs::path blocked = temp.path() / "blocked";
+        writeFile(blocked, "x");
+        App::DebugCsvStream shut(log, blocked);
+        const bool none = !shut.open();
+        std::error_code ec;
+        fs::remove(blocked, ec);
+        const bool stillNone = !shut.open();
+        allPassed &= check(first && again && lines == "a,b\n1,2\n3,4\n" && none && stillNone,
+                           "App: a debug CSV log is opened at its first line and kept for the run, its header written "
+                           "once, and one that did not open stays shut for the run");
+    }
 }
 
 }  // namespace selftest_detail
