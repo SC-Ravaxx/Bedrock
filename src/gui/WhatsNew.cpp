@@ -310,6 +310,11 @@ void MinerGUI::drawWhatsNewCard(Gdiplus::Graphics& g, int cw, int ch) {
     note(tr(L"signature, and rated your laser far too weak. It tells them apart by their"));
     note(tr(L"mass and SCU now."));
     gap(6);
+    item(tr(L"Laser and modules"));
+    note(tr(L"Bedrock didn\u2019t read them off the mining HUD in extraction mode, and"));
+    note(tr(L"could miss them in fracture mode with modules fitted. It reads both now,"));
+    note(tr(L"so its laser power fits your ship."));
+    gap(6);
     item(tr(L"Rock scans"));
     note(tr(L"Shared scans carry the rock\u2019s composition again. It was missing since 3.1."));
     gap(6);
