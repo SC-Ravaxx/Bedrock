@@ -36,12 +36,13 @@ executable and start it. The app tells you when a newer version is out.
   Wayland desktop itself when its whole screen is shared.
 - **Rock view and overlay:** each ore in the rock with its quality and SCU,
   whether your laser can break it, which MOLE head to use and which gadget
-  would help. The overlay shows the same over the game. Along its side are
-  the icons of Bedrock's windows: a click opens one and a second click
-  closes it. On Windows, clicks go through the overlay to the game: the
-  Delete key brings Bedrock's open windows in front of the game and, pressed
-  again, goes back to the game; or untick Settings › Overlay › Clicks go
-  through to the game, and its buttons work without Alt-Tab.
+  would help. The overlay shows the same over the game. The icons beside it
+  open the Refinery, Ore Finder, Blueprints, Missions, Wallet and Notes
+  without leaving the game: hold F, as in the game, and click one; a second
+  click closes the window. Clicks go through the overlay itself to the game.
+  Untick Settings › Overlay › Clicks go through to the game, and its buttons
+  work without Alt-Tab. On Windows, the Delete key brings Bedrock's open
+  windows in front of the game and, pressed again, goes back to it.
 - **Ore Finder:** where an ore is found, what a rock of it usually holds, and
   where refined ore sells best right now (prices players report on
   [UEX](https://uexcorp.space)), next to your own trades from the game log.
@@ -189,22 +190,22 @@ Visual Studio is fine), Git, and [vcpkg](https://github.com/microsoft/vcpkg).
 ```powershell
 git clone https://github.com/microsoft/vcpkg $env:USERPROFILE\vcpkg
 & $env:USERPROFILE\vcpkg\bootstrap-vcpkg.bat
-& $env:USERPROFILE\vcpkg\vcpkg install "opencv4[dnn]:x64-windows" "zstd:x64-windows"
 
 cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:USERPROFILE/vcpkg/scripts/buildsystems/vcpkg.cmake"
 cmake --build build --config Release
 .\build\Release\Bedrock.exe --selftest | Out-Host   # exit code 0 = all checks passed
 ```
 
-vcpkg copies the DLLs next to `Bedrock.exe`; the `build\Release` folder runs
-as it is. `build.ps1` does the same in one go.
+vcpkg installs OpenCV and zstd itself when cmake runs (`vcpkg.json`) and
+copies the DLLs next to `Bedrock.exe`; the `build\Release` folder runs as it
+is. `build.ps1` does the same in one go.
 
 ### Linux
 
 You need GCC 11 or newer, CMake 3.20+, pkg-config, Qt 6.2 or newer, OpenCV
-4.10 or newer with the dnn module, zstd and the X11 development headers;
-with the D-Bus and PipeWire headers the build also reads a game on
-Wayland itself (without them, X11 alone). On Debian or Ubuntu:
+4.10 or newer, zstd and the X11 development headers; with the D-Bus and
+PipeWire headers the build also reads a game on Wayland itself (without
+them, X11 alone). On Debian or Ubuntu:
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config qt6-base-dev \

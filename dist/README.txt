@@ -57,19 +57,20 @@ Getting started
 6. OVERLAY puts the compact view over the game - it opens where you last
    put it, and dragging its bottom-right corner makes it bigger or smaller.
    In the overlay, Ctrl+plus and Ctrl+minus make only its text bigger or
-   smaller, and Ctrl+0 sets it back. Along its side, the one nearer the
-   screen's edge, are the Refinery, Ore Finder, Blueprints, Missions and
-   Notes: a click opens the window and a second click closes it.
-   On Windows, clicks go through the overlay to the game while the game is
-   in front: to use its buttons, press Delete or Alt-Tab first, or
-   untick "Clicks go through to the game" in Settings, Overlay. Delete
-   brings Bedrock's open windows in front of the game, and pressed again in
-   the overlay goes back to the game. On Linux the overlay stays over the
-   full-screen game on X11 and on a Wayland desktop alike, and takes the
-   clicks itself; drag it to move it. In the main window, the sidebar on
-   the left opens the Ore Finder, the Blueprints, the Missions, the
-   Refinery and your Notes, and Gear: the laser heads, modules
-   and gadgets your ship takes, with the nearest shops that sell them.
+   smaller, and Ctrl+0 sets it back. The icons beside it open the Refinery,
+   Ore Finder, Blueprints, Missions, Wallet and Notes without leaving the
+   game: hold F, as in the game, and click one. A second click closes the
+   window, and the game keeps the keyboard. The six dots under the icons
+   move them; a double click on the dots puts them back. While the game is
+   in front, clicks go through the overlay to the game: to use its own
+   buttons or to move it, Alt-Tab to Bedrock first, or untick "Clicks go
+   through to the game" in Settings, Overlay. On Windows, Delete brings
+   Bedrock's open windows in front of the game, and pressed again in the
+   overlay goes back to it. On Linux the overlay stays over the full-screen
+   game, on X11 and on a Wayland desktop alike. In the main window, the
+   sidebar on the left opens the Ore Finder, the Blueprints, the Missions,
+   the Refinery and your Notes, and Gear: the laser heads, modules and
+   gadgets your ship takes, with the nearest shops that sell them.
 7. SHIP, next to LOCATION, holds the ships you mine with and what they carry -
    heads, modules, crafted bonus - which is what the rock view works with.
    You can save several, also more than one of the same type, each under its
@@ -126,23 +127,24 @@ Getting started
     a passphrase; Bedrock reads it from the game's settings. If the game
     turns it down, copy the Game Telemetry Passphrase from the game's options
     into the Passphrase field under Settings, Star Citizen.
-13. WALLET, in the sidebar: your aUEC, live from the game, with a wallet of
-    its own for each game channel - on the PTU, PTU stands beside BALANCE.
-    Your balance and every change, with what it was - a contract, a
-    purchase or a sale, a refinery order, an insurance claim. By day, with
-    what you made per hour played. Summary covers Today, 7 days, 30 days or
-    All; BY ACTIVITY there splits your money into Mining, Contracts, Trading
-    and Other, with the time played and aUEC an hour, and a click on a row
-    shows what is in it. On the Day tab, click a change the game's log
-    doesn't explain to give it its kind, or an income to split it among 2
-    to 20 players - the matching refinery order taken off first; Copy puts
-    one share on the clipboard. Beside a sale stands how it compares with
-    UEX's best price in its system, BEST IN STANTON or 4 % UNDER CRU-L1.
-    Export CSV saves every change to a CSV file. Click "Set a goal" under
-    your balance for a ship, gear or an amount of aUEC: the Wallet shows how
-    far along you are and about how many hours it takes at what you made an
-    hour in the last 7 days. The sale check and the goal are in LIVE's
-    wallet only. On your phone too. Needs Game Telemetry.
+13. WALLET, in the sidebar: your aUEC, live from the game. The PTU and the
+    other test channels each have a wallet of their own, HOTFIX shares
+    LIVE's - on the PTU, PTU stands beside BALANCE. Your balance and every
+    change, with what it was - a contract, a purchase or a sale, a refinery
+    order, an insurance claim. By day, with what you made per hour played.
+    Summary covers Today, 7 days, 30 days or All; BY ACTIVITY there splits
+    your money into Mining, Contracts, Trading and Other, with the time
+    played and aUEC an hour, and a click on a row shows what is in it. On
+    the Day tab, click a change the game's log doesn't explain to give it
+    its kind, or an income to split it among 2 to 20 players - the matching
+    refinery order taken off first; Copy puts one share on the clipboard.
+    Beside a sale stands how it compares with UEX's best price in its
+    system, BEST IN STANTON or 4 % UNDER CRU-L1. Export CSV saves every
+    change to a CSV file. Click "Set a goal" under your balance for a ship,
+    gear or an amount of aUEC: the Wallet shows how far along you are and
+    about how many hours it takes at what you made an hour in the last 7
+    days. The sale check and the goal are in LIVE's wallet only. On your
+    phone too. Needs Game Telemetry.
 14. LANGUAGES, in the settings: Bedrock in German and Simplified Chinese.
     The language you choose applies from the next start.
 
