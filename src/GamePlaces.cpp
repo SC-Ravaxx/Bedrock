@@ -213,6 +213,14 @@ bool jumpPoint(std::string_view name, std::string* from, std::string* to) {
     return true;
 }
 
+// The NAMED row of a place, by its name, case aside; null for none
+const Named* namedPlace(std::string_view name) {
+    for (const Named& n : NAMED) {
+        if (TextTools::sameAscii(name, n.name)) return &n;
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 const std::vector<GamePlace>& minablePlaces() {
@@ -236,10 +244,8 @@ const std::vector<GamePlace>& minablePlaces() {
 }
 
 std::string oreLocationOf(std::string_view placeName) {
-    for (const auto& n : NAMED) {
-        if (TextTools::sameAscii(placeName, n.name)) return n.ore;
-    }
-    return "";
+    const Named* n = namedPlace(placeName);
+    return n ? n->ore : "";
 }
 
 GamePlace placeByLogName(std::string_view logName, std::string_view systemHint) {
@@ -249,9 +255,7 @@ GamePlace placeByLogName(std::string_view logName, std::string_view systemHint) 
     for (const char* sys : {"Stanton", "Pyro", "Nyx"}) {
         if (TextTools::sameAscii(name, sys) || TextTools::sameAscii(name, std::string(sys) + " System")) return {};
     }
-    for (const auto& n : NAMED) {
-        if (TextTools::sameAscii(name, n.name)) return {n.name, n.system, n.ore, n.surface};
-    }
+    if (const Named* n = namedPlace(name)) return {n->name, n->system, n->ore, n->surface};
     if (GamePlace lg = lagrange(name); lg.known()) return lg;
     // "PYR2 L4", "PYR2-L4": a Pyro Lagrange point
     {
@@ -592,14 +596,12 @@ std::string tablePlace(const std::string& name, int generation) {
     // NAMED by the header's name, where the tables' location under it has
     // ship rocks (Grim HEX, the one station there with a location, is
     // AROUND's)
-    for (const Named& n : NAMED) {
-        if (!TextTools::sameAscii(name, n.name)) continue;
+    if (const Named* n = namedPlace(name)) {
         for (const auto& row : ORE_LOCATIONS) {
-            if (row.family == MiningFamily::Ship && *n.ore && std::strcmp(row.location, n.ore) == 0) {
-                return std::string(n.system) + " - " + n.name;
+            if (row.family == MiningFamily::Ship && *n->ore && std::strcmp(row.location, n->ore) == 0) {
+                return std::string(n->system) + " - " + n->name;
             }
         }
-        return "";
     }
     return "";
 }
