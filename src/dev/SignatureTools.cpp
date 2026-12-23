@@ -257,6 +257,9 @@ int runOcrOnFiles(const std::vector<std::string>& files) {
     reader.loadTemplates("./glyphs");
     // The very policy the app uses, so measurements reflect real behaviour
     auto policy = SCMiner::makeReadingPolicy(analyzer);
+    auto isSignature = [&analyzer](int v) { return analyzer.isSingleSignature(v); };
+    auto isSum = [&analyzer](int v) { return analyzer.isKnownSignature(v); };
+    const std::vector<int> known = analyzer.knownSignatures();
     int failures = 0;
 
     for (const auto& file : files) {
@@ -272,12 +275,7 @@ int runOcrOnFiles(const std::vector<std::string>& files) {
         double confidence = 0.0;
         bool viaGlyphs = false;
         SCMiner::GlyphReader::Reading glyphReading;
-        auto isSignature = [&analyzer](int v) { return analyzer.isSingleSignature(v); };
-        auto isSum = [&analyzer](int v) { return analyzer.isKnownSignature(v); };
-    const std::vector<int> known = analyzer.knownSignatures();
         if (auto glyphValue = reader.read(image, &glyphReading, isSignature, &known, isSum)) {
-            std::string name;
-            int cluster = 0;
             // A reading that needed a hesitant glyph resolved has to be
             // cleaner than one read outright: in sun glare the digits bloat
             // into lumps that fit several templates, and letting those be
