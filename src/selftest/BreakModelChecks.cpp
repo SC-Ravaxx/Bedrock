@@ -1,6 +1,5 @@
 // The self-test of the break model: where to stand, the rocks the model was measured
-// against, what to reach for, gadgets. The 5.0 panel's checks in the middle are
-// checkFivePanel (PanelFiveChecks.cpp).
+// against, what to reach for, gadgets.
 #include "SelfTestSupport.h"
 
 namespace {
@@ -31,7 +30,6 @@ void checkBreakModel(bool& allPassed) {
     if (!missing.empty()) {
         allPassed &= check(false, "Break model: the heads, modules and gadget it was measured with are in the tables "
                                   "(missing: " + missing + ")");
-        checkFivePanel(allPassed);   // called from the middle below, and needs none of them
         return;
     }
     // Too strong up close: where to stand. A Helix I (minimum 20 %, full
@@ -119,8 +117,6 @@ void checkBreakModel(bool& allPassed) {
                                    " % and climbed at " + whole(rock.climbs) +
                                    " % (model says " + whole(held.toHold) + " %)");
         }
-
-        checkFivePanel(allPassed);
 
         // What to reach for when the head on the ship will not do. The
         // suggestions take the rock's resistance through each head's own

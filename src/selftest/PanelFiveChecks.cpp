@@ -1,6 +1,5 @@
 // The self-test of the 5.0 scan panel (PanelFive, FiveSteadier): the panel's own
-// writing, its looks summed and steadied. Called from the break model's checks,
-// where these checks stood among rocks of one loadout.
+// writing, its looks summed and steadied.
 #include "FiveListSum.h"
 #include "FiveTally.h"
 #include "SelfTestSupport.h"

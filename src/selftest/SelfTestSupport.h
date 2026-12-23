@@ -309,7 +309,6 @@ void checkBerylRows(bool& allPassed);
 // Bedrock's own inference engine on the three nets the program carries (src/net/; NetChecks.cpp)
 void checkNet(bool& allPassed);
 void checkBreakModel(bool& allPassed);
-// called by checkBreakModel, in the middle of its checks
 void checkFivePanel(bool& allPassed);
 void checkQualitySlider(bool& allPassed);
 void checkMissionBook(bool& allPassed);

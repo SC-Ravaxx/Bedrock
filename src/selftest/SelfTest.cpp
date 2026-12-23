@@ -114,6 +114,7 @@ int runSelfTest() {
     checkBerylRows(allPassed);
     checkNet(allPassed);
     checkBreakModel(allPassed);
+    checkFivePanel(allPassed);
     checkQualitySlider(allPassed);
     checkMissionBook(allPassed);
     checkComponentGroups(allPassed);
