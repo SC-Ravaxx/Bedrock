@@ -123,7 +123,7 @@ std::string folded(const std::string& text, bool read = false) {
             continue;
         }
         if (c >= 0x80) continue;   // a byte of something the HUD does not write
-        const char u = (char)std::toupper(c);
+        const char u = TextTools::upperAscii(static_cast<char>(c));
         if (u >= 'A' && u <= 'Z') out += u;
         else if (u == '1') out += 'I';
         else if (u == '0') out += 'O';
@@ -585,7 +585,7 @@ bool parseEffect(const std::string& text, Effect& e) {
     }
     if (open == std::string::npos) return false;
     for (size_t i = 0; i < open; i++) {
-        const char u = (char)std::toupper((unsigned char)text[i]);
+        const char u = TextTools::upperAscii(text[i]);
         if (u >= 'A' && u <= 'Z') e.words += u;
     }
     float sign = 1;

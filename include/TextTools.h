@@ -68,6 +68,10 @@ bool endsWith(std::string_view text, std::string_view tail);
 // `text` kept on one line of a file: each carriage return and line feed a
 // space
 std::string oneLine(std::string text);
+// One byte's case, as lowerAscii and upperAscii turn a text's: A to Z (a to
+// z) only, every other byte as it is
+char lowerAscii(char c);
+char upperAscii(char c);
 
 }  // namespace TextTools
 }  // namespace SCMiner

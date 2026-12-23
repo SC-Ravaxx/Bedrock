@@ -137,8 +137,7 @@ std::string lagrangeKey(std::string_view name, bool pyroToo) {
     std::cmatch m;
     const std::string text(name);
     if (!std::regex_search(text.c_str(), m, pyroToo ? withPyro : stanton)) return "";
-    std::string key = m[1].str();
-    for (char& c : key) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    const std::string key = TextTools::upperAscii(m[1].str());
     return key + "-L" + m[2].str();
 }
 
@@ -314,8 +313,7 @@ GamePlace placeByLocationCode(std::string_view code, std::string_view systemHint
     {
         static const std::regex form(R"(^RR_(HUR|CRU|ARC|MIC)_(LEO|L([1-5]))$)", std::regex::icase);
         if (std::regex_match(name.c_str(), m, form)) {
-            std::string planet = m[1].str();
-            for (char& c : planet) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            const std::string planet = TextTools::upperAscii(m[1].str());
             if (m[3].matched) return placeByLogName(planet + "-L" + m[3].str(), systemHint);
             static const std::pair<const char*, const char*> LOW_ORBIT[] = {{"HUR", "Everus Harbor"},
                                                                             {"CRU", "Seraphim Station"},
@@ -396,7 +394,7 @@ GamePlace placeByDestination(std::string_view internalName, std::string_view sys
             const std::string moon = m[2].str();
             if (planet == 5 && !moon.empty()) {
                 static const char* const MOONS[] = {"Ignis", "Vatra", "Adir", "Fairo", "Fuego", "Vuur"};
-                return placeByLogName(MOONS[std::tolower(static_cast<unsigned char>(moon[0])) - 'a'], systemHint);
+                return placeByLogName(MOONS[TextTools::lowerAscii(moon[0]) - 'a'], systemHint);
             }
             static const char* const PLANETS[] = {"Pyro I", "Monox", "Bloom", "Pyro IV", "Pyro V", "Terminus"};
             return placeByLogName(PLANETS[planet - 1], systemHint);

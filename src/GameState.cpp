@@ -286,7 +286,7 @@ bool readZone(std::string_view line, GameState::Event& event) {
             const size_t end = s == std::string_view::npos ? s : line.find(')', s);
             if (end != std::string_view::npos && close != std::string_view::npos && end < close) {
                 std::string path(line.substr(s + SOCPAK.size(), end - s - SOCPAK.size()));
-                for (char& ch : path) ch = ch == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                for (char& ch : path) ch = ch == '\\' ? '/' : TextTools::lowerAscii(ch);
                 // ".../system/nyx/nyx1.socpak": the last three parts
                 const size_t f = path.rfind('/');
                 const size_t d = f == std::string::npos || f == 0 ? std::string::npos : path.rfind('/', f - 1);

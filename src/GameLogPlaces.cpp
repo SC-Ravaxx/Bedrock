@@ -2,6 +2,7 @@
 #include "GameLogPlaces.h"
 #include "GameFiles.h"
 #include "TextField.h"
+#include "TextTools.h"
 
 #include <algorithm>
 #include <cctype>
@@ -111,7 +112,7 @@ std::vector<std::filesystem::path> gameExes() {
 std::string inWinePrefix(const std::string& prefix, const std::string& windowsPath) {
     if (!windowsPath.empty() && windowsPath[0] == '/') return windowsPath;
     if (windowsPath.size() < 3 || windowsPath[1] != ':' || (windowsPath[2] != '\\' && windowsPath[2] != '/')) return {};
-    const char letter = static_cast<char>(std::tolower(static_cast<unsigned char>(windowsPath[0])));
+    const char letter = TextTools::lowerAscii(windowsPath[0]);
     if (letter < 'a' || letter > 'z' || prefix.empty()) return {};
     std::string unixPath = prefix;
     while (unixPath.size() > 1 && unixPath.back() == '/') unixPath.pop_back();

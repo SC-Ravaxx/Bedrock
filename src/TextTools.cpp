@@ -165,5 +165,9 @@ std::string oneLine(std::string text) {
     return text;
 }
 
+char lowerAscii(char c) { return lowerOf(c); }
+
+char upperAscii(char c) { return upperOf(c); }
+
 }  // namespace TextTools
 }  // namespace SCMiner

@@ -1351,6 +1351,21 @@ void checkCargoPack(bool& allPassed) {
                            "Text tools: a text starts or ends with another - an empty one always, a longer one never; "
                            "a name kept on one line - each CR and LF a space, every other byte as it is");
     }
+    {
+        // TextTools' case of one byte, as its texts': A to Z and a to z turned, every other of the 256 bytes as it is
+        namespace Text = SCMiner::TextTools;
+        bool asTexts = true;
+        for (int b = 0; b < 256; b++) {
+            const char c = static_cast<char>(b);
+            asTexts &= Text::upperAscii(c) == Text::upperAscii(std::string(1, c))[0] &&
+                       Text::lowerAscii(c) == Text::lowerAscii(std::string(1, c))[0];
+        }
+        allPassed &= check(asTexts && Text::upperAscii('q') == 'Q' && Text::lowerAscii('Q') == 'q' &&
+                               Text::upperAscii('{') == '{' && Text::lowerAscii('@') == '@' &&
+                               Text::upperAscii('\xE4') == '\xE4' && Text::lowerAscii('\xC4') == '\xC4',
+                           "Text tools: one byte's case as a text's - a to z and A to Z turned, every other byte of "
+                           "the 256 as it is");
+    }
 }
 
 }  // namespace selftest_detail

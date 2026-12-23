@@ -105,7 +105,7 @@ long long goalHours(long long balance, long long price, long long perHour) {
 long long parseGoalAmount(const std::string& typed) {
     std::string s;
     for (const char c : typed) {
-        if (c != ' ') s += (char)std::tolower((unsigned char)c);
+        if (c != ' ') s += TextTools::lowerAscii(c);
     }
     const auto cut = [&s](const std::string& tail) {
         if (s.size() <= tail.size() || !TextTools::endsWith(s, tail)) return false;
