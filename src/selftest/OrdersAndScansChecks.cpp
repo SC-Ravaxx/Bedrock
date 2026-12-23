@@ -9,8 +9,7 @@ namespace selftest_detail {
 
 void checkOrdersAndRockScans(bool& allPassed) {
     // --- More off the game's log: what a gathering order wants
-    //     brought, the contracts running right now, and a gadget the log saw
-    //     go on a rock - whose figures the panel then prints with it ---
+    //     brought and the contracts running right now ---
     {
         using SCMiner::BlueprintLibrary;
         using SCMiner::ContractScan;
@@ -700,7 +699,7 @@ void checkOrdersAndRockScans(bool& allPassed) {
 }
 
 void checkFeedbackMessage(bool& allPassed) {
-    // ...and a player's message from the Feedback page, as the service
+    // A player's message from the Feedback page, as the service
     // takes it (Feedback.h; server/refinery/README.md, "Feedback")
     {
         namespace F = SCMiner::Feedback;
@@ -1107,7 +1106,7 @@ void checkPanelPictures(bool& allPassed) {
 }
 
 void checkDebugZip(bool& allPassed) {
-    // ...and the debug folder that goes with a bug report, as a zip
+    // The debug folder that goes with a bug report, as a zip
     // (DebugZip.h): a made-up folder of a made-up user, "Mining"
     {
         namespace D = SCMiner::DebugZip;
@@ -1398,7 +1397,7 @@ void checkDebugZip(bool& allPassed) {
 }
 
 void checkTypedFields(bool& allPassed) {
-    // ...typed into fields the window paints itself (TextField.h)
+    // Text typed into fields the window paints itself (TextField.h)
     {
         using SCMiner::TextField;
         namespace T = SCMiner::Chars;
@@ -1530,7 +1529,8 @@ void checkTypedFields(bool& allPassed) {
 }
 
 void checkGadgetOnRock(bool& allPassed) {
-    // The gadget: what the panel prints with it on, taken back
+    // A gadget the log saw go on a rock: what the panel prints with it on,
+    // taken back
     const SCMiner::MiningGadget* sabir = SCMiner::gadgetById("shin_sabir");
     SCMiner::RockStats rock;
     rock.mass = 21470;
