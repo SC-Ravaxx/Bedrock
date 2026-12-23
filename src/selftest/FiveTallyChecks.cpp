@@ -369,7 +369,6 @@ void checkFiveTally(bool& allPassed) {
                           whole = byPixels(lookOf(m171, true, s, 64, "171"), true),
                           overGlint = byPixels(lookOf(glint, true, s, 64, "17"), true),
                           none = byPixels(lookOf(m166, true, s, 64, "166"), true);
-        SCMiner::setPanelHyun(false);
         allPassed &= check(!m171.empty() && !glint.empty() && !m166.empty() && bold == "171" && whole.empty() &&
                                overGlint == "?" && none.empty(),
                            "5.0 look's reads for the tally on bright ground: the Gatac Hyun's 171 kg read '17' over "
