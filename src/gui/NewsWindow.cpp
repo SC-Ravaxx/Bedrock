@@ -742,7 +742,8 @@ const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
       TR_NOOP(L"Other language packs stay in use, translations too. In an English pack, contracts with "
               L"Bedrock\u2019s marks show Bedrock\u2019s text; a translation keeps its own, with the marks added. The "
               L"original is saved beside it as global.ini.before-bedrock and comes back when you untick both boxes."),
-      nullptr},
+      TR_NOOP(L"The rock scanner works with any pack in Latin letters. Refinery and trade terminals, the Fabricator and "
+              L"your ship\u2019s laser and modules are read in English only.")},
      nullptr,
      nullptr,
      2},

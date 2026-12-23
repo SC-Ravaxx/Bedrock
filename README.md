@@ -429,6 +429,11 @@ next start or with the next blueprint. A file VerseKit writes into is left
 alone. Unticking the box takes Bedrock's file away and puts the original back.
 See `include/GameTexts.h`.
 
+The rock scanner takes the scan panel's three labels from the language file the
+game reads (`include/PanelLabels.h`), so it works with any pack in Latin
+letters, translations too. Refinery and trade terminals, the Fabricator and
+your ship's laser and modules are read by the game's English words only.
+
 With a translation, the game writes its log in that language. Bedrock reads
 out of the pack what the log calls a blueprint received, a contract accepted,
 completed or failed, and each blueprint, and keeps it in `log_words.tsv`. See

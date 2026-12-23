@@ -398,6 +398,10 @@ global.ini.before-bedrock and comes back when you untick both boxes. Put a new
 version of the pack over the file as usual: the app writes into it at its next
 start.
 
+The rock scanner works with any pack in Latin letters. Refinery and trade
+terminals, the Fabricator and your ship's laser and modules are read in English
+only.
+
 Component names: tick "Show class and grade in component names" beside it,
 and the same file puts each ship component's class, size and grade before
 its name - Mil/1/D Tundra is a military cooler of size 1, grade D; the
