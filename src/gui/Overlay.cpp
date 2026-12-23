@@ -590,12 +590,12 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
     // (which ship the figures are worked out for stands on the last line:
     // drawCompactShip, once the lines above are down)
 
-    // the figures on one line: the resistance as printed, its own figure
+    // the figures side by side: the resistance as printed, its own figure
     // when the panel printed it through a head, and what a gadget made of
     // it. Each is a faint name and a bright value, as on the full window's
     // rock card, so the eye goes to the numbers.
     {
-        struct Figure { std::wstring name, value, after; };
+        struct Figure { std::wstring name, value, after; bool warns = false; };
         std::vector<Figure> figures;
         wchar_t part[64];
         if (rock_.resistance < 0) {
@@ -630,10 +630,13 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
             std::swprintf(part, 64, L"%.2f", rock_.scu);
             figures.push_back({L"", part, tr(L"SCU")});
         }
-        // A figure goes on whole or not at all: the overlay can be dragged
-        // down to 240 wide, and a row that runs out of room there drops the
-        // load first and the instability next rather than cutting a number
-        // in half. The resistance is what the verdict turns on and stays.
+        // ...and how far off the rock is, while the LASER RANGE gauge is read:
+        // yellow where the laser no longer reaches it with its full power, as
+        // on the full window
+        if (rock_.distance > 0) {
+            std::swprintf(part, 64, L"%.0f m", rock_.distance);
+            figures.push_back({tr(L"DIST"), part, L"", ownOutput().falloff < 0.999f});
+        }
         const auto afterFont = [&](const Figure& f) -> const Gdiplus::Font& {
             return f.name.empty() ? labelFont : infoFont;
         };
@@ -643,36 +646,31 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
             g.MeasureString(text.c_str(), -1, &font, Gdiplus::PointF(0, 0), &w);
             return w.Width + scaleF(1);
         };
-        float wide = 0;
+        const auto figureWidth = [&](const Figure& f) {
+            return widthOf(f.name, labelFont) + widthOf(f.value, infoFont) + widthOf(f.after, afterFont(f));
+        };
+        // A number is never cut: a figure the row has no room for starts the
+        // next one, and one too long even for that ends on an ellipsis like
+        // every other line here
+        float x = M;
+        const auto put = [&](const std::wstring& text, const Gdiplus::Font& font, Gdiplus::Brush& brush) {
+            if (text.empty() || x >= M + rowW) return;
+            g.DrawString(text.c_str(), -1, &font, Gdiplus::RectF(x, y, M + rowW - x, step + scaleF(2)), &oneLine,
+                         &brush);
+            x += widthOf(text, font);
+        };
         for (const Figure& f : figures) {
-            wide += (wide > 0 ? scaleF(10) : 0.0f) + widthOf(f.name, labelFont) + widthOf(f.value, infoFont) +
-                    widthOf(f.after, afterFont(f));
-        }
-        wantWidth(M + wide + M);
-        while (figures.size() > 1 && wide > rowW) {
-            const Figure& f = figures.back();
-            wide -= scaleF(10) + widthOf(f.name, labelFont) + widthOf(f.value, infoFont) +
-                    widthOf(f.after, afterFont(f));
-            figures.pop_back();
-        }
-        if (fits(step)) {
-            // ...and should even the one left not fit, it ends on an ellipsis
-            // like every other line here
-            float x = M;
-            auto put = [&](const std::wstring& text, const Gdiplus::Font& font, Gdiplus::Brush& brush) {
-                if (text.empty() || x >= M + rowW) return;
-                g.DrawString(text.c_str(), -1, &font, Gdiplus::RectF(x, y, M + rowW - x, step + scaleF(2)),
-                             &oneLine, &brush);
-                x += widthOf(text, font);
-            };
-            for (const Figure& f : figures) {
-                put(f.name, labelFont, faintBrush);
-                put(f.value, infoFont, textBrush);
-                put(f.after, afterFont(f), faintBrush);
-                x += scaleF(10);
+            if (x > M && x + figureWidth(f) > M + rowW) {
+                y += step;
+                x = M;
             }
-            y += step;
+            if (!fits(step)) break;
+            put(f.name, labelFont, faintBrush);
+            put(f.value, infoFont, f.warns ? yellowBrush : textBrush);
+            put(f.after, afterFont(f), faintBrush);
+            x += scaleF(10);
         }
+        if (x > M) y += step;
     }
 
     // What it holds, two ways - the player's choice (overlayOreRows_):

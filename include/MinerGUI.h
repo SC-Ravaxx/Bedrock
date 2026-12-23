@@ -1653,6 +1653,7 @@ private:
     mutable int turretHead_ = -1;
     int turretSeat_ = -1;   // ...by the seat, where Game Telemetry says it (setTurretSeat)
     int ownHead() const;
+    LaserOutput ownOutput() const;   // that head's on the rock in view, else what all the firing heads give it
     // The head the advice speaks to: the player's own, or else the safest
     // that holds the rock alone, or else the one closest to it. -1 on a ship
     // with one head, or where none comes into it.

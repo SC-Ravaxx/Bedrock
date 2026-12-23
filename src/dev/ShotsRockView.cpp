@@ -231,6 +231,41 @@ static std::shared_ptr<const SCMiner::UexShops> shotGearShops() {
 
 namespace SCMiner::dev_detail {
 
+// A rock of 51 kg on Nyx I, 13 m off (23 December 2026): it takes 74 W, 1.6 % of the Prospector's Helix I with Focus
+// III and Rieger-C3 - far under the head's minimum. In the full window, and in the overlay as it opens, on one line and
+// at a text size at which its figures take two rows
+void ShotRun::shootSmallRock() {
+    SCMiner::RockStats quartz;
+    quartz.ore = "Quartz";
+    quartz.mass = 51;
+    quartz.instability = 1.67f;
+    quartz.scu = 1.88f;
+    quartz.distance = 13.0f;
+    quartz.v5 = true;
+    SCMiner::RockContents holds;
+    holds.parts = {{"Silicon", false, 2.61f, 510}, {"Hephaestanite", false, 4.46f, 572}, {"Quartz", false, 10.12f, 522},
+                   {"Quartz", false, 47.41f, 330}, {"", true, 35.37f, 0}};
+    holds.whole = true;
+    gui.updateRock(quartz);
+    gui.setRockContents(holds);
+    pump();
+    shoot(gui.windowHandle(), "rock_small.png");
+    gui.toggleOverlayMode();
+    pump();
+    shoot(gui.windowHandle(), "overlay_rock_small.png");
+    gui.setOverlayOreRows(false);
+    pump();
+    shoot(gui.windowHandle(), "overlay_rock_small_line.png");
+    gui.setOverlayOreRows(true);
+    gui.setOverlayTextForShot(1.5f);
+    pump();
+    shoot(gui.windowHandle(), "overlay_rock_small_text_150.png");
+    gui.setOverlayTextForShot(1.0f);
+    gui.toggleOverlayMode();
+    gui.setRockContents(SCMiner::RockContents());
+    pump();
+}
+
 void ShotRun::shootRockView() {
     // The rock view: what the window shows while the game's scan panel is up.
     // The figures are the ones off the screenshot in tests/scanpanel - a Tin
@@ -783,6 +818,8 @@ void ShotRun::shootRockView() {
         }
         gui.toggleOverlayMode();
         pump();
+        shootSmallRock();
+        gui.updateRock(rock);
         // A MOLE on three Arbor MH2s at a gold rock of high resistance: all
         // three heads together do not hold it, and the overlay names the head
         // that would; then a lighter one, where the Arbors' 5 % minimum sits

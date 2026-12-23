@@ -126,6 +126,11 @@ LaserOutput MinerGUI::onRock(int head) const {
     return one;
 }
 
+LaserOutput MinerGUI::ownOutput() const {
+    const int own = ownHead();
+    return own >= 0 ? onRock(own) : firingOutput();
+}
+
 // The safest head that can do this rock alone, or -1.
 int MinerGUI::safestSingleHead() const {
     const std::vector<int> able = headsThatHoldAlone();

@@ -51,6 +51,7 @@ struct ShotRun {
     void shootWalletWindow();                  // ShotsStripWallet.cpp - in shootWallet, on its standard day
     void shootOtherPlaces();                   // ShotsMainWindow.cpp
     void shootRockView();                      // ShotsRockView.cpp
+    void shootSmallRock();                     // ShotsRockView.cpp - in shootRockView, on its Prospector
     void shootMainCards();                     // ShotsMainWindow.cpp
     void shootUexOffer();                      // ShotsUex.cpp
     void shootDatarunner();                    // ShotsUex.cpp

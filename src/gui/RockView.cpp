@@ -1021,7 +1021,7 @@ int MinerGUI::drawRockOutput(Gdiplus::Graphics& g, int cw, int yPos) {
     // the player's own head's, which is the one fired from there
     if (v.kind != RockVerdict::HeadsOff && rock_.mass > 0) {
         const int own = ownHead();
-        const LaserOutput out = own >= 0 ? onRock(own) : firingOutput();
+        const LaserOutput out = ownOutput();
         const float needs = rock_.mass * modelOf(rock_).decayPerMass;
         wchar_t part[192];
         printInto(part, 192, tr(L"Effective power %s  ·  Required power %s"), formatNumber((int)out.atRange).c_str(),
