@@ -912,6 +912,30 @@ void checkOcr(bool& allPassed) {
                              "it; the rock view reads its figures without it")
               << std::endl;
 
+    // The two readouts the OCR checks below read, drawn whether Tesseract is there to read them or not: the pin at
+    // the left in its colour, a gap of sky, the digits after it in theirs
+    {
+        const auto inked = [](const cv::Mat& image, const cv::Vec3b& sky, const cv::Vec3b& pin, const cv::Vec3b& ink) {
+            int digits = 0, gap = 0;
+            for (int y = 0; y < image.rows; y++) {
+                for (int x = 0; x < image.cols; x++) {
+                    const cv::Vec3b p = image.at<cv::Vec3b>(y, x);
+                    if (x >= 40 && p == ink) digits++;
+                    if (x >= 26 && x < 40 && p != sky) gap++;
+                }
+            }
+            return image.at<cv::Vec3b>(25, 15) == pin && gap == 0 ? digits : -1;
+        };
+        const cv::Vec3b dark(15, 15, 15), orange(30, 140, 250);
+        const int bright = inked(makeSyntheticSignatureImage("6,370"), dark, cv::Vec3b(230, 230, 230),
+                                 cv::Vec3b(235, 235, 235));
+        const int onSky = inked(makeOrangeOnSkyImage("6,370"), cv::Vec3b(235, 190, 25), orange, orange);
+        allPassed &= check(bright > 0 && onSky > 0,
+                           "the OCR checks' two readouts, also where Tesseract cannot read them: the pin at the left, "
+                           "a gap, the digits after it in their colours (" + std::to_string(bright) + " and " +
+                               std::to_string(onSky) + " pixels of ink)");
+    }
+
     if (ocrReady) {
         SCMiner::ScreenCapture capture;
         cv::Mat synthetic = makeSyntheticSignatureImage("6,370");
