@@ -122,15 +122,22 @@ Application::~Application() {
 }
 
 // Each request on its way gets until CLOSE_REQUESTS_MS from now, and one with no answer by then is left behind
-// (AppJob::leaveBehindAfter). None of them uses the Application - each works on copies of its own -, and the only
-// files they write are UEX's lists, each written beside it and moved into place (keepFile): a list cut short by the
-// program's end leaves the one kept before. The jobs on the player's own computer are waited for, as before.
+// (AppJob::leaveBehindAfter); a feedback message the player sent is waited for to its end first, the others' time
+// running meanwhile (closeRequests). None of them uses the Application - each works on copies of its own -, and the
+// only files they write are UEX's lists, each written beside it and moved into place (keepFile): a list cut short by
+// the program's end leaves the one kept before. The jobs on the player's own computer are waited for, as before.
 void Application::leaveRequestsAtClose() {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(CLOSE_REQUESTS_MS);
-    const int left = leaveJobsBehindAfter(deadline, pluginJob_, feedbackJob_, crewListJob_, crewJob_, linkJob_,
-                                          linkAskJob_, rockShareJob_, shareJob_, stationsJob_, uexJob_, uexShopsJob_,
-                                          goalShipsJob_, uexSendJob_, uexDirectoryJob_, uexMarketJob_, uexThreadsJob_,
-                                          uexVersionsJob_);
+    // what the close waits for to its end, said before it waits: the time it takes is theirs
+    std::string awaited;
+    const auto awaits = [&awaited](bool waits, const char* what) {
+        if (waits) awaited += (awaited.empty() ? "[close] waiting for " : " and ") + std::string(what);
+    };
+    awaits(feedbackJob_.busy() && !feedbackJob_.ready(), "the feedback message");
+    awaits(updater_.state() == Updater::State::Checking, "the update check");
+    awaits(updater_.state() == Updater::State::Downloading, "the update's download");
+    if (!awaited.empty()) std::cout << awaited << std::endl;
+    const int left = closeRequests(*this, deadline);
     if (left == 0) return;
     std::cout << "[close] " << left << " request(s) left without their answer" << std::endl;
     std::atexit(endLeavingRequests);

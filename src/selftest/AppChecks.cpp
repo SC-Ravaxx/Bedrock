@@ -754,6 +754,42 @@ void checkAppServices(bool& allPassed) {
                            "App: at the close a job that does not end is left behind at its time limit and does not "
                            "hold the close, and one that is done keeps its result");
     }
+    // ---- the close's two lists (Application::closeRequests): a feedback message waited for, the rest left ----
+    [&] {
+        std::promise<void> answers;
+        const std::shared_future<void> answered = answers.get_future().share();
+        // stand-ins by the Application's job names
+        struct Jobs {
+            SCMiner::AppJob<std::string> feedbackJob_, pluginJob_, crewListJob_, crewJob_, linkJob_, linkAskJob_,
+                rockShareJob_, shareJob_, stationsJob_, uexJob_, uexShopsJob_, goalShipsJob_, uexSendJob_,
+                uexDirectoryJob_, uexMarketJob_, uexThreadsJob_, uexVersionsJob_;
+        };
+        Jobs jobs;
+        // the upload takes 300 ms, longer than the time limit of 100 ms below; the requests get no answer while the
+        // close lasts
+        bool started = jobs.feedbackJob_.start([] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            return std::string("arrived");
+        });
+        for (SCMiner::AppJob<std::string>* request :
+             {&jobs.pluginJob_, &jobs.crewListJob_, &jobs.crewJob_, &jobs.linkJob_, &jobs.linkAskJob_,
+              &jobs.rockShareJob_, &jobs.shareJob_, &jobs.stationsJob_, &jobs.uexJob_, &jobs.uexShopsJob_,
+              &jobs.goalShipsJob_, &jobs.uexSendJob_, &jobs.uexDirectoryJob_, &jobs.uexMarketJob_,
+              &jobs.uexThreadsJob_, &jobs.uexVersionsJob_}) {
+            started = request->start([answered] {
+                const bool came = answered.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+                return std::string(came ? "answered" : "late");
+            }) && started;
+        }
+        const int left =
+            SCMiner::Application::closeRequests(jobs, std::chrono::steady_clock::now() + std::chrono::milliseconds(100));
+        const bool waited = jobs.feedbackJob_.ready();
+        const std::optional<std::string> upload = jobs.feedbackJob_.take("[self-test] the feedback message");
+        answers.set_value();   // (the requests left behind end now, on their own threads)
+        allPassed &= check(started && left == 16 && waited && upload == std::string("arrived"),
+                           "App: at the close a feedback message the player sent is waited for to its end, past the "
+                           "time limit, and the 16 other requests are left behind at it");
+    }();
 }
 
 }  // namespace selftest_detail

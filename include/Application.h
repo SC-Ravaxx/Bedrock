@@ -102,9 +102,25 @@ public:
 private:
     // The close's time limit for what is on its way to the network: Bedrock's service, UEX and the plugin list get as
     // long as the crew's removal (Crews::CLOSE_MS), and a request with no answer by then is left behind rather than
-    // waited for by a Bedrock whose window is gone. The update's download (updater_) is still waited for.
+    // waited for by a Bedrock whose window is gone. Waited for to their end, as before: the update's download
+    // (updater_) - and a feedback message the player sent, so that one sent just before the close still arrives.
     void leaveRequestsAtClose();
     static constexpr int CLOSE_REQUESTS_MS = Crews::CLOSE_MS;
+public:
+    // ...its two lists, for any `jobs` with the Application's job members by name (leaveRequestsAtClose hands it the
+    // Application, the self-test its stand-ins): the feedback message is waited for to its end, which its own request
+    // timeouts bound (Https.h) as they bound the update's download; every other request until `deadline`, and left
+    // behind after it. How many were left behind.
+    template <class Jobs>
+    static int closeRequests(Jobs& jobs, std::chrono::steady_clock::time_point deadline) {
+        jobs.feedbackJob_.finish();
+        return leaveJobsBehindAfter(deadline, jobs.pluginJob_, jobs.crewListJob_, jobs.crewJob_, jobs.linkJob_,
+                                    jobs.linkAskJob_, jobs.rockShareJob_, jobs.shareJob_, jobs.stationsJob_,
+                                    jobs.uexJob_, jobs.uexShopsJob_, jobs.goalShipsJob_, jobs.uexSendJob_,
+                                    jobs.uexDirectoryJob_, jobs.uexMarketJob_, jobs.uexThreadsJob_,
+                                    jobs.uexVersionsJob_);
+    }
+private:
     ScreenCapture screenCapture_;
     OCREngine ocrEngine_;
     bool ocrAvailable_ = false;   // tessdata found at start
