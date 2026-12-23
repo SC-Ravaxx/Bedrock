@@ -229,9 +229,10 @@ int listLength(const Shot& shot, const TradeBook::TerminalFill* fill);
 bool blackPicture(const cv::Mat& bgr);
 
 // The commodity among UEX's a name read off a terminal is: Sure where it is
-// one of their names letter for letter, Check where it is one with a slip or
-// two (commodityNamed) and no other comes as near - one the log listed for
-// the terminal before one it did not -, Missing otherwise. Its id, 0 none.
+// one of their names letter for letter - a raw material's by uexRawName -,
+// Check where it is one with a slip or two (commodityNamed) and no other
+// comes as near - one the log listed for the terminal before one it did not -,
+// Missing otherwise. Its id, 0 none.
 int matchCommodity(const std::string& read, const std::vector<std::pair<std::string, int>>& names,
                    const std::vector<int>& listed, std::string& name, Certainty& sure);
 // UEX's commodities nearest a name read off a terminal, the nearest first:

@@ -861,18 +861,23 @@ std::string refineryMaterialIn(const std::string& text, bool* inert) {
         }
         if (best <= (t.size() >= 15 ? 2 : 1) && other > best) return name;
     }
-    // ...and where what comes out is named for itself, not for what went in:
-    // PROCESSING lists raw ice as PRESSURIZED ICE (Levski, 29.10.2026) and,
-    // by the game's commodities, raw silicon as SILICON
+    // ...and where a name is not the table's: PROCESSING lists what comes out,
+    // raw ice as PRESSURIZED ICE (Levski, 29.10.2026) and, by the game's
+    // commodities, raw silicon as SILICON; SETUP lists raw ouratite as RAW
+    // OURATITE and, with a language pack in the game, the pack's names for
+    // what goes in (StarStrings and ExoAE for 5.0: Ice (Raw), Silicon (Raw),
+    // Heph (Raw))
     {
-        struct Refined {
+        struct OtherName {
             const char* name;
             const char* material;
         };
-        static const Refined REFINED[] = {{"PRESSURIZEDICE", "Raw Ice"}, {"SILICON", "Raw Silicon"}};
-        for (const Refined& r : REFINED) {
-            const std::string want = r.name;
-            if (TextTools::editDistance(t, want) <= (std::max)(1, static_cast<int>(want.size()) / 5)) return r.material;
+        static const OtherName OTHER_NAMES[] = {{"PRESSURIZEDICE", "Raw Ice"},     {"ICERAW", "Raw Ice"},
+                                                {"SILICON", "Raw Silicon"},        {"SILICONRAW", "Raw Silicon"},
+                                                {"RAWOURATITE", "Ouratite (Raw)"}, {"HEPHRAW", "Hephaestanite"}};
+        for (const OtherName& o : OTHER_NAMES) {
+            const std::string want = o.name;
+            if (TextTools::editDistance(t, want) <= (std::max)(1, static_cast<int>(want.size()) / 5)) return o.material;
         }
     }
     int best = 1 << 30;

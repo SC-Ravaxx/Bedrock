@@ -74,6 +74,17 @@ bool holds(const std::vector<std::string>& names, const std::string& name) {
 
 }  // namespace
 
+std::string uexRawName(const std::string& name) {
+    const std::string key = commodityKey(name);
+    std::string letters;
+    for (unsigned char c : key) {
+        if (std::isalpha(c)) letters += (char)c;
+    }
+    if (letters == "hephaestaniter" || letters == "hephraw") return "hephaestanite (raw)";
+    if (letters.size() <= 3 || key.rfind("raw", 0) != 0) return name;
+    return key.substr(key.find_first_not_of(' ', 3)) + " (raw)";
+}
+
 std::string UexRefineryJob::key() const {
     std::string out = station + "|" + std::to_string(number) + "|" + std::to_string(placed);
     for (const Item& item : items) out += "|" + item.material + ":" + std::to_string(item.yield);
@@ -154,8 +165,7 @@ int UexDirectory::commodity(const std::string& name) const {
     // "Ice (Raw)", "Stileron (Ore)" its "Stileron (Raw)", "Construction
     // Rubble" its "Construction Material Rubble"
     const std::string key = commodityKey(name);
-    std::vector<std::string> tries = {key};
-    if (key.rfind("raw ", 0) == 0) tries.push_back(key.substr(4) + " (raw)");
+    std::vector<std::string> tries = {key, commodityKey(uexRawName(name))};
     for (const auto& swap : {std::make_pair("(ore)", "(raw)"), std::make_pair("(raw)", "(ore)")}) {
         const size_t at = key.find(swap.first);
         if (at != std::string::npos) tries.push_back(std::string(key).replace(at, 5, swap.second));

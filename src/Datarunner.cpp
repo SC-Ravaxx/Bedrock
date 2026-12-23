@@ -366,7 +366,8 @@ int matchCommodity(const std::string& read, const std::vector<std::pair<std::str
                    const std::vector<int>& listed, std::string& name, Certainty& sure) {
     name.clear();
     sure = Certainty::Missing;
-    const std::string key = folded(read);
+    const std::string asked = uexRawName(read);
+    const std::string key = folded(asked);
     if (key.empty()) return 0;
     for (const auto& [written, id] : names) {
         if (folded(written) == key) {
@@ -379,7 +380,7 @@ int matchCommodity(const std::string& read, const std::vector<std::pair<std::str
     // the log listed for the terminal
     std::vector<std::pair<std::string, int>> near;
     for (const auto& entry : names) {
-        if (commodityNamed(read, entry.first)) near.push_back(entry);
+        if (commodityNamed(asked, entry.first)) near.push_back(entry);
     }
     if (near.size() > 1) {
         std::vector<std::pair<std::string, int>> listedNear;

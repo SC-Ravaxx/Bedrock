@@ -343,6 +343,29 @@ void checkDatarunnerReport(bool& allPassed) {
                                     "where UEX takes them all, the log's of what the terminal sells only; both of "
                                     "Lorville's terminals to pick from");
 
+        // The raw materials at a refinery's ore sales, by the game's names and
+        // by those of a language pack (StarStrings, ExoAE), as UEX lists them
+        {
+            const std::vector<std::pair<std::string, int>> raw = {
+                {"Ice (Raw)", 1},           {"Pressurized Ice", 2}, {"Silicon", 3},        {"Silicon (Raw)", 4},
+                {"Hephaestanite (Raw)", 5}, {"Hephaestanite", 6},   {"Ouratite (Raw)", 7}, {"Ouratite", 8}};
+            auto sureOf = [&](const char* read) {
+                std::string name;
+                Certainty sure = Certainty::Missing;
+                const int id = D::matchCommodity(read, raw, {}, name, sure);
+                return sure == Certainty::Sure ? id : 0;
+            };
+            const bool byGame = sureOf("RAW ICE") == 1 && sureOf("RAW SILICON") == 4 && sureOf("HEPHAESTANITE (R)") == 5 &&
+                                sureOf("RAW OURATITE") == 7;
+            const bool byPack = sureOf("ICE (RAW)") == 1 && sureOf("SILICON (RAW)") == 4 && sureOf("HEPH (RAW)") == 5 &&
+                                sureOf("OURATITE (RAW)") == 7;
+            const bool refinedToo = sureOf("PRESSURIZED ICE") == 2 && sureOf("SILICON") == 3 &&
+                                    sureOf("HEPHAESTANITE") == 6 && sureOf("OURATITE") == 8;
+            allPassed &= check(byGame && byPack && refinedToo,
+                               "a raw material on a commodity card is UEX's, by the game's name (RAW ICE, HEPHAESTANITE (R)) "
+                               "and a language pack's (HEPH (RAW)), never the refined one");
+        }
+
         // At a People's Service Station the log names the terminal by its
         // code, AsteroidClusterBase_Nyx_Social_Keeger_003 for Theta, and the
         // app's place is the Keeger Belt around it, which UEX has no terminal

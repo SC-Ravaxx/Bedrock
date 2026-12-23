@@ -37,6 +37,12 @@ struct UexRefineryJob {
     std::string key() const;
 };
 
+// A raw material's name with "(raw)" behind it, as UEX writes it ("Ice (Raw)"):
+// the game puts the word in front ("Raw Ice", "Raw Silicon", "Raw Ouratite")
+// and has "Hephaestanite (R)", for which the language packs StarStrings and
+// ExoAE have "Heph (Raw)" (5.0). Any other name as it is.
+std::string uexRawName(const std::string& name);
+
 // UEX's ids for the terminals, commodities and refining methods Bedrock
 // names, out of UEX's lists terminals, commodities and refineries_methods
 class UexDirectory {

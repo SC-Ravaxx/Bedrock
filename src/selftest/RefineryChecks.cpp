@@ -114,6 +114,18 @@ void checkRefineryTerminal(bool& allPassed) {
                              SCMiner::refineryMaterialIn("PRESSURE") == "";
         allPassed &= check(refined, "the refined names that are not the raw material's: PRESSURIZED ICE for raw ice, "
                                     "SILICON for raw silicon");
+        // ...and SETUP's names that are not the table's: the game's for raw
+        // ouratite, a language pack's (StarStrings, ExoAE) for three more
+        const bool otherRaw = SCMiner::refineryMaterialIn("RAW OURATITE") == "Ouratite (Raw)" &&
+                              SCMiner::refineryMaterialIn("OURATITE (RAW)") == "Ouratite (Raw)" &&
+                              SCMiner::refineryMaterialIn("ICE (RAW)") == "Raw Ice" &&
+                              SCMiner::refineryMaterialIn("lCE (RAW)") == "Raw Ice" &&
+                              SCMiner::refineryMaterialIn("SILICON (RAW)") == "Raw Silicon" &&
+                              SCMiner::refineryMaterialIn("HEPH (RAW)") == "Hephaestanite" &&
+                              SCMiner::refineryMaterialIn("HEPHAESTANITE (R)") == "Hephaestanite" &&
+                              SCMiner::refineryMaterialIn("BERYL (RAW)") == "Beryl (Raw)";
+        allPassed &= check(otherRaw, "raw materials by the game's names and a language pack's: RAW OURATITE, ICE (RAW), "
+                                     "SILICON (RAW), HEPH (RAW)");
 
         // ...and shared (RefineryShare): the report as the service takes it,
         // its answer, and when a reading goes again
