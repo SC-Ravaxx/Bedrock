@@ -1486,6 +1486,11 @@ private:
     void takeLock(const cv::Rect& onScreen, const cv::Mat& patch);
     void dropLock();
 
+    // A key typed into the console, in either loop
+    void consoleKey(int key);
+    // runWithGUI's wiring of the window, before it shows
+    void wireWindow(HINSTANCE hInstance);
+
     // Processes a single scan cycle (console mode)
     void processScan();
 

@@ -257,6 +257,36 @@ TextLineReader* Application::fiveReader() {
     return textLines_.ready() ? &textLines_ : nullptr;
 }
 
+// A key typed into the console, in either loop (run, runWithGUI): L live mode on or off, S a scan, R the last
+// reading forgotten, so that the next is printed again, Q or Esc the end. The two loops said R in words of their own:
+// kept.
+void Application::consoleKey(int key) {
+    switch (key) {
+        case 'l':
+        case 'L':
+            toggleLiveMode();
+            if (gui_) gui_->setLiveModeActive(liveModeActive_);
+            break;
+        case 's':
+        case 'S':
+            triggerScan();
+            break;
+        case 'r':
+        case 'R':
+            lastRecognizedSignature_ = 0;
+            std::cout << (gui_ ? "The region will be re-detected..." : "\nThe region will be re-detected on the next scan...")
+                      << std::endl;
+            break;
+        case 'q':
+        case 'Q':
+        case 27:  // ESC
+            running_ = false;
+            break;
+        default:
+            break;
+    }
+}
+
 void Application::run() {
     running_ = true;
 
@@ -270,11 +300,6 @@ void Application::run() {
             int key = _getch();
 
             switch (key) {
-                case 'l':
-                case 'L':
-                    toggleLiveMode();
-                    break;
-
                 case 'm':
                 case 'M': {
                     // Pause live mode for manual input
@@ -301,23 +326,6 @@ void Application::run() {
                     break;
                 }
 
-                case 's':
-                case 'S':
-                    triggerScan();
-                    break;
-
-                case 'r':
-                case 'R':
-                    lastRecognizedSignature_ = 0;
-                    std::cout << "\nThe region will be re-detected on the next scan..." << std::endl;
-                    break;
-
-                case 'q':
-                case 'Q':
-                case 27:  // ESC
-                    running_ = false;
-                    break;
-
                 case 0:
                 case 224: {
                     // Function keys (extended key code)
@@ -329,6 +337,7 @@ void Application::run() {
                 }
 
                 default:
+                    consoleKey(key);
                     break;
             }
         }
@@ -357,24 +366,9 @@ void Application::run() {
     std::cout << "\nApplication closed." << std::endl;
 }
 
-void Application::runWithGUI(HINSTANCE hInstance) {
-    running_ = true;
-
-    // Below normal priority: a reading waits for a core the game leaves free
-    // rather than taking one from it - the second reader keeps several busy
-    // for most of a second, enough to make the game stutter. The scan is light
-    // and gets what it needs; on a full machine it only comes a moment later.
-#ifdef _WIN32
-    if (!DEV_ENV("SCMINER_NORMAL_PRIORITY")) SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
-#endif
-
-    gui_ = std::make_unique<MinerGUI>();
-    if (!gui_->initialize(hInstance)) {
-        std::cerr << "Failed to create the GUI!" << std::endl;
-        MessageBoxW(nullptr, tr(L"Failed to create the GUI!"), L"Bedrock", MB_ICONERROR);
-        return;
-    }
-
+// The window's wiring, before it shows (runWithGUI): the overlay where it is asked for, the callbacks of the window,
+// its pages and tool windows, and what they show from the start
+void Application::wireWindow(HINSTANCE hInstance) {
     // The capture region overlay, only when asked for (overlay=1); every
     // use of overlayHwnd_ below is guarded, so without it nothing shows
     if (overlayEnabled_) createOverlayWindow(hInstance);
@@ -671,6 +665,27 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         pushRefineryOrders();
     });
     pushRefineryOrders();
+}
+
+void Application::runWithGUI(HINSTANCE hInstance) {
+    running_ = true;
+
+    // Below normal priority: a reading waits for a core the game leaves free
+    // rather than taking one from it - the second reader keeps several busy
+    // for most of a second, enough to make the game stutter. The scan is light
+    // and gets what it needs; on a full machine it only comes a moment later.
+#ifdef _WIN32
+    if (!DEV_ENV("SCMINER_NORMAL_PRIORITY")) SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+#endif
+
+    gui_ = std::make_unique<MinerGUI>();
+    if (!gui_->initialize(hInstance)) {
+        std::cerr << "Failed to create the GUI!" << std::endl;
+        MessageBoxW(nullptr, tr(L"Failed to create the GUI!"), L"Bedrock", MB_ICONERROR);
+        return;
+    }
+
+    wireWindow(hInstance);
 
     gui_->show();
 
@@ -706,34 +721,7 @@ void Application::runWithGUI(HINSTANCE hInstance) {
         }
 
         // Poll console input (when a console is attached)
-        if (_kbhit()) {
-            int key = _getch();
-
-            switch (key) {
-                case 'l':
-                case 'L':
-                    toggleLiveMode();
-                    gui_->setLiveModeActive(liveModeActive_);
-                    break;
-
-                case 's':
-                case 'S':
-                    triggerScan();
-                    break;
-
-                case 'r':
-                case 'R':
-                    lastRecognizedSignature_ = 0;
-                    std::cout << "The region will be re-detected..." << std::endl;
-                    break;
-
-                case 'q':
-                case 'Q':
-                case 27:
-                    running_ = false;
-                    break;
-            }
-        }
+        if (_kbhit()) consoleKey(_getch());
 
         // The blueprint library follows the game's log
         pollLibrary();
