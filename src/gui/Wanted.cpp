@@ -2,6 +2,7 @@
 // looked for in a rock or a refinery order, and how they blink.
 #include "GuiInternal.h"
 #include "Lang.h"
+#include "RefineryOrders.h"
 #include "RockContents.h"
 
 namespace SCMiner {
@@ -23,12 +24,6 @@ void MinerGUI::tickContracts() {
         InvalidateRect(grind_, nullptr, FALSE);
         return;
     }
-}
-
-// A material name without the refinery's bracket, folded for comparing
-static std::string bareMaterial(const std::string& name) {
-    const size_t bracket = name.find(" (");
-    return bracket == std::string::npos ? name : name.substr(0, bracket);
 }
 
 bool MinerGUI::wantedByCart(const std::string& mineral) const {
