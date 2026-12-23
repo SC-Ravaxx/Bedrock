@@ -776,6 +776,23 @@ const char* gaugeShip() {
     return DEV_ENV("SCMINER_RANGE_SHIP");
 }
 
+namespace {
+
+// The gauge's CSV, the bench's and its replay's alike: the replay is there to be compared with the bench
+constexpr const char* GAUGE_CSV_HEADER =
+    "file,found,labels_x,labels_y,scale,glyph,metres,pointer_x,pointer_y,tilt,least,lead,panel_ms,gauge_ms,note";
+
+void writeGaugeRow(std::ostream& out, const std::string& name, const SCMiner::ScanPanel& p,
+                   const SCMiner::LaserRangeLook& g, double panelMs, double gaugeMs) {
+    char line[256];
+    std::snprintf(line, sizeof(line), "%s,%d,%d,%d,%.3f,%c,%d,%.1f,%.1f,%.0f,%.2f,%.2f,%.1f,%.2f,", name.c_str(),
+                  p.found ? 1 : 0, p.labels.x, p.labels.y, p.labelScale, p.labelGlyph ? p.labelGlyph : '-', g.metres,
+                  g.pointer.x, g.pointer.y, g.tilt, g.least, g.lead, panelMs, gaugeMs);
+    out << line << SCMiner::csvQuoted(g.note) << std::endl;
+}
+
+}  // namespace
+
 // The gauge alone on the frames an earlier --gaugebench run lists, each with
 // the labels that run found (its CSV's file, found, labels_x, labels_y, scale
 // and glyph): the panel is not read again, so a change to the gauge reader
@@ -791,8 +808,7 @@ int runGaugeReplay(const std::string& dir, const std::string& labelsCsv, const s
         std::cout << "cannot write " << outCsv << std::endl;
         return 1;
     }
-    out << "file,found,labels_x,labels_y,scale,glyph,metres,pointer_x,pointer_y,tilt,least,lead,panel_ms,gauge_ms,note"
-        << std::endl;
+    out << GAUGE_CSV_HEADER << std::endl;
     std::string row;
     std::getline(in, row);  // the header
     int done = 0, read = 0, looked = 0;
@@ -826,15 +842,7 @@ int runGaugeReplay(const std::string& dir, const std::string& labelsCsv, const s
         } else {
             g.note = "no labels";
         }
-        std::string note = g.note;
-        for (char& c : note) {
-            if (c == '"') c = '\'';
-        }
-        char line[256];
-        std::snprintf(line, sizeof(line), "%s,%d,%d,%d,%.3f,%c,%d,%.1f,%.1f,%.0f,%.2f,%.2f,%.1f,%.2f,", field[0].c_str(),
-                      p.found ? 1 : 0, p.labels.x, p.labels.y, p.labelScale, p.labelGlyph ? p.labelGlyph : '-', g.metres,
-                      g.pointer.x, g.pointer.y, g.tilt, g.least, g.lead, 0.0, gms);
-        out << line << '"' << note << '"' << std::endl;
+        writeGaugeRow(out, field[0], p, g, 0.0, gms);
         done++;
         if (g.metres > 0) read++;
         gaugeMs += gms;
@@ -860,8 +868,7 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
         std::cout << "cannot write " << outCsv << std::endl;
         return 1;
     }
-    out << "file,found,labels_x,labels_y,scale,glyph,metres,pointer_x,pointer_y,tilt,least,lead,panel_ms,gauge_ms,note"
-        << std::endl;
+    out << GAUGE_CSV_HEADER << std::endl;
     int done = 0, read = 0;
     double gaugeMs = 0;
     for (const std::string& file : files) {
@@ -874,16 +881,7 @@ int runGaugeBench(const std::string& dir, const std::string& prefixGiven, const 
         const auto t2 = std::chrono::steady_clock::now();
         const double pms = std::chrono::duration<double, std::milli>(t1 - t0).count();
         const double gms = std::chrono::duration<double, std::milli>(t2 - t1).count();
-        std::string note = g.note;
-        for (char& c : note) {
-            if (c == '"') c = '\'';
-        }
-        char line[256];
-        std::snprintf(line, sizeof(line), "%s,%d,%d,%d,%.3f,%c,%d,%.1f,%.1f,%.0f,%.2f,%.2f,%.1f,%.2f,",
-                      std::filesystem::path(file).filename().string().c_str(), p.found ? 1 : 0, p.labels.x, p.labels.y,
-                      p.labelScale, p.labelGlyph ? p.labelGlyph : '-', g.metres, g.pointer.x, g.pointer.y, g.tilt, g.least,
-                      g.lead, pms, gms);
-        out << line << '"' << note << '"' << std::endl;
+        writeGaugeRow(out, std::filesystem::path(file).filename().string(), p, g, pms, gms);
         done++;
         if (g.metres > 0) read++;
         gaugeMs += gms;
