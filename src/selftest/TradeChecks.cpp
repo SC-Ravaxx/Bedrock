@@ -90,6 +90,27 @@ void checkTradeBook(bool& allPassed) {
                            "a finished log's trades are read with the place its own lines put the ship at (got " +
                                std::string(seen.empty() ? "nothing" : seen[0].place) + ")");
 
+        // a login inside Levski: the log has the system alone. The cargo
+        // office's name says Levski, the Shubin store's says no place - and
+        // the same of a deal trades.txt has with the system
+        const std::string WAREHOUSE = "SCShop_Trdpst_Warehouse_OTLW_Int_A";
+        const std::string OFFICE = "SCShop_Levski_CargoOffice_Commodities";
+        std::string atOffice = sale;
+        atOffice.replace(atOffice.find(WAREHOUSE), WAREHOUSE.size(), OFFICE);
+        TradeBook byShop, keptByShop;
+        byShop.line(purchase, "Nyx");
+        byShop.line(atOffice, "Nyx");
+        const std::vector<Trade> placed = byShop.trades();
+        const TempFolder shopFolder("trades_shop_place");
+        const std::filesystem::path shopFile = shopFolder.made() / TradeBook::FILE_NAME;
+        writeFile(shopFile, "2026-09-28T11:37:34.512\tS\tca524406-0e3e-4d5e-baad-8a6c7b42054b\t64.00\t1021440\t" +
+                                OFFICE + "\tNyx\t0\n");
+        keptByShop.load(shopFile);
+        allPassed &= check(placed.size() == 2 && placed[0].place == "Nyx" && placed[1].place == "Levski" &&
+                               keptByShop.count() == 1 && keptByShop.trades()[0].place == "Levski",
+                           "a deal is made where its shop stands when the shop's name says it, though the log had the "
+                           "player's system alone - in trades.txt too");
+
         // auto-loading: off the request, and kept with it. A trades.txt from
         // before 3.2 does not say it: the line does, read again
         std::string loading = purchase;

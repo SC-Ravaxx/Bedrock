@@ -32,7 +32,8 @@
 // The shop's name is the game's own, and one name serves every station of a
 // kind - SCShop_Admin_lt_base_g is the admin office of each of them. Where
 // the deal was made is the place the same log puts the player at (GameState),
-// read along with the deals.
+// read along with the deals - or where the shop stands, for the few whose name
+// says it (SCShop_Levski_CargoOffice_Commodities).
 
 #include "GameState.h"
 

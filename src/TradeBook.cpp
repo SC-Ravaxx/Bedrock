@@ -14,6 +14,7 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 namespace SCMiner {
 
@@ -55,6 +56,23 @@ constexpr std::string_view SELL = "SendCommoditySellRequest>";
 constexpr std::string_view BUY = "SendCommodityBuyRequest>";
 constexpr std::string_view ANSWER = "RmToken_CommodityTransactionResponse>";
 constexpr int ANSWER_WITHIN = 5;   // seconds a refusal may take: 0.4 measured
+
+// The shops whose name says where they stand, each in one place alone. Most
+// names do not: SCShop_Admin_lt_base_g is at every station of its kind.
+constexpr std::pair<std::string_view, std::string_view> SHOP_PLACES[] = {
+    {"SCShop_Levski_CargoOffice_Commodities", "Levski"},
+    {"SCShop_AdminOffice_GrimHex", "Grim HEX"},
+    {"SCShop_CommEx_TDD_Orison", "Orison"}};
+
+// Where a deal was made: where its shop stands, else where the log had the
+// player - which is the system alone after a login inside a station, until
+// the ship sets a route (Levski on 23 December 2026: "Nyx")
+std::string placeOfDeal(std::string_view shop, const std::string& player) {
+    for (const auto& [name, place] : SHOP_PLACES) {
+        if (shop == name) return std::string(place);
+    }
+    return player;
+}
 
 // A resource's name in the game's records in words, upper case: at each
 // turn from small letters to a capital, from letters to figures and at
@@ -154,7 +172,7 @@ std::string TradeBook::placeOf(const GameState& state) {
 bool TradeBook::line(std::string_view text, const std::string& place) {
     Trade trade;
     if (parseRequest(text, trade)) {
-        trade.place = place;
+        trade.place = placeOfDeal(trade.shop, place);
         const std::string key = trade.stamp + (trade.sold ? "S" : "B") + trade.resource;
         lastKey_[trade.sold ? 1 : 0] = key;
         const auto known = byKey_.find(key);
@@ -373,7 +391,7 @@ void TradeBook::load(const std::filesystem::path& file) {
         trade.scu = std::strtod(f[3].c_str(), nullptr);
         trade.total = std::strtod(f[4].c_str(), nullptr);
         trade.shop = f[5];
-        if (f.size() > 6) trade.place = f[6];
+        if (f.size() > 6) trade.place = placeOfDeal(trade.shop, f[6]);
         trade.refused = f.size() > 7 && f[7] == "1";
         trade.loaded = f.size() > 8 && f[8] == "1";
         if (trade.stamp.empty() || trade.resource.empty() || trade.scu <= 0) continue;
