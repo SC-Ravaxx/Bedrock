@@ -374,7 +374,7 @@ void Application::pollLibrary() {
     }
     serviceGameTexts();
     keepGameTextsFresh();
-    serviceLogWords();
+    serviceLanguageFiles();
     serviceUex();
     serviceUexReports();
     serviceDatarunner();
@@ -533,19 +533,30 @@ void Application::keepGameTextsFresh() {
     }
 }
 
-// The log's words in the languages the game has files for: a pack put in, or
-// written into, is there from the game's next start. So every half minute, and
-// a file is read once a version of it.
-void Application::serviceLogWords() {
-    if (logWordsJob_.ready()) {
-        if (const std::optional<LogWords::Learnt> learnt = logWordsJob_.take("[log words] look")) library_.learnWords(*learnt);
+// The log's words in the languages the game has files for, and the scan panel's
+// labels in the one it reads: a pack put in, or written into, is there from the
+// game's next start. So every half minute, and a file is read once a version
+// of it.
+void Application::serviceLanguageFiles() {
+    if (languageJob_.ready()) {
+        if (std::optional<LanguageLook> look = languageJob_.take("[language files] look")) {
+            library_.learnWords(look->words);
+            panelLabelsFile_ = std::move(look->panel);
+        }
+        if (const PanelLabels& labels = panelLabelsFile_.labels; labels != panelLabels()) {
+            setPanelLabels(labels);
+            std::cout << "[rock] the scan panel's labels: "
+                      << (labels == PanelLabels{} ? "the game's own" : labels[0] + ", " + labels[1] + ", " + labels[2])
+                      << std::endl;
+        }
     }
     const auto now = std::chrono::steady_clock::now();
-    if (logWordsJob_.busy() || library_.gameLog().empty() || now - lastLogWordsLook_ < std::chrono::seconds(30)) return;
-    lastLogWordsLook_ = now;
+    if (languageJob_.busy() || library_.gameLog().empty() || now - lastLanguageLook_ < std::chrono::seconds(30)) return;
+    lastLanguageLook_ = now;
     const std::filesystem::path channel = library_.gameLog().parent_path();
-    const std::map<std::string, std::string> known = library_.wordFiles();
-    logWordsJob_.start([channel, known]() { return LogWords::look(channel, known); });
+    languageJob_.start([channel, known = library_.wordFiles(), last = panelLabelsFile_]() {
+        return LanguageLook{LogWords::look(channel, known), panelLabelsFile(channel, last)};
+    });
 }
 
 void Application::pushLibrary() {

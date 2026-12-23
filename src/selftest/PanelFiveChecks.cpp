@@ -2,6 +2,7 @@
 // writing, its looks summed and steadied.
 #include "FiveListSum.h"
 #include "FiveTally.h"
+#include "PanelLabels.h"
 #include "SelfTestSupport.h"
 #include "PanelFiveModel.h"
 #include "RockLookPace.h"
@@ -100,6 +101,109 @@ void checkFiveBesideShortLabels(bool& allPassed) {
                            "and two looks give 995, 47%, 41.84 (got " + bare.note.substr(0, 60) + " / " +
                                read.note.substr(0, 150) + " / " + steady.note() + ")");
     }();
+}
+
+// The scan panel's labels as a player's language file has them (PanelLabels.h): what of them the panel reader is
+// given, when it is given none, and out of which file
+void checkPanelLabelsOfFile(bool& allPassed) {
+    using SCMiner::PanelLabels;
+    using SCMiner::PanelLabelsFile;
+    const auto file = [](const std::string& mass, const std::string& resistance, const std::string& instability) {
+        return "\xEF\xBB\xBFhud_mining_scanning_depositmass=" + mass + "\r\nhud_scanning_info_mass=Other\r\n" +
+               "HUD_Mining_Scanning_Instability,P=" + instability + "\r\nhud_mining_scanning_resistance=" + resistance;
+    };
+    const auto labels = [&file](const std::string& mass, const std::string& resistance, const std::string& instability) {
+        return SCMiner::panelLabelsIn(file(mass, resistance, instability));
+    };
+    const PanelLabels none{}, german = {"MASSE", "WIDERSTAND", "INSTBLT"}, starStrings = {"MASS", "RES", "INST"};
+    const PanelLabels french = labels("Masse :", "R\xC3\x89sistance:", "<EM4>Instabilit\xC3\x89</EM4> :");
+    const PanelLabels polish = labels("Masa:", "Op\xC3\xB3r:", "Niestabilno\xC5\x9B\xC4\x87:");
+    allPassed &= check(labels("Masse:", "Widerstand:", "Instblt.:") == german &&
+                           french == PanelLabels{"MASSE", "RESISTANCE", "INSTABILITE"} &&
+                           polish == PanelLabels{"MASA", "OPOR", "NIESTABILNOSC"},
+                       "the scan panel's labels out of a language file, in the letters the line reader tells apart: no "
+                       "colon, dot, colour or accent (got " + french[1] + ", " + french[2] + ", " + polish[2] + ")");
+    const std::string mass = "\xEB\x8C\x80\xEB\x9F\x89\xEC\x9D\x98:", resistance = "\xEC\xA0\x80\xED\x95\xAD:";
+    allPassed &= check(labels("Mass:", "Resistance:", "Instability:") == none, "...the game's own words set nothing");
+    allPassed &= check(labels(mass, resistance, "Inst:") == none && labels("Mass:", "Re.:", "Inst:") == none &&
+                           SCMiner::panelLabelsIn("hud_mining_scanning_depositmass=Masse:\n") == none,
+                       "...nor do three of which one is not there or has fewer than three such letters");
+
+    const TempFolder folder("panellabels");
+    const std::filesystem::path channel = folder.path() / "LIVE";
+    const auto pack = [&channel](const char* language, const std::string& text) {
+        writeFile(channel / "data" / "Localization" / language / "global.ini", text);
+    };
+    const auto look = [&channel](const std::string& cfg, const PanelLabelsFile& last) {
+        writeFile(channel / "user.cfg", cfg + "\r\n");
+        return SCMiner::panelLabelsFile(channel, last);
+    };
+    pack("english", file("Mass:", "Res:", "Inst:"));
+    pack("german_(germany)", file("Masse:", "Widerstand:", "Instblt.:"));
+    const std::string inGerman = "g_language = german_(germany)";
+    const PanelLabelsFile first = look(inGerman, {});
+    const PanelLabelsFile again = look(inGerman, PanelLabelsFile{first.version, starStrings});
+    pack("german_(germany)", file("Masse:", "Widerstand:", "Instabilit\xC3\xA4t:"));
+    const PanelLabelsFile changed = look(inGerman, first);
+    const PanelLabelsFile english = look("g_language = english", changed);
+    const PanelLabelsFile unset = look("r_width = 2560", english), absent = look("g_language = french_(france)", english);
+    allPassed &= check(first.labels == german && again.labels == starStrings &&
+                           changed.labels == PanelLabels{"MASSE", "WIDERSTAND", "INSTABILITAT"} &&
+                           english.labels == starStrings && unset.labels == none && absent.labels == none,
+                       "...they are the ones of the file the game reads, by user.cfg's language, read once a version "
+                       "of it and anew when it changes; none where the game reads none (got " + first.labels[2] + ", " +
+                           changed.labels[2] + ", " + english.labels[1] + ")");
+}
+
+// Panels with a language pack's labels, cut out of his recordings of 1 December 2026 with the labels set anew in the
+// panel's own letters: the Golem's over bright ground (824 kg, 23 %, 17.45) in a German pack's words and in
+// StarStrings', the MOLE turret's over sunlit grass (1051 kg, 51 %, 45.81) in the German. By the game's words the
+// reader sees no panel there; with the language file's it stands at the labels, and the three rows read right.
+void checkFivePackLabels(bool& allPassed) {
+    using SCMiner::FiveReads;
+    using SCMiner::PanelLabels;
+    struct Panel {
+        const char* what;
+        const char* picture;
+        const wchar_t* resource;
+        cv::Point cut, labels;
+        PanelLabels words;
+        const char* figures;
+    };
+    const PanelLabels german = {"MASSE", "WIDERSTAND", "INSTBLT"}, before = SCMiner::panelLabels();
+    const PanelSwitches keep;
+    SCMiner::setPanelToneMapped(true);
+    SCMiner::TextLineReader* const lines = panelLinesFive();
+    for (const Panel& p : {Panel{"over bright ground with a German pack's labels", "scanpanel/panel5_golem_german.png",
+                                 L"SELFTEST_FIVE_GOLEM_GERMAN", {3170, 443}, {3210, 543}, german, "824 23 17.45"},
+                           Panel{"over bright ground with StarStrings' labels", "scanpanel/panel5_golem_short.png",
+                                 L"SELFTEST_FIVE_GOLEM_SHORT", {3160, 438}, {3200, 538}, {"MASS", "RES", "INST"},
+                                 "824 23 17.45"},
+                           Panel{"on the MOLE turret with a German pack's labels", "scanpanel/panel5_turret_german.png",
+                                 L"SELFTEST_FIVE_TURRET_GERMAN", {2359, 1122}, {2389, 1182}, german, "1051 51 45.81"}}) {
+        const cv::Mat cut = testPicture(p.picture, p.resource);
+        const cv::Mat screen = cut.empty() ? cv::Mat() : onBlackScreen(cut, p.cut.x, p.cut.y);
+        SCMiner::ScanPanel bare, read;
+        SCMiner::FiveLook look;
+        SCMiner::setPanelLabels({});
+        const bool ready = !cut.empty() && lines && lines->ready();
+        const bool gameSees = ready && SCMiner::readPanelFive(screen, bare, lines);
+        SCMiner::setPanelLabels(p.words);
+        const bool packSees = ready && SCMiner::readPanelFive(screen, read, lines, &look);
+        std::string figures;
+        for (const auto& [row, figure] : {std::pair{FiveReads::MASS, &look.mass}, std::pair{FiveReads::RES, &look.res},
+                                          std::pair{FiveReads::INST, &look.inst}}) {
+            std::string text = "-";   // (the row's cut by label, which the steadier reads: FiveFigure::labelRow)
+            if (packSees) SCMiner::fiveTallyFigure(row, lines->read(figure->labelRow).text, text);
+            figures += (row ? " " : "") + text;
+        }
+        allPassed &= check(!gameSees && packSees && std::abs(read.labels.x - p.labels.x) <= 6 &&
+                               std::abs(read.labels.y - p.labels.y) <= 6 && figures == p.figures,
+                           std::string("5.0 panel ") + p.what + ": none by the game's words; found by the language "
+                               "file's, its rows " + p.figures + " (got " + bare.note.substr(0, 90) + " / " +
+                               read.note.substr(0, 110) + " / " + figures + ")");
+    }
+    SCMiner::setPanelLabels(before);
 }
 
 void checkFivePanel(bool& allPassed) {
@@ -310,6 +414,8 @@ void checkFivePanel(bool& allPassed) {
             }
             checkFiveTurretShortLabels(allPassed);
             checkFiveBesideShortLabels(allPassed);
+            checkPanelLabelsOfFile(allPassed);
+            checkFivePackLabels(allPassed);
             // The app's own picture of a Torite rock on the PTU (17
             // November 2026 12:15:04, MOLE pilot seat, HDR desktop, tone
             // mapped): 4975, 24%, 168.58, 15.04 SCU. The resistance reads

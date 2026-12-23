@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <system_error>
 
 namespace SCMiner {
@@ -51,6 +52,16 @@ inline std::int64_t markSeconds(const std::filesystem::path& file) {
     return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::file_clock::to_sys(t).time_since_epoch())
         .count();
 #endif
+}
+
+// A file's size and time as one text, which tells one version of it from
+// another; "" where there is none
+inline std::string versionOf(const std::filesystem::path& file) {
+    std::error_code noSize, noTime;
+    const auto size = std::filesystem::file_size(file, noSize);
+    const auto time = std::filesystem::last_write_time(file, noTime);
+    if (noSize || noTime) return std::string();
+    return std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count());
 }
 
 }  // namespace FileTimes

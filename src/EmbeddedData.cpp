@@ -52,6 +52,9 @@ BEDROCK_BLOB(bedrock_blob_selftest_five_turret, BEDROCK_TESTS_DIR "/scanpanel/pa
 BEDROCK_BLOB(bedrock_blob_selftest_five_turret_1218, BEDROCK_TESTS_DIR "/scanpanel/panel5_turret_1218.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_turret_short, BEDROCK_TESTS_DIR "/scanpanel/panel5_turret_short.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_pilot_short_soft, BEDROCK_TESTS_DIR "/scanpanel/panel5_pilot_short_soft.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_golem_german, BEDROCK_TESTS_DIR "/scanpanel/panel5_golem_german.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_golem_short, BEDROCK_TESTS_DIR "/scanpanel/panel5_golem_short.png")
+BEDROCK_BLOB(bedrock_blob_selftest_five_turret_german, BEDROCK_TESTS_DIR "/scanpanel/panel5_turret_german.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_torite, BEDROCK_TESTS_DIR "/scanpanel/panel5_torite.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_golem_app, BEDROCK_TESTS_DIR "/scanpanel/panel5_golem_app.png")
 BEDROCK_BLOB(bedrock_blob_selftest_five_mole_811, BEDROCK_TESTS_DIR "/scanpanel/panel5_mole_075811.png")
@@ -176,6 +179,12 @@ bool embeddedResource(const std::string& name, const unsigned char** data, size_
          bedrock_blob_selftest_five_turret_short_end},
         {"SELFTEST_FIVE_PILOT_SHORT_SOFT", bedrock_blob_selftest_five_pilot_short_soft_start,
          bedrock_blob_selftest_five_pilot_short_soft_end},
+        {"SELFTEST_FIVE_GOLEM_GERMAN", bedrock_blob_selftest_five_golem_german_start,
+         bedrock_blob_selftest_five_golem_german_end},
+        {"SELFTEST_FIVE_GOLEM_SHORT", bedrock_blob_selftest_five_golem_short_start,
+         bedrock_blob_selftest_five_golem_short_end},
+        {"SELFTEST_FIVE_TURRET_GERMAN", bedrock_blob_selftest_five_turret_german_start,
+         bedrock_blob_selftest_five_turret_german_end},
         {"SELFTEST_FIVE_TORITE", bedrock_blob_selftest_five_torite_start, bedrock_blob_selftest_five_torite_end},
         {"SELFTEST_FIVE_GOLEM_APP", bedrock_blob_selftest_five_golem_app_start,
          bedrock_blob_selftest_five_golem_app_end},

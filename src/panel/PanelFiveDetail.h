@@ -4,6 +4,7 @@
 // hooks the look calls. Internal; the API is include/PanelFive.h.
 
 #include "PanelFive.h"
+#include "PanelLabels.h"
 #include "ScanPanel.h"
 
 #include <algorithm>
@@ -91,7 +92,7 @@ cv::Mat colourInkOf(const cv::Mat& bgr, const cv::Mat& ink, const cv::Vec3f& col
 Column refineColumnAt(const cv::Mat& ink, const cv::Point2d& at, double scale, double screen);
 bool labelWordLike(const std::string& text, const std::string& word);
 int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines,
-                 std::string* texts = nullptr, const char* const* words = nullptr);
+                 std::string* texts = nullptr, const PanelLabels* words = nullptr);
 
 // FiveTurret.cpp: the MOLE turret's row found in its labels' own colour,
 // from the column the ink saw there under the turret's bar (readPanelFive)
@@ -108,7 +109,7 @@ Column turretColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& turr
                     const std::vector<double>& scales, double turretBar, TextLineReader* lines, std::string& note);
 // ...the language pack's column itself, and its words for labelWordsAt (turretColumn, besideColumn)
 const cv::Mat& shortLabelShape();
-inline constexpr const char* SHORT_LABEL_WORDS[3] = {"MASS", "RES", "INST"};
+inline const PanelLabels SHORT_LABEL_WORDS = {"MASS", "RES", "INST"};
 
 // One line of the panel brought to size 1: its ink, the lettering's top and
 // bottom, and its pieces of ink in words, left to right. A piece is what is

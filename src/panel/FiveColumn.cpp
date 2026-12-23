@@ -8,10 +8,12 @@
 #include "DevSwitch.h"
 #include "MiningHardware.h"
 #include "MiningLocations.h"
+#include "PanelLabels.h"
 #include "PanelFiveShapes.h"
 #include "RockContents.h"
 #include "ScanPanel.h"
 #include "TextLineReader.h"
+#include "TextTools.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -335,6 +337,25 @@ bool panelShortLabels() {
     return g_shortLabels.seen;
 }
 
+namespace {
+
+PanelLabels g_panelLabels = [] {
+    const char* set = DEV_ENV("BEDROCK_PANEL_LABELS");
+    std::vector<std::string> texts = TextTools::split(set ? set : "", ',');
+    texts.resize(3);
+    return panelLabelsOf({texts[0], texts[1], texts[2]});
+}();
+
+}  // namespace
+
+void setPanelLabels(const PanelLabels& labels) {
+    g_panelLabels = labels;
+}
+
+const PanelLabels& panelLabels() {
+    return g_panelLabels;
+}
+
 namespace five_detail {
 
 Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band, const std::vector<double>& scales,
@@ -346,7 +367,7 @@ Column besideColumn(const cv::Mat& bgr, const cv::Mat& ink, const cv::Rect& band
         return game;
     const Column pack = findColumnOf(shortLabelShape(), ink, band, scales);
     if (pack.score < SHORT_LABELS_BAR || pack.score <= game.score) return game;
-    const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, SHORT_LABEL_WORDS);
+    const int words = labelWordsAt(bgr, pack.labels, pack.scale, *lines, nullptr, &SHORT_LABEL_WORDS);
     if (words < SHORT_LABEL_WORDS_LEAST) return game;
     g_shortLabels.seen = true;
     char text[96];

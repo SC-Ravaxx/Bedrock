@@ -4,6 +4,7 @@
 
 #include "BlueprintLibrary.h"
 #include "CraftingData.h"
+#include "FileTimes.h"
 #include "GameFiles.h"
 #include "GameTexts.h"
 #include "LanguageFile.h"
@@ -95,15 +96,6 @@ std::map<std::string, std::string> namesOf(const std::string& file, const std::s
     return names;
 }
 
-// A file's size and time, as one text; empty where it is gone
-std::string stampOf(const std::filesystem::path& file) {
-    std::error_code ec, noTime;
-    const auto size = std::filesystem::file_size(file, ec);
-    const auto time = std::filesystem::last_write_time(file, noTime);
-    if (ec || noTime) return std::string();
-    return std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count());
-}
-
 std::string joined(const LogWords::Phrases& phrases) {
     std::string text;
     for (const std::string& phrase : phrases) text += (text.empty() ? "" : " | ") + phrase;
@@ -181,7 +173,7 @@ LogWords::Learnt LogWords::look(const std::filesystem::path& channel, const std:
     // (a pack's copy before the file in its place, which is the newer where they differ)
     for (const std::string name : {std::string("global.ini") + GameTexts::SAVED_PACK, std::string("global.ini")}) {
         for (const auto& file : GameTexts::spellings(channel, {"data", "Localization", "*", name})) {
-            const std::string path = GameFiles::textOf(file), stamp = stampOf(file);
+            const std::string path = GameFiles::textOf(file), stamp = FileTimes::versionOf(file);
             const auto before = known.find(path);
             std::string text;
             if ((before != known.end() && before->second == stamp) || !WholeFile::read(file, text)) continue;

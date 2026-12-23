@@ -236,13 +236,15 @@ bool labelWordLike(const std::string& text, const std::string& word) {
 // them, each label's row 7 units above and below. Specific to the column: at
 // the panel's sure columns 2 or 3 on 300 of 300 looks; one row up or down,
 // two down, or 130 units right on 0 of 60 each; half a row down on 39 of 60.
-// (words: three other words to look for - a language pack's: FiveTurret.cpp)
+// Or of the player's language file's three, where it has others (panelLabels)
+// and more of them are read: always so many of one set, never of both together.
+// (words: these alone - a short column's: FiveTurret.cpp)
 int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLineReader& lines, std::string* texts,
-                 const char* const* words) {
-    static const char* const GAME_WORDS[3] = {"MASS", "RESISTANCE", "INSTABILITY"};
-    const char* const* const WORDS = words ? words : GAME_WORDS;
+                 const PanelLabels* words) {
+    std::vector<PanelLabels> sets = {words ? *words : gamePanelLabels()};
+    if (!words && panelLabels() != PanelLabels{}) sets.push_back(panelLabels());
     constexpr double ROW = 27.0;     // the rows' pitch at size 1 (PanelFive.cpp)
-    int hits = 0;
+    std::vector<int> hits(sets.size());
     // the three strips handed to the reader first, so the first read reads
     // all three side by side (TextLineReader::expectRows; speed round 1)
     std::vector<cv::Mat> strips(3);
@@ -258,9 +260,9 @@ int labelWordsAt(const cv::Mat& bgr, const cv::Point& labels, double s, TextLine
         if (strips[(size_t)r].empty()) continue;
         const TextLineReader::Line read = lines.read(strips[(size_t)r]);
         if (texts) *texts += (r ? "|" : "") + read.text;
-        if (labelWordLike(read.text, WORDS[r])) hits++;
+        for (size_t k = 0; k < sets.size(); k++) hits[k] += labelWordLike(read.text, sets[k][(size_t)r]) ? 1 : 0;
     }
-    return hits;
+    return *std::max_element(hits.begin(), hits.end());
 }
 
 }  // namespace five_detail
