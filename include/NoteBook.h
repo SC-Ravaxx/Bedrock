@@ -23,6 +23,7 @@ public:
         std::string modified;            // "YYYY-MM-DD HH:MM"
         std::string preview;             // first non-empty line, for the list
         std::int64_t stamp = 0;          // for sorting, newest first
+        bool unsaved = false;            // the last save could not be written: the file keeps the text before it
     };
     struct Folder {
         std::string name;
@@ -71,7 +72,15 @@ public:
     bool restore(const Trashed& item);
 
     std::string body(int folder, int note) const;
+    // False when the text cannot be written; the note is then marked unsaved
+    // until a save goes through, also when the tree is read again.
     bool writeBody(int folder, int note, const std::string& text);
+    // A note's save as the notes window tells it after the folder and the
+    // time: Done once the file holds the text, Waiting while the typing waits
+    // for its save, Failed while the last save could not be written - the
+    // typed text is then only in the window.
+    enum class Save { Done, Waiting, Failed };
+    static Save saveOf(const Note& note, bool typed);
 
     // ---- pictures kept with a note ------------------------------------
     // A note is a text file and stays one; a picture belongs beside it, in

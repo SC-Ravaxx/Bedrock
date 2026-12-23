@@ -89,6 +89,13 @@ std::string NoteBook::firstLine(const std::filesystem::path& p) {
 }
 
 void NoteBook::load() {
+    // a note whose last save failed is still marked when the tree is read again
+    std::vector<std::filesystem::path> unsaved;
+    for (const auto& f : folders_) {
+        for (const auto& n : f.notes) {
+            if (n.unsaved) unsaved.push_back(n.path);
+        }
+    }
     folders_.clear();
     error_.clear();
     std::error_code ec;
@@ -114,6 +121,7 @@ void NoteBook::load() {
             Note note;
             note.name = file.path().stem().string();
             note.path = file.path();
+            note.unsaved = std::find(unsaved.begin(), unsaved.end(), note.path) != unsaved.end();
             note.modified = stampOf(file.path(), &note.stamp);
             note.preview = firstLine(file.path());
             folder.notes.push_back(std::move(note));
@@ -511,8 +519,10 @@ bool NoteBook::writeBody(int folder, int note, const std::string& text) {
     // be written leaves the note as it was, and is no save
     if (!WholeFile::replace(n.path, text)) {
         error_ = TR_NOOP("Cannot write the note");
+        n.unsaved = true;
         return false;
     }
+    n.unsaved = false;
     n.stamp = (std::int64_t)std::time(nullptr);
     n.modified = nowText();
     // the preview follows the text, without re-reading the file
@@ -527,6 +537,11 @@ bool NoteBook::writeBody(int folder, int note, const std::string& text) {
         }
     }
     return true;
+}
+
+NoteBook::Save NoteBook::saveOf(const Note& note, bool typed) {
+    if (note.unsaved) return Save::Failed;
+    return typed ? Save::Waiting : Save::Done;
 }
 
 std::filesystem::path NoteBook::mediaDir(int folder, int note, bool make) const {

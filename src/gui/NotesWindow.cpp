@@ -219,6 +219,10 @@ void MinerGUI::openNote(int folder, int note) {
 
 void MinerGUI::saveNote() {
     if (!noteDirty_ || !notesEdit_ || noteIndex_ < 0) return;
+    // A save that cannot be written marks the note (NoteBook::saveOf): the
+    // line under its name says so, and the typed text stays in the editor for
+    // the next save. Left set, noteDirty_ would carry the typing into
+    // whatever note the indexes point at after a move.
     book_.writeBody(noteFolder_, noteIndex_, fromW(toFileText(noteText())));
     noteDirty_ = false;
     if (notes_) InvalidateRect(notes_, nullptr, TRUE);
@@ -581,10 +585,19 @@ void MinerGUI::drawNotes(Gdiplus::Graphics& g, int cw, int ch) {
                          &textBrush);
         }
         std::wstring where = toW(folders[noteFolder_].name) + L"  ·  " + toW(note.modified);
-        if (noteDirty_) where += tr(L"  ·  unsaved");
+        // a failed save in the export's words, in the red of the foot's refusals
+        const NoteBook::Save save = NoteBook::saveOf(note, noteDirty_);
+        if (save == NoteBook::Save::Failed) {
+            where += L"  ·  " + std::wstring(tr(L"Cannot write to ")) + toW(note.path.filename().string());
+        } else if (save == NoteBook::Save::Waiting) {
+            where += tr(L"  ·  unsaved");
+        }
+        Gdiplus::SolidBrush redBrush(COL_RED);
         g.DrawString(where.c_str(), -1, &subFont,
                      Gdiplus::PointF(editX + scaleF(2), (float)scale(83)),
-                     noteDirty_ ? &accentBrush : &faintBrush);
+                     save == NoteBook::Save::Failed    ? &redBrush
+                     : save == NoteBook::Save::Waiting ? &accentBrush
+                                                       : &faintBrush);
 
         // Headless has no edit control on screen, so the text is drawn - that
         // is what makes a screenshot of this window worth anything

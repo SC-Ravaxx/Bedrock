@@ -744,6 +744,40 @@ void checkCoreHelpers(bool& allPassed) {
                 "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
         "SHA-256: the standard's answers for nothing, abc, the two-block text and a million a's - the one the "
         "update package is checked with");
+    // ---- a note whose save failed, as the notes window tells it ----
+    [&] {
+        using SCMiner::NoteBook;
+        const TempFolder temp("bedrock_selftest_noteunsaved");
+        SCMiner::AppPaths::useDataFolder(temp.path());
+        bool failed = false, reread = false, typed = false, done = false;
+        {
+            NoteBook book;
+            book.load();
+            const int made = book.addNote(0, "Route");
+            if (made >= 0 && book.writeBody(0, made, "old text")) {
+                // a folder with a file in it where the save is written first
+                std::filesystem::path blocked = book.folders()[0].notes[made].path;
+                blocked += ".new";
+                writeFile(blocked / "x", "x");
+                failed = !book.writeBody(0, made, "typed") &&
+                         NoteBook::saveOf(book.folders()[0].notes[made], false) == NoteBook::Save::Failed;
+                book.load();
+                const auto& note = book.folders()[0].notes[0];
+                reread = book.folders()[0].notes.size() == 1 && note.name == "Route" &&
+                         NoteBook::saveOf(note, false) == NoteBook::Save::Failed && book.body(0, 0) == "old text";
+                typed = NoteBook::saveOf(note, true) == NoteBook::Save::Failed;
+                std::error_code ec;
+                std::filesystem::remove_all(blocked, ec);
+                done = book.writeBody(0, 0, "typed") && book.body(0, 0) == "typed" &&
+                       NoteBook::saveOf(book.folders()[0].notes[0], false) == NoteBook::Save::Done &&
+                       NoteBook::saveOf(book.folders()[0].notes[0], true) == NoteBook::Save::Waiting;
+            }
+        }
+        SCMiner::AppPaths::useDataFolder({});
+        allPassed &= check(failed && reread && typed && done,
+                           "Notes: a note whose save cannot be written is told so in the window - read again from "
+                           "disk and typed in too - until a save goes through");
+    }();
 }
 
 }  // namespace selftest_detail
