@@ -2007,14 +2007,20 @@ KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, T
     KioskReading reading;
     const auto started = std::chrono::steady_clock::now();
     reading.list = readKioskList(bgr, reader);
-    // the tooltip in the light the list's bar says the kiosk is in
-    const cv::Mat seen = kioskInLight(bgr, reading.list);
-    const cv::Point at = kioskPointOnView(reading.list, pointer);
-    reading.tooltip = readKioskTooltip(seen, at, reader, reading.list.shapes);
-    readTooltipBesideList(seen, at, reading, reader);
-    fitTooltipToList(reading.tooltip, reading.list);
+    readKioskTooltipOf(bgr, pointer, reader, reading);
     reading.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     return reading;
+}
+
+void readKioskTooltipOf(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader, KioskReading& reading) {
+    const bool onPicture = pointer.x >= 0 && pointer.y >= 0 && pointer.x < bgr.cols && pointer.y < bgr.rows;
+    // in the light the list's bar says the kiosk is in
+    const cv::Mat seen = kioskInLight(bgr, reading.list);
+    const cv::Point at = kioskPointOnView(reading.list, pointer);
+    if (onPicture) reading.tooltip = readKioskTooltip(seen, at, reader, reading.list.shapes);
+    // none at the pointer, or the pointer not known: the one beside the list
+    readTooltipBesideList(seen, onPicture ? at : cv::Point(-1, -1), reading, reader);
+    fitTooltipToList(reading.tooltip, reading.list);
 }
 
 }  // namespace SCMiner

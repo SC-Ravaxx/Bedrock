@@ -8,6 +8,7 @@
 #include "MiningAdvice.h"
 #include "MarkerLabel.h"
 #include "SignatureAnalyzer.h"
+#include "FabricatorKiosk.h"
 
 namespace selftest_detail {
 
@@ -1294,6 +1295,24 @@ void checkCargoPack(bool& allPassed) {
                            "again by the next poll, its line ends as before");
     }();
     checkRocksByTheirFigures(allPassed);
+    [&] {
+        // The kiosk's tooltip read as the app's look reads it (readKioskTooltipOf), the self-test's and
+        // --fabricator's read too: at the pointer only where it is on the picture. The PTU's Demeco tooltip
+        // put in the screen's top left corner, its arrow's tip at 0,0.
+        SCMiner::TextLineReader* const lines = panelLines();
+        const cv::Mat ptu = testPicture("fabricator/ptu_tooltips.png", L"SELFTEST_FABRICATOR_PTU");
+        bool corner = lines && ptu.cols == 471 && ptu.rows == 1658;
+        if (corner) {
+            cv::Mat screen(1440, 5120, CV_8UC3, cv::Scalar::all(0));
+            ptu(cv::Rect(50, 50, 421, 139)).copyTo(screen(cv::Rect(0, 0, 421, 139)));
+            const SCMiner::KioskReading on = SCMiner::readFabricatorKiosk(screen, cv::Point(0, 0), *lines);
+            const SCMiner::KioskReading off = SCMiner::readFabricatorKiosk(screen, cv::Point(-1, -1), *lines);
+            corner = on.tooltip.blueprint == blueprintRow("Demeco LMG Battery (100 cap)") && !off.tooltip.found;
+        }
+        allPassed &= check(corner, "Fabricator: a kiosk's tooltip read at the pointer only where the pointer is on the "
+                                   "picture, as the app's look reads it - the PTU's Demeco tooltip in the screen's top "
+                                   "left corner read with the pointer at 0,0, none with it one pixel off");
+    }();
 }
 
 }  // namespace selftest_detail

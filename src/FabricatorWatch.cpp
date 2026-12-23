@@ -52,15 +52,8 @@ KioskReading FabricatorWatch::look(const cv::Mat& bgr, const cv::Point& pointer,
     KioskReading reading;
     const auto started = Clock::now();
     reading.list = readKioskList(bgr, reader, lastBar);
-    const bool onPicture = pointer.x >= 0 && pointer.y >= 0 && pointer.x < bgr.cols && pointer.y < bgr.rows;
     if (readsTooltip(reading.list)) {
-        // in the light the list's bar says the kiosk is in
-        const cv::Mat seen = kioskInLight(bgr, reading.list);
-        const cv::Point at = kioskPointOnView(reading.list, pointer);
-        if (onPicture) reading.tooltip = readKioskTooltip(seen, at, reader, reading.list.shapes);
-        // none at the pointer, or the pointer not known: the one beside the list
-        readTooltipBesideList(seen, onPicture ? at : cv::Point(-1, -1), reading, reader);
-        fitTooltipToList(reading.tooltip, reading.list);
+        readKioskTooltipOf(bgr, pointer, reader, reading);
     } else {
         reading.tooltip.why = !reading.list.found ? "no list" : "the Owned filter is not on";
     }

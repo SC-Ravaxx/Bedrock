@@ -102,10 +102,14 @@ struct KioskReading {
     int boxesBesideList = -1;                         // boxes like a tooltip there; -1 for not looked
 };
 
-// Everything at once: the list, then the tooltip at the pointer, weighed
-// against the list (fitTooltipToList). The app reads the tooltip only where
-// the list shows the Owned filter on (FabricatorWatch::look).
+// Everything at once: the list, then its tooltip (readKioskTooltipOf). The
+// app reads the tooltip only where the list shows the Owned filter on
+// (FabricatorWatch::look).
 KioskReading readFabricatorKiosk(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader);
+// The tooltip of the list `reading` holds, in the light its bar says the
+// kiosk is in: at the pointer where it is on the picture, else (or none
+// there) the one beside the list, weighed against the list (fitTooltipToList)
+void readKioskTooltipOf(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader, KioskReading& reading);
 
 // The list's bar, filter and page counter; found false where no list is up.
 // `lastBar`: where the bar stood the last time - looked at first, the whole
