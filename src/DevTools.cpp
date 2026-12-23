@@ -1578,9 +1578,11 @@ int runFabricator(const std::string& file, int x, int y) {
                   << r.list.filterText << "'), page " << r.list.page << "/" << r.list.pages << " ('" << r.list.pageText
                   << "'), light x" << r.list.gain << std::endl;
         if (!r.list.view.empty()) {
+            const cv::Rect bar = SCMiner::kioskBarOnPicture(r.list);
             char turned[64];
             std::snprintf(turned, sizeof turned, "%.2f", r.list.tilt);
-            std::cout << "  view: the kiosk turned straight by " << turned << " degrees, in the station's colours"
+            std::cout << "  view: the kiosk turned straight by " << turned << " degrees, in the station's size and colours; "
+                      << "its bar " << bar.x << "," << bar.y << " " << bar.width << "x" << bar.height << " on the picture"
                       << std::endl;
         }
     } else {
@@ -1611,7 +1613,7 @@ int runFabricator(const std::string& file, int x, int y) {
     const std::vector<cv::Rect> bars = SCMiner::findKioskBars(frame);
     const double barsMs = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
     const SCMiner::KioskReading app =
-        SCMiner::FabricatorWatch::look(frame, pointer, *lines, r.list.found ? r.list.bar : cv::Rect());
+        SCMiner::FabricatorWatch::look(frame, pointer, *lines, r.list.found ? SCMiner::kioskBarOnPicture(r.list) : cv::Rect());
     const int mark = SCMiner::FabricatorWatch::toMark(app);
     std::cout << "  app: " << bars.size() << " bar(s) over the whole picture in " << std::lround(barsMs)
               << " ms; the look near the bar " << std::lround(app.ms) << " ms, list "

@@ -41,11 +41,11 @@ struct KioskList {
     // brings it to the light the reader's levels were measured in (the bar's
     // green 49); 1 for a kiosk within a tenth of it
     double gain = 1.0;
-    // A kiosk in a colour of its own or seen at an angle (aboard a ship): the
-    // picture turned straight round its bar, the kiosk's part in the station
-    // kiosk's colours - `bar` and all read after it stand on this view, and
-    // `toView` (2x3) maps the picture's points onto it. Empty where the list
-    // was found on the picture as it is.
+    // A kiosk in a colour of its own, seen at an angle or from further away
+    // (aboard a ship): its part of the picture turned straight round its bar,
+    // as large as the station's kiosk and in its colours - `bar` and all read
+    // after it stand on this view, and `toView` (2x3) maps the picture's
+    // points onto it. Empty where the list was found on the picture as it is.
     cv::Mat view;
     // ...and the view a tooltip's box is looked for on: its lettering's soft
     // edges brought towards white, as the station draws it (the lettering is
@@ -127,21 +127,27 @@ cv::Mat kioskInLight(const cv::Mat& bgr, const KioskList& list);
 // as on the snapshots). Pixels only, nothing read - the look the app takes
 // once a second, whether a kiosk is up or not.
 std::vector<cv::Rect> findKioskBars(const cv::Mat& bgr, const cv::Rect& within = cv::Rect());
-// The sections' bars in any colour and turned up to 12 degrees - aboard a
-// ship the kiosk is olive-grey or a darker teal, with the screen's pixel
-// grid over it, and stands in a console seen from aside: the picture
-// smoothed over the grid, a bar more colourful (largest channel over least)
-// than the ground above and below it, each shape's line by its moments, the
-// sizes findKioskBars asks of it along that line. The highest first.
+// The sections' bars in any colour and turned up to 12 degrees, down to 0.15
+// of the picture's height long - aboard a ship the kiosk is olive-grey or a
+// darker teal, with the screen's pixel grid over it, veiled blue in the
+// Greycat MFC, and stands in a console seen from aside or further off:
+// strips with more colour than the ground above and below them, looked for at
+// a quarter of the size and each measured on the picture along its own edges,
+// 12 to 26 times as long as high, a heading at the left end and the filter
+// row's two chips over it. The highest first. Pixels only, nothing read.
 std::vector<cv::RotatedRect> findKioskBarsAnyColour(const cv::Mat& bgr, const cv::Rect& within = cv::Rect());
-// The list where readKioskList finds none on the picture as it is: over each
-// bar in any colour, the picture turned straight round it and the kiosk's
-// part brought from its own bar and ground to the station's, the filter row,
-// Owned chip and page counter read on that view (KioskList::view)
+// The list where readKioskList finds none on the picture as it is, or one
+// over a bar that is turned or found in part: over each bar in any colour,
+// the picture turned straight round it and the kiosk's part brought from its
+// own size, bar and ground to the station's, the filter row, Owned chip and
+// page counter read on that view (KioskList::view)
 KioskList readKioskListAnyColour(const cv::Mat& bgr, TextLineReader& reader, const cv::Rect& lastBar = cv::Rect());
 // A point of the picture on the list's view; the point itself where the list
 // has none, (-1,-1) kept
 cv::Point kioskPointOnView(const KioskList& list, const cv::Point& p);
+// ...and back: a point of the view, and the list's bar, on the picture
+cv::Point kioskPointOnPicture(const KioskList& list, const cv::Point& p);
+cv::Rect kioskBarOnPicture(const KioskList& list);
 // A tooltip read beside a list: the game makes its box 0.58 of the bar's
 // width on both kiosks seen; a box of another size is not that list's
 // tooltip, and a sure name off it is likely only
@@ -166,12 +172,13 @@ void readTooltipBesideList(const cv::Mat& bgr, const cv::Point& pointer, KioskRe
 
 // The tooltip's box at the pointer: a teal box with a corner within a fifth of
 // its width of the pointer (right below it, as the game sets it, or turned to
-// another side). An empty rectangle where there is none.
-cv::Rect findKioskTooltip(const cv::Mat& bgr, const cv::Point& pointer);
+// another side). An empty rectangle where there is none. `wide`: how wide its
+// list's bar says it is, 0 for not known.
+cv::Rect findKioskTooltip(const cv::Mat& bgr, const cv::Point& pointer, int wide = 0);
 // ...its lines read twice and the blueprint they name. `shapes`: a picture
 // of the same size the box is looked for on instead (KioskList::shapes)
 KioskTooltip readKioskTooltip(const cv::Mat& bgr, const cv::Point& pointer, TextLineReader& reader,
-                              const cv::Mat& shapes = cv::Mat());
+                              const cv::Mat& shapes = cv::Mat(), int wide = 0);
 
 // The blueprint a tooltip's lines name, read once: the lines joined (a long
 // name wraps), put the way BlueprintLibrary::normalise puts names, characters

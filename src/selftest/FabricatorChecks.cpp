@@ -598,9 +598,7 @@ void checkKioskAboard(bool& allPassed, SCMiner::TextLineReader& lines) {
         bool ok = true;
         std::string seen;
         for (const Ship& s : ships2) {
-            // at 0.75 of the size neither is read yet: the Ironclad's bar is
-            // not found, the Carrack's only from its lettered end on
-            for (const double f : {1.0, 1.25}) {
+            for (const double f : SCALES) {
                 const cv::Mat screen = screenWith(ships, {s.cut}, f);
                 const cv::Point p(static_cast<int>(std::lround(s.px * f)), static_cast<int>(std::lround(s.py * f)));
                 const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(screen, p, lines);
@@ -628,8 +626,8 @@ void checkKioskAboard(bool& allPassed, SCMiner::TextLineReader& lines) {
         allPassed &= check(ok, "Fabricator aboard a ship (PTU 5.0, 3 Dec): the Ironclad Assault's olive-grey kiosk (its "
                                "bar 19,28,25 on 16,18,15, turned 2.5 degrees) and the Carrack's turned 7.8 degrees - the "
                                "list found by its bar's own colour against its ground, turned straight and brought to the "
-                               "station's colours, Owned on, Demeco LMG Battery (100 cap) sure at 1 and 1.25 times the "
-                               "size; the app's look marks it, with the pointer and without" + seen);
+                               "station's colours, Owned on, Demeco LMG Battery (100 cap) sure at 1, 0.75 and 1.25 times "
+                               "the size; the app's look marks it, with the pointer and without" + seen);
     }
     {
         using SCMiner::FabricatorWatch;
@@ -642,6 +640,133 @@ void checkKioskAboard(bool& allPassed, SCMiner::TextLineReader& lines) {
         allPassed &= check(gate, "...the kiosk looked for with the player in his ship's seat - the game keeps him seated "
                                  "while he is in its crew channel, standing at its kiosk - but not while he scans, a "
                                  "rock's panel was up in the last 30 s or the game is off the screen");
+    }
+}
+
+// A turned kiosk's picture, for a player's other places and mounts: round the
+// middle of the first bar, + for its right end higher
+cv::Mat turnedRound(const cv::Mat& screen, const cv::Point2f& middle, double degrees) {
+    cv::Mat out;
+    cv::warpAffine(screen, out, cv::getRotationMatrix2D(middle, degrees, 1.0), screen.size(), cv::INTER_CUBIC,
+                   cv::BORDER_CONSTANT, cv::Scalar::all(0));
+    return out;
+}
+
+cv::Point pointTurned(const cv::Point& p, const cv::Point2f& middle, double degrees) {
+    const cv::Mat m = cv::getRotationMatrix2D(middle, degrees, 1.0);
+    return cv::Point(static_cast<int>(std::lround(m.at<double>(0, 0) * p.x + m.at<double>(0, 1) * p.y + m.at<double>(0, 2))),
+                     static_cast<int>(std::lround(m.at<double>(1, 0) * p.x + m.at<double>(1, 1) * p.y + m.at<double>(1, 2))));
+}
+
+// The kiosk of the Greycat MFC (5.0, 23 December): a list three fifths the
+// station's size, turned 1.6 degrees, behind a blue veil that lies on its bar
+// and its ground alike; and another ship's, seen from aside, its yellow
+// housing in the page counter's part
+void checkKioskInMfc(bool& allPassed, SCMiner::TextLineReader& lines) {
+    const cv::Mat sheet = testPicture("fabricator/mfc.png", L"SELFTEST_FABRICATOR_MFC");
+    if (sheet.cols != 620 || sheet.rows != 1160) {
+        allPassed &= check(false, "the Greycat MFC's kiosk's picture (tests/fabricator/mfc.png)");
+        return;
+    }
+    // the whole list with Demeco's tooltip, and two more tooltips put where
+    // they stood: the pointer's arrow lies over Demeco's box's corner, the
+    // others' fill is hardly more teal than a tooltip's is asked to be
+    const Cut list{0, 580, 680, 1896, 440};
+    struct Tip {
+        std::vector<Cut> cuts;
+        int px, py;
+        const char* name;
+    };
+    const Tip tips[] = {{{list}, 2231, 702, "Demeco LMG Battery (100 cap)"},
+                        {{list, {680, 250, 80, 2030, 590}}, 2048, 603, "Arclight Pistol Battery (30 cap)"},
+                        {{list, {760, 250, 80, 2220, 588}}, 2236, 600, "Atzkav Sniper Rifle Battery (8 cap)"}};
+    auto listRight = [](const SCMiner::KioskReading& r) {
+        return r.list.found && r.list.owned == KioskFilter::On && r.list.page == 1 && r.list.pages == 35;
+    };
+    auto got = [](const SCMiner::KioskReading& r) {
+        return std::string(r.list.found ? " list" : " no list") + (r.list.owned == KioskFilter::On ? ", Owned on" : ", Owned not on") +
+               ", page " + std::to_string(r.list.page) + "/" + std::to_string(r.list.pages) + ", " +
+               (r.tooltip.name.empty() ? "-" : r.tooltip.name) + " " + sureName(r.tooltip.certainty) + " (" + r.tooltip.why + ")";
+    };
+    {
+        bool lists = true, names = true;
+        std::string seenLists, seenNames;
+        for (const Tip& tip : tips) {
+            for (const double f : SCALES) {
+                const cv::Point p(static_cast<int>(std::lround(tip.px * f)), static_cast<int>(std::lround(tip.py * f)));
+                const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(screenWith(sheet, tip.cuts, f), p, lines);
+                const bool right = listRight(r) && r.list.tilt < -1.0 && r.list.tilt > -2.2;
+                const bool named = r.tooltip.blueprint == blueprintRow(tip.name) && r.tooltip.certainty == KioskCertainty::Sure;
+                lists &= right;
+                names &= named;
+                if (!right) seenLists += " " + std::to_string(f).substr(0, 4) + ":" + got(r);
+                if (!named) seenNames += " " + std::to_string(f).substr(0, 4) + ":" + got(r);
+            }
+        }
+        allPassed &= check(lists, "Fabricator in the Greycat MFC (LIVE 5.0, 23 Dec): the list of a kiosk three fifths the "
+                                  "station's size, turned 1.6 degrees and veiled blue (its bar 28,62,73 on 26,46,61) found at "
+                                  "1, 0.75 and 1.25 times the size, Owned on, page 1/35" + seenLists);
+        allPassed &= check(names, "...and its tooltips read as large as the station's: Demeco LMG, Arclight Pistol and Atzkav "
+                                  "Sniper Rifle Battery sure at the three sizes" + seenNames);
+    }
+    {
+        // Turned either way, darker and lighter: the list and its page
+        const cv::Mat screen = screenWith(sheet, tips[0].cuts, 1.0);
+        const cv::Point2f middle(2108, 546);
+        bool ok = true;
+        std::string seen;
+        auto read = [&](const cv::Mat& picture, const cv::Point& p, const std::string& what) {
+            const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(picture, p, lines);
+            const bool right = listRight(r) && r.tooltip.blueprint == blueprintRow(tips[0].name) &&
+                               r.tooltip.certainty != KioskCertainty::None;
+            ok &= right;
+            if (!right) seen += " " + what + ":" + got(r);
+        };
+        const cv::Point p(tips[0].px, tips[0].py);
+        for (const double degrees : {-6.0, 6.0}) {
+            read(turnedRound(screen, middle, degrees), pointTurned(p, middle, degrees), std::to_string(degrees).substr(0, 4) + " degrees");
+        }
+        for (const double gain : {0.45, 1.4}) {
+            cv::Mat lit;
+            screen.convertTo(lit, -1, gain);
+            read(lit, p, "light x" + std::to_string(gain).substr(0, 4));
+        }
+        allPassed &= check(ok, "...found turned 6 degrees more to either side, at 0.45 and at 1.4 times the light, its tooltip "
+                               "named" + seen);
+    }
+    {
+        // The app's look: marked with the pointer and without it, and the bar
+        // it looks near the next time is the picture's, not the view's
+        const cv::Mat screen = screenWith(sheet, tips[1].cuts, 1.0), alone = screenWith(sheet, tips[0].cuts, 1.0);
+        const int arclight = blueprintRow(tips[1].name), demeco = blueprintRow(tips[0].name);
+        using SCMiner::FabricatorWatch;
+        const SCMiner::KioskReading look = FabricatorWatch::look(screen, cv::Point(tips[1].px, tips[1].py), lines, cv::Rect());
+        const cv::Rect bar = SCMiner::kioskBarOnPicture(look.list);
+        const SCMiner::KioskReading nearBy = FabricatorWatch::look(screen, cv::Point(tips[1].px, tips[1].py), lines, bar);
+        const SCMiner::KioskReading blind = FabricatorWatch::look(alone, cv::Point(-1, -1), lines, bar);
+        const bool place = std::abs(bar.x + bar.width / 2 - 2108) <= 4 && std::abs(bar.y + bar.height / 2 - 546) <= 4 &&
+                           std::abs(bar.width - 363) <= 8;
+        const bool marks = FabricatorWatch::toMark(look) == arclight && FabricatorWatch::toMark(nearBy) == arclight &&
+                           FabricatorWatch::toMark(blind) == demeco;
+        allPassed &= check(place && marks, "...the app's look marks Arclight under the pointer, once more near where the bar stood "
+                                           "(" + std::to_string(bar.x) + "," + std::to_string(bar.y) + " " + std::to_string(bar.width) +
+                                               "x" + std::to_string(bar.height) + " on the picture), and Demeco with the pointer not "
+                                               "known (" + look.tooltip.why + "; " + blind.tooltip.why + ")");
+    }
+    {
+        // The other ship's: read straight on the picture, no tooltip up
+        bool ok = true;
+        std::string seen;
+        for (const double f : SCALES) {
+            const cv::Mat screen = screenWith(sheet, {{840, 620, 170, 1630, 360}, {1010, 200, 150, 1840, 1180}}, f);
+            const cv::Point p(static_cast<int>(std::lround(1555 * f)), static_cast<int>(std::lround(779 * f)));
+            const SCMiner::KioskReading r = SCMiner::readFabricatorKiosk(screen, p, lines);
+            const bool right = listRight(r) && !r.tooltip.found && r.tooltip.blueprint < 0;
+            ok &= right;
+            if (!right) seen += " " + std::to_string(f).substr(0, 4) + ":" + got(r);
+        }
+        allPassed &= check(ok, "...another ship's kiosk, a tenth smaller than the station's in a yellow housing: Owned on, page "
+                               "1/35 clear of the housing below it, no tooltip, at the three sizes" + seen);
     }
 }
 
@@ -788,6 +913,28 @@ void checkFabricatorKiosk(bool& allPassed) {
                                        (shot.owned == KioskFilter::On ? "on" : "off") + ", page " +
                                        std::to_string(shot.page) + "/" + std::to_string(shot.pages) +
                                        " at 1, 0.75 and 1.25 times the size" + (seen.empty() ? "" : " - got" + seen));
+        }
+        {
+            // ...and turned three degrees either way, where a bar still passes
+            // as a straight one, shorter than it is
+            int right = 0;
+            std::string seen;
+            for (const ListShot& shot : listShots) {
+                const cv::Mat straight = screenWith(lists, {shot.filter, shot.counter}, 1.0);
+                const cv::Point2f middle(shot.filter.x + shot.filter.width / 2.0f, shot.filter.y + 100.0f);
+                for (const double degrees : {-3.0, 3.0}) {
+                    const SCMiner::KioskList list = SCMiner::readKioskList(turnedRound(straight, middle, degrees), *lines);
+                    if (list.found && list.owned == shot.owned && list.page == shot.page && list.pages == shot.pages) {
+                        right++;
+                        continue;
+                    }
+                    seen += std::string(" ") + shot.picture + " " + std::to_string(degrees).substr(0, 4) + ": " +
+                            (list.found ? "found" : "none") + " owned " + std::to_string(static_cast<int>(list.owned)) + " page " +
+                            std::to_string(list.page) + "/" + std::to_string(list.pages);
+                }
+            }
+            allPassed &= check(right == 8, "...the four lists turned three degrees either way: Owned and the page as on the "
+                                           "straight ones (" + std::to_string(right) + " of 8)" + seen);
         }
 
         // The whole reading as the app makes it: the PTU's first page with the
@@ -1013,6 +1160,7 @@ void checkFabricatorKiosk(bool& allPassed) {
                                     "pointer stands a box away from it");
         checkKioskLight(allPassed, ptu, lists, *lines);
         checkKioskAboard(allPassed, *lines);
+        checkKioskInMfc(allPassed, *lines);
     }();
     checkFabricatorWatch(allPassed);
     checkKioskSource(allPassed);

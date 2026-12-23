@@ -72,7 +72,7 @@ int FabricatorWatch::take(const KioskReading& reading, Clock::time_point now) {
     }
     everSeen_ = true;
     seen_ = now;
-    bar_ = reading.list.bar;
+    bar_ = kioskBarOnPicture(reading.list);
     if (reading.list.owned != KioskFilter::Unknown) owned_ = reading.list.owned;
     const int blueprint = toMark(reading);
     if (blueprint >= 0) {
@@ -149,7 +149,7 @@ std::string consoleWhat(const KioskReading& reading, int marked, bool fresh) {
 
 std::string fabricatorConsoleWords(const KioskReading& reading, int marked, bool fresh) {
     const bool pointer = reading.pointer.x >= 0 && reading.pointer.y >= 0;
-    const std::string at = placeOf(reading.tooltip.box.tl());
+    const std::string at = placeOf(kioskPointOnPicture(reading.list, reading.tooltip.box.tl()));
     std::string where;
     switch (reading.tooltipAt) {
         case KioskTooltipAt::Pointer:
