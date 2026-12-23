@@ -385,16 +385,18 @@ comes in, and the next start shows it.
 The file is data\Localization\english\global.ini beside the game's Data.p4k:
 the game's own English text, taken out of Data.p4k, with only those marks
 added. If user.cfg sets no language, the app adds g_language = english -
-without it the game does not look at the file. A game set to another language
-is left alone, and so is a file VerseKit writes into; the window says so.
-Untick the box and the app deletes its file again.
+without it the game does not look at the file. A file VerseKit writes into is
+left alone; the window says so. Untick the box and the app deletes its file
+again.
 
-An English language pack stays in use. Contracts with the app's marks show the
-app's text instead of the pack's; everything else the pack changes stays. The
-original is saved beside it as global.ini.before-bedrock and comes back when
-you untick both boxes. Put a new version of the pack over the file as usual:
-the app writes into it at its next start. A translation in the english folder
-is saved the same way, but the game shows English while a box is ticked.
+A language pack stays in use, a translation too. In an English pack, contracts
+with the app's marks show the app's text; a translation keeps its own, with the
+marks added behind it, in English as in every pack. Everything else the pack
+changes stays. The app writes into the file the game reads, in the folder of
+the language user.cfg sets. The original is saved beside it as
+global.ini.before-bedrock and comes back when you untick both boxes. Put a new
+version of the pack over the file as usual: the app writes into it at its next
+start.
 
 Component names: tick "Show class and grade in component names" beside it,
 and the same file puts each ship component's class, size and grade before
@@ -405,8 +407,9 @@ infrared, size 10, [EM] electromagnetic, [CS] cross section. That is the
 way MrKraken's StarStrings names them. A missile's name drops its size
 numeral, since the prefix shows the size: [CS1] Spark Missile, not Spark I
 Missile. The app reads them off the game's own descriptions, so they are
-right after every patch. In a language pack, a name the pack has changed stays
-the pack's. Untick both boxes and the app deletes its file.
+right after every patch. In an English pack, a name the pack has changed stays
+the pack's; in a translation, one that shows size or grade itself does. Untick
+both boxes and the app deletes its file.
 
 Notes
 -----
@@ -516,8 +519,11 @@ copy of your settings, the three newest snapshots and the ten newest panel
 pictures, your Windows user name taken out of the texts.
 With the box in Blueprints ticked (see Your library), also game_text_LIVE.ini
 - the game's text, kept until the game's files change - and, in the game's
-folder, data\Localization\english\global.ini, the copy of a language pack
-beside it (global.ini.before-bedrock) and one line in user.cfg.
+folder, global.ini in data\Localization\english or in the folder of your
+game's language, the copy of a language pack beside it
+(global.ini.before-bedrock) and one line in user.cfg.
+With a language file in the game's folder, also log_words.tsv: what the game's
+log calls your blueprints and contracts in that language.
 
 All of it sits in Bedrock's data folder, %LOCALAPPDATA%\Bedrock - not beside
 Bedrock.exe, so that replacing or deleting the program folder on an update

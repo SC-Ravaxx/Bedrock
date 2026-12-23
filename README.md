@@ -417,16 +417,22 @@ in aUEC, and that it `CANNOT BE SHARED` or comes
 game patch; the game reads it at its next start. `user.cfg` gets
 `g_language = english` if it names no language.
 
-An English language pack already there stays in use. Contracts that Bedrock
-marks get the game's own text with Bedrock's marks in place of the pack's;
-everything else in the pack stays as it is, byte for byte. The original is
-saved beside it as `global.ini.before-bedrock`, and Bedrock always writes from
-that copy. A new version of the pack goes over the file as usual; Bedrock
-writes into it at its next start or with the next blueprint. A translation in
-the `english` folder is saved the same way, but not written into: the game
-shows English while a box is ticked. A game set to another language is left
-alone, and so is a file VerseKit writes into. Unticking the box takes Bedrock's
-file away and puts the original back. See `include/GameTexts.h`.
+A language pack already there stays in use, a translation too. In an English
+pack, contracts that Bedrock marks get the game's own text with Bedrock's marks
+in place of the pack's. A translation keeps its own text, with Bedrock's marks
+behind it, in English as in every pack. Everything else in the pack stays as it
+is, byte for byte. Bedrock writes into the file the game reads, in the folder
+that `g_language` in `user.cfg` names. The original is saved beside it as
+`global.ini.before-bedrock`, and Bedrock always writes from that copy. A new
+version of the pack goes over the file as usual; Bedrock writes into it at its
+next start or with the next blueprint. A file VerseKit writes into is left
+alone. Unticking the box takes Bedrock's file away and puts the original back.
+See `include/GameTexts.h`.
+
+With a translation, the game writes its log in that language. Bedrock reads
+out of the pack what the log calls a blueprint received, a contract accepted,
+completed or failed, and each blueprint, and keeps it in `log_words.tsv`. See
+`include/LogWords.h`.
 
 The box beside it, "Show class and grade in component names", puts the same
 file to a second use: each ship component's class, size and grade go before
@@ -437,8 +443,9 @@ torpedo's tracking signal and size before its own (`[IR10]`, `[EM2]`,
 the game's own item descriptions, so they follow every patch; the names
 themselves stay the game's, except that a missile's name drops the size
 numeral the prefix already shows (`[CS1] Spark Missile` for `Spark I
-Missile`). In a language pack, a name the pack has changed stays the pack's.
-The file goes once both boxes are unticked.
+Missile`). In an English pack, a name the pack has changed stays the pack's;
+in a translation, one that shows size or grade itself does. The file goes once
+both boxes are unticked.
 
 ## Updating the game data
 
