@@ -644,7 +644,7 @@ void MinerGUI::drawCompactRock(Gdiplus::Graphics& g, int cw, int ch) {
         // yellow where the laser no longer reaches it with its full power, as
         // on the full window
         if (rock_.distance > 0) {
-            std::swprintf(part, 64, L"%.0f m", rock_.distance);
+            std::swprintf(part, 64, tr(L"%.0f m"), rock_.distance);
             figures.push_back({tr(L"DIST"), part, L"", ownOutput().falloff < 0.999f});
         }
         const auto afterFont = [&](const Figure& f) -> const Gdiplus::Font& {

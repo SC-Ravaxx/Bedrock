@@ -60,7 +60,7 @@ std::wstring scuW(double scu) {
         while (t.back() == L'0') t.pop_back();
         if (t.back() == L'.') t.pop_back();
     }
-    return t + L" SCU";
+    return t + tr(L" SCU");
 }
 
 // A commodity or a contract as the wallet names it: Bedrock's own words in the
