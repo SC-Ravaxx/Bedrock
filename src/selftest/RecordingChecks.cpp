@@ -2,6 +2,8 @@
 // stand-in for ffmpeg. Empty in other builds.
 #include "SelfTestSupport.h"
 
+#include "FiveLooks.h"
+
 namespace {
 
 #if defined(BEDROCK_DEV_TOOLS) && defined(_WIN32)
@@ -596,6 +598,34 @@ void checkSessionRecording(bool& allPassed) {
         allPassed &= check(untouched && fed.place() == "Nyx I",
                            "a log line fed to a game state for the checks is applied as the app applies it, one of no "
                            "event changes nothing (got " + fed.place() + ")");
+    }
+    // ...and a 5.0 look made up for the 5.0 checks, and the rock as they print it
+    {
+        using SCMiner::FiveReads;
+        const FiveReads once = fiveLook("2322", "+25% 88%", "");
+        const FiveReads twice = fiveLook("2322", "", "-35% 107.82", true, 0.9f);
+        const bool byLabel = once.seen && once.rows[FiveReads::MASS].label.text == "2322" &&
+                             once.rows[FiveReads::MASS].label.certainty == SURE &&
+                             once.rows[FiveReads::RES].label.text == "+25% 88%" &&
+                             once.rows[FiveReads::MASS].twice.certainty < 0 &&
+                             once.rows[FiveReads::INST].label.certainty < 0;
+        const bool tighter = twice.rows[FiveReads::INST].twice.text == "-35% 107.82" &&
+                             twice.rows[FiveReads::INST].twice.certainty == 0.9f &&
+                             twice.rows[FiveReads::RES].label.certainty < 0 &&
+                             twice.rows[FiveReads::RES].twice.certainty < 0;
+        SCMiner::RockStats rock;
+        rock.mass = 2322;
+        rock.resistanceDelta = 25;
+        rock.resistance = 88;
+        rock.instabilityDelta = -35;
+        rock.instability = 107.82f;
+        rock.scu = 15.46f;
+        const std::string printed = rockShown(rock);
+        allPassed &= check(byLabel && tighter && printed == "2322 / +25% 88% / -35% 107.82 / 15.46 SCU" &&
+                               about(rock.instability, 107.824) && !about(rock.instability, 107.83),
+                           "a 5.0 look made up for the checks: its figures read by label, sure, the tighter cuts the "
+                           "same where asked, a row of no text unread; the rock printed as they print it, its figures "
+                           "the same to two places (got " + printed + ")");
     }
 }
 

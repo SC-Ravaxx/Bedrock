@@ -4,13 +4,12 @@
 // a read counts for by its row's pixels (rows cut out of the Gatac Hyun recording 213016).
 #include "SelfTestSupport.h"
 
+#include "FiveLooks.h"
 #include "FiveTally.h"
 #include "MiningAdvice.h"
 #include "PanelFive.h"
 #include "ScanPanel.h"
 
-#include <cmath>
-#include <cstdio>
 #include <string>
 
 namespace selftest_detail {
@@ -21,36 +20,9 @@ using SCMiner::FiveReads;
 using SCMiner::FiveTally;
 using SCMiner::RockStats;
 
-constexpr float SURE = 0.98f;
-
-// a look whose rows by label read the three figures, sure
-FiveReads looked(const std::string& mass, const std::string& res, const std::string& inst, float certainty = SURE) {
-    FiveReads look;
-    look.seen = true;
-    look.rows[FiveReads::MASS].label = {mass, certainty};
-    look.rows[FiveReads::RES].label = {res, certainty};
-    look.rows[FiveReads::INST].label = {inst, certainty};
-    return look;
-}
-
-// ...and the tighter cuts the same: two reads a row
-FiveReads lookedTwice(const std::string& mass, const std::string& res, const std::string& inst,
-                      float certainty = SURE) {
-    FiveReads look = looked(mass, res, inst, certainty);
-    for (int k = 0; k < 3; k++) look.rows[k].twice = look.rows[k].label;
-    return look;
-}
-
-bool about(float a, double b) {
-    return std::fabs((double)a - b) < 0.005;
-}
-
 std::string shown(bool given, const RockStats& r) {
     if (!given) return "nothing";
-    char text[120];
-    std::snprintf(text, sizeof(text), "%.0f / %+.0f%% %.0f%% / %+.0f%% %.2f / %.2f SCU", r.mass, r.resistanceDelta,
-                  r.resistance, r.instabilityDelta, r.instability, r.scu);
-    return text;
+    return rockShown(r);
 }
 
 // the rock of the looks below, as its rows read: 2322 kg, +25% 88%, -35% 107.82, 15.46 SCU
@@ -69,13 +41,13 @@ void checkFiveTally(bool& allPassed) {
     [&] {
         FiveTally oneLook, twoLooks;
         RockStats a, b, c;
-        const bool atOnce = oneLook.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST), a);
+        const bool atOnce = oneLook.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true), a);
         allPassed &= check(isRock(atOnce, a) && a.resistanceDelta == 25 && a.instabilityDelta == -35 && a.deltasRead &&
                                a.resistanceAdjusted && a.scu == 0,
                            "5.0 tally: two cuts of each row reading alike give the rock on that look (got " +
                                shown(atOnce, a) + ")");
-        const bool first = twoLooks.add(looked(ROCK_MASS, ROCK_RES, ROCK_INST), b);
-        const bool second = twoLooks.add(looked(ROCK_MASS, ROCK_RES, ROCK_INST), c);
+        const bool first = twoLooks.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST), b);
+        const bool second = twoLooks.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST), c);
         allPassed &= check(!first && isRock(second, c),
                            "5.0 tally: one read a row gives nothing, the same on the next look gives the rock (got " +
                                shown(first, b) + ", then " + shown(second, c) + ")");
@@ -84,10 +56,10 @@ void checkFiveTally(bool& allPassed) {
         // 2322 twice beside 2822 once holds the mass (3 x 1 > 2); with two reads more it leads threefold
         FiveTally tally;
         RockStats a, b;
-        FiveReads contrary = lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST);
+        FiveReads contrary = fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true);
         contrary.rows[FiveReads::MASS].line = {"2822", SURE};
         const bool held = tally.add(contrary, a);
-        const bool given = tally.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST), b);
+        const bool given = tally.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true), b);
         allPassed &= check(!held && isRock(given, b),
                            "5.0 tally: a runner-up above a third of the leader's reads holds the rock, at a third "
                            "it is given (got " + shown(held, a) + ", then " + shown(given, b) + ")");
@@ -96,7 +68,7 @@ void checkFiveTally(bool& allPassed) {
         FiveTally tally;
         RockStats r;
         bool given = false;
-        for (int look = 0; look < 3; look++) given = tally.add(lookedTwice("207", "0%", "0.00"), r) || given;
+        for (int look = 0; look < 3; look++) given = tally.add(fiveLook("207", "0%", "0.00", true), r) || given;
         allPassed &= check(!given, "5.0 tally: the game's placeholder, 0 % and 0.00, is never given (got " +
                                        shown(given, r) + ")");
     }();
@@ -105,7 +77,7 @@ void checkFiveTally(bool& allPassed) {
         // 18.36 SCU (241 kg) and at 16.09 SCU (211 kg) teach the tally the game's 13.12 kg a SCU; 15_251 reads
         // 251 kg / 0 % / 0.00 at 7.71 SCU
         const auto panel = [](const char* mass, const char* volume) {
-            FiveReads look = lookedTwice(mass, "0%", "0.00");
+            FiveReads look = fiveLook(mass, "0%", "0.00", true);
             look.rows[FiveReads::VOLUME].line = {volume, SURE};
             look.rows[FiveReads::VOLUME].label = {volume, SURE};
             return look;
@@ -132,7 +104,7 @@ void checkFiveTally(bool& allPassed) {
                                             "placeholder taught the factor (got " + shown(unlearnedGiven, u) + ")");
     }();
     [&] {
-        FiveReads look = lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST);
+        FiveReads look = fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true);
         look.rows[FiveReads::VOLUME].line = {"0.00 SCU", SURE};
         look.rows[FiveReads::VOLUME].label = {"15.46 SCU", SURE};
         const FiveTally::Look reads = FiveTally::readsOf(look);
@@ -145,9 +117,9 @@ void checkFiveTally(bool& allPassed) {
     [&] {
         FiveTally tally;
         RockStats a, b, c;
-        const bool glued = tally.add(lookedTwice("283.", "+2558%", "+35%3861.92"), a);
-        const bool once = tally.add(looked("283", "58%", "61.92"), b);
-        const bool again = tally.add(looked("283", "58%", "61.92"), c);
+        const bool glued = tally.add(fiveLook("283.", "+2558%", "+35%3861.92", true), a);
+        const bool once = tally.add(fiveLook("283", "58%", "61.92"), b);
+        const bool again = tally.add(fiveLook("283", "58%", "61.92"), c);
         const bool read = again && c.mass == 283 && c.resistance == 58 && about(c.instability, 61.92);
         allPassed &= check(!glued && !once && read,
                            "5.0 tally: '283.', '+2558%' and '+35%3861.92' are no reads (got " + shown(glued, a) + ", " +
@@ -166,10 +138,10 @@ void checkFiveTally(bool& allPassed) {
         none.seen = true;
         FiveTally beside, alone, another;
         RockStats a, b, c, d;
-        const bool both = beside.add(glyphs(looked(ROCK_MASS, ROCK_RES, ROCK_INST), "2322"), a);
+        const bool both = beside.add(glyphs(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST), "2322"), a);
         const bool glyphsOnly = alone.add(glyphs(none, "2322"), b);
-        const bool afterGlyphs = alone.add(looked(ROCK_MASS, ROCK_RES, ROCK_INST), c);
-        const bool other = another.add(glyphs(looked(ROCK_MASS, ROCK_RES, ROCK_INST), "2822"), d);
+        const bool afterGlyphs = alone.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST), c);
+        const bool other = another.add(glyphs(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST), "2822"), d);
         allPassed &= check(isRock(both, a) && !glyphsOnly && !afterGlyphs && !other,
                            "5.0 tally: the glyph reader's value counts beside a line read of it, never alone or "
                            "beside another (got " + shown(both, a) + "; " + shown(glyphsOnly, b) + ", " +
@@ -179,8 +151,8 @@ void checkFiveTally(bool& allPassed) {
         // (the log prints a certainty to four places: 0.89996 is its 0.9000)
         FiveTally atBar, under;
         RockStats a, b;
-        const bool counted = atBar.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST, 0.89996f), a);
-        const bool left = under.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST, 0.8999f), b);
+        const bool counted = atBar.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true, 0.89996f), a);
+        const bool left = under.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true, 0.8999f), b);
         allPassed &= check(isRock(counted, a) && !left,
                            "5.0 tally: a line read counts from the certainty the log prints as 0.9000 (got " +
                                shown(counted, a) + ", " + shown(left, b) + ")");
@@ -189,12 +161,12 @@ void checkFiveTally(bool& allPassed) {
     [&] {
         FiveTally tally, plain;
         RockStats a, b, c;
-        FiveReads look = lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST);
+        FiveReads look = fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true);
         look.rows[FiveReads::RES].line = {"88%", SURE};
         look.rows[FiveReads::RES].twice = {"+24% 88%", SURE};
         const bool first = tally.add(look, a);
-        const bool second = tally.add(lookedTwice(ROCK_MASS, "+24% 88%", ROCK_INST), b);
-        const bool bare = plain.add(lookedTwice(ROCK_MASS, "88%", ROCK_INST), c);
+        const bool second = tally.add(fiveLook(ROCK_MASS, "+24% 88%", ROCK_INST, true), b);
+        const bool bare = plain.add(fiveLook(ROCK_MASS, "88%", ROCK_INST, true), c);
         const bool most = isRock(first, a) && a.resistanceDelta == 25 && isRock(second, b) && b.resistanceDelta == 24 &&
                           b.instabilityDelta == -35;
         const bool none = isRock(bare, c) && c.resistanceDelta == 0 && !c.resistanceAdjusted && c.deltasRead &&
@@ -207,7 +179,7 @@ void checkFiveTally(bool& allPassed) {
     [&] {
         FiveTally settled, once, apart;
         RockStats a, b, c;
-        FiveReads look = lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST);
+        FiveReads look = fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true);
         look.rows[FiveReads::VOLUME].label = {"COMPOSITION 15.46 SCU", SURE};
         const bool oneRead = once.add(look, b);
         look.rows[FiveReads::VOLUME].line = {"15.48 SCU", SURE};
@@ -224,8 +196,8 @@ void checkFiveTally(bool& allPassed) {
     [&] {
         FiveTally tally;
         RockStats a, b;
-        const bool first = tally.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST), a);
-        const bool next = tally.add(lookedTwice("815", "61%", "51.30"), b);
+        const bool first = tally.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true), a);
+        const bool next = tally.add(fiveLook("815", "61%", "51.30", true), b);
         const bool own = next && b.mass == 815 && b.resistance == 61 && about(b.instability, 51.30) &&
                          b.resistanceDelta == 0;
         allPassed &= check(isRock(first, a) && own,
@@ -235,13 +207,13 @@ void checkFiveTally(bool& allPassed) {
     [&] {
         FiveTally once, twice;
         RockStats a, b, c;
-        once.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST), a);
-        const bool held = once.add(looked("2382", ROCK_RES, ROCK_INST), a);
-        const bool back = once.add(looked(ROCK_MASS, ROCK_RES, ROCK_INST), b);
-        twice.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST), c);
-        bool early = twice.add(looked("2382", ROCK_RES, ROCK_INST), c);
-        early = twice.add(looked("2382", ROCK_RES, ROCK_INST), c) || early;
-        const bool other = twice.add(looked("2382", ROCK_RES, ROCK_INST), c);
+        once.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true), a);
+        const bool held = once.add(fiveLook("2382", ROCK_RES, ROCK_INST), a);
+        const bool back = once.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST), b);
+        twice.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true), c);
+        bool early = twice.add(fiveLook("2382", ROCK_RES, ROCK_INST), c);
+        early = twice.add(fiveLook("2382", ROCK_RES, ROCK_INST), c) || early;
+        const bool other = twice.add(fiveLook("2382", ROCK_RES, ROCK_INST), c);
         allPassed &= check(!held && isRock(back, b) && !early && other && c.mass == 2382 && c.resistance == 88,
                            "5.0 tally: one row off its leader twice running with the same value starts again, once it "
                            "does not (got " + shown(back, b) + " after one, " + shown(other, c) + " after two)");
@@ -252,9 +224,9 @@ void checkFiveTally(bool& allPassed) {
         auto afterLooksWithout = [&](int looks, RockStats& rock) {
             FiveTally tally;
             RockStats first;
-            tally.add(lookedTwice(ROCK_MASS, ROCK_RES, ROCK_INST), first);
+            tally.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST, true), first);
             for (int i = 0; i < looks; i++) tally.add(i % 2 ? none : FiveReads(), first);
-            return tally.add(looked(ROCK_MASS, ROCK_RES, ROCK_INST), rock);
+            return tally.add(fiveLook(ROCK_MASS, ROCK_RES, ROCK_INST), rock);
         };
         RockStats a, b;
         const bool kept = afterLooksWithout(SCMiner::FIVE_TALLY_NO_READ_LOOKS - 1, a);
@@ -305,11 +277,11 @@ void checkFiveTally(bool& allPassed) {
         };
         FiveTally counted, open;
         RockStats a, b, c;
-        const FiveReads thin = shownAs(lookedTwice("17", ROCK_RES, "-35% 7.82"), FiveReads::MASS, "171");
+        const FiveReads thin = shownAs(fiveLook("17", ROCK_RES, "-35% 7.82", true), FiveReads::MASS, "171");
         const bool one = counted.add(shownAs(thin, FiveReads::INST, "17.82"), a);
         const bool withOne = one && a.mass == 171 && about(a.instability, 17.82) && a.instabilityDelta == -35;
-        const bool unclear = open.add(shownAs(lookedTwice("17", ROCK_RES, ROCK_INST), FiveReads::MASS, "?"), b);
-        const bool after = open.add(lookedTwice("171", ROCK_RES, ROCK_INST), c);
+        const bool unclear = open.add(shownAs(fiveLook("17", ROCK_RES, ROCK_INST, true), FiveReads::MASS, "?"), b);
+        const bool after = open.add(fiveLook("171", ROCK_RES, ROCK_INST, true), c);
         allPassed &= check(withOne && !unclear && after && c.mass == 171,
                            "5.0 tally: a line read counts for the figure its row's pixels show, with its own "
                            "modifier, and for nothing where they leave it open (got " + shown(one, a) + "; " +
