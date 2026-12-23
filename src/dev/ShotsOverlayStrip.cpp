@@ -2,6 +2,8 @@
 // half, the Refinery and Blueprints open and the Refinery's count on its flask, on Windows once more with Bedrock in
 // front (the accent frame), then on the left; and the keys' card with Delete. The icons are pressed the way the mouse
 // does it - a second press shuts a window - and the run's log says what answered.
+#if defined(BEDROCK_DEV_TOOLS) || !defined(_WIN32)
+
 #include "ShotRun.h"
 #include "RefineryOrders.h"
 
@@ -62,3 +64,5 @@ void ShotRun::shootOverlayStrip() {
 }
 
 }  // namespace SCMiner::dev_detail
+
+#endif  // BEDROCK_DEV_TOOLS || !_WIN32

@@ -3,6 +3,8 @@
 // Missions and Notes - its box open - and shut again by a second press; and the card at its least - no ship to name,
 // nothing scanned, the ores on one line, 178 high - beside the strip, every icon whole in the strip's own window. The
 // icon is pressed the way the mouse does it, and the run's log says what answered.
+#if defined(BEDROCK_DEV_TOOLS) || !defined(_WIN32)
+
 #include "ShotRun.h"
 #include "OverlayStrip.h"
 
@@ -56,3 +58,5 @@ void ShotRun::shootStripWallet() {
 }
 
 }  // namespace SCMiner::dev_detail
+
+#endif  // BEDROCK_DEV_TOOLS || !_WIN32

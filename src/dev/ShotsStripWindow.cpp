@@ -4,6 +4,8 @@
 // Its grip pressed, and the window dragged to a place of its own (OverlayStrip::dragged); the run's log says what the
 // grip answered. Let go at the card's side it docks there, and that side is kept on a screen of its own - at a start,
 // at the screen's edge and back (OverlayStrip::sideKept).
+#if defined(BEDROCK_DEV_TOOLS) || !defined(_WIN32)
+
 #include "ShotRun.h"
 #include "OverlayStrip.h"
 #include "RefineryOrders.h"
@@ -152,3 +154,5 @@ void ShotRun::shootStripSide(const cv::Mat& card, const cv::Mat& strip, S::Side 
 }
 
 }  // namespace SCMiner::dev_detail
+
+#endif  // BEDROCK_DEV_TOOLS || !_WIN32
