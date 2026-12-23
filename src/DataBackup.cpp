@@ -3,6 +3,7 @@
 
 #include "GameFiles.h"
 #include "GameTelemetry.h"
+#include "LocalTime.h"
 #include "TextTools.h"
 #include "WholeFile.h"
 
@@ -210,19 +211,11 @@ bool restore(const std::filesystem::path& dataFolder, const std::vector<Entry>& 
 
     // What is here now goes into previous\<when>, whole. Nothing is erased,
     // so a restore of the wrong file costs a drag and drop, not an evening.
-    char stamp[32] = {};
-    {
-        const std::time_t now = std::time(nullptr);
-        std::tm local{};
-        if (localtime_s(&local, &now) == 0) {
-            std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H%M", &local);
-        } else {
-            std::snprintf(stamp, sizeof(stamp), "restored");
-        }
-    }
+    std::string stamp = LocalTime::text("%Y-%m-%d %H%M");
+    if (stamp.empty()) stamp = "restored";
     std::filesystem::path aside = dataFolder / ASIDE / stamp;
     for (int n = 2; std::filesystem::exists(aside, ec) && n < 100; n++) {
-        aside = dataFolder / ASIDE / (std::string(stamp) + " " + std::to_string(n));
+        aside = dataFolder / ASIDE / (stamp + " " + std::to_string(n));
     }
     std::filesystem::create_directories(aside, ec);
     if (ec) {

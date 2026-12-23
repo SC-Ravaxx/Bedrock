@@ -10,6 +10,7 @@
 #include "GameFiles.h"
 #include "GameLogLine.h"
 #include "GameState.h"
+#include "LocalTime.h"
 #include "MiningData.h"
 #include "MiniJson.h"
 #include "PhoneServer.h"
@@ -778,6 +779,29 @@ void checkCoreHelpers(bool& allPassed) {
                            "Notes: a note whose save cannot be written is told so in the window - read again from "
                            "disk and typed in too - until a save goes through");
     }();
+    // ---- a moment as the player's clock shows it ----
+    {
+        std::tm local{};
+        local.tm_year = 2026 - 1900;
+        local.tm_mon = 10;
+        local.tm_mday = 26;
+        local.tm_hour = 7;
+        local.tm_min = 5;
+        local.tm_sec = 9;
+        local.tm_isdst = -1;
+        const std::time_t when = std::mktime(&local);
+        namespace Local = SCMiner::LocalTime;
+        // the old copies wrote into 16 to 48 bytes; the longest format now is
+        // the session folder's
+        const std::string fits(63, 'x'), over(64, 'x');
+        allPassed &= check(Local::text("%Y-%m-%d %H:%M", when) == "2026-11-26 07:05" &&
+                               Local::text("%Y-%m-%d %H%M", when) == "2026-11-26 0705" &&
+                               Local::text("session_%Y%m%d_%H%M%S", when) == "session_20261126_070509" &&
+                               Local::text(fits.c_str(), when) == fits && Local::text(over.c_str(), when).empty() &&
+                               Local::text("", when).empty() && Local::text("%H:%M").size() == 5,
+                           "Local time: a moment as the player's clock shows it, in the format asked for, up to 63 "
+                           "bytes - a longer text is none");
+    }
 }
 
 }  // namespace selftest_detail

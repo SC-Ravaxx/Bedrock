@@ -6,6 +6,7 @@
 
 #include "CsvText.h"
 #include "FrameRecorder.h"
+#include "LocalTime.h"
 
 #include <opencv2/imgproc.hpp>
 
@@ -41,12 +42,6 @@ std::string fixed(double value, int decimals) {
     char text[48];
     std::snprintf(text, sizeof(text), "%.*f", decimals, value);
     return text;
-}
-
-std::tm localParts(std::time_t seconds) {
-    std::tm parts{};
-    localtime_s(&parts, &seconds);
-    return parts;
 }
 
 std::string gigabytes(std::uintmax_t bytes) {
@@ -197,19 +192,13 @@ std::string SessionRecorder::wallText(system_clock::time_point wall) {
     const std::time_t seconds = system_clock::to_time_t(wall);
     long long millis = std::chrono::duration_cast<std::chrono::milliseconds>(wall.time_since_epoch()).count() % 1000;
     if (millis < 0) millis += 1000;
-    const std::tm parts = localParts(seconds);
-    char text[48] = {};
-    std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M:%S", &parts);
     char ms[8];
     std::snprintf(ms, sizeof(ms), ".%03d", static_cast<int>(millis));
-    return std::string(text) + ms;
+    return LocalTime::text("%Y-%m-%d %H:%M:%S", seconds) + ms;
 }
 
 std::string SessionRecorder::folderName(system_clock::time_point wall) {
-    const std::tm parts = localParts(system_clock::to_time_t(wall));
-    char text[48] = {};
-    std::strftime(text, sizeof(text), "session_%Y%m%d_%H%M%S", &parts);
-    return text;
+    return LocalTime::text("session_%Y%m%d_%H%M%S", system_clock::to_time_t(wall));
 }
 
 std::string SessionRecorder::streamName(const std::string& kind, cv::Size size) {

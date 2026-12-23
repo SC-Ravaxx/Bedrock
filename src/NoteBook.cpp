@@ -3,6 +3,7 @@
 #include "Lang.h"
 
 #include "FileTimes.h"
+#include "LocalTime.h"
 #include "TextTools.h"
 #include "WholeFile.h"
 
@@ -18,12 +19,7 @@ namespace SCMiner {
 namespace {
 
 std::string timeText(std::int64_t seconds) {
-    const std::time_t t = (std::time_t)seconds;
-    std::tm local{};
-    if (localtime_s(&local, &t) != 0) return "";
-    char buf[32];
-    std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &local);
-    return buf;
+    return LocalTime::text("%Y-%m-%d %H:%M", (std::time_t)seconds);
 }
 
 std::string nowText() {

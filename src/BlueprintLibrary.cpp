@@ -8,6 +8,7 @@
 #include "FileTimes.h"
 #include "GameLogLine.h"
 #include "GameTextMarks.h"
+#include "LocalTime.h"
 #include "TextTools.h"
 #include "WholeFile.h"
 
@@ -24,12 +25,7 @@ namespace SCMiner {
 namespace {
 
 std::string now() {
-    const std::time_t t = std::time(nullptr);
-    std::tm local{};
-    localtime_s(&local, &t);
-    char buf[32];
-    std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &local);
-    return buf;
+    return LocalTime::text("%Y-%m-%d %H:%M");
 }
 
 // The time now the way the game's log writes it, "2026-10-04T13:05:00.000"

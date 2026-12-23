@@ -18,6 +18,7 @@
 #include "TextLineReader.h"
 #include "PluginHost.h"
 #include "GameFiles.h"
+#include "LocalTime.h"
 #include "resource.h"
 #include <ctime>
 #include <memory>
@@ -245,11 +246,10 @@ static BlackboxShot blackboxShotFolders(const std::filesystem::path& base, long 
     for (const Made& m : made) {
         const long long at = now - m.age;
         const std::time_t t = static_cast<std::time_t>(at / 1000);
-        std::tm local{}, utc{};
-        localtime_s(&local, &t);
+        std::tm utc{};
         gmtime_s(&utc, &t);
-        char id[32], created[48];
-        std::strftime(id, sizeof id, "%Y-%m-%d_%H-%M-%S", &local);
+        const std::string id = SCMiner::LocalTime::text("%Y-%m-%d_%H-%M-%S", t);
+        char created[48];
         std::strftime(created, sizeof created, "%Y-%m-%dT%H:%M:%S", &utc);
         const std::filesystem::path folder = out.backups / m.channel / id;
         put(folder / "user", *m.files);

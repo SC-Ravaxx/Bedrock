@@ -1,6 +1,7 @@
 // Snapshots and the session file: what this machine works from (describeSetup),
 // Ctrl+Alt+S's picture and note, the config mirrored into debug.
 #include "AppInternal.h"
+#include "LocalTime.h"
 #ifndef _WIN32
 #include "LinuxWindows.h"
 #endif
@@ -20,11 +21,7 @@ static const char* sourceName(ScreenCapture::Source source) {
 namespace app_detail {
 
 std::string timeStamp(const char* format, std::time_t when) {
-    char stamp[40] = {};
-    std::tm local{};
-    localtime_s(&local, &when);
-    std::strftime(stamp, sizeof(stamp), format, &local);
-    return stamp;
+    return LocalTime::text(format, when);
 }
 }  // namespace app_detail
 
