@@ -54,6 +54,8 @@ SELFTEST_LOADOUT_TURRET_FIVE RCDATA "../tests/scanpanel/loadout_turret_five.png"
 SELFTEST_LOADOUT_GOLEM_FIVE RCDATA "../tests/scanpanel/loadout_golem_five.png"
 SELFTEST_LOADOUT_PROSPECTOR_FIVE RCDATA "../tests/scanpanel/loadout_prospector_five.png"
 SELFTEST_LOADOUT_GOLEM_FIVE_ROCKS RCDATA "../tests/scanpanel/loadout_golem_five_rocks.png"
+SELFTEST_LOADOUT_EXTRACT RCDATA "../tests/scanpanel/loadout_prospector_extract.png"
+SELFTEST_LOADOUT_EXTRACT_ROW RCDATA "../tests/scanpanel/loadout_prospector_extract_row.png"
 // ...and the three signature markers it reads: in a hand-out's folder they
 // are what checks the templates the exe carries rather than a ./glyphs folder
 SELFTEST_MARKER_LAMP RCDATA "../tests/lamp_marker_3170.png"

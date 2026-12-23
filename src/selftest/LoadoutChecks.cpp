@@ -116,6 +116,84 @@ void checkShipFits(bool& allPassed) {
     }
 }
 
+namespace {
+
+// Star Citizen 5.0's table in extraction mode, three rows under the laser's
+// name. Its Head column says nothing of a Rieger or a Focus, so the list is
+// taken only with its icons and lines. The picture: the app's of a Prospector
+// at 16:56:33 on 23 December 2026, the laser's table and the module list.
+void checkExtractionLoadout(bool& allPassed) {
+    const SCMiner::MiningLaser* helix = laserNamed("Helix I Mining Laser");
+    const SCMiner::MiningLaser* pitman = laserNamed("Pitman Mining Laser");
+    const SCMiner::MiningModule* focus3 = moduleNamed("Focus III Module");
+    const SCMiner::MiningModule* rieger3 = moduleNamed("Rieger-C3 Module");
+    const SCMiner::MiningModule* fltr = moduleNamed("FLTR Module");
+    const SCMiner::MiningModule* vaux = moduleNamed("Vaux Module");
+    if (!helix || !pitman || !focus3 || !rieger3 || !fltr || !vaux) {
+        allPassed &= check(false, "the extraction table's lasers and modules are in the data");
+        return;
+    }
+    const double sure[6] = {0.99, 0.99, 0.99, 0, 0, 0};
+    const double greyUnsure[6] = {0.56, 0.99, 0.99, 0, 0, 0};
+    const int plain[6] = {100, 100, 70, -1, -1, -1};
+    const int filtered[6] = {85, 100, 70, -1, -1, -1};
+    const int drawing[6] = {115, 100, 70, -1, -1, -1};
+    const int grey[6] = {200, 100, 70, -1, -1, -1};
+    const auto agrees = SCMiner::extractionColumnAgrees;
+    allPassed &= check(agrees(*helix, {focus3, rieger3}, plain, sure) && agrees(*helix, {}, plain, sure) &&
+                           !agrees(*pitman, {}, plain, sure) && !agrees(*helix, {fltr}, plain, sure) &&
+                           !agrees(*helix, {fltr}, filtered, sure) && !agrees(*helix, {}, drawing, sure) &&
+                           agrees(*helix, {vaux}, drawing, sure) && agrees(*helix, {}, grey, greyUnsure) &&
+                           !agrees(*helix, {}, grey, sure),
+                       "the extraction table's Head column: EXTRACT PWR, CLUSTERING and INRT MAT LVL as the laser "
+                       "and modules make them");
+    const cv::Mat cut = testPicture("scanpanel/loadout_prospector_extract.png", L"SELFTEST_LOADOUT_EXTRACT");
+    allPassed &= check(!cut.empty(), "the extraction HUD's picture is beside the build or inside the exe");
+    SCMiner::TextLineReader* const reader = panelLines();
+    if (cut.empty() || !reader) return;
+    auto read = [&](std::initializer_list<cv::Rect> paintedOut) {
+        cv::Mat picture = cut.clone();
+        for (const cv::Rect& r : paintedOut) picture(r).setTo(cv::Scalar::all(0));
+        SCMiner::SeenLoadout seen;
+        SCMiner::readSeenLoadout(onBlackScreen(picture, 1750, 600), *reader, seen);
+        return seen;
+    };
+    auto said = [](const SCMiner::SeenLoadout& seen) {
+        std::string got = std::string(1, seen.tableShape ? seen.tableShape : '-') + " " +
+                          (seen.laser ? seen.laser->name : "-");
+        for (const SCMiner::MiningModule* m : seen.modules) got += std::string(", ") + m->name;
+        return got + (seen.complete() ? ", whole; head " : ", unsure; head ") + std::to_string(seen.head[0]) + "/" +
+               std::to_string(seen.head[1]) + "/" + std::to_string(seen.head[2]);
+    };
+    const SCMiner::SeenLoadout whole = read({});
+    allPassed &= check(whole.tableShape == 'E' && whole.complete() && whole.laser == helix &&
+                           whole.modules == std::vector<const SCMiner::MiningModule*>{rieger3, focus3} &&
+                           whole.head[2] == 70,
+                       "...and a Prospector's HUD in extraction mode reads as Helix I with Rieger-C3 and Focus III "
+                       "(got " + said(whole) + ")");
+    // the icons over the table's two columns, then the Rieger's two lines,
+    // then both modules with their icons
+    const cv::Rect icons(185, 572, 85, 30);
+    const SCMiner::SeenLoadout noIcons = read({icons});
+    const SCMiner::SeenLoadout noLines = read({cv::Rect(55, 116, 260, 38)});
+    const SCMiner::SeenLoadout bare = read({icons, cv::Rect(0, 65, 390, 230)});
+    allPassed &= check(noIcons.laser == helix && !noIcons.complete() && noLines.laser == helix &&
+                           !noLines.complete() && bare.laser == helix && !bare.complete(),
+                       "...and there a list is not taken without an icon over each module, without a module's "
+                       "lines, or empty (got " + said(noIcons) + "; " + said(noLines) + "; " + said(bare) + ")");
+    // ...and a frame of the recording made a minute later, where the gauge
+    // right of the list stands level with FOCUS III MODULE
+    const cv::Mat level = testPicture("scanpanel/loadout_prospector_extract_row.png", L"SELFTEST_LOADOUT_EXTRACT_ROW");
+    SCMiner::SeenLoadout row;
+    if (!level.empty()) SCMiner::readSeenLoadout(onBlackScreen(level, 1750, 600), *reader, row);
+    allPassed &= check(row.complete() && row.laser == helix &&
+                           row.modules == std::vector<const SCMiner::MiningModule*>{rieger3, focus3},
+                       "...and a module's name is its own row, clear of what stands level with it right of the list "
+                       "(got " + said(row) + ")");
+}
+
+}  // namespace
+
 void checkHudLoadout(bool& allPassed) {
     // What a one-seat ship's mining HUD shows fitted, read as the app reads
     // it (LoadoutReader): the HUD's spellings of names as the second reader
@@ -550,6 +628,7 @@ void checkHudLoadout(bool& allPassed) {
             }
         }
     }
+    checkExtractionLoadout(allPassed);
 }
 
 }  // namespace selftest_detail

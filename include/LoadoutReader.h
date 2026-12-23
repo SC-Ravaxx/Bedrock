@@ -26,9 +26,9 @@ struct SeenLoadout {
     cv::Point table;
     double scale = 0;
     double score = -1;
-    // ...and which of the game's two tables it is (PanelShapes.h): 'F' as
-    // the HUD drew it up to Star Citizen 4.10.2, 'S' since 4.10.3 - each has
-    // its line, its list, its Head column and its icons at places of its own
+    // ...and which of the game's tables it is (PanelShapes.h): 'F' as the HUD
+    // drew it up to Star Citizen 4.10.2, 'S' since 4.10.3, 'E' 5.0's in
+    // extraction mode - each with its places and its Head column's rows
     char tableShape = 0;
     // the line over the table, as the second reader gave it, and the laser
     // it names
@@ -46,17 +46,19 @@ struct SeenLoadout {
     // the table's Head column as read, FRACTURE PWR to WINDOW SIZE in per
     // cent (-1: not read), and whether it is what the laser and the modules
     // read make of it. SHATTER DMG, the seventh row since 4.10.3, is not read.
+    // On 'E' the first three: EXTRACT PWR, CLUSTERING, INRT MAT LVL.
     int head[6] = {-1, -1, -1, -1, -1, -1};
     double headSure[6] = {0, 0, 0, 0, 0, 0};   // the reader's mean certainty
     bool headAgrees = false;
     // the list was looked at, every line that says MODULE named one the game
-    // has, the Head column agrees, and no icon stands past the list's
+    // has, the Head column agrees, and no icon stands past the list's - on
+    // 'E' besides, one module at least, each with its icon and its lines
     bool modulesRead = false;
 
     bool complete() const { return laser != nullptr && modulesRead; }
 };
 
-// The laser's table, left of the middle of the screen, in either of the
+// The laser's table, left of the middle of the screen, in any of the
 // shapes the game has drawn it in (SeenLoadout::tableShape). False when the
 // mining HUD is not up.
 bool findLaserTable(const cv::Mat& frame, SeenLoadout& seen);
@@ -104,6 +106,9 @@ const MiningModule* moduleByHudBlock(const std::string& nameLine, const std::vec
 // nothing was), is what this laser and these modules make of it
 bool headColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
                       const double sure[6]);
+// ...and the extraction table's, its three rows in head[0..2]
+bool extractionColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
+                            const double sure[6]);
 
 // Which mining ship the game's log names - the ids of MINING_SHIPS
 // (MiningAdvice.h), "prospector", "mole", "golem", "hyun", looked for in that

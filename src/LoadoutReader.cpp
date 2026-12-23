@@ -74,12 +74,23 @@ std::vector<double> tableScales(int rows, double smallest) {
 // of the list, ends 1 to 25 short of the table's first letter: since
 // 4.10.3 the list is read from 10 right of that letter, where no module's
 // name begins and no chat runs on into one.
+//
+// In extraction mode 5.0 draws a third table under the laser's name, EXTRACT
+// PWR, CLUSTERING and INRT MAT LVL, everything else at the second one's
+// places (64 frames and 2 snapshots of a Prospector, 23 December 2026). Its
+// Head column says nothing of a Rieger or a Focus and tells no 30 % filter
+// laser from another, so the module list needs more there: see listBorneOut.
+using HeadCheck = bool (*)(const MiningLaser&, const std::vector<const MiningModule*>&, const int[6], const double[6]);
+
 struct TableLayout {
     char shape;                // the table's shape (PanelShapes.h)
     int ink;                   // ...the ink it is looked for in (channelGrey)
     double bar;                // ...how well it must match
     double smallest;           // ...the smallest size it is taken at, at 1,440 lines
     double pitch;              // from one row's top to the next
+    int headRows;              // the Head column's rows read, from the first on
+    HeadCheck headCheck;       // ...what they must say of the laser and modules
+    bool headTellsModules;     // ...and whether that alone checks the module list
     double headLeft, headWidth, headHeight;      // a figure of the Head column
     double laserFrom, laserFromWide;             // the laser's line: read from here, then from there
     double laserTop, laserRight, laserBottom;
@@ -96,10 +107,13 @@ struct TableLayout {
 // table is drawn as the one-seat ships' are, over the turret's laser, and
 // Star Citizen 5.0's turret row has one the first shape matches - so on
 // either shape a line naming a turret's laser is no one-seat ship's (see
-// namesTurretLaser).
+// namesTurretLaser). The extraction table's matches at 0.80 to 0.92, its
+// shape at 0.68 at most on 1,684 pictures without it.
 const TableLayout TABLE_LAYOUTS[] = {
-    {'F', 5, 0.65, 0, 15.5, 88, 40, 17, 15, -60, -80, 330, -28, -10, -560, 360, -105, 125, -27, 175, 20, 141, 38.5, 12},
-    {'S', 0, 0.70, 0.92, 18.85, 111, 33, 18, 18, -72, -90, 340, -34, 10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
+    {'F', 5, 0.65, 0, 15.5, 6, headColumnAgrees, true, 88, 40, 17, 15, -60, -80, 330, -28, -10, -560, 360, -105, 125, -27, 175, 20, 141, 38.5, 12},
+    {'S', 0, 0.70, 0.92, 18.85, 6, headColumnAgrees, true, 111, 33, 18, 18, -72, -90, 340, -34, 10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
+    {'E', 0, 0.75, 0.92, 18.85, 3, extractionColumnAgrees, false, 111, 33, 18, 18, -72, -90, 340, -34,
+     10, -590, 360, -118, 152, -32, 208, 26, 171, 45.5, 14},
 };
 
 const TableLayout* tableLayout(char shape) {
@@ -162,10 +176,16 @@ const Item* byName(const std::string& read, const Item* items, int count, const 
 // falls in, so that two lines with no gap between them - MODULE over PASSIVE
 // at 1080 lines - stay two, and a long row is cut where a gap wider than a
 // few letters opens.
-std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s);
-std::vector<cv::Rect> rowsOfPieces(std::vector<cv::Rect> pieces, int width, double s);
+std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s, bool moduleList = false);
+std::vector<cv::Rect> rowsOfPieces(std::vector<cv::Rect> pieces, int width, double s, bool moduleList);
 
-std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s) {
+// The module list's capitals: its heading and names stand 16 to 18 tall at
+// size 1, its effects' small letters 6 to 11 - and those are the most, so
+// that 1.6 of the middle height left every name out (5.0 with two modules
+// fitted, 23 December 2026: median 10, the names 18, at 1.03 their size)
+constexpr double LIST_CAPITAL = 19;
+
+std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s, bool moduleList = false) {
     std::vector<cv::Rect> rows;
     if (bgr.empty()) return rows;
     const cv::Mat ink = hudLetteringInk(bgr, s);
@@ -175,7 +195,7 @@ std::vector<cv::Rect> textRows(const cv::Mat& bgr, double s) {
         cv::imwrite(std::string(dump) + "_" + std::to_string(n) + "_ink.png", ink);
         n++;
     }
-    return rowsOfInk(ink, s);
+    return rowsOfInk(ink, s, moduleList);
 }
 
 // What stands out of the ground in the lettering's sizes, by the top hat of
@@ -274,7 +294,7 @@ std::vector<cv::Rect> lightRows(const cv::Mat& bgr, double s) {
     return rowsOfInk(ink, s);
 }
 
-std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s) {
+std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s, bool moduleList) {
     cv::Mat labels, stats, centres;
     const int count = cv::connectedComponentsWithStats(ink, labels, stats, centres, 8, CV_32S);
     std::vector<cv::Rect> pieces;
@@ -285,7 +305,7 @@ std::vector<cv::Rect> rowsOfInk(const cv::Mat& ink, double s) {
         if (stats.at<int>(i, cv::CC_STAT_AREA) < 4) continue;
         pieces.push_back(r);
     }
-    return rowsOfPieces(pieces, ink.cols, s);
+    return rowsOfPieces(pieces, ink.cols, s, moduleList);
 }
 
 }  // namespace
@@ -302,8 +322,9 @@ namespace {
 
 // The rows a stretch of lettering's pieces make - pieces as tall as a letter
 // of the HUD's lists, 5 to 22 at size 1, and no wider than a few letters run
-// together
-std::vector<cv::Rect> rowsOfPieces(std::vector<cv::Rect> pieces, int width, double s) {
+// together. In the module list a capital is a letter however small the others
+// are (LIST_CAPITAL), and a row's runs are taken from left to right.
+std::vector<cv::Rect> rowsOfPieces(std::vector<cv::Rect> pieces, int width, double s, bool moduleList) {
     std::vector<cv::Rect> rows;
     // ...and of a letter's height: an icon or a bracket that spans two lines
     // would join them (a module's icon beside RIEGER-C3 took PASSIVE in)
@@ -312,8 +333,9 @@ std::vector<cv::Rect> rowsOfPieces(std::vector<cv::Rect> pieces, int width, doub
     for (const cv::Rect& p : pieces) tall.push_back(p.height);
     std::nth_element(tall.begin(), tall.begin() + tall.size() / 2, tall.end());
     const int typical = tall[tall.size() / 2];
+    const double tallest = (std::max)(typical * 1.6, moduleList ? LIST_CAPITAL * s : 0.0);
     pieces.erase(std::remove_if(pieces.begin(), pieces.end(),
-                                [&](const cv::Rect& p) { return p.height > typical * 1.6 || p.height < typical * 0.5; }),
+                                [&](const cv::Rect& p) { return p.height > tallest || p.height < typical * 0.5; }),
                  pieces.end());
     std::sort(pieces.begin(), pieces.end(), [](const cv::Rect& a, const cv::Rect& b) {
         return a.y * 2 + a.height < b.y * 2 + b.height;
@@ -367,6 +389,13 @@ std::vector<cv::Rect> rowsOfPieces(std::vector<cv::Rect> pieces, int width, doub
         for (const cv::Rect& p : r.parts) heights.push_back(p.height);
         std::nth_element(heights.begin(), heights.begin() + heights.size() / 2, heights.end());
         const int letter = heights[heights.size() / 2];
+        // Taken as they came, a piece far to the right that came first holds
+        // all between in its run: FOCUS III MODULE came out with its icon and
+        // the gauge right of it, as FOCUSODULESC. Elsewhere it stays so: the
+        // pale pass's MIHING MODOVES over the rocks is one row only that way.
+        if (moduleList) {
+            std::sort(r.parts.begin(), r.parts.end(), [](const cv::Rect& a, const cv::Rect& b) { return a.x < b.x; });
+        }
         cv::Rect run;
         int letters = 0;
         auto close = [&]() {
@@ -629,6 +658,34 @@ float effectOf(const MiningModule& m, const std::string& words) {
     return std::nanf("");
 }
 
+// Whether the lines under a module's name say it is this one: a figure of
+// theirs agrees with it, and no whole one disagrees
+bool linesSay(const MiningModule& m, const std::vector<std::string>& below) {
+    bool agreed = false;
+    for (const std::string& line : below) {
+        Effect e;
+        if (!parseEffect(line, e)) continue;
+        const float expected = effectOf(m, e.words);
+        if (std::isnan(expected)) continue;
+        if (std::abs(expected - e.value) < 0.6f) agreed = true;
+        else if (e.whole) return false;
+    }
+    return agreed;
+}
+
+// Whether an icon stands over the column of each of `count` modules, one at
+// least. A table whose Head column says little of them takes a list only so.
+bool iconsOverColumns(const std::vector<double>& icons, const TableLayout& layout, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        const double at = layout.firstIcon + layout.iconPitch * (double)i;
+        if (std::none_of(icons.begin(), icons.end(),
+                         [&](double x) { return std::abs(x - at) <= layout.iconSlack; })) {
+            return false;
+        }
+    }
+    return count > 0;
+}
+
 // A module's name, folded, without MODULE and without the Roman numeral at
 // its end: Focus, Focus II and Focus III are one family to the second reader,
 // which writes III as I - three like letters in a row run together in what
@@ -878,49 +935,83 @@ const MiningLaser* readTurretLaser(const cv::Mat& frame, TextLineReader& lines, 
 // sure says it is not 100, as one in colour is.
 constexpr double HEAD_SURE = 0.9;
 
-bool headColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
-                      const double sure[6]) {
+namespace {
+
+bool headFigureAgrees(double expected, int read, double sure) {
+    const long want = std::lround(expected);
+    if (want == 100) return read < 0 || std::abs(read - 100) <= 1 || sure < HEAD_SURE;
+    return read >= 0 && std::abs(read - want) <= 1;
+}
+
+// Whether `agrees` holds of the modules that count with some choice of the
+// active ones firing: the passive ones always do
+template <typename Agrees>
+bool withSomeFiring(const std::vector<const MiningModule*>& modules, Agrees agrees) {
     const size_t n = (std::min)(modules.size(), (size_t)8);
     for (unsigned firing = 0; firing < (1u << n); firing++) {
+        std::vector<const MiningModule*> counting;
         bool skip = false;
+        for (size_t i = 0; i < n; i++) {
+            const bool on = (firing >> i) & 1u;
+            if (on && !modules[i]->active) skip = true;
+            if (on || !modules[i]->active) counting.push_back(modules[i]);
+        }
+        if (!skip && agrees(counting)) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+bool headColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
+                      const double sure[6]) {
+    return withSomeFiring(modules, [&](const std::vector<const MiningModule*>& counting) {
         double power = 1, resistance = 1 + laser.resistance / 100.0, instability = 1 + laser.instability / 100.0;
         double rate = 1 + laser.rate / 100.0, window = 1 + laser.window / 100.0;
-        for (size_t i = 0; i < n; i++) {
-            const MiningModule& m = *modules[i];
-            const bool on = (firing >> i) & 1u;
-            if (on && !m.active) skip = true;
-            if (m.active && !on) continue;
-            power *= m.power;
-            resistance *= 1 + m.resistance / 100.0;
-            instability *= 1 + m.instability / 100.0;
-            rate *= 1 + m.rate / 100.0;
-            window *= 1 + m.window / 100.0;
+        for (const MiningModule* m : counting) {
+            power *= m->power;
+            resistance *= 1 + m->resistance / 100.0;
+            instability *= 1 + m->instability / 100.0;
+            rate *= 1 + m->rate / 100.0;
+            window *= 1 + m->window / 100.0;
         }
-        if (skip) continue;
         const double expected[6] = {power * 100, resistance * 100, instability * 100, rate * 100, -1, window * 100};
         bool agrees = true;
         for (int r = 0; r < 6 && agrees; r++) {
-            if (expected[r] < 0) continue;
-            const long want = std::lround(expected[r]);
-            if (want == 100) agrees = head[r] < 0 || std::abs(head[r] - 100) <= 1 || sure[r] < HEAD_SURE;
-            else agrees = head[r] >= 0 && std::abs(head[r] - want) <= 1;
+            if (expected[r] >= 0) agrees = headFigureAgrees(expected[r], head[r], sure[r]);
         }
-        if (agrees) return true;
-    }
-    return false;
+        return agrees;
+    });
+}
+
+// CLUSTERING is 100 whatever is fitted: in the game's files only the gadgets
+// carry a clusterFactorModifier. The filters multiply like everything else;
+// seen so far only with a laser's alone (a Helix I: 70).
+bool extractionColumnAgrees(const MiningLaser& laser, const std::vector<const MiningModule*>& modules, const int head[6],
+                            const double sure[6]) {
+    return withSomeFiring(modules, [&](const std::vector<const MiningModule*>& counting) {
+        double extraction = 1, inert = 1 - laser.filter / 100.0;
+        for (const MiningModule* m : counting) {
+            extraction *= 1 + m->extraction / 100.0;
+            inert *= 1 - m->filter / 100.0;
+        }
+        return headFigureAgrees(extraction * 100, head[0], sure[0]) && headFigureAgrees(100, head[1], sure[1]) &&
+               headFigureAgrees(inert * 100, head[2], sure[2]);
+    });
 }
 
 bool findLaserTable(const cv::Mat& frame, SeenLoadout& seen) {
     seen = SeenLoadout();
     if (frame.empty()) return false;
-    // Both tables, each in its own ink. The first in whiteness: its words
+    // The tables, each in its own ink. The first in whiteness: its words
     // are white on every HUD it has been seen on, over the Prospector's blue
     // and the Golem's sand. The second in the darkest channel: since 4.10.3
     // the words are thin and fringed with colour, and in whiteness little of
     // them is left. The first over its bar is taken, the old table first:
     // its shape found 4.10.3's at 0.27 to 0.62 (a MOLE turret's the
     // highest), while the new one finds the old table now and then a little
-    // better than the old shape does.
+    // better than the old shape does. Last the extraction table, which the
+    // second matches at 0.43 at most.
     const TableLayout* taken = nullptr;
     double nearest = -2;
     for (const TableLayout& layout : TABLE_LAYOUTS) {
@@ -1073,7 +1164,7 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
         }
     }
     };
-    readList(textRows(bgr(list), s), false);
+    readList(textRows(bgr(list), s, true), false);
     // Where nothing of the list was read - no heading, no module, no kind - it
     // is looked through once more for the heading in its pale lettering alone
     // (paleRows), down to the heading: an empty list counts under it, as
@@ -1085,10 +1176,12 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     }
     seen.moduleTexts.clear();
     seen.modules.clear();
+    bool allSaid = true;   // every module's lines bear its name out
     for (const auto& block : blocks) {
         seen.moduleTexts.push_back(block.first);
         if (const MiningModule* module = moduleByHudBlock(block.first, block.second)) {
             seen.modules.push_back(module);
+            allSaid = allSaid && linesSay(*module, block.second);
         } else {
             unknown = true;
         }
@@ -1101,10 +1194,10 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     // icons over the table's columns is no check: a busy ground loses them as
     // it loses the names.
     if (listed) {
-        for (int r = 0; r < 6; r++) {
+        for (int r = 0; r < layout->headRows; r++) {
             if (r != 4) seen.head[r] = readHeadCell(bgr, seen.table, s, *layout, r, lines, seen.headSure[r]);
         }
-        seen.headAgrees = headColumnAgrees(*seen.laser, seen.modules, seen.head, seen.headSure);
+        seen.headAgrees = layout->headCheck(*seen.laser, seen.modules, seen.head, seen.headSure);
     }
     // ...but a module that only filters what is drawn in - an FLTR - changes
     // nothing in the table, and its icon is the one sign of it: an icon where
@@ -1117,7 +1210,12 @@ bool readSeenLoadout(const cv::Mat& frame, TextLineReader& lines, SeenLoadout& s
     for (const double x : icons) {
         if (std::abs(x - next) <= layout->iconSlack) seen.iconPastList = true;
     }
-    seen.modulesRead = listed && seen.headAgrees && !seen.iconPastList;
+    // Where the Head column cannot tell one list from another, the list is
+    // taken only with an icon over each module's column and its lines saying
+    // it is that module - so never an empty one.
+    const bool listBorneOut =
+        layout->headTellsModules || (allSaid && iconsOverColumns(icons, *layout, seen.modules.size()));
+    seen.modulesRead = listed && seen.headAgrees && !seen.iconPastList && listBorneOut;
     return true;
 }
 

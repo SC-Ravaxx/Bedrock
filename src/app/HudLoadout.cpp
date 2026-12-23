@@ -73,8 +73,9 @@ void Application::readLoadoutOnHud(const cv::Mat& frame) {
     // the very next look, for good.
     // No HUD in the picture at all - the mining mode off - is looked for
     // again every two seconds: the table is not there, and finding that out
-    // is a matter of some 80 ms, both tables' shapes looked for (40 with the
-    // old one alone; on 22 snapshots of 4.10.3, 37-47 against 71-101 ms).
+    // is a matter of some 80 ms, two tables' shapes looked for (40 with the
+    // old one alone; on 22 snapshots of 4.10.3, 37-47 against 71-101 ms), and
+    // the extraction table's adds some 17 (Linux build, 38 to 55).
     const auto now = std::chrono::steady_clock::now();
     // The reading a new rock asked for (loadoutCheckForRock) comes once the
     // rock's list is on view, or six seconds on where none comes in. Both go
