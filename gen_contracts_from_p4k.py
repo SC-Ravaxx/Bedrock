@@ -14,6 +14,10 @@ The chain, all of it inside the unpacked game database:
     records/crafting/blueprints/**/*.xml
         <...Record.BP_CRAFT_xyz __ref="BP-GUID">          -> the tag we key on
 
+A contract in there can be gigabytes long - 4.9 GB in 5.0, one list written
+out over and over. Such a one is read by its two ends (see read_generator),
+and the run needs under 200 MB.
+
 Titles come from Data/Localization/english/global.ini - the game's own, out
 of the same build's Data.p4k - where a key like
 headhunters_eliminateall_cfp_M_title_001 reads
@@ -40,7 +44,7 @@ and one for gen_crafting.py, which turns it into the planner's ranks:
                        rank it asks for, what completing it awards, and for
                        a gathering order what it wants brought (see the end)
 """
-import io, json, os, re, sys, collections
+import io, json, os, re, sys, collections, functools
 
 extract, ini_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
 reference = sys.argv[4] if len(sys.argv) > 4 else None
@@ -925,6 +929,107 @@ def system_of(debug_name):
     return "Multi" if len(hits) > 1 else ""
 
 
+# ---- the generator files ---------------------------------------------------
+# A file holds handlers and the contracts under each. A block - a handler's
+# own text, or one contract - is 250 KB at the most, with one exception: in
+# 5.0 CB_ITG_R_FTL_Courier_Nyx_MultiPickupDelivery_Medium is 4.9 GB, nearly
+# all of ftl_careerboard.xml. Each of its stops names others it must not be
+# at, and the dump writes those out in full, with the ones they must not be
+# at, and so on. Read whole it took this step to 19 GB of memory. All that is
+# read of a contract stands ahead of the stops and after them, so a block
+# longer than LONG_BLOCK is read by its two ends: 172 MB, in two minutes.
+LONG_BLOCK = 64 << 20    # bytes, 250 times the longest of the other blocks
+BLOCK_END = 8 << 20      # bytes kept at either end: that contract's own words are its first 3 KB and its last 9
+READ_PIECE = 16 << 20    # bytes read at a time while a long file streams past
+
+# Where a block starts (the group), and what this step reads in one: elements,
+# with their closing tags - without its end a hauling order says nothing - and
+# what is looked for on any element. The middle left out of a block must hold
+# none of it, so whatever is read anew below belongs in here too.
+BLOCK_OR_READ = re.compile(
+    rb"<(?:(ContractGeneratorHandler_|(?:Career)?Contract\s)"
+    rb"|/?(?:Contract|contractParams|contractResult|paramOverrides|SubContract|defaultAvailability|Bool\s"
+    rb"|BlueprintRewards|MissionModifier_TemporaryBlueprint|[Hh]aulingOrderContent|SpawnDescription_Ship"
+    rb"|MissionPropertyValue_Location|MissionPropertyValueOption_StringHash)"
+    rb"|\w+\s[^>]*(?:factionReputation=|\"Danger\"|RecipientShip))")
+
+
+def whole_tags(path):
+    """A file in pieces of about READ_PIECE, (offset, bytes) each, cut ahead
+    of a tag so that none is split over two"""
+    at, rest = 0, b""
+    with open(path, "rb") as f:
+        for piece in iter(lambda: f.read(READ_PIECE), b""):
+            rest += piece
+            cut = max(rest.rfind(b"<"), 0)
+            yield at, rest[:cut]
+            at, rest = at + cut, rest[cut:]
+    yield at, rest
+
+
+def generator_blocks(path):
+    """(start, end, found) of every block of a file, in bytes. found: the
+    first thing read in it that starts BLOCK_END or more into it, as (offset,
+    its text so far), or None"""
+    start, found = 0, None
+    for at, piece in whole_tags(path):
+        for m in BLOCK_OR_READ.finditer(piece):
+            here = at + m.start()
+            if m.group(1):
+                yield start, here, found
+                start, found = here, None
+            elif found is None and here - start >= BLOCK_END:
+                found = (here, m.group().decode("latin-1"))
+    yield start, os.path.getsize(path), found
+
+
+def next_property(path, at):
+    """The offset of the first MissionProperty that starts at or after `at`, or
+    of the last tag in the next BLOCK_END bytes when none does"""
+    with open(path, "rb") as f:
+        f.seek(at)
+        ahead = f.read(BLOCK_END)
+    found = ahead.find(b"<MissionProperty ")
+    return at + (found if found >= 0 else max(ahead.rfind(b"<"), 0))
+
+
+@functools.lru_cache(maxsize=None)     # the files are walked twice, and 4.9 GB take a while to stream
+def long_middles(path):
+    """What read_generator leaves out of a file, [(start, end)] in bytes: of
+    each block longer than LONG_BLOCK all but its two ends, both cut ahead of
+    a MissionProperty - of one cut in two, what is read would have lost its
+    name. Ends the step when something it reads stands in between: no table is
+    better than one with a gap nobody is told of."""
+    middles = []
+    for start, end, found in generator_blocks(path):
+        if end - start <= LONG_BLOCK:
+            continue
+        cut, resume = next_property(path, start + BLOCK_END), next_property(path, end - BLOCK_END)
+        if found and found[0] < resume:
+            sys.exit("%s: the block at byte %d is %d bytes long and read by its two ends, but %s... stands between "
+                     "them, at byte %d. Raise BLOCK_END." % (path, start, end - start, found[1], found[0]))
+        middles.append((cut, resume))
+        print("%s: %d of the %d bytes of the block at byte %d left out, nothing read here is in them"
+              % (os.path.basename(path), resume - cut, end - start, start))
+    return middles
+
+
+def read_generator(path):
+    """A generator file's text as read() gives it, without the middles of its
+    long blocks"""
+    if os.path.getsize(path) <= LONG_BLOCK:
+        return read(path)
+    kept, at = [], 0
+    with open(path, "rb") as f:
+        for start, end in long_middles(path):
+            f.seek(at)
+            kept.append(f.read(start - at))
+            at = end
+        f.seek(at)
+        kept.append(f.read())
+    return io.TextIOWrapper(io.BytesIO(b"".join(kept)), encoding="latin-1", errors="replace").read()
+
+
 HANDLER = re.compile(r"<ContractGeneratorHandler_\w+[^>]*>")
 
 
@@ -1006,7 +1111,7 @@ contract_files = 0
 kind_warnings = []       # contracts whose sub-contracts are filed or judged otherwise
 untyped = []             # contracts with blueprints the game files under no named tab
 for path in walk(os.path.join("contracts", "contractgenerator")):
-    text = read(path)
+    text = read_generator(path)
     # The contract by the names Game.log gives it, "generator/debug" (see the
     # ranks below): the generator is the file's own record
     _gen = re.match(r"\s*<ContractGenerator\.(\w+)", text)
@@ -1490,7 +1595,7 @@ if rep_out:
     twice = 0
     handler_mark = re.compile(r"<ContractGeneratorHandler_\w+[^>]*>")
     for path in walk(os.path.join("contracts", "contractgenerator")):
-        text = read(path)
+        text = read_generator(path)
         gen = re.match(r"\s*<ContractGenerator\.(\w+)", text)
         if not gen:
             continue
