@@ -783,6 +783,15 @@ void weighNeighbours(const cv::Mat& bgr, const std::vector<int>& others, TextLin
     tip.why = text;
 }
 
+// What two names write alike at the start (`head` letters) and at the end
+// (`tail`), the end not reaching into the start
+void sharedEnds(const std::string& x, const std::string& y, size_t& head, size_t& tail) {
+    head = 0;
+    while (head < x.size() && head < y.size() && x[head] == y[head]) head++;
+    tail = 0;
+    while (tail < x.size() - head && tail < y.size() - head && x[x.size() - 1 - tail] == y[y.size() - 1 - tail]) tail++;
+}
+
 }  // namespace
 
 bool kioskVariant(const std::vector<KioskPiece>& pieces, int read, int other, KioskVariant& out) {
@@ -815,10 +824,8 @@ bool kioskVariant(const std::vector<KioskPiece>& pieces, int read, int other, Ki
     if (xForm.empty() || readForm.compare(0, xForm.size(), xForm) != 0) return false;
     // What the two names write alike at the start and at the end; between
     // lie read's own letters [p, xEnd) and the other's way of writing them
-    size_t p = 0;
-    while (p < x.size() && p < y.size() && x[p] == y[p]) p++;
-    size_t s = 0;
-    while (s < x.size() - p && s < y.size() - p && x[x.size() - 1 - s] == y[y.size() - 1 - s]) s++;
+    size_t p = 0, s = 0;
+    sharedEnds(x, y, p, s);
     const size_t xEnd = x.size() - s;
     const std::string theirs = y.substr(p, y.size() - s - p);
     const size_t k0 = static_cast<size_t>(std::lower_bound(xAt.begin(), xAt.end(), p) - xAt.begin());
@@ -858,11 +865,9 @@ bool kioskVariant(const std::vector<KioskPiece>& pieces, int read, int other, Ki
 bool kioskLettersSeen(int read, int other) {
     if (read < 0 || other < 0 || read >= CRAFT_BLUEPRINT_COUNT || other >= CRAFT_BLUEPRINT_COUNT) return false;
     const std::string x = CRAFT_BLUEPRINTS[read].name, y = CRAFT_BLUEPRINTS[other].name;
-    // what the two write alike at the start and at the end, as kioskVariant
-    size_t p = 0;
-    while (p < x.size() && p < y.size() && x[p] == y[p]) p++;
-    size_t s = 0;
-    while (s < x.size() - p && s < y.size() - p && x[x.size() - 1 - s] == y[y.size() - 1 - s]) s++;
+    // what the two write alike at the start and at the end
+    size_t p = 0, s = 0;
+    sharedEnds(x, y, p, s);
     for (const std::string& part : {x.substr(p, x.size() - s - p), y.substr(p, y.size() - s - p)}) {
         for (const char c : part) {
             if (letterOrFigure(c) && !std::strchr(KIOSK_LETTERS_SEEN, c)) return false;
