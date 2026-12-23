@@ -88,6 +88,14 @@ void checkRefineryTerminal(bool& allPassed) {
             SCMiner::refineryMaterialIn("CONSTRUCTION SALVAGE") == "Construction Salvage";
         allPassed &= check(workload, "a refinery's workload reads: CURRENT CAPACITY's figure, and the game's sentence on "
                                      "it by its word or, misread, by the surcharge's; the salvage's refined name");
+        // ...in the words of the German pack and the Italian one a heavy
+        // workload brings a "moderater Aufschlag", a "supplemento moderato"
+        const bool translated =
+            refineryWorkloadIn("Derzeit starke Auslastung. Es wird ein moderater Aufschlag erhoben.") == -1 &&
+            refineryWorkloadIn("Derzeit geringe Auslastung. Es wird kein Aufschlag erhoben.") == -1 &&
+            refineryWorkloadIn("carico di lavoro pesante. Supplemento moderato") == -1;
+        allPassed &= check(translated, "a refinery's workload in a translated game: none rather than a wrong one, a heavy "
+                                       "one is not moderate by its surcharge");
         // ...and salvage's three forms by their names scrolled through
         // SETUP's column, as the terminal shows every one of them (CRU-L1,
         // 22 November 2026): ten letters or more name the form they are a

@@ -764,7 +764,10 @@ int refineryWorkloadIn(const std::string& text) {
     if (has("LARGESURCH")) return 3;
     if (has("SMALLSURCH")) return 1;
     if (has("MODERATESURCH")) return 2;
-    if (has("MODERATE")) return 1;
+    // "MODERATE" by itself in the game's English only: a German terminal says
+    // "starke Auslastung. ... ein moderater Aufschlag" of a heavy workload
+    const bool english = has("REFINERY") || has("CURRENTLY") || has("WORKLOAD") || has("SURCHARGE");
+    if (english && has("MODERATE")) return 1;
     return -1;
 }
 
