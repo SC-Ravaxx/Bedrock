@@ -740,8 +740,7 @@ const ExplainedPage EXPLAINED[MinerGUI::EXPLAINED_PAGES] = {
               L"they go."),
       TR_NOOP(L"Components carry class, size and grade \u2013 Mil/1/D Tundra \u2013 and missiles their tracking signal "
               L"and size, [IR10]."),
-      TR_NOOP(L"Bedrock keeps the file up to date with your blueprints and after each patch; the game reads it at its "
-              L"next start."),
+      TR_NOOP(L"Bedrock keeps the file up to date with your blueprints and after each patch."),
       TR_NOOP(L"Bedrock reads the game best with its own language file or with none \u2013 other packs change words "
               L"it reads on the HUD and in contract titles."),
       TR_NOOP(L"A language pack already there is saved beside it as global.ini.before-bedrock and comes back when "
