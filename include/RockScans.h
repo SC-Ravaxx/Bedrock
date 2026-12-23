@@ -24,6 +24,7 @@
 namespace SCMiner {
 
 struct RockStats;
+class SignatureAnalyzer;
 
 namespace RockScans {
 
@@ -58,6 +59,15 @@ double densestPart(const std::string& rockOre);
 // usual kind - too light for the usual rule, and nothing wrong by the 5.0
 // one. A heavy Nyx I rock (Savrilium, Gold) fits both and is not told.
 bool v5Fits(const RockStats& rock);
+// ...and the other way round: whether the figures fit the usual kind and not a Nyx I rock - heavier than its
+// densest part by the 5.0 numbers, and nothing wrong by the usual ones. Asteroids beside Nyx I, which the log still
+// named Nyx I, weighed 315-2,289 kg a SCU (22 December 2026; 142.8-143.0 at density one, the usual numbers), the
+// rocks of its ground 33-110; figures of 143-253 kg a SCU fit both kinds and say neither.
+bool usualOnly(const RockStats& rock);
+// The kind of rock the figures alone fit: Nyx I's (v5Fits), the usual kind (usualOnly), or no telling - both fit,
+// neither does, or the mass or the SCU was not read
+enum class Kind { Unknown, Usual, Own };
+Kind kindOf(const RockStats& rock);
 
 // The rock's kg per SCU as a rock of the usual numbers with the same parts
 // would weigh it, for the rules written for those (nameContentsByRock); 0
@@ -72,11 +82,27 @@ double usualKgPerScu(const RockStats& rock);
 class LookCheck {
 public:
     std::string notTaken(const RockStats& rock);
+    // The kind of rock the look's figures alone fit (kindOf) where the KIND_LOOKS looks up to it read the same mass
+    // and SCU, else Unknown
+    Kind provenKind(const RockStats& look);
 
 private:
     float mass_ = 0, scu_ = 0;
     int looks_ = 0;
+    Kind kind_ = Kind::Unknown;
+    float kindMass_ = 0, kindScu_ = 0;
+    int kindLooks_ = 0;
 };
+// Two looks, not one: the tally may settle a figure on the cuts of ONE look, which misread together, and a ground
+// rock one misread makes heavy - the SCU's first numeral hidden, 1.10 for 11.10 (SKILL.md, n1b_125721) - would go on
+// view by the usual numbers and switch the place's table with it. The second look costs 0.45 s: the 4,369 kg Torite
+// of 22 December 2026 was looked at seven times in 3.14 s while held.
+inline constexpr int KIND_LOOKS = 2;
+
+// A look of a rock panel as the view judges it (lookForRock): KIND_LOOKS looks whose figures only one kind of rock
+// fits tell the analyzer which rocks are about (provenKind, SignatureAnalyzer::rocksProved); the look then gets the
+// numbers it is made of (SignatureAnalyzer::ownRock) and is checked (LookCheck::notTaken). "" where the view takes it.
+std::string judgeLook(LookCheck& check, SignatureAnalyzer& analyzer, RockStats& look);
 
 // Whether two readings of a figure can be one: the same as the panel prints
 // it (`places` after the point), or one numeral apart - 21,460 and 21,464 on
@@ -164,6 +190,11 @@ struct Scan {
     float labelScale = 0;
     bool listTried = false;
 };
+
+// The place a rock is kept and sent with (Recorder::taken): a place with rocks of its own (PLACE_SIGNATURES: Nyx I)
+// is not that of a rock of the other kind - an asteroid while the log still names Nyx I -, which goes with none
+// ("": the service keeps it without a place)
+std::string placeOfRock(const std::string& place, const RockStats& rock);
 
 // The rocks of a session, a Scan each. A rock - its ore and its mass - comes
 // in with the first look the view takes of it. Looks of it after that add

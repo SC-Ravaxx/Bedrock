@@ -5,6 +5,9 @@
 #include "SelfTestSupport.h"
 #include "UexVehicles.h"
 #include "CargoPack.h"
+#include "MiningAdvice.h"
+#include "MarkerLabel.h"
+#include "SignatureAnalyzer.h"
 
 namespace selftest_detail {
 
@@ -847,6 +850,262 @@ void checkUexMarket(bool& allPassed) {
     }
 }
 
+// Rocks judged by their own figures where only one kind of rock fits them (RockScans::judgeLook,
+// SignatureAnalyzer::rocksProved): his session of 22 December 2026 in the Gatac Hyun, Nyx I's ground 22:12-22:17,
+// then an asteroid field beside it from 22:21:56 while the log still named Nyx I. Each run: one rock's figures as
+// the view's check got them on that many looks in a row (rock_readings.csv; place-1222\runs_rock_readings.txt).
+static void checkRocksByTheirFigures(bool& allPassed) {
+    using namespace SCMiner;
+    using namespace SCMiner::RockScans;
+    struct Run {
+        const char* ore;
+        float mass, resistance, instability, scu;
+        int looks;
+    };
+    auto rockOf = [](const Run& run) {
+        RockStats r;
+        r.ore = run.ore;
+        r.mass = run.mass;
+        r.resistance = run.resistance;
+        r.instability = run.instability;
+        r.scu = run.scu;
+        return r;
+    };
+    // where the app stands at Nyx I: the place as the log names it (GameLogFeed's standAt), a 5.0 log
+    auto atNyx1 = [](SignatureAnalyzer& at) {
+        at.setGameGeneration(5);
+        at.setSystemFilter("NYX");
+        standAt(at, placeByLogName("Nyx I", "Nyx"), false);
+    };
+    static const Run GROUND[] = {
+        {"Bexalite", 139, 42, 15.56f, 1.65f, 6}, {"Copper", 158, 0, 1.16f, 1.44f, 7},
+        {"Copper", 142, 0, 0.99f, 1.65f, 5},     {"Copper", 158, 0, 1.16f, 1.44f, 4},
+        {"Copper", 129, 0, 0.93f, 0.00f, 4},     {"Copper", 281, 0, 1.91f, 3.58f, 4},
+        {"Copper", 129, 0, 0.93f, 1.44f, 6},     {"Copper", 281, 0, 1.91f, 3.58f, 3},
+        {"Copper", 166, 0, 1.18f, 1.88f, 3},     {"Copper", 258, 0, 1.70f, 4.09f, 5},
+        {"Copper", 166, 0, 1.18f, 0.00f, 3},     {"Aluminium", 62, 1, 0.16f, 1.88f, 11}};
+    // ...the field up to his recording (22:23:08), the stand-in of the first rock first
+    static const Run FIELD[] = {
+        {"Torite", 2533, 0, 0.00f, 17.73f, 4},       {"Torite", 6158, 17, 216.22f, 17.73f, 12},
+        {"Torite", 4369, 23, 142.50f, 13.85f, 10},   {"Torite", 17017, 26, 617.18f, 46.69f, 11},
+        {"Torite", 6158, 25, 216.22f, 17.73f, 10},   {"Torite", 4369, 23, 142.50f, 0.00f, 21},
+        {"Torite", 4369, 23, 142.50f, 13.85f, 4},    {"Torite", 6158, 25, 216.22f, 17.73f, 11}};
+    // Every look of a run judged: the looks held, and whether each look the view took had Nyx I's numbers
+    // (`v5`: all of them, `usual`: none). The rule before (`placeOnly`): the place alone gave the numbers.
+    struct Tally {
+        int held = 0, v5 = 0, usual = 0;
+    };
+    auto judge = [&](LookCheck& check, SignatureAnalyzer& at, const Run& run, bool placeOnly, Tally& t) {
+        for (int i = 0; i < run.looks; i++) {
+            RockStats look = rockOf(run);
+            const std::string why = placeOnly ? (look.v5 = at.ownRock(v5Fits(look)), check.notTaken(look))
+                                              : judgeLook(check, at, look);
+            if (!why.empty()) t.held++;
+            else if (look.v5) t.v5++;
+            else t.usual++;
+        }
+    };
+
+    // Nyx I's ground: every look taken by Nyx I's numbers, before as after
+    {
+        SignatureAnalyzer before, after;
+        atNyx1(before);
+        atNyx1(after);
+        LookCheck checkBefore, checkAfter;
+        Tally was, now;
+        for (const Run& run : GROUND) {
+            judge(checkBefore, before, run, true, was);
+            judge(checkAfter, after, run, false, now);
+        }
+        // ...one look of a ground rock that only the usual numbers fit - the SCU's first numeral hidden, 1.10 for
+        // 11.10 - is held, and the place stays Nyx I's; the same twice proves the usual kind
+        LookCheck misread;
+        RockStats once = rockOf({"Copper", 1100, 0, 1.20f, 1.10f, 1});
+        const bool oneHeld = judgeLook(misread, after, once) == "heavier than its densest part" && once.v5 &&
+                             after.rocksHere() == SignatureAnalyzer::Rocks::Own;
+        RockStats back = rockOf({"Copper", 158, 0, 1.16f, 1.44f, 1});
+        const bool groundAgain = judgeLook(misread, after, back).empty() && back.v5;
+        RockStats twice = rockOf({"Copper", 1100, 0, 1.20f, 1.10f, 1});
+        judgeLook(misread, after, twice);
+        judgeLook(misread, after, twice);
+        const bool twiceProves = !twice.v5 && after.rocksHere() == SignatureAnalyzer::Rocks::Either;
+        // Figures that fit both kinds go by the place: Savrilium of 450 kg at 2.00 SCU, 225 kg a SCU - by Nyx I's
+        // numbers at its ground, by the usual ones once its rocks proved those
+        SignatureAnalyzer both;
+        atNyx1(both);
+        LookCheck bothCheck;
+        RockStats atGround = rockOf({"Savrilium", 450, 50, 20.0f, 2.00f, 1});
+        const bool groundTakes = kindOf(atGround) == Kind::Unknown && judgeLook(bothCheck, both, atGround).empty() &&
+                                 atGround.v5;
+        for (int i = 0; i < KIND_LOOKS; i++) {
+            RockStats asteroid = rockOf(FIELD[2]);
+            judgeLook(bothCheck, both, asteroid);
+        }
+        RockStats inField = rockOf({"Savrilium", 450, 50, 20.0f, 2.00f, 1});
+        const bool fieldTakes = judgeLook(bothCheck, both, inField).empty() && !inField.v5;
+        // ...while a ground rock's first look there still goes by Nyx I's numbers, the only ones that fit it
+        RockStats groundRock = rockOf(GROUND[1]);
+        const bool groundInField = judgeLook(bothCheck, both, groundRock).empty() && groundRock.v5;
+        allPassed &= check(was.held == 0 && now.held == 0 && was.v5 == 61 && now.v5 == 61 && now.usual == 0 &&
+                               oneHeld && groundAgain && twiceProves && groundTakes && fieldTakes && groundInField,
+                           "Nyx I's ground rocks keep Nyx I's numbers - all 61 looks of 22:12-22:17 as before, the "
+                           "first look after an asteroid's proof too; one look only the usual numbers fit is held "
+                           "there, two prove the usual kind; figures that fit both go by the place");
+    }
+
+    // The field: two looks of its first rock prove the usual kind, every rock after it is taken on its first look
+    // by the usual numbers - the place alone held each seven looks as heavier than Nyx I's densest part
+    {
+        SignatureAnalyzer before, after;
+        atNyx1(before);
+        atNyx1(after);
+        LookCheck checkBefore, checkAfter;
+        Tally was, now;
+        for (const Run& run : FIELD) {
+            judge(checkBefore, before, run, true, was);
+            judge(checkAfter, after, run, false, now);
+        }
+        // the recording's rocks (view_5120x1440.csv): the looks from the game's first panel to the first value
+        // the view took - looks before the first that found the figures, then those until one was taken
+        struct Sighting {
+            int unfound;
+            Run run;
+        };
+        static const Sighting RECORDED[] = {{0, {"Torite", 4369, 23, 142.50f, 13.85f, 9}},
+                                            {3, {"Torite", 17017, 26, 617.18f, 0.00f, 2}},
+                                            {0, {"Torite", 6158, 25, 216.22f, 17.73f, 9}},
+                                            {2, {"Torite", 4369, 23, 142.50f, 13.85f, 10}},
+                                            {1, {"Savrilium", 42486, 84, 441.15f, 18.56f, 9}}};
+        auto firstValue = [&](LookCheck& check, SignatureAnalyzer& at, const Sighting& s, bool placeOnly) {
+            for (int i = 0; i < s.run.looks; i++) {
+                RockStats look = rockOf(s.run);
+                const std::string why = placeOnly ? (look.v5 = at.ownRock(v5Fits(look)), check.notTaken(look))
+                                                  : judgeLook(check, at, look);
+                if (why.empty()) return s.unfound + i + 1;
+            }
+            return 0;
+        };
+        std::string looksBefore, looksAfter;
+        for (const Sighting& s : RECORDED) {
+            looksBefore += std::to_string(firstValue(checkBefore, before, s, true)) + " ";
+            looksAfter += std::to_string(firstValue(checkAfter, after, s, false)) + " ";
+        }
+        // ...and 17017's SCU, 46.69 after the rescan's 0.00: held six looks till the rock left, now on its first
+        const Run withScu{"Torite", 17017, 26, 617.18f, 46.69f, 6};
+        Tally scuWas, scuNow;
+        judge(checkBefore, before, withScu, true, scuWas);
+        judge(checkAfter, after, withScu, false, scuNow);
+        allPassed &= check(was.held == 43 && was.v5 == 40 && now.held == 4 && now.usual == 79 && now.v5 == 0 &&
+                               looksBefore == "8 4 8 10 9 " && looksAfter == "1 4 1 3 2 " && scuWas.held == 6 &&
+                               scuNow.held == 0 && scuNow.usual == 6,
+                           "the asteroids beside Nyx I go by the usual numbers once two looks prove them: of the "
+                           "field's 83 looks to 22:23:10, 4 held (the stand-in) instead of 43; the recording's "
+                           "rocks on look 1 4 1 3 2 from the game's first panel instead of 8 4 8 10 9");
+
+        // ...and the break by the usual numbers: the Hyun's stock Arbor MH1 within its full range on the rocks'
+        // resistance as printed white, by the view's maths (MinerGUI::onRock, RockView). Nyx I's 1.45 a kg would
+        // have none held; the game's bar said EASY, EASY, HARD.
+        MiningLoadout arbor;
+        for (int i = 0; i < MINING_LASER_COUNT; i++) {
+            if (std::string(MINING_LASERS[i].id) == "grin_arbor_s1") arbor.laser = &MINING_LASERS[i];
+        }
+        auto verdict = [&](float mass, float resistance, bool v5) {
+            LaserOutput out = outputOf(arbor);
+            out.atRange *= resistanceLetsThrough(resistance, out.resistance);
+            RockStats rock;
+            rock.mass = mass;
+            rock.v5 = v5;
+            return throttleFor(mass, arbor.laser, out.atRange, modelOf(rock).decayPerMass);
+        };
+        RockStats taken4369 = rockOf(FIELD[2]), taken6158 = rockOf(FIELD[4]), taken17017 = rockOf(FIELD[3]);
+        judgeLook(checkAfter, after, taken4369);
+        judgeLook(checkAfter, after, taken6158);
+        judgeLook(checkAfter, after, taken17017);
+        const ThrottleAdvice a = verdict(4369, 23, taken4369.v5), b = verdict(6158, 25, taken6158.v5),
+                             c = verdict(17017, 26, taken17017.v5);
+        const ThrottleAdvice wasA = verdict(4369, 23, true), wasB = verdict(6158, 25, true),
+                             wasC = verdict(17017, 26, true);
+        allPassed &= check(arbor.laser && a.possible && std::fabs(a.toHold - 47.95f) < 0.3f && b.possible &&
+                               std::fabs(b.toHold - 69.69f) < 0.3f && !c.possible &&
+                               std::fabs(c.toHold - 195.67f) < 0.5f && !wasA.possible && !wasB.possible &&
+                               !wasC.possible && std::fabs(wasA.toHold - 347.66f) < 0.6f &&
+                               std::fabs(wasB.toHold - 505.26f) < 0.8f && std::fabs(wasC.toHold - 1418.6f) < 2.0f,
+                           "the field's Torite by the usual numbers with the Arbor MH1: 4,369 kg holds at 48 %, "
+                           "6,158 kg at 70 %, 17,017 kg needs 196 % - by Nyx I's numbers 348 %, 505 % and 1,419 %, "
+                           "none held");
+    }
+
+    // The label and the rest that read by the place's table follow: 3,200 is one Savrilium in the field, not two of
+    // Nyx I's; 3,400 one Lindinium, not Savrilium + Bexalite; 2,000 Salvage, not Harvestable/Salvage - until the
+    // place changes, or Nyx I's own rocks prove themselves again
+    {
+        SignatureAnalyzer at;
+        atNyx1(at);
+        auto first = [&](int signature) {
+            const std::vector<AnalysisResult> results = at.analyzeSignature(signature);
+            if (results.empty()) return std::string("-");
+            return results[0].name + " x" + std::to_string(results[0].clusterSize) +
+                   (results[0].inSelectedSystem ? "" : " (not here)");
+        };
+        const std::string ground3200 = first(3200), ground2000 = first(2000), ground3400 = first(3400);
+        // ...the marker label's words over the 3,200 of his session (the signal marker's pin)
+        auto label = [&](int signature) {
+            const auto words = MarkerLabel::wordsFor(at.analyzeSignature(signature), at.outOfPlace());
+            return words ? words->text : std::wstring();
+        };
+        const std::wstring groundLabel = label(3200);
+        LookCheck look;
+        for (int i = 0; i < KIND_LOOKS; i++) {
+            RockStats asteroid = rockOf(FIELD[2]);
+            judgeLook(look, at, asteroid);
+        }
+        const std::string field3200 = first(3200), field2000 = first(2000), field3400 = first(3400);
+        const std::wstring fieldLabel = label(3200);
+        for (int i = 0; i < KIND_LOOKS; i++) {
+            RockStats copper = rockOf(GROUND[1]);
+            judgeLook(look, at, copper);
+        }
+        const std::string back3200 = first(3200);
+        for (int i = 0; i < KIND_LOOKS; i++) {
+            RockStats asteroid = rockOf(FIELD[2]);
+            judgeLook(look, at, asteroid);
+        }
+        standAt(at, placeByLogName("Nyx I", "Nyx"), false);
+        const std::string anew3200 = first(3200);
+        allPassed &= check(ground3200 == "Savrilium x2" && ground2000 == "Harvestable/Salvage x1" &&
+                               ground3400 == "Savrilium + Bexalite x1" && field3200 == "Savrilium x1" &&
+                               field2000 == "Salvage x1" && field3400 == "Lindinium x1" && back3200 == "Savrilium x2" &&
+                               anew3200 == "Savrilium x2" && groundLabel == L"Savrilium \u00D72" &&
+                               fieldLabel == L"Savrilium",
+                           "the signatures at Nyx I read by the usual table once its rocks proved the usual kind: "
+                           "3,200 one Savrilium (the marker label: Savrilium, not Savrilium x2), 3,400 Lindinium, "
+                           "2,000 Salvage - Nyx I's own again after two looks of a ground rock, or a new place line");
+    }
+
+    // The rock-scan record: an asteroid at a place the log names Nyx I goes without a place and is sent (the
+    // service keeps it with none, judged by the usual numbers like any rock); Nyx I's own keep the place, unsent
+    {
+        SignatureAnalyzer at;
+        atNyx1(at);
+        LookCheck look;
+        RockStats asteroid = rockOf(FIELD[2]), copper = rockOf(GROUND[1]);
+        for (int i = 0; i < KIND_LOOKS; i++) judgeLook(look, at, asteroid);
+        judgeLook(look, at, copper);
+        Recorder recorder;
+        recorder.taken(asteroid, asteroid, 1797800000, "hyun", "Nyx - Nyx I");
+        recorder.taken(copper, copper, 1797800060, "hyun", "Nyx - Nyx I");
+        recorder.gone();
+        const std::vector<Scan> kept = recorder.done();
+        const bool record = kept.size() == 2 && kept[0].place.empty() && !kept[0].v5 && sendable(kept[0]) &&
+                            kept[1].place == "Nyx - Nyx I" && kept[1].v5 && !sendable(kept[1]) &&
+                            placeOfRock("Pyro - Monox", asteroid) == "Pyro - Monox" &&
+                            body(std::vector<Scan>{kept[0]}, "3.1.1", 50000, "LIVE", "0123456789abcdef")
+                                    .find("\"place\"") == std::string::npos;
+        allPassed &= check(record, "rock scans: an asteroid at a place the log names Nyx I is kept and sent without a "
+                                   "place; Nyx I's own rocks keep theirs and stay unsent");
+    }
+}
+
 void checkCargoPack(bool& allPassed) {
     namespace C = SCMiner::CargoPack;
     const std::vector<int> all = {1, 2, 4, 8, 16, 24, 32};
@@ -1034,6 +1293,7 @@ void checkCargoPack(bool& allPassed) {
                            "Blueprint library: a save that cannot be written (a folder in the file's place) is made "
                            "again by the next poll, its line ends as before");
     }();
+    checkRocksByTheirFigures(allPassed);
 }
 
 }  // namespace selftest_detail

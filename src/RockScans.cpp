@@ -6,8 +6,10 @@
 #include "GameLogLine.h"
 #include "LoadoutReader.h"
 #include "MiningAdvice.h"
+#include "MiningData.h"
 #include "MiningHardware.h"
 #include "MiningLocations.h"
+#include "SignatureAnalyzer.h"
 #include "UexReports.h"
 
 #include <algorithm>
@@ -78,6 +80,18 @@ bool v5Fits(const RockStats& rock) {
     return unfitOf(usual) == Unfit::TooLight && unfitOf(v5) == Unfit::None;
 }
 
+bool usualOnly(const RockStats& rock) {
+    RockStats usual = rock, v5 = rock;
+    usual.v5 = false;
+    v5.v5 = true;
+    return unfitOf(usual) == Unfit::None && unfitOf(v5) == Unfit::TooHeavy;
+}
+
+Kind kindOf(const RockStats& rock) {
+    if (v5Fits(rock)) return Kind::Own;
+    return usualOnly(rock) ? Kind::Usual : Kind::Unknown;
+}
+
 double usualKgPerScu(const RockStats& rock) {
     if (rock.mass <= 0 || rock.scu <= 0) return 0.0;
     return rock.mass / rock.scu * (KG_PER_SCU_AT_DENSITY_ONE / modelOf(rock).kgPerScuAtDensityOne);
@@ -98,6 +112,25 @@ std::string LookCheck::notTaken(const RockStats& rock) {
         looks_ = 1;
     }
     return looks_ >= 8 ? std::string() : why;
+}
+
+Kind LookCheck::provenKind(const RockStats& look) {
+    const Kind kind = kindOf(look);
+    if (kind != Kind::Unknown && kind == kind_ && look.mass == kindMass_ && look.scu == kindScu_) {
+        kindLooks_++;
+    } else {
+        kind_ = kind;
+        kindMass_ = look.mass;
+        kindScu_ = look.scu;
+        kindLooks_ = kind == Kind::Unknown ? 0 : 1;
+    }
+    return kindLooks_ >= KIND_LOOKS ? kind_ : Kind::Unknown;
+}
+
+std::string judgeLook(LookCheck& check, SignatureAnalyzer& analyzer, RockStats& look) {
+    if (const Kind kind = check.provenKind(look); kind != Kind::Unknown) analyzer.rocksProved(kind == Kind::Own);
+    look.v5 = analyzer.ownRock(v5Fits(look));
+    return check.notTaken(look);
 }
 
 bool oneNumeralApart(float a, float b, int places) {
@@ -210,6 +243,17 @@ static int hundredths(float scu) {
     return (int)std::lround(scu * 100.0f);
 }
 
+std::string placeOfRock(const std::string& place, const RockStats& rock) {
+    if (rock.v5) return place;
+    // "Nyx - Nyx I": the place's name after its system
+    const size_t dash = place.find(" - ");
+    const std::string name = dash == std::string::npos ? place : place.substr(dash + 3);
+    for (const auto& own : PLACE_SIGNATURES) {
+        if (name == own.location) return "";
+    }
+    return place;
+}
+
 bool Recorder::ofMass(const Rock& rock, float mass) {
     for (const auto& seen : rock.masses) {
         if (std::fabs((float)seen.first - mass) <= 1.0f) return true;
@@ -246,7 +290,7 @@ void Recorder::taken(const RockStats& shown, const RockStats& look, long long ob
             rock_.scan.mass = shown.mass;
             rock_.scan.scu = shown.scu;
             rock_.scan.ship = ship;
-            rock_.scan.place = place;
+            rock_.scan.place = placeOfRock(place, shown);
             rock_.scan.v5 = shown.v5;
         }
         open_ = true;

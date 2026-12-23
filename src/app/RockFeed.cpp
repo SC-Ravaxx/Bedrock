@@ -92,11 +92,10 @@ RockStats Application::steadyRock(const std::deque<RockStats>& readings) {
 
 // Nyx I's rocks are made of the 5.0 numbers (RockModel in MiningAdvice.h):
 // where the place says so, or in Nyx before the log names the body, where
-// the figures fit only those
+// the figures fit only those - and at the place, where its rocks have not
+// proved the usual kind (SignatureAnalyzer::ownRock, RockScans::judgeLook)
 void Application::rockModelFor(RockStats& rock) const {
-    using Rocks = SignatureAnalyzer::Rocks;
-    const Rocks here = analyzer_.rocksHere();
-    rock.v5 = here == Rocks::Own || (here == Rocks::Either && RockScans::v5Fits(rock));
+    rock.v5 = analyzer_.ownRock(RockScans::v5Fits(rock));
 }
 
 namespace app_detail {
@@ -484,8 +483,9 @@ void Application::lookForRock() {
         {
             RockStats probe = panel.stats;
             if (probe.ore.empty() && !rockReadings_.empty()) probe.ore = steadyRock(rockReadings_).ore;
-            rockModelFor(probe);
-            const std::string why = rockCheck_.notTaken(probe);
+            // ...judged by the numbers it is made of: the place's, or its own where two looks fit one kind of rock
+            // alone (RockScans::judgeLook)
+            const std::string why = RockScans::judgeLook(rockCheck_, analyzer_, probe);
             if (!why.empty()) {
                 logRockReading(panel, nullptr, range.metres, why);
                 rockSettling_ = true;

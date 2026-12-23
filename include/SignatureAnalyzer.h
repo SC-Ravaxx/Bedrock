@@ -51,7 +51,11 @@ public:
     // 2026). The table follows the place around it instead, as a rock found
     // from there is sent with it (rockPlace): at Levski the usual rocks
     // alone, until the log names another place.
-    void setRocksAround(const std::string& oreLocation) { around_ = oreLocation; chooseTable(); }
+    void setRocksAround(const std::string& oreLocation) {
+        around_ = oreLocation;
+        usualProved_ = false;
+        chooseTable();
+    }
     // Which game the log is of: 4 for 4.10, 5 for 5.0, 0 while the log has
     // not said (the app sets it from the log's header). A place's own rocks
     // (PLACE_SIGNATURES: Nyx I) came with 5.0. In 4.10 Nyx I has none, and
@@ -63,8 +67,8 @@ public:
     // What a candidate out of scope is out of: "NYX", "Pyro II (Monox)",
     // or "open space"
     std::string scopeName() const {
-        if (!placeName_.empty()) return placeName_;
-        return ground_ == Ground::Space ? std::string("open space") : systemFilter_;
+        if (!placeName_.empty() && !usualProved_) return placeName_;
+        return spaceHere() ? std::string("open space") : systemFilter_;
     }
     // True when the last analysis found nothing the place can explain, and
     // handed back what it had anyway - see the note in analyzeSignature
@@ -75,6 +79,16 @@ public:
     // RockModel in MiningAdvice.h), the usual ones, or either of the two
     enum class Rocks { Usual, Own, Either };
     Rocks rocksHere() const;
+    // What two looks of a rock here proved by its figures alone (RockScans::judgeLook): Nyx I's numbers (`own`) or
+    // the usual ones. At a place with rocks of its own the usual kind says the ship is off its ground - in an asteroid
+    // field beside Nyx I, which the log names Nyx I until another place line (22 December 2026: four asteroids of
+    // the usual numbers, the labels by Nyx I's table: Savrilium x2 for one Savrilium) - and the place reads by
+    // the usual table, its ores and ground lifted as in open space, its rocks Either (ownRock); Nyx I's numbers proved
+    // again bring its own back. Forgotten when the place changes.
+    void rocksProved(bool own);
+    // Whether a rock is made of Nyx I's numbers (RockScans): where only those rocks are around, or where either may
+    // be and its figures fit only those (`fitsOnlyOwn`, RockScans::v5Fits)
+    bool ownRock(bool fitsOnlyOwn) const;
 
     // Analyzes a scanned signature and returns matching candidates,
     // sorted by: available-in-system first, then probability (highest first).
@@ -192,6 +206,11 @@ private:
     // Whether a place's own rocks count: not in a game known to be older
     // than 5.0
     bool ownRocks() const { return generation_ == 0 || generation_ >= 5; }
+    // ...and whether the place stood at has rocks of its own
+    bool ownRocksHere() const;
+    bool usualProved_ = false;  // see rocksProved
+    // Off any ground: open space, or a place whose rocks proved the usual kind (rocksProved)
+    bool spaceHere() const { return ground_ == Ground::Space || usualProved_; }
     bool outOfPlace_ = false;
     // Chosen by the setters; the first use chooses when none has run
     mutable const Table* table_ = nullptr;
@@ -199,12 +218,11 @@ private:
     const Table& signatures() const;
     // Whether a ground family can be where the ship stands - see setGround
     bool familyPossible(SignalCategory family) const {
-        return !(ground_ == Ground::Space &&
-                 (family == SignalCategory::ROCMining || family == SignalCategory::FPSMining));
+        return !(spaceHere() && (family == SignalCategory::ROCMining || family == SignalCategory::FPSMining));
     }
     // The name a special family is shown under here - see setGround
     std::string shownName(const std::string& name) const {
-        return (ground_ == Ground::Surface && name == "Salvage") ? "Harvestable/Salvage" : name;
+        return (ground_ == Ground::Surface && !usualProved_ && name == "Salvage") ? "Harvestable/Salvage" : name;
     }
     double tolerance_ = 30.0;
 

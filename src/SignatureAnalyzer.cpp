@@ -140,10 +140,12 @@ void SignatureAnalyzer::chooseTable() const {
     }
     // A place with rocks of its own reads by those alone, any other place
     // the tables know by the usual ones - and a station or city in such a
-    // place as that place: Levski as the Glaciem Ring (setRocksAround)
+    // place as that place: Levski as the Glaciem Ring (setRocksAround). A
+    // place whose rocks proved the usual kind reads by the usual table
+    // (rocksProved)
     if (const std::string& at = rocksAt(); !at.empty()) {
         const auto own = all.find("@" + at);
-        table_ = own != all.end() ? &own->second : &all.at("");
+        table_ = own != all.end() && !usualProved_ ? &own->second : &all.at("");
         return;
     }
     // No place, in a system with such a place, and not in open space: the
@@ -165,11 +167,27 @@ const SignatureAnalyzer::Table& SignatureAnalyzer::signatures() const {
 }
 
 SignatureAnalyzer::Rocks SignatureAnalyzer::rocksHere() const {
-    if (!ownRocks()) return Rocks::Usual;
-    const auto& all = tables();
-    if (const std::string& at = rocksAt(); !at.empty()) return all.count("@" + at) ? Rocks::Own : Rocks::Usual;
-    if (ground_ != Ground::Space && all.count("+" + systemFilter_)) return Rocks::Either;
+    if (ownRocksHere()) return usualProved_ ? Rocks::Either : Rocks::Own;
+    if (!ownRocks() || !rocksAt().empty()) return Rocks::Usual;
+    if (ground_ != Ground::Space && tables().count("+" + systemFilter_)) return Rocks::Either;
     return Rocks::Usual;
+}
+
+bool SignatureAnalyzer::ownRocksHere() const {
+    const std::string& at = rocksAt();
+    return ownRocks() && !at.empty() && tables().count("@" + at) > 0;
+}
+
+void SignatureAnalyzer::rocksProved(bool own) {
+    const bool usual = !own && ownRocksHere();
+    if (usual == usualProved_) return;
+    usualProved_ = usual;
+    chooseTable();
+}
+
+bool SignatureAnalyzer::ownRock(bool fitsOnlyOwn) const {
+    const Rocks here = rocksHere();
+    return here == Rocks::Own || (here == Rocks::Either && fitsOnlyOwn);
 }
 
 OCREngine::ReadingPolicy makeReadingPolicy(SignatureAnalyzer& analyzer) {
@@ -202,6 +220,7 @@ std::string SignatureAnalyzer::getSystemFilter() const {
 void SignatureAnalyzer::setPlaceFilter(const std::string& oreLocation) {
     placeName_.clear();
     placeMinerals_.clear();
+    usualProved_ = false;
     auto add = [this](const std::string& mineral) {
         if (std::find(placeMinerals_.begin(), placeMinerals_.end(), mineral) == placeMinerals_.end()) {
             placeMinerals_.push_back(mineral);
@@ -222,7 +241,8 @@ void SignatureAnalyzer::setPlaceFilter(const std::string& oreLocation) {
 }
 
 bool SignatureAnalyzer::atPlace(const std::string& mineral) const {
-    if (placeMinerals_.empty()) return true;
+    // (the ores listed for a body are its ground's, not those of a field beside it: rocksProved)
+    if (placeMinerals_.empty() || usualProved_) return true;
     return std::find(placeMinerals_.begin(), placeMinerals_.end(), mineral) != placeMinerals_.end();
 }
 
