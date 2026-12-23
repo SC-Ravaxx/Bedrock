@@ -435,24 +435,29 @@ int commodityLevelIn(const std::string& text, int* slips, int* margin) {
     return level;
 }
 
+// The letters a line ends in, the spaces after them left out - a stock's or a
+// quantity's unit -, folded; [unit, end) where they stand
+static std::string unitAtEnd(const std::string& text, size_t& unit, size_t& end) {
+    end = text.size();
+    while (end > 0 && text[end - 1] == ' ') end--;
+    unit = end;
+    while (unit > 0 && std::isalpha(static_cast<unsigned char>(text[unit - 1]))) unit--;
+    return folded(text.substr(unit, end - unit), false);
+}
+
 // A line that ends in SCU, as a stock does: a price ends so too, after its
 // slash
 static bool stockLike(const std::string& text) {
     if (text.find('/') != std::string::npos) return false;
-    size_t end = text.size();
-    while (end > 0 && text[end - 1] == ' ') end--;
-    size_t unit = end;
-    while (unit > 0 && std::isalpha(static_cast<unsigned char>(text[unit - 1]))) unit--;
-    return end - unit >= 2 && TextTools::editDistance(folded(text.substr(unit, end - unit), false), "SCU") <= 1;
+    size_t unit = 0, end = 0;
+    const std::string letters = unitAtEnd(text, unit, end);
+    return end - unit >= 2 && TextTools::editDistance(letters, "SCU") <= 1;
 }
 
 int parseShopQuantity(const std::string& text) {
     // the figure, then the unit: the letters at the end read as SCU
-    size_t end = text.size();
-    while (end > 0 && text[end - 1] == ' ') end--;
-    size_t unit = end;
-    while (unit > 0 && std::isalpha(static_cast<unsigned char>(text[unit - 1]))) unit--;
-    const std::string letters = folded(text.substr(unit, end - unit), false);
+    size_t unit = 0, end = 0;
+    const std::string letters = unitAtEnd(text, unit, end);
     // ...and a figure taken for a letter run into it: "OSCU" for 0 SCU
     if (letters.size() > 3 && letters.compare(letters.size() - 3, 3, "SCU") == 0) {
         const int figure = wholeFigure(text.substr(0, end - 3));
