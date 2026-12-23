@@ -1061,6 +1061,17 @@ def handler_head(part):
     return part[:first.start()] if first else part
 
 
+def is_offered(tag, head):
+    """Whether the game offers a contract (`tag`, its opening tag) under a
+    handler (`head`, handler_head). notForRelease="1" is the files' own word
+    for what it does not, on the one or on the other: 5.0 switched the escorts
+    of Eckhart, Foxwell and Headhunters off by their handlers alone, renamed
+    "..._EscortShips_Nyx(NFR)". None of the 5.0 logs at hand names a contract
+    under such a handler; one of 4.10.2 names an escort"""
+    handler = HANDLER.match(head)
+    return not any('notForRelease="1"' in opening for opening in (tag, handler.group(0) if handler else ""))
+
+
 def handler_strings(part):
     """The title and briefing keys a handler gives every contract under it
     that names none of its own: its <contractParams>, ahead of its first
@@ -1220,7 +1231,7 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else _hd,
                                 "debug": _dbg, "contract": gen_name + "/" + _dbg if gen_name and _dbg else "",
                                 "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', _blk) or [None, ""])[1], ""),
-                                "bp": "blueprintPool" in _blk, "unreleased": 'notForRelease="1"' in _head,
+                                "bp": "blueprintPool" in _blk, "unreleased": not is_offered(_head, _hh),
                                 "rep": reputation_of(_blk),
                                 "offered": offered_on(_blk, _hh), "danger": danger_keys(_blk, _hh),
                                 "wants": wanted_goods(_blk, _head),
@@ -1294,7 +1305,7 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             all_records.append({"titleKey": _tk, "descKey": _md.group(1) if _md else h_desc_key,
                                 "debug": _dbg, "contract": gen_name + "/" + _dbg if gen_name and _dbg else "",
                                 "standing": standing_names.get((re.search(r'minStanding="([0-9a-f-]{36})"', block) or [None, ""])[1], ""),
-                                "bp": "blueprintPool" in block, "unreleased": 'notForRelease="1"' in _head,
+                                "bp": "blueprintPool" in block, "unreleased": not is_offered(_head, h_head),
                                 "rep": reputation_of(block),
                                 "offered": offered_on(block, h_head), "danger": danger_keys(block, h_head),
                                 "wants": wanted_goods(block, _head),
@@ -1302,7 +1313,7 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
             if "blueprintPool" not in block:
                 continue
             # ...and what the game has not released is not a way to earn
-            # anything. notForRelease="1" is the files' own word for it.
+            # anything (one its handler alone keeps back: see is_offered below)
             head = block[:block.find(">") + 1]
             if 'notForRelease="1"' in head:
                 continue
@@ -1392,7 +1403,10 @@ for path in walk(os.path.join("contracts", "contractgenerator")):
                                      "faction": faction_names.get(faction, "") or handler_contractor,
                                      "standing": standing_names.get(standing, ""), "pools": _pools_here,
                                      "intro": "intro" in (debug or "").lower() or "intro" in (title_key or "").lower(),
-                                     "onceOnly": once_only, "file": path})
+                                     "onceOnly": once_only, "file": path,
+                                     "unreleased": not is_offered(head, h_head)})
+            if not is_offered(head, h_head):
+                continue      # known by its name, for the logs from when it was offered; no way to a blueprint now
             for _c, pool in re.findall(
                     r'<BlueprintRewards chance="([\d.]*)"\s+blueprintPool="([0-9a-f-]{36})"', block):
                 contract_pools.setdefault(contract_id, [])
@@ -1620,9 +1634,9 @@ rep_out = os.environ.get("REPUTATION_JSON", "")
 def mission_facts(block, head, part, handler, debug, org):
     """Where it runs, its tab and legality, its briefing, how hard it is, how
     soon it comes back and what blocks it, what taking it costs, whether it
-    can be shared and whether a blueprint comes while it runs - and which
-    handler offers it: the contracts of one handler are the rungs of one
-    career"""
+    can be shared and whether a blueprint comes while it runs, whether the
+    game offers it at all - and which handler does: the contracts of one
+    handler are the rungs of one career"""
     h_head = handler_head(part)
     facts = contract_facts(block)
     kinds = contract_kinds(block, head, handler_kind(part))
@@ -1642,7 +1656,7 @@ def mission_facts(block, head, part, handler, debug, org):
             "axes": facts["axes"], "score": facts["score"], "risk": facts["risk"], "ships": facts["ships"],
             "respawn": respawn, "respawnVar": respawn_var, "cooldown": cool_done, "abandon": cool_abandon,
             "onceOnly": once_only, "buyIn": buy_in(block), "shareable": can_be_shared(block, head, h_head),
-            "bpWhileRunning": blueprint_while_running(block), "handler": handler}
+            "bpWhileRunning": blueprint_while_running(block), "offered": is_offered(head, h_head), "handler": handler}
 
 
 def mission_contractor(block, need, h_outfit, h_any, h_contractor):
@@ -1702,6 +1716,11 @@ if rep_out:
                     keep = old if lows[0] <= lows[1] else rec
                     mine = {(f, s): a for f, s, a in rec["awards"]}
                     keep["awards"] = [[f, s, min(a, mine[(f, s)])] for f, s, a in old["awards"] if (f, s) in mine]
+                    # ...and where the game offers one of them alone, the
+                    # window tells of that one
+                    offered = [r["mission"] for r in (old, rec) if r["mission"]["offered"]]
+                    if len(offered) == 1:
+                        keep["mission"] = offered[0]
                     rep_contracts[key] = keep
                 else:
                     rep_contracts[key] = rec
@@ -1726,6 +1745,7 @@ if rep_out:
         }, _f, ensure_ascii=False, indent=1)
     asking = sum(1 for v in rep_contracts.values() if v["need"])
     orders = sum(1 for v in rep_contracts.values() if v["order"])
-    print("%d contracts by generator and debug name (%d asked for twice), %d ask for a rank, %d are gathering "
-          "orders; %d ladders, %d outfits written to %s" % (len(rep_contracts), twice, asking, orders, len(scopes),
-                                                            len(outfits), rep_out))
+    kept_back = sum(1 for v in rep_contracts.values() if not v["mission"]["offered"])
+    print("%d contracts by generator and debug name (%d asked for twice, %d not offered), %d ask for a rank, %d are "
+          "gathering orders; %d ladders, %d outfits written to %s" % (len(rep_contracts), twice, kept_back, asking,
+                                                                      orders, len(scopes), len(outfits), rep_out))

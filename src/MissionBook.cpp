@@ -105,7 +105,7 @@ std::vector<MissionEntry> build() {
     for (int i = 0; i < REP_CONTRACT_COUNT; i++) {
         const RepContract& c = REP_CONTRACTS[i];
         const MissionFacts& f = MISSION_FACTS[i];
-        if (!*c.title) continue;
+        if (!*c.title || !f.offered) continue;
         const std::string key = std::string(c.title) + '\x1f' + f.contractor;
         auto found = at.find(key);
         if (found == at.end()) {

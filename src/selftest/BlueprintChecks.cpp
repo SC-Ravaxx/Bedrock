@@ -948,7 +948,7 @@ void checkCraftingCards(bool& allPassed) {
 }
 
 void checkMissionBook(bool& allPassed) {
-    // --- The Missions window's Database: every released contract once,
+    // --- The Missions window's Database: every contract on offer once,
     //     with or without blueprints. Eradicate UEE Threat pays out none, so
     //     the Grind Planner never listed it - the Database has it, with the
     //     game's own facts ---
@@ -957,11 +957,13 @@ void checkMissionBook(bool& allPassed) {
     using SCMiner::MISSION_FACTS;
     const auto& book = B::all();
     int titled = 0, listed = 0;
-    for (int i = 0; i < SCMiner::REP_CONTRACT_COUNT; i++) titled += *REP_CONTRACTS[i].title ? 1 : 0;
+    for (int i = 0; i < SCMiner::REP_CONTRACT_COUNT; i++) {
+        titled += *REP_CONTRACTS[i].title && MISSION_FACTS[i].offered ? 1 : 0;
+    }
     for (const auto& e : book) listed += (int)e.contracts.size();
     allPassed &= check(sizeof(MISSION_FACTS) / sizeof(MISSION_FACTS[0]) == (size_t)SCMiner::REP_CONTRACT_COUNT &&
                            titled == listed && book.size() > 700,
-                       "the Database holds every named contract once (" + std::to_string(listed) + " in " +
+                       "the Database holds every named contract the game offers once (" + std::to_string(listed) + " in " +
                            std::to_string(book.size()) + " missions)");
     B::Filter f;
     f.query = "Eradicate UEE";
@@ -1016,7 +1018,7 @@ void checkMissionBook(bool& allPassed) {
     allPassed &= check(stanton && unlawful && defend,
                        "the Database's SYSTEM, LEGAL and FROM filters (Unverified: Headhunters' Defend [location] From Mercs)");
     // Vaughn's bounties by the names his own strings give them, three to a
-    // tier; a name only the game gives ("[Prisoner Break]") after the rest
+    // tier; a name only the game gives ("[TITLE]") after the rest
     B::Filter any;
     any.query = "Uncomplicated";
     const std::vector<int> task = B::pick(any);
@@ -1082,15 +1084,13 @@ void checkMissionBook(bool& allPassed) {
                                             "titles, not their debug names: Defend [location] from Outlaws, Protect [location] "
                                             "from XenoThreat Raid, Attack and Incursion");
         // ...and no contract goes by its debug name, in the Database or the
-        // Grind Planner, save three the files give no title in words: two name
-        // a key the game's texts lack (cfp_EliminateAllFF_Title_001,
-        // WIP_Goto_Manfred_Title), MW_CH3 of Foxwell's test handler names none.
-        // In 5.0's PTU the Imperial Cartography Center's ICC_ contracts name
-        // keys the game's texts do not have yet (ScienceCollect_title ...)
-        static const char* const UNTITLED[] = {"CFP_Pyro_EliminateAll_FrontierFighters", "MW_CH3", "Manfred_Search"};
+        // Grind Planner, save two the files give no title in words: one names
+        // a key the game's texts lack (cfp_EliminateAllFF_Title_001), MW_CH3
+        // of Foxwell's test handler none. (The Imperial Cartography Center's
+        // 55 ICC_ names are of contracts the game does not offer.)
+        static const char* const UNTITLED[] = {"CFP_Pyro_EliminateAll_FrontierFighters", "MW_CH3"};
         const auto untitled = [&](const std::string& debug) {
-            return std::find(std::begin(UNTITLED), std::end(UNTITLED), debug) != std::end(UNTITLED) ||
-                   debug.rfind("ICC_", 0) == 0;
+            return std::find(std::begin(UNTITLED), std::end(UNTITLED), debug) != std::end(UNTITLED);
         };
         std::vector<std::string> debugNames;
         int byDebugName = 0;
@@ -1110,8 +1110,8 @@ void checkMissionBook(bool& allPassed) {
             if (std::binary_search(debugNames.begin(), debugNames.end(), title)) byDebugName++;
         }
         allPassed &= check(byDebugName == 0, "no mission in the Database or the Grind Planner goes by a debug name, save "
-                                             "those the files give no title in words (CFP_Pyro_EliminateAll_FrontierFighters, "
-                                             "MW_CH3, Manfred_Search, the Imperial Cartography Center's ICC_ in 5.0)");
+                                             "two the files give no title in words (CFP_Pyro_EliminateAll_FrontierFighters, "
+                                             "MW_CH3)");
         // A handler's title and briefing go to every contract under it that
         // names none, and a contract's own still wins: Adagio's salvage claims
         // are one mission in all three systems, the Hard ones with a briefing
@@ -1228,6 +1228,27 @@ void checkMissionBook(bool& allPassed) {
                                !left(45, 45 * 60 + 60) && !left(45, 2 * HOUR) && !left(0, 10),
                            "a finished contract is told of for as long as it blocks: one of two days still after five "
                            "hours, one of 45 minutes not after two, one that blocks nobody not at all");
+    }
+    // 5.0 switched contracts off by their handler alone. Logs from before
+    // name them, so the tables keep them - the window and the recipes do not
+    {
+        const auto* escort = SCMiner::Reputation::contract("EckhartSecurity_EscortShips/EckhartSecurity_EscortShips_Nyx_Medium");
+        const bool known = escort && escort->awardCount > 0 && !MISSION_FACTS[escort - REP_CONTRACTS].offered;
+        // ...and one that a second handler offers is offered
+        const auto* decoy = SCMiner::Reputation::contract("UnitedWayfarersClub/Refueling_Decoy_Stanton");
+        const bool second = decoy && MISSION_FACTS[decoy - REP_CONTRACTS].offered;
+        int hidden = 0;
+        std::set<std::string> missions;
+        for (const auto& e : book) {
+            missions.insert(e.title + '\x1f' + e.contractor);
+            for (int c : e.contracts) hidden += MISSION_FACTS[c].offered ? 0 : 1;
+            for (int c : B::career(e.lowest)) hidden += MISSION_FACTS[c].offered ? 0 : 1;
+        }
+        for (const auto& s : SCMiner::CRAFT_SOURCES) hidden += missions.count(std::string(s.title) + '\x1f' + s.faction) ? 0 : 1;
+        const bool gone = escort && !missions.count(std::string(escort->title) + '\x1f' + "Eckhart Security");
+        allPassed &= check(known && second && gone && hidden == 0,
+                           "a contract the game does not offer is known by its name, for older logs, and in no mission, "
+                           "career or recipe: Eckhart's escorts (" + std::to_string(hidden) + " shown)");
     }
 }
 

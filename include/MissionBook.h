@@ -1,8 +1,9 @@
 #pragma once
-// The Missions window's Database: every released contract of the game files
-// (REP_CONTRACTS and MISSION_FACTS in CraftingData.h), one entry per mission
-// - a title as one outfit offers it, whatever rank, region or variant it
-// comes in. The Grind Planner lists only what pays out a blueprint; a
+// The Missions window's Database: every contract the game offers
+// (REP_CONTRACTS and MISSION_FACTS in CraftingData.h; the ones switched off
+// are in there for the logs from before alone), one entry per mission - a
+// title as one outfit offers it, whatever rank, region or variant it comes
+// in. The Grind Planner lists only what pays out a blueprint; a
 // player looking up a contract seen on the board ("Eradicate UEE Threat")
 // finds it here either way.
 #include <optional>

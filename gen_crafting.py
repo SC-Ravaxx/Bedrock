@@ -602,8 +602,9 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("    const char* name;\n")
     w("    uint16_t least, most;\n")
     w("    bool scu;\n};\n\n")
-    w("// Every released contract, by the names Game.log gives it: \"generator/debug\"\n")
-    w("// out of \"Creating objective marker: ... generator name [G], contract [D]\".\n")
+    w("// Every contract, by the names Game.log gives it: \"generator/debug\" out of\n")
+    w("// \"Creating objective marker: ... generator name [G], contract [D]\". Also the\n")
+    w("// ones the game no longer offers (MissionFacts::offered): older logs name them.\n")
     w("// Sorted by key, byte by byte.\n")
     w("struct RepContract {\n")
     w("    const char* key;\n")
@@ -633,6 +634,7 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("    uint16_t cooldown;       // minutes blocked after completing it\n")
     w("    uint16_t abandonCd;      // minutes blocked after abandoning it\n")
     w("    bool onceOnly;           // can only ever be done once\n")
+    w("    bool offered;            // false: in the files, but the game does not offer it\n")
     w("    uint16_t handler;        // the same for the contracts one handler offers: one career's rungs\n};\n\n")
 
     w("struct CraftBlueprint {\n")
@@ -808,7 +810,7 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
                              axes.get("riskOfLoss", 0), axes.get("gameKnowledge", 0),
                              int(round(float(m.get("score") or 0) * 10)), m.get("risk") or "", int(m.get("ships") or 0),
                              int(m.get("respawn") or 0), int(m.get("respawnVar") or 0), int(m.get("cooldown") or 0),
-                             int(m.get("abandon") or 0), bool(m.get("onceOnly")), handler))
+                             int(m.get("abandon") or 0), bool(m.get("onceOnly")), m.get("offered", True), handler))
     assert len(mission_briefings) < 65536 and len(handler_index) < 65536
     assert len(rep_ranks) < 65536 and len(rep_awards) < 65536 and len(order_ores) < 65536
 
@@ -857,13 +859,14 @@ with io.open(out, "w", encoding="utf-8", newline="\n") as f:
     w("};\n\n")
     w("inline const MissionFacts MISSION_FACTS[] = {\n")
     for (contractor, where, kind, illegal, brief, skill, load, risk, know, score, risk_text, ships, respawn,
-         respawn_var, cooldown, abandon, once, handler) in mission_rows:
-        w('    {"%s", "%s", "%s", %s, %d, %d, %d, %d, %d, %d, "%s", %d, %d, %d, %d, %d, %s, %d},\n'
+         respawn_var, cooldown, abandon, once, offered, handler) in mission_rows:
+        w('    {"%s", "%s", "%s", %s, %d, %d, %d, %d, %d, %d, "%s", %d, %d, %d, %d, %d, %s, %s, %d},\n'
           % (esc(contractor), esc(where), esc(kind), "true" if illegal else "false", brief, skill, load, risk,
              know, min(255, score), esc(risk_text), min(255, ships), min(65535, respawn), min(255, respawn_var),
-             min(65535, cooldown), min(65535, abandon), "true" if once else "false", handler))
+             min(65535, cooldown), min(65535, abandon), "true" if once else "false",
+             "true" if offered else "false", handler))
     if not mission_rows:
-        w('    {"", "", "", false, 0, 0, 0, 0, 0, 0, "", 0, 0, 0, 0, 0, false, 0},\n')
+        w('    {"", "", "", false, 0, 0, 0, 0, 0, 0, "", 0, 0, 0, 0, 0, false, true, 0},\n')
     w("};\n\n")
 
     w("inline const CraftBlueprint CRAFT_BLUEPRINTS[] = {\n")
