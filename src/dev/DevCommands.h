@@ -28,10 +28,8 @@ int runHarvestPin(const std::string& value, const std::vector<std::string>& file
 int runGlyphPrune();                                                             // --glyphprune
 int runFollowOnFiles(const std::vector<std::string>& files);                     // --follow
 int runScanStages(const std::vector<std::string>& files);                        // --scanstages
-#ifdef _WIN32
 // LabelReplay.cpp: the marker label over a recording, or the box grab's cost
 int runLabelReplay(const std::vector<std::string>& args);                        // --labelreplay
-#endif
 
 // PanelBenches.cpp
 int runPanelTiming(const std::string& file, int times);                          // --paneltiming
@@ -55,9 +53,7 @@ int runCraftTest();                                                             
 int runPingWav(const std::string& file);                                         // --pingwav
 
 // CaptureChecks.cpp
-#ifdef _WIN32
 int runHideCheck();                                                              // --hidecheck
-#endif
 int runGrabTiming(int w, int h, int times);                                      // --grabtiming
 int runMotionCheck(int seconds);                                                 // --motion
 

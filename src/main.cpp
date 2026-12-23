@@ -67,6 +67,13 @@ void setupConsole(bool forceAlloc) {
 
 
 #ifdef BEDROCK_DEV_TOOLS
+// The command line from `first` on: the list a tool option takes
+std::vector<std::string> argsFrom(int first) {
+    std::vector<std::string> args;
+    for (int k = first; k < __argc; k++) args.push_back(__argv[k]);
+    return args;
+}
+
 // Grabs the game's own viewport and looks for the panel in it, so the look
 // can be measured against the HUD the player is actually looking at rather
 // than against a test frame from another version with another colour. Writes
@@ -211,28 +218,20 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 #ifdef BEDROCK_DEV_TOOLS
         else if (arg == "--ocr") {
             // every following argument is an image file
-            for (int j = i + 1; j < __argc; j++) {
-                ocrFiles.push_back(__argv[j]);
-            }
+            ocrFiles = argsFrom(i + 1);
             break;
         }
         else if (arg == "--locate") {
-            for (int j = i + 1; j < __argc; j++) {
-                locateFiles.push_back(__argv[j]);
-            }
+            locateFiles = argsFrom(i + 1);
             break;
         }
         else if (arg == "--analyze") {
-            for (int j = i + 1; j < __argc; j++) {
-                analyzeValues.push_back(__argv[j]);
-            }
+            analyzeValues = argsFrom(i + 1);
             break;
         }
         else if (arg == "--labelboot" && i + 11 < __argc) {
             setupConsole(true);
-            std::vector<std::string> args;
-            for (int k = i + 1; k < __argc; k++) args.push_back(__argv[k]);
-            return runLabelBoot(args);
+            return runLabelBoot(argsFrom(i + 1));
         }
         else if (arg == "--refineryreplay" && i + 4 < __argc) {
             setupConsole(true);
@@ -304,17 +303,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             setupConsole(true);
             return runFabricatorMargins(__argv[i + 1]);
         }
-#ifdef _WIN32
         else if (arg == "--hidecheck") {
             setupConsole(true);
             return runHideCheck();
         }
-#endif
         else if (arg == "--loadoutread" && i + 1 < __argc) {
             setupConsole(true);
-            std::vector<std::string> args;
-            for (int k = i + 1; k < __argc; k++) args.push_back(__argv[k]);
-            return runLoadoutRead(args);
+            return runLoadoutRead(argsFrom(i + 1));
         }
         else if (arg == "--paneltiming" && i + 2 < __argc) {
             setupConsole(true);
@@ -365,11 +360,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         else if (arg == "--locatecrop" && i + 5 < __argc) {
             setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 5; k < __argc; k++) files.push_back(__argv[k]);
             return runLocateCrop(cv::Rect(std::atoi(__argv[i + 1]), std::atoi(__argv[i + 2]), std::atoi(__argv[i + 3]),
                                           std::atoi(__argv[i + 4])),
-                                 files);
+                                 argsFrom(i + 5));
         }
         else if (arg == "--panelbench" && i + 2 < __argc) {
             // --panelbench <folder> <out.csv> [shard shards]
@@ -396,9 +389,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // which is the only way to measure the search against the HUD the
             // player has in front of them.
             scanPanelLive = (i + 1 >= __argc);
-            for (int j = i + 1; j < __argc; j++) {
-                scanPanelFiles.push_back(__argv[j]);
-            }
+            scanPanelFiles = argsFrom(i + 1);
             break;
         }
         else if (arg == "--glyphprune") glyphPrune = true;
@@ -419,9 +410,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 #ifdef BEDROCK_DEV_TOOLS
         else if (arg == "--scanstages" && i + 1 < __argc) {
             setupConsole(true);
-            std::vector<std::string> files;
-            for (int k = i + 1; k < __argc; k++) files.push_back(__argv[k]);
-            return runScanStages(files);
+            return runScanStages(argsFrom(i + 1));
         }
         else if (arg == "--motion") {
             motionSeconds = 10;
@@ -430,18 +419,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             }
         }
         else if (arg == "--follow") {
-            for (int j = i + 1; j < __argc; j++) followFiles.push_back(__argv[j]);
+            followFiles = argsFrom(i + 1);
             break;
         }
-#ifdef _WIN32
         else if (arg == "--labelreplay") {
             // (an empty list is refused there, before anything starts)
             setupConsole(true);
-            std::vector<std::string> args;
-            for (int k = i + 1; k < __argc; k++) args.push_back(__argv[k]);
-            return runLabelReplay(args);
+            return runLabelReplay(argsFrom(i + 1));
         }
-#endif
 #endif  // BEDROCK_DEV_TOOLS
         else if (arg == "--gamelog" && i + 1 < __argc) {
             gameLogFile = __argv[i + 1];
@@ -449,15 +434,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
 #ifdef BEDROCK_DEV_TOOLS
         else if (arg == "--pipeline") {
-            for (int j = i + 1; j < __argc; j++) {
-                pipelineFiles.push_back(__argv[j]);
-            }
+            pipelineFiles = argsFrom(i + 1);
             break;
         }
         else if (arg == "--glyph") {
-            for (int j = i + 1; j < __argc; j++) {
-                glyphFiles.push_back(__argv[j]);
-            }
+            glyphFiles = argsFrom(i + 1);
             break;
         }
         else if (arg == "--harvestpin" || arg == "--harvestpin-mfd") {
@@ -484,9 +465,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // real 60,000 into 80,000.
             harvestMfd = (arg == "--harvest-mfd");
             harvestValue = __argv[i + 1];
-            for (int j = i + 2; j < __argc; j++) {
-                harvestFiles.push_back(__argv[j]);
-            }
+            harvestFiles = argsFrom(i + 2);
             break;
         }
 #endif  // BEDROCK_DEV_TOOLS
@@ -538,30 +517,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         std::filesystem::create_directories(SCMiner::AppPaths::data() / "debug", ec);
         return runScanPanelLive((SCMiner::AppPaths::data() / "debug").string());
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!scanPanelFiles.empty()) {
         setupConsole(true);
         return runScanPanel(scanPanelFiles);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!panelBenchDir.empty()) {
         setupConsole(true);
         return runPanelBench(panelBenchDir, panelBenchOut, panelBenchShard, panelBenchShards);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!gaugeBenchDir.empty()) {
         setupConsole(true);
         return runGaugeBench(gaugeBenchDir, gaugeBenchPrefix, gaugeBenchOut);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!screenshotDir.empty()) {
         setupConsole(true);
         return runScreenshots(screenshotDir);
@@ -578,16 +549,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         setupConsole(true);
         return runPipelineOnFiles(pipelineFiles);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!followFiles.empty()) {
         setupConsole(true);
         return runFollowOnFiles(followFiles);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!glyphFiles.empty()) {
         setupConsole(true);
         return runGlyphOnFiles(glyphFiles);
@@ -648,44 +615,32 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         setupConsole(true);
         return runGlyphPrune();
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!harvestFiles.empty()) {
         setupConsole(true);
         return runHarvest(harvestValue, harvestFiles, harvestMfd ? "./glyphs_mfd" : "./glyphs");
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!harvestPinFiles.empty()) {
         setupConsole(true);
         return runHarvestPin(harvestPinValue, harvestPinFiles, harvestPinMfd);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!ocrFiles.empty()) {
         setupConsole(true);
         return runOcrOnFiles(ocrFiles);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!locateFiles.empty()) {
         setupConsole(true);
         return runLocateOnFiles(locateFiles);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     if (!analyzeValues.empty()) {
         setupConsole(true);
         return runAnalyze(analyzeValues);
     }
-#endif  // BEDROCK_DEV_TOOLS
 
-#ifdef BEDROCK_DEV_TOOLS
     // Every tool that got what it needs has run and returned by here: a tool
     // option still on the command line came without its arguments, or with
     // none it could use. Refused - the app would start a second Bedrock on the
