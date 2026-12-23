@@ -1249,6 +1249,14 @@ void checkMissionBook(bool& allPassed) {
         allPassed &= check(known && second && gone && hidden == 0,
                            "a contract the game does not offer is known by its name, for older logs, and in no mission, "
                            "career or recipe: Eckhart's escorts (" + std::to_string(hidden) + " shown)");
+        // ...and what it paid by its title, as the logs from before the marker
+        // line name it: gen_game_texts.py makes the payout tables of every
+        // contract the files know
+        const auto paid = [](const char* title) { return SCMiner::ContractScan::payoutFor(title) != nullptr; };
+        allPassed &= check(paid("Executive Protection Detail") && paid("Red Level Contract: Support VIP Clients") &&
+                               paid("Ore Scan Needed"),
+                           "a title the game does not offer any more still says what it paid, for older logs: escorts of "
+                           "Eckhart and Foxwell, Recco Battaglia's ore scan");
     }
 }
 
