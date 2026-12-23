@@ -372,11 +372,16 @@ white. The [BP] is blue while anything is missing. Every contract title also
 says how hard the contract is (Very easy to Extreme) and what it brings: STD
 for Standing, AFF for Affinity, SEC, BH and HAUL for the Security, Bounty
 Hunting and Hauling careers, B&T for Wikelo's Barter & Trade. A haul's title
-says where it goes. The description lists the difficulty, how many enemy
-ships come at once and the reputation, each on a line of its own. The game
-reads its texts when it starts, so it shows your library as it stood then;
-the app writes the file again whenever a blueprint comes in, and the next
-start shows it.
+says where it goes. Where contracts of several ranks share a title, it names
+each rank's amount, the lowest rank's first (100/400 STD), or only the least
+and the most (100-425 STD). The description lists the difficulty, how many
+enemy ships come at once, the reputation and the contract's terms, each on a
+line of its own and only where it applies: the COOLDOWN after you complete
+it, the RANK it is offered at and the reputation that rank starts at, the
+REGION of Pyro it runs in, the BUY-IN in aUEC, and that it CANNOT BE SHARED
+or comes ONCE ONLY. The game reads its texts when it starts, so it shows your
+library as it stood then; the app writes the file again whenever a blueprint
+comes in, and the next start shows it.
 The file is data\Localization\english\global.ini beside the game's Data.p4k:
 the game's own English text, taken out of Data.p4k, with only those marks
 added. If user.cfg sets no language, the app adds g_language = english -

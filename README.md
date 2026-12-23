@@ -57,7 +57,7 @@ executable and start it. The app tells you when a newer version is out.
   recipe with what quality does to it, and the contracts that hand them out.
   Optionally it writes into the game's own contract list: `[BP]` on
   contracts that pay out blueprints, and on every contract how hard it is,
-  what it brings and where it goes.
+  what it brings, where it goes and its terms: cooldown, rank, buy-in.
 - **Fabricator:** at a fabricator kiosk, with the Owned filter on, point at
   a blueprint: Bedrock reads its name and marks it owned in your library -
   at stations and aboard ships.
@@ -405,9 +405,15 @@ their descriptions (missing ones blue, owned ones plain). Every title also
 gets how hard the contract is and what it brings -
 `· Hard · 3,200 STD · 50 AFF` for Standing and Affinity, the Security, Bounty
 Hunting and Hauling careers as `SEC`, `BH` and `HAUL`, Wikelo's Barter & Trade
-as `B&T` - and a haul where it goes, the places filled in by the game; the
-description lists the difficulty, how many enemy ships come at once and the
-reputation. It is rewritten whenever the library changes, and again after a
+as `B&T` - and a haul where it goes, the places filled in by the game. Where
+contracts of several ranks share a title, it names each rank's amount, the
+lowest rank's first (`100/400 STD`), or only the least and the most
+(`100–425 STD`). The description lists the difficulty, how many enemy ships
+come at once, the reputation and the contract's terms, each where it applies:
+the `COOLDOWN` after completing it, the `RANK` it is offered at and the
+reputation that rank starts at, the `REGION` of Pyro it runs in, the `BUY-IN`
+in aUEC, and that it `CANNOT BE SHARED` or comes
+`ONCE ONLY`. It is rewritten whenever the library changes, and again after a
 game patch; the game reads it at its next start. `user.cfg` gets
 `g_language = english` if it names no language. A language file that is not
 Bedrock's (a translation, a community pack) is left alone. Unticking the box
@@ -452,7 +458,7 @@ scripts.
        set REPUTATION_JSON=<out>\reputation.json
        python gen_contracts_from_p4k.py <x> <ini> <out>\contracts.json
        python gen_crafting.py <out>\tables\blueprints_all.json <out>\tables\detail <out>\tables\items <out>\bands.json <out>\contracts.json include\CraftingData.h <out>\reputation.json
-       python gen_game_texts.py <ini> <out>\bp_contract_keys.json <out>\all_contract_keys.json <out>\bp.json include\CraftingData.h include\GameTextMarks.h
+       python gen_game_texts.py <ini> <out>\bp_contract_keys.json <out>\all_contract_keys.json <out>\bp.json include\CraftingData.h include\GameTextMarks.h <out>\reputation.json
        python gen_commodities.py <x> <ini> resource_guids.json include\CommodityData.h
 
    The last two headers belong together: the marks name blueprints by their
